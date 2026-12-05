@@ -795,6 +795,48 @@
     "unavailable": "Instance pro křížové sdílení není dostupná",
     "cannotSeeData": "Instance pro křížové sdílení nevidí data"
   },
+  "runResult": {
+    "classes": {
+      "failed": "Selhalo",
+      "stranded": "Uvízlé",
+      "added": "Přidáno",
+      "exists": "Už existuje",
+      "skipped": "Přeskočeno"
+    },
+    "reasons": {
+      "added": "Přidáno",
+      "addedHardlink": "Přidáno s pevnými odkazy",
+      "addedReflink": "Přidáno s reflinky",
+      "exists": "Už je v qBittorrentu",
+      "noMatch": "Bez shody",
+      "rejected": "Velikosti souborů se liší",
+      "blocked": "Na seznamu blokovaných",
+      "requiresLinkMode": "Vyžaduje režim pevných odkazů nebo reflinků",
+      "belowThreshold": "Příliš málo shodných souborů",
+      "skippedRecheck": "Vyžaduje překontrolování",
+      "unsafePieces": "Další soubory sdílejí části",
+      "contentMismatch": "Obsah se liší",
+      "seasonPackCooldown": "Čeká na prodlevu sezónního balíčku",
+      "wouldAdd": "Bylo by přidáno",
+      "noInstance": "Žádná instance ho nemůže přijmout",
+      "alignmentFailed": "Přejmenování selhalo",
+      "pauseFailed": "Pozastavení selhalo",
+      "partialPoolFailed": "Částečný fond selhal",
+      "error": "Přidání selhalo",
+      "noSavePath": "Chybí cesta pro uložení",
+      "invalidContentPath": "Neplatná cesta k obsahu",
+      "hardlinkError": "Pevný odkaz selhal",
+      "reflinkError": "Reflink selhal",
+      "sizeMismatch": "Neshoda velikosti",
+      "crossSeedUnavailable": "Instance pro křížové sdílení není dostupná",
+      "crossSeedCannotSee": "Instance pro křížové sdílení nevidí data",
+      "lookupFailed": "Hledání shody selhalo",
+      "downloadFailed": "Stažení selhalo",
+      "requestFailed": "Požadavek na přidání selhal",
+      "canceled": "Zrušeno"
+    },
+    "matches": "odpovídá {{name}}"
+  },
   "routeForm": {
     "crossSeedInstance": "Instance pro křížové sdílení",
     "crossSeedInstanceDescription": "Křížová sdílení, která qui najde na této instanci, jdou pouze do instance pro křížové sdílení. Tato instance je nikdy nedostane. qui soubory vytvoří jako hardlinky nebo reflinky v základních adresářích této instance.",

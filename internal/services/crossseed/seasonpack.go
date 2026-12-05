@@ -25,6 +25,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/linktree"
 	"github.com/autobrr/qui/pkg/hardlinktree"
@@ -353,15 +354,15 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 		routes[inst.ID] = route
 		check, refusal := s.adder.Check(ctx, receiverID, AddFacts{}, hashes...)
 		if refusal == nil && pack.addedTo[receiverID] {
-			refusal = &AddResult{Status: StatusExists, Message: existsInThisInstance}
+			refusal = &AddResult{Status: runresult.Exists, Message: existsInThisInstance}
 		}
 		switch {
 		case refusal == nil:
 			checks[inst.ID] = check
 			unblocked = append(unblocked, inst)
-		case refusal.Status == StatusBlocked:
+		case refusal.Status == runresult.Blocked:
 			blockedID = cmp.Or(blockedID, inst.ID)
-		case refusal.Status == StatusExists:
+		case refusal.Status == runresult.Exists:
 			message := fmt.Sprintf("torrent already exists on instance %d", receiverID)
 			if refusal.Message != existsInThisInstance {
 				message = refusal.Message
@@ -419,7 +420,7 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 	inst := findInstance(prep.eligible, winner.instanceID)
 	route := routes[winner.instanceID]
 	if route != nil {
-		if status, message := s.loadSource(ctx, route, winner.instanceID); status != "" {
+		if status, message, refused := s.loadSource(ctx, route, winner.instanceID); refused {
 			reason := seasonPackRouteReason(status)
 			s.recordApplyRun(ctx, prep.packName, reason, message, winner.instanceID, route.crossSeed.ID, winner.matched, prep.totalEpisodes, winner.coverage, "")
 			return &seasonPackApplyResult{reason: reason, message: message, instanceID: winner.instanceID}, nil
@@ -441,11 +442,11 @@ func (s *Service) applyPreparedSeasonPack(ctx context.Context, prep *seasonPackP
 	return result, err
 }
 
-func seasonPackRouteReason(status string) string {
-	if status == "error" {
+func seasonPackRouteReason(status runresult.Reason) string {
+	if status == runresult.Error {
 		return "link_failed"
 	}
-	return status
+	return status.String()
 }
 
 func seasonPackSavePath(route *candidateRoute, d fsops.PathDialect, baseDir, savePath string) (string, bool) {
@@ -474,7 +475,7 @@ func (s *Service) addSeasonPack(
 		return fail("link_failed", message, message)
 	}
 	if route != nil {
-		if status, message := s.checkVisible(ctx, route, d, tree.BaseDir, tree.Files[0].LinkPath); status != "" {
+		if status, message, refused := s.checkVisible(ctx, route, d, tree.BaseDir, tree.Files[0].LinkPath); refused {
 			return fail(seasonPackRouteReason(status), message, message)
 		}
 	}

@@ -251,8 +251,10 @@ export interface CrossSeedRunResult {
   instanceId: number
   instanceName: string
   indexerName?: TrackerAddress
-  success: boolean
+  title?: TorrentName
   status: string
+  class: CrossSeedResultClass
+  reason: string
   message?: FailureReason
   matchedTorrentHash?: TorrentHash
   matchedTorrentName?: TorrentName

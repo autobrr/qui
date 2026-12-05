@@ -770,6 +770,48 @@
     "unavailable": "Instance de cross-seed indisponible",
     "cannotSeeData": "L'instance de cross-seed ne voit pas les données"
   },
+  "runResult": {
+    "classes": {
+      "failed": "Échoués",
+      "stranded": "Bloqués",
+      "added": "Ajoutés",
+      "exists": "Déjà présents",
+      "skipped": "Ignorés"
+    },
+    "reasons": {
+      "added": "Ajouté",
+      "addedHardlink": "Ajouté avec des liens physiques",
+      "addedReflink": "Ajouté avec des reflinks",
+      "exists": "Déjà dans qBittorrent",
+      "noMatch": "Aucune correspondance",
+      "rejected": "Les tailles de fichiers diffèrent",
+      "blocked": "Dans la liste de blocage",
+      "requiresLinkMode": "Requiert le mode lien physique ou reflink",
+      "belowThreshold": "Trop peu de fichiers correspondants",
+      "skippedRecheck": "Requiert une revérification",
+      "unsafePieces": "Des fichiers en plus partagent des pièces",
+      "contentMismatch": "Le contenu diffère",
+      "seasonPackCooldown": "Attend le délai du pack de saison",
+      "wouldAdd": "Serait ajouté",
+      "noInstance": "Aucune instance ne peut le prendre",
+      "alignmentFailed": "Échec du renommage",
+      "pauseFailed": "Échec de la pause",
+      "partialPoolFailed": "Échec du pool partiel",
+      "error": "Échec de l'ajout",
+      "noSavePath": "Aucun chemin d'enregistrement",
+      "invalidContentPath": "Chemin de contenu non valide",
+      "hardlinkError": "Échec du lien physique",
+      "reflinkError": "Échec du reflink",
+      "sizeMismatch": "Taille différente",
+      "crossSeedUnavailable": "Instance de cross-seed indisponible",
+      "crossSeedCannotSee": "L'instance de cross-seed ne voit pas les données",
+      "lookupFailed": "Échec de la recherche de correspondances",
+      "downloadFailed": "Échec du téléchargement",
+      "requestFailed": "Échec de la demande d'ajout",
+      "canceled": "Annulé"
+    },
+    "matches": "correspond à {{name}}"
+  },
   "routeForm": {
     "crossSeedInstance": "Instance de cross-seed",
     "crossSeedInstanceDescription": "Les cross-seeds que qui trouve sur cette instance vont uniquement à l'instance de cross-seed. Cette instance ne les reçoit jamais. qui crée les fichiers en liens physiques ou en reflinks dans les répertoires de base de cette instance.",

@@ -758,6 +758,48 @@
     "unavailable": "Cross-seed 인스턴스를 사용할 수 없음",
     "cannotSeeData": "Cross-seed 인스턴스가 데이터를 볼 수 없음"
   },
+  "runResult": {
+    "classes": {
+      "failed": "실패",
+      "stranded": "중단됨",
+      "added": "추가됨",
+      "exists": "이미 있음",
+      "skipped": "건너뜀"
+    },
+    "reasons": {
+      "added": "추가됨",
+      "addedHardlink": "하드링크로 추가됨",
+      "addedReflink": "리플링크로 추가됨",
+      "exists": "이미 qBittorrent에 있음",
+      "noMatch": "일치 항목 없음",
+      "rejected": "파일 크기가 다름",
+      "blocked": "차단 목록에 있음",
+      "requiresLinkMode": "하드링크 또는 리플링크 모드 필요",
+      "belowThreshold": "일치하는 파일이 너무 적음",
+      "skippedRecheck": "재검사 필요",
+      "unsafePieces": "추가 파일이 조각을 공유함",
+      "contentMismatch": "내용이 다름",
+      "seasonPackCooldown": "시즌 팩 대기 시간 대기 중",
+      "wouldAdd": "추가될 예정",
+      "noInstance": "받을 수 있는 인스턴스 없음",
+      "alignmentFailed": "이름 변경 실패",
+      "pauseFailed": "일시 정지 실패",
+      "partialPoolFailed": "부분 풀 실패",
+      "error": "추가 실패",
+      "noSavePath": "저장 경로 없음",
+      "invalidContentPath": "잘못된 콘텐츠 경로",
+      "hardlinkError": "하드링크 실패",
+      "reflinkError": "리플링크 실패",
+      "sizeMismatch": "크기 불일치",
+      "crossSeedUnavailable": "Cross-seed 인스턴스를 사용할 수 없음",
+      "crossSeedCannotSee": "Cross-seed 인스턴스가 데이터를 볼 수 없음",
+      "lookupFailed": "일치 항목 검색 실패",
+      "downloadFailed": "다운로드 실패",
+      "requestFailed": "추가 요청 실패",
+      "canceled": "취소됨"
+    },
+    "matches": "{{name}}와(과) 일치"
+  },
   "routeForm": {
     "crossSeedInstance": "Cross-seed 인스턴스",
     "crossSeedInstanceDescription": "qui가 이 인스턴스에서 찾은 크로스시드는 Cross-seed 인스턴스로만 갑니다. 이 인스턴스는 받지 않습니다. qui는 이 인스턴스의 기본 디렉터리에 파일을 하드링크 또는 리플링크로 만듭니다.",

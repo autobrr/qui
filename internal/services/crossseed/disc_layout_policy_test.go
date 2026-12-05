@@ -22,6 +22,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -242,7 +243,7 @@ func TestDiscLayoutPolicy_ForcePausedEvenWhenStartPausedFalse(t *testing.T) {
 		result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 
 		require.True(t, result.Success, "Expected success, got: %s", result.Message)
-		require.Equal(t, "added", result.Status)
+		require.Equal(t, runresult.Added, result.Status)
 
 		assert.Contains(t, result.Message, "disc layout", "Result message should mention disc layout")
 		assert.Contains(t, result.Message, "BDMV", "Result message should mention the marker")
@@ -492,7 +493,7 @@ func TestLinkModeFilesystemFallback_ResumeOnlyAfterFullRecheck(t *testing.T) {
 		result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 
 		require.True(t, result.Success, "Expected success, got: %s", result.Message)
-		require.Equal(t, "added", result.Status)
+		require.Equal(t, runresult.Added, result.Status)
 		assert.Contains(t, result.Message, "link-mode filesystem fallback")
 
 		for _, action := range mockSync.bulkActions {
@@ -582,7 +583,7 @@ func TestLinkModeFilesystemFallback_DoesNotRecheckWhenAlignmentFails(t *testing.
 	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, sourceName, req, service.releaseCache.Parse(sourceName), sourceFiles, nil, nil)
 
 	require.False(t, result.Success)
-	require.Equal(t, "alignment_failed", result.Status)
+	require.Equal(t, runresult.AlignmentFailed, result.Status)
 	require.Contains(t, result.Message, "alignment failed")
 	require.Empty(t, mockSync.bulkActions)
 }

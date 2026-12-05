@@ -21,6 +21,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -273,7 +274,7 @@ func TestCrossSeedDoesNotReplaceExplicitTVGroupFromFiles(t *testing.T) {
 			require.NoError(t, err)
 			require.False(t, resp.Success)
 			require.Len(t, resp.Results, 1)
-			require.Equal(t, "no_match", resp.Results[0].Status,
+			require.Equal(t, runresult.NoMatch, resp.Results[0].Status,
 				"an explicit info.name group must not be replaced by a selected-file group")
 		})
 	}
@@ -316,7 +317,7 @@ func TestCrossSeedGroupFallbackRetainsNonTVSelectedFileProvenance(t *testing.T) 
 	require.NoError(t, err)
 	require.False(t, resp.Success)
 	require.Len(t, resp.Results, 1)
-	require.Equal(t, "no_match", resp.Results[0].Status,
+	require.Equal(t, runresult.NoMatch, resp.Results[0].Status,
 		"the selected-file FoV tag must veto a KIRI group fallback even for non-TV content")
 }
 
@@ -375,7 +376,7 @@ func TestProcessCrossSeedCandidate_FileDerivedMatchedPackUsesContentPath(t *test
 		service.releaseCache.Parse(episodeName), episodeFiles, nil, nil,
 	)
 	require.True(t, result.Success, result.Message)
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 	require.Equal(t, packPath, sync.addedOptions["savepath"],
 		"a single episode matched into a file-derived season pack must use the pack ContentPath")
 }
@@ -461,7 +462,7 @@ func TestProcessCrossSeedCandidate_FileDerivedIncomingPackStillAlignsPackRoots(t
 		incomingView.release, incomingFiles, nil, nil,
 	)
 	require.True(t, result.Success, result.Message)
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 	require.Equal(t, []fileRenameInstruction{{oldPath: incomingRoot, newPath: matchedRoot}}, sync.folderRenames,
 		"a file-derived incoming pack must not be mistaken for an episode and skip required root alignment")
 }
@@ -649,7 +650,7 @@ func TestCrossSeedAppliesSeasonFolderTorrent(t *testing.T) {
 			}
 			require.False(t, resp.Success)
 			require.Len(t, resp.Results, 1)
-			require.Equal(t, "no_match", resp.Results[0].Status)
+			require.Equal(t, runresult.NoMatch, resp.Results[0].Status)
 		})
 	}
 }

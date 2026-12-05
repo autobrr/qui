@@ -15,6 +15,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -102,13 +103,13 @@ const (
 	folderToRootlessMessage     = "Skipped: cross-seed with extra files and rootless content requires hardlink or reflink mode to avoid scattering files in base directory"
 )
 
-func refuseAdd(status, message string) AddVerdict {
+func refuseAdd(status runresult.Reason, message string) AddVerdict {
 	return AddVerdict{Refused: true, Status: status, Message: message}
 }
 
 type AddVerdict struct {
 	Refused bool
-	Status  string
+	Status  runresult.Reason
 	Message string
 
 	paused       bool
@@ -139,15 +140,15 @@ func (f AddFacts) Verdict() AddVerdict {
 
 	switch {
 	case f.SizeMismatch && !f.ReflinkAdd && !f.UnvalidatedManual:
-		return refuseAdd("rejected", sizeMismatchMessage)
+		return refuseAdd(runresult.Rejected, sizeMismatchMessage)
 	case f.UnsafePieces && !f.ReflinkAdd && !f.SkipPieceBoundaryCheck:
-		return refuseAdd("skipped_unsafe_pieces", unsafePiecesMessage)
+		return refuseAdd(runresult.UnsafePieces, unsafePiecesMessage)
 	case f.UnsafeFallbackPieces && f.LinkFallback && !exactInPlace:
-		return refuseAdd("skipped_unsafe_pieces", unsafeFallbackPiecesMessage)
+		return refuseAdd(runresult.UnsafePieces, unsafeFallbackPiecesMessage)
 	case f.SkipRecheck && !f.ManualAssembly && (verify || alignRecheck || disc || linkRecheck):
-		return refuseAdd("skipped_recheck", skippedRecheckMessage)
+		return refuseAdd(runresult.SkippedRecheck, skippedRecheckMessage)
 	case f.FolderToRootless && !f.UnvalidatedManual:
-		return refuseAdd("requires_hardlink_reflink", folderToRootlessMessage)
+		return refuseAdd(runresult.RequiresLinkMode, folderToRootlessMessage)
 	}
 
 	v := AddVerdict{
@@ -199,7 +200,7 @@ const existsInThisInstance = "Torrent already exists in this instance"
 
 type AddResult struct {
 	Outcome  AddOutcome
-	Status   string
+	Status   runresult.Reason
 	Message  string
 	Existing *qbt.Torrent
 	PauseErr error
@@ -215,7 +216,7 @@ func (a *Adder) Check(ctx context.Context, instanceID int, facts AddFacts, hashe
 
 	existing, exists, err := a.sync.HasTorrentByAnyHash(ctx, instanceID, check.hashes)
 	if err != nil {
-		return PreAddCheck{}, &AddResult{Status: "error", Message: fmt.Sprintf("Failed to check existing torrents: %v", err), Err: err}
+		return PreAddCheck{}, &AddResult{Status: runresult.Error, Message: fmt.Sprintf("Failed to check existing torrents: %v", err), Err: err}
 	}
 	if exists && existing != nil {
 		log.Debug().
@@ -224,12 +225,12 @@ func (a *Adder) Check(ctx context.Context, instanceID int, facts AddFacts, hashe
 			Str("existingHash", existing.Hash).
 			Str("existingName", existing.Name).
 			Msg("Cross-seed apply skipped: torrent already exists in instance")
-		return PreAddCheck{}, &AddResult{Status: StatusExists, Message: existsInThisInstance, Existing: existing}
+		return PreAddCheck{}, &AddResult{Status: runresult.Exists, Message: existsInThisInstance, Existing: existing}
 	}
 	if a.routes != nil {
 		linked, where, err := a.routes.FindLinked(ctx, a.sync, instanceID, check.hashes)
 		if err != nil {
-			return PreAddCheck{}, &AddResult{Status: "error", Message: err.Error(), Err: err}
+			return PreAddCheck{}, &AddResult{Status: runresult.Error, Message: err.Error(), Err: err}
 		}
 		if linked != nil {
 			log.Trace().
@@ -239,14 +240,14 @@ func (a *Adder) Check(ctx context.Context, instanceID int, facts AddFacts, hashe
 				Str("existingName", linked.Name).
 				Str("linkedInstance", where).
 				Msg("Cross-seed apply skipped: torrent already exists in a linked instance")
-			return PreAddCheck{}, &AddResult{Status: StatusExists, Message: "Torrent already exists in " + where, Existing: linked}
+			return PreAddCheck{}, &AddResult{Status: runresult.Exists, Message: "Torrent already exists in " + where, Existing: linked}
 		}
 	}
 
 	if a.blocklist != nil && !facts.ManualAssembly {
 		blockedHash, blocked, err := a.blocklist.FindBlocked(ctx, instanceID, check.hashes)
 		if err != nil {
-			return PreAddCheck{}, &AddResult{Status: "error", Message: fmt.Sprintf("%s: %v", blocklistCheckFailed, err), Err: err}
+			return PreAddCheck{}, &AddResult{Status: runresult.Error, Message: fmt.Sprintf("%s: %v", blocklistCheckFailed, err), Err: err}
 		}
 		if blocked {
 			log.Info().
@@ -254,7 +255,7 @@ func (a *Adder) Check(ctx context.Context, instanceID int, facts AddFacts, hashe
 				Strs("torrentHashes", hashStrings(check.hashes)).
 				Stringer("blockedHash", blockedHash).
 				Msg("Cross-seed apply skipped: infohash is blocked")
-			return PreAddCheck{}, &AddResult{Status: StatusBlocked, Message: "Blocked by cross-seed blocklist"}
+			return PreAddCheck{}, &AddResult{Status: runresult.Blocked, Message: "Blocked by cross-seed blocklist"}
 		}
 	}
 	return check, nil
@@ -316,7 +317,7 @@ func (a *Adder) Add(ctx context.Context, req AddRequest) AddResult {
 			Int("instanceID", instanceID).
 			Strs("torrentHashes", hashStrings(req.Check.hashes)).
 			Msg("Failed to add cross-seed torrent")
-		return AddResult{Status: "error", Message: fmt.Sprintf("Failed to add torrent: %v", err), Err: err}
+		return AddResult{Status: runresult.Error, Message: fmt.Sprintf("Failed to add torrent: %v", err), Err: err}
 	}
 	ctx = context.WithoutCancel(ctx)
 

@@ -14,6 +14,7 @@ import (
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/linktree"
 	"github.com/autobrr/qui/pkg/hardlinktree"
@@ -30,7 +31,7 @@ type linkModeResult struct {
 
 type linkMode struct {
 	name                          string
-	addedStatus, errorStatus      string
+	addedStatus, errorStatus      runresult.Reason
 	enabled                       func(*models.Instance) bool
 	poolMode                      string
 	poolReplaceable               bool
@@ -57,8 +58,8 @@ func (s *Service) processHardlinkMode(
 		matchedTorrent, matchType, sourceFiles, candidateFiles, props, baseCategory, crossCategory,
 		linkMode{
 			name:                         "hardlink",
-			addedStatus:                  "added_hardlink",
-			errorStatus:                  "hardlink_error",
+			addedStatus:                  runresult.AddedHardlink,
+			errorStatus:                  runresult.HardlinkError,
 			enabled:                      func(instance *models.Instance) bool { return instance.UseHardlinks },
 			poolMode:                     models.CrossSeedPartialPoolModeHardlink,
 			linkedPathsForResume:         true,
@@ -84,8 +85,8 @@ func (s *Service) processReflinkMode(
 		matchedTorrent, matchType, sourceFiles, candidateFiles, props, baseCategory, crossCategory,
 		linkMode{
 			name:                          "reflink",
-			addedStatus:                   "added_reflink",
-			errorStatus:                   "reflink_error",
+			addedStatus:                   runresult.AddedReflink,
+			errorStatus:                   runresult.ReflinkError,
 			enabled:                       func(instance *models.Instance) bool { return instance.UseReflinks },
 			poolMode:                      models.CrossSeedPartialPoolModeReflink,
 			poolReplaceable:               true,
@@ -189,7 +190,7 @@ func (s *Service) processLinkMode(
 ) linkModeResult {
 	logPrefix := "[CROSSSEED] " + mode.name + " mode: "
 
-	failure := func(status, message string) linkModeResult {
+	failure := func(status runresult.Reason, message string) linkModeResult {
 		return linkModeResult{Used: true, Result: candidate.newResult(status, message)}
 	}
 	linkError := func(message string) linkModeResult { return failure(mode.errorStatus, message) }
@@ -310,7 +311,7 @@ func (s *Service) processLinkMode(
 			Int("linkedFiles", linkedFiles).
 			Int("totalFiles", totalFiles).
 			Msg(logPrefix + "skipping below-threshold match before add")
-		return failure("below_threshold", message)
+		return failure(runresult.BelowThreshold, message)
 	}
 
 	var backend fsops.Backend
@@ -398,7 +399,7 @@ func (s *Service) processLinkMode(
 			logLinkError(zerolog.ErrorLevel, err, planFailed)
 			return handlePlanError(fmt.Sprintf("Failed to build %s plan: %v", mode.name, err))
 		}
-		if status, message := s.checkVisible(ctx, candidate.route, d, tree.BaseDir, tree.Files[0].LinkPath); status != "" {
+		if status, message, refused := s.checkVisible(ctx, candidate.route, d, tree.BaseDir, tree.Files[0].LinkPath); refused {
 			rollback()
 			log.Warn().
 				Int("instanceID", candidate.InstanceID).
@@ -547,7 +548,7 @@ func (s *Service) processLinkMode(
 	success := poolRegistrationErr == nil
 	status := mode.addedStatus
 	if !success {
-		status = partialPoolRegistrationErrorStatus
+		status = runresult.PartialPoolRegistrationError
 	}
 
 	result := candidate.newResult(status, statusMsg)

@@ -15,6 +15,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -90,7 +91,7 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessRequiresLinkMode
 	)
 
 	require.False(t, result.Success)
-	require.Equal(t, "requires_hardlink_reflink", result.Status)
+	require.Equal(t, runresult.RequiresLinkMode, result.Status)
 	require.Contains(t, result.Message, "requires hardlink or reflink mode")
 	require.Nil(t, sync.addedOptions, "regular mode must skip before AddTorrent")
 }
@@ -167,7 +168,7 @@ func TestProcessCrossSeedCandidate_SizeFallbackExtrasRootlessRequiresLinkMode(t 
 	)
 
 	require.False(t, result.Success)
-	require.Equal(t, "requires_hardlink_reflink", result.Status)
+	require.Equal(t, runresult.RequiresLinkMode, result.Status)
 	require.Contains(t, result.Message, "requires hardlink or reflink mode")
 	require.Nil(t, sync.addedOptions, "regular mode must skip before AddTorrent")
 }
@@ -256,8 +257,8 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessHardlinkModeBypa
 	)
 
 	require.True(t, result.Success)
-	require.Equal(t, "added_hardlink", result.Status)
-	require.NotEqual(t, "requires_hardlink_reflink", result.Status)
+	require.Equal(t, runresult.AddedHardlink, result.Status)
+	require.NotEqual(t, runresult.RequiresLinkMode, result.Status)
 	require.NotNil(t, sync.addedOptions, "hardlink mode should proceed to AddTorrent")
 }
 
@@ -335,7 +336,7 @@ func TestProcessCrossSeedCandidate_PartialContainsExtrasRootlessReflinkModeBypas
 	)
 
 	require.False(t, result.Success)
-	require.Equal(t, "reflink_error", result.Status)
-	require.NotEqual(t, "requires_hardlink_reflink", result.Status)
+	require.Equal(t, runresult.ReflinkError, result.Status)
+	require.NotEqual(t, runresult.RequiresLinkMode, result.Status)
 	require.Nil(t, sync.addedOptions, "reflink mode should fail before AddTorrent when misconfigured")
 }

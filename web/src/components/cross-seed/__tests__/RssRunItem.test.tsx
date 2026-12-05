@@ -16,7 +16,8 @@ vi.mock("react-i18next", async (importOriginal) => {
     useTranslation: () => ({
       t: (key: string, opts?: Record<string, unknown>) =>
         opts && "message" in opts ? `${key}:${String(opts.message)}`
-          : opts && "crossSeed" in opts ? `${key}:${String(opts.source)}->${String(opts.crossSeed)}` : key,
+          : opts && "name" in opts ? `${key}:${String(opts.name)}`
+            : opts && "crossSeed" in opts ? `${key}:${String(opts.source)}->${String(opts.crossSeed)}` : key,
     }),
   }
 })
@@ -106,7 +107,7 @@ describe("RSSRunItem", () => {
   it("shows only the instance name on a result that is not routed", () => {
     const { container } = renderWithTooltips(
       <RSSRunItem
-        run={makeRun({ status: "success", results: [{ instanceId: 1, instanceName: "lib", success: true, status: "added", matchedTorrentName: "Cedar.Harbor.S01E01" }] })}
+        run={makeRun({ status: "success", results: [{ instanceId: 1, instanceName: "lib", status: "added", class: "added", reason: "added", matchedTorrentName: "Cedar.Harbor.S01E01" }] })}
         formatDateValue={() => "just now"}
       />
     )
@@ -122,7 +123,7 @@ describe("RSSRunItem", () => {
         run={makeRun({
           status: "success",
           results: [{
-            instanceId: 1, instanceName: "lib", success: true, status: "added_hardlink", matchedTorrentName: "Cedar.Harbor.S01E01",
+            instanceId: 1, instanceName: "lib", status: "added_hardlink", class: "added", reason: "added_hardlink", matchedTorrentName: "Cedar.Harbor.S01E01",
             crossSeedInstanceId: 2, crossSeedInstanceName: "seeds",
           }],
         })}
@@ -140,7 +141,7 @@ describe("RSSRunItem", () => {
         run={makeRun({
           status: "partial",
           results: [{
-            instanceId: 1, instanceName: "lib", success: false, status: "crossseed_instance_cannot_see_data", message: "backend detail",
+            instanceId: 1, instanceName: "lib", status: "crossseed_instance_cannot_see_data", class: "failed", reason: "crossseed_instance_cannot_see_data", message: "backend detail",
             crossSeedInstanceId: 2, crossSeedInstanceName: "seeds",
           }],
         })}
@@ -149,7 +150,7 @@ describe("RSSRunItem", () => {
     )
     fireEvent.click(container.querySelector("[aria-expanded]")!)
 
-    expect(container.textContent).toContain("crossseed:routeStatus.cannotSeeData")
+    expect(container.textContent).toContain("crossseed:runResult.reasons.crossSeedCannotSee")
     expect(container.textContent).toContain("backend detail")
     expect(container.textContent).toContain("crossseed:route.foundOnRoutedTo:lib->seeds")
   })
@@ -162,8 +163,8 @@ describe("RSSRunItem", () => {
           status: "partial",
           errorMessage: planted.message,
           results: [
-            { instanceId: 1, instanceName: "lib", indexerName: planted.indexer, success: true, status: "added", matchedTorrentHash: planted.hash, matchedTorrentName: planted.name },
-            { instanceId: 1, instanceName: "lib", indexerName: planted.indexer, success: false, status: "failed", message: planted.message },
+            { instanceId: 1, instanceName: "lib", indexerName: planted.indexer, title: planted.name, status: "added", class: "added", reason: "added", matchedTorrentHash: planted.hash, matchedTorrentName: planted.name },
+            { instanceId: 1, instanceName: "lib", indexerName: planted.indexer, title: planted.name, status: "error", class: "failed", reason: "error", message: planted.message },
           ],
         })}
         formatDateValue={() => "just now"}
@@ -181,8 +182,8 @@ describe("RSSRunItem", () => {
         run={makeRun({
           status: "success",
           results: [
-            { instanceId: 0, instanceName: "", indexerName: "TrackerA", success: false, status: "no_match", message: "No matching torrents for Cedar.Harbor.S01E01" },
-            { instanceId: 0, instanceName: "", indexerName: "TrackerC", success: true, status: "dry-run", message: "Dry run: 1 viable candidates" },
+            { instanceId: 0, instanceName: "", indexerName: "TrackerA", title: "Cedar.Harbor.S01E01", status: "no_match", class: "skipped", reason: "no_match" },
+            { instanceId: 0, instanceName: "", indexerName: "TrackerC", title: "Cedar.Harbor.S01E02", status: "would_add", class: "skipped", reason: "would_add" },
           ],
         })}
         formatDateValue={() => "just now"}
@@ -202,7 +203,7 @@ describe("RSSRunItem", () => {
         run={makeRun({
           status: "success",
           results: [
-            { instanceId: 1, instanceName: "TrackerA", indexerName: "TrackerA", success: true, status: "added", matchedTorrentName: "Cedar.Harbor.S01E01" },
+            { instanceId: 1, instanceName: "TrackerA", indexerName: "TrackerA", status: "added", class: "added", reason: "added", matchedTorrentName: "Cedar.Harbor.S01E01" },
           ],
         })}
         formatDateValue={() => "just now"}
@@ -211,5 +212,85 @@ describe("RSSRunItem", () => {
     fireEvent.click(container.querySelector("[aria-expanded]")!)
 
     expect(screen.getAllByText("TrackerA")).toHaveLength(2)
+  })
+
+  it("groups results by Result class with a reason for each line, and lists an unmatched Feed item under Skipped", () => {
+    const { container } = renderWithTooltips(
+      <RSSRunItem
+        run={makeRun({
+          status: "partial",
+          results: [
+            { instanceId: 0, instanceName: "", indexerName: "TrackerA", title: "Cedar.Harbor.S01E01", status: "no_match", class: "skipped", reason: "no_match" },
+            { instanceId: 1, instanceName: "lib", indexerName: "TrackerA", title: "Cedar.Harbor.S01E02", status: "added", class: "added", reason: "added" },
+            { instanceId: 1, instanceName: "lib", indexerName: "TrackerA", title: "Cedar.Harbor.S01E03", status: "alignment_failed", class: "stranded", reason: "alignment_failed" },
+            { instanceId: 1, instanceName: "lib", indexerName: "TrackerA", title: "Cedar.Harbor.S01E04", status: "download_failed", class: "failed", reason: "download_failed", message: "indexer said 500" },
+            { instanceId: 1, instanceName: "lib", indexerName: "TrackerA", title: "Cedar.Harbor.S01E05", status: "exists", class: "exists", reason: "exists" },
+          ],
+        })}
+        formatDateValue={() => "just now"}
+      />
+    )
+    fireEvent.click(container.querySelector("[aria-expanded]")!)
+
+    const sections = Array.from(container.querySelectorAll("section"))
+    expect(sections.map(section => section.querySelector("h4")?.textContent)).toEqual([
+      "crossseed:runResult.classes.failed",
+      "crossseed:runResult.classes.stranded",
+      "crossseed:runResult.classes.added",
+      "crossseed:runResult.classes.exists",
+      "crossseed:runResult.classes.skipped",
+    ])
+    const skipped = sections[4]
+    expect(skipped.textContent).toContain("Cedar.Harbor.S01E01")
+    expect(skipped.textContent).toContain("crossseed:runResult.reasons.noMatch")
+    expect(sections[0].textContent).toContain("crossseed:runResult.reasons.downloadFailed")
+    expect(sections[0].textContent).toContain("indexer said 500")
+  })
+
+  it("shows the phrase of its class for a reason that this version does not know", () => {
+    const { container } = renderWithTooltips(
+      <RSSRunItem
+        run={makeRun({
+          status: "failed",
+          results: [{ instanceId: 0, instanceName: "", title: "Cedar.Harbor.S01E01", status: "a_newer_status", class: "failed", reason: "unknown" }],
+        })}
+        formatDateValue={() => "just now"}
+      />
+    )
+    fireEvent.click(container.querySelector("[aria-expanded]")!)
+
+    expect(container.querySelector("section")?.textContent).toContain("Cedar.Harbor.S01E01")
+    expect(screen.getAllByText("crossseed:runResult.classes.failed")).toHaveLength(2)
+  })
+
+  it("shows the message of a skipped line beside its reason", () => {
+    const { container } = renderWithTooltips(
+      <RSSRunItem
+        run={makeRun({
+          status: "success",
+          results: [{ instanceId: 0, instanceName: "", title: "Cedar.Harbor.S01", status: "no_result", class: "skipped", reason: "no_instance", message: "Season pack is on the cross-seed blocklist of every instance" }],
+        })}
+        formatDateValue={() => "just now"}
+      />
+    )
+    fireEvent.click(container.querySelector("[aria-expanded]")!)
+
+    expect(container.textContent).toContain("crossseed:runResult.reasons.noInstance")
+    expect(container.textContent).toContain("Season pack is on the cross-seed blocklist of every instance")
+  })
+
+  it("leaves out a group with no results", () => {
+    const { container } = renderWithTooltips(
+      <RSSRunItem
+        run={makeRun({
+          status: "success",
+          results: [{ instanceId: 0, instanceName: "", title: "Cedar.Harbor.S01E01", status: "no_match", class: "skipped", reason: "no_match" }],
+        })}
+        formatDateValue={() => "just now"}
+      />
+    )
+    fireEvent.click(container.querySelector("[aria-expanded]")!)
+
+    expect(Array.from(container.querySelectorAll("h4")).map(h => h.textContent)).toEqual(["crossseed:runResult.classes.skipped"])
   })
 })

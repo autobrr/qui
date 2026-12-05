@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/releases"
 	"github.com/autobrr/qui/pkg/stringutils"
@@ -565,7 +566,7 @@ func TestFindCandidates_DerivesBoundPackBeforeEpisodeShapeGate(t *testing.T) {
 		files,
 		nil, nil,
 	)
-	require.NotEqual(t, "no_match", result.Status,
+	require.NotEqual(t, runresult.NoMatch, result.Status,
 		"the add-plan gate must use the same derived pack identity as candidate discovery")
 	require.Contains(t, result.Message, "torrent properties",
 		"the fixture must pass plan selection and stop at its unimplemented property lookup")

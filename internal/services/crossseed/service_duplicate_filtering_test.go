@@ -21,6 +21,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
@@ -925,7 +926,7 @@ func TestApplyTorrentSearchResultsSkipsCachedSelectionWhenInfohashExists(t *test
 	require.Equal(t, "Torrent already exists in this instance", resp.Results[0].Error)
 	require.Equal(t, existing.Name, resp.Results[0].TorrentName)
 	require.Len(t, resp.Results[0].InstanceResults, 1)
-	require.Equal(t, "exists", resp.Results[0].InstanceResults[0].Status)
+	require.Equal(t, runresult.Exists, resp.Results[0].InstanceResults[0].Status)
 	require.NotNil(t, resp.Results[0].InstanceResults[0].MatchedTorrent)
 	require.Empty(t, torznab.downloads())
 	require.False(t, invokerCalled.Load())
@@ -998,7 +999,7 @@ func TestApplyTorrentSearchResultsFailsCachedSelectionWhenRejectedInfohashExists
 	require.Contains(t, resp.Results[0].Error, "Size mismatch")
 	require.Equal(t, existing.Name, resp.Results[0].TorrentName)
 	require.Len(t, resp.Results[0].InstanceResults, 1)
-	require.Equal(t, "size_mismatch", resp.Results[0].InstanceResults[0].Status)
+	require.Equal(t, runresult.SizeMismatch, resp.Results[0].InstanceResults[0].Status)
 	require.NotNil(t, resp.Results[0].InstanceResults[0].MatchedTorrent)
 	require.Empty(t, torznab.downloads())
 	require.False(t, invokerCalled.Load())
@@ -1069,7 +1070,7 @@ func TestApplyTorrentSearchResultsSkipsCachedSelectionWhenRejectedInfohashExists
 	require.False(t, resp.Results[0].Success)
 	require.Equal(t, "Torrent already exists in this instance", resp.Results[0].Error)
 	require.Len(t, resp.Results[0].InstanceResults, 1)
-	require.Equal(t, "exists", resp.Results[0].InstanceResults[0].Status)
+	require.Equal(t, runresult.Exists, resp.Results[0].InstanceResults[0].Status)
 	require.Empty(t, torznab.downloads())
 	require.False(t, invokerCalled.Load())
 }
@@ -1099,7 +1100,7 @@ func TestExecuteCrossSeedSearchAttemptFailsExistingRejectedByPrefilterWithoutPer
 			Results: []InstanceCrossSeedResult{{
 				InstanceID: instanceID,
 				Success:    false,
-				Status:     "exists",
+				Status:     runresult.Exists,
 				Message:    "Torrent already exists in this instance",
 				MatchedTorrent: &MatchedTorrent{
 					Hash: duplicateHash,

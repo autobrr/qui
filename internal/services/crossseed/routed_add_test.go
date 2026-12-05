@@ -25,6 +25,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/linktree"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
@@ -277,7 +278,7 @@ func TestRoutedAddLandsOnTheCrossSeedInstance(t *testing.T) {
 			result := r.add(&CrossSeedRequest{IndexerName: "Tracker"}, nil, nil)
 
 			require.True(t, result.Success, result.Message)
-			require.Equal(t, "added_hardlink", result.Status)
+			require.Equal(t, runresult.AddedHardlink, result.Status)
 			r.requireRouted(result)
 			adds := r.sync.adds[r.crossSeed.ID]
 			require.Len(t, adds, 1)
@@ -355,7 +356,7 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 			setup: func(r *routedRig) {
 				r.svc.backendPool = fsops.NewPool(leftLinkMode{r.instances}, local.NewBackend())
 			},
-			wantStatus: crossSeedUnavailableStatus,
+			wantStatus: runresult.CrossSeedUnavailable.String(),
 			wantMsg:    "Cross-seed instance unavailable: lib must use hardlink or reflink mode to route its cross-seeds",
 		},
 		{
@@ -365,7 +366,7 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 					return local.NewBackend()
 				})
 			},
-			wantStatus: crossSeedUnavailableStatus,
+			wantStatus: runresult.CrossSeedUnavailable.String(),
 			wantMsg:    "Cross-seed instance unavailable: lib needs Local Filesystem Access to route its cross-seeds",
 		},
 		{
@@ -439,7 +440,7 @@ func TestRoutedAddNeverFallsBackToARegularAdd(t *testing.T) {
 			result := r.add(tt.req, nil, tt.files)
 
 			require.False(t, result.Success)
-			assert.Equal(t, tt.wantStatus, result.Status, result.Message)
+			assert.Equal(t, tt.wantStatus, result.Status.String(), result.Message)
 			assert.Contains(t, result.Message, tt.wantMsg)
 			r.requireRouted(result)
 			if tt.name != "failed add on the Cross-seed instance" {
@@ -507,7 +508,7 @@ func TestRoutedAddSkipsADuplicate(t *testing.T) {
 
 			result := r.add(nil, addedTo, nil)
 
-			assert.Equal(t, "exists", result.Status)
+			assert.Equal(t, runresult.Exists, result.Status)
 			assert.Equal(t, tt.wantMessage, result.Message)
 			r.requireRouted(result)
 			assert.Empty(t, r.sync.adds[r.crossSeed.ID])
@@ -531,11 +532,11 @@ func TestRoutedAddAppliesOnlyTheCrossSeedInstanceBlocklist(t *testing.T) {
 
 			r.requireRouted(result)
 			if blockedOn == "seeds" {
-				assert.Equal(t, "blocked", result.Status)
+				assert.Equal(t, runresult.Blocked, result.Status)
 				assert.Empty(t, r.sync.adds[r.crossSeed.ID])
 				return
 			}
-			assert.Equal(t, "added_hardlink", result.Status, result.Message)
+			assert.Equal(t, runresult.AddedHardlink, result.Status, result.Message)
 		})
 	}
 }
@@ -560,7 +561,7 @@ func TestRoutedAddFailsWhenTheCrossSeedInstanceIsUnavailable(t *testing.T) {
 
 			result := r.add(nil, nil, nil)
 
-			assert.Equal(t, crossSeedUnavailableStatus, result.Status)
+			assert.Equal(t, runresult.CrossSeedUnavailable, result.Status)
 			assert.Contains(t, result.Message, tt.wantMsg)
 			r.requireRouted(result)
 			assert.Empty(t, r.sync.adds[r.crossSeed.ID])
@@ -575,7 +576,7 @@ func TestRoutedAddFailsWhenTheStoredRouteBreaksARule(t *testing.T) {
 
 	result := r.add(nil, nil, nil)
 
-	assert.Equal(t, crossSeedUnavailableStatus, result.Status)
+	assert.Equal(t, runresult.CrossSeedUnavailable, result.Status)
 	assert.Equal(t, "Cross-seed instance unavailable: mapped path seeds/links for "+fsops.CleanPath(fsops.HostPaths, r.links)+" is not an absolute path", result.Message)
 	r.requireRouted(result)
 	assert.Empty(t, r.sync.adds[r.crossSeed.ID])
@@ -663,7 +664,7 @@ func TestRoutedAddMatchOnTheCrossSeedInstanceStaysThere(t *testing.T) {
 			result := r.svc.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, adderV1), infohash.Hash{}, routedName,
 				&CrossSeedRequest{}, r.svc.releaseCache.Parse(routedName), r.files, nil, nil)
 
-			assert.Equal(t, tt.wantStatus, result.Status, result.Message)
+			assert.Equal(t, tt.wantStatus, result.Status.String(), result.Message)
 			assert.Equal(t, r.crossSeed.ID, result.InstanceID)
 			assert.Zero(t, result.CrossSeedInstanceID)
 			assert.Empty(t, r.sync.adds[r.source.ID])
@@ -715,10 +716,10 @@ func TestWebhookNotificationCountsRoutedFailures(t *testing.T) {
 	t.Parallel()
 
 	for _, failed := range []InstanceCrossSeedResult{
-		{InstanceName: "lib", Status: crossSeedUnavailableStatus, Message: "Cross-seed instance unavailable: seeds: offline"},
-		{InstanceName: "lib", Status: crossSeedCannotSeeStatus, Message: "Cross-seed instance cannot see the data at /seeds/links"},
+		{InstanceName: "lib", Status: runresult.CrossSeedUnavailable, Message: "Cross-seed instance unavailable: seeds: offline"},
+		{InstanceName: "lib", Status: runresult.CrossSeedCannotSee, Message: "Cross-seed instance cannot see the data at /seeds/links"},
 	} {
-		t.Run(failed.Status, func(t *testing.T) {
+		t.Run(failed.Status.String(), func(t *testing.T) {
 			t.Parallel()
 			notifier := &recordingNotifier{}
 			s := testService(t, Parts{Notifier: notifier})
@@ -759,28 +760,28 @@ func TestRoutedAddStopsWhenTheCrossSeedInstanceCannotSeeTheData(t *testing.T) {
 		{
 			name:        "the entry stays missing",
 			hidden:      100,
-			wantStatus:  crossSeedCannotSeeStatus,
+			wantStatus:  runresult.CrossSeedCannotSee.String(),
 			wantMessage: "Cross-seed instance cannot see the data at " + routedMapped + "/" + routedName,
 			wantListed:  1 + visibleRetries,
 		},
 		{
 			name:        "an answer other than 200",
 			listErr:     fmt.Errorf("%w: 404", qbt.ErrUnexpectedStatus),
-			wantStatus:  crossSeedCannotSeeStatus,
+			wantStatus:  runresult.CrossSeedCannotSee.String(),
 			wantMessage: "Cross-seed instance cannot see the data at " + routedMapped + "/" + routedName,
 			wantListed:  1 + visibleRetries,
 		},
 		{
 			name:        "a transport error",
 			listErr:     errors.New("connection refused"),
-			wantStatus:  crossSeedUnavailableStatus,
+			wantStatus:  runresult.CrossSeedUnavailable.String(),
 			wantMessage: "Cross-seed instance unavailable: seeds: list " + routedMapped + "/" + routedName + ": connection refused",
 			wantListed:  1,
 		},
 		{
 			name:        "a client lookup whose health check gets an answer other than 200",
 			listErr:     fmt.Errorf("%w: client healthcheck failed: %w: 502", qbittorrent.ErrNoClient, qbt.ErrUnexpectedStatus),
-			wantStatus:  crossSeedUnavailableStatus,
+			wantStatus:  runresult.CrossSeedUnavailable.String(),
 			wantMessage: "Cross-seed instance unavailable: seeds: list " + routedMapped + "/" + routedName + ": failed to get client: client healthcheck failed: unexpected status code: 502",
 			wantListed:  1,
 		},
@@ -793,7 +794,7 @@ func TestRoutedAddStopsWhenTheCrossSeedInstanceCannotSeeTheData(t *testing.T) {
 			result := r.add(nil, nil, nil)
 
 			require.False(t, result.Success)
-			assert.Equal(t, tt.wantStatus, result.Status)
+			assert.Equal(t, tt.wantStatus, result.Status.String())
 			assert.Equal(t, tt.wantMessage, result.Message)
 			assert.Len(t, r.sync.listed, tt.wantListed)
 			r.requireRouted(result)
@@ -823,13 +824,13 @@ func TestRoutedAddRetriesAFailedFolderOncePerRun(t *testing.T) {
 	first := r.add(nil, nil, nil)
 	second := r.add(nil, nil, nil)
 
-	assert.Equal(t, crossSeedCannotSeeStatus, first.Status)
-	assert.Equal(t, crossSeedCannotSeeStatus, second.Status)
+	assert.Equal(t, runresult.CrossSeedCannotSee, first.Status)
+	assert.Equal(t, runresult.CrossSeedCannotSee, second.Status)
 	assert.Len(t, r.sync.listed, 1+visibleRetries+1, "the second add lists once")
 
 	r.sync.listed = nil
 	r.ctx = withRouteRun(t.Context())
-	assert.Equal(t, crossSeedCannotSeeStatus, r.add(nil, nil, nil).Status)
+	assert.Equal(t, runresult.CrossSeedCannotSee, r.add(nil, nil, nil).Status)
 	assert.Len(t, r.sync.listed, 1+visibleRetries, "a new run retries")
 }
 

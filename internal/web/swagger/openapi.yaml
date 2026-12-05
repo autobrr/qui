@@ -13589,13 +13589,30 @@ components:
         indexerName:
           type: string
           nullable: true
+        title:
+          type: string
+          description: The title of the release in the feed. Not set on results from before this field.
         success:
           type: boolean
         status:
           type: string
+          description: The status code as qui stored it. A code that this version does not know stays as it is, with the reason unknown.
+        class:
+          type: string
+          description: What the result means for its reader. A no match, a needed recheck, a Season pack cooldown, and a dry run are skipped. Only a result where something went wrong is stranded or failed.
+          enum:
+            - added
+            - exists
+            - skipped
+            - stranded
+            - failed
+        reason:
+          type: string
+          description: Why the result has its class, from a fixed list, for example no_match, skipped_recheck, season_pack_cooldown, would_add, no_instance, lookup_failed, download_failed, or request_failed, or the status of an add. A status that qui does not know has the reason unknown and the class failed.
         message:
           type: string
           nullable: true
+          description: The detail of the result, such as the error of a failed result.
         matchedTorrentHash:
           type: string
           nullable: true
@@ -13638,7 +13655,7 @@ components:
           description: Successful applies into the client.
         candidatesFailed:
           type: integer
-          description: Feed candidates with no add and at least one failed instance. Counted once per candidate, whatever the instance count.
+          description: The results of the run with the class failed or stranded. Each one has a line in results.
         candidatesSkipped:
           type: integer
           description: Feed candidates with no add and no failed instance. Counted once per candidate, whatever the instance count.

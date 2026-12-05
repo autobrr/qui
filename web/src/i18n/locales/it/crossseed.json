@@ -770,6 +770,48 @@
     "unavailable": "Istanza di cross-seed non disponibile",
     "cannotSeeData": "L'istanza di cross-seed non vede i dati"
   },
+  "runResult": {
+    "classes": {
+      "failed": "Non riusciti",
+      "stranded": "Bloccati",
+      "added": "Aggiunti",
+      "exists": "Già presenti",
+      "skipped": "Ignorati"
+    },
+    "reasons": {
+      "added": "Aggiunto",
+      "addedHardlink": "Aggiunto con hardlink",
+      "addedReflink": "Aggiunto con reflink",
+      "exists": "Già in qBittorrent",
+      "noMatch": "Nessuna corrispondenza",
+      "rejected": "Le dimensioni dei file differiscono",
+      "blocked": "Nella lista di blocco",
+      "requiresLinkMode": "Richiede la modalità hardlink o reflink",
+      "belowThreshold": "Troppo pochi file corrispondenti",
+      "skippedRecheck": "Richiede un nuovo controllo",
+      "unsafePieces": "I file extra condividono dei pezzi",
+      "contentMismatch": "Il contenuto differisce",
+      "seasonPackCooldown": "Attende il periodo di attesa del season pack",
+      "wouldAdd": "Verrebbe aggiunto",
+      "noInstance": "Nessuna istanza può accettarlo",
+      "alignmentFailed": "Rinomina non riuscita",
+      "pauseFailed": "Pausa non riuscita",
+      "partialPoolFailed": "Pool parziale non riuscito",
+      "error": "Aggiunta non riuscita",
+      "noSavePath": "Nessun percorso di salvataggio",
+      "invalidContentPath": "Percorso del contenuto non valido",
+      "hardlinkError": "Hardlink non riuscito",
+      "reflinkError": "Reflink non riuscito",
+      "sizeMismatch": "Dimensione diversa",
+      "crossSeedUnavailable": "Istanza di cross-seed non disponibile",
+      "crossSeedCannotSee": "L'istanza di cross-seed non vede i dati",
+      "lookupFailed": "Ricerca di corrispondenze non riuscita",
+      "downloadFailed": "Download non riuscito",
+      "requestFailed": "Richiesta di aggiunta non riuscita",
+      "canceled": "Annullato"
+    },
+    "matches": "corrisponde a {{name}}"
+  },
   "routeForm": {
     "crossSeedInstance": "Istanza di cross-seed",
     "crossSeedInstanceDescription": "I cross-seed che qui trova su questa istanza vanno solo all'istanza di cross-seed. Questa istanza non li riceve mai. qui crea i file come hardlink o reflink nelle directory di base di questa istanza.",

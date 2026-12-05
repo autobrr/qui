@@ -770,6 +770,48 @@
     "unavailable": "Instância de cross-seed indisponível",
     "cannotSeeData": "A instância de cross-seed não vê os dados"
   },
+  "runResult": {
+    "classes": {
+      "failed": "Com falha",
+      "stranded": "Presos",
+      "added": "Adicionados",
+      "exists": "Já existem",
+      "skipped": "Ignorados"
+    },
+    "reasons": {
+      "added": "Adicionado",
+      "addedHardlink": "Adicionado com hardlinks",
+      "addedReflink": "Adicionado com reflinks",
+      "exists": "Já está no qBittorrent",
+      "noMatch": "Sem correspondência",
+      "rejected": "Os tamanhos dos arquivos diferem",
+      "blocked": "Na lista de bloqueio",
+      "requiresLinkMode": "Requer o modo hardlink ou reflink",
+      "belowThreshold": "Poucos arquivos correspondentes",
+      "skippedRecheck": "Requer uma nova verificação",
+      "unsafePieces": "Arquivos extras compartilham peças",
+      "contentMismatch": "O conteúdo difere",
+      "seasonPackCooldown": "Aguarda o intervalo do pacote de temporada",
+      "wouldAdd": "Seria adicionado",
+      "noInstance": "Nenhuma instância pode recebê-lo",
+      "alignmentFailed": "Falha ao renomear",
+      "pauseFailed": "Falha ao pausar",
+      "partialPoolFailed": "Falha no pool parcial",
+      "error": "Falha ao adicionar",
+      "noSavePath": "Sem caminho de salvamento",
+      "invalidContentPath": "Caminho de conteúdo inválido",
+      "hardlinkError": "Falha no hardlink",
+      "reflinkError": "Falha no reflink",
+      "sizeMismatch": "Tamanho diferente",
+      "crossSeedUnavailable": "Instância de cross-seed indisponível",
+      "crossSeedCannotSee": "A instância de cross-seed não vê os dados",
+      "lookupFailed": "Falha na busca de correspondências",
+      "downloadFailed": "Falha no download",
+      "requestFailed": "Falha no pedido de adição",
+      "canceled": "Cancelado"
+    },
+    "matches": "corresponde a {{name}}"
+  },
   "routeForm": {
     "crossSeedInstance": "Instância de cross-seed",
     "crossSeedInstanceDescription": "Os cross-seeds que o qui encontra nesta instância vão somente para a instância de cross-seed. Esta instância nunca os recebe. O qui cria os arquivos como hardlinks ou reflinks nos diretórios base desta instância.",

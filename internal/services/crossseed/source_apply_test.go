@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
@@ -237,9 +238,9 @@ func TestApplySourceSearchResults(t *testing.T) {
 				var resp *CrossSeedResponse
 				switch {
 				case strings.HasPrefix(title, "exists"):
-					resp = &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: "exists"}}}
+					resp = &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: runresult.Exists}}}
 				case strings.HasPrefix(title, "reject"):
-					resp = &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: "error", Message: "size mismatch"}}}
+					resp = &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: runresult.Error, Message: "size mismatch"}}}
 				default:
 					resp = &CrossSeedResponse{Success: true}
 				}

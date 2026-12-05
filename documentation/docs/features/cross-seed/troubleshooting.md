@@ -74,6 +74,11 @@ Library scan and completion search rows use **added**, **skipped**, or **failed*
 | `reflink_error` | Failed | You enabled reflink mode, but qui failed to create or use the reflink tree. | See [Reflink mode failed](#reflink-mode-failed) and [Reflink Requirements](./hardlink-mode.md#reflink-requirements). |
 | `no_save_path` | Failed | qui did not find a valid target save path for the cross-seed. The matched torrent has no usable SavePath and the category does not provide an explicit SavePath. | Check the matched torrent's save path and category save path in qBittorrent, then review [category behavior](./rules.md#category-behavior-details). |
 | `error`, `alignment_failed`, or `pause_failed` | Failed | qBittorrent rejected the add (`error`), a required file or folder rename failed or qui could not confirm it in qBittorrent (`alignment_failed`), or qui failed to pause a misaligned torrent after an alignment failure (`pause_failed`). | Check the instance connection, qBittorrent logs, and save path/category behavior in [Categories and tags](./rules.md#category-behavior-details). |
+| `skipped` | Skipped | RSS found a season pack that waits out its [Season pack cooldown](./season-packs.md). | Nothing. RSS tries the pack again after the cooldown. |
+| `dry-run` | Skipped | A dry run of RSS found a match. A real run would add it. | Turn off **Dry run** and run RSS again to add it. |
+| `no_result` | Skipped | RSS found a match, but no target instance could take the release. | Check the target instances of RSS and the row message. |
+| `lookup_failed`, `download_failed`, or `request_failed` | Failed | RSS could not search for local matches (`lookup_failed`), download the torrent from the indexer (`download_failed`), or send the add (`request_failed`). | Read the row message, then check the indexer and the qui log. |
+| `canceled` | Failed | The RSS run stopped before it finished this release. | Run RSS again. |
 
 Failed search or completion runs can trigger notification events. See [Notifications](../notifications.md#event-types) for the event keys.
 

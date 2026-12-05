@@ -770,6 +770,48 @@
     "unavailable": "Cross-Seed-Instanz nicht verfügbar",
     "cannotSeeData": "Cross-Seed-Instanz sieht die Daten nicht"
   },
+  "runResult": {
+    "classes": {
+      "failed": "Fehlgeschlagen",
+      "stranded": "Hängen geblieben",
+      "added": "Hinzugefügt",
+      "exists": "Schon vorhanden",
+      "skipped": "Übersprungen"
+    },
+    "reasons": {
+      "added": "Hinzugefügt",
+      "addedHardlink": "Mit Hardlinks hinzugefügt",
+      "addedReflink": "Mit Reflinks hinzugefügt",
+      "exists": "Schon in qBittorrent",
+      "noMatch": "Kein Treffer",
+      "rejected": "Dateigrößen weichen ab",
+      "blocked": "Auf der Blockliste",
+      "requiresLinkMode": "Braucht Hardlink- oder Reflink-Modus",
+      "belowThreshold": "Zu wenige passende Dateien",
+      "skippedRecheck": "Braucht eine Neuprüfung",
+      "unsafePieces": "Zusätzliche Dateien teilen Pieces",
+      "contentMismatch": "Inhalt weicht ab",
+      "seasonPackCooldown": "Wartet auf Staffelpaket-Abklingzeit",
+      "wouldAdd": "Würde hinzufügen",
+      "noInstance": "Keine Instanz kann ihn aufnehmen",
+      "alignmentFailed": "Umbenennen fehlgeschlagen",
+      "pauseFailed": "Pausieren fehlgeschlagen",
+      "partialPoolFailed": "Teil-Pool fehlgeschlagen",
+      "error": "Hinzufügen fehlgeschlagen",
+      "noSavePath": "Kein Speicherpfad",
+      "invalidContentPath": "Ungültiger Inhaltspfad",
+      "hardlinkError": "Hardlink fehlgeschlagen",
+      "reflinkError": "Reflink fehlgeschlagen",
+      "sizeMismatch": "Größe weicht ab",
+      "crossSeedUnavailable": "Cross-Seed-Instanz nicht verfügbar",
+      "crossSeedCannotSee": "Cross-Seed-Instanz sieht die Daten nicht",
+      "lookupFailed": "Treffersuche fehlgeschlagen",
+      "downloadFailed": "Download fehlgeschlagen",
+      "requestFailed": "Anfrage zum Hinzufügen fehlgeschlagen",
+      "canceled": "Abgebrochen"
+    },
+    "matches": "passt zu {{name}}"
+  },
   "routeForm": {
     "crossSeedInstance": "Cross-Seed-Instanz",
     "crossSeedInstanceDescription": "Cross-Seeds, die qui auf dieser Instanz findet, gehen nur an die Cross-Seed-Instanz. Diese Instanz erhält sie nie. qui legt die Dateien als Hardlinks oder Reflinks in den Basisverzeichnissen dieser Instanz an.",

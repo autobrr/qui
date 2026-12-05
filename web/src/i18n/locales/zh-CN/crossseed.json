@@ -758,6 +758,48 @@
     "unavailable": "辅种实例不可用",
     "cannotSeeData": "辅种实例无法看到数据"
   },
+  "runResult": {
+    "classes": {
+      "failed": "失败",
+      "stranded": "滞留",
+      "added": "已添加",
+      "exists": "已存在",
+      "skipped": "已跳过"
+    },
+    "reasons": {
+      "added": "已添加",
+      "addedHardlink": "已通过硬链接添加",
+      "addedReflink": "已通过 reflink 添加",
+      "exists": "已在 qBittorrent 中",
+      "noMatch": "无匹配",
+      "rejected": "文件大小不同",
+      "blocked": "在屏蔽列表中",
+      "requiresLinkMode": "需要硬链接或 reflink 模式",
+      "belowThreshold": "匹配的文件太少",
+      "skippedRecheck": "需要重新校验",
+      "unsafePieces": "额外文件共享分块",
+      "contentMismatch": "内容不同",
+      "seasonPackCooldown": "等待季包冷却",
+      "wouldAdd": "将会添加",
+      "noInstance": "没有实例可以接收",
+      "alignmentFailed": "重命名失败",
+      "pauseFailed": "暂停失败",
+      "partialPoolFailed": "部分池失败",
+      "error": "添加失败",
+      "noSavePath": "没有保存路径",
+      "invalidContentPath": "内容路径无效",
+      "hardlinkError": "硬链接失败",
+      "reflinkError": "Reflink 失败",
+      "sizeMismatch": "大小不符",
+      "crossSeedUnavailable": "辅种实例不可用",
+      "crossSeedCannotSee": "辅种实例无法看到数据",
+      "lookupFailed": "匹配搜索失败",
+      "downloadFailed": "下载失败",
+      "requestFailed": "添加请求失败",
+      "canceled": "已取消"
+    },
+    "matches": "匹配 {{name}}"
+  },
   "routeForm": {
     "crossSeedInstance": "辅种实例",
     "crossSeedInstanceDescription": "qui 在此实例上找到的辅种只会添加到辅种实例。此实例永远不会收到它们。qui 会在此实例的基础目录中以硬链接或引用链接方式创建文件。",

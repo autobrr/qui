@@ -770,6 +770,48 @@
     "unavailable": "Instància de cross-seed no disponible",
     "cannotSeeData": "La instància de cross-seed no veu les dades"
   },
+  "runResult": {
+    "classes": {
+      "failed": "Fallits",
+      "stranded": "Encallats",
+      "added": "Afegits",
+      "exists": "Ja hi són",
+      "skipped": "Omesos"
+    },
+    "reasons": {
+      "added": "Afegit",
+      "addedHardlink": "Afegit amb enllaços durs",
+      "addedReflink": "Afegit amb reflinks",
+      "exists": "Ja és a qBittorrent",
+      "noMatch": "Sense coincidència",
+      "rejected": "Les mides dels fitxers difereixen",
+      "blocked": "A la llista de bloqueig",
+      "requiresLinkMode": "Cal el mode d'enllaç dur o reflink",
+      "belowThreshold": "Massa pocs fitxers coincidents",
+      "skippedRecheck": "Cal una reverificació",
+      "unsafePieces": "Els fitxers extra comparteixen peces",
+      "contentMismatch": "El contingut és diferent",
+      "seasonPackCooldown": "Espera la pausa del paquet de temporada",
+      "wouldAdd": "S'afegiria",
+      "noInstance": "Cap instància el pot acceptar",
+      "alignmentFailed": "Ha fallat el canvi de nom",
+      "pauseFailed": "Ha fallat la pausa",
+      "partialPoolFailed": "Ha fallat el grup parcial",
+      "error": "Ha fallat l'addició",
+      "noSavePath": "Sense camí de desament",
+      "invalidContentPath": "Camí de contingut no vàlid",
+      "hardlinkError": "Ha fallat l'enllaç dur",
+      "reflinkError": "Ha fallat el reflink",
+      "sizeMismatch": "Les mides no coincideixen",
+      "crossSeedUnavailable": "Instància de cross-seed no disponible",
+      "crossSeedCannotSee": "La instància de cross-seed no veu les dades",
+      "lookupFailed": "Ha fallat la cerca de coincidències",
+      "downloadFailed": "Ha fallat la baixada",
+      "requestFailed": "Ha fallat la petició d'addició",
+      "canceled": "Cancel·lat"
+    },
+    "matches": "coincideix amb {{name}}"
+  },
   "routeForm": {
     "crossSeedInstance": "Instància de cross-seed",
     "crossSeedInstanceDescription": "Els cross-seeds que qui troba en aquesta instància van només a la instància de cross-seed. Aquesta instància no els rep mai. qui fa hardlinks o reflinks dels fitxers als directoris base d'aquesta instància.",

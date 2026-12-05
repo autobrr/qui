@@ -19,6 +19,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
@@ -51,7 +52,7 @@ func TestWebhookApplyAssemblesThePackThatTheCheckMatched(t *testing.T) {
 			require.Len(t, applied.Results, 1)
 			require.Equal(t, 1, applied.Results[0].InstanceID)
 			require.Equal(t, "lib", applied.Results[0].InstanceName)
-			require.Equal(t, "added", applied.Results[0].Status)
+			require.Equal(t, runresult.Added, applied.Results[0].Status)
 			require.EqualValues(t, 1, rig.sync.adds.Load())
 			run := rig.runs()[0]
 			require.Equal(t, "apply", run.Phase)
@@ -99,8 +100,8 @@ func TestWebhookApplyReportsWhyAPackWasNotAssembled(t *testing.T) {
 			require.Len(t, applied.Results, 1)
 			require.Equal(t, 1, applied.Results[0].InstanceID)
 			require.Equal(t, "lib", applied.Results[0].InstanceName)
-			require.Equal(t, result.status, applied.Results[0].Status)
-			require.Equal(t, result.class, crossseed.ClassOf(applied.Results[0].Status))
+			require.Equal(t, result.status, applied.Results[0].Status.String())
+			require.Equal(t, result.class, applied.Results[0].Status.Class())
 			require.NotEmpty(t, applied.Results[0].Message)
 			require.Len(t, rig.runs(), 1)
 		})
@@ -168,7 +169,7 @@ func TestWebhookApplyWithoutANameAssemblesThePackThatTheCheckMatched(t *testing.
 			var statuses []string
 			for _, result := range applied.Results {
 				require.Equal(t, "lib", result.InstanceName)
-				statuses = append(statuses, result.Status)
+				statuses = append(statuses, result.Status.String())
 			}
 			require.Equal(t, tc.want, statuses)
 			require.Equal(t, slices.Contains(tc.want, "added"), applied.Success)
@@ -190,7 +191,7 @@ func TestWebhookApplyWithoutANameAddsTheResultOfAnotherInstance(t *testing.T) {
 
 	statuses := map[string]string{}
 	for _, result := range applied.Results {
-		statuses[result.InstanceName] = result.Status
+		statuses[result.InstanceName] = result.Status.String()
 	}
 	require.True(t, applied.Success)
 	require.Equal(t, map[string]string{"lib": "no_match", "other": "added"}, statuses)
@@ -205,7 +206,7 @@ func TestWebhookApplyWithoutANameKeepsADirectResult(t *testing.T) {
 	}}, heldTitlesReady)
 	applied := rig.webhookApply("", pack)
 	require.Len(t, applied.Results, 1)
-	require.Equal(t, "blocked", applied.Results[0].Status)
+	require.Equal(t, runresult.Blocked, applied.Results[0].Status)
 	require.Zero(t, rig.arr.totals.Load())
 	require.Empty(t, rig.runs())
 }
@@ -236,7 +237,7 @@ func TestWebhookApplyAndSeasonPackApplyAddOnePackOnce(t *testing.T) {
 	require.Equal(t, http.StatusOK, legacy.Code)
 	require.False(t, webhook.Success)
 	require.Len(t, webhook.Results, 1)
-	require.Equal(t, "exists", webhook.Results[0].Status)
+	require.Equal(t, runresult.Exists, webhook.Results[0].Status)
 	require.EqualValues(t, 1, rig.sync.adds.Load())
 	reasons := map[string]int{}
 	for _, run := range rig.runs() {

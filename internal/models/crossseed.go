@@ -219,8 +219,11 @@ type CrossSeedRunResult struct {
 	InstanceID            int     `json:"instanceId"`
 	InstanceName          string  `json:"instanceName"`
 	IndexerName           string  `json:"indexerName,omitempty"`
+	Title                 string  `json:"title,omitempty"`
 	Success               bool    `json:"success"`
 	Status                string  `json:"status"`
+	Class                 string  `json:"class,omitempty"`
+	Reason                string  `json:"reason,omitempty"`
 	Message               string  `json:"message,omitempty"`
 	MatchedTorrentHash    *string `json:"matchedTorrentHash,omitempty"`
 	MatchedTorrentName    *string `json:"matchedTorrentName,omitempty"`

@@ -18,6 +18,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/arr"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -44,7 +45,7 @@ func TestProcessAutomationCandidateBindsExactSize(t *testing.T) {
 	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = req
 		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{
-			InstanceID: instanceID, InstanceName: instance.Name, Success: true, Status: "added",
+			InstanceID: instanceID, InstanceName: instance.Name, Success: true, Status: runresult.Added,
 		}}}, nil
 	})
 
@@ -149,7 +150,7 @@ func TestProcessAutomationCandidateStrict(t *testing.T) {
 	var captured *CrossSeedRequest
 	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = req
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: "added"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
 	})
 
 	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
@@ -295,7 +296,7 @@ func TestFindRSSAnnouncementMatchesPrefersCodecFallbackOverTitleRescue(t *testin
 	service.jackettService = torznab.jackett
 	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = req
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: "added"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
 	})
 
 	_, _, err = service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
@@ -442,7 +443,7 @@ func TestProcessAutomationCandidateExactSizeDoesNotReuseDifferentReportedSize(t 
 	torznab := newTorznabServer(t, 1)
 	service.jackettService = torznab.jackett
 	service.injection = newInjectionStandIn(func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: "added"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
 	})
 	autoCtx := &automationContext{candidateCache: make(map[string]*FindCandidatesResponse)}
 	settings := &models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instanceID}}
@@ -474,7 +475,7 @@ func TestProcessAutomationCandidateBindsRecheckDecision(t *testing.T) {
 	var captured *CrossSeedRequest
 	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = req
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: "added"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
 	})
 
 	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
@@ -515,7 +516,7 @@ func TestProcessAutomationCandidateExactSizeAcrossInstances(t *testing.T) {
 	var requests []*CrossSeedRequest
 	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		requests = append(requests, req)
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: req.TargetInstanceIDs[0], Success: true, Status: "added"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: req.TargetInstanceIDs[0], Success: true, Status: runresult.Added}}}, nil
 	})
 
 	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
@@ -554,9 +555,9 @@ func TestProcessAutomationCandidateExactSizeTriesLowerRankedSourceAfterNoMatch(t
 	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		sourceHashes = append(sourceHashes, req.SearchDecision.SourceHash.String())
 		if req.SearchDecision.SourceHash.Is(high.Hash) {
-			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: "no_match"}}}, nil
+			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: runresult.NoMatch}}}, nil
 		}
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: "added"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
 	})
 	run := &models.CrossSeedRun{}
 
@@ -623,10 +624,10 @@ func TestProcessAutomationCandidateExactSizeBucketsOncePerCandidate(t *testing.T
 	service.jackettService = torznab.jackett
 
 	added := func(id int, name string) (*CrossSeedResponse, error) {
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: id, InstanceName: name, Success: true, Status: "added"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: id, InstanceName: name, Success: true, Status: runresult.Added}}}, nil
 	}
 	exists := func(id int, name string) (*CrossSeedResponse, error) {
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: id, InstanceName: name, Status: "exists"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: id, InstanceName: name, Status: runresult.Exists}}}, nil
 	}
 	unavailable := func(int, string) (*CrossSeedResponse, error) { return nil, errors.New("instance unavailable") }
 
@@ -640,8 +641,8 @@ func TestProcessAutomationCandidateExactSizeBucketsOncePerCandidate(t *testing.T
 		wantFailed  int
 		wantSkipped int
 	}{
-		{name: "one add and one error counts as added", first: added, second: unavailable, wantErr: true, wantStatus: models.CrossSeedFeedItemStatusProcessed, wantAdded: 1},
-		{name: "two errors count as one failed candidate", first: unavailable, second: unavailable, wantErr: true, wantStatus: models.CrossSeedFeedItemStatusFailed, wantFailed: 1},
+		{name: "one add and one error count one added and one failed", first: added, second: unavailable, wantErr: true, wantStatus: models.CrossSeedFeedItemStatusProcessed, wantAdded: 1, wantFailed: 1},
+		{name: "two errors count as two failed results", first: unavailable, second: unavailable, wantErr: true, wantStatus: models.CrossSeedFeedItemStatusFailed, wantFailed: 2},
 		{name: "two exists count as one skipped candidate", first: exists, second: exists, wantStatus: models.CrossSeedFeedItemStatusProcessed, wantSkipped: 1},
 	}
 	for _, tt := range tests {
@@ -701,7 +702,7 @@ func TestProcessAutomationCandidateExactSizeSkipRecheckKeepsSafeInstances(t *tes
 	var requests []*CrossSeedRequest
 	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		requests = append(requests, req)
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: safeInstanceID, Success: true, Status: "added"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: safeInstanceID, Success: true, Status: runresult.Added}}}, nil
 	})
 
 	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
@@ -805,7 +806,7 @@ func TestProcessAutomationCandidateExactSizeNoMatchThenErrorFailsInstance(t *tes
 	service.jackettService = torznab.jackett
 	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		if req.SearchDecision.SourceHash.Is(first.Hash) {
-			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: "no_match"}}}, nil
+			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: runresult.NoMatch}}}, nil
 		}
 		return nil, errors.New("second source unavailable")
 	})
@@ -1005,9 +1006,9 @@ func TestAutomationRunRetriesStrandedAddOnNextPoll(t *testing.T) {
 	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 		if !added {
 			added = true
-			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: "alignment_failed"}}}, nil
+			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: runresult.AlignmentFailed}}}, nil
 		}
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: "exists"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: runresult.Exists}}}, nil
 	})
 	settings := &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},

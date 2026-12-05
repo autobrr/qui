@@ -19,6 +19,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/activity"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/redact"
@@ -205,6 +206,7 @@ func (s *Service) RunAutomation(ctx context.Context, opts AutomationRunOptions) 
 	}
 
 	finalRun, execErr := s.executeAutomationRun(runCtx, storedRun, settings, opts)
+	describeRuns(finalRun)
 	if execErr != nil {
 		return finalRun, execErr
 	}
@@ -270,6 +272,7 @@ func (s *Service) GetAutomationStatus(ctx context.Context) (*AutomationStatus, e
 			}
 		}
 
+		describeRuns(lastRun)
 		status.LastRun = lastRun
 
 		delay, shouldRun := s.computeNextRunDelay(ctx, settings)
@@ -293,6 +296,7 @@ func (s *Service) ListAutomationRuns(ctx context.Context, limit, offset int) ([]
 	if err != nil {
 		return nil, fmt.Errorf("list automation runs: %w", err)
 	}
+	describeRuns(runs...)
 	return runs, nil
 }
 
@@ -626,8 +630,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 
 	candidatesResp, err := s.findCandidatesWithAutomationContext(ctx, findReq, autoCtx)
 	if err != nil {
-		run.CandidatesFailed++
-		return models.CrossSeedFeedItemStatusFailed, nil, fmt.Errorf("find candidates: %w", err)
+		return failRSSItem(run, result, runresult.LookupFailed, fmt.Errorf("find candidates: %w", err))
 	}
 
 	candidateCount := len(candidatesResp.Candidates)
@@ -636,12 +639,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 	if candidateCount == 0 && seasonPackDivertible {
 		if hold, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, result.Title, result.InfoHashV1, result.InfoHashV2, settings.TargetInstanceIDs)); waits {
 			run.CandidatesSkipped++
-			run.Results = append(run.Results, models.CrossSeedRunResult{
-				IndexerName: result.Indexer,
-				Success:     false,
-				Status:      "skipped",
-				Message:     seasonPackWaitMessage(result.Title),
-			})
+			run.Results = append(run.Results, rssResult(result, runresult.SeasonPackCooldown, ""))
 			if hold.forGood {
 				return models.CrossSeedFeedItemStatusProcessed, nil, nil
 			}
@@ -651,19 +649,13 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 	if candidateCount == 0 && !seasonPackDivertible {
 		boundMatches, err = s.findRSSAnnouncementMatches(ctx, result, settings, autoCtx)
 		if err != nil {
-			run.CandidatesFailed++
-			return models.CrossSeedFeedItemStatusFailed, nil, fmt.Errorf("find RSS announcement matches: %w", err)
+			return failRSSItem(run, result, runresult.LookupFailed, fmt.Errorf("find RSS announcement matches: %w", err))
 		}
 		candidateCount = len(boundMatches)
 	}
 	if candidateCount == 0 && !seasonPackDivertible {
 		run.CandidatesSkipped++
-		run.Results = append(run.Results, models.CrossSeedRunResult{
-			IndexerName: result.Indexer,
-			Success:     false,
-			Status:      "no_match",
-			Message:     "No matching torrents for " + result.Title,
-		})
+		run.Results = append(run.Results, rssResult(result, runresult.NoMatch, ""))
 		return models.CrossSeedFeedItemStatusSkipped, nil, nil
 	}
 	if settings.SkipRecheck && len(boundMatches) > 0 {
@@ -677,12 +669,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 		candidateCount = len(boundMatches)
 		if candidateCount == 0 {
 			run.CandidatesSkipped++
-			run.Results = append(run.Results, models.CrossSeedRunResult{
-				IndexerName: result.Indexer,
-				Success:     false,
-				Status:      "skipped_recheck",
-				Message:     "RSS exact-size match requires a recheck but SkipRecheck is enabled",
-			})
+			run.Results = append(run.Results, rssResult(result, runresult.SkippedRecheck, ""))
 			return models.CrossSeedFeedItemStatusSkipped, nil, nil
 		}
 	}
@@ -691,16 +678,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 
 	if opts.DryRun {
 		run.CandidatesSkipped++
-		dryRunMessage := fmt.Sprintf("Dry run: %d viable candidates", candidateCount)
-		if candidateCount == 0 && seasonPackDivertible {
-			dryRunMessage = "Dry run: season pack could be assembled from local episodes"
-		}
-		run.Results = append(run.Results, models.CrossSeedRunResult{
-			IndexerName: result.Indexer,
-			Success:     true,
-			Status:      "dry-run",
-			Message:     dryRunMessage,
-		})
+		run.Results = append(run.Results, rssResult(result, runresult.WouldAdd, ""))
 		return models.CrossSeedFeedItemStatusSkipped, nil, nil
 	}
 
@@ -717,8 +695,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 			existing, exists, hashErr := s.syncManager.HasTorrentByAnyHash(ctx, candidate.InstanceID, infohash.ParseAll([]string{result.InfoHashV1}))
 			if hashErr != nil {
 				if errors.Is(hashErr, context.Canceled) || errors.Is(hashErr, context.DeadlineExceeded) {
-					run.CandidatesFailed++
-					return models.CrossSeedFeedItemStatusFailed, nil, fmt.Errorf("hash check canceled: %w", hashErr)
+					return failRSSItem(run, result, runresult.Canceled, fmt.Errorf("hash check canceled: %w", hashErr))
 				}
 				log.Warn().
 					Err(hashErr).
@@ -732,16 +709,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 			}
 
 			if exists && existing != nil {
-				existingResults = append(existingResults, models.CrossSeedRunResult{
-					InstanceID:         candidate.InstanceID,
-					InstanceName:       candidate.InstanceName,
-					IndexerName:        result.Indexer,
-					Success:            false,
-					Status:             "exists",
-					Message:            "Torrent already exists (infohash pre-check)",
-					MatchedTorrentHash: func() *string { h := existing.Hash; return &h }(),
-					MatchedTorrentName: func() *string { n := existing.Name; return &n }(),
-				})
+				existingResults = append(existingResults, rssExistingResult(result, candidate, existing))
 			} else {
 				allExist = false
 				break
@@ -768,8 +736,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 
 		for _, candidate := range precheckCandidates {
 			if ctx.Err() != nil {
-				run.CandidatesFailed++
-				return models.CrossSeedFeedItemStatusFailed, nil, fmt.Errorf("comment URL pre-check canceled: %w", ctx.Err())
+				return failRSSItem(run, result, runresult.Canceled, fmt.Errorf("comment URL pre-check canceled: %w", ctx.Err()))
 			}
 
 			found := false
@@ -784,16 +751,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 			}
 
 			if found && matchedTorrent != nil {
-				existingResults = append(existingResults, models.CrossSeedRunResult{
-					InstanceID:         candidate.InstanceID,
-					InstanceName:       candidate.InstanceName,
-					IndexerName:        result.Indexer,
-					Success:            false,
-					Status:             "exists",
-					Message:            "Torrent already exists (comment URL pre-check)",
-					MatchedTorrentHash: func() *string { h := matchedTorrent.Hash; return &h }(),
-					MatchedTorrentName: func() *string { n := matchedTorrent.Name; return &n }(),
-				})
+				existingResults = append(existingResults, rssExistingResult(result, candidate, matchedTorrent))
 			} else {
 				allExist = false
 				break
@@ -822,8 +780,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 		Size:        result.Size,
 	}, gazelleDownloadCooldownWait)
 	if err != nil {
-		run.CandidatesFailed++
-		return models.CrossSeedFeedItemStatusFailed, nil, fmt.Errorf("download torrent: %w", err)
+		return failRSSItem(run, result, runresult.DownloadFailed, fmt.Errorf("download torrent: %w", err))
 	}
 
 	encodedTorrent := base64.StdEncoding.EncodeToString(torrentBytes)
@@ -834,8 +791,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 	if len(boundMatches) == 0 {
 		resp, invokeErr = s.injection.CrossSeed(ctx, s.newAutomationCrossSeedRequest(encodedTorrent, sourceIndexer, settings))
 		if invokeErr != nil {
-			run.CandidatesFailed++
-			return models.CrossSeedFeedItemStatusFailed, nil, fmt.Errorf("cross-seed request: %w", invokeErr)
+			return failRSSItem(run, result, runresult.RequestFailed, fmt.Errorf("cross-seed request: %w", invokeErr))
 		}
 	} else {
 		resp, invokeErr = s.invokeBoundAnnouncementMatches(ctx, boundMatches, func(source boundAnnouncementMatch) *CrossSeedRequest {
@@ -862,26 +818,17 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 		if resp.seasonPackHeldForGood {
 			itemStatus = models.CrossSeedFeedItemStatusProcessed
 		}
-		run.Results = append(run.Results, models.CrossSeedRunResult{
-			IndexerName: result.Indexer,
-			Success:     false,
-			Status:      "no_result",
-			Message:     "Cross-seed returned no actionable instances for " + result.Title,
-		})
+		run.Results = append(run.Results, rssResult(result, runresult.NoInstance, resp.seasonPackSkip))
 		return itemStatus, infoHash, nil
 	}
 
 	for _, instanceResult := range resp.Results {
-		mapped := models.CrossSeedRunResult{
-			InstanceID:            instanceResult.InstanceID,
-			InstanceName:          instanceResult.InstanceName,
-			IndexerName:           result.Indexer,
-			Success:               instanceResult.Success,
-			Status:                instanceResult.Status,
-			Message:               instanceResult.Message,
-			CrossSeedInstanceID:   instanceResult.CrossSeedInstanceID,
-			CrossSeedInstanceName: instanceResult.CrossSeedInstanceName,
-		}
+		mapped := rssResult(result, instanceResult.Status, instanceResult.Message)
+		mapped.InstanceID = instanceResult.InstanceID
+		mapped.InstanceName = instanceResult.InstanceName
+		mapped.Success = instanceResult.Success
+		mapped.CrossSeedInstanceID = instanceResult.CrossSeedInstanceID
+		mapped.CrossSeedInstanceName = instanceResult.CrossSeedInstanceName
 		if instanceResult.MatchedTorrent != nil {
 			hash := instanceResult.MatchedTorrent.Hash
 			name := instanceResult.MatchedTorrent.Name
@@ -898,8 +845,9 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 		case ClassExists:
 			itemHadExisting = true
 		case ClassSkipped:
-		default:
+		case ClassStranded, ClassFailed:
 			itemHasFailure = true
+			run.CandidatesFailed++
 		}
 	}
 
@@ -908,7 +856,6 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 		itemStatus = models.CrossSeedFeedItemStatusProcessed
 	case itemHasFailure:
 		itemStatus = models.CrossSeedFeedItemStatusFailed
-		run.CandidatesFailed++
 	case itemHadExisting || resp.seasonPackHeldForGood:
 		itemStatus = models.CrossSeedFeedItemStatusProcessed
 		run.CandidatesSkipped++
@@ -918,6 +865,50 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 	}
 
 	return itemStatus, infoHash, invokeErr
+}
+
+func rssResult(item jackett.SearchResult, reason runresult.Reason, message string) models.CrossSeedRunResult {
+	result := models.CrossSeedRunResult{
+		IndexerName: item.Indexer,
+		Title:       item.Title,
+		Success:     reason.Class() == runresult.ClassAdded,
+		Status:      reason.String(),
+		Message:     message,
+	}
+	describeRunResult(&result)
+	return result
+}
+
+func rssExistingResult(item jackett.SearchResult, candidate CrossSeedCandidate, existing *qbt.Torrent) models.CrossSeedRunResult {
+	result := rssResult(item, runresult.Exists, "")
+	result.InstanceID = candidate.InstanceID
+	result.InstanceName = candidate.InstanceName
+	result.MatchedTorrentHash = new(existing.Hash)
+	result.MatchedTorrentName = new(existing.Name)
+	return result
+}
+
+func failRSSItem(run *models.CrossSeedRun, item jackett.SearchResult, reason runresult.Reason, err error) (models.CrossSeedFeedItemStatus, *string, error) {
+	run.CandidatesFailed++
+	run.Results = append(run.Results, rssResult(item, reason, err.Error()))
+	return models.CrossSeedFeedItemStatusFailed, nil, err
+}
+
+func describeRunResult(result *models.CrossSeedRunResult) {
+	reason := runresult.Parse(result.Status)
+	result.Class = string(reason.Class())
+	result.Reason = reason.Code()
+}
+
+func describeRuns(runs ...*models.CrossSeedRun) {
+	for _, run := range runs {
+		if run == nil {
+			continue
+		}
+		for i := range run.Results {
+			describeRunResult(&run.Results[i])
+		}
+	}
 }
 
 func (s *Service) markFeedItem(ctx context.Context, result jackett.SearchResult, previous, status models.CrossSeedFeedItemStatus, infoHash *string) {

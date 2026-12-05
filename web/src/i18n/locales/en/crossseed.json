@@ -770,6 +770,48 @@
     "unavailable": "Cross-seed instance unavailable",
     "cannotSeeData": "Cross-seed instance cannot see the data"
   },
+  "runResult": {
+    "classes": {
+      "failed": "Failed",
+      "stranded": "Stranded",
+      "added": "Added",
+      "exists": "Already there",
+      "skipped": "Skipped"
+    },
+    "reasons": {
+      "added": "Added",
+      "addedHardlink": "Added with hardlinks",
+      "addedReflink": "Added with reflinks",
+      "exists": "Already in qBittorrent",
+      "noMatch": "No match",
+      "rejected": "File sizes differ",
+      "blocked": "On the blocklist",
+      "requiresLinkMode": "Needs hardlink or reflink mode",
+      "belowThreshold": "Too few matching files",
+      "skippedRecheck": "Needs a recheck",
+      "unsafePieces": "Extra files share pieces",
+      "contentMismatch": "Content differs",
+      "seasonPackCooldown": "Waits for season pack cooldown",
+      "wouldAdd": "Would add",
+      "noInstance": "No instance could take it",
+      "alignmentFailed": "Rename failed",
+      "pauseFailed": "Pause failed",
+      "partialPoolFailed": "Partial pool failed",
+      "error": "Add failed",
+      "noSavePath": "No save path",
+      "invalidContentPath": "Invalid content path",
+      "hardlinkError": "Hardlink failed",
+      "reflinkError": "Reflink failed",
+      "sizeMismatch": "Size mismatch",
+      "crossSeedUnavailable": "Cross-seed instance unavailable",
+      "crossSeedCannotSee": "Cross-seed instance cannot see the data",
+      "lookupFailed": "Match search failed",
+      "downloadFailed": "Download failed",
+      "requestFailed": "Add request failed",
+      "canceled": "Canceled"
+    },
+    "matches": "matches {{name}}"
+  },
   "routeForm": {
     "crossSeedInstance": "Cross-seed instance",
     "crossSeedInstanceDescription": "Cross-seeds that qui finds on this instance go to the Cross-seed instance only. This instance never gets them. qui hardlinks or reflinks the files into the base folders of this instance.",
