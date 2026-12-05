@@ -32,6 +32,7 @@ const (
 	testStatusUpdateTimeout      = 5 * time.Second
 	defaultIndexerTestTimeout    = 30 * time.Second
 	nativeIndexerPacingAllowance = time.Minute
+	searchAnswerTimeout          = 5 * time.Minute
 )
 
 type IndexerResponse struct {
@@ -166,12 +167,12 @@ func respondRateLimitError(w http.ResponseWriter, err error, message string) boo
 	return true
 }
 
-func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
+func decodeSearchRequest(w http.ResponseWriter, r *http.Request) (jackett.TorznabSearchRequest, bool) {
 	var req jackett.TorznabSearchRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Error().Err(err).Msg("Failed to decode search request")
 		RespondError(w, http.StatusBadRequest, "Invalid request body")
-		return
+		return req, false
 	}
 
 	hasAdvancedParams := req.IMDbID != "" || req.TVDbID != "" || req.TMDbID > 0 || req.TVMazeID > 0 ||
@@ -179,6 +180,24 @@ func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
 
 	if req.Query == "" && !hasAdvancedParams {
 		RespondError(w, http.StatusBadRequest, "query or advanced parameters (imdb_id, tvdb_id, tmdb_id, tvmaze_id, artist, album, year, season, episode) are required")
+		return req, false
+	}
+	return req, true
+}
+
+func respondSearchError(w http.ResponseWriter, query string, err error) {
+	log.Error().
+		Err(err).
+		Str("query", query).
+		Msg("Failed to search Jackett")
+	if !respondRateLimitError(w, err, "Search rate limited") {
+		RespondError(w, http.StatusInternalServerError, "Failed to search")
+	}
+}
+
+func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeSearchRequest(w, r)
+	if !ok {
 		return
 	}
 
@@ -191,15 +210,8 @@ func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
 			respCh <- resp
 		}
 	}
-	err := h.service.SearchGeneric(r.Context(), &req)
-	if err != nil {
-		log.Error().
-			Err(err).
-			Str("query", req.Query).
-			Msg("Failed to search Jackett")
-		if !respondRateLimitError(w, err, "Search rate limited") {
-			RespondError(w, http.StatusInternalServerError, "Failed to search")
-		}
+	if err := h.service.SearchGeneric(r.Context(), &req); err != nil {
+		respondSearchError(w, req.Query, err)
 		return
 	}
 
@@ -207,15 +219,9 @@ func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
 	select {
 	case response = <-respCh:
 	case err := <-errCh:
-		log.Error().
-			Err(err).
-			Str("query", req.Query).
-			Msg("Failed to search Jackett")
-		if !respondRateLimitError(w, err, "Search rate limited") {
-			RespondError(w, http.StatusInternalServerError, "Failed to search")
-		}
+		respondSearchError(w, req.Query, err)
 		return
-	case <-time.After(5 * time.Minute):
+	case <-time.After(searchAnswerTimeout):
 		log.Error().
 			Str("query", req.Query).
 			Msg("Search timed out")

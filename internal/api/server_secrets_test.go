@@ -34,6 +34,7 @@ var walkRequests = map[routeKey]walkRequest{
 	{http.MethodGet, "/api/instances/{instanceID}/rss/items"}:                             {query: "?withData=true"},
 	{http.MethodGet, "/api/instances/{instanceID}/rss/events"}:                            {streamEvent: "connected"},
 	{http.MethodPost, "/api/torznab/search"}:                                              {body: `{"query":"Show"}`},
+	{http.MethodPost, "/api/torznab/search/stream"}:                                       {body: `{"query":"Show"}`},
 	{http.MethodPost, "/api/torznab/cross-seed/search"}:                                   {body: `{"query":"Show"}`},
 	{http.MethodPost, "/api/arr/resolve"}:                                                 {body: `{"title":"Show.S01.1080p.WEB-DL-GRP","content_type":"tv"}`},
 	{http.MethodPost, "/api/instances/{instanceID}/automations/preview"}:                  {body: `{"name":"rule","trackerPattern":"*","conditions":{"schemaVersion":"1","tag":{"enabled":true,"tags":["seen"],"mode":"add"}}}`},
