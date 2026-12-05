@@ -7,7 +7,7 @@ import { openCommandPalette } from "@/components/command-palette/open"
 import { LanguageMenuItems } from "@/components/layout/LanguageMenuItems"
 import { MobileClientsTab } from "@/components/layout/MobileClientsTab"
 import { NAV_ITEMS } from "@/components/layout/navigation"
-import { useNavStatuses } from "@/components/layout/nav-status"
+import { groupStatus, useNavStatuses } from "@/components/layout/nav-status"
 import { NavStatusMark } from "@/components/layout/NavStatusMark"
 import { SystemNoticeMenuItems } from "@/components/layout/SystemNoticeMenuItems"
 import { WhatsNewMenuItem, WhatsNewTabBadge } from "@/components/layout/WhatsNewMenuItem"
@@ -129,7 +129,7 @@ export function MobileFooterNav() {
 
   const isOnInstancePage = location.pathname === "/instances" || location.pathname.startsWith("/instances/")
   const isOnMorePage = MORE_PATHS.some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`))
-  const moreStatus = MORE_PAGES.map((item) => navStatuses[item.id]).find((status) => status !== undefined)
+  const moreStatus = groupStatus(MORE_PAGES.map((item) => navStatuses[item.id]))
 
   if (isSelectionMode) {
     return null
