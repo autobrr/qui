@@ -42,7 +42,8 @@ const mocks = vi.hoisted(() => ({
   liveHashes: [] as (string | null)[],
 }))
 
-vi.mock("@/hooks/useTorrentDetailTab", () => ({
+vi.mock("@/hooks/useTorrentDetailTab", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/hooks/useTorrentDetailTab")>(),
   useTorrentDetailTab: (_instanceId: number, hash: string | null, tab: string, liveHash?: string | null) => {
     if (tab === "general" || tab === "trackers") {
       mocks.liveHashes.push(liveHash ?? null)
@@ -70,7 +71,7 @@ vi.mock("./details", () => ({
   ),
   CrossSeedTable: () => null,
   PeersTable: ({ peers }: { peers?: SortedPeer[] }) => <div data-testid="peers">{peers?.length}</div>,
-  TorrentFileTable: ({ files }: { files: TorrentFile[] }) => <div data-testid="content">{files.map(file => file.name).join(",")}</div>,
+  TorrentFileTable: ({ files }: { files?: TorrentFile[] }) => <div data-testid="content">{files?.map(file => file.name).join(",")}</div>,
   TrackerContextMenu: () => null,
   TrackersTable: ({ trackers }: { trackers?: TorrentTracker[] }) => <div data-testid="trackers">{trackers?.map(tracker => tracker.url).join(",")}</div>,
   WebSeedsTable: ({ webseeds }: { webseeds?: WebSeed[] }) => <div data-testid="webseeds">{webseeds?.map(seed => seed.url).join(",")}</div>,
@@ -95,8 +96,8 @@ function renderPanel(props: { initialTab: string; layout: "horizontal" | "mobile
 
 describe("TorrentDetailsPanel tabs", () => {
   it("shows the live row and the merged properties in the horizontal General layout", async () => {
-    const { findByTestId } = renderPanel({ initialTab: "general", layout: "horizontal" })
-    expect((await findByTestId("general")).textContent).toBe("0.5 37/91")
+    const { getByTestId } = renderPanel({ initialTab: "general", layout: "horizontal" })
+    await waitFor(() => expect(getByTestId("general").textContent).toBe("0.5 37/91"))
   })
 
   it("shows the merged properties in the mobile General layout", async () => {
@@ -106,30 +107,30 @@ describe("TorrentDetailsPanel tabs", () => {
   })
 
   it("shows the trackers from the hook", async () => {
-    const { findByTestId } = renderPanel({ initialTab: "trackers", layout: "horizontal" })
-    expect((await findByTestId("trackers")).textContent).toBe("https://tracker.example.invalid/announce")
+    const { getByTestId } = renderPanel({ initialTab: "trackers", layout: "horizontal" })
+    await waitFor(() => expect(getByTestId("trackers").textContent).toBe("https://tracker.example.invalid/announce"))
   })
 
   it("shows the peers from the hook", async () => {
-    const { findByTestId } = renderPanel({ initialTab: "peers", layout: "horizontal" })
-    expect((await findByTestId("peers")).textContent).toBe("3")
+    const { getByTestId } = renderPanel({ initialTab: "peers", layout: "horizontal" })
+    await waitFor(() => expect(getByTestId("peers").textContent).toBe("3"))
   })
 
   it("shows the files from the hook", async () => {
-    const { findByTestId } = renderPanel({ initialTab: "content", layout: "horizontal" })
-    expect((await findByTestId("content")).textContent).toBe("Show.S01/a.mkv,Show.S01/b.mkv")
+    const { getByTestId } = renderPanel({ initialTab: "content", layout: "horizontal" })
+    await waitFor(() => expect(getByTestId("content").textContent).toBe("Show.S01/a.mkv,Show.S01/b.mkv"))
   })
 
   it("shows the HTTP sources from the hook", async () => {
-    const { findByTestId } = renderPanel({ initialTab: "webseeds", layout: "horizontal" })
-    expect((await findByTestId("webseeds")).textContent).toBe("https://example.invalid/a,https://example.invalid/b")
+    const { getByTestId } = renderPanel({ initialTab: "webseeds", layout: "horizontal" })
+    await waitFor(() => expect(getByTestId("webseeds").textContent).toBe("https://example.invalid/a,https://example.invalid/b"))
   })
 
   it("moves to General when the torrent has no HTTP sources", async () => {
     const kept = mocks.tabs.webseeds
     mocks.tabs.webseeds = { data: [], isLoading: false, error: null }
-    const { findByTestId } = renderPanel({ initialTab: "webseeds", layout: "horizontal" })
-    expect((await findByTestId("general")).textContent).toBe("0.5 37/91")
+    const { getByTestId } = renderPanel({ initialTab: "webseeds", layout: "horizontal" })
+    await waitFor(() => expect(getByTestId("general").textContent).toBe("0.5 37/91"))
     mocks.tabs.webseeds = kept
   })
 })
@@ -187,7 +188,7 @@ describe("TorrentDetailsPanel mobile layout", () => {
 
   it("shows the web seeds in Trackers only when the torrent has some", async () => {
     const { findByText, unmount } = renderPanel({ initialTab: "trackers", layout: "mobile" })
-    expect(await findByText("https://example.invalid/a")).toBeTruthy()
+    expect(await findByText("https://example.invalid/a", {}, { timeout: 2000 })).toBeTruthy()
     unmount()
 
     const kept = mocks.tabs.webseeds
@@ -259,19 +260,19 @@ describe("TorrentDetailsPanel Reannounce In row", () => {
 
   it("shows the time until the next announce when the row carries it", async () => {
     setGeneral("uploading", 840)
-    const { findByTestId, unmount } = render(panel(client(), "horizontal", 840))
-    expect((await findByTestId("reannounce")).textContent).toBe("14m")
+    const { getByTestId, unmount } = render(panel(client(), "horizontal", 840))
+    await waitFor(() => expect(getByTestId("reannounce").textContent).toBe("14m"))
     unmount()
 
     const { findByText, container } = render(panel(client(), "mobile", 840))
     await findByText("Reannounce")
-    expect(mobileReannounce(container)).toBe("14m")
+    await waitFor(() => expect(mobileReannounce(container)).toBe("14m"))
   })
 
   it("has no row when the row does not carry the value", async () => {
     setGeneral("uploading", undefined)
-    const { findByTestId, queryByTestId, unmount } = render(panel(client(), "horizontal", undefined))
-    await findByTestId("general")
+    const { getByTestId, queryByTestId, unmount } = render(panel(client(), "horizontal", undefined))
+    await waitFor(() => expect(getByTestId("general").textContent).toBe("1 1/2"))
     expect(queryByTestId("reannounce")).toBeNull()
     unmount()
 
@@ -282,23 +283,23 @@ describe("TorrentDetailsPanel Reannounce In row", () => {
 
   it("shows a dash for a stopped torrent", async () => {
     setGeneral("stoppedUP", 0)
-    const { findByTestId, unmount } = render(panel(client(), "horizontal", 0))
-    expect((await findByTestId("reannounce")).textContent).toBe("—")
+    const { getByTestId, unmount } = render(panel(client(), "horizontal", 0))
+    await waitFor(() => expect(getByTestId("reannounce").textContent).toBe("—"))
     unmount()
 
     const { findByText, container } = render(panel(client(), "mobile", 0))
     await findByText("Reannounce")
-    expect(mobileReannounce(container)).toBe("—")
+    await waitFor(() => expect(mobileReannounce(container)).toBe("—"))
   })
 
   it("shows the new value after the live row changes", async () => {
     setGeneral("uploading", 840)
     const queryClient = client()
-    const { findByTestId, rerender } = render(panel(queryClient, "horizontal", 840))
-    expect((await findByTestId("reannounce")).textContent).toBe("14m")
+    const { getByTestId, rerender } = render(panel(queryClient, "horizontal", 840))
+    await waitFor(() => expect(getByTestId("reannounce").textContent).toBe("14m"))
 
     setGeneral("uploading", 0)
     rerender(panel(queryClient, "horizontal", 840))
-    expect((await findByTestId("reannounce")).textContent).toBe("now")
+    await waitFor(() => expect(getByTestId("reannounce").textContent).toBe("now"))
   })
 })

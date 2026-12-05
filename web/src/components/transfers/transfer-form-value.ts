@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { TransferAfter, TransferRequest, TransferWayChoice } from "@/lib/transfers-api"
+import type { TransferRequest } from "@/lib/transfers-api"
+import type { TransferAfter, TransferWayChoice } from "@/types"
 
 export interface TransferFormValue {
   targetInstanceId: number | null
@@ -38,4 +39,8 @@ export function transferRequestOf(value: TransferFormValue, sourceInstanceId: nu
     leaveStopped: value.leaveStopped,
     way: value.way,
   }
+}
+
+export function countChangedOptions(value: TransferFormValue): number {
+  return [value.savePath.trim() !== "", value.category !== "", value.tags.trim() !== "", value.way !== "auto", value.leaveStopped].filter(Boolean).length
 }

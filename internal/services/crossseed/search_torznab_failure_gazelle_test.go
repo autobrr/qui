@@ -18,8 +18,6 @@ import (
 	"github.com/autobrr/go-torrent/bencode"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/pkg/stringutils"
-
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/jackett"
@@ -90,15 +88,15 @@ func newTorznabGazelleFixture(t *testing.T, dbName, trackerURL string) (*Service
 
 	prevFindMatch := findGazelleMatch
 	findGazelleMatch = func(_ context.Context, _ *gazellemusic.Client, _ []byte, _ map[string]int64, _ int64) (*gazellemusic.Match, error) {
-		return &gazellemusic.Match{TorrentID: 4242, Title: "During - LMK (2024 WF)", Size: 123, Kind: gazellemusic.MatchHash, Host: "orpheus.network", TargetHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", QueriedHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
+		return &gazellemusic.Match{TorrentID: 4242, Title: "During - LMK (2024 WF)", Size: 123, Kind: gazellemusic.MatchHash, Host: "orpheus.network", TargetHash: mustParseHash(t, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), QueriedHash: mustParseHash(t, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")}, nil
 	}
 	t.Cleanup(func() {
 		findGazelleMatch = prevFindMatch
 	})
 
-	svc := &Service{
-		instanceStore: instanceStore,
-		jackettService: jackett.NewService(&gettableIndexerStore{failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{
+	svc := testService(t, Parts{
+		Instances: instanceStore,
+		Torznab: jackett.NewService(&gettableIndexerStore{failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{
 			{
 				ID:           1,
 				Name:         "Generic Indexer",
@@ -109,16 +107,14 @@ func newTorznabGazelleFixture(t *testing.T, dbName, trackerURL string) (*Service
 				Categories:   []models.TorznabIndexerCategory{{IndexerID: 1, CategoryID: 3000, CategoryName: "Audio"}},
 			},
 		}}}, jackett.WithMinRequestInterval(time.Millisecond)),
-		syncManager: &hashFilteringSyncManager{
+		Sync: &hashFilteringSyncManager{
 			torrents: []qbt.Torrent{sourceTorrent},
 			filesByHash: map[string]qbt.TorrentFiles{
 				strings.ToLower(torznabGazelleSourceHash): sourceFiles,
 			},
 			exportedTorrent: torrentBytes,
 		},
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 	return svc, instance.ID, clients
 }
 
@@ -139,7 +135,7 @@ func TestSearchTorrentMatches_TorznabFailureKeepsGazelleMatches(t *testing.T) {
 	require.Len(t, resp.Results, 1)
 	require.True(t, resp.Results[0].SearchDecision.admitted())
 	require.Equal(t, instanceID, resp.Results[0].SearchDecision.SourceInstanceID)
-	require.Equal(t, torznabGazelleSourceHash, resp.Results[0].SearchDecision.SourceHash)
+	require.Equal(t, mustParseHash(t, torznabGazelleSourceHash), resp.Results[0].SearchDecision.SourceHash)
 	require.Equal(t, "gazelle:hash", resp.Results[0].MatchReason)
 	require.Contains(t, resp.Results[0].DownloadURL, "4242", "download URL should reference the gazelle torrent")
 }
@@ -200,8 +196,7 @@ func slowGazelleClients(t *testing.T) (clients *gazelleClientSet, started <-chan
 	}))
 	t.Cleanup(server.Close)
 
-	client, err := gazellemusic.NewClient("orpheus.network", server.URL, "ops-key")
-	require.NoError(t, err)
+	client := fakeGazelleClient("orpheus.network", server.URL, "ops-key")
 	return &gazelleClientSet{byHost: map[string]*gazellemusic.Client{"orpheus.network": client}}, startedCh, active
 }
 
@@ -228,7 +223,7 @@ func TestSearchTorrentMatches_SlowGazelleKeepsTorznabResults(t *testing.T) {
 
 	require.NoError(t, err)
 	require.True(t, torznabSawGazelleWaiting.Load(), "Torznab must run while RED/OPS waits")
-	require.Equal(t, GazelleReasonTimedOut, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason)
+	require.Equal(t, GazelleReasonNoAnswer, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason)
 	require.Len(t, resp.Results, 1)
 	require.Equal(t, "torznab-guid", resp.Results[0].GUID)
 	require.False(t, gazelleCooldownDue(resp.GazelleLookups, false), "a RED/OPS timeout must start no cooldown")
@@ -241,7 +236,7 @@ func TestSearchTorrentMatches_SlowGazelleOnlyReturnsEmptyResultWithNote(t *testi
 	resp, err := svc.searchTorrentMatches(t.Context(), instanceID, torznabGazelleSourceHash, TorrentSearchOptions{}, searchScope{gazelle: gazelleAsks("orpheus.network")}, clients)
 
 	require.NoError(t, err)
-	require.Equal(t, GazelleReasonTimedOut, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason)
+	require.Equal(t, GazelleReasonNoAnswer, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason)
 	require.Empty(t, resp.Results)
 	require.False(t, gazelleCooldownDue(resp.GazelleLookups, false))
 }
@@ -290,7 +285,43 @@ func TestSearchTorrentMatches_CallerCancelDuringGazelleWaitIsAnError(t *testing.
 
 			require.ErrorIs(t, err, context.Canceled)
 			require.Empty(t, resp.Results)
-			require.NotEqual(t, GazelleReasonTimedOut, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason, "a canceled caller is not a timeout")
+			require.Equal(t, GazelleReasonError, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason, "a canceled caller is not a timeout")
 		})
 	}
+}
+
+func TestSearchTorrentMatches_CallerDeadlineDuringGazelleWaitIsAnError(t *testing.T) {
+	svc, instanceID, _ := newTorznabGazelleFixture(t, "crossseed-deadline-gazelle-wait", "http://127.0.0.1:1")
+	clients, _, _ := slowGazelleClients(t)
+	gazelleSearchTimeout = time.Minute
+
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	t.Cleanup(cancel)
+
+	resp, _ := svc.searchTorrentMatches(ctx, instanceID, torznabGazelleSourceHash, TorrentSearchOptions{}, searchScope{gazelle: gazelleAsks("orpheus.network")}, clients)
+
+	require.NotNil(t, resp)
+	require.Equal(t, GazelleReasonError, gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network").Reason, "a caller that runs out of time is not a site that did not answer")
+}
+
+func TestSearchTorrentMatches_GazelleServerErrorGivesItsStatus(t *testing.T) {
+	svc, instanceID, _ := newTorznabGazelleFixture(t, "crossseed-gazelle-server-error", "http://127.0.0.1:1")
+	prevFindMatch := findGazelleMatch
+	findGazelleMatch = gazellemusic.FindMatch
+	t.Cleanup(func() { findGazelleMatch = prevFindMatch })
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte("<html><body>Bad gateway</body></html>"))
+	}))
+	t.Cleanup(site.Close)
+	clients := &gazelleClientSet{byHost: map[string]*gazellemusic.Client{"orpheus.network": fakeGazelleClient("orpheus.network", site.URL, "ops-key")}}
+
+	resp, err := svc.searchTorrentMatches(t.Context(), instanceID, torznabGazelleSourceHash, TorrentSearchOptions{}, searchScope{gazelle: gazelleAsks("orpheus.network")}, clients)
+
+	require.NoError(t, err)
+	lookup := gazelleLookupOf(t, resp.GazelleLookups, "orpheus.network")
+	require.Equal(t, GazelleFailed, lookup.Status)
+	require.Equal(t, GazelleReasonServerError, lookup.Reason)
+	require.Equal(t, http.StatusBadGateway, lookup.HTTPStatus)
+	require.NotContains(t, lookup.Detail, "<html>")
 }

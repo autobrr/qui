@@ -20,9 +20,16 @@ import (
 )
 
 func IsAuthenticated(authService *auth.Service, sessionManager *scs.SessionManager, cfg *domain.Config) func(http.Handler) http.Handler {
+	crossOrigin := http.NewCrossOriginProtection()
+
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if cfg != nil && cfg.Live().IsAuthDisabled() {
+				if r.Header.Get("X-Requested-With") == "" && crossOrigin.Check(r) != nil {
+					http.Error(w, "Cross-origin request refused", http.StatusForbidden)
+					return
+				}
+
 				ctx := context.WithValue(r.Context(), ctxkeys.Username, "admin")
 				next.ServeHTTP(w, r.WithContext(ctx))
 				return
@@ -84,6 +91,21 @@ func PassesBrowserOnly(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+const APIKeyOnlyBody = "This route needs an API key; a signed-in browser cannot use it"
+
+func APIKeyOnly(cfg *domain.Config) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, hasKey := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
+			if hasKey || (cfg != nil && cfg.Live().IsAuthDisabled()) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			http.Error(w, APIKeyOnlyBody, http.StatusForbidden)
+		})
+	}
+}
+
 func RequirePermission(area models.PermissionArea, level models.PermissionLevel) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -104,16 +126,6 @@ func Permissions(area models.PermissionArea) AreaPermissions {
 		Run:   RequirePermission(area, models.LevelRun),
 		Write: RequirePermission(area, models.LevelWrite),
 	}
-}
-
-func CanReadTrackerPasskeys(r *http.Request) bool {
-	key, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
-	return !ok || key.Allows(models.AreaTorrents, models.LevelWrite)
-}
-
-func CanReadNotificationURLs(r *http.Request) bool {
-	key, ok := r.Context().Value(ctxkeys.APIKey).(*models.APIKey)
-	return !ok || key.Allows(models.AreaNotifications, models.LevelWrite)
 }
 
 func HasPermission(w http.ResponseWriter, r *http.Request, area models.PermissionArea, level models.PermissionLevel) bool {

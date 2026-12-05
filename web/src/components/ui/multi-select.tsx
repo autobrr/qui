@@ -67,7 +67,7 @@ export function MultiSelect({
   const [open, setOpen] = React.useState(false)
   const [inputValue, setInputValue] = React.useState("")
   const resolvedPlaceholder = placeholder ?? t("placeholders.selectItems")
-  const resolvedTitle = title ?? t("actions.select")
+  const resolvedTitle = title ?? placeholder ?? t("actions.select")
 
   const selectedSet = React.useMemo(() => new Set(selected), [selected])
 
@@ -121,6 +121,7 @@ export function MultiSelect({
                 <span
                   role="button"
                   tabIndex={0}
+                  aria-label={t("actions.removeItem", { item: option?.label || item })}
                   className="ml-1 ring-offset-background rounded-full outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 cursor-pointer"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {

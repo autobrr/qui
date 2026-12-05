@@ -8,7 +8,7 @@ import { resolve } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-import { autoLettersFor, INSTANCE_MARK_HUES, normalizeInstanceMarkLetters, parseInstanceMark } from "@/lib/instance-marks"
+import { autoLettersFor, INSTANCE_MARK_HUES, instanceMarkEmoji, normalizeInstanceMarkLetters, parseInstanceMark } from "@/lib/instance-marks"
 
 describe("normalizeInstanceMarkLetters", () => {
   it("keeps the first two characters in upper case", () => {
@@ -28,6 +28,23 @@ describe("normalizeInstanceMarkLetters", () => {
       const once = normalizeInstanceMarkLetters(value)
       expect(normalizeInstanceMarkLetters(once)).toBe(once)
     }
+  })
+})
+
+describe("instanceMarkEmoji", () => {
+  it.each([
+    { name: "one emoji", letters: "🥕", emoji: "🥕" },
+    { name: "an emoji of several joined people", letters: "👨‍👩‍👧", emoji: "👨‍👩‍👧" },
+    { name: "an emoji with a skin tone", letters: "👍🏽", emoji: "👍🏽" },
+    { name: "a flag", letters: "🇳🇴", emoji: "🇳🇴" },
+    { name: "a keycap", letters: "1️⃣", emoji: "1️⃣" },
+    { name: "no emoji in letters", letters: "AB", emoji: null },
+    { name: "no emoji in a digit", letters: "1", emoji: null },
+    { name: "no emoji in an emoji beside a letter", letters: "🥕A", emoji: null },
+    { name: "no emoji in two emoji", letters: "🥕🥔", emoji: null },
+    { name: "no emoji in a mark without letters", letters: "", emoji: null },
+  ])("finds $name", ({ letters, emoji }) => {
+    expect(instanceMarkEmoji({ icon: null, color: null, letters })).toBe(emoji)
   })
 })
 

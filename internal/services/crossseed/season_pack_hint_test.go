@@ -25,17 +25,17 @@ func TestFindCandidates_SeasonPackHintReadsHeldAliasTitles(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			row := corpusRow{source: tt.episode, sourceSize: corpusEpisodeSize}
-			svc := row.corpusService(false)
+			svc := row.corpusService(t, false)
 			resp, err := svc.FindCandidates(t.Context(), &FindCandidatesRequest{
 				TorrentName:       pack,
 				TargetInstanceIDs: []int{corpusInstanceID},
 				SearchDecision: searchDecisionProvenance{
 					Class:           searchCandidateClassStrict,
 					CandidateTitles: tt.titles,
-				}.bindSource(corpusInstanceID, "c0a5000000000000000000000000000000000009"),
+				}.bindSource(corpusInstanceID, mustParseHash(t, "c0a5000000000000000000000000000000000009")),
 			})
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, resp.seasonPackEpisodeCandidates)
+			assert.Equal(t, tt.want, resp.seasonPackUsableEpisodes > 0)
 		})
 	}
 }

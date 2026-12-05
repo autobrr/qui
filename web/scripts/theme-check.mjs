@@ -3,11 +3,14 @@ import path from "node:path"
 
 import { converter, formatHex, inGamut, parse, wcagContrast } from "culori"
 
+import { readOnlyLook } from "../src/utils/themeLook.ts"
+
 const scriptPath = fs.realpathSync(import.meta.filename)
 const freeThemesDir = path.resolve(path.dirname(scriptPath), "..", "..", "internal", "themes", "assets")
 const licensedThemesDir = path.join(freeThemesDir, "premium")
 const appCss = fs.readFileSync(path.resolve(path.dirname(scriptPath), "..", "src", "index.css"), "utf8")
 const STATUS = ["success", "warning", "info"]
+const CHARTS = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"]
 const CHART_TEXT = [1, 2, 3, 4, 5].map(n => `chart-text-${n}`)
 
 const MODES = [["light", ":root"], ["dark", ".dark"]]
@@ -109,6 +112,19 @@ function pairGroups(color, mode) {
       pairs: STATUS.flatMap(statusPairs),
     },
     {
+      source: "web/src/components/settings/LogSettingsPanel.tsx (JSON values in text-chart-text-2 and text-chart-text-3 on bg-muted/30 in the log entry dialog)",
+      pairs: ["chart-text-2", "chart-text-3"].map(name => [
+        `${name} text on muted 30% on background`, color(name), surface("muted", 0.3), TEXT,
+      ]),
+    },
+    {
+      source: "web/src (kind chips: foreground text on bg-chart-1/10 to bg-chart-5/10)",
+      pairs: CHARTS.flatMap(name => [
+        [`foreground on ${name} 10% on background`, color("foreground"), surface(name, 0.1), TEXT],
+        [`foreground on ${name} 10% on card`, color("foreground"), surface(name, 0.1, card), TEXT],
+      ]),
+    },
+    {
       source: "web/src/components/ui/ (progress, checkbox, focus border)",
       pairs: [
         ["primary fill on muted (progress bar)", color("primary"), surface("muted"), GRAPHIC],
@@ -136,11 +152,29 @@ function pairGroups(color, mode) {
   ]
 }
 
+function oneLookProblems(css, onlyLook) {
+  const blocks = Object.fromEntries(MODES.map(([mode, selector]) => [mode, declarations(css, selector)]))
+
+  if (onlyLook) {
+    return Object.keys({ ...blocks.light, ...blocks.dark })
+      .filter(name => blocks.light[name] !== blocks.dark[name])
+      .map(name => `${name} differs between :root and .dark. A theme with one look repeats its block, because a locked theme shows the colors of both blocks`)
+  }
+
+  return MODES.flatMap(([mode, selector]) => {
+    const background = parse(resolve(blocks[mode], "--background"))
+    const look = wcagContrast(background, "#ffffff") > wcagContrast(background, "#000000") ? "dark" : "light"
+    return look === mode ? [] : [`${selector} has a ${look} background. A theme that is always ${look} sets "@${look}Only: true" in its header (internal/themes/AGENTS.md)`]
+  })
+}
+
 export function checkTheme(css) {
   const outsideSrgb = []
   const pairs = []
+  const onlyLook = readOnlyLook(css)
 
   for (const [mode, selector] of MODES) {
+    if (onlyLook && mode !== onlyLook) continue
     const base = declarations(css, selector)
     const app = declarations(appCss, selector)
     const defaults = {
@@ -177,7 +211,7 @@ export function checkTheme(css) {
     }
   }
 
-  return { outsideSrgb, pairs }
+  return { outsideSrgb, pairs, oneLook: oneLookProblems(css, onlyLook) }
 }
 
 export function builtInThemeFiles() {
@@ -187,11 +221,12 @@ export function builtInThemeFiles() {
 }
 
 function report(file) {
-  const { outsideSrgb, pairs } = checkTheme(fs.readFileSync(file, "utf8"))
+  const { outsideSrgb, pairs, oneLook } = checkTheme(fs.readFileSync(file, "utf8"))
   const failed = pairs.filter(pair => !pair.ok)
 
   console.log(`${file}: ${outsideSrgb.length} colors outside sRGB, ${failed.length} of ${pairs.length} pairs below the minimum`)
   for (const line of outsideSrgb) console.log(`  outside sRGB  ${line}`)
+  for (const line of oneLook) console.log(`  one look  ${line}`)
 
   let heading = ""
   for (const pair of failed) {
@@ -201,7 +236,7 @@ function report(file) {
     console.log(`    ${pair.ratio.toFixed(2).padStart(5)} (minimum ${pair.minimum})  ${pair.label}  ${pair.colors}`)
   }
 
-  return outsideSrgb.length + failed.length
+  return outsideSrgb.length + failed.length + oneLook.length
 }
 
 if (fs.existsSync(process.argv[1] ?? "") && fs.realpathSync(process.argv[1]) === scriptPath) {

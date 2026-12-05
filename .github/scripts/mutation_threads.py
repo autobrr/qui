@@ -9,6 +9,8 @@ from typing import NamedTuple
 
 ADR = "docs/adr/0085-ci-posts-each-go-line-with-an-uncaught-mutant-as-a-review-thread.md"
 MARKER = re.compile(r"<!-- qui-mutation ([0-9a-f]{16}#\d+) -->")
+LOGGED = re.compile(r"^\s*([A-Z][A-Z ]*[A-Z])\s+([A-Z_]+) at (\S+):(\d+):(\d+)\s*$")
+COLOR = re.compile(r"\x1b\[[0-9;]*m")
 CHANGES = {
     "ARITHMETIC_BASE": {"+": "-", "-": "+", "*": "/", "/": "*", "%": "*"},
     "CONDITIONALS_BOUNDARY": {">=": ">", ">": ">=", "<=": "<", "<": "<="},
@@ -51,6 +53,16 @@ def uncaught(report):
         for mutant in file.get("mutations") or []
         if mutant.get("status") == "LIVED"
     )
+
+
+def logged_report(log):
+    files = defaultdict(list)
+    for line in log.splitlines():
+        match = LOGGED.match(COLOR.sub("", line))
+        if match:
+            status, kind, path, number, column = match.groups()
+            files[path].append({"type": kind, "status": status, "line": int(number), "column": int(column)})
+    return {"files": [{"file_name": path, "mutations": rows} for path, rows in files.items()]}
 
 
 def mutants(report, read):
@@ -98,9 +110,22 @@ def summary(found):
     return f"No test fails for these changes to changed Go lines:\n\n{rows}\n\n{FIX}\n"
 
 
+def stopped_summary(found, report):
+    made = sum(len(file["mutations"]) for file in report["files"])
+    head = (
+        f"**Mutation testing hit its time limit after {made} mutants.** "
+        "The list below covers only those mutants, and the job fails because the run is incomplete.\n\n"
+    )
+    if not found:
+        return f"{head}No test missed any of them.\n"
+    return head + summary(found)
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--report", required=True, type=pathlib.Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--report", type=pathlib.Path)
+    source.add_argument("--stopped-log", type=pathlib.Path)
     parser.add_argument("--root", required=True, type=pathlib.Path)
     parser.add_argument("--posted", required=True, type=pathlib.Path)
     parser.add_argument("--commit", required=True)
@@ -115,12 +140,16 @@ def main():
             return []
         return file.read_text(errors="replace").splitlines()
 
-    found = mutants(json.loads(args.report.read_text()), read)
+    if args.report:
+        report = json.loads(args.report.read_text())
+    else:
+        report = logged_report(args.stopped_log.read_text(errors="replace"))
+    found = mutants(report, read)
     bodies = [json.loads(line) for line in args.posted.read_text().splitlines() if line.strip()]
     payload = review(found, posted_keys(bodies), args.commit)
     if payload:
         args.review.write_text(json.dumps(payload))
-    sys.stdout.write(summary(found))
+    sys.stdout.write(summary(found) if args.report else stopped_summary(found, report))
 
 
 if __name__ == "__main__":

@@ -55,7 +55,7 @@ http://localhost:7476/proxy/abc123def456ghi789jkl012mno345pqr678stu901vwx234yz
 4. Leave username and password blank and click **Test**.
 5. Leave basic auth blank. qui handles authentication.
 
-If you use cross-seed integration with autobrr, see the [Cross-Seed](./cross-seed/autobrr.md) section.
+If you use cross-seed integration with autobrr, see the [Cross-Seed](./cross-seed/autobrr.md) section. Adding autobrr's download client through the proxy also helps cross-seed catch releases announced on another tracker seconds later; see [Connect autobrr through the reverse proxy](./cross-seed/autobrr.md#connect-autobrr-through-the-reverse-proxy).
 
 ### cross-seed
 
@@ -121,7 +121,7 @@ qui serves these endpoints from its sync manager for faster responses:
 | `/api/v2/torrents/properties` | Torrent properties |
 | `/api/v2/torrents/trackers` | Torrent trackers, with icon discovery |
 | `/api/v2/torrents/files` | Torrent file list |
-| `/api/v2/torrents/mediainfo` | MediaInfo report for a file on disk (qui-specific, needs **Local Filesystem Access**) |
+| `/api/v2/torrents/mediainfo` | MediaInfo report for a file on disk (qui-specific, needs **Local file access**) |
 
 #### How qui filters torrents/info
 
@@ -162,7 +162,19 @@ These endpoints proxy to qBittorrent and update qui's local state:
 | `/api/v2/torrents/editCategory` | Forwards to qBittorrent unchanged, removes leftover folders |
 | `/api/v2/torrents/setSavePath` | Forwards to qBittorrent unchanged, removes leftover folders |
 | `/api/v2/torrents/setDownloadPath` | Forwards to qBittorrent unchanged, removes leftover folders |
+| `/api/v2/torrents/rename` | Forwards to qBittorrent unchanged |
+| `/api/v2/torrents/filePrio` | Forwards to qBittorrent unchanged |
+| `/api/v2/torrents/removeCategories` | Forwards to qBittorrent unchanged |
+| `/api/v2/app/setPreferences` | Forwards to qBittorrent unchanged |
 
-qui removes leftover folders only after qBittorrent answers with success, only on an instance with **Local Filesystem Access** or on a [remote instance](./ssh-access.md), and only for a request sent as a URL-encoded form. See [Deleting and moving torrents](./torrent-management.md#deleting-and-moving-torrents).
+qui accepts `/api/v2/torrents/add`, `/api/v2/app/setPreferences`, and each write in this table below `/api/v2/torrents/` only as a POST request, as qBittorrent 4.5 and later do. A request with another method gets `405 Method Not Allowed`, and qui sends nothing to qBittorrent.
+
+qui removes leftover folders only after qBittorrent answers with success, only on an instance with **Local file access** or on a [remote instance](./ssh-access.md), and only for a request sent as a URL-encoded form. See [Deleting and moving torrents](./torrent-management.md#deleting-and-moving-torrents).
+
+#### Torrents that a Transfer or a Share holds
+
+While a [Transfer](./transfers.md) or a [Share](./shares.md) holds a torrent, qui refuses each write in the table above that would delete, move, or rename it, or change its category or Automatic Torrent Management. This includes a write to `all` torrents, a write to several torrents of which one is held, the removal of a category that a held torrent has, a category path change that would move a held torrent under Automatic Torrent Management, and a preference save (`/api/v2/app/setPreferences`) with a new default save path or download path while a held torrent uses Automatic Torrent Management. qui answers `409 Conflict` with the reason, for example `a Transfer holds this torrent`, and sends nothing of the request to qBittorrent, so Sonarr, Radarr, and other apps log a failed call. If qui cannot reach qBittorrent to check the torrents, it answers `503 Service Unavailable`. If a torrent is held and qui cannot read the request, it answers `400 Bad Request`.
+
+A write in the table above that can delete, move, or rename the files of a [Share](./shares.md)'s real torrent ends that Share first, as the same change in qui does.
 
 qui forwards all other endpoints unchanged to qBittorrent.

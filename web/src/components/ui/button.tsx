@@ -5,6 +5,7 @@
 
 import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
+import { Loader2 } from "lucide-react"
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
@@ -24,6 +25,8 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
         ghost:
           "hover:text-accent-foreground",
+        inverted:
+          "bg-primary-foreground text-primary shadow-xs hover:bg-primary-foreground/90",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
@@ -46,17 +49,27 @@ const Button = React.forwardRef<
   React.ComponentProps<"button"> &
     VariantProps<typeof buttonVariants> & {
       asChild?: boolean
+      pending?: boolean
     }
->(({ className, variant, size, asChild = false, ...props }, ref) => {
-  const Comp = asChild ? Slot : "button"
+>(({ className, variant, size, asChild = false, pending = false, disabled, children, ...props }, ref) => {
+  const classes = cn(buttonVariants({ variant, size, className }), pending && "[&>svg:not([data-slot=button-spinner])]:hidden [&>svg:not([data-slot=button-spinner])]:animate-pending-icon")
+
+  if (asChild) {
+    return <Slot data-slot="button" className={classes} ref={ref} {...props}>{children}</Slot>
+  }
 
   return (
-    <Comp
+    <button
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={classes}
       ref={ref}
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
       {...props}
-    />
+    >
+      {pending && <Loader2 data-slot="button-spinner" aria-hidden="true" className="animate-pending-spinner" />}
+      {children}
+    </button>
   )
 })
 Button.displayName = "Button"

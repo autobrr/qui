@@ -44,6 +44,7 @@ import { useAddTorrentPreferences, useSubcategoriesEnabled } from "@/hooks/usePr
 import { addFilesInBatches, BatchAddError } from "@/lib/add-torrent-files"
 import { addUrlsByIndexer } from "@/lib/add-torrent-urls"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import { canOfferManualCrossSeed } from "@/lib/manual-cross-seed"
 import { resolveDestinationPath } from "@/lib/save-path"
 import { cn } from "@/lib/utils"
@@ -111,6 +112,7 @@ interface AddTorrentDialogProps {
   dropPayload?: AddTorrentDropPayload | null
   onDropPayloadConsumed?: () => void
   torrents?: Torrent[]
+  onAdded?: (urls: string[]) => void
 }
 
 type TabValue = "file" | "url"
@@ -164,8 +166,9 @@ function linesDescription(lines: string[]) {
   return { description: lines.join("\n"), descriptionClassName: "whitespace-pre-line" }
 }
 
-export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChange, dropPayload, onDropPayloadConsumed, torrents = [] }: AddTorrentDialogProps) {
+export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChange, dropPayload, onDropPayloadConsumed, torrents = [], onAdded }: AddTorrentDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [internalOpen, setInternalOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<TabValue>("file")
   const [showMoreOptions, setShowMoreOptions] = useState(false)
@@ -511,7 +514,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
 
   const mutation = useMutation({
     retry: false,
-    mutationFn: async ({ session, ...data }: FormData & { session: number }) => {
+    mutationFn: async ({ session, tab, ...data }: FormData & { session: number; tab: TabValue }) => {
       const autoTMM = data.autoTMM
       const tempPathChanged =
         !autoTMM && (data.tempPathEnabled !== preferenceDefaults.tempPathEnabled ||
@@ -536,11 +539,11 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
         rename: data.rename || undefined,
       }
 
-      if (activeTab === "file" && data.torrentFiles && data.torrentFiles.length > 0) {
+      if (tab === "file" && data.torrentFiles && data.torrentFiles.length > 0) {
         return addFilesInBatches(request => api.addTorrent(instanceId, request), submitData, data.torrentFiles, (current, total) => {
           if (session === dialogSessionRef.current) setBatchProgress({ current, total })
         })
-      } else if (activeTab === "url" && data.urls) {
+      } else if (tab === "url" && data.urls) {
         const urls = data.urls.split("\n").map(u => u.trim()).filter(Boolean)
         return addUrlsByIndexer(request => api.addTorrent(instanceId, request), submitData, urls, data.indexerByUrl)
       }
@@ -577,8 +580,13 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
         duration: 5000,
       })
     },
-    onSuccess: (response: AddTorrentResponse, { session }) => {
+    onSuccess: (response: AddTorrentResponse, { session, tab, urls }) => {
       refetchAfterAdd()
+
+      if (tab === "url" && response.added > 0) {
+        const failed = new Set(response.failedURLs?.map(entry => entry.url))
+        onAdded?.(urls.split("\n").map(url => url.trim()).filter(url => url && !failed.has(url)))
+      }
 
       if (response.failed === 0) {
         toast.success(
@@ -631,7 +639,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
       indexerByUrl: undefined as Record<string, number> | undefined,
     },
     onSubmit: async ({ value }) => {
-      await mutation.mutateAsync({ ...value, session: dialogSessionRef.current }).catch(() => undefined)
+      await mutation.mutateAsync({ ...value, session: dialogSessionRef.current, tab: activeTab }).catch(() => undefined)
     },
   })
 
@@ -649,13 +657,20 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
     if (pristine("startPaused")) form.setFieldValue("startPaused", preferenceDefaults.startPaused, opts)
   }, [form, addTorrentPreferences.loaded, preferenceDefaults])
 
+  const [pickedPaths, setPickedPaths] = useState({ savePath: "", tempPath: "" })
+
   const setSavePath = useCallback((path: string) => {
     form.setFieldValue("savePath", path)
+    setPickedPaths(picked => ({ ...picked, savePath: path }))
   }, [form])
 
   const setTempPath = useCallback((path: string) => {
     form.setFieldValue("tempPath", path)
+    setPickedPaths(picked => ({ ...picked, tempPath: path }))
   }, [form])
+
+  const hiddenPath = (name: "savePath" | "tempPath", value: string, isDirty: boolean) =>
+    incognito.on && value !== "" && (value === pickedPaths[name] || (!isDirty && value === preferenceDefaults[name]))
 
   const {
     suggestions: saveSuggestions,
@@ -1019,7 +1034,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                             }
                             return (
                               <div key={urlKey} className="text-warning space-y-1">
-                                <div className="font-medium truncate">{duplicateInfo.label}</div>
+                                <TruncatedText className="block font-medium">{duplicateInfo.label}</TruncatedText>
                                 {duplicateInfo.matches.length > 0 && renderDuplicateMatches(duplicateInfo.matches)}
                               </div>
                             )
@@ -1119,10 +1134,25 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                         })
                         return autoTMM && target ? (
                           <TruncatedText className="block text-xs text-muted-foreground">
-                            {t("addTorrentDialog.options.categorySavePath", { path: target })}
+                            {t("addTorrentDialog.options.categorySavePath", { path: incognito.savePath(target) })}
                           </TruncatedText>
                         ) : null
                       }}
+                    </form.Subscribe>
+                    <form.Subscribe selector={(state) => [state.values.autoTMM, state.values.savePath] as const}>
+                      {([autoTMM, savePath]) => (
+                        <DestinationFreeSpace
+                          instanceId={instanceId}
+                          path={resolveDestinationPath({
+                            autoTMM,
+                            savePath,
+                            category: field.state.value,
+                            categories,
+                            defaultSavePath: preferenceDefaults.savePath,
+                            parentCategoryPaths,
+                          })}
+                        />
+                      )}
                     </form.Subscribe>
                   </div>
                 )}
@@ -1156,23 +1186,14 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
               </form.Field>
             </section>
 
-            <section className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <section>
               <form.Field name="startPaused">
                 {(field) => (
                   <OptionSwitch
                     id="startPaused"
                     label={t("addTorrentDialog.options.startPaused")}
                     checked={field.state.value}
-                    onCheckedChange={field.handleChange}
-                  />
-                )}
-              </form.Field>
-              <form.Field name="skipHashCheck">
-                {(field) => (
-                  <OptionSwitch
-                    id="skipHashCheck"
-                    label={t("addTorrentDialog.options.skipHashCheck")}
-                    checked={field.state.value}
+                    disabled={!addTorrentPreferences.loaded}
                     onCheckedChange={field.handleChange}
                   />
                 )}
@@ -1234,16 +1255,17 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                               <Input
                                 id="savePath"
                                 ref={supportsPathAutocomplete ? savePathInputRef : undefined}
-                                placeholder={preferenceDefaults.savePath || t("addTorrentDialog.options.savePathPlaceholder")}
+                                placeholder={incognito.savePath(hiddenPath("savePath", field.state.value, field.state.meta.isDirty) ? field.state.value : preferenceDefaults.savePath) || t("addTorrentDialog.options.savePathPlaceholder")}
                                 autoComplete="off"
                                 autoCapitalize="off"
                                 autoCorrect="off"
                                 spellCheck={false}
-                                value={field.state.value}
+                                value={hiddenPath("savePath", field.state.value, field.state.meta.isDirty) ? "" : field.state.value}
                                 onBlur={field.handleBlur}
                                 onKeyDown={supportsPathAutocomplete ? handleSaveKeyDown : undefined}
                                 onChange={(e) => {
                                   field.handleChange(e.target.value)
+                                  setPickedPaths(picked => ({ ...picked, savePath: "" }))
                                   if (supportsPathAutocomplete) {
                                     handleSaveInputChange(e.target.value)
                                   }
@@ -1284,16 +1306,17 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                                       <Input
                                         id="tempPath"
                                         ref={supportsPathAutocomplete ? tempPathInputRef : undefined}
-                                        placeholder={preferenceDefaults.tempPath || t("addTorrentDialog.options.tempPathPlaceholder")}
+                                        placeholder={incognito.savePath(hiddenPath("tempPath", field.state.value, field.state.meta.isDirty) ? field.state.value : preferenceDefaults.tempPath) || t("addTorrentDialog.options.tempPathPlaceholder")}
                                         autoComplete="off"
                                         autoCapitalize="off"
                                         autoCorrect="off"
                                         spellCheck={false}
-                                        value={field.state.value}
+                                        value={hiddenPath("tempPath", field.state.value, field.state.meta.isDirty) ? "" : field.state.value}
                                         onBlur={field.handleBlur}
                                         onKeyDown={supportsPathAutocomplete ? handleTempKeyDown : undefined}
                                         onChange={(e) => {
                                           field.handleChange(e.target.value)
+                                          setPickedPaths(picked => ({ ...picked, tempPath: "" }))
                                           if (supportsPathAutocomplete) {
                                             handleTempInputChange(e.target.value)
                                           }
@@ -1315,22 +1338,6 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                           </>
                         )}
                       </>
-                    )}
-                  </form.Subscribe>
-
-                  <form.Subscribe selector={(state) => [state.values.autoTMM, state.values.savePath, state.values.category] as const}>
-                    {([autoTMM, savePath, category]) => (
-                      <DestinationFreeSpace
-                        instanceId={instanceId}
-                        path={resolveDestinationPath({
-                          autoTMM,
-                          savePath,
-                          category,
-                          categories,
-                          defaultSavePath: preferenceDefaults.savePath,
-                          parentCategoryPaths,
-                        })}
-                      />
                     )}
                   </form.Subscribe>
 
@@ -1389,6 +1396,17 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                           id="firstLastPiecePrio"
                           label={t("addTorrentDialog.options.firstLastPiecePriority")}
                           help={t("addTorrentDialog.options.firstLastPiecePriorityDescription")}
+                          checked={field.state.value}
+                          onCheckedChange={field.handleChange}
+                        />
+                      )}
+                    </form.Field>
+                    <form.Field name="skipHashCheck">
+                      {(field) => (
+                        <OptionSwitch
+                          id="skipHashCheck"
+                          label={t("addTorrentDialog.options.skipHashCheck")}
+                          help={t("addTorrentDialog.options.skipHashCheckDescription")}
                           checked={field.state.value}
                           onCheckedChange={field.handleChange}
                         />
@@ -1484,15 +1502,14 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
               {({ canSubmit, isSubmitting, torrentFiles, urls }) => {
                 const count = activeTab === "file"? (Array.isArray(torrentFiles) ? torrentFiles.length : 0): urls.split("\n").filter(u => u.trim()).length
                 const isPending = isSubmitting || mutation.isPending
-                const isDisabled = !canSubmit || isPending || count === 0
                 return (
                   <Button
                     type="button"
-                    disabled={isDisabled}
+                    disabled={!canSubmit || count === 0}
+                    pending={isPending}
                     className="h-11 sm:h-10 flex-1 sm:flex-none sm:min-w-36"
                     onClick={() => form.handleSubmit()}
                   >
-                    {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                     {isPending? batchProgress && batchProgress.total > 1? t("addTorrentDialog.footer.addingBatch", batchProgress): t("addTorrentDialog.footer.adding"): count > 1? t("addTorrentDialog.footer.addCount", { count }): t("addTorrentDialog.footer.add")}
                   </Button>
                 )
@@ -1514,20 +1531,21 @@ function OptionGroup({ title, children }: { title: string; children: React.React
   )
 }
 
-function OptionSwitch({ id, label, help, status, checked, onCheckedChange }: {
+function OptionSwitch({ id, label, help, status, checked, disabled = false, onCheckedChange }: {
   id: string
   label: string
   help?: string
   status?: string
   checked: boolean
+  disabled?: boolean
   onCheckedChange: (checked: boolean) => void
 }) {
   return (
     <div
-      className="flex cursor-pointer items-center justify-between gap-3 rounded-md border px-3 py-2.5"
+      className={cn("flex items-center justify-between gap-3 rounded-md border px-3 py-2.5", disabled ? "opacity-60" : "cursor-pointer")}
       onClick={(e) => {
         const target = e.target as HTMLElement
-        if (e.currentTarget.contains(target) && !target.closest("button, label, input")) onCheckedChange(!checked)
+        if (!disabled && e.currentTarget.contains(target) && !target.closest("button, label, input")) onCheckedChange(!checked)
       }}
     >
       <div className="min-w-0 space-y-0.5">
@@ -1537,7 +1555,7 @@ function OptionSwitch({ id, label, help, status, checked, onCheckedChange }: {
         </div>
         {status && <p className="text-xs text-muted-foreground">{status}</p>}
       </div>
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
     </div>
   )
 }
@@ -1573,6 +1591,7 @@ function PathSuggestions({ listRef, suggestions, highlightedIndex, onSelect }: {
   highlightedIndex: number
   onSelect: (entry: string) => void
 }) {
+  const incognito = useIncognito()
   if (suggestions.length === 0) return null
   return (
     <div className="relative">
@@ -1589,7 +1608,7 @@ function PathSuggestions({ listRef, suggestions, highlightedIndex, onSelect }: {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => onSelect(entry)}
             >
-              <TruncatedText className="block text-left" openOnTap={false}>{entry}</TruncatedText>
+              <TruncatedText className="block text-left" openOnTap={false}>{incognito.savePath(entry)}</TruncatedText>
             </button>
           ))}
         </div>
@@ -1612,6 +1631,7 @@ function countChangedOptions(
     values.rename !== "",
     values.sequentialDownload,
     values.firstLastPiecePrio,
+    values.skipHashCheck,
     values.limitDownloadSpeed > 0,
     values.limitUploadSpeed > 0,
     values.limitRatio > 0,

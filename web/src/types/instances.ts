@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { SitePick } from "./crossseed"
+import type { SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTags, TrackerAddress } from "./sensitive"
+
 export type FilesystemMode = "none" | "local" | "remote"
 
 export interface Instance {
@@ -117,14 +120,13 @@ export const REANNOUNCE_CONSTRAINTS = {
   DEFAULT_MAX_RETRIES: 50,
 } as const
 
-export interface InstanceCrossSeedCompletionSettings {
+export interface InstanceCrossSeedCompletionSettings extends SitePick {
   instanceId: number
   enabled: boolean
   categories: string[]
   tags: string[]
   excludeCategories: string[]
   excludeTags: string[]
-  indexerIds: number[]
   bypassTorznabCache: boolean
   delaySeconds: number
 }
@@ -132,16 +134,16 @@ export interface InstanceCrossSeedCompletionSettings {
 export interface LocalCrossSeedMatch {
   instanceId: number
   instanceName: string
-  hash: string
-  name: string
+  hash: TorrentHash
+  name: TorrentName
   size: number
   progress: number
-  savePath: string
-  contentPath: string
-  category: string
-  tags: string
+  savePath: SavePath
+  contentPath: SavePath
+  category: TorrentCategory
+  tags: TorrentTags
   state: string
-  tracker: string
+  tracker: TrackerAddress
   trackerHealth?: string
   matchType: "content_path" | "hardlink" | "reflink" | "name" | "release"
 }
@@ -154,9 +156,9 @@ export interface UncheckedInstance {
 
 export interface InstanceReannounceActivity {
   instanceId: number
-  hash: string
-  torrentName?: string
-  trackers?: string
+  hash: TorrentHash
+  torrentName?: TorrentName
+  trackers?: TrackerAddress
   outcome: "skipped" | "failed" | "succeeded" | "started"
   reason?: string
   timestamp: string
@@ -164,12 +166,12 @@ export interface InstanceReannounceActivity {
 
 export interface InstanceReannounceCandidate {
   instanceId: number
-  hash: string
-  torrentName?: string
-  trackers?: string
+  hash: TorrentHash
+  torrentName?: TorrentName
+  trackers?: TrackerAddress
   timeActiveSeconds?: number
-  category?: string
-  tags?: string
+  category?: TorrentCategory
+  tags?: TorrentTags
   state: "watching" | "reannouncing" | "cooldown"
   hasTrackerProblem: boolean
   waitingForInitial: boolean

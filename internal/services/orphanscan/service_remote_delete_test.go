@@ -87,12 +87,12 @@ func TestConfirmDeletion_RemoteRunWithIncompleteIdentityIsRefused(t *testing.T) 
 		f.setTier(models.SSHTierExec)
 		stubSync(f.svc).getAllTorrents = func(_ context.Context, _ int) ([]qbt.Torrent, error) {
 			return []qbt.Torrent{
-				{Hash: "owned", SavePath: filepath.Dir(f.orphan), State: qbt.TorrentStatePausedUp},
-				{Hash: "cut", SavePath: cutRoot, State: qbt.TorrentStatePausedUp},
+				{Hash: hOwned, SavePath: filepath.Dir(f.orphan), State: qbt.TorrentStatePausedUp},
+				{Hash: hCut, SavePath: cutRoot, State: qbt.TorrentStatePausedUp},
 			}, nil
 		}
 		stubSync(f.svc).getTorrentFilesBatch = func(_ context.Context, _ int, _ []string) (map[string]qbt.TorrentFiles, error) {
-			return map[string]qbt.TorrentFiles{"owned": {{Name: "owned.mkv", Size: 1}}, "cut": {{Name: "kept.bin", Size: 1}}}, nil
+			return map[string]qbt.TorrentFiles{hOwned: {{Name: "owned.mkv", Size: 1}}, hCut: {{Name: "kept.bin", Size: 1}}}, nil
 		}
 
 		run := f.scan(t, "manual")
@@ -121,12 +121,12 @@ func TestConfirmDeletion_RemoteRunWithACutIgnoredLinkIsRefused(t *testing.T) {
 	f.setTier(models.SSHTierExec)
 	stubSync(f.svc).getAllTorrents = func(_ context.Context, _ int) ([]qbt.Torrent, error) {
 		return []qbt.Torrent{
-			{Hash: "owned", SavePath: filepath.Dir(f.orphan), State: qbt.TorrentStatePausedUp},
-			{Hash: "linked", SavePath: link, State: qbt.TorrentStatePausedUp},
+			{Hash: hOwned, SavePath: filepath.Dir(f.orphan), State: qbt.TorrentStatePausedUp},
+			{Hash: hLinked, SavePath: link, State: qbt.TorrentStatePausedUp},
 		}, nil
 	}
 	stubSync(f.svc).getTorrentFilesBatch = func(_ context.Context, _ int, _ []string) (map[string]qbt.TorrentFiles, error) {
-		return map[string]qbt.TorrentFiles{"owned": {{Name: "owned.mkv", Size: 1}}, "linked": {{Name: "kept.bin", Size: 1}}}, nil
+		return map[string]qbt.TorrentFiles{hOwned: {{Name: "owned.mkv", Size: 1}}, hLinked: {{Name: "kept.bin", Size: 1}}}, nil
 	}
 	settings, err := f.store.GetSettings(t.Context(), 1)
 	require.NoError(t, err)
@@ -343,13 +343,64 @@ func TestRunCanDelete(t *testing.T) {
 		{"remote with identity on the exec tier", remote(true, "qui@box:22"), exec, true},
 		{"remote with identity on the sftp tier", remote(true, "qui@box:22"), sftp, false},
 		{"remote walk that missed an identity", remote(false, "qui@box:22"), exec, false},
-		{"local without complete identity", &models.OrphanScanRun{FilesystemMode: models.FilesystemModeLocal}, exec, true},
+		{"local without complete identity", &models.OrphanScanRun{FilesystemMode: models.FilesystemModeLocal}, exec, false},
+		{"local with complete identity", &models.OrphanScanRun{FilesystemMode: models.FilesystemModeLocal, IdentityComplete: true}, exec, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			require.Equal(t, tc.want, runCanDelete(tc.run, tc.caps))
 		})
 	}
+}
+
+type unreadableChildBackend struct {
+	fsops.Backend
+}
+
+func (b unreadableChildBackend) WalkDir(ctx context.Context, root string, opts fsops.WalkOptions) (<-chan fsops.WalkEntry, error) {
+	in, err := b.Backend.WalkDir(ctx, root, opts)
+	if err != nil {
+		return nil, err
+	}
+	out := make(chan fsops.WalkEntry, 1)
+	go func() {
+		defer close(out)
+		for e := range in {
+			out <- e
+		}
+		out <- fsops.WalkEntry{Path: filepath.Join(root, "locked"), Err: fs.ErrPermission}
+	}()
+	return out, nil
+}
+
+func TestConfirmDeletion_LocalRunWithIncompleteIdentityIsRefused(t *testing.T) {
+	t.Parallel()
+
+	f := newModeFixture(t, "orphanscan-local-unreadable-refuse", models.FilesystemModeLocal, nil)
+	f.svc.backendPool = fsops.NewPoolWithRemote(f.instance, unreadableChildBackend{Backend: countingBackend{Backend: newTestBackend(), removes: f.removes}}, nil)
+
+	run := f.scan(t, "manual")
+	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.False(t, run.IdentityComplete)
+	require.Contains(t, run.ErrorMessage, IdentityIncompleteMessage)
+
+	require.ErrorIs(t, f.svc.ConfirmDeletion(t.Context(), 1, run.ID), fsops.ErrNotCapable)
+	require.Equal(t, "preview_ready", f.run(t, run.ID).Status)
+	f.requireNothingDeleted(t)
+}
+
+func TestMaybeAutoCleanup_LocalRunWithIncompleteIdentityKeepsBothWarnings(t *testing.T) {
+	t.Parallel()
+
+	f := newModeFixture(t, "orphanscan-local-unreadable-autoclean", models.FilesystemModeLocal, nil)
+	f.svc.backendPool = fsops.NewPoolWithRemote(f.instance, unreadableChildBackend{Backend: countingBackend{Backend: newTestBackend(), removes: f.removes}}, nil)
+
+	run := f.scan(t, "scheduled")
+	require.Equal(t, "preview_ready", run.Status, "run error: %s", run.ErrorMessage)
+	require.False(t, run.IdentityComplete)
+	require.Equal(t, IdentityIncompleteMessage+"\n\n"+AutoCleanupSkippedMessage, run.ErrorMessage)
+	f.requireNothingDeleted(t)
+	f.requireNoFailureEvent(t)
 }
 
 func TestConfirmDeletion_RemoteRunFromBeforeTheColumnsKeepsItsPreview(t *testing.T) {
@@ -533,12 +584,12 @@ func ignoredTorrentDirFixture(t *testing.T, f *modeFixture, savePath func(string
 	root := filepath.Dir(f.orphan)
 	keep = filepath.Join(root, "keep")
 	writeFile(t, filepath.Join(keep, "kept.mkv"))
-	torrents := append([]qbt.Torrent{{Hash: "owned", SavePath: savePath(root), State: qbt.TorrentStatePausedUp}}, extra...)
+	torrents := append([]qbt.Torrent{{Hash: hOwned, SavePath: savePath(root), State: qbt.TorrentStatePausedUp}}, extra...)
 	stubSync(f.svc).getAllTorrents = func(context.Context, int) ([]qbt.Torrent, error) { return torrents, nil }
 	stubSync(f.svc).getTorrentFilesBatch = func(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
 		return map[string]qbt.TorrentFiles{
-			"owned": {{Name: "owned.mkv", Size: 1}, {Name: "keep/kept.mkv", Size: 1}},
-			"other": {{Name: "other.bin", Size: 1}},
+			hOwned: {{Name: "owned.mkv", Size: 1}, {Name: "keep/kept.mkv", Size: 1}},
+			hOther: {{Name: "other.bin", Size: 1}},
 		}, nil
 	}
 	settings, err := f.store.GetSettings(t.Context(), 1)
@@ -572,7 +623,7 @@ func TestExecuteScan_RemoteKeepsAliasOfAnIgnoredTorrentFile(t *testing.T) {
 				link := filepath.Join(t.TempDir(), "link")
 				symlinkOrSkip(t, filepath.Dir(f.orphan), link)
 				alias = filepath.Join(link, "keep", "kept.mkv")
-				extra = append(extra, qbt.Torrent{Hash: "other", SavePath: sftpPath(filepath.Dir(alias)), State: qbt.TorrentStatePausedUp})
+				extra = append(extra, qbt.Torrent{Hash: hOther, SavePath: sftpPath(filepath.Dir(alias)), State: qbt.TorrentStatePausedUp})
 			}
 			keep := ignoredTorrentDirFixture(t, f, sftpPath, extra...)
 			if tc.ignoreFile {

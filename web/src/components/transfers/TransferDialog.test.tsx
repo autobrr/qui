@@ -4,14 +4,15 @@
  */
 
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { Profiler } from "react"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { BELOW_LG_QUERY, NARROW_PHONE_QUERY } from "@/hooks/useMediaQuery"
 import "@/i18n"
-import { getLinuxIsoName } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import type { TransferRequest, TransferSummary } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 
@@ -20,12 +21,15 @@ import { TransferDialog } from "./TransferDialog"
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("sonner", () => ({ toast }))
 
+const navigate = vi.hoisted(() => vi.fn())
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }))
+
 const incognito = vi.hoisted(() => ({ on: false }))
-vi.mock("@/lib/incognito", async importOriginal => {
-  const off: [boolean, (value: boolean) => void] = [false, () => {}]
-  const on: [boolean, (value: boolean) => void] = [true, () => {}]
-  return { ...await importOriginal<typeof import("@/lib/incognito")>(), useIncognitoMode: () => incognito.on ? on : off }
-})
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
+
+function fakeName(hash: string): string {
+  return renderHook(() => useIncognito()).result.current.torrentName({ hash, name: "" })
+}
 
 const GiB = 1024 * 1024 * 1024
 
@@ -103,6 +107,7 @@ const figureLabels = () => Array.from(summaryPanel().querySelectorAll("dt"), lab
 const figure = (label: string) =>
   Array.from(summaryPanel().querySelectorAll("dt")).find(term => term.textContent === label)?.nextElementSibling?.textContent ?? null
 const memberRow = (name: string) => Array.from(summaryPanel().querySelectorAll("li")).find(row => row.firstElementChild?.textContent === name)?.textContent ?? null
+const openMoreOptions = () => fireEvent.click(screen.getByRole("button", { name: /More options/ }))
 const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Start Transfer" })
 
 describe("the Transfer dialog", () => {
@@ -131,6 +136,7 @@ describe("the Transfer dialog", () => {
     expect((await screen.findAllByRole("option")).map(option => option.textContent)).toEqual(["homelab", "crossbox"])
     expect(summaries).toEqual([])
     fireEvent.click(screen.getByRole("option", { name: "homelab" }))
+    openMoreOptions()
     fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "moved,, kept, " } })
 
     await waitFor(() => expect(figure("Torrents")).toBe("2"))
@@ -152,7 +158,9 @@ describe("the Transfer dialog", () => {
     expect(starts[0]).toEqual(summaries.at(-1))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(onStarted).toHaveBeenCalledOnce()
-    expect(toast.success).toHaveBeenCalledWith("The Transfer of Show.S01.1080p-GRP waits for its turn.")
+    expect(toast.success).toHaveBeenCalledWith("The Transfer of Show.S01.1080p-GRP waits for its turn.", { action: expect.objectContaining({ label: "Show Transfers" }) })
+    toast.success.mock.calls[0][1].action.onClick()
+    expect(navigate).toHaveBeenCalledWith({ to: "/transfers" })
   })
 
   it("warns about free space and a target without file access next to Start, and hints at TCP and μTP", async () => {
@@ -221,7 +229,7 @@ describe("the Transfer dialog", () => {
 
   it("shows the figures next to Start on a narrow screen, and lists the torrents on a tap", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 1023px)", media: query, addEventListener: () => {}, removeEventListener: () => {},
+      matches: query === BELOW_LG_QUERY, media: query, addEventListener: () => {}, removeEventListener: () => {},
     }))
     try {
       let answer: () => void = () => {}
@@ -272,7 +280,7 @@ describe("the Transfer dialog", () => {
     cleanup()
 
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query.startsWith("(max-width:"), media: query, addEventListener: () => {}, removeEventListener: () => {},
+      matches: query === BELOW_LG_QUERY || query === NARROW_PHONE_QUERY, media: query, addEventListener: () => {}, removeEventListener: () => {},
     }))
     try {
       renderDialog()
@@ -310,6 +318,7 @@ describe("the Transfer dialog", () => {
     await waitFor(() => expect(figure("Torrents")).toBe("2"))
     expect(summaryPanel().getAttribute("aria-busy")).toBe("false")
 
+    openMoreOptions()
     fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "kept" } })
     await waitFor(() => expect(summaries).toHaveLength(2))
     expect(figureLabels()).toEqual(labels)
@@ -329,6 +338,7 @@ describe("the Transfer dialog", () => {
 
     onlineManager.setOnline(false)
     try {
+      openMoreOptions()
       fireEvent.change(screen.getByLabelText("Tags"), { target: { value: "kept" } })
       await waitFor(() => expect(queryClient.getQueryCache().findAll({ queryKey: ["transfers", "summary"] })
         .some(query => query.state.fetchStatus === "paused")).toBe(true))
@@ -360,13 +370,21 @@ describe("the Transfer dialog", () => {
     expect(startButton().disabled).toBe(true)
   })
 
-  it("starts the Transfer into a target category whose name equals the value of No category", async () => {
+  it("folds the extra options, asks for a target before a category, counts the options that are set, and starts the Transfer into a target category whose name equals the value of No category", async () => {
     server.use(http.get("*/api/instances/:id/categories", () => HttpResponse.json({ __none__: { name: "__none__", savePath: "" } })))
     renderDialog()
+    await screen.findByRole("combobox", { name: "Target instance" })
+    expect(screen.queryByLabelText("Tags")).toBeNull()
+    openMoreOptions()
+    const waiting = screen.getByRole<HTMLButtonElement>("combobox", { name: "Category" })
+    expect(waiting.disabled).toBe(true)
+    expect(waiting.textContent).toContain("Select a target instance first.")
+
     await pickTarget("homelab")
     const category = screen.getByRole("combobox", { name: "Category" })
     fireEvent.keyDown(category, { key: "Enter" })
     fireEvent.click(await screen.findByRole("option", { name: "__none__" }))
+    expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("1 changed")
 
     await waitFor(() => expect(startButton().disabled).toBe(false))
     fireEvent.click(startButton())
@@ -401,7 +419,7 @@ describe("the Transfer dialog", () => {
 
     cleanup()
     answer()
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("The Transfer of Show.S01.1080p-GRP waits for its turn."))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("The Transfer of Show.S01.1080p-GRP waits for its turn.", expect.anything()))
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(onStarted).not.toHaveBeenCalled()
   })
@@ -410,15 +428,15 @@ describe("the Transfer dialog", () => {
     incognito.on = true
     const onOpenChange = renderDialog()
     const dialog = await screen.findByRole("dialog")
-    expect(dialog.textContent).toContain(getLinuxIsoName("aaaa"))
+    expect(dialog.textContent).toContain(fakeName("aaaa"))
     await pickTarget("homelab")
     await waitFor(() => expect(summaryText()).toContain("Copy over SFTP"))
-    expect(summaryText()).toContain(getLinuxIsoName("bbbb"))
+    expect(summaryText()).toContain(fakeName("bbbb"))
     expect(dialog.textContent).not.toContain("Show.S01")
 
     fireEvent.click(startButton())
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
-    expect(toast.success.mock.calls[0][0]).toContain(getLinuxIsoName("aaaa"))
+    expect(toast.success.mock.calls[0][0]).toContain(fakeName("aaaa"))
 
     refusal = "Only complete torrents can move, and Show.S01.1080p-GRP is not complete."
     await pickTarget("crossbox")

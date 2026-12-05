@@ -23,10 +23,18 @@ const (
 	ProblemReportClosed   = "closed"
 )
 
+const problemReportSentAnonymously = "anonymous"
+
 type ProblemReportSignIn struct {
 	Token    string
 	Provider string
 	Name     string
+}
+
+type ProblemReportSender struct {
+	Anonymous bool   `json:"anonymous"`
+	Provider  string `json:"provider,omitempty"`
+	Name      string `json:"name,omitempty"`
 }
 
 type SentProblemReport struct {
@@ -40,6 +48,7 @@ type SentProblemReport struct {
 	IssueClosed     bool
 	CloseReason     *string
 	StatusChangedAt time.Time
+	Sender          *ProblemReportSender
 }
 
 type ProblemReportStore struct {
@@ -115,6 +124,27 @@ func (s *ProblemReportStore) newInstallKey() (key, encrypted string, err error) 
 	return key, encrypted, nil
 }
 
+func (s *ProblemReportStore) Enabled(ctx context.Context) (bool, error) {
+	var enabled bool
+	err := s.db.QueryRowContext(ctx, `SELECT enabled FROM problem_report_settings WHERE id = 1`).Scan(&enabled)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return true, nil
+	case err != nil:
+		return false, fmt.Errorf("read the Problem reports switch: %w", err)
+	}
+	return enabled, nil
+}
+
+func (s *ProblemReportStore) SetEnabled(ctx context.Context, enabled bool) error {
+	if _, err := s.db.ExecContext(ctx, `
+		INSERT INTO problem_report_settings (id, enabled) VALUES (1, ?)
+		ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled, updated_at = CURRENT_TIMESTAMP`, enabled); err != nil {
+		return fmt.Errorf("store the Problem reports switch: %w", err)
+	}
+	return nil
+}
+
 func (s *ProblemReportStore) SignIn(ctx context.Context) (*ProblemReportSignIn, error) {
 	var token, provider, name sql.NullString
 	err := s.db.QueryRowContext(ctx, `
@@ -163,14 +193,17 @@ func (s *ProblemReportStore) ClearSignIn(ctx context.Context) error {
 }
 
 func (s *ProblemReportStore) AddSentReport(ctx context.Context, report SentProblemReport) error {
+	sender, senderName := senderColumns(report.Sender)
 	if _, err := s.db.ExecContext(ctx, `
 		INSERT INTO problem_reports (
 			brrbin_id, submission_id, title, sent_at, status,
-			issue_number, issue_url, issue_closed, close_reason, status_changed_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			issue_number, issue_url, issue_closed, close_reason, status_changed_at,
+			sender, sender_name
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT DO NOTHING`,
 		report.BrrbinID, report.SubmissionID, report.Title, report.SentAt, report.Status,
 		report.IssueNumber, report.IssueURL, BoolToSQLite(report.IssueClosed), report.CloseReason, report.StatusChangedAt,
+		sender, senderName,
 	); err != nil {
 		return fmt.Errorf("store sent report: %w", err)
 	}
@@ -180,7 +213,8 @@ func (s *ProblemReportStore) AddSentReport(ctx context.Context, report SentProbl
 func (s *ProblemReportStore) SentReports(ctx context.Context) ([]SentProblemReport, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT brrbin_id, submission_id, title, sent_at, status,
-		       issue_number, issue_url, issue_closed, close_reason, status_changed_at
+		       issue_number, issue_url, issue_closed, close_reason, status_changed_at,
+		       sender, sender_name
 		FROM problem_reports
 		ORDER BY sent_at DESC, id DESC`)
 	if err != nil {
@@ -192,10 +226,11 @@ func (s *ProblemReportStore) SentReports(ctx context.Context) ([]SentProblemRepo
 	for rows.Next() {
 		var report SentProblemReport
 		var issueNumber sql.NullInt64
-		var issueURL, closeReason sql.NullString
+		var issueURL, closeReason, sender, senderName sql.NullString
 		var issueClosed int
 		if err := rows.Scan(&report.BrrbinID, &report.SubmissionID, &report.Title, &report.SentAt, &report.Status,
-			&issueNumber, &issueURL, &issueClosed, &closeReason, &report.StatusChangedAt); err != nil {
+			&issueNumber, &issueURL, &issueClosed, &closeReason, &report.StatusChangedAt,
+			&sender, &senderName); err != nil {
 			return nil, fmt.Errorf("scan sent report: %w", err)
 		}
 		if issueNumber.Valid {
@@ -209,9 +244,32 @@ func (s *ProblemReportStore) SentReports(ctx context.Context) ([]SentProblemRepo
 			report.CloseReason = &closeReason.String
 		}
 		report.IssueClosed = SQLiteIntToBool(issueClosed)
+		report.Sender = senderFromColumns(sender, senderName)
 		reports = append(reports, report)
 	}
 	return reports, rows.Err()
+}
+
+func senderColumns(sender *ProblemReportSender) (kind, name *string) {
+	switch {
+	case sender == nil:
+		return nil, nil
+	case sender.Anonymous:
+		return new(problemReportSentAnonymously), nil
+	default:
+		return new(sender.Provider), new(sender.Name)
+	}
+}
+
+func senderFromColumns(kind, name sql.NullString) *ProblemReportSender {
+	switch {
+	case !kind.Valid:
+		return nil
+	case kind.String == problemReportSentAnonymously:
+		return &ProblemReportSender{Anonymous: true}
+	default:
+		return &ProblemReportSender{Provider: kind.String, Name: name.String}
+	}
 }
 
 func (s *ProblemReportStore) UpdateSentReportStatus(ctx context.Context, report SentProblemReport) error {

@@ -48,6 +48,7 @@ func (h *RSSHandler) Routes(r chi.Router) {
 	r.With(rss.Write).Put("/rules/{ruleName}/rename", h.RenameRule)
 	r.With(rss.Write).Delete("/rules/{ruleName}", h.RemoveRule)
 	r.With(rss.Read).Get("/rules/{ruleName}/preview", h.GetMatchingArticles)
+	r.With(rss.Write).Post("/rule-preview", h.PreviewRule)
 	r.With(rss.Run).Post("/rules/reprocess", h.ReprocessRules)
 }
 
@@ -113,20 +114,7 @@ func (h *RSSHandler) GetItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if middleware.CanReadTrackerPasskeys(r) {
-		RespondJSON(w, http.StatusOK, items)
-		return
-	}
-	full, err := json.Marshal(items)
-	if err == nil {
-		full, err = hideRSSLinks(full)
-	}
-	if err != nil {
-		log.Error().Err(err).Int("instanceID", instanceID).Msg("failed to hide RSS links")
-		RespondError(w, http.StatusInternalServerError, "Failed to get RSS items")
-		return
-	}
-	RespondJSON(w, http.StatusOK, json.RawMessage(full))
+	RespondJSON(w, r, http.StatusOK, items)
 }
 
 func (h *RSSHandler) AddFolder(w http.ResponseWriter, r *http.Request) {
@@ -158,7 +146,7 @@ func (h *RSSHandler) AddFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusCreated, nil)
+	RespondJSON(w, r, http.StatusCreated, nil)
 }
 
 func (h *RSSHandler) AddFeed(w http.ResponseWriter, r *http.Request) {
@@ -196,12 +184,12 @@ func (h *RSSHandler) AddFeed(w http.ResponseWriter, r *http.Request) {
 		if respondIfInstanceDisabled(w, err, instanceID, "AddRSSFeed") {
 			return
 		}
-		log.Error().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(req.URL)).Msg("failed to add RSS feed")
+		logRSSFeedURL(log.Error(), err, req.URL).Int("instanceID", instanceID).Msg("failed to add RSS feed")
 		RespondError(w, http.StatusInternalServerError, "Failed to add RSS feed")
 		return
 	}
 
-	RespondJSON(w, http.StatusCreated, nil)
+	RespondJSON(w, r, http.StatusCreated, nil)
 }
 
 func (h *RSSHandler) addFeedToFolder(w http.ResponseWriter, r *http.Request, instanceID int, feedURL, targetFolder string) {
@@ -224,7 +212,7 @@ func (h *RSSHandler) addFeedToFolder(w http.ResponseWriter, r *http.Request, ins
 		if respondIfInstanceDisabled(w, err, instanceID, "AddRSSFeed") {
 			return
 		}
-		log.Error().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(feedURL)).Msg("failed to add RSS feed")
+		logRSSFeedURL(log.Error(), err, feedURL).Int("instanceID", instanceID).Msg("failed to add RSS feed")
 		RespondError(w, http.StatusInternalServerError, "Failed to add RSS feed")
 		return
 	}
@@ -232,7 +220,7 @@ func (h *RSSHandler) addFeedToFolder(w http.ResponseWriter, r *http.Request, ins
 	newFeeds, err := h.syncManager.GetRSSItems(ctx, instanceID, false)
 	if err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Msg("failed to get RSS items after add")
-		RespondJSON(w, http.StatusCreated, WarningResponse{
+		RespondJSON(w, r, http.StatusCreated, WarningResponse{
 			Warning: "Feed added to root - could not move to folder",
 		})
 		return
@@ -240,7 +228,7 @@ func (h *RSSHandler) addFeedToFolder(w http.ResponseWriter, r *http.Request, ins
 
 	if !hasBaseline {
 		log.Warn().Int("instanceID", instanceID).Msg("RSS feed added to root; could not determine baseline to safely move into folder")
-		RespondJSON(w, http.StatusCreated, WarningResponse{
+		RespondJSON(w, r, http.StatusCreated, WarningResponse{
 			Warning: "Feed added to root - could not move to folder",
 		})
 		return
@@ -249,7 +237,7 @@ func (h *RSSHandler) addFeedToFolder(w http.ResponseWriter, r *http.Request, ins
 	newFeedName := findNewRSSFeedName(newFeeds, existingNames, instanceID, feedURL)
 	if newFeedName == "" {
 		log.Warn().Int("instanceID", instanceID).Str("url", redact.URLString(feedURL)).Msg("could not identify RSS feed to move to folder")
-		RespondJSON(w, http.StatusCreated, WarningResponse{
+		RespondJSON(w, r, http.StatusCreated, WarningResponse{
 			Warning: "Feed added to root - could not identify feed to move",
 		})
 		return
@@ -260,13 +248,13 @@ func (h *RSSHandler) addFeedToFolder(w http.ResponseWriter, r *http.Request, ins
 		logRSSPaths(log.Warn(), err, "feedName", newFeedName, "destPath", destPath).
 			Int("instanceID", instanceID).
 			Msg("failed to move RSS feed to folder (feed was added to root)")
-		RespondJSON(w, http.StatusCreated, WarningResponse{
+		RespondJSON(w, r, http.StatusCreated, WarningResponse{
 			Warning: "Feed added to root - could not move to folder",
 		})
 		return
 	}
 
-	RespondJSON(w, http.StatusCreated, nil)
+	RespondJSON(w, r, http.StatusCreated, nil)
 }
 
 func findNewRSSFeedName(newFeeds qbt.RSSItems, existingNames map[string]bool, instanceID int, feedURL string) string {
@@ -342,7 +330,7 @@ func (h *RSSHandler) SetFeedURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, nil)
+	RespondJSON(w, r, http.StatusOK, nil)
 }
 
 func (h *RSSHandler) MoveItem(w http.ResponseWriter, r *http.Request) {
@@ -374,7 +362,7 @@ func (h *RSSHandler) MoveItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, nil)
+	RespondJSON(w, r, http.StatusOK, nil)
 }
 
 func (h *RSSHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
@@ -406,7 +394,7 @@ func (h *RSSHandler) RemoveItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, nil)
+	RespondJSON(w, r, http.StatusOK, nil)
 }
 
 func (h *RSSHandler) RefreshItem(w http.ResponseWriter, r *http.Request) {
@@ -435,7 +423,7 @@ func (h *RSSHandler) RefreshItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, nil)
+	RespondJSON(w, r, http.StatusOK, nil)
 }
 
 func (h *RSSHandler) MarkAsRead(w http.ResponseWriter, r *http.Request) {
@@ -467,7 +455,7 @@ func (h *RSSHandler) MarkAsRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, nil)
+	RespondJSON(w, r, http.StatusOK, nil)
 }
 
 func (h *RSSHandler) GetRules(w http.ResponseWriter, r *http.Request) {
@@ -486,8 +474,7 @@ func (h *RSSHandler) GetRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hideRSSRuleFeeds(r, rules)
-	RespondJSON(w, http.StatusOK, rules)
+	RespondJSON(w, r, http.StatusOK, rules)
 }
 
 func (h *RSSHandler) SetRule(w http.ResponseWriter, r *http.Request) {
@@ -519,7 +506,7 @@ func (h *RSSHandler) SetRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusCreated, nil)
+	RespondJSON(w, r, http.StatusCreated, nil)
 }
 
 func (h *RSSHandler) RenameRule(w http.ResponseWriter, r *http.Request) {
@@ -554,7 +541,7 @@ func (h *RSSHandler) RenameRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, nil)
+	RespondJSON(w, r, http.StatusOK, nil)
 }
 
 func (h *RSSHandler) RemoveRule(w http.ResponseWriter, r *http.Request) {
@@ -578,7 +565,7 @@ func (h *RSSHandler) RemoveRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, nil)
+	RespondJSON(w, r, http.StatusOK, nil)
 }
 
 func (h *RSSHandler) GetMatchingArticles(w http.ResponseWriter, r *http.Request) {
@@ -603,10 +590,7 @@ func (h *RSSHandler) GetMatchingArticles(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		articles = hideRSSMatchingArticles(articles)
-	}
-	RespondJSON(w, http.StatusOK, articles)
+	RespondJSON(w, r, http.StatusOK, articles)
 }
 
 func (h *RSSHandler) ReprocessRules(w http.ResponseWriter, r *http.Request) {
@@ -624,5 +608,5 @@ func (h *RSSHandler) ReprocessRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, nil)
+	RespondJSON(w, r, http.StatusOK, nil)
 }

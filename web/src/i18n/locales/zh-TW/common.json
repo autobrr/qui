@@ -15,9 +15,16 @@
     "generalSettings": "一般設定",
     "manageInstances": "管理實例",
     "appearance": "外觀",
-    "instanceBackups": "實例備份",
     "backToSite": "返回 getqui.com",
-    "docs": "文件"
+    "docs": "文件",
+    "searchIndexersFailing_one": "{{count}} 個索引器上次測試失敗",
+    "searchIndexersFailing_other": "{{count}} 個索引器上次測試失敗",
+    "backupsFailing_one": "{{count}} 個實例備份失敗",
+    "backupsFailing_other": "{{count}} 個實例備份失敗",
+    "automationsFailing_one": "過去 24 小時內有 {{count}} 個操作失敗",
+    "automationsFailing_other": "過去 24 小時內有 {{count}} 個操作失敗",
+    "rssFeedsFailing_one": "{{count}} 個訂閱源更新失敗",
+    "rssFeedsFailing_other": "{{count}} 個訂閱源更新失敗"
   },
   "sidebar": {
     "instances": "實例",
@@ -35,12 +42,41 @@
     "hideSidebar": "隱藏側邊欄",
     "showSidebar": "顯示側邊欄",
     "keepOpen": "固定側邊欄",
-    "menu": "選單"
+    "menu": "選單",
+    "addInstance": "新增實例…",
+    "enableInstance": "啟用實例"
   },
   "problemReports": {
     "reportProblem": "回報問題",
+    "reportThis": "回報此問題",
     "subtitle": "你的回報會傳送給 qui 維護者。",
     "textLabel": "你的回報",
+    "image": {
+      "hint": "貼上、拖放或選擇一張 PNG、JPEG 或 WebP 圖片。",
+      "pick": "選擇圖片",
+      "replace": "替換",
+      "remove": "移除",
+      "reading": "正在準備圖片…",
+      "preview": "要傳送的圖片",
+      "secrets": "qui 會移除圖片的中繼資料，但不會移除圖片中的機密資訊。傳送前請檢查圖片。",
+      "errors": {
+        "unsupported": "請選擇 PNG、JPEG 或 WebP 圖片。",
+        "unreadable": "qui 無法讀取這張圖片。",
+        "tooLarge": "圖片大於 10 MB。"
+      },
+      "signInFirst": "登入後可附加圖片"
+    },
+    "subject": {
+      "notice": "系統通知",
+      "noticeNote": "即上方的通知。如要回報其他問題，請將其排除。",
+      "search": "{{name}} 的輔種搜尋",
+      "searchSummary": "結果：{{results}}，符合：{{matches}}",
+      "lookupSummary": "RED/OPS 查詢：{{lookups}}"
+    },
+    "breakdown": {
+      "title": "搜尋詳情",
+      "note": "來自上方的搜尋，每個原因最多包含 5 個被拒絕的發行名稱。"
+    },
     "placeholders": {
       "menu": "發生了什麼？你原本預期是什麼結果？",
       "notice": "發生這件事時你正在做什麼？",
@@ -52,7 +88,6 @@
     "view": "檢視",
     "whatGetsSent": "將傳送的內容",
     "whatGetsSentNote": "由 qui 自動填寫。在你傳送回報之前，不會有任何內容離開 qui。",
-    "loadingFacts": "正在載入回報詳細資料...",
     "factsFailed": "無法載入回報詳細資料：{{message}}",
     "facts": {
       "version": "版本",
@@ -73,6 +108,23 @@
       "torrentCount_other": "{{count}} 個種子",
       "notices": "系統通知",
       "openCount_other": "{{count}} 則未關閉",
+      "matchPolicy": "比對規則",
+      "sizeTolerance": "大小容差 {{percent}}%",
+      "searchScope": "搜尋範圍",
+      "scopeCounts": "索引器：{{indexers}}，RED/OPS 站點：{{sites}}",
+      "skipped": "已略過",
+      "gazelleOff": "未查詢: RED/OPS 已關閉",
+      "gazelleNoKey": "未查詢: 沒有 API 金鑰",
+      "policy": {
+        "titleRescue": "挽救標題不匹配的結果",
+        "individualEpisodes": "尋找單集",
+        "allowMissingCandidateGroup": "無發佈組也比對",
+        "skipSizeCheck": "略過大小檢查",
+        "skipRepackCompare": "忽略 REPACK/PROPER 差異",
+        "simplifyHdrCompare": "簡化 HDR 匹配",
+        "simplifyWebCompare": "簡化 WEB 來源匹配",
+        "skipYearCompare": "忽略年份差異"
+      },
       "page": "頁面",
       "browser": "瀏覽器",
       "screen": "{{width}} × {{height}}，像素比 {{ratio}}",
@@ -90,12 +142,13 @@
         "none": "不包含"
       },
       "notes": {
-        "warnings_other": "最近 {{count}} 則警告和錯誤。qui 會移除金鑰與機密資訊。",
-        "all_other": "日誌級別 {{level}} 下最近的 {{count}} 行。qui 會移除金鑰與機密資訊。",
+        "warnings_other": "最近 {{count}} 則警告和錯誤。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
+        "all_other": "日誌級別 {{level}} 下最近的 {{count}} 行。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
         "none": "回報中不包含日誌行。"
       },
       "empty": "沒有日誌行。",
-      "debugMissing": "目前日誌級別為 {{level}}，因此 qui 不會記錄除錯日誌。如需包含，請在 設定 > 日誌 中將日誌級別設為 DEBUG，重現問題後再重新回報。"
+      "debugMissing": "目前日誌級別為 {{level}}，因此 qui 不會記錄除錯日誌。如需包含，請在 設定 > 日誌 中將日誌級別設為 DEBUG，重現問題後再重新回報。",
+      "debugMissingSearch": "目前日誌級別為 {{level}}，因此 qui 不會記錄此搜尋的除錯日誌。請在 設定 > 日誌 中將日誌級別設為 DEBUG，重新搜尋後再回報此搜尋。"
     },
     "privacy": {
       "anonymous": "匿名：無姓名，無帳號。brrbin 不保留 IP 位址。",
@@ -118,6 +171,7 @@
         "expired": "登入已過期。請重新登入。",
         "popupBlocked": "你的瀏覽器封鎖了登入視窗。請允許 qui 開啟彈出式視窗，然後重新登入。",
         "unavailable": "brrbin 現在無法為你登入。請稍後再試。",
+        "rateLimited": "來自你網路的嘗試次數過多。請等待一分鐘後重新登入。",
         "startFailed": "無法開始登入：{{message}}",
         "signOutFailed": "無法登出：{{message}}"
       }
@@ -134,15 +188,19 @@
       },
       "signInRequired": "請登入後傳送此回報。你輸入的內容會作為草稿保留在這裡。",
       "accountLimit": "你在過去一小時內傳送了很多回報。請稍後再試。",
+      "rateLimited": "來自你網路的嘗試次數過多。請等待一分鐘後再傳送。你輸入的內容會作為草稿保留在這裡。",
       "reporterFull": "你的回報已用完 brrbin 給每個人的全部空間。請在已傳送的回報中刪除一則舊回報，然後再傳送。",
       "tooLarge": "回報太大。請選擇較少的日誌行或較小的圖片。",
       "tokenRejected": "你的登入已結束。請重新登入後再傳送。",
       "unavailable": "brrbin 現在無法接收回報。請稍後再試。",
+      "secretFound": "qui 沒有傳送此回報，因為移除金鑰後其中仍有機密資訊。這是 qui 的錯誤。",
+      "reportsOff": "問題回報已關閉。請在<settings>設定 → 應用</settings>中開啟。",
       "sendFailed": "無法傳送回報：{{message}}"
     },
     "sentReports": {
       "title": "已傳送的回報",
       "subtitle": "每次開啟此清單時，qui 都會檢查回報狀態。",
+      "subtitleOff": "問題回報已關閉，因此 qui 顯示上次儲存的狀態。",
       "changed_other": "{{count}} 則狀態已變更",
       "status": {
         "received": "已收到",
@@ -152,12 +210,17 @@
         "closedNoReason": "已關閉",
         "notSent": "未傳送"
       },
+      "sentAnonymously": "匿名傳送",
+      "viewOnBrrbin": "在 brrbin 上檢視",
+      "viewOnBrrbinHint": "請使用 {{provider}} 帳號 {{name}} 登入 brrbin 以開啟此回報。",
       "delete": "刪除回報",
       "deleteUnavailable": "brrbin 現在無法刪除回報。請稍後再試。",
       "deleteFailed": "無法刪除回報：{{message}}",
       "empty": "沒有已傳送的回報。",
       "back": "返回回報"
-    }
+    },
+    "sendingWithImage": "qui 正在轉送回報…",
+    "sendingPercent": "正在傳送圖片… {{percent}}%"
   },
   "header": {
     "currentInstance": "目前實例：{{name}}。點選切換實例。",
@@ -174,17 +237,19 @@
     "tasksForInstance": "實例任務",
     "settingsForInstance": "實例設定",
     "clearSearch": "清除搜尋",
-    "searchTorrents": "搜尋種子...",
+    "searchTorrents": "搜尋名稱、分類、標籤…",
     "globPattern": "Glob 模式...",
     "smartSearchTitle": "智慧搜尋功能：",
     "smartSearchGlob": "Glob 模式：",
     "smartSearchGlobExamples": "*.mkv, *1080p*, *S[0-9][0-9]E[0-9][0-9]*",
+    "smartSearchExclude": "隱藏符合項目：",
+    "smartSearchExcludeExamples": "-x265, -*.mkv",
     "smartSearchFuzzy": "模糊匹配：",
     "smartSearchFuzzyExample": "\"breaking bad\" 可匹配 \"Breaking.Bad\"",
     "smartSearchDots": "自動處理點號、底線和方括號",
     "smartSearchFields": "搜尋名稱、分類和標籤",
     "smartSearchEnter": "按Enter 鍵立即搜尋",
-    "smartSearchAuto": "暫停輸入 500 毫秒後自動搜尋",
+    "smartSearchAuto": "暫停輸入 250 毫秒後自動搜尋",
     "smartSearchShortcut": "按 {{shortcutKey}} 跳至搜尋框",
     "smartSearchPalette": "按 {{shortcutKey}} 開啟指令面板",
     "torrentCreationTasksTitle": "種子建立任務",
@@ -234,7 +299,6 @@
     "qbittorrentClients": "qBittorrent 用戶端",
     "instances": "實例",
     "loading": "載入中...",
-    "noActiveClients": "沒有活動的用戶端",
     "updateAvailable": "有可用更新",
     "updateVersion": "版本 {{version}}",
     "rssRunning": "輔種 RSS 執行中",
@@ -242,7 +306,15 @@
     "scanRunning": "掃描執行中",
     "logout": "登出",
     "version": "版本 {{version}}",
-    "viewOnGitHub": "在 GitHub 上檢視"
+    "viewOnGitHub": "在 GitHub 上檢視",
+    "addInstance": "新增實例",
+    "enableInstance": "啟用實例",
+    "more": "更多",
+    "find": "尋找",
+    "groupPages": "頁面",
+    "groupApp": "應用程式",
+    "disconnectedCount_one": "{{count}} 個實例已中斷",
+    "disconnectedCount_other": "{{count}} 個實例已中斷"
   },
   "footer": {
     "copyright": "© {{years}} autobrr - GPL-2.0-or-later"
@@ -254,10 +326,16 @@
     "scrollToTop": "回到頂部",
     "search": "搜尋",
     "select": "選擇",
-    "copyValue": "複製 {{label}}"
+    "copyValue": "複製 {{label}}",
+    "clearSearch": "清除搜尋",
+    "removeItem": "移除 {{item}}"
   },
   "featureNotice": {
-    "gotIt": "知道了"
+    "gotIt": "知道了",
+    "problemReports": {
+      "title": "在 qui 中直接回報問題",
+      "description": "告訴維護者出了什麼問題。qui 會附上他們需要的詳細資訊，在你傳送之前不會傳送任何內容。"
+    }
   },
   "placeholders": {
     "search": "搜尋...",
@@ -311,12 +389,72 @@
     "switchedToMode": "已切換到{{mode}}模式",
     "switchedToTheme": "已切換到{{theme}}主題",
     "switchedToThemeVariation": "已切換到{{theme}}主題（{{variation}}）",
-    "premiumThemeError": "此主題需要授權。請前往設定 > 主題啟用授權。"
+    "premiumThemeError": "此主題需要授權。請前往設定 > 主題啟用授權。",
+    "unlockThemes": "解鎖主題"
   },
   "updateBanner": {
     "updateAvailable": "有可用更新",
     "versionAvailable": "版本 {{version}} 現已可用",
-    "dismiss": "關閉"
+    "dismiss": "關閉",
+    "whatsNew": "更新內容",
+    "updatedTo": "已更新至 {{version}}"
+  },
+  "whatsNew": {
+    "title": "{{version}} 更新內容",
+    "released": "{{when}}發布",
+    "releasedWithCurrent": "{{when}}發布 · 目前版本 v{{version}}",
+    "empty": "此版本沒有發行說明。",
+    "allChanges": "全部變更",
+    "groups": {
+      "breaking": "破壞性變更",
+      "features": "新功能",
+      "fixes": "問題修正",
+      "improvements": "改進"
+    },
+    "general": "一般",
+    "areas": {
+      "api": "API",
+      "authentication": "認證",
+      "automations": "自動化",
+      "backups": "備份",
+      "clientMigration": "用戶端遷移",
+      "clientProxy": "用戶端代理",
+      "configuration": "設定",
+      "crossSeed": "輔種",
+      "dashboard": "儀表板",
+      "database": "資料庫",
+      "dirScan": "目錄掃描器",
+      "docker": "Docker",
+      "filesAndPaths": "檔案和路徑",
+      "indexers": "索引器",
+      "instances": "實例",
+      "integrations": "整合",
+      "license": "授權",
+      "liveUpdates": "即時更新",
+      "logs": "日誌",
+      "metrics": "指標",
+      "orphanScan": "孤立項目掃描",
+      "peers": "節點",
+      "preferences": "偏好設定",
+      "problemReports": "問題回報",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "搜尋",
+      "selfUpdate": "自我更新",
+      "shares": "共享",
+      "ssh": "SSH",
+      "statistics": "統計",
+      "support": "支援",
+      "systemNotices": "系統通知",
+      "themes": "主題",
+      "torrents": "種子",
+      "trackerIcons": "Tracker 圖示",
+      "transfers": "傳輸",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "貢獻者：",
+    "fullNotes": "完整發行說明"
   },
   "systemNotice": {
     "needsAttention": "需要處理",
@@ -347,6 +485,13 @@
             "menuFix": "關閉其他程式後重試"
           }
         }
+      },
+      "pre_migration_copy_failed": {
+        "short": "資料庫副本儲存失敗",
+        "title": "資料庫副本儲存失敗",
+        "effect": "qui 無法為本次更新儲存資料庫副本，因此無法回到先前的版本。",
+        "fix": "qui 照常執行。請確認資料資料夾有可用空間，且 qui 可以寫入該資料夾，以便 qui 在下次更新前儲存副本。",
+        "menuFix": "在下次更新前釋放磁碟空間"
       },
       "low_disk": {
         "short": "磁碟空間不足",
@@ -380,9 +525,13 @@
         "menuFix": "檢查做種庫掃描設定",
         "action": "開啟做種庫掃描設定",
         "reasons": {
-          "torznab_off_no_gazelle": {
-            "fix": "做種庫掃描設定中的 Torznab 已關閉，且未設定 RED 或 OPS API 金鑰。請開啟 Torznab，或在 Gazelle (OPS/RED) 設定中新增 RED 或 OPS 金鑰。qui 會每小時重試一次。",
-            "menuFix": "開啟 Torznab，或新增 RED 或 OPS 金鑰"
+          "torznab_pick_no_indexer": {
+            "fix": "做種庫掃描設定只選擇了 Torznab 索引器，且沒有已啟用的 Torznab 索引器。請啟用一個 Torznab 索引器，或在做種庫掃描設定中選擇其他站點。qui 會每小時重試一次。",
+            "menuFix": "啟用一個 Torznab 索引器"
+          },
+          "gazelle_pick_no_key": {
+            "fix": "做種庫掃描設定只選擇了 RED 或 OPS，且所選站點都沒有 API 金鑰。請在 Gazelle (OPS/RED) 設定中新增金鑰，或在做種庫掃描設定中選擇其他站點。qui 會每小時重試一次。",
+            "menuFix": "新增 RED 或 OPS 金鑰"
           },
           "no_indexer": {
             "fix": "沒有已啟用的索引器。請啟用一個 Torznab 索引器，或在 Gazelle (OPS/RED) 設定中新增 RED 或 OPS 金鑰。qui 會每小時重試一次。",
@@ -406,18 +555,23 @@
       "effect": "qui 發現了一個需要你處理的故障。",
       "fix": "詳情請查看 qui 日誌。",
       "menuFix": "查看 qui 日誌"
-    }
+    },
+    "dismissFailed": "無法忽略此通知"
   },
   "databaseShrink": {
     "done": "資料庫檔案已從 {{before}} 壓縮至 {{after}}",
     "nextStart": "壓縮將在 qui 下次啟動時執行",
-    "failed": "無法要求壓縮"
+    "failed": "無法要求壓縮",
+    "overlayTitle": "正在壓縮資料庫…",
+    "overlayDetail": "資料庫較大時可能需要幾分鐘。qui 再次回應後頁面會重新載入。"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui 現在是 {{version}}",
+    "pageShows": "此頁面仍顯示 {{pageVersion}}",
+    "buildChanged": "qui 組建已變更",
+    "pageShowsPrevious": "此頁面仍顯示舊介面",
     "reload": "重新載入",
-    "waitingDescription": "重新載入以套用最新的 qui 版本。",
-    "activatedTitle": "qui 已更新",
-    "activatedDescription": "方便時請重新載入，以完成最新版本的安裝。"
+    "reloading": "正在重新載入..."
   },
   "notFound": {
     "title": "迷路了？",
@@ -426,7 +580,9 @@
     "reportTo": "歡迎在我們的",
     "githubRepository": "GitHub 儲存庫",
     "getBackOnTrack": "提交反饋。我們來幫您回到正軌！",
-    "returnToDashboard": "返回儀表板"
+    "returnToDashboard": "返回儀表板",
+    "path": "此位址沒有頁面：",
+    "openPalette": "搜尋頁面…"
   },
   "magnetHandler": {
     "registerPrompt": "將 qui 註冊為磁力連結處理程式",
@@ -515,7 +671,8 @@
       "help": "您的贊助者金鑰會顯示在結帳頁面上，也在附有收據的電子郵件中。",
       "label": "贊助者金鑰",
       "submit": "新增金鑰",
-      "back": "返回"
+      "back": "返回",
+      "activating": "正在啟用…"
     },
     "ended": "此伺服器上的贊助者金鑰已失效。qui 每天都會重新檢查。如果您的支援已結束，您的主題授權仍會保留。請在<portal>授權門戶</portal>中找到它的金鑰，然後在設定的主題頁中新增。",
     "removeKey": "從此伺服器移除贊助者金鑰",
@@ -541,6 +698,11 @@
       "hiddenToastDescription": "qui 不會再詢問。可在設定的應用頁中恢復捷徑。",
       "notForYou": "不感興趣？<reminder>關閉年度提醒</reminder>，或<heart>隱藏愛心</heart>。可在設定中恢復兩者。",
       "notForYouHeart": "不感興趣？<heart>隱藏愛心</heart>。可在設定中恢復。"
+    },
+    "removeKeyConfirm": {
+      "title": "移除支持者金鑰？",
+      "description": "在你重新新增金鑰之前，此伺服器將失去支持者權限。",
+      "confirm": "移除支持者金鑰"
     }
   },
   "labels": {
@@ -553,6 +715,50 @@
     "edit": "編輯",
     "moreActions": "更多操作",
     "enabled": "已啟用",
-    "clearSelection": "清除選取"
+    "clearSelection": "清除選取",
+    "undo": "復原",
+    "unsaved": "有未儲存的變更",
+    "refreshFailed": "重新整理失敗。顯示的值可能已過時。"
+  },
+  "listFilter": {
+    "all": "全部"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "在 Prowlarr 中無法使用，直到 {{time}}",
+    "prowlarrQueryLimit": "已達到 Prowlarr 查詢上限"
+  },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
+  "konami": {
+    "title": "兔子快跑",
+    "hint": "按空白鍵或輕觸螢幕即可跳躍。",
+    "score": "得分：{{score}}",
+    "best": "最高分：{{score}}",
+    "gameOver": "遊戲結束"
+  },
+  "clientSettings": {
+    "syncFailed": "你的設定未能儲存到伺服器。其他瀏覽器仍顯示舊設定。",
+    "tryAgain": "重試"
+  },
+  "auth": {
+    "unreachableTitle": "無法連線到 qui",
+    "unreachableDescription": "qui 沒有回應。它可能正在更新後重新啟動，或者網路已中斷。",
+    "retry": "重試",
+    "retrying": "正在重試…"
+  },
+  "routeError": {
+    "title": "此頁面發生錯誤",
+    "description": "請重新載入頁面。如果錯誤再次出現，請回報給維護者以便修正。",
+    "reload": "重新載入頁面",
+    "report": "回報問題…"
+  },
+  "incognito": {
+    "turnOn": "開啟隱身模式",
+    "turnOff": "關閉隱身模式",
+    "off": "關閉",
+    "on": "開啟"
   }
 }

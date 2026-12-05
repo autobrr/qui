@@ -162,6 +162,7 @@ type matchPolicy struct {
 	SizeTolerancePercent       float64
 	AllowMissingCandidateGroup bool
 	SkipSizeCheck              bool
+	UnsizedWebSourceRelabel    bool
 	SeasonPack                 seasonPackMatchOptions
 }
 
@@ -208,6 +209,8 @@ func (m matcher) matchVerdict(source, candidate namedRelease, evidence matchEvid
 	case isWebSourceRelabel(source, candidate, strict) &&
 		sourceSize > 0 && candidateSize > 0 &&
 		(ignoreSizeCheck || m.isSizeWithinTolerance(sourceSize, candidateSize, policy.SizeTolerancePercent)):
+		class = searchCandidateClassWebSourceRelabel
+	case policy.UnsizedWebSourceRelabel && sourceSize <= 0 && candidateSize <= 0 && isWebSourceRelabel(source, candidate, strict):
 		class = searchCandidateClassWebSourceRelabel
 	case policy.TitleRescue && strict.differences.first() == differenceTitle && exactSize:
 		if ok, reason := m.releasesMatchExceptTitleWithReason(source, candidate, policy.IndividualEpisodes); !ok {

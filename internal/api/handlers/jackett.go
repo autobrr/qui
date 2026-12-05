@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +32,7 @@ const (
 	testStatusUpdateTimeout      = 5 * time.Second
 	defaultIndexerTestTimeout    = 30 * time.Second
 	nativeIndexerPacingAllowance = time.Minute
+	searchAnswerTimeout          = 5 * time.Minute
 )
 
 type IndexerResponse struct {
@@ -143,7 +145,7 @@ func (h *JackettHandler) CrossSeedSearch(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, searchResponseFor(r, response))
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func respondRateLimitError(w http.ResponseWriter, err error, message string) bool {
@@ -165,12 +167,12 @@ func respondRateLimitError(w http.ResponseWriter, err error, message string) boo
 	return true
 }
 
-func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
+func decodeSearchRequest(w http.ResponseWriter, r *http.Request) (jackett.TorznabSearchRequest, bool) {
 	var req jackett.TorznabSearchRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Error().Err(err).Msg("Failed to decode search request")
 		RespondError(w, http.StatusBadRequest, "Invalid request body")
-		return
+		return req, false
 	}
 
 	hasAdvancedParams := req.IMDbID != "" || req.TVDbID != "" || req.TMDbID > 0 || req.TVMazeID > 0 ||
@@ -178,6 +180,24 @@ func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
 
 	if req.Query == "" && !hasAdvancedParams {
 		RespondError(w, http.StatusBadRequest, "query or advanced parameters (imdb_id, tvdb_id, tmdb_id, tvmaze_id, artist, album, year, season, episode) are required")
+		return req, false
+	}
+	return req, true
+}
+
+func respondSearchError(w http.ResponseWriter, query string, err error) {
+	log.Error().
+		Err(err).
+		Str("query", query).
+		Msg("Failed to search Jackett")
+	if !respondRateLimitError(w, err, "Search rate limited") {
+		RespondError(w, http.StatusInternalServerError, "Failed to search")
+	}
+}
+
+func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeSearchRequest(w, r)
+	if !ok {
 		return
 	}
 
@@ -190,15 +210,8 @@ func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
 			respCh <- resp
 		}
 	}
-	err := h.service.SearchGeneric(r.Context(), &req)
-	if err != nil {
-		log.Error().
-			Err(err).
-			Str("query", req.Query).
-			Msg("Failed to search Jackett")
-		if !respondRateLimitError(w, err, "Search rate limited") {
-			RespondError(w, http.StatusInternalServerError, "Failed to search")
-		}
+	if err := h.service.SearchGeneric(r.Context(), &req); err != nil {
+		respondSearchError(w, req.Query, err)
 		return
 	}
 
@@ -206,15 +219,9 @@ func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
 	select {
 	case response = <-respCh:
 	case err := <-errCh:
-		log.Error().
-			Err(err).
-			Str("query", req.Query).
-			Msg("Failed to search Jackett")
-		if !respondRateLimitError(w, err, "Search rate limited") {
-			RespondError(w, http.StatusInternalServerError, "Failed to search")
-		}
+		respondSearchError(w, req.Query, err)
 		return
-	case <-time.After(5 * time.Minute):
+	case <-time.After(searchAnswerTimeout):
 		log.Error().
 			Str("query", req.Query).
 			Msg("Search timed out")
@@ -222,7 +229,7 @@ func (h *JackettHandler) Search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, searchResponseFor(r, response))
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func (h *JackettHandler) ListRecentSearches(w http.ResponseWriter, r *http.Request) {
@@ -247,7 +254,7 @@ func (h *JackettHandler) ListRecentSearches(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, searches)
+	RespondJSON(w, r, http.StatusOK, searches)
 }
 
 func (h *JackettHandler) GetSearchCacheStats(w http.ResponseWriter, r *http.Request) {
@@ -258,7 +265,7 @@ func (h *JackettHandler) GetSearchCacheStats(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, stats)
+	RespondJSON(w, r, http.StatusOK, stats)
 }
 
 func (h *JackettHandler) UpdateSearchCacheSettings(w http.ResponseWriter, r *http.Request) {
@@ -288,7 +295,7 @@ func (h *JackettHandler) UpdateSearchCacheSettings(w http.ResponseWriter, r *htt
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, stats)
+	RespondJSON(w, r, http.StatusOK, stats)
 }
 
 func (h *JackettHandler) ListIndexers(w http.ResponseWriter, r *http.Request) {
@@ -299,8 +306,10 @@ func (h *JackettHandler) ListIndexers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, indexers)
+	RespondJSON(w, r, http.StatusOK, indexers)
 }
+
+const invalidBaseURLMessage = "base_url is not a valid URL"
 
 func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 	var req struct {
@@ -352,6 +361,10 @@ func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 	}
 	if apiKey == "" {
 		RespondError(w, http.StatusBadRequest, "api_key is required")
+		return
+	}
+	if _, err := url.Parse(baseURL); err != nil {
+		RespondError(w, http.StatusBadRequest, invalidBaseURLMessage)
 		return
 	}
 
@@ -443,7 +456,7 @@ func (h *JackettHandler) CreateIndexer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	RespondJSON(w, http.StatusCreated, IndexerResponse{TorznabIndexer: indexer, Warnings: warnings})
+	RespondJSON(w, r, http.StatusCreated, IndexerResponse{TorznabIndexer: indexer, Warnings: warnings})
 }
 
 func (h *JackettHandler) GetIndexer(w http.ResponseWriter, r *http.Request) {
@@ -464,7 +477,7 @@ func (h *JackettHandler) GetIndexer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, indexer)
+	RespondJSON(w, r, http.StatusOK, indexer)
 }
 
 func (h *JackettHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
@@ -549,6 +562,10 @@ func (h *JackettHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
 		params.BasicUsername = cmp.Or(creds.basicUsername, &empty)
 		params.BasicPassword = cmp.Or(creds.basicPassword, &empty)
 	}
+	if _, err := url.Parse(params.BaseURL); err != nil {
+		RespondError(w, http.StatusBadRequest, invalidBaseURLMessage)
+		return
+	}
 
 	indexer, err := h.indexerStore.Update(r.Context(), id, params)
 	if err != nil {
@@ -567,6 +584,9 @@ func (h *JackettHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
 			RespondError(w, http.StatusInternalServerError, "Failed to update indexer")
 			return
 		}
+	}
+	if h.service != nil {
+		h.service.ForgetUnavailableInProwlarr(id)
 	}
 
 	var warnings []string
@@ -623,7 +643,7 @@ func (h *JackettHandler) UpdateIndexer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	RespondJSON(w, http.StatusOK, IndexerResponse{TorznabIndexer: indexer, Warnings: warnings})
+	RespondJSON(w, r, http.StatusOK, IndexerResponse{TorznabIndexer: indexer, Warnings: warnings})
 }
 
 func (h *JackettHandler) DeleteIndexer(w http.ResponseWriter, r *http.Request) {
@@ -645,6 +665,7 @@ func (h *JackettHandler) DeleteIndexer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if h.service != nil {
+		h.service.ForgetUnavailableInProwlarr(id)
 		if _, err := h.service.InvalidateSearchCache(r.Context(), []int{id}); err != nil {
 			log.Debug().
 				Err(err).
@@ -681,6 +702,7 @@ func (h *JackettHandler) TestIndexer(w http.ResponseWriter, r *http.Request) {
 
 	testCtx, cancelTest := context.WithTimeout(r.Context(), indexerTestRequestTimeout(indexer))
 	defer cancelTest()
+	h.service.RecheckUnavailableInProwlarr(testCtx, id)
 	resultCh := make(chan error, 1)
 
 	testReq := &jackett.TorznabSearchRequest{
@@ -707,12 +729,17 @@ func (h *JackettHandler) TestIndexer(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		errorMsg := err.Error()
+		responseMsg := "Indexer test rate limited"
+		if wait := jackett.WaitOf(err); wait != nil && wait.Kind == jackett.WaitProwlarrUnavailable {
+			errorMsg = jackett.UnavailableInProwlarrMessage(wait.Until)
+			responseMsg = errorMsg
+		}
 		if updateErr := h.updateTestStatusWithTimeout(id, "error", &errorMsg); updateErr != nil {
 			h.logTestStatusUpdateError(updateErr, id, "error")
 		}
 
 		log.Error().Err(err).Int("indexer_id", id).Msg("Failed to test indexer connection")
-		if !respondRateLimitError(w, err, "Indexer test rate limited") {
+		if !respondRateLimitError(w, err, responseMsg) {
 			RespondError(w, http.StatusInternalServerError, "Failed to connect to indexer")
 		}
 		return
@@ -722,7 +749,7 @@ func (h *JackettHandler) TestIndexer(w http.ResponseWriter, r *http.Request) {
 		h.logTestStatusUpdateError(updateErr, id, "ok")
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	RespondJSON(w, r, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 func indexerTestRequestTimeout(indexer *models.TorznabIndexer) time.Duration {
@@ -798,7 +825,7 @@ func (h *JackettHandler) SyncIndexerCaps(w http.ResponseWriter, r *http.Request)
 			Msg("Failed to invalidate search cache after caps sync")
 	}
 
-	RespondJSON(w, http.StatusOK, indexer)
+	RespondJSON(w, r, http.StatusOK, indexer)
 }
 
 type sourceCredentials struct {
@@ -893,7 +920,7 @@ func (h *JackettHandler) DiscoverIndexers(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, result)
+	RespondJSON(w, r, http.StatusOK, result)
 }
 
 func (h *JackettHandler) GetAllHealth(w http.ResponseWriter, r *http.Request) {
@@ -904,7 +931,7 @@ func (h *JackettHandler) GetAllHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, health)
+	RespondJSON(w, r, http.StatusOK, health)
 }
 
 func (h *JackettHandler) GetIndexerTrackerDomains(w http.ResponseWriter, r *http.Request) {
@@ -919,7 +946,7 @@ func (h *JackettHandler) GetIndexerTrackerDomains(w http.ResponseWriter, r *http
 		domains = []string{}
 	}
 
-	RespondJSON(w, http.StatusOK, domains)
+	RespondJSON(w, r, http.StatusOK, domains)
 }
 
 func (h *JackettHandler) GetIndexerHealth(w http.ResponseWriter, r *http.Request) {
@@ -940,7 +967,7 @@ func (h *JackettHandler) GetIndexerHealth(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, health)
+	RespondJSON(w, r, http.StatusOK, health)
 }
 
 func (h *JackettHandler) GetIndexerErrors(w http.ResponseWriter, r *http.Request) {
@@ -964,7 +991,7 @@ func (h *JackettHandler) GetIndexerErrors(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, errors)
+	RespondJSON(w, r, http.StatusOK, errors)
 }
 
 func (h *JackettHandler) GetIndexerStats(w http.ResponseWriter, r *http.Request) {
@@ -981,7 +1008,7 @@ func (h *JackettHandler) GetIndexerStats(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, stats)
+	RespondJSON(w, r, http.StatusOK, stats)
 }
 
 func (h *JackettHandler) GetSearchHistory(w http.ResponseWriter, r *http.Request) {
@@ -999,7 +1026,7 @@ func (h *JackettHandler) GetSearchHistory(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, history)
+	RespondJSON(w, r, http.StatusOK, history)
 }
 
 func (h *JackettHandler) GetActivityStatus(w http.ResponseWriter, r *http.Request) {
@@ -1010,5 +1037,5 @@ func (h *JackettHandler) GetActivityStatus(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, status)
+	RespondJSON(w, r, http.StatusOK, status)
 }

@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { prefetchCrossSeedSection } from "@/components/cross-seed/SectionStatus"
 import { crossSeedSearchSchema, type CrossSeedTab } from "@/components/cross-seed/tabs"
+import { warmCrossSeed } from "@/components/layout/page-warm"
+import { warmWhenSignedIn } from "@/lib/query-client"
 import { CrossSeedPage } from "@/pages/CrossSeedPage"
 import { createFileRoute } from "@tanstack/react-router"
 
@@ -12,6 +15,11 @@ export const Route = createFileRoute("/_authenticated/cross-seed")({
     title: { titleKey: "nav.crossSeed", titleNs: "common" },
   },
   validateSearch: crossSeedSearchSchema,
+  loaderDeps: ({ search }) => ({ tab: search.tab }),
+  loader: ({ context, deps }) => warmWhenSignedIn(context.queryClient, (client) => {
+    warmCrossSeed(client)
+    if (deps.tab) prefetchCrossSeedSection(client, deps.tab)
+  }),
   component: CrossSeedRoute,
 })
 

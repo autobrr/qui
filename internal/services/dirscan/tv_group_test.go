@@ -19,6 +19,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -142,10 +143,12 @@ func TestProcessRootSearchee_TVGroupSkip(t *testing.T) {
 			}
 
 			manager := &recordingTorrentManager{}
-			adder := testAdder(manager, (&settleFake{}).idle(), nil)
+			var routes *crossseedroute.Service
 			if tt.offlineLink {
-				adder.SetCrossSeedRoutes(dirScanRoutes(t, db, dirScanLink{state: "offline"}))
+				routes = dirScanRoutes(t, db, dirScanLink{state: "offline"})
 			}
+			adder := crossseed.NewAdder(adderQbit{torrentAdder: manager}, nil, (&settleFake{}).idle(), routes,
+				func(context.Context) int64 { return 0 }, func(context.Context, int, []string) {})
 			cacheDB := &cacheTouchDB{DB: db, done: make(chan struct{}, len(root.Files)+1)}
 			parser := NewParser(nil)
 			svc := &Service{

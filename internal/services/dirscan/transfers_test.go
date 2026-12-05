@@ -38,7 +38,7 @@ func (f seedingFiles) GetCachedInstanceTorrents(context.Context, int) ([]qbittor
 	return views, nil
 }
 
-func (f seedingFiles) GetTorrentFilesBatch(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
+func (f seedingFiles) GetTorrentFilesBatch(context.Context, int, []string, qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	files := make(map[string]qbt.TorrentFiles, len(f))
 	for hash, file := range f {
 		files[hash] = qbt.TorrentFiles{{Name: filepath.Base(file), Size: 15, Progress: 1, Priority: 1}}
@@ -61,7 +61,7 @@ func TestScanSkipsTheFoldersOfRunningTransfers(t *testing.T) {
 	svc := &Service{
 		store:        store,
 		backendPool:  fsops.NewPool(instances, local.NewBackend()),
-		torrentFiles: seedingFiles{"bbbb": ownFile},
+		torrentFiles: seedingFiles{indexHashB: ownFile},
 	}
 	svc.SetTransfers(fakeTransfers{folders: []string{incoming + string(filepath.Separator)}})
 	logger := zerolog.Nop()

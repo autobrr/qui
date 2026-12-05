@@ -41,7 +41,7 @@ func TestCopyGroupsInTheListResponse(t *testing.T) {
 	waitForSyncsAtCleanup(t, client)
 	sm := qbittorrent.NewSyncManager(pool, nil)
 
-	svc := NewService(instances, sm, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
+	svc := testService(t, Parts{Instances: instances, Sync: sm})
 	svc.copyGroups.interval = 10 * time.Millisecond
 	svc.StartCopyGroups(ctx)
 	t.Cleanup(svc.StopCopyGroups)

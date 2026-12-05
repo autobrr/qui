@@ -7,15 +7,12 @@ import (
 	"context"
 	"fmt"
 	"regexp"
-	"strconv"
-	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/rls"
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/pkg/releases"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 var explicitSeasonTag = regexp.MustCompile(`(?i)^s\d`)
@@ -35,23 +32,6 @@ func hasSingleSeason(r *rls.Release) bool {
 	return count == 1
 }
 
-func seasonPackKey(r *rls.Release) string {
-	return strings.Join([]string{
-		stringutils.NormalizeForMatching(r.Title),
-		strconv.Itoa(r.Series),
-		joinUpperSortedUnique(r.Cut),
-		joinUpperSortedUnique(r.Other),
-		joinUpperSortedUnique(r.Language),
-		strings.ToUpper(strings.TrimSpace(r.Resolution)),
-		releases.NormalizeSource(r.Source),
-		releases.JoinNormalizedCodecSlice(r.Codec),
-		joinUpperSortedUnique(r.Audio),
-		strings.ToUpper(strings.TrimSpace(r.Channels)),
-		joinUpperSortedUnique(r.HDR),
-		strings.ToUpper(strings.TrimSpace(r.Group)),
-	}, "|")
-}
-
 func isSeasonPack(r *rls.Release) bool {
 	return r.Episode == 0 && !releases.IsEpisodeRange(r)
 }
@@ -60,7 +40,7 @@ func addSeasonPack(packs map[string]struct{}, r *rls.Release) {
 	if !isSeasonPack(r) || !hasSingleSeason(r) {
 		return
 	}
-	packs[seasonPackKey(r)] = struct{}{}
+	packs[releases.SeasonPackKey(r)] = struct{}{}
 }
 
 func seasonPackStatus(r *rls.Release, packs map[string]struct{}) string {
@@ -70,7 +50,7 @@ func seasonPackStatus(r *rls.Release, packs map[string]struct{}) string {
 	if isSeasonPack(r) {
 		return SeasonPackStatusPack
 	}
-	if _, ok := packs[seasonPackKey(r)]; ok {
+	if _, ok := packs[releases.SeasonPackKey(r)]; ok {
 		return SeasonPackStatusPacked
 	}
 	return SeasonPackStatusUnpacked

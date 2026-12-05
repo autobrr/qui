@@ -52,11 +52,13 @@ async function localeOnlyInstance(lng: string, translated: ResourceLanguage): Pr
 
 async function findLeaks(locale: string, english: ResourceLanguage, translated: ResourceLanguage): Promise<string[]> {
   const inLanguage = await localeOnlyInstance(locale, translated)
+  const rules = new Intl.PluralRules(locale)
 
   const leaks: string[] = []
   for (const key of pluralKeysOf(english)) {
     for (const count of COUNTS) {
-      if (!inLanguage.exists(key, { count })) leaks.push(`${key}@${count}`)
+      const forms = [key, `${key}_${rules.select(count)}`, ...(count === 0 ? [`${key}_zero`] : [])]
+      if (!forms.some((form) => inLanguage.exists(form))) leaks.push(`${key}@${count}`)
     }
   }
 

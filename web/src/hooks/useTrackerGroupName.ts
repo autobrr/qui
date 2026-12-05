@@ -5,7 +5,7 @@
 
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
-import { getLinuxTrackerDomain, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
 import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -15,12 +15,12 @@ const NO_TRACKER_GROUP = "No tracker"
 
 export function useTrackerGroupName(): (group: string) => string {
   const { t } = useTranslation("statistics")
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   return useCallback((group: string) => {
     if (group === PUBLIC_GROUP) return t("groups.public")
     if (group === NO_TRACKER_GROUP) return t("groups.noTracker")
-    return incognitoMode ? getLinuxTrackerDomain(group) : group
-  }, [incognitoMode, t])
+    return incognito.tracker(group)
+  }, [incognito, t])
 }
 
 interface TrackerGroupIcon {
@@ -29,7 +29,7 @@ interface TrackerGroupIcon {
 }
 
 export function useTrackerGroupIcon(): (group: string) => TrackerGroupIcon | undefined {
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const { data: trackerIcons } = useTrackerIcons()
   const { data: customizations } = useTrackerCustomizations()
   const domainsByName = useMemo(() => {
@@ -42,8 +42,8 @@ export function useTrackerGroupIcon(): (group: string) => TrackerGroupIcon | und
   }, [customizations])
   return useCallback((group: string) => {
     if (group === PUBLIC_GROUP || group === NO_TRACKER_GROUP) return undefined
-    if (incognitoMode) return { tracker: getLinuxTrackerDomain(group), trackerIcons }
+    if (incognito.on) return { tracker: incognito.tracker(group), trackerIcons }
     const domains = domainsByName.get(group)
     return { tracker: domains ? pickTrackerIconDomain(trackerIcons, domains) : group, trackerIcons }
-  }, [incognitoMode, trackerIcons, domainsByName])
+  }, [incognito, trackerIcons, domainsByName])
 }

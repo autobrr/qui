@@ -6,10 +6,10 @@ package crossseed
 import (
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
-	"github.com/autobrr/qui/internal/domain"
-	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 )
@@ -34,6 +34,9 @@ const (
 	GazelleReasonNotMusic      GazelleLookupReason = "not_music"
 	GazelleReasonKeyRejected   GazelleLookupReason = "key_rejected"
 	GazelleReasonTimedOut      GazelleLookupReason = "timed_out"
+	GazelleReasonNoAnswer      GazelleLookupReason = "no_answer"
+	GazelleReasonServerError   GazelleLookupReason = "server_error"
+	GazelleReasonRateLimited   GazelleLookupReason = "rate_limited"
 	GazelleReasonError         GazelleLookupReason = "error"
 )
 
@@ -45,6 +48,8 @@ type GazelleLookup struct {
 	Status             GazelleLookupStatus `json:"status"`
 	Reason             GazelleLookupReason `json:"reason,omitempty"`
 	Detail             string              `json:"detail,omitempty"`
+	RetryAt            time.Time           `json:"retryAt,omitzero"`
+	HTTPStatus         int                 `json:"httpStatus,omitzero"`
 	ReplacedIndexerIDs []int               `json:"replacedIndexerIds,omitempty"`
 
 	seededByCopy bool
@@ -61,15 +66,31 @@ func (l GazelleLookup) failed(reason GazelleLookupReason, detail string) Gazelle
 	return l
 }
 
+func (l GazelleLookup) rateLimited(err *gazellemusic.RateLimitedError) GazelleLookup {
+	l = l.failed(GazelleReasonRateLimited, err.Error())
+	l.RetryAt = err.Until
+	return l
+}
+
+func (l GazelleLookup) serverError(err *gazellemusic.ServerError) GazelleLookup {
+	l = l.failed(GazelleReasonServerError, err.Error())
+	l.HTTPStatus = err.Status
+	return l
+}
+
 func gazelleCooldownDue(lookups []GazelleLookup, keyMissing bool) bool {
-	lookedUp := false
+	lookedUp, picked := false, false
 	for _, l := range lookups {
-		if l.Status == GazelleFailed || l.Reason == GazelleReasonCooldown || l.Reason == GazelleReasonNotSelected {
+		if l.Reason == GazelleReasonNotSelected {
+			continue
+		}
+		if l.Status == GazelleFailed || l.Reason == GazelleReasonCooldown {
 			return false
 		}
+		picked = true
 		lookedUp = lookedUp || !l.seededByCopy
 	}
-	return lookedUp || (len(lookups) > 0 && !keyMissing)
+	return lookedUp || (picked && !keyMissing)
 }
 
 func gazelleRequestsSent(lookups []GazelleLookup) bool {
@@ -112,9 +133,22 @@ func gazelleReasonText(l GazelleLookup) string {
 		return "the site rejected the API key"
 	case GazelleReasonTimedOut:
 		return "timed out"
+	case GazelleReasonNoAnswer:
+		return "the site didn't answer and may be down"
+	case GazelleReasonServerError:
+		return "the site returned a server error (" + strconv.Itoa(l.HTTPStatus) + ")"
+	case GazelleReasonRateLimited:
+		return "rate limited until " + retryTimeText(l.RetryAt.Local(), time.Now())
 	default:
 		return l.Detail
 	}
+}
+
+func retryTimeText(at, now time.Time) string {
+	if at.Format(time.DateOnly) == now.Format(time.DateOnly) {
+		return at.Format(time.TimeOnly + " MST")
+	}
+	return at.Format(time.DateTime + " MST")
 }
 
 func gazelleLookupsLine(lookups []GazelleLookup) string {
@@ -136,9 +170,6 @@ func (s *Service) gazelleKeyGensNow() map[string]uint64 {
 }
 
 func (s *Service) setKeyRejectedNotice(site gazellemusic.Site, gen uint64, open bool, cause string) {
-	if s.systemNotices == nil {
-		return
-	}
 	s.gazelleNoticeMu.Lock()
 	defer s.gazelleNoticeMu.Unlock()
 	if s.gazelleKeyGens[site.Host] != gen {
@@ -159,30 +190,7 @@ func (s *Service) closeKeyRejectedNotices(lookups []GazelleLookup, clients *gaze
 	}
 }
 
-func (s *Service) GazelleKeysSaved(settings *models.CrossSeedAutomationSettings, checked []string) {
-	if settings == nil {
-		return
-	}
-	s.gazelleNoticeMu.Lock()
-	defer s.gazelleNoticeMu.Unlock()
-	for _, site := range gazellemusic.Sites() {
-		key := strings.TrimSpace(settings.GazelleAPIKey(site.SettingsName))
-		if !settings.GazelleEnabled || key == "" || !domain.IsRedactedString(key) {
-			if s.gazelleKeyGens == nil {
-				s.gazelleKeyGens = map[string]uint64{}
-			}
-			s.gazelleKeyGens[site.Host]++
-		}
-		if s.systemNotices != nil && (!settings.GazelleEnabled || key == "" || slices.Contains(checked, site.Host)) {
-			s.systemNotices.Close(keyRejectedNotice(site))
-		}
-	}
-}
-
 func (s *Service) keyRejectedOpen(site gazellemusic.Site) bool {
-	if s.systemNotices == nil {
-		return false
-	}
 	kind := keyRejectedNotice(site)
 	return slices.ContainsFunc(s.systemNotices.List(), func(n systemnotice.Notice) bool { return n.Kind == kind })
 }

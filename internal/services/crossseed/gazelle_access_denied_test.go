@@ -49,8 +49,8 @@ func TestSearchRunLoop_GazelleAccessDeniedStopsQueryingTracker(t *testing.T) {
 		torrents: torrents, filesByHash: filesByHash,
 	})
 	findGazelleMatch = gazellemusic.FindMatch
-	client, err := gazellemusic.NewClient("orpheus.network", server.URL, "ops-key")
-	require.NoError(t, err)
+	svc.gazelleRoute = fakeGazelleRoute(server.URL, http.DefaultTransport)
+	client := svc.newGazelleClient(mustGazelleSite(t, "orpheus.network"), "ops-key")
 	state.gazelleClients = &gazelleClientSet{byHost: map[string]*gazellemusic.Client{"orpheus.network": client}}
 
 	runSearchLoopToCompletion(t, svc, state)
@@ -70,7 +70,6 @@ func TestSearchRunLoop_GazelleAccessDeniedStopsQueryingTracker(t *testing.T) {
 
 func TestFinalizeSearchRun_GazelleAccessDeniedWithTorznabSucceeds(t *testing.T) {
 	svc, state := newSearchRunLoopFixture(t, "crossseed-finalize-gazelle-denied", &hashFilteringSyncManager{})
-	state.opts.DisableTorznab = false
 	state.resolvedTorznabIndexerIDs = []int{1}
 	state.torznabSearched = true
 	state.gazelleClients.queried = map[string]struct{}{"orpheus.network": {}}
@@ -87,9 +86,7 @@ func TestFinalizeSearchRun_GazelleAccessDeniedWithTorznabSucceeds(t *testing.T) 
 
 func TestFinalizeSearchRun_GazelleOnlyQueriedTrackerDeniedFails(t *testing.T) {
 	svc, state := newSearchRunLoopFixture(t, "crossseed-finalize-gazelle-target-denied", &hashFilteringSyncManager{})
-	red, err := gazellemusic.NewClient("redacted.sh", "http://127.0.0.1:9", "red-key")
-	require.NoError(t, err)
-	state.gazelleClients.byHost["redacted.sh"] = red
+	state.gazelleClients.byHost["redacted.sh"] = svc.newGazelleClient(mustGazelleSite(t, "redacted.sh"), "red-key")
 	state.gazelleClients.queried = map[string]struct{}{"redacted.sh": {}}
 	state.gazelleClients.denied = map[string]error{
 		"redacted.sh": fmt.Errorf("%w: status 401: bad credentials", gazellemusic.ErrAccessDenied),
@@ -104,7 +101,6 @@ func TestFinalizeSearchRun_GazelleOnlyQueriedTrackerDeniedFails(t *testing.T) {
 
 func TestFinalizeSearchRun_GazelleDeniedWithUnsearchedTorznabFails(t *testing.T) {
 	svc, state := newSearchRunLoopFixture(t, "crossseed-finalize-gazelle-denied-torznab-skipped", &hashFilteringSyncManager{})
-	state.opts.DisableTorznab = false
 	state.resolvedTorznabIndexerIDs = []int{1}
 	state.gazelleClients.queried = map[string]struct{}{"orpheus.network": {}}
 	state.gazelleClients.denied = map[string]error{
@@ -140,12 +136,10 @@ func TestSearchRunLoop_GazelleDeniedTorznabSearchDecidesStatus(t *testing.T) {
 				filesByHash: map[string]qbt.TorrentFiles{torrent.Hash: {{Name: name + "/01 - Track One.flac", Size: 123}}},
 			})
 			findGazelleMatch = gazellemusic.FindMatch
-			client, err := gazellemusic.NewClient("orpheus.network", gazelle.URL, "ops-key")
-			require.NoError(t, err)
+			svc.gazelleRoute = fakeGazelleRoute(gazelle.URL, http.DefaultTransport)
+			client := svc.newGazelleClient(mustGazelleSite(t, "orpheus.network"), "ops-key")
 			state.gazelleClients = &gazelleClientSet{byHost: map[string]*gazellemusic.Client{"orpheus.network": client}}
-			state.opts.DisableTorznab = false
 			state.resolvedTorznabIndexerIDs = []int{1}
-			svc.asyncFilteringCache = ttlcache.New[string, *AsyncIndexerFilteringState]()
 			svc.asyncFilteringCache.Set(asyncFilteringCacheKey(state.opts.InstanceID, torrent.Hash), &AsyncIndexerFilteringState{
 				CapabilitiesCompleted: true,
 				ContentCompleted:      true,

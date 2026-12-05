@@ -4,7 +4,8 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -13,7 +14,7 @@ import type { TorrentCreationStatus, TorrentCreationTask } from "@/types"
 import { TorrentCreationTasks } from "./TorrentCreationTasks"
 
 
-vi.mock("@/lib/api", () => ({ api: { getTorrentCreationTasks: vi.fn() } }))
+vi.mock("@/lib/api", () => ({ api: { getTorrentCreationTasks: vi.fn(), deleteTorrentCreationTask: vi.fn() } }))
 vi.mock("@/hooks/useDateTimeFormatters", () => {
   const formatters = { formatDate: () => "2024-06-15 14:30" }
   return { useDateTimeFormatters: () => formatters }
@@ -50,7 +51,7 @@ it.each<[TorrentCreationStatus | undefined, number]>([
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <TorrentCreationTasks instanceId={1} />
+        <TorrentCreationTasks instanceId={1} onCreateTorrent={vi.fn()} />
       </TooltipProvider>
     </QueryClientProvider>
   )
@@ -82,12 +83,62 @@ it.each<[TorrentCreationStatus, string]>([
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <TorrentCreationTasks instanceId={1} />
+        <TorrentCreationTasks instanceId={1} onCreateTorrent={vi.fn()} />
       </TooltipProvider>
     </QueryClientProvider>
   )
 
   expect(await screen.findAllByText(expectedKey)).toHaveLength(2)
   expect(screen.queryByText(status)).toBeNull()
+  client.clear()
+})
+
+it("hides a deleted task at once and brings it back when the delete fails", async () => {
+  vi.mocked(api.getTorrentCreationTasks).mockResolvedValue([{
+    taskID: "synthetic-task",
+    sourcePath: "/synthetic/sample.iso",
+    pieceSize: 16384,
+    private: false,
+    status: "Finished",
+    timeAdded: "2024-06-15T14:30:45Z",
+  }])
+  let failDelete: (error: Error) => void = () => {}
+  vi.mocked(api.deleteTorrentCreationTask).mockImplementation(() => new Promise((_resolve, reject) => {
+    failDelete = reject
+  }))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } })
+
+  render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <TorrentCreationTasks instanceId={1} onCreateTorrent={vi.fn()} />
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+
+  const [deleteButton] = await screen.findAllByRole("button", { name: "creationTasks.deleteTask" })
+  await userEvent.click(deleteButton)
+  await waitFor(() => expect(screen.queryAllByText("sample.iso")).toHaveLength(0))
+
+  await act(async () => failDelete(new Error("boom")))
+  expect(await screen.findAllByText("sample.iso")).toHaveLength(2)
+  client.clear()
+})
+
+it("offers Create torrent on an empty list", async () => {
+  vi.mocked(api.getTorrentCreationTasks).mockResolvedValue([])
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const create = vi.fn()
+
+  render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <TorrentCreationTasks instanceId={1} onCreateTorrent={create} />
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+
+  await userEvent.click(await screen.findByRole("button", { name: /creationTasks.noTasks/ }))
+  expect(create).toHaveBeenCalledTimes(1)
   client.clear()
 })

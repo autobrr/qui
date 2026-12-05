@@ -119,6 +119,9 @@ func Plan(ctx context.Context, req Request) (*TreePlan, error) {
 	p.BaseDir = p.baseDirs[0]
 	p.PresetDir = p.presetDir(p.BaseDir)
 	p.SavePath = p.destination(p.PresetDir)
+	if _, err := req.Backend.Lstat(ctx, p.topFolder(p.PresetDir)); err == nil {
+		p.SavePath = p.hashedFolder(p.PresetDir)
+	}
 	for _, link := range req.Links {
 		p.TorrentPaths = append(p.TorrentPaths, link.TorrentPath)
 	}
@@ -215,6 +218,10 @@ func (p *TreePlan) topFolder(presetDir string) string {
 	return d.Join(presetDir, pathutil.IsolationFolder(p.req.Torrent.Name))
 }
 
+func (p *TreePlan) hashedFolder(presetDir string) string {
+	return p.req.Backend.Paths().Join(presetDir, pathutil.HashedIsolationFolder(p.req.Torrent.InfoHash, p.req.Torrent.Name))
+}
+
 func (p *TreePlan) destination(presetDir string) string {
 	if p.root != "" {
 		return presetDir
@@ -264,7 +271,6 @@ func (p *TreePlan) Create(ctx context.Context) (*Tree, error) {
 
 func (p *TreePlan) createIn(ctx context.Context, baseDir string) (*Tree, *Error) {
 	b := p.req.Backend
-	d := b.Paths()
 	presetDir := p.presetDir(baseDir)
 	if err := b.MkdirAll(ctx, presetDir, fsutil.ContentDirMode); err != nil {
 		failure := classify(err)
@@ -283,7 +289,7 @@ func (p *TreePlan) createIn(ctx context.Context, baseDir string) (*Tree, *Error)
 		if !errors.Is(err, fs.ErrExist) {
 			return nil, classify(err)
 		}
-		treeDir = d.Join(presetDir, pathutil.HashedIsolationFolder(p.req.Torrent.InfoHash, p.req.Torrent.Name))
+		treeDir = p.hashedFolder(presetDir)
 		savePath, reserved = treeDir, ""
 	}
 

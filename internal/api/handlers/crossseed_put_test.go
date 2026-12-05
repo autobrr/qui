@@ -14,6 +14,7 @@ import (
 
 	"github.com/autobrr/qui/internal/domain"
 	"github.com/autobrr/qui/internal/models"
+	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -37,7 +38,7 @@ func newTestCrossSeedHandler(t *testing.T) (*CrossSeedHandler, *models.CrossSeed
 	t.Helper()
 
 	store := newTestCrossSeedStore(t)
-	svc := crossseed.NewServiceWithAutomationStore(store)
+	svc := newCrossSeedService(t, crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: store, Settings: store})
 	return &CrossSeedHandler{service: svc}, store
 }
 
@@ -405,7 +406,7 @@ func TestAutomationSettingsSecretsAcrossSessionSecretChange(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	handler := &CrossSeedHandler{service: crossseed.NewServiceWithAutomationStore(newStore)}
+	handler := &CrossSeedHandler{service: newCrossSeedService(t, crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: newStore, Settings: newStore})}
 	patch := func(body string) {
 		t.Helper()
 		req := httptest.NewRequestWithContext(ctx, http.MethodPatch, "/api/cross-seed/settings", strings.NewReader(body))

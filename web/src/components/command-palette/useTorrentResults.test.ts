@@ -30,7 +30,7 @@ vi.mock("react-i18next", async importOriginal => ({ ...(await importOriginal<obj
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => {}, useLocation: () => fixture.location }))
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => fixture.instances }))
 vi.mock("@/contexts/LayoutRouteContext", () => ({ useLayoutRoute: () => fixture.layoutRoute }))
-vi.mock("@/lib/incognito", async importOriginal => ({ ...(await importOriginal<object>()), useIncognitoMode: () => fixture.incognito }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => fixture.incognito }))
 vi.mock("@/hooks/usePersistedUnifiedInstanceFilter", () => ({ usePersistedUnifiedInstanceFilter: () => fixture.unifiedPick }))
 vi.mock("@/hooks/usePersistedFilters", async () => {
   const sidebarFilters = [(await import("@/lib/filter-views")).EMPTY_SIDEBAR_FILTERS, () => {}]

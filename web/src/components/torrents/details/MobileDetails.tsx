@@ -9,7 +9,7 @@ import { CopyButton } from "@/components/ui/copy-button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { TapMenu } from "@/components/ui/tap-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { getLinuxTracker } from "@/lib/incognito"
+import { useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
 import { getTrackerStatusBadge, isValidTrackerUrl } from "@/lib/tracker-utils"
 import { breakableName, cn, copyTextToClipboard } from "@/lib/utils"
@@ -119,18 +119,17 @@ function trackerRank(status: number): number {
 
 interface MobileTrackerListProps {
   trackers: TorrentTracker[]
-  torrentHash: string
-  incognitoMode: boolean
   onEditTracker: (tracker: TorrentTracker) => void
   supportsTrackerEditing: boolean
 }
 
-export function MobileTrackerList({ trackers, torrentHash, incognitoMode, onEditTracker, supportsTrackerEditing }: MobileTrackerListProps) {
+export function MobileTrackerList({ trackers, onEditTracker, supportsTrackerEditing }: MobileTrackerListProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const indexed = trackers.map((tracker, index) => ({ tracker, index }))
   const real = indexed.filter(({ tracker }) => !PSEUDO_TRACKER.test(tracker.url)).sort((a, b) => trackerRank(a.tracker.status) - trackerRank(b.tracker.status))
   const pseudo = indexed.filter(({ tracker }) => PSEUDO_TRACKER.test(tracker.url))
-  const message = (tracker: TorrentTracker) => incognitoMode && tracker.msg ? t("detailsPanel.trackerMessageHidden") : tracker.msg
+  const message = (tracker: TorrentTracker) => incognito.trackerMessage(tracker.msg)
   const pseudoMessage = pseudo.length > 0 ? message(pseudo[0].tracker) : ""
 
   return (
@@ -138,7 +137,7 @@ export function MobileTrackerList({ trackers, torrentHash, incognitoMode, onEdit
       {real.length > 0 && (
         <div className="divide-y rounded-lg border bg-card/50">
           {real.map(({ tracker, index }) => {
-            const url = incognitoMode ? getLinuxTracker(`${torrentHash}-${index}`) : tracker.url
+            const url = incognito.tracker(tracker.url)
             const msg = message(tracker)
             const row = (
               <div className={cn("space-y-1.5 px-3 py-2.5", tracker.status === 0 && "opacity-60")}>
@@ -163,7 +162,10 @@ export function MobileTrackerList({ trackers, torrentHash, incognitoMode, onEdit
                 content={
                   <DropdownMenuItem disabled={!supportsTrackerEditing} onClick={() => onEditTracker(tracker)}>
                     <Edit className="mr-2 size-4" />
-                    {t("trackerContextMenu.editTrackerUrl")}
+                    <span className="flex flex-col">
+                      <span>{t("trackerContextMenu.editTrackerUrl")}</span>
+                      {!supportsTrackerEditing && <span className="text-xs text-muted-foreground">{t("trackerContextMenu.editUnsupported")}</span>}
+                    </span>
                   </DropdownMenuItem>
                 }
               >
@@ -177,7 +179,7 @@ export function MobileTrackerList({ trackers, torrentHash, incognitoMode, onEdit
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-xs text-muted-foreground">
           {pseudo.map(({ tracker, index }) => (
             <span key={index} className="flex items-center gap-1.5">
-              {tracker.url.replace(/[*[\] ]/g, "")}
+              {incognito.tracker(tracker.url).replace(/[*[\] ]/g, "")}
               {getTrackerStatusBadge(tracker.status, true)}
             </span>
           ))}
@@ -216,9 +218,9 @@ export function MobilePeerRow({ address, countryCode, country, client, clientIco
         )}
         <span className="min-w-0 flex-1 truncate font-mono text-sm">{address}</span>
         <span className="shrink-0 text-xs tabular-nums">
-          {downSpeed && <span className="text-green-500">↓ {downSpeed}</span>}
+          {downSpeed && <span className="text-chart-text-2">↓ {downSpeed}</span>}
           {downSpeed && upSpeed && " "}
-          {upSpeed && <span className="text-blue-500">↑ {upSpeed}</span>}
+          {upSpeed && <span className="text-chart-text-3">↑ {upSpeed}</span>}
         </span>
       </div>
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -233,8 +235,9 @@ export function MobilePeerRow({ address, countryCode, country, client, clientIco
   )
 }
 
-export function MobileWebSeedList({ urls, incognitoMode }: { urls: string[]; incognitoMode: boolean }) {
+export function MobileWebSeedList({ urls }: { urls: string[] }) {
   const { t } = useTranslation("torrents")
+  const [incognitoMode] = useIncognitoMode()
   const copyUrl = async (url: string) => {
     try {
       await copyTextToClipboard(url)

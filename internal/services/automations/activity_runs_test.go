@@ -5,47 +5,57 @@ package automations
 
 import (
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/database"
+	"github.com/autobrr/qui/internal/models"
 )
 
-func TestActivityRunStorePaging(t *testing.T) {
-	store := newActivityRunStore(24*time.Hour, 10)
-	items := []ActivityRunTorrent{
-		{Hash: "a", Name: "Alpha"},
-		{Hash: "b", Name: "Beta"},
-		{Hash: "c", Name: "Charlie"},
-	}
+const restartTorrents = `{
+	"` + stepHashA + `": {"name": "Amber.Field.S01E01.1080p.WEB-GRP", "size": 100, "ratio": 0.5, "added_on": 11, "progress": 1, "state": "stalledUP", "save_path": "/data", "content_path": "/data/a"},
+	"` + stepHashB + `": {"name": "Birch.Lane.2024.2160p.BluRay-GRP", "size": 200, "ratio": 1.5, "added_on": 22, "progress": 1, "state": "stalledUP", "save_path": "/data", "content_path": "/data/b"},
+	"` + stepHashC + `": {"name": "Cedar.Hill.S02E03.720p.HDTV-GRP", "size": 300, "ratio": 2.5, "added_on": 33, "progress": 1, "state": "stalledUP", "save_path": "/data", "content_path": "/data/c"}
+}`
 
-	store.Put(1, 99, items)
-
-	page, ok := store.Get(99, 1, 0, 2)
-	require.True(t, ok)
-	require.Equal(t, 3, page.Total)
-	require.Len(t, page.Items, 2)
-
-	page, ok = store.Get(99, 1, 2, 2)
-	require.True(t, ok)
-	require.Len(t, page.Items, 1)
-
-	_, ok = store.Get(100, 1, 0, 2)
-	require.False(t, ok)
+func restartService(svc *Service, db *database.DB) *Service {
+	return NewService(Config{ApplyTimeout: DefaultConfig().ApplyTimeout}, svc.instanceStore, svc.ruleStore, models.NewAutomationActivityStore(db), nil, svc.syncManager, nil, nil, parityCrossMatcher{}, svc.backendPool)
 }
 
-func TestActivityRunStoreMaxRuns(t *testing.T) {
-	store := newActivityRunStore(24*time.Hour, 2)
+func TestActivityTorrentsOfATagRunSurviveARestart(t *testing.T) {
+	want := []models.ActivityTorrent{
+		{Hash: stepHashA, Name: "Amber.Field.S01E01.1080p.WEB-GRP", TagsAdded: []string{"managed"}, Size: new(int64(100)), Ratio: new(0.5), AddedOn: new(int64(11))},
+		{Hash: stepHashB, Name: "Birch.Lane.2024.2160p.BluRay-GRP", TagsAdded: []string{"managed"}, Size: new(int64(200)), Ratio: new(1.5), AddedOn: new(int64(22))},
+		{Hash: stepHashC, Name: "Cedar.Hill.S02E03.720p.HDTV-GRP", TagsAdded: []string{"managed"}, Size: new(int64(300)), Ratio: new(2.5), AddedOn: new(int64(33))},
+	}
+	for _, dryRun := range []bool{false, true} {
+		t.Run(map[bool]string{false: "live", true: "dry run"}[dryRun], func(t *testing.T) {
+			svc, db, instanceIDs := newStubService(t, parityCrossMatcher{}, newStubQbt(t, restartTorrents))
+			rule := stepRule(7, &models.ActionConditions{Tags: []*models.TagAction{{Enabled: true, Tags: []string{"managed"}, Mode: models.TagModeAdd}}})
+			apply := svc.ApplyRuleNow
+			if dryRun {
+				apply = svc.ApplyRuleDryRun
+			}
+			activities, err := apply(t.Context(), instanceIDs[0], rule)
+			require.NoError(t, err)
+			require.Len(t, activities, 1)
 
-	store.Put(1, 1, []ActivityRunTorrent{{Hash: "a"}})
-	store.Put(2, 1, []ActivityRunTorrent{{Hash: "b"}})
-	store.Put(3, 1, []ActivityRunTorrent{{Hash: "c"}})
+			restarted := restartService(svc, db)
+			page, err := restarted.GetActivityRun(t.Context(), instanceIDs[0], activities[0].ID, 2, 0)
+			require.NoError(t, err)
+			require.Equal(t, &models.ActivityTorrentPage{Total: 3, Items: want[:2]}, page)
+			page, err = restarted.GetActivityRun(t.Context(), instanceIDs[0], activities[0].ID, 2, 2)
+			require.NoError(t, err)
+			require.Equal(t, &models.ActivityTorrentPage{Total: 3, Items: want[2:]}, page)
+		})
+	}
+}
 
-	_, ok := store.Get(1, 1, 0, 10)
-	require.False(t, ok)
+func TestActivityTorrentsOfAnEntryWithoutAListAreNotFound(t *testing.T) {
+	svc, _, instanceIDs := newStubService(t, parityCrossMatcher{}, newStubQbt(t, restartTorrents))
+	activity := &models.AutomationActivity{InstanceID: instanceIDs[0], Hash: stepHashA, Action: models.ActivityActionDeletedRatio, Outcome: models.ActivityOutcomeSuccess}
+	require.NoError(t, svc.activityStore.Create(t.Context(), activity, nil))
 
-	_, ok = store.Get(1, 2, 0, 10)
-	require.True(t, ok)
-
-	_, ok = store.Get(1, 3, 0, 10)
-	require.True(t, ok)
+	_, err := svc.GetActivityRun(t.Context(), instanceIDs[0], activity.ID, 200, 0)
+	require.ErrorIs(t, err, ErrActivityRunNotFound)
 }

@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/autobrr/qui/internal/fsops"
@@ -153,6 +154,8 @@ type fileKeys struct {
 	refs        []aliasRef
 	incomplete  bool
 	fileDirs    map[string]struct{}
+	walked      atomic.Int64
+	found       atomic.Int64
 }
 
 type aliasRef struct {
@@ -437,6 +440,7 @@ func recordInUse(ctx context.Context, root string, protected *protectedPaths, ba
 		IgnoreDirNames:        ignoredOrphanDirNames,
 		IgnoreDirNamePrefixes: ignoredOrphanDirNamePrefixes,
 		WantFileID:            true,
+		EmitStatErrors:        true,
 		FollowRoot:            true,
 	})
 	if err != nil {
@@ -455,12 +459,16 @@ func recordInUse(ctx context.Context, root string, protected *protectedPaths, ba
 		if entry.Err != nil {
 			if errors.Is(entry.Err, fs.ErrPermission) && entry.Path != root &&
 				!errors.Is(entry.Err, fsops.ErrConnectionLost) {
+				keys.incomplete = true
 				continue
 			}
 			if errors.Is(entry.Err, fs.ErrNotExist) && entry.Path != root {
 				continue
 			}
 			return entry.Err
+		}
+		if !entry.IsDir {
+			keys.walked.Add(1)
 		}
 		if entry.IsDir || entry.IsSymlink || !protected.torrentFile(entry.Path) {
 			continue
@@ -517,6 +525,7 @@ func walkScanRootWithUnitFilter(
 		if entry.Err != nil {
 			if errors.Is(entry.Err, fs.ErrPermission) && entry.Path != root &&
 				!errors.Is(entry.Err, fsops.ErrConnectionLost) {
+				keys.incomplete = true
 				continue
 			}
 			if errors.Is(entry.Err, fs.ErrNotExist) && entry.Path != root {
@@ -525,6 +534,9 @@ func walkScanRootWithUnitFilter(
 			return nil, nil, false, entry.Err
 		}
 
+		if !entry.IsDir {
+			keys.walked.Add(1)
+		}
 		if entry.IsSymlink || (!entry.IsDir && !entry.Mode.IsRegular()) {
 			continue
 		}
@@ -589,6 +601,7 @@ func walkScanRootWithUnitFilter(
 			}
 			existing = &OrphanFile{Path: unitPath, Status: FileStatusPending}
 			w.orphanUnits[unitPath] = existing
+			w.keys.found.Add(1)
 		}
 		existing.Size += entry.Size
 		existing.files++

@@ -17,13 +17,11 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/biglib"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const (
@@ -91,17 +89,15 @@ func newBigHeldLibrary(tb testing.TB, size int) *bigHeldLibrary {
 	return library
 }
 
-func (l *bigHeldLibrary) fullScan(releases *ReleaseCache) *Service {
-	return &Service{
-		instanceStore:     &fakeInstanceStore{instances: map[int]*models.Instance{l.instance.ID: l.instance}},
-		syncManager:       l.syncs,
-		releaseCache:      releases,
-		stringNormalizer:  stringutils.NewDefaultNormalizer(),
-		torrentFilesCache: l.files,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{}, nil
-		},
-	}
+func (l *bigHeldLibrary) fullScan(tb testing.TB, releases *ReleaseCache) *Service {
+	svc := testService(tb, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{l.instance.ID: l.instance}},
+		Sync:      l.syncs,
+	})
+	svc.releaseCache = releases
+	svc.torrentFilesCache = l.files
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+	return svc
 }
 
 func (l *bigHeldLibrary) forgetNames() {
@@ -116,8 +112,8 @@ func (noSinks) AddSyncEventSink(qbittorrent.SyncEventSink) {}
 
 func (l *bigHeldLibrary) heldTitles(ctx context.Context, tb testing.TB, releases *ReleaseCache, sources ...AlternateTitleSource) *Service {
 	tb.Helper()
-	svc := l.fullScan(releases)
-	svc.StartHeldTitles(ctx, experimental.New([]string{string(experimental.HeldTitles)}), l.syncs, noSinks{}, sources)
+	svc := l.fullScan(tb, releases)
+	svc.StartHeldTitles(ctx, l.syncs, noSinks{}, sources)
 	require.Eventually(tb, func() bool { return svc.heldTitles.ready(ctx, []int{l.instance.ID}) }, time.Minute, time.Millisecond)
 	return svc
 }
@@ -231,13 +227,15 @@ func BenchmarkWebhookCheck(b *testing.B) {
 		b.Run(fmt.Sprintf("%d torrents", size), func(b *testing.B) {
 			library := newBigHeldLibrary(b, size)
 			releases, source := library.releases, countedAlternateTitles(3)
-			fullScan, heldTitles := library.fullScan(releases), library.heldTitles(b.Context(), b, releases, source)
+			fullScan, heldTitles := library.fullScan(b, releases), library.heldTitles(b.Context(), b, releases, source)
 			waitForAlternateTitles(b, heldTitles)
 			for _, name := range []string{"no match", "held title", "held show"} {
 				req := library.announces()[name]
-				b.Run(name+"/full scan", func(b *testing.B) { benchmarkCheck(b, fullScan, req, func() {}) })
-				b.Run(name+"/held titles", func(b *testing.B) { benchmarkCheck(b, heldTitles, req, func() {}) })
-				b.Run(name+"/held titles, names not parsed yet", func(b *testing.B) { benchmarkCheck(b, heldTitles, req, library.forgetNames) })
+				b.Run(name+"/full scan", func(b *testing.B) { library.benchmarkCheck(b, fullScan, fullScanner{fullScan}.match, req, func() {}) })
+				b.Run(name+"/held titles", func(b *testing.B) { library.benchmarkCheck(b, heldTitles, heldTitles.webhookMatchHeld, req, func() {}) })
+				b.Run(name+"/held titles, names not parsed yet", func(b *testing.B) {
+					library.benchmarkCheck(b, heldTitles, heldTitles.webhookMatchHeld, req, library.forgetNames)
+				})
 			}
 			b.Run("start", func(b *testing.B) {
 				b.ReportAllocs()
@@ -265,14 +263,15 @@ func BenchmarkWebhookCheck(b *testing.B) {
 	}
 }
 
-func benchmarkCheck(b *testing.B, svc *Service, req *WebhookCheckRequest, before func()) {
+func (l *bigHeldLibrary) benchmarkCheck(b *testing.B, svc *Service, match webhookMatcher, req *WebhookCheckRequest, before func()) {
 	b.Helper()
 	check := func() {
-		if _, err := svc.CheckWebhook(b.Context(), req); err != nil {
+		if _, _, err := svc.checkWebhook(b.Context(), req, match); err != nil {
 			b.Fatal(err)
 		}
 	}
 	check()
+	l.syncNow(b)
 	b.ReportAllocs()
 	for b.Loop() {
 		b.StopTimer()
@@ -287,4 +286,11 @@ func benchmarkCheck(b *testing.B, svc *Service, req *WebhookCheckRequest, before
 	if took := b.Elapsed() / time.Duration(b.N); svc.heldTitles != nil && took > target {
 		b.Errorf("a check takes %v, want under %v", took, target)
 	}
+}
+
+func (l *bigHeldLibrary) syncNow(b *testing.B) {
+	b.Helper()
+	owner, err := l.syncs.GetSyncOwner(b.Context(), l.instance.ID)
+	require.NoError(b, err)
+	require.NoError(b, owner.Sync(b.Context()))
 }

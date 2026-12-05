@@ -18,7 +18,6 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/jackett"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestEpisodeMapSearchSendsSeasonedPairOnIDPath(t *testing.T) {
@@ -67,26 +66,22 @@ func TestEpisodeMapSearchSendsSeasonedPairOnIDPath(t *testing.T) {
 
 			sourceTorrent := qbt.Torrent{Hash: sourceHash, Name: sourceName, Progress: 1, Size: episodeMapSize, TotalSize: episodeMapSize, Tracker: "https://example.invalid/announce"}
 			tvCategories := []models.TorznabIndexerCategory{{IndexerID: 1, CategoryID: 5000, CategoryName: "TV"}, {IndexerID: 1, CategoryID: 5070, CategoryName: "TV/Anime"}}
-			svc := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				arrService: &spyARRLookupService{result: &arr.ExternalIDsResult{
+			svc := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Arr: &spyARRLookupService{result: &arr.ExternalIDsResult{
 					IDs:        &models.ExternalIDs{TVDbID: 424242},
 					EpisodeMap: tt.episodeMap,
 				}},
-				jackettService: jackett.NewService(&gettableIndexerStore{failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{
+				Torznab: jackett.NewService(&gettableIndexerStore{failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{
 					{ID: 1, Name: "ID Capable Indexer", Enabled: true, BaseURL: idCapable.URL, Backend: models.TorznabBackendNative, Capabilities: idCapableCaps, Categories: tvCategories},
 					{ID: 2, Name: "Text Indexer", Enabled: true, BaseURL: text.URL, Backend: models.TorznabBackendNative, Capabilities: []string{"search", "tv-search"}, Categories: tvCategories},
 				}}}, jackett.WithMinRequestInterval(time.Millisecond)),
-				syncManager: &gazelleSkipHashSyncManager{
+				Sync: &gazelleSkipHashSyncManager{
 					torrents:    []qbt.Torrent{sourceTorrent},
 					filesByHash: map[string]qbt.TorrentFiles{sourceHash: {{Name: sourceName, Size: episodeMapSize, Progress: 1}}},
 				},
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return models.DefaultCrossSeedAutomationSettings(), nil
-				},
-			}
+			})
+			svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 			_, err := svc.searchTorrentMatches(ctx, instance.ID, sourceHash, TorrentSearchOptions{Query: tt.query}, searchScope{torznabIndexerIDs: []int{1, 2}}, nil)
 			require.NoError(t, err)

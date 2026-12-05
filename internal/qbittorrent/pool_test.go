@@ -96,7 +96,7 @@ func TestClientPool_GetClientWithTimeout_ConcurrentUnhealthyProbesBackoffOnce(t 
 
 	const instanceID = 1
 	pool.mu.Lock()
-	pool.clients[instanceID] = &Client{Client: qbt.NewClient(qbt.Config{Host: "http://127.0.0.1:1", Timeout: 60}), instanceID: instanceID}
+	pool.clients[instanceID] = &Client{api: qbt.NewClient(qbt.Config{Host: "http://127.0.0.1:1", Timeout: 60}), instanceID: instanceID}
 	pool.mu.Unlock()
 
 	const callers = 8
@@ -136,7 +136,7 @@ func TestClientPool_GetClientWithTimeout_SlowProbeDoesNotBackoff(t *testing.T) {
 
 	const instanceID = 1
 	pool.mu.Lock()
-	pool.clients[instanceID] = &Client{Client: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}), instanceID: instanceID}
+	pool.clients[instanceID] = &Client{api: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}), instanceID: instanceID}
 	pool.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -169,7 +169,7 @@ func TestClientPool_GetClientWithTimeout_CancelledProbeDoesNotBackoff(t *testing
 
 	const instanceID = 1
 	pool.mu.Lock()
-	pool.clients[instanceID] = &Client{Client: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}), instanceID: instanceID}
+	pool.clients[instanceID] = &Client{api: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}), instanceID: instanceID}
 	pool.mu.Unlock()
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -445,7 +445,7 @@ func TestClientPool_CloseWaitsForBackgroundWork(t *testing.T) {
 			t.Cleanup(srv.Close)
 
 			pool.mu.Lock()
-			pool.clients[instanceID] = &Client{Client: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}), instanceID: instanceID}
+			pool.clients[instanceID] = &Client{api: qbt.NewClient(qbt.Config{Host: srv.URL, Timeout: 60}), instanceID: instanceID}
 			pool.mu.Unlock()
 
 			pprof.Do(t.Context(), pprof.Labels("close-test", tt.name), func(context.Context) { tt.start(pool) })

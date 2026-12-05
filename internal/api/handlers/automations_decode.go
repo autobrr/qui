@@ -27,7 +27,7 @@ type ruleErrors []string
 
 func (p ruleErrors) Error() string { return strings.Join(p, "\n") }
 
-func decodeAutomationPayload(body io.Reader, instanceID int, instance *models.Instance, stored *models.Automation, saves bool) (*AutomationPayload, error) {
+func decodeAutomationPayload(body io.Reader, owner models.RuleOwner, instance *models.Instance, stored *models.Automation, saves bool) (*AutomationPayload, error) {
 	data, err := io.ReadAll(body)
 	if err != nil {
 		return nil, err
@@ -62,7 +62,7 @@ func decodeAutomationPayload(body io.Reader, instanceID int, instance *models.In
 	if unmarshalErr != nil {
 		return nil, ruleErrors{"body: " + unmarshalErr.Error()}
 	}
-	if err := automations.ValidateRule(payload.toModel(instanceID, 0), instance); err != nil {
+	if err := automations.ValidateRule(payload.toModel(owner, 0), instance); err != nil {
 		return nil, ruleErrors{err.Error()}
 	}
 	if !slices.Contains(unchanged, "conditions") {
@@ -98,8 +98,8 @@ func differentConditions(conditions *models.ActionConditions) string {
 }
 
 func sameJSON(a, b any) bool {
-	aJSON, errA := json.Marshal(a)
-	bJSON, errB := json.Marshal(b)
+	aJSON, errA := json.Marshal(a) //nolint:forbidigo // compares two conditions and writes no response
+	bJSON, errB := json.Marshal(b) //nolint:forbidigo // compares two conditions and writes no response
 	return errA == nil && errB == nil && bytes.Equal(aJSON, bJSON)
 }
 

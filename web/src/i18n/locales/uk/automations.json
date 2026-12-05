@@ -7,7 +7,16 @@
   "tabs": {
     "workflows": "Робочі процеси",
     "reannounce": "Повторно оголосити",
-    "orphanScan": "Орфанне сканування"
+    "orphanScan": "Орфанне сканування",
+    "activeWorkflows_one": "{{count}} увімкнений",
+    "activeWorkflows_few": "{{count}} увімкнені",
+    "activeWorkflows_many": "{{count}} увімкнених",
+    "activeWorkflows_other": "{{count}} увімкненого",
+    "instancesOn_one": "{{count}} увімкнений",
+    "instancesOn_few": "{{count}} увімкнені",
+    "instancesOn_many": "{{count}} увімкнених",
+    "instancesOn_other": "{{count}} увімкненого",
+    "scanRunning": "Виконується"
   },
   "queryBuilder": {
     "noConditions": "Немає умов",
@@ -167,6 +176,17 @@
       "Mode": "Режим",
       "Files": "Файли"
     },
+    "fieldTypes": {
+      "string": "текст",
+      "float": "число",
+      "integer": "ціле число",
+      "percentage": "відсоток",
+      "bytes": "розмір",
+      "duration": "тривалість",
+      "speed": "швидкість",
+      "boolean": "так/ні",
+      "choice": "вибір"
+    },
     "operators": {
       "equals": "дорівнює",
       "notEquals": "не дорівнює",
@@ -235,6 +255,12 @@
       "tracker_error": "Помилка трекера",
       "unreachable": "Недоступний"
     },
-    "ruleSkip": "Не запускається на цьому екземплярі: {{field}} потребує {{requires}}."
+    "ruleSkip": "Не запускається на цьому екземплярі: {{field}} потребує {{requires}}.",
+    "loadingCategories": "Завантаження категорій…",
+    "removeCondition": "Вилучити умову",
+    "removeGroup": "Вилучити групу",
+    "dragCondition": "Перетягнути умову",
+    "switchToOr": "Натисніть, щоб збігалася будь-яка умова (OR)",
+    "switchToAnd": "Натисніть, щоб збігалися всі умови (AND)"
   }
 }

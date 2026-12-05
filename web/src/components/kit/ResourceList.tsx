@@ -3,8 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { ChevronDown, ChevronRight, Loader2, MoreHorizontal, Pencil, type LucideIcon } from "lucide-react"
-import { Fragment, isValidElement, useId, useState, type ReactElement, type ReactNode } from "react"
+import { DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core"
+import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers"
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
+import { ChevronDown, ChevronRight, GripVertical, Loader2, MoreHorizontal, Pencil, type LucideIcon } from "lucide-react"
+import { Fragment, isValidElement, useId, useState, type CSSProperties, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
@@ -15,6 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { closestLeadingEdge, verticalListKeyboardCoordinates } from "@/lib/vertical-sort"
 import { cn } from "@/lib/utils"
 
 export type ResourceTone = "ok" | "warn" | "error" | "off"
@@ -25,6 +30,7 @@ export interface ResourceAction {
   onSelect: () => void | Promise<unknown>
   destructive?: boolean
   disabled?: boolean
+  disabledReason?: string
   pending?: boolean
   confirm?: { title: string; description: ReactNode; confirmLabel: string }
 }
@@ -34,24 +40,46 @@ export interface ResourceRow {
   meta?: readonly ReactNode[]
   icon?: LucideIcon | ReactElement
   status?: { tone: ResourceTone; label: string }
-  enabled?: { checked: boolean; onCheckedChange: (checked: boolean) => void; disabled?: boolean }
+  enabled?: { checked: boolean; onCheckedChange: (checked: boolean) => void; disabled?: boolean; pending?: boolean }
   select?: { checked: boolean; onCheckedChange: (checked: boolean) => void; disabled?: boolean }
   onOpen?: () => void
   actions?: readonly ResourceAction[]
   detail?: ReactNode
   expand?: ReactNode
+  pending?: boolean
+}
+
+type RowKey = string | number
+
+interface Confirming {
+  key: RowKey
+  action: ResourceAction
+}
+
+interface ResourceListSortable<T> {
+  handleLabel: string
+  disabled: boolean
+  onMove: (items: T[]) => void
 }
 
 interface ResourceListProps<T> {
   label: string
   items: readonly T[]
-  itemKey: (item: T) => string | number
+  itemKey: (item: T) => RowKey
   row: (item: T) => ResourceRow
   group?: (item: T) => string
+  sortable?: ResourceListSortable<T>
   empty: EmptyTileProps
 }
 
+interface RowHandle {
+  label: string
+  disabled: boolean
+}
+
 const INLINE_ACTIONS = 3
+
+const SORT_MODIFIERS = [restrictToVerticalAxis, restrictToParentElement]
 
 const TONE_DOT: Record<ResourceTone, string> = {
   ok: "bg-success",
@@ -60,28 +88,69 @@ const TONE_DOT: Record<ResourceTone, string> = {
   off: "bg-muted-foreground/50",
 }
 
-export function ResourceList<T>({ label, items, itemKey, row, group, empty }: ResourceListProps<T>) {
-  const [confirming, setConfirming] = useState<ResourceAction | null>(null)
-  const [shownConfirm, setShownConfirm] = useState<ResourceAction | null>(null)
+export function ResourceList<T>({ label, items, itemKey, row, group, sortable, empty }: ResourceListProps<T>) {
+  const [confirming, setConfirming] = useState<Confirming | null>(null)
+  const [shownConfirm, setShownConfirm] = useState<Confirming | null>(null)
+  const [running, setRunning] = useState<ReadonlyMap<RowKey, string>>(new Map())
 
-  const run = (action: ResourceAction) => {
+  const run = (key: RowKey, action: ResourceAction) => {
     if (action.confirm) {
-      setConfirming(action)
-      setShownConfirm(action)
+      setConfirming({ key, action })
+      setShownConfirm({ key, action })
     } else {
       void action.onSelect()
     }
+  }
+
+  const confirmed = ({ key, action }: Confirming) => {
+    const result = action.onSelect()
+    if (!(result instanceof Promise)) return
+    setRunning((current) => new Map(current).set(key, action.label))
+    return result.finally(() => setRunning((current) => {
+      const next = new Map(current)
+      next.delete(key)
+      return next
+    }))
   }
 
   if (items.length === 0) return <EmptyTile {...empty} />
 
   const rows = items.map((item) => ({ key: itemKey(item), row: row(item), heading: group?.(item) ?? "" }))
   const selectable = rows.some((entry) => entry.row.select)
+  const handle = sortable && !group && items.length > 1 ? { label: sortable.handleLabel, disabled: sortable.disabled } : undefined
   const list = (name: string, entries: typeof rows) => (
     <ul aria-label={name} className="flex flex-col gap-1.5">
-      {entries.map((entry) => <ResourceListRow key={entry.key} row={entry.row} selectable={selectable} onRun={run} />)}
+      {entries.map((entry) => (
+        handle ? (
+          <SortableResourceListRow
+            key={entry.key}
+            rowKey={entry.key}
+            handle={handle}
+            row={entry.row}
+            selectable={selectable}
+            runningAction={running.get(entry.key)}
+            onRun={(action) => run(entry.key, action)}
+          />
+        ) : (
+          <ResourceListRow
+            key={entry.key}
+            row={entry.row}
+            selectable={selectable}
+            runningAction={running.get(entry.key)}
+            onRun={(action) => run(entry.key, action)}
+          />
+        )
+      ))}
     </ul>
   )
+  const moveItems = ({ active, over }: DragEndEvent) => {
+    if (!sortable || !over || active.id === over.id) return
+    const keys = rows.map((entry) => entry.key)
+    const from = keys.indexOf(active.id)
+    const to = keys.indexOf(over.id)
+    if (from === -1 || to === -1) return
+    sortable.onMove(arrayMove([...items], from, to))
+  }
 
   return (
     <>
@@ -94,27 +163,62 @@ export function ResourceList<T>({ label, items, itemKey, row, group, empty }: Re
             </div>
           ))}
         </div>
+      ) : handle ? (
+        <SortableRows keys={rows.map((entry) => entry.key)} onDragEnd={moveItems}>{list(label, rows)}</SortableRows>
       ) : list(label, rows)}
-      {shownConfirm?.confirm && (
+      {shownConfirm?.action.confirm && (
         <ConfirmDialog
           open={confirming !== null}
           onOpenChange={(open) => !open && setConfirming(null)}
-          title={shownConfirm.confirm.title}
-          description={shownConfirm.confirm.description}
-          confirmLabel={shownConfirm.confirm.confirmLabel}
-          onConfirm={shownConfirm.onSelect}
+          title={shownConfirm.action.confirm.title}
+          description={shownConfirm.action.confirm.description}
+          confirmLabel={shownConfirm.action.confirm.confirmLabel}
+          onConfirm={() => confirmed(shownConfirm)}
+          closeAtOnce
         />
       )}
     </>
   )
 }
 
-function ResourceListRow({ row, selectable, onRun }: { row: ResourceRow; selectable: boolean; onRun: (action: ResourceAction) => void }) {
+function SortableRows({ keys, onDragEnd, children }: { keys: RowKey[]; onDragEnd: (event: DragEndEvent) => void; children: ReactNode }) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: verticalListKeyboardCoordinates })
+  )
+  return (
+    <div>
+      <DndContext sensors={sensors} collisionDetection={closestLeadingEdge} modifiers={SORT_MODIFIERS} onDragEnd={onDragEnd}>
+        <SortableContext items={keys} strategy={verticalListSortingStrategy}>{children}</SortableContext>
+      </DndContext>
+    </div>
+  )
+}
+
+interface ResourceListRowProps {
+  row: ResourceRow
+  selectable: boolean
+  runningAction: string | undefined
+  onRun: (action: ResourceAction) => void
+  sortable?: ReturnType<typeof useSortable> & { handle: RowHandle }
+}
+
+function SortableResourceListRow({ rowKey, handle, ...props }: Omit<ResourceListRowProps, "sortable"> & { rowKey: RowKey; handle: RowHandle }) {
+  const sortable = useSortable({ id: rowKey, disabled: handle.disabled })
+  return <ResourceListRow {...props} sortable={{ ...sortable, handle }} />
+}
+
+function ResourceListRow({ row, selectable, runningAction, onRun, sortable }: ResourceListRowProps) {
   const { t } = useTranslation("common")
+  const lifted: CSSProperties | undefined = sortable && { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition }
   const titleId = useId()
   const expandId = useId()
   const [expanded, setExpanded] = useState(false)
   const off = row.enabled?.checked === false
+  const busy = row.pending === true || runningAction !== undefined
+  const actionPending = (action: ResourceAction) => action.pending === true || action.label === runningAction
+  const actionDisabled = (action: ResourceAction) => action.disabled === true || busy
+  const disabledReason = (action: ResourceAction) => action.disabled === true ? action.disabledReason : undefined
   const open: ResourceAction | null = row.onOpen
     ? { label: t("kit.edit"), icon: Pencil, onSelect: row.onOpen }
     : null
@@ -153,25 +257,41 @@ function ResourceListRow({ row, selectable, onRun }: { row: ResourceRow; selecta
   const bodyClass = "flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg px-3 py-2 text-left"
 
   return (
-    <li aria-labelledby={titleId} className="flex items-center gap-2">
+    <li ref={sortable?.setNodeRef} style={lifted} aria-labelledby={titleId} aria-busy={busy || undefined} className={cn("flex items-center gap-2 rounded-lg", sortable?.isDragging && "relative z-10 opacity-70 shadow-md")}>
       {selectable && (
         <span className="grid w-6 shrink-0 place-items-center">
           {row.select && (
             <Checkbox
               aria-label={row.title}
               checked={row.select.checked}
-              disabled={row.select.disabled}
+              disabled={row.select.disabled || busy}
               onCheckedChange={(checked) => row.select?.onCheckedChange(checked === true)}
               className="relative pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
             />
           )}
         </span>
       )}
-      <div className={cn("min-w-0 flex-1 rounded-lg border transition-colors", row.select?.checked && "bg-primary/5")}>
-        <div className="flex min-h-14 items-center gap-1 pr-1.5">
+      <div className={cn("min-w-0 flex-1 rounded-lg border transition-[background-color,opacity]", row.select?.checked && "bg-primary/5", busy && "opacity-60")}>
+        <div className={cn("flex min-h-14 items-center gap-1 pr-1.5", sortable && "pl-1.5")}>
+          {sortable && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              ref={sortable.setActivatorNodeRef}
+              disabled={sortable.handle.disabled}
+              aria-label={sortable.handle.label}
+              {...sortable.attributes}
+              {...sortable.listeners}
+              className={cn("relative size-7 shrink-0 cursor-grab touch-none text-muted-foreground hover:text-foreground active:cursor-grabbing pointer-coarse:after:absolute pointer-coarse:after:-inset-2", sortable.handle.disabled && "cursor-default")}
+            >
+              <GripVertical />
+            </Button>
+          )}
           {row.expand ? (
             <button
               type="button"
+              disabled={busy}
               aria-expanded={expanded}
               aria-controls={expanded ? expandId : undefined}
               onClick={() => setExpanded(!expanded)}
@@ -182,6 +302,7 @@ function ResourceListRow({ row, selectable, onRun }: { row: ResourceRow; selecta
           ) : row.onOpen ? (
             <button
               type="button"
+              disabled={busy}
               onClick={row.onOpen}
               className={cn(bodyClass, "outline-none transition-colors hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50")}
             >
@@ -195,45 +316,47 @@ function ResourceListRow({ row, selectable, onRun }: { row: ResourceRow; selecta
               aria-label={t("kit.enabled")}
               aria-describedby={titleId}
               checked={row.enabled.checked}
-              disabled={row.enabled.disabled}
-              onCheckedChange={row.enabled.onCheckedChange}
+              disabled={row.enabled.disabled || busy}
+              aria-busy={row.enabled.pending || undefined}
+              onCheckedChange={(checked) => !row.enabled?.pending && row.enabled?.onCheckedChange(checked)}
               className="relative mx-1.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
             />
           )}
           {actions.length > 0 && (
             <div className="flex items-center max-sm:hidden">
               {actions.slice(0, INLINE_ACTIONS).map((action) => (
-                <Tooltip key={action.label}>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={action.label}
-                      aria-describedby={titleId}
-                      disabled={action.disabled || action.pending}
-                      onClick={() => onRun(action)}
-                      className={cn("size-8 text-muted-foreground hover:text-foreground", action.destructive && "hover:text-destructive")}
-                    >
-                      <ActionIcon action={action} />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{action.label}</TooltipContent>
-                </Tooltip>
+                <ActionTooltip key={action.label} label={action.label} reason={disabledReason(action)}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={action.label}
+                    aria-describedby={titleId}
+                    pending={actionPending(action)}
+                    disabled={actionDisabled(action)}
+                    onClick={() => onRun(action)}
+                    className={cn("size-8 text-muted-foreground hover:text-foreground", action.destructive && "hover:text-destructive")}
+                  >
+                    <action.icon />
+                  </Button>
+                </ActionTooltip>
               ))}
             </div>
           )}
           {phoneButton && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={phoneButton.label}
-              aria-describedby={titleId}
-              disabled={phoneButton.disabled || phoneButton.pending}
-              onClick={() => onRun(phoneButton)}
-              className={cn("size-11 text-muted-foreground sm:hidden", phoneButton.destructive && "text-destructive")}
-            >
-              {phoneButton === open ? <ChevronRight /> : <ActionIcon action={phoneButton} />}
-            </Button>
+            <ActionTooltip reason={disabledReason(phoneButton)} className="sm:hidden">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={phoneButton.label}
+                aria-describedby={titleId}
+                pending={actionPending(phoneButton)}
+                disabled={actionDisabled(phoneButton)}
+                onClick={() => onRun(phoneButton)}
+                className={cn("size-11 text-muted-foreground sm:hidden", phoneButton.destructive && "text-destructive")}
+              >
+                {phoneButton === open ? <ChevronRight /> : <phoneButton.icon />}
+              </Button>
+            </ActionTooltip>
           )}
           {actions.length > 1 && (
             <DropdownMenu>
@@ -243,6 +366,7 @@ function ResourceListRow({ row, selectable, onRun }: { row: ResourceRow; selecta
                   size="icon"
                   aria-label={t("kit.moreActions")}
                   aria-describedby={titleId}
+                  disabled={busy}
                   className={cn("size-8 text-muted-foreground max-sm:size-11", actions.length <= INLINE_ACTIONS && "sm:hidden")}
                 >
                   <MoreHorizontal />
@@ -254,12 +378,17 @@ function ResourceListRow({ row, selectable, onRun }: { row: ResourceRow; selecta
                     {index === firstDestructive && index > 0 && <DropdownMenuSeparator className={cn(!wideMenuSplits && "sm:hidden")} />}
                     <DropdownMenuItem
                       variant={action.destructive ? "destructive" : "default"}
-                      disabled={action.disabled || action.pending}
+                      disabled={actionDisabled(action) || actionPending(action)}
                       onSelect={() => onRun(action)}
                       className={cn("pointer-coarse:py-2.5", inline && "sm:hidden")}
                     >
-                      <ActionIcon action={action} />
-                      {action.label}
+                      {actionPending(action) ? <Loader2 className="animate-spin" /> : <action.icon />}
+                      {disabledReason(action) ? (
+                        <span className="flex min-w-0 flex-col">
+                          {action.label}
+                          <span className="text-xs text-muted-foreground">{disabledReason(action)}</span>
+                        </span>
+                      ) : action.label}
                     </DropdownMenuItem>
                   </Fragment>
                 ))}
@@ -274,8 +403,19 @@ function ResourceListRow({ row, selectable, onRun }: { row: ResourceRow; selecta
   )
 }
 
-function ActionIcon({ action }: { action: ResourceAction }) {
-  return action.pending ? <Loader2 className="animate-spin" /> : <action.icon />
+function ActionTooltip({ label, reason, className, children }: { label?: string; reason?: string; className?: string; children: ReactElement }) {
+  if (!label && !reason) return children
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {reason ? <span tabIndex={0} className={cn("inline-flex rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", className)}>{children}</span> : children}
+      </TooltipTrigger>
+      <TooltipContent>
+        {label && <span className="block">{label}</span>}
+        {reason && <span className="block font-normal">{reason}</span>}
+      </TooltipContent>
+    </Tooltip>
+  )
 }
 
 function StatusLabel({ tone, label }: { tone: ResourceTone; label: string }) {

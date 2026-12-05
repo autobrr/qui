@@ -86,7 +86,7 @@ func (s *Service) requestLocalReads(ctx context.Context, instanceID int, torrent
 	m := s.matcher()
 	var needed []localTorrent
 	for torrent := range torrents {
-		hash := normalizeHash(torrent.Hash)
+		hash := torrent.Hash
 		if hash == "" || !nameNeedsFiles(m.readName(torrent.Name).release) {
 			continue
 		}
@@ -95,7 +95,7 @@ func (s *Service) requestLocalReads(ctx context.Context, instanceID int, torrent
 
 	memo := &s.localReadMemo
 	pending := &pendingLocalReads{memo: memo, instanceID: instanceID, reads: make(localReads)}
-	if len(needed) == 0 || s.syncManager == nil {
+	if len(needed) == 0 {
 		return pending
 	}
 
@@ -191,11 +191,9 @@ wait:
 func (s *Service) fillLocalReads(ctx context.Context, instanceID int, torrents []localTorrent, done chan struct{}, firstFill bool) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), localReadFillTimeout)
 	defer cancel()
-	ctx = qbittorrent.WithFileFetchLimit(ctx, localReadFetchSlots)
+	fileRead := qbittorrent.FileListRead{Freshness: qbittorrent.FilesUntilChangedOrStale(), FetchLimit: localReadFetchSlots}
 	if firstFill {
-		ctx = qbittorrent.WithFilesCacheMaxAge(ctx, localReadFilesMaxAge)
-	} else {
-		ctx = qbittorrent.WithFilesUntilChangedOrStale(ctx)
+		fileRead.Freshness = qbittorrent.FilesByAge(localReadFilesMaxAge)
 	}
 
 	reads := make(map[string]namedRelease, len(torrents))
@@ -207,7 +205,7 @@ func (s *Service) fillLocalReads(ctx context.Context, instanceID int, torrents [
 			hashes[i] = torrent.hash
 		}
 		var filesByHash map[string]qbt.TorrentFiles
-		filesByHash, fetchErr = s.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes)
+		filesByHash, fetchErr = s.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, fileRead)
 		if fetchErr != nil {
 			log.Debug().Err(fetchErr).Int("instanceID", instanceID).Int("hashCount", len(hashes)).
 				Msg("crossseed: some local torrents keep their name read, because their file lists could not be read")
@@ -261,7 +259,7 @@ func (memo *localReadMemo) store(instanceID int, torrents []localTorrent, reads 
 func (memo *localReadMemo) filesRead(instanceID int, torrent *qbt.Torrent) (namedRelease, bool) {
 	memo.mu.Lock()
 	defer memo.mu.Unlock()
-	entry, ok := memo.entries[localReadKey{instanceID: instanceID, hash: normalizeHash(torrent.Hash)}]
+	entry, ok := memo.entries[localReadKey{instanceID: instanceID, hash: torrent.Hash}]
 	if !ok || !entry.fromFiles || entry.name != torrent.Name || entry.category != torrent.Category {
 		return namedRelease{}, false
 	}
@@ -283,7 +281,7 @@ func (s *Service) readLocalFiles(rules []models.CategoryMappingRule, name, categ
 func (s *Service) forgetLocalRead(instanceID int, hash string) {
 	s.copyGroups.forget(instanceID, hash)
 	memo := &s.localReadMemo
-	key := localReadKey{instanceID: instanceID, hash: normalizeHash(hash)}
+	key := localReadKey{instanceID: instanceID, hash: hash}
 	memo.mu.Lock()
 	delete(memo.entries, key)
 	delete(memo.filling, key)

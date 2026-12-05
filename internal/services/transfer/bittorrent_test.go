@@ -40,8 +40,8 @@ func (r *rig) requireNoHelpers(record *transfer.Record) {
 	helpers, err := r.store.HelpersOf(r.t.Context(), transfer.OwnerTransfer, record.ID)
 	require.NoError(r.t, err)
 	for _, h := range helpers {
-		require.False(r.t, r.src.Has(h.Hash), "the Transfer torrent left the source")
-		require.False(r.t, r.dst.Has(h.Hash), "the Transfer torrent left the target")
+		require.False(r.t, r.src.Has(h.Hash.String()), "the Transfer torrent left the source")
+		require.False(r.t, r.dst.Has(h.Hash.String()), "the Transfer torrent left the target")
 	}
 }
 
@@ -55,7 +55,7 @@ func (r *rig) requireHelperTag(record *transfer.Record) {
 		if h.InstanceID == r.source.ID {
 			client = r.src
 		}
-		require.Equal(r.t, []string{"qui-transfer"}, client.AddedTags(h.Hash))
+		require.Equal(r.t, []string{"qui-transfer"}, client.AddedTags(h.Hash.String()))
 	}
 }
 
@@ -189,6 +189,23 @@ func TestTransferTorrentWritesTheTemporaryNamesOfTheCopy(t *testing.T) {
 	require.True(t, r.seeding(r.target.ID, s.hash))
 	require.Empty(t, tree(t, r.srcDir))
 	r.requireNoHelpers(record)
+}
+
+func TestTransferTorrentRenamesATransferTorrentThatTheSourceListsLate(t *testing.T) {
+	r := newRigOn(t, overSFTP, onDisk)
+	r.connect()
+	s := newShow(t, showName)
+	r.seed(s)
+	r.src.ListAfterSyncs = 5
+	req := r.request(s)
+	req.Options.ForcedWay = transfer.WayBitTorrent
+
+	record := r.run(req)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Equal(t, transfer.WayBitTorrent, record.Way)
+	require.Equal(t, 2, r.src.Writes("torrents/renameFile"))
+	require.Equal(t, contents(s, showName), tree(t, r.dstDir))
 }
 
 func TestTransferTorrentConnectsAfterTheCheckOnTheSource(t *testing.T) {

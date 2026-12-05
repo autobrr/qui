@@ -3,35 +3,41 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Field } from "@/components/kit/Field"
 import { RSSRunItem } from "@/components/cross-seed/RssRunItem"
 import { RunFooter } from "@/components/cross-seed/RunFooter"
 import { AutoResumeSwitch, SourceFilterFields, SourceTagsField } from "@/components/cross-seed/SourceCardFields"
+import { sameForm, useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
+import { UnsavedMark } from "@/components/cross-seed/UnsavedMark"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { MultiSelect } from "@/components/ui/multi-select"
 import { Separator } from "@/components/ui/separator"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
+  crossSeedRunsQuery,
   useActiveInstances,
   useAggregatedInstanceMetadata,
   useCrossSeedStatus,
-  useEnabledIndexers,
   useFormatDateValue,
   useMissingIndexersToast,
   usePatchCrossSeedSettings
 } from "@/hooks/useCrossSeedSettings"
 import { MIN_RSS_INTERVAL_MINUTES, useManualRunCooldown } from "@/hooks/useManualRunCooldown"
 import { api } from "@/lib/api"
+import { cn } from "@/lib/utils"
 import { normalizeNumberList } from "@/lib/cross-seed-utils"
 import { rssRunState } from "@/lib/run-state"
-import type { CrossSeedAutomationSettings, CrossSeedRun } from "@/types"
+import { useSitePickOptions } from "@/lib/site-pick"
+import type { CrossSeedAutomationSettings, CrossSeedRun, CrossSeedRunListItem } from "@/types"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { ChevronDown, Clock, History, Loader2, Play, Zap } from "lucide-react"
+import { ChevronDown, Clock, History, Play, Zap } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -64,12 +70,18 @@ function seedRssForm(settings: CrossSeedAutomationSettings): RssFormState {
   }
 }
 
-export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) {
+function sameIds(a: number[], b: number[]): boolean {
+  const left = [...a].sort((x, y) => x - y)
+  const right = [...b].sort((x, y) => x - y)
+  return left.length === right.length && left.every((value, index) => value === right[index])
+}
+
+export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomationSettings; unsavedRef?: UnsavedRef }) {
   const { t } = useTranslation("crossseed")
   const formatDateValue = useFormatDateValue()
   const { activeInstances } = useActiveInstances()
-  const enabledIndexers = useEnabledIndexers()
-  const hasEnabledIndexers = enabledIndexers.length > 0
+  const { options: indexerOptions } = useSitePickOptions("rss")
+  const hasEnabledIndexers = indexerOptions.length > 0
   const { notifyMissingIndexers, handleIndexerError } = useMissingIndexersToast()
   const patchSettings = usePatchCrossSeedSettings()
 
@@ -77,12 +89,12 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
   const [dryRun, setDryRun] = useState(false)
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({})
   const [rssRunsOpen, setRssRunsOpen] = useState(false)
+  const dirty = !sameForm(form, seedRssForm(settings))
+  useUnsavedMark(unsavedRef, dirty)
 
-  const { data: status, refetch: refetchStatus } = useCrossSeedStatus()
-  const { data: runs, refetch: refetchRuns } = useQuery({
-    queryKey: ["cross-seed", "runs"],
-    queryFn: () => api.listCrossSeedRuns({ limit: 10 }),
-  })
+  const { data: status, isLoading: statusLoading, refetch: refetchStatus } = useCrossSeedStatus()
+  const { data: runList, refetch: refetchRuns } = useQuery(crossSeedRunsQuery)
+  const runs = runList?.runs
   const { data: sourceMetadata } = useAggregatedInstanceMetadata(form.targetInstanceIds)
 
   const triggerRunMutation = useMutation({
@@ -132,14 +144,18 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
   const automationRunning = status?.running ?? false
   const cooldown = useManualRunCooldown(form.runIntervalMinutes, latestRun?.startedAt)
   const hasTargets = form.targetInstanceIds.length > 0
+  const targetsSaved = !patchSettings.isPending && sameIds(settings.targetInstanceIds ?? [], form.targetInstanceIds)
+  const activeRun = automationRunning && latestRun?.status === "running" ? latestRun : undefined
 
   const runState = rssRunState({
     hasEnabledIndexers,
     hasTargets,
+    targetsSaved,
     running: automationRunning,
     cancelPending: cancelRunMutation.isPending,
     startPending: triggerRunMutation.isPending,
     cooldown: { active: cooldown.active, minutes: cooldown.enforcedRunIntervalMinutes, remaining: cooldown.display },
+    progress: activeRun && { since: formatDateValue(activeRun.startedAt), feedItems: activeRun.totalFeedItems, added: activeRun.crossSeedsAdded },
   }, t)
 
   const handleTriggerRun = () => {
@@ -152,12 +168,7 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
       toast.error(t("toast.pickInstanceBeforeRunning"))
       return
     }
-    const savedTargets = [...(settings.targetInstanceIds ?? [])].sort((a, b) => a - b)
-    const currentTargets = [...form.targetInstanceIds].sort((a, b) => a - b)
-    const targetsMatchSaved =
-      savedTargets.length === currentTargets.length &&
-      savedTargets.every((value, index) => value === currentTargets[index])
-    if (!targetsMatchSaved) {
+    if (!targetsSaved) {
       toast.error(t("toast.saveSettingsFirst"))
       return
     }
@@ -169,16 +180,12 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
     [activeInstances]
   )
 
-  const indexerOptions = useMemo(
-    () => enabledIndexers.map(indexer => ({ label: indexer.name, value: String(indexer.id) })),
-    [enabledIndexers]
-  )
 
   const groupedRuns = useMemo(() => {
-    const result = {
-      scheduled: [] as CrossSeedRun[],
-      manual: [] as CrossSeedRun[],
-      other: [] as CrossSeedRun[],
+    const result: Record<"scheduled" | "manual" | "other", CrossSeedRunListItem[]> = {
+      scheduled: [],
+      manual: [],
+      other: [],
     }
     if (!runs) {
       return result
@@ -215,6 +222,7 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
       <CardHeader>
         <CardTitle>{t("automation.title")}</CardTitle>
         <CardDescription>{t("automation.description")}</CardDescription>
+        {settings.enabled && statusLoading && <Skeleton className="h-4 w-48" />}
         {settings.enabled && status?.nextRunAt && (
           <p className="text-xs text-muted-foreground">{t("automation.nextRun", { date: formatDateValue(status.nextRunAt) })}</p>
         )}
@@ -223,87 +231,91 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
 
         <div className="flex items-center justify-between gap-3">
           <Label htmlFor="automation-enabled">{t("automation.enableSwitch")}</Label>
-          <Switch
-            id="automation-enabled"
-            checked={form.enabled}
-            onCheckedChange={value => {
-              if (value && !hasEnabledIndexers) {
-                notifyMissingIndexers(t("toast.enableAutomationAfterIndexers"))
-                return
-              }
-              setForm(prev => ({ ...prev, enabled: !!value }))
-              if (!value && validationErrors.targetInstanceIds) {
-                setValidationErrors(prev => ({ ...prev, targetInstanceIds: "" }))
-              }
-            }}
-          />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className={cn("inline-flex", !hasEnabledIndexers && !form.enabled && "cursor-not-allowed")}>
+                <Switch
+                  id="automation-enabled"
+                  checked={form.enabled}
+                  disabled={!hasEnabledIndexers && !form.enabled}
+                  onCheckedChange={value => {
+                    setForm(prev => ({ ...prev, enabled: !!value }))
+                    if (!value && validationErrors.targetInstanceIds) {
+                      setValidationErrors(prev => ({ ...prev, targetInstanceIds: "" }))
+                    }
+                  }}
+                />
+              </span>
+            </TooltipTrigger>
+            {!hasEnabledIndexers && !form.enabled && (
+              <TooltipContent align="end" className="max-w-xs text-xs">{t("automation.requiresTorznabIndexer")}</TooltipContent>
+            )}
+          </Tooltip>
         </div>
 
         <div className="grid gap-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <Label htmlFor="automation-interval">{t("automation.intervalLabel")}</Label>
-              <FieldHelp>{t("automation.intervalTooltip", { min: MIN_RSS_INTERVAL_MINUTES })}</FieldHelp>
-            </div>
-            <Input
-              id="automation-interval"
-              type="number"
-              min={MIN_RSS_INTERVAL_MINUTES}
-              value={form.runIntervalMinutes}
-              onChange={event => {
-                setForm(prev => ({ ...prev, runIntervalMinutes: Number(event.target.value) }))
-                if (validationErrors.runIntervalMinutes) {
-                  setValidationErrors(prev => ({ ...prev, runIntervalMinutes: "" }))
-                }
-              }}
-              className={validationErrors.runIntervalMinutes ? "border-destructive" : ""}
-            />
-            {validationErrors.runIntervalMinutes && (
-              <p className="text-sm text-destructive">{validationErrors.runIntervalMinutes}</p>
+          <Field
+            label={t("automation.intervalLabel")}
+            help={t("automation.intervalTooltip", { min: MIN_RSS_INTERVAL_MINUTES })}
+            error={validationErrors.runIntervalMinutes || undefined}
+          >
+            {control => (
+              <Input
+                {...control}
+                type="number"
+                min={MIN_RSS_INTERVAL_MINUTES}
+                value={form.runIntervalMinutes}
+                onChange={event => {
+                  setForm(prev => ({ ...prev, runIntervalMinutes: Number(event.target.value) }))
+                  if (validationErrors.runIntervalMinutes) {
+                    setValidationErrors(prev => ({ ...prev, runIntervalMinutes: "" }))
+                  }
+                }}
+              />
             )}
-          </div>
+          </Field>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <Label>{t("automation.instancesToSearch")}</Label>
-              <FieldHelp>{t("automation.instancesToSearchHelp")}</FieldHelp>
-            </div>
-            <MultiSelect
-              options={instanceOptions}
-              selected={form.targetInstanceIds.map(String)}
-              onChange={values => {
-                const nextIds = normalizeNumberList(values)
-                setForm(prev => ({ ...prev, targetInstanceIds: nextIds }))
-                if (nextIds.length > 0 && validationErrors.targetInstanceIds) {
-                  setValidationErrors(prev => ({ ...prev, targetInstanceIds: "" }))
-                }
-              }}
-              placeholder={instanceOptions.length ? t("automation.selectInstances") : t("automation.noActiveInstances")}
-              disabled={!instanceOptions.length}
-            />
-            <p className="text-xs text-muted-foreground">
-              {instanceOptions.length === 0? t("automation.noInstancesAvailable"): form.targetInstanceIds.length === 0? t("automation.pickInstance"): t("automation.instancesSelected", { count: form.targetInstanceIds.length })}
-            </p>
-            {validationErrors.targetInstanceIds && (
-              <p className="text-sm text-destructive">{validationErrors.targetInstanceIds}</p>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Field
+            label={t("automation.instancesToSearch")}
+            help={t("automation.instancesToSearchHelp")}
+            description={instanceOptions.length === 0? t("automation.noInstancesAvailable"): form.targetInstanceIds.length === 0? t("automation.pickInstance"): t("automation.instancesSelected", { count: form.targetInstanceIds.length })}
+            error={validationErrors.targetInstanceIds || undefined}
+          >
+            {control => (
+              <MultiSelect
+                id={control.id}
+                options={instanceOptions}
+                selected={form.targetInstanceIds.map(String)}
+                onChange={values => {
+                  const nextIds = normalizeNumberList(values)
+                  setForm(prev => ({ ...prev, targetInstanceIds: nextIds }))
+                  if (nextIds.length > 0 && validationErrors.targetInstanceIds) {
+                    setValidationErrors(prev => ({ ...prev, targetInstanceIds: "" }))
+                  }
+                }}
+                placeholder={instanceOptions.length ? t("automation.selectInstances") : t("automation.noActiveInstances")}
+                disabled={!instanceOptions.length}
+              />
             )}
-          </div>
+          </Field>
 
-          <div className="space-y-2">
-            <Label>{t("automation.targetIndexers")}</Label>
-            <MultiSelect
-              options={indexerOptions}
-              selected={form.targetIndexerIds.map(String)}
-              onChange={values => setForm(prev => ({ ...prev, targetIndexerIds: normalizeNumberList(values) }))}
-              placeholder={indexerOptions.length ? t("automation.allEnabledIndexers") : t("automation.noIndexersConfigured")}
-              disabled={!indexerOptions.length}
-            />
-            <p className="text-xs text-muted-foreground">
-              {indexerOptions.length === 0? t("automation.noIndexersConfiguredDot"): form.targetIndexerIds.length === 0? t("automation.allIndexersEligible"): t("automation.selectedIndexersPolled", { count: form.targetIndexerIds.length })}
-            </p>
-          </div>
+          <Field
+            label={t("automation.targetIndexers")}
+            description={indexerOptions.length === 0? (form.targetIndexerIds.length > 0? t("automation.noIndexersConfiguredDot"): undefined): form.targetIndexerIds.length === 0? t("automation.allIndexersEligible"): t("automation.selectedIndexersPolled", { count: form.targetIndexerIds.length })}
+          >
+            {control => (
+              <MultiSelect
+                id={control.id}
+                options={indexerOptions}
+                selected={form.targetIndexerIds.map(String)}
+                onChange={values => setForm(prev => ({ ...prev, targetIndexerIds: normalizeNumberList(values) }))}
+                placeholder={indexerOptions.length ? t("automation.allEnabledIndexers") : t("automation.noIndexersConfigured")}
+                disabled={!indexerOptions.length}
+              />
+            )}
+          </Field>
         </div>
 
         <SourceFilterFields
@@ -324,9 +336,8 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
           disabled={form.targetInstanceIds.length === 0}
         />
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <SourceTagsField
-            id="rss-automation-tags"
             suggestions={[{ label: t("rules.tagging.tagRss"), value: "rss" }]}
             selected={form.rssAutomationTags}
             onChange={rssAutomationTags => setForm(prev => ({ ...prev, rssAutomationTags }))}
@@ -334,7 +345,6 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
             help={t("rules.tagging.rssTagsDescription")}
           />
           <AutoResumeSwitch
-            id="auto-resume-rss"
             skip={form.skipAutoResumeRss}
             onSkipChange={skipAutoResumeRss => setForm(prev => ({ ...prev, skipAutoResumeRss }))}
           />
@@ -350,7 +360,7 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
                 <span className="text-sm font-medium">{t("automation.recentRssRuns")}</span>
                 {runs && runs.length > 0 ? (
                   <Badge variant="secondary">
-                    {runSummaryStats.totalFailed > 0? t("automation.runSummaryWithFailures", { runs: runSummaryStats.totalRuns, added: runSummaryStats.totalAdded, failed: runSummaryStats.totalFailed }): t("automation.runSummary", { runs: runSummaryStats.totalRuns, added: runSummaryStats.totalAdded })}
+                    {runSummaryStats.totalFailed > 0? t("automation.runSummaryWithFailures", { count: runSummaryStats.totalRuns, added: runSummaryStats.totalAdded, failed: runSummaryStats.totalFailed }): t("automation.runSummary", { count: runSummaryStats.totalRuns, added: runSummaryStats.totalAdded })}
                   </Badge>
                 ) : (
                   <span className="text-xs text-muted-foreground">{t("automation.noRunsYet")}</span>
@@ -366,7 +376,7 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
                     {groupedRuns.scheduled.length > 0 && (
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-medium">
-                          <Clock className="h-4 w-4 text-blue-500" />
+                          <Clock className="h-4 w-4 text-chart-2" />
                           {t("automation.scheduled")} ({groupedRuns.scheduled.length})
                         </div>
                         <div className="space-y-1">
@@ -380,7 +390,7 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
                     {groupedRuns.manual.length > 0 && (
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-medium">
-                          <Zap className="h-4 w-4 text-yellow-500" />
+                          <Zap className="h-4 w-4 text-chart-4" />
                           {t("automation.manual")} ({groupedRuns.manual.length})
                         </div>
                         <div className="space-y-1">
@@ -418,7 +428,8 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
       <RunFooter
         state={runState}
         runLabel={t("automation.runNow")}
-        runIcon={triggerRunMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
+        runIcon={<Play className="mr-2 h-4 w-4" />}
+        runPending={triggerRunMutation.isPending}
         onRun={handleTriggerRun}
         onCancel={() => cancelRunMutation.mutate()}
         cancelDialog={{ title: t("cancelDialog.title"), description: t("cancelDialog.description") }}
@@ -429,10 +440,12 @@ export function RssTab({ settings }: { settings: CrossSeedAutomationSettings }) 
           </div>
         }
       >
-        <Button className="min-h-11 md:min-h-9" onClick={handleSave} disabled={patchSettings.isPending}>
-          {patchSettings.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {t("automation.saveSettings")}
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {dirty && <UnsavedMark />}
+          <Button className="min-h-11 md:min-h-9" onClick={handleSave} pending={patchSettings.isPending}>
+            {t("automation.saveSettings")}
+          </Button>
+        </div>
       </RunFooter>
     </Card>
   )

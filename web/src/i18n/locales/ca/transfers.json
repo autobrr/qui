@@ -5,11 +5,12 @@
   },
   "tabs": {
     "transfers": "Transferències",
-    "shares": "Comparticions"
+    "shares": "Comparticions",
+    "running_one": "{{count}} en curs",
+    "running_other": "{{count}} en curs"
   },
   "chips": {
     "label": "Mostra",
-    "all": "Totes",
     "active": "Actives",
     "waiting": "En espera",
     "finished": "Acabades",
@@ -33,7 +34,8 @@
     "byDeletedRule": "Per una regla suprimida",
     "retryAt": "Nou intent {{time}}",
     "timeLeft": "Falten {{time}}",
-    "unknownInstance": "Instància {{id}}"
+    "unknownInstance": "Instància {{id}}",
+    "bytes": "{{done}} de {{total}}"
   },
   "ways": {
     "sftp": "Còpia per SFTP",
@@ -50,7 +52,8 @@
     "done": "Feta",
     "failed": "Fallida",
     "cancelled": "Cancel·lada",
-    "fallback": "Estat desconegut"
+    "fallback": "Estat desconegut",
+    "cancelling": "S'està cancel·lant…"
   },
   "hints": {
     "tcpAndUtp": "{{instance}} fa servir el valor predeterminat de qBittorrent «TCP i μTP». A les proves de qui, «Només TCP» era unes tres vegades més ràpid. Canvia-ho a la configuració de BitTorrent de {{instance}}."
@@ -62,7 +65,6 @@
     "remove": "Elimina",
     "retried": "La transferència torna a començar.",
     "cancelled": "qui cancel·la la transferència i desfà el que ha fet.",
-    "removed": "S'ha eliminat la fila.",
     "failed": "Error: {{message}}"
   },
   "cancelDialog": {
@@ -73,11 +75,18 @@
   },
   "list": {
     "description": "Els torrents que qui mou a una altra instància, i les execucions de les regles «Exporta a una instància».",
-    "empty": "Encara no hi ha cap transferència.",
     "pages": "Pàgines de la llista",
     "range": "{{from}}–{{to}} de {{total}}",
     "previous": "Anterior",
-    "next": "Següent"
+    "next": "Següent",
+    "nothing": {
+      "all": "Encara no hi ha cap transferència",
+      "active": "No es mou res",
+      "waiting": "No hi ha res en espera",
+      "finished": "Encara no ha acabat res",
+      "failed": "No ha fallat res"
+    },
+    "nothingHint": "Inicieu-ne una amb «Transfereix a una instància…» al menú d'un torrent, o amb una regla «Exporta a una instància»."
   },
   "bulk": {
     "label": "Files seleccionades",
@@ -184,7 +193,12 @@
       "auto": "Auto",
       "copy": "Copia a través de qui",
       "bittorrent": "Torrent de transferència"
-    }
+    },
+    "categoryNeedsTarget": "Primer seleccioneu una instància de destinació.",
+    "moreOptions": "Més opcions",
+    "moreOptionsHint": "Camí de desada, categoria, etiquetes, mètode, deixa aturat",
+    "changedCount_one": "{{count}} canviada",
+    "changedCount_other": "{{count}} canviades"
   },
   "dialog": {
     "title": "Transfereix a una altra instància",
@@ -194,7 +208,8 @@
     "start": "Inicia la transferència",
     "starting": "S'està iniciant…",
     "started": "La transferència de {{name}} espera el seu torn.",
-    "cancel": "Tanca"
+    "cancel": "Tanca",
+    "showTransfers": "Mostra les transferències"
   },
   "summary": {
     "title": "Resum",
@@ -215,5 +230,16 @@
     "crossSeedsStayForced_other": "{{count}} cross-seeds es queden a {{source}}. Llegeixen aquests fitxers a través de hardlinks, i un torrent de transferència no pot crear hardlinks. Per moure'ls també, selecciona el mètode «Auto» o «Copia a través de qui».",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "A {{instance}}"
+  },
+  "currentSteps": {
+    "prepare": "S'estan preparant tots dos costats",
+    "copyHardlink": "S'està copiant un hardlink",
+    "check": "S'està comprovant a la destinació",
+    "checkFiles": "S'estan comprovant els fitxers a la destinació",
+    "checkPartials": "S'estan comprovant els fitxers parcials a la destinació",
+    "place": "S'estan col·locant els fitxers",
+    "after": "S'està gestionant l'origen",
+    "removePlaced": "S'estan eliminant els fitxers col·locats",
+    "fallBackToSftp": "S'està copiant per SFTP en lloc seu"
   }
 }

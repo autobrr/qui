@@ -324,7 +324,7 @@ func TestStreamManagerHeartbeatPublishesEvent(t *testing.T) {
 	sub := withConn(&subscriptionState{
 		id:        "subscription-keepalive",
 		options:   StreamOptions{View: qbittorrent.TorrentListView{InstanceID: 21}},
-		groupKey:  "group-keepalive",
+		groupKey:  groupKey{view: "group-keepalive"},
 		clientKey: "client-keepalive",
 	})
 
@@ -672,7 +672,7 @@ func TestStreamManager_ConcurrentSubscribeUnsubscribe(t *testing.T) {
 					id:        subID,
 					options:   StreamOptions{View: qbittorrent.TorrentListView{InstanceID: instanceID, Limit: 50}},
 					created:   time.Now(),
-					groupKey:  "group-" + subID,
+					groupKey:  groupKey{view: "group-" + subID},
 					clientKey: "client-" + subID,
 				})
 
@@ -708,7 +708,7 @@ func TestStreamManager_ShutdownDuringActiveOperations(t *testing.T) {
 			id:        "sub-" + string(rune('0'+i)),
 			options:   StreamOptions{View: qbittorrent.TorrentListView{InstanceID: i, Limit: 50}},
 			created:   time.Now(),
-			groupKey:  "group-" + string(rune('0'+i)),
+			groupKey:  groupKey{view: "group-" + string(rune('0'+i))},
 			clientKey: "client-" + string(rune('0'+i)),
 		})
 
@@ -752,25 +752,25 @@ func TestUnregister_MultipleSubscribersInSameGroup(t *testing.T) {
 	manager.server.Provider = provider
 
 	opts := StreamOptions{View: qbittorrent.TorrentListView{InstanceID: 1, Limit: 50, Sort: "added_on", Order: "desc"}}
-	groupKey := streamOptionsKey(opts)
+	key := streamGroupKey(opts)
 
 	sub1 := withConn(&subscriptionState{
 		id:        "sub-1",
 		options:   opts,
 		created:   time.Now(),
-		groupKey:  groupKey,
+		groupKey:  key,
 		clientKey: "client-1",
 	})
 	sub2 := withConn(&subscriptionState{
 		id:        "sub-2",
 		options:   opts,
 		created:   time.Now(),
-		groupKey:  groupKey,
+		groupKey:  key,
 		clientKey: "client-2",
 	})
 
 	group := &subscriptionGroup{
-		key:     groupKey,
+		key:     key,
 		options: opts,
 		subs:    make(map[string]*subscriptionState),
 	}
@@ -784,9 +784,9 @@ func TestUnregister_MultipleSubscribersInSameGroup(t *testing.T) {
 		sub1.id: sub1,
 		sub2.id: sub2,
 	}
-	manager.groups[groupKey] = group
-	manager.instanceGroups[opts.View.InstanceID] = map[string]*subscriptionGroup{
-		groupKey: group,
+	manager.groups[key] = group
+	manager.instanceGroups[opts.View.InstanceID] = map[groupKey]*subscriptionGroup{
+		key: group,
 	}
 	manager.mu.Unlock()
 
@@ -795,7 +795,7 @@ func TestUnregister_MultipleSubscribersInSameGroup(t *testing.T) {
 	manager.mu.RLock()
 	_, sub1Exists := manager.subscriptions[sub1.id]
 	_, sub2Exists := manager.subscriptions[sub2.id]
-	groupStillExists := manager.groups[groupKey] != nil
+	groupStillExists := manager.groups[key] != nil
 	instanceIndexExists := manager.instanceIndex[opts.View.InstanceID] != nil
 	instanceGroupsExist := manager.instanceGroups[opts.View.InstanceID] != nil
 	manager.mu.RUnlock()
@@ -820,7 +820,7 @@ func TestUnregister_MultipleSubscribersInSameGroup(t *testing.T) {
 
 	manager.mu.RLock()
 	_, sub2StillExists := manager.subscriptions[sub2.id]
-	groupGone := manager.groups[groupKey] == nil
+	groupGone := manager.groups[key] == nil
 	instanceIndexGone := manager.instanceIndex[opts.View.InstanceID] == nil
 	instanceGroupsGone := manager.instanceGroups[opts.View.InstanceID] == nil
 	manager.mu.RUnlock()
@@ -840,7 +840,7 @@ func TestHandleSyncError_NilError(t *testing.T) {
 		id:        "sub-nil-err",
 		options:   StreamOptions{View: qbittorrent.TorrentListView{InstanceID: 1}},
 		created:   time.Now(),
-		groupKey:  "group-nil-err",
+		groupKey:  groupKey{view: "group-nil-err"},
 		clientKey: "client-nil-err",
 	})
 

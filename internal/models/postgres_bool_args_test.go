@@ -49,10 +49,18 @@ func (t *capturingTx) Rollback() error {
 	return t.tx.Rollback()
 }
 
+func (t *capturingTx) Dialect() string {
+	return "sqlite"
+}
+
 type capturingQuerier struct {
 	db        *sql.DB
 	onExec    func(query string, args []any)
 	onBeginTx func(tx *capturingTx)
+}
+
+func (q *capturingQuerier) Dialect() string {
+	return "sqlite"
 }
 
 func (q *capturingQuerier) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
@@ -273,6 +281,7 @@ func TestArrIDCacheSetUsesIntegerNegativeArg(t *testing.T) {
 			tvdb_id INTEGER,
 			tvmaze_id INTEGER,
 			titles_json TEXT,
+			title_seasons_json TEXT,
 			episode_map_season INTEGER,
 			episode_map_episode INTEGER,
 			episode_map_absolute INTEGER,
@@ -297,14 +306,14 @@ func TestArrIDCacheSetUsesIntegerNegativeArg(t *testing.T) {
 	store := NewArrIDCacheStore(q)
 	err := store.Set(context.Background(), "title-hash", "movie", nil, nil, false, time.Hour)
 	require.NoError(t, err)
-	require.Len(t, insertArgs, 15)
+	require.Len(t, insertArgs, 17)
 
-	mapKnownArg, ok := insertArgs[11].(int)
-	require.Truef(t, ok, "expected int arg for episode_map_known, got %T", insertArgs[11])
+	mapKnownArg, ok := insertArgs[12].(int)
+	require.Truef(t, ok, "expected int arg for episode_map_known, got %T", insertArgs[12])
 	require.Equal(t, 0, mapKnownArg)
 
-	isNegativeArg, ok := insertArgs[12].(int)
-	require.Truef(t, ok, "expected int arg for is_negative, got %T", insertArgs[12])
+	isNegativeArg, ok := insertArgs[13].(int)
+	require.Truef(t, ok, "expected int arg for is_negative, got %T", insertArgs[13])
 	require.Equal(t, 0, isNegativeArg)
 }
 
@@ -501,14 +510,14 @@ func TestAutomationReadsIntegerBooleanColumns(t *testing.T) {
 	`)
 
 	store := NewAutomationStore(&capturingQuerier{db: db})
-	items, err := store.ListByInstance(context.Background(), 1)
+	items, err := store.List(context.Background(), InstanceRuleOwner(1))
 	require.NoError(t, err)
 	require.Len(t, items, 1)
 	require.True(t, items[0].Enabled)
 	require.False(t, items[0].DryRun)
 	require.False(t, items[0].Notify)
 
-	item, err := store.Get(context.Background(), 1, items[0].ID)
+	item, err := store.Get(context.Background(), InstanceRuleOwner(1), items[0].ID)
 	require.NoError(t, err)
 	require.True(t, item.Enabled)
 	require.False(t, item.DryRun)

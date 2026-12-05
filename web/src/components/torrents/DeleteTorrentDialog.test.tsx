@@ -3,21 +3,18 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import type { ComponentProps } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { CrossSeedWarningResult } from "@/hooks/useCrossSeedWarning"
-import { getLinuxIsoName } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { makeTorrent } from "@/test/mockTorrent"
 import { DeleteTorrentDialog } from "./DeleteTorrentDialog"
 import "@/i18n"
 
-let incognito = false
-vi.mock("@/lib/incognito", async importOriginal => ({
-  ...await importOriginal<typeof import("@/lib/incognito")>(),
-  useIncognitoMode: () => [incognito, vi.fn()],
-}))
+const incognito = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
 let mobile = false
 vi.mock("@/hooks/useMediaQuery", async importOriginal => ({
@@ -27,7 +24,7 @@ vi.mock("@/hooks/useMediaQuery", async importOriginal => ({
 
 afterEach(() => {
   cleanup()
-  incognito = false
+  incognito.on = false
   mobile = false
 })
 
@@ -63,7 +60,14 @@ describe("DeleteTorrentDialog", () => {
 
     expect(screen.getByRole("heading").textContent).toBe("Delete 2 torrent(s)?")
     expect(screen.queryByText("Alpha")).toBeNull()
-    expect(screen.getByRole("button", { name: "Delete" })).not.toBeNull()
+    expect(screen.getByRole("button", { name: "Delete 2 torrents" })).not.toBeNull()
+  })
+
+  it("keeps a slot for the unregistered warning while it loads", () => {
+    renderDialog({ count: 1, previewTorrents: torrents.slice(0, 1), isUnregisteredWarningLoading: true })
+
+    expect(document.querySelector("[data-slot=skeleton]")).not.toBeNull()
+    expect(screen.getByRole("button", { name: "Delete 1 torrent" }).hasAttribute("disabled")).toBe(false)
   })
 
   it("names three torrents and the rest of the count in a large delete", () => {
@@ -93,11 +97,12 @@ describe("DeleteTorrentDialog", () => {
   })
 
   it("masks the names in incognito mode", () => {
-    incognito = true
+    incognito.on = true
     renderDialog({ count: 12, previewTorrents: torrents })
 
+    const fake = renderHook(() => useIncognito()).result.current.torrentName(torrents[0])
     expect(screen.queryByText("Alpha")).toBeNull()
-    expect(screen.getByText(getLinuxIsoName("hash-Alpha"))).not.toBeNull()
+    expect(screen.getByText(fake)).not.toBeNull()
   })
 
   it("keeps cross-seeds out of the select all filter count", () => {
@@ -155,7 +160,7 @@ describe("DeleteTorrentDialog", () => {
     }
   })
 
-  it("names the instance of a match on another instance", () => {
+  it("names the instance of a match on another instance, and the files on the confirm button", () => {
     renderDialog({
       deleteFiles: true,
       crossSeedWarning: {
@@ -168,5 +173,84 @@ describe("DeleteTorrentDialog", () => {
 
     fireEvent.click(screen.getByText("Show affected torrents"))
     expect(screen.getByText("Second")).not.toBeNull()
+    expect(screen.getByRole("button", { name: "Delete 1 torrent and files" })).not.toBeNull()
+  })
+  it("warns about torrents that qui first saw as unregistered less than 2 days ago, and keeps Delete enabled", () => {
+    renderDialog({
+      count: 340,
+      isAllSelected: true,
+      previewTorrents: torrents,
+      unregisteredWarning: {
+        count: 312,
+        since: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+        trackers: [
+          { host: "tracker.example.invalid", count: 300 },
+          { host: "other.example.invalid", count: 9 },
+          { host: "third.example.invalid", count: 1 },
+          { host: "fourth.example.invalid", count: 1 },
+          { host: "fifth.example.invalid", count: 1 },
+        ],
+      },
+    })
+
+    expect(screen.getByText("Recently unregistered")).not.toBeNull()
+    expect(screen.getByText("312 of 340 torrents were first seen unregistered within the last 2 days (oldest: 3 hours ago).")).not.toBeNull()
+    expect(screen.queryByText(/^Earliest:/)).toBeNull()
+    expect(screen.getByText("tracker.example.invalid: 300 torrents")).not.toBeNull()
+    expect(screen.getByText("other.example.invalid: 9 torrents")).not.toBeNull()
+    expect(screen.getByText("third.example.invalid: 1 torrent")).not.toBeNull()
+    expect(screen.queryByText(/fourth\.example\.invalid/)).toBeNull()
+    expect(screen.getByText("and 2 more trackers")).not.toBeNull()
+    expect(screen.getByRole("button", { name: "Delete 340 torrents" }).hasAttribute("disabled")).toBe(false)
+  })
+
+  it("names the exact time without an oldest label for a single torrent", () => {
+    renderDialog({
+      count: 1,
+      unregisteredWarning: {
+        count: 1,
+        since: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+        trackers: [{ host: "tracker.example.invalid", count: 1 }],
+      },
+    })
+
+    expect(screen.getByText("First seen unregistered 1 day ago.")).not.toBeNull()
+    expect(screen.queryByText(/oldest/i)).toBeNull()
+    expect(screen.getByRole("button", { name: "Delete 1 torrent" }).hasAttribute("disabled")).toBe(false)
+  })
+
+  it("names the exact time when one of several selected torrents is recent", () => {
+    renderDialog({
+      count: 3,
+      previewTorrents: torrents,
+      unregisteredWarning: {
+        count: 1,
+        since: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+        trackers: [{ host: "tracker.example.invalid", count: 1 }],
+      },
+    })
+
+    expect(screen.getByText("1 of 3 torrents was first seen unregistered 3 hours ago.")).not.toBeNull()
+    expect(screen.queryByText(/oldest/i)).toBeNull()
+  })
+
+  it("says all when every torrent of a multi-torrent selection is recent", () => {
+    renderDialog({
+      count: 2,
+      previewTorrents: torrents.slice(0, 2),
+      unregisteredWarning: {
+        count: 2,
+        since: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+        trackers: [{ host: "tracker.example.invalid", count: 2 }],
+      },
+    })
+
+    expect(screen.getByText("All 2 torrents were first seen unregistered within the last 2 days (oldest: 3 hours ago).")).not.toBeNull()
+  })
+
+  it("shows no warning without an answer", () => {
+    renderDialog({ count: 2, previewTorrents: torrents.slice(0, 2) })
+
+    expect(screen.queryByText("Recently unregistered")).toBeNull()
   })
 })

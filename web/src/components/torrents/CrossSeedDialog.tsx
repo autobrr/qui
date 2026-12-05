@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { openProblemReport } from "@/components/problem-reports/open"
+import { searchSubject } from "@/components/problem-reports/search-subject"
 import { Badge } from "@/components/ui/badge"
+import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -18,15 +21,20 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog"
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { api } from "@/lib/api"
 import { crossSeedRouteStatusKeys, crossSeedRouteText } from "@/lib/cross-seed-utils"
+import { indexerWaitText } from "@/lib/indexer-wait"
+import { useIncognito } from "@/lib/incognito"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
+import { queryClient } from "@/lib/query-client"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
+import { CrossSeedSearchProgress } from "@/components/torrents/CrossSeedSearchProgress"
 import { SearchScopeEntries, type ScopeEntry } from "@/components/torrents/SearchScopeEntries"
+import { Link } from "@tanstack/react-router"
 import { useGazelleLookupText } from "@/hooks/useGazelleLookupText"
 import { gazelleReportLines, gazelleStatusClass } from "@/lib/gazelle-lookup"
 import type {
@@ -35,9 +43,10 @@ import type {
   CrossSeedSearchDecisionTrace,
   CrossSeedSearchRejectedCandidate,
   CrossSeedTorrentSearchResponse,
+  ProblemReportSearchInputs,
   Torrent
 } from "@/types"
-import { AlertTriangle, ChevronDown, ChevronRight, Copy, ExternalLink, ListTree, Loader2, RefreshCw } from "lucide-react"
+import { AlertTriangle, ChevronDown, ChevronRight, Copy, ExternalLink, ListTree, Loader2, MessageSquareWarning, RefreshCw } from "lucide-react"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useIsPhone } from "@/hooks/useMediaQuery"
@@ -50,7 +59,7 @@ type CrossSeedIndexerOption = {
   name: string
 }
 
-function getBlocklistPendingKey(instanceId: number, infoHash: string): string {
+function getBlocklistKey(instanceId: number, infoHash: string): string {
   return `${instanceId}:${infoHash}`
 }
 
@@ -109,6 +118,7 @@ export interface CrossSeedDialogProps {
   refreshCooldownUntil?: number
   onForceRefresh?: () => void
   crossSeedInstanceName?: string
+  reportSearch?: ProblemReportSearchInputs
 }
 
 const queryDegradedMessageKeys: Record<string, string> = {
@@ -166,8 +176,10 @@ const CrossSeedDialogComponent = ({
   refreshCooldownUntil = 0,
   onForceRefresh,
   crossSeedInstanceName,
+  reportSearch,
 }: CrossSeedDialogProps) => {
   const { t } = useTranslation(["torrents", "settings", "crossseed"])
+  const incognito = useIncognito()
   const { formatISOTimestamp } = useDateTimeFormatters()
   const lookupText = useGazelleLookupText()
   const isMobile = useIsPhone()
@@ -189,7 +201,7 @@ const CrossSeedDialogComponent = ({
       setUnsupportedOpen(false)
     }
   }
-  const [blocklistPendingKeys, setBlocklistPendingKeys] = useState<Set<string>>(() => new Set())
+  const [blockedKeys, setBlockedKeys] = useState<ReadonlySet<string>>(() => new Set())
 
   const searchDone = hasSearched && !isLoading && !error
   const isPicked = useCallback(
@@ -208,7 +220,7 @@ const CrossSeedDialogComponent = ({
       const picked = isPicked(option.id)
       const entry: ScopeEntry = {
         key: `torznab-${option.id}`,
-        name: option.name,
+        name: incognito.tracker(option.name),
         status: picked ? "will_ask" : "not_asked",
         picked,
         onToggle: () => onToggleIndexer(option.id),
@@ -228,7 +240,7 @@ const CrossSeedDialogComponent = ({
     })
 
     const gazelle = gazelleEntries.filter(entry => entry.reason !== "not_music").map((entry): ScopeEntry => {
-      const base = { key: entry.site, name: entry.name, status: entry.status }
+      const base = { key: entry.site, name: incognito.tracker(entry.name), status: entry.status }
       if (!selectableGazelleIds.includes(entry.indexerId)) {
         return { ...base, picked: null, note: lookupText(entry) }
       }
@@ -248,7 +260,7 @@ const CrossSeedDialogComponent = ({
 
     const alreadySeeded = alreadySeededIndexers.map((option): ScopeEntry => ({
       key: `seeded-${option.id}`,
-      name: option.name,
+      name: incognito.tracker(option.name),
       status: "not_asked",
       picked: null,
       note: t("crossSeedDialog.scope.alreadySeeded"),
@@ -262,6 +274,7 @@ const CrossSeedDialogComponent = ({
     decisionTrace?.indexers,
     gazelleEntries,
     gazelleKeysMissing,
+    incognito,
     indexerOptions,
     isPicked,
     lookupText,
@@ -287,29 +300,34 @@ const CrossSeedDialogComponent = ({
   const allAdded = applyOutcomes.size > 0 && selectionCount === 0
   const unsupportedNames = useMemo(
     () => [
-      ...unsupportedIndexers.map(option => option.name),
-      ...gazelleEntries.filter(entry => entry.reason === "not_music").map(entry => entry.name),
+      ...unsupportedIndexers.map(option => incognito.tracker(option.name)),
+      ...gazelleEntries.filter(entry => entry.reason === "not_music").map(entry => incognito.tracker(entry.name)),
     ],
-    [gazelleEntries, unsupportedIndexers]
+    [gazelleEntries, incognito, unsupportedIndexers]
   )
 
   const problems = useMemo(() => {
     const torznab = (decisionTrace?.indexers ?? [])
       .filter(outcome => outcome.status === "error" || outcome.status === "not_covered")
       .map(outcome => {
-        const name = indexerNameMap[outcome.indexerId] ?? `Indexer ${outcome.indexerId}`
+        const indexerName = indexerNameMap[outcome.indexerId]
+        const name = indexerName ? incognito.tracker(indexerName) : `Indexer ${outcome.indexerId}`
         const status = t(`crossSeedDialog.trace.status.${outcome.status === "not_covered" ? "notCovered" : "error"}`)
+        const detail = (outcome.wait && indexerWaitText(outcome.wait, t, formatISOTimestamp)) || (outcome.detail && incognito.reason(outcome.detail))
         return {
           key: `torznab-${outcome.indexerId}`,
           name,
-          text: outcome.detail ? t("crossSeedDialog.problemDetail", { name, status, detail: outcome.detail }) : t("crossSeedDialog.problem", { name, status }),
+          text: detail ? t("crossSeedDialog.problemDetail", { name, status, detail }) : t("crossSeedDialog.problem", { name, status }),
         }
       })
     const gazelle = (lastLookups ?? [])
       .filter(entry => entry.status === "failed")
-      .map(entry => ({ key: entry.site, name: entry.name, text: t("crossSeedDialog.problem", { name: entry.name, status: lookupText(entry) }) }))
+      .map(entry => {
+        const name = incognito.tracker(entry.name)
+        return { key: entry.site, name, text: t("crossSeedDialog.problem", { name, status: lookupText(entry) }) }
+      })
     return [...torznab, ...gazelle].sort((a, b) => a.name.localeCompare(b.name))
-  }, [decisionTrace?.indexers, indexerNameMap, lastLookups, lookupText, t])
+  }, [decisionTrace?.indexers, formatISOTimestamp, incognito, indexerNameMap, lastLookups, lookupText, t])
 
   const traceReasonGroups = useMemo(
     () => (decisionTrace ? groupTraceReasons(decisionTrace) : []),
@@ -342,33 +360,38 @@ const CrossSeedDialogComponent = ({
     }
   }, [decisionTrace, sourceTorrent?.name, torrent?.name, indexerNameMap, gazelleLookups, t, toastPosition])
 
-  const handleBlockInfoHash = useCallback(async (instanceId: number, infoHash: string) => {
+  const handleReportSearch = useCallback(() => {
+    if (!reportSearch) return
+    const torrentName = sourceTorrent?.name ?? torrent?.name ?? ""
+    const breakdown = buildCrossSeedTraceReport(decisionTrace, torrentName, indexerNameMap, gazelleLookups)
+    openProblemReport({ startedFrom: "search", search: searchSubject({ ...reportSearch, trace: decisionTrace, torrentName, indexerNameMap, gazelleLookups, breakdown }) })
+  }, [reportSearch, decisionTrace, sourceTorrent?.name, torrent?.name, indexerNameMap, gazelleLookups])
+
+  const handleBlockInfoHash = useCallback(async (instanceId: number, infoHash: string, torrentName: string) => {
     if (instanceId <= 0) {
       toast.error(t("crossSeedDialog.missingInstance"), { position: toastPosition })
       return
     }
-    const pendingKey = getBlocklistPendingKey(instanceId, infoHash)
-    setBlocklistPendingKeys(prev => new Set(prev).add(pendingKey))
+    const key = getBlocklistKey(instanceId, infoHash)
+    setBlockedKeys(prev => new Set(prev).add(key))
     try {
-      await api.addCrossSeedBlocklist({ instanceId, infoHash })
-      toast.success(t("crossSeedDialog.addedToBlocklist"), { position: toastPosition })
+      await api.addCrossSeedBlocklist({ instanceId, infoHash, torrentName })
+      void queryClient.invalidateQueries({ queryKey: ["cross-seed", "blocklist"] })
     } catch (error) {
-      const message = error instanceof Error ? error.message : t("crossSeedDialog.addedToBlocklist")
-      toast.error(message, { position: toastPosition })
-    } finally {
-      setBlocklistPendingKeys((prev) => {
+      setBlockedKeys((prev) => {
         const next = new Set(prev)
-        next.delete(pendingKey)
+        next.delete(key)
         return next
       })
+      toast.error(t("crossSeedDialog.blockFailed", { message: error instanceof Error ? incognito.reason(error.message) : "" }), { position: toastPosition })
     }
-  }, [t, toastPosition])
+  }, [incognito, t, toastPosition])
 
   const renderApplyOutcome = (outcome: CrossSeedApplyResponse["results"][number]) => {
     const instances = outcome.instanceResults ?? []
     return (
       <div className="space-y-1 pt-0.5 text-xs">
-        {outcome.error && <p className="break-words text-destructive">{outcome.error}</p>}
+        {outcome.error && <p className="break-words text-destructive">{incognito.reason(outcome.error)}</p>}
         {instances.length === 0 ? (
           <Badge variant={outcome.success ? "outline" : "destructive"}>
             {outcome.success ? t("crossSeedDialog.status.queued") : t("crossSeedDialog.status.check")}
@@ -377,8 +400,7 @@ const CrossSeedDialogComponent = ({
           const infoHash = outcome.infoHash
           const blockInstanceId = instance.crossSeedInstanceId ?? instance.instanceId
           const blockInstanceName = instance.crossSeedInstanceName ?? instance.instanceName
-          const pendingKey = infoHash ? getBlocklistPendingKey(blockInstanceId, infoHash) : null
-          const isBlocking = pendingKey ? blocklistPendingKeys.has(pendingKey) : false
+          const blocked = infoHash ? blockedKeys.has(getBlocklistKey(blockInstanceId, infoHash)) : false
           const statusDisplay = getInstanceStatusDisplay(t, instance.status, instance.success)
           return (
             <div key={`${instance.instanceId}-${instance.status}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -394,21 +416,28 @@ const CrossSeedDialogComponent = ({
               )}
               {instance.message && instance.message !== instance.status && (
                 <span className={cn("min-w-0 break-words", instance.success ? "text-muted-foreground" : "text-destructive/80")}>
-                  {instance.message}
+                  {incognito.reason(instance.message)}
                 </span>
               )}
               {infoHash && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleBlockInfoHash(blockInstanceId, infoHash)}
-                  disabled={isBlocking}
-                  aria-label={`${t("crossSeedDialog.blockFor")} ${blockInstanceName}`}
-                  className="relative ml-auto h-8 px-3 text-xs after:absolute after:inset-x-0 after:-inset-y-1.5 sm:h-7 sm:px-2 sm:after:hidden sideways:h-8 sideways:px-3 sideways:after:block"
-                >
-                  {isBlocking ? t("crossSeedDialog.blocking") : t("crossSeedDialog.block")}
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="ml-auto">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleBlockInfoHash(blockInstanceId, infoHash, outcome.torrentName || outcome.title)}
+                        disabled={blocked}
+                        aria-label={`${t(blocked ? "crossSeedDialog.blocked" : "crossSeedDialog.blockFor")} ${blockInstanceName}`}
+                        className="relative h-8 px-3 text-xs after:absolute after:inset-x-0 after:-inset-y-1.5 sm:h-7 sm:px-2 sm:after:hidden sideways:h-8 sideways:px-3 sideways:after:block"
+                      >
+                        {blocked ? t("crossSeedDialog.blocked") : t("crossSeedDialog.block")}
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-xs">{t("crossSeedDialog.blockHelp")}</TooltipContent>
+                </Tooltip>
               )}
             </div>
           )
@@ -417,419 +446,432 @@ const CrossSeedDialogComponent = ({
     )
   }
 
-  const sourceName = sourceTorrent?.name ?? torrent?.name
+  const source = sourceTorrent ?? torrent
+  const sourceName = source ? incognito.torrentName({ hash: source.hash ?? "", name: source.name }) : undefined
   const metaParts = [
     sourceTorrent?.contentType ? t([`common:contentTypeLabels.${sourceTorrent.contentType}`, "common:contentTypeLabels.unknown"]) : null,
-    sourceTorrent?.category || null,
+    sourceTorrent?.category ? incognito.category(sourceTorrent.category) : null,
     sourceTorrent?.size !== undefined ? formatBytes(sourceTorrent.size) : null,
   ].filter(Boolean)
   const allSelected = results.length > 0 && selectionCount === results.length
 
-  const Header = isMobile ? DrawerHeader : DialogHeader
-  const Title = isMobile ? DrawerTitle : DialogTitle
-  const Description = isMobile ? DrawerDescription : DialogDescription
   const focusContent = (event: Event) => {
     event.preventDefault()
     const content = event.currentTarget as HTMLElement
     content.focus()
   }
 
-  const content = (
-    <>
-      <Header className={cn("min-w-0 shrink-0 gap-2 border-b px-5 pb-3 text-left sm:px-6 sideways:gap-1 sideways:pb-2 sideways:pl-[max(1.25rem,env(safe-area-inset-left))] sideways:pr-[max(1.25rem,env(safe-area-inset-right))]", isMobile ? "pt-3 sideways:pt-1" : "pt-5")}>
-        <Title>{t("crossSeedDialog.title")}</Title>
-        <Description asChild>
-          <div className="min-w-0 space-y-0.5 text-xs">
-            <p className="font-mono break-words text-foreground/80 sideways:truncate">
-              {sourceName ?? t("crossSeedDialog.torrentLabel")}
-            </p>
-            {metaParts.length > 0 && <p className="sideways:hidden">{metaParts.join(" · ")}</p>}
-            {crossSeedInstanceName && <p>{t("crossSeedDialog.routedTo", { instance: crossSeedInstanceName })}</p>}
-          </div>
-        </Description>
-      </Header>
+  const description = (
+    <div className="min-w-0 space-y-0.5 text-xs">
+      <p className="font-mono break-words text-foreground/80 sideways:truncate">
+        {sourceName ?? t("crossSeedDialog.torrentLabel")}
+      </p>
+      {metaParts.length > 0 && <p className="sideways:hidden">{metaParts.join(" · ")}</p>}
+      {crossSeedInstanceName && <p>{t("crossSeedDialog.routedTo", { instance: crossSeedInstanceName })}</p>}
+    </div>
+  )
 
-      <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-5 sm:px-6 sideways:pl-[max(1.25rem,env(safe-area-inset-left))] sideways:pr-[max(1.25rem,env(safe-area-inset-right))]">
-        <div className="space-y-4 pt-4 pb-5">
-          {(sourceTorrent || analyzing) && (
-            <section className="space-y-2">
-              <div className="flex min-h-11 items-center justify-between gap-3 sm:min-h-7 sideways:min-h-11">
-                <div className="flex min-w-0 items-baseline gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("crossSeedDialog.scope.heading")}</h3>
-                  {!analyzing && canSearch && (
-                    <span className="truncate text-xs text-muted-foreground">{t("crossSeedDialog.selectedOfTotal", { selected: pickedCount, total: selectableCount })}</span>
-                  )}
-                </div>
-                {!analyzing && canSearch && !isLoading && !isSubmitting && (
-                  <div className="-mr-2 flex shrink-0 items-center">
-                    {scopeOpen && selectableCount > 1 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onSetAllIndexers(pickedCount < selectableCount)}
-                        className="h-11 px-3 text-xs sm:h-7 sm:px-2 sideways:h-11 sideways:px-3"
-                      >
-                        {pickedCount < selectableCount ? t("crossSeedDialog.scope.selectAll") : t("crossSeedDialog.scope.selectNone")}
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-expanded={scopeOpen}
-                      onClick={() => setScopeOpen(!scopeOpen)}
-                      className="h-11 px-3 text-xs sm:h-7 sm:px-2 sideways:h-11 sideways:px-3"
-                    >
-                      {scopeOpen ? t("crossSeedDialog.scope.done") : t("crossSeedDialog.scope.change")}
-                      <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", scopeOpen && "rotate-180")} />
-                    </Button>
-                  </div>
-                )}
-              </div>
-              {analyzing ? (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>{t("crossSeedDialog.scope.checking")}</span>
-                </div>
-              ) : canSearch && !scopeOpen ? (
-                <div className="space-y-1.5">
-                  <p className={cn("line-clamp-2 text-xs break-words text-muted-foreground", searchDone && "sideways:hidden")}>
-                    {pickedNames.length > 0 ? pickedNames.join(", ") : t("crossSeedDialog.scope.nonePicked")}
-                  </p>
-                  {attentionEntries.length > 0 && <SearchScopeEntries entries={attentionEntries} disabled />}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {!canSearch && (
-                    <div className="space-y-1 rounded-md border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
-                      {scopeEntries.length > 0 || unsupportedNames.length > 0 ? (
-                        <p className="font-medium text-foreground">{t("crossSeedDialog.scope.nothingLeft")}</p>
-                      ) : (
-                        <>
-                          <p className="font-medium text-foreground">{t("crossSeedDialog.noIndexers")}</p>
-                          <p className="text-xs">{t("crossSeedDialog.noIndexersHelp")}</p>
-                        </>
-                      )}
-                    </div>
-                  )}
-                  <SearchScopeEntries entries={scopeEntries} disabled={isLoading} />
-                  {unsupportedNames.length > 0 && (
-                    <Collapsible open={unsupportedOpen} onOpenChange={setUnsupportedOpen}>
-                      <CollapsibleTrigger className="flex min-h-11 items-center gap-1 text-xs text-muted-foreground hover:text-foreground sm:min-h-7 sideways:min-h-11">
-                        <ChevronRight className={cn("h-3 w-3 transition-transform", unsupportedOpen && "rotate-90")} />
-                        {t("crossSeedDialog.scope.unsupported", { count: unsupportedNames.length })}
-                      </CollapsibleTrigger>
-                      <CollapsibleContent>
-                        <p className="pl-4 text-xs break-words text-muted-foreground">
-                          {unsupportedNames.join(", ")}
-                        </p>
-                      </CollapsibleContent>
-                    </Collapsible>
-                  )}
-                </div>
+  const body = (
+    <div className="space-y-4 pt-4">
+      {(sourceTorrent || analyzing) && (
+        <section className="space-y-2">
+          <div className="flex min-h-11 items-center justify-between gap-3 sm:min-h-7 sideways:min-h-11">
+            <div className="flex min-w-0 items-baseline gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("crossSeedDialog.scope.heading")}</h3>
+              {!analyzing && canSearch && (
+                <span className="truncate text-xs text-muted-foreground">{t("crossSeedDialog.selectedOfTotal", { selected: pickedCount, total: selectableCount })}</span>
               )}
-            </section>
-          )}
-
-          {isLoading ? (
-            <div className="flex items-center justify-center gap-2.5 border-t py-8 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>{t("crossSeedDialog.searchingIndexers")}</span>
             </div>
-          ) : error ? (
-            <div className="space-y-1 rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-xs">
-              <p className="break-words text-destructive">{error}</p>
-              {rateLimited && <p className="text-muted-foreground">{t("crossSeedDialog.rateLimitHelp.wait")}</p>}
-            </div>
-          ) : searchDone ? (
-            <section inert={outcomesStale} className={cn("space-y-3 border-t pt-4 transition-opacity", outcomesStale && "opacity-50")}>
-              {((partial && problems.length === 0) || (queryDegraded && queryDegradedMessageKeys[queryDegraded]) || torznabFailed || problems.length > 0) && (
-                <div className="space-y-1">
-                  {partial && problems.length === 0 && <Warning>{t("crossSeedDialog.partialResults")}</Warning>}
-                  {queryDegraded && queryDegradedMessageKeys[queryDegraded] && <Warning>{t(queryDegradedMessageKeys[queryDegraded])}</Warning>}
-                  {torznabFailed && <Warning>{t("crossSeedDialog.torznabFailed")}</Warning>}
-                  {problems.map(problem => <Warning key={problem.key}>{problem.text}</Warning>)}
-                </div>
-              )}
-              <div className="space-y-0.5">
-                <div className="flex min-h-11 items-center justify-between gap-3 sm:min-h-8 sideways:min-h-11">
-                  {results.length > 0 ? (
-                    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm sm:min-h-0 sideways:min-h-11">
-                      <Checkbox
-                        checked={allSelected ? true : selectionCount > 0 ? "indeterminate" : false}
-                        onCheckedChange={() => (allSelected ? onClearSelection() : onSelectAll())}
-                        aria-label={t("crossSeedDialog.selectAll")}
-                      />
-                      <span className="whitespace-nowrap font-medium">{t("crossSeedDialog.resultsSelectedOfTotal", { selected: selectionCount, total: results.length })}</span>
-                    </label>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">{t("crossSeedDialog.noMatchesFound")}</p>
-                  )}
-                  {!outcomesStale && results.length > 0 && onForceRefresh && !isSubmitting && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={!canForceRefresh}
-                      onClick={onForceRefresh}
-                      className="-mr-2 h-11 shrink-0 px-3 text-xs text-muted-foreground sm:h-7 sm:px-2 sideways:h-11 sideways:px-3"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      {t("crossSeedDialog.refresh")}
-                    </Button>
-                  )}
-                </div>
-                {!outcomesStale && (cacheMetadata?.hit || refreshCooldownUntil > 0) && (
-                  <p className="text-xs text-muted-foreground">
-                    {cacheMetadata?.hit && t("crossSeedDialog.cachedAgo", { time: formatRelativeTime(cacheMetadata.cachedAt) })}
-                    {cacheMetadata?.hit && refreshCooldownUntil > 0 && " · "}
-                    {refreshCooldownUntil > 0 && <RefreshCountdown until={refreshCooldownUntil} />}
-                  </p>
-                )}
-                {applySummary && !outcomesStale && (
-                  <p
-                    role="status"
-                    className={cn(
-                      "text-sm font-medium",
-                      applySummary.level === "success" && "text-success",
-                      applySummary.level === "warning" && "text-warning",
-                      applySummary.level === "error" && "text-destructive",
-                      applySummary.level === "info" && "text-muted-foreground"
-                    )}
+            {!analyzing && canSearch && !isLoading && !isSubmitting && (
+              <div className="-mr-2 flex shrink-0 items-center">
+                {scopeOpen && selectableCount > 1 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onSetAllIndexers(pickedCount < selectableCount)}
+                    className="h-11 px-3 text-xs sm:h-7 sm:px-2 sideways:h-11 sideways:px-3"
                   >
-                    {applySummary.message}
-                  </p>
+                    {pickedCount < selectableCount ? t("crossSeedDialog.scope.selectAll") : t("crossSeedDialog.scope.selectNone")}
+                  </Button>
                 )}
-              </div>
-
-              {results.length > 0 && (
-                <>
-                  <ul className="divide-y rounded-md border">
-                    {results.map((result, index) => {
-                      const key = getResultKey(result, index)
-                      const checked = selectedKeys.has(key)
-                      const outcome = applyOutcomes.get(key)
-                      return (
-                        <li
-                          key={key}
-                          className="flex cursor-pointer items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-accent/30"
-                          onClick={(event) => {
-                            if (!(event.target as HTMLElement).closest("a, button")) onToggleSelection(result, index)
-                          }}
-                        >
-                          <Checkbox
-                            checked={checked}
-                            onCheckedChange={() => onToggleSelection(result, index)}
-                            aria-label={`${t("crossSeedDialog.select")} ${result.title}`}
-                            className="mt-0.5 shrink-0"
-                          />
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <p className="text-sm font-medium leading-snug break-words">{result.title}</p>
-                            <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
-                              <span className="shrink-0 font-medium text-foreground/80">{result.indexer}</span>
-                              <span className="shrink-0">{formatBytes(result.size)}</span>
-                              <span className="shrink-0">{t("crossSeedDialog.seeders", { count: result.seeders })}</span>
-                              <span className="shrink-0">{formatISOTimestamp(result.publishDate)}</span>
-                              {result.matchReason && <span className="min-w-0 break-words">{t("crossSeedDialog.match", { reason: result.matchReason })}</span>}
-                            </div>
-                            {outcome && renderApplyOutcome(outcome)}
-                          </div>
-                          {result.infoUrl && (
-                            <a
-                              href={result.infoUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={t("crossSeedDialog.openOnIndexer", { indexer: result.indexer })}
-                              className="-my-2 -mr-2 shrink-0 rounded-md p-3.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:-my-1 sm:-mr-1.5 sm:p-2 sideways:-my-2 sideways:-mr-2 sideways:p-3.5"
-                            >
-                              <ExternalLink className="h-4 w-4" />
-                            </a>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div className="flex min-h-11 items-center gap-3 rounded-md border px-3 py-1.5">
-                      <Label htmlFor="cross-seed-tag-name" className="flex min-h-11 shrink-0 cursor-pointer items-center sm:min-h-0 sideways:min-h-11">
-                        {t("crossSeedDialog.tag")}
-                      </Label>
-                      <Input
-                        id="cross-seed-tag-name"
-                        value={tagName}
-                        onChange={(event) => onTagNameChange(event.target.value)}
-                        placeholder="cross-seed"
-                        disabled={!useTag}
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        enterKeyHint="done"
-                        className="h-9 min-w-0 flex-1 sm:h-8 sideways:h-9"
-                      />
-                      <label className="-my-1.5 -mr-3 flex min-h-11 shrink-0 cursor-pointer items-center pr-3 pl-1">
-                        <Switch
-                          id="cross-seed-use-tag"
-                          checked={useTag}
-                          onCheckedChange={(value) => onUseTagChange(Boolean(value))}
-                          aria-label={t("crossSeedDialog.tagAddedTorrents")}
-                        />
-                      </label>
-                    </div>
-                    <label htmlFor="cross-seed-start-paused" className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md border px-3 py-1.5 text-sm font-medium">
-                      {t("crossSeedDialog.startPaused")}
-                      <Switch
-                        id="cross-seed-start-paused"
-                        checked={startPaused}
-                        onCheckedChange={(value) => onStartPausedChange(Boolean(value))}
-                      />
-                    </label>
-                  </div>
-                </>
-              )}
-
-              {decisionTrace && decisionTrace.totalResults > 0 ? (
-                <Collapsible
-                  ref={traceRef}
-                  open={traceOpen}
-                  onOpenChange={(next) => {
-                    setTraceOpen(next)
-                    if (next) {
-                      requestAnimationFrame(() => traceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
-                    }
-                  }}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={scopeOpen}
+                  onClick={() => setScopeOpen(!scopeOpen)}
+                  className="h-11 px-3 text-xs sm:h-7 sm:px-2 sideways:h-11 sideways:px-3"
                 >
-                  <CollapsibleTrigger asChild>
-                    <button
-                      type="button"
-                      className="flex w-full items-center gap-2 rounded-md border px-3 py-2.5 text-left text-sm transition-colors hover:bg-accent/40"
-                    >
-                      <ListTree className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="font-medium">{t("crossSeedDialog.trace.title")}</span>
-                        {rejectedCount > 0 && (
-                          <span className="truncate text-xs text-muted-foreground">
-                            {t("crossSeedDialog.trace.rejectedCount", { count: rejectedCount })}
-                          </span>
-                        )}
-                      </span>
-                      <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", traceOpen && "rotate-180")} />
-                    </button>
+                  {scopeOpen ? t("crossSeedDialog.scope.done") : t("crossSeedDialog.scope.change")}
+                  <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", scopeOpen && "rotate-180")} />
+                </Button>
+              </div>
+            )}
+          </div>
+          {analyzing ? (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>{t("crossSeedDialog.scope.checking")}</span>
+            </div>
+          ) : canSearch && !scopeOpen ? (
+            <div className="space-y-1.5">
+              <p className={cn("line-clamp-2 text-xs break-words text-muted-foreground", searchDone && "sideways:hidden")}>
+                {pickedNames.length > 0 ? pickedNames.join(", ") : t("crossSeedDialog.scope.nonePicked")}
+              </p>
+              {attentionEntries.length > 0 && <SearchScopeEntries entries={attentionEntries} disabled />}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {!canSearch && (
+                <div className="space-y-1 rounded-md border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
+                  {scopeEntries.length > 0 || unsupportedNames.length > 0 ? (
+                    <p className="font-medium text-foreground">{t("crossSeedDialog.scope.nothingLeft")}</p>
+                  ) : (
+                    <>
+                      <p className="font-medium text-foreground">{t("crossSeedDialog.noIndexers")}</p>
+                      <p className="text-xs">
+                        {t("crossSeedDialog.noIndexersHelp")}{" "}
+                        <Link to="/settings" search={{ tab: "indexers" }} className="underline underline-offset-2 hover:text-foreground">
+                          {t("crossSeedDialog.gazelle.openSettings")}
+                        </Link>
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+              <SearchScopeEntries entries={scopeEntries} disabled={isLoading} />
+              {unsupportedNames.length > 0 && (
+                <Collapsible open={unsupportedOpen} onOpenChange={setUnsupportedOpen}>
+                  <CollapsibleTrigger className="flex min-h-11 items-center gap-1 text-xs text-muted-foreground hover:text-foreground sm:min-h-7 sideways:min-h-11">
+                    <ChevronRight className={cn("h-3 w-3 transition-transform", unsupportedOpen && "rotate-90")} />
+                    {t("crossSeedDialog.scope.unsupported", { count: unsupportedNames.length })}
                   </CollapsibleTrigger>
                   <CollapsibleContent>
-                    <div className="space-y-3 px-1 pt-3 text-xs">
-                      <dl className="grid grid-cols-[auto_auto] justify-start gap-x-6 gap-y-0.5">
-                        {traceStats.map(([key, value]) => (
-                          <div key={key} className="contents">
-                            <dt className="text-muted-foreground">{t(`crossSeedDialog.trace.stats.${key}`)}</dt>
-                            <dd className="tabular-nums">{value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                      {traceReasonGroups.length > 0 && (
-                        <div className="space-y-1.5">
-                          <p className="font-medium text-foreground">{t("crossSeedDialog.trace.rejectionsHeading")}</p>
-                          {traceReasonGroups.map(group => (
-                            <div key={group.reason} className="space-y-0.5">
-                              <p className="text-muted-foreground">{t("crossSeedDialog.trace.reasonCount", { reason: group.reason, count: group.count })}</p>
-                              <ul className="ml-3 space-y-0.5">
-                                {group.candidates.map((candidate, index) => (
-                                  <li key={`${group.reason}-${index}`} className="min-w-0 break-words">
-                                    {candidate.title}
-                                    <span className="text-muted-foreground">{` · ${candidate.indexer} · ${formatBytes(candidate.size)}`}</span>
-                                  </li>
-                                ))}
-                                {group.count > group.candidates.length && (
-                                  <li className="text-muted-foreground">
-                                    {t("crossSeedDialog.trace.moreCandidates", { count: group.count - group.candidates.length })}
-                                  </li>
-                                )}
-                              </ul>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      <Button type="button" variant="outline" size="sm" onClick={handleCopyTraceReport} className="h-11 sm:h-8 sideways:h-11">
-                        <Copy className="h-3.5 w-3.5" />
-                        {t("crossSeedDialog.trace.copyReport")}
-                      </Button>
-                    </div>
+                    <p className="pl-4 text-xs break-words text-muted-foreground">
+                      {unsupportedNames.join(", ")}
+                    </p>
                   </CollapsibleContent>
                 </Collapsible>
-              ) : (decisionTrace || gazelleLookups.length > 0) && (
-                <Button type="button" variant="ghost" size="sm" onClick={handleCopyTraceReport} className="-ml-2 h-11 px-2 text-xs text-muted-foreground sm:h-8 sideways:h-11">
-                  <Copy className="h-3.5 w-3.5" />
-                  {t("crossSeedDialog.trace.copyReport")}
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {isLoading ? (
+        <CrossSeedSearchProgress entries={scopeEntries} />
+      ) : error ? (
+        <div className="space-y-1 rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-xs">
+          <p className="break-words text-destructive">{incognito.reason(error)}</p>
+          {rateLimited && <p className="text-muted-foreground">{t("crossSeedDialog.rateLimitHelp.wait")}</p>}
+        </div>
+      ) : searchDone ? (
+        <section inert={outcomesStale} className={cn("space-y-3 border-t pt-4 transition-opacity", outcomesStale && "opacity-50")}>
+          {((partial && problems.length === 0) || (queryDegraded && queryDegradedMessageKeys[queryDegraded]) || torznabFailed || problems.length > 0) && (
+            <div className="space-y-1">
+              {partial && problems.length === 0 && <Warning>{t("crossSeedDialog.partialResults")}</Warning>}
+              {queryDegraded && queryDegradedMessageKeys[queryDegraded] && <Warning>{t(queryDegradedMessageKeys[queryDegraded])}</Warning>}
+              {torznabFailed && <Warning>{t("crossSeedDialog.torznabFailed")}</Warning>}
+              {problems.map(problem => <Warning key={problem.key}>{problem.text}</Warning>)}
+            </div>
+          )}
+          <div className="space-y-0.5">
+            <div className="flex min-h-11 items-center justify-between gap-3 sm:min-h-8 sideways:min-h-11">
+              {results.length > 0 ? (
+                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm sm:min-h-0 sideways:min-h-11">
+                  <Checkbox
+                    checked={allSelected ? true : selectionCount > 0 ? "indeterminate" : false}
+                    onCheckedChange={() => (allSelected ? onClearSelection() : onSelectAll())}
+                    aria-label={t("crossSeedDialog.selectAll")}
+                  />
+                  <span className="whitespace-nowrap font-medium">{t("crossSeedDialog.resultsSelectedOfTotal", { selected: selectionCount, total: results.length })}</span>
+                </label>
+              ) : (
+                <p className="text-sm text-muted-foreground">{t("crossSeedDialog.noMatchesFound")}</p>
+              )}
+              {!outcomesStale && results.length > 0 && onForceRefresh && !isSubmitting && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={!canForceRefresh}
+                  onClick={onForceRefresh}
+                  className="-mr-2 h-11 shrink-0 px-3 text-xs text-muted-foreground sm:h-7 sm:px-2 sideways:h-11 sideways:px-3"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  {t("crossSeedDialog.refresh")}
                 </Button>
               )}
-            </section>
-          ) : null}
-        </div>
-      </div>
+            </div>
+            {!outcomesStale && (cacheMetadata?.hit || refreshCooldownUntil > 0) && (
+              <p className="text-xs text-muted-foreground">
+                {cacheMetadata?.hit && t("crossSeedDialog.cachedAgo", { time: formatRelativeTime(cacheMetadata.cachedAt) })}
+                {cacheMetadata?.hit && refreshCooldownUntil > 0 && " · "}
+                {refreshCooldownUntil > 0 && <RefreshCountdown until={refreshCooldownUntil} />}
+              </p>
+            )}
+            {applySummary && !outcomesStale && (
+              <p
+                role="status"
+                className={cn(
+                  "text-sm font-medium",
+                  applySummary.level === "success" && "text-success",
+                  applySummary.level === "warning" && "text-warning",
+                  applySummary.level === "error" && "text-destructive",
+                  applySummary.level === "info" && "text-muted-foreground"
+                )}
+              >
+                {applySummary.message}
+              </p>
+            )}
+          </div>
 
-      <div className="shrink-0 border-t bg-background px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sideways:pt-2 sideways:pb-[max(0.5rem,env(safe-area-inset-bottom))] sideways:pl-[max(1.25rem,env(safe-area-inset-left))] sideways:pr-[max(1.25rem,env(safe-area-inset-right))]">
-        <div className="flex gap-2 sm:justify-end">
-          <Button
-            variant="outline"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className={cn("h-11 px-5 sm:h-10 sideways:h-11", !isLoading && !retry && !(freshResults && !allAdded) && !showSearch && !searchAgain && "flex-1 sm:flex-none")}
-          >
-            {t("crossSeedDialog.close")}
-          </Button>
-          {isLoading ? (
-            <Button disabled className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("crossSeedDialog.scope.searching")}
-            </Button>
-          ) : retry ? (
-            <Button
-              variant={rateLimited ? "outline" : "default"}
-              onClick={onRetry}
-              disabled={sourceTorrent !== undefined && selectableCount > 0 && pickedCount === 0}
-              className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
+          {results.length > 0 && (
+            <>
+              <ul className="divide-y rounded-md border">
+                {results.map((result, index) => {
+                  const key = getResultKey(result, index)
+                  const checked = selectedKeys.has(key)
+                  const outcome = applyOutcomes.get(key)
+                  return (
+                    <li
+                      key={key}
+                      className="flex cursor-pointer items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-accent/30"
+                      onClick={(event) => {
+                        if (!(event.target as HTMLElement).closest("a, button")) onToggleSelection(result, index)
+                      }}
+                    >
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={() => onToggleSelection(result, index)}
+                        aria-label={`${t("crossSeedDialog.select")} ${incognito.torrentName({ hash: result.infoHashV1 ?? "", name: result.title })}`}
+                        className="mt-0.5 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-sm font-medium leading-snug break-words">{incognito.torrentName({ hash: result.infoHashV1 ?? "", name: result.title })}</p>
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
+                          <span className="shrink-0 font-medium text-foreground/80">{incognito.tracker(result.indexer)}</span>
+                          <span className="shrink-0">{formatBytes(result.size)}</span>
+                          <span className="shrink-0">{t("crossSeedDialog.seeders", { count: result.seeders })}</span>
+                          <span className="shrink-0">{formatISOTimestamp(result.publishDate)}</span>
+                          {result.matchReason && <span className="min-w-0 break-words">{t("crossSeedDialog.match", { reason: incognito.reason(result.matchReason) })}</span>}
+                        </div>
+                        {outcome && renderApplyOutcome(outcome)}
+                      </div>
+                      {result.infoUrl && (
+                        <a
+                          href={result.infoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={t("crossSeedDialog.openOnIndexer", { indexer: incognito.tracker(result.indexer) })}
+                          className="-my-2 -mr-2 shrink-0 rounded-md p-3.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:-my-1 sm:-mr-1.5 sm:p-2 sideways:-my-2 sideways:-mr-2 sideways:p-3.5"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="flex min-h-11 items-center gap-3 rounded-md border px-3 py-1.5">
+                  <Label htmlFor="cross-seed-tag-name" className="flex min-h-11 shrink-0 cursor-pointer items-center sm:min-h-0 sideways:min-h-11">
+                    {t("crossSeedDialog.tag")}
+                  </Label>
+                  <Input
+                    id="cross-seed-tag-name"
+                    value={tagName}
+                    onChange={(event) => onTagNameChange(event.target.value)}
+                    placeholder="cross-seed"
+                    disabled={!useTag}
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="done"
+                    className="h-9 min-w-0 flex-1 sm:h-8 sideways:h-9"
+                  />
+                  <label className="-my-1.5 -mr-3 flex min-h-11 shrink-0 cursor-pointer items-center pr-3 pl-1">
+                    <Switch
+                      id="cross-seed-use-tag"
+                      checked={useTag}
+                      onCheckedChange={(value) => onUseTagChange(Boolean(value))}
+                      aria-label={t("crossSeedDialog.tagAddedTorrents")}
+                    />
+                  </label>
+                </div>
+                <label htmlFor="cross-seed-start-paused" className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md border px-3 py-1.5 text-sm font-medium">
+                  {t("crossSeedDialog.startPaused")}
+                  <Switch
+                    id="cross-seed-start-paused"
+                    checked={startPaused}
+                    onCheckedChange={(value) => onStartPausedChange(Boolean(value))}
+                  />
+                </label>
+              </div>
+            </>
+          )}
+
+          {decisionTrace && decisionTrace.totalResults > 0 ? (
+            <Collapsible
+              ref={traceRef}
+              open={traceOpen}
+              onOpenChange={(next) => {
+                setTraceOpen(next)
+                if (next) {
+                  requestAnimationFrame(() => traceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
+                }
+              }}
             >
-              {t("crossSeedDialog.retry")}
-            </Button>
-          ) : freshResults && !allAdded ? (
-            <Button
-              onClick={onApply}
-              disabled={isSubmitting || selectionCount === 0}
-              className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
-            >
-              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isSubmitting ? t("crossSeedDialog.adding") : selectionCount > 0 ? t("crossSeedDialog.addCount", { count: selectionCount }) : t("crossSeedDialog.add")}
-            </Button>
-          ) : searchAgain ? (
-            <Button
-              onClick={onForceRefresh}
-              disabled={!onForceRefresh}
-              className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
-            >
-              <RefreshCw className="h-4 w-4" />
-              {t("crossSeedDialog.scope.searchAgain")}
-            </Button>
-          ) : showSearch ? (
-            <Button
-              onClick={onScopeSearch}
-              disabled={analyzing || isSubmitting || pickedCount === 0}
-              className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
-            >
-              {analyzing || pickedCount === 0 ? t("crossSeedDialog.scope.search") : t("crossSeedDialog.scope.searchCount", { count: pickedCount })}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-    </>
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 rounded-md border px-3 py-2.5 text-left text-sm transition-colors hover:bg-accent/40"
+                >
+                  <ListTree className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-medium">{t("crossSeedDialog.trace.title")}</span>
+                    {rejectedCount > 0 && (
+                      <span className="truncate text-xs text-muted-foreground">
+                        {t("crossSeedDialog.trace.rejectedCount", { count: rejectedCount })}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", traceOpen && "rotate-180")} />
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="space-y-3 px-1 pt-3 text-xs">
+                  <dl className="grid grid-cols-[auto_auto] justify-start gap-x-6 gap-y-0.5">
+                    {traceStats.map(([key, value]) => (
+                      <div key={key} className="contents">
+                        <dt className="text-muted-foreground">{t(`crossSeedDialog.trace.stats.${key}`)}</dt>
+                        <dd className="tabular-nums">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {traceReasonGroups.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="font-medium text-foreground">{t("crossSeedDialog.trace.rejectionsHeading")}</p>
+                      {traceReasonGroups.map(group => (
+                        <div key={group.reason} className="space-y-0.5">
+                          <p className="text-muted-foreground">{t("crossSeedDialog.trace.reasonCount", { reason: group.reason, count: group.count })}</p>
+                          <ul className="ml-3 space-y-0.5">
+                            {group.candidates.map((candidate, index) => (
+                              <li key={`${group.reason}-${index}`} className="min-w-0 break-words">
+                                {incognito.torrentName({ hash: "", name: candidate.title })}
+                                <span className="text-muted-foreground">{` · ${incognito.tracker(candidate.indexer)} · ${formatBytes(candidate.size)}`}</span>
+                              </li>
+                            ))}
+                            {group.count > group.candidates.length && (
+                              <li className="text-muted-foreground">
+                                {t("crossSeedDialog.trace.moreCandidates", { count: group.count - group.candidates.length })}
+                              </li>
+                            )}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={handleCopyTraceReport} className="h-11 sm:h-8 sideways:h-11">
+                      <Copy className="h-3.5 w-3.5" />
+                      {t("crossSeedDialog.trace.copyReport")}
+                    </Button>
+                    {reportSearch && (
+                      <Button type="button" variant="outline" size="sm" onClick={handleReportSearch} className="h-11 sm:h-8 sideways:h-11">
+                        <MessageSquareWarning className="h-3.5 w-3.5" />
+                        {t("crossSeedDialog.trace.reportSearch")}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
+          ) : (decisionTrace || gazelleLookups.length > 0) && (
+            <div className="flex flex-wrap items-center text-muted-foreground">
+              <Button type="button" variant="ghost" size="sm" onClick={handleCopyTraceReport} className="-ml-2 h-11 px-2 text-xs text-muted-foreground sm:h-8 sideways:h-11">
+                <Copy className="h-3.5 w-3.5" />
+                {t("crossSeedDialog.trace.copyReport")}
+              </Button>
+              {reportSearch && (
+                <Button type="button" variant="ghost" size="xs" onClick={handleReportSearch} className="h-11 sm:h-8 sideways:h-11">
+                  <MessageSquareWarning className="h-3.5 w-3.5" />
+                  {t("crossSeedDialog.trace.reportSearch")}
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+      ) : null}
+    </div>
+  )
+
+  const footer = (
+    <div className="flex gap-2 sm:justify-end">
+      <Button
+        variant="outline"
+        onClick={onClose}
+        disabled={isSubmitting}
+        className={cn("h-11 px-5 sm:h-10 sideways:h-11", !isLoading && !retry && !(freshResults && !allAdded) && !showSearch && !searchAgain && "flex-1 sm:flex-none")}
+      >
+        {t("crossSeedDialog.close")}
+      </Button>
+      {isLoading ? (
+        <Button pending className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11">
+          {t("crossSeedDialog.scope.searching")}
+        </Button>
+      ) : retry ? (
+        <Button
+          variant={rateLimited ? "outline" : "default"}
+          onClick={onRetry}
+          disabled={sourceTorrent !== undefined && selectableCount > 0 && pickedCount === 0}
+          className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
+        >
+          {t("crossSeedDialog.retry")}
+        </Button>
+      ) : freshResults && !allAdded ? (
+        <Button
+          onClick={onApply}
+          disabled={selectionCount === 0}
+          pending={isSubmitting}
+          className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
+        >
+          {isSubmitting ? t("crossSeedDialog.adding") : selectionCount > 0 ? t("crossSeedDialog.addCount", { count: selectionCount }) : t("crossSeedDialog.add")}
+        </Button>
+      ) : searchAgain ? (
+        <Button
+          onClick={onForceRefresh}
+          disabled={!onForceRefresh}
+          className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
+        >
+          <RefreshCw className="h-4 w-4" />
+          {t("crossSeedDialog.scope.searchAgain")}
+        </Button>
+      ) : showSearch ? (
+        <Button
+          onClick={onScopeSearch}
+          disabled={analyzing || isSubmitting || pickedCount === 0}
+          className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
+        >
+          {analyzing || pickedCount === 0 ? t("crossSeedDialog.scope.search") : t("crossSeedDialog.scope.searchCount", { count: pickedCount })}
+        </Button>
+      ) : null}
+    </div>
   )
 
   if (isMobile) {
     return (
-      <Drawer open={open} onOpenChange={onOpenChange} dismissible={!isSubmitting}>
-        <DrawerContent className="max-h-[94dvh] outline-none" onOpenAutoFocus={focusContent}>
-          {content}
-        </DrawerContent>
-      </Drawer>
+      <BottomSheet
+        open={open}
+        onOpenChange={onOpenChange}
+        dismissible={!isSubmitting}
+        title={t("crossSeedDialog.title")}
+        description={description}
+        footer={footer}
+      >
+        {body}
+      </BottomSheet>
     )
   }
 
@@ -839,7 +881,12 @@ const CrossSeedDialogComponent = ({
         className="flex max-h-[85dvh] w-full max-w-[95vw] flex-col gap-0 p-0 !translate-y-0 !top-[7.5dvh] sm:max-w-2xl"
         onOpenAutoFocus={focusContent}
       >
-        {content}
+        <DialogHeader className="min-w-0 shrink-0 gap-2 border-b px-6 pt-5 pb-3 text-left">
+          <DialogTitle>{t("crossSeedDialog.title")}</DialogTitle>
+          <DialogDescription asChild>{description}</DialogDescription>
+        </DialogHeader>
+        <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 pb-5">{body}</div>
+        <div className="shrink-0 border-t bg-background px-6 py-3">{footer}</div>
       </DialogContent>
     </Dialog>
   )
@@ -962,9 +1009,9 @@ function RefreshCountdown({ until }: { until: number }) {
 
 function Warning({ children }: { children: string }) {
   return (
-    <div className="flex items-center gap-1.5 text-xs text-warning">
-      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-      <span>{children}</span>
+    <div className="flex items-start gap-1.5 text-xs text-warning">
+      <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
+      <span className="text-pretty">{children}</span>
     </div>
   )
 }

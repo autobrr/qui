@@ -20,7 +20,6 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/jackett"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestSourceGateCheck(t *testing.T) {
@@ -192,7 +191,12 @@ func TestProcessSearchCandidate_ContentAnalysisRefusalWritesNoHistory(t *testing
 			torrent := qbt.Torrent{Hash: fmt.Sprintf("%040x", 3), Name: "Some.Movie.2019.1080p.BluRay.x264-GRP", Progress: 1, Size: 1_000, State: tt.state}
 			base := &hashFilteringSyncManager{}
 			base.torrents = []qbt.Torrent{torrent}
-			svc := &Service{instanceStore: instanceStore, automationStore: env.store, syncManager: base, releaseCache: NewReleaseCache()}
+			svc := testService(t, Parts{
+				Instances:      instanceStore,
+				CrossSeedStore: env.store,
+				Settings:       env.store,
+				Sync:           base,
+			})
 			state := &searchRunState{
 				run:                       &models.CrossSeedSearchRun{},
 				opts:                      SearchRunOptions{InstanceID: env.instanceID},
@@ -249,14 +253,13 @@ func TestProcessSearchCandidate_SearchSourceLoadRefusalWritesNoHistory(t *testin
 		FilteredIndexers:      env.indexerIDs[:1],
 		contentType:           "movie",
 	}, ttlcache.DefaultTTL)
-	svc := &Service{
-		instanceStore:       instanceStore,
-		automationStore:     env.store,
-		syncManager:         &laterLookupSyncManager{hashFilteringSyncManager: base, later: qbt.TorrentStateMoving},
-		asyncFilteringCache: filterCache,
-		releaseCache:        NewReleaseCache(),
-		stringNormalizer:    stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Instances:      instanceStore,
+		CrossSeedStore: env.store,
+		Settings:       env.store,
+		Sync:           &laterLookupSyncManager{hashFilteringSyncManager: base, later: qbt.TorrentStateMoving},
+	})
+	svc.asyncFilteringCache = filterCache
 	state := &searchRunState{
 		run:                       &models.CrossSeedSearchRun{},
 		opts:                      SearchRunOptions{InstanceID: env.instanceID},
@@ -337,17 +340,16 @@ func TestSearchDialogRefusesSourceThatCannotGiveFiles(t *testing.T) {
 			t.Parallel()
 			instance := &models.Instance{ID: 1, Name: "main"}
 			torrent := qbt.Torrent{Hash: fmt.Sprintf("%040x", 8), Name: "Some.Movie.2019.1080p.BluRay.x264-GRP", Progress: tt.progress, State: tt.state}
-			svc := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{
+			svc := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{
 					torrent.Hash: {{Name: torrent.Name + ".mkv", Size: 1_000}},
 				}),
-				releaseCache:                  NewReleaseCache(),
-				recoverErroredTorrentsEnabled: tt.recovery,
-			}
+				RecoverErroredTorrents: tt.recovery,
+			})
 
-			_, analyzeErr := svc.AnalyzeTorrentForSearch(t.Context(), instance.ID, torrent.Hash)
-			_, _, loadErr := svc.loadSearchSource(t.Context(), instance.ID, torrent.Hash)
+			_, analyzeErr := svc.AnalyzeTorrentForSearch(t.Context(), instance.ID, mustParseHash(t, torrent.Hash))
+			_, _, loadErr := svc.loadSearchSource(t.Context(), instance.ID, mustParseHash(t, torrent.Hash))
 
 			if tt.want == nil {
 				require.NoError(t, analyzeErr)
@@ -368,18 +370,14 @@ func TestExecuteCompletionSearch_StopsForErroredSource(t *testing.T) {
 	const indexerID = 7
 	instance := &models.Instance{ID: 1, Name: "main"}
 	torrent := qbt.Torrent{Hash: fmt.Sprintf("%040x", 9), Name: "Some.Movie.2019.1080p.BluRay.x264-GRP", Progress: 1, State: qbt.TorrentStateMissingFiles}
-	svc := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		jackettService: newJackettServiceWithIndexers([]*models.TorznabIndexer{{
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{{
 			ID: indexerID, Name: "Indexer", BaseURL: server.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5, Enabled: true,
 		}}),
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{torrent.Hash: {{Name: torrent.Name + ".mkv", Size: 1_000}}}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{torrent}, map[string]qbt.TorrentFiles{torrent.Hash: {{Name: torrent.Name + ".mkv", Size: 1_000}}}),
+	})
+	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	err := svc.executeCompletionSearch(jackett.WithSearchPriority(t.Context(), jackett.RateLimitPriorityCompletion), instance.ID, &torrent, models.DefaultCrossSeedAutomationSettings(), &models.InstanceCrossSeedCompletionSettings{
 		InstanceID: instance.ID, Enabled: true, IndexerIDs: []int{indexerID},

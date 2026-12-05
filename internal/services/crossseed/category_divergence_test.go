@@ -11,7 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/stringutils"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type divergentCategorySyncManager struct {
@@ -42,7 +43,7 @@ func TestProcessCrossSeedCandidate_DivergentCrossCategoryPinsSavePath(t *testing
 	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
-	newHash := "newhash"
+	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	matchedName := "Show.S01E01.1080p.WEB-DL-GROUP"
 
 	candidateFiles := qbt.TorrentFiles{
@@ -84,15 +85,11 @@ func TestProcessCrossSeedCandidate_DivergentCrossCategoryPinsSavePath(t *testing
 		},
 	}
 
-	service := &Service{
-		syncManager:      sync,
-		instanceStore:    instanceStore,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
+	service := testService(t, Parts{
+		Sync:      sync,
+		Instances: instanceStore,
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	startPaused := true
 	req := &CrossSeedRequest{StartPaused: &startPaused}
@@ -103,17 +100,12 @@ func TestProcessCrossSeedCandidate_DivergentCrossCategoryPinsSavePath(t *testing
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}
 
-	withAdder(service)
-	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), newHash, "", matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
+	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 	require.True(t, result.Success)
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 
 	require.NotNil(t, base.addedOptions)
 	require.Equal(t, "tv.cross", base.addedOptions["category"])
 	require.Equal(t, "false", base.addedOptions["autoTMM"], "autoTMM must be disabled when the cross category save path diverges")
 	require.Equal(t, "/downloads/tv/Show.S01E01", base.addedOptions["savepath"])
-}
-
-func (*divergentCategorySyncManager) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
-	return nil, nil
 }

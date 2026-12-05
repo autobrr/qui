@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TrackerAddress } from "./sensitive"
+
 export type BackupRunKind = "manual" | "hourly" | "daily" | "weekly" | "monthly" | "import"
 
 export type BackupRunStatus = "pending" | "running" | "success" | "failed" | "canceled"
@@ -39,32 +41,43 @@ export interface BackupRun {
   torrentCount: number
   categoryCounts?: Record<string, number>
   categories?: Record<string, BackupCategorySnapshot>
-  tags?: string[]
+  tags?: TorrentTag[]
   errorMessage?: string | null
   progressCurrent?: number
   progressTotal?: number
   progressPercentage?: number
 }
 
+export type RestoreStage = "planning" | "categories" | "tags" | "torrents"
+
+export interface RestoreProgress {
+  runId: number
+  stage: RestoreStage
+  done: number
+  total: number
+}
+
 export interface BackupRunsResponse {
   runs: BackupRun[]
   hasMore: boolean
+  total?: number
+  restore?: RestoreProgress
 }
 
 export interface BackupManifestItem {
-  hash: string
-  name: string
-  category?: string | null
+  hash: TorrentHash
+  name: TorrentName
+  category?: TorrentCategory | null
   sizeBytes: number
-  infohashV1?: string | null
-  infohashV2?: string | null
-  tags?: string[]
+  infohashV1?: TorrentHash | null
+  infohashV2?: TorrentHash | null
+  tags?: TorrentTag[]
   torrentBlob?: string
-  savePath?: string | null
+  savePath?: SavePath | null
 }
 
 export interface BackupCategorySnapshot {
-  savePath?: string | null
+  savePath?: SavePath | null
 }
 
 export interface BackupManifest {
@@ -73,21 +86,21 @@ export interface BackupManifest {
   generatedAt: string
   torrentCount: number
   categories?: Record<string, BackupCategorySnapshot>
-  tags?: string[]
+  tags?: TorrentTag[]
   items: BackupManifestItem[]
 }
 
 export type RestoreMode = "incremental" | "overwrite" | "complete"
 
 export interface RestorePlanCategorySpec {
-  name: string
-  savePath?: string | null
+  name: TorrentCategory
+  savePath?: SavePath | null
 }
 
 export interface RestorePlanCategoryUpdate {
-  name: string
-  currentPath: string
-  desiredPath: string
+  name: TorrentCategory
+  currentPath: SavePath
+  desiredPath: SavePath
 }
 
 export interface RestoreDiffChange {
@@ -103,16 +116,16 @@ export interface RestorePlanTorrentSpec {
 }
 
 export interface RestorePlanTorrentUpdate {
-  hash: string
+  hash: TorrentHash
   current: {
-    hash: string
-    name: string
-    category: string
-    tags: string[]
-    trackerUrls?: string[]
-    infoHashV1?: string
-    infoHashV2?: string
-    savePath?: string
+    hash: TorrentHash
+    name: TorrentName
+    category: TorrentCategory
+    tags: TorrentTag[]
+    trackerUrls?: TrackerAddress[]
+    infoHashV1?: TorrentHash
+    infoHashV2?: TorrentHash
+    savePath?: SavePath
     sizeBytes?: number
   }
   desired: BackupManifestItem & { torrentBlob?: string }

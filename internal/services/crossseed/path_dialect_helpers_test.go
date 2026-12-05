@@ -4,14 +4,17 @@
 package crossseed
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/fsops"
-	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/linktree"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func eachDialect(t *testing.T, hostToo bool, fn func(t *testing.T, d fsops.PathDialect, conv func(string) string)) {
@@ -41,8 +44,6 @@ func TestPathDialect_CategoryAndSeasonPackDirs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			eachDialect(t, tt.hostToo, func(t *testing.T, d fsops.PathDialect, conv func(string) string) {
-				s := &Service{}
-				instance := &models.Instance{Name: "qbt1", HardlinkDirPreset: tt.preset}
 				presetDir := conv(tt.wantCategory)
 
 				wantCategory := normalizePath(tt.wantCategory)
@@ -50,30 +51,6 @@ func TestPathDialect_CategoryAndSeasonPackDirs(t *testing.T) {
 					wantCategory = conv(tt.wantCategory)
 				}
 				require.Equal(t, wantCategory, linkCategorySavePath(d, &linktree.Tree{BaseDir: conv(tt.baseDir), PresetDir: presetDir}, nil))
-
-				require.Equal(t, conv(tt.wantCategory), s.seasonPackDestDir(t.Context(), d, instance, instance.Name, conv(tt.baseDir), nil, "Tracker"))
-			})
-		})
-	}
-}
-
-func TestPathDialect_SharedPathComponents(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		a, b    string
-		want    int
-		hostToo bool
-	}{
-		{a: "/data/a/b", b: "/data/a/b/x", want: 4, hostToo: true},
-		{a: "/data/a", b: "/data/b/x", want: 2, hostToo: true},
-		{a: `/data/a\b`, b: "/data/a/b/x", want: 2},
-	}
-	for _, tt := range tests {
-		t.Run(tt.a, func(t *testing.T) {
-			t.Parallel()
-			eachDialect(t, tt.hostToo, func(t *testing.T, d fsops.PathDialect, conv func(string) string) {
-				require.Equal(t, tt.want, sharedPathComponents(d, conv(tt.a), conv(tt.b)))
 			})
 		})
 	}
@@ -138,3 +115,18 @@ func TestPathDialect_SafeSeasonPackJoin(t *testing.T) {
 		})
 	}
 }
+
+func mustParseHash(t testing.TB, s string) infohash.Hash {
+	t.Helper()
+	hash, err := infohash.Parse(s)
+	require.NoError(t, err)
+	return hash
+}
+
+func fakeHash(label string) string {
+	prefix := hex.EncodeToString([]byte(label)[:min(len(label), 12)])
+	sum := sha1.Sum([]byte(label))
+	return prefix + strings.Repeat("0", 24-len(prefix)) + hex.EncodeToString(sum[:8])
+}
+
+const hash123 = "0123012301230123012301230123012301230123"

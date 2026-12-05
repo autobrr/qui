@@ -11,9 +11,12 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { AddTorrentDialog, type AddTorrentDropPayload } from "./AddTorrentDialog"
 
-const { metadataResult } = vi.hoisted(() => ({
+const { metadataResult, incognito, pathSuggestions } = vi.hoisted(() => ({
   metadataResult: { data: undefined as { categories: Record<string, never>; tags: string[] } | undefined },
+  incognito: { on: false, showValues: false },
+  pathSuggestions: { entries: [] as string[] },
 }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
 vi.mock("@/lib/api", () => ({ api: {
   addTorrent: vi.fn(),
@@ -21,8 +24,23 @@ vi.mock("@/lib/api", () => ({ api: {
   getInstancePreferenceView: vi.fn(),
 } }))
 vi.mock("@/hooks/useInstanceMetadata", () => ({ useInstanceMetadata: () => metadataResult }))
-vi.mock("@/hooks/useInstanceCapabilities", () => ({ useInstanceCapabilities: () => ({ data: { supportsTorrentTmpPath: true, supportsPathAutocomplete: false } }) }))
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock("@/hooks/useInstanceCapabilities", () => ({ useInstanceCapabilities: () => ({ data: { supportsTorrentTmpPath: true, supportsPathAutocomplete: pathSuggestions.entries.length > 0 } }) }))
+vi.mock("@/hooks/usePathAutocomplete", () => ({
+  usePathAutocomplete: (onSelect: (path: string) => void) => ({
+    suggestions: pathSuggestions.entries,
+    showSuggestions: pathSuggestions.entries.length > 0,
+    highlightedIndex: -1,
+    handleSelect: onSelect,
+    handleInputChange: () => {},
+    handleKeyDown: () => {},
+    inputRef: { current: null },
+    listRef: { current: null },
+  }),
+}))
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...await importOriginal<typeof import("react-i18next")>(),
+  useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => incognito.showValues && values ? [key, ...Object.values(values)].join(" ") : key }),
+}))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
 
 beforeEach(() => {
@@ -32,6 +50,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   metadataResult.data = undefined
+  incognito.on = false
+  incognito.showValues = false
+  pathSuggestions.entries = []
   vi.resetAllMocks()
   vi.unstubAllGlobals()
 })
@@ -95,6 +116,22 @@ it("seeds the option defaults from preferences that resolve after a cold mount",
   })
 })
 
+it("holds Start paused until preferences resolve, and keeps Skip hash check under More options", async () => {
+  const ui = renderColdDialog()
+
+  expect(ui.getByLabelText("addTorrentDialog.options.startPaused").hasAttribute("disabled")).toBe(true)
+  expect(ui.queryByLabelText("addTorrentDialog.options.skipHashCheck")).toBeNull()
+
+  ui.resolvePreferences({ ...preferences, add_stopped_enabled: true })
+
+  await waitFor(() => expect(ui.getByLabelText("addTorrentDialog.options.startPaused").hasAttribute("disabled")).toBe(false))
+  expect(ui.getByLabelText("addTorrentDialog.options.startPaused").getAttribute("aria-checked")).toBe("true")
+  ui.openMoreOptions()
+  expect(ui.queryByText("addTorrentDialog.options.changedCount")).toBeNull()
+  fireEvent.click(ui.getByLabelText("addTorrentDialog.options.skipHashCheck"))
+  expect(ui.getByText("addTorrentDialog.options.changedCount")).toBeTruthy()
+})
+
 it("keeps a change made before preferences resolve", async () => {
   const ui = renderColdDialog()
   ui.openMoreOptions()
@@ -135,6 +172,56 @@ it("applies the defaults that the fetch on open returns, after a dropped magnet"
   fireEvent.click(ui.getByRole("button", { name: /addTorrentDialog\.options\.moreOptions/ }))
 
   await waitFor(() => expect((ui.getByLabelText("addTorrentDialog.options.savePath") as HTMLInputElement).value).toBe("/data/changed"))
+})
+
+it("tells its caller which links qBittorrent took, and leaves out the ones that failed", async () => {
+  const refused = "magnet:?xt=urn:btih:89abcdef0123456789abcdef0123456789abcdef"
+  vi.mocked(api.checkTorrentDuplicates).mockResolvedValue({ duplicates: [] })
+  vi.mocked(api.getInstancePreferenceView).mockReturnValue(new Promise(() => {}))
+  vi.mocked(api.addTorrent).mockResolvedValue({ added: 1, failed: 1, message: "", failedURLs: [{ url: refused, error: "refused" }] })
+  const onAdded = vi.fn()
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  client.setQueryData(["instance-preferences", 1], preferences)
+
+  const ui = render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <AddTorrentDialog instanceId={1} open onOpenChange={() => {}} dropPayload={{ type: "url", urls: [magnet, refused] }} onAdded={onAdded} />
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+
+  fireEvent.click(ui.getByRole("button", { name: /^addTorrentDialog\.footer\.add/ }))
+
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith([magnet]))
+})
+
+it("tells its caller which links it added after a switch to the File tab while the add runs", async () => {
+  vi.mocked(api.checkTorrentDuplicates).mockResolvedValue({ duplicates: [] })
+  vi.mocked(api.getInstancePreferenceView).mockReturnValue(new Promise(() => {}))
+  let answer: (response: { added: number; failed: number; message: string }) => void = () => {}
+  vi.mocked(api.addTorrent).mockReturnValue(new Promise(resolve => { answer = resolve }))
+  const onAdded = vi.fn()
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+  client.setQueryData(["instance-preferences", 1], preferences)
+
+  const dialog = (dropPayload: AddTorrentDropPayload | null) => (
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <AddTorrentDialog instanceId={1} open onOpenChange={() => {}} dropPayload={dropPayload} onAdded={onAdded} />
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+  const ui = render(dialog({ type: "url", urls: [magnet] }))
+  ui.rerender(dialog(null))
+
+  fireEvent.click(ui.getByRole("button", { name: /^addTorrentDialog\.footer\.add/ }))
+  await waitFor(() => expect(api.addTorrent).toHaveBeenCalled())
+  fireEvent.mouseDown(ui.getByRole("tab", { name: "addTorrentDialog.file" }))
+  await waitFor(() => expect(ui.getByRole("tab", { name: "addTorrentDialog.file" }).getAttribute("aria-selected")).toBe("true"))
+  answer({ added: 1, failed: 0, message: "" })
+
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith([magnet]))
 })
 
 it("sends the category and tags picked in the pickers, a new tag included", async () => {

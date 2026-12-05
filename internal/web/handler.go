@@ -14,6 +14,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/internal/buildinfo"
 )
 
 type Handler struct {
@@ -194,7 +196,10 @@ func (h *Handler) serveSPA(w http.ResponseWriter, r *http.Request) {
 		baseURL += "/"
 	}
 
-	scriptTag := fmt.Sprintf(`<script>window.__QUI_BASE_URL__=%q;window.__QUI_VERSION__=%q;</script>`, baseURL, h.version)
+	scriptTag := fmt.Sprintf(
+		`<script>window.__QUI_BASE_URL__=%q;window.__QUI_VERSION__=%q;window.__QUI_COMMIT__=%q;</script>`,
+		baseURL, h.version, strings.TrimSpace(buildinfo.Commit),
+	)
 
 	modifiedContent := strings.Replace(
 		string(content),

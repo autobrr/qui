@@ -58,6 +58,11 @@ func NewDefaultParser() *Parser {
 
 var DefaultParser = NewDefaultParser()
 
+func (p *Parser) Close() {
+	p.cache.Close()
+	p.keyNormalizer.Close()
+}
+
 func (p *Parser) Parse(name string) *rls.Release {
 	if p == nil {
 		return &rls.Release{}

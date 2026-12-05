@@ -281,6 +281,55 @@ func TestCrossSeedRouteListingCheck(t *testing.T) {
 		require.NotErrorIs(t, err, crossseedroute.ErrCannotSeeFolder)
 		require.True(t, arrived.Load(), "the directory listing did not reach qBittorrent")
 	})
+
+	t.Run("client that fails its health check after it connects", func(t *testing.T) {
+		f := newRouteFixture(t)
+		var versionReads atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/api/v2/auth/login":
+				_, _ = w.Write([]byte("Ok."))
+			case "/api/v2/app/webapiVersion":
+				if versionReads.Add(1) > 1 {
+					http.NotFound(w, r)
+					return
+				}
+				_, _ = w.Write([]byte("2.11.2"))
+			case "/api/v2/app/getDirectoryContent":
+				_ = json.NewEncoder(w).Encode([]string{"/seeds/links/Plain"})
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		t.Cleanup(srv.Close)
+		crossSeed := f.instance("seeds", srv.URL, models.FilesystemModeNone)
+
+		found, err := f.routes.Lists(t.Context(), crossSeed.ID, "/seeds/links", "Plain", qbt.DirectoryContentAll)
+		if err != nil {
+			require.ErrorIs(t, err, crossseedroute.ErrUnavailable)
+			require.NotErrorIs(t, err, crossseedroute.ErrCannotSeeFolder)
+			return
+		}
+		require.True(t, found)
+	})
+
+	t.Run("login refused by a reverse proxy", func(t *testing.T) {
+		f := newRouteFixture(t)
+		var listed atomic.Bool
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v2/app/getDirectoryContent" {
+				listed.Store(true)
+			}
+			http.Error(w, "bad gateway", http.StatusBadGateway)
+		}))
+		t.Cleanup(srv.Close)
+		crossSeed := f.instance("seeds", srv.URL, models.FilesystemModeNone)
+
+		_, err := f.routes.Lists(t.Context(), crossSeed.ID, "/seeds/links", "Plain", qbt.DirectoryContentAll)
+		require.ErrorIs(t, err, crossseedroute.ErrUnavailable)
+		require.NotErrorIs(t, err, crossseedroute.ErrCannotSeeFolder)
+		require.False(t, listed.Load())
+	})
 }
 
 type cancelOnSecondMkdirAll struct {

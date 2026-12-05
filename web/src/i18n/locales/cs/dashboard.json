@@ -1,10 +1,6 @@
 {
   "title": "Domů",
   "description": "Přehled všech vašich qBittorrent instancí",
-  "incognito": {
-    "turnOn": "Zapnout anonymní režim",
-    "turnOff": "Vypnout anonymní režim"
-  },
   "stream": {
     "day": "24 h",
     "live": "Živě",
@@ -62,7 +58,8 @@
     "tracker_error_other": "{{count}} chyb trackeru",
     "errored_one": "{{count}} chyba",
     "errored_few": "{{count}} chyby",
-    "errored_other": "{{count}} chyb"
+    "errored_other": "{{count}} chyb",
+    "opensList": "Otevře seznam torrentů vyfiltrovaný na tyto torrenty"
   },
   "details": {
     "host": "Hostitel",
@@ -140,6 +137,6 @@
     "getStarted": "Začněte přidáním své první instance qBittorrent",
     "allDisabled": "Všechny instance jsou zakázány",
     "enableInstance": "Povolit instanci z Nastavení → Instance pro zobrazení statistik dashboardu.",
-    "manageInstances": "Spravovat instance"
+    "enableAction": "Otevřít nastavení instance"
   }
 }

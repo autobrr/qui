@@ -24,15 +24,12 @@ import (
 
 	"github.com/andybalholm/brotli"
 	"github.com/go-chi/chi/v5"
-	kgzip "github.com/klauspost/compress/gzip"
 	"github.com/klauspost/compress/zstd"
 	"github.com/rs/zerolog/log"
 	"github.com/ulikunitz/xz"
 
-	"github.com/autobrr/qui/internal/api/middleware"
 	"github.com/autobrr/qui/internal/backups"
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/torrentname"
 )
 
@@ -136,12 +133,6 @@ type BackupsHandler struct {
 	service *backups.Service
 }
 
-type nopCloser struct {
-	io.Writer
-}
-
-func (nopCloser) Close() error { return nil }
-
 func NewBackupsHandler(service *backups.Service) *BackupsHandler {
 	return &BackupsHandler{service: service}
 }
@@ -174,7 +165,7 @@ func (h *BackupsHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, settings)
+	RespondJSON(w, r, http.StatusOK, settings)
 }
 
 func (h *BackupsHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
@@ -217,7 +208,7 @@ func (h *BackupsHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, updated)
+	RespondJSON(w, r, http.StatusOK, updated)
 }
 
 type triggerBackupRequest struct {
@@ -281,7 +272,7 @@ func (h *BackupsHandler) TriggerBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusAccepted, run)
+	RespondJSON(w, r, http.StatusAccepted, run)
 }
 
 type backupRunWithProgress struct {
@@ -294,6 +285,8 @@ type backupRunWithProgress struct {
 type backupRunsResponse struct {
 	Runs    []*backupRunWithProgress `json:"runs"`
 	HasMore bool                     `json:"hasMore"`
+	Total   int                      `json:"total"`
+	Restore *backups.RestoreProgress `json:"restore,omitzero"`
 }
 
 func (h *BackupsHandler) ListRuns(w http.ResponseWriter, r *http.Request) {
@@ -331,6 +324,12 @@ func (h *BackupsHandler) ListRuns(w http.ResponseWriter, r *http.Request) {
 		runs = runs[:requestedLimit]
 	}
 
+	total, err := h.service.CountRuns(r.Context(), instanceID)
+	if err != nil {
+		RespondError(w, http.StatusInternalServerError, "Failed to count backup runs")
+		return
+	}
+
 	runsWithProgress := make([]*backupRunWithProgress, len(runs))
 	for i, run := range runs {
 		runWithProgress := &backupRunWithProgress{BackupRun: run}
@@ -347,9 +346,11 @@ func (h *BackupsHandler) ListRuns(w http.ResponseWriter, r *http.Request) {
 	response := &backupRunsResponse{
 		Runs:    runsWithProgress,
 		HasMore: hasMore,
+		Total:   total,
+		Restore: h.service.RestoreProgress(instanceID),
 	}
 
-	RespondJSON(w, http.StatusOK, response)
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func (h *BackupsHandler) GetManifest(w http.ResponseWriter, r *http.Request) {
@@ -386,7 +387,7 @@ func (h *BackupsHandler) GetManifest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, manifest)
+	RespondJSON(w, r, http.StatusOK, manifest)
 }
 
 func (h *BackupsHandler) DownloadRun(w http.ResponseWriter, r *http.Request) {
@@ -422,202 +423,24 @@ func (h *BackupsHandler) DownloadRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	manifest, err := h.service.LoadManifest(r.Context(), runID)
+	archive, err := h.service.LoadArchive(r.Context(), run)
 	if err != nil {
 		RespondError(w, http.StatusInternalServerError, "Failed to load backup manifest")
 		return
 	}
 
-	format := r.URL.Query().Get("format")
-	if format == "" {
-		format = "zip"
-	}
-	supportedFormats := map[string]bool{
-		"zip":     true,
-		"tar.gz":  true,
-		"tar.zst": true,
-		"tar.br":  true,
-		"tar.xz":  true,
-		"tar":     true,
-	}
-	if !supportedFormats[format] {
+	format, err := backups.ParseArchiveFormat(r.URL.Query().Get("format"))
+	if err != nil {
 		RespondError(w, http.StatusBadRequest, "Unsupported format. Supported: zip, tar.gz, tar.zst, tar.br, tar.xz, tar")
 		return
 	}
 
-	var contentType, extension string
-	switch format {
-	case "zip":
-		contentType = "application/zip"
-		extension = "zip"
-	case "tar.gz":
-		contentType = "application/gzip"
-		extension = "tar.gz"
-	case "tar.zst":
-		contentType = "application/zstd"
-		extension = "tar.zst"
-	case "tar.br":
-		contentType = "application/x-brotli"
-		extension = "tar.br"
-	case "tar.xz":
-		contentType = "application/x-xz"
-		extension = "tar.xz"
-	case "tar":
-		contentType = "application/x-tar"
-		extension = "tar"
-	}
-
-	manifestData, err := json.MarshalIndent(manifest, "", "  ")
-	if err != nil {
-		RespondError(w, http.StatusInternalServerError, "Failed to marshal manifest")
-		return
-	}
-
-	filename := fmt.Sprintf("qui-backup_instance-%d_%s_%s.%s", instanceID, strings.ToLower(string(run.Kind)), run.RequestedAt.Format("2006-01-02_15-04-05"), extension)
-	w.Header().Set("Content-Type", contentType)
+	filename := fmt.Sprintf("qui-backup_instance-%d_%s_%s.%s", instanceID, strings.ToLower(string(run.Kind)), run.RequestedAt.Format("2006-01-02_15-04-05"), format.Extension())
+	w.Header().Set("Content-Type", format.ContentType())
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+filename+"\"")
 
-	if format == "zip" {
-		zipWriter := zip.NewWriter(w)
-		defer zipWriter.Close()
-
-		manifestHeader := &zip.FileHeader{
-			Name:   "manifest.json",
-			Method: zip.Deflate,
-		}
-		manifestHeader.Modified = run.RequestedAt
-		manifestWriter, err := zipWriter.CreateHeader(manifestHeader)
-		if err != nil {
-			log.Error().Err(err).Int64("runID", runID).Msg("Failed to create manifest entry in streaming ZIP")
-			return
-		}
-		if _, err := manifestWriter.Write(manifestData); err != nil {
-			log.Error().Err(err).Int64("runID", runID).Msg("Failed to write manifest in streaming ZIP")
-			return
-		}
-
-		for _, item := range manifest.Items {
-			if item.TorrentBlob == "" {
-				continue
-			}
-
-			torrentPath := h.service.ResolveBackupPath(item.TorrentBlob)
-			if torrentPath == "" {
-				continue
-			}
-			file, err := os.Open(torrentPath)
-			if err != nil {
-				continue
-			}
-
-			header := &zip.FileHeader{
-				Name:   item.ArchivePath,
-				Method: zip.Deflate,
-			}
-			header.Modified = run.RequestedAt
-
-			writer, err := zipWriter.CreateHeader(header)
-			if err != nil {
-				file.Close()
-				log.Error().Err(err).Int64("runID", runID).Str("path", item.ArchivePath).Msg("Failed to create zip entry")
-				return
-			}
-
-			if _, err := io.Copy(writer, file); err != nil {
-				file.Close()
-				log.Error().Err(err).Int64("runID", runID).Str("path", item.ArchivePath).Msg("Failed to write torrent to zip")
-				return
-			}
-
-			file.Close()
-		}
-
-		if err := zipWriter.Close(); err != nil {
-			log.Error().Err(err).Int64("runID", runID).Msg("Failed to finalize zip")
-			return
-		}
-	} else {
-		var compressor io.WriteCloser
-		var err error
-		switch format {
-		case "tar.gz":
-			compressor, err = kgzip.NewWriterLevel(w, kgzip.DefaultCompression)
-		case "tar.zst":
-			compressor, err = zstd.NewWriter(w)
-		case "tar.br":
-			compressor = brotli.NewWriter(w)
-		case "tar.xz":
-			compressor, err = xz.NewWriter(w)
-		case "tar":
-			compressor = &nopCloser{w}
-		default:
-			RespondError(w, http.StatusInternalServerError, "Unsupported format")
-			return
-		}
-		if err != nil {
-			RespondError(w, http.StatusInternalServerError, "Failed to create compressor")
-			return
-		}
-		defer compressor.Close()
-
-		tarWriter := tar.NewWriter(compressor)
-		defer tarWriter.Close()
-
-		manifestHeader := &tar.Header{
-			Name:    "manifest.json",
-			Size:    int64(len(manifestData)),
-			Mode:    0644,
-			ModTime: run.RequestedAt,
-		}
-		if err := tarWriter.WriteHeader(manifestHeader); err != nil {
-			log.Error().Err(err).Int64("runID", runID).Msg("Failed to write manifest header in streaming TAR")
-			return
-		}
-		if _, err := tarWriter.Write(manifestData); err != nil {
-			log.Error().Err(err).Int64("runID", runID).Msg("Failed to write manifest in streaming TAR")
-			return
-		}
-
-		for _, item := range manifest.Items {
-			if item.TorrentBlob == "" {
-				continue
-			}
-
-			torrentPath := h.service.ResolveBackupPath(item.TorrentBlob)
-			if torrentPath == "" {
-				continue
-			}
-			file, err := os.Open(torrentPath)
-			if err != nil {
-				continue
-			}
-
-			stat, err := file.Stat()
-			if err != nil {
-				file.Close()
-				continue
-			}
-
-			header := &tar.Header{
-				Name:    item.ArchivePath,
-				Size:    stat.Size(),
-				Mode:    0644,
-				ModTime: run.RequestedAt,
-			}
-			if err := tarWriter.WriteHeader(header); err != nil {
-				file.Close()
-				log.Error().Err(err).Int64("runID", runID).Str("path", item.ArchivePath).Msg("Failed to write tar header")
-				return
-			}
-
-			if _, err := io.Copy(tarWriter, file); err != nil {
-				file.Close()
-				log.Error().Err(err).Int64("runID", runID).Str("path", item.ArchivePath).Msg("Failed to write torrent to tar")
-				return
-			}
-
-			file.Close()
-		}
+	if err := archive.Write(w, format); err != nil {
+		log.Error().Err(err).Int64("runID", runID).Str("format", string(format)).Msg("Failed to stream backup archive")
 	}
 }
 
@@ -700,7 +523,7 @@ func (h *BackupsHandler) ImportManifest(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	RespondJSON(w, http.StatusCreated, run)
+	RespondJSON(w, r, http.StatusCreated, run)
 }
 
 func archiveEntryBaseName(name string) string {
@@ -1094,7 +917,7 @@ func (h *BackupsHandler) DeleteRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]bool{"deleted": true})
+	RespondJSON(w, r, http.StatusOK, map[string]bool{"deleted": true})
 }
 
 func (h *BackupsHandler) DeleteAllRuns(w http.ResponseWriter, r *http.Request) {
@@ -1109,7 +932,7 @@ func (h *BackupsHandler) DeleteAllRuns(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]bool{"deleted": true})
+	RespondJSON(w, r, http.StatusOK, map[string]bool{"deleted": true})
 }
 
 func (h *BackupsHandler) PreviewRestore(w http.ResponseWriter, r *http.Request) {
@@ -1153,17 +976,7 @@ func (h *BackupsHandler) PreviewRestore(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	hideRestorePlanPasskeys(r, plan)
-	RespondJSON(w, http.StatusOK, plan)
-}
-
-func hideRestorePlanPasskeys(r *http.Request, plan *backups.RestorePlan) {
-	if middleware.CanReadTrackerPasskeys(r) {
-		return
-	}
-	for i := range plan.Torrents.Update {
-		qbittorrent.HideTrackerURLs(plan.Torrents.Update[i].Current.TrackerURLs)
-	}
+	RespondJSON(w, r, http.StatusOK, plan)
 }
 
 func (h *BackupsHandler) ExecuteRestore(w http.ResponseWriter, r *http.Request) {
@@ -1210,20 +1023,23 @@ func (h *BackupsHandler) ExecuteRestore(w http.ResponseWriter, r *http.Request) 
 		autoResume = *req.AutoResumeVerified
 	}
 
-	result, err := h.service.ExecuteRestore(r.Context(), runID, mode, backups.RestoreOptions{
+	result, err := h.service.ExecuteRestore(r.Context(), instanceID, runID, mode, backups.RestoreOptions{
 		DryRun:             req.DryRun,
 		StartPaused:        startPaused,
 		SkipHashCheck:      skipHashCheck,
 		AutoResumeVerified: autoResume,
 		ExcludeHashes:      req.ExcludeHashes,
 	})
+	if errors.Is(err, backups.ErrRestoreRunning) {
+		RespondError(w, http.StatusConflict, "A restore of this instance is already running")
+		return
+	}
 	if err != nil {
 		RespondError(w, http.StatusInternalServerError, "Failed to execute restore")
 		return
 	}
 
-	hideRestorePlanPasskeys(r, result.Plan)
-	RespondJSON(w, http.StatusOK, result)
+	RespondJSON(w, r, http.StatusOK, result)
 }
 
 func (h *BackupsHandler) ensureRunOwnership(ctx context.Context, instanceID int, runID int64) error {

@@ -38,8 +38,10 @@ export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }
 
-export const NARROW_PHONE_QUERY = "(max-width: 639px)"
-export const SIDEWAYS_PHONE_QUERY = "(pointer: coarse) and (max-height: 499px) and (max-width: 1023px)"
+export const NARROW_PHONE_QUERY = "(width < 40rem)"
+export const MOBILE_QUERY = "(width < 48rem)"
+export const BELOW_LG_QUERY = "(width < 64rem)"
+export const SIDEWAYS_PHONE_QUERY = "(pointer: coarse) and (max-height: 499px) and (width < 64rem)"
 
 export function useIsPhone(): boolean {
   const narrow = useMediaQuery(NARROW_PHONE_QUERY)
@@ -48,5 +50,5 @@ export function useIsPhone(): boolean {
 }
 
 export function useIsMobile(): boolean {
-  return useMediaQuery("(max-width: 767px)")
+  return useMediaQuery(MOBILE_QUERY)
 }

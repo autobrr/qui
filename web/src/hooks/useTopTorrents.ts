@@ -4,18 +4,17 @@
  */
 
 import { useTransferHistoryRows } from "@/hooks/useTransferHistoryRows"
-import { getLinuxIsoName, useIncognitoMode } from "@/lib/incognito"
-import { topTorrents, type StatisticsPeriod, type TopTorrent } from "@/lib/statistics"
-import type { TransferHistoryGrouping, TransferHistoryInstance } from "@/types"
-import { useCallback, useMemo } from "react"
+import { topTorrents, type StatisticsPeriod } from "@/lib/statistics"
+import type { TransferHistoryGrouping, TransferHistoryInstance, TransferHistoryQuery } from "@/types"
+import { useMemo } from "react"
 
-export function useTorrentName(): (torrent: TopTorrent) => string {
-  const [incognitoMode] = useIncognitoMode()
-  return useCallback((torrent: TopTorrent) => incognitoMode ? getLinuxIsoName(torrent.hash) : torrent.name, [incognitoMode])
+export interface TorrentGroup {
+  grouping: TransferHistoryGrouping
+  name: string
 }
 
-export function useTopTorrents(instances: TransferHistoryInstance[], period: StatisticsPeriod, limit: number, group?: { grouping: TransferHistoryGrouping; name: string }) {
-  const transfer = useTransferHistoryRows(instances, {
+export function topTorrentsQuery(period: StatisticsPeriod, limit: number, group?: TorrentGroup): TransferHistoryQuery {
+  return {
     from: period.from,
     to: period.to,
     bucket: "total",
@@ -23,8 +22,12 @@ export function useTopTorrents(instances: TransferHistoryInstance[], period: Sta
     groupOf: group?.grouping,
     group: group?.name,
     limit,
-  })
+  }
+}
+
+export function useTopTorrents(instances: TransferHistoryInstance[], period: StatisticsPeriod, limit: number, group?: TorrentGroup) {
+  const transfer = useTransferHistoryRows(instances, topTorrentsQuery(period, limit, group))
   const ids = useMemo(() => instances.map(instance => instance.instanceId), [instances])
   const torrents = useMemo(() => transfer.rows && topTorrents(transfer.rows, ids, !period.from, limit), [transfer.rows, ids, period.from, limit])
-  return { torrents, error: transfer.error }
+  return { torrents, error: transfer.error, failed: transfer.failed }
 }

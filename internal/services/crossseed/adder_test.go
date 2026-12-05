@@ -18,9 +18,11 @@ import (
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const (
@@ -28,11 +30,6 @@ const (
 	adderV2     = "2222222222222222222222222222222222222222222222222222222222222222"
 	adderBudget = int64(5 << 20)
 )
-
-func withAdder(svc *Service) {
-	svc.adder = NewAdder(svc.syncManager, svc.blocklistStore, svc.settler, svc.ResumeBudgetBytes, svc.RunExternalProgram)
-	svc.aligner = testAligner(svc.syncManager)
-}
 
 type adderFake struct {
 	addedIDs    []string
@@ -43,6 +40,7 @@ type adderFake struct {
 	addErr      error
 	added       []map[string]string
 	actions     []string
+	awaited     []string
 }
 
 func (f *adderFake) AddTorrent(_ context.Context, instanceID int, _ []byte, options map[string]string) (*qbt.TorrentAddResponse, error) {
@@ -51,7 +49,7 @@ func (f *adderFake) AddTorrent(_ context.Context, instanceID int, _ []byte, opti
 	return &qbt.TorrentAddResponse{AddedTorrentIds: f.addedIDs}, f.addErr
 }
 
-func (f *adderFake) HasTorrentByAnyHash(_ context.Context, instanceID int, _ []string) (*qbt.Torrent, bool, error) {
+func (f *adderFake) HasTorrentByAnyHash(_ context.Context, instanceID int, _ []infohash.Hash) (*qbt.Torrent, bool, error) {
 	if f.existingOn != 0 && instanceID != f.existingOn {
 		return nil, false, f.findErr
 	}
@@ -65,13 +63,27 @@ func (f *adderFake) BulkAction(_ context.Context, _ int, hashes []string, action
 	return nil
 }
 
-func linkCheck(instanceID int, hashes ...string) PreAddCheck {
-	return PreAddCheck{instanceID: instanceID, hashes: dedupeHashes(hashes...)}
+func (f *adderFake) AwaitAdded(ctx context.Context, _ int, hashes []infohash.Hash) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	for _, hash := range hashes {
+		f.awaited = append(f.awaited, hash.String())
+	}
+	return nil
+}
+
+func linkCheck(t testing.TB, instanceID int, hashes ...string) PreAddCheck {
+	check := PreAddCheck{instanceID: instanceID}
+	for _, hash := range hashes {
+		check.hashes = append(check.hashes, mustParseHash(t, hash))
+	}
+	return check
 }
 
 func withLinkAdder(svc *Service) *adderFake {
 	sync := &adderFake{}
-	svc.adder = NewAdder(sync, svc.blocklistStore, svc.settler, svc.ResumeBudgetBytes, svc.RunExternalProgram)
+	svc.adder = NewAdder(sync, svc.blocklistStore, svc.settler, nil, svc.ResumeBudgetBytes, svc.RunExternalProgram)
 	return sync
 }
 
@@ -85,10 +97,10 @@ type adderRig struct {
 func newAdderRig(t *testing.T, sync *adderFake, blocklist *models.CrossSeedBlocklistStore) *adderRig {
 	t.Helper()
 	rig := &adderRig{sync: sync, settler: NewSettler(&settleFake{}, nil)}
-	svc := &Service{postInjectionHook: func(_ context.Context, _ int, hashes []string) {
+	runProgram := func(_ context.Context, _ int, hashes []string) {
 		rig.programs = append(rig.programs, hashes)
-	}}
-	rig.adder = NewAdder(sync, blocklist, rig.settler, func(context.Context) int64 { return adderBudget }, svc.RunExternalProgram)
+	}
+	rig.adder = NewAdder(sync, blocklist, rig.settler, nil, func(context.Context) int64 { return adderBudget }, runProgram)
 	return rig
 }
 
@@ -477,7 +489,7 @@ func TestAdderAdd(t *testing.T) {
 			t.Parallel()
 
 			rig := newAdderRig(t, &adderFake{}, nil)
-			check, refusal := rig.adder.Check(t.Context(), 1, AddFacts{}, adderV1, adderV2)
+			check, refusal := rig.adder.Check(t.Context(), 1, AddFacts{}, mustParseHash(t, adderV1), mustParseHash(t, adderV2))
 			require.Nil(t, refusal)
 
 			result := rig.adder.Add(t.Context(), AddRequest{
@@ -490,7 +502,7 @@ func TestAdderAdd(t *testing.T) {
 				},
 			})
 
-			require.Equal(t, tt.wantStatus, result.Status)
+			require.Equal(t, tt.wantStatus, result.Status.String())
 			require.Equal(t, tt.wantOutcome, result.Outcome)
 			queued := rig.queued()
 			if tt.wantStatus != "" {
@@ -510,7 +522,7 @@ func TestAdderAdd(t *testing.T) {
 			} else {
 				require.NotNil(t, queued)
 				require.Equal(t, *tt.wantGate, queued.gate)
-				require.Equal(t, adderV1, queued.hash)
+				require.Equal(t, mustParseHash(t, adderV1), queued.hash)
 				require.Equal(t, tt.facts.LinkedPaths, queued.linkedPaths)
 				require.Equal(t, tt.facts.RecoverMissingFiles, queued.recoverMissingFilesWithResume)
 				require.Equal(t, tt.facts.SeasonPackRun, queued.blockedRun)
@@ -528,17 +540,58 @@ func TestAdderAdd(t *testing.T) {
 	}
 }
 
+func TestAdderWaitsOnceAndWritesAfterTheCallerCancels(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name          string
+		facts         AddFacts
+		afterAddFails bool
+		want          string
+		outcome       AddOutcome
+	}{
+		{name: "resume", facts: AddFacts{ReflinkAdd: true}, want: "resume:" + adderV1, outcome: AddAdded},
+		{name: "pause", facts: AddFacts{StartRunning: true, Align: true}, afterAddFails: true, want: "pause:" + adderV1, outcome: AddLeftPaused},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			rig := newAdderRig(t, &adderFake{}, nil)
+			check, refusal := rig.adder.Check(t.Context(), 1, AddFacts{}, mustParseHash(t, adderV1))
+			require.Nil(t, refusal)
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+
+			result := rig.adder.Add(ctx, AddRequest{
+				Check:     check,
+				Torrent:   []byte("torrent"),
+				Facts:     tc.facts,
+				Placement: AddPlacement{SavePath: "/data"},
+				AfterAdd: func(context.Context, []string) (string, bool) {
+					return "", !tc.afterAddFails
+				},
+			})
+
+			require.Equal(t, tc.outcome, result.Outcome)
+			require.NoError(t, result.Err)
+			require.NoError(t, result.PauseErr)
+			require.Equal(t, []string{adderV1}, rig.sync.awaited)
+			require.Equal(t, []string{tc.want}, rig.sync.actions)
+		})
+	}
+}
+
 func TestAdderAddFailureDoesNotRetry(t *testing.T) {
 	t.Parallel()
 
 	rig := newAdderRig(t, &adderFake{addErr: errors.New("boom")}, nil)
-	check, refusal := rig.adder.Check(t.Context(), 1, AddFacts{}, adderV1)
+	check, refusal := rig.adder.Check(t.Context(), 1, AddFacts{}, mustParseHash(t, adderV1))
 	require.Nil(t, refusal)
 
 	result := rig.adder.Add(t.Context(), AddRequest{Check: check, Placement: AddPlacement{SavePath: "/data"}})
 
 	require.Equal(t, AddRefused, result.Outcome)
-	require.Equal(t, "error", result.Status)
+	require.Equal(t, runresult.Error, result.Status)
 	require.Equal(t, "Failed to add torrent: boom", result.Message)
 	require.EqualError(t, result.Err, "boom")
 	require.Len(t, rig.sync.added, 1)
@@ -574,7 +627,7 @@ func TestAdderResultClass(t *testing.T) {
 				blocklist, _ = adderBlocklist(t, adderV1)
 			}
 			rig := newAdderRig(t, tt.sync, blocklist)
-			check, refusal := rig.adder.Check(t.Context(), 1, AddFacts{}, adderV1)
+			check, refusal := rig.adder.Check(t.Context(), 1, AddFacts{}, mustParseHash(t, adderV1))
 			if tt.add == nil {
 				require.NotNil(t, refusal)
 				require.Equal(t, tt.want, refusal.Class())
@@ -595,7 +648,7 @@ func TestAdderResultClass(t *testing.T) {
 		})
 	}
 
-	require.Equal(t, ClassFailed, AddResult{Status: "unknown_status"}.Class())
+	require.Equal(t, ClassFailed, AddResult{Status: runresult.Parse("unknown_status")}.Class())
 }
 
 func TestAdderCheck(t *testing.T) {
@@ -665,10 +718,10 @@ func TestAdderCheck(t *testing.T) {
 			if tt.link != nil {
 				routes := adderRoutes(t, db, *tt.link)
 				if !tt.noRoutes {
-					rig.adder.SetCrossSeedRoutes(routes)
+					rig.adder.routes = routes
 				}
 			}
-			check, refusal := rig.adder.Check(t.Context(), 1, tt.facts, adderV1, adderV2)
+			check, refusal := rig.adder.Check(t.Context(), 1, tt.facts, mustParseHash(t, adderV1), mustParseHash(t, adderV2))
 
 			if tt.wantStatus == "" {
 				require.Nil(t, refusal)
@@ -677,7 +730,7 @@ func TestAdderCheck(t *testing.T) {
 			require.Equal(t, PreAddCheck{}, check)
 			require.NotNil(t, refusal)
 			require.Equal(t, AddRefused, refusal.Outcome)
-			require.Equal(t, tt.wantStatus, refusal.Status)
+			require.Equal(t, tt.wantStatus, refusal.Status.String())
 			if tt.wantMessageRe != "" {
 				require.Regexp(t, tt.wantMessageRe, refusal.Message)
 			} else {
@@ -700,7 +753,7 @@ func adderBlocklist(t *testing.T, hash string) (*models.CrossSeedBlocklistStore,
 
 	store := models.NewCrossSeedBlocklistStore(db)
 	if hash != "" {
-		_, err = store.Upsert(t.Context(), &models.CrossSeedBlocklistEntry{InstanceID: instance.ID, InfoHash: hash})
+		_, err = store.Upsert(t.Context(), instance.ID, mustParseHash(t, hash), "", models.BlockedTorrent{})
 		require.NoError(t, err)
 	}
 	return store, db
@@ -741,7 +794,7 @@ func adderRoutes(t *testing.T, db *database.DB, link adderLink) *crossseedroute.
 		require.NoError(t, err)
 	}
 	if link.blocked {
-		_, err = models.NewCrossSeedBlocklistStore(db).Upsert(ctx, &models.CrossSeedBlocklistEntry{InstanceID: linked.ID, InfoHash: adderV1})
+		_, err = models.NewCrossSeedBlocklistStore(db).Upsert(ctx, linked.ID, mustParseHash(t, adderV1), "", models.BlockedTorrent{})
 		require.NoError(t, err)
 	}
 	store := models.NewCrossSeedRouteStore(db)
@@ -752,7 +805,7 @@ func adderRoutes(t *testing.T, db *database.DB, link adderLink) *crossseedroute.
 	clients, err := qbittorrent.NewClientPool(instances, models.NewInstanceErrorStore(db), 60*time.Second)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = clients.Close() })
-	return crossseedroute.NewService(store, instances, clients, nil)
+	return crossseedroute.NewService(store, instances, clients, qbittorrent.NewSyncManager(clients, nil), nil)
 }
 
 func closedDB(t *testing.T) *database.DB {

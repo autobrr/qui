@@ -20,10 +20,7 @@ import (
 	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
-	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
-	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 type testQuerier struct {
@@ -54,6 +51,14 @@ func (t *testTx) Rollback() error {
 	return t.Tx.Rollback()
 }
 
+func (t *testTx) Dialect() string {
+	return "sqlite"
+}
+
+func (q *testQuerier) Dialect() string {
+	return "sqlite"
+}
+
 func (q *testQuerier) BeginTx(ctx context.Context, opts *sql.TxOptions) (dbinterface.TxQuerier, error) {
 	tx, err := q.DB.BeginTx(ctx, opts)
 	if err != nil {
@@ -81,6 +86,7 @@ func (s *staticInstanceStore) List(_ context.Context) ([]*models.Instance, error
 }
 
 type completionGazelleSyncMock struct {
+	emptySync
 	torrent         qbt.Torrent
 	getTorrentsHits int
 	exportHits      int
@@ -92,17 +98,17 @@ func (m *completionGazelleSyncMock) GetTorrentRefs(_ context.Context, _ int, fil
 		return testTorrentRefs([]qbt.Torrent{m.torrent}), nil
 	}
 	for _, h := range filter.Hashes {
-		if normalizeHash(h) == normalizeHash(m.torrent.Hash) {
+		if h.Is(m.torrent.Hash) {
 			return testTorrentRefs([]qbt.Torrent{m.torrent}), nil
 		}
 	}
 	return testTorrentRefs([]qbt.Torrent{}), nil
 }
 
-func (m *completionGazelleSyncMock) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *completionGazelleSyncMock) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ internalqb.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	out := make(map[string]qbt.TorrentFiles, len(hashes))
 	for _, h := range hashes {
-		out[normalizeHash(h)] = qbt.TorrentFiles{{Name: "01 - track.flac", Size: 123}}
+		out[h] = qbt.TorrentFiles{{Name: "01 - track.flac", Size: 123}}
 	}
 	return out, nil
 }
@@ -110,30 +116,6 @@ func (m *completionGazelleSyncMock) GetTorrentFilesBatch(_ context.Context, _ in
 func (m *completionGazelleSyncMock) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
 	m.exportHits++
 	return nil, "", "", nil
-}
-
-func (m *completionGazelleSyncMock) HasTorrentByAnyHash(context.Context, int, []string) (*qbt.Torrent, bool, error) {
-	return nil, false, nil
-}
-
-func (m *completionGazelleSyncMock) GetTorrentProperties(context.Context, int, string) (*qbt.TorrentProperties, error) {
-	return &qbt.TorrentProperties{}, nil
-}
-
-func (m *completionGazelleSyncMock) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
-	return qbt.AppPreferences{}, nil
-}
-
-func (m *completionGazelleSyncMock) AddTorrent(context.Context, int, []byte, map[string]string) (*qbt.TorrentAddResponse, error) {
-	return nil, nil
-}
-
-func (m *completionGazelleSyncMock) BulkAction(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (m *completionGazelleSyncMock) GetCachedInstanceTorrents(context.Context, int) ([]internalqb.CrossInstanceTorrentView, error) {
-	return nil, nil
 }
 
 func (m *completionGazelleSyncMock) ExtractDomainFromURL(urlStr string) string {
@@ -148,34 +130,6 @@ func (m *completionGazelleSyncMock) ExtractDomainFromURL(urlStr string) string {
 		urlStr = urlStr[:i]
 	}
 	return strings.TrimSpace(urlStr)
-}
-
-func (m *completionGazelleSyncMock) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) {
-	return nil, nil
-}
-
-func (m *completionGazelleSyncMock) RenameTorrent(context.Context, int, string, string) error {
-	return nil
-}
-
-func (m *completionGazelleSyncMock) RenameTorrentFile(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (m *completionGazelleSyncMock) RenameTorrentFolder(context.Context, int, string, string, string) error {
-	return nil
-}
-
-func (m *completionGazelleSyncMock) SetTags(context.Context, int, []string, string) error {
-	return nil
-}
-
-func (m *completionGazelleSyncMock) GetCategories(context.Context, int) (map[string]qbt.Category, error) {
-	return map[string]qbt.Category{}, nil
-}
-
-func (m *completionGazelleSyncMock) CreateCategory(context.Context, int, string, string) error {
-	return nil
 }
 
 func TestHandleTorrentCompletion_AllowsGazelleWhenJackettMissing(t *testing.T) {
@@ -198,6 +152,7 @@ func TestHandleTorrentCompletion_AllowsGazelleWhenJackettMissing(t *testing.T) {
 			exclude_categories_json TEXT NOT NULL,
 			exclude_tags_json TEXT NOT NULL,
 			indexer_ids_json TEXT NOT NULL,
+			gazelle_sites_json TEXT NOT NULL DEFAULT '[]',
 			bypass_torznab_cache INTEGER NOT NULL DEFAULT 0,
 			completion_delay_seconds INTEGER NOT NULL DEFAULT 0,
 			updated_at DATETIME NOT NULL
@@ -229,19 +184,15 @@ func TestHandleTorrentCompletion_AllowsGazelleWhenJackettMissing(t *testing.T) {
 
 	syncMock := &completionGazelleSyncMock{torrent: src}
 
-	svc := &Service{
-		instanceStore:   &staticInstanceStore{inst: &models.Instance{ID: 1, Name: "music"}},
-		syncManager:     syncMock,
-		completionStore: completionStore,
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return &models.CrossSeedAutomationSettings{
-				GazelleEnabled: true,
-				OrpheusAPIKey:  "ops-key",
-			}, nil
-		},
-
-		releaseCache: NewReleaseCache(),
-	}
+	svc := testService(t, Parts{
+		Instances:       &staticInstanceStore{inst: &models.Instance{ID: 1, Name: "music"}},
+		Sync:            syncMock,
+		CompletionStore: completionStore,
+	})
+	svc.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{
+		GazelleEnabled: true,
+		OrpheusAPIKey:  "ops-key",
+	}}
 
 	svc.HandleTorrentCompletion(context.Background(), 1, src)
 
@@ -268,11 +219,6 @@ func TestExecuteCompletionSearch_OPSSourceAsksREDThroughTheAPIAndTorznab(t *test
 		_, _ = fmt.Fprint(w, `{"status":"success","response":{"results":[]}}`)
 	}))
 	t.Cleanup(gazelleAPI.Close)
-	prevNewClient := newGazelleClient
-	newGazelleClient = func(host, _, apiKey string) (*gazellemusic.Client, error) {
-		return gazellemusic.NewClient(host, gazelleAPI.URL, apiKey)
-	}
-	t.Cleanup(func() { newGazelleClient = prevNewClient })
 
 	torznabFake := func(searches *atomic.Int32) *httptest.Server {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -322,25 +268,21 @@ func TestExecuteCompletionSearch_OPSSourceAsksREDThroughTheAPIAndTorznab(t *test
 		contentType:           "music",
 	}, ttlcache.DefaultTTL)
 
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "music"}}},
-		jackettService: newJackettServiceWithIndexers([]*models.TorznabIndexer{
+	service := testService(t, Parts{
+		Instances:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "music"}}},
+		GazelleRoute: fakeGazelleRoute(gazelleAPI.URL, http.DefaultTransport),
+		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
 			{ID: 7, Name: "Music Indexer", BaseURL: genericIndexer.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5, Enabled: true},
 			{ID: 8, Name: "Redacted", BaseURL: redTorznab.URL, Backend: models.TorznabBackendNative, TimeoutSeconds: 5, Enabled: true},
 		}),
-		syncManager: &hashFilteringSyncManager{gazelleSkipHashSyncManager{
+		Sync: &hashFilteringSyncManager{gazelleSkipHashSyncManager{
 			torrents:    []qbt.Torrent{source},
 			filesByHash: map[string]qbt.TorrentFiles{sourceHash: {{Name: sourceName + "/01 - Lumen Harbor - Quiet Tides.flac", Size: 123}}},
 		}},
-		automationStore:     store,
-		asyncFilteringCache: filterCache,
-		releaseCache:        NewReleaseCache(),
-		searchResultCache:   ttlcache.New[string, cachedTorrentSearchResults](),
-		stringNormalizer:    stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return settings, nil
-		},
-	}
+		CrossSeedStore: store,
+	})
+	service.asyncFilteringCache = filterCache
+	service.settingsSource = fixedSettings{settings: settings}
 
 	err = service.executeCompletionSearch(t.Context(), instanceID, &source, settings, &models.InstanceCrossSeedCompletionSettings{
 		InstanceID: instanceID,
@@ -354,6 +296,6 @@ func TestExecuteCompletionSearch_OPSSourceAsksREDThroughTheAPIAndTorznab(t *test
 	require.Zero(t, redTorznabSearches.Load(), "RED has a key, so its Torznab indexer must not be asked")
 }
 
-func (*completionGazelleSyncMock) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
+func (*completionGazelleSyncMock) AwaitDirectoryContent(context.Context, int, string, qbt.DirectoryContentMode) (any, error) {
 	return nil, nil
 }

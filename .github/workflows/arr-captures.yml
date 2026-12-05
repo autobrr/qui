@@ -1,0 +1,201 @@
+name: Arr captures
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: arr-captures
+
+env:
+  CAPTURES: '^internal/services/(arr|jackett)/testdata/captures/'
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/develop'
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      changed: ${{ steps.patch.outputs.changed }}
+      branch: ${{ steps.base.outputs.branch }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Start from the open capture pull request
+        id: base
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          branch=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --label tests --json headRefName \
+            --jq '[.[].headRefName | select(startswith("arr-captures/"))] | first // empty')
+          if [[ -z "$branch" ]]; then
+            exit 0
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          git config user.name 'arr-captures'
+          git config user.email 'arr-captures@localhost'
+          git merge -q --no-edit "origin/$branch"
+          others=$(git diff --name-only origin/develop HEAD | grep -vE "$CAPTURES" || true)
+          if [[ -n "$others" ]]; then
+            echo "::error::$branch changes files outside the saved replies: ${others//$'\n'/, }"
+            exit 1
+          fi
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: scripts/arrcapture/go.mod
+          cache: false
+
+      - name: Capture the new builds
+        working-directory: scripts/arrcapture
+        run: |
+          failed=()
+          for app in sonarr radarr prowlarr; do
+            go run . "$app" >> "$RUNNER_TEMP/rows.md" || failed+=("$app")
+          done
+          for app in "${failed[@]}"; do
+            echo "- The capture of $app failed. The workflow log has its output."
+          done > "$RUNNER_TEMP/failed.md"
+
+      - name: Save the change as a patch
+        id: patch
+        run: |
+          git add -A internal/services/arr/testdata/captures internal/services/jackett/testdata/captures
+          git diff --cached --binary > "$RUNNER_TEMP/change.patch"
+          if [[ -s "$RUNNER_TEMP/change.patch" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload the change
+        if: steps.patch.outputs.changed
+        uses: actions/upload-artifact@v7
+        with:
+          name: arr-captures
+          path: |
+            ${{ runner.temp }}/change.patch
+            ${{ runner.temp }}/rows.md
+            ${{ runner.temp }}/failed.md
+          retention-days: 7
+
+      - name: Fail on a failed capture
+        run: |
+          if [[ -s "$RUNNER_TEMP/failed.md" ]]; then
+            cat "$RUNNER_TEMP/failed.md"
+            exit 1
+          fi
+
+  open:
+    needs: capture
+    if: ${{ !cancelled() && needs.capture.outputs.changed == 'true' }}
+    runs-on: ubuntu-latest
+    environment: claude
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Download the change
+        uses: actions/download-artifact@v8
+        with:
+          name: arr-captures
+          path: ${{ runner.temp }}/captures
+
+      - name: Create the app token
+        id: app-token
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          app-id: ${{ vars.RATCHET_APP_ID }}
+          private-key: ${{ secrets.RATCHET_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH: ${{ needs.capture.outputs.branch }}
+          OUT: ${{ runner.temp }}/captures
+          TITLE: 'test(arr): update the recorded *arr replies'
+        run: |
+          gh auth setup-git
+          git config user.name 'qui-rabbit[bot]'
+          git config user.email '346308562+qui-rabbit[bot]@users.noreply.github.com'
+          branch=${BRANCH:-arr-captures/$GITHUB_RUN_ID}
+          if [[ -n "$BRANCH" ]]; then
+            git switch -q "$BRANCH"
+            git merge -q --no-edit origin/develop
+          else
+            git switch -q -c "$branch"
+          fi
+          git apply --index "$OUT/change.patch"
+          others=$(git diff --name-only origin/develop | grep -vE "$CAPTURES" || true)
+          if [[ -n "$others" ]]; then
+            echo "::error::The change touches files outside the saved replies: ${others//$'\n'/, }"
+            exit 1
+          fi
+          git commit -q -m "$TITLE"
+          rows="$OUT/rows.md"
+          if [[ -n "$BRANCH" ]]; then
+            gh pr view "$BRANCH" --repo "$GITHUB_REPOSITORY" --json body --jq .body |
+              grep -E '^\| (sonarr|radarr|prowlarr) \| ' > "$RUNNER_TEMP/old-rows.md" || true
+            awk -F' \\| ' 'NR == FNR { if ($2 != "stable") replaced[$1 FS $2] = 1; next }
+              !(($1 FS $2) in replaced)' "$OUT/rows.md" "$RUNNER_TEMP/old-rows.md" > "$RUNNER_TEMP/rows.md"
+            cat "$OUT/rows.md" >> "$RUNNER_TEMP/rows.md"
+            rows="$RUNNER_TEMP/rows.md"
+          fi
+          {
+            echo "## Description"
+            echo
+            echo "The weekly capture ran new builds of Sonarr, Radarr, and Prowlarr, and saved their replies to the calls that qui makes. The replay tests in \`internal/services/arr\` and \`internal/services/jackett\` read every saved build. A red test check means that a build changed a reply that qui reads. A green one is safe to merge."
+            echo
+            echo "| App | Channel | Version | Change | Files whose content changed |"
+            echo "|---|---|---|---|---|"
+            cat "$rows"
+            if [[ -s "$OUT/failed.md" ]]; then
+              echo
+              cat "$OUT/failed.md"
+            fi
+            echo
+            echo "## Breaking change"
+            echo
+            echo "No breaking change."
+            echo
+            echo "## Behaviour change"
+            echo
+            echo "No behaviour change."
+            echo
+            echo "## How has this been tested?"
+            echo
+            echo "The capture ran each build in a Docker container on the runner, added a fixed library, and made the calls of qui's clients. Sonarr and Radarr had no indexer, no download client, and no analytics or update checks, so their only outbound calls were metadata lookups. Prowlarr ran on a network with no route out, next to a fake Torznab indexer. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "## Performance"
+            echo
+            echo "Only test data changes, and no code of qui changes, so no performance risk applies."
+            echo
+            echo "## Checklist"
+            echo
+            echo "- [x] My PR title follows the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#summary) format (it becomes the squashed commit message)"
+            echo "- [ ] If this changes the database schema, I have added migrations for both SQLite and PostgreSQL"
+            echo "- [x] I completed the [mandatory performance checks](https://github.com/autobrr/qui/blob/develop/docs/agents/performance-checks.md) and recorded the outcome in Performance"
+          } > "$RUNNER_TEMP/body.md"
+          git push -q origin "$branch"
+          if [[ -n "$BRANCH" ]]; then
+            gh pr edit "$BRANCH" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --repo "$GITHUB_REPOSITORY" --base develop --head "$branch" \
+              --title "$TITLE" --body-file "$RUNNER_TEMP/body.md" --label tests
+          fi

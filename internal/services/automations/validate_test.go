@@ -849,6 +849,12 @@ func TestValidateRule(t *testing.T) {
 			Delete: &models.DeleteAction{Enabled: true, Condition: cond(FieldSize)},
 			Pause:  &models.PauseAction{},
 		})},
+		{name: "delete wait 0", edit: withConditions(&models.ActionConditions{Delete: &models.DeleteAction{Enabled: true, Condition: cond(FieldIsUnregistered), UnregisteredWaitSeconds: new(0)}})},
+		{name: "delete wait of 365 days", edit: withConditions(&models.ActionConditions{Delete: &models.DeleteAction{Enabled: true, Condition: cond(FieldIsUnregistered), UnregisteredWaitSeconds: new(31536000)}})},
+		{name: "negative delete wait", edit: withConditions(&models.ActionConditions{Delete: &models.DeleteAction{Enabled: true, Condition: cond(FieldIsUnregistered), UnregisteredWaitSeconds: new(-1)}}),
+			wantMsg: "unregisteredWaitSeconds must be between 0 and 31536000 (365 days)"},
+		{name: "delete wait above 365 days", edit: withConditions(&models.ActionConditions{Delete: &models.DeleteAction{Enabled: true, Condition: cond(FieldIsUnregistered), UnregisteredWaitSeconds: new(31536001)}}),
+			wantMsg: "unregisteredWaitSeconds must be between 0 and 31536000 (365 days)"},
 		{name: "interval too short", edit: func(r *models.Automation) { r.IntervalSeconds = new(59) }, wantMsg: "intervalSeconds must be at least 60"},
 		{name: "invalid regex", edit: withConditions(&models.ActionConditions{Pause: &models.PauseAction{Enabled: true, Condition: &models.RuleCondition{Field: FieldName, Operator: models.OperatorMatches, Value: "(?=x)"}}}),
 			wantMsg: "Invalid regex pattern in NAME: error parsing regexp: invalid or unsupported Perl syntax: `(?=` (Go/RE2 does not support Perl features like lookahead/lookbehind)"},
@@ -920,7 +926,7 @@ func TestValidateRule(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rule := &models.Automation{InstanceID: 1, Name: "Rule", TrackerPattern: "*", Enabled: true, Conditions: pause()}
+			rule := &models.Automation{Owner: models.InstanceRuleOwner(1), Name: "Rule", TrackerPattern: "*", Enabled: true, Conditions: pause()}
 			tt.edit(rule)
 
 			err := ValidateRule(rule, tt.instance)
@@ -978,7 +984,7 @@ func TestValidateRule_MovePath(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
-			rule := &models.Automation{InstanceID: 1, Name: "Move rule", TrackerPattern: "*", Enabled: true, Conditions: &models.ActionConditions{
+			rule := &models.Automation{Owner: models.InstanceRuleOwner(1), Name: "Move rule", TrackerPattern: "*", Enabled: true, Conditions: &models.ActionConditions{
 				Move:  &models.MoveAction{Enabled: tt.enabled, Path: tt.path},
 				Pause: &models.PauseAction{Enabled: true},
 			}}
@@ -997,7 +1003,7 @@ func TestValidateRule_MovePath(t *testing.T) {
 }
 
 func TestValidateRule_MovePathSkippedWhenRuleDisabled(t *testing.T) {
-	rule := &models.Automation{InstanceID: 1, Name: "Legacy rule", TrackerPattern: "*", Enabled: false, Conditions: &models.ActionConditions{
+	rule := &models.Automation{Owner: models.InstanceRuleOwner(1), Name: "Legacy rule", TrackerPattern: "*", Enabled: false, Conditions: &models.ActionConditions{
 		Move: &models.MoveAction{Enabled: true, Path: "archive/done"},
 	}}
 
@@ -1023,7 +1029,7 @@ func TestValidateRuleTransferToInstance(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rule := &models.Automation{InstanceID: 1, Name: "Move old seeds", TrackerPattern: "*", Enabled: true, Conditions: tt.conditions}
+			rule := &models.Automation{Owner: models.InstanceRuleOwner(1), Name: "Move old seeds", TrackerPattern: "*", Enabled: true, Conditions: tt.conditions}
 
 			err := ValidateRule(rule, nil)
 

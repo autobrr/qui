@@ -128,6 +128,17 @@ describe("FeatureNotice", () => {
     expect(readRaw(FIRST_SEEN)).toBe("true")
   })
 
+  it("stores seen for a feature in use only after the first server snapshot arrives", () => {
+    localStorage.setItem("qui-test-first-on", "true")
+    renderNotice("first")
+    expect(readRaw(FIRST_SEEN)).toBeNull()
+
+    loadServerSnapshot({ "qui-test-first-on": "true" })
+
+    expect(bubbleShown()).toBe(false)
+    expect(readRaw(FIRST_SEEN)).toBe("true")
+  })
+
   it("shows nothing when the server says the notice was seen", () => {
     loadServerSnapshot({ [FIRST_SEEN]: "true" })
     renderNotice("first")

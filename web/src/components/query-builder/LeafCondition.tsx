@@ -38,6 +38,7 @@ import {
   getTranslatedSeasonPackStatuses,
   getTranslatedTrackerStatuses,
   type DisabledField,
+  type FieldHint,
   type DisabledStateValue
 } from "./constants";
 import { DisabledOption } from "./DisabledOption";
@@ -114,8 +115,10 @@ interface LeafConditionProps {
   onRemove: () => void;
   isOnly?: boolean;
   categoryOptions?: Array<{ label: string; value: string }>;
+  categoriesLoading?: boolean;
   disabledFields?: DisabledField[];
   disabledStateValues?: DisabledStateValue[];
+  fieldHints?: FieldHint[];
   groupOptions?: GroupOption[];
 }
 
@@ -126,8 +129,10 @@ export function LeafCondition({
   onRemove,
   isOnly,
   categoryOptions,
+  categoriesLoading,
   disabledFields,
   disabledStateValues,
+  fieldHints,
   groupOptions,
 }: LeafConditionProps) {
   const { t } = useTranslation("automations");
@@ -148,6 +153,7 @@ export function LeafCondition({
   const isGroupingField = isGroupingConditionField(condition.field);
   const availableGroupOptions = (groupOptions && groupOptions.length > 0)? groupOptions: [{ id: DEFAULT_GROUP_ID, label: t("queryBuilder.defaultGroupLabel") }];
   const groupIdValue = condition.groupId || DEFAULT_GROUP_ID;
+  const fieldHint = fieldHints?.find(h => h.field === condition.field);
 
   const [durationUnit, setDurationUnit] = useState<number>(() =>
     detectDurationUnit(parseFloat(condition.value ?? "0") || 0)
@@ -436,6 +442,7 @@ export function LeafCondition({
         className="cursor-grab touch-none text-muted-foreground hover:text-foreground"
         {...attributes}
         {...listeners}
+        aria-label={t("queryBuilder.dragCondition")}
       >
         <GripVertical className="size-5 sm:size-4" />
       </button>
@@ -469,7 +476,14 @@ export function LeafCondition({
           disabled={!condition.field}
         >
           <SelectTrigger className="h-8 w-full sm:w-fit min-w-[80px]">
-            <SelectValue placeholder={t("queryBuilder.operatorPlaceholder")} />
+            <span className="grid min-w-0 text-left">
+              {[...new Set([t("queryBuilder.operatorPlaceholder"), ...operators.map((op) => op.label)])].map((label) => (
+                <span key={label} aria-hidden="true" className="invisible col-start-1 row-start-1 truncate">{label}</span>
+              ))}
+              <span className="col-start-1 row-start-1 truncate">
+                <SelectValue placeholder={t("queryBuilder.operatorPlaceholder")} />
+              </span>
+            </span>
           </SelectTrigger>
           <SelectContent>
             {operators.map((op) => (
@@ -503,14 +517,11 @@ export function LeafCondition({
             </SelectContent>
           </Select>
           <Tooltip>
-            <TooltipTrigger asChild openOnTap>
-              <button
-                type="button"
-                className="inline-flex items-center text-muted-foreground hover:text-foreground"
-                aria-label={t("queryBuilder.aboutGroupSelectionAriaLabel")}
-              >
-                <Info className="size-3.5" />
-              </button>
+            <TooltipTrigger
+              className="inline-flex items-center text-muted-foreground hover:text-foreground"
+              aria-label={t("queryBuilder.aboutGroupSelectionAriaLabel")}
+            >
+              <Info className="size-3.5" />
             </TooltipTrigger>
             <TooltipContent className="max-w-[320px]">
               <p>
@@ -692,14 +703,11 @@ export function LeafCondition({
               </SelectContent>
             </Select>
             <Tooltip>
-              <TooltipTrigger asChild openOnTap>
-                <button
-                  type="button"
-                  className="inline-flex items-center text-muted-foreground hover:text-foreground"
-                  aria-label={t("queryBuilder.aboutHardlinkScopeAriaLabel")}
-                >
-                  <Info className="size-3.5" />
-                </button>
+              <TooltipTrigger
+                className="inline-flex items-center text-muted-foreground hover:text-foreground"
+                aria-label={t("queryBuilder.aboutHardlinkScopeAriaLabel")}
+              >
+                <Info className="size-3.5" />
               </TooltipTrigger>
               <TooltipContent className="max-w-[320px]">
                 <p>
@@ -840,6 +848,12 @@ export function LeafCondition({
             />
             <span className="text-sm text-muted-foreground">%</span>
           </div>
+        ) : (condition.field === "CATEGORY" && categoriesLoading && (condition.operator === "EXISTS_IN" || condition.operator === "CONTAINS_IN" || isCategoryEqualityOperator)) ? (
+          <Select disabled>
+            <SelectTrigger className="h-8 flex-1 sm:flex-none sm:w-[160px]">
+              <SelectValue placeholder={t("queryBuilder.loadingCategories")} />
+            </SelectTrigger>
+          </Select>
         ) : ((condition.operator === "EXISTS_IN" || condition.operator === "CONTAINS_IN" || isCategoryEqualityOperator) && categorySelectOptions && categorySelectOptions.length > 0) ? (
           <Select value={getCategoryDisplayValue()} onValueChange={handleCategoryValueChange}>
             <SelectTrigger className="h-8 flex-1 sm:flex-none sm:w-[160px]">
@@ -906,9 +920,13 @@ export function LeafCondition({
         className="order-1 sm:order-last ml-auto sm:ml-0 h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
         onClick={onRemove}
         disabled={isOnly}
+        aria-label={t("queryBuilder.removeCondition")}
       >
         <X className="size-4" />
       </Button>
+      {fieldHint && (
+        <p className="order-last basis-full text-xs text-muted-foreground">{fieldHint.hint}</p>
+      )}
     </div>
   );
 }

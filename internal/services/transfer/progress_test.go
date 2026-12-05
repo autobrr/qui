@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/services/transfer"
+	"github.com/autobrr/qui/internal/testutil/sshtest"
 )
 
 func TestProgressCountsTheCopiedBytes(t *testing.T) {
@@ -55,4 +56,26 @@ func TestProgressCountsTheCopiedBytes(t *testing.T) {
 	require.Less(t, last, int64(70), "the last write comes before its piece passed")
 	_, ok := r.svc.Progress(id)
 	require.False(t, ok, "a finished Transfer has no progress")
+}
+
+func TestProgressCountsAPushBeforeTheServerAnswers(t *testing.T) {
+	r := newRigOn(t, onDisk, overSFTP, func(c *transfer.Config) { c.ReadBytes = transfer.DefaultConfig().ReadBytes })
+	const size = 4<<20 + 3
+	s := newSeason(t, size)
+	r.seed(s)
+	r.dstSSH.SetMaxConnections(1)
+	r.dstSSH.SetLatency(2 * time.Millisecond)
+	r.dstSSH.SetSFTP(sshtest.SFTPHoldNextWrite)
+
+	id, err := r.svc.Start(t.Context(), r.request(s))
+	require.NoError(t, err)
+	<-r.dstSSH.Stalled()
+	held, _ := r.svc.Progress(id)
+	r.dstSSH.ReleaseStall()
+	r.svc.Wait()
+
+	require.Equal(t, transfer.StateDone, r.get(id).State, r.get(id).FailureReason)
+	require.Equal(t, contents(s, showName), tree(t, r.dstDir))
+	require.Positive(t, held.Done, "the window moves while its first write waits for an answer")
+	require.Less(t, held.Done, int64(size))
 }

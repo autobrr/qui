@@ -4,7 +4,8 @@
     "status": {
       "disabled": "Вимкнено",
       "connected": "Підключено",
-      "disconnected": "Від'єднано"
+      "disconnected": "Від'єднано",
+      "connecting": "Підключення…"
     },
     "tooltips": {
       "moveUp": "Перемістити вгору",
@@ -19,18 +20,13 @@
       "title": "Видалити екземпляр",
       "description": "Ви впевнені, що хочете видалити \"{{name}}\"? Цю дію не можна скасувати.",
       "cancel": "Скасувати",
-      "confirm": "Видалити"
+      "confirm": "Видалити {{name}}"
     },
     "toast": {
-      "instanceDisabledTitle": "Екземпляр вимкнено",
       "testSuccessTitle": "Перевірка підключення успішна",
       "testSuccessDescription": "Успішно підключено до екземпляра qBittorrent",
       "testFailedTitle": "Помилка тестового підключення",
       "testFailedDescription": "Не вдалося підключитися до екземпляра qBittorrent",
-      "connectionFailed": "Помилка підключення",
-      "instanceEnabledTitle": "Екземпляр увімкнено",
-      "instanceEnabledDescription": "qui відновить підключення до цього екземпляра qBittorrent.",
-      "instanceDisabledDescription": "qui припинить спроби отримати доступ до цього екземпляра qBittorrent.",
       "statusUpdateFailedTitle": "Помилка оновлення статусу",
       "statusUpdateFailedDescription": "Не вдалося оновити статус екземпляра",
       "instanceDeletedTitle": "Екземпляр видалено",
@@ -49,7 +45,8 @@
       "authentication": "Автентифікація",
       "ban": "Блокування",
       "api": "API"
-    }
+    },
+    "editConnection": "Змінити підключення…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "Потрібен ключ API"
     },
     "buttons": {
-      "updateInstance": "Оновити екземпляр",
       "addInstance": "Додати екземпляр"
     },
     "toast": {
-      "instanceUpdatedTitle": "Екземпляр оновлено",
-      "instanceUpdatedDescription": "Екземпляр успішно оновлено. Тестування підключення у фоновому режимі...",
-      "updateFailedDescription": "Не вдалося оновити екземпляр",
       "instanceCreatedTitle": "Екземпляр створено",
-      "instanceCreatedDescription": "Екземпляр успішно створено. Тестування підключення у фоновому режимі...",
       "createFailedDescription": "Не вдалося створити екземпляр"
     },
     "authType": {
@@ -106,14 +98,12 @@
     "sshAfterSave": "Доступ через SSH до файлів екземпляра налаштовується в налаштуваннях екземпляра після збереження.",
     "addTitle": "Додати екземпляр",
     "addDescription": "Налаштуйте новий екземпляр qBittorrent",
-    "editTitle": "Редагувати екземпляр"
-  },
-  "settingsButton": {
-    "tooltip": "Налаштування екземпляра"
+    "advancedConnection": "Додаткові параметри підключення"
   },
   "passwordBanner": {
     "title": "Виявлено проблеми з паролем",
-    "description": "Деякі екземпляри не можуть розшифрувати збережені паролі, ймовірно, через зміну конфігурації. Щоб вирішити цю проблему, перегляньте наведені нижче випадки, на які впливає проблема."
+    "description": "Деякі екземпляри не можуть розшифрувати збережені паролі, ймовірно, після зміни конфігурації. Повторно введіть пароль кожного такого екземпляра.",
+    "openSettings": "Повторно ввести паролі"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +111,7 @@
       "configureDescription": "Налаштуйте усі параметри та налаштування для",
       "instanceNotAvailable": "Дані екземпляра недоступні. Закрийте та знову відкрийте це діалогове вікно.",
       "loadingFallback": "Завантаження...",
-      "errorFallback": "Не вдалося завантажити налаштування. Спробуйте ще раз.",
       "retry": "Повторити",
-      "deleteDialog": {
-        "title": "Видалити екземпляр",
-        "description": "Ви впевнені, що хочете видалити \"{{name}}\"? Цю дію не можна скасувати.",
-        "cancel": "Скасувати",
-        "confirm": "Видалити"
-      },
       "actions": {
         "disableInstance": "Вимкнути екземпляр",
         "enableInstance": "Увімкнути екземпляр",
@@ -146,7 +129,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "Готово",
+          "unpinned": "Ключ не підтверджено"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +150,21 @@
           "title": "Доступ через SSH",
           "description": "Отримуйте доступ до файлів цього екземпляра через SSH, коли qui та qBittorrent працюють на різних машинах"
         }
-      }
+      },
+      "filterPlaceholder": "Фільтрувати налаштування на цій вкладці",
+      "filterEmpty": "Жодне налаштування на цій вкладці не відповідає фільтру.",
+      "sectionCount_one": "{{count}} налаштування",
+      "sectionCount_few": "{{count}} налаштування",
+      "sectionCount_many": "{{count}} налаштувань",
+      "sectionCount_other": "{{count}} налаштування",
+      "unsavedChanges": "Незбережені зміни",
+      "disabledFallback": "Увімкніть екземпляр, щоб змінити його налаштування qBittorrent."
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "Ім'я екземпляра",
-        "url": "URL",
-        "skipTlsVerification": "Пропустити перевірку TLS",
-        "skipTlsDescription": "Дозволити підключення до екземплярів qBittorrent, які використовують самопідписані або інші ненадійні сертифікати.",
-        "localFilesystemAccess": "Доступ до локальної файлової системи",
-        "localFilesystemDescription": "Увімкніть, якщо qui може отримати доступ до шляхів завантаження цього екземпляра (потрібен для виявлення жорсткого посилання в автоматизації).",
-        "httpBasicAuth": "HTTP Базова автентифікація",
-        "httpBasicAuthDescription": "Увімкніть, якщо ваш qBittorrent знаходиться за зворотним проксі-сервером із базовою автентифікацією",
-        "username": "Ім'я користувача",
-        "password": "Пароль",
-        "qbittorrentAuth": "Автентифікація qBittorrent",
-        "qbittorrentAuthDescription": "Виберіть спосіб автентифікації qui для qBittorrent."
-      },
       "placeholders": {
-        "instanceName": "наприклад, Головний сервер",
-        "url": "http://localhost:8080",
-        "username": "адмін",
-        "passwordKeepCurrent": "Залиште порожнім, щоб зберегти актуальність",
-        "basicUsername": "Ім'я користувача",
-        "basicPassword": "Пароль"
-      },
-      "validation": {
-        "nameRequired": "Потрібна назва екземпляра",
-        "passwordRequired": "Потрібен пароль",
-        "apiKeyRequired": "Ключ API потрібен для автентифікації ключа API"
+        "passwordKeepCurrent": "Залиште порожнім, щоб зберегти актуальність"
       },
       "toast": {
-        "missingCredentialsTitle": "Відсутні облікові дані",
         "updatedTitle": "Екземпляр оновлено",
         "updatedDescription": "Налаштування екземпляра успішно оновлено.",
         "updateFailedTitle": "Не вдалося оновити",
@@ -203,7 +173,10 @@
     },
     "common": {
       "saveChanges": "Зберегти зміни",
-      "saving": "Збереження..."
+      "saveCount_one": "Зберегти {{count}} зміну",
+      "saveCount_few": "Зберегти {{count}} зміни",
+      "saveCount_many": "Зберегти {{count}} змін",
+      "saveCount_other": "Зберегти {{count}} зміни"
     },
     "speedLimits": {
       "downloadLimit": "Обмеження завантаження",
@@ -437,8 +410,7 @@
     },
     "reannounce": {
       "title": "Налаштувати повторне оголошення",
-      "saveChanges": "Зберегти зміни",
-      "saving": "Збереження..."
+      "saveChanges": "Зберегти зміни"
     },
     "orphanScan": {
       "configureTitle": "Налаштувати Orphan Scan",
@@ -470,21 +442,17 @@
       "description": "Автоматизуйте керування торентами за допомогою умовних правил.",
       "noInstancesDescription": "Екземпляри не налаштовані. Додайте його в налаштуваннях, щоб користуватися цією послугою.",
       "activeCount": "{{enabled}}/{{total}} активних",
-      "today": "{{count}} сьогодні",
       "failed": "{{count}} не вдалося",
       "outcomeFailed": "Не вдалося",
-      "failedToLoadRules": "Не вдалося завантажити правила",
-      "checkConnection": "Перевірте підключення до екземпляра.",
-      "loadingRules": "Завантаження правил...",
       "noAutomationsConfigured": "Автоматизації ще не налаштовано.",
       "addFirstRule": "Додайте своє перше правило",
       "import": "Імпорт",
+      "export": "Експорт",
       "addRule": "Додати правило",
-      "events": "{{count}} подій",
-      "eventsFiltered": "{{filtered}} з {{total}}",
-      "all": "Усі",
+      "outcomeFilter": "Фільтр результату",
       "success": "Успіх",
       "errors": "Помилки",
+      "refresh": "Оновити",
       "clearActivityTitle": "Очистити історію активності",
       "clearActivityDescription": "Видалити історію активності старше вибраного періоду.\nЦю дію не можна скасувати.",
       "keepActivityLabel": "Зберегти останню активність:",
@@ -495,13 +463,11 @@
       "thirtyDays": "30 днів",
       "deleteAll": "Видалити все",
       "cancel": "Скасувати",
-      "filterPlaceholder": "Фільтрувати за назвою, хешем або правилом...",
-      "failedToLoadActivity": "Не вдалося завантажити активність",
-      "loadingActivity": "Завантаження активності...",
+      "filterPlaceholder": "Назва, хеш або правило",
       "noMatchingEvents": "Відповідних подій не знайдено.",
       "noActivityYet": "Активність ще не зареєстрована.",
       "tryDifferentSearch": "Спробуйте інший пошуковий термін або очистіть фільтр.",
-      "eventsWillAppear": "Тут з’являться події, коли автоматизація видалить торенти.",
+      "eventsWillAppear": "Тут з’являються запуски й тестові запуски робочих процесів цього екземпляра. Запустіть один з меню робочого процесу.",
       "loadMore": "Завантажити більше (залишилося {{remaining}})",
       "dryRun": "Тестовий запуск",
       "removed": "Видалено",
@@ -509,6 +475,10 @@
       "original": "Оригінал: {{domain}}",
       "programLabel": "Програма: {{name}}",
       "ruleLabel": "Правило: {{name}}",
+      "waitEndedCauses": {
+        "stopped": "Зупинено: {{count}}",
+        "trackerWorks": "Трекер знову працює або трекери змінено: {{count}}"
+      },
       "trackers": "{{count}} трекер",
       "trackers_other": "{{count}} трекерів",
       "limit": "Ліміт",
@@ -536,9 +506,55 @@
       "runDryRunNow": "Запустити тестовий запуск зараз",
       "duplicate": "Дублювати",
       "copyTo": "Копіювати в...",
-      "editJSON": "Редагувати як JSON",
-      "exportJSON": "Експортувати JSON",
+      "editJSON": "Редагувати як JSON…",
       "dragToReorder": "Перетягніть, щоб змінити порядок робочого процесу",
+      "ruleActions": "Дії для {{name}}",
+      "editRule": "Редагувати {{name}}",
+      "global": {
+        "title": "Глобальні",
+        "empty": "Глобальних робочих процесів ще немає.",
+        "willNotRunOn": "Не запуститься на {{instances}}",
+        "willNotRunOnMore": "Не запуститься на {{instances}} +{{more}}",
+        "willNotRunReason": "{{instance}}: {{reason}}",
+        "runOn": "На:",
+        "enableEverywhere": "Після підтвердження це правило ввімкнеться на кожному екземплярі.",
+        "dryRunTitle": "Тестовий запуск «{{name}}»?",
+        "dryRunDescription": "qui запускає робочий процес один раз на вибраному екземплярі й лише записує, що він зробив би. Жоден торент не змінюється.",
+        "dryRunConfirm": "Тестовий запуск",
+        "runNowTitle": "Запустити «{{name}}» зараз на кожному екземплярі?",
+        "runNowDescription": "qui запускає збережений робочий процес один раз на кожному активному екземплярі й застосовує його дії до відповідних торентів. Він запускається, навіть коли робочий процес вимкнено.",
+        "runResultTitle": "«{{name}}» на кожному екземплярі",
+        "runResult": "Результат для кожного екземпляра",
+        "runSummary": "Виконано на {{ran}} з {{total}} екземплярів.",
+        "close": "Закрити",
+        "runStatus": {
+          "ran": "Виконано",
+          "busy": "Зайнято",
+          "failed": "Помилка",
+          "skipped": "Пропущено"
+        },
+        "runReason": {
+          "actionFailed": "На цьому екземплярі дія завершилася помилкою. Остання активність показує, яка саме.",
+          "couldNotRun": "qui не зміг запустити правило на цьому екземплярі. Повна помилка є в журналі qui."
+        },
+        "fullError": "Повна помилка",
+        "addRule": "Додати глобальний робочий процес",
+        "moveToGlobal": "Перенести в глобальні…",
+        "nameMarked": "{{name}} (глобальний)",
+        "pendingHere": "Глобальні робочі процеси, що чекають тут на видалення торентів:",
+        "pendingLine": "{{name}}: {{waiting}}",
+        "move": {
+          "title": "Перенести «{{name}}» у глобальні?",
+          "description": "Він покине {{instance}} і запускатиметься на кожному екземплярі. Він починає вимкненим.",
+          "confirm": "Перенести в глобальні",
+          "failed": "Не вдалося перенести робочий процес.",
+          "doneTitle": "«{{name}}» тепер глобальний робочий процес",
+          "turnedOff": "Він вимкнений. Увімкніть його в рядку «Глобальні», коли будете готові.",
+          "sameName": "Робочі процеси з такою самою назвою на інших екземплярах:",
+          "sameNameLine": "{{name}} на {{instance}}"
+        },
+        "wontRunHere": "(тут не запуститься)"
+      },
       "actions": {
         "ratioLimit": "Ліміт співвідношення",
         "seedingTime": "Час роздавання",
@@ -560,7 +576,10 @@
         "dryRun": "Тестовий запуск",
         "exportToInstance": "Експорт в екземпляр",
         "transferToInstance": "Перенести до екземпляра",
-        "ruleSkipped": "Правило не запущено"
+        "ruleSkipped": "Правило не запущено",
+        "deleteWaiting": "Очікує видалення",
+        "unregisteredWaitStarted": "Очікування почалося",
+        "unregisteredWaitEnded": "Очікування завершилося"
       },
       "shareLimit": {
         "global": "Глобальний",
@@ -651,7 +670,15 @@
         "transferredDryRun_one": "{{count}} торент буде перенесено",
         "transferredDryRun_few": "{{count}} торенти буде перенесено",
         "transferredDryRun_many": "{{count}} торентів буде перенесено",
-        "transferredDryRun_other": "{{count}} торента буде перенесено"
+        "transferredDryRun_other": "{{count}} торента буде перенесено",
+        "deleteWaiting_one": "{{count}} торент очікував би видалення",
+        "deleteWaiting_few": "{{count}} торенти очікували б видалення",
+        "deleteWaiting_many": "{{count}} торентів очікували б видалення",
+        "deleteWaiting_other": "{{count}} торента очікували б видалення",
+        "torrents_one": "{{count}} торент",
+        "torrents_few": "{{count}} торенти",
+        "torrents_many": "{{count}} торентів",
+        "torrents_other": "{{count}} торента"
       },
       "deleteDialog": {
         "title": "Видалити правило",
@@ -666,19 +693,107 @@
       "noTorrentsMatch": "Наразі немає торентів, які відповідають \"{{name}}\".",
       "enableRule": "Увімкнути правило",
       "importDialog": {
-        "title": "Робочий процес імпорту",
-        "description": "Вставте робочий цикл JSON для імпорту. Робочий процес буде створено вимкненим і додано в кінець.",
-        "placeholder": "Процес вставлення JSON...",
-        "importFailed": "Не вдалося імпортувати робочий процес",
-        "cancel": "Скасувати",
-        "importing": "Імпорт...",
-        "import": "Імпорт",
         "errors": {
           "invalidJson": "Недійсний формат JSON",
           "notObject": "Очікується об'єкт JSON",
           "missingName": "Поле 'name' відсутнє або недійсне",
           "missingConditions": "Поле 'conditions' відсутнє або недійсне"
         }
+      },
+      "workflowImport": {
+        "title": "Імпорт робочих процесів",
+        "description": "Імпортовані робочі процеси спочатку вимкнені.",
+        "chooseFiles": "Вибрати файли",
+        "noFiles": "Файли не вибрано",
+        "pasteLabel": "Вставте JSON",
+        "placeholder": "Вставте робочий процес або список робочих процесів",
+        "pasted": "Вставлений JSON",
+        "targetLabel": "Імпортувати в",
+        "targetPlaceholder": "Виберіть глобальні або екземпляр",
+        "global": "Глобальні",
+        "cancel": "Скасувати",
+        "import": "Імпортувати",
+        "importing": "Імпорт...",
+        "done": "Готово",
+        "item": "{{source}}, елемент {{item}}",
+        "renamed": "Перейменовано з {{name}}",
+        "summary": {
+          "imported_one": "{{count}} робочий процес імпортовано в {{instance}}",
+          "imported_few": "{{count}} робочі процеси імпортовано в {{instance}}",
+          "imported_many": "{{count}} робочих процесів імпортовано в {{instance}}",
+          "imported_other": "{{count}} робочого процесу імпортовано в {{instance}}",
+          "failed_one": "{{count}} з помилкою",
+          "failed_few": "{{count}} з помилкою",
+          "failed_many": "{{count}} з помилкою",
+          "failed_other": "{{count}} з помилкою",
+          "importedAny_one": "{{count}} робочий процес імпортовано",
+          "importedAny_few": "{{count}} робочі процеси імпортовано",
+          "importedAny_many": "{{count}} робочих процесів імпортовано",
+          "importedAny_other": "{{count}} робочого процесу імпортовано",
+          "skipped_one": "{{count}} пропущено",
+          "skipped_few": "{{count}} пропущено",
+          "skipped_many": "{{count}} пропущено",
+          "skipped_other": "{{count}} пропущено"
+        },
+        "status": {
+          "imported": "Імпортовано",
+          "importedWithNotes": "Імпортовано з примітками",
+          "failed": "Помилка",
+          "skipped": "Пропущено"
+        },
+        "notes": {
+          "droppedKey": "Ключ {{key}} видалено",
+          "targetOff": "{{action}} вимкнено: виберіть ціль знову",
+          "programOff": "{{action}} вимкнено: виберіть програму знову"
+        },
+        "problems": {
+          "unreadable": "Не вдалося прочитати файл: {{detail}}",
+          "invalidJson": "Недійсний JSON: {{detail}}",
+          "wrongShape": "Це не робочий процес і не список робочих процесів",
+          "emptyList": "Список не містить робочих процесів",
+          "notObject": "Це не робочий процес",
+          "missingName": "Робочий процес не має назви",
+          "missingConditions": "Робочий процес не має умов",
+          "newerVersion": "Створено новішою версією qui",
+          "notPart": "Це не частина екземпляра з назвою і списком робочих процесів",
+          "globalNotList": "Глобальна частина не є списком робочих процесів"
+        },
+        "partsLabel": "Куди йде кожна частина",
+        "partTarget": "Імпортувати {{name}} в",
+        "skip": "Пропустити",
+        "partCount_one": "{{count}} робочий процес",
+        "partCount_few": "{{count}} робочі процеси",
+        "partCount_many": "{{count}} робочих процесів",
+        "partCount_other": "{{count}} робочого процесу",
+        "partCountFrom_one": "{{count}} робочий процес з {{source}}",
+        "partCountFrom_few": "{{count}} робочі процеси з {{source}}",
+        "partCountFrom_many": "{{count}} робочих процесів з {{source}}",
+        "partCountFrom_other": "{{count}} робочого процесу з {{source}}",
+        "skipped": {
+          "part_one": "Пропущена частина з {{count}} робочим процесом",
+          "part_few": "Пропущена частина з {{count}} робочими процесами",
+          "part_many": "Пропущена частина з {{count}} робочими процесами",
+          "part_other": "Пропущена частина з {{count}} робочого процесу",
+          "unknownKey": "Невідомий ключ, пропущено"
+        },
+        "importingCount": "Імпорт {{done}} з {{total}}…"
+      },
+      "workflowExport": {
+        "title": "Експорт робочих процесів",
+        "description": "Завантажує один файл з робочими процесами кожного вибраного рядка.",
+        "global": "Глобальні",
+        "count_one": "{{count}} робочий процес",
+        "count_few": "{{count}} робочі процеси",
+        "count_many": "{{count}} робочих процесів",
+        "count_other": "{{count}} робочого процесу",
+        "loading": "Завантаження...",
+        "loadFailed": "Не вдалося завантажити",
+        "cancel": "Скасувати",
+        "downloadCount_one": "Завантажити {{count}} робочий процес",
+        "downloadCount_few": "Завантажити {{count}} робочі процеси",
+        "downloadCount_many": "Завантажити {{count}} робочих процесів",
+        "downloadCount_other": "Завантажити {{count}} робочого процесу",
+        "nothingToDownload": "Вибрані екземпляри не мають робочих процесів."
       },
       "editJsonDialog": {
         "title": "Редагувати «{{name}}» як JSON",
@@ -689,7 +804,6 @@
         "save": "Зберегти"
       },
       "toast": {
-        "workflowDeleted": "Робочий процес видалено",
         "deleteAutomationFailed": "Не вдалося видалити автоматизацію",
         "toggleRuleFailed": "Не вдалося перемкнути правило",
         "dryRunCompleted": "Тестовий запуск завершено для \"{{name}}\"",
@@ -699,23 +813,34 @@
         "switchViewFailed": "Не вдалося переключити попередній перегляд",
         "workflowCopied": "Робочий цикл скопійовано в буфер обміну",
         "copyFailed": "Не вдалося скопіювати в буфер обміну",
-        "createdWorkflow": "Створено \"{{name}}\"",
         "copiedWorkflow": "Скопійовано \"{{name}}\" у {{instance}}",
-        "importedWorkflow": "Імпортований \"{{name}}\"",
         "updatedWorkflow": "«{{name}}» оновлено",
         "createFailed": "Не вдалося створити робочий процес",
         "reorderFailed": "Не вдалося змінити порядок робочих процесів",
         "exportedTorrents": "Експортовано {{count}} торентів до CSV",
         "exportFailed": "Не вдалося експортувати попередній перегляд",
         "deletedActivityEntries": "Видалено {{count}} записів активності",
-        "deleteActivityFailed": "Не вдалося видалити активність"
+        "deleteActivityFailed": "Не вдалося видалити активність",
+        "showResult": "Показати результат",
+        "dryRunRunning": "Тестовий запуск «{{name}}»…",
+        "exportProgress": "Експорт {{done}} з {{total}} торентів…"
       },
       "exported": "Експортовано",
       "transferStarted": "Запущено",
-      "skipped": "Пропущено"
+      "skipped": "Пропущено",
+      "deleteEntries": "Видалити записи",
+      "running": "Виконується",
+      "saving": "Збереження",
+      "moreActions": "Інші дії",
+      "enableWorkflow": "Увімкнути {{name}}",
+      "copyJSON": "Копіювати як JSON",
+      "deleteMenu": "Видалити…",
+      "deletedToday": "Видалено сьогодні: {{count}}",
+      "allInstancesOffDescription": "Усі екземпляри вимкнено. Увімкніть один у Налаштуваннях, щоб запускати його робочі процеси.",
+      "openInstanceSettings": "Відкрити налаштування екземплярів"
     },
     "runWorkflowNow": {
-      "action": "Запустити зараз",
+      "action": "Запустити зараз…",
       "title": "Запустити \"{{name}}\" зараз?",
       "description": "qui один раз запускає збережений робочий процес зараз і застосовує його дії до відповідних торентів. Він запускається, навіть якщо робочий процес вимкнено.",
       "dryRunDescription": "Цей робочий процес налаштовано як тестовий запуск, тому qui лише записує, що зробив би. Жоден торент не змінюється.",
@@ -731,7 +856,8 @@
         "inProgress": "Інший запуск уже триває. Спробуйте ще раз за мить.",
         "failed": "Не вдалося запустити робочий процес",
         "skipped": "«{{name}}» не запущено. Перегляньте журнал активності."
-      }
+      },
+      "noDeletes": "Зараз жоден торент не відповідає дії видалення."
     },
     "workflowPreview": {
       "loadingPreview": "Завантаження попереднього перегляду. Це може зайняти деякий час...",
@@ -768,7 +894,23 @@
       "exportCSV": "Експортувати CSV",
       "saveWithoutPreview": "Зберегти без попереднього перегляду",
       "previewFailed": "Не вдалося створити попередній перегляд: {{error}}",
-      "skipPreviewHint": "Правило все одно застосується до кожного відповідного торента під час наступного запуску. Ви можете зберегти, не чекаючи на попередній перегляд."
+      "skipPreviewHint": "Правило все одно застосується до кожного відповідного торента під час наступного запуску. Ви можете зберегти, не чекаючи на попередній перегляд.",
+      "deletes": "Видалення",
+      "deletesNow": "Зараз",
+      "waitsUntil": "Після {{time}}",
+      "waitsForTracker": "Коли трекер знову відповість «незареєстрований»"
+    },
+    "pendingDeletes": {
+      "count_one": "{{count}} очікує",
+      "count_few": "{{count}} очікують",
+      "count_many": "{{count}} очікують",
+      "count_other": "{{count}} очікує",
+      "title": "Очікує видалення: {{name}}",
+      "description": "Це правило видаляє кожен торент, коли його час спливає, якщо тільки трекер знову не запрацює або торент не зупинять.",
+      "message": "Повідомлення трекера",
+      "unregisteredSince": "Незареєстрований з",
+      "nextRun": "Під час наступного запуску",
+      "empty": "Для цього правила жоден торент не очікує."
     },
     "orphanScanOverview": {
       "title": "Орфанне сканування",
@@ -782,12 +924,10 @@
       "summaryGrace": "Грейс {{grace}} хв",
       "summaryInterval": "Інтервал {{interval}} год",
       "summaryMax": "Макс {{max}} елементів",
-      "loading": "Завантаження...",
       "itemsSummary_one": "{{count}} елемент ({{size}})",
       "itemsSummary_few": "{{count}} елементи ({{size}})",
       "itemsSummary_many": "{{count}} елементів ({{size}})",
       "itemsSummary_other": "{{count}} елемента ({{size}})",
-      "cancel": "Скасувати",
       "autoCleanupEnabled": "Автоматичне очищення ввімкнено (файли ≤{{max}})",
       "autoCleanupDisabled": "Автоматичне очищення вимкнено",
       "autoCleanupRemote": "Без автоочищення на цьому віддаленому екземплярі",
@@ -808,6 +948,7 @@
       "scannedPaths": "Вибрані шляхи сканування ({{total}})",
       "scanPathsLoading": "Завантаження шляхів сканування...",
       "scanPathsLoadFailed": "Не вдалося завантажити шляхи сканування",
+      "runsLoadFailed": "Не вдалося завантажити сканування",
       "zeroOrphans": "0 сиріт",
       "deletedStats": "{{deleted}} видалено · {{size}}",
       "deletedFiles_one": "{{count}} файл",
@@ -832,19 +973,57 @@
       "statusFailed": "Не вдалося",
       "statusCanceled": "Скасовано",
       "toast": {
-        "scanningEnabled": "Сканування за розкладом увімкнено",
-        "scanningDisabled": "Сканування за розкладом вимкнено",
         "updateFailed": "Помилка оновлення",
         "updateFailedDescription": "Не вдалося оновити налаштування",
         "scanStarted": "Розпочато сканування",
         "scanStartFailed": "Не вдалося почати сканування",
         "scanCanceled": "Сканування скасовано",
-        "cancelFailed": "Не вдалося скасувати"
+        "cancelFailed": "Не вдалося скасувати",
+        "discardFailed": "Не вдалося відкинути результати"
       },
       "errorMessage": "Повідомлення про помилку",
       "scanPaths": "Шляхи сканування",
       "noFilesystemAccess": "Немає доступу до файлової системи",
-      "noFilesystemAccessTooltip": "Орфанне сканування потребує доступу до файлів цього екземпляра. Увімкніть «Доступ до локальної файлової системи» або налаштуйте доступ через SSH у налаштуваннях екземпляра."
+      "noFilesystemAccessTooltip": "Орфанне сканування потребує доступу до файлів цього екземпляра. Увімкніть «Доступ до локальної файлової системи» або налаштуйте доступ через SSH у налаштуваннях екземпляра.",
+      "scanningPaths_one": "Сканується {{count}} шлях",
+      "scanningPaths_few": "Скануються {{count}} шляхи",
+      "scanningPaths_many": "Сканується {{count}} шляхів",
+      "scanningPaths_other": "Сканується {{count}} шляху",
+      "deletingItems_one": "Видаляється {{count}} елемент",
+      "deletingItems_few": "Видаляються {{count}} елементи",
+      "deletingItems_many": "Видаляється {{count}} елементів",
+      "deletingItems_other": "Видаляється {{count}} елемента",
+      "scanNowBlocked": "Сканування вже триває",
+      "cancelScan": "Скасувати сканування…",
+      "discardResults": "Відкинути результати…",
+      "showOlderScans": "Показати старіші скани",
+      "cancelConfirm": {
+        "title": "Скасувати це сканування?",
+        "description": "Сканування зупиниться зараз і не видалить жодного файлу. Нове сканування можна запустити будь-коли.",
+        "keep": "Продовжити сканування",
+        "confirm": "Скасувати сканування"
+      },
+      "discardConfirm": {
+        "title": "Відкинути результати сканування?",
+        "description_one": "Список із {{count}} осиротілого елемента зникне. Жоден файл не буде видалено, і наступне сканування знайде його знову.",
+        "description_few": "Список із {{count}} осиротілих елементів зникне. Жоден файл не буде видалено, і наступне сканування знайде їх знову.",
+        "description_many": "Список із {{count}} осиротілих елементів зникне. Жоден файл не буде видалено, і наступне сканування знайде їх знову.",
+        "description_other": "Список із {{count}} осиротілого елемента зникне. Жоден файл не буде видалено, і наступне сканування знайде їх знову.",
+        "keep": "Залишити результати",
+        "confirm": "Відкинути результати"
+      },
+      "progressTorrents": "Читання торентів із qBittorrent",
+      "progressWalking": "Обхід шляху {{current}} з {{total}}",
+      "progressFilesSeen_one": "Переглянуто {{files}} файл",
+      "progressFilesSeen_few": "Переглянуто {{files}} файли",
+      "progressFilesSeen_many": "Переглянуто {{files}} файлів",
+      "progressFilesSeen_other": "Переглянуто {{files}} файлу",
+      "progressOrphans_one": "Поки що {{orphans}} осиротілий файл",
+      "progressOrphans_few": "Поки що {{orphans}} осиротілі файли",
+      "progressOrphans_many": "Поки що {{orphans}} осиротілих файлів",
+      "progressOrphans_other": "Поки що {{orphans}} осиротілого файлу",
+      "progressChecking": "Перевірка ідентичності файлів",
+      "progressSaving": "Збереження попереднього перегляду"
     },
     "orphanScanPreview": {
       "title": "Попередній перегляд сиріт",
@@ -859,14 +1038,13 @@
       "size": "Розмір",
       "modified": "Змінено",
       "status": "Стан",
-      "loadingFiles": "Завантаження...",
       "noItems": "Немає чого показати.",
       "showing": "Показано {{shown}} з {{total}}",
       "loadMore": "Завантажити більше",
       "exportCSV": "Експортувати CSV",
       "close": "Закрити",
-      "deleteItems": "Видалити",
       "remoteDeleteUnavailable": "Це сканування не може видаляти, бо віддалений екземпляр не повідомляє ідентичність файлів або сканування не змогло прочитати її для кожного файлу. Експортуйте список, щоб самостійно видалити файли на сервері.",
+      "localDeleteUnavailable": "Це сканування не може видаляти, бо не змогло прочитати ідентичність кожного файлу (наприклад, через недоступні для читання папки або дозволи). Експортуйте список або виправте дозволи папок і запустіть нове сканування.",
       "toast": {
         "deletionStarted": "Розпочато видалення",
         "deletionDescription": "Осиротілі файли та покинуті каталоги видаляються",
@@ -883,7 +1061,12 @@
         "skipped": "Пропущено",
         "failed": "Не вдалося"
       },
-      "directory": "Каталог"
+      "directory": "Каталог",
+      "exporting": "Експортується {{done}} з {{total}}",
+      "deleteItems_one": "Видалити {{count}} елемент ({{size}})",
+      "deleteItems_few": "Видалити {{count}} елементи ({{size}})",
+      "deleteItems_many": "Видалити {{count}} елементів ({{size}})",
+      "deleteItems_other": "Видалити {{count}} елемента ({{size}})"
     },
     "orphanScanSettings": {
       "settingsTitle": "Налаштування",
@@ -930,13 +1113,12 @@
       "ignorePaths": "Ігнорувати шляхи",
       "ignorePathsTooltip": "Шляхи для виключення зі сканування. Файли в цих каталогах ніколи не будуть позначені як сироти. Введіть один шлях на рядок.",
       "ignorePathsPlaceholder": "/downloads/preserve\n/downloads/manual\n/data/keep",
-      "saving": "Збереження...",
-      "saveChanges": "Зберегти зміни",
       "toast": {
         "settingsSaved": "Сканування сиріт оновлено",
         "updateFailed": "Помилка оновлення",
         "updateFailedDescription": "Не вдалося оновити налаштування"
-      }
+      },
+      "scanIntervalOff": "Діє, коли заплановані скани увімкнено"
     },
     "completionOverview": {
       "title": "Автоматичний пошук після завершення",
@@ -946,10 +1128,8 @@
       "description": "Почніть пошук крос-сідів, коли закінчиться торент.",
       "on": "Увімкнено",
       "off": "Вимкнено",
-      "failedToLoadSettings": "Не вдалося завантажити налаштування. Спробуйте оновити сторінку.",
       "metadataWarning": "Не вдалося завантажити категорії та теги з qBittorrent. Ви все ще можете вводити спеціальні значення.",
       "indexerWarning": "Не вдалося завантажити індексатори Torznab. Пошуки завершення використовуватимуть усі доступні індексатори.",
-      "noIndexersWarning": "Увімкнених індексаторів Torznab не знайдено. Увімкніть принаймні один у Налаштуваннях → Індексатори.",
       "bypassTorznabCache": "Обійти кеш Torznab",
       "bypassTorznabCacheDescription": "Якщо ввімкнено, завершення пошуку для цього екземпляра завжди потрапляє на індексатори (без кешованих результатів). За замовчуванням вимкнено.",
       "searchDelay": "Затримка пошуку (секунди)",
@@ -986,14 +1166,18 @@
       "cannotToggle": "Неможливо перемкнути – не вдалося завантажити налаштування",
       "cannotSave": "Неможливо зберегти – не вдалося завантажити налаштування",
       "toast": {
-        "settingsSaved": "Налаштування збережено",
         "saveFailed": "Не вдалося зберегти налаштування"
-      }
+      },
+      "enableAction": "Увімкнути автоматичний пошук"
+    },
+    "unregisteredDeleteFacts": {
+      "since": "Незареєстрований з {{time}}",
+      "tracker": "Трекер: {{host}}",
+      "message": "Повідомлення: {{message}}"
     },
     "activityRunDialog": {
       "run": "запуск",
       "dryRunNote": "Тестовий запуск: без змін.",
-      "storedInMemory": "тимчасово зберігається в пам'яті",
       "name": "Назва",
       "hash": "Хеш",
       "tracker": "Трекер",
@@ -1003,9 +1187,7 @@
       "ratio": "Коефіцієнт",
       "added": "Додано",
       "original": "Оригінал: {{domain}}",
-      "loading": "Завантаження...",
-      "notAvailable": "Деталі запуску недоступні (лише в пам’яті).",
-      "failedToLoad": "Не вдалося завантажити деталі запуску.",
+      "noActivityTorrents": "Для цього запису не збережено списку торентів.",
       "noTorrents": "Для цього запуску не записано торентів.",
       "torrentCount": "{{count}} торент",
       "torrentCount_other": "{{count}} торенти",
@@ -1032,7 +1214,10 @@
         "dry_run_no_match": "Тестовий запуск (не відповідає)",
         "exported_to_instance": "Експорт в екземпляр",
         "transferred_to_instance": "Перенести до екземпляра",
-        "rule_skipped": "Правило не запущено"
+        "rule_skipped": "Правило не запущено",
+        "delete_waiting": "Тестовий запуск (очікує видалення)",
+        "unregistered_wait_started": "Почав очікувати видалення",
+        "unregistered_wait_ended": "Більше не очікує видалення"
       }
     },
     "reannounceOverview": {
@@ -1049,17 +1234,15 @@
       "summaryRetry": "Повторити {{seconds}}s",
       "summaryMax": "Макс {{count}}x",
       "summaryQuick": "Швидко",
-      "eventCount": "Події {{count}}",
-      "eventCountFiltered": "{{filtered}} з {{total}}",
       "monitoringAllStalled": "Моніторинг усіх торентів, що зупинилися",
       "filteredByCategoriesTagsTrackers": "Відфільтровано за категоріями/тегами/трекерами",
       "noFiltersConfigured": "Немає налаштованих фільтрів",
       "configure": "Налаштувати",
       "recentActivity": "Останні дії",
       "retentionTooltip": "Зберігає останні 100 успішних, 100 невдалих, 50 пропущених",
-      "showSkipped": "Показ пропущено",
-      "hideSkipped": "Приховати пропущено",
+      "outcomeFilter": "Фільтр результату",
       "filterPlaceholder": "Фільтрувати за назвою чи хешем...",
+      "loadMore": "Завантажити більше (залишилося {{remaining}})",
       "failedToLoadActivity": "Не вдалося завантажити активність",
       "checkConnectionToInstance": "Перевірте підключення до екземпляра.",
       "loadingActivity": "Завантаження активності...",
@@ -1088,7 +1271,6 @@
       "form": {
         "instanceMissing": "Екземпляр відсутній",
         "settingsSaved": "Налаштування успішно збережено.",
-        "monitoringDisabled": "Моніторинг вимкнено",
         "updated": "Моніторинг трекера оновлено",
         "updateFailed": "Помилка оновлення",
         "unableToUpdate": "Не вдалося оновити налаштування",
@@ -1122,7 +1304,6 @@
         "selectTags": "Виберіть теги...",
         "trackerDomains": "Трекер доменів",
         "selectTrackerDomains": "Виберіть домени трекера...",
-        "saving": "Збереження...",
         "saveChanges": "Зберегти зміни",
         "refresh": "Оновити",
         "activityEnabled": "Журнал спроб і результатів повторного оголошення в реальному часі.",
@@ -1130,16 +1311,17 @@
         "trackersLabel": "Трекери:",
         "reasonLabel": "Причина:",
         "activityTab": "Журнал активності",
-        "settingsTab": "Налаштування"
+        "settingsTab": "Налаштування",
+        "advanced": "Додатково",
+        "offHint": "Увімкніть моніторинг, щоб налаштувати його час і охоплення."
       },
       "collapse": "Згорнути",
       "expand": "Розгорнути",
       "toast": {
-        "monitoringEnabled": "Моніторинг увімкнено",
-        "monitoringDisabled": "Моніторинг вимкнено",
         "updateFailed": "Помилка оновлення",
         "updateFailedDescription": "Не вдалося оновити налаштування"
-      }
+      },
+      "enableAction": "Увімкнути моніторинг…"
     },
     "workflowDialog": {
       "editWorkflow": "Редагувати робочий процес",
@@ -1209,7 +1391,8 @@
         "contentLayoutDefaultPlaceholder": "За умовчанням (без налаштувань)",
         "contentLayoutDefault": "За замовчуванням",
         "skipChecking": "Пропустити перевірку",
-        "addPaused": "Додати призупинено"
+        "addPaused": "Додати призупинено",
+        "addInstance": "Додайте екземпляр у Налаштуваннях"
       },
       "transfer": {
         "title": "Перенести до екземпляра",
@@ -1236,7 +1419,8 @@
         "addFieldMultiplier": "Додати множник поля",
         "addBonus": "Додати бонус",
         "notSupportedForSimpleSort": "Не підтримується для простого сортування",
-        "notSupportedForScoreMultiplier": "Не підтримується для множників оцінки"
+        "notSupportedForScoreMultiplier": "Не підтримується для множників оцінки",
+        "removeScoreRule": "Вилучити правило оцінки"
       },
       "conditionsLabel": "Умови (необов'язково)",
       "mixedActionConditions": "Кожна дія в цьому робочому процесі має власну умову. Тепер qui використовує одну умову на робочий процес. Якщо ви збережете, кожна дія отримає умову, показану вище. Щоб зберегти інші, спершу створіть окремий робочий процес для кожної умови.",
@@ -1259,7 +1443,9 @@
         "move": "Перемістити",
         "externalProgram": "Запустіть зовнішню програму",
         "exportToInstance": "Експорт в екземпляр",
-        "transferToInstance": "Перенести до екземпляра"
+        "transferToInstance": "Перенести до екземпляра",
+        "deleteRunsAlone": "Видалення виконується окремо. Спершу вилучіть інші дії.",
+        "deleteAloneHint": "Видалення виконується окремо. Вилучіть його, щоб додати інші дії."
       },
       "option": {
         "noChange": "Без змін",
@@ -1304,7 +1490,8 @@
         "aboutDisplayNames": "Про відображувані імена",
         "displayNameDescription": "Використовує зрозумілі назви з налаштувань трекера замість необроблених доменів (наприклад, \"MyTracker\" замість \"tracker.example.com\").",
         "addAction": "Додати дію тегу",
-        "multipleActionsHelp": "Використовуйте дії з декількома тегами, коли вам потрібні різні режими (наприклад, додайте один тег і видаліть інший в одному робочому процесі)."
+        "multipleActionsHelp": "Використовуйте дії з декількома тегами, коли вам потрібні різні режими (наприклад, додайте один тег і видаліть інший в одному робочому процесі).",
+        "loadingTags": "Завантаження тегів…"
       },
       "category": {
         "moveToCategory": "Перейти до категорії",
@@ -1334,7 +1521,12 @@
         "includeHardlinkedCopies": "Включайте копії з жорсткими посиланнями",
         "includeHardlinkedCopiesDescription": "Також видаліть торенти, які спільно використовують ті самі основні файли через жорсткі посилання. Включає лише жорсткі посилання повністю в qBittorrent; ніколи не переходить за жорсткими посиланнями за межами.",
         "localAccessRequired": "Потрібно ввімкнути «Доступ до локальної файлової системи» в налаштуваннях екземпляра.",
-        "remoteNotAvailable": "Недоступно на віддалених екземплярах"
+        "remoteNotAvailable": "Недоступно на віддалених екземплярах",
+        "wait": "Незареєстрований щонайменше",
+        "waitHelp": "Правило видаляє торент лише тоді, коли він незареєстрований стільки часу. 0 видаляє його за першого збігу.",
+        "rawTrackerHint": "Ця умова видаляє при першому збігу. Перед видаленням чекає лише умова Незареєстрований.",
+        "waitLocked": "Щоб задати інший час, змініть умову на Незареєстрований.",
+        "waitUnit": "Одиниця часу без реєстрації"
       },
       "move": {
         "newSavePath": "Новий шлях збереження",
@@ -1370,7 +1562,9 @@
           "pathRequired": "Потрібен шлях, якщо використовується «Шлях на сервері».",
           "filesystemAccessRequired": "Джерело вільного місця на основі шляху потребує локального доступу до файлової системи або доступу через SSH.",
           "allowanceRequired": "Введіть дозволений простір, більший за 0.",
-          "allowanceAccessRequired": "Джерело дозволеного простору потребує локального доступу до файлової системи або SSH-доступу з оболонкою."
+          "allowanceAccessRequired": "Джерело дозволеного простору потребує локального доступу до файлової системи або SSH-доступу з оболонкою.",
+          "remedyUseDefault": "Перемкніть джерело на За замовчуванням (qBittorrent).",
+          "remedySetUpAccess": "Налаштуйте локальний або SSH-доступ до файлової системи в налаштуваннях екземпляра або перемкніть джерело на За замовчуванням (qBittorrent)."
         },
         "pathSourceFilesystemAccessRequired": "Шлях на сервері (потребує локального або SSH-доступу)",
         "allowanceSource": "Дозволений простір на шляху",
@@ -1392,7 +1586,6 @@
         "aria": "Про налаштування групування",
         "tooltip": "GROUP_SIZE та IS_GROUPED тепер вибирають групування для рядка умови. Визначте тут необов’язкові спеціальні групи для цих селекторів.",
         "description": "Виберіть групу безпосередньо в кожному рядку умови GROUP_SIZE / IS_GROUPED. Вбудовані завжди в наявності; спеціальні групи нижче є необов’язковими.",
-        "builtInTitle": "Вбудовані групи",
         "customGroupsTitle": "Спеціальні групи (доступні в згрупованих селекторах умов та ідентифікаторах груп дій)",
         "keys": "Клавіші: {{keys}}",
         "addCustomGroup": "Додати спеціальну групу",
@@ -1420,7 +1613,11 @@
             "label": "Підпис жорсткого посилання",
             "description": "Групуйте торенти, які спільно використовують ті самі фізичні файли через жорсткі посилання (потребує доступу до локальної файлової системи)"
           }
-        }
+        },
+        "builtInCount_one": "Вбудовані групи ({{count}})",
+        "builtInCount_few": "Вбудовані групи ({{count}})",
+        "builtInCount_many": "Вбудовані групи ({{count}})",
+        "builtInCount_other": "Вбудовані групи ({{count}})"
       },
       "interval": {
         "default": "За замовчуванням (15 м)",
@@ -1437,7 +1634,8 @@
         "custom": "Спеціальний ({{seconds}}s)",
         "cooldownAria": "Про час відновлення вільного простору",
         "cooldownDescription": "Після видалення файлів qui чекає приблизно 5 хвилин, перш ніж знову запустити видалення Free Space, щоб дозволити qBittorrent оновити вільний простір на диску.",
-        "cooldownWarning": "Ефективний мінімум ~5 м через відновлення"
+        "cooldownWarning": "Ефективний мінімум ~5 м через відновлення",
+        "oneMinuteFreeSpace": "1 хвилина (не з Вільним місцем)"
       },
       "csv": {
         "name": "Назва",
@@ -1451,7 +1649,9 @@
         "state": "Стан",
         "addedOn": "Додано",
         "path": "шлях",
-        "score": "Оцінка"
+        "score": "Оцінка",
+        "deletes": "Видалення",
+        "deletesNow": "Зараз"
       },
       "footer": {
         "enabled": "Увімкнено",
@@ -1475,7 +1675,11 @@
         "and": "і",
         "crossSeeds": "{{count}} крос-сід",
         "crossSeeds_other": "{{count}} крос-сіди",
-        "toCategory": "до категорії"
+        "toCategory": "до категорії",
+        "waitingSummary_one": "{{count}} торент ще недостатньо довго незареєстрований, тому це правило поки його не видаляє.",
+        "waitingSummary_few": "{{count}} торенти ще недостатньо довго незареєстровані, тому це правило поки їх не видаляє.",
+        "waitingSummary_many": "{{count}} торентів ще недостатньо довго незареєстровані, тому це правило поки їх не видаляє.",
+        "waitingSummary_other": "{{count}} торента ще недостатньо довго незареєстровані, тому це правило поки їх не видаляє."
       },
       "enableDryRunPrompt": {
         "title": "Увімкнути тестовий запуск?",
@@ -1531,7 +1735,8 @@
           "noMatches": "Немає збігів",
           "exportedToInstance": "Експорт в екземпляр",
           "transferredToInstance": "Перенести до екземпляра",
-          "ruleSkipped": "Правило не запущено"
+          "ruleSkipped": "Правило не запущено",
+          "deleteWaiting": "Очікує видалення"
         },
         "actionFallback": "Невідома дія ({{action}})",
         "summary": {
@@ -1550,7 +1755,11 @@
           "noMatches": "Жоден торент не збігся з цим тестовим запуском",
           "impacted": "Торент {{count}} порушено",
           "impacted_other": "Постраждали торенти {{count}}",
-          "completed": "Тестовий запуск завершено"
+          "completed": "Тестовий запуск завершено",
+          "deleteWaiting_one": "{{count}} торент очікував би видалення",
+          "deleteWaiting_few": "{{count}} торенти очікували б видалення",
+          "deleteWaiting_many": "{{count}} торентів очікували б видалення",
+          "deleteWaiting_other": "{{count}} торента очікували б видалення"
         }
       },
       "toast": {
@@ -1563,7 +1772,6 @@
         "enableAction": "Увімкніть хоча б одну дію",
         "deleteRequiresCondition": "Видалення потребує принаймні однієї умови",
         "moveRequiresPath": "Переміщення потребує шляху",
-        "invalidRegexPatternUnsupported": "Недійсний шаблон регулярного виразу - Go/RE2 не підтримує такі функції Perl, як lookahead/lookbehind",
         "selectExternalProgram": "Виберіть зовнішню програму",
         "dryRunCompleted": "Тестовий запуск завершено",
         "dryRunFailed": "Не вдалося виконати тестовий запуск",
@@ -1577,8 +1785,6 @@
         "switchedIntervalForFreeSpace": "Змінено на 5-хвилинний інтервал, оскільки видалення у вільному просторі мають ~5 хвилин відновлення",
         "pathSourceUnsupportedWindows": "Джерело вільного простору на основі шляху не підтримується в Windows. Переключено на qBittorrent за замовчуванням.",
         "qbitPathSourceUnsupported": "Ця інстанція не може повідомити вільне місце для шляху. Перемкнено на типове джерело.",
-        "switchFreeSpaceSourceDefault": "Змінити джерело вільного простору на значення за замовчуванням (qBittorrent)",
-        "enterPathOrDefault": "Введіть шлях або поверніть джерело вільного простору на значення за замовчуванням (qBittorrent)",
         "addScoreRule": "Додайте принаймні одне правило оцінки для сортування оцінок",
         "fieldMultiplierInvalid": "Множник поля має бути дійсним числом",
         "conditionalScoreInvalid": "Умовна оцінка має бути дійсним числом",
@@ -1594,11 +1800,38 @@
         "groupIdInvalid": "Група ID має містити лише буквено-цифрові символи та підкреслення",
         "selectGroupKey": "Виберіть принаймні один ключ",
         "groupExists": "Група з цим ID вже існує",
-        "customGroupAdded": "Спеціальна група додана",
-        "setUpFilesystemAccessOrDefault": "Налаштуйте локальний або SSH-доступ до файлової системи в налаштуваннях екземпляра або використовуйте За замовчуванням (qBittorrent)"
+        "customGroupAdded": "Спеціальна група додана"
       },
       "trackerMatchInclude": "Включати",
-      "trackerMatchExclude": "Виключити"
+      "trackerMatchExclude": "Виключити",
+      "advanced": {
+        "title": "Додатково",
+        "hint": "Пріоритет, розклад, тестовий запуск і сповіщення",
+        "changedCount_one": "{{count}} змінено",
+        "changedCount_few": "{{count}} змінено",
+        "changedCount_many": "{{count}} змінено",
+        "changedCount_other": "{{count}} змінено",
+        "everyInterval": "Кожні {{interval}}",
+        "dryRunHelp": "Робочий процес записує, що зробив би, і не змінює жодного торента.",
+        "dryRunNowHelp": "Один раз виконує форму як тестовий запуск і показує, що змінилося б. Нічого не зберігається.",
+        "notifyOff": "Сповіщення вимкнено"
+      },
+      "livePreview": {
+        "pickTracker": "Виберіть трекер, щоб переглянути зачеплені торенти.",
+        "pickCategory": "Виберіть категорію, щоб переглянути зачеплені торенти.",
+        "fixFreeSpaceSource": "Виправте джерело Вільного місця, щоб переглянути зачеплені торенти."
+      },
+      "trackersLoading": "Завантаження трекерів… можна ввести домен",
+      "removeItem": "Вилучити «{{name}}»",
+      "opensInNewTab": "(відкривається в новій вкладці)",
+      "global": {
+        "addTitle": "Додати глобальний робочий процес",
+        "editTitle": "Редагувати глобальний робочий процес",
+        "pickerHint": "Сам робочий процес запускається на кожному активному екземплярі, де може.",
+        "willNotRunTitle": "Де цей робочий процес не запуститься",
+        "willNotRunLine": "{{instance}}: «{{field}}» потребує {{requires}}.",
+        "previewOn": "Екземпляр для попереднього перегляду, пробного запуску й підказок:"
+      }
     },
     "sections": {
       "whenAdding": "Під час додавання торента",
@@ -1827,7 +2060,8 @@
       "i2pOutboundLength": "Довжина вихідних I2P",
       "i2pInboundLengthVariance": "Відхилення довжини вхідних I2P",
       "i2pOutboundLengthVariance": "Відхилення довжини вихідних I2P",
-      "optionValue": "Значення {{value}}"
+      "optionValue": "Значення {{value}}",
+      "sendTestEmailSaveFirst": "Щоб надіслати тестовий лист, увімкніть сповіщення електронною поштою та збережіть їх."
     },
     "units": {
       "minutes": "хвилини"
@@ -1837,14 +2071,16 @@
       "allAddresses": "Усі адреси",
       "allIPv4Addresses": "Усі адреси IPv4",
       "allIPv6Addresses": "Усі адреси IPv6",
-      "notAvailable": "(недоступно)"
+      "notAvailable": "(недоступно)",
+      "loadFailed": "qui не зміг отримати список мережевих інтерфейсів цього екземпляра, тому прив'язка доступна лише для читання."
     },
     "toast": {
       "saved": "Налаштування збережено",
       "saveFailed": "Не вдалося зберегти налаштування",
       "testEmailQueued": "qBittorrent поставив тестовий лист у чергу",
       "testEmailQueuedDescription": "qBittorrent використовує збережені налаштування. Перевірте вхідні листи та журнал qBittorrent на помилки.",
-      "testEmailFailed": "Не вдалося надіслати тестовий лист"
+      "testEmailFailed": "Не вдалося надіслати тестовий лист",
+      "held": "Перенесення або поширення використовує торент з Auto TMM на цьому екземплярі, і новий типовий шлях збереження чи завантаження перемістив би його або вимкнув би його Auto TMM. Збережіть знову, коли перенесення або поширення завершиться."
     },
     "ssh": {
       "localWins": "Доступ до локальної файлової системи ввімкнено, тому qui читає файли цього екземпляра локально й не використовує ці налаштування SSH.",
@@ -1873,7 +2109,8 @@
         "test": "Перевірити підключення",
         "testing": "Перевірка...",
         "confirm": "Підтвердити ключ хоста",
-        "replace": "Замінити ключ хоста"
+        "replace": "Замінити ключ хоста",
+        "confirming": "Підтвердження…"
       },
       "test": {
         "title": "Підключення",
@@ -1930,14 +2167,19 @@
       "toast": {
         "saved": "Налаштування SSH збережено",
         "cleared": "Доступ через SSH вилучено"
-      }
+      },
+      "removeDialog": {
+        "title": "Вилучити доступ через SSH?",
+        "description": "qui видалить збережений ключ. Щоб відновити доступ через SSH, вставте ключ знову.",
+        "confirm": "Вилучити доступ через SSH"
+      },
+      "localOnNotNeeded": "Локальний доступ до файлів увімкнено, тому qui читає файли цього екземпляра локально й не потребує доступу через SSH."
     }
   },
   "backups": {
     "pageTitle": "Резервні копії",
     "pageDescription": "Керуйте резервними копіями торент-файлів для своїх екземплярів",
     "selectInstancePlaceholder": "Виберіть екземпляр",
-    "loadingCapabilities": "Завантаження можливостей екземпляра...",
     "runKinds": {
       "manual": "Вручну",
       "hourly": "Щогодини",
@@ -1946,17 +2188,12 @@
       "monthly": "Щомісяця",
       "import": "Імпорт"
     },
-    "navigation": {
-      "backToTorrents": "Назад до Торентів"
-    },
     "selection": {
       "checkingHeading": "Перевірка сумісності екземплярів",
-      "selectHeading": "Виберіть екземпляр для керування резервними копіями",
       "noCompatibleHeading": "Сумісних екземплярів не знайдено",
       "connectHeading": "Підключіть екземпляр qBittorrent",
       "noInstancesDescription": "Немає налаштованих екземплярів qBittorrent. Спочатку додайте екземпляр, щоб скористатися функцією резервного копіювання.",
       "checkingDescription": "Перевірка того, які екземпляри підтримують резервне копіювання торентів.",
-      "chooseDescription": "Виберіть екземпляр qBittorrent зі спадного списку вище, щоб переглянути його резервні копії та керувати ними.",
       "noCompatibleDescription": "Жоден із ваших екземплярів qBittorrent ще не підтримує резервне копіювання торентів. Оновіть до qBittorrent 4.5.0+ (Web API 2.8.11+), щоб увімкнути цю функцію.",
       "goToInstances": "Перейдіть до екземплярів"
     },
@@ -1984,7 +2221,6 @@
     },
     "settings": {
       "title": "Налаштування резервного копіювання",
-      "loading": "Завантаження налаштувань...",
       "enableBackups": "Увімкнути резервне копіювання",
       "enableBackupsDescription": "Увімкніть автоматичне резервне копіювання для цього екземпляра. Виберіть принаймні одну каденцію нижче; залиште це значення для резервного копіювання лише вручну.",
       "includeCategories": "Включати категорії",
@@ -2008,7 +2244,8 @@
         "weeklyTooltip": "Запускається, коли останній резервній копії створено принаймні сім днів.",
         "monthly": "Щомісяця",
         "monthlyDescription": "Скільки місячних знімків зберігати перед ротацією.",
-        "monthlyTooltip": "Запускається, коли попередній запуск відбувається за попередній календарний місяць."
+        "monthlyTooltip": "Запускається, коли попередній запуск відбувається за попередній календарний місяць.",
+        "offHint": "Увімкніть резервні копії, щоб вибрати розклад."
       },
       "actions": {
         "runManualBackup": "Запустіть ручне резервне копіювання",
@@ -2038,12 +2275,10 @@
       "autoResumeEnabled": "Торенти відновляться автоматично, коли qBittorrent повідомить, що відновлені дані повністю перевірені.",
       "autoResumeDisabled": "Автовідновлення вимкнено. Торенти залишаються призупиненими, доки ви не запустите їх вручну.",
       "autoResumeRequiresSkipRecheck": "Увімкніть пропуск повторної перевірки, щоб дозволити автоматичне відновлення після перевірки.",
-      "loadingPlan": "Завантаження плану відновлення...",
       "excludedBadge": "виключено",
       "excludedSummary": "Торенти {{count}} виключені з цього відновлення.",
       "excludedSummary_one": "Торент {{count}} виключено з цього відновлення.",
       "excludedSummary_other": "Торенти {{count}} виключені з цього відновлення.",
-      "refreshingPlan": "Оновлення плану...",
       "reincludeAll": "Повторно включити всі",
       "refreshPlan": "Оновити план",
       "executing": "Виконання...",
@@ -2074,14 +2309,34 @@
       "warnings": "Попередження",
       "errors": "Помилки",
       "failedToLoadPlan": "Не вдалося завантажити план відновлення",
-      "excludedToast": "{{name}} виключено з відновлення",
-      "includedToast": "Включено {{name}}",
-      "includedAllToast": "Включає усі торенти",
       "dryRunCompleted": "Відновлення тестового запуску завершено",
       "executed": "Відновлення виконано",
       "failedToExecute": "Не вдалося виконати відновлення",
+      "alreadyRunning": "Відновлення цього екземпляра вже виконується",
       "excludedSummary_few": "Торенти {{count}} виключені з цього відновлення.",
-      "excludedSummary_many": "Торентів {{count}} виключені з цього відновлення."
+      "excludedSummary_many": "Торентів {{count}} виключені з цього відновлення.",
+      "applying": "Додається {{add}}, оновлюється {{update}}, вилучається {{delete}}…",
+      "addOptions": "Для доданих торентів",
+      "planSummary": "Додати: {{add}}, оновити: {{update}}, вилучити: {{delete}}",
+      "planLoadingSummary_one": "Резервна копія {{kind}} від {{date}} з {{count}} торентом. Складається план відновлення…",
+      "planLoadingSummary_few": "Резервна копія {{kind}} від {{date}} з {{count}} торентами. Складається план відновлення…",
+      "planLoadingSummary_many": "Резервна копія {{kind}} від {{date}} з {{count}} торентами. Складається план відновлення…",
+      "planLoadingSummary_other": "Резервна копія {{kind}} від {{date}} з {{count}} торента. Складається план відновлення…",
+      "confirm": {
+        "title": "Відновити з цієї резервної копії?",
+        "description": "Режим {{mode}} зараз змінить торенти в qBittorrent. Пробний запуск покаже той самий план без жодних змін.",
+        "completeDeletes_one": "Повний режим вилучить із qBittorrent {{count}} торент, якого немає в цій резервній копії. Його файли залишаться на диску.",
+        "completeDeletes_few": "Повний режим вилучить із qBittorrent {{count}} торенти, яких немає в цій резервній копії. Їхні файли залишаться на диску.",
+        "completeDeletes_many": "Повний режим вилучить із qBittorrent {{count}} торентів, яких немає в цій резервній копії. Їхні файли залишаться на диску.",
+        "completeDeletes_other": "Повний режим вилучить із qBittorrent {{count}} торента, яких немає в цій резервній копії. Їхні файли залишаться на диску.",
+        "action": "Відновити: додати {{add}}, оновити {{update}}, вилучити {{delete}}"
+      },
+      "progress": {
+        "planning": "Резервна копія порівнюється з qBittorrent…",
+        "categories": "Відновлюються категорії…",
+        "tags": "Відновлюються теги…",
+        "torrents": "Відновлюються торенти: {{done}} з {{total}}"
+      }
     },
     "import": {
       "title": "Імпорт резервної копії",
@@ -2097,15 +2352,12 @@
     "history": {
       "title": "Історія резервного копіювання",
       "deleteAll": "Видалити все",
-      "delete": "Видалити",
       "cancel": "Скасувати",
       "deleteAllTitle": "Видалити усі резервні копії?",
       "deleteAllDescription": "Це видаляє усі збережені резервні архіви та маніфест для цього екземпляра. Цю дію не можна скасувати.",
       "deleteOneTitle": "Видалити резервну копію?",
       "deleteOneDescription": "Це призведе до видалення архіву резервної копії та маніфесту з диска. Цю дію не можна скасувати.",
-      "queueBackup": "Резервне копіювання черги",
       "restoreFromLatest": "Відновити з останнього",
-      "loading": "Завантаження резервних копій...",
       "noBackupsOnPage": "На цій сторінці немає резервних копій. Використовуйте нумерацію сторінок, щоб повернутися назад.",
       "noBackupsYet": "Резервних копій ще не створено.",
       "paginationSummary": "Сторінка {{page}} • Показано резервну копію {{count}}",
@@ -2126,7 +2378,12 @@
         "restoreFromBackup": "Відновити торенти з цієї резервної копії",
         "downloadBackup": "Завантажте резервну копію архіву",
         "downloadUnavailable": "Завантаження недоступне",
-        "deleteBackup": "Видалити цю резервну копію"
+        "deleteBackup": "Видалити цю резервну копію",
+        "downloadUnavailableReason": {
+          "running": "Резервне копіювання ще триває",
+          "empty": "Ця резервна копія не містить торентів",
+          "failed": "Це резервне копіювання не завершилося"
+        }
       },
       "downloadFormats": {
         "zip": "Завантажити як ZIP",
@@ -2135,13 +2392,18 @@
         "tarBr": "Завантажити як TAR.BR",
         "tarXz": "Завантажити як TAR.XZ",
         "tar": "Завантажити як TAR"
-      }
+      },
+      "deleteAllConfirm": "Видалити всі резервні копії",
+      "deleteOneConfirm": "Видалити резервну копію",
+      "deleteAllDescriptionCount_one": "Це видаляє {{count}} збережену резервну копію цього екземпляра разом з її архівом і маніфестом. Цю дію не можна скасувати.",
+      "deleteAllDescriptionCount_few": "Це видаляє всі {{count}} збережені резервні копії цього екземпляра разом з їхніми архівами й маніфестами. Цю дію не можна скасувати.",
+      "deleteAllDescriptionCount_many": "Це видаляє всі {{count}} збережених резервних копій цього екземпляра разом з їхніми архівами й маніфестами. Цю дію не можна скасувати.",
+      "deleteAllDescriptionCount_other": "Це видаляє всі {{count}} збережених резервних копій цього екземпляра разом з їхніми архівами й маніфестами. Цю дію не можна скасувати."
     },
     "manifest": {
       "title": "Маніфест резервного копіювання",
       "runDescription": "Запустіть #{{id}}",
       "emptyDescription": "Виберіть резервну копію, щоб переглянути її маніфест",
-      "loading": "Завантаження маніфесту...",
       "torrentsCount": "Торенти: {{count}}",
       "categoriesCount": "Категорії: {{count}}",
       "tagsCount": "Теги: {{count}}",
@@ -2161,7 +2423,8 @@
         "tags": "Теги",
         "size": "Розмір",
         "cachedTorrent": "Кешований торент"
-      }
+      },
+      "showFewer": "Показати менше"
     },
     "toasts": {
       "settingsUpdated": "Налаштування резервного копіювання оновлено",
@@ -2170,9 +2433,7 @@
       "settingsAppliedPartial": "Застосовується до екземплярів {{applied}}/{{total}}",
       "backupQueued": "Резервне копіювання в черзі",
       "failedToQueueBackup": "Не вдалося поставити резервну копію в чергу",
-      "backupDeleted": "Резервний запуск видалено",
       "failedToDeleteBackup": "Не вдалося видалити резервне копіювання",
-      "allBackupsDeleted": "Видалено усі резервні копії",
       "failedToDeleteBackups": "Не вдалося видалити резервні копії"
     },
     "statusLabels": {
@@ -2203,7 +2464,8 @@
     "emptyTitle": "Екземпляри ще не налаштовано",
     "emptyDescription": "Додайте клієнт qBittorrent, щоб qui керував його торентами.",
     "tlsSkipped": "Перевірку TLS вимкнено",
-    "reorderFailed": "Не вдалося змінити порядок екземплярів"
+    "reorderFailed": "Не вдалося змінити порядок екземплярів",
+    "dragToReorder": "Перетягніть, щоб змінити порядок екземпляра"
   },
   "publicPeerAddress": {
     "label": "Публічна адреса піра",
@@ -2217,10 +2479,12 @@
       "previewElsewhere": "Усюди інде",
       "automatic": "Автоматично",
       "letters": "Літери",
+      "lettersOrEmoji": "Літери або емодзі",
+      "emoji": "Емодзі",
       "color": "Колір",
       "colorCurrent": "Колір · {{color}}",
       "reset": "Скинути до типового",
-      "description": "Виберіть одне: Автоматично, літери (лише згорнута панель) або значок.",
+      "description": "Виберіть одне: Автоматично, літери (лише згорнута панель), емодзі або значок.",
       "iconHeading": "Значок",
       "arrowHint": "Переходьте між значками клавішами зі стрілками."
     },

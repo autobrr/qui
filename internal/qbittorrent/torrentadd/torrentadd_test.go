@@ -5,6 +5,7 @@ package torrentadd_test
 
 import (
 	"bytes"
+	"context"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent/torrentadd"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type sample struct {
@@ -238,6 +240,59 @@ func TestAddWaitsForTheNewTorrent(t *testing.T) {
 	}
 }
 
+func TestRecheckAddedSendsNoRecheckAfterACancelDuringTheWait(t *testing.T) {
+	r := newRig(t, "2.16.2")
+	r.stub.ListAfterSyncs = 3
+	torrent := newSample(t)
+	_, err := r.sync.AddTorrent(t.Context(), r.instanceID, torrent.file, map[string]string{"stopped": "true"})
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(t.Context())
+	r.stub.OnSync = cancel
+
+	err = r.sync.RecheckAdded(ctx, r.instanceID, infohash.ParseAll([]string{torrent.hash}))
+
+	require.ErrorIs(t, err, context.Canceled)
+	require.Zero(t, r.stub.Writes("torrents/recheck"))
+}
+
+func TestRecheckAddedRechecksATorrentThatQBittorrentListsLate(t *testing.T) {
+	r := newRig(t, "2.16.2")
+	r.stub.ListAfterSyncs = 3
+	torrent := newSample(t)
+	_, err := r.sync.AddTorrent(t.Context(), r.instanceID, torrent.file, map[string]string{"stopped": "true"})
+	require.NoError(t, err)
+
+	require.NoError(t, r.sync.RecheckAdded(t.Context(), r.instanceID, infohash.ParseAll([]string{torrent.hash})))
+
+	require.Equal(t, 1, r.stub.Writes("torrents/recheck"))
+}
+
+func TestRecheckAddedFailsLikeARecheckWhenQBittorrentNeverListsTheTorrent(t *testing.T) {
+	r := newRig(t, "2.16.2")
+	r.stub.ListAfterSyncs = 1000
+	torrent := newSample(t)
+	_, err := r.sync.AddTorrent(t.Context(), r.instanceID, torrent.file, map[string]string{"stopped": "true"})
+	require.NoError(t, err)
+
+	err = r.sync.RecheckAdded(t.Context(), r.instanceID, infohash.ParseAll([]string{torrent.hash}))
+
+	require.EqualError(t, err, "no valid torrents found for bulk action: recheck")
+	require.Zero(t, r.stub.Writes("torrents/recheck"))
+}
+
+func TestRecheckAddedSendsNoUncheckedRecheckForATorrentListedAfterTheWait(t *testing.T) {
+	r := newRig(t, "2.16.2")
+	r.stub.ListAfterSyncs = 14
+	torrent := newSample(t)
+	_, err := r.sync.AddTorrent(t.Context(), r.instanceID, torrent.file, map[string]string{"stopped": "true"})
+	require.NoError(t, err)
+
+	err = r.sync.RecheckAdded(t.Context(), r.instanceID, infohash.ParseAll([]string{torrent.hash}))
+
+	require.EqualError(t, err, "no valid torrents found for bulk action: recheck")
+	require.Zero(t, r.stub.Writes("torrents/recheck"))
+}
+
 func TestAddEndsWhenTheCheckStopsTheTorrent(t *testing.T) {
 	r := newRig(t, "2.16.2")
 	r.stub.CheckSyncs = 1
@@ -263,8 +318,6 @@ func TestRecheckReadsTheRefreshIntervalFromQBittorrent(t *testing.T) {
 	torrent := newSample(t)
 	res := r.add(t, torrent, torrentadd.Settings{Stopped: new(true), SeedMode: true})
 	require.Equal(t, torrentadd.Verified, res.Outcome, "failure %d: %v", res.Failure, res.Err)
-	_, err := r.sync.GetAppPreferences(t.Context(), r.instanceID)
-	require.NoError(t, err)
 	r.stub.SetRefreshInterval(40)
 	require.NoError(t, os.RemoveAll(filepath.Join(r.dir, "Sample.Show.S01-GRP")))
 

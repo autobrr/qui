@@ -9,6 +9,8 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 
+	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
@@ -34,27 +36,30 @@ type CrossSeedRequest struct {
 	SkipPieceBoundarySafetyCheck bool     `json:"skip_piece_boundary_safety_check,omitempty"`
 	ManualTargetHash             string   `json:"manual_target_hash,omitempty"`
 
-	sourceFilter   sourceFilter
-	SearchDecision searchDecisionProvenance `json:"-"`
+	sourceFilter               sourceFilter
+	SearchDecision             searchDecisionProvenance `json:"-"`
+	waitsOutSeasonPackCooldown bool
 }
 
 type CrossSeedResponse struct {
-	Success         bool                      `json:"success"`
-	Results         []InstanceCrossSeedResult `json:"results"`
-	TorrentInfo     *TorrentInfo              `json:"torrent_info,omitempty"`
-	titleRescueUsed bool
-	seasonPackTried bool
+	Success               bool                      `json:"success"`
+	Results               []InstanceCrossSeedResult `json:"results"`
+	TorrentInfo           *TorrentInfo              `json:"torrent_info,omitempty"`
+	titleRescueUsed       bool
+	seasonPackTried       bool
+	seasonPackSkip        string
+	seasonPackHeldForGood bool
 }
 
 type InstanceCrossSeedResult struct {
-	InstanceID            int             `json:"instance_id"`
-	InstanceName          string          `json:"instance_name"`
-	Success               bool            `json:"success"`
-	Status                string          `json:"status"`
-	Message               string          `json:"message,omitempty"`
-	MatchedTorrent        *MatchedTorrent `json:"matched_torrent,omitempty"`
-	CrossSeedInstanceID   int             `json:"cross_seed_instance_id,omitzero"`
-	CrossSeedInstanceName string          `json:"cross_seed_instance_name,omitempty"`
+	InstanceID            int              `json:"instance_id"`
+	InstanceName          string           `json:"instance_name"`
+	Success               bool             `json:"success"`
+	Status                runresult.Reason `json:"status"`
+	Message               string           `json:"message,omitempty"`
+	MatchedTorrent        *MatchedTorrent  `json:"matched_torrent,omitempty"`
+	CrossSeedInstanceID   int              `json:"cross_seed_instance_id,omitzero"`
+	CrossSeedInstanceName string           `json:"cross_seed_instance_name,omitempty"`
 	partialPoolPending    bool
 }
 
@@ -109,9 +114,9 @@ type FindCandidatesRequest struct {
 }
 
 type FindCandidatesResponse struct {
-	SourceTorrent               *TorrentInfo         `json:"source_torrent"`
-	Candidates                  []CrossSeedCandidate `json:"candidates"`
-	seasonPackEpisodeCandidates bool
+	SourceTorrent            *TorrentInfo         `json:"source_torrent"`
+	Candidates               []CrossSeedCandidate `json:"candidates"`
+	seasonPackUsableEpisodes int
 }
 
 type FindCandidatesResponseV2 struct {
@@ -130,16 +135,14 @@ type CrossSeedCandidate struct {
 }
 
 type TorrentSearchOptions struct {
-	Query                  string   `json:"query,omitempty"`
-	Limit                  int      `json:"limit,omitempty"`
-	IndexerIDs             []int    `json:"indexer_ids,omitempty"`
-	FindIndividualEpisodes bool     `json:"find_individual_episodes,omitempty"`
-	CacheMode              string   `json:"cache_mode,omitempty"`
-	DisableTorznab         bool     `json:"disable_torznab,omitempty"`
-	GazelleSites           []string `json:"gazelle_sites,omitempty"`
-	SkipGazelle            bool     `json:"-"`
-	RescueTitleMismatches  bool     `json:"-"`
-	TitleRescueResultLimit int      `json:"-"`
+	Query                  string          `json:"query,omitempty"`
+	Limit                  int             `json:"limit,omitempty"`
+	SitePick               models.SitePick `json:"-"`
+	FindIndividualEpisodes bool            `json:"find_individual_episodes,omitempty"`
+	CacheMode              string          `json:"cache_mode,omitempty"`
+	SkipGazelle            bool            `json:"-"`
+	RescueTitleMismatches  bool            `json:"-"`
+	TitleRescueResultLimit int             `json:"-"`
 }
 
 type TorrentSearchResult struct {
@@ -346,6 +349,7 @@ type WebhookSeasonPack struct {
 	TotalEpisodes    int     `json:"totalEpisodes"`
 	Coverage         float64 `json:"coverage"`
 	ThresholdSkipped bool    `json:"thresholdSkipped"`
+	BelowThreshold   bool    `json:"belowThreshold"`
 }
 
 type AutobrrApplyRequest struct {

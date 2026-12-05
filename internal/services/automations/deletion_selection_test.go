@@ -155,7 +155,7 @@ type filesByHashReader struct {
 	err   error
 }
 
-func (r filesByHashReader) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (r filesByHashReader) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	if r.err != nil {
 		return nil, r.err
 	}

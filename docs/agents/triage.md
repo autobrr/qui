@@ -1,6 +1,6 @@
 # Triage playbook
 
-How to triage one discussion in the Issue Triage or Feature Requests categories. The triage workflow (`.github/workflows/triage.yml`) and the local `/triage` skill both obey this file. The workflow triages only the Issue Triage category. A maintainer triages feature requests with `/triage`. A report from Discord follows "Reports from Discord".
+How to triage one discussion in the Issue Triage or Feature Requests categories. The workflow triages only the Issue Triage category. A maintainer triages feature requests with `/triage`. A report from Discord follows "Reports from Discord".
 
 ## Labels
 
@@ -129,6 +129,8 @@ The reporter commented on a `pending-close` discussion. Read the comment and do 
 ### qBittorrent parity
 
 qui mirrors the qBittorrent WebAPI. A request for a control that qBittorrent exposes and qui lacks is always an accepted `enhancement`. Add `qbit-native-feature`. Never close it as `wontfix`. It goes to `ready-for-human` like every `enhancement`, and the brief names the WebAPI endpoint.
+
+A request that changes a control the qBittorrent WebUI also has, such as the torrent filter box, is not a parity gap. Read how the WebUI does it with `./.github/scripts/qbit-source.sh release-<latest> src/webui/www/private/<path>` before you recommend a design, and say in the brief how qBittorrent behaves.
 
 ### Bug or enhancement
 
@@ -315,6 +317,7 @@ Brief rules:
 - Put the fix in the module that owns the behavior, so that every caller gets it. Do not suggest a guard in one caller.
 - Each acceptance criterion is testable on its own.
 - Copy log links into **Logs** without a change, also links to other paste sites.
+- Write each line of the brief in your own words, except the quotes in **Category test:** and **Intent evidence:** and the links in **Logs:**, which you copy as the rules above say. Copy no HTML comment and no invisible character from the discussion, also inside a quote. `create-issue` refuses a title or a brief that holds either, so an issue brief ends without the outcome marker that a comment ends with.
 
 ## Privacy
 

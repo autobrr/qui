@@ -105,7 +105,7 @@ describe("useSSHSetup", () => {
 
   it("a 409 on pin is answered by a new test, not an error", async () => {
     mocks.testSSH.mockResolvedValueOnce(unpinned).mockResolvedValueOnce(pinned)
-    mocks.confirmSSHHostKey.mockRejectedValue(new APIError("ssh host key is already pinned", 409))
+    mocks.confirmSSHHostKey.mockRejectedValue(new APIError("ssh host key is already pinned", 409, { code: "ssh_host_key_already_pinned" }))
     const { result } = renderHook(() => useSSHSetup({ instanceId: 7, onChanged }))
 
     await act(() => result.current.test())
@@ -127,8 +127,8 @@ describe("useSSHSetup", () => {
     expect(result.current.state).toEqual({ kind: "idle", result: unpinned, error: "Could not connect to the SSH host" })
   })
 
-  it("save sends the credentials, refreshes, and forgets the last result", async () => {
-    mocks.testSSH.mockResolvedValue(unpinned)
+  it("save sends the credentials, refreshes, and tests the stored credentials at once", async () => {
+    mocks.testSSH.mockResolvedValueOnce(pinned).mockResolvedValueOnce(unpinned)
     mocks.setSSHCredentials.mockResolvedValue(undefined)
     const { result } = renderHook(() => useSSHSetup({ instanceId: 7, onChanged }))
     const credentials = { host: "box.example", port: 22, username: "qui", privateKey: "KEY" }
@@ -139,8 +139,9 @@ describe("useSSHSetup", () => {
 
     expect(ok).toBe(true)
     expect(mocks.setSSHCredentials).toHaveBeenCalledWith(7, credentials)
-    expect(onChanged).toHaveBeenCalledTimes(2)
-    expect(result.current.state).toEqual(initialSSHSetupState)
+    await vi.waitFor(() => expect(result.current.state).toEqual({ kind: "idle", result: unpinned, error: null }))
+    expect(mocks.testSSH).toHaveBeenCalledTimes(2)
+    expect(onChanged).toHaveBeenCalledTimes(3)
   })
 
   it("a refused clear is an inline error", async () => {

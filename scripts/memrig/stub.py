@@ -83,13 +83,23 @@ lock = threading.Lock()
 rid = 0
 counts = Counter()
 FULL = None
+FLAGS = tuple(int(x) for x in API.split(".")) >= (2, 15, 1)
+unregistered = set()
+flag_changes = set()
+deleted = []
+removed = []
+changes = []
+preferences = {"save_path": "/data/torrents", "web_ui_username": "admin", "queueing_enabled": False,
+               "up_limit": 0, "dl_limit": 0, "alt_up_limit": 0, "alt_dl_limit": 0}
 
 
 def tracker_rows(t):
     rows = [{"url": u, "status": 0, "tier": -1, "num_peers": 0, "num_seeds": 0, "num_leeches": 0,
              "num_downloaded": 0, "msg": "This torrent is private"} for u in ("** [DHT] **", "** [PeX] **", "** [LSD] **")]
-    rows.append({"url": t["tracker"], "status": 2, "tier": 0, "num_peers": 3, "num_seeds": t["num_complete"],
-                 "num_leeches": t["num_incomplete"], "num_downloaded": 12, "msg": ""})
+    bad = t["infohash_v1"] in unregistered
+    rows.append({"url": t["tracker"], "status": 4 if bad else 2, "tier": 0, "num_peers": 0 if bad else 3,
+                 "num_seeds": t["num_complete"], "num_leeches": t["num_incomplete"], "num_downloaded": 12,
+                 "msg": "Unregistered torrent" if bad else ""})
     return rows
 
 
@@ -112,16 +122,51 @@ def maindata(req_rid):
                 FULL = {"full_update": True, "torrents": torrents, "categories": categories, "tags": TAGS,
                         "trackers": tracker_map, "server_state": server_state}
             FULL["rid"] = rid
+            if FLAGS:
+                for h, t in torrents.items():
+                    t["has_tracker_error"] = h in unregistered
+                    t["has_tracker_warning"] = False
+                    t["has_other_announce_error"] = False
             return json.dumps(FULL).encode()
         changed = {}
-        for h in rnd.sample(order, min(len(order), max(1, COUNT // 200))):
+        for h in flag_changes:
+            if h in torrents:
+                changed[h] = {"has_tracker_error": h in unregistered} if FLAGS else {}
+        flag_changes.clear()
+        for h in rnd.sample(order, min(len(order), max(1, len(order) // 200))):
             t = torrents[h]
             t["upspeed"] = rnd.randrange(500_000)
             t["uploaded"] += t["upspeed"]
             t["last_activity"] = int(time.time())
-            changed[h] = {"upspeed": t["upspeed"], "uploaded": t["uploaded"], "last_activity": t["last_activity"]}
-        return json.dumps({"rid": rid, "torrents": changed,
+            changed.setdefault(h, {}).update(upspeed=t["upspeed"], uploaded=t["uploaded"], last_activity=t["last_activity"])
+        gone = removed[:]
+        removed.clear()
+        return json.dumps({"rid": rid, "torrents": changed, "torrents_removed": gone,
                            "server_state": {"up_info_speed": rnd.randrange(10**7)}}).encode()
+
+
+def set_answer(answer, count):
+    with lock:
+        picked = set(order[-count:]) if count else set()
+        before = set(unregistered)
+        unregistered.difference_update(picked)
+        if answer == "unregistered":
+            unregistered.update(picked)
+        flag_changes.update(before ^ unregistered)
+        return sorted(picked)
+
+
+def delete(hashes):
+    with lock:
+        for h in hashes:
+            if torrents.pop(h, None) is not None:
+                order.remove(h)
+                unregistered.discard(h)
+                deleted.append(h)
+                removed.append(h)
+                for hs in tracker_map.values():
+                    if h in hs:
+                        hs.remove(h)
 
 
 STATIC = {
@@ -129,11 +174,11 @@ STATIC = {
     "/api/v2/app/version": b"v5.1.2",
     "/api/v2/app/defaultSavePath": b"/data/torrents",
     "/api/v2/app/buildInfo": b'{"qt":"6.7","libtorrent":"2.0.11","boost":"1.86","openssl":"3.0","bitness":64}',
-    "/api/v2/app/preferences": b'{"save_path":"/data/torrents","web_ui_username":"admin","queueing_enabled":false}',
     "/api/v2/torrents/categories": json.dumps(categories).encode(),
     "/api/v2/torrents/tags": json.dumps(TAGS).encode(),
     "/api/v2/sync/torrentPeers": b'{"peers":{},"rid":1,"full_update":true}',
-    "/api/v2/transfer/info": b'{"dl_info_speed":0,"up_info_speed":4096,"connection_status":"connected"}',
+    "/api/v2/transfer/speedLimitsMode": b"0",
+    "/api/v2/torrents/add": b'{"success_count":1,"pending_count":0,"failure_count":0,"added_torrent_ids":[]}',
 }
 
 
@@ -160,13 +205,26 @@ class Handler(BaseHTTPRequestHandler):
         return {k: v[0] for k, v in q.items()}
 
     def do_POST(self):
-        self.do_GET()
+        self.do_GET(post=True)
 
-    def do_GET(self):
+    def do_GET(self, post=False):
         path = urlparse(self.path).path
         p = self.params()
+        if post and path not in ("/api/v2/auth/login", "/api/v2/sync/maindata", "/api/v2/torrents/info"):
+            with lock:
+                changes.append({"path": path, "params": p})
         if path == "/_counts":
             self.send(json.dumps(counts, indent=1).encode())
+            return
+        if path == "/_tracker":
+            self.send(json.dumps(set_answer(p.get("answer", "working"), int(p.get("count", 0)))).encode())
+            return
+        if path == "/_deleted":
+            self.send(json.dumps(deleted).encode())
+            return
+        if path == "/_changes":
+            with lock:
+                self.send(json.dumps(changes).encode())
             return
         counts[path] += 1
         if path == "/api/v2/auth/login":
@@ -190,6 +248,20 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/v2/torrents/trackers":
             t = torrents.get(p.get("hash", ""))
             self.send(json.dumps(tracker_rows(t) if t else []).encode())
+        elif path == "/api/v2/app/preferences":
+            with lock:
+                self.send(json.dumps(preferences).encode())
+        elif path == "/api/v2/app/setPreferences":
+            with lock:
+                preferences.update(json.loads(p.get("json", "{}")))
+            self.send(b"")
+        elif path == "/api/v2/transfer/info":
+            with lock:
+                self.send(json.dumps({"dl_info_speed": 0, "up_info_speed": 4096, "connection_status": "connected",
+                                      "dl_rate_limit": preferences["dl_limit"], "up_rate_limit": preferences["up_limit"]}).encode())
+        elif path == "/api/v2/torrents/delete":
+            delete([h for h in p.get("hashes", "").split("|") if h])
+            self.send(b"")
         elif path == "/api/v2/torrents/files":
             self.send(json.dumps(files(p.get("hash", ""))).encode())
         elif path == "/api/v2/torrents/properties":

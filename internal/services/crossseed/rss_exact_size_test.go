@@ -18,9 +18,10 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/arr"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestProcessAutomationCandidateBindsExactSize(t *testing.T) {
@@ -34,27 +35,22 @@ func TestProcessAutomationCandidateBindsExactSize(t *testing.T) {
 
 	source := qbt.Torrent{Hash: sourceHash, Name: sourceName, TotalSize: size, Progress: 1, Category: "tv", Tags: "seed"}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: {{Name: sourceName + ".mkv", Size: size}}}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: {{Name: sourceName + ".mkv", Size: size}}}),
+	})
 
-	downloadCalls := 0
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-		downloadCalls++
-		return []byte("torrent"), nil
-	}
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
 	var captured *CrossSeedRequest
-	service.crossSeedInvoker = func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = req
 		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{
-			InstanceID: instanceID, InstanceName: instance.Name, Success: true, Status: "added",
+			InstanceID: instanceID, InstanceName: instance.Name, Success: true, Status: runresult.Added,
 		}}}, nil
-	}
+	})
 
-	status, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	status, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:            []int{instanceID},
 		RSSAutomationTags:            []string{"rss"},
 		InheritSourceTags:            true,
@@ -67,17 +63,17 @@ func TestProcessAutomationCandidateBindsExactSize(t *testing.T) {
 		FindIndividualEpisodes:       true,
 	}, nil, jackett.SearchResult{
 		Indexer: "synthetic", IndexerID: 1, Title: resultName, Size: size,
-		DownloadURL: "https://example.invalid/download.torrent", GUID: "rss-item",
+		DownloadURL: torznab.url("download.torrent"), GUID: "rss-item",
 	}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
-	require.Equal(t, 1, downloadCalls)
+	require.Len(t, torznab.downloads(), 1)
 	require.NotNil(t, captured)
 	require.Equal(t, []int{instanceID}, captured.TargetInstanceIDs)
 	require.Equal(t, searchCandidateClassExactSizeFallback, captured.SearchDecision.Class)
 	require.Equal(t, instanceID, captured.SearchDecision.SourceInstanceID)
-	require.Equal(t, normalizeHash(sourceHash), captured.SearchDecision.SourceHash)
+	require.Equal(t, mustParseHash(t, sourceHash), captured.SearchDecision.SourceHash)
 	require.Equal(t, differencesOf(differenceCodec), captured.SearchDecision.Relaxed)
 	require.Empty(t, captured.Category)
 	require.Equal(t, []string{"rss"}, captured.Tags)
@@ -112,29 +108,24 @@ func TestProcessAutomationCandidateExactSizeFallbackRequiresPositiveEqualSizes(t
 			sync := &announcementLookupCountingSyncManager{fakeSyncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 				source.Hash: {{Name: sourceName + ".mkv", Size: size}},
 			})}
-			service := &Service{
-				instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-				syncManager:      sync,
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
-			downloadCalls := 0
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				Sync:      sync,
+			})
 			crossSeedCalls := 0
-			service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-				downloadCalls++
-				return []byte("torrent"), nil
-			}
-			service.crossSeedInvoker = func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+			torznab := newTorznabServer(t, 1)
+			service.jackettService = torznab.jackett
+			service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 				crossSeedCalls++
 				return nil, nil
-			}
+			})
 
-			_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+			_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 				TargetInstanceIDs: []int{instanceID},
-			}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: tt.reportedSz}, AutomationRunOptions{}, nil)
+			}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: tt.reportedSz}, AutomationRunOptions{}, nil)
 
 			require.NoError(t, err)
-			require.Zero(t, downloadCalls)
+			require.Empty(t, torznab.downloads())
 			require.Zero(t, crossSeedCalls)
 			require.Zero(t, sync.lookups)
 		})
@@ -151,22 +142,21 @@ func TestProcessAutomationCandidateStrict(t *testing.T) {
 
 	source := qbt.Torrent{Hash: sourceHash, Name: torrentName, TotalSize: size, Progress: 1}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: {{Name: torrentName + ".mkv", Size: size}}}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) { return []byte("torrent"), nil }
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: {{Name: torrentName + ".mkv", Size: size}}}),
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
 	var captured *CrossSeedRequest
-	service.crossSeedInvoker = func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = req
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: "added"}}}, nil
-	}
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
+	})
 
-	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{instanceID},
-	}, nil, jackett.SearchResult{Indexer: "synthetic", Title: torrentName, Size: size}, AutomationRunOptions{}, nil)
+	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: torrentName, Size: size}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
 	require.NotNil(t, captured)
@@ -208,24 +198,19 @@ func TestProcessAutomationCandidateRecheck(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			source := qbt.Torrent{Hash: "recheck-" + tt.name, Name: tt.sourceName, TotalSize: size, Progress: 1}
+			source := qbt.Torrent{Hash: fakeHash("recheck-" + tt.name), Name: tt.sourceName, TotalSize: size, Progress: 1}
 			instance := &models.Instance{ID: instanceID, Name: "main"}
-			service := &Service{
-				instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-				syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{source.Hash: {{Name: source.Name + ".mkv", Size: size}}}),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
-			downloadCalls := 0
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{source.Hash: {{Name: source.Name + ".mkv", Size: size}}}),
+			})
 			crossSeedCalls := 0
-			service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-				downloadCalls++
-				return []byte("torrent"), nil
-			}
-			service.crossSeedInvoker = func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+			torznab := newTorznabServer(t, 1)
+			service.jackettService = torznab.jackett
+			service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 				crossSeedCalls++
 				return nil, nil
-			}
+			})
 			matches, err := service.findRSSAnnouncementMatches(context.Background(), jackett.SearchResult{Title: tt.announcement, Size: size}, &models.CrossSeedAutomationSettings{
 				TargetInstanceIDs:     []int{instanceID},
 				RescueTitleMismatches: tt.rescueTitles,
@@ -234,14 +219,14 @@ func TestProcessAutomationCandidateRecheck(t *testing.T) {
 			require.Len(t, matches, 1)
 			require.True(t, searchDecisionRequiresVerification(matches[0].decision))
 
-			_, _, err = service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+			_, _, err = service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 				TargetInstanceIDs:     []int{instanceID},
 				RescueTitleMismatches: tt.rescueTitles,
 				SkipRecheck:           true,
-			}, nil, jackett.SearchResult{Indexer: "synthetic", Title: tt.announcement, Size: size}, AutomationRunOptions{}, nil)
+			}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: tt.announcement, Size: size}, AutomationRunOptions{}, nil)
 
 			require.NoError(t, err)
-			require.Zero(t, downloadCalls)
+			require.Empty(t, torznab.downloads())
 			require.Zero(t, crossSeedCalls)
 		})
 	}
@@ -254,18 +239,16 @@ func TestFindRSSAnnouncementMatches(t *testing.T) {
 		resultName = "Azure.Compass.S01E05.1080p.WEB-DL.H.265-KIRI"
 	)
 
-	strict := qbt.Torrent{Hash: "strict", Name: resultName, Size: size - 1, TotalSize: size, Progress: 1}
-	relaxed := qbt.Torrent{Hash: "relaxed", Name: "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
+	strict := qbt.Torrent{Hash: "c0de000000000000000000000000000000000001", Name: resultName, Size: size - 1, TotalSize: size, Progress: 1}
+	relaxed := qbt.Torrent{Hash: "c0de000000000000000000000000000000000002", Name: "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{relaxed, strict}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{relaxed, strict}, map[string]qbt.TorrentFiles{
 			relaxed.Hash: {{Name: relaxed.Name + ".mkv", Size: size}},
 			strict.Hash:  {{Name: strict.Name + ".mkv", Size: size}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	matches, err := service.findRSSAnnouncementMatches(context.Background(), jackett.SearchResult{Title: resultName, Size: size}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{instanceID},
@@ -275,7 +258,7 @@ func TestFindRSSAnnouncementMatches(t *testing.T) {
 	require.Len(t, matches, 2)
 	require.Equal(t, strict.Hash, matches[0].torrent.Hash, "the strict match must outrank the exact-size fallback")
 	require.Equal(t, searchCandidateClassStrict, matches[0].decision.Class)
-	require.Equal(t, normalizeHash(strict.Hash), matches[0].decision.SourceHash)
+	require.Equal(t, mustParseHash(t, strict.Hash), matches[0].decision.SourceHash)
 	require.Equal(t, relaxed.Hash, matches[1].torrent.Hash)
 }
 
@@ -286,18 +269,16 @@ func TestFindRSSAnnouncementMatchesPrefersCodecFallbackOverTitleRescue(t *testin
 		resultName = "Azure.Compass.S01E05.1080p.WEB-DL.H.265-KIRI"
 	)
 
-	codec := qbt.Torrent{Hash: "codec", Name: "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
-	title := qbt.Torrent{Hash: "title", Name: "Different.Voyage.S01E05.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1}
+	codec := qbt.Torrent{Hash: "c0de000000000000000000000000000000000003", Name: "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
+	title := qbt.Torrent{Hash: "c0de000000000000000000000000000000000004", Name: "Different.Voyage.S01E05.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{codec, title}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{codec, title}, map[string]qbt.TorrentFiles{
 			codec.Hash: {{Name: codec.Name + ".mkv", Size: size}},
 			title.Hash: {{Name: title.Name + ".mkv", Size: size}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	matches, err := service.findRSSAnnouncementMatches(context.Background(), jackett.SearchResult{Title: resultName, Size: size}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},
@@ -311,27 +292,24 @@ func TestFindRSSAnnouncementMatchesPrefersCodecFallbackOverTitleRescue(t *testin
 	require.False(t, searchDecisionRequiresVerification(matches[0].decision))
 	require.Equal(t, title.Hash, matches[1].torrent.Hash)
 
-	downloadCalls := 0
 	var captured *CrossSeedRequest
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-		downloadCalls++
-		return []byte("torrent"), nil
-	}
-	service.crossSeedInvoker = func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
+	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = req
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: "added"}}}, nil
-	}
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
+	})
 
-	_, _, err = service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	_, _, err = service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},
 		RescueTitleMismatches: true,
 		SkipRecheck:           true,
-	}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size}, AutomationRunOptions{}, nil)
+	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
-	require.Equal(t, 1, downloadCalls)
+	require.Len(t, torznab.downloads(), 1)
 	require.NotNil(t, captured)
-	require.Equal(t, codec.Hash, captured.SearchDecision.SourceHash)
+	require.Equal(t, mustParseHash(t, codec.Hash), captured.SearchDecision.SourceHash)
 	require.False(t, searchDecisionRequiresVerification(captured.SearchDecision))
 }
 
@@ -345,25 +323,20 @@ func TestProcessAutomationCandidateExactSizeSourceFilters(t *testing.T) {
 
 	source := qbt.Torrent{Hash: "filtered", Name: sourceName, TotalSize: size, Progress: 1, Category: "excluded"}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{source.Hash: {{Name: sourceName + ".mkv", Size: size}}}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	downloadCalls := 0
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-		downloadCalls++
-		return []byte("torrent"), nil
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{source.Hash: {{Name: sourceName + ".mkv", Size: size}}}),
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
 
-	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:          []int{instanceID},
 		RSSSourceExcludeCategories: []string{"excluded"},
-	}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size}, AutomationRunOptions{}, nil)
+	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
-	require.Zero(t, downloadCalls)
+	require.Empty(t, torznab.downloads())
 }
 
 func TestFindRSSAnnouncementMatchesIncludesOnlyConfiguredCategoryAndTag(t *testing.T) {
@@ -376,18 +349,16 @@ func TestFindRSSAnnouncementMatchesIncludesOnlyConfiguredCategoryAndTag(t *testi
 
 	wrongCategory := qbt.Torrent{Hash: "wrong-category", Name: sourceName, TotalSize: size, Progress: 1, Category: "movies", Tags: "keep"}
 	wrongTag := qbt.Torrent{Hash: "wrong-tag", Name: sourceName, TotalSize: size, Progress: 1, Category: "tv", Tags: "ignore"}
-	included := qbt.Torrent{Hash: "included", Name: sourceName, TotalSize: size, Progress: 1, Category: "tv", Tags: "keep"}
+	included := qbt.Torrent{Hash: fakeHash("included"), Name: sourceName, TotalSize: size, Progress: 1, Category: "tv", Tags: "keep"}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{wrongCategory, wrongTag, included}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{wrongCategory, wrongTag, included}, map[string]qbt.TorrentFiles{
 			wrongCategory.Hash: {{Name: sourceName + ".mkv", Size: size}},
 			wrongTag.Hash:      {{Name: sourceName + ".mkv", Size: size}},
 			included.Hash:      {{Name: sourceName + ".mkv", Size: size}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	matches, err := service.findRSSAnnouncementMatches(context.Background(), jackett.SearchResult{Title: resultName, Size: size}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:   []int{instanceID},
@@ -411,27 +382,22 @@ func TestProcessAutomationCandidateDuplicate(t *testing.T) {
 
 	source := qbt.Torrent{Hash: hash, Name: sourceName, TotalSize: size, Progress: 1}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{hash: {{Name: sourceName + ".mkv", Size: size}}}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	downloadCalls := 0
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-		downloadCalls++
-		return []byte("torrent"), nil
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{hash: {{Name: sourceName + ".mkv", Size: size}}}),
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
 
-	status, returnedHash, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	status, returnedHash, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{instanceID},
-	}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size, InfoHashV1: hash}, AutomationRunOptions{}, nil)
+	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size, InfoHashV1: hash}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
 	require.NotNil(t, returnedHash)
 	require.Equal(t, hash, *returnedHash)
-	require.Zero(t, downloadCalls)
+	require.Empty(t, torznab.downloads())
 }
 
 func TestProcessAutomationCandidateDuplicateComment(t *testing.T) {
@@ -443,27 +409,22 @@ func TestProcessAutomationCandidateDuplicateComment(t *testing.T) {
 		commentURL = "https://example.invalid/torrents/42"
 	)
 
-	source := qbt.Torrent{Hash: "comment-source", Name: sourceName, TotalSize: size, Progress: 1, Comment: "uploaded from " + commentURL}
+	source := qbt.Torrent{Hash: fakeHash("comment-source"), Name: sourceName, TotalSize: size, Progress: 1, Comment: "uploaded from " + commentURL}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{source.Hash: {{Name: sourceName + ".mkv", Size: size}}}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	downloadCalls := 0
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-		downloadCalls++
-		return []byte("torrent"), nil
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{source.Hash: {{Name: sourceName + ".mkv", Size: size}}}),
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
 
-	status, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	status, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{instanceID},
-	}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size, GUID: commentURL}, AutomationRunOptions{}, nil)
+	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size, GUID: commentURL}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
-	require.Zero(t, downloadCalls)
+	require.Empty(t, torznab.downloads())
 }
 
 func TestProcessAutomationCandidateExactSizeDoesNotReuseDifferentReportedSize(t *testing.T) {
@@ -474,31 +435,26 @@ func TestProcessAutomationCandidateExactSizeDoesNotReuseDifferentReportedSize(t 
 		resultName = "Azure.Compass.S01E05.1080p.WEB-DL.H.265-KIRI"
 	)
 
-	source := qbt.Torrent{Hash: "cached-source", Name: sourceName, TotalSize: size, Progress: 1}
+	source := qbt.Torrent{Hash: fakeHash("cached-source"), Name: sourceName, TotalSize: size, Progress: 1}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{source.Hash: {{Name: sourceName + ".mkv", Size: size}}}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	downloadCalls := 0
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-		downloadCalls++
-		return []byte("torrent"), nil
-	}
-	service.crossSeedInvoker = func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: "added"}}}, nil
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{source.Hash: {{Name: sourceName + ".mkv", Size: size}}}),
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
+	service.injection = newInjectionStandIn(func(_ context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
+	})
 	autoCtx := &automationContext{candidateCache: make(map[string]*FindCandidatesResponse)}
 	settings := &models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instanceID}}
 
-	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, settings, autoCtx, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size}, AutomationRunOptions{}, nil)
+	_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, settings, autoCtx, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
 	require.NoError(t, err)
-	_, _, err = service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, settings, autoCtx, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size + 1}, AutomationRunOptions{}, nil)
+	_, _, err = service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, settings, autoCtx, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size + 1}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
-	require.Equal(t, 1, downloadCalls)
+	require.Len(t, torznab.downloads(), 1)
 }
 
 func TestProcessAutomationCandidateBindsRecheckDecision(t *testing.T) {
@@ -509,31 +465,30 @@ func TestProcessAutomationCandidateBindsRecheckDecision(t *testing.T) {
 		resultName = "Azure.Compass.S01.1080p.WEB-DL.H.264-KIRI"
 	)
 
-	source := qbt.Torrent{Hash: "split-group-source", Name: sourceName, TotalSize: size, Progress: 1}
+	source := qbt.Torrent{Hash: "c0de000000000000000000000000000000000005", Name: sourceName, TotalSize: size, Progress: 1}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{source.Hash: {{Name: sourceName + ".mkv", Size: size}}}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) { return []byte("torrent"), nil }
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{source.Hash: {{Name: sourceName + ".mkv", Size: size}}}),
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
 	var captured *CrossSeedRequest
-	service.crossSeedInvoker = func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		captured = req
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: "added"}}}, nil
-	}
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
+	})
 
-	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{instanceID},
-	}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size}, AutomationRunOptions{}, nil)
+	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
 	require.NotNil(t, captured)
 	require.Equal(t, searchCandidateClassExactSizeFallback, captured.SearchDecision.Class)
 	require.True(t, searchDecisionRequiresVerification(captured.SearchDecision))
 	require.Equal(t, instanceID, captured.SearchDecision.SourceInstanceID)
-	require.Equal(t, normalizeHash(source.Hash), captured.SearchDecision.SourceHash)
+	require.Equal(t, mustParseHash(t, source.Hash), captured.SearchDecision.SourceHash)
 }
 
 func TestProcessAutomationCandidateExactSizeAcrossInstances(t *testing.T) {
@@ -545,42 +500,37 @@ func TestProcessAutomationCandidateExactSizeAcrossInstances(t *testing.T) {
 		resultName       = "Azure.Compass.S01E05.1080p.WEB-DL.H.265-KIRI"
 	)
 
-	first := qbt.Torrent{Hash: "first-source", Name: sourceName, TotalSize: size, Progress: 1}
-	second := qbt.Torrent{Hash: "second-source", Name: sourceName, TotalSize: size, Progress: 1}
+	first := qbt.Torrent{Hash: "c0de000000000000000000000000000000000006", Name: sourceName, TotalSize: size, Progress: 1}
+	second := qbt.Torrent{Hash: "c0de000000000000000000000000000000000007", Name: sourceName, TotalSize: size, Progress: 1}
 	firstInstance := &models.Instance{ID: firstInstanceID, Name: "first"}
 	secondInstance := &models.Instance{ID: secondInstanceID, Name: "second"}
 	sync := newFakeSyncManager(firstInstance, []qbt.Torrent{first}, map[string]qbt.TorrentFiles{first.Hash: {{Name: sourceName + ".mkv", Size: size}}})
 	sync.all[secondInstanceID] = []qbt.Torrent{second}
 	sync.cached[secondInstanceID] = buildCrossInstanceViews(secondInstance, []qbt.Torrent{second})
-	sync.files[normalizeHash(second.Hash)] = qbt.TorrentFiles{{Name: sourceName + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{firstInstanceID: firstInstance, secondInstanceID: secondInstance}},
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	downloadCalls := 0
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-		downloadCalls++
-		return []byte("torrent"), nil
-	}
+	sync.files[second.Hash] = qbt.TorrentFiles{{Name: sourceName + ".mkv", Size: size}}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{firstInstanceID: firstInstance, secondInstanceID: secondInstance}},
+		Sync:      sync,
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
 	var requests []*CrossSeedRequest
-	service.crossSeedInvoker = func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		requests = append(requests, req)
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: req.TargetInstanceIDs[0], Success: true, Status: "added"}}}, nil
-	}
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: req.TargetInstanceIDs[0], Success: true, Status: runresult.Added}}}, nil
+	})
 
-	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{firstInstanceID, secondInstanceID},
-	}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size}, AutomationRunOptions{}, nil)
+	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
-	require.Equal(t, 1, downloadCalls)
+	require.Len(t, torznab.downloads(), 1)
 	require.Len(t, requests, 2)
 	require.Equal(t, []int{firstInstanceID}, requests[0].TargetInstanceIDs)
-	require.Equal(t, normalizeHash(first.Hash), requests[0].SearchDecision.SourceHash)
+	require.Equal(t, mustParseHash(t, first.Hash), requests[0].SearchDecision.SourceHash)
 	require.Equal(t, []int{secondInstanceID}, requests[1].TargetInstanceIDs)
-	require.Equal(t, normalizeHash(second.Hash), requests[1].SearchDecision.SourceHash)
+	require.Equal(t, mustParseHash(t, second.Hash), requests[1].SearchDecision.SourceHash)
 }
 
 func TestProcessAutomationCandidateExactSizeTriesLowerRankedSourceAfterNoMatch(t *testing.T) {
@@ -590,41 +540,36 @@ func TestProcessAutomationCandidateExactSizeTriesLowerRankedSourceAfterNoMatch(t
 		resultName = "Azure.Compass.S01E05.1080p.WEB-DL.H.265-KIRI"
 	)
 
-	high := qbt.Torrent{Hash: "high", Name: "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
-	lower := qbt.Torrent{Hash: "lower", Name: "Different.Voyage.S01E05.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1}
+	high := qbt.Torrent{Hash: "c0de000000000000000000000000000000000008", Name: "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
+	lower := qbt.Torrent{Hash: "c0de000000000000000000000000000000000009", Name: "Different.Voyage.S01E05.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{high, lower}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{high, lower}, map[string]qbt.TorrentFiles{
 			high.Hash:  {{Name: high.Name + ".mkv", Size: size}},
 			lower.Hash: {{Name: lower.Name + ".mkv", Size: size}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	downloadCalls := 0
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-		downloadCalls++
-		return []byte("torrent"), nil
-	}
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
 	var sourceHashes []string
-	service.crossSeedInvoker = func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
-		sourceHashes = append(sourceHashes, req.SearchDecision.SourceHash)
-		if req.SearchDecision.SourceHash == high.Hash {
-			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: "no_match"}}}, nil
+	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+		sourceHashes = append(sourceHashes, req.SearchDecision.SourceHash.String())
+		if req.SearchDecision.SourceHash.Is(high.Hash) {
+			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: runresult.NoMatch}}}, nil
 		}
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: "added"}}}, nil
-	}
-	run := &models.CrossSeedRun{}
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
+	})
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 
 	status, _, err := service.processAutomationCandidate(context.Background(), run, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},
 		RescueTitleMismatches: true,
-	}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size}, AutomationRunOptions{}, nil)
+	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
-	require.Equal(t, 1, downloadCalls)
+	require.Len(t, torznab.downloads(), 1)
 	require.Equal(t, []string{high.Hash, lower.Hash}, sourceHashes)
 	require.Equal(t, 1, run.CrossSeedsAdded)
 	require.Len(t, run.Results, 1)
@@ -637,15 +582,14 @@ func TestInvokeBoundAnnouncementMatchesStopsOnTopLevelSuccess(t *testing.T) {
 		{instanceID: 1, torrent: &qbt.Torrent{Hash: "second"}},
 	}
 	calls := 0
-	service := &Service{
-		crossSeedInvoker: func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
-			calls++
-			if calls > 1 {
-				t.Fatal("a top-level successful response must stop source retries")
-			}
-			return &CrossSeedResponse{Success: true}, nil
-		},
-	}
+	service := testService(t, Parts{})
+	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+		calls++
+		if calls > 1 {
+			t.Fatal("a top-level successful response must stop source retries")
+		}
+		return &CrossSeedResponse{Success: true}, nil
+	})
 
 	response, err := service.invokeBoundAnnouncementMatches(context.Background(), matches, func(boundAnnouncementMatch) *CrossSeedRequest {
 		return &CrossSeedRequest{}
@@ -665,27 +609,26 @@ func TestProcessAutomationCandidateExactSizeBucketsOncePerCandidate(t *testing.T
 		resultName       = "Azure.Compass.S01E05.1080p.WEB-DL.H.265-KIRI"
 	)
 
-	first := qbt.Torrent{Hash: "first", Name: sourceName, TotalSize: size, Progress: 1}
-	second := qbt.Torrent{Hash: "second", Name: sourceName, TotalSize: size, Progress: 1}
+	first := qbt.Torrent{Hash: fakeHash("first"), Name: sourceName, TotalSize: size, Progress: 1}
+	second := qbt.Torrent{Hash: fakeHash("second"), Name: sourceName, TotalSize: size, Progress: 1}
 	firstInstance := &models.Instance{ID: firstInstanceID, Name: "first"}
 	secondInstance := &models.Instance{ID: secondInstanceID, Name: "second"}
 	sync := newFakeSyncManager(firstInstance, []qbt.Torrent{first}, map[string]qbt.TorrentFiles{first.Hash: {{Name: sourceName + ".mkv", Size: size}}})
 	sync.all[secondInstanceID] = []qbt.Torrent{second}
 	sync.cached[secondInstanceID] = buildCrossInstanceViews(secondInstance, []qbt.Torrent{second})
-	sync.files[normalizeHash(second.Hash)] = qbt.TorrentFiles{{Name: sourceName + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{firstInstanceID: firstInstance, secondInstanceID: secondInstance}},
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) { return []byte("torrent"), nil }
+	sync.files[second.Hash] = qbt.TorrentFiles{{Name: sourceName + ".mkv", Size: size}}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{firstInstanceID: firstInstance, secondInstanceID: secondInstance}},
+		Sync:      sync,
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
 
 	added := func(id int, name string) (*CrossSeedResponse, error) {
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: id, InstanceName: name, Success: true, Status: "added"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: id, InstanceName: name, Success: true, Status: runresult.Added}}}, nil
 	}
 	exists := func(id int, name string) (*CrossSeedResponse, error) {
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: id, InstanceName: name, Status: "exists"}}}, nil
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: id, InstanceName: name, Status: runresult.Exists}}}, nil
 	}
 	unavailable := func(int, string) (*CrossSeedResponse, error) { return nil, errors.New("instance unavailable") }
 
@@ -699,23 +642,23 @@ func TestProcessAutomationCandidateExactSizeBucketsOncePerCandidate(t *testing.T
 		wantFailed  int
 		wantSkipped int
 	}{
-		{name: "one add and one error counts as added", first: added, second: unavailable, wantErr: true, wantStatus: models.CrossSeedFeedItemStatusProcessed, wantAdded: 1},
-		{name: "two errors count as one failed candidate", first: unavailable, second: unavailable, wantErr: true, wantStatus: models.CrossSeedFeedItemStatusFailed, wantFailed: 1},
+		{name: "one add and one error count one added and one failed", first: added, second: unavailable, wantErr: true, wantStatus: models.CrossSeedFeedItemStatusProcessed, wantAdded: 1, wantFailed: 1},
+		{name: "two errors count as two failed results", first: unavailable, second: unavailable, wantErr: true, wantStatus: models.CrossSeedFeedItemStatusFailed, wantFailed: 2},
 		{name: "two exists count as one skipped candidate", first: exists, second: exists, wantStatus: models.CrossSeedFeedItemStatusProcessed, wantSkipped: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			service.crossSeedInvoker = func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+			service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 				if req.TargetInstanceIDs[0] == firstInstanceID {
 					return tt.first(firstInstanceID, firstInstance.Name)
 				}
 				return tt.second(secondInstanceID, secondInstance.Name)
-			}
-			run := &models.CrossSeedRun{}
+			})
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 
 			status, _, err := service.processAutomationCandidate(context.Background(), run, &models.CrossSeedAutomationSettings{
 				TargetInstanceIDs: []int{firstInstanceID, secondInstanceID},
-			}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size}, AutomationRunOptions{}, nil)
+			}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
 
 			if tt.wantErr {
 				require.Error(t, err)
@@ -743,38 +686,33 @@ func TestProcessAutomationCandidateExactSizeSkipRecheckKeepsSafeInstances(t *tes
 		resultName     = "Azure.Compass.S01.1080p.WEB-DL.H.264-KIRI"
 	)
 
-	safe := qbt.Torrent{Hash: "safe", Name: "Azure.Compass.S01.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1}
-	hard := qbt.Torrent{Hash: "hard", Name: "Azure Compass S01 [Web][MKV][h264][1080p][Softsubs (KIRI)][Batch][KIRI]", TotalSize: size, Progress: 1}
+	safe := qbt.Torrent{Hash: fakeHash("safe"), Name: "Azure.Compass.S01.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1}
+	hard := qbt.Torrent{Hash: fakeHash("hard"), Name: "Azure Compass S01 [Web][MKV][h264][1080p][Softsubs (KIRI)][Batch][KIRI]", TotalSize: size, Progress: 1}
 	safeInstance := &models.Instance{ID: safeInstanceID, Name: "safe"}
 	hardInstance := &models.Instance{ID: hardInstanceID, Name: "hard"}
 	sync := newFakeSyncManager(safeInstance, []qbt.Torrent{safe}, map[string]qbt.TorrentFiles{safe.Hash: {{Name: safe.Name + ".mkv", Size: size}}})
 	sync.all[hardInstanceID] = []qbt.Torrent{hard}
 	sync.cached[hardInstanceID] = buildCrossInstanceViews(hardInstance, []qbt.Torrent{hard})
-	sync.files[normalizeHash(hard.Hash)] = qbt.TorrentFiles{{Name: hard.Name + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{safeInstanceID: safeInstance, hardInstanceID: hardInstance}},
-		syncManager:      sync,
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	downloadCalls := 0
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-		downloadCalls++
-		return []byte("torrent"), nil
-	}
+	sync.files[hard.Hash] = qbt.TorrentFiles{{Name: hard.Name + ".mkv", Size: size}}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{safeInstanceID: safeInstance, hardInstanceID: hardInstance}},
+		Sync:      sync,
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
 	var requests []*CrossSeedRequest
-	service.crossSeedInvoker = func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		requests = append(requests, req)
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: safeInstanceID, Success: true, Status: "added"}}}, nil
-	}
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: safeInstanceID, Success: true, Status: runresult.Added}}}, nil
+	})
 
-	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{safeInstanceID, hardInstanceID},
 		SkipRecheck:       true,
-	}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size}, AutomationRunOptions{}, nil)
+	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
-	require.Equal(t, 1, downloadCalls)
+	require.Len(t, torznab.downloads(), 1)
 	require.Len(t, requests, 1)
 	require.Equal(t, []int{safeInstanceID}, requests[0].TargetInstanceIDs)
 	require.False(t, searchDecisionRequiresVerification(requests[0].SearchDecision))
@@ -789,32 +727,27 @@ func TestProcessAutomationCandidateExactSizeInfohashPrecheckGroupsSourcesByInsta
 	)
 
 	first := qbt.Torrent{Hash: hash, Name: "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
-	second := qbt.Torrent{Hash: "second", Name: "Different.Voyage.S01E05.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1}
+	second := qbt.Torrent{Hash: fakeHash("second"), Name: "Different.Voyage.S01E05.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{first, second}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{first, second}, map[string]qbt.TorrentFiles{
 			first.Hash:  {{Name: first.Name + ".mkv", Size: size}},
 			second.Hash: {{Name: second.Name + ".mkv", Size: size}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	downloadCalls := 0
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-		downloadCalls++
-		return []byte("torrent"), nil
-	}
-	run := &models.CrossSeedRun{}
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 
 	status, _, err := service.processAutomationCandidate(context.Background(), run, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},
 		RescueTitleMismatches: true,
-	}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size, InfoHashV1: hash}, AutomationRunOptions{}, nil)
+	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size, InfoHashV1: hash}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
-	require.Zero(t, downloadCalls)
+	require.Empty(t, torznab.downloads())
 	require.Len(t, run.Results, 1)
 	require.Equal(t, "exists", run.Results[0].Status)
 }
@@ -827,33 +760,28 @@ func TestProcessAutomationCandidateExactSizeCommentPrecheckGroupsSourcesByInstan
 		commentURL = "https://example.invalid/torrents/99"
 	)
 
-	first := qbt.Torrent{Hash: "first", Name: "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
-	second := qbt.Torrent{Hash: "second", Name: "Different.Voyage.S01E05.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1, Comment: "source " + commentURL}
+	first := qbt.Torrent{Hash: fakeHash("first"), Name: "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
+	second := qbt.Torrent{Hash: fakeHash("second"), Name: "Different.Voyage.S01E05.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1, Comment: "source " + commentURL}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{first, second}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{first, second}, map[string]qbt.TorrentFiles{
 			first.Hash:  {{Name: first.Name + ".mkv", Size: size}},
 			second.Hash: {{Name: second.Name + ".mkv", Size: size}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	downloadCalls := 0
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-		downloadCalls++
-		return []byte("torrent"), nil
-	}
-	run := &models.CrossSeedRun{}
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 
 	status, _, err := service.processAutomationCandidate(context.Background(), run, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},
 		RescueTitleMismatches: true,
-	}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size, GUID: commentURL}, AutomationRunOptions{}, nil)
+	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size, GUID: commentURL}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
-	require.Zero(t, downloadCalls)
+	require.Empty(t, torznab.downloads())
 	require.Len(t, run.Results, 1)
 	require.Equal(t, "exists", run.Results[0].Status)
 }
@@ -865,31 +793,30 @@ func TestProcessAutomationCandidateExactSizeNoMatchThenErrorFailsInstance(t *tes
 		resultName = "Azure.Compass.S01E05.1080p.WEB-DL.H.265-KIRI"
 	)
 
-	first := qbt.Torrent{Hash: "first", Name: "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
-	second := qbt.Torrent{Hash: "second", Name: "Different.Voyage.S01E05.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1}
+	first := qbt.Torrent{Hash: fakeHash("first"), Name: "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
+	second := qbt.Torrent{Hash: fakeHash("second"), Name: "Different.Voyage.S01E05.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1}
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{first, second}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{first, second}, map[string]qbt.TorrentFiles{
 			first.Hash:  {{Name: first.Name + ".mkv", Size: size}},
 			second.Hash: {{Name: second.Name + ".mkv", Size: size}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
-	service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) { return []byte("torrent"), nil }
-	service.crossSeedInvoker = func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
-		if req.SearchDecision.SourceHash == first.Hash {
-			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: "no_match"}}}, nil
+	})
+	torznab := newTorznabServer(t, 1)
+	service.jackettService = torznab.jackett
+	service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+		if req.SearchDecision.SourceHash.Is(first.Hash) {
+			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: runresult.NoMatch}}}, nil
 		}
 		return nil, errors.New("second source unavailable")
-	}
-	run := &models.CrossSeedRun{}
+	})
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 
 	status, _, err := service.processAutomationCandidate(context.Background(), run, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},
 		RescueTitleMismatches: true,
-	}, nil, jackett.SearchResult{Indexer: "synthetic", Title: resultName, Size: size}, AutomationRunOptions{}, nil)
+	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
 
 	require.Error(t, err)
 	require.Equal(t, models.CrossSeedFeedItemStatusFailed, status)
@@ -939,18 +866,16 @@ func TestFindRSSAnnouncementMatchesARRAlternateTitles(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			source := qbt.Torrent{Hash: "frieren-source", Name: sourceName, TotalSize: tt.sourceSize, Progress: 1}
+			source := qbt.Torrent{Hash: fakeHash("frieren-source"), Name: sourceName, TotalSize: tt.sourceSize, Progress: 1}
 			unrelated := qbt.Torrent{Hash: "unrelated-source", Name: "Quiet.Signal.2025.1080p.WEB-DL.H.264-LUMA", TotalSize: tt.sourceSize, Progress: 1}
 			instance := &models.Instance{ID: instanceID, Name: "main"}
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{source, unrelated}, map[string]qbt.TorrentFiles{
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{source, unrelated}, map[string]qbt.TorrentFiles{
 					source.Hash:    {{Name: source.Name, Size: tt.sourceSize}},
 					unrelated.Hash: {{Name: unrelated.Name + ".mkv", Size: tt.sourceSize}},
 				}),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
+			})
 			if tt.spy != nil {
 				service.arrService = tt.spy
 			}
@@ -989,33 +914,25 @@ func TestProcessAutomationCandidateWaitsForMovingSource(t *testing.T) {
 			}
 			fake := newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{sourceHash: {{Name: name + ".mkv", Size: size}}})
 			sync := &recordingApplySyncManager{applyFakeSyncManager: &applyFakeSyncManager{fake}}
-			service := &Service{
-				instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-				syncManager:      sync,
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return models.DefaultCrossSeedAutomationSettings(), nil
-				},
-			}
-			downloads := 0
-			service.torrentDownloadFunc = func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-				downloads++
-				return torrentBytes, nil
-			}
-			service.settler = idleSettler(service.syncManager)
-			withAdder(service)
+			torznab := newTorznabServer(t, 1)
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				Sync:      sync,
+				Torznab:   torznab.jackett,
+				Settler:   idleSettler(sync),
+			})
+			service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 			settings := &models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instanceID}}
 			item := jackett.SearchResult{
 				Indexer: "synthetic", IndexerID: 1, Title: feedName, Size: size,
-				DownloadURL: "https://example.invalid/download.torrent", GUID: "rss-item",
+				DownloadURL: torznab.serve("download.torrent", torrentBytes), GUID: "rss-item",
 			}
 
-			status, _, err := service.processAutomationCandidate(t.Context(), &models.CrossSeedRun{}, settings, nil, item, AutomationRunOptions{}, nil)
+			status, _, err := service.processAutomationCandidate(t.Context(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, settings, nil, item, AutomationRunOptions{}, nil)
 			require.NoError(t, err)
 			require.Equal(t, models.CrossSeedFeedItemStatusSkipped, status)
-			require.Zero(t, downloads)
+			require.Empty(t, torznab.downloads())
 			require.Empty(t, sync.addOptions)
 
 			moved := &fake.all[instanceID][0]
@@ -1023,7 +940,7 @@ func TestProcessAutomationCandidateWaitsForMovingSource(t *testing.T) {
 			moved.DownloadPath = ""
 			moved.ContentPath = "/data/movies/" + name + ".mkv"
 
-			status, _, err = service.processAutomationCandidate(t.Context(), &models.CrossSeedRun{}, settings, nil, item, AutomationRunOptions{}, nil)
+			status, _, err = service.processAutomationCandidate(t.Context(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, settings, nil, item, AutomationRunOptions{}, nil)
 			require.NoError(t, err)
 			require.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
 			require.Len(t, sync.addOptions, 1)
@@ -1071,30 +988,30 @@ func TestAutomationRunRetriesStrandedAddOnNextPoll(t *testing.T) {
 		</item></channel></rss>`, resultName, guid, size, feed.URL, size)
 	})
 
-	high := qbt.Torrent{Hash: "high", Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
-	lower := qbt.Torrent{Hash: "lower", Name: "Distant.Harbor.S01E05.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1}
+	high := qbt.Torrent{Hash: fakeHash("high"), Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: size, Progress: 1}
+	lower := qbt.Torrent{Hash: fakeHash("lower"), Name: "Distant.Harbor.S01E05.1080p.WEB-DL.H.265-KIRI", TotalSize: size, Progress: 1}
 	instance := &models.Instance{ID: instanceID, Name: "main", IsActive: true}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{high, lower}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{high, lower}, map[string]qbt.TorrentFiles{
 			high.Hash:  {{Name: high.Name + ".mkv", Size: size}},
 			lower.Hash: {{Name: lower.Name + ".mkv", Size: size}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationStore:  store,
-		jackettService: jackett.NewService(&gettableIndexerStore{indexers: []*models.TorznabIndexer{
+		CrossSeedStore: store,
+		RunHistory:     runhistory.New(db),
+		Settings:       store,
+		Torznab: jackett.NewService(&gettableIndexerStore{indexers: []*models.TorznabIndexer{
 			{ID: indexerID, Name: "Indexer", Enabled: true, BaseURL: feed.URL, Backend: models.TorznabBackendNative},
 		}}, jackett.WithMinRequestInterval(time.Millisecond)),
-	}
+	})
 	added := false
-	service.crossSeedInvoker = func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 		if !added {
 			added = true
-			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: "alignment_failed"}}}, nil
+			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: runresult.AlignmentFailed}}}, nil
 		}
-		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: "exists"}}}, nil
-	}
+		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Status: runresult.Exists}}}, nil
+	})
 	settings := &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},
 		TargetIndexerIDs:      []int{indexerID},
@@ -1118,13 +1035,15 @@ func TestAutomationRunRetriesStrandedAddOnNextPoll(t *testing.T) {
 	first := poll()
 	require.Equal(t, models.CrossSeedFeedItemStatusFailed, feedItemStatus())
 	require.Equal(t, 1, first.CandidatesFailed)
-	require.Len(t, first.Results, 1)
-	require.Equal(t, "alignment_failed", first.Results[0].Status)
+	firstLines := runResultLines(t, service, first.ID)
+	require.Len(t, firstLines, 1)
+	require.Equal(t, "alignment_failed", firstLines[0].Reason)
 
 	second := poll()
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, feedItemStatus())
 	require.EqualValues(t, 2, downloads.Load())
 	require.Zero(t, second.CandidatesFailed)
-	require.Len(t, second.Results, 1)
-	require.Equal(t, "exists", second.Results[0].Status)
+	secondLines := runResultLines(t, service, second.ID)
+	require.Len(t, secondLines, 1)
+	require.Equal(t, "exists", secondLines[0].Reason)
 }

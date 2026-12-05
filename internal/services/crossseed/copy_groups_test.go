@@ -45,7 +45,7 @@ func findCopyGroupsWithKey(t *testing.T, svc *Service, key []byte, fixtures ...c
 func findCopyGroupsAndLinks(t *testing.T, svc *Service, key []byte, fixtures ...copyGroupFixture) ([][]string, []CopyGroup, *CopyLinks) {
 	t.Helper()
 	if svc == nil {
-		svc = newTestService()
+		svc = newTestService(t)
 	}
 	torrents, files := copyGroupInput(fixtures...)
 	groups, links, err := svc.FindCopyGroups(t.Context(), torrents, heldCopyGroupFiles(files, nil), nil, nil, key)
@@ -242,7 +242,7 @@ func TestFindCopyGroups(t *testing.T) {
 
 func TestFindCopyGroups_ReadsOnlyTheHeldFileLists(t *testing.T) {
 	a, b, c := cgHash('a'), cgHash('b'), cgHash('c')
-	svc := newTestService()
+	svc := newTestService(t)
 	svc.syncManager = &tierSyncManager{files: map[string]qbt.TorrentFiles{b: cgPackFiles()}}
 	seasonFiles := qbt.TorrentFiles{
 		{Name: "Season 1/" + cgEpisode1, Size: 1000},
@@ -276,7 +276,7 @@ func TestFindCopyGroups_AsksOnlyForTheListsOfPossibleCopies(t *testing.T) {
 	add(d, "Season 1", "/data/d", qbt.TorrentFiles{{Name: "Season 1/" + cgEpisode1, Size: 1000}, {Name: "Season 1/" + cgEpisode2, Size: 2000}})
 
 	var asked []string
-	groups, _, err := newTestService().FindCopyGroups(t.Context(), torrents, heldCopyGroupFiles(files, &asked), nil, nil, copyGroupTestKey)
+	groups, _, err := newTestService(t).FindCopyGroups(t.Context(), torrents, heldCopyGroupFiles(files, &asked), nil, nil, copyGroupTestKey)
 	require.NoError(t, err)
 
 	require.Len(t, groups, 1)
@@ -299,7 +299,7 @@ func TestFindCopyGroups_AnUnreadFlatFolderCostsItsTorrentCount(t *testing.T) {
 			InstanceID:  1,
 		})
 	}
-	svc := newTestService()
+	svc := newTestService(t)
 
 	allocs := testing.AllocsPerRun(1, func() {
 		groups, _, err := svc.FindCopyGroups(t.Context(), torrents, heldCopyGroupFiles(nil, nil), nil, nil, copyGroupTestKey)
@@ -413,7 +413,7 @@ func TestFindCopyGroups_LinksGiveTheGroupsOfAFullSearch(t *testing.T) {
 		return out
 	}
 
-	svc := newTestService()
+	svc := newTestService(t)
 	var links *CopyLinks
 	grouped, split := 0, 0
 	for step := range 400 {
@@ -504,7 +504,7 @@ func TestFindCopyGroups_AsksOnlyForTheChangedTorrentsAndTheirCopies(t *testing.T
 		})
 		files[1][hash] = list
 	}
-	svc := newTestService()
+	svc := newTestService(t)
 	var links *CopyLinks
 	search := func() (groups []CopyGroup, asked []string) {
 		var err error
@@ -549,7 +549,7 @@ func TestFindCopyGroups_ATorrentWhoseListNoLongerReadsLeavesItsGroup(t *testing.
 	}
 	torrents := map[int][]qbittorrent.CrossInstanceTorrentView{1: {copyOf(a), copyOf(b)}}
 	files := map[int]map[string]qbt.TorrentFiles{1: {a: cgPackFiles(), b: cgPackFiles(), c: cgPackFiles()}}
-	svc := newTestService()
+	svc := newTestService(t)
 	groups, links, err := svc.FindCopyGroups(t.Context(), torrents, heldCopyGroupFiles(files, nil), nil, nil, copyGroupTestKey)
 	require.NoError(t, err)
 	require.Len(t, groups, 1)
@@ -574,7 +574,7 @@ func TestFindCopyGroups_APackThatMovesKeepsTheFileOfItsEpisode(t *testing.T) {
 	episode := view(b, strings.TrimSuffix(cgEpisode1, ".mkv"), "/links", cgEpisode1, 1000)
 	torrents := map[int][]qbittorrent.CrossInstanceTorrentView{1: {view(a, cgPack, "/data", cgPack, 3000), episode}}
 	files := map[int]map[string]qbt.TorrentFiles{1: {a: wanted(cgPackFiles()), b: wanted(qbt.TorrentFiles{{Name: cgEpisode1, Size: 1000}})}}
-	svc := newTestService()
+	svc := newTestService(t)
 	_, links, err := svc.FindCopyGroups(t.Context(), torrents, heldCopyGroupFiles(files, nil), nil, nil, copyGroupTestKey)
 	require.NoError(t, err)
 	shared := []string{fmt.Sprintf("1000 [1|%s 1|%s]", a, b), fmt.Sprintf("2000 [1|%s]", a)}
@@ -597,7 +597,7 @@ func TestFindCopyGroups_APackThatSkipsAFileNoLongerHoldsIt(t *testing.T) {
 	episode := view(b, strings.TrimSuffix(cgEpisode1, ".mkv"), cgEpisode1, 1000, 1000)
 	torrents := map[int][]qbittorrent.CrossInstanceTorrentView{1: {view(a, cgPack, cgPack, 3000, 3000), episode}}
 	files := map[int]map[string]qbt.TorrentFiles{1: {a: wanted(cgPackFiles()), b: wanted(qbt.TorrentFiles{{Name: cgEpisode1, Size: 1000}})}}
-	svc := newTestService()
+	svc := newTestService(t)
 	_, links, err := svc.FindCopyGroups(t.Context(), torrents, heldCopyGroupFiles(files, nil), nil, nil, copyGroupTestKey)
 	require.NoError(t, err)
 	require.Equal(t, []string{fmt.Sprintf("1000 [1|%s 1|%s]", a, b), fmt.Sprintf("2000 [1|%s]", a)}, partHolders(links.parts))

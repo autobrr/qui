@@ -14,10 +14,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/problemreport"
 )
-
-const ProblemReportsOff = "Problem reports are off in the qui config."
 
 const maxReportPart = 16 << 20
 
@@ -29,16 +28,37 @@ func NewProblemReportHandler(service *problemreport.Service) *ProblemReportHandl
 	return &ProblemReportHandler{service: service}
 }
 
-func RequireProblemReports(enabled func() bool) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !enabled() {
-				RespondError(w, http.StatusForbidden, ProblemReportsOff)
-				return
-			}
+func (h *ProblemReportHandler) RequireReportsOn(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		enabled, err := h.service.Enabled(r.Context())
+		switch {
+		case err != nil:
+			log.Error().Err(err).Msg("Problem report route refused")
+			RespondError(w, http.StatusInternalServerError, err.Error())
+		case !enabled:
+			RespondError(w, http.StatusForbidden, problemreport.ReasonReportsOff)
+		default:
 			next.ServeHTTP(w, r)
-		})
+		}
+	})
+}
+
+type problemReportSwitch struct {
+	Enabled *bool `json:"enabled"`
+}
+
+func (h *ProblemReportHandler) SetEnabled(w http.ResponseWriter, r *http.Request) {
+	var body problemReportSwitch
+	if err := json.UnmarshalRead(http.MaxBytesReader(w, r.Body, 1<<10), &body); err != nil || body.Enabled == nil {
+		RespondError(w, http.StatusBadRequest, "the body must be JSON with enabled set to true or false")
+		return
 	}
+	if err := h.service.SetEnabled(r.Context(), *body.Enabled); err != nil {
+		log.Error().Err(err).Msg("Failed to switch Problem reports")
+		RespondError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	RespondJSON(w, r, http.StatusOK, body)
 }
 
 func (h *ProblemReportHandler) Facts(w http.ResponseWriter, r *http.Request) {
@@ -50,13 +70,12 @@ func (h *ProblemReportHandler) Facts(w http.ResponseWriter, r *http.Request) {
 			RespondError(w, http.StatusBadRequest, "instanceId must be a number")
 			return
 		}
-		if req.Search.IndexerIDs, err = parseIDList(query.Get("indexerIds")); err != nil {
+		indexerIDs, err := parseIDList(query.Get("indexerIds"))
+		if err != nil {
 			RespondError(w, http.StatusBadRequest, "indexerIds must be a comma-separated list of numbers")
 			return
 		}
-		if query.Has("gazelleSites") {
-			req.Search.GazelleSites = splitList(query.Get("gazelleSites"))
-		}
+		req.Search.SitePick = models.SitePick{IndexerIDs: indexerIDs, GazelleSites: splitList(query.Get("gazelleSites"))}
 		req.Search.FindIndividualEpisodes = query.Get("findIndividualEpisodes") == "true"
 	}
 
@@ -70,7 +89,7 @@ func (h *ProblemReportHandler) Facts(w http.ResponseWriter, r *http.Request) {
 		log.Error().Err(err).Str("startedFrom", req.StartedFrom).Msg("Failed to read the Problem report facts")
 		RespondError(w, http.StatusInternalServerError, "read the facts: "+err.Error())
 	default:
-		RespondJSON(w, http.StatusOK, facts)
+		RespondJSON(w, r, http.StatusOK, facts)
 	}
 }
 
@@ -137,18 +156,22 @@ func (h *ProblemReportHandler) Send(w http.ResponseWriter, r *http.Request) {
 		log.Error().Err(err).Msg("Failed to send a Problem report")
 		RespondError(w, http.StatusInternalServerError, "send the report: "+err.Error())
 	default:
-		RespondJSON(w, http.StatusCreated, sent)
+		RespondJSON(w, r, http.StatusCreated, sent)
 	}
 }
 
 func (h *ProblemReportHandler) SentReports(w http.ResponseWriter, r *http.Request) {
-	reports, err := h.service.SentReports(r.Context())
+	list := h.service.SentReports
+	if r.URL.Query().Get("stored") == "true" {
+		list = h.service.StoredSentReports
+	}
+	reports, err := list(r.Context())
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to list Sent reports")
 		RespondError(w, http.StatusInternalServerError, "list the sent reports: "+err.Error())
 		return
 	}
-	RespondJSON(w, http.StatusOK, reports)
+	RespondJSON(w, r, http.StatusOK, reports)
 }
 
 func (h *ProblemReportHandler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -175,7 +198,7 @@ func (h *ProblemReportHandler) Sender(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, http.StatusInternalServerError, "read the sender: "+err.Error())
 		return
 	}
-	RespondJSON(w, http.StatusOK, sender)
+	RespondJSON(w, r, http.StatusOK, sender)
 }
 
 func (h *ProblemReportHandler) StartSignIn(w http.ResponseWriter, r *http.Request) {
@@ -198,12 +221,12 @@ func (h *ProblemReportHandler) StartSignIn(w http.ResponseWriter, r *http.Reques
 		log.Error().Err(err).Msg("Failed to start a Problem report sign-in")
 		RespondError(w, http.StatusInternalServerError, "start the sign-in: "+err.Error())
 	default:
-		RespondJSON(w, http.StatusOK, map[string]string{"url": url})
+		RespondJSON(w, r, http.StatusOK, map[string]string{"url": url})
 	}
 }
 
-func (h *ProblemReportHandler) SignInState(w http.ResponseWriter, _ *http.Request) {
-	RespondJSON(w, http.StatusOK, h.service.SignInState())
+func (h *ProblemReportHandler) SignInState(w http.ResponseWriter, r *http.Request) {
+	RespondJSON(w, r, http.StatusOK, h.service.SignInState())
 }
 
 func (h *ProblemReportHandler) SignOut(w http.ResponseWriter, r *http.Request) {

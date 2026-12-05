@@ -40,7 +40,7 @@ func TestThemeSettingsStore_SlotsAreIndependent(t *testing.T) {
 
 func TestThemeSettingsMigration_KeepsSingleRowAsDefaultSlot(t *testing.T) {
 	dbPath := testdb.CloneMigratedSQLite(t, "theme-settings-migration")
-	db, err := database.New(dbPath)
+	db, err := database.New(dbPath, "")
 	require.NoError(t, err)
 	ctx := t.Context()
 	for _, stmt := range []string{
@@ -60,7 +60,7 @@ func TestThemeSettingsMigration_KeepsSingleRowAsDefaultSlot(t *testing.T) {
 	}
 	require.NoError(t, db.Close())
 
-	db, err = database.New(dbPath)
+	db, err = database.New(dbPath, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 

@@ -14,6 +14,7 @@ import (
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
 func (s *Service) detectMissingFiles(ctx context.Context, instanceID int, torrents []*qbt.Torrent) (map[string]bool, error) {
@@ -37,7 +38,7 @@ func (s *Service) detectMissingFiles(ctx context.Context, instanceID int, torren
 		return result, fmt.Errorf("failed to get backend for missing files detection: %w", err)
 	}
 
-	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, completedHashes)
+	filesByHash, err := s.filesReader.GetTorrentFilesBatch(ctx, instanceID, completedHashes, qbittorrent.FileListRead{})
 	if err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).
 			Msg("automations: failed to fetch files for missing files detection")

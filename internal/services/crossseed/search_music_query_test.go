@@ -20,7 +20,6 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/testutil/testdb"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const musicQuerySourceHash = "5f2b1c4d3e6a7089bacd1122334455667788990a"
@@ -80,9 +79,9 @@ func TestSearchTorrentMatches_ForcedMusicBuildsMusicQuery(t *testing.T) {
 			instance, err := instanceStore.Create(ctx, "Test", "http://localhost:8080", "user", "pass", nil, nil, false, nil)
 			require.NoError(t, err)
 
-			svc := &Service{
-				instanceStore: instanceStore,
-				jackettService: jackett.NewService(&gettableIndexerStore{failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{
+			svc := testService(t, Parts{
+				Instances: instanceStore,
+				Torznab: jackett.NewService(&gettableIndexerStore{failingEnabledIndexerStore{indexers: []*models.TorznabIndexer{
 					{
 						ID:           1,
 						Name:         "Generic Indexer",
@@ -93,18 +92,14 @@ func TestSearchTorrentMatches_ForcedMusicBuildsMusicQuery(t *testing.T) {
 						Categories:   []models.TorznabIndexerCategory{{IndexerID: 1, CategoryID: 3000, CategoryName: "Audio"}},
 					},
 				}}}, jackett.WithMinRequestInterval(time.Millisecond)),
-				syncManager: &gazelleSkipHashSyncManager{
+				Sync: &gazelleSkipHashSyncManager{
 					torrents: []qbt.Torrent{sourceTorrent},
 					filesByHash: map[string]qbt.TorrentFiles{
 						strings.ToLower(musicQuerySourceHash): sourceFiles,
 					},
 				},
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return settings, nil
-				},
-			}
+			})
+			svc.settingsSource = fixedSettings{settings: settings}
 
 			sourceRelease := svc.releaseCache.Parse(tt.sourceName)
 			require.True(t, sourceRelease.Series > 0 || sourceRelease.Episode > 0,

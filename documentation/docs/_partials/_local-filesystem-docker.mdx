@@ -1,4 +1,4 @@
-:::warning[Docker: Local Filesystem Access]
+:::warning[Docker: Local file access]
 Orphan scan, hardlinks, reflinks, and path-based automation rules require access to the same filesystem paths that qBittorrent uses.
 
 Mount the same paths that qBittorrent uses. The paths must match exactly:
@@ -9,5 +9,5 @@ volumes:
   - /data/torrents:/data/torrents  # Must match qBittorrent's path
 ```
 
-After you mount the paths, enable **Local Filesystem Access** on each instance in qui's Instance Settings.
+After you mount the paths, enable **Local file access** on each instance in qui's Instance Settings.
 :::

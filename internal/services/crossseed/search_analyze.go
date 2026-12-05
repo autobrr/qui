@@ -20,24 +20,21 @@ import (
 	"github.com/autobrr/rls"
 	"github.com/rs/zerolog/log"
 
-	"github.com/autobrr/qui/internal/domain"
-	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 var findGazelleMatch = gazellemusic.FindMatch
 
-var newGazelleClient = gazellemusic.NewClient
-
 func (s *Service) selectContentDetectionRelease(torrentName string, sourceRelease *rls.Release, files qbt.TorrentFiles) (*rls.Release, bool) {
 	if sourceRelease == nil {
 		return &rls.Release{}, false
 	}
-	if len(files) == 0 || s == nil || s.releaseCache == nil {
+	if len(files) == 0 || s == nil {
 		return sourceRelease, false
 	}
 	if isDisc, _ := isDiscLayoutTorrent(files); isDisc {
@@ -63,17 +60,8 @@ func (s *Service) selectContentDetectionRelease(torrentName string, sourceReleas
 		return sourceRelease, false
 	}
 
-	normalizer := s.stringNormalizer
-	if normalizer == nil {
-		normalizer = stringutils.DefaultNormalizer
-	}
-
-	sourceTitle := normalizeLowerTrim(sourceRelease.Title)
-	fileTitle := normalizeLowerTrim(largestRelease.Title)
-	if normalizer != nil {
-		sourceTitle = normalizer.Normalize(sourceRelease.Title)
-		fileTitle = normalizer.Normalize(largestRelease.Title)
-	}
+	sourceTitle := s.stringNormalizer.Normalize(sourceRelease.Title)
+	fileTitle := s.stringNormalizer.Normalize(largestRelease.Title)
 
 	titleMismatch := sourceTitle != "" && fileTitle != "" && sourceTitle != fileTitle &&
 		!strings.Contains(sourceTitle, fileTitle) && !strings.Contains(fileTitle, sourceTitle)
@@ -111,11 +99,11 @@ func (s *Service) selectContentDetectionRelease(torrentName string, sourceReleas
 	return largestRelease, true
 }
 
-func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID int, hash string, enableContentFiltering bool) (*AsyncTorrentAnalysis, error) {
+func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID int, requested infohash.Hash, enableContentFiltering bool) (*AsyncTorrentAnalysis, error) {
 	if instanceID <= 0 {
 		return nil, fmt.Errorf("%w: invalid instance id %d", ErrInvalidRequest, instanceID)
 	}
-	if strings.TrimSpace(hash) == "" {
+	if requested.IsZero() {
 		return nil, fmt.Errorf("%w: torrent hash is required", ErrInvalidRequest)
 	}
 
@@ -127,26 +115,22 @@ func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID i
 		return nil, fmt.Errorf("%w: instance %d not found", ErrInvalidRequest, instanceID)
 	}
 
-	torrents, err := s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{Hashes: []string{hash}})
+	torrents, err := s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{Hashes: []infohash.Hash{requested}})
 	if err != nil {
 		return nil, fmt.Errorf("load torrents: %w", err)
 	}
 	if len(torrents) == 0 || s.isHelper(instanceID, torrents[0].Hash) {
-		return nil, fmt.Errorf("%w: torrent %s not found in instance %d", ErrTorrentNotFound, hash, instanceID)
+		return nil, fmt.Errorf("%w: torrent %s not found in instance %d", ErrTorrentNotFound, requested, instanceID)
 	}
 	sourceTorrent := torrents[0]
 	if err := s.requireSource(sourceTorrent); err != nil {
 		return nil, err
 	}
+	hash := sourceTorrent.Hash
 
-	var indexerInfo map[int]jackett.EnabledIndexerInfo
-	if s.jackettService != nil {
-		indexerInfo, err = s.jackettService.GetEnabledIndexersInfo(ctx)
-		if err != nil {
-			log.Warn().Err(err).Msg("Failed to fetch indexer info during analysis, using fallback lookups")
-			indexerInfo = make(map[int]jackett.EnabledIndexerInfo)
-		}
-	} else {
+	indexerInfo, err := s.jackettService.GetEnabledIndexersInfo(ctx)
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to fetch indexer info during analysis, using fallback lookups")
 		indexerInfo = make(map[int]jackett.EnabledIndexerInfo)
 	}
 
@@ -164,17 +148,15 @@ func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID i
 
 	var allIndexers []int
 	var torznabErr error
-	if s.jackettService != nil {
-		indexersResponse, err := s.jackettService.GetIndexers(ctx)
-		if err != nil {
-			log.Warn().Err(err).Msg("Failed to get indexers during async analysis")
-			torznabErr = err
-		} else {
-			for _, indexer := range indexersResponse.Indexers {
-				if indexer.Configured {
-					if id, err := strconv.Atoi(indexer.ID); err == nil {
-						allIndexers = append(allIndexers, id)
-					}
+	indexersResponse, err := s.jackettService.GetIndexers(ctx)
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to get indexers during async analysis")
+		torznabErr = err
+	} else {
+		for _, indexer := range indexersResponse.Indexers {
+			if indexer.Configured {
+				if id, err := strconv.Atoi(indexer.ID); err == nil {
+					allIndexers = append(allIndexers, id)
 				}
 			}
 		}
@@ -196,27 +178,24 @@ func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID i
 		DiscMarker:       discMarker,
 	}
 
-	if s.asyncFilteringCache != nil {
-		cacheKey := asyncFilteringCacheKey(instanceID, hash)
-		if existing, found := s.asyncFilteringCache.Get(cacheKey); found {
-			if snapshot := existing.Clone(); snapshot != nil && snapshot.contentType == contentInfo.ContentType {
-				torrentInfo.AvailableIndexers = snapshot.CapabilityIndexers
-				torrentInfo.FilteredIndexers = snapshot.FilteredIndexers
-				torrentInfo.ExcludedIndexers = snapshot.ExcludedIndexers
-				torrentInfo.ContentMatches = snapshot.ContentMatches
+	if existing, found := s.asyncFilteringCache.Get(asyncFilteringCacheKey(instanceID, hash)); found {
+		if snapshot := existing.Clone(); snapshot != nil && snapshot.contentType == contentInfo.ContentType {
+			torrentInfo.AvailableIndexers = snapshot.CapabilityIndexers
+			torrentInfo.FilteredIndexers = snapshot.FilteredIndexers
+			torrentInfo.ExcludedIndexers = snapshot.ExcludedIndexers
+			torrentInfo.ContentMatches = snapshot.ContentMatches
 
-				log.Debug().
-					Str("torrentHash", hash).
-					Int("instanceID", instanceID).
-					Str("contentType", contentInfo.ContentType).
-					Int("filteredIndexersCount", len(snapshot.FilteredIndexers)).
-					Msg("[CROSSSEED-ASYNC] Reusing filtering state for matching content type")
+			log.Debug().
+				Str("torrentHash", hash).
+				Int("instanceID", instanceID).
+				Str("contentType", contentInfo.ContentType).
+				Int("filteredIndexersCount", len(snapshot.FilteredIndexers)).
+				Msg("[CROSSSEED-ASYNC] Reusing filtering state for matching content type")
 
-				return &AsyncTorrentAnalysis{
-					TorrentInfo:    torrentInfo,
-					FilteringState: existing,
-				}, nil
-			}
+			return &AsyncTorrentAnalysis{
+				TorrentInfo:    torrentInfo,
+				FilteringState: existing,
+			}, nil
 		}
 	}
 
@@ -234,7 +213,7 @@ func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID i
 		FilteringState: filteringState,
 	}
 
-	if s.asyncFilteringCache != nil && enableContentFiltering && torznabErr == nil {
+	if enableContentFiltering && torznabErr == nil {
 		s.asyncFilteringCache.Set(asyncFilteringCacheKey(instanceID, hash), filteringState, ttlcache.DefaultTTL)
 	}
 
@@ -245,7 +224,7 @@ func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID i
 		Bool("enableContentFiltering", enableContentFiltering).
 		Msg("[CROSSSEED-ASYNC] Starting async torrent analysis")
 
-	if len(allIndexers) > 0 && s.jackettService != nil {
+	if len(allIndexers) > 0 {
 		capabilityIndexers, err := s.jackettService.FilterIndexersForCapabilities(ctx, allIndexers, contentInfo.RequiredCaps, contentInfo.Categories)
 		if err != nil {
 			log.Warn().Err(err).Msg("Failed to filter indexers by capabilities during async analysis")
@@ -357,7 +336,7 @@ func (s *Service) performAsyncContentFiltering(ctx context.Context, instanceID i
 		Msg("[CROSSSEED-ASYNC] Background content filtering completed")
 }
 
-func (s *Service) AnalyzeTorrentForSearch(ctx context.Context, instanceID int, hash string) (*TorrentInfo, error) {
+func (s *Service) AnalyzeTorrentForSearch(ctx context.Context, instanceID int, hash infohash.Hash) (*TorrentInfo, error) {
 	asyncResult, err := s.AnalyzeTorrentForSearchAsync(ctx, instanceID, hash, true)
 	if err != nil {
 		return nil, err
@@ -377,7 +356,7 @@ func (s *Service) AnalyzeTorrentForSearch(ctx context.Context, instanceID int, h
 		}
 
 		log.Debug().
-			Str("torrentHash", hash).
+			Stringer("torrentHash", hash).
 			Int("instanceID", instanceID).
 			Bool("capabilitiesCompleted", stateSnapshot.CapabilitiesCompleted).
 			Bool("contentCompleted", stateSnapshot.ContentCompleted).
@@ -385,7 +364,7 @@ func (s *Service) AnalyzeTorrentForSearch(ctx context.Context, instanceID int, h
 			Msg("[CROSSSEED-ANALYZE] Returning filtering results")
 	} else {
 		log.Warn().
-			Str("torrentHash", hash).
+			Stringer("torrentHash", hash).
 			Int("instanceID", instanceID).
 			Msg("[CROSSSEED-ANALYZE] Capability filtering not completed, returning empty results")
 
@@ -422,7 +401,7 @@ func mapContentTypeToARR(contentType string) arr.ContentType {
 }
 
 func (s *Service) lookupARRExternalIDs(ctx context.Context, title, contentType string) (*arr.ExternalIDsResult, string) {
-	if isNilARRLookupService(s.arrService) {
+	if s.arrService == nil {
 		return nil, ""
 	}
 	arrContentType := mapContentTypeToARR(contentType)
@@ -502,7 +481,7 @@ func gazellePlausibleContent(files qbt.TorrentFiles) bool {
 }
 
 func (s *Service) detectGazelleSourceSite(torrent *qbt.Torrent) (string, bool) {
-	if torrent == nil || s.syncManager == nil {
+	if torrent == nil {
 		return "", false
 	}
 
@@ -597,6 +576,15 @@ func (s *Service) askGazelleSite(
 			Str("targetHost", host).
 			Str("hash", sourceTorrent.Hash).
 			Msg("[CROSSSEED-GAZELLE] Search failed")
+		if limited, ok := errors.AsType[*gazellemusic.RateLimitedError](matchErr); ok {
+			return lookup.rateLimited(limited), nil
+		}
+		if serverErr, ok := errors.AsType[*gazellemusic.ServerError](matchErr); ok {
+			return lookup.serverError(serverErr), nil
+		}
+		if errors.Is(matchErr, gazellemusic.ErrNoAnswer) {
+			return lookup.failed(GazelleReasonNoAnswer, matchErr.Error()), nil
+		}
 		if errors.Is(matchErr, context.DeadlineExceeded) {
 			return lookup.failed(GazelleReasonTimedOut, matchErr.Error()), nil
 		}
@@ -632,7 +620,7 @@ func (s *Service) askGazelleSite(
 		Indexer:              lookup.Name,
 		IndexerID:            lookup.IndexerID,
 		Title:                match.Title,
-		InfoHashV1:           match.TargetHash,
+		InfoHashV1:           match.TargetHash.String(),
 		SearchDecision:       decision,
 		DownloadURL:          gazellemusic.BuildDownloadURL(host, match.TorrentID),
 		Size:                 match.Size,
@@ -671,7 +659,7 @@ func (s *Service) startGazelleSearch(
 		defer cancel()
 		outcome := s.searchGazelleMatches(gazelleCtx, sourceTorrent, sourceFiles, scope, clients)
 		for i, l := range outcome.lookups {
-			if l.Reason == GazelleReasonTimedOut && ctx.Err() != nil {
+			if (l.Reason == GazelleReasonTimedOut || l.Reason == GazelleReasonNoAnswer) && ctx.Err() != nil {
 				outcome.lookups[i].Reason = GazelleReasonError
 			}
 		}
@@ -836,61 +824,6 @@ func (c *gazelleClientSet) deniedMessage() (message string, allDenied bool) {
 	}
 	slices.Sort(lines)
 	return strings.Join(lines, "; "), len(c.denied) == len(c.queried)
-}
-
-func (s *Service) buildGazelleClientSet(ctx context.Context, settings *models.CrossSeedAutomationSettings) (*gazelleClientSet, error) {
-	out := &gazelleClientSet{byHost: map[string]*gazellemusic.Client{}, keyErrs: map[string]error{}}
-	if s == nil {
-		return out, nil
-	}
-	out.keyGens = s.gazelleKeyGensNow()
-	if settings == nil {
-		loaded, err := s.GetAutomationSettings(ctx)
-		if err != nil {
-			return out, err
-		}
-		if loaded == nil {
-			loaded = models.DefaultCrossSeedAutomationSettings()
-		}
-		settings = loaded
-	}
-	if !settings.GazelleEnabled {
-		out.off = true
-		return out, nil
-	}
-
-	keys := models.GazelleAPIKeys{Keys: map[string]string{}}
-	if s.automationStore == nil {
-		for _, site := range gazellemusic.Sites() {
-			if key := strings.TrimSpace(settings.GazelleAPIKey(site.SettingsName)); key != "" && !domain.IsRedactedString(key) {
-				keys.Keys[site.SettingsName] = key
-			}
-		}
-	} else {
-		stored, err := s.automationStore.GetDecryptedGazelleAPIKeys(ctx)
-		if err != nil {
-			return out, err
-		}
-		keys = stored
-	}
-
-	for _, site := range gazellemusic.Sites() {
-		if err := keys.Errs[site.SettingsName]; err != nil {
-			out.keyErrs[site.Host] = err
-			continue
-		}
-		key := strings.TrimSpace(keys.Keys[site.SettingsName])
-		if key == "" {
-			continue
-		}
-		client, err := newGazelleClient(site.Host, "", key)
-		if err != nil {
-			log.Warn().Err(err).Str("host", site.Host).Msg("[CROSSSEED-GAZELLE] Failed to initialize client")
-			continue
-		}
-		out.byHost[site.Host] = client
-	}
-	return out, nil
 }
 
 func (s *Service) waitForContentFilteringCompletion(ctx context.Context, state *AsyncIndexerFilteringState) (bool, time.Duration, bool) {

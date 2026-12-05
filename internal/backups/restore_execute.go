@@ -13,6 +13,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type RestoreOptions struct {
@@ -63,7 +64,16 @@ type RestoreResult struct {
 	Errors     []RestoreError `json:"errors,omitempty"`
 }
 
-func (s *Service) ExecuteRestore(ctx context.Context, runID int64, mode RestoreMode, opts RestoreOptions) (*RestoreResult, error) {
+func (s *Service) ExecuteRestore(ctx context.Context, instanceID int, runID int64, mode RestoreMode, opts RestoreOptions) (*RestoreResult, error) {
+	var tracker *restoreTracker
+	if !opts.DryRun {
+		var err error
+		if tracker, err = s.trackRestore(instanceID, runID); err != nil {
+			return nil, err
+		}
+		defer tracker.stop()
+	}
+
 	var planOpts *RestorePlanOptions
 	if len(opts.ExcludeHashes) > 0 {
 		planOpts = &RestorePlanOptions{ExcludeHashes: opts.ExcludeHashes}
@@ -94,18 +104,21 @@ func (s *Service) ExecuteRestore(ctx context.Context, runID int64, mode RestoreM
 	defer cancel()
 
 	result.Applied = RestoreApplied{}
+	tracker.planned(len(plan.Torrents.Add) + len(plan.Torrents.Update) + len(plan.Torrents.Delete))
 
 	if err := s.applyCategoryPlan(ctx, plan, &result.Applied, &result.Errors); err != nil {
 		return result, err
 	}
 
+	tracker.enter(RestoreStageTags)
 	if err := s.applyTagPlan(ctx, plan, &result.Applied, &result.Errors); err != nil {
 		return result, err
 	}
 
 	excludeSet := buildHashSet(opts.ExcludeHashes)
 
-	warnings, err := s.applyTorrentPlan(ctx, plan, &result.Applied, &result.Errors, excludeSet, opts)
+	tracker.enter(RestoreStageTorrents)
+	warnings, err := s.applyTorrentPlan(ctx, plan, &result.Applied, &result.Errors, excludeSet, opts, tracker)
 	if len(warnings) > 0 {
 		result.Warnings = append(result.Warnings, warnings...)
 	}
@@ -135,7 +148,7 @@ func (s *Service) applyCategoryPlan(ctx context.Context, plan *RestorePlan, appl
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := s.categoryWriter.EditCategory(ctx, instanceID, update.Name, update.DesiredPath); err != nil {
+		if err := s.categoryWriter.EditCategory(ctx, instanceID, update.Name, update.DesiredPath, restoreActor); err != nil {
 			appendRestoreError(errs, "update_category", update.Name, err)
 			log.Warn().Err(err).Int("instanceID", instanceID).Str("category", update.Name).Msg("Restore: update category failed")
 			continue
@@ -151,13 +164,13 @@ func (s *Service) applyCategoryPlan(ctx context.Context, plan *RestorePlan, appl
 		return err
 	}
 
-	if err := s.categoryWriter.RemoveCategories(ctx, instanceID, plan.Categories.Delete); err != nil {
+	if err := s.categoryWriter.RemoveCategories(ctx, instanceID, plan.Categories.Delete, restoreActor); err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Strs("categories", plan.Categories.Delete).Msg("Restore: batch category removal failed, retry individually")
 		for _, name := range plan.Categories.Delete {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if err := s.categoryWriter.RemoveCategories(ctx, instanceID, []string{name}); err != nil {
+			if err := s.categoryWriter.RemoveCategories(ctx, instanceID, []string{name}, restoreActor); err != nil {
 				appendRestoreError(errs, "delete_category", name, err)
 				continue
 			}
@@ -225,13 +238,14 @@ func (s *Service) applyTagPlan(ctx context.Context, plan *RestorePlan, applied *
 	return nil
 }
 
-func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, applied *RestoreApplied, errs *[]RestoreError, exclude map[string]struct{}, opts RestoreOptions) ([]string, error) {
+func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, applied *RestoreApplied, errs *[]RestoreError, exclude map[infohash.Hash]struct{}, opts RestoreOptions, tracker *restoreTracker) ([]string, error) {
 	instanceID := plan.InstanceID
 	var warnings []string
 	var pendingResume []string
 	pinnedSavePaths := 0
 
-	for _, spec := range plan.Torrents.Add {
+	for i, spec := range plan.Torrents.Add {
+		tracker.reached(i)
 		if err := ctx.Err(); err != nil {
 			return warnings, err
 		}
@@ -308,7 +322,8 @@ func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, appli
 		warnings = append(warnings, fmt.Sprintf("%d torrent(s) were placed at their saved path with Auto TMM disabled; ensure those locations exist on this host", pinnedSavePaths))
 	}
 
-	for _, update := range plan.Torrents.Update {
+	for i, update := range plan.Torrents.Update {
+		tracker.reached(len(plan.Torrents.Add) + i)
 		if err := ctx.Err(); err != nil {
 			return warnings, err
 		}
@@ -332,7 +347,7 @@ func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, appli
 			switch change.Field {
 			case "category":
 				desired := normalizeCategoryPtr(asString(change.Desired))
-				if err := s.torrentWriter.SetCategory(ctx, instanceID, []string{update.Hash}, desired); err != nil {
+				if err := s.torrentWriter.SetCategory(ctx, instanceID, []string{update.Hash}, desired, restoreActor); err != nil {
 					appendRestoreError(errs, "set_category", update.Hash, err)
 				} else {
 					supportedApplied = true
@@ -357,6 +372,7 @@ func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, appli
 		s.torrentWriter.ResumeWhenComplete(instanceID, pendingResume, qbittorrent.ResumeWhenCompleteOptions{})
 	}
 
+	tracker.reached(len(plan.Torrents.Add) + len(plan.Torrents.Update))
 	if len(plan.Torrents.Delete) == 0 {
 		return warnings, nil
 	}
@@ -377,13 +393,14 @@ func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, appli
 		return warnings, nil
 	}
 
-	if err := s.torrentWriter.DeleteTorrents(ctx, instanceID, deleteTargets, false, qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorBackupRestore}); err != nil {
+	if err := s.torrentWriter.DeleteTorrents(ctx, instanceID, deleteTargets, false, restoreActor); err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Strs("hashes", deleteTargets).Msg("Restore: bulk torrent delete failed, retry individually")
-		for _, hash := range deleteTargets {
+		for i, hash := range deleteTargets {
+			tracker.reached(len(plan.Torrents.Add) + len(plan.Torrents.Update) + i)
 			if err := ctx.Err(); err != nil {
 				return warnings, err
 			}
-			if err := s.torrentWriter.DeleteTorrents(ctx, instanceID, []string{hash}, false, qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorBackupRestore}); err != nil {
+			if err := s.torrentWriter.DeleteTorrents(ctx, instanceID, []string{hash}, false, restoreActor); err != nil {
 				appendRestoreError(errs, "delete_torrent", hash, err)
 				continue
 			}
@@ -396,17 +413,15 @@ func (s *Service) applyTorrentPlan(ctx context.Context, plan *RestorePlan, appli
 	return warnings, nil
 }
 
-func buildHashSet(items []string) map[string]struct{} {
+func buildHashSet(items []string) map[infohash.Hash]struct{} {
 	if len(items) == 0 {
 		return nil
 	}
-	set := make(map[string]struct{}, len(items))
-	for _, hash := range items {
-		normalized := normalizeLowerTrim(hash)
-		if normalized == "" {
-			continue
+	set := make(map[infohash.Hash]struct{}, len(items))
+	for _, hash := range infohash.ParseAll(items) {
+		if !hash.IsZero() {
+			set[hash] = struct{}{}
 		}
-		set[normalized] = struct{}{}
 	}
 	if len(set) == 0 {
 		return nil
@@ -414,13 +429,10 @@ func buildHashSet(items []string) map[string]struct{} {
 	return set
 }
 
-func shouldSkipTorrent(hash string, exclude map[string]struct{}) bool {
-	if len(exclude) == 0 {
-		return false
-	}
-	normalized := normalizeLowerTrim(hash)
-	_, skip := exclude[normalized]
-	return skip
+func shouldSkipTorrent(hash string, exclude map[infohash.Hash]struct{}) bool {
+	parsed, err := infohash.Parse(hash)
+	_, skip := exclude[parsed]
+	return err == nil && skip
 }
 
 func (s *Service) loadTorrentBlobData(blobPath string) ([]byte, error) {
@@ -492,3 +504,5 @@ func asStringSlice(value any) []string {
 		return nil
 	}
 }
+
+var restoreActor = qbittorrent.Actor{Kind: qbittorrent.ActorBackupRestore}

@@ -4,7 +4,8 @@
     "status": {
       "disabled": "Desactivada",
       "connected": "Connectada",
-      "disconnected": "Desconnectada"
+      "disconnected": "Desconnectada",
+      "connecting": "S'està connectant…"
     },
     "tooltips": {
       "moveUp": "Mou cap amunt",
@@ -19,18 +20,13 @@
       "title": "Elimina la instància",
       "description": "Segur que vols eliminar \"{{name}}\"? Aquesta acció no es pot desfer.",
       "cancel": "Cancel·la",
-      "confirm": "Elimina"
+      "confirm": "Elimina {{name}}"
     },
     "toast": {
-      "instanceDisabledTitle": "Instància desactivada",
       "testSuccessTitle": "La prova de connexió ha anat bé",
       "testSuccessDescription": "S'ha connectat correctament a la instància de qBittorrent",
       "testFailedTitle": "Ha fallat la prova de connexió",
       "testFailedDescription": "No s'ha pogut connectar a la instància de qBittorrent",
-      "connectionFailed": "Ha fallat la connexió",
-      "instanceEnabledTitle": "Instància activada",
-      "instanceEnabledDescription": "qui tornarà a connectar-se a aquesta instància de qBittorrent.",
-      "instanceDisabledDescription": "qui deixarà d'intentar connectar-se a aquesta instància de qBittorrent.",
       "statusUpdateFailedTitle": "No s'ha pogut actualitzar l'estat",
       "statusUpdateFailedDescription": "No s'ha pogut actualitzar l'estat de la instància",
       "instanceDeletedTitle": "Instància eliminada",
@@ -49,7 +45,8 @@
       "authentication": "Autenticació",
       "ban": "Bloqueig",
       "api": "API"
-    }
+    },
+    "editConnection": "Edita la connexió…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "Cal una clau d'API"
     },
     "buttons": {
-      "updateInstance": "Actualitza la instància",
       "addInstance": "Afegeix la instància"
     },
     "toast": {
-      "instanceUpdatedTitle": "Instància actualitzada",
-      "instanceUpdatedDescription": "S'ha actualitzat la instància correctament. S'està provant la connexió en segon pla...",
-      "updateFailedDescription": "No s'ha pogut actualitzar la instància",
       "instanceCreatedTitle": "Instància creada",
-      "instanceCreatedDescription": "S'ha creat la instància correctament. S'està provant la connexió en segon pla...",
       "createFailedDescription": "No s'ha pogut crear la instància"
     },
     "authType": {
@@ -106,14 +98,12 @@
     "sshAfterSave": "L'accés SSH als fitxers de la instància es configura a la configuració de la instància després de desar.",
     "addTitle": "Afegeix una instància",
     "addDescription": "Configura una instància nova de qBittorrent",
-    "editTitle": "Edita la instància"
-  },
-  "settingsButton": {
-    "tooltip": "Configuració de la instància"
+    "advancedConnection": "Opcions avançades de connexió"
   },
   "passwordBanner": {
     "title": "S'han detectat problemes amb les contrasenyes",
-    "description": "Hi ha instàncies que no poden desxifrar les contrasenyes desades, probablement per un canvi de configuració. Revisa les instàncies afectades de sota per resoldre-ho."
+    "description": "Hi ha instàncies que no poden desxifrar les contrasenyes desades, probablement després d'un canvi de configuració. Torna a introduir la contrasenya de cada instància afectada.",
+    "openSettings": "Torna a introduir les contrasenyes"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +111,7 @@
       "configureDescription": "Configura totes les opcions i preferències de",
       "instanceNotAvailable": "Les dades de la instància no estan disponibles. Tanca i torna a obrir aquest diàleg.",
       "loadingFallback": "S'està carregant...",
-      "errorFallback": "No s'ha pogut carregar la configuració. Torna-ho a provar.",
       "retry": "Torna-ho a provar",
-      "deleteDialog": {
-        "title": "Elimina la instància",
-        "description": "Segur que vols eliminar \"{{name}}\"? Aquesta acció no es pot desfer.",
-        "cancel": "Cancel·la",
-        "confirm": "Elimina"
-      },
       "actions": {
         "disableInstance": "Desactiva la instància",
         "enableInstance": "Activa la instància",
@@ -146,7 +129,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "A punt",
+          "unpinned": "Clau sense confirmar"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +150,19 @@
           "title": "Accés SSH",
           "description": "Accedeix als fitxers d'aquesta instància per SSH quan qui i qBittorrent s'executen en màquines diferents"
         }
-      }
+      },
+      "filterPlaceholder": "Filtra la configuració d'aquesta pestanya",
+      "filterEmpty": "Cap opció d'aquesta pestanya coincideix amb el filtre.",
+      "sectionCount_one": "{{count}} opció",
+      "sectionCount_other": "{{count}} opcions",
+      "unsavedChanges": "Canvis sense desar",
+      "disabledFallback": "Activa la instància per canviar-ne la configuració de qBittorrent."
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "Nom de la instància",
-        "url": "URL",
-        "skipTlsVerification": "Omet la verificació TLS",
-        "skipTlsDescription": "Permet connectar-se a instàncies de qBittorrent que facin servir certificats autofirmats o que no siguin de confiança.",
-        "localFilesystemAccess": "Accés al sistema de fitxers local",
-        "localFilesystemDescription": "Activa-ho si qui pot accedir als camins de baixada d'aquesta instància (cal per detectar hardlinks a les automatitzacions).",
-        "httpBasicAuth": "Autenticació bàsica HTTP",
-        "httpBasicAuthDescription": "Activa-ho si el teu qBittorrent és darrere d'un proxy invers amb autenticació bàsica",
-        "username": "Nom d'usuari",
-        "password": "Contrasenya",
-        "qbittorrentAuth": "Autenticació a qBittorrent",
-        "qbittorrentAuthDescription": "Selecciona com s'ha d'autenticar qui a qBittorrent."
-      },
       "placeholders": {
-        "instanceName": "p. ex., Servidor principal",
-        "url": "http://localhost:8080",
-        "username": "admin",
-        "passwordKeepCurrent": "Deixa-ho buit per mantenir l'actual",
-        "basicUsername": "Nom d'usuari",
-        "basicPassword": "Contrasenya"
-      },
-      "validation": {
-        "nameRequired": "El nom de la instància és obligatori",
-        "passwordRequired": "Cal la contrasenya",
-        "apiKeyRequired": "La clau API és obligatòria per a l'autenticació per clau API"
+        "passwordKeepCurrent": "Deixa-ho buit per mantenir l'actual"
       },
       "toast": {
-        "missingCredentialsTitle": "Falten credencials",
         "updatedTitle": "Instància actualitzada",
         "updatedDescription": "S'ha actualitzat la configuració de la instància correctament.",
         "updateFailedTitle": "No s'ha pogut actualitzar",
@@ -203,7 +171,8 @@
     },
     "common": {
       "saveChanges": "Desa els canvis",
-      "saving": "S'està desant..."
+      "saveCount_one": "Desa {{count}} canvi",
+      "saveCount_other": "Desa {{count}} canvis"
     },
     "speedLimits": {
       "downloadLimit": "Límit de baixada",
@@ -249,8 +218,7 @@
     },
     "reannounce": {
       "title": "Configura el reanunci",
-      "saveChanges": "Desa els canvis",
-      "saving": "S'està desant..."
+      "saveChanges": "Desa els canvis"
     },
     "orphanScan": {
       "configureTitle": "Configura l'exploració d'orfes",
@@ -499,7 +467,21 @@
       "exportCSV": "Exporta a CSV",
       "saveWithoutPreview": "Desa sense previsualitzar",
       "previewFailed": "Ha fallat la previsualització: {{error}}",
-      "skipPreviewHint": "La regla actuarà igualment sobre tots els torrents coincidents a la propera execució. Pots desar-la sense esperar la previsualització."
+      "skipPreviewHint": "La regla actuarà igualment sobre tots els torrents coincidents a la propera execució. Pots desar-la sense esperar la previsualització.",
+      "deletes": "Eliminació",
+      "deletesNow": "Ara",
+      "waitsUntil": "Després de {{time}}",
+      "waitsForTracker": "Quan el tracker torni a respondre no registrat"
+    },
+    "pendingDeletes": {
+      "count_one": "{{count}} en espera",
+      "count_other": "{{count}} en espera",
+      "title": "Pendent d'eliminar: {{name}}",
+      "description": "Aquesta regla elimina cada torrent quan se li acaba el temps, tret que un tracker torni a funcionar o el torrent s'aturi.",
+      "message": "Missatge del tracker",
+      "unregisteredSince": "Sense registrar des de",
+      "nextRun": "A la propera execució",
+      "empty": "Cap torrent espera aquesta regla."
     },
     "workflowsOverview": {
       "title": "Workflows",
@@ -507,21 +489,17 @@
       "description": "Automatitza la gestió dels torrents amb regles condicionals.",
       "noInstancesDescription": "No hi ha cap instància configurada. Afegeix-ne una a Configuració per fer servir aquest servei.",
       "activeCount": "{{enabled}}/{{total}} actives",
-      "today": "{{count}} avui",
       "failed": "{{count}} fallits",
       "outcomeFailed": "Fallit",
-      "failedToLoadRules": "No s'han pogut carregar les regles",
-      "checkConnection": "Comprova la connexió amb la instància.",
-      "loadingRules": "S'estan carregant les regles...",
       "noAutomationsConfigured": "Encara no hi ha cap automatització configurada.",
       "addFirstRule": "Afegeix la teva primera regla",
       "import": "Importa",
+      "export": "Exporta",
       "addRule": "Afegeix una regla",
-      "events": "{{count}} esdeveniments",
-      "eventsFiltered": "{{filtered}} de {{total}}",
-      "all": "Tots",
+      "outcomeFilter": "Filtre de resultat",
       "success": "Correctes",
       "errors": "Errors",
+      "refresh": "Actualitza",
       "clearActivityTitle": "Neteja l'historial d'activitat",
       "clearActivityDescription": "Suprimeix l'historial d'activitat més antic que el període seleccionat.\nAquesta acció no es pot desfer.",
       "keepActivityLabel": "Conserva l'activitat dels últims:",
@@ -532,13 +510,11 @@
       "thirtyDays": "30 dies",
       "deleteAll": "Elimina-ho tot",
       "cancel": "Cancel·la",
-      "filterPlaceholder": "Filtra per nom, hash o regla...",
-      "failedToLoadActivity": "No s'ha pogut carregar l'activitat",
-      "loadingActivity": "S'està carregant l'activitat...",
+      "filterPlaceholder": "Nom, hash o regla",
       "noMatchingEvents": "No s'ha trobat cap esdeveniment coincident.",
       "noActivityYet": "Encara no s'ha registrat cap activitat.",
       "tryDifferentSearch": "Prova un altre terme de cerca o neteja el filtre.",
-      "eventsWillAppear": "Els esdeveniments apareixeran aquí quan les automatitzacions eliminin torrents.",
+      "eventsWillAppear": "Aquí es mostren les execucions i les execucions de prova dels workflows d'aquesta instància. Inicia'n una des del menú d'un workflow.",
       "loadMore": "Carrega'n més (en queden {{remaining}})",
       "dryRun": "Execució de prova",
       "removed": "Suprimit",
@@ -546,6 +522,10 @@
       "original": "Original: {{domain}}",
       "programLabel": "Programa: {{name}}",
       "ruleLabel": "Regla: {{name}}",
+      "waitEndedCauses": {
+        "stopped": "Aturat: {{count}}",
+        "trackerWorks": "El tracker torna a funcionar o s'han editat els trackers: {{count}}"
+      },
       "trackers": "{{count}} tracker",
       "trackers_other": "{{count}} trackers",
       "limit": "Límit",
@@ -569,9 +549,55 @@
       "runDryRunNow": "Fes una execució de prova ara",
       "duplicate": "Duplica",
       "copyTo": "Copia a...",
-      "editJSON": "Edita com a JSON",
-      "exportJSON": "Exporta a JSON",
+      "editJSON": "Edita com a JSON…",
       "dragToReorder": "Arrossega per reordenar el workflow",
+      "ruleActions": "Accions per a {{name}}",
+      "editRule": "Edita {{name}}",
+      "global": {
+        "title": "Global",
+        "empty": "Encara no hi ha workflows globals.",
+        "willNotRunOn": "No s'executarà a {{instances}}",
+        "willNotRunOnMore": "No s'executarà a {{instances}} +{{more}}",
+        "willNotRunReason": "{{instance}}: {{reason}}",
+        "runOn": "A:",
+        "enableEverywhere": "Si confirmes, aquesta regla s'activa a cada instància.",
+        "dryRunTitle": "Simular \"{{name}}\"?",
+        "dryRunDescription": "qui executa el workflow una vegada a la instància triada i només anota què faria. Cap torrent no canvia.",
+        "dryRunConfirm": "Simula",
+        "runNowTitle": "Executar \"{{name}}\" a cada instància ara?",
+        "runNowDescription": "qui executa el workflow desat una vegada a cada instància activa i aplica les seves accions als torrents que coincideixen. També s'executa quan el workflow està desactivat.",
+        "runResultTitle": "\"{{name}}\" a cada instància",
+        "runResult": "Resultat per instància",
+        "runSummary": "S'ha executat a {{ran}} de {{total}} instàncies.",
+        "close": "Tanca",
+        "runStatus": {
+          "ran": "Executat",
+          "busy": "Ocupat",
+          "failed": "Ha fallat",
+          "skipped": "Omès"
+        },
+        "runReason": {
+          "actionFailed": "Una acció ha fallat en aquesta instància. L'activitat recent indica quina.",
+          "couldNotRun": "qui no ha pogut executar la regla en aquesta instància. El registre de qui té l'error complet."
+        },
+        "fullError": "Error complet",
+        "addRule": "Afegeix un workflow global",
+        "moveToGlobal": "Mou a Global…",
+        "nameMarked": "{{name}} (Global)",
+        "pendingHere": "Workflows globals que esperen per eliminar torrents aquí:",
+        "pendingLine": "{{name}}: {{waiting}}",
+        "move": {
+          "title": "Vols moure \"{{name}}\" a Global?",
+          "description": "Surt de {{instance}} i s'executa a totes les instàncies. Comença desactivat.",
+          "confirm": "Mou a Global",
+          "failed": "No s'ha pogut moure el workflow.",
+          "doneTitle": "\"{{name}}\" ara és un workflow global",
+          "turnedOff": "Està desactivat. Activa'l a la fila Global quan estiguis a punt.",
+          "sameName": "Workflows amb el mateix nom en altres instàncies:",
+          "sameNameLine": "{{name}} a {{instance}}"
+        },
+        "wontRunHere": "(no s'hi executarà)"
+      },
       "actions": {
         "ratioLimit": "Límit de ràtio",
         "seedingTime": "Temps de sembra",
@@ -593,7 +619,10 @@
         "dryRun": "Execució de prova",
         "exportToInstance": "Exporta a una instància",
         "transferToInstance": "Transfereix a una instància",
-        "ruleSkipped": "Regla no executada"
+        "ruleSkipped": "Regla no executada",
+        "deleteWaiting": "Pendent d'eliminar",
+        "unregisteredWaitStarted": "Espera iniciada",
+        "unregisteredWaitEnded": "Espera acabada"
       },
       "shareLimit": {
         "global": "Global",
@@ -648,7 +677,11 @@
         "exportFailed_one": "No s'ha pogut exportar {{count}} torrent",
         "exportFailed_other": "No s'han pogut exportar {{count}} torrents",
         "transferredDryRun_one": "{{count}} torrent es transferiria",
-        "transferredDryRun_other": "{{count}} torrents es transferirien"
+        "transferredDryRun_other": "{{count}} torrents es transferirien",
+        "deleteWaiting_one": "{{count}} torrent esperaria a ser eliminat",
+        "deleteWaiting_other": "{{count}} torrents esperarien a ser eliminats",
+        "torrents_one": "{{count}} torrent",
+        "torrents_other": "{{count}} torrents"
       },
       "deleteDialog": {
         "title": "Elimina la regla",
@@ -663,19 +696,89 @@
       "noTorrentsMatch": "Ara mateix no hi ha cap torrent que coincideixi amb \"{{name}}\".",
       "enableRule": "Activa la regla",
       "importDialog": {
-        "title": "Importa un workflow",
-        "description": "Enganxa el JSON d'un workflow per importar-lo. El workflow es crearà desactivat i s'afegirà al final.",
-        "placeholder": "Enganxa el JSON del workflow...",
-        "importFailed": "No s'ha pogut importar el workflow",
-        "cancel": "Cancel·la",
-        "importing": "S'està important...",
-        "import": "Importa",
         "errors": {
           "invalidJson": "Format JSON no vàlid",
           "notObject": "S'espera un objecte JSON",
           "missingName": "Falta el camp 'name' o no és vàlid",
           "missingConditions": "Falta el camp 'conditions' o no és vàlid"
         }
+      },
+      "workflowImport": {
+        "title": "Importa fluxos de treball",
+        "description": "Els fluxos de treball importats comencen desactivats.",
+        "chooseFiles": "Tria fitxers",
+        "noFiles": "Cap fitxer triat",
+        "pasteLabel": "Enganxa JSON",
+        "placeholder": "Enganxa un flux de treball o una llista de fluxos de treball",
+        "pasted": "JSON enganxat",
+        "targetLabel": "Importa a",
+        "targetPlaceholder": "Tria Global o una instància",
+        "global": "Global",
+        "cancel": "Cancel·la",
+        "import": "Importa",
+        "importing": "Important...",
+        "done": "Fet",
+        "item": "{{source}}, element {{item}}",
+        "renamed": "Reanomenat des de {{name}}",
+        "summary": {
+          "imported_one": "{{count}} flux de treball importat a {{instance}}",
+          "imported_other": "{{count}} fluxos de treball importats a {{instance}}",
+          "failed_one": "{{count}} ha fallat",
+          "failed_other": "{{count}} han fallat",
+          "importedAny_one": "{{count}} flux de treball importat",
+          "importedAny_other": "{{count}} fluxos de treball importats",
+          "skipped_one": "{{count}} omès",
+          "skipped_other": "{{count}} omesos"
+        },
+        "status": {
+          "imported": "Importat",
+          "importedWithNotes": "Importat amb notes",
+          "failed": "Ha fallat",
+          "skipped": "Omès"
+        },
+        "notes": {
+          "droppedKey": "S'ha eliminat la clau {{key}}",
+          "targetOff": "{{action}} desactivat: torna a triar la destinació",
+          "programOff": "{{action}} desactivat: torna a triar el programa"
+        },
+        "problems": {
+          "unreadable": "No s'ha pogut llegir el fitxer: {{detail}}",
+          "invalidJson": "JSON no vàlid: {{detail}}",
+          "wrongShape": "No és un flux de treball ni una llista de fluxos de treball",
+          "emptyList": "La llista no té cap flux de treball",
+          "notObject": "No és un flux de treball",
+          "missingName": "El flux de treball no té nom",
+          "missingConditions": "El flux de treball no té condicions",
+          "newerVersion": "Creat per un qui més nou",
+          "notPart": "No és una part d'instància amb un nom i una llista de fluxos de treball",
+          "globalNotList": "La part global no és una llista de fluxos de treball"
+        },
+        "partsLabel": "On va cada part",
+        "partTarget": "Importa {{name}} a",
+        "skip": "Omet",
+        "partCount_one": "{{count}} flux de treball",
+        "partCount_other": "{{count}} fluxos de treball",
+        "partCountFrom_one": "{{count}} flux de treball de {{source}}",
+        "partCountFrom_other": "{{count}} fluxos de treball de {{source}}",
+        "skipped": {
+          "part_one": "Part omesa amb {{count}} flux de treball",
+          "part_other": "Part omesa amb {{count}} fluxos de treball",
+          "unknownKey": "Clau desconeguda, omesa"
+        },
+        "importingCount": "S'estan important {{done}} de {{total}}…"
+      },
+      "workflowExport": {
+        "title": "Exporta fluxos de treball",
+        "description": "Baixa un fitxer amb els fluxos de treball de cada fila que triïs.",
+        "global": "Global",
+        "count_one": "{{count}} flux de treball",
+        "count_other": "{{count}} fluxos de treball",
+        "loading": "S'està carregant...",
+        "loadFailed": "No s'ha pogut carregar",
+        "cancel": "Cancel·la",
+        "downloadCount_one": "Baixa {{count}} workflow",
+        "downloadCount_other": "Baixa {{count}} workflows",
+        "nothingToDownload": "Les instàncies que has triat no tenen workflows."
       },
       "editJsonDialog": {
         "title": "Edita «{{name}}» com a JSON",
@@ -686,7 +789,6 @@
         "save": "Desa"
       },
       "toast": {
-        "workflowDeleted": "S'ha eliminat el workflow",
         "deleteAutomationFailed": "No s'ha pogut eliminar l'automatització",
         "toggleRuleFailed": "No s'ha pogut commutar la regla",
         "dryRunCompleted": "S'ha completat l'execució de prova de \"{{name}}\"",
@@ -696,25 +798,36 @@
         "switchViewFailed": "No s'ha pogut canviar de vista de previsualització",
         "workflowCopied": "S'ha copiat el workflow al porta-retalls",
         "copyFailed": "No s'ha pogut copiar al porta-retalls",
-        "createdWorkflow": "S'ha creat \"{{name}}\"",
         "copiedWorkflow": "S'ha copiat \"{{name}}\" a {{instance}}",
-        "importedWorkflow": "S'ha importat \"{{name}}\"",
         "updatedWorkflow": "S'ha actualitzat «{{name}}»",
         "createFailed": "No s'ha pogut crear el workflow",
         "reorderFailed": "No s'han pogut reordenar els workflows",
         "exportedTorrents": "S'han exportat {{count}} torrents a CSV",
         "exportFailed": "No s'ha pogut exportar la previsualització",
         "deletedActivityEntries": "S'han eliminat {{count}} entrades d'activitat",
-        "deleteActivityFailed": "No s'ha pogut eliminar l'activitat"
+        "deleteActivityFailed": "No s'ha pogut eliminar l'activitat",
+        "showResult": "Mostra el resultat",
+        "dryRunRunning": "S'està fent una execució de prova de «{{name}}»…",
+        "exportProgress": "S'estan exportant {{done}} de {{total}} torrents…"
       },
       "exported": "Exportat",
       "transferStarted": "Iniciat",
       "tagActions_one": "{{count}} acció d'etiqueta",
       "tagActions_other": "{{count}} accions d'etiqueta",
-      "skipped": "Omesa"
+      "skipped": "Omesa",
+      "deleteEntries": "Elimina les entrades",
+      "running": "En execució",
+      "saving": "S'està desant",
+      "moreActions": "Més accions",
+      "enableWorkflow": "Activa {{name}}",
+      "copyJSON": "Copia com a JSON",
+      "deleteMenu": "Elimina…",
+      "deletedToday": "Eliminats avui: {{count}}",
+      "allInstancesOffDescription": "Totes les instàncies estan desactivades. Activa'n una a Configuració per executar-ne els workflows.",
+      "openInstanceSettings": "Obre la configuració de les instàncies"
     },
     "runWorkflowNow": {
-      "action": "Executa ara",
+      "action": "Executa ara…",
       "title": "Vols executar \"{{name}}\" ara?",
       "description": "qui executa el workflow desat una vegada ara i aplica les seves accions als torrents que coincideixen. També s'executa quan el workflow està desactivat.",
       "dryRunDescription": "Aquest workflow està configurat com a execució de prova, així que qui només registra què faria. Cap torrent canvia.",
@@ -730,7 +843,8 @@
         "inProgress": "Hi ha una execució en curs. Torna-ho a provar d'aquí a un moment.",
         "failed": "No s'ha pogut executar el workflow",
         "skipped": "\"{{name}}\" no s'ha executat. Consulta el registre d'activitat."
-      }
+      },
+      "noDeletes": "Ara mateix cap torrent coincideix amb l'acció d'eliminar."
     },
     "workflowDialog": {
       "editWorkflow": "Edita el workflow",
@@ -800,7 +914,8 @@
         "contentLayoutDefaultPlaceholder": "Predeterminada (sense preferència)",
         "contentLayoutDefault": "Predeterminada",
         "skipChecking": "Omet la verificació",
-        "addPaused": "Afegeix-lo aturat"
+        "addPaused": "Afegeix-lo aturat",
+        "addInstance": "Afegeix una instància a Configuració"
       },
       "transfer": {
         "title": "Transfereix a una instància",
@@ -827,7 +942,8 @@
         "addFieldMultiplier": "Afegeix un multiplicador de camp",
         "addBonus": "Afegeix una bonificació",
         "notSupportedForSimpleSort": "No compatible amb l'ordenació simple",
-        "notSupportedForScoreMultiplier": "No compatible amb els multiplicadors de puntuació"
+        "notSupportedForScoreMultiplier": "No compatible amb els multiplicadors de puntuació",
+        "removeScoreRule": "Elimina la regla de puntuació"
       },
       "conditionsLabel": "Condicions (opcional)",
       "mixedActionConditions": "Cada acció d'aquest workflow té la seva pròpia condició. Ara qui fa servir una sola condició per workflow. Si deses, totes les accions rebran la condició de dalt. Per conservar les altres, crea abans un workflow per a cada condició.",
@@ -850,7 +966,9 @@
         "move": "Mou",
         "externalProgram": "Executa un programa extern",
         "exportToInstance": "Exporta a una instància",
-        "transferToInstance": "Transfereix a una instància"
+        "transferToInstance": "Transfereix a una instància",
+        "deleteRunsAlone": "Elimina s'executa sola. Treu primer les altres accions.",
+        "deleteAloneHint": "Elimina s'executa sola. Treu-la per afegir altres accions."
       },
       "option": {
         "noChange": "Sense canvis",
@@ -895,7 +1013,8 @@
         "aboutDisplayNames": "Sobre els noms a mostrar",
         "displayNameDescription": "Fa servir els noms amigables de les personalitzacions de trackers en comptes dels dominis en brut (per exemple, \"MyTracker\" en comptes de \"tracker.example.com\").",
         "addAction": "Afegeix una acció d'etiqueta",
-        "multipleActionsHelp": "Fes servir diverses accions d'etiqueta quan necessitis modes diferents (per exemple, afegir una etiqueta i suprimir-ne una altra al mateix workflow)."
+        "multipleActionsHelp": "Fes servir diverses accions d'etiqueta quan necessitis modes diferents (per exemple, afegir una etiqueta i suprimir-ne una altra al mateix workflow).",
+        "loadingTags": "S'estan carregant les etiquetes…"
       },
       "category": {
         "moveToCategory": "Mou a la categoria",
@@ -925,7 +1044,12 @@
         "includeHardlinkedCopies": "Inclou-hi les còpies amb hardlink",
         "includeHardlinkedCopiesDescription": "Elimina també els torrents que comparteixen els mateixos fitxers subjacents mitjançant hardlinks. Només inclou els hardlinks que són del tot dins de qBittorrent; mai no segueix els hardlinks de fora.",
         "localAccessRequired": "Cal tenir activat l'«Accés al sistema de fitxers local» a la configuració de la instància.",
-        "remoteNotAvailable": "No disponible en instàncies remotes"
+        "remoteNotAvailable": "No disponible en instàncies remotes",
+        "wait": "No registrat durant almenys",
+        "waitHelp": "La regla només elimina un torrent quan porta aquest temps sense registrar. 0 l'elimina a la primera coincidència.",
+        "rawTrackerHint": "Aquesta condició elimina a la primera coincidència. Només la condició No registrat espera abans d'eliminar.",
+        "waitLocked": "Per definir un altre temps, canvia la condició a No registrat.",
+        "waitUnit": "Unitat del temps sense registrar"
       },
       "move": {
         "newSavePath": "Camí de desada nou",
@@ -972,7 +1096,9 @@
           "pathRequired": "El camí és obligatori quan es fa servir «Camí al servidor».",
           "filesystemAccessRequired": "L'origen d'espai lliure basat en un camí necessita accés al sistema de fitxers local o per SSH.",
           "allowanceRequired": "Introdueix un espai permès superior a 0.",
-          "allowanceAccessRequired": "L'origen d'espai permès necessita accés al sistema de fitxers local, o accés SSH amb intèrpret d'ordres."
+          "allowanceAccessRequired": "L'origen d'espai permès necessita accés al sistema de fitxers local, o accés SSH amb intèrpret d'ordres.",
+          "remedyUseDefault": "Canvia l'origen a Predeterminat (qBittorrent).",
+          "remedySetUpAccess": "Configura l'accés al sistema de fitxers local o per SSH a la configuració de la instància, o canvia l'origen a Predeterminat (qBittorrent)."
         },
         "pathSourceFilesystemAccessRequired": "Camí al servidor (necessita accés local o SSH)",
         "allowanceSource": "Espai permès en un camí",
@@ -994,7 +1120,6 @@
         "aria": "Sobre la configuració d'agrupació",
         "tooltip": "Ara GROUP_SIZE i IS_GROUPED trien una agrupació per a cada fila de condició. Aquí pots definir grups personalitzats opcionals per a aquests selectors.",
         "description": "Tria el grup directament a cada fila de condició GROUP_SIZE / IS_GROUPED. Els integrats sempre estan disponibles; els grups personalitzats de sota són opcionals.",
-        "builtInTitle": "Grups integrats",
         "customGroupsTitle": "Grups personalitzats (disponibles als selectors de condicions agrupades i als ID de grup de les accions)",
         "keys": "Claus: {{keys}}",
         "addCustomGroup": "Afegeix un grup personalitzat",
@@ -1022,7 +1147,9 @@
             "label": "Signatura de hardlink",
             "description": "Agrupa els torrents que comparteixen els mateixos fitxers físics mitjançant hardlinks (cal accés al sistema de fitxers local)"
           }
-        }
+        },
+        "builtInCount_one": "Grups integrats ({{count}})",
+        "builtInCount_other": "Grups integrats ({{count}})"
       },
       "interval": {
         "default": "Predeterminat (15 min)",
@@ -1039,7 +1166,8 @@
         "custom": "Personalitzat ({{seconds}} s)",
         "cooldownAria": "Sobre el temps d'espera de l'espai lliure",
         "cooldownDescription": "Després de suprimir fitxers, qui espera uns 5 minuts abans de tornar a executar les supressions per espai lliure, perquè qBittorrent pugui actualitzar l'espai lliure del disc.",
-        "cooldownWarning": "El mínim efectiu és d'uns 5 min pel temps d'espera"
+        "cooldownWarning": "El mínim efectiu és d'uns 5 min pel temps d'espera",
+        "oneMinuteFreeSpace": "1 minut (no amb Espai lliure)"
       },
       "csv": {
         "name": "Nom",
@@ -1053,7 +1181,9 @@
         "state": "Estat",
         "addedOn": "Data d'addició",
         "path": "Camí",
-        "score": "Puntuació"
+        "score": "Puntuació",
+        "deletes": "Eliminació",
+        "deletesNow": "Ara"
       },
       "preview": {
         "confirmDeleteRule": "Confirma la regla d'eliminació",
@@ -1071,7 +1201,9 @@
         "and": "i",
         "crossSeeds": "{{count}} cross-seed",
         "crossSeeds_other": "{{count}} cross-seed",
-        "toCategory": "a la categoria"
+        "toCategory": "a la categoria",
+        "waitingSummary_one": "{{count}} torrent encara no porta prou temps sense registrar, així que aquesta regla encara no l'elimina.",
+        "waitingSummary_other": "{{count}} torrents encara no porten prou temps sense registrar, així que aquesta regla encara no els elimina."
       },
       "customGroup": {
         "title": "Afegeix un grup personalitzat",
@@ -1122,7 +1254,8 @@
           "noMatches": "Cap coincidència",
           "exportedToInstance": "Exporta a una instància",
           "transferredToInstance": "Transfereix a una instància",
-          "ruleSkipped": "Regla no executada"
+          "ruleSkipped": "Regla no executada",
+          "deleteWaiting": "Pendent d'eliminar"
         },
         "actionFallback": "Acció desconeguda ({{action}})",
         "summary": {
@@ -1141,7 +1274,9 @@
           "noMatches": "Cap torrent no ha coincidit amb aquesta execució de prova",
           "impacted": "{{count}} torrent afectat",
           "impacted_other": "{{count}} torrents afectats",
-          "completed": "S'ha completat l'execució de prova"
+          "completed": "S'ha completat l'execució de prova",
+          "deleteWaiting_one": "{{count}} torrent esperaria a ser eliminat",
+          "deleteWaiting_other": "{{count}} torrents esperarien a ser eliminats"
         }
       },
       "toast": {
@@ -1154,7 +1289,6 @@
         "enableAction": "Activa com a mínim una acció",
         "deleteRequiresCondition": "L'eliminació necessita com a mínim una condició",
         "moveRequiresPath": "El trasllat necessita un camí",
-        "invalidRegexPatternUnsupported": "El patró de regex no és vàlid: Go/RE2 no admet funcions de Perl com ara lookahead o lookbehind",
         "selectExternalProgram": "Selecciona un programa extern",
         "dryRunCompleted": "S'ha completat l'execució de prova",
         "dryRunFailed": "No s'ha pogut fer l'execució de prova",
@@ -1168,8 +1302,6 @@
         "switchedIntervalForFreeSpace": "S'ha canviat a un interval de 5 minuts perquè les supressions per espai lliure tenen un temps d'espera d'uns 5 minuts",
         "pathSourceUnsupportedWindows": "L'origen d'espai lliure basat en un camí no és compatible amb Windows. S'ha canviat al valor predeterminat de qBittorrent.",
         "qbitPathSourceUnsupported": "Aquesta instància no pot informar de l'espai lliure d'un camí. S'ha canviat a l'origen predeterminat.",
-        "switchFreeSpaceSourceDefault": "Canvia l'origen de l'espai lliure a Predeterminat (qBittorrent)",
-        "enterPathOrDefault": "Introdueix un camí o torna a posar l'origen de l'espai lliure a Predeterminat (qBittorrent)",
         "addScoreRule": "Afegeix com a mínim una regla de puntuació per ordenar per puntuació",
         "fieldMultiplierInvalid": "El multiplicador de camp ha de ser un número vàlid",
         "conditionalScoreInvalid": "La puntuació condicional ha de ser un número vàlid",
@@ -1185,11 +1317,36 @@
         "groupIdInvalid": "L'ID del grup només pot contenir caràcters alfanumèrics i guions baixos",
         "selectGroupKey": "Selecciona com a mínim una clau",
         "groupExists": "Ja hi ha un grup amb aquest ID",
-        "customGroupAdded": "S'ha afegit el grup personalitzat",
-        "setUpFilesystemAccessOrDefault": "Configura l'accés al sistema de fitxers local o per SSH a la configuració de la instància, o fes servir Predeterminat (qBittorrent)"
+        "customGroupAdded": "S'ha afegit el grup personalitzat"
       },
       "trackerMatchInclude": "Inclou",
-      "trackerMatchExclude": "Exclou"
+      "trackerMatchExclude": "Exclou",
+      "advanced": {
+        "title": "Avançat",
+        "hint": "Prioritat, programació, execució de prova i notificacions",
+        "changedCount_one": "{{count}} canviat",
+        "changedCount_other": "{{count}} canviats",
+        "everyInterval": "Cada {{interval}}",
+        "dryRunHelp": "El flux de treball registra què faria i no canvia cap torrent.",
+        "dryRunNowHelp": "Executa el formulari una vegada com a prova i mostra què canviaria. No es desa res.",
+        "notifyOff": "Notificació desactivada"
+      },
+      "livePreview": {
+        "pickTracker": "Tria un tracker per previsualitzar els torrents afectats.",
+        "pickCategory": "Tria una categoria per previsualitzar els torrents afectats.",
+        "fixFreeSpaceSource": "Corregeix l'origen de l'Espai lliure per previsualitzar els torrents afectats."
+      },
+      "trackersLoading": "S'estan carregant els trackers… pots escriure un domini",
+      "removeItem": "Elimina «{{name}}»",
+      "opensInNewTab": "(s'obre en una pestanya nova)",
+      "global": {
+        "addTitle": "Afegeix un workflow global",
+        "editTitle": "Edita el workflow global",
+        "pickerHint": "El workflow s'executa a cada instància activa on pot.",
+        "willNotRunTitle": "On no s'executarà aquest workflow",
+        "willNotRunLine": "{{instance}}: «{{field}}» necessita {{requires}}.",
+        "previewOn": "Instància per a la previsualització, la prova en sec i els suggeriments:"
+      }
     },
     "reannounceOverview": {
       "title": "Reanuncia",
@@ -1205,17 +1362,15 @@
       "summaryRetry": "Reintent {{seconds}} s",
       "summaryMax": "Màx. {{count}}x",
       "summaryQuick": "Ràpid",
-      "eventCount": "{{count}} esdeveniments",
-      "eventCountFiltered": "{{filtered}} de {{total}}",
       "monitoringAllStalled": "S'estan vigilant tots els torrents encallats",
       "filteredByCategoriesTagsTrackers": "Filtrat per categories/etiquetes/trackers",
       "noFiltersConfigured": "No hi ha cap filtre configurat",
       "configure": "Configura",
       "recentActivity": "Activitat recent",
       "retentionTooltip": "Conserva els últims 100 amb èxit, 100 fallits i 50 omesos",
-      "showSkipped": "Mostra els omesos",
-      "hideSkipped": "Amaga els omesos",
+      "outcomeFilter": "Filtre de resultat",
       "filterPlaceholder": "Filtra per nom o hash...",
+      "loadMore": "Carrega'n més (en queden {{remaining}})",
       "failedToLoadActivity": "No s'ha pogut carregar l'activitat",
       "checkConnectionToInstance": "Comprova la connexió amb la instància.",
       "loadingActivity": "S'està carregant l'activitat...",
@@ -1242,7 +1397,6 @@
       "form": {
         "instanceMissing": "Falta la instància",
         "settingsSaved": "S'ha desat la configuració correctament.",
-        "monitoringDisabled": "S'ha desactivat la vigilància",
         "updated": "S'ha actualitzat la vigilància dels trackers",
         "updateFailed": "No s'ha pogut actualitzar",
         "unableToUpdate": "No s'ha pogut actualitzar la configuració",
@@ -1276,7 +1430,6 @@
         "selectTags": "Selecciona les etiquetes...",
         "trackerDomains": "Dominis dels trackers",
         "selectTrackerDomains": "Selecciona els dominis dels trackers...",
-        "saving": "S'està desant...",
         "saveChanges": "Desa els canvis",
         "refresh": "Actualitza",
         "activityEnabled": "Registre en temps real dels intents de reanunci i dels seus resultats.",
@@ -1284,16 +1437,17 @@
         "trackersLabel": "Trackers:",
         "reasonLabel": "Motiu:",
         "activityTab": "Registre d'activitat",
-        "settingsTab": "Configuració"
+        "settingsTab": "Configuració",
+        "advanced": "Avançat",
+        "offHint": "Activa la vigilància per definir-ne el temps i l'abast."
       },
       "collapse": "Redueix",
       "expand": "Amplia",
       "toast": {
-        "monitoringEnabled": "S'ha activat la vigilància",
-        "monitoringDisabled": "S'ha desactivat la vigilància",
         "updateFailed": "No s'ha pogut actualitzar",
         "updateFailedDescription": "No s'ha pogut actualitzar la configuració"
-      }
+      },
+      "enableAction": "Activa la vigilància…"
     },
     "completionOverview": {
       "title": "Cerca automàtica en completar",
@@ -1303,10 +1457,8 @@
       "description": "Engega una cerca de cross-seed just quan un torrent acaba.",
       "on": "Activada",
       "off": "Desactivada",
-      "failedToLoadSettings": "No s'ha pogut carregar la configuració. Prova de tornar a carregar la pàgina.",
       "metadataWarning": "No s'han pogut carregar les categories i les etiquetes de qBittorrent. Igualment hi pots escriure valors personalitzats.",
       "indexerWarning": "No s'han pogut carregar els indexadors de Torznab. Les cerques en completar faran servir tots els indexadors disponibles.",
-      "noIndexersWarning": "No s'ha trobat cap indexador de Torznab activat. Activa'n com a mínim un a Configuració → Indexadors.",
       "bypassTorznabCache": "Omet la memòria cau de Torznab",
       "bypassTorznabCacheDescription": "Quan està activat, les cerques en completar d'aquesta instància sempre consulten els indexadors (sense resultats de la memòria cau). Per defecte està desactivat.",
       "searchDelay": "Retard de la cerca (segons)",
@@ -1331,7 +1483,6 @@
       "cannotToggle": "No es pot commutar: no s'ha pogut carregar la configuració",
       "cannotSave": "No es pot desar: no s'ha pogut carregar la configuració",
       "toast": {
-        "settingsSaved": "S'ha desat la configuració",
         "saveFailed": "No s'ha pogut desar la configuració"
       },
       "selectedCategories_one": "Només es tindrà en compte {{count}} categoria seleccionada.",
@@ -1339,12 +1490,17 @@
       "selectedIndexers_one": "Només es consultarà {{count}} indexador seleccionat.",
       "selectedIndexers_other": "Només es consultaran {{count}} indexadors seleccionats.",
       "selectedTags_one": "Només es tindrà en compte {{count}} etiqueta seleccionada.",
-      "selectedTags_other": "Només es tindran en compte {{count}} etiquetes seleccionades."
+      "selectedTags_other": "Només es tindran en compte {{count}} etiquetes seleccionades.",
+      "enableAction": "Activa la cerca automàtica"
+    },
+    "unregisteredDeleteFacts": {
+      "since": "No registrat des del {{time}}",
+      "tracker": "Tracker: {{host}}",
+      "message": "Missatge: {{message}}"
     },
     "activityRunDialog": {
       "run": "execució",
       "dryRunNote": "Execució de prova: no s'ha aplicat cap canvi.",
-      "storedInMemory": "desat temporalment a la memòria",
       "name": "Nom",
       "hash": "Hash",
       "tracker": "Tracker",
@@ -1354,9 +1510,7 @@
       "ratio": "Ràtio",
       "added": "Afegit",
       "original": "Original: {{domain}}",
-      "loading": "S'està carregant...",
-      "notAvailable": "Els detalls de l'execució no estan disponibles (només hi són a la memòria).",
-      "failedToLoad": "No s'han pogut carregar els detalls de l'execució.",
+      "noActivityTorrents": "No s'ha desat cap llista de torrents per a aquesta entrada.",
       "noTorrents": "No s'ha registrat cap torrent en aquesta execució.",
       "torrentCount": "{{count}} torrent",
       "torrentCount_other": "{{count}} torrents",
@@ -1383,7 +1537,10 @@
         "dry_run_no_match": "Execució de prova (cap coincidència)",
         "exported_to_instance": "Exporta a una instància",
         "transferred_to_instance": "Transfereix a una instància",
-        "rule_skipped": "Regla no executada"
+        "rule_skipped": "Regla no executada",
+        "delete_waiting": "Execució de prova (pendent d'eliminar)",
+        "unregistered_wait_started": "Ha començat a esperar per eliminar",
+        "unregistered_wait_ended": "Ja no espera per eliminar"
       }
     },
     "orphanScanOverview": {
@@ -1398,8 +1555,6 @@
       "summaryGrace": "Marge {{grace}} min",
       "summaryInterval": "Interval {{interval}} h",
       "summaryMax": "Màx. {{max}} elements",
-      "loading": "S'està carregant...",
-      "cancel": "Cancel·la",
       "autoCleanupEnabled": "Neteja automàtica activada (≤{{max}} fitxers)",
       "autoCleanupDisabled": "Neteja automàtica desactivada",
       "autoCleanupRemote": "Sense neteja automàtica en aquesta instància remota",
@@ -1412,6 +1567,7 @@
       "scannedPaths": "Camins d'exploració seleccionats ({{total}})",
       "scanPathsLoading": "Carregant els camins d'exploració...",
       "scanPathsLoadFailed": "No s'han pogut carregar els camins d'exploració",
+      "runsLoadFailed": "No s'han pogut carregar les exploracions",
       "zeroOrphans": "0 orfes",
       "deletedStats": "{{deleted}} eliminats · {{size}}",
       "partialFailure": "Error parcial: comprova les exploracions recents",
@@ -1427,14 +1583,13 @@
       "statusFailed": "Ha fallat",
       "statusCanceled": "Cancel·lada",
       "toast": {
-        "scanningEnabled": "S'ha activat l'exploració programada",
-        "scanningDisabled": "S'ha desactivat l'exploració programada",
         "updateFailed": "No s'ha pogut actualitzar",
         "updateFailedDescription": "No s'ha pogut actualitzar la configuració",
         "scanStarted": "S'ha iniciat l'exploració",
         "scanStartFailed": "No s'ha pogut iniciar l'exploració",
         "scanCanceled": "S'ha cancel·lat l'exploració",
-        "cancelFailed": "No s'ha pogut cancel·lar"
+        "cancelFailed": "No s'ha pogut cancel·lar",
+        "discardFailed": "No s'han pogut descartar els resultats"
       },
       "itemsSummary_one": "{{count}} element ({{size}})",
       "itemsSummary_other": "{{count}} elements ({{size}})",
@@ -1450,7 +1605,36 @@
       "errorMessage": "Missatge d'error",
       "scanPaths": "Camins d'exploració",
       "noFilesystemAccess": "Sense accés al sistema de fitxers",
-      "noFilesystemAccessTooltip": "L'exploració d'orfes necessita accés als fitxers d'aquesta instància. Activa «Accés al sistema de fitxers local» o configura l'accés SSH a la configuració de la instància."
+      "noFilesystemAccessTooltip": "L'exploració d'orfes necessita accés als fitxers d'aquesta instància. Activa «Accés al sistema de fitxers local» o configura l'accés SSH a la configuració de la instància.",
+      "scanningPaths_one": "S'està explorant {{count}} ruta",
+      "scanningPaths_other": "S'estan explorant {{count}} rutes",
+      "deletingItems_one": "S'està eliminant {{count}} element",
+      "deletingItems_other": "S'estan eliminant {{count}} elements",
+      "scanNowBlocked": "Ja hi ha una exploració en curs",
+      "cancelScan": "Cancel·la l'exploració…",
+      "discardResults": "Descarta els resultats…",
+      "showOlderScans": "Mostra exploracions anteriors",
+      "cancelConfirm": {
+        "title": "Vols cancel·lar aquesta exploració?",
+        "description": "L'exploració s'atura ara i no elimina cap fitxer. Pots iniciar-ne una de nova en qualsevol moment.",
+        "keep": "Continua explorant",
+        "confirm": "Cancel·la l'exploració"
+      },
+      "discardConfirm": {
+        "title": "Vols descartar els resultats de l'exploració?",
+        "description_one": "La llista d'{{count}} element orfe desapareix. No s'elimina cap fitxer i la propera exploració el tornarà a trobar.",
+        "description_other": "La llista de {{count}} elements orfes desapareix. No s'elimina cap fitxer i la propera exploració els tornarà a trobar.",
+        "keep": "Conserva els resultats",
+        "confirm": "Descarta els resultats"
+      },
+      "progressTorrents": "S'estan llegint els torrents de qBittorrent",
+      "progressWalking": "S'està recorrent la ruta {{current}} de {{total}}",
+      "progressFilesSeen_one": "{{files}} fitxer vist",
+      "progressFilesSeen_other": "{{files}} fitxers vistos",
+      "progressOrphans_one": "{{orphans}} fitxer orfe fins ara",
+      "progressOrphans_other": "{{orphans}} fitxers orfes fins ara",
+      "progressChecking": "S'està comprovant la identitat dels fitxers",
+      "progressSaving": "S'està desant la previsualització"
     },
     "orphanScanPreview": {
       "title": "Previsualització d'orfes",
@@ -1461,7 +1645,6 @@
       "size": "Mida",
       "modified": "Modificat",
       "status": "Estat",
-      "loadingFiles": "S'està carregant…",
       "showing": "Es mostren {{shown}} de {{total}}",
       "loadMore": "Carrega'n més",
       "exportCSV": "Exporta a CSV",
@@ -1482,10 +1665,13 @@
       },
       "itemsCount_one": "{{count}} element · {{size}}",
       "itemsCount_other": "{{count}} elements · {{size}}",
-      "deleteItems": "Elimina",
       "remoteDeleteUnavailable": "Aquesta exploració no pot suprimir, perquè la instància remota no informa de la identitat dels fitxers o l'exploració no l'ha pogut llegir per a tots els fitxers. Exporta la llista per suprimir tu mateix els fitxers al servidor.",
+      "localDeleteUnavailable": "Aquesta exploració no pot suprimir, perquè no ha pogut llegir la identitat de tots els fitxers (per exemple, per carpetes il·legibles o per permisos). Exporta la llista o corregeix els permisos de les carpetes i fes una exploració nova.",
       "directory": "Directori",
-      "noItems": "No hi ha res per mostrar."
+      "noItems": "No hi ha res per mostrar.",
+      "exporting": "S'estan exportant {{done}} de {{total}}",
+      "deleteItems_one": "Elimina {{count}} element ({{size}})",
+      "deleteItems_other": "Elimina {{count}} elements ({{size}})"
     },
     "orphanScanSettings": {
       "settingsTitle": "Configuració",
@@ -1530,15 +1716,14 @@
       "ignorePaths": "Camins ignorats",
       "ignorePathsTooltip": "Camins que s'han d'excloure de l'exploració. Els fitxers d'aquests directoris no es marcaran mai com a orfes. Introdueix un camí per línia. Els camins es comparen com a prefixos.",
       "ignorePathsPlaceholder": "/downloads/preserve\n/downloads/manual\n/data/keep",
-      "saving": "S'està desant...",
-      "saveChanges": "Desa els canvis",
       "toast": {
         "settingsSaved": "S'ha actualitzat l'exploració d'orfes",
         "updateFailed": "No s'ha pogut actualitzar",
         "updateFailedDescription": "No s'ha pogut actualitzar la configuració"
       },
       "maxItems": "Màxim d'elements",
-      "maxItemsTooltip": "Límit de seguretat del nombre d'entrades —fitxers i directoris junts— que una exploració desa per previsualitzar-les i eliminar-les. Els fitxers tenen prioritat sobre els directoris, de manera que una exploració que arribi al límit conserva els fitxers."
+      "maxItemsTooltip": "Límit de seguretat del nombre d'entrades —fitxers i directoris junts— que una exploració desa per previsualitzar-les i eliminar-les. Els fitxers tenen prioritat sobre els directoris, de manera que una exploració que arribi al límit conserva els fitxers.",
+      "scanIntervalOff": "S'aplica quan les exploracions programades estan activades"
     },
     "sections": {
       "whenAdding": "En afegir un torrent",
@@ -1767,7 +1952,8 @@
       "i2pOutboundLength": "Longitud I2P de sortida",
       "i2pInboundLengthVariance": "Variància de la longitud I2P d'entrada",
       "i2pOutboundLengthVariance": "Variància de la longitud I2P de sortida",
-      "optionValue": "Valor {{value}}"
+      "optionValue": "Valor {{value}}",
+      "sendTestEmailSaveFirst": "Activa les notificacions per correu i desa-les per enviar un correu de prova."
     },
     "units": {
       "minutes": "minuts"
@@ -1777,14 +1963,16 @@
       "allAddresses": "Totes les adreces",
       "allIPv4Addresses": "Totes les adreces IPv4",
       "allIPv6Addresses": "Totes les adreces IPv6",
-      "notAvailable": "(no disponible)"
+      "notAvailable": "(no disponible)",
+      "loadFailed": "qui no ha pogut llistar les interfícies de xarxa d'aquesta instància, així que la vinculació és de només lectura."
     },
     "toast": {
       "saved": "Preferències desades",
       "saveFailed": "No s'han pogut desar les preferències",
       "testEmailQueued": "El qBittorrent ha posat a la cua el correu de prova",
       "testEmailQueuedDescription": "El qBittorrent fa servir la configuració desada. Comproveu la safata d'entrada i el registre del qBittorrent per si hi ha errors.",
-      "testEmailFailed": "No s'ha pogut enviar el correu de prova"
+      "testEmailFailed": "No s'ha pogut enviar el correu de prova",
+      "held": "Una transferència o una compartició fa servir un torrent amb Auto TMM en aquesta instància, i un nou camí per defecte de desament o de baixada el mouria o li desactivaria l'Auto TMM. Desa de nou quan acabi la transferència o la compartició."
     },
     "ssh": {
       "localWins": "L'accés al sistema de fitxers local està activat, així que qui llegeix els fitxers d'aquesta instància localment i no fa servir aquesta configuració SSH.",
@@ -1813,7 +2001,8 @@
         "test": "Prova la connexió",
         "testing": "S'està provant...",
         "confirm": "Confirma la clau d'amfitrió",
-        "replace": "Substitueix la clau d'amfitrió"
+        "replace": "Substitueix la clau d'amfitrió",
+        "confirming": "S'està confirmant…"
       },
       "test": {
         "title": "Connexió",
@@ -1870,14 +2059,19 @@
       "toast": {
         "saved": "S'ha desat la configuració SSH",
         "cleared": "S'ha suprimit l'accés SSH"
-      }
+      },
+      "removeDialog": {
+        "title": "Vols suprimir l'accés SSH?",
+        "description": "qui suprimeix la clau desada. Per recuperar l'accés SSH, torna a enganxar la clau.",
+        "confirm": "Suprimeix l'accés SSH"
+      },
+      "localOnNotNeeded": "L'accés local als fitxers està activat, així que qui llegeix els fitxers d'aquesta instància localment i no necessita accés SSH."
     }
   },
   "backups": {
     "pageTitle": "Còpies de seguretat",
     "pageDescription": "Gestiona les còpies de seguretat dels torrents de les teves instàncies",
     "selectInstancePlaceholder": "Selecciona una instància",
-    "loadingCapabilities": "S'estan carregant les capacitats de la instància...",
     "statusLabels": {
       "pending": "Pendent",
       "running": "En execució",
@@ -1893,17 +2087,12 @@
       "monthly": "Mensual",
       "import": "Importació"
     },
-    "navigation": {
-      "backToTorrents": "Torna als torrents"
-    },
     "selection": {
       "checkingHeading": "S'està comprovant la compatibilitat de la instància",
-      "selectHeading": "Selecciona una instància per gestionar-ne les còpies de seguretat",
       "noCompatibleHeading": "No s'ha trobat cap instància compatible",
       "connectHeading": "Connecta una instància de qBittorrent",
       "noInstancesDescription": "No hi ha cap instància de qBittorrent configurada. Afegeix-ne una per fer servir les còpies de seguretat.",
       "checkingDescription": "S'està comprovant quines instàncies admeten còpies de seguretat dels torrents.",
-      "chooseDescription": "Tria una instància de qBittorrent del desplegable de dalt per veure i gestionar-ne les còpies de seguretat.",
       "noCompatibleDescription": "Cap de les teves instàncies de qBittorrent no admet encara les còpies de seguretat dels torrents. Actualitza a qBittorrent 4.5.0 o superior (API web 2.8.11 o superior) per activar aquesta funció.",
       "goToInstances": "Vés a les instàncies"
     },
@@ -1931,7 +2120,6 @@
     },
     "settings": {
       "title": "Configuració de les còpies de seguretat",
-      "loading": "S'està carregant la configuració...",
       "enableBackups": "Activa les còpies de seguretat",
       "enableBackupsDescription": "Activa les còpies de seguretat automàtiques d'aquesta instància. Tria com a mínim una cadència de sota; deixa-ho desactivat si només en vols fer manualment.",
       "includeCategories": "Inclou-hi les categories",
@@ -1955,7 +2143,8 @@
         "weeklyTooltip": "S'executa quan l'última còpia de seguretat té com a mínim set dies.",
         "monthly": "Mensual",
         "monthlyDescription": "Quantes instantànies mensuals s'han de conservar abans de la rotació.",
-        "monthlyTooltip": "S'executa quan l'execució anterior és d'un mes natural anterior."
+        "monthlyTooltip": "S'executa quan l'execució anterior és d'un mes natural anterior.",
+        "offHint": "Activa les còpies de seguretat per triar una programació."
       },
       "actions": {
         "runManualBackup": "Fes una còpia de seguretat manual",
@@ -1985,12 +2174,10 @@
       "autoResumeEnabled": "Els torrents es reprendran automàticament quan qBittorrent informi que les dades restaurades estan completament verificades.",
       "autoResumeDisabled": "La represa automàtica està desactivada. Els torrents es mantindran aturats fins que els iniciïs manualment.",
       "autoResumeRequiresSkipRecheck": "Activa l'omissió de la comprovació per permetre la represa automàtica després de la verificació.",
-      "loadingPlan": "S'està carregant el pla de restauració...",
       "excludedBadge": "exclòs",
       "excludedSummary": "{{count}} torrents exclosos d'aquesta restauració.",
       "excludedSummary_one": "{{count}} torrent exclòs d'aquesta restauració.",
       "excludedSummary_other": "{{count}} torrents exclosos d'aquesta restauració.",
-      "refreshingPlan": "S'està actualitzant el pla...",
       "reincludeAll": "Torna a incloure'ls tots",
       "refreshPlan": "Actualitza el pla",
       "executing": "S'està executant...",
@@ -2021,12 +2208,28 @@
       "warnings": "Avisos",
       "errors": "Errors",
       "failedToLoadPlan": "No s'ha pogut carregar el pla de restauració",
-      "excludedToast": "S'ha exclòs {{name}} de la restauració",
-      "includedToast": "S'ha inclòs {{name}}",
-      "includedAllToast": "S'han inclòs tots els torrents",
       "dryRunCompleted": "S'ha completat l'execució de prova de la restauració",
       "executed": "S'ha executat la restauració",
-      "failedToExecute": "No s'ha pogut executar la restauració"
+      "failedToExecute": "No s'ha pogut executar la restauració",
+      "alreadyRunning": "Ja hi ha una restauració d'aquesta instància en curs",
+      "applying": "S'estan afegint {{add}}, actualitzant {{update}} i traient {{delete}}…",
+      "addOptions": "Per als torrents afegits",
+      "planSummary": "{{add}} per afegir, {{update}} per actualitzar, {{delete}} per treure",
+      "planLoadingSummary_one": "Còpia {{kind}} del {{date}} amb {{count}} torrent. S'està preparant el pla de restauració…",
+      "planLoadingSummary_other": "Còpia {{kind}} del {{date}} amb {{count}} torrents. S'està preparant el pla de restauració…",
+      "confirm": {
+        "title": "Vols restaurar des d'aquesta còpia?",
+        "description": "El mode {{mode}} canvia ara els torrents de qBittorrent. Una prova mostra el mateix pla sense canviar res.",
+        "completeDeletes_one": "El mode complet treu de qBittorrent {{count}} torrent que no és en aquesta còpia. Els seus fitxers es queden al disc.",
+        "completeDeletes_other": "El mode complet treu de qBittorrent {{count}} torrents que no són en aquesta còpia. Els seus fitxers es queden al disc.",
+        "action": "Restaura: afegeix {{add}}, actualitza {{update}}, treu {{delete}}"
+      },
+      "progress": {
+        "planning": "S'està comparant la còpia de seguretat amb qBittorrent…",
+        "categories": "S'estan restaurant les categories…",
+        "tags": "S'estan restaurant les etiquetes…",
+        "torrents": "S'estan restaurant els torrents: {{done}} de {{total}}"
+      }
     },
     "import": {
       "title": "Importa una còpia de seguretat",
@@ -2042,15 +2245,12 @@
     "history": {
       "title": "Historial de còpies de seguretat",
       "deleteAll": "Elimina-les totes",
-      "delete": "Elimina",
       "cancel": "Cancel·la",
       "deleteAllTitle": "Vols eliminar totes les còpies de seguretat?",
       "deleteAllDescription": "Això suprimeix tots els arxius i manifests de còpia de seguretat desats d'aquesta instància. Aquesta acció no es pot desfer.",
       "deleteOneTitle": "Vols eliminar la còpia de seguretat?",
       "deleteOneDescription": "Això suprimirà del disc l'arxiu i el manifest de la còpia de seguretat. Aquesta acció no es pot desfer.",
-      "queueBackup": "Posa una còpia de seguretat a la cua",
       "restoreFromLatest": "Restaura des de l'última",
-      "loading": "S'estan carregant les còpies de seguretat...",
       "noBackupsOnPage": "No hi ha cap còpia de seguretat en aquesta pàgina. Fes servir la paginació per tornar enrere.",
       "noBackupsYet": "Encara no s'ha creat cap còpia de seguretat.",
       "paginationSummary": "Pàgina {{page}} • Es mostra {{count}} còpia de seguretat",
@@ -2071,7 +2271,12 @@
         "restoreFromBackup": "Restaura els torrents d'aquesta còpia de seguretat",
         "downloadBackup": "Baixa l'arxiu de la còpia de seguretat",
         "downloadUnavailable": "La baixada no està disponible",
-        "deleteBackup": "Elimina aquesta còpia de seguretat"
+        "deleteBackup": "Elimina aquesta còpia de seguretat",
+        "downloadUnavailableReason": {
+          "running": "La còpia encara s'està fent",
+          "empty": "Aquesta còpia no conté cap torrent",
+          "failed": "Aquesta còpia no es va completar"
+        }
       },
       "downloadFormats": {
         "zip": "Baixa-ho en ZIP",
@@ -2080,13 +2285,16 @@
         "tarBr": "Baixa-ho en TAR.BR",
         "tarXz": "Baixa-ho en TAR.XZ",
         "tar": "Baixa-ho en TAR"
-      }
+      },
+      "deleteAllConfirm": "Elimina totes les còpies",
+      "deleteOneConfirm": "Elimina la còpia",
+      "deleteAllDescriptionCount_one": "Això suprimeix la {{count}} còpia de seguretat desada d'aquesta instància, amb el seu arxiu i manifest. Aquesta acció no es pot desfer.",
+      "deleteAllDescriptionCount_other": "Això suprimeix les {{count}} còpies de seguretat desades d'aquesta instància, amb els seus arxius i manifests. Aquesta acció no es pot desfer."
     },
     "manifest": {
       "title": "Manifest de la còpia de seguretat",
       "runDescription": "Execució núm. {{id}}",
       "emptyDescription": "Selecciona una còpia de seguretat per veure'n el manifest",
-      "loading": "S'està carregant el manifest...",
       "torrentsCount": "Torrents: {{count}}",
       "categoriesCount": "Categories: {{count}}",
       "tagsCount": "Etiquetes: {{count}}",
@@ -2106,7 +2314,8 @@
         "tags": "Etiquetes",
         "size": "Mida",
         "cachedTorrent": "Torrent a la memòria cau"
-      }
+      },
+      "showFewer": "Mostra'n menys"
     },
     "toasts": {
       "settingsUpdated": "S'ha actualitzat la configuració de les còpies de seguretat",
@@ -2115,9 +2324,7 @@
       "settingsAppliedPartial": "S'ha aplicat a {{applied}}/{{total}} instàncies",
       "backupQueued": "S'ha posat la còpia de seguretat a la cua",
       "failedToQueueBackup": "No s'ha pogut posar la còpia de seguretat a la cua",
-      "backupDeleted": "S'ha eliminat l'execució de còpia de seguretat",
       "failedToDeleteBackup": "No s'ha pogut eliminar l'execució de còpia de seguretat",
-      "allBackupsDeleted": "S'han eliminat totes les còpies de seguretat",
       "failedToDeleteBackups": "No s'han pogut eliminar les còpies de seguretat"
     }
   },
@@ -2141,7 +2348,8 @@
     "emptyTitle": "Encara no hi ha cap instància configurada",
     "emptyDescription": "Afegeix un client qBittorrent perquè qui en gestioni els torrents.",
     "tlsSkipped": "Sense comprovació TLS",
-    "reorderFailed": "No s'han pogut reordenar les instàncies"
+    "reorderFailed": "No s'han pogut reordenar les instàncies",
+    "dragToReorder": "Arrossega per reordenar la instància"
   },
   "publicPeerAddress": {
     "label": "Adreça pública del parell",
@@ -2155,10 +2363,12 @@
       "previewElsewhere": "A la resta de llocs",
       "automatic": "Automàtic",
       "letters": "Lletres",
+      "lettersOrEmoji": "Lletres o emoji",
+      "emoji": "Emoji",
       "color": "Color",
       "colorCurrent": "Color · {{color}}",
       "reset": "Restableix el valor per defecte",
-      "description": "Tria'n un: Automàtic, lletres (només barra lateral plegada) o icona.",
+      "description": "Tria'n un: Automàtic, lletres (només barra lateral plegada), emoji o icona.",
       "iconHeading": "Icona",
       "arrowHint": "Fes servir les tecles de fletxa per moure't entre les icones."
     },

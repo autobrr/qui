@@ -16,9 +16,16 @@
     "generalSettings": "Allgemeine Einstellungen",
     "manageInstances": "Instanzen verwalten",
     "appearance": "Darstellung",
-    "instanceBackups": "Instanz-Backups",
     "backToSite": "Zurück zu getqui.com",
-    "docs": "Doku"
+    "docs": "Doku",
+    "searchIndexersFailing_one": "{{count}} Indexer hat den letzten Test nicht bestanden",
+    "searchIndexersFailing_other": "{{count}} Indexer haben den letzten Test nicht bestanden",
+    "backupsFailing_one": "{{count}} Instanz mit fehlgeschlagenem Backup",
+    "backupsFailing_other": "{{count}} Instanzen mit fehlgeschlagenem Backup",
+    "automationsFailing_one": "{{count}} fehlgeschlagene Aktion in den letzten 24 Stunden",
+    "automationsFailing_other": "{{count}} fehlgeschlagene Aktionen in den letzten 24 Stunden",
+    "rssFeedsFailing_one": "{{count}} Feed konnte nicht aktualisiert werden",
+    "rssFeedsFailing_other": "{{count}} Feeds konnten nicht aktualisiert werden"
   },
   "sidebar": {
     "instances": "Instanzen",
@@ -36,12 +43,41 @@
     "hideSidebar": "Sidebar ausblenden",
     "showSidebar": "Sidebar anzeigen",
     "keepOpen": "Sidebar geöffnet lassen",
-    "menu": "Menü"
+    "menu": "Menü",
+    "addInstance": "Instanz hinzufügen…",
+    "enableInstance": "Instanz aktivieren"
   },
   "problemReports": {
     "reportProblem": "Problem melden",
+    "reportThis": "Melden",
     "subtitle": "Deine Meldung geht an die qui-Maintainer.",
     "textLabel": "Deine Meldung",
+    "image": {
+      "hint": "Füge ein PNG-, JPEG- oder WebP-Bild ein, zieh es hierher oder wähle es aus.",
+      "pick": "Bild auswählen",
+      "replace": "Ersetzen",
+      "remove": "Entfernen",
+      "reading": "Bild wird vorbereitet…",
+      "preview": "Das Bild, das gesendet wird",
+      "secrets": "qui entfernt die Metadaten des Bildes, aber keine Geheimnisse darin. Prüfe das Bild vor dem Senden.",
+      "errors": {
+        "unsupported": "Wähle ein PNG-, JPEG- oder WebP-Bild.",
+        "unreadable": "qui konnte dieses Bild nicht lesen.",
+        "tooLarge": "Das Bild ist größer als 10 MB."
+      },
+      "signInFirst": "Melde dich an, um ein Bild anzuhängen"
+    },
+    "subject": {
+      "notice": "Systemhinweis",
+      "noticeNote": "Der Hinweis oben. Lass ihn weg, um etwas anderes zu melden.",
+      "search": "Cross-Seed-Suche nach {{name}}",
+      "searchSummary": "Ergebnisse: {{results}}, Treffer: {{matches}}",
+      "lookupSummary": "RED/OPS-Abfragen: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Suchdetails",
+      "note": "Aus der Suche oben, mit bis zu 5 abgelehnten Release-Namen je Grund."
+    },
     "placeholders": {
       "menu": "Was ist passiert und was hast du erwartet?",
       "notice": "Was hast du getan, als das passiert ist?",
@@ -54,7 +90,6 @@
     "view": "Anzeigen",
     "whatGetsSent": "Was gesendet wird",
     "whatGetsSentNote": "qui füllt dies aus. Nichts verlässt qui, bis du die Meldung sendest.",
-    "loadingFacts": "Berichtsdetails werden geladen...",
     "factsFailed": "Berichtsdetails konnten nicht geladen werden: {{message}}",
     "facts": {
       "version": "Version",
@@ -77,6 +112,23 @@
       "notices": "Systemhinweise",
       "openCount_one": "{{count}} offen",
       "openCount_other": "{{count}} offen",
+      "matchPolicy": "Abgleichregeln",
+      "sizeTolerance": "Größentoleranz {{percent}} %",
+      "searchScope": "Suchumfang",
+      "scopeCounts": "Indexer: {{indexers}}, RED/OPS-Seiten: {{sites}}",
+      "skipped": "übersprungen",
+      "gazelleOff": "nicht angefragt: RED/OPS ist aus",
+      "gazelleNoKey": "nicht angefragt: kein API-Schlüssel",
+      "policy": {
+        "titleRescue": "Abweichende Titel retten",
+        "individualEpisodes": "Einzelne Episoden suchen",
+        "allowMissingCandidateGroup": "Ohne Release-Gruppe abgleichen",
+        "skipSizeCheck": "Größenprüfung überspringen",
+        "skipRepackCompare": "REPACK-/PROPER-Unterschiede ignorieren",
+        "simplifyHdrCompare": "HDR-Matching vereinfachen",
+        "simplifyWebCompare": "WEB-Quellen-Matching vereinfachen",
+        "skipYearCompare": "Jahresunterschiede ignorieren"
+      },
       "page": "Seite",
       "browser": "Browser",
       "screen": "{{width}} × {{height}}, Pixelverhältnis {{ratio}}",
@@ -95,14 +147,15 @@
         "none": "Weglassen"
       },
       "notes": {
-        "warnings_one": "{{count}} aktuelle Warnung oder Fehler. qui entfernt Schlüssel und Geheimnisse.",
-        "warnings_other": "{{count}} aktuelle Warnungen und Fehler. qui entfernt Schlüssel und Geheimnisse.",
-        "all_one": "{{count}} aktuelle Zeile auf Log-Level {{level}}. qui entfernt Schlüssel und Geheimnisse.",
-        "all_other": "{{count}} aktuelle Zeilen auf Log-Level {{level}}. qui entfernt Schlüssel und Geheimnisse.",
+        "warnings_one": "{{count}} aktuelle Warnung oder Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "warnings_other": "{{count}} aktuelle Warnungen und Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "all_one": "{{count}} aktuelle Zeile auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "all_other": "{{count}} aktuelle Zeilen auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
         "none": "Es werden keine Logzeilen mit deiner Meldung gesendet."
       },
       "empty": "Keine Logzeilen.",
-      "debugMissing": "Das Log-Level ist {{level}}, daher zeichnet qui keine Debug-Zeilen auf. Um sie einzuschließen, setze Log-Level unter Einstellungen > Protokolle auf DEBUG, stelle das Problem nach und melde es erneut."
+      "debugMissing": "Das Log-Level ist {{level}}, daher zeichnet qui keine Debug-Zeilen auf. Um sie einzuschließen, setze Log-Level unter Einstellungen > Protokolle auf DEBUG, stelle das Problem nach und melde es erneut.",
+      "debugMissingSearch": "Das Log-Level ist {{level}}, daher zeichnet qui keine Debug-Zeilen zu dieser Suche auf. Setze Log-Level unter Einstellungen > Protokolle auf DEBUG, suche erneut und melde dann die Suche."
     },
     "privacy": {
       "anonymous": "Anonym: kein Name, kein Konto. brrbin speichert keine IP-Adresse.",
@@ -125,6 +178,7 @@
         "expired": "Anmeldung abgelaufen. Melde dich erneut an.",
         "popupBlocked": "Dein Browser hat das Anmeldefenster blockiert. Erlaube Pop-ups für qui und melde dich dann erneut an.",
         "unavailable": "brrbin kann dich gerade nicht anmelden. Versuche es später erneut.",
+        "rateLimited": "Zu viele Versuche aus deinem Netzwerk. Warte eine Minute und melde dich dann erneut an.",
         "startFailed": "Die Anmeldung konnte nicht gestartet werden: {{message}}",
         "signOutFailed": "Abmelden fehlgeschlagen: {{message}}"
       }
@@ -141,15 +195,19 @@
       },
       "signInRequired": "Melde dich an, um diese Meldung zu senden. Dein Text bleibt hier als Entwurf.",
       "accountLimit": "Du hast in der letzten Stunde viele Meldungen gesendet. Versuche es später erneut.",
+      "rateLimited": "Zu viele Versuche aus deinem Netzwerk. Warte eine Minute und sende dann erneut. Dein Text bleibt hier als Entwurf.",
       "reporterFull": "Deine Meldungen belegen den ganzen Platz, den brrbin einer Person gibt. Lösche eine alte Meldung unter Gesendete Meldungen und sende dann erneut.",
       "tooLarge": "Die Meldung ist zu groß. Wähle weniger Logzeilen oder ein kleineres Bild.",
       "tokenRejected": "Deine Anmeldung ist abgelaufen. Melde dich erneut an und sende dann.",
       "unavailable": "brrbin kann gerade keine Meldungen annehmen. Versuche es später erneut.",
+      "secretFound": "qui hat diese Meldung nicht gesendet, weil nach dem Entfernen der Schlüssel noch ein Geheimnis darin stand. Das ist ein Fehler in qui.",
+      "reportsOff": "Problemmeldungen sind aus. Schalte sie unter <settings>Einstellungen → Anwendung</settings> ein.",
       "sendFailed": "Die Meldung konnte nicht gesendet werden: {{message}}"
     },
     "sentReports": {
       "title": "Gesendete Meldungen",
       "subtitle": "qui prüft den Status der Meldungen jedes Mal, wenn du diese Liste öffnest.",
+      "subtitleOff": "Problemmeldungen sind aus, daher zeigt qui den zuletzt gespeicherten Status.",
       "changed_one": "{{count}} Status geändert",
       "changed_other": "{{count}} Status geändert",
       "status": {
@@ -160,12 +218,17 @@
         "closedNoReason": "Geschlossen",
         "notSent": "Nicht gesendet"
       },
+      "sentAnonymously": "Anonym gesendet",
+      "viewOnBrrbin": "Auf brrbin ansehen",
+      "viewOnBrrbinHint": "Melde dich bei brrbin mit {{provider}} als {{name}} an, um diese Meldung zu öffnen.",
       "delete": "Meldung löschen",
       "deleteUnavailable": "brrbin kann gerade keine Meldungen löschen. Versuche es später erneut.",
       "deleteFailed": "Die Meldung konnte nicht gelöscht werden: {{message}}",
       "empty": "Keine gesendeten Meldungen.",
       "back": "Zurück zur Meldung"
-    }
+    },
+    "sendingWithImage": "qui leitet die Meldung weiter…",
+    "sendingPercent": "Bild wird gesendet… {{percent}} %"
   },
   "header": {
     "currentInstance": "Aktuelle Instanz: {{name}}. Zum Wechseln der Instanz klicken.",
@@ -182,17 +245,19 @@
     "tasksForInstance": "Aufgaben für Instanz",
     "settingsForInstance": "Einstellungen für Instanz",
     "clearSearch": "Suche zurücksetzen",
-    "searchTorrents": "Torrents suchen...",
+    "searchTorrents": "Name, Kategorie, Tag suchen…",
     "globPattern": "Glob-Muster...",
     "smartSearchTitle": "Funktionen der intelligenten Suche:",
     "smartSearchGlob": "Glob-Muster:",
     "smartSearchGlobExamples": "*.mkv, *1080p*, *S[0-9][0-9]E[0-9][0-9]*",
+    "smartSearchExclude": "Treffer ausblenden:",
+    "smartSearchExcludeExamples": "-x265, -*.mkv",
     "smartSearchFuzzy": "Unscharfe Suche:",
     "smartSearchFuzzyExample": "\"breaking bad\" findet \"Breaking.Bad\"",
     "smartSearchDots": "Verarbeitet Punkte, Unterstriche und Klammern",
     "smartSearchFields": "Durchsucht Name, Kategorie und Tags",
     "smartSearchEnter": "Enter für sofortige Suche drücken",
-    "smartSearchAuto": "Sucht automatisch nach 500 ms Pause",
+    "smartSearchAuto": "Sucht automatisch nach 250 ms Pause",
     "smartSearchShortcut": "{{shortcutKey}} drücken, um zur Suche zu springen",
     "smartSearchPalette": "{{shortcutKey}} drücken, um die Befehlspalette zu öffnen",
     "torrentCreationTasksTitle": "Torrent-Erstellungsaufgaben",
@@ -243,7 +308,6 @@
     "qbittorrentClients": "qBittorrent-Clients",
     "instances": "Instanzen",
     "loading": "Wird geladen...",
-    "noActiveClients": "Keine aktiven Clients",
     "updateAvailable": "Update verfügbar",
     "updateVersion": "Version {{version}}",
     "rssRunning": "Cross-Seed-RSS läuft",
@@ -251,7 +315,15 @@
     "scanRunning": "Scan läuft",
     "logout": "Abmelden",
     "version": "Version {{version}}",
-    "viewOnGitHub": "Auf GitHub ansehen"
+    "viewOnGitHub": "Auf GitHub ansehen",
+    "addInstance": "Instanz hinzufügen",
+    "enableInstance": "Instanz aktivieren",
+    "more": "Mehr",
+    "find": "Finden",
+    "groupPages": "Seiten",
+    "groupApp": "App",
+    "disconnectedCount_one": "{{count}} Instanz getrennt",
+    "disconnectedCount_other": "{{count}} Instanzen getrennt"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -263,10 +335,16 @@
     "scrollToTop": "Nach oben scrollen",
     "search": "Suchen",
     "select": "Auswählen",
-    "copyValue": "{{label}} kopieren"
+    "copyValue": "{{label}} kopieren",
+    "clearSearch": "Suche leeren",
+    "removeItem": "{{item}} entfernen"
   },
   "featureNotice": {
-    "gotIt": "Verstanden"
+    "gotIt": "Verstanden",
+    "problemReports": {
+      "title": "Ein Problem direkt aus qui melden",
+      "description": "Sag den Maintainern, was schiefgelaufen ist. qui fügt die nötigen Details hinzu und sendet nichts, bevor du es tust."
+    }
   },
   "placeholders": {
     "search": "Suchen...",
@@ -320,12 +398,72 @@
     "switchedToMode": "Zu Modus {{mode}} gewechselt",
     "switchedToTheme": "Zu Design {{theme}} gewechselt",
     "switchedToThemeVariation": "Zu Design {{theme}} ({{variation}}) gewechselt",
-    "premiumThemeError": "Dieses Design erfordert eine Lizenz. Öffne Einstellungen → Designs, um eine Lizenz zu aktivieren."
+    "premiumThemeError": "Dieses Design erfordert eine Lizenz. Öffne Einstellungen → Designs, um eine Lizenz zu aktivieren.",
+    "unlockThemes": "Themes freischalten"
   },
   "updateBanner": {
     "updateAvailable": "Update verfügbar",
     "versionAvailable": "Version {{version}} ist jetzt verfügbar",
-    "dismiss": "Verwerfen"
+    "dismiss": "Verwerfen",
+    "whatsNew": "Neuigkeiten",
+    "updatedTo": "Aktualisiert auf {{version}}"
+  },
+  "whatsNew": {
+    "title": "Neu in {{version}}",
+    "released": "Veröffentlicht {{when}}",
+    "releasedWithCurrent": "Veröffentlicht {{when}} · Du nutzt v{{version}}",
+    "empty": "Diese Version hat keine Release Notes.",
+    "allChanges": "Alle Änderungen",
+    "groups": {
+      "breaking": "Inkompatible Änderungen",
+      "features": "Neue Funktionen",
+      "fixes": "Fehlerbehebungen",
+      "improvements": "Verbesserungen"
+    },
+    "general": "Allgemein",
+    "areas": {
+      "api": "API",
+      "authentication": "Authentifizierung",
+      "automations": "Automatisierungen",
+      "backups": "Backups",
+      "clientMigration": "Client-Migration",
+      "clientProxy": "Client-Proxy",
+      "configuration": "Konfiguration",
+      "crossSeed": "Cross-Seed",
+      "dashboard": "Dashboard",
+      "database": "Datenbank",
+      "dirScan": "Verzeichnis-Scanner",
+      "docker": "Docker",
+      "filesAndPaths": "Dateien und Pfade",
+      "indexers": "Indexer",
+      "instances": "Instanzen",
+      "integrations": "Integrationen",
+      "license": "Lizenz",
+      "liveUpdates": "Live-Aktualisierungen",
+      "logs": "Protokolle",
+      "metrics": "Metriken",
+      "orphanScan": "Orphan-Scan",
+      "peers": "Peers",
+      "preferences": "Einstellungen",
+      "problemReports": "Problemmeldungen",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "Suche",
+      "selfUpdate": "Selbstaktualisierung",
+      "shares": "Freigaben",
+      "ssh": "SSH",
+      "statistics": "Statistiken",
+      "support": "Unterstützung",
+      "systemNotices": "Systemhinweise",
+      "themes": "Designs",
+      "torrents": "Torrents",
+      "trackerIcons": "Tracker-Symbole",
+      "transfers": "Transfers",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "Mitwirkende:",
+    "fullNotes": "Vollständige Release Notes"
   },
   "systemNotice": {
     "needsAttention": "Erfordert Aufmerksamkeit",
@@ -356,6 +494,13 @@
             "menuFix": "Anderes Programm beenden, dann erneut versuchen"
           }
         }
+      },
+      "pre_migration_copy_failed": {
+        "short": "Datenbankkopie fehlgeschlagen",
+        "title": "Datenbankkopie fehlgeschlagen",
+        "effect": "qui konnte für dieses Update keine Kopie der Datenbank speichern, daher gibt es keinen Weg zurück zur vorherigen Version.",
+        "fix": "qui läuft normal weiter. Stelle sicher, dass der Datenordner freien Speicher hat und qui darin schreiben kann, damit qui vor dem nächsten Update eine Kopie speichern kann.",
+        "menuFix": "Vor dem nächsten Update Speicher freigeben"
       },
       "low_disk": {
         "short": "Wenig Speicherplatz",
@@ -389,9 +534,13 @@
         "menuFix": "Einstellungen des Bibliotheks-Scans prüfen",
         "action": "Einstellungen des Bibliotheks-Scans öffnen",
         "reasons": {
-          "torznab_off_no_gazelle": {
-            "fix": "Torznab ist in den Einstellungen des Bibliotheks-Scans aus, und kein RED- oder OPS-API-Schlüssel ist gesetzt. Schalte Torznab ein, oder füge einen RED- oder OPS-Schlüssel in den Gazelle (OPS/RED)-Einstellungen hinzu. qui versucht es jede Stunde erneut.",
-            "menuFix": "Torznab einschalten oder RED- oder OPS-Schlüssel hinzufügen"
+          "torznab_pick_no_indexer": {
+            "fix": "Die Einstellungen des Bibliotheks-Scans wählen nur Torznab-Indexer, und kein Torznab-Indexer ist aktiviert. Aktiviere einen Torznab-Indexer, oder wähle andere Seiten in den Einstellungen des Bibliotheks-Scans. qui versucht es jede Stunde erneut.",
+            "menuFix": "Einen Torznab-Indexer aktivieren"
+          },
+          "gazelle_pick_no_key": {
+            "fix": "Die Einstellungen des Bibliotheks-Scans wählen nur RED oder OPS, und keine gewählte Seite hat einen API-Schlüssel. Füge den Schlüssel in den Gazelle (OPS/RED)-Einstellungen hinzu, oder wähle andere Seiten in den Einstellungen des Bibliotheks-Scans. qui versucht es jede Stunde erneut.",
+            "menuFix": "RED- oder OPS-Schlüssel hinzufügen"
           },
           "no_indexer": {
             "fix": "Kein Indexer ist aktiviert. Aktiviere einen Torznab-Indexer, oder füge einen RED- oder OPS-Schlüssel in den Gazelle (OPS/RED)-Einstellungen hinzu. qui versucht es jede Stunde erneut.",
@@ -415,18 +564,23 @@
       "effect": "qui hat einen Fehler gefunden, der eine Aktion von dir benötigt.",
       "fix": "Details stehen im qui-Log.",
       "menuFix": "qui-Log lesen"
-    }
+    },
+    "dismissFailed": "Hinweis konnte nicht ausgeblendet werden"
   },
   "databaseShrink": {
     "done": "Datenbankdatei von {{before}} auf {{after}} verkleinert",
     "nextStart": "Das Verkleinern läuft beim nächsten Start von qui",
-    "failed": "Verkleinern konnte nicht angefordert werden"
+    "failed": "Verkleinern konnte nicht angefordert werden",
+    "overlayTitle": "Datenbank wird verkleinert…",
+    "overlayDetail": "Bei einer großen Datenbank kann das einige Minuten dauern. Die Seite lädt neu, sobald qui wieder antwortet."
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui ist jetzt {{version}}",
+    "pageShows": "Diese Seite zeigt noch {{pageVersion}}",
+    "buildChanged": "Der qui-Build hat sich geändert",
+    "pageShowsPrevious": "Diese Seite zeigt noch die vorherige Oberfläche",
     "reload": "Neu laden",
-    "waitingDescription": "Neu laden, um die neueste qui-Version zu übernehmen.",
-    "activatedTitle": "qui wurde aktualisiert",
-    "activatedDescription": "Bei Gelegenheit neu laden, um die Installation der neuesten Version abzuschließen."
+    "reloading": "Wird neu geladen..."
   },
   "notFound": {
     "title": "Hoppla! Im Schwarm verloren?",
@@ -435,7 +589,9 @@
     "reportTo": "melde dies gerne in unserem",
     "githubRepository": "GitHub-Repository",
     "getBackOnTrack": "Andernfalls helfen wir dir, wieder auf Kurs zu kommen!",
-    "returnToDashboard": "Zurück zum Dashboard"
+    "returnToDashboard": "Zurück zum Dashboard",
+    "path": "Keine Seite unter",
+    "openPalette": "Seiten suchen…"
   },
   "magnetHandler": {
     "registerPrompt": "qui als deinen Magnet-Link-Handler registrieren",
@@ -532,7 +688,8 @@
       "help": "Dein Supporter-Schlüssel steht auf der Checkout-Seite und in der E-Mail mit deiner Quittung.",
       "label": "Supporter-Schlüssel",
       "submit": "Schlüssel hinzufügen",
-      "back": "Zurück"
+      "back": "Zurück",
+      "activating": "Wird aktiviert…"
     },
     "ended": "Der Supporter-Schlüssel auf diesem Server ist nicht mehr gültig. qui prüft ihn jeden Tag erneut. Wenn deine Unterstützung beendet ist, bleibt deine Design-Lizenz erhalten. Ihren Schlüssel findest du im <portal>Lizenzportal</portal>. Füge ihn unter Einstellungen, Designs hinzu.",
     "removeKey": "Supporter-Schlüssel von diesem Server entfernen",
@@ -560,6 +717,11 @@
       "hiddenToastDescription": "qui fragt nicht mehr. Hole die Verknüpfung unter Einstellungen, Anwendung zurück.",
       "notForYou": "Nichts für dich? <reminder>Schalte die jährliche Erinnerung aus</reminder> oder <heart>blende das Herz aus</heart>. Die Einstellungen bringen beides zurück.",
       "notForYouHeart": "Nichts für dich? <heart>Blende das Herz aus</heart>. Die Einstellungen bringen es zurück."
+    },
+    "removeKeyConfirm": {
+      "title": "Supporter-Schlüssel entfernen?",
+      "description": "Dieser Server verliert den Supporter-Zugang, bis du den Schlüssel wieder hinzufügst.",
+      "confirm": "Supporter-Schlüssel entfernen"
     }
   },
   "labels": {
@@ -572,6 +734,50 @@
     "edit": "Bearbeiten",
     "moreActions": "Weitere Aktionen",
     "enabled": "Aktiviert",
-    "clearSelection": "Auswahl aufheben"
+    "clearSelection": "Auswahl aufheben",
+    "undo": "Rückgängig",
+    "unsaved": "Nicht gespeicherte Änderungen",
+    "refreshFailed": "Aktualisierung fehlgeschlagen. Die angezeigten Werte sind vielleicht veraltet."
+  },
+  "listFilter": {
+    "all": "Alle"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "In Prowlarr nicht verfügbar bis {{time}}",
+    "prowlarrQueryLimit": "Prowlarr-Abfragelimit erreicht"
+  },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
+  "konami": {
+    "title": "Hasenlauf",
+    "hint": "Drücke die Leertaste oder tippe, um zu springen.",
+    "score": "Punkte: {{score}}",
+    "best": "Bestwert: {{score}}",
+    "gameOver": "Spiel vorbei"
+  },
+  "clientSettings": {
+    "syncFailed": "Deine Einstellungen haben den Server nicht erreicht. Andere Browser zeigen noch die alten.",
+    "tryAgain": "Erneut versuchen"
+  },
+  "auth": {
+    "unreachableTitle": "qui ist nicht erreichbar",
+    "unreachableDescription": "qui antwortet nicht. Es startet vielleicht nach einem Update neu, oder das Netzwerk ist ausgefallen.",
+    "retry": "Erneut versuchen",
+    "retrying": "Erneuter Versuch…"
+  },
+  "routeError": {
+    "title": "Auf dieser Seite ist ein Fehler aufgetreten",
+    "description": "Lade die Seite neu. Wenn der Fehler wiederkommt, melde ihn, damit die Maintainer ihn beheben können.",
+    "reload": "Seite neu laden",
+    "report": "Problem melden…"
+  },
+  "incognito": {
+    "turnOn": "Incognito-Modus einschalten",
+    "turnOff": "Incognito-Modus ausschalten",
+    "off": "Aus",
+    "on": "An"
   }
 }

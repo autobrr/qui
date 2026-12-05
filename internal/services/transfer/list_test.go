@@ -4,6 +4,8 @@
 package transfer_test
 
 import (
+	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/services/transfer"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
 func TestTheListFiltersTheTransfersByChipPostgresIntegration(t *testing.T) {
@@ -97,7 +100,7 @@ func TestTheListFiltersTheTransfersByChipPostgresIntegration(t *testing.T) {
 			byID[row.ID] = row
 		}
 		group := byID[copying]
-		require.Equal(t, "aaaa", group.Hash)
+		require.Equal(t, hashOf("aaaa").String(), group.Hash)
 		require.Equal(t, "Name aaaa", group.Name, "a row names the torrent of the request")
 		require.Equal(t, 3, group.Torrents)
 		require.Equal(t, int64(8<<30), group.Size, "a row has the size of the torrent of the request")
@@ -110,4 +113,74 @@ func TestTheListFiltersTheTransfersByChipPostgresIntegration(t *testing.T) {
 		require.False(t, byID[permanent].FinishedAt.IsZero())
 		require.True(t, byID[copying].FinishedAt.IsZero())
 	})
+}
+
+func TestTheListNamesTheStepATransferIsAtPostgresIntegration(t *testing.T) {
+	t.Parallel()
+
+	engines(t, func(t *testing.T, db *database.DB) {
+		store := open(t, db)
+		ctx := t.Context()
+		add := func(hash string, state transfer.State, steps ...string) int64 {
+			t.Helper()
+			record := group(hash)
+			require.NoError(t, store.Create(ctx, record))
+			record.State = state
+			record.Steps = nil
+			for _, name := range steps {
+				record.Steps = append(record.Steps, transfer.Step{Name: name, Detail: "Show.S01.1080p-GRP/episode.mkv"})
+			}
+			require.NoError(t, store.Save(ctx, record))
+			return record.ID
+		}
+		finishing := add("aaaa", transfer.StateFinishing, "prepare", "add", "remove from source")
+		named := add("bbbb", transfer.StateCopying, "prepare", "names")
+		failed := add("cccc", transfer.StateFailed, "prepare", "copy the missing files", "failed")
+		cleaned := add("ffff", transfer.StateFailed, "prepare", "place", "clean up", "remove the placed files", "failed")
+		waiting := add("dddd", transfer.StateWaiting)
+		done := add("eeee", transfer.StateDone, "prepare", "add", "clean up")
+		require.NoError(t, store.Finish(ctx, done, transfer.StateDone))
+
+		list, err := store.List(ctx, transfer.FilterAll, 100, 0)
+		require.NoError(t, err)
+		steps := map[int64]string{}
+		for _, row := range list.Rows {
+			steps[row.ID] = row.Step
+		}
+		require.Equal(t, map[int64]string{
+			finishing: "remove from source",
+			named:     "prepare",
+			failed:    "copy the missing files",
+			cleaned:   "place",
+			waiting:   "",
+			done:      "",
+		}, steps)
+	})
+}
+
+func TestAPermanentlyFailedTransferNamesTheStepItFailedAtNotItsCleanup(t *testing.T) {
+	r := newRig(t)
+	s := newShow(t, showName)
+	r.seed(s)
+	var once sync.Once
+	r.disk.onWrite = func(string) {
+		once.Do(func() {
+			r.src.Edit(s.hash, func(t *qbtstub.Torrent) { t.SavePath = filepath.Join(r.srcDir, "moved") })
+		})
+	}
+
+	record := r.run(r.request(s))
+
+	require.Equal(t, transfer.StateFailed, record.State)
+	require.Equal(t, transfer.FailurePermanent, record.FailureClass)
+	trail := make([]string, 0, len(record.Steps))
+	for _, step := range record.Steps {
+		trail = append(trail, step.Name)
+	}
+	require.Equal(t, []string{"start", "prepare", "names", "clean up", "failed"}, trail)
+	list, err := r.store.List(t.Context(), transfer.FilterFailed, 10, 0)
+	require.NoError(t, err)
+	require.Len(t, list.Rows, 1)
+	require.Equal(t, "prepare", list.Rows[0].Step)
+	require.Equal(t, "prepare", transfer.CurrentStep(record.State, record.Steps))
 }

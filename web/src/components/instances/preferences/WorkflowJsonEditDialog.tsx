@@ -13,9 +13,9 @@ import {
   DialogTitle
 } from "@/components/ui/dialog"
 import { JsonEditor } from "@/components/ui/json-editor"
-import { api } from "@/lib/api"
+import { invalidateRules, updateScopedRule, type WorkflowScope } from "@/lib/workflow-scope"
 import { parseImportJSON, toEditInput, toExportFormat, toExportJSON } from "@/lib/workflow-utils"
-import type { Automation } from "@/types"
+import type { AutomationRule } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Loader2, Save } from "lucide-react"
 import { useState } from "react"
@@ -23,21 +23,22 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 interface WorkflowJsonEditDialogProps {
-  rule: Automation
+  scope: WorkflowScope
+  rule: AutomationRule
   onOpenChange: (open: boolean) => void
 }
 
-export function WorkflowJsonEditDialog({ rule, onOpenChange }: WorkflowJsonEditDialogProps) {
+export function WorkflowJsonEditDialog({ scope, rule, onOpenChange }: WorkflowJsonEditDialogProps) {
   const { t } = useTranslation("instances")
   const queryClient = useQueryClient()
   const [json, setJson] = useState(() => toExportJSON(toExportFormat(rule)))
   const [error, setError] = useState<string | null>(null)
 
   const updateRule = useMutation({
-    mutationFn: (payload: ReturnType<typeof toEditInput>) => api.updateAutomation(rule.instanceId, rule.id, payload),
+    mutationFn: (payload: ReturnType<typeof toEditInput>) => updateScopedRule(scope, rule.id, payload),
     onSuccess: (updated) => {
       toast.success(t("preferences.workflowsOverview.toast.updatedWorkflow", { name: updated.name }))
-      void queryClient.invalidateQueries({ queryKey: ["automations", rule.instanceId] })
+      invalidateRules(queryClient, scope)
       onOpenChange(false)
     },
     onError: (error) => {

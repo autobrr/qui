@@ -90,7 +90,7 @@
     "title": "Deleted torrents",
     "description": "Who deleted each torrent, and the numbers that it ended with. The newest delete is first.",
     "filters": {
-      "all": "All",
+      "label": "Deleted by",
       "automation": "Automations",
       "user": "You",
       "other": "Other"
@@ -196,5 +196,6 @@
     "noValue": "No value",
     "empty": "qui stored no library size in this period.",
     "gapNote": "A gap in the Unique size line is a day without a completed Copy groups build."
-  }
+  },
+  "partialHelp": "History is complete from {{date}}, so this period is missing data before then."
 }

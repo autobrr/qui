@@ -5,7 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { type AnyRouter, createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from "@tanstack/react-router"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -17,11 +17,17 @@ import { server } from "@/test/msw/server"
 const i18n = vi.hoisted(() => ({
   t: (key: string, options?: Record<string, unknown>) => [key, ...Object.values(options ?? {})].join(" "),
 }))
-vi.mock("react-i18next", () => ({ useTranslation: () => i18n }))
+vi.mock("react-i18next", async (importOriginal) => ({ ...await importOriginal<typeof import("react-i18next")>(), useTranslation: () => i18n }))
 
 const OLD_STARTED_AT = "2026-09-28T20:00:00Z"
 const NEW_STARTED_AT = "2026-09-28T21:00:00Z"
-const RELEASE = { tag_name: "v1.31.0", html_url: "https://example.invalid/releases/tag/v1.31.0", published_at: "2026-09-28T00:00:00Z" }
+const RELEASE = {
+  tag_name: "v1.31.0",
+  html_url: "https://example.invalid/releases/tag/v1.31.0",
+  published_at: "2026-09-28T00:00:00Z",
+  body: "## Highlights\n\n- **Faster Transfers.** Up to 3 Transfers run at once.\n",
+}
+const UPDATE_ROW = "updateBanner.updateAvailable v1.31.0"
 
 const location = { assign: vi.fn(), reload: vi.fn() }
 const serviceWorker = { getRegistrations: vi.fn() }
@@ -59,10 +65,20 @@ async function navigateTo(path: string) {
   return router.history.location.pathname
 }
 
-async function openDialog() {
-  const button = await screen.findByText("application.update.button")
+async function openWhatsNew() {
+  fireEvent.click(await screen.findByRole("button", { name: UPDATE_ROW }))
+  await screen.findByText("whatsNew.title v1.31.0")
+}
+
+async function clickInstall(label = "application.update.button") {
+  const button = await screen.findByText(label)
   await vi.waitFor(() => expect((button.closest("button") as HTMLButtonElement).disabled).toBe(false))
   fireEvent.click(button)
+}
+
+async function openDialog() {
+  await openWhatsNew()
+  await clickInstall()
 }
 
 async function confirmInstall() {
@@ -98,6 +114,7 @@ beforeEach(() => {
       }
       return HttpResponse.json(qui === "old" ? { startedAt: OLD_STARTED_AT, version: "1.30.0" } : { startedAt: NEW_STARTED_AT, version: newVersion })
     }),
+    http.get("*/api/system/update", () => new HttpResponse(null, { status: 405 })),
     http.post("*/api/system/update", async ({ request }) => {
       updateBodies.push(await request.json())
       return HttpResponse.json(updateResult)
@@ -120,15 +137,15 @@ async function advance(ms: number) {
 }
 
 describe("Install update", () => {
-  it("sends Install to the dialog in Settings when installInSettings is set", async () => {
+  it("sends the update row to What's new in Settings when installInSettings is set", async () => {
     renderBanner({ installInSettings: true })
-    const install = await screen.findByRole("link", { name: "settings:application.update.button" })
-    expect(install.getAttribute("href")).toBe("/settings?tab=application&modal=install-update")
-    expect(screen.queryByRole("button", { name: "application.update.button" })).toBeNull()
+    const row = await screen.findByRole("link", { name: UPDATE_ROW })
+    expect(row.getAttribute("href")).toBe("/settings?tab=application&modal=whats-new")
+    expect(screen.queryByRole("button", { name: UPDATE_ROW })).toBeNull()
 
-    fireEvent.click(install)
-    await vi.waitFor(() => expect(router.state.location.search).toEqual({ tab: "application", modal: "install-update" }))
-    expect(screen.queryByRole("alertdialog")).toBeNull()
+    fireEvent.click(row)
+    await vi.waitFor(() => expect(router.state.location.search).toEqual({ tab: "application", modal: "whats-new" }))
+    expect(screen.queryByRole("dialog")).toBeNull()
     expect(updateBodies).toEqual([])
   })
 
@@ -141,13 +158,14 @@ describe("Install update", () => {
     selfUpdateAvailable = false
     unavailableReason = reason
     renderBanner()
-    await openDialog()
+    await openWhatsNew()
+    await clickInstall("application.update.howTo")
 
     expect(screen.getByText(`application.update.unavailable.${reason}.reason`)).toBeTruthy()
     expect(screen.getByText(`application.update.unavailable.${reason}.step`)).toBeTruthy()
     expect(screen.getByText("application.update.unavailable.guide").closest("a")?.getAttribute("href")).toBe(guideUrl)
     expect(screen.getByText("v1.30.0")).toBeTruthy()
-    expect(screen.getByText("v1.31.0")).toBeTruthy()
+    expect(within(screen.getByRole("alertdialog")).getByText("v1.31.0")).toBeTruthy()
     expect(screen.queryByText("application.update.confirm")).toBeNull()
     expect(screen.queryByText("application.update.runningWork")).toBeNull()
     fireEvent.click(screen.getByText("common:actions.close"))
@@ -163,10 +181,11 @@ describe("Install update", () => {
       return HttpResponse.json({ version: "1.30.0", selfUpdate: false, selfUpdateUnavailableReason: "container", restart: false })
     }))
     renderBanner()
+    await openWhatsNew()
     const button = await screen.findByText("application.update.button")
     expect((button.closest("button") as HTMLButtonElement).disabled).toBe(true)
     await act(async () => { finishCheck() })
-    await openDialog()
+    await clickInstall("application.update.howTo")
     expect(screen.getByText("application.update.unavailable.container.reason")).toBeTruthy()
   })
 
@@ -195,19 +214,40 @@ describe("Install update", () => {
     expect(updateBodies).toEqual([])
   })
 
-  it("shows both versions and the release notes, and installs the tag it showed", async () => {
+  it("shows the release notes and both versions, and installs the tag it showed", async () => {
     renderBanner()
-    await openDialog()
-    expect(screen.queryByText("updateBanner.viewRelease")).toBeNull()
+    await openWhatsNew()
+    expect(screen.getByText("Faster Transfers")).toBeTruthy()
+    expect(screen.getByText("whatsNew.fullNotes").closest("a")?.getAttribute("href")).toBe(RELEASE.html_url)
 
+    await clickInstall()
     expect(await screen.findByText("v1.30.0")).toBeTruthy()
-    expect(screen.getByText("v1.31.0")).toBeTruthy()
-    const notes = screen.getByText("application.update.releaseNotes").closest("a")
-    expect(notes?.getAttribute("href")).toBe(RELEASE.html_url)
+    expect(within(screen.getByRole("alertdialog")).getByText("v1.31.0")).toBeTruthy()
 
     fireEvent.click(screen.getByText("application.update.confirm"))
-    await screen.findByText("application.restart.overlay.restartingTitle")
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
     expect(updateBodies).toEqual([{ version: "v1.31.0" }])
+  })
+
+  it("keeps the last support answer while it checks support again", async () => {
+    renderBanner()
+    await openWhatsNew()
+    const button = (await screen.findByText("application.update.button")).closest("button") as HTMLButtonElement
+    await vi.waitFor(() => expect(button.disabled).toBe(false))
+    let finishCheck: (() => void) | undefined
+    server.use(http.get("*/api/version", async () => {
+      await new Promise<void>((resolve) => {
+        finishCheck = resolve
+      })
+      return HttpResponse.json({ version: "1.30.0", selfUpdate: true, selfUpdateUnavailableReason: "", restart: true })
+    }))
+
+    const refetch = queryClient.refetchQueries({ queryKey: ["version"] })
+    await vi.waitFor(() => expect(finishCheck).toBeDefined())
+
+    expect(button.disabled).toBe(false)
+    finishCheck?.()
+    await act(() => refetch)
   })
 
   it.each([
@@ -220,7 +260,7 @@ describe("Install update", () => {
     await confirmInstall()
 
     expect(await screen.findByText(message)).toBeTruthy()
-    expect(screen.queryByText("application.restart.overlay.restartingTitle")).toBeNull()
+    expect(screen.queryByText("application.update.overlay.restartingTitle 1.31.0")).toBeNull()
   })
 
   it.each(["1.31.0", "v1.31.0"])("clears the service worker, then reloads once when the new process reports %s", async (reported) => {
@@ -233,7 +273,7 @@ describe("Install update", () => {
     })
     renderBanner()
     await confirmInstall()
-    await screen.findByText("application.restart.overlay.restartingTitle")
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
 
     await advance(3_000)
     expect(location.reload).not.toHaveBeenCalled()
@@ -245,8 +285,8 @@ describe("Install update", () => {
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: ["latest-version"] })
     })
-    await vi.waitFor(() => expect(screen.queryByText("updateBanner.updateAvailable")).toBeNull())
-    expect(screen.getByText("application.restart.overlay.restartingTitle")).toBeTruthy()
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: UPDATE_ROW })).toBeNull())
+    expect(screen.getByText("application.update.overlay.restartingTitle 1.31.0")).toBeTruthy()
 
     qui = "new"
     await advance(3_000)
@@ -263,7 +303,7 @@ describe("Install update", () => {
     newVersion = "1.30.0"
     renderBanner()
     await confirmInstall()
-    await screen.findByText("application.restart.overlay.restartingTitle")
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
 
     qui = "new"
     await advance(3_000)
@@ -282,14 +322,20 @@ describe("Install update", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderBanner()
     await confirmInstall()
-    await screen.findByText("application.restart.overlay.restartingTitle")
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
+    expect(screen.getByText("application.restart.overlay.restartingDetail")).toBeTruthy()
     qui = "down"
 
     await advance(58_000)
     expect(screen.queryByText(updateResult.rollbackCommand)).toBeNull()
+    expect(screen.getByText("application.restart.overlay.waitingDetail")).toBeTruthy()
+    expect(screen.getByText("application.update.overlay.restartingTitle 1.31.0")).toBeTruthy()
+    expect(screen.getByText(/^application\.elapsed\.clock 0:5\d$/)).toBeTruthy()
 
     await advance(3_000)
     expect(screen.getByText("application.restart.overlay.slowTitle")).toBeTruthy()
+    expect(screen.getByText(/^application\.elapsed\.clock 1:0\d$/)).toBeTruthy()
+    expect(screen.getByText("application.update.overlay.rollbackIntro")).toBeTruthy()
     expect(screen.getByText(updateResult.rollbackCommand)).toBeTruthy()
     expect(screen.getByRole("button", { name: /^actions\.copyValue/ })).toBeTruthy()
     const docs = screen.getByText("application.update.overlay.rollbackDocs").closest("a")
@@ -319,7 +365,7 @@ describe("Install update", () => {
     updateResult = { version: "1.31.0", rollbackCommand: "", backupError: "backup not found at /opt/qui/qui-v1.30.0.bak" }
     renderBanner()
     await confirmInstall()
-    await screen.findByText("application.restart.overlay.restartingTitle")
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
 
     qui = "new"
     await advance(3_000)
@@ -352,10 +398,13 @@ describe("Install update", () => {
     await confirmInstall()
     await updateRequested
     await vi.waitFor(() => expect(screen.getByText("common:actions.cancel").closest("button")?.disabled).toBe(true))
+    expect(screen.getByText("application.update.stages.downloading v1.31.0")).toBeTruthy()
+    expect(screen.getByText(/^application\.elapsed\.clock 0:0\d$/)).toBeTruthy()
+    expect(screen.queryByText("application.update.runningWork")).toBeNull()
     expect(await navigateTo("/settings")).toBe("/dashboard")
 
     finishUpdate()
-    await screen.findByText("application.restart.overlay.restartingTitle")
+    await screen.findByText("application.update.overlay.restartingTitle 1.31.0")
     expect(await navigateTo("/settings")).toBe("/dashboard")
   })
 })

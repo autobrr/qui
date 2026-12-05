@@ -1,10 +1,6 @@
 {
   "title": "Dashboard",
   "description": "Panoramica di tutte le tue istanze qBittorrent",
-  "incognito": {
-    "turnOn": "Attiva la modalità incognito",
-    "turnOff": "Disattiva la modalità incognito"
-  },
   "stream": {
     "day": "24 h",
     "live": "Live",
@@ -58,7 +54,8 @@
     "tracker_error_one": "{{count}} errore del tracker",
     "tracker_error_other": "{{count}} errori del tracker",
     "errored_one": "{{count}} errore",
-    "errored_other": "{{count}} errori"
+    "errored_other": "{{count}} errori",
+    "opensList": "Apre l'elenco dei torrent filtrato su questi torrent"
   },
   "details": {
     "host": "Host",
@@ -136,6 +133,6 @@
     "getStarted": "Inizia aggiungendo la tua prima istanza qBittorrent",
     "allDisabled": "Tutte le istanze sono disabilitate",
     "enableInstance": "Abilita un'istanza da Impostazioni → Istanze per vedere le statistiche della dashboard.",
-    "manageInstances": "Gestisci istanze"
+    "enableAction": "Apri le impostazioni dell'istanza"
   }
 }

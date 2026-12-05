@@ -4,14 +4,16 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render as rtlRender, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render as rtlRender, renderHook, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactElement } from "react"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { useIncognito } from "@/lib/incognito"
 import type { OrphanScanRun } from "@/types"
 
-const { getOrphanScanRun } = vi.hoisted(() => ({ getOrphanScanRun: vi.fn() }))
+const { getOrphanScanRun, incognito, i18n } = vi.hoisted(() => ({ getOrphanScanRun: vi.fn(), incognito: { on: false }, i18n: { language: "en" } }))
 vi.mock("@/lib/api", () => ({ api: { getOrphanScanRun } }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
 function render(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -23,6 +25,7 @@ vi.mock("react-i18next", async (importOriginal) => {
   return {
     ...actual,
     useTranslation: () => ({
+      i18n,
       t: (key: string, opts?: Record<string, unknown>) => {
         const value = opts?.total ?? opts?.count ?? opts?.deleted
         const size = opts?.size === undefined ? "" : `:${String(opts.size)}`
@@ -32,7 +35,7 @@ vi.mock("react-i18next", async (importOriginal) => {
   }
 })
 
-import { OrphanScanRunItem } from "@/components/instances/preferences/OrphanScanOverview"
+import { OrphanScanRunItem } from "@/components/instances/preferences/OrphanScanRunItem"
 
 function makeRun(overrides: Partial<OrphanScanRun> = {}): OrphanScanRun {
   return {
@@ -57,6 +60,7 @@ function makeRun(overrides: Partial<OrphanScanRun> = {}): OrphanScanRun {
 afterEach(() => {
   cleanup()
   getOrphanScanRun.mockReset()
+  incognito.on = false
   vi.useRealTimers()
 })
 
@@ -87,6 +91,20 @@ describe("OrphanScanRunItem", () => {
     await vi.advanceTimersByTimeAsync(5_000)
     expect(getOrphanScanRun).toHaveBeenCalledTimes(1)
     expect(getOrphanScanRun).toHaveBeenCalledWith(1, 1, { limit: 1 })
+  })
+
+  it("shows fake scan paths and hides the error text of a failed run in incognito mode", async () => {
+    incognito.on = true
+    const fake = renderHook(() => useIncognito()).result.current
+    const run = makeRun({ status: "failed", scanPathCount: 1, errorMessage: "walk /srv/planted: permission denied" })
+    getOrphanScanRun.mockResolvedValue({ ...run, scanPaths: ["/srv/planted"], files: [] })
+    const { container } = render(<OrphanScanRunItem run={run} />)
+
+    fireEvent.click(container.querySelector("button")!)
+
+    await waitFor(() => expect(container.textContent).toContain(fake.savePath("/srv/planted")))
+    expect(container.textContent).toContain(fake.reason(run.errorMessage ?? ""))
+    expect(container.textContent).not.toContain("planted")
   })
 
   it("shows an error line when the scan paths fail to load", async () => {
@@ -139,6 +157,25 @@ describe("OrphanScanRunItem", () => {
 
     for (const fragment of want) expect(container.textContent).toContain(`preferences.orphanScanOverview.${fragment}`)
     for (const fragment of omit) expect(container.textContent).not.toContain(`preferences.orphanScanOverview.${fragment}`)
+  })
+
+  it.each([
+    { stage: "torrents" as const, want: ["progressTorrents"] },
+    { stage: "walking" as const, want: ["progressWalking:3", "progressFilesSeen:48211", "progressOrphans:12"] },
+    { stage: "checking" as const, want: ["progressChecking"] },
+    { stage: "saving" as const, want: ["progressSaving"] },
+  ])("names the $stage stage of a running scan", ({ stage, want }) => {
+    const progress = { stage, torrents: 1834, rootsDone: 1, rootsTotal: 3, filesSeen: 48211, orphansFound: 12 }
+    const { container } = render(<OrphanScanRunItem run={makeRun({ status: "scanning", scanPathCount: 3, progress })} />)
+
+    for (const fragment of want) expect(container.textContent).toContain(`preferences.orphanScanOverview.${fragment}`)
+    expect(container.textContent).not.toContain("preferences.orphanScanOverview.scanningPaths")
+  })
+
+  it("counts the scan paths of a running scan that has no progress", () => {
+    const { container } = render(<OrphanScanRunItem run={makeRun({ status: "scanning", scanPathCount: 3 })} />)
+    expect(container.textContent).toContain("preferences.orphanScanOverview.scanningPaths:3")
+    expect(container.textContent).not.toContain("preferences.orphanScanOverview.progress")
   })
 
   it("keeps a failed run failed when its scan was partial", () => {

@@ -45,8 +45,10 @@ var openToEveryKey = map[routeKey]struct{}{
 	{http.MethodGet, "/api/themes/custom"}:            {},
 	{http.MethodGet, "/api/version"}:                  {},
 	{http.MethodGet, "/api/version/latest"}:           {},
+	{http.MethodGet, "/api/version/whats-new"}:        {},
 	{http.MethodGet, "/api/stream"}:                   {},
 	{http.MethodPost, "/api/stream/subscriptions"}:    {},
+	{http.MethodPost, "/api/mcp"}:                     {},
 }
 
 var routeParam = regexp.MustCompile(`\{[^}]+\}`)
@@ -63,7 +65,8 @@ func newPermissionRig(t *testing.T, setup ...func(*Dependencies)) *permissionRig
 	var err error
 	deps.Config, err = config.New(t.TempDir(), "test")
 	require.NoError(t, err)
-	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports)})
+	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports), string(experimental.SearchStream)})
+	turnMCPOn(t, deps)
 	for _, f := range setup {
 		f(deps)
 	}

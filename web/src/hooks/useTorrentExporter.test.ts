@@ -25,6 +25,7 @@ vi.mock("sonner", () => ({
     success: vi.fn(),
     error: vi.fn(),
     info: vi.fn(),
+    loading: vi.fn(() => "progress-toast"),
   },
 }))
 
@@ -77,7 +78,7 @@ beforeEach(() => {
 
 describe("useTorrentExporter — per-torrent instance routing", () => {
   it("routes each export to the torrent's own instance in unified scope", async () => {
-    const { result } = renderHook(() => useTorrentExporter({ instanceId: 0, incognitoMode: false }))
+    const { result } = renderHook(() => useTorrentExporter({ instanceId: 0 }))
     const torrents = [
       makeCrossTorrent({ hash: "aaa", instanceId: 2 }),
       makeCrossTorrent({ hash: "bbb", instanceId: 3 }),
@@ -94,7 +95,7 @@ describe("useTorrentExporter — per-torrent instance routing", () => {
   })
 
   it("exports both copies when the same hash exists on two instances", async () => {
-    const { result } = renderHook(() => useTorrentExporter({ instanceId: 0, incognitoMode: false }))
+    const { result } = renderHook(() => useTorrentExporter({ instanceId: 0 }))
     const torrents = [
       makeCrossTorrent({ hash: "same", instanceId: 2 }),
       makeCrossTorrent({ hash: "same", instanceId: 3 }),
@@ -122,7 +123,7 @@ describe("useTorrentExporter — select-all", () => {
       hasMore: false,
     })
 
-    const { result } = renderHook(() => useTorrentExporter({ instanceId: 0, incognitoMode: false }))
+    const { result } = renderHook(() => useTorrentExporter({ instanceId: 0 }))
 
     await act(async () => {
       await result.current.exportTorrents(exportSelection([], {
@@ -147,7 +148,7 @@ describe("useTorrentExporter — select-all", () => {
       hasMore: false,
     })
 
-    const { result } = renderHook(() => useTorrentExporter({ instanceId: 2, incognitoMode: false }))
+    const { result } = renderHook(() => useTorrentExporter({ instanceId: 2 }))
 
     await act(async () => {
       await result.current.exportTorrents(exportSelection([], {
@@ -168,7 +169,7 @@ describe("useTorrentExporter — select-all", () => {
       partialResults: true,
     })
 
-    const { result } = renderHook(() => useTorrentExporter({ instanceId: 0, incognitoMode: false }))
+    const { result } = renderHook(() => useTorrentExporter({ instanceId: 0 }))
 
     await act(async () => {
       await result.current.exportTorrents(exportSelection([], { isAllSelected: true }))
@@ -189,7 +190,7 @@ describe("useTorrentExporter — select-all", () => {
       hasMore: false,
     })
 
-    const { result } = renderHook(() => useTorrentExporter({ instanceId: 0, incognitoMode: false }))
+    const { result } = renderHook(() => useTorrentExporter({ instanceId: 0 }))
 
     await act(async () => {
       await result.current.exportTorrents(exportSelection([], {

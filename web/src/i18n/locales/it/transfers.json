@@ -5,11 +5,12 @@
   },
   "tabs": {
     "transfers": "Trasferimenti",
-    "shares": "Condivisioni"
+    "shares": "Condivisioni",
+    "running_one": "{{count}} in corso",
+    "running_other": "{{count}} in corso"
   },
   "chips": {
     "label": "Mostra",
-    "all": "Tutti",
     "active": "Attivi",
     "waiting": "In attesa",
     "finished": "Terminati",
@@ -33,7 +34,8 @@
     "byDeletedRule": "Da una regola eliminata",
     "retryAt": "Nuovo tentativo {{time}}",
     "timeLeft": "Mancano {{time}}",
-    "unknownInstance": "Istanza {{id}}"
+    "unknownInstance": "Istanza {{id}}",
+    "bytes": "{{done}} di {{total}}"
   },
   "ways": {
     "sftp": "Copia via SFTP",
@@ -50,7 +52,8 @@
     "done": "Completato",
     "failed": "Non riuscito",
     "cancelled": "Annullato",
-    "fallback": "Stato sconosciuto"
+    "fallback": "Stato sconosciuto",
+    "cancelling": "Annullamento…"
   },
   "hints": {
     "tcpAndUtp": "{{instance}} usa l'impostazione predefinita di qBittorrent «TCP e μTP». Nei test di qui, «Solo TCP» è risultato circa tre volte più veloce. Cambiala nelle impostazioni BitTorrent di {{instance}}."
@@ -62,7 +65,6 @@
     "remove": "Rimuovi",
     "retried": "Il trasferimento riparte.",
     "cancelled": "qui annulla il trasferimento e ripristina ciò che ha fatto.",
-    "removed": "La riga è stata rimossa.",
     "failed": "Non riuscito: {{message}}"
   },
   "cancelDialog": {
@@ -73,11 +75,18 @@
   },
   "list": {
     "description": "I torrent che qui sposta su un'altra istanza e le esecuzioni delle regole «Esporta verso l'istanza».",
-    "empty": "Ancora nessun trasferimento.",
     "pages": "Pagine dell'elenco",
     "range": "{{from}}–{{to}} di {{total}}",
     "previous": "Precedente",
-    "next": "Successiva"
+    "next": "Successiva",
+    "nothing": {
+      "all": "Ancora nessun trasferimento",
+      "active": "Nessun trasferimento in corso",
+      "waiting": "Niente in attesa",
+      "finished": "Ancora niente di terminato",
+      "failed": "Nessun errore"
+    },
+    "nothingHint": "Avviane uno con «Trasferisci a un'istanza…» nel menu di un torrent, oppure con una regola «Esporta nell'istanza»."
   },
   "bulk": {
     "label": "Righe selezionate",
@@ -184,7 +193,12 @@
       "auto": "Auto",
       "copy": "Copia tramite qui",
       "bittorrent": "Torrent di trasferimento"
-    }
+    },
+    "categoryNeedsTarget": "Seleziona prima un'istanza di destinazione.",
+    "moreOptions": "Altre opzioni",
+    "moreOptionsHint": "Percorso di salvataggio, categoria, tag, metodo, lascia fermo",
+    "changedCount_one": "{{count}} modificata",
+    "changedCount_other": "{{count}} modificate"
   },
   "dialog": {
     "title": "Trasferisci su un'altra istanza",
@@ -194,7 +208,8 @@
     "start": "Avvia il trasferimento",
     "starting": "Avvio…",
     "started": "Il trasferimento di {{name}} attende il suo turno.",
-    "cancel": "Chiudi"
+    "cancel": "Chiudi",
+    "showTransfers": "Mostra i trasferimenti"
   },
   "summary": {
     "title": "Riepilogo",
@@ -215,5 +230,16 @@
     "crossSeedsStayForced_other": "{{count}} cross-seed restano su {{source}}. Leggono questi file tramite hardlink, e un torrent di trasferimento non può creare hardlink. Per spostarli insieme, seleziona il metodo «Auto» o «Copia tramite qui».",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Su {{instance}}"
+  },
+  "currentSteps": {
+    "prepare": "Preparazione di entrambi i lati",
+    "copyHardlink": "Copia di un hardlink",
+    "check": "Verifica sulla destinazione",
+    "checkFiles": "Verifica dei file sulla destinazione",
+    "checkPartials": "Verifica dei file parziali sulla destinazione",
+    "place": "Posizionamento dei file",
+    "after": "Gestione della sorgente",
+    "removePlaced": "Rimozione dei file posizionati",
+    "fallBackToSftp": "Copia via SFTP al suo posto"
   }
 }

@@ -33,7 +33,8 @@ type SearchHistoryEntry struct {
 	CompletedAt time.Time `json:"completedAt"`
 	DurationMs  int       `json:"durationMs"`
 
-	ErrorMessage string `json:"errorMessage,omitempty"`
+	ErrorMessage string       `json:"errorMessage,omitempty"`
+	Wait         *IndexerWait `json:"wait,omitempty"`
 }
 
 type SearchHistoryBuffer struct {

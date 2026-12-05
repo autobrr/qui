@@ -4,6 +4,7 @@
  */
 
 import { FALLBACK_THEME } from "@/utils/themeLoader";
+import type { ThemePalettes } from "@/utils/themeLook";
 import { cachedThemeJson } from "@/lib/theme-storage";
 
 export interface Theme {
@@ -11,15 +12,11 @@ export interface Theme {
   name: string;
   isPremium?: boolean;
   description?: string;
-  lightOnly?: boolean;
   variations?: string[];
   isCustom?: boolean;
   locked?: boolean;
   rawCss?: string;
-  cssVars: {
-    light: Record<string, string>;
-    dark: Record<string, string>;
-  };
+  cssVars: ThemePalettes;
 }
 
 export function parseCachedTheme(raw: string | null): Theme | null {
@@ -48,8 +45,18 @@ export function registerBuiltinThemes(list: Theme[]): void {
 
 let customThemes: Theme[] = [];
 
+const customThemeListeners = new Set<() => void>();
+
+export function subscribeToCustomThemes(listener: () => void): () => void {
+  customThemeListeners.add(listener);
+  return () => {
+    customThemeListeners.delete(listener);
+  };
+}
+
 export function registerCustomThemes(list: Theme[]): void {
   customThemes = list;
+  customThemeListeners.forEach(listener => listener());
 }
 
 export function getThemeById(id: string): Theme | undefined {

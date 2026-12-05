@@ -16,9 +16,16 @@
     "generalSettings": "Impostazioni generali",
     "manageInstances": "Gestisci istanze",
     "appearance": "Aspetto",
-    "instanceBackups": "Backup delle istanze",
     "backToSite": "Torna a getqui.com",
-    "docs": "Documentazione"
+    "docs": "Documentazione",
+    "searchIndexersFailing_one": "{{count}} indexer non ha superato l'ultimo test",
+    "searchIndexersFailing_other": "{{count}} indexer non hanno superato l'ultimo test",
+    "backupsFailing_one": "{{count}} istanza con un backup non riuscito",
+    "backupsFailing_other": "{{count}} istanze con un backup non riuscito",
+    "automationsFailing_one": "{{count}} azione non riuscita nelle ultime 24 ore",
+    "automationsFailing_other": "{{count}} azioni non riuscite nelle ultime 24 ore",
+    "rssFeedsFailing_one": "{{count}} feed non si è aggiornato",
+    "rssFeedsFailing_other": "{{count}} feed non si sono aggiornati"
   },
   "sidebar": {
     "instances": "Istanze",
@@ -36,12 +43,41 @@
     "hideSidebar": "Nascondi barra laterale",
     "showSidebar": "Mostra barra laterale",
     "keepOpen": "Mantieni aperta la barra laterale",
-    "menu": "Menu"
+    "menu": "Menu",
+    "addInstance": "Aggiungi un'istanza…",
+    "enableInstance": "Abilita un'istanza"
   },
   "problemReports": {
     "reportProblem": "Segnala un problema",
+    "reportThis": "Segnala",
     "subtitle": "La tua segnalazione va ai maintainer di qui.",
     "textLabel": "La tua segnalazione",
+    "image": {
+      "hint": "Incolla, trascina o scegli un'immagine PNG, JPEG o WebP.",
+      "pick": "Scegli un'immagine",
+      "replace": "Sostituisci",
+      "remove": "Rimuovi",
+      "reading": "Preparazione dell'immagine…",
+      "preview": "L'immagine da inviare",
+      "secrets": "qui rimuove i metadati dell'immagine, ma non i segreti al suo interno. Controlla l'immagine prima di inviarla.",
+      "errors": {
+        "unsupported": "Scegli un'immagine PNG, JPEG o WebP.",
+        "unreadable": "qui non è riuscito a leggere questa immagine.",
+        "tooLarge": "L'immagine supera i 10 MB."
+      },
+      "signInFirst": "Accedi per allegare un'immagine"
+    },
+    "subject": {
+      "notice": "Avviso di sistema",
+      "noticeNote": "L'avviso qui sopra. Escludilo per segnalare altro.",
+      "search": "Ricerca cross-seed per {{name}}",
+      "searchSummary": "Risultati: {{results}}, corrispondenze: {{matches}}",
+      "lookupSummary": "Ricerche su RED/OPS: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Dettagli della ricerca",
+      "note": "Dalla ricerca qui sopra, con fino a 5 nomi di release scartati per ogni motivo."
+    },
     "placeholders": {
       "menu": "Cosa è successo e cosa ti aspettavi?",
       "notice": "Cosa stavi facendo quando è successo?",
@@ -54,7 +90,6 @@
     "view": "Visualizza",
     "whatGetsSent": "Cosa viene inviato",
     "whatGetsSentNote": "qui compila questi dati. Nulla lascia qui finché non invii la segnalazione.",
-    "loadingFacts": "Caricamento dei dettagli...",
     "factsFailed": "Impossibile caricare i dettagli: {{message}}",
     "facts": {
       "version": "Versione",
@@ -77,6 +112,23 @@
       "notices": "Avvisi di sistema",
       "openCount_one": "{{count}} aperto",
       "openCount_other": "{{count}} aperti",
+      "matchPolicy": "Regole di corrispondenza",
+      "sizeTolerance": "Tolleranza dimensione {{percent}}%",
+      "searchScope": "Ambito della ricerca",
+      "scopeCounts": "Indexer: {{indexers}}, siti RED/OPS: {{sites}}",
+      "skipped": "saltato",
+      "gazelleOff": "non interrogato: RED/OPS è disattivato",
+      "gazelleNoKey": "non interrogato: nessuna chiave API",
+      "policy": {
+        "titleRescue": "Recupera titoli non corrispondenti",
+        "individualEpisodes": "Cerca singoli episodi",
+        "allowMissingCandidateGroup": "Corrispondenza senza gruppo di release",
+        "skipSizeCheck": "Salta il controllo della dimensione",
+        "skipRepackCompare": "Ignora le differenze REPACK/PROPER",
+        "simplifyHdrCompare": "Semplifica la corrispondenza HDR",
+        "simplifyWebCompare": "Semplifica la corrispondenza della sorgente WEB",
+        "skipYearCompare": "Ignora le differenze di anno"
+      },
       "page": "Pagina",
       "browser": "Browser",
       "screen": "{{width}} × {{height}}, rapporto pixel {{ratio}}",
@@ -95,14 +147,15 @@
         "none": "Escludi"
       },
       "notes": {
-        "warnings_one": "{{count}} avviso o errore recente. qui rimuove chiavi e segreti.",
-        "warnings_other": "{{count}} avvisi ed errori recenti. qui rimuove chiavi e segreti.",
-        "all_one": "{{count}} riga recente al livello di log {{level}}. qui rimuove chiavi e segreti.",
-        "all_other": "{{count}} righe recenti al livello di log {{level}}. qui rimuove chiavi e segreti.",
+        "warnings_one": "{{count}} avviso o errore recente. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "warnings_other": "{{count}} avvisi ed errori recenti. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "all_one": "{{count}} riga recente al livello di log {{level}}. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "all_other": "{{count}} righe recenti al livello di log {{level}}. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
         "none": "Nessuna riga di log accompagna la tua segnalazione."
       },
       "empty": "Nessuna riga di log.",
-      "debugMissing": "Il livello di log è {{level}}, quindi qui non registra le righe di debug. Per includerle, imposta Livello di log su DEBUG in Impostazioni > Log, riproduci il problema e invia di nuovo."
+      "debugMissing": "Il livello di log è {{level}}, quindi qui non registra le righe di debug. Per includerle, imposta Livello di log su DEBUG in Impostazioni > Log, riproduci il problema e invia di nuovo.",
+      "debugMissingSearch": "Il livello di log è {{level}}, quindi qui non registra le righe di debug di questa ricerca. Imposta Livello di log su DEBUG in Impostazioni > Log, ripeti la ricerca e poi segnalala."
     },
     "privacy": {
       "anonymous": "Anonimo: nessun nome, nessun account. brrbin non conserva alcun indirizzo IP.",
@@ -125,6 +178,7 @@
         "expired": "Accesso scaduto. Accedi di nuovo.",
         "popupBlocked": "Il tuo browser ha bloccato la finestra di accesso. Consenti i pop-up per qui, poi accedi di nuovo.",
         "unavailable": "brrbin non può farti accedere in questo momento. Riprova più tardi.",
+        "rateLimited": "Troppi tentativi dalla tua rete. Attendi un minuto, poi accedi di nuovo.",
         "startFailed": "Impossibile avviare l'accesso: {{message}}",
         "signOutFailed": "Impossibile uscire: {{message}}"
       }
@@ -141,15 +195,19 @@
       },
       "signInRequired": "Accedi per inviare questa segnalazione. Il tuo testo resta qui come bozza.",
       "accountLimit": "Hai inviato molte segnalazioni nell'ultima ora. Riprova più tardi.",
+      "rateLimited": "Troppi tentativi dalla tua rete. Attendi un minuto, poi invia di nuovo. Il tuo testo resta qui come bozza.",
       "reporterFull": "Le tue segnalazioni occupano tutto lo spazio che brrbin dà a una persona. Elimina una vecchia segnalazione in Segnalazioni inviate, poi invia di nuovo.",
       "tooLarge": "La segnalazione è troppo grande. Scegli meno righe di log o un'immagine più piccola.",
       "tokenRejected": "Il tuo accesso è scaduto. Accedi di nuovo, poi invia.",
       "unavailable": "brrbin non può ricevere segnalazioni in questo momento. Riprova più tardi.",
+      "secretFound": "qui non ha inviato questa segnalazione, perché dopo la rimozione delle chiavi conteneva ancora un segreto. È un bug di qui.",
+      "reportsOff": "Le segnalazioni di problemi sono disattivate. Attivale in <settings>Impostazioni → Applicazione</settings>.",
       "sendFailed": "Impossibile inviare la segnalazione: {{message}}"
     },
     "sentReports": {
       "title": "Segnalazioni inviate",
       "subtitle": "qui controlla lo stato delle segnalazioni ogni volta che apri questo elenco.",
+      "subtitleOff": "Le segnalazioni di problemi sono disattivate, quindi qui mostra gli ultimi stati salvati.",
       "changed_one": "{{count}} stato cambiato",
       "changed_other": "{{count}} stati cambiati",
       "status": {
@@ -160,12 +218,17 @@
         "closedNoReason": "Chiusa",
         "notSent": "Non inviato"
       },
+      "sentAnonymously": "Inviato in forma anonima",
+      "viewOnBrrbin": "Vedi su brrbin",
+      "viewOnBrrbinHint": "Accedi a brrbin con {{provider}} come {{name}} per aprire questa segnalazione.",
       "delete": "Elimina segnalazione",
       "deleteUnavailable": "brrbin non può eliminare segnalazioni in questo momento. Riprova più tardi.",
       "deleteFailed": "Impossibile eliminare la segnalazione: {{message}}",
       "empty": "Nessuna segnalazione inviata.",
       "back": "Torna alla segnalazione"
-    }
+    },
+    "sendingWithImage": "qui sta inoltrando la segnalazione…",
+    "sendingPercent": "Invio immagine in corso… {{percent}}%"
   },
   "header": {
     "currentInstance": "Istanza attuale: {{name}}. Clicca per cambiare istanza.",
@@ -182,17 +245,19 @@
     "tasksForInstance": "Attività per l'istanza",
     "settingsForInstance": "Impostazioni per l'istanza",
     "clearSearch": "Svuota ricerca",
-    "searchTorrents": "Cerca torrent...",
+    "searchTorrents": "Cerca nome, categoria, tag…",
     "globPattern": "Pattern glob...",
     "smartSearchTitle": "Funzionalità di ricerca intelligente:",
     "smartSearchGlob": "Pattern glob:",
     "smartSearchGlobExamples": "*.mkv, *1080p*, *S[0-9][0-9]E[0-9][0-9]*",
+    "smartSearchExclude": "Nascondi corrispondenze:",
+    "smartSearchExcludeExamples": "-x265, -*.mkv",
     "smartSearchFuzzy": "Corrispondenza approssimativa:",
     "smartSearchFuzzyExample": "\"breaking bad\" trova \"Breaking.Bad\"",
     "smartSearchDots": "Gestisce punti, trattini bassi e parentesi quadre",
     "smartSearchFields": "Cerca nel nome, nella categoria e nei tag",
     "smartSearchEnter": "Premi Invio per la ricerca istantanea",
-    "smartSearchAuto": "Ricerca automatica dopo una pausa di 500ms",
+    "smartSearchAuto": "Ricerca automatica dopo una pausa di 250ms",
     "smartSearchShortcut": "Premi {{shortcutKey}} per andare alla ricerca",
     "smartSearchPalette": "Premi {{shortcutKey}} per aprire la tavolozza dei comandi",
     "torrentCreationTasksTitle": "Attività di creazione torrent",
@@ -243,7 +308,6 @@
     "qbittorrentClients": "Client qBittorrent",
     "instances": "Istanze",
     "loading": "Caricamento...",
-    "noActiveClients": "Nessun client attivo",
     "updateAvailable": "Aggiornamento disponibile",
     "updateVersion": "Versione {{version}}",
     "rssRunning": "RSS cross-seed in esecuzione",
@@ -251,7 +315,15 @@
     "scanRunning": "Scansione in esecuzione",
     "logout": "Esci",
     "version": "Versione {{version}}",
-    "viewOnGitHub": "Visualizza su GitHub"
+    "viewOnGitHub": "Visualizza su GitHub",
+    "addInstance": "Aggiungi istanza",
+    "enableInstance": "Abilita istanza",
+    "more": "Altro",
+    "find": "Trova",
+    "groupPages": "Pagine",
+    "groupApp": "App",
+    "disconnectedCount_one": "{{count}} istanza disconnessa",
+    "disconnectedCount_other": "{{count}} istanze disconnesse"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -263,10 +335,16 @@
     "scrollToTop": "Scorri in alto",
     "search": "Cerca",
     "select": "Seleziona",
-    "copyValue": "Copia {{label}}"
+    "copyValue": "Copia {{label}}",
+    "clearSearch": "Cancella la ricerca",
+    "removeItem": "Rimuovi {{item}}"
   },
   "featureNotice": {
-    "gotIt": "Ho capito"
+    "gotIt": "Ho capito",
+    "problemReports": {
+      "title": "Segnala un problema da qui",
+      "description": "Racconta ai maintainer cosa è andato storto. qui aggiunge i dettagli che servono e non invia nulla finché non lo fai tu."
+    }
   },
   "placeholders": {
     "search": "Cerca...",
@@ -320,12 +398,72 @@
     "switchedToMode": "Passato alla modalità {{mode}}",
     "switchedToTheme": "Passato al tema {{theme}}",
     "switchedToThemeVariation": "Passato al tema {{theme}} ({{variation}})",
-    "premiumThemeError": "Questo tema richiede una licenza. Apri Impostazioni → Temi per attivare una licenza."
+    "premiumThemeError": "Questo tema richiede una licenza. Apri Impostazioni → Temi per attivare una licenza.",
+    "unlockThemes": "Sblocca temi"
   },
   "updateBanner": {
     "updateAvailable": "Aggiornamento disponibile",
     "versionAvailable": "La versione {{version}} è ora disponibile",
-    "dismiss": "Ignora"
+    "dismiss": "Ignora",
+    "whatsNew": "Novità",
+    "updatedTo": "Aggiornato a {{version}}"
+  },
+  "whatsNew": {
+    "title": "Novità di {{version}}",
+    "released": "Pubblicata {{when}}",
+    "releasedWithCurrent": "Pubblicata {{when}} · Stai usando la v{{version}}",
+    "empty": "Questa versione non ha note.",
+    "allChanges": "Tutte le modifiche",
+    "groups": {
+      "breaking": "Modifiche incompatibili",
+      "features": "Nuove funzionalità",
+      "fixes": "Correzioni di bug",
+      "improvements": "Miglioramenti"
+    },
+    "general": "Generale",
+    "areas": {
+      "api": "API",
+      "authentication": "Autenticazione",
+      "automations": "Automazioni",
+      "backups": "Backup",
+      "clientMigration": "Migrazione client",
+      "clientProxy": "Proxy client",
+      "configuration": "Configurazione",
+      "crossSeed": "Cross-Seed",
+      "dashboard": "Dashboard",
+      "database": "Database",
+      "dirScan": "Scanner di directory",
+      "docker": "Docker",
+      "filesAndPaths": "File e percorsi",
+      "indexers": "Indexer",
+      "instances": "Istanze",
+      "integrations": "Integrazioni",
+      "license": "Licenza",
+      "liveUpdates": "Aggiornamenti in tempo reale",
+      "logs": "Log",
+      "metrics": "Metriche",
+      "orphanScan": "Scansione orfani",
+      "peers": "Peer",
+      "preferences": "Preferenze",
+      "problemReports": "Segnalazioni di problemi",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "Ricerca",
+      "selfUpdate": "Aggiornamento automatico",
+      "shares": "Condivisioni",
+      "ssh": "SSH",
+      "statistics": "Statistiche",
+      "support": "Sostegno",
+      "systemNotices": "Avvisi di sistema",
+      "themes": "Temi",
+      "torrents": "Torrent",
+      "trackerIcons": "Icone tracker",
+      "transfers": "Trasferimenti",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "Collaboratori:",
+    "fullNotes": "Note di rilascio complete"
   },
   "systemNotice": {
     "needsAttention": "Richiede attenzione",
@@ -356,6 +494,13 @@
             "menuFix": "Chiudi l'altro programma, poi riprova"
           }
         }
+      },
+      "pre_migration_copy_failed": {
+        "short": "Copia del database non riuscita",
+        "title": "Copia del database non riuscita",
+        "effect": "qui non è riuscito a salvare una copia del database per questo aggiornamento, quindi non c'è modo di tornare alla versione precedente.",
+        "fix": "qui funziona normalmente. Verifica che la cartella dei dati abbia spazio libero e che qui possa scriverci, così qui potrà salvare una copia prima del prossimo aggiornamento.",
+        "menuFix": "Libera spazio prima del prossimo aggiornamento"
       },
       "low_disk": {
         "short": "Disco quasi pieno",
@@ -389,9 +534,13 @@
         "menuFix": "Controlla le impostazioni della scansione",
         "action": "Apri le impostazioni della scansione della libreria",
         "reasons": {
-          "torznab_off_no_gazelle": {
-            "fix": "Torznab è disattivato nelle impostazioni della scansione della libreria, e nessuna chiave API RED o OPS è impostata. Attiva Torznab, oppure aggiungi una chiave RED o OPS nelle impostazioni Gazelle (OPS/RED). qui riprova ogni ora.",
-            "menuFix": "Attiva Torznab, o aggiungi una chiave RED o OPS"
+          "torznab_pick_no_indexer": {
+            "fix": "Le impostazioni della scansione della libreria scelgono solo indexer Torznab, e nessun indexer Torznab è attivo. Attiva un indexer Torznab, oppure scegli altri siti nelle impostazioni della scansione della libreria. qui riprova ogni ora.",
+            "menuFix": "Attiva un indexer Torznab"
+          },
+          "gazelle_pick_no_key": {
+            "fix": "Le impostazioni della scansione della libreria scelgono solo RED o OPS, e nessun sito scelto ha una chiave API. Aggiungi la chiave nelle impostazioni Gazelle (OPS/RED), oppure scegli altri siti nelle impostazioni della scansione della libreria. qui riprova ogni ora.",
+            "menuFix": "Aggiungi la chiave RED o OPS"
           },
           "no_indexer": {
             "fix": "Nessun indexer è attivo. Attiva un indexer Torznab, oppure aggiungi una chiave RED o OPS nelle impostazioni Gazelle (OPS/RED). qui riprova ogni ora.",
@@ -415,18 +564,23 @@
       "effect": "qui ha trovato un errore che richiede un tuo intervento.",
       "fix": "Il log di qui contiene i dettagli.",
       "menuFix": "Leggi il log di qui"
-    }
+    },
+    "dismissFailed": "Impossibile ignorare l'avviso"
   },
   "databaseShrink": {
     "done": "File del database ridotto da {{before}} a {{after}}",
     "nextStart": "La riduzione verrà eseguita al prossimo avvio di qui",
-    "failed": "Impossibile richiedere la riduzione"
+    "failed": "Impossibile richiedere la riduzione",
+    "overlayTitle": "Riduzione del database in corso…",
+    "overlayDetail": "Su un database grande può richiedere alcuni minuti. La pagina si ricarica quando qui risponde di nuovo."
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui è ora {{version}}",
+    "pageShows": "Questa pagina mostra ancora {{pageVersion}}",
+    "buildChanged": "La build di qui è cambiata",
+    "pageShowsPrevious": "Questa pagina mostra ancora l'interfaccia precedente",
     "reload": "Ricarica",
-    "waitingDescription": "Ricarica per applicare l'ultima versione di qui.",
-    "activatedTitle": "qui è stato aggiornato",
-    "activatedDescription": "Ricarica quando preferisci per completare l'installazione dell'ultima versione."
+    "reloading": "Ricaricamento..."
   },
   "notFound": {
     "title": "Ops! Persi nello sciame?",
@@ -435,7 +589,9 @@
     "reportTo": "non esitare a segnalarlo al nostro",
     "githubRepository": "repository GitHub",
     "getBackOnTrack": "Altrimenti, lascia che ti rimettiamo sulla giusta strada!",
-    "returnToDashboard": "Torna alla dashboard"
+    "returnToDashboard": "Torna alla dashboard",
+    "path": "Nessuna pagina in",
+    "openPalette": "Cerca pagine…"
   },
   "magnetHandler": {
     "registerPrompt": "Registra qui come gestore dei link magnet",
@@ -532,7 +688,8 @@
       "help": "La tua chiave da sostenitore si trova nella pagina di pagamento e nell'email con la ricevuta.",
       "label": "Chiave da sostenitore",
       "submit": "Aggiungi chiave",
-      "back": "Indietro"
+      "back": "Indietro",
+      "activating": "Attivazione…"
     },
     "ended": "La chiave da sostenitore su questo server non è più valida. qui la ricontrolla ogni giorno. Se il tuo sostegno è terminato, la licenza dei temi resta tua. Trova la sua chiave nel <portal>portale delle licenze</portal> e aggiungila in Impostazioni, sotto Temi.",
     "removeKey": "Rimuovi la chiave da sostenitore da questo server",
@@ -560,6 +717,11 @@
       "hiddenToastDescription": "qui non lo chiederà più. Ripristina la scorciatoia in Impostazioni, sotto Applicazione.",
       "notForYou": "Non fa per te? <reminder>Disattiva il promemoria annuale</reminder> o <heart>nascondi il cuore</heart>. Le impostazioni li ripristinano entrambi.",
       "notForYouHeart": "Non fa per te? <heart>Nascondi il cuore</heart>. Le impostazioni lo ripristinano."
+    },
+    "removeKeyConfirm": {
+      "title": "Rimuovere la chiave sostenitore?",
+      "description": "Questo server perde l'accesso sostenitore finché non aggiungi di nuovo la chiave.",
+      "confirm": "Rimuovi chiave sostenitore"
     }
   },
   "labels": {
@@ -572,6 +734,50 @@
     "edit": "Modifica",
     "moreActions": "Altre azioni",
     "enabled": "Abilitato",
-    "clearSelection": "Annulla selezione"
+    "clearSelection": "Annulla selezione",
+    "undo": "Annulla",
+    "unsaved": "Modifiche non salvate",
+    "refreshFailed": "Aggiornamento non riuscito. I valori mostrati potrebbero non essere aggiornati."
+  },
+  "listFilter": {
+    "all": "Tutti"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "Non disponibile in Prowlarr fino a {{time}}",
+    "prowlarrQueryLimit": "Limite di query di Prowlarr raggiunto"
+  },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
+  "konami": {
+    "title": "Corsa del coniglio",
+    "hint": "Premi Spazio o tocca per saltare.",
+    "score": "Punteggio: {{score}}",
+    "best": "Record: {{score}}",
+    "gameOver": "Partita finita"
+  },
+  "clientSettings": {
+    "syncFailed": "Le impostazioni non hanno raggiunto il server. Gli altri browser mostrano ancora quelle vecchie.",
+    "tryAgain": "Riprova"
+  },
+  "auth": {
+    "unreachableTitle": "Impossibile raggiungere qui",
+    "unreachableDescription": "qui non risponde. Potrebbe essere in riavvio dopo un aggiornamento, oppure la rete non funziona.",
+    "retry": "Riprova",
+    "retrying": "Nuovo tentativo…"
+  },
+  "routeError": {
+    "title": "Questa pagina ha riscontrato un errore",
+    "description": "Ricarica la pagina. Se l'errore si ripresenta, segnalalo così i manutentori possono correggerlo.",
+    "reload": "Ricarica la pagina",
+    "report": "Segnala un problema…"
+  },
+  "incognito": {
+    "turnOn": "Attiva la modalità incognito",
+    "turnOff": "Disattiva la modalità incognito",
+    "off": "Disattiva",
+    "on": "Attiva"
   }
 }

@@ -3,25 +3,30 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ChartPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
+import { SectionError } from "@/components/kit/Section"
 import { Facts, type FactItem } from "@/components/statistics/Facts"
 import { GroupChart } from "@/components/statistics/GroupChart"
 import { RowLimit } from "@/components/statistics/RowLimit"
 import { TorrentMarks } from "@/components/statistics/TopTorrents"
 import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartStyle, type ChartConfig } from "@/components/ui/chart"
+import { FieldHelp } from "@/components/ui/field-help"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
 import { SortIcon } from "@/components/ui/sort-icon"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TorrentName } from "@/components/ui/torrent-name"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { useIsPhone } from "@/hooks/useMediaQuery"
-import { useTopTorrents, useTorrentName } from "@/hooks/useTopTorrents"
+import { topTorrentsQuery, useTopTorrents } from "@/hooks/useTopTorrents"
 import { useSeriesColors } from "@/hooks/useSeriesColors"
 import { useTrackerGroupIcon } from "@/hooks/useTrackerGroupName"
-import { useTransferHistoryRows } from "@/hooks/useTransferHistoryRows"
+import { usePrefetchTransferHistoryRows, useTransferHistoryRows } from "@/hooks/useTransferHistoryRows"
 import { usePersistedDateTimePreferences } from "@/hooks/usePersistedDateTimePreferences"
 import { formatCalendarDay } from "@/lib/dateTimeUtils"
+import { useIncognito } from "@/lib/incognito"
 import {
   BROWSER_TIME_ZONE,
   barBytes,
@@ -44,9 +49,9 @@ import {
   type TopTorrent
 } from "@/lib/statistics"
 import { cn, formatBytes } from "@/lib/utils"
-import type { TableGrouping, TransferHistoryBytes, TransferHistoryGrouping, TransferHistoryInstance, TransferHistoryRow } from "@/types"
+import type { TableGrouping, TransferHistoryBytes, TransferHistoryGrouping, TransferHistoryInstance, TransferHistoryQuery, TransferHistoryRow } from "@/types"
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react"
-import { Fragment, useMemo, useState, type ReactNode } from "react"
+import { Fragment, useMemo, useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 const CHART_ID = "statistics-table"
@@ -65,6 +70,26 @@ interface Sort {
 const FIRST_SORT: Sort = { column: "uploaded", descending: true }
 
 const LIVE_COLUMNS: SortColumn[] = ["torrents", "size", "seeded"]
+
+const GROUP_LIMIT = 5
+
+export type FailedQueries = ComponentProps<typeof SectionError>["queries"]
+
+function detailUnit(grouping: TransferHistoryGrouping, period: StatisticsPeriod): ChartUnit {
+  return grouping === "tracker" ? period.unit : "day"
+}
+
+function groupDetailQuery(period: StatisticsPeriod, grouping: TransferHistoryGrouping, group: string): TransferHistoryQuery {
+  const unit = detailUnit(grouping, period)
+  return {
+    from: period.from,
+    to: period.to,
+    bucket: unit,
+    groupBy: grouping,
+    group,
+    timeZone: grouping === "tracker" && unit === "day" ? BROWSER_TIME_ZONE : undefined,
+  }
+}
 
 function sortNumber(row: GroupTotals, column: Exclude<SortColumn, "group">): number | undefined {
   switch (column) {
@@ -90,7 +115,7 @@ interface GroupTableProps {
   grouping: TableGrouping
   onGroupingChange: (grouping: TableGrouping) => void
   rows?: GroupTotals[]
-  error?: Error
+  failed: FailedQueries
   liveLoaded: boolean
   liveError?: Error
   period: StatisticsPeriod
@@ -103,7 +128,7 @@ interface GroupTableProps {
   onPrefetch?: (grouping?: TableGrouping) => void
 }
 
-export function GroupTable({ listScope, grouping, onGroupingChange, rows, error, liveLoaded, liveError, period, since, series, instances, seriesGroups, displayName, onPrefetch }: GroupTableProps) {
+export function GroupTable({ listScope, grouping, onGroupingChange, rows, failed, liveLoaded, liveError, period, since, series, instances, seriesGroups, displayName, onPrefetch }: GroupTableProps) {
   const { t, i18n } = useTranslation("statistics")
   const locale = i18n.resolvedLanguage ?? i18n.language
   const narrow = useIsPhone()
@@ -161,6 +186,12 @@ export function GroupTable({ listScope, grouping, onGroupingChange, rows, error,
     return [[t("table.columns.torrents"), torrents], [t("table.columns.size"), size], [t("table.columns.seeded"), seeded]]
   }
   const columns = 5 + (tracker ? 3 : 0)
+  const prefetchRows = usePrefetchTransferHistoryRows()
+  const prefetchDetail = (group: string) => {
+    prefetchRows(instances, groupDetailQuery(period, shownGrouping, group))
+    prefetchRows(instances, topTorrentsQuery(period, GROUP_LIMIT, { grouping: shownGrouping, name: group }))
+  }
+  const groupingHelp = tracker ? t("table.liveNote") : shownGrouping === "category" ? t("table.categoryNote") : t("table.releaseNote")
   const groupingLabel = (value: TableGrouping) => ({
     tracker: t("table.groupings.tracker"),
     category: t("table.groupings.category"),
@@ -193,9 +224,9 @@ export function GroupTable({ listScope, grouping, onGroupingChange, rows, error,
     })
   }, [shownRows, sort, locale, displayName, shownGrouping])
   const sortBy = (column: SortColumn) => setPickedSort({ column, descending: sort.column === column ? !sort.descending : column !== "group" })
-  const head = (column: SortColumn, label: string, className?: string) => narrow
+  const head = (column: SortColumn, label: string, className?: string, help?: string) => narrow
     ? <TableHead className={className}>{label}</TableHead>
-    : <SortHead column={column} sort={sort} onSort={sortBy} className={className}>{label}</SortHead>
+    : <SortHead column={column} sort={sort} onSort={sortBy} className={className} help={help}>{label}</SortHead>
 
   const limit = more?.key === shownLimitKey ? more.rows : FIRST_ROWS
   const visible = sorted?.slice(0, limit)
@@ -235,10 +266,10 @@ export function GroupTable({ listScope, grouping, onGroupingChange, rows, error,
             {stale && <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />}
           </div>
         )}
-        {error ? (
-          <div className="flex h-24 items-center justify-center px-4 text-sm text-destructive sm:px-6">{t("errors.load", { message: error.message })}</div>
+        {failed.length > 0 ? (
+          <div className="px-4 sm:px-6"><SectionError queries={failed} /></div>
         ) : !shownRows || !visible ? (
-          <div className="flex h-24 items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+          <TablePlaceholder rows={FIRST_ROWS} columns={tracker ? 8 : 5} className="border-t" />
         ) : shownRows.length === 0 ? (
           <div className="flex h-24 items-center justify-center px-4 text-sm text-muted-foreground sm:px-6">{t("chart.empty")}</div>
         ) : (
@@ -250,11 +281,11 @@ export function GroupTable({ listScope, grouping, onGroupingChange, rows, error,
                   {narrow ? (
                     <TableHead className="w-full pl-4 @max-xl:pr-4 sm:pl-6">
                       <div className="flex items-center justify-between gap-2">
-                        <span>{groupingLabel(shownGrouping)}</span>
+                        <span className="flex items-center gap-1.5">{groupingLabel(shownGrouping)}<FieldHelp>{groupingHelp}</FieldHelp></span>
                         <span className="@xl:hidden">{t("table.columns.uploaded")}</span>
                       </div>
                     </TableHead>
-                  ) : head("group", groupingLabel(shownGrouping), "w-full pl-6")}
+                  ) : head("group", groupingLabel(shownGrouping), "w-full pl-6", groupingHelp)}
                   {head("uploaded", t("table.columns.uploaded"), "hidden text-right @xl:table-cell")}
                   {head("downloaded", t("table.columns.downloaded"), "hidden text-right @xl:table-cell")}
                   {head("ratio", t("table.columns.ratio"), "hidden text-right @xl:table-cell")}
@@ -274,9 +305,9 @@ export function GroupTable({ listScope, grouping, onGroupingChange, rows, error,
                   const icon = tracker ? groupIcon(row.group) : undefined
                   return (
                     <Fragment key={row.group}>
-                      <TableRow className={cn("cursor-pointer", expanded && "bg-muted hover:bg-muted")} onClick={() => setOpen(expanded ? undefined : row.group)}>
+                      <TableRow className={cn("cursor-pointer", expanded && "bg-muted hover:bg-muted")} onClick={() => setOpen(expanded ? undefined : row.group)} onPointerEnter={() => prefetchDetail(row.group)}>
                         <TableCell className="w-full max-w-0 pl-4 font-medium @max-xl:pr-4 sm:pl-6">
-                          <button type="button" aria-expanded={expanded} className="flex w-full min-w-0 items-center gap-2 text-left">
+                          <button type="button" aria-expanded={expanded} className="flex w-full min-w-0 items-center gap-2 text-left" onFocus={() => prefetchDetail(row.group)}>
                             {expanded ? <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />}
                             {tracker && <span className="size-2 shrink-0 rounded-[2px]" style={{ background: seriesIndex >= 0 ? `var(--color-s${seriesIndex})` : "var(--muted-foreground)", opacity: seriesIndex >= 0 ? 1 : 0.45 }} />}
                             {tracker && (icon ? <TrackerIconImage {...icon} /> : <span className="size-4 shrink-0" />)}
@@ -346,7 +377,6 @@ export function GroupTable({ listScope, grouping, onGroupingChange, rows, error,
         )}
         <div className="space-y-1 px-4 text-xs text-muted-foreground sm:px-6">
           {tracker && liveError && <p className="text-destructive">{t("table.liveError", { message: liveError.message })}</p>}
-          {tracker ? <p>{t("table.liveNote")}</p> : shownGrouping === "category" ? <p>{t("table.categoryNote")}</p> : <p>{t("table.releaseNote")}</p>}
           {withBaseline && <p>{t("table.baselineNote")}</p>}
         </div>
       </div>
@@ -359,10 +389,11 @@ interface SortHeadProps {
   sort: Sort
   onSort: (column: SortColumn) => void
   className?: string
+  help?: string
   children: ReactNode
 }
 
-function SortHead({ column, sort, onSort, className, children }: SortHeadProps) {
+function SortHead({ column, sort, onSort, className, help, children }: SortHeadProps) {
   const sorted = sort.column === column ? (sort.descending ? "desc" : "asc") : false
   return (
     <TableHead className={className} aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}>
@@ -371,6 +402,7 @@ function SortHead({ column, sort, onSort, className, children }: SortHeadProps) 
         {children}
         {column === "group" && <span className={cn(!sorted && "opacity-0 group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100")}><SortIcon sorted={sorted} /></span>}
       </button>
+      {help && <span className="ml-1.5 inline-flex align-middle"><FieldHelp>{help}</FieldHelp></span>}
     </TableHead>
   )
 }
@@ -412,15 +444,8 @@ function GroupDetail({ group, grouping, row, total, period, since, series, insta
   const locale = i18n.resolvedLanguage ?? i18n.language
   const { preferences } = usePersistedDateTimePreferences()
   const hour12 = preferences.timeFormat === "12h"
-  const unit: ChartUnit = grouping === "tracker" ? period.unit : "day"
-  const transfer = useTransferHistoryRows(instances, {
-    from: period.from,
-    to: period.to,
-    bucket: unit,
-    groupBy: grouping,
-    group,
-    timeZone: grouping === "tracker" && unit === "day" ? BROWSER_TIME_ZONE : undefined,
-  })
+  const unit = detailUnit(grouping, period)
+  const transfer = useTransferHistoryRows(instances, groupDetailQuery(period, grouping, group))
 
   const key = `${series}:${grouping}:${group}`
   const [last, setLast] = useState<ShownRows>()
@@ -442,6 +467,7 @@ function GroupDetail({ group, grouping, row, total, period, since, series, insta
     return { bars: range && buildBars(shown.rows, range, unit), to: shown.period.to }
   }, [transfer.rows, period, last, key, since, unit, grouping])
   const bars = shownBars?.bars
+  const barsLoading = !shownBars && transfer.failed.length === 0
   const weekly = showsYearView(period, since)
   const chartBars = useMemo(() => bars && weekly ? weekBars(bars) : bars, [bars, weekly])
   const best = bars && bestBar(bars, unit)
@@ -466,12 +492,14 @@ function GroupDetail({ group, grouping, row, total, period, since, series, insta
         />
         <Fact
           label={unit === "hour" ? t("detail.bestHour") : t("detail.bestDay")}
-          value={bars ? best ? formatBytes(best.uploaded) : "–" : undefined}
+          value={best ? formatBytes(best.uploaded) : undefined}
+          loading={barsLoading}
           detail={best && formatStart(best.bar.start, best.bar.width)}
         />
         <Fact
           label={unit === "hour" ? t("detail.averageHour") : t("detail.averageDay")}
-          value={recordedBars === undefined ? undefined : recordedBars > 0 ? formatBytes(uploaded / recordedBars) : "–"}
+          value={recordedBars ? formatBytes(uploaded / recordedBars) : undefined}
+          loading={barsLoading}
         />
         <Fact label={t("table.columns.buffer")} value={formatBuffer(row) ?? "–"} className="@md:hidden" />
         {liveFacts?.map(([label, value]) => <Fact key={label} label={label} value={value} className="@xl:hidden" />)}
@@ -481,10 +509,10 @@ function GroupDetail({ group, grouping, row, total, period, since, series, insta
           <span className="font-medium text-foreground">{weekly ? t("detail.chartWeek", { group: name }) : unit === "hour" ? t("detail.chartHour", { group: name }) : t("detail.chartDay", { group: name })}</span>
           <span>{t("detail.chartLegend")}</span>
         </div>
-        {transfer.error ? (
-          <div className="flex h-[200px] items-center justify-center text-sm text-destructive">{t("errors.load", { message: transfer.error.message })}</div>
+        {transfer.failed.length > 0 ? (
+          <SectionError queries={transfer.failed} />
         ) : !chartBars ? (
-          <div className="flex h-[200px] items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+          <ChartPlaceholder className="h-[200px]" />
         ) : (
           <GroupChart bars={chartBars} unit={unit} color={seriesIndex >= 0 ? { light: colors.light[seriesIndex], dark: colors.dark[seriesIndex] } : undefined} />
         )}
@@ -494,12 +522,10 @@ function GroupDetail({ group, grouping, row, total, period, since, series, insta
   )
 }
 
-const GROUP_LIMIT = 5
-
 function GroupTorrents({ group, grouping, name, period, series, instances }: { group: string; grouping: TransferHistoryGrouping; name: string; period: StatisticsPeriod; series: string; instances: TransferHistoryInstance[] }) {
   const { t } = useTranslation("statistics")
-  const torrentName = useTorrentName()
-  const { torrents: loaded, error } = useTopTorrents(instances, period, GROUP_LIMIT, { grouping, name: group })
+  const { torrentName } = useIncognito()
+  const { torrents: loaded, failed } = useTopTorrents(instances, period, GROUP_LIMIT, { grouping, name: group })
 
   const key = `${series}:${grouping}:${group}`
   const [last, setLast] = useState<{ key: string; torrents: TopTorrent[] }>()
@@ -511,10 +537,14 @@ function GroupTorrents({ group, grouping, name, period, series, instances }: { g
   return (
     <div>
       <div className="mb-2 text-xs font-medium">{t("detail.topTorrents", { group: name })}</div>
-      {error ? (
-        <p className="text-sm text-destructive">{t("errors.load", { message: error.message })}</p>
+      {failed.length > 0 ? (
+        <SectionError queries={failed} />
       ) : !torrents ? (
-        <Loader2 className="size-4 animate-spin text-muted-foreground" />
+        <div aria-busy="true" className="space-y-2 py-0.5">
+          <Skeleton className="h-3.5 w-3/4" />
+          <Skeleton className="h-3.5 w-2/3" />
+          <Skeleton className="h-3.5 w-1/2" />
+        </div>
       ) : torrents.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("chart.empty")}</p>
       ) : (
@@ -533,11 +563,11 @@ function GroupTorrents({ group, grouping, name, period, series, instances }: { g
   )
 }
 
-function Fact({ label, value, detail, className }: { label: string; value?: string; detail?: ReactNode; className?: string }) {
+function Fact({ label, value, detail, className, loading = false }: { label: string; value?: string; detail?: ReactNode; className?: string; loading?: boolean }) {
   return (
     <div className={className}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 text-base font-semibold tabular-nums">{value ?? "–"}</dd>
+      <dd aria-busy={loading} className="mt-0.5 text-base font-semibold tabular-nums">{loading ? <Skeleton className="my-0.5 h-5 w-20" /> : value ?? "–"}</dd>
       {detail && <dd className="text-xs text-muted-foreground">{detail}</dd>}
     </div>
   )

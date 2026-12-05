@@ -29,6 +29,7 @@ import (
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func TestTryMatchAndInject_PreAddCheck(t *testing.T) {
@@ -95,7 +96,9 @@ func TestTryMatchAndInject_PreAddCheck(t *testing.T) {
 
 			blocklist := models.NewCrossSeedBlocklistStore(db)
 			if tt.blockHash != nil {
-				_, err = blocklist.Upsert(ctx, &models.CrossSeedBlocklistEntry{InstanceID: instance.ID, InfoHash: tt.blockHash(parsed)})
+				hash, parseErr := infohash.Parse(tt.blockHash(parsed))
+				require.NoError(t, parseErr)
+				_, err = blocklist.Upsert(ctx, instance.ID, hash, "", models.BlockedTorrent{})
 				require.NoError(t, err)
 			}
 			if tt.blocklistErr {
@@ -118,11 +121,12 @@ func TestTryMatchAndInject_PreAddCheck(t *testing.T) {
 			if tt.link != nil {
 				qbit.existingOn = 2
 			}
-			adder := crossseed.NewAdder(qbit, blocklist, nil,
-				func(context.Context) int64 { return 0 }, func(context.Context, int, []string) {})
+			var routes *crossseedroute.Service
 			if tt.link != nil {
-				adder.SetCrossSeedRoutes(dirScanRoutes(t, db, *tt.link))
+				routes = dirScanRoutes(t, db, *tt.link)
 			}
+			adder := crossseed.NewAdder(qbit, blocklist, nil, routes,
+				func(context.Context) int64 { return 0 }, func(context.Context, int, []string) {})
 			cacheDB := &cacheTouchDB{DB: db, done: make(chan struct{})}
 			svc := &Service{
 				store:          models.NewDirScanStore(db),
@@ -207,7 +211,7 @@ func dirScanRoutes(t *testing.T, db *database.DB, link dirScanLink) *crossseedro
 	clients, err := qbittorrent.NewClientPool(instances, models.NewInstanceErrorStore(db), 60*time.Second)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = clients.Close() })
-	return crossseedroute.NewService(store, instances, clients, nil)
+	return crossseedroute.NewService(store, instances, clients, qbittorrent.NewSyncManager(clients, nil), nil)
 }
 
 type cacheTouchDB struct {

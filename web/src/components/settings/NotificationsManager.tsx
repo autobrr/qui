@@ -15,6 +15,8 @@ import { ResourceList } from "@/components/kit/ResourceList"
 import { Section } from "@/components/kit/Section"
 import { SwitchRow } from "@/components/kit/SwitchRow"
 import { usePendingIds } from "@/components/kit/use-pending-ids"
+import { useRowToggle } from "@/components/kit/use-row-toggle"
+import { notificationEventsQuery, notificationTargetsQuery } from "@/components/settings/settings-queries"
 import {
   groupNotificationEvents,
   maskNotificationUrl,
@@ -26,6 +28,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
 import { api } from "@/lib/api"
+import { patchCache } from "@/lib/optimistic"
 import { cn } from "@/lib/utils"
 import type { NotificationEventDefinition, NotificationTarget, NotificationTargetRequest } from "@/types"
 
@@ -44,56 +47,10 @@ export function NotificationsManager() {
   const [editing, setEditing] = useState<NotificationTarget | null>(null)
   const [editorSession, setEditorSession] = useState(0)
 
-  const eventsQuery = useQuery({
-    queryKey: ["notificationEvents"],
-    queryFn: () => api.listNotificationEvents(),
-    staleTime: 5 * 60 * 1000,
-  })
-  const targetsQuery = useQuery({
-    queryKey: TARGETS_KEY,
-    queryFn: () => api.listNotificationTargets(),
-    staleTime: 30 * 1000,
-  })
+  const eventsQuery = useQuery(notificationEventsQuery)
+  const targetsQuery = useQuery(notificationTargetsQuery)
   const definitions = eventsQuery.data
   const knownTypes = useMemo(() => new Set(definitions?.map((event) => event.type)), [definitions])
-
-  const saveMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number | null; data: NotificationTargetRequest }) =>
-      id === null ? api.createNotificationTarget(data) : api.updateNotificationTarget(id, data),
-    onSuccess: (saved, { id }) => {
-      if (id !== null) queryClient.setQueryData<NotificationTarget[]>(TARGETS_KEY, (old) => old?.map((item) => item.id === id ? saved : item))
-      void queryClient.invalidateQueries({ queryKey: TARGETS_KEY })
-      setEditorOpen(false)
-      toast.success(t(id === null ? "notifications.toasts.created" : "notifications.toasts.updated"))
-    },
-  })
-
-  const setEnabledInCache = (id: number, enabled: boolean) =>
-    queryClient.setQueryData<NotificationTarget[]>(TARGETS_KEY, (old) => old?.map((item) => item.id === id ? { ...item, enabled } : item))
-
-  const toggleMutation = useMutation({
-    mutationKey: TOGGLE_KEY,
-    mutationFn: ({ id, name, url, enabled }: NotificationTarget) => api.updateNotificationTarget(id, { name, url, enabled }),
-    onMutate: async (target) => {
-      await queryClient.cancelQueries({ queryKey: TARGETS_KEY })
-      setEnabledInCache(target.id, target.enabled)
-    },
-    onError: (error, target) => {
-      setEnabledInCache(target.id, !target.enabled)
-      toast.error(getErrorMessage(error, t("notifications.toasts.updateFailed")))
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: TARGETS_KEY }),
-  })
-  const toggling = usePendingIds(TOGGLE_KEY)
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: number) => api.deleteNotificationTarget(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: TARGETS_KEY })
-      toast.success(t("notifications.toasts.deleted"))
-    },
-    onError: (error) => toast.error(getErrorMessage(error, t("notifications.toasts.deleteFailed"))),
-  })
 
   const testMutation = useMutation({
     mutationKey: TEST_KEY,
@@ -101,6 +58,41 @@ export function NotificationsManager() {
     onSuccess: () => toast.success(t("notifications.toasts.testSent")),
     onError: (error) => toast.error(getErrorMessage(error, t("notifications.toasts.testFailed"))),
   })
+
+  const saveMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number | null; data: NotificationTargetRequest }) =>
+      id === null ? api.createNotificationTarget(data) : api.updateNotificationTarget(id, data),
+    onSuccess: (saved, { id }) => {
+      queryClient.setQueryData<NotificationTarget[]>(TARGETS_KEY, (old) => id === null ? old && [...old, saved] : old?.map((item) => item.id === id ? saved : item))
+      void queryClient.invalidateQueries({ queryKey: TARGETS_KEY })
+      setEditorOpen(false)
+      if (id === null) {
+        toast.success(t("notifications.toasts.created"), {
+          action: { label: t("notifications.actions.sendTest"), onClick: () => testMutation.mutate(saved.id) },
+        })
+      }
+    },
+  })
+
+  const toggle = useRowToggle<NotificationTarget>({
+    listKey: TARGETS_KEY,
+    mutationKey: TOGGLE_KEY,
+    checked: (target) => target.enabled,
+    patch: (target, enabled) => ({ ...target, enabled }),
+    mutationFn: ({ id, name, url }, enabled) => api.updateNotificationTarget(id, { name, url, enabled }),
+    failedText: t("notifications.toasts.updateFailed"),
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => api.deleteNotificationTarget(id),
+    onMutate: (id) => patchCache<NotificationTarget[]>(queryClient, TARGETS_KEY, (targets) => targets.filter((item) => item.id !== id)),
+    onError: (error, _id, rollback) => {
+      rollback?.()
+      toast.error(getErrorMessage(error, t("notifications.toasts.deleteFailed")))
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: TARGETS_KEY }),
+  })
+
   const testing = usePendingIds(TEST_KEY)
 
   const openEditor = (target: NotificationTarget | null) => {
@@ -137,11 +129,7 @@ export function NotificationsManager() {
             title: target.name,
             icon: Bell,
             meta: [maskNotificationUrl(target.url), eventSummary(target)],
-            enabled: {
-              checked: target.enabled,
-              onCheckedChange: (enabled) => toggleMutation.mutate({ ...target, enabled }),
-              disabled: toggling.has(target.id),
-            },
+            enabled: toggle.enabled(target),
             onOpen: () => openEditor(target),
             actions: [
               {
@@ -154,11 +142,11 @@ export function NotificationsManager() {
                 label: t("notifications.dialog.delete"),
                 icon: Trash2,
                 destructive: true,
-                onSelect: () => deleteMutation.mutateAsync(target.id),
+                onSelect: () => deleteMutation.mutate(target.id),
                 confirm: {
                   title: t("notifications.dialog.deleteTitle"),
                   description: t("notifications.dialog.deleteDescription", { name: target.name }),
-                  confirmLabel: t("notifications.dialog.delete"),
+                  confirmLabel: t("notifications.dialog.deleteConfirm"),
                 },
               },
             ],
@@ -178,7 +166,7 @@ export function NotificationsManager() {
           target={editing}
           definitions={definitions}
           pending={saveMutation.isPending}
-          submitDisabled={editing !== null && toggling.has(editing.id)}
+          submitDisabled={editing !== null && toggle.pending.has(editing.id)}
           error={saveMutation.error ? getErrorMessage(saveMutation.error, t(editing ? "notifications.toasts.updateFailed" : "notifications.toasts.createFailed")) : undefined}
           onSave={(data) => saveMutation.mutate({ id: editing?.id ?? null, data })}
         />

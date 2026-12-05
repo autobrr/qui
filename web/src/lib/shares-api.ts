@@ -5,13 +5,14 @@
 
 import { apiRequest } from "@/lib/api"
 import { withBasePath } from "@/lib/base-url"
+import type { PeerAddress, TorrentHash, TorrentName } from "@/types"
 
 export type ShareState = "active" | "ending" | "ended"
 
 export type ShareTrackerKind = "own" | "outside"
 
 export interface SharePeer {
-  address: string
+  address: PeerAddress
   progress: number
   seenAt: string
 }
@@ -19,8 +20,8 @@ export interface SharePeer {
 export interface Share {
   id: number
   instanceId: number
-  hash: string
-  name: string
+  hash: TorrentHash
+  name: TorrentName
   size: number
   tracker: ShareTrackerKind
   endAtFirstDownload: boolean

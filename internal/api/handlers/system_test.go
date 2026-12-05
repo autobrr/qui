@@ -31,10 +31,15 @@ func (s *stubRestarter) Request() error {
 }
 
 type stubInstaller struct {
-	result update.Result
-	err    error
-	tags   []string
-	during func()
+	result   update.Result
+	err      error
+	tags     []string
+	during   func()
+	progress update.Progress
+}
+
+func (s *stubInstaller) Progress() update.Progress {
+	return s.progress
 }
 
 func (s *stubInstaller) Install(_ context.Context, tag string) (update.Result, error) {
@@ -151,6 +156,7 @@ func TestSystemHandler_Update(t *testing.T) {
 	}{
 		{name: "release not found", err: fmt.Errorf("%w: no release v1.31.0 for linux/amd64", update.ErrReleaseNotFound), status: http.StatusNotFound},
 		{name: "not newer", err: fmt.Errorf("%w: v1.30.0 is not newer than 1.30.0", update.ErrNotNewer), status: http.StatusConflict},
+		{name: "nightly on the stable channel", err: update.ErrStableChannel, status: http.StatusConflict},
 		{name: "github error", err: errors.New("could not find release v1.31.0: GET https://api.github.com/repos/autobrr/qui/releases: 403 API rate limit exceeded"), status: http.StatusBadGateway},
 		{name: "swap failed", err: fmt.Errorf("%w: open /opt/qui/.qui.new: permission denied", update.ErrSwap), status: http.StatusInternalServerError},
 	}
@@ -212,4 +218,24 @@ func TestSystemHandler_Update(t *testing.T) {
 		requireErrorBody(t, postUpdate(t, h, body), http.StatusConflict, "An update or restart is already running")
 		require.Empty(t, installer.tags)
 	})
+}
+
+func TestSystemHandler_UpdateStatusAnswersWhileTheUpdateRuns(t *testing.T) {
+	installer := &stubInstaller{progress: update.Progress{Stage: update.StageIdle}}
+	h := NewSystemHandler(update.Availability{SelfUpdate: true, Restart: true}, &stubRestarter{}, installer)
+	getStatus := func() string {
+		rec := httptest.NewRecorder()
+		h.UpdateStatus(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/system/update", nil))
+		require.Equal(t, http.StatusOK, rec.Code)
+		return rec.Body.String()
+	}
+	require.JSONEq(t, `{"stage":"idle","receivedBytes":0,"totalBytes":0}`, getStatus())
+
+	var during string
+	installer.during = func() {
+		installer.progress = update.Progress{Stage: update.StageDownloading, ReceivedBytes: 12582912, TotalBytes: 31457280}
+		during = getStatus()
+	}
+	require.Equal(t, http.StatusOK, postUpdate(t, h, `{"version":"v1.31.0"}`).Code)
+	require.JSONEq(t, `{"stage":"downloading","receivedBytes":12582912,"totalBytes":31457280}`, during)
 }

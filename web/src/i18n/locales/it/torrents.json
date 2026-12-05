@@ -12,6 +12,16 @@
     "selectInstance": {
       "title": "Seleziona istanza",
       "description": "Scegli a quale istanza qBittorrent aggiungere questo torrent"
+    },
+    "stage": {
+      "signIn": "Verifica dell'accesso…",
+      "instances": "Caricamento istanze…"
+    },
+    "noActiveInstance": {
+      "title": "Nessuna istanza attiva",
+      "noneDescription": "Aggiungi un'istanza qBittorrent per aggiungervi questo torrent.",
+      "disabledDescription": "Tutte le istanze sono disabilitate. Abilitane una per aggiungervi questo torrent.",
+      "addInstance": "Aggiungi un'istanza…"
     }
   },
   "managementBar": {
@@ -25,23 +35,25 @@
       "enable": "Abilita download sequenziale",
       "disable": "Disabilita download sequenziale"
     },
-    "setTags": "Imposta tag",
-    "setCategory": "Imposta categoria",
-    "setLocation": "Imposta posizione",
+    "setTags": "Imposta tag…",
+    "setCategory": "Imposta categoria…",
+    "setLocation": "Imposta posizione…",
     "queuePriority": "Priorità in coda",
     "topPriority": "Priorità massima",
     "increasePriority": "Aumenta priorità",
     "decreasePriority": "Diminuisci priorità",
     "bottomPriority": "Priorità minima",
     "limits": "Limiti",
-    "setShareLimit": "Imposta limite di condivisione",
-    "setSpeedLimit": "Imposta limite di velocità",
+    "setShareLimit": "Imposta limite di condivisione…",
+    "setSpeedLimit": "Imposta limite di velocità…",
     "tmm": {
-      "mixed": "TMM (Misto)",
-      "disable": "Disabilita TMM",
-      "enable": "Abilita TMM"
+      "disable": "Disabilita TMM…",
+      "enable": "Abilita TMM…",
+      "enableMixed": "Attiva TMM per tutti (ora misto)…"
     },
-    "delete": "Elimina"
+    "delete": "Elimina…",
+    "forceRecheckDialog": "Forza riverifica…",
+    "reannounceDialog": "Riannuncia…"
   },
   "contextMenu": {
     "viewDetails": "Visualizza dettagli",
@@ -54,28 +66,28 @@
     "reannounce": "Riannuncia",
     "enableSequentialDownload": "Abilita download sequenziale",
     "disableSequentialDownload": "Disabilita download sequenziale",
-    "searchCrossSeeds": "Cerca cross-seed",
+    "searchCrossSeeds": "Cerca cross-seed…",
     "filterCrossSeeds": "Filtra cross-seed",
     "filterCrossSeedsSingleOnly": "Filtra cross-seed (solo selezione singola)",
-    "manualCrossSeed": "Aggiungi cross-seed manualmente",
-    "setTags": "Imposta tag",
-    "setLocation": "Imposta posizione",
-    "setShareLimits": "Imposta limiti di condivisione",
-    "setSpeedLimits": "Imposta limiti di velocità",
-    "enableTmm": "Abilita TMM",
-    "disableTmm": "Disabilita TMM",
+    "manualCrossSeed": "Aggiungi cross-seed manualmente…",
+    "setTags": "Imposta tag…",
+    "setLocation": "Imposta posizione…",
+    "setShareLimits": "Imposta limiti di condivisione…",
+    "setSpeedLimits": "Imposta limiti di velocità…",
+    "enableTmm": "Abilita TMM…",
+    "disableTmm": "Disabilita TMM…",
     "externalPrograms": "Programmi esterni",
     "exportTorrent": "Esporta torrent",
     "exportTorrents": "Esporta torrent ({{count}})",
     "transferToInstance": "Trasferisci a un'istanza…",
     "shareWithSomeone": "Condividi con qualcuno…",
-    "copy": "Copia...",
+    "copy": "Copia",
     "copyName": "Copia nome",
     "copyHash": "Copia hash",
     "copyFullPath": "Copia percorso completo",
     "copyMagnetLink": "Copia link magnet",
-    "setComment": "Imposta commento",
-    "delete": "Elimina",
+    "setComment": "Imposta commento…",
+    "delete": "Elimina…",
     "loadingPrograms": "Caricamento programmi...",
     "toast": {
       "torrentCopied": "{{label}} del torrent copiato negli appunti",
@@ -96,8 +108,17 @@
       "externalProgramSuccess": "Programma esterno eseguito con successo per {{count}} torrent",
       "externalProgramAllFailed": "Esecuzione del programma esterno non riuscita per tutti i {{count}} torrent",
       "externalProgramPartial": "Eseguito per {{success}} torrent, non riuscito per {{failure}}",
-      "externalProgramError": "Esecuzione del programma esterno non riuscita: {{message}}"
-    }
+      "externalProgramError": "Esecuzione del programma esterno non riuscita: {{message}}",
+      "fetchingForCopy": "Recupero dei valori da copiare…",
+      "exportingProgress": "Esportazione di {{done}} di {{total}} torrent…",
+      "externalProgramRunning_one": "Esecuzione di {{name}} per {{count}} torrent…",
+      "externalProgramRunning_other": "Esecuzione di {{name}} per {{count}} torrent…"
+    },
+    "limits": "Limiti",
+    "crossSeed": "Cross-seed",
+    "more": "Altro",
+    "renameSingleOnly": "Rinomina torrent (solo selezione singola)",
+    "manualCrossSeedIncomplete": "Aggiungi cross-seed manualmente (solo torrent completi)"
   },
   "deleteDialog": {
     "title": "Eliminare {{count}} torrent?",
@@ -105,7 +126,6 @@
     "totalSize": "Dimensione totale: {{size}}",
     "blockCrossSeeds": "Blocca gli infohash dei cross-seed (impedisce la ri-aggiunta)",
     "cancel": "Annulla",
-    "delete": "Elimina",
     "titleSelectAll_one": "Eliminare il {{count}} torrent che corrisponde al filtro?",
     "titleSelectAll_other": "Eliminare i {{count}} torrent che corrispondono al filtro?",
     "selectAllNotice": "Seleziona tutto è attivo. Questa azione elimina i torrent selezionati che corrispondono al filtro attuale.",
@@ -113,7 +133,9 @@
     "notLoaded_other": "{{count}} di questi non sono caricati nella tabella.",
     "andMore": "e altri {{more}}",
     "deleteCount_one": "Elimina {{count}} torrent",
-    "deleteCount_other": "Elimina {{count}} torrent"
+    "deleteCount_other": "Elimina {{count}} torrent",
+    "deleteCountWithFiles_one": "Elimina {{count}} torrent e i file",
+    "deleteCountWithFiles_other": "Elimina {{count}} torrent e i file"
   },
   "deleteFilesPreference": {
     "label": "Elimina anche i file dal disco",
@@ -159,6 +181,20 @@
     "showAffected": "Mostra i torrent interessati",
     "hideAffected": "Nascondi i torrent interessati",
     "more": "+ {{count}} altri"
+  },
+  "unregisteredWarning": {
+    "title": "Non registrati da poco",
+    "single": "Visto come non registrato per la prima volta {{since}}.",
+    "all_one": "Tutti e {{count}} torrent è stato visto come non registrato per la prima volta negli ultimi 2 giorni (il più vecchio: {{since}}).",
+    "all_other": "Tutti i {{count}} torrent sono stati visti come non registrati per la prima volta negli ultimi 2 giorni (il più vecchio: {{since}}).",
+    "someOne_one": "1 di {{count}} torrent è stato visto come non registrato per la prima volta {{since}}.",
+    "someOne_other": "1 dei {{count}} torrent è stato visto come non registrato per la prima volta {{since}}.",
+    "some_one": "{{matched}} di {{count}} torrent è stato visto come non registrato per la prima volta negli ultimi 2 giorni (il più vecchio: {{since}}).",
+    "some_other": "{{matched}} dei {{count}} torrent sono stati visti come non registrati per la prima volta negli ultimi 2 giorni (il più vecchio: {{since}}).",
+    "tracker_one": "{{host}}: {{count}} torrent",
+    "tracker_other": "{{host}}: {{count}} torrent",
+    "moreTrackers_one": "e {{count}} altro tracker",
+    "moreTrackers_other": "e altri {{count}} tracker"
   },
   "recheckDialog": {
     "title": "Forzare la riverifica di {{count}} torrent?",
@@ -286,7 +322,8 @@
       "setLocation_other": "Impossibile impostare la posizione per {{count}} torrent",
       "toggleSequentialDownload_one": "Impossibile aggiornare il download sequenziale per {{count}} torrent",
       "toggleSequentialDownload_other": "Impossibile aggiornare il download sequenziale per {{count}} torrent"
-    }
+    },
+    "tryAgain": "Riprova"
   },
   "dialogs": {
     "tagEditor": {
@@ -309,7 +346,7 @@
       "removeEverywhere": "Rimuovi ovunque: {{tags}}",
       "noTagChanges": "Nessuna modifica ai tag.",
       "cancel": "Annulla",
-      "apply": "Applica"
+      "addTag": "Aggiungi tag"
     },
     "setLocation": {
       "title": "Imposta posizione per {{count}} torrent",
@@ -317,7 +354,8 @@
       "location": "Posizione",
       "placeholder": "/path/to/save/location",
       "cancel": "Annulla",
-      "confirm": "Imposta posizione"
+      "confirmCount_one": "Sposta {{count}} torrent",
+      "confirmCount_other": "Sposta {{count}} torrent"
     },
     "setCategory": {
       "title": "Imposta categoria per {{count}} torrent",
@@ -330,12 +368,11 @@
       "noCategoriesFound": "Nessuna categoria trovata corrispondente a \"{{query}}\"",
       "createNew": "Oppure crea una nuova categoria",
       "createPlaceholder": "Inserisci il nome della nuova categoria",
-      "setCategory": "Imposta categoria"
+      "confirmCount_one": "Imposta la categoria di {{count}} torrent",
+      "confirmCount_other": "Imposta la categoria di {{count}} torrent"
     },
     "locationWarning": {
-      "title": "Impostare la posizione per {{count}} torrent?",
-      "description": "Cambiare la posizione di salvataggio sposterà i file sul disco. Questo può influire sui torrent cross-seed che condividono gli stessi dati.",
-      "continue": "Continua"
+      "description": "Cambiare la posizione di salvataggio sposterà i file sul disco. Questo può influire sui torrent cross-seed che condividono gli stessi dati."
     },
     "tmm": {
       "enableTitle": "Abilitare TMM per {{count}} torrent?",
@@ -343,8 +380,10 @@
       "enableDescription": "Questo abiliterà la gestione automatica dei torrent (TMM) per i torrent selezionati. qBittorrent li sposterà automaticamente nel percorso di salvataggio della categoria.",
       "disableDescription": "Questo disabiliterà la gestione automatica dei torrent (TMM) per i torrent selezionati. Resteranno nella loro posizione attuale.",
       "cancel": "Annulla",
-      "enable": "Abilita TMM",
-      "disable": "Disabilita TMM"
+      "enableCount_one": "Abilita TMM per {{count}} torrent",
+      "enableCount_other": "Abilita TMM per {{count}} torrent",
+      "disableCount_one": "Disabilita TMM per {{count}} torrent",
+      "disableCount_other": "Disabilita TMM per {{count}} torrent"
     },
     "renameTorrent": {
       "title": "Rinomina torrent",
@@ -396,7 +435,11 @@
       "convertHttpToHttps": "Converti tutti gli HTTP in HTTPS",
       "convertHttpToHttpsHelp": "Aggiorna tutti gli URL dei tracker da http:// a https:// per questo dominio",
       "cancel": "Annulla",
-      "confirm": "Aggiorna tracker"
+      "confirm": "Aggiorna tracker",
+      "confirmCount_one": "Aggiorna {{count}} torrent",
+      "confirmCount_other": "Aggiorna {{count}} torrent",
+      "scanningProgress": "Controllo dei torrent: {{done}} di {{total}}…",
+      "convertingProgress": "Conversione {{done}} di {{total}}…"
     },
     "shareLimit": {
       "title": "Imposta limiti di condivisione per {{count}} torrent",
@@ -424,8 +467,7 @@
       "inactiveCustomHelp": "Minuti (10080 = 7 giorni)",
       "unresolvedMixed": "Seleziona i valori per tutti i campi misti prima di applicare",
       "cancel": "Annulla",
-      "setting": "Impostazione in corso...",
-      "confirm": "Applica limiti"
+      "moreOptions": "Altre opzioni"
     },
     "speedLimits": {
       "title": "Imposta limiti di velocità per {{count}} torrent",
@@ -435,9 +477,7 @@
       "selectValue": "Seleziona un valore",
       "wasMixed": "(era misto)",
       "unresolvedMixed": "Seleziona i valori per tutti i campi misti prima di applicare",
-      "cancel": "Annulla",
-      "setting": "Impostazione in corso...",
-      "confirm": "Applica limiti"
+      "cancel": "Annulla"
     },
     "createAndAssignCategory": {
       "title": "Crea e assegna categoria",
@@ -446,7 +486,9 @@
       "placeholder": "Inserisci il nome della categoria",
       "cancel": "Annulla",
       "confirm": "Crea e assegna"
-    }
+    },
+    "applyCount_one": "Applica a {{count}} torrent",
+    "applyCount_other": "Applica a {{count}} torrent"
   },
   "dropZone": {
     "overlayMessage": "Trascina file .torrent o link magnet per aggiungerli",
@@ -495,12 +537,12 @@
     "createTorrent": "Crea torrent",
     "toast": {
       "taskQueued": "Attività di creazione torrent messa in coda",
-      "taskFailed": "Creazione dell'attività del torrent non riuscita"
+      "taskFailed": "Creazione dell'attività del torrent non riuscita",
+      "viewTasks": "Mostra le attività"
     }
   },
   "creationTasks": {
     "dialogTitle": "Attività di creazione torrent",
-    "loadingTasks": "Caricamento delle attività...",
     "noTasks": "Nessuna attività di creazione torrent trovata",
     "tableHeaders": {
       "source": "Source",
@@ -513,7 +555,6 @@
     "toast": {
       "downloadStarted": "Download del file torrent avviato",
       "downloadFailed": "Download del file torrent non riuscito",
-      "taskDeleted": "Attività di creazione torrent eliminata",
       "taskDeleteFailed": "Eliminazione dell'attività di creazione non riuscita"
     },
     "statusLabels": {
@@ -521,7 +562,10 @@
       "Running": "In esecuzione",
       "Finished": "Completato",
       "Failed": "Non riuscito"
-    }
+    },
+    "downloadTorrent": "Scarica il file .torrent",
+    "deleteTask": "Elimina attività",
+    "createTorrent": "Crea torrent…"
   },
   "commentDialog": {
     "title": "Imposta commento",
@@ -531,7 +575,6 @@
     "loadingPlaceholder": "Caricamento del commento attuale...",
     "placeholder": "Inserisci un commento",
     "cancel": "Annulla",
-    "saving": "Salvataggio...",
     "save": "Salva"
   },
   "fileTree": {
@@ -559,7 +602,8 @@
     "toast": {
       "copied": "{{label}} copiato negli appunti",
       "copyFailed": "Copia negli appunti non riuscita"
-    }
+    },
+    "reading": "Lettura delle intestazioni multimediali…"
   },
   "discScan": {
     "action": "BDInfo",
@@ -584,16 +628,18 @@
       "copyFailed": "Impossibile copiare negli appunti",
       "completed": "Report BDInfo pronto",
       "failed": "Scansione BDInfo non riuscita: {{error}}"
-    }
+    },
+    "actionStart": "Scansiona il disco con BDInfo",
+    "runsInBackground": "Puoi chiudere questa finestra. qui ti avviserà quando il report sarà pronto."
   },
   "categoryTree": {
     "uncategorized": "Senza categoria",
     "expandCategory": "Espandi categoria",
     "collapseCategory": "Comprimi categoria",
-    "createSubcategory": "Crea sottocategoria",
-    "editCategory": "Modifica categoria",
-    "deleteCategory": "Elimina categoria",
-    "removeEmptyCategories": "Rimuovi categorie vuote"
+    "createSubcategory": "Crea sottocategoria…",
+    "editCategory": "Modifica categoria…",
+    "deleteCategory": "Elimina categoria…",
+    "removeEmptyCategories": "Rimuovi categorie vuote…"
   },
   "categorySubmenu": {
     "setCategory": "Imposta categoria",
@@ -614,7 +660,7 @@
     "bottomPriorityBatch": "Priorità minima ({{count}})"
   },
   "renameSubmenu": {
-    "renameTorrent": "Rinomina torrent"
+    "renameTorrent": "Rinomina torrent…"
   },
   "tagCategoryManagement": {
     "createTag": {
@@ -659,16 +705,14 @@
     "editCategory": {
       "title": "Modifica categoria: {{name}}",
       "description": "Aggiorna il percorso di salvataggio di questa categoria",
-      "currentSavePath": "Percorso di salvataggio attuale",
-      "noSavePath": "Nessun percorso di salvataggio configurato",
-      "newSavePath": "Nuovo percorso di salvataggio",
       "placeholder": "es. /downloads/movies",
       "cancel": "Annulla",
       "save": "Salva",
       "toast": {
         "success": "Categoria aggiornata correttamente",
         "error": "Impossibile aggiornare la categoria"
-      }
+      },
+      "savePath": "Percorso di salvataggio"
     },
     "deleteCategory": {
       "title": "Elimina categoria",
@@ -728,11 +772,9 @@
     "retry": "Riprova",
     "seeders": "{{count}} seeder",
     "match": "Corrispondenza: {{reason}}",
-    "blocking": "Blocco in corso...",
     "select": "Seleziona",
     "blockFor": "Blocca per",
     "block": "Blocca",
-    "addedToBlocklist": "Aggiunto alla lista di blocco",
     "missingInstance": "Istanza mancante per la lista di blocco",
     "trace": {
       "title": "Dettagli della ricerca",
@@ -744,6 +786,7 @@
       "reasonCount": "{{reason}} · {{count}}",
       "moreCandidates": "+{{count}} altri con questo motivo",
       "copyReport": "Copia report",
+      "reportSearch": "Segnala questa ricerca",
       "copied": "Report copiato negli appunti",
       "copyFailed": "Impossibile copiare il report",
       "rejectedCount_one": "{{count}} candidato rifiutato",
@@ -817,6 +860,10 @@
       "failed": {
         "keyRejected": "non riuscito: il sito ha rifiutato la chiave API",
         "timedOut": "non riuscito: tempo scaduto",
+        "noAnswer": "non riuscito: il sito non ha risposto e potrebbe essere offline",
+        "serverError": "non riuscito: il sito ha restituito un errore del server ({{code}})",
+        "rateLimited": "non riuscito: limite di richieste fino alle {{time}}",
+        "rateLimitedLaterDay": "non riuscito: limite di richieste fino al {{time}}",
         "other": "non riuscito: {{detail}}"
       }
     },
@@ -830,7 +877,12 @@
     "openOnIndexer": "Apri su {{indexer}}",
     "problem": "{{name}}: {{status}}",
     "problemDetail": "{{name}}: {{status}} ({{detail}})",
-    "add": "Aggiungi"
+    "add": "Aggiungi",
+    "blocked": "Bloccato",
+    "blockHelp": "Non fare più cross-seed di questa release. Annullalo in Cross-Seed → Lista di blocco.",
+    "blockFailed": "Impossibile aggiungere alla lista di blocco: {{message}}",
+    "searchingCount_one": "Interrogazione di {{count}} indexer · {{seconds}} s",
+    "searchingCount_other": "Interrogazione di {{count}} indexer · {{seconds}} s"
   },
   "columnFilter": {
     "filterColumn": "Filtra {{column}}",
@@ -900,20 +952,20 @@
   "emptyState": {
     "noTorrents": "Nessun torrent trovato",
     "noFilterMatches": "Nessun torrent corrisponde ai filtri attuali",
-    "noSearchMatches": "Nessun torrent corrisponde alla ricerca attuale"
+    "noSearchMatches": "Nessun torrent corrisponde alla ricerca attuale",
+    "addTorrent": "Aggiungi torrent…"
   },
   "filterSidebar": {
     "views": {
       "title": "Viste",
       "empty": "Nessuna vista salvata. Scegli dei filtri e salvali qui.",
-      "saveCurrent": "Salva i filtri correnti",
+      "saveCurrent": "Salva i filtri correnti…",
       "actions": "Azioni vista",
       "updateFilters": "Aggiorna filtri",
-      "rename": "Rinomina",
-      "delete": "Elimina",
+      "rename": "Rinomina…",
+      "delete": "Elimina…",
       "undo": "Annulla",
       "cancel": "Annulla",
-      "save": "Salva",
       "saveTitle": "Salva vista",
       "saveDescription": "Salva la selezione di filtri corrente come vista con nome. Ricerca, ordinamento e filtri di colonna non sono inclusi.",
       "renameTitle": "Rinomina vista",
@@ -956,21 +1008,20 @@
     "untagged": "Senza tag",
     "noTracker": "Nessun tracker",
     "hideEmpty": "Nascondi vuoti",
-    "showEmpty": "Mostra vuoti",
     "searchCategories": "Cerca categorie",
     "searchTags": "Cerca tag",
     "searchTrackers": "Cerca tracker",
     "noCategoriesFound": "Nessuna categoria trovata corrispondente a \"{{query}}\"",
     "noTagsFound": "Nessun tag trovato corrispondente a \"{{query}}\"",
-    "createTag": "Crea tag",
-    "createCategory": "Crea categoria",
-    "createSubcategory": "Crea sottocategoria",
-    "editCategory": "Modifica categoria",
-    "deleteCategory": "Elimina categoria",
-    "removeEmptyCategories": "Rimuovi categorie vuote",
-    "deleteTag": "Elimina tag",
-    "deleteUnusedTags": "Elimina tag inutilizzati",
-    "editTracker": "Modifica URL del tracker",
+    "createTag": "Crea tag…",
+    "createCategory": "Crea categoria…",
+    "createSubcategory": "Crea sottocategoria…",
+    "editCategory": "Modifica categoria…",
+    "deleteCategory": "Elimina categoria…",
+    "removeEmptyCategories": "Rimuovi categorie vuote…",
+    "deleteTag": "Elimina tag…",
+    "deleteUnusedTags": "Elimina tag inutilizzati…",
+    "editTracker": "Modifica URL del tracker…",
     "allStatusesEmpty": "Tutti gli stati sono vuoti. Clicca sopra per mostrarli.",
     "crossSeedFilterActive": "Il filtro cross-seed è attivo. Deseleziona per rimuovere il filtro.",
     "loadingCategories": "Caricamento categorie...",
@@ -1009,7 +1060,9 @@
       "trackerDown": "Tracker non raggiungibile",
       "crossSeeds": "Cross Seed",
       "trackerError": "Errore tracker"
-    }
+    },
+    "showEmptyCount_one": "Mostra {{count}} vuoto",
+    "showEmptyCount_other": "Mostra {{count}} vuoti"
   },
   "statusBar": {
     "selected": "{{count}} selezionati",
@@ -1083,7 +1136,12 @@
       "peers": "Peer",
       "httpSources": "Sorgenti HTTP",
       "content": "Contenuto",
-      "crossSeed": "Cross-Seed"
+      "crossSeed": "Cross-Seed",
+      "trackerHealth": {
+        "unregistered": "Il tracker segnala che questo torrent non è registrato",
+        "tracker_down": "Il tracker non risponde",
+        "tracker_error": "Il tracker ha restituito un errore"
+      }
     },
     "closePanel": "Chiudi il pannello dei dettagli",
     "unknownError": "Errore sconosciuto",
@@ -1093,10 +1151,7 @@
       "peersFailed": "Impossibile aggiungere i peer: {{error}}",
       "peerBanned": "Peer bannato con successo",
       "peerBanFailed": "Impossibile bannare il peer: {{error}}",
-      "trackerUpdated": "URL del tracker aggiornato con successo",
       "trackerUpdateFailed": "Impossibile aggiornare il tracker",
-      "fileRenamed": "File rinominato con successo",
-      "folderRenamed": "Cartella rinominata con successo",
       "deletedTorrents_one": "Eliminato {{count}} torrent",
       "deletedTorrents_other": "Eliminati {{count}} torrent",
       "deletedTorrent": "Torrent eliminato: {{name}}",
@@ -1193,14 +1248,17 @@
       "copyIpPort": "Copia indirizzo",
       "banPeerPermanently": "Banna peer permanentemente",
       "selectAll": "Tutti",
-      "selectNone": "Nessuno"
+      "selectNone": "Nessuno",
+      "rowActions": "Azioni riga"
     },
     "emptyStates": {
       "noFilesFound": "Nessun file trovato"
     },
     "selectAll": "Seleziona tutto",
     "deselectAll": "Deseleziona tutto",
-    "trackerMessageHidden": "Messaggio del tracker nascosto in modalità incognito"
+    "trackerMessageHidden": "Messaggio del tracker nascosto in modalità incognito",
+    "loadFailed": "Impossibile caricare questa scheda.",
+    "retry": "Riprova"
   },
   "generalTab": {
     "name": "Nome:",
@@ -1215,7 +1273,6 @@
     "unlimited": "Illimitato",
     "useGlobal": "Usa globale",
     "enabled": "Abilitato",
-    "noDataAvailable": "Nessun dato disponibile",
     "transfer": "Trasferimento",
     "downloaded": "Scaricato",
     "uploaded": "Caricato",
@@ -1239,7 +1296,12 @@
     "pieceSize": "Dimensione pezzo",
     "pieces": "Pezzi",
     "createdOn": "Creato il",
-    "queue": "Coda"
+    "queue": "Coda",
+    "pieceLegend": {
+      "have": "Scaricato",
+      "downloading": "In download",
+      "missing": "Mancante"
+    }
   },
   "trackersTable": {
     "status": "Stato",
@@ -1252,7 +1314,8 @@
     "noTrackersFound": "Nessun tracker trovato"
   },
   "trackerContextMenu": {
-    "editTrackerUrl": "Modifica URL del tracker"
+    "editTrackerUrl": "Modifica URL del tracker…",
+    "editUnsupported": "Richiede qBittorrent con Web API 2.2 o successiva"
   },
   "peersTable": {
     "address": "IP/Indirizzo",
@@ -1268,16 +1331,18 @@
     "noPeersConnected": "Nessun peer connesso",
     "toast": {
       "ipCopied": "Indirizzo copiato negli appunti"
-    }
+    },
+    "banPeerMenu": "Banna peer…"
   },
   "routes": {
     "instanceTorrents": {
-      "loadingInstances": "Caricamento istanze...",
       "instanceNotFound": "Istanza non trovata",
-      "instanceId": "ID istanza",
-      "availableInstances": "Istanze disponibili",
       "instanceDisabled": "Istanza disabilitata",
-      "instanceDisabledDescription": "{{name}} è attualmente disabilitata. Abilitala da Impostazioni > Istanze per riprendere la gestione dei torrent."
+      "instanceDisabledDescription": "{{name}} è disabilitata. Abilitala per gestire di nuovo i suoi torrent.",
+      "instanceNotFoundDescription": "Nessuna istanza ha l'ID {{id}}. Potrebbe essere stata eliminata.",
+      "openInstanceSettings": "Apri le impostazioni delle istanze",
+      "otherInstances": "Oppure apri un'altra istanza",
+      "enableInstance": "Abilita {{name}}"
     }
   },
   "webSeedsTable": {
@@ -1314,13 +1379,14 @@
       "size": "Dimensione"
     },
     "download": "Scarica",
-    "mediaInfo": "MediaInfo",
-    "renameFile": "Rinomina file",
-    "renameFolder": "Rinomina cartella",
+    "mediaInfo": "MediaInfo…",
+    "renameFile": "Rinomina file…",
+    "renameFolder": "Rinomina cartella…",
     "copyPath": "Copia percorso",
     "filePathCopied": "Percorso del file copiato negli appunti",
     "folderPathCopied": "Percorso della cartella copiato negli appunti",
-    "copyPathFailed": "Copia del percorso negli appunti non riuscita"
+    "copyPathFailed": "Copia del percorso negli appunti non riuscita",
+    "waitingForMetadata": "I file compariranno all'arrivo dei metadati"
   },
   "crossSeedTable": {
     "name": "Nome",
@@ -1336,8 +1402,6 @@
     "selectedCount": "{{selected}} di {{total}} selezionati",
     "matchCount_one": "{{count}} corrispondenza",
     "matchCount_other": "{{count}} corrispondenze",
-    "deleteSelected": "Elimina ({{count}})",
-    "deleteThis": "Elimina questo",
     "matchTypes": {
       "contentPath": {
         "label": "Contenuto",
@@ -1361,7 +1425,12 @@
       }
     },
     "noMatches": "Nessun torrent corrispondente trovato su altre istanze",
-    "loadFailed": "Impossibile verificare le corrispondenze cross-seed. Ricarica per riprovare."
+    "loadFailed": "Impossibile verificare le corrispondenze cross-seed. Ricarica per riprovare.",
+    "deleteThisTorrent": "Elimina questo torrent…",
+    "open": "Apri",
+    "selectionLabel": "Corrispondenze selezionate",
+    "deleteMatches_one": "Elimina {{count}} corrispondenza…",
+    "deleteMatches_other": "Elimina {{count}} corrispondenze…"
   },
   "addTorrentDialog": {
     "title": "Aggiungi nuovo torrent",
@@ -1459,7 +1528,8 @@
       "addTypedTags": "Aggiungi tag: {{tags}}",
       "selectedState": "Selezionato",
       "moreTags_one": "+{{count}} altro",
-      "moreTags_other": "+{{count}} altri"
+      "moreTags_other": "+{{count}} altri",
+      "skipHashCheckDescription": "qBittorrent segna i dati come completi senza controllarli. Usalo solo se sai che i file corrispondono."
     },
     "footer": {
       "adding": "Aggiunta in corso...",
@@ -1505,8 +1575,6 @@
     "clear": "Svuota",
     "loadMore": "Carica altri",
     "more": "Altro",
-    "enableTmmMixed": "Abilita TMM (Misto)",
-    "disableTmmMixed": "Disabilita TMM (Misto)",
     "incognito": "Incognito",
     "add": "Aggiungi",
     "tasks": "Attività",
@@ -1517,7 +1585,90 @@
       "allSelectedCount": "Tutti i {{count}} selezionati"
     },
     "ratio": "Rapporto:",
-    "added": "Aggiunto {{time}}"
+    "added": "Aggiunto {{time}}",
+    "actionsSheet": {
+      "back": "Indietro",
+      "groups": {
+        "control": "Controllo e flag",
+        "limits": "Limiti e percorso",
+        "transfer": "Trasferisci, condividi ed esporta",
+        "edit": "Modifica e copia"
+      },
+      "summaries": {
+        "flagsMixed_one": "{{count}} misto",
+        "flagsMixed_other": "{{count}} misti",
+        "flagsOn": "{{flags}} attivo",
+        "flagsAllOff": "Tutti disattivi",
+        "queue": "Cima · Su · Giù · Fondo",
+        "singleTorrentOnly": "Solo 1 torrent",
+        "limits": "Condivisione · Velocità · Percorso",
+        "actionsCount_one": "{{count}} azione",
+        "actionsCount_other": "{{count}} azioni",
+        "toolsCount_one": "{{count}} strumento",
+        "toolsCount_other": "{{count}} strumenti"
+      },
+      "flags": {
+        "sequentialDownload": "Download sequenziale",
+        "autoTmm": "Auto TMM…",
+        "on": "On",
+        "off": "Off",
+        "mixedShort": "Misto",
+        "enableAll": "Abilita tutto",
+        "disableAll": "Disabilita tutto",
+        "flagMixedPrompt": "{{label}} è misto",
+        "shortForce": "Forza",
+        "shortSeq": "Seq",
+        "shortTmm": "TMM",
+        "enableAllDialog": "Abilita tutto…",
+        "disableAllDialog": "Disabilita tutto…"
+      },
+      "pinned": {
+        "title": "Fissate · {{count}} / {{max}}",
+        "edit": "Modifica",
+        "done": "Fine",
+        "pinAction": "Fissa {{action}}",
+        "unpinAction": "Rimuovi {{action}}",
+        "maxReached": "Puoi fissare al massimo {{max}} azioni — rimuovine una prima",
+        "hint": "Tocca l'icona spillo su un'azione per aggiungerla alla barra rapida (fino a {{max}}).",
+        "singleOnlyHint": "Disponibile solo quando è selezionato un singolo torrent."
+      },
+      "shortLabels": {
+        "recheck": "Ricontrolla",
+        "reannounce": "Riannuncia",
+        "forceStart": "Forza avvio",
+        "sequentialDownload": "Sequenziale",
+        "autoTmm": "Auto TMM",
+        "topPriority": "Cima",
+        "increasePriority": "Su",
+        "decreasePriority": "Giù",
+        "bottomPriority": "Fondo",
+        "filterCrossSeeds": "Filtra CS",
+        "searchCrossSeeds": "Cerca CS…",
+        "manualCrossSeed": "CS manuale…",
+        "setShareLimit": "Lim. share…",
+        "setSpeedLimits": "Velocità…",
+        "setLocation": "Percorso…",
+        "transfer": "Trasferisci…",
+        "share": "Condividi…",
+        "export": "Esporta",
+        "renameTorrent": "Rinomina…",
+        "setComment": "Commento…",
+        "copyName": "Copia nome",
+        "copyHash": "Copia hash",
+        "copyFullPath": "Copia percorso",
+        "copyMagnetLink": "Copia magnet",
+        "recheckDialog": "Ricontrolla…",
+        "reannounceDialog": "Riannuncia…",
+        "autoTmmDialog": "Auto TMM…"
+      },
+      "completeOnlyHint": "Disponibile solo quando il torrent è completo."
+    },
+    "clearSelection": "Cancella selezione",
+    "moreActions": "Altre azioni",
+    "filtersActive_one": "Filtri, {{count}} attivo",
+    "filtersActive_other": "Filtri, {{count}} attivi",
+    "gestureHint": "Tieni premuta una scheda per selezionarla. Scorri una scheda a sinistra per le azioni rapide.",
+    "dismissHint": "Chiudi suggerimento"
   },
   "tableView": {
     "ascending": "crescente",
@@ -1648,10 +1799,8 @@
     "pickerNoResults": "Nessun torrent corrispondente",
     "zeroOverlapWarning": "Il torrent selezionato non condivide alcuna dimensione di file con il caricamento. Decide la riverifica; se fallisce, il torrent resta in pausa.",
     "category": "Categoria",
-    "noCategory": "(nessuna categoria)",
     "pinnedCategory": "Le impostazioni di cross-seed impongono la categoria “{{category}}” per ogni corrispondenza, quindi non può essere modificata qui.",
     "tags": "Tag",
-    "newTagPlaceholder": "Aggiungi un tag e premi Invio",
     "savePath": "Percorso di salvataggio (destinazione effettiva)",
     "routedTo": "Il cross-seed va all'istanza di cross-seed {{instance}}.",
     "cancel": "Annulla",
@@ -1696,6 +1845,15 @@
         "link_failed": "Impossibile creare i collegamenti.",
         "add_failed": "Impossibile aggiungere il torrent."
       }
+    },
+    "disabledReason": {
+      "pickFile": "Scegli prima un file .torrent.",
+      "readingFile": "qui sta ancora leggendo il file .torrent.",
+      "noTarget": "Scegli prima un torrent di destinazione.",
+      "checking": "Attendi che qui abbia controllato gli episodi selezionati.",
+      "checkFailed": "qui non è riuscito a controllare questa selezione. Cambia la selezione per controllarla di nuovo.",
+      "packNotReady": "qui non può assemblare il pack della stagione da queste destinazioni.",
+      "comparing": "Attendi che qui abbia confrontato i file del torrent scelto."
     }
   },
   "copyGroups": {
@@ -1750,10 +1908,8 @@
       "cancelRename": "Annulla la rinomina",
       "editAriaLabel": "Modifica {{name}}",
       "editTitle": "Modifica il profilo",
-      "delete": "Elimina…",
-      "deleteTitle": "Eliminare {{name}}?",
+      "delete": "Elimina profilo",
       "deleteDescription": "Gli altri browser che lo usano passano a {{defaultName}}.",
-      "deleteConfirm": "Elimina",
       "look": "{{density}} · {{filterSidebar}}",
       "densities": {
         "table": "Righe di tabella",
@@ -1761,7 +1917,9 @@
         "stacked": "Schede impilate"
       },
       "filterSidebarOpen": "barra dei filtri aperta",
-      "filterSidebarClosed": "barra dei filtri chiusa"
+      "filterSidebarClosed": "barra dei filtri chiusa",
+      "deleted": "{{name}} eliminato",
+      "selectToUse": "Selezionalo per usarlo in questo browser"
     },
     "nameErrors": {
       "empty": "Inserisci un nome.",
@@ -1784,7 +1942,7 @@
       "namePlaceholder": "Per esempio, Portatile",
       "nameCount": "{{length}}/{{max}}",
       "cancel": "Annulla",
-      "create": "Crea"
+      "create": "Crea profilo"
     },
     "iconPicker": {
       "trigger": "Icona: {{icon}}. Cambia l’icona e il colore",

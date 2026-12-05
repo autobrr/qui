@@ -56,3 +56,21 @@ describe("LeafCondition content type value", () => {
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("book")
   })
 })
+
+describe("LeafCondition category value while categories load", () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it("shows a disabled category picker instead of a text box until the categories arrive", () => {
+    render(
+      <TooltipProvider>
+        <LeafCondition id="c1" condition={{ field: "CATEGORY", operator: "EQUAL", value: "movies" }} onChange={vi.fn()} onRemove={vi.fn()} categoryOptions={[]} categoriesLoading />
+      </TooltipProvider>
+    )
+
+    const picker = screen.getAllByRole("combobox").find((el) => el.textContent === "queryBuilder.loadingCategories")
+    expect(picker?.hasAttribute("disabled")).toBe(true)
+    expect(screen.queryByRole("textbox")).toBeNull()
+  })
+})

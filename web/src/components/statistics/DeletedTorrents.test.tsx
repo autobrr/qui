@@ -4,13 +4,15 @@
  */
 
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
 import { DELETES_PAGE, DeletedTorrents } from "@/components/statistics/DeletedTorrents"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
+import { useIncognito } from "@/lib/incognito"
 import { server } from "@/test/msw/server"
 import { stubPhone } from "@/test/stubPhone"
 import type { TransferHistoryCauseKind, TransferHistoryDeleteEvent, TransferHistoryInstance } from "@/types"
@@ -33,10 +35,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
 }))
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.trackerIcons }))
 vi.mock("@/hooks/useTrackerCustomizations", () => ({ useTrackerCustomizations: () => ({ data: [] }) }))
-vi.mock("@/lib/incognito", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/incognito")>(),
-  useIncognitoMode: () => mocks.incognitoMode,
-}))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => mocks.incognitoMode }))
 
 const OTHER_KINDS: TransferHistoryCauseKind[] = ["backupRestore", "clientProxy", "outside"]
 
@@ -101,6 +100,9 @@ function previousPage(): HTMLButtonElement {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  _resetClientSettingsForTests()
+  seedAndMarkReady({})
   mocks.incognitoMode = [false, () => {}]
   mocks.trackerIcons = { data: undefined }
   requests = []
@@ -153,10 +155,10 @@ describe("DeletedTorrents", () => {
 
     await vi.waitFor(() => expect(shownNames()).toHaveLength(5))
     const trigger = (labelKey: string) => screen.getByText(labelKey).closest("button")!
-    expect(trigger("deletes.filters.all").textContent).toBe("deletes.filters.all5")
-    expect(trigger("deletes.filters.automation").textContent).toBe("deletes.filters.automation2")
-    expect(trigger("deletes.filters.user").textContent).toBe("deletes.filters.user1")
-    expect(trigger("deletes.filters.other").textContent).toBe("deletes.filters.other2")
+    expect(trigger("listFilter.all").textContent).toBe("listFilter.all 5")
+    expect(trigger("deletes.filters.automation").textContent).toBe("deletes.filters.automation 2")
+    expect(trigger("deletes.filters.user").textContent).toBe("deletes.filters.user 1")
+    expect(trigger("deletes.filters.other").textContent).toBe("deletes.filters.other 2")
     expect(screen.getAllByText("· Remove old").length).toBeGreaterThan(0)
     expect(screen.getAllByText("· sonarr key").length).toBeGreaterThan(0)
     expect(screen.getAllByText("group:Aurora · Seedbox").length).toBeGreaterThan(0)
@@ -218,7 +220,7 @@ describe("DeletedTorrents", () => {
     await vi.waitFor(() => expect(shownNames()).toEqual(tenNames(1, 100)))
     expect(screen.getByText("table.range from=1 to=10 total=15")).toBeTruthy()
 
-    fireEvent.mouseDown(screen.getByText("deletes.filters.all").closest("button")!, { button: 0 })
+    fireEvent.mouseDown(screen.getByText("listFilter.all").closest("button")!, { button: 0 })
 
     await vi.waitFor(() => expect(shownNames()).toEqual(tenNames(1, 0)))
     expect(screen.getByText("table.range from=1 to=10 total=30")).toBeTruthy()
@@ -421,9 +423,9 @@ describe("DeletedTorrents", () => {
 
     fireEvent.mouseDown(trigger("deletes.filters.user"), { button: 0 })
     await vi.waitFor(() => expect(document.querySelector("table")!.closest("[aria-busy]")!.getAttribute("aria-busy")).toBe("false"))
-    fireEvent.mouseDown(trigger("deletes.filters.all"), { button: 0 })
+    fireEvent.mouseDown(trigger("listFilter.all"), { button: 0 })
 
-    await vi.waitFor(() => expect(trigger("deletes.filters.all").getAttribute("aria-selected")).toBe("true"))
+    await vi.waitFor(() => expect(trigger("listFilter.all").getAttribute("aria-selected")).toBe("true"))
     expect(shownNames()).toHaveLength(5)
   })
 
@@ -494,8 +496,9 @@ describe("DeletedTorrents", () => {
     deletesOf.set(1, [event(1, 0, 5_000, "user")])
     renderTable([instance(1, "Seedbox")])
 
+    const fake = renderHook(() => useIncognito()).result.current.torrentName({ hash: "1-0", name: "Built.Name.1.0-GRP" })
     await vi.waitFor(() => expect(shownNames()).toHaveLength(1))
-    expect(shownNames()[0]).not.toBe("Built.Name.1.0-GRP")
+    expect(shownNames()[0]).toBe(fake)
     expect(document.body.textContent).not.toContain("Built.Name.1.0-GRP")
   })
 })

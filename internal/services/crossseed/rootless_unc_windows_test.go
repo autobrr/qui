@@ -4,7 +4,6 @@
 package crossseed
 
 import (
-	"context"
 	"path/filepath"
 	"testing"
 
@@ -13,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/stringutils"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func TestProcessCrossSeedCandidate_WindowsUNCSavePath(t *testing.T) {
@@ -33,18 +32,14 @@ func TestProcessCrossSeedCandidate_WindowsUNCSavePath(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sync := &rootlessSavePathSyncManager{
-				files: map[string]qbt.TorrentFiles{"matchedhash": tc.files, "newhash": tc.files},
+				files: map[string]qbt.TorrentFiles{"matchedhash": tc.files, "feedfacefeedfacefeedfacefeedfacefeedface": tc.files},
 				props: map[string]*qbt.TorrentProperties{"matchedhash": {SavePath: tc.savePath}},
 			}
-			service := &Service{
-				syncManager:      sync,
-				instanceStore:    &rootlessSavePathInstanceStore{instances: map[int]*models.Instance{1: {ID: 1}}},
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return models.DefaultCrossSeedAutomationSettings(), nil
-				},
-			}
+			service := testService(t, Parts{
+				Sync:      sync,
+				Instances: &rootlessSavePathInstanceStore{instances: map[int]*models.Instance{1: {ID: 1}}},
+			})
+			service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 			name := "Harbor.S01E01.1080p.WEB-DL-DETECT"
 			candidate := CrossSeedCandidate{
 				InstanceID:   1,
@@ -54,8 +49,7 @@ func TestProcessCrossSeedCandidate_WindowsUNCSavePath(t *testing.T) {
 					ContentPath: tc.contentPath,
 				}},
 			}
-			withAdder(service)
-			result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), "newhash", "", name,
+			result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, "feedfacefeedfacefeedfacefeedfacefeedface"), infohash.Hash{}, name,
 				&CrossSeedRequest{StartPaused: new(true)}, service.releaseCache.Parse(name), tc.files, nil, nil)
 			require.True(t, result.Success, "candidate must reach AddTorrent: %+v", result)
 			require.NotNil(t, sync.addedOptions)

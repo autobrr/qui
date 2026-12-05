@@ -10,25 +10,37 @@ import (
 	"strings"
 )
 
-func compare(ctx context.Context, b *builder, baseRef string) (string, error) {
+type comparison struct {
+	report   string
+	failures []string
+}
+
+func compare(ctx context.Context, b *builder, baseRef string) (comparison, error) {
 	setup := context.WithoutCancel(ctx)
 	baseCommit, err := b.repo.gitLine(setup, "merge-base", baseRef, "HEAD")
 	if err != nil {
-		return "", err
+		return comparison{}, err
 	}
 	headCommit, edited, err := b.repo.freeze(setup, b.scratch)
 	if err != nil {
-		return "", err
+		return comparison{}, err
 	}
+	release, err := lockMeasuring(ctx, b.cache, b.progress)
+	if err != nil {
+		return comparison{}, err
+	}
+	defer release()
+	ctx, cancel := context.WithTimeout(ctx, b.limit)
+	defer cancel()
 	picked, err := selectBenchmarks(ctx, b, baseCommit, headCommit)
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) && !picked.stopped {
-		return fmt.Sprintf("%s: the time limit of %s ended before the command knew which benchmarks the change touches.\n", cantTell, b.limit), nil
+		return comparison{report: fmt.Sprintf("%s: the time limit of %s ended before the command knew which benchmarks the change touches.\n", cantTell, b.limit)}, nil
 	}
 	if err != nil {
-		return "", err
+		return comparison{}, err
 	}
 	if picked.noCode {
-		return fmt.Sprintf("No Go code changed since %s, so there is nothing to compare.\n", short(baseCommit)), nil
+		return comparison{report: fmt.Sprintf("No Go code changed since %s, so there is nothing to compare.\n", short(baseCommit))}, nil
 	}
 	m := meter{config: picked.now.config, want: b.rounds, progress: b.progress, run: func(ctx context.Context, s side, one bench, pattern string) (samples, error) {
 		at := baseCommit
@@ -46,16 +58,17 @@ func compare(ctx context.Context, b *builder, baseRef string) (string, error) {
 	branch := short(headCommit)
 	if edited {
 		if branch, err = b.repo.gitLine(setup, "rev-parse", "--short=9", "HEAD"); err != nil {
-			return "", err
+			return comparison{}, err
 		}
 		branch += " with uncommitted changes"
 	}
 	return picked.report(branch, short(baseCommit), results, b.options), nil
 }
 
-func (s selection) report(branch, start string, results []*result, o options) string {
+func (s selection) report(branch, start string, results []*result, o options) comparison {
 	var b strings.Builder
 	rows := s.now.config.judgeAll(results)
+	failures := s.now.config.failures(rows, results)
 	if len(rows) == 0 {
 		b.WriteString("No benchmark runs the changed code.\n")
 	} else {
@@ -71,5 +84,25 @@ func (s selection) report(branch, start string, results []*result, o options) st
 	if len(s.uncovered) > 0 {
 		b.WriteString("\nChanged code that no benchmark covers:\n\n" + bullets(s.uncovered))
 	}
-	return b.String()
+	if len(failures) > 0 {
+		b.WriteString("\nThe check fails:\n\n" + bullets(failures))
+	}
+	return comparison{report: b.String(), failures: failures}
+}
+
+func (c config) failures(rows []row, results []*result) []string {
+	var found []string
+	for _, r := range rows {
+		if r.label == look {
+			l := c.limitFor(r.bench, r.name, r.unit)
+			found = append(found, fmt.Sprintf("%s.%s %s: %s at the merge base, %s on the branch, %s. Its limit is %g%% and %s together, or %s at any percent.",
+				r.bench.dir, r.name, r.unit, amount(r.before, r.unit), amount(r.after, r.unit), r.loss(), l.Percent, amount(l.Min, r.unit), amount(l.Any, r.unit)))
+		}
+	}
+	for _, r := range results {
+		if r.failsOnlyNow() {
+			found = append(found, fmt.Sprintf("%s fails in %d of %d runs on the branch and in %d at the merge base; %s", r.bench, r.failed[head], r.rounds, r.failed[base], r.failure))
+		}
+	}
+	return found
 }

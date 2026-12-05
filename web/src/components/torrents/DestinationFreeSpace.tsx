@@ -35,7 +35,7 @@ export function DestinationFreeSpace({ instanceId, path }: DestinationFreeSpaceP
   }
 
   const bytes = data?.bytes ?? null
-  const pending = supported !== true || (debouncedPath !== "" && isPending)
+  const pending = supported !== true || debouncedPath === "" || isPending
 
   return (
     <p className="text-xs text-muted-foreground">

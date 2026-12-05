@@ -151,7 +151,7 @@ func (c *SortingConfig) Validate() error {
 
 type Automation struct {
 	ID              int               `json:"id"`
-	InstanceID      int               `json:"instanceId"`
+	Owner           RuleOwner         `json:"instanceId,omitzero"`
 	Name            string            `json:"name"`
 	TrackerPattern  string            `json:"trackerPattern"`
 	Conditions      *ActionConditions `json:"conditions"`
@@ -203,13 +203,14 @@ func normalizeTrackerPattern(pattern string) string {
 	return strings.Join(splitPatterns(pattern), ",")
 }
 
-func (s *AutomationStore) ListByInstance(ctx context.Context, instanceID int) ([]*Automation, error) {
+func (s *AutomationStore) List(ctx context.Context, owner RuleOwner) ([]*Automation, error) {
+	ownerClause, args := owner.where()
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, instance_id, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config, created_at, updated_at
 		FROM automations
-		WHERE instance_id = ?
+		WHERE `+ownerClause+`
 		ORDER BY sort_order ASC, id ASC
-	`, instanceID)
+	`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +227,7 @@ func (s *AutomationStore) ListByInstance(ctx context.Context, instanceID int) ([
 
 		if err := rows.Scan(
 			&automation.ID,
-			&automation.InstanceID,
+			&automation.Owner,
 			&automation.Name,
 			&automation.TrackerPattern,
 			&conditionsJSON,
@@ -285,12 +286,12 @@ func (s *AutomationStore) ListByInstance(ctx context.Context, instanceID int) ([
 	return automations, nil
 }
 
-func (s *AutomationStore) Get(ctx context.Context, instanceID, id int) (*Automation, error) {
+func (s *AutomationStore) Get(ctx context.Context, owner RuleOwner, id int) (*Automation, error) {
+	ownerClause, args := owner.where()
 	row := s.db.QueryRowContext(ctx, `
 		SELECT id, instance_id, name, tracker_pattern, conditions, enabled, dry_run, notify, sort_order, interval_seconds, free_space_source, sorting_config, created_at, updated_at
 		FROM automations
-		WHERE id = ? AND instance_id = ?
-	`, id, instanceID)
+		WHERE id = ? AND `+ownerClause, append([]any{id}, args...)...)
 
 	var automation Automation
 	var conditionsJSON string
@@ -301,7 +302,7 @@ func (s *AutomationStore) Get(ctx context.Context, instanceID, id int) (*Automat
 
 	if err := row.Scan(
 		&automation.ID,
-		&automation.InstanceID,
+		&automation.Owner,
 		&automation.Name,
 		&automation.TrackerPattern,
 		&conditionsJSON,
@@ -353,8 +354,9 @@ func (s *AutomationStore) Get(ctx context.Context, instanceID, id int) (*Automat
 	return &automation, nil
 }
 
-func (s *AutomationStore) nextSortOrder(ctx context.Context, instanceID int) (int, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(sort_order), 0) FROM automations WHERE instance_id = ?`, instanceID)
+func (s *AutomationStore) nextSortOrder(ctx context.Context, owner RuleOwner) (int, error) {
+	ownerClause, args := owner.where()
+	row := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(sort_order), 0) FROM automations WHERE `+ownerClause, args...)
 	var maxOrder int
 	if err := row.Scan(&maxOrder); err != nil {
 		return 0, err
@@ -387,7 +389,7 @@ func (s *AutomationStore) Create(ctx context.Context, automation *Automation) (*
 
 	sortOrder := automation.SortOrder
 	if sortOrder == 0 {
-		next, err := s.nextSortOrder(ctx, automation.InstanceID)
+		next, err := s.nextSortOrder(ctx, automation.Owner)
 		if err != nil {
 			return nil, err
 		}
@@ -428,12 +430,12 @@ func (s *AutomationStore) Create(ctx context.Context, automation *Automation) (*
 		VALUES
 			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		RETURNING id
-	`, automation.InstanceID, automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), sortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON).Scan(&id)
+	`, automation.Owner, automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), sortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
 
-	return s.Get(ctx, automation.InstanceID, id)
+	return s.Get(ctx, automation.Owner, id)
 }
 
 func (s *AutomationStore) Update(ctx context.Context, automation *Automation) (*Automation, error) {
@@ -487,11 +489,18 @@ func (s *AutomationStore) Update(ctx context.Context, automation *Automation) (*
 		sortingConfigJSON = sql.NullString{String: string(data), Valid: true}
 	}
 
-	res, err := s.db.ExecContext(ctx, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	ownerClause, ownerArgs := automation.Owner.where()
+	res, err := tx.ExecContext(ctx, `
 		UPDATE automations
 		SET name = ?, tracker_pattern = ?, conditions = ?, enabled = ?, dry_run = ?, notify = ?, sort_order = ?, interval_seconds = ?, free_space_source = ?, sorting_config = ?
-		WHERE id = ? AND instance_id = ?
-	`, automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), automation.SortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON, automation.ID, automation.InstanceID)
+		WHERE id = ? AND `+ownerClause,
+		append([]any{automation.Name, automation.TrackerPattern, string(conditionsJSON), boolToInt(automation.Enabled), boolToInt(automation.DryRun), boolToInt(automation.Notify), automation.SortOrder, intervalSeconds, freeSpaceSourceJSON, sortingConfigJSON, automation.ID}, ownerArgs...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -502,12 +511,21 @@ func (s *AutomationStore) Update(ctx context.Context, automation *Automation) (*
 	if rows == 0 {
 		return nil, sql.ErrNoRows
 	}
+	if !automation.KeepsPendingDeletes() {
+		if err := removeRulePendingDeletes(ctx, tx, automation.ID); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
 
-	return s.Get(ctx, automation.InstanceID, automation.ID)
+	return s.Get(ctx, automation.Owner, automation.ID)
 }
 
-func (s *AutomationStore) Delete(ctx context.Context, instanceID int, id int) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM automations WHERE id = ? AND instance_id = ?`, id, instanceID)
+func (s *AutomationStore) Delete(ctx context.Context, owner RuleOwner, id int) error {
+	ownerClause, args := owner.where()
+	res, err := s.db.ExecContext(ctx, `DELETE FROM automations WHERE id = ? AND `+ownerClause, append([]any{id}, args...)...)
 	if err != nil {
 		return err
 	}
@@ -517,7 +535,8 @@ func (s *AutomationStore) Delete(ctx context.Context, instanceID int, id int) er
 	return nil
 }
 
-func (s *AutomationStore) Reorder(ctx context.Context, instanceID int, orderedIDs []int) error {
+func (s *AutomationStore) Reorder(ctx context.Context, owner RuleOwner, orderedIDs []int) error {
+	ownerClause, ownerArgs := owner.where()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -525,7 +544,7 @@ func (s *AutomationStore) Reorder(ctx context.Context, instanceID int, orderedID
 	defer func() { _ = tx.Rollback() }()
 
 	for idx, id := range orderedIDs {
-		if _, err := tx.ExecContext(ctx, `UPDATE automations SET sort_order = ? WHERE id = ? AND instance_id = ?`, idx+1, id, instanceID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE automations SET sort_order = ? WHERE id = ? AND `+ownerClause, append([]any{idx + 1, id}, ownerArgs...)...); err != nil {
 			return err
 		}
 	}
@@ -534,9 +553,9 @@ func (s *AutomationStore) Reorder(ctx context.Context, instanceID int, orderedID
 }
 
 type AutomationReference struct {
-	ID         int    `json:"id"`
-	InstanceID int    `json:"instanceId"`
-	Name       string `json:"name"`
+	ID    int       `json:"id"`
+	Owner RuleOwner `json:"instanceId"`
+	Name  string    `json:"name"`
 }
 
 func (s *AutomationStore) FindByExternalProgramID(ctx context.Context, programID int) ([]*AutomationReference, error) {
@@ -555,7 +574,7 @@ func (s *AutomationStore) FindByExternalProgramID(ctx context.Context, programID
 	var refs []*AutomationReference
 	for rows.Next() {
 		var ref AutomationReference
-		if err := rows.Scan(&ref.ID, &ref.InstanceID, &ref.Name); err != nil {
+		if err := rows.Scan(&ref.ID, &ref.Owner, &ref.Name); err != nil {
 			return nil, err
 		}
 		refs = append(refs, &ref)
@@ -869,7 +888,14 @@ type DeleteAction struct {
 	GroupID          string         `json:"groupId,omitempty" doc:"Only with mode 'delete'. Delete each matching torrent together with the other torrents in its group. A built-in group ID or the id of a group in 'conditions.grouping'."`
 	Atomic           string         `json:"atomic,omitempty" doc:"With 'groupId': 'all' deletes the group only when every torrent in it matches."`
 	Condition        *RuleCondition `json:"condition,omitempty" doc:"Required when 'enabled' is 'true'. The action deletes only torrents that match this condition."`
+
+	UnregisteredWaitSeconds *int `json:"unregisteredWaitSeconds,omitempty" doc:"The Unregistered wait in seconds: how long qui must have seen a torrent as unregistered before the action deletes it for the unregistered verdict. Default: 172800 (2 days). '0' deletes on the first match. At most 31536000 (365 days). Applies when 'condition' or the score of the rule reads 'IS_UNREGISTERED', or 'STATE' with the value 'unregistered'."`
 }
+
+const (
+	DefaultUnregisteredWait = 2 * 24 * time.Hour
+	MaxUnregisteredWait     = 365 * 24 * time.Hour
+)
 
 type TagAction struct {
 	Enabled           bool           `json:"enabled" doc:"Whether the action runs."`
@@ -893,7 +919,7 @@ type CategoryAction struct {
 
 type MoveAction struct {
 	Enabled          bool           `json:"enabled" doc:"Whether the action runs."`
-	Path             string         `json:"path" doc:"The new save path."`
+	Path             string         `json:"path" doc:"The new save path. Supports Go templates."`
 	BlockIfCrossSeed bool           `json:"blockIfCrossSeed,omitempty" doc:"Skip a torrent when one of its cross-seeds does not match 'condition'. Not used when 'groupId' is set."`
 	GroupID          string         `json:"groupId,omitempty" doc:"Move each matching torrent together with the other torrents in its group. A built-in group ID or the id of a group in 'conditions.grouping'."`
 	Atomic           string         `json:"atomic,omitempty" doc:"With 'groupId': 'all' moves the group only when every torrent in it matches."`

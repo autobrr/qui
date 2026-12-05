@@ -320,11 +320,12 @@ func find(ctx context.Context, conn *sshpool.Conn, cmd sshpool.Command, maxEntri
 	defer cancel()
 
 	pr, pw := io.Pipe()
-	done := make(chan error, 1)
+	var streamErr error
+	done := make(chan struct{})
 	go func() {
-		err := conn.Stream(ctx, cmd, pw)
+		streamErr = conn.Stream(ctx, cmd, pw)
 		_ = pw.Close()
-		done <- err
+		close(done)
 	}()
 	stop := func(err error) ([]findEntry, error) {
 		cancel()
@@ -340,9 +341,11 @@ func find(ctx context.Context, conn *sshpool.Conn, cmd sshpool.Command, maxEntri
 		record, err := reader.ReadSlice(0)
 		switch {
 		case errors.Is(err, io.EOF) && len(record) == 0:
-			return entries, <-done
+			<-done
+			return entries, streamErr
 		case errors.Is(err, io.EOF):
-			if streamErr := <-done; streamErr != nil {
+			<-done
+			if streamErr != nil {
 				return entries, streamErr
 			}
 			return nil, fmt.Errorf("find output ends inside a record: %q", record)

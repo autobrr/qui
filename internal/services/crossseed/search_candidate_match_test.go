@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,14 +22,16 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/arr"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestFindCandidatesRelaxedSeasonReachesFileValidation(t *testing.T) {
 	const (
 		instanceID   = 1
-		sourceHash   = "existing"
+		sourceHash   = "c0de000000000000000000000000000000000001"
 		existingName = "Azure.Compass.S02.1080p.BluRay.REMUX.AVC.DUAL.FLAC2.0-KIRI"
 		targetName   = "[KIRI] Azure Compass S01 [Blu-ray][MKV][h264][1080p Remux][FLAC 2.0][Dual Audio][Softsubs (KIRI)]"
 		size         = int64(71_052_546_722)
@@ -44,12 +45,10 @@ func TestFindCandidatesRelaxedSeasonReachesFileValidation(t *testing.T) {
 			{Name: existingName + "/Azure.Compass.S02E02.1080p.BluRay.REMUX.AVC.DUAL.FLAC2.0-KIRI.mkv", Size: size - (size/2 + 1)},
 		},
 	}
-	svc := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{existing}, files),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	svc := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, files),
+	})
 
 	response, err := svc.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       targetName,
@@ -58,7 +57,7 @@ func TestFindCandidatesRelaxedSeasonReachesFileValidation(t *testing.T) {
 			Class:               searchCandidateClassExactSizeFallback,
 			SearchCandidateName: targetName,
 			SourceInstanceID:    instanceID,
-			SourceHash:          sourceHash,
+			SourceHash:          mustParseHash(t, sourceHash),
 			Relaxed:             differencesOf(differenceSeason),
 		},
 	})
@@ -70,7 +69,7 @@ func TestFindCandidatesRelaxedSeasonReachesFileValidation(t *testing.T) {
 func TestFindCandidatesKeepsOneSidedChecksumWithWebRelabel(t *testing.T) {
 	const (
 		instanceID    = 1
-		sourceHash    = "existing-no-crc"
+		sourceHash    = "c0de000000000000000000000000000000000012"
 		sourceName    = "Azure.Compass.S01E01.1080p.WEB-DL.H.264-KIRI"
 		candidateName = "Azure.Compass.S01E01.1080p.WEBRip.H.264-KIRI [A1B2C3D4]"
 		size          = int64(1_000_000)
@@ -79,12 +78,10 @@ func TestFindCandidatesKeepsOneSidedChecksumWithWebRelabel(t *testing.T) {
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: sourceHash, Name: sourceName, Size: size, TotalSize: size, Progress: 1}
 	files := qbt.TorrentFiles{{Name: sourceName + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{sourceHash: files}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{sourceHash: files}),
+	})
 	source := service.releaseCache.Parse(sourceName)
 	candidate := service.releaseCache.Parse(candidateName)
 	require.Empty(t, source.Sum)
@@ -106,7 +103,7 @@ func TestFindCandidatesKeepsOneSidedChecksumWithWebRelabel(t *testing.T) {
 	response, err := service.FindCandidates(t.Context(), &FindCandidatesRequest{
 		TorrentName:       candidateName,
 		TargetInstanceIDs: []int{instanceID},
-		SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 	})
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
@@ -116,17 +113,15 @@ func TestFindCandidatesKeepsOneSidedChecksumWithWebRelabel(t *testing.T) {
 func TestFindCandidatesSearchSourceUsesFileDerivedTVStructure(t *testing.T) {
 	const (
 		instanceID = 1
-		sourceHash = "existing"
+		sourceHash = "c0de000000000000000000000000000000000001"
 	)
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 
 	newService := func(existing qbt.Torrent, files map[string]qbt.TorrentFiles) *Service {
-		return &Service{
-			instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-			syncManager:      newFakeSyncManager(instance, []qbt.Torrent{existing}, files),
-			releaseCache:     NewReleaseCache(),
-			stringNormalizer: stringutils.NewDefaultNormalizer(),
-		}
+		return testService(t, Parts{
+			Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+			Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, files),
+		})
 	}
 
 	t.Run("strict class pack matches after derivation", func(t *testing.T) {
@@ -157,7 +152,7 @@ func TestFindCandidatesSearchSourceUsesFileDerivedTVStructure(t *testing.T) {
 				Class:               searchCandidateClassStrict,
 				SearchCandidateName: targetName,
 				SourceInstanceID:    instanceID,
-				SourceHash:          sourceHash,
+				SourceHash:          mustParseHash(t, sourceHash),
 			},
 		})
 		require.NoError(t, err)
@@ -187,7 +182,7 @@ func TestFindCandidatesSearchSourceUsesFileDerivedTVStructure(t *testing.T) {
 				Class:               searchCandidateClassExactSizeFallback,
 				SearchCandidateName: targetName,
 				SourceInstanceID:    instanceID,
-				SourceHash:          sourceHash,
+				SourceHash:          mustParseHash(t, sourceHash),
 				Relaxed:             differencesOf(differenceCodec, differenceHDR),
 			},
 		})
@@ -214,7 +209,7 @@ func TestFindCandidatesSearchSourceUsesFileDerivedTVStructure(t *testing.T) {
 				Class:               searchCandidateClassExactSizeFallback,
 				SearchCandidateName: "Sakura Trick S01 JAPANESE 1080p BluRay Opus 2.0 x265-smol",
 				SourceInstanceID:    instanceID,
-				SourceHash:          sourceHash,
+				SourceHash:          mustParseHash(t, sourceHash),
 				Relaxed:             differencesOf(differenceCodec, differenceHDR),
 			},
 		})
@@ -224,7 +219,7 @@ func TestFindCandidatesSearchSourceUsesFileDerivedTVStructure(t *testing.T) {
 }
 
 func TestClassifySearchCandidateExactSizeFallback(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const (
 		sourceName    = "Example.Show.2024.S01.2160p.ATV.WEB-DL.DDP5.1.DV.HDR.H.265-NTb"
 		candidateName = "Example Show 2024 S01 2160p ATVP WEB-DL DD+ 5.1 DV HDR10+ H.265-NTb"
@@ -233,12 +228,12 @@ func TestClassifySearchCandidateExactSizeFallback(t *testing.T) {
 	source := rls.ParseString(sourceName)
 	candidate := rls.ParseString(candidateName)
 
-	strictComparison := service.matcher().compareReleases(namedRelease{release: &source, rawName: sourceName}, namedRelease{release: &candidate, rawName: candidateName}, nil, nil, false, true)
+	strictComparison := m.compareReleases(namedRelease{release: &source, rawName: sourceName}, namedRelease{release: &candidate, rawName: candidateName}, nil, nil, false, true)
 	strict, strictReason := strictComparison.matched(), strictComparison.reason()
 	require.False(t, strict)
 	require.NotEmpty(t, strictReason)
 
-	decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+	decision := m.classifySearchCandidate(searchCandidateInput{
 		Source:           namedRelease{release: &source, rawName: sourceName},
 		Candidate:        namedRelease{release: &candidate, rawName: candidateName},
 		SourceSize:       size,
@@ -299,7 +294,7 @@ func TestClassifySearchCandidateSeasonNumeral(t *testing.T) {
 }
 
 func TestClassifySearchCandidateRejectsNonExactSizeFallback(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const (
 		sourceName    = "Example.Show.2024.S01.2160p.ATV.WEB-DL.DDP5.1.DV.HDR.H.265-NTb"
 		candidateName = "Example Show 2024 S01 2160p ATVP WEB-DL DD+ 5.1 DV HDR10+ H.265-NTb"
@@ -309,7 +304,7 @@ func TestClassifySearchCandidateRejectsNonExactSizeFallback(t *testing.T) {
 	source := rls.ParseString(sourceName)
 	candidate := rls.ParseString(candidateName)
 
-	decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+	decision := m.classifySearchCandidate(searchCandidateInput{
 		Source:           namedRelease{release: &source, rawName: sourceName},
 		Candidate:        namedRelease{release: &candidate, rawName: candidateName},
 		SourceSize:       sourceSize,
@@ -323,7 +318,7 @@ func TestClassifySearchCandidateRejectsNonExactSizeFallback(t *testing.T) {
 }
 
 func TestClassifySearchCandidateOneSidedChecksum(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const (
 		sourceName    = "[KIRI] Azure Compass - 1157 (1080p) [A1B2C3D4]"
 		candidateName = "[KIRI] Azure Compass - 1157 [Web][MKV][h264][1080p][AAC 2.0][Softsubs (KIRI)][Episode 1157]"
@@ -332,7 +327,7 @@ func TestClassifySearchCandidateOneSidedChecksum(t *testing.T) {
 	source := rls.ParseString(sourceName)
 	candidate := rls.ParseString(candidateName)
 
-	decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+	decision := m.classifySearchCandidate(searchCandidateInput{
 		Source:           namedRelease{release: &source, rawName: sourceName},
 		Candidate:        namedRelease{release: &candidate, rawName: candidateName},
 		SourceSize:       size,
@@ -346,7 +341,7 @@ func TestClassifySearchCandidateOneSidedChecksum(t *testing.T) {
 }
 
 func TestClassifySearchCandidateExactChecksumKeepsExistingStrictMatch(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const (
 		sourceName    = "Example.Show.S01E01.1080p.WEB-DL.H.264-GRP"
 		candidateName = "Example.Show.S01E01.1080p.WEB-DL.H.264-GRP[A1B2C3D4]"
@@ -355,11 +350,11 @@ func TestClassifySearchCandidateExactChecksumKeepsExistingStrictMatch(t *testing
 	source := rls.ParseString(sourceName)
 	candidate := rls.ParseString(candidateName)
 
-	strictComparison := service.matcher().compareReleases(namedRelease{release: &source, rawName: sourceName}, namedRelease{release: &candidate, rawName: candidateName}, nil, nil, false, true)
+	strictComparison := m.compareReleases(namedRelease{release: &source, rawName: sourceName}, namedRelease{release: &candidate, rawName: candidateName}, nil, nil, false, true)
 	strict, reason := strictComparison.matched(), strictComparison.reason()
 	require.True(t, strict, "candidate-only metadata already passes strict search matching: %s", reason)
 
-	decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+	decision := m.classifySearchCandidate(searchCandidateInput{
 		Source:        namedRelease{release: &source, rawName: sourceName},
 		Candidate:     namedRelease{release: &candidate, rawName: candidateName},
 		SourceSize:    size,
@@ -377,7 +372,7 @@ func TestClassifySearchCandidateExactChecksumKeepsExistingStrictMatch(t *testing
 func TestFindCandidatesKeepsSourceChecksumWithoutGroup(t *testing.T) {
 	const (
 		instanceID     = 1
-		sourceHash     = "existing-checksum-without-group"
+		sourceHash     = "c0de000000000000000000000000000000000011"
 		existingName   = "Example.Show.S01E01.1080p.WEB-DL.H.264[A1B2C3D4]"
 		downloadedName = "Example.Show.S01E01.1080p.WEB-DL.H.264"
 		size           = int64(1_000_000)
@@ -386,14 +381,12 @@ func TestFindCandidatesKeepsSourceChecksumWithoutGroup(t *testing.T) {
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: sourceHash, Name: existingName, Size: size, TotalSize: size, Progress: 1}
 	existingFiles := qbt.TorrentFiles{{Name: existingName + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			sourceHash: existingFiles,
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	existingRelease := service.releaseCache.Parse(existingName)
 	downloadedRelease := service.releaseCache.Parse(downloadedName)
@@ -412,7 +405,7 @@ func TestFindCandidatesKeepsSourceChecksumWithoutGroup(t *testing.T) {
 	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
-		SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 	})
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
@@ -422,7 +415,7 @@ func TestFindCandidatesKeepsSourceChecksumWithoutGroup(t *testing.T) {
 func TestFindCandidatesKeepsVerdictWhenDownloadAddsGroup(t *testing.T) {
 	const (
 		instanceID     = 1
-		sourceHash     = "existing-checksum-without-group"
+		sourceHash     = "c0de000000000000000000000000000000000011"
 		existingName   = "Example.Show.S01E01.1080p.WEB-DL.H.264[A1B2C3D4]"
 		searchedName   = "Example.Show.S01E01.1080p.WEB-DL.H.264"
 		downloadedName = "Example.Show.S01E01.1080p.WEB-DL.H.264-EVIL"
@@ -432,14 +425,12 @@ func TestFindCandidatesKeepsVerdictWhenDownloadAddsGroup(t *testing.T) {
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: sourceHash, Name: existingName, Size: size, TotalSize: size, Progress: 1}
 	existingFiles := qbt.TorrentFiles{{Name: existingName + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			sourceHash: existingFiles,
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	existingRelease := service.releaseCache.Parse(existingName)
 	searchedRelease := service.releaseCache.Parse(searchedName)
@@ -456,7 +447,7 @@ func TestFindCandidatesKeepsVerdictWhenDownloadAddsGroup(t *testing.T) {
 	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
-		SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 	})
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1)
@@ -465,7 +456,7 @@ func TestFindCandidatesKeepsVerdictWhenDownloadAddsGroup(t *testing.T) {
 func TestFindCandidatesKeepsStrictCandidateOnlyChecksumMetadata(t *testing.T) {
 	const (
 		instanceID     = 1
-		sourceHash     = "existing-without-tags"
+		sourceHash     = "c0de000000000000000000000000000000000010"
 		existingName   = "Example.Show.S01E01.1080p.WEB-DL.H.264-GRP"
 		downloadedName = "Example.Show.S01E01.1080p.WEB-DL.H.264-GRP[A1B2C3D4]"
 		size           = int64(1_000_000)
@@ -480,14 +471,12 @@ func TestFindCandidatesKeepsStrictCandidateOnlyChecksumMetadata(t *testing.T) {
 		Progress:  1,
 	}
 	existingFiles := qbt.TorrentFiles{{Name: existingName + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			sourceHash: existingFiles,
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	existingRelease := service.releaseCache.Parse(existingName)
 	downloadedRelease := service.releaseCache.Parse(downloadedName)
@@ -502,7 +491,7 @@ func TestFindCandidatesKeepsStrictCandidateOnlyChecksumMetadata(t *testing.T) {
 	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
-		SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 	})
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
@@ -512,7 +501,7 @@ func TestFindCandidatesKeepsStrictCandidateOnlyChecksumMetadata(t *testing.T) {
 func TestFindCandidatesStrictChecksumVerdictRejectsAdvertisedGroupDrift(t *testing.T) {
 	const (
 		instanceID     = 1
-		sourceHash     = "existing-with-group"
+		sourceHash     = "c0de00000000000000000000000000000000000f"
 		existingName   = "Example.Show.S01E01.1080p.WEB-DL.H.264-GRP"
 		searchedName   = "Example.Show.S01E01.1080p.WEB-DL.H.264-GRP[A1B2C3D4]"
 		downloadedName = "Example.Show.S01E01.1080p.WEB-DL.H.264-EVIL[A1B2C3D4]"
@@ -522,14 +511,12 @@ func TestFindCandidatesStrictChecksumVerdictRejectsAdvertisedGroupDrift(t *testi
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: sourceHash, Name: existingName, Size: size, TotalSize: size, Progress: 1}
 	existingFiles := qbt.TorrentFiles{{Name: existingName + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			sourceHash: existingFiles,
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	existingRelease := service.releaseCache.Parse(existingName)
 	searchedRelease := service.releaseCache.Parse(searchedName)
@@ -545,7 +532,7 @@ func TestFindCandidatesStrictChecksumVerdictRejectsAdvertisedGroupDrift(t *testi
 	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
-		SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 	})
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates,
@@ -555,7 +542,7 @@ func TestFindCandidatesStrictChecksumVerdictRejectsAdvertisedGroupDrift(t *testi
 func TestFindCandidatesChecksumVerdictRejectsNewUnrecordedDifference(t *testing.T) {
 	const (
 		instanceID     = 1
-		sourceHash     = "existing-without-checksum"
+		sourceHash     = "c0de00000000000000000000000000000000000e"
 		existingName   = "Example.Show.S01E01.1080p.WEB-DL.H.264-GRP"
 		searchedName   = "Example.Show.S01E01.1080p.WEB-DL.H.264-GRP[A1B2C3D4]"
 		downloadedName = "Example.Show.S01E01.1080p.WEB-DL.H.265-GRP[A1B2C3D4]"
@@ -565,14 +552,12 @@ func TestFindCandidatesChecksumVerdictRejectsNewUnrecordedDifference(t *testing.
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: sourceHash, Name: existingName, Size: size, TotalSize: size, Progress: 1}
 	existingFiles := qbt.TorrentFiles{{Name: existingName + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			sourceHash: existingFiles,
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	existingRelease := service.releaseCache.Parse(existingName)
 	searchedRelease := service.releaseCache.Parse(searchedName)
@@ -589,7 +574,7 @@ func TestFindCandidatesChecksumVerdictRejectsNewUnrecordedDifference(t *testing.
 	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
-		SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 	})
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates, "a CRC tag on one name cannot authorize a new codec difference")
@@ -629,7 +614,7 @@ func TestFindCandidatesRejectsAdvertisedCodecDrift(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			sourceHash := "source-" + strings.ReplaceAll(tt.name, " ", "-")
+			sourceHash := "c0de00000000000000000000000000000000000d"
 			instance := &models.Instance{ID: instanceID, Name: "main"}
 			existing := qbt.Torrent{
 				Hash:      sourceHash,
@@ -638,14 +623,12 @@ func TestFindCandidatesRejectsAdvertisedCodecDrift(t *testing.T) {
 				TotalSize: size,
 				Progress:  1,
 			}
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 					sourceHash: {{Name: tt.existingName + ".mkv", Size: size}},
 				}),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
+			})
 
 			existingRelease := service.releaseCache.Parse(tt.existingName)
 			searchedRelease := service.releaseCache.Parse(tt.searchedName)
@@ -662,7 +645,7 @@ func TestFindCandidatesRejectsAdvertisedCodecDrift(t *testing.T) {
 			response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 				TorrentName:       tt.downloadedName,
 				TargetInstanceIDs: []int{instanceID},
-				SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+				SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 			})
 			require.NoError(t, err)
 			require.Empty(t, response.Candidates,
@@ -674,7 +657,7 @@ func TestFindCandidatesRejectsAdvertisedCodecDrift(t *testing.T) {
 func TestFindCandidatesAdvertisedMetadataUsesSourceAliases(t *testing.T) {
 	const (
 		instanceID     = 1
-		sourceHash     = "existing-alias-title"
+		sourceHash     = "c0de00000000000000000000000000000000000c"
 		existingName   = "La.Casa.De.Papel.S01E01.1080p.NF.WEB-DL.H.264-NTb"
 		searchedName   = "Money.Heist.S01E01.1080p.NF.WEB-DL.H.264-NTb[A1B2C3D4]"
 		downloadedName = "La.Casa.De.Papel.S01E01.1080p.NF.WEB-DL.H.264-NTb[A1B2C3D4]"
@@ -683,14 +666,12 @@ func TestFindCandidatesAdvertisedMetadataUsesSourceAliases(t *testing.T) {
 
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: sourceHash, Name: existingName, Size: size, TotalSize: size, Progress: 1}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			sourceHash: {{Name: existingName + ".mkv", Size: size}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	existingRelease := service.releaseCache.Parse(existingName)
 	searchedRelease := service.releaseCache.Parse(searchedName)
@@ -707,7 +688,7 @@ func TestFindCandidatesAdvertisedMetadataUsesSourceAliases(t *testing.T) {
 	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
-		SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 	})
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
@@ -717,7 +698,7 @@ func TestFindCandidatesAdvertisedMetadataUsesSourceAliases(t *testing.T) {
 func TestFindCandidatesSourceChecksumVerdictRejectsNewUnrecordedDifference(t *testing.T) {
 	const (
 		instanceID     = 1
-		sourceHash     = "existing-with-checksum"
+		sourceHash     = "c0de00000000000000000000000000000000000b"
 		existingName   = "Example.Show.S01E01.1080p.WEB-DL.H.264-GRP[A1B2C3D4]"
 		searchedName   = "Example.Show.S01E01.1080p.WEB-DL.H.264-GRP"
 		downloadedName = "Example.Show.S01E01.1080p.WEB-DL.H.265-GRP"
@@ -727,14 +708,12 @@ func TestFindCandidatesSourceChecksumVerdictRejectsNewUnrecordedDifference(t *te
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: sourceHash, Name: existingName, Size: size, TotalSize: size, Progress: 1}
 	existingFiles := qbt.TorrentFiles{{Name: existingName + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			sourceHash: existingFiles,
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	existingRelease := service.releaseCache.Parse(existingName)
 	searchedRelease := service.releaseCache.Parse(searchedName)
@@ -751,7 +730,7 @@ func TestFindCandidatesSourceChecksumVerdictRejectsNewUnrecordedDifference(t *te
 	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
-		SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 	})
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates, "a CRC tag on one name cannot authorize a new codec difference")
@@ -760,7 +739,7 @@ func TestFindCandidatesSourceChecksumVerdictRejectsNewUnrecordedDifference(t *te
 func TestFindCandidatesRecordedDifferenceCannotHideNewDifference(t *testing.T) {
 	const (
 		instanceID     = 1
-		sourceHash     = "existing-amzn"
+		sourceHash     = "c0de00000000000000000000000000000000000a"
 		existingName   = "Example.Show.S01E01.1080p.AMZN.WEB-DL.H.264-GRP"
 		searchedName   = "Example.Show.S01E01.1080p.NF.WEB-DL.H.264-GRP"
 		downloadedName = "Example.Show.S01E01.1080p.NF.WEB-DL.H.265-GRP"
@@ -770,14 +749,12 @@ func TestFindCandidatesRecordedDifferenceCannotHideNewDifference(t *testing.T) {
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: sourceHash, Name: existingName, Size: size, TotalSize: size, Progress: 1}
 	existingFiles := qbt.TorrentFiles{{Name: existingName + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			sourceHash: existingFiles,
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	existingRelease := service.releaseCache.Parse(existingName)
 	searchedRelease := service.releaseCache.Parse(searchedName)
@@ -793,7 +770,7 @@ func TestFindCandidatesRecordedDifferenceCannotHideNewDifference(t *testing.T) {
 	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
-		SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 	})
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates,
@@ -803,7 +780,7 @@ func TestFindCandidatesRecordedDifferenceCannotHideNewDifference(t *testing.T) {
 func TestFindCandidatesLeavesOmittedListingFieldToFileCheck(t *testing.T) {
 	const (
 		instanceID     = 1
-		sourceHash     = "existing-with-codec"
+		sourceHash     = "c0de000000000000000000000000000000000009"
 		existingName   = "Example.Show.S01E01.1080p.AMZN.WEB-DL.H.264-GRP"
 		searchedName   = "Example.Show.S01E01.1080p.NF.WEB-DL-GRP"
 		downloadedName = "Example.Show.S01E01.1080p.NF.WEB-DL.H.265-GRP"
@@ -813,14 +790,12 @@ func TestFindCandidatesLeavesOmittedListingFieldToFileCheck(t *testing.T) {
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: sourceHash, Name: existingName, Size: size, TotalSize: size, Progress: 1}
 	existingFiles := qbt.TorrentFiles{{Name: existingName + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			sourceHash: existingFiles,
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	existingRelease := service.releaseCache.Parse(existingName)
 	searchedRelease := service.releaseCache.Parse(searchedName)
@@ -837,7 +812,7 @@ func TestFindCandidatesLeavesOmittedListingFieldToFileCheck(t *testing.T) {
 	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
-		SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 	})
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1)
@@ -870,7 +845,7 @@ func TestFindCandidatesKeepsStrictVerdictWhenDownloadNameDropsGroup(t *testing.T
 
 			const (
 				instanceID = 1
-				sourceHash = "existing-pack"
+				sourceHash = "c0de000000000000000000000000000000000008"
 				size       = int64(1_000_000)
 			)
 			instance := &models.Instance{ID: instanceID, Name: "main"}
@@ -879,19 +854,17 @@ func TestFindCandidatesKeepsStrictVerdictWhenDownloadNameDropsGroup(t *testing.T
 				{Name: tt.download + "/" + fmt.Sprintf(tt.file, 1), Size: size / 2},
 				{Name: tt.download + "/" + fmt.Sprintf(tt.file, 2), Size: size / 2},
 			}
-			service := &Service{
-				instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-				syncManager:      newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{sourceHash: files}),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{sourceHash: files}),
+			})
 
 			decision := searchDecisionProvenance{Class: searchCandidateClassStrict, SearchCandidateName: tt.listing}
 			response, err := service.FindCandidates(t.Context(), &FindCandidatesRequest{
 				TorrentName:       tt.download,
 				TargetRelease:     service.readApplyTarget(tt.download, files, true),
 				TargetInstanceIDs: []int{instanceID},
-				SearchDecision:    decision.bindSource(instanceID, sourceHash),
+				SearchDecision:    decision.bindSource(instanceID, mustParseHash(t, sourceHash)),
 			})
 			require.NoError(t, err)
 			require.Len(t, response.Candidates, 1)
@@ -900,7 +873,7 @@ func TestFindCandidatesKeepsStrictVerdictWhenDownloadNameDropsGroup(t *testing.T
 }
 
 func TestSearchRecordsOverlappingVariantDifference(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	source := &rls.Release{
 		Title:      "Example Show",
 		Resolution: "1080p",
@@ -917,13 +890,13 @@ func TestSearchRecordsOverlappingVariantDifference(t *testing.T) {
 	}
 
 	input.SourceSize, input.CandidateSize = 1_000, 1_000
-	observed := service.matcher().classifySearchCandidate(input).RelaxedDifferences
+	observed := m.classifySearchCandidate(input).RelaxedDifferences
 	require.ElementsMatch(t, []string{"collection", "variant"}, observed,
 		"the shared Collection field must not hide the independent IMAX rule")
 }
 
 func TestSearchRecordsStrictCollectionMismatch(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	source := &rls.Release{
 		Title:      "Example Show",
 		Resolution: "1080p",
@@ -941,13 +914,13 @@ func TestSearchRecordsStrictCollectionMismatch(t *testing.T) {
 		Candidate: namedRelease{release: &candidate},
 	}
 
-	strictComparison := service.matcher().strictCompare(source, &candidate, false)
+	strictComparison := m.strictCompare(source, &candidate, false)
 	strict, reason := strictComparison.matched(), strictComparison.reason()
 	require.False(t, strict)
 	require.Equal(t, "collection mismatch", reason)
 
 	input.SourceSize, input.CandidateSize = 1_000, 1_000
-	observed := service.matcher().classifySearchCandidate(input).RelaxedDifferences
+	observed := m.classifySearchCandidate(input).RelaxedDifferences
 	require.Contains(t, observed, "collection",
 		"search must record the Collection field that strict matching rejects")
 }
@@ -955,7 +928,7 @@ func TestSearchRecordsStrictCollectionMismatch(t *testing.T) {
 func TestFindCandidatesKeepsDirectionalVariantMismatch(t *testing.T) {
 	const (
 		instanceID     = 1
-		sourceHash     = "existing-imax"
+		sourceHash     = "c0de000000000000000000000000000000000007"
 		existingName   = "Example.Show.S01E01.1080p.WEB-DL.IMAX.H.264-GRP"
 		downloadedName = "Example.Show.S01E01.1080p.WEB-DL.HYBRID.H.264-GRP"
 		size           = int64(1_000_000)
@@ -964,14 +937,12 @@ func TestFindCandidatesKeepsDirectionalVariantMismatch(t *testing.T) {
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: sourceHash, Name: existingName, Size: size, TotalSize: size, Progress: 1}
 	existingFiles := qbt.TorrentFiles{{Name: existingName + ".mkv", Size: size}}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			sourceHash: existingFiles,
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	existingRelease := service.releaseCache.Parse(existingName)
 	downloadedRelease := service.releaseCache.Parse(downloadedName)
@@ -996,7 +967,7 @@ func TestFindCandidatesKeepsDirectionalVariantMismatch(t *testing.T) {
 	response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName:       downloadedName,
 		TargetInstanceIDs: []int{instanceID},
-		SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+		SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 	})
 	require.NoError(t, err)
 	require.Len(t, response.Candidates, 1,
@@ -1020,7 +991,7 @@ func TestFindCandidatesKeepsOneSidedChecksumBothDirections(t *testing.T) {
 		{name: "existing torrent carries checksum", existingName: checksumName, downloadedName: plainName},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			sourceHash := "existing-" + strings.ReplaceAll(tt.name, " ", "-")
+			sourceHash := "c0de000000000000000000000000000000000006"
 			instance := &models.Instance{ID: instanceID, Name: "main"}
 			existing := qbt.Torrent{
 				Hash:      sourceHash,
@@ -1030,14 +1001,12 @@ func TestFindCandidatesKeepsOneSidedChecksumBothDirections(t *testing.T) {
 				Progress:  1,
 			}
 			existingFiles := qbt.TorrentFiles{{Name: tt.existingName + ".mkv", Size: size}}
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 					sourceHash: existingFiles,
 				}),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
+			})
 
 			existingRelease := service.releaseCache.Parse(tt.existingName)
 			downloadedRelease := service.releaseCache.Parse(tt.downloadedName)
@@ -1061,7 +1030,7 @@ func TestFindCandidatesKeepsOneSidedChecksumBothDirections(t *testing.T) {
 			response, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 				TorrentName:       tt.downloadedName,
 				TargetInstanceIDs: []int{instanceID},
-				SearchDecision:    decision.provenance().bindSource(instanceID, sourceHash),
+				SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, sourceHash)),
 			})
 			require.NoError(t, err)
 			require.Len(t, response.Candidates, 1,
@@ -1071,7 +1040,7 @@ func TestFindCandidatesKeepsOneSidedChecksumBothDirections(t *testing.T) {
 }
 
 func TestClassifySearchCandidateIgnoresOneSidedChecksumWithoutExactSize(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const (
 		sourceName    = "[KIRI] Azure Compass - 1157 (1080p) [A1B2C3D4]"
 		candidateName = "[KIRI] Azure Compass - 1157 [Web][MKV][h264][1080p][AAC 2.0][Softsubs (KIRI)][Episode 1157]"
@@ -1096,7 +1065,7 @@ func TestClassifySearchCandidateIgnoresOneSidedChecksumWithoutExactSize(t *testi
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+			decision := m.classifySearchCandidate(searchCandidateInput{
 				Source:           tt.source,
 				Candidate:        tt.candidate,
 				SourceSize:       1_424_466_789,
@@ -1111,7 +1080,7 @@ func TestClassifySearchCandidateIgnoresOneSidedChecksumWithoutExactSize(t *testi
 }
 
 func TestClassifySearchCandidateRelaxesSeasonOnExactSize(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const (
 		sourceName    = "Azure.Compass.S02.1080p.BluRay.REMUX.AVC.DUAL.FLAC2.0-KIRI"
 		candidateName = "[KIRI] Azure Compass S01 [Blu-ray][MKV][h264][1080p Remux][FLAC 2.0][Dual Audio][Softsubs (KIRI)]"
@@ -1135,7 +1104,7 @@ func TestClassifySearchCandidateRelaxesSeasonOnExactSize(t *testing.T) {
 			source := rls.ParseString(tt.source)
 			candidate := rls.ParseString(candidateName)
 
-			decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+			decision := m.classifySearchCandidate(searchCandidateInput{
 				Source:           namedRelease{release: &source, rawName: tt.source},
 				Candidate:        namedRelease{release: &candidate, rawName: candidateName},
 				SourceSize:       tt.sourceSize,
@@ -1155,7 +1124,7 @@ func TestClassifySearchCandidateRelaxesSeasonOnExactSize(t *testing.T) {
 }
 
 func TestClassifySearchCandidateKeepsTVShapeHardWhenNumbersDiffer(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const size = int64(20_000_000_000)
 
 	tests := []struct {
@@ -1177,7 +1146,7 @@ func TestClassifySearchCandidateKeepsTVShapeHardWhenNumbersDiffer(t *testing.T) 
 			source := rls.ParseString(tt.source)
 			candidate := rls.ParseString(tt.candidate)
 
-			decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+			decision := m.classifySearchCandidate(searchCandidateInput{
 				Source:                 namedRelease{release: &source, rawName: tt.source},
 				Candidate:              namedRelease{release: &candidate, rawName: tt.candidate},
 				SourceSize:             size,
@@ -1192,7 +1161,7 @@ func TestClassifySearchCandidateKeepsTVShapeHardWhenNumbersDiffer(t *testing.T) 
 }
 
 func TestClassifySearchCandidateTitleRescue(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const (
 		sourceName    = "Original.Show.S01E01.1080p.WEB-DL.H.264-GROUP"
 		candidateName = "Renamed.Show.S01E01.1080p.WEB-DL.H.264-GROUP"
@@ -1209,30 +1178,30 @@ func TestClassifySearchCandidateTitleRescue(t *testing.T) {
 		RescueTitleMismatches: true,
 	}
 
-	decision := service.matcher().classifySearchCandidate(input)
+	decision := m.classifySearchCandidate(input)
 	require.True(t, decision.Accepted)
 	require.Equal(t, searchCandidateClassTitleRescue, decision.Class)
 	require.Equal(t, "title mismatch", decision.StrictMismatchReason)
 	require.Equal(t, "Title rescue · full check required", decision.MatchReason)
 
 	input.RescueTitleMismatches = false
-	require.False(t, service.matcher().classifySearchCandidate(input).Accepted)
+	require.False(t, m.classifySearchCandidate(input).Accepted)
 
 	input.RescueTitleMismatches = true
 	input.CandidateSize--
-	require.False(t, service.matcher().classifySearchCandidate(input).Accepted)
+	require.False(t, m.classifySearchCandidate(input).Accepted)
 
 	input.CandidateSize = size
 	differentGroup := candidate
 	differentGroup.Group = "OTHER"
 	input.Candidate.release = &differentGroup
-	rejected := service.matcher().classifySearchCandidate(input)
+	rejected := m.classifySearchCandidate(input)
 	require.False(t, rejected.Accepted)
 	require.Equal(t, "group mismatch", rejected.RejectReason)
 }
 
 func TestClassifySearchCandidateTitleRescueToleratesBareFileCandidate(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const (
 		sourceName    = "Spermageddon.2024.NORWEGIAN.1080p.BluRay.x264-CONDITION"
 		candidateName = "cdn-spermageddon.2024.norwegian.1080p.bluray.x264.mkv"
@@ -1252,34 +1221,34 @@ func TestClassifySearchCandidateTitleRescueToleratesBareFileCandidate(t *testing
 		RescueTitleMismatches: true,
 	}
 
-	decision := service.matcher().classifySearchCandidate(input)
+	decision := m.classifySearchCandidate(input)
 	require.True(t, decision.Accepted, "reject reason: %s", decision.RejectReason)
 	require.Equal(t, searchCandidateClassTitleRescue, decision.Class)
 	require.Equal(t, "title mismatch", decision.StrictMismatchReason)
 
 	var comparison releaseComparison
-	service.matcher().compareGroupSiteAndChecksum(&comparison, input.Source, input.Candidate)
+	m.compareGroupSiteAndChecksum(&comparison, input.Source, input.Candidate)
 	require.False(t, comparison.matched(), "strict matcher must keep rejecting the missing group")
 	require.Equal(t, "group mismatch", comparison.reason())
 }
 
 func TestReleasesMatchExceptTitleChecksumTolerance(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	source := rls.ParseString("[SubsPlease] Original Show - 01 (1080p) [ABCD1234].mkv")
 	bare := rls.ParseString("original show - 01 (1080p).mkv")
 	conflicting := rls.ParseString("[SubsPlease] Original Show - 01 (1080p) [DEADBEEF].mkv")
 	require.NotEmpty(t, source.Sum)
 	require.Empty(t, bare.Sum)
 
-	ok, reason := service.matcher().releasesMatchExceptTitleWithReason(namedRelease{release: &source}, namedRelease{release: &bare}, false)
+	ok, reason := m.releasesMatchExceptTitleWithReason(namedRelease{release: &source}, namedRelease{release: &bare}, false)
 	require.True(t, ok, "reason: %s", reason)
 
-	ok, reason = service.matcher().releasesMatchExceptTitleWithReason(namedRelease{release: &source}, namedRelease{release: &conflicting}, false)
+	ok, reason = m.releasesMatchExceptTitleWithReason(namedRelease{release: &source}, namedRelease{release: &conflicting}, false)
 	require.False(t, ok)
 	require.Equal(t, "checksum mismatch", reason)
 
 	var comparison releaseComparison
-	service.matcher().compareGroupSiteAndChecksum(&comparison, namedRelease{release: &source}, namedRelease{release: &bare})
+	m.compareGroupSiteAndChecksum(&comparison, namedRelease{release: &source}, namedRelease{release: &bare})
 	require.False(t, comparison.differences.has(differenceChecksum), "the strict compare ignores a CRC tag on one name")
 }
 
@@ -1310,10 +1279,7 @@ func TestClassifySearchSizeEvidenceExactOnly(t *testing.T) {
 }
 
 func TestSearchCandidateARRSourceTitlesSurviveResultCache(t *testing.T) {
-	service := &Service{
-		stringNormalizer:  stringutils.NewDefaultNormalizer(),
-		searchResultCache: ttlcache.New[string, cachedTorrentSearchResults](),
-	}
+	service := testService(t, Parts{})
 	const (
 		sourceName    = "La.Casa.De.Papel.S01E01.1080p.NF.WEB-DL.DDP5.1.H.264-NTb"
 		candidateName = "Money.Heist.S01E01.1080p.NF.WEB-DL.DDP5.1.H.264-NTb"
@@ -1372,7 +1338,7 @@ func TestSearchCandidateARRSourceTitlesSurviveResultCache(t *testing.T) {
 }
 
 func TestClassifySearchCandidateExactSizePreconditions(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	sourceName := "Example.Show.S01.2160p.ATV.WEB-DL.HDR.H.265-NTb"
 	candidateName := "Example.Show.S01.2160p.ATVP.WEB-DL.HDR10+.H.265-NTb"
 	source := rls.ParseString(sourceName)
@@ -1393,7 +1359,7 @@ func TestClassifySearchCandidateExactSizePreconditions(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+			decision := m.classifySearchCandidate(searchCandidateInput{
 				Source:           namedRelease{release: &source, rawName: sourceName},
 				Candidate:        namedRelease{release: &candidate, rawName: candidateName},
 				SourceSize:       test.sourceSize,
@@ -1407,7 +1373,7 @@ func TestClassifySearchCandidateExactSizePreconditions(t *testing.T) {
 }
 
 func TestClassifySearchCandidateExactSizeHardIdentity(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const size = int64(94_329_473_840)
 	base := rls.ParseString("Example.Show.2024.S01.2160p.ATV.WEB-DL.HDR.H.265-NTb")
 
@@ -1434,7 +1400,7 @@ func TestClassifySearchCandidateExactSizeHardIdentity(t *testing.T) {
 				source.Sum = "AAAAAAAA"
 			}
 			test.mutate(&candidate)
-			decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+			decision := m.classifySearchCandidate(searchCandidateInput{
 				Source:           namedRelease{release: &source, rawName: source.Title},
 				Candidate:        namedRelease{release: &candidate, rawName: candidate.Title},
 				SourceSize:       size,
@@ -1448,7 +1414,7 @@ func TestClassifySearchCandidateExactSizeHardIdentity(t *testing.T) {
 }
 
 func TestClassifySearchCandidateExactSizeDateIdentity(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const size = int64(94_329_473_840)
 	base := rls.ParseString("Example.Show.S01.2160p.ATV.WEB-DL.HDR.H.265-NTb")
 
@@ -1510,7 +1476,7 @@ func TestClassifySearchCandidateExactSizeDateIdentity(t *testing.T) {
 			source.Year, source.Month, source.Day = test.sourceYear, test.sourceMonth, test.sourceDay
 			candidate.Year, candidate.Month, candidate.Day = test.candidateYear, test.candidateMonth, test.candidateDay
 
-			decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+			decision := m.classifySearchCandidate(searchCandidateInput{
 				Source:           namedRelease{release: &source, rawName: source.Title},
 				Candidate:        namedRelease{release: &candidate, rawName: candidate.Title},
 				SourceSize:       size,
@@ -1529,13 +1495,13 @@ func TestClassifySearchCandidateExactSizeDateIdentity(t *testing.T) {
 }
 
 func TestClassifySearchCandidateExactSizeTVAndContentIdentity(t *testing.T) {
-	service := &Service{stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const size = int64(94_329_473_840)
 
 	t.Run("different episode is relaxed and recorded", func(t *testing.T) {
 		source := rls.ParseString("Example.Show.S01E01.2160p.ATV.WEB-DL.H.265-NTb")
 		candidate := rls.ParseString("Example.Show.S01E02.2160p.ATVP.WEB-DL.H.265-NTb")
-		decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+		decision := m.classifySearchCandidate(searchCandidateInput{
 			Source:           namedRelease{release: &source, rawName: source.Title},
 			Candidate:        namedRelease{release: &candidate, rawName: candidate.Title},
 			SourceSize:       size,
@@ -1550,7 +1516,7 @@ func TestClassifySearchCandidateExactSizeTVAndContentIdentity(t *testing.T) {
 	t.Run("forbidden season pack from episode", func(t *testing.T) {
 		source := rls.ParseString("Example.Show.S01E01.2160p.ATV.WEB-DL.H.265-NTb")
 		candidate := rls.ParseString("Example.Show.S01.2160p.ATVP.WEB-DL.H.265-NTb")
-		decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+		decision := m.classifySearchCandidate(searchCandidateInput{
 			Source:                 namedRelease{release: &source, rawName: source.Title},
 			Candidate:              namedRelease{release: &candidate, rawName: candidate.Title},
 			SourceSize:             size,
@@ -1567,7 +1533,7 @@ func TestClassifySearchCandidateExactSizeTVAndContentIdentity(t *testing.T) {
 		candidate := source
 		candidate.Type = rls.Music
 		candidate.Collection = "ATVP"
-		decision := service.matcher().classifySearchCandidate(searchCandidateInput{
+		decision := m.classifySearchCandidate(searchCandidateInput{
 			Source:           namedRelease{release: &source, rawName: source.Title},
 			Candidate:        namedRelease{release: &candidate, rawName: candidate.Title},
 			SourceSize:       size,
@@ -1595,14 +1561,14 @@ func TestSearchCandidateInternalMetadataIsNotJSON(t *testing.T) {
 		SearchDecision: searchDecisionProvenance{
 			Class:            searchCandidateClassTitleRescue,
 			SourceInstanceID: 12345,
-			SourceHash:       "secret source hash",
+			SourceHash:       mustParseHash(t, "c0de000000000000000000000000000000000005"),
 			SourceTitles:     []string{"ARR secret request alias"},
 		},
 	})
 	require.NoError(t, err)
 	require.NotContains(t, string(requestBytes), "title-rescue")
 	require.NotContains(t, string(requestBytes), "12345")
-	require.NotContains(t, string(requestBytes), "secret source hash")
+	require.NotContains(t, string(requestBytes), "c0de000000000000000000000000000000000005")
 	require.NotContains(t, string(requestBytes), "ARR secret request alias")
 
 	privateBytes, err := json.Marshal(struct {
@@ -1664,23 +1630,32 @@ func TestSelectTitleRescueAttemptsSpreadsAcrossIndexers(t *testing.T) {
 }
 
 func TestAttemptTitleRescueResultsSkipsKnownDuplicatesAndBackfills(t *testing.T) {
-	const instanceID = 1
+	const (
+		instanceID     = 1
+		alreadyPresent = "a0000000000000000000000000000000000000a1"
+		hashB          = "b0000000000000000000000000000000000000b1"
+		hashC          = "c0000000000000000000000000000000000000c1"
+		hashD          = "d0000000000000000000000000000000000000d1"
+		hashE          = "e0000000000000000000000000000000000000e1"
+	)
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	syncManager := newFakeSyncManager(instance, []qbt.Torrent{
 		{Hash: "source"},
-		{Hash: "already-present"},
+		{Hash: alreadyPresent},
 	}, nil)
-	service := &Service{syncManager: syncManager}
+	service := testService(t, Parts{
+		Sync: syncManager,
+	})
 	results := []TorrentSearchResult{
-		{Title: "one-duplicate", IndexerID: 1, InfoHashV1: "already-present", SearchDecision: searchDecisionProvenance{Class: searchCandidateClassTitleRescue}},
-		{Title: "one-backup", IndexerID: 1, InfoHashV1: "hash-b", SearchDecision: searchDecisionProvenance{Class: searchCandidateClassTitleRescue}},
-		{Title: "two", IndexerID: 2, InfoHashV1: "hash-c", SearchDecision: searchDecisionProvenance{Class: searchCandidateClassTitleRescue}},
-		{Title: "three", IndexerID: 3, InfoHashV1: "hash-d", SearchDecision: searchDecisionProvenance{Class: searchCandidateClassTitleRescue}},
-		{Title: "four", IndexerID: 4, InfoHashV1: "hash-e", SearchDecision: searchDecisionProvenance{Class: searchCandidateClassTitleRescue}},
+		{Title: "one-duplicate", IndexerID: 1, InfoHashV1: alreadyPresent, SearchDecision: searchDecisionProvenance{Class: searchCandidateClassTitleRescue}},
+		{Title: "one-backup", IndexerID: 1, InfoHashV1: hashB, SearchDecision: searchDecisionProvenance{Class: searchCandidateClassTitleRescue}},
+		{Title: "two", IndexerID: 2, InfoHashV1: hashC, SearchDecision: searchDecisionProvenance{Class: searchCandidateClassTitleRescue}},
+		{Title: "three", IndexerID: 3, InfoHashV1: hashD, SearchDecision: searchDecisionProvenance{Class: searchCandidateClassTitleRescue}},
+		{Title: "four", IndexerID: 4, InfoHashV1: hashE, SearchDecision: searchDecisionProvenance{Class: searchCandidateClassTitleRescue}},
 	}
 	var attempted []string
 
-	err := service.attemptTitleRescueResults(context.Background(), instanceID, results, nil, map[string]struct{}{"hash-c": {}}, func(result TorrentSearchResult) {
+	err := service.attemptTitleRescueResults(context.Background(), instanceID, results, nil, map[infohash.Hash]struct{}{mustParseHash(t, hashC): {}}, func(result TorrentSearchResult) {
 		attempted = append(attempted, result.Title)
 	})
 
@@ -1708,39 +1683,36 @@ func TestLimitTitleRescueResultsDoesNotLimitNormalResults(t *testing.T) {
 
 func TestApplyTorrentSearchResultsLimitsTitleRescueAttemptsPerSearch(t *testing.T) {
 	const (
-		instanceID = 1
-		sourceHash = "source"
+		instanceID   = 1
+		sourceHash   = "5000000000000000000000000000000000000051"
+		existingHash = "e000000000000000000000000000000000000051"
 	)
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{
+	torznab := newTorznabServer(t, 7)
+	service := testService(t, Parts{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{
 			{Hash: sourceHash, Name: "Source"},
-			{Hash: "existing", Name: "Existing"},
+			{Hash: existingHash, Name: "Existing"},
 		}, nil),
-		searchResultCache: ttlcache.New[string, cachedTorrentSearchResults](),
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			return []byte("torrent"), nil
-		},
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-		crossSeedInvoker: func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
-			return &CrossSeedResponse{Success: true}, nil
-		},
-	}
+		Torznab: torznab.jackett,
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+		return &CrossSeedResponse{Success: true}, nil
+	})
 	result := TorrentSearchResult{
 		Indexer:     "Indexer",
 		IndexerID:   7,
 		Title:       "candidate",
-		DownloadURL: "https://example.invalid/candidate.torrent",
+		DownloadURL: torznab.url("candidate.torrent"),
 		SearchDecision: searchDecisionProvenance{
 			Class: searchCandidateClassTitleRescue,
 		},
 	}
 	duplicate := result
 	duplicate.Title = "duplicate"
-	duplicate.DownloadURL = "https://example.invalid/duplicate.torrent"
-	duplicate.InfoHashV1 = "existing"
+	duplicate.DownloadURL = torznab.url("duplicate.torrent")
+	duplicate.InfoHashV1 = existingHash
 	service.cacheSearchResults(instanceID, sourceHash, []TorrentSearchResult{duplicate, result})
 	selection := TorrentSearchSelection{
 		Indexer:     result.Indexer,
@@ -1755,8 +1727,7 @@ func TestApplyTorrentSearchResultsLimitsTitleRescueAttemptsPerSearch(t *testing.
 		DownloadURL: duplicate.DownloadURL,
 	}
 
-	withAdder(service)
-	response, err := service.ApplyTorrentSearchResults(context.Background(), instanceID, sourceHash, &ApplyTorrentSearchRequest{
+	response, err := service.ApplyTorrentSearchResults(context.Background(), instanceID, mustParseHash(t, sourceHash), &ApplyTorrentSearchRequest{
 		Selections: []TorrentSearchSelection{duplicateSelection, selection, selection, selection, selection},
 	})
 
@@ -1780,8 +1751,7 @@ func TestApplyTorrentSearchResultsLimitsTitleRescueAttemptsPerSearch(t *testing.
 	require.Equal(t, 1, limitErrors)
 	require.Equal(t, 1, existsErrors)
 
-	withAdder(service)
-	repeated, err := service.ApplyTorrentSearchResults(context.Background(), instanceID, sourceHash, &ApplyTorrentSearchRequest{
+	repeated, err := service.ApplyTorrentSearchResults(context.Background(), instanceID, mustParseHash(t, sourceHash), &ApplyTorrentSearchRequest{
 		Selections: []TorrentSearchSelection{selection},
 	})
 	require.NoError(t, err)
@@ -1792,33 +1762,27 @@ func TestApplyTorrentSearchResultsLimitsTitleRescueAttemptsPerSearch(t *testing.
 func TestApplyTorrentSearchResultsBlocksTitleRescueWhenSkipRecheck(t *testing.T) {
 	const (
 		instanceID = 1
-		sourceHash = "source"
+		sourceHash = "c0de000000000000000000000000000000000004"
 	)
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.SkipRecheck = true
-	var downloads atomic.Int32
 	instance := &models.Instance{ID: instanceID, Name: "main"}
-	service := &Service{
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{
+	torznab := newTorznabServer(t, 7)
+	service := testService(t, Parts{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{
 			{Hash: sourceHash, Name: "Source"},
 		}, nil),
-		searchResultCache: ttlcache.New[string, cachedTorrentSearchResults](),
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			downloads.Add(1)
-			return []byte("torrent"), nil
-		},
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return settings, nil
-		},
-		crossSeedInvoker: func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
-			return &CrossSeedResponse{Success: true}, nil
-		},
-	}
+		Torznab: torznab.jackett,
+	})
+	service.settingsSource = fixedSettings{settings: settings}
+	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+		return &CrossSeedResponse{Success: true}, nil
+	})
 	result := TorrentSearchResult{
 		Indexer:     "Indexer",
 		IndexerID:   7,
 		Title:       "candidate",
-		DownloadURL: "https://example.invalid/candidate.torrent",
+		DownloadURL: torznab.url("candidate.torrent"),
 		SearchDecision: searchDecisionProvenance{
 			Class: searchCandidateClassTitleRescue,
 		},
@@ -1831,19 +1795,17 @@ func TestApplyTorrentSearchResultsBlocksTitleRescueWhenSkipRecheck(t *testing.T)
 		DownloadURL: result.DownloadURL,
 	}
 
-	withAdder(service)
-	blocked, err := service.ApplyTorrentSearchResults(context.Background(), instanceID, sourceHash, &ApplyTorrentSearchRequest{
+	blocked, err := service.ApplyTorrentSearchResults(context.Background(), instanceID, mustParseHash(t, sourceHash), &ApplyTorrentSearchRequest{
 		Selections: []TorrentSearchSelection{selection},
 	})
 	require.NoError(t, err)
 	require.Len(t, blocked.Results, 1)
 	require.False(t, blocked.Results[0].Success)
 	require.Equal(t, skippedRecheckMessage, blocked.Results[0].Error)
-	require.Zero(t, downloads.Load())
+	require.Empty(t, torznab.downloads())
 
-	settings = models.DefaultCrossSeedAutomationSettings()
-	withAdder(service)
-	allowed, err := service.ApplyTorrentSearchResults(context.Background(), instanceID, sourceHash, &ApplyTorrentSearchRequest{
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	allowed, err := service.ApplyTorrentSearchResults(context.Background(), instanceID, mustParseHash(t, sourceHash), &ApplyTorrentSearchRequest{
 		Selections: []TorrentSearchSelection{selection, selection, selection},
 	})
 	require.NoError(t, err)
@@ -1916,20 +1878,19 @@ func TestExecuteCrossSeedSearchAttemptPropagatesExactSizeDecision(t *testing.T) 
 	const size = int64(94_329_473_840)
 	sourceTitles := []string{"ARR Alias"}
 	var captured *CrossSeedRequest
-	service := &Service{
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			return []byte("torrent"), nil
-		},
-		crossSeedInvoker: func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
-			captured = request
-			return &CrossSeedResponse{Success: true}, nil
-		},
-	}
+	torznab := newTorznabServer(t, 7)
+	service := testService(t, Parts{
+		Torznab: torznab.jackett,
+	})
+	service.injection = newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
+		captured = request
+		return &CrossSeedResponse{Success: true}, nil
+	})
 	match := TorrentSearchResult{
 		Indexer:     "Indexer",
 		IndexerID:   7,
 		Title:       "candidate",
-		DownloadURL: "https://example.invalid/candidate.torrent",
+		DownloadURL: torznab.url("candidate.torrent"),
 		Size:        size,
 		SearchDecision: searchDecisionProvenance{
 			Class:        searchCandidateClassExactSizeFallback,
@@ -1942,7 +1903,7 @@ func TestExecuteCrossSeedSearchAttemptPropagatesExactSizeDecision(t *testing.T) 
 		context.Background(),
 		1,
 		triggerDefaults{},
-		&qbt.Torrent{Hash: "source", Name: "source"},
+		&qbt.Torrent{Hash: "c0de000000000000000000000000000000000004", Name: "source"},
 		match,
 		time.Now(),
 	)
@@ -1952,31 +1913,30 @@ func TestExecuteCrossSeedSearchAttemptPropagatesExactSizeDecision(t *testing.T) 
 	require.NotNil(t, captured)
 	require.Equal(t, searchCandidateClassExactSizeFallback, captured.SearchDecision.Class)
 	require.Equal(t, 1, captured.SearchDecision.SourceInstanceID)
-	require.Equal(t, "source", captured.SearchDecision.SourceHash)
+	require.Equal(t, mustParseHash(t, "c0de000000000000000000000000000000000004"), captured.SearchDecision.SourceHash)
 	require.Equal(t, differencesOf(differenceCollection), captured.SearchDecision.Relaxed)
 	require.Equal(t, sourceTitles, captured.SearchDecision.SourceTitles)
 }
 
 func TestExecuteCrossSeedSearchAttemptReportsPendingTitleRescueVerification(t *testing.T) {
-	service := &Service{
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			return []byte("torrent"), nil
-		},
-		crossSeedInvoker: func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
-			require.Equal(t, searchCandidateClassTitleRescue, request.SearchDecision.Class)
-			return &CrossSeedResponse{Success: true, titleRescueUsed: true}, nil
-		},
-	}
+	torznab := newTorznabServer(t, 7)
+	service := testService(t, Parts{
+		Torznab: torznab.jackett,
+	})
+	service.injection = newInjectionStandIn(func(_ context.Context, request *CrossSeedRequest) (*CrossSeedResponse, error) {
+		require.Equal(t, searchCandidateClassTitleRescue, request.SearchDecision.Class)
+		return &CrossSeedResponse{Success: true, titleRescueUsed: true}, nil
+	})
 
 	result, err := service.executeCrossSeedSearchAttempt(
 		context.Background(),
 		1, triggerDefaults{},
-		&qbt.Torrent{Hash: "source", Name: "source"},
+		&qbt.Torrent{Hash: fakeHash("source"), Name: "source"},
 		TorrentSearchResult{
 			Indexer:     "Indexer",
 			IndexerID:   7,
 			Title:       "candidate",
-			DownloadURL: "https://example.invalid/candidate.torrent",
+			DownloadURL: torznab.url("candidate.torrent"),
 			SearchDecision: searchDecisionProvenance{
 				Class: searchCandidateClassTitleRescue,
 			},
@@ -1994,22 +1954,20 @@ func TestFindCandidatesTitleRescueIsBoundToSearchSource(t *testing.T) {
 		instanceID    = 1
 		sourceName    = "Original.Show.S01E01.1080p.WEB-DL.H.264-GROUP"
 		targetName    = "Renamed.Show.S01E01.1080p.WEB-DL.H.264-GROUP"
-		sourceHash    = "source"
+		sourceHash    = "c0de000000000000000000000000000000000004"
 		unrelatedHash = "unrelated"
 		fileSize      = int64(4_000_000_000)
 	)
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	source := qbt.Torrent{Hash: sourceHash, Name: sourceName, Size: fileSize, Progress: 1}
 	unrelated := qbt.Torrent{Hash: unrelatedHash, Name: "Another.Show.S01E01.1080p.WEB-DL.H.264-GROUP", Size: fileSize, Progress: 1}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{source, unrelated}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source, unrelated}, map[string]qbt.TorrentFiles{
 			sourceHash:    {{Name: "Original.Show.S01E01.mkv", Size: fileSize}},
 			unrelatedHash: {{Name: "Another.Show.S01E01.mkv", Size: fileSize}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	direct, err := service.FindCandidates(context.Background(), &FindCandidatesRequest{
 		TorrentName: targetName, TargetInstanceIDs: []int{instanceID},
@@ -2024,7 +1982,7 @@ func TestFindCandidatesTitleRescueIsBoundToSearchSource(t *testing.T) {
 			Class:               searchCandidateClassTitleRescue,
 			SearchCandidateName: targetName,
 			SourceInstanceID:    instanceID,
-			SourceHash:          sourceHash,
+			SourceHash:          mustParseHash(t, sourceHash),
 		},
 	}
 	rescued, err := service.FindCandidates(context.Background(), request)
@@ -2034,7 +1992,7 @@ func TestFindCandidatesTitleRescueIsBoundToSearchSource(t *testing.T) {
 	require.Len(t, rescued.Candidates[0].Torrents, 1)
 	require.Equal(t, sourceHash, rescued.Candidates[0].Torrents[0].Hash)
 
-	request.SearchDecision.SourceHash = "missing"
+	request.SearchDecision.SourceHash = mustParseHash(t, "c0de000000000000000000000000000000000003")
 	rejected, err := service.FindCandidates(context.Background(), request)
 	require.NoError(t, err)
 	require.Empty(t, rejected.Candidates)
@@ -2048,20 +2006,17 @@ func TestTitleRescueSkipRecheckStopsBeforeFileLoading(t *testing.T) {
 		Name:     "Original.Show.S01E01.1080p.WEB-DL.H.264-GROUP",
 		Progress: 1,
 	}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{existing}, nil),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, nil),
+	})
 
-	withAdder(service)
 	result := service.processCrossSeedCandidate(
 		context.Background(),
 		CrossSeedCandidate{InstanceID: instanceID, InstanceName: instance.Name, Torrents: []*qbt.Torrent{&existing}, titleRescue: true},
 		nil,
-		"incoming",
-		"",
+		mustParseHash(t, "c0de000000000000000000000000000000000002"),
+		infohash.Hash{},
 		"Renamed.Show.S01E01.1080p.WEB-DL.H.264-GROUP",
 		&CrossSeedRequest{SkipRecheck: true},
 		service.releaseCache.Parse("Renamed.Show.S01E01.1080p.WEB-DL.H.264-GROUP"),
@@ -2069,7 +2024,7 @@ func TestTitleRescueSkipRecheckStopsBeforeFileLoading(t *testing.T) {
 		nil, nil,
 	)
 
-	require.Equal(t, "skipped_recheck", result.Status)
+	require.Equal(t, runresult.SkippedRecheck, result.Status)
 	require.Equal(t, skippedRecheckMessage, result.Message)
 }
 
@@ -2079,7 +2034,7 @@ func TestFindCandidatesExactSizeFallbackIsScopedAndContinuesToFileValidation(t *
 		torrentSize   = int64(94_329_473_840)
 		targetName    = "Example.Show.2024.S01.2160p.ATVP.WEB-DL.DV.HDR10+.H.265-NTb"
 		existingName  = "Example.Show.2024.S01.2160p.ATV.WEB-DL.DV.HDR.H.265-NTb"
-		existingHash  = "existing"
+		existingHash  = "c0de000000000000000000000000000000000001"
 		unrelatedHash = "unrelated"
 	)
 	instance := &models.Instance{ID: instanceID, Name: "main"}
@@ -2113,12 +2068,10 @@ func TestFindCandidatesExactSizeFallbackIsScopedAndContinuesToFileValidation(t *
 			},
 		},
 	}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{existing, unrelated}, files),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing, unrelated}, files),
+	})
 	sourceRelease := rls.ParseString(existingName)
 	targetRelease := rls.ParseString(targetName)
 	decision := service.matcher().classifySearchCandidate(searchCandidateInput{
@@ -2137,7 +2090,7 @@ func TestFindCandidatesExactSizeFallbackIsScopedAndContinuesToFileValidation(t *
 		return &FindCandidatesRequest{
 			TorrentName:       targetName,
 			TargetInstanceIDs: []int{instanceID},
-			SearchDecision:    decision.provenance().bindSource(instanceID, existingHash),
+			SearchDecision:    decision.provenance().bindSource(instanceID, mustParseHash(t, existingHash)),
 		}
 	}
 
@@ -2179,12 +2132,10 @@ func TestFindCandidatesExactSizeFallbackIsScopedAndContinuesToFileValidation(t *
 			},
 		},
 	}
-	incompatibleService := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{existing}, incompatibleFiles),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	incompatibleService := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, incompatibleFiles),
+	})
 	incompatibleResponse, err := incompatibleService.FindCandidates(context.Background(), fallbackRequest())
 	require.NoError(t, err)
 	require.Empty(t, incompatibleResponse.Candidates, "fallback must not bypass file-level release validation")
@@ -2196,8 +2147,8 @@ func TestFindCandidatesScopesSearchSourceAliasesToSourceTorrent(t *testing.T) {
 		targetName    = "Money.Heist.S01E01.1080p.NF.WEB-DL.DDP5.1.H.264-NTb"
 		sourceName    = "La.Casa.De.Papel.S01E01.1080p.NF.WEB-DL.DDP5.1.H.264-NTb"
 		unrelatedName = "The.Bear.S01E01.1080p.NF.WEB-DL.DDP5.1.H.264-NTb"
-		sourceHash    = "source"
-		unrelatedHash = "unrelated"
+		sourceHash    = "c0de000000000000000000000000000000000013"
+		unrelatedHash = "c0de000000000000000000000000000000000014"
 		fileSize      = int64(1_500_000_000)
 	)
 	instance := &models.Instance{ID: instanceID, Name: "main"}
@@ -2207,12 +2158,10 @@ func TestFindCandidatesScopesSearchSourceAliasesToSourceTorrent(t *testing.T) {
 		sourceHash:    {{Name: "La.Casa.De.Papel.S01E01.1080p.NF.WEB-DL.DDP5.1.H.264-NTb.mkv", Size: fileSize}},
 		unrelatedHash: {{Name: "The.Bear.S01E01.1080p.NF.WEB-DL.DDP5.1.H.264-NTb.mkv", Size: fileSize}},
 	}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{source, unrelated}, files),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{source, unrelated}, files),
+	})
 
 	request := func(hash string) *FindCandidatesRequest {
 		return &FindCandidatesRequest{
@@ -2222,7 +2171,7 @@ func TestFindCandidatesScopesSearchSourceAliasesToSourceTorrent(t *testing.T) {
 				Class:               searchCandidateClassStrict,
 				SearchCandidateName: sourceName,
 				SourceInstanceID:    instanceID,
-				SourceHash:          hash,
+				SourceHash:          mustParseHash(t, hash),
 				SourceTitles:        []string{"Money Heist"},
 			},
 		}
@@ -2245,7 +2194,7 @@ func TestFindCandidatesScopesSearchSourceAliasesToSourceTorrent(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates)
 
-	response, err = service.FindCandidates(context.Background(), request("different-hash"))
+	response, err = service.FindCandidates(context.Background(), request("c0de000000000000000000000000000000000015"))
 	require.NoError(t, err)
 	require.Empty(t, response.Candidates)
 
@@ -2261,7 +2210,7 @@ func TestCrossSeedRevalidatesARRSourceTitles(t *testing.T) {
 		instanceID   = 1
 		targetName   = "Money.Heist.S01E01.1080p.NF.WEB-DL.DDP5.1.H.264-NTb"
 		existingName = "La.Casa.De.Papel.S01E01.1080p.NF.WEB-DL.DDP5.1.H.264-NTb"
-		existingHash = "existing"
+		existingHash = "c0de000000000000000000000000000000000001"
 	)
 	torrentData := createTestTorrent(t, targetName, []string{"payload.mkv"}, 256*1024)
 	meta, err := ParseTorrentMetadataWithInfo(torrentData)
@@ -2278,15 +2227,12 @@ func TestCrossSeedRevalidatesARRSourceTitles(t *testing.T) {
 		Size:     torrentSize,
 		Progress: 1,
 	}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{existingHash: meta.Files}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{existingHash: meta.Files}),
+	})
 
 	apply := func(sourceTitles []string) *CrossSeedResponse {
-		withAdder(service)
 		response, applyErr := service.CrossSeed(context.Background(), &CrossSeedRequest{
 			TorrentData:       base64.StdEncoding.EncodeToString(torrentData),
 			TargetInstanceIDs: []int{instanceID},
@@ -2294,7 +2240,7 @@ func TestCrossSeedRevalidatesARRSourceTitles(t *testing.T) {
 				Class:               searchCandidateClassStrict,
 				SearchCandidateName: existingName,
 				SourceInstanceID:    instanceID,
-				SourceHash:          existingHash,
+				SourceHash:          mustParseHash(t, existingHash),
 				SourceTitles:        sourceTitles,
 			},
 		})
@@ -2303,11 +2249,11 @@ func TestCrossSeedRevalidatesARRSourceTitles(t *testing.T) {
 		return response
 	}
 
-	require.Equal(t, "no_match", apply(nil).Results[0].Status)
-	require.Equal(t, "no_match", apply([]string{"Unrelated Show"}).Results[0].Status)
+	require.Equal(t, runresult.NoMatch, apply(nil).Results[0].Status)
+	require.Equal(t, runresult.NoMatch, apply([]string{"Unrelated Show"}).Results[0].Status)
 
 	aliased := apply([]string{"Money Heist"})
-	require.NotEqual(t, "no_match", aliased.Results[0].Status)
+	require.NotEqual(t, runresult.NoMatch, aliased.Results[0].Status)
 	require.Contains(t, aliased.Results[0].Message, "torrent properties")
 }
 
@@ -2316,7 +2262,7 @@ func TestCrossSeedRevalidatesARRCandidateTitles(t *testing.T) {
 		instanceID   = 1
 		targetName   = "Money.Heist.S01E01.1080p.NF.WEB-DL.DDP5.1.H.264-NTb"
 		existingName = "La.Casa.De.Papel.S01E01.1080p.NF.WEB-DL.DDP5.1.H.264-NTb"
-		existingHash = "existing"
+		existingHash = "c0de000000000000000000000000000000000016"
 	)
 	torrentData := createTestTorrent(t, targetName, []string{"payload.mkv"}, 256*1024)
 	meta, err := ParseTorrentMetadataWithInfo(torrentData)
@@ -2333,15 +2279,12 @@ func TestCrossSeedRevalidatesARRCandidateTitles(t *testing.T) {
 		Size:     torrentSize,
 		Progress: 1,
 	}
-	service := &Service{
-		instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager:      newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{existingHash: meta.Files}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync:      newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{existingHash: meta.Files}),
+	})
 
 	apply := func(candidateTitles []string, sourceHash string) *CrossSeedResponse {
-		withAdder(service)
 		response, applyErr := service.CrossSeed(context.Background(), &CrossSeedRequest{
 			TorrentData:       base64.StdEncoding.EncodeToString(torrentData),
 			TargetInstanceIDs: []int{instanceID},
@@ -2349,7 +2292,7 @@ func TestCrossSeedRevalidatesARRCandidateTitles(t *testing.T) {
 				Class:               searchCandidateClassStrict,
 				SearchCandidateName: existingName,
 				SourceInstanceID:    instanceID,
-				SourceHash:          sourceHash,
+				SourceHash:          mustParseHash(t, sourceHash),
 				CandidateTitles:     candidateTitles,
 			},
 		})
@@ -2358,12 +2301,12 @@ func TestCrossSeedRevalidatesARRCandidateTitles(t *testing.T) {
 		return response
 	}
 
-	require.Equal(t, "no_match", apply(nil, existingHash).Results[0].Status)
-	require.Equal(t, "no_match", apply([]string{"Unrelated Show"}, existingHash).Results[0].Status)
-	require.Equal(t, "no_match", apply([]string{"La Casa de Papel"}, "different-hash").Results[0].Status)
+	require.Equal(t, runresult.NoMatch, apply(nil, existingHash).Results[0].Status)
+	require.Equal(t, runresult.NoMatch, apply([]string{"Unrelated Show"}, existingHash).Results[0].Status)
+	require.Equal(t, runresult.NoMatch, apply([]string{"La Casa de Papel"}, "c0de000000000000000000000000000000000017").Results[0].Status)
 
 	aliased := apply([]string{"Money Heist", "La Casa de Papel"}, existingHash)
-	require.NotEqual(t, "no_match", aliased.Results[0].Status)
+	require.NotEqual(t, runresult.NoMatch, aliased.Results[0].Status)
 	require.Contains(t, aliased.Results[0].Message, "torrent properties")
 }
 
@@ -2423,9 +2366,9 @@ func TestARRAliasSurvivesSearchToManualAndAutomatedApply(t *testing.T) {
 			Source:      "test",
 		},
 	}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		jackettService: newJackettServiceWithIndexers([]*models.TorznabIndexer{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
 			{
 				ID:             1,
 				Name:           "Alias Indexer",
@@ -2435,15 +2378,14 @@ func TestARRAliasSurvivesSearchToManualAndAutomatedApply(t *testing.T) {
 				Enabled:        true,
 			},
 		}),
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 			sourceHash: meta.Files,
 		}),
-		arrService:          arrLookup,
-		asyncFilteringCache: filterCache,
-		releaseCache:        NewReleaseCache(),
-		searchResultCache:   ttlcache.New[string, cachedTorrentSearchResults](),
-		stringNormalizer:    stringutils.NewDefaultNormalizer(),
-	}
+		Arr: arrLookup,
+	})
+	service.asyncFilteringCache.Close()
+	service.asyncFilteringCache = filterCache
+	service.injection = service
 
 	search := func(titles []string) *TorrentSearchResponse {
 		arrLookup.result.Titles = append([]string(nil), titles...)
@@ -2470,8 +2412,7 @@ func TestARRAliasSurvivesSearchToManualAndAutomatedApply(t *testing.T) {
 	require.Equal(t, aliases, match.SearchDecision.SourceTitles)
 
 	t.Run("manual apply", func(t *testing.T) {
-		withAdder(service)
-		applyResponse, applyErr := service.ApplyTorrentSearchResults(context.Background(), instanceID, sourceHash, &ApplyTorrentSearchRequest{
+		applyResponse, applyErr := service.ApplyTorrentSearchResults(context.Background(), instanceID, mustParseHash(t, sourceHash), &ApplyTorrentSearchRequest{
 			Selections: []TorrentSearchSelection{
 				{
 					IndexerID:   match.IndexerID,
@@ -2486,7 +2427,7 @@ func TestARRAliasSurvivesSearchToManualAndAutomatedApply(t *testing.T) {
 		require.Len(t, applyResponse.Results, 1)
 		require.Len(t, applyResponse.Results[0].InstanceResults, 1)
 		instanceResult := applyResponse.Results[0].InstanceResults[0]
-		require.NotEqual(t, "no_match", instanceResult.Status)
+		require.NotEqual(t, runresult.NoMatch, instanceResult.Status)
 		require.Contains(t, instanceResult.Message, "torrent properties")
 	})
 
@@ -2514,7 +2455,7 @@ func TestARRAliasSurvivesSearchToManualAndAutomatedApply(t *testing.T) {
 func TestDownloadReadsAsListing(t *testing.T) {
 	t.Parallel()
 
-	m := (&Service{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}).matcher()
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	for _, tt := range []struct {
 		name     string
 		class    searchCandidateClass
@@ -2662,6 +2603,22 @@ func TestDownloadReadsAsListing(t *testing.T) {
 			download: "Unrelated.Show.S01E05.1080p.WEB.H264-GRP",
 			titles:   []string{"Luces del Puerto", "Harbor Lights"},
 		},
+		{
+			name:     "the download writes the title colon as a modifier letter colon",
+			class:    searchCandidateClassStrict,
+			listing:  "Harbor Lights: The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+			local:    "Harbor Lights: The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+			download: "Harbor Lights\uA789 The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+			want:     true,
+		},
+		{
+			name:     "the download writes the title colon as a ratio sign",
+			class:    searchCandidateClassStrict,
+			listing:  "Harbor Lights: The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+			local:    "Harbor Lights: The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+			download: "Harbor Lights\u2236 The Return (2021) S01 (1080p AMZN WEB-DL DDP5.1 H.265-GRP)",
+			want:     true,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			decision := searchDecisionProvenance{Class: tt.class, SearchCandidateName: tt.listing, SourceTitles: tt.titles}
@@ -2671,15 +2628,15 @@ func TestDownloadReadsAsListing(t *testing.T) {
 }
 
 func TestClassifySearchCandidateHybridOutsideToleranceNamesSizeGap(t *testing.T) {
-	service := &Service{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const (
 		sourceName    = "Kaiju.Squad.S01.1080p.BluRay.x264-GRP"
 		candidateName = "Kaiju.Squad.S01.1080p.BluRay.HYBRID.x264-GRP"
 	)
 
-	decision := service.matcher().classifySearchCandidate(searchCandidateInput{
-		Source:           namedRelease{release: service.releaseCache.Parse(sourceName), rawName: sourceName},
-		Candidate:        namedRelease{release: service.releaseCache.Parse(candidateName), rawName: candidateName},
+	decision := m.classifySearchCandidate(searchCandidateInput{
+		Source:           namedRelease{release: m.releaseCache.Parse(sourceName), rawName: sourceName},
+		Candidate:        namedRelease{release: m.releaseCache.Parse(candidateName), rawName: candidateName},
 		SourceSize:       10_000,
 		CandidateSize:    9_200,
 		TolerancePercent: defaultSizeMismatchTolerancePercent,
@@ -2690,15 +2647,15 @@ func TestClassifySearchCandidateHybridOutsideToleranceNamesSizeGap(t *testing.T)
 }
 
 func TestClassifySearchCandidateHybridExactSizeWithoutGroupUsesTolerance(t *testing.T) {
-	service := &Service{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const (
 		sourceName    = "Kaiju.Squad.2019.1080p.BluRay.x264"
 		candidateName = "Kaiju.Squad.2019.1080p.BluRay.HYBRID.x264"
 	)
 
-	decision := service.matcher().classifySearchCandidate(searchCandidateInput{
-		Source:           namedRelease{release: service.releaseCache.Parse(sourceName), rawName: sourceName},
-		Candidate:        namedRelease{release: service.releaseCache.Parse(candidateName), rawName: candidateName},
+	decision := m.classifySearchCandidate(searchCandidateInput{
+		Source:           namedRelease{release: m.releaseCache.Parse(sourceName), rawName: sourceName},
+		Candidate:        namedRelease{release: m.releaseCache.Parse(candidateName), rawName: candidateName},
 		SourceSize:       10_000,
 		CandidateSize:    10_000,
 		TolerancePercent: defaultSizeMismatchTolerancePercent,
@@ -2710,15 +2667,15 @@ func TestClassifySearchCandidateHybridExactSizeWithoutGroupUsesTolerance(t *test
 }
 
 func TestClassifySearchCandidateHybridPackAgainstEpisodeSkipsSizeCheck(t *testing.T) {
-	service := &Service{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
+	m := matcher{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
 	const (
 		sourceName    = "Kaiju.Squad.S01.1080p.BluRay.HYBRID.x264-GRP"
 		candidateName = "Kaiju.Squad.S01E01.1080p.BluRay.x264-GRP"
 	)
 
-	decision := service.matcher().classifySearchCandidate(searchCandidateInput{
-		Source:                 namedRelease{release: service.releaseCache.Parse(sourceName), rawName: sourceName},
-		Candidate:              namedRelease{release: service.releaseCache.Parse(candidateName), rawName: candidateName},
+	decision := m.classifySearchCandidate(searchCandidateInput{
+		Source:                 namedRelease{release: m.releaseCache.Parse(sourceName), rawName: sourceName},
+		Candidate:              namedRelease{release: m.releaseCache.Parse(candidateName), rawName: candidateName},
 		SourceSize:             10_000,
 		CandidateSize:          1_000,
 		TolerancePercent:       defaultSizeMismatchTolerancePercent,

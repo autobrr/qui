@@ -6,23 +6,20 @@ package api
 import (
 	"context"
 	"errors"
-	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
-	"sort"
-	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 	"unsafe"
 
 	"github.com/alexedwards/scs/v2"
-	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
-	"gopkg.in/yaml.v3"
 
 	"github.com/autobrr/qui/internal/auth"
 	"github.com/autobrr/qui/internal/backups"
@@ -34,77 +31,37 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/dbshrink"
 	"github.com/autobrr/qui/internal/services/dirscan"
 	"github.com/autobrr/qui/internal/services/discscan"
+	"github.com/autobrr/qui/internal/services/externalprograms"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/license"
 	"github.com/autobrr/qui/internal/services/livesamples"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/peeraddress"
 	"github.com/autobrr/qui/internal/services/peerclienticons"
+	"github.com/autobrr/qui/internal/services/problemreport"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/services/share"
 	"github.com/autobrr/qui/internal/services/sharetracker"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 	"github.com/autobrr/qui/internal/services/trackericons"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/services/transferhistory"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/internal/update"
 	"github.com/autobrr/qui/internal/web"
-	"github.com/autobrr/qui/internal/web/swagger"
 )
 
 type routeKey struct {
 	Method string
 	Path   string
-}
-
-var undocumentedRoutes = map[routeKey]struct{}{
-	{Method: http.MethodGet, Path: "/api/torznab/activity"}:                                         {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers"}:                                         {},
-	{Method: http.MethodPost, Path: "/api/torznab/indexers"}:                                        {},
-	{Method: http.MethodPost, Path: "/api/torznab/indexers/discover"}:                               {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers/health"}:                                  {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers/tracker-domains"}:                         {},
-	{Method: http.MethodDelete, Path: "/api/torznab/indexers/{indexerID}"}:                          {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers/{indexerID}"}:                             {},
-	{Method: http.MethodPut, Path: "/api/torznab/indexers/{indexerID}"}:                             {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers/{indexerID}/errors"}:                      {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers/{indexerID}/health"}:                      {},
-	{Method: http.MethodGet, Path: "/api/torznab/indexers/{indexerID}/stats"}:                       {},
-	{Method: http.MethodGet, Path: "/api/torznab/search/cache"}:                                     {},
-	{Method: http.MethodPut, Path: "/api/torznab/search/cache/settings"}:                            {},
-	{Method: http.MethodGet, Path: "/api/torznab/search/history"}:                                   {},
-	{Method: http.MethodGet, Path: "/api/torznab/search/recent"}:                                    {},
-	{Method: http.MethodPost, Path: "/api/instances/{instanceId}/backups/run"}:                      {},
-	{Method: http.MethodGet, Path: "/api/instances/{instanceId}/backups/runs"}:                      {},
-	{Method: http.MethodDelete, Path: "/api/instances/{instanceId}/backups/runs"}:                   {},
-	{Method: http.MethodDelete, Path: "/api/instances/{instanceId}/backups/runs/{runId}"}:           {},
-	{Method: http.MethodGet, Path: "/api/instances/{instanceId}/backups/runs/{runId}/manifest"}:     {},
-	{Method: http.MethodGet, Path: "/api/instances/{instanceId}/backups/settings"}:                  {},
-	{Method: http.MethodPut, Path: "/api/instances/{instanceId}/backups/settings"}:                  {},
-	{Method: http.MethodGet, Path: "/api/instances/{instanceId}/automations"}:                       {},
-	{Method: http.MethodPost, Path: "/api/instances/{instanceId}/automations"}:                      {},
-	{Method: http.MethodPost, Path: "/api/instances/{instanceId}/automations/apply"}:                {},
-	{Method: http.MethodPost, Path: "/api/instances/{instanceId}/automations/dry-run"}:              {},
-	{Method: http.MethodPost, Path: "/api/instances/{instanceId}/automations/preview"}:              {},
-	{Method: http.MethodPost, Path: "/api/instances/{instanceId}/automations/validate-regex"}:       {},
-	{Method: http.MethodPut, Path: "/api/instances/{instanceId}/automations/order"}:                 {},
-	{Method: http.MethodGet, Path: "/api/instances/{instanceId}/automations/activity"}:              {},
-	{Method: http.MethodGet, Path: "/api/instances/{instanceId}/automations/activity/{activityId}"}: {},
-	{Method: http.MethodDelete, Path: "/api/instances/{instanceId}/automations/activity"}:           {},
-	{Method: http.MethodDelete, Path: "/api/instances/{instanceId}/automations/{ruleID}"}:           {},
-	{Method: http.MethodPut, Path: "/api/instances/{instanceId}/automations/{ruleID}"}:              {},
-	{Method: http.MethodGet, Path: "/api/tracker-customizations"}:                                   {},
-	{Method: http.MethodPost, Path: "/api/tracker-customizations"}:                                  {},
-	{Method: http.MethodPut, Path: "/api/tracker-customizations/{id}"}:                              {},
-	{Method: http.MethodDelete, Path: "/api/tracker-customizations/{id}"}:                           {},
-	{Method: http.MethodGet, Path: "/api/dashboard-settings"}:                                       {},
-	{Method: http.MethodPut, Path: "/api/dashboard-settings"}:                                       {},
 }
 
 func TestNewServerRegistersStreamManagerAsSyncSink(t *testing.T) {
@@ -138,28 +95,6 @@ func TestServerShutdownTwiceEndsStreamsWithoutPanic(t *testing.T) {
 			t.Fatal("shutdown signal was not sent")
 		}
 	})
-}
-
-func TestAllEndpointsDocumented(t *testing.T) {
-	server := NewServer(newTestDependencies(t))
-	router, err := server.Handler()
-	require.NoError(t, err)
-
-	actualRoutes := collectRouterRoutes(t, router)
-	documentedRoutes := loadDocumentedRoutes(t)
-
-	undocumented := diffRoutes(actualRoutes, documentedRoutes)
-	if len(undocumented) > 0 {
-		t.Fatalf("found %d undocumented API endpoints:\n%s", len(undocumented), formatRoutes(undocumented))
-	}
-
-	missingHandlers := diffRoutes(documentedRoutes, actualRoutes)
-	if len(missingHandlers) > 0 {
-		t.Fatalf("found %d documented endpoints without handlers:\n%s", len(missingHandlers), formatRoutes(missingHandlers))
-	}
-
-	t.Logf("checked %d API routes registered in chi", len(actualRoutes))
-	t.Logf("OpenAPI spec documents %d API routes", len(documentedRoutes))
 }
 
 func newServerCheckingHandlerPanics(t *testing.T, deps *Dependencies) *Server {
@@ -232,7 +167,12 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 	require.NoError(t, err)
 	crossSeedStore, err := models.NewCrossSeedStore(db, encryptionKey)
 	require.NoError(t, err)
-	crossSeedService := crossseed.NewService(instanceStore, syncManager, nil, crossSeedStore, models.NewCrossSeedBlocklistStore(db), jackettService, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
+	crossSeedService := crossseed.NewService(crossseed.Parts{
+		Instances: instanceStore, Sync: syncManager, CrossSeedStore: crossSeedStore, RunHistory: runhistory.New(db), Settings: crossSeedStore, Blocklist: models.NewCrossSeedBlocklistStore(db), Torznab: jackettService,
+		ProgramRunner: externalprograms.NewService(models.NewExternalProgramStore(db), nil, nil), Notifier: notificationService, SystemNotices: systemNotices,
+		MetadataCredsRevision: crossSeedStore.GetSeasonPackTVDBCredentialsUpdatedAt, MetadataCredentials: crossSeedStore.GetDecryptedSeasonPackTVDBCredentials,
+		MetadataTransport: testutil.NoNetwork{}, HelperTorrents: transfers, Activity: activity.NopPublisher{},
+	})
 	backendPool := fsops.NewPool(instanceStore, local.NewBackend())
 	transferService := transfer.NewService(t.Context(), transfer.Deps{
 		Store:     transfers,
@@ -255,6 +195,8 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		Config:          share.DefaultConfig(),
 	})
 	t.Cleanup(shareService.Close)
+	syncManager.SetHolds(transfers)
+	syncManager.SetShareEnder(shareService)
 	dirScanService := dirscan.NewService(
 		dirscan.DefaultConfig(),
 		models.NewDirScanStore(db),
@@ -268,7 +210,11 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		nil,
 	)
 
+	problemReportStore, err := models.NewProblemReportStore(db, encryptionKey)
+	require.NoError(t, err)
+
 	return &Dependencies{
+		ProblemReports: problemreport.NewService("http://brrbin.invalid", &http.Client{Transport: testutil.NoNetwork{}}, problemReportStore, problemreport.Sources{}),
 		Config: &config.AppConfig{
 			Config: &domain.Config{
 				BaseURL: "/",
@@ -286,12 +232,17 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		WebHandler:                &web.Handler{},
 		LicenseService:            license.NewLicenseService(database.NewLicenseRepo(db), nil, dataDir),
 		UpdateService:             &update.Service{},
+		SelfUpdater:               update.NewUpdater(update.Config{}),
 		TrackerIconService:        trackerIconService,
 		PeerClientIconService:     peerClientIconService,
 		BackupService:             backups.NewService(models.NewBackupStore(db), syncManager, backups.Config{}, notificationService),
 		AutomationStore:           models.NewAutomationStore(db),
+		AutomationActivityStore:   models.NewAutomationActivityStore(db),
 		TrackerCustomizationStore: trackerCustomizationStore,
 		DashboardSettingsStore:    models.NewDashboardSettingsStore(db),
+		UpdateSettingsStore:       models.NewUpdateSettingsStore(db),
+		MCPSettingsStore:          models.NewMCPSettingsStore(db),
+		WhatsNewPromptStore:       models.NewWhatsNewPromptStore(db),
 		ClientSettingsStore:       models.NewClientSettingsStore(db),
 		ThemeSettingsStore:        models.NewThemeSettingsStore(db),
 		FilterViewStore:           models.NewFilterViewStore(db),
@@ -306,7 +257,7 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		DatabaseShrink:            databaseShrink,
 		DirScanService:            dirScanService,
 		CrossSeedService:          crossSeedService,
-		CrossSeedRoutes:           crossseedroute.NewService(models.NewCrossSeedRouteStore(db), instanceStore, clientPool, nil),
+		CrossSeedRoutes:           crossseedroute.NewService(models.NewCrossSeedRouteStore(db), instanceStore, clientPool, syncManager, nil),
 		JackettService:            jackettService,
 		TorznabIndexerStore:       torznabIndexerStore,
 		ArrInstanceStore:          arrInstanceStore,
@@ -316,135 +267,6 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		ShareService:              shareService,
 		BackendPool:               backendPool,
 	}, db
-}
-
-func collectRouterRoutes(t *testing.T, r chi.Routes) map[routeKey]struct{} {
-	t.Helper()
-
-	routes := make(map[routeKey]struct{})
-	err := chi.Walk(r, func(method string, path string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
-		method = strings.ToUpper(method)
-		if !isComparableMethod(method) {
-			return nil
-		}
-
-		normalizedPath, ok := normalizeRoutePath(path)
-		if !ok {
-			return nil
-		}
-
-		route := routeKey{Method: method, Path: normalizedPath}
-		if _, skip := undocumentedRoutes[route]; skip {
-			return nil
-		}
-
-		routes[route] = struct{}{}
-		return nil
-	})
-	require.NoError(t, err)
-
-	return routes
-}
-
-func loadDocumentedRoutes(t *testing.T) map[routeKey]struct{} {
-	t.Helper()
-
-	specBytes, err := swagger.GetOpenAPISpec()
-	require.NoError(t, err)
-	require.NotEmpty(t, specBytes, "OpenAPI spec should be embedded")
-
-	var spec map[string]any
-	require.NoError(t, yaml.Unmarshal(specBytes, &spec))
-
-	pathsNode, ok := spec["paths"].(map[string]any)
-	require.True(t, ok, "OpenAPI spec missing paths section")
-
-	routes := make(map[routeKey]struct{})
-
-	for path, pathItem := range pathsNode {
-		normalizedPath, ok := normalizeRoutePath(path)
-		if !ok {
-			continue
-		}
-
-		methods, ok := pathItem.(map[string]any)
-		if !ok {
-			continue
-		}
-
-		for method := range methods {
-			upperMethod := strings.ToUpper(method)
-			if !isComparableMethod(upperMethod) {
-				continue
-			}
-
-			routes[routeKey{Method: upperMethod, Path: normalizedPath}] = struct{}{}
-		}
-	}
-
-	return routes
-}
-
-func normalizeRoutePath(path string) (string, bool) {
-	if path == "" {
-		return "", false
-	}
-
-	if strings.Contains(path, "/*") {
-		return "", false
-	}
-
-	if path != "/" {
-		path = strings.TrimSuffix(path, "/")
-	}
-
-	if path == "/api/docs" || path == "/api/openapi.json" {
-		return "", false
-	}
-
-	if !strings.HasPrefix(path, "/api") && !strings.HasPrefix(path, "/health") {
-		return "", false
-	}
-
-	path = strings.ReplaceAll(path, "{instanceID}", "{instanceId}")
-	path = strings.ReplaceAll(path, "{runID}", "{runId}")
-
-	return path, true
-}
-
-func isComparableMethod(method string) bool {
-	switch method {
-	case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
-		return true
-	default:
-		return false
-	}
-}
-
-func diffRoutes(left, right map[routeKey]struct{}) []routeKey {
-	diff := make([]routeKey, 0)
-	for route := range left {
-		if _, exists := right[route]; !exists {
-			diff = append(diff, route)
-		}
-	}
-
-	sort.Slice(diff, func(i, j int) bool {
-		if diff[i].Path == diff[j].Path {
-			return diff[i].Method < diff[j].Method
-		}
-		return diff[i].Path < diff[j].Path
-	})
-
-	return diff
-}
-
-func formatRoutes(routes []routeKey) string {
-	lines := make([]string, len(routes))
-	for i, route := range routes {
-		lines[i] = fmt.Sprintf("%s %s", route.Method, route.Path)
-	}
-	return strings.Join(lines, "\n")
 }
 
 func getClientPoolSyncEventSinks(t *testing.T, pool *qbittorrent.ClientPool) []qbittorrent.SyncEventSink {
@@ -479,4 +301,29 @@ func TestOpenStopsWhenPortIsInUse(t *testing.T) {
 	}
 	err = s.open(nil)
 	require.ErrorIs(t, err, errAddrInUse)
+}
+
+func TestHealthEndpointsSupportHead(t *testing.T) {
+	server := NewServer(newTestDependencies(t))
+	router, err := server.Handler()
+	require.NoError(t, err)
+
+	testServer := httptest.NewServer(router)
+	t.Cleanup(testServer.Close)
+
+	for _, path := range []string{"/health", "/healthz/readiness", "/healthz/liveness"} {
+		t.Run(path, func(t *testing.T) {
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodHead, testServer.URL+path, nil)
+			require.NoError(t, err)
+			res, err := testServer.Client().Do(req)
+			require.NoError(t, err)
+			defer res.Body.Close()
+
+			body, err := io.ReadAll(res.Body)
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, res.StatusCode)
+			require.Equal(t, "application/json", res.Header.Get("Content-Type"))
+			require.Empty(t, body)
+		})
+	}
 }

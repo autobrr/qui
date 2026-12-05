@@ -50,6 +50,7 @@ const fixture = vi.hoisted(() => {
   }
 })
 
+const allCustomThemes = fixture.customThemes
 const license = vi.hoisted(() => ({ hasPremiumAccess: true }))
 const themeUtils = vi.hoisted(() => ({
   paintCustomThemePreview: vi.fn(),
@@ -116,14 +117,17 @@ vi.mock("@/components/themes/ThemeLayoutSettings", () => ({
 
 vi.mock("@/hooks/useThemeTargetHint", () => ({ useThemeTargetHint: () => null }))
 
+const translation = vi.hoisted(() => ({ t: (key: string) => key, i18n: { resolvedLanguage: "en", language: "en" } }))
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => translation,
 }))
 
 vi.mock("sonner", () => ({
   toast: {
     error: vi.fn(),
     success: vi.fn(),
+    loading: vi.fn(() => "loading-toast"),
+    dismiss: vi.fn(),
   },
 }))
 
@@ -134,6 +138,7 @@ beforeEach(() => {
   _resetClientSettingsForTests()
   license.hasPremiumAccess = true
   themeHook.theme = "free"
+  fixture.customThemes = allCustomThemes
 })
 
 afterEach(() => {
@@ -145,6 +150,14 @@ afterEach(() => {
 function render(ui: ReactElement) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return rtlRender(<QueryClientProvider client={queryClient}><TooltipProvider>{ui}</TooltipProvider></QueryClientProvider>)
+}
+
+function pickGroup(name: RegExp) {
+  fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 })
+}
+
+function groupTabs(): string[] {
+  return within(screen.getByRole("tablist", { name: "themes.selector.filterLabel" })).getAllByRole("tab").map((tab) => tab.textContent ?? "")
 }
 
 function themeCards(): HTMLElement[] {
@@ -200,18 +213,31 @@ describe("ThemeSelector", () => {
   })
 
   it("narrows the catalog by group and by search", () => {
+    seedAndMarkReady({})
     render(<ThemeSelector />)
 
-    fireEvent.click(screen.getByRole("button", { name: /^themes\.groups\.custom/ }))
+    expect(groupTabs()).toEqual(["listFilter.all 5", "themes.groups.free 1", "themes.groups.licensed 3", "themes.groups.custom 1"])
+    pickGroup(/^themes\.groups\.custom/)
     expect(themeCards().map((card) => card.textContent)).toEqual([expect.stringContaining("Custom theme")])
 
-    fireEvent.click(screen.getByRole("button", { name: /^themes\.groups\.all/ }))
+    pickGroup(/^listFilter\.all/)
     fireEvent.change(screen.getByRole("searchbox", { name: "themes.selector.search" }), { target: { value: "community" } })
     expect(themeCards().map((card) => card.textContent)).toEqual([expect.stringContaining("Community theme")])
+    expect(groupTabs()).toEqual(["listFilter.all 1", "themes.groups.free 0", "themes.groups.licensed 1", "themes.groups.custom 0"])
 
     fireEvent.change(screen.getByRole("searchbox", { name: "themes.selector.search" }), { target: { value: "nothing like this" } })
     expect(within(screen.getByRole("list", { name: "themes.selector.title" })).queryAllByRole("listitem")).toEqual([])
     expect(screen.getByText("themes.selector.noMatch")).toBeTruthy()
+  })
+
+  it("offers Custom only when custom themes exist", () => {
+    fixture.customThemes = []
+    seedAndMarkReady({})
+    render(<ThemeSelector />)
+
+    expect(groupTabs()).toEqual(["listFilter.all 4", "themes.groups.free 1", "themes.groups.licensed 3"])
+    fireEvent.change(screen.getByRole("searchbox", { name: "themes.selector.search" }), { target: { value: "nothing like this" } })
+    expect(groupTabs()).toEqual(["listFilter.all 0", "themes.groups.free 0", "themes.groups.licensed 0"])
   })
 
   it("shows two rows of themes until Show all, and every match during a search", () => {
@@ -228,6 +254,7 @@ describe("ThemeSelector", () => {
       })
     })
     try {
+      seedAndMarkReady({})
       render(<ThemeSelector />)
 
       expect(themeCards()).toHaveLength(4)
@@ -245,7 +272,10 @@ describe("ThemeSelector", () => {
 
       fireEvent.change(screen.getByRole("searchbox", { name: "themes.selector.search" }), { target: { value: "" } })
       fireEvent.click(screen.getByRole("button", { name: "themes.selector.showAll" }))
-      fireEvent.click(screen.getByRole("button", { name: /^themes\.groups\.all/ }))
+      expect(themeCards()).toHaveLength(5)
+      pickGroup(/^themes\.groups\.licensed/)
+      expect(themeCards()).toHaveLength(3)
+      pickGroup(/^listFilter\.all/)
       expect(themeCards()).toHaveLength(4)
     } finally {
       twoColumns.mockRestore()
@@ -483,7 +513,7 @@ describe("ThemeSelector custom theme editor", () => {
     fireEvent.change(cssField(), { target: { value: RED_THEME } })
 
     expect(nameField().value).toBe("Red Alert")
-    expect(themeUtils.paintCustomThemePreview).toHaveBeenLastCalledWith(RED_THEME)
+    expect(themeUtils.paintCustomThemePreview).toHaveBeenLastCalledWith(RED_THEME, undefined)
 
     fireEvent.click(saveButton())
 
@@ -551,7 +581,7 @@ describe("ThemeSelector custom theme editor", () => {
 
     expect(screen.getByRole("status").textContent).toContain("themes.custom.editor.problems.missingDark")
     expect(themeUtils.paintCustomThemePreview).toHaveBeenCalledTimes(1)
-    expect(themeUtils.paintCustomThemePreview).toHaveBeenLastCalledWith(RED_THEME)
+    expect(themeUtils.paintCustomThemePreview).toHaveBeenLastCalledWith(RED_THEME, undefined)
     expect(saveButton().disabled).toBe(true)
   })
 
@@ -567,7 +597,7 @@ describe("ThemeSelector custom theme editor", () => {
 
     expect(screen.getByText("themes.custom.editor.problems.outsideFile")).toBeTruthy()
     expect(themeUtils.paintCustomThemePreview).toHaveBeenCalledTimes(1)
-    expect(themeUtils.paintCustomThemePreview).toHaveBeenLastCalledWith(RED_THEME)
+    expect(themeUtils.paintCustomThemePreview).toHaveBeenLastCalledWith(RED_THEME, undefined)
 
     fireEvent.click(saveButton())
     expect((await screen.findByRole("alert")).textContent).toContain(refusal)

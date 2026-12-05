@@ -6,6 +6,7 @@
 import { describe, it, expect } from "vitest"
 import { parseCustomThemes, isCustomThemeId, decideCustomThemeAction, CUSTOM_THEME_PREFIX, type CustomThemeDecisionInput } from "./custom-themes"
 import type { Theme } from "@/config/themes"
+import { themeLook } from "@/utils/themeLook"
 
 const validCss = `/* @name: Ocean
  * @description: Calm blue
@@ -35,7 +36,7 @@ describe("parseCustomThemes", () => {
     expect(theme.id).toBe(`${CUSTOM_THEME_PREFIX}ocean`)
     expect(theme.name).toBe("Ocean")
     expect(theme.description).toBe("Calm blue")
-    expect(theme.lightOnly).toBe(true)
+    expect(themeLook(theme, true).dark).toBe(false)
     expect(theme.isCustom).toBe(true)
     expect(theme.isPremium).toBe(true)
     expect(theme.rawCss).toBe(validCss)

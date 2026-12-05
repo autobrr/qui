@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest"
-import { accessByArea, keyAccessReducer, PERMISSION_AREAS, summarizePermissions, type ApiKeyPermission, type PermissionArea } from "../api-key-permissions"
+import { accessByArea, keyAccessReducer, matchingTemplate, PERMISSION_AREAS, summarizePermissions, type ApiKeyPermission, type PermissionArea } from "../api-key-permissions"
 
 const everything: ApiKeyPermission[] = PERMISSION_AREAS.flatMap(({ area, levels }) => levels.includes("write")
   ? [{ area, level: "write" as const }]
@@ -107,5 +107,21 @@ describe("keyAccessReducer", () => {
     expect(keyAccessReducer(dashbrr, { type: "toggleInstance", id: 3 }).template).toBe("dashbrr")
     const autobrr = keyAccessReducer(picked, { type: "applyTemplate", id: "autobrr" })
     expect(keyAccessReducer(autobrr, { type: "toggleInstance", id: 3 }).template).toBeNull()
+  })
+
+  it("drops the whole Instance limit and keeps the template", () => {
+    const dashbrr = keyAccessReducer(picked, { type: "applyTemplate", id: "dashbrr" })
+    expect(keyAccessReducer(dashbrr, { type: "clearInstances" })).toEqual({ ...dashbrr, instanceIds: [] })
+  })
+})
+
+describe("matchingTemplate", () => {
+  it("names the template whose access the key holds, and none for more, other, or refused access", () => {
+    expect(matchingTemplate([{ area: "crossSeed", level: "run" }], [])).toBe("autobrr")
+    expect(matchingTemplate([{ area: "torrents", level: "write" }, { area: "instances", level: "read" }], [2])).toBe("quiExtension")
+    expect(matchingTemplate(everything, [])).toBeNull()
+    expect(matchingTemplate([{ area: "instances", level: "read" }, { area: "logs", level: "read" }], [])).toBeNull()
+    expect(matchingTemplate([], [])).toBeNull()
+    expect(matchingTemplate([{ area: "dirScan", level: "run" }], [1])).toBeNull()
   })
 })

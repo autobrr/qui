@@ -21,7 +21,6 @@
   "instances": {
     "all": "Tutte le istanze",
     "count_one": "{{count}} istanza",
-    "count_many": "{{count}} istanze",
     "count_other": "{{count}} istanze",
     "removed": "rimossa"
   },
@@ -91,7 +90,7 @@
     "title": "Torrent eliminati",
     "description": "Chi ha eliminato ogni torrent e i valori con cui è terminato. L'eliminazione più recente è la prima.",
     "filters": {
-      "all": "Tutti",
+      "label": "Eliminato da",
       "automation": "Automazioni",
       "user": "Tu",
       "other": "Altro"
@@ -197,5 +196,6 @@
     "noValue": "Nessun valore",
     "empty": "qui non ha salvato alcuna dimensione della libreria in questo periodo.",
     "gapNote": "Un vuoto nella linea della dimensione unica è un giorno senza un calcolo completo dei gruppi di copie."
-  }
+  },
+  "partialHelp": "La cronologia è completa dal {{date}}, quindi in questo periodo mancano i dati precedenti."
 }

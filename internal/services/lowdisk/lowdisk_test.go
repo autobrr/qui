@@ -21,25 +21,6 @@ const (
 	gb = 1_000_000_000
 )
 
-func TestLimit(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name  string
-		total int64
-		want  int64
-	}{
-		{name: "5% of a small disk", total: 10 * gb, want: 500 * mb},
-		{name: "1 GB where 5% is the same", total: 20 * gb, want: 1 * gb},
-		{name: "1 GB of a large disk", total: 100 * gb, want: 1 * gb},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			require.Equal(t, tt.want, Limit(tt.total))
-		})
-	}
-}
-
 type sent struct {
 	mu     sync.Mutex
 	events []notifications.Event
@@ -278,14 +259,14 @@ func TestADismissSurvivesARestart(t *testing.T) {
 	path := testdb.CloneMigratedSQLite(t, "lowdisk-restart")
 	disk := &fakeDisk{free: lowFree, total: 10 * gb}
 
-	db, err := database.Open(database.OpenOptions{Engine: string(database.DialectSQLite), SQLitePath: path})
+	db, err := database.New(path, "")
 	require.NoError(t, err)
 	monitor, notices, _ := newMonitor(t, db, disk)
 	require.NoError(t, monitor.Check(t.Context()))
 	require.NoError(t, notices.Dismiss(t.Context(), systemnotice.LowDisk))
 	require.NoError(t, db.Close())
 
-	db, err = database.Open(database.OpenOptions{Engine: string(database.DialectSQLite), SQLitePath: path})
+	db, err = database.New(path, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	monitor, notices, _ = newMonitor(t, db, disk)

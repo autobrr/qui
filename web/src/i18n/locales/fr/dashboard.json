@@ -1,10 +1,6 @@
 {
   "title": "Tableau de bord",
   "description": "Aperçu de toutes vos instances qBittorrent",
-  "incognito": {
-    "turnOn": "Activer le mode incognito",
-    "turnOff": "Désactiver le mode incognito"
-  },
   "stream": {
     "day": "24 h",
     "live": "En direct",
@@ -58,7 +54,8 @@
     "tracker_error_one": "{{count}} erreur de tracker",
     "tracker_error_other": "{{count}} erreurs de tracker",
     "errored_one": "{{count}} erreur",
-    "errored_other": "{{count}} erreurs"
+    "errored_other": "{{count}} erreurs",
+    "opensList": "Ouvre la liste des torrents filtrée sur ces torrents"
   },
   "details": {
     "host": "Hôte",
@@ -136,6 +133,6 @@
     "getStarted": "Commencez par ajouter votre première instance qBittorrent",
     "allDisabled": "Toutes les instances sont désactivées",
     "enableInstance": "Activez une instance depuis Paramètres → Instances pour voir les statistiques du tableau de bord.",
-    "manageInstances": "Gérer les instances"
+    "enableAction": "Ouvrir les paramètres de l'instance"
   }
 }

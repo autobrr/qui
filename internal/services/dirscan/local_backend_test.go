@@ -120,7 +120,7 @@ func TestValidateDirectoryFailsTheRun(t *testing.T) {
 		{
 			name:  "no filesystem access",
 			store: &fakeInstanceStore{instance: &models.Instance{ID: 1}},
-			want:  []string{"target instance does not have local filesystem access"},
+			want:  []string{"Target instance needs filesystem access. Enable Local Filesystem Access, or set up SSH access, in instance settings first."},
 		},
 		{
 			name:  "instance cannot be read",

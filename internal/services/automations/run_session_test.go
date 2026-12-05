@@ -320,7 +320,7 @@ func openTestRunSession(t *testing.T, torrents []qbt.Torrent, links map[string][
 
 type staticFilesReader map[string]qbt.TorrentFiles
 
-func (r staticFilesReader) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (r staticFilesReader) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	out := make(map[string]qbt.TorrentFiles)
 	for _, hash := range hashes {
 		if files, ok := r[hash]; ok {
@@ -526,9 +526,9 @@ type countingFilesReader struct {
 	asked []string
 }
 
-func (r *countingFilesReader) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (r *countingFilesReader) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	r.asked = append(r.asked, hashes...)
-	return r.staticFilesReader.GetTorrentFilesBatch(ctx, instanceID, hashes)
+	return r.staticFilesReader.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
 func TestRunSession_TagRuleWithoutCrossSeedsAsksNothing(t *testing.T) {
@@ -593,7 +593,7 @@ func TestRunSession_MoveAsksOnlyTheMatchedTorrents(t *testing.T) {
 				}
 				p := (&Service{}).buildRunPlan(t.Context(), runPlanInput{
 					instanceID: 1, states: states, deletions: &deletionSelection{}, torrents: torrentRefs(run), torrentByHash: torrentRefMap(torrentByHash),
-					ruleByID: map[int]*models.Automation{tt.rule.ID: tt.rule}, crossSeeds: groups, evalCtx: evalCtx, scope: noSkipWindow(tt.rule),
+					rules: storedOrder(tt.rule), crossSeeds: groups, evalCtx: evalCtx, scope: noSkipWindow(tt.rule),
 				})
 				return slices.Sorted(slices.Values(p.move.byTarget["/new"])), *stats[tt.rule.ID]
 			}
@@ -872,13 +872,9 @@ func planRules(t *testing.T, torrents []qbt.Torrent, rules []*models.Automation,
 	for _, torrent := range run {
 		torrentByHash[torrent.Hash] = torrent
 	}
-	ruleByID := make(map[int]*models.Automation, len(rules))
-	for _, rule := range rules {
-		ruleByID[rule.ID] = rule
-	}
 	plan := (&Service{}).buildRunPlan(t.Context(), runPlanInput{
 		instanceID: 1, states: states, deletions: &deletionSelection{}, torrents: torrentRefs(run), torrentByHash: torrentRefMap(torrentByHash),
-		ruleByID: ruleByID, crossSeeds: groups, evalCtx: evalCtx, scope: noSkipWindow(rules...),
+		rules: storedOrder(rules...), crossSeeds: groups, evalCtx: evalCtx, scope: noSkipWindow(rules...),
 	})
 	return plan, stats
 }

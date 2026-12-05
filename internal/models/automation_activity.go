@@ -12,35 +12,47 @@ import (
 	"github.com/autobrr/qui/internal/dbinterface"
 )
 
+type ActivityAction string
+
 const (
-	ActivityActionDeletedRatio        = "deleted_ratio"
-	ActivityActionDeletedSeeding      = "deleted_seeding"
-	ActivityActionDeletedUnregistered = "deleted_unregistered"
-	ActivityActionDeletedCondition    = "deleted_condition"
-	ActivityActionDeleteFailed        = "delete_failed"
-	ActivityActionLimitFailed         = "limit_failed"
-	ActivityActionTagsChanged         = "tags_changed"
-	ActivityActionCategoryChanged     = "category_changed"
-	ActivityActionSpeedLimitsChanged  = "speed_limits_changed"
-	ActivityActionShareLimitsChanged  = "share_limits_changed"
-	ActivityActionPaused              = "paused"
-	ActivityActionResumed             = "resumed"
-	ActivityActionRechecked           = "rechecked"
-	ActivityActionReannounced         = "reannounced"
-	ActivityActionMoved               = "moved"
-	ActivityActionAutoManaged         = "auto_managed"
-	ActivityActionExportedToInstance  = "exported_to_instance"
-	ActivityActionDryRunNoMatch       = "dry_run_no_match"
-	ActivityActionRuleSkipped         = "rule_skipped"
+	ActivityActionDeletedRatio        ActivityAction = "deleted_ratio"
+	ActivityActionDeletedSeeding      ActivityAction = "deleted_seeding"
+	ActivityActionDeletedUnregistered ActivityAction = "deleted_unregistered"
+	ActivityActionDeletedCondition    ActivityAction = "deleted_condition"
+	ActivityActionDeleteFailed        ActivityAction = "delete_failed"
+	ActivityActionLimitFailed         ActivityAction = "limit_failed"
+	ActivityActionTagsChanged         ActivityAction = "tags_changed"
+	ActivityActionCategoryChanged     ActivityAction = "category_changed"
+	ActivityActionSpeedLimitsChanged  ActivityAction = "speed_limits_changed"
+	ActivityActionShareLimitsChanged  ActivityAction = "share_limits_changed"
+	ActivityActionPaused              ActivityAction = "paused"
+	ActivityActionResumed             ActivityAction = "resumed"
+	ActivityActionRechecked           ActivityAction = "rechecked"
+	ActivityActionReannounced         ActivityAction = "reannounced"
+	ActivityActionMoved               ActivityAction = "moved"
+	ActivityActionAutoManaged         ActivityAction = "auto_managed"
+	ActivityActionExternalProgram     ActivityAction = "external_program"
+	ActivityActionExportedToInstance  ActivityAction = "exported_to_instance"
+	ActivityActionDryRunNoMatch       ActivityAction = "dry_run_no_match"
+	ActivityActionRuleSkipped         ActivityAction = "rule_skipped"
 )
 
-const ActivityActionTransferredToInstance = "transferred_to_instance"
+const ActivityActionTransferredToInstance ActivityAction = "transferred_to_instance"
+
+const ActivityActionDeleteWaiting ActivityAction = "delete_waiting"
 
 const (
-	ActivityOutcomeSuccess = "success"
-	ActivityOutcomeFailed  = "failed"
-	ActivityOutcomeDryRun  = "dry-run"
-	ActivityOutcomeSkipped = "skipped"
+	ActivityActionUnregisteredWaitStarted ActivityAction = "unregistered_wait_started"
+	ActivityActionUnregisteredWaitEnded   ActivityAction = "unregistered_wait_ended"
+)
+
+type ActivityOutcome string
+
+const (
+	ActivityOutcomeSuccess ActivityOutcome = "success"
+	ActivityOutcomeFailed  ActivityOutcome = "failed"
+	ActivityOutcomeDryRun  ActivityOutcome = "dry-run"
+	ActivityOutcomeSkipped ActivityOutcome = "skipped"
 )
 
 type AutomationActivity struct {
@@ -49,10 +61,11 @@ type AutomationActivity struct {
 	Hash          string          `json:"hash"`
 	TorrentName   string          `json:"torrentName,omitempty"`
 	TrackerDomain string          `json:"trackerDomain,omitempty"`
-	Action        string          `json:"action"`
+	Action        ActivityAction  `json:"action"`
 	RuleID        *int            `json:"ruleId,omitempty"`
 	RuleName      string          `json:"ruleName,omitempty"`
-	Outcome       string          `json:"outcome"`
+	RuleGlobal    bool            `json:"ruleGlobal,omitzero"`
+	Outcome       ActivityOutcome `json:"outcome"`
 	Reason        string          `json:"reason,omitempty"`
 	Details       json.RawMessage `json:"details,omitempty"`
 	CreatedAt     time.Time       `json:"createdAt"`
@@ -66,35 +79,38 @@ func NewAutomationActivityStore(db dbinterface.Querier) *AutomationActivityStore
 	return &AutomationActivityStore{db: db}
 }
 
-func (s *AutomationActivityStore) Create(ctx context.Context, activity *AutomationActivity) error {
-	if activity == nil {
-		return nil
+func (s *AutomationActivityStore) Create(ctx context.Context, activity *AutomationActivity, torrents []ActivityTorrent) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
 	}
+	defer func() { _ = tx.Rollback() }()
 
-	id, err := s.insert(ctx, activity)
+	id, err := insertActivity(ctx, tx, activity, torrents)
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
 	activity.ID = id
-	return err
+	return nil
 }
 
-func (s *AutomationActivityStore) CreateWithID(ctx context.Context, activity *AutomationActivity) (int, error) {
-	if activity == nil {
-		return 0, nil
-	}
-
-	id, err := s.insert(ctx, activity)
+func insertActivity(ctx context.Context, tx dbinterface.TxQuerier, activity *AutomationActivity, torrents []ActivityTorrent) (int, error) {
+	id, err := insertActivityRow(ctx, tx, activity)
 	if err != nil {
 		return 0, err
 	}
-
-	activity.ID = id
+	if err := insertActivityTorrents(ctx, tx, id, torrents); err != nil {
+		return 0, err
+	}
 	return id, nil
 }
 
-func (s *AutomationActivityStore) insert(ctx context.Context, activity *AutomationActivity) (int, error) {
-	if s == nil || s.db == nil || activity == nil {
-		return 0, nil
-	}
+const namesGlobalRule = `EXISTS (SELECT 1 FROM automations WHERE id = ? AND instance_id IS NULL)`
 
+func insertActivityRow(ctx context.Context, db dbinterface.TxQuerier, activity *AutomationActivity) (int, error) {
 	var detailsStr sql.NullString
 	if len(activity.Details) > 0 {
 		detailsStr = sql.NullString{String: string(activity.Details), Valid: true}
@@ -105,14 +121,14 @@ func (s *AutomationActivityStore) insert(ctx context.Context, activity *Automati
 		ruleID = sql.NullInt64{Int64: int64(*activity.RuleID), Valid: true}
 	}
 
-	if dbinterface.DialectOf(s.db) != "postgres" {
-		res, err := s.db.ExecContext(ctx, `
+	if dbinterface.DialectOf(db) != "postgres" {
+		res, err := db.ExecContext(ctx, `
 		INSERT INTO automation_activity
-			(instance_id, hash, torrent_name, tracker_domain, action, rule_id, rule_name, outcome, reason, details)
+			(instance_id, hash, torrent_name, tracker_domain, action, rule_id, rule_name, outcome, reason, details, rule_global)
 		VALUES
-			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, activity.InstanceID, activity.Hash, activity.TorrentName, activity.TrackerDomain, activity.Action,
-			ruleID, activity.RuleName, activity.Outcome, activity.Reason, detailsStr)
+			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, `+namesGlobalRule+`)
+	`, activity.InstanceID, activity.Hash, activity.TorrentName, activity.TrackerDomain, string(activity.Action),
+			ruleID, activity.RuleName, string(activity.Outcome), activity.Reason, detailsStr, ruleID)
 		if err != nil {
 			return 0, err
 		}
@@ -124,14 +140,14 @@ func (s *AutomationActivityStore) insert(ctx context.Context, activity *Automati
 	}
 
 	var id int
-	err := s.db.QueryRowContext(ctx, `
+	err := db.QueryRowContext(ctx, `
 		INSERT INTO automation_activity
-			(instance_id, hash, torrent_name, tracker_domain, action, rule_id, rule_name, outcome, reason, details)
+			(instance_id, hash, torrent_name, tracker_domain, action, rule_id, rule_name, outcome, reason, details, rule_global)
 		VALUES
-			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, `+namesGlobalRule+`)
 		RETURNING id
-	`, activity.InstanceID, activity.Hash, activity.TorrentName, activity.TrackerDomain, activity.Action,
-		ruleID, activity.RuleName, activity.Outcome, activity.Reason, detailsStr).Scan(&id)
+	`, activity.InstanceID, activity.Hash, activity.TorrentName, activity.TrackerDomain, string(activity.Action),
+		ruleID, activity.RuleName, string(activity.Outcome), activity.Reason, detailsStr, ruleID).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -144,7 +160,7 @@ func (s *AutomationActivityStore) ListByInstance(ctx context.Context, instanceID
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, instance_id, hash, torrent_name, tracker_domain, action, rule_id, rule_name, outcome, reason, details, created_at
+		SELECT id, instance_id, hash, torrent_name, tracker_domain, action, rule_id, rule_name, rule_global, outcome, reason, details, created_at
 		FROM automation_activity
 		WHERE instance_id = ?
 		ORDER BY created_at DESC
@@ -170,6 +186,7 @@ func (s *AutomationActivityStore) ListByInstance(ctx context.Context, instanceID
 			&a.Action,
 			&ruleID,
 			&ruleName,
+			&a.RuleGlobal,
 			&a.Outcome,
 			&reason,
 			&details,
@@ -206,6 +223,16 @@ func (s *AutomationActivityStore) ListByInstance(ctx context.Context, instanceID
 	}
 
 	return activities, nil
+}
+
+func (s *AutomationActivityStore) CountFailedSince(ctx context.Context, since time.Time) (int, error) {
+	var count int
+	err := s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM automation_activity
+		WHERE outcome = ? AND created_at >= ?
+	`, string(ActivityOutcomeFailed), since).Scan(&count)
+	return count, err
 }
 
 func (s *AutomationActivityStore) DeleteOlderThan(ctx context.Context, instanceID int, days int) (int64, error) {

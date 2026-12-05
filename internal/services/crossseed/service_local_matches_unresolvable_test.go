@@ -19,7 +19,7 @@ import (
 
 func findCrossSeedsForFiles(t *testing.T, files, onDisk qbt.TorrentFiles) (*LocalMatchesResponse, error) {
 	t.Helper()
-	return localMatchesServiceForFiles(t, files, onDisk).FindCrossSeeds(t.Context(), 1, hlSourceHash)
+	return localMatchesServiceForFiles(t, files, onDisk).FindCrossSeeds(t.Context(), 1, mustParseHash(t, hlSourceHash))
 }
 
 func localMatchesServiceForFiles(t *testing.T, files, onDisk qbt.TorrentFiles) *Service {
@@ -34,9 +34,9 @@ func localMatchesServiceForFiles(t *testing.T, files, onDisk qbt.TorrentFiles) *
 	}
 	candidate := *hardlinkTestCandidate(candidateDir)
 	candidate.ContentPath = candidateDir
-	return pairService(map[string]qbt.TorrentFiles{
-		normalizeHash(hlSourceHash):    files,
-		normalizeHash(hlCandidateHash): files,
+	return pairService(t, map[string]qbt.TorrentFiles{
+		hlSourceHash:    files,
+		hlCandidateHash: files,
 	}, source, candidate)
 }
 
@@ -47,7 +47,7 @@ func TestFindCrossSeeds_UnresolvableFileName_FailsClosed(t *testing.T) {
 	require.Error(t, err)
 	require.Nil(t, response)
 	require.Contains(t, err.Error(), "check the links of torrent")
-	require.Contains(t, err.Error(), normalizeHash(hlSourceHash))
+	require.Contains(t, err.Error(), hlSourceHash)
 	require.Contains(t, err.Error(), strconv.Quote(files[0].Name))
 }
 
@@ -71,18 +71,18 @@ func TestFindCrossSeeds_UnresolvableCandidateName_FailsClosed(t *testing.T) {
 				ContentPath: sourceDir,
 			}
 			candidate := *hardlinkTestCandidate(candidateDir)
-			service := pairService(map[string]qbt.TorrentFiles{
-				normalizeHash(hlSourceHash):    {{Name: fileName, Size: 4}},
-				normalizeHash(hlCandidateHash): {{Name: candidateName, Size: 4}},
+			service := pairService(t, map[string]qbt.TorrentFiles{
+				hlSourceHash:    {{Name: fileName, Size: 4}},
+				hlCandidateHash: {{Name: candidateName, Size: 4}},
 			}, source, candidate)
 			if tc.reflink {
 				service.filesShareAllocation = func(string, string) (bool, error) { return false, nil }
 			}
 
-			_, err := service.FindCrossSeeds(t.Context(), 1, source.Hash)
+			_, err := service.FindCrossSeeds(t.Context(), 1, mustParseHash(t, source.Hash))
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "check the links of torrent")
-			require.Contains(t, err.Error(), normalizeHash(hlCandidateHash))
+			require.Contains(t, err.Error(), hlCandidateHash)
 			require.Contains(t, err.Error(), strconv.Quote(candidateName))
 		})
 	}
@@ -118,9 +118,9 @@ func TestFindCrossSeeds_LstatError(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			service := localMatchesServiceForFiles(t, files, nil)
-			service.SetBackendPool(fsops.NewPool(service.instanceStore, lstatErrorBackend{Backend: local.NewBackend(), err: tc.err}))
+			service.backendPool = fsops.NewPool(service.instanceStore, lstatErrorBackend{Backend: local.NewBackend(), err: tc.err})
 
-			response, err := service.FindCrossSeeds(t.Context(), 1, hlSourceHash)
+			response, err := service.FindCrossSeeds(t.Context(), 1, mustParseHash(t, hlSourceHash))
 			if tc.wantErr {
 				require.ErrorIs(t, err, fs.ErrPermission)
 				require.Contains(t, err.Error(), "check the links of torrent")

@@ -27,7 +27,10 @@ export function QuickThemeRow({ theme, palette, variations, isCurrent }: QuickTh
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <ThemeThumbnail palette={palette} detail="compact" className={cn("w-10 shrink-0 rounded-sm", theme.locked && "opacity-60")} />
-      <span className="min-w-0 flex-1 whitespace-normal break-words">{theme.name}</span>
+      <span className="min-w-0 flex-1 whitespace-normal break-words">
+        {theme.name}
+        {theme.locked && <span className="block text-xs text-muted-foreground">{t("themes.selector.needsLicense")}</span>}
+      </span>
       {!isCurrent && !theme.locked && variations.length > 1 && (
         <span className="flex shrink-0 -space-x-1">
           {variations.slice(0, 3).map((v) => (
@@ -36,12 +39,7 @@ export function QuickThemeRow({ theme, palette, variations, isCurrent }: QuickTh
           <span className="sr-only">{t("themes.selector.variationCount", { count: variations.length })}</span>
         </span>
       )}
-      {theme.locked && (
-        <>
-          <Lock aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="sr-only">{t("themes.selector.needsLicense")}</span>
-        </>
-      )}
+      {theme.locked && <Lock aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
       {isCurrent && <Check aria-hidden="true" className="size-4 shrink-0" />}
     </span>
   )

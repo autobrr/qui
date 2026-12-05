@@ -16,6 +16,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type stepRun struct {
@@ -62,34 +63,41 @@ func (r *stepRun) runSteps(ctx context.Context, plan *runPlan) {
 }
 
 func (r *stepRun) write(hashes []string, send func(batch []string) error) []string {
-	if r.dryRun || len(hashes) == 0 {
-		return hashes
-	}
-	var accepted []string
-	for _, batch := range limitHashBatch(hashes, r.s.cfg.MaxBatchHashes) {
-		if send(batch) == nil {
-			accepted = append(accepted, batch...)
-		}
-	}
+	accepted, _ := r.writeOrRefuse(hashes, send)
 	return accepted
 }
 
+func (r *stepRun) writeOrRefuse(hashes []string, send func(batch []string) error) (accepted, refused []string) {
+	if r.dryRun || len(hashes) == 0 {
+		return hashes, nil
+	}
+	for _, batch := range limitHashBatch(hashes, r.s.cfg.MaxBatchHashes) {
+		sent, _, err := writeSkippingHeld(batch, send)
+		if err == nil {
+			accepted = append(accepted, sent...)
+		} else {
+			refused = append(refused, sent...)
+		}
+	}
+	return accepted, refused
+}
+
 type stepActivity struct {
-	action  string
-	outcome string
+	action  models.ActivityAction
+	outcome models.ActivityOutcome
 	hash    string
 	reason  string
 	details any
 	count   int
 	rules   map[ruleRef]int
 	hashes  []string
-	items   func() []ActivityRunTorrent
+	items   func() []models.ActivityTorrent
 }
 
 func (r *stepRun) record(ctx context.Context, a stepActivity) {
 	detailsJSON, err := json.Marshal(a.details)
 	if err != nil {
-		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", a.action).Msg("automations: failed to marshal activity details")
+		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", string(a.action)).Msg("automations: failed to marshal activity details")
 		return
 	}
 	outcome := a.outcome
@@ -117,23 +125,20 @@ func (r *stepRun) record(ctx context.Context, a stepActivity) {
 	if r.s.activityStore == nil {
 		return
 	}
-	activityID, err := r.s.activityStore.CreateWithID(ctx, activity)
-	if err != nil {
-		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", a.action).Msg("automations: failed to record activity")
+	var torrents []models.ActivityTorrent
+	if a.items != nil {
+		torrents = a.items()
+	}
+	if err := r.s.activityStore.Create(ctx, activity, torrents); err != nil {
+		log.Warn().Err(err).Int("instanceID", r.instanceID).Str("action", string(a.action)).Msg("automations: failed to record activity")
 		return
 	}
 	if r.dryRun {
 		r.activities = append(r.activities, activity)
 	}
-	if r.s.activityRuns == nil || a.items == nil {
-		return
-	}
-	if items := a.items(); len(items) > 0 {
-		r.s.activityRuns.Put(activityID, r.instanceID, items)
-	}
 }
 
-func (r *stepRun) recordCount(ctx context.Context, action string, hashes []string, rules map[string]ruleRef) {
+func (r *stepRun) recordCount(ctx context.Context, action models.ActivityAction, hashes []string, rules map[string]ruleRef) {
 	if len(hashes) == 0 {
 		return
 	}
@@ -143,7 +148,7 @@ func (r *stepRun) recordCount(ctx context.Context, action string, hashes []strin
 		count:   len(hashes),
 		rules:   buildRuleCountsFromHashes(hashes, rules),
 		hashes:  hashes,
-		items:   func() []ActivityRunTorrent { return buildRunItemsFromHashes(hashes, r.torrentByHash, r.scope) },
+		items:   func() []models.ActivityTorrent { return buildRunItemsFromHashes(hashes, r.torrentByHash, r.scope) },
 	})
 }
 
@@ -177,7 +182,7 @@ func (r *stepRun) speedLimits(ctx context.Context, plan *runPlan) {
 		count:   uploadWrites + downloadWrites,
 		rules:   rules,
 		hashes:  slices.Concat(uploadHashes, downloadHashes),
-		items: func() []ActivityRunTorrent {
+		items: func() []models.ActivityTorrent {
 			return buildSpeedLimitRunItems(upload, download, r.torrentByHash, r.scope)
 		},
 	})
@@ -255,13 +260,13 @@ func (r *stepRun) shareLimits(ctx context.Context, plan *runPlan) {
 		count:   writes,
 		rules:   buildRuleCountsFromHashMaps(hashes, ruleMaps...),
 		hashes:  hashes,
-		items: func() []ActivityRunTorrent {
+		items: func() []models.ActivityTorrent {
 			return buildShareLimitRunItems(accepted, r.torrentByHash, r.scope)
 		},
 	})
 }
 
-func (r *stepRun) bulk(ctx context.Context, action, done, activityAction string, planned plannedTorrents) {
+func (r *stepRun) bulk(ctx context.Context, action, done string, activityAction models.ActivityAction, planned plannedTorrents) {
 	accepted := r.write(planned.hashes, func(batch []string) error {
 		err := r.s.syncManager.BulkAction(ctx, r.instanceID, batch, action)
 		if err != nil {
@@ -279,7 +284,7 @@ func (r *stepRun) autoManage(ctx context.Context, plan *runPlan) {
 	for _, enable := range []bool{true, false} {
 		mode := map[bool]string{true: "enabled", false: "disabled"}[enable]
 		accepted = append(accepted, r.write(plan.autoManage.byTarget[enable], func(batch []string) error {
-			err := r.s.syncManager.SetAutoTMM(ctx, r.instanceID, batch, enable)
+			err := r.s.syncManager.SetAutoTMM(ctx, r.instanceID, batch, enable, automationActor)
 			if err != nil {
 				log.Warn().Err(err).Int("instanceID", r.instanceID).Int("count", len(batch)).Msg("automations: auto management action failed")
 			} else {
@@ -334,7 +339,7 @@ func (r *stepRun) tags(ctx context.Context, plan *runPlan) {
 		count:   len(accepted),
 		rules:   rules,
 		hashes:  hashes,
-		items:   func() []ActivityRunTorrent { return buildTagRunItems(accepted, r.torrentByHash, r.scope) },
+		items:   func() []models.ActivityTorrent { return buildTagRunItems(accepted, r.torrentByHash, r.scope) },
 	})
 	if !r.dryRun {
 		r.summary.addTagCounts(added, removed)
@@ -346,7 +351,7 @@ func (r *stepRun) category(ctx context.Context, plan *runPlan) {
 	accepted := make(map[string][]string)
 	for _, category := range slices.Sorted(maps.Keys(plan.category.byTarget)) {
 		ok := r.write(plan.category.byTarget[category], func(batch []string) error {
-			err := r.s.syncManager.SetCategory(ctx, r.instanceID, batch, category)
+			err := r.s.syncManager.SetCategory(ctx, r.instanceID, batch, category, automationActor)
 			if err != nil {
 				log.Warn().Err(err).Int("instanceID", r.instanceID).Str("category", category).Int("count", len(batch)).Msg("automations: set category failed")
 			} else {
@@ -368,7 +373,7 @@ func (r *stepRun) category(ctx context.Context, plan *runPlan) {
 		count:   writes,
 		rules:   buildRuleCountsFromHashes(hashes, plan.category.rules),
 		hashes:  hashes,
-		items:   func() []ActivityRunTorrent { return buildCategoryRunItems(accepted, r.torrentByHash, r.scope) },
+		items:   func() []models.ActivityTorrent { return buildCategoryRunItems(accepted, r.torrentByHash, r.scope) },
 	})
 }
 
@@ -376,11 +381,10 @@ func (r *stepRun) move(ctx context.Context, plan *runPlan) {
 	accepted := make(map[string][]string)
 	refused := make(map[string][]string)
 	for _, path := range slices.Sorted(maps.Keys(plan.move.byTarget)) {
-		ok := r.write(plan.move.byTarget[path], func(batch []string) error {
-			err := r.s.syncManager.SetLocation(ctx, r.instanceID, batch, path)
+		ok, failed := r.writeOrRefuse(plan.move.byTarget[path], func(batch []string) error {
+			err := r.s.syncManager.SetLocation(ctx, r.instanceID, batch, path, automationActor)
 			if err != nil {
 				log.Warn().Err(err).Int("instanceID", r.instanceID).Str("path", path).Strs("hashes", batch).Msg("automations: move failed")
-				refused[path] = append(refused[path], batch...)
 			} else {
 				log.Debug().Int("instanceID", r.instanceID).Str("path", path).Strs("hashes", batch).Msg("automations: moved torrent")
 			}
@@ -388,6 +392,9 @@ func (r *stepRun) move(ctx context.Context, plan *runPlan) {
 		})
 		if len(ok) > 0 {
 			accepted[path] = ok
+		}
+		if len(failed) > 0 {
+			refused[path] = failed
 		}
 	}
 	if len(accepted) > 0 {
@@ -398,7 +405,7 @@ func (r *stepRun) move(ctx context.Context, plan *runPlan) {
 			count:   writes,
 			rules:   buildRuleCountsFromHashes(hashes, plan.move.rules),
 			hashes:  hashes,
-			items:   func() []ActivityRunTorrent { return buildMoveRunItems(accepted, r.torrentByHash, r.scope) },
+			items:   func() []models.ActivityTorrent { return buildMoveRunItems(accepted, r.torrentByHash, r.scope) },
 		})
 	}
 	if len(refused) > 0 {
@@ -419,7 +426,7 @@ func flattenHashes[K comparable](byTarget map[K][]string) (unique []string, writ
 	for _, hashes := range byTarget {
 		all = append(all, hashes...)
 	}
-	return dedupeHashes(all), len(all)
+	return infohash.UniqueStrings(all), len(all)
 }
 
 func countByTarget(byTarget map[string][]string) map[string]int {

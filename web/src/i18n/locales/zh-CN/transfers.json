@@ -5,11 +5,12 @@
   },
   "tabs": {
     "transfers": "传输",
-    "shares": "共享"
+    "shares": "共享",
+    "running_one": "{{count}} 个进行中",
+    "running_other": "{{count}} 个进行中"
   },
   "chips": {
     "label": "显示",
-    "all": "全部",
     "active": "进行中",
     "waiting": "等待中",
     "finished": "已完成",
@@ -32,7 +33,8 @@
     "byDeletedRule": "由已删除的规则启动",
     "retryAt": "{{time}}重试",
     "timeLeft": "剩余 {{time}}",
-    "unknownInstance": "实例 {{id}}"
+    "unknownInstance": "实例 {{id}}",
+    "bytes": "{{done}} / {{total}}"
   },
   "ways": {
     "sftp": "通过 SFTP 复制",
@@ -49,7 +51,8 @@
     "done": "完成",
     "failed": "失败",
     "cancelled": "已取消",
-    "fallback": "未知状态"
+    "fallback": "未知状态",
+    "cancelling": "正在取消…"
   },
   "hints": {
     "tcpAndUtp": "{{instance}} 使用 qBittorrent 的默认设置“TCP 和 μTP”。在 qui 的测试中，“仅 TCP”快约三倍。请在 {{instance}} 的 BitTorrent 设置中更改。"
@@ -61,7 +64,6 @@
     "remove": "移除",
     "retried": "传输将重新运行。",
     "cancelled": "qui 取消此传输并撤销已完成的操作。",
-    "removed": "该行已移除。",
     "failed": "失败：{{message}}"
   },
   "cancelDialog": {
@@ -72,11 +74,18 @@
   },
   "list": {
     "description": "qui 移到其他实例的种子，以及“导出到实例”规则的运行记录。",
-    "empty": "暂无传输。",
     "pages": "列表分页",
     "range": "第 {{from}}–{{to}} 项，共 {{total}} 项",
     "previous": "上一页",
-    "next": "下一页"
+    "next": "下一页",
+    "nothing": {
+      "all": "暂无传输",
+      "active": "没有进行中的传输",
+      "waiting": "没有等待中的传输",
+      "finished": "暂无已完成的传输",
+      "failed": "没有失败的传输"
+    },
+    "nothingHint": "可在种子菜单中选择“传输到实例…”，或通过“导出到实例”规则开始传输。"
   },
   "bulk": {
     "label": "已选行",
@@ -172,7 +181,12 @@
       "auto": "自动",
       "copy": "通过 qui 复制",
       "bittorrent": "传输种子"
-    }
+    },
+    "categoryNeedsTarget": "请先选择目标实例。",
+    "moreOptions": "更多选项",
+    "moreOptionsHint": "保存路径、分类、标签、方式、保持停止",
+    "changedCount_one": "已更改 {{count}} 项",
+    "changedCount_other": "已更改 {{count}} 项"
   },
   "dialog": {
     "title": "传输到另一个实例",
@@ -182,7 +196,8 @@
     "start": "开始传输",
     "starting": "正在开始…",
     "started": "{{name}} 的传输正在排队等待。",
-    "cancel": "关闭"
+    "cancel": "关闭",
+    "showTransfers": "查看传输"
   },
   "summary": {
     "title": "摘要",
@@ -201,5 +216,16 @@
     "crossSeedsStayForced_other": "{{count}} 个辅种会留在 {{source}}。它们通过硬链接读取这些文件，而传输种子无法创建硬链接。若要一并传输，请选择方式“自动”或“通过 qui 复制”。",
     "crossSeed": "辅种",
     "crossSeedInstance": "添加到 {{instance}}"
+  },
+  "currentSteps": {
+    "prepare": "正在准备两端",
+    "copyHardlink": "正在复制硬链接",
+    "check": "正在目标上校验",
+    "checkFiles": "正在目标上检查文件",
+    "checkPartials": "正在目标上检查不完整的文件",
+    "place": "正在放置文件",
+    "after": "正在处理来源",
+    "removePlaced": "正在移除放置的文件",
+    "fallBackToSftp": "正在改为通过 SFTP 复制"
   }
 }

@@ -54,7 +54,7 @@ func TestAutomationRuleWithATransferSaves(t *testing.T) {
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 	var created models.Automation
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &created))
-	stored, err := store.Get(t.Context(), source.ID, created.ID)
+	stored, err := store.Get(t.Context(), models.InstanceRuleOwner(source.ID), created.ID)
 	require.NoError(t, err)
 	require.Equal(t, &models.TransferToInstanceAction{
 		Enabled:          true,
@@ -102,7 +102,7 @@ func TestATransferRuleNeedsTheCrossSeedInstanceOfItsTargetInTheKeyLimit(t *testi
 	require.NoError(t, routes.Upsert(t.Context(), &models.CrossSeedRoute{SourceInstanceID: target, CrossSeedInstanceID: crossSeed}))
 	store := models.NewAutomationStore(db)
 	handler := NewAutomationHandler(store, nil, instances, nil, &automations.Service{})
-	handler.SetCrossSeedRoutes(crossseedroute.NewService(routes, instances, nil, nil))
+	handler.SetCrossSeedRoutes(crossseedroute.NewService(routes, instances, nil, nil, nil))
 	serve := func(serve http.HandlerFunc, ruleID string, key *models.APIKey, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(body))
 		rctx := chi.NewRouteContext()
@@ -123,7 +123,7 @@ func TestATransferRuleNeedsTheCrossSeedInstanceOfItsTargetInTheKeyLimit(t *testi
 	require.JSONEq(t, refused, rec.Body.String())
 
 	stored, err := store.Create(t.Context(), &models.Automation{
-		InstanceID: source, Name: "saved Transfer", TrackerPattern: "*", Enabled: true,
+		Owner: models.InstanceRuleOwner(source), Name: "saved Transfer", TrackerPattern: "*", Enabled: true,
 		Conditions: &models.ActionConditions{SchemaVersion: "1", TransferToInstance: &models.TransferToInstanceAction{Enabled: true, TargetInstanceID: target}},
 	})
 	require.NoError(t, err)

@@ -29,10 +29,11 @@
         try {
           // Check if current theme is lightOnly (e.g., Napster)
           var isLightOnly = !defaultThemeVisit && localStorage.getItem('theme-light-only') === 'true';
+          var isDarkOnly = !defaultThemeVisit && localStorage.getItem('theme-dark-only') === 'true';
 
           // Get stored theme preferences
           var themeMode = localStorage.getItem('theme') || 'auto';
-          var isDark = !isLightOnly && (themeMode === 'dark' ||
+          var isDark = !isLightOnly && (isDarkOnly || themeMode === 'dark' ||
                        (themeMode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches));
 
           // Apply dark class if needed
@@ -64,9 +65,32 @@
         }
       })();
     </script>
+    <style>
+      #boot-shell { position: fixed; inset: 0; display: flex; color: oklch(0 0 0); animation: boot-shell-appear 0.2s ease-out 0.15s both; }
+      html.dark #boot-shell { color: oklch(1 0 0); }
+      #boot-shell i { display: block; border-radius: 0.375rem; background: currentColor; opacity: 0.07; }
+      #boot-shell .boot-sidebar { display: none; flex-direction: column; gap: 0.75rem; width: 16rem; flex-shrink: 0; padding: 1rem 0.75rem; border-right: 1px solid color-mix(in oklch, currentColor 8%, transparent); }
+      #boot-shell .boot-sidebar i { height: 1.75rem; }
+      #boot-shell .boot-sidebar i:first-child { height: 2rem; width: 6rem; margin-bottom: 0.75rem; }
+      #boot-shell .boot-main { display: flex; flex: 1; flex-direction: column; gap: 1.5rem; min-width: 0; padding: 1rem; }
+      #boot-shell .boot-main i:first-child { height: 2.25rem; width: 12rem; }
+      #boot-shell .boot-main i:last-child { height: 14rem; }
+      #boot-shell .boot-card { display: none; height: 22rem; width: min(28rem, calc(100% - 2rem)); margin: auto; border-radius: 0.75rem; }
+      #boot-shell.boot-auth .boot-sidebar, #boot-shell.boot-auth .boot-main { display: none; }
+      #boot-shell.boot-auth .boot-card { display: block; }
+      @media (min-width: 1024px) {
+        #boot-shell .boot-sidebar { display: flex; }
+        #boot-shell .boot-main { padding: 1.5rem; }
+      }
+      @keyframes boot-shell-appear { from { opacity: 0; } to { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { #boot-shell { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="boot-shell" aria-hidden="true"><div class="boot-sidebar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="boot-main"><i></i><i></i></div><i class="boot-card"></i></div></div>
+    <script>
+      if (/\/(login|setup)\/?$/.test(window.location.pathname)) document.getElementById('boot-shell').className = 'boot-auth';
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -7,6 +7,7 @@ import { useSyncExternalStore } from "react"
 
 import type { Theme } from "@/config/themes"
 import { isDemo } from "@/lib/demo"
+import { themeLook } from "@/utils/themeLook"
 
 export type StoredThemeMode = "light" | "dark" | "auto"
 
@@ -15,6 +16,7 @@ const THEME_ID_KEY = "color-theme"
 const THEME_CACHE_KEY = "theme-cache"
 const CRITICAL_VARS_KEY = "theme-critical-vars"
 const LIGHT_ONLY_KEY = "theme-light-only"
+const DARK_ONLY_KEY = "theme-dark-only"
 
 const VISIT_CHANGE_EVENT = "qui-default-theme-visit-changed"
 
@@ -83,13 +85,13 @@ export function storeMode(mode: StoredThemeMode): void {
 
 export function cacheAppliedTheme(theme: Theme, cssVars: Record<string, string>): void {
   if (visitActive) return
-  write(LIGHT_ONLY_KEY, theme.lightOnly ? "true" : null)
+  write(LIGHT_ONLY_KEY, themeLook(theme, true).dark ? null : "true")
+  write(DARK_ONLY_KEY, themeLook(theme, false).dark ? "true" : null)
   write(THEME_CACHE_KEY, JSON.stringify({
     id: theme.id,
     name: theme.name,
     description: theme.description,
     isPremium: theme.isPremium,
-    lightOnly: theme.lightOnly,
     variations: theme.variations,
     cssVars: theme.cssVars,
     isCustom: theme.isCustom,

@@ -15,6 +15,8 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const (
@@ -72,19 +74,19 @@ type maindataFilesClient struct {
 	onFetch      func()
 }
 
-func (c *maindataFilesClient) getTorrentsByHashes(hashes []string) []*qbt.Torrent {
+func (c *maindataFilesClient) getTorrentsByHashes(hashes []infohash.Hash) []*qbt.Torrent {
 	c.mu.Lock()
 	c.checkedReads++
 	c.mu.Unlock()
 	return c.getTorrentsByHashesUnchecked(hashes)
 }
 
-func (c *maindataFilesClient) getTorrentsByHashesUnchecked(hashes []string) []*qbt.Torrent {
+func (c *maindataFilesClient) getTorrentsByHashesUnchecked(hashes []infohash.Hash) []*qbt.Torrent {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var torrents []*qbt.Torrent
 	for _, hash := range hashes {
-		if torrent, ok := c.maindata[hash]; ok {
+		if torrent, ok := c.maindata[hash.String()]; ok {
 			c.visited++
 			torrents = append(torrents, &torrent)
 		}
@@ -163,9 +165,9 @@ func (r *filesModeRig) store(hash string, p *int64, age time.Duration) {
 	r.fm.syncedAt[hash] = r.now.Add(-age)
 }
 
-func (r *filesModeRig) read(ctx context.Context, t *testing.T, hashes ...string) map[string]qbt.TorrentFiles {
+func (r *filesModeRig) read(t *testing.T, read FileListRead, hashes ...string) map[string]qbt.TorrentFiles {
 	t.Helper()
-	files, err := r.sm.GetTorrentFilesBatch(ctx, 1, hashes)
+	files, err := r.sm.GetTorrentFilesBatch(t.Context(), 1, hashes, read)
 	require.NoError(t, err)
 	return files
 }
@@ -200,7 +202,7 @@ func TestGetTorrentFilesBatch_UntilChangedOrStale(t *testing.T) {
 			}
 			rig.store(tt.hash, tt.print, tt.age)
 
-			files := rig.read(WithFilesUntilChangedOrStale(t.Context()), t, tt.hash)
+			files := rig.read(t, FileListRead{Freshness: FilesUntilChangedOrStale()}, tt.hash)
 			require.Equal(t, seededFiles(), files[tt.hash])
 			require.Equal(t, tt.fetches, rig.client.requests())
 			if tt.fetches == 1 && tt.maindata {
@@ -224,9 +226,9 @@ func TestGetTorrentFilesBatch_MovedPrintFetchesOnce(t *testing.T) {
 		{"name alone", func(t *qbt.Torrent) { t.Name = "Renamed in the WebUI" }, 0},
 	}
 	for _, mode := range []struct {
-		name string
-		with func(context.Context) context.Context
-	}{{"until changed", WithFilesUntilChanged}, {"until changed or stale", WithFilesUntilChangedOrStale}} {
+		name      string
+		freshness FileListFreshness
+	}{{"until changed", FilesUntilChanged()}, {"until changed or stale", FilesUntilChangedOrStale()}} {
 		for _, tt := range tests {
 			t.Run(mode.name+"/"+tt.name, func(t *testing.T) {
 				t.Parallel()
@@ -237,12 +239,12 @@ func TestGetTorrentFilesBatch_MovedPrintFetchesOnce(t *testing.T) {
 				tt.move(&moved)
 				rig.client.setMaindata(moved)
 
-				ctx := mode.with(t.Context())
-				rig.read(ctx, t, longHash)
+				read := FileListRead{Freshness: mode.freshness}
+				rig.read(t, read, longHash)
 				require.Equal(t, tt.fetches, rig.client.requests())
 				require.Equal(t, FilesPrint(moved), *rig.fm.prints[longHash])
 
-				rig.read(ctx, t, longHash)
+				rig.read(t, read, longHash)
 				require.Equal(t, tt.fetches, rig.client.requests(), "the new print is current")
 			})
 		}
@@ -257,7 +259,7 @@ func TestGetTorrentFilesBatch_UntilChangedServesAnyAge(t *testing.T) {
 	rig.store(longHash, new(FilesPrint(seededTorrent(longHash))), 100*time.Hour)
 	rig.store(noEntryHash, nil, 100*time.Hour)
 
-	files := rig.read(WithFilesUntilChanged(t.Context()), t, longHash, noEntryHash)
+	files := rig.read(t, FileListRead{Freshness: FilesUntilChanged()}, longHash, noEntryHash)
 	require.Len(t, files, 2)
 	require.Zero(t, rig.client.requests())
 }
@@ -268,44 +270,38 @@ func TestGetTorrentFilesBatch_UntilChangedFetchesNoPrintOnce(t *testing.T) {
 	rig := newFilesModeRig(longHash)
 	rig.store(longHash, nil, time.Minute)
 
-	ctx := WithFilesUntilChanged(t.Context())
-	rig.read(ctx, t, longHash)
+	read := FileListRead{Freshness: FilesUntilChanged()}
+	rig.read(t, read, longHash)
 	require.Equal(t, 1, rig.client.requests(), "a list with no print cannot show a change")
 	require.Equal(t, new(FilesPrint(seededTorrent(longHash))), rig.fm.prints[longHash])
 
-	rig.read(ctx, t, longHash)
+	rig.read(t, read, longHash)
 	require.Equal(t, 1, rig.client.requests(), "the stored print is current")
 }
 
-func TestGetTorrentFilesBatch_FilesModePrecedence(t *testing.T) {
+func TestGetTorrentFilesBatch_FreshReadSkipsTheCache(t *testing.T) {
 	t.Parallel()
 
-	matchingPrint := new(FilesPrint(seededTorrent(longHash)))
-	movedPrint := new(*matchingPrint + 1)
+	cachedList := qbt.TorrentFiles{{Name: "Show.S01/e01.old.mkv", Size: 2048}}
 	tests := []struct {
 		name    string
-		stored  *int64
-		ctx     func(context.Context) context.Context
+		read    FileListRead
+		want    qbt.TorrentFiles
 		fetches int
 	}{
-		{"force wins over a mode", matchingPrint, func(ctx context.Context) context.Context {
-			return WithForceFilesRefresh(WithFilesUntilChanged(ctx))
-		}, 1},
-		{"a mode wins over a max age", movedPrint, func(ctx context.Context) context.Context {
-			return WithFilesUntilChanged(WithFilesCacheMaxAge(ctx, 100*time.Hour))
-		}, 1},
-		{"a later mode replaces an earlier one", matchingPrint, func(ctx context.Context) context.Context {
-			return WithFilesUntilChangedOrStale(WithFilesUntilChanged(ctx))
-		}, 1},
-		{"the earlier mode alone serves the row", matchingPrint, WithFilesUntilChanged, 0},
+		{"fresh fetches the list", FileListRead{Freshness: FilesFresh()}, seededFiles(), 1},
+		{"by age returns the cached list", FileListRead{}, cachedList, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
 			rig := newFilesModeRig(longHash)
-			rig.store(longHash, tt.stored, 30*time.Hour)
-			rig.read(tt.ctx(t.Context()), t, longHash)
+			rig.store(longHash, new(FilesPrint(seededTorrent(longHash))), time.Minute)
+			rig.fm.cached[longHash] = cachedList
+
+			files := rig.read(t, tt.read, longHash)
+			require.Equal(t, tt.want, files[longHash])
 			require.Equal(t, tt.fetches, rig.client.requests())
 		})
 	}
@@ -315,7 +311,7 @@ func TestGetTorrentFilesBatch_ForcedRefreshStoresPrint(t *testing.T) {
 	t.Parallel()
 
 	rig := newFilesModeRig(longHash)
-	rig.read(WithForceFilesRefresh(t.Context()), t, longHash)
+	rig.read(t, FileListRead{Freshness: FilesFresh()}, longHash)
 
 	require.Equal(t, 1, rig.client.requests())
 	require.Equal(t, []cacheCall{{hash: longHash, print: new(FilesPrint(seededTorrent(longHash)))}}, rig.fm.cacheCalls)
@@ -329,12 +325,12 @@ func TestGetTorrentFilesBatch_PrintMovedDuringFetchStoresOlderPrint(t *testing.T
 	moved.Size = 1024
 	rig.client.onFetch = func() { rig.client.setMaindata(moved) }
 
-	ctx := WithFilesUntilChangedOrStale(t.Context())
-	rig.read(ctx, t, longHash)
+	read := FileListRead{Freshness: FilesUntilChangedOrStale()}
+	rig.read(t, read, longHash)
 	require.Equal(t, FilesPrint(seededTorrent(longHash)), *rig.fm.prints[longHash])
 
 	rig.client.onFetch = nil
-	rig.read(ctx, t, longHash)
+	rig.read(t, read, longHash)
 	require.Equal(t, 2, rig.client.requests())
 	require.Equal(t, FilesPrint(moved), *rig.fm.prints[longHash])
 }
@@ -350,7 +346,7 @@ func TestGetTorrentFilesBatch_PrintReadVisitsRequestedEntriesWithoutSync(t *test
 	}
 	hash := fmt.Sprintf("%040x", 42)
 
-	rig.read(WithFilesUntilChangedOrStale(t.Context()), t, hash)
+	rig.read(t, FileListRead{Freshness: FilesUntilChangedOrStale()}, hash)
 
 	require.Equal(t, 1, rig.client.visited)
 	require.Zero(t, rig.client.checkedReads, "the checked read can start a sync")
@@ -362,7 +358,7 @@ func TestGetTorrentFilesBatch_NoMaindataEntryFetchesWithoutCaching(t *testing.T)
 	rig := newFilesModeRig(longHash)
 	delete(rig.client.maindata, longHash)
 
-	files := rig.read(t.Context(), t, longHash)
+	files := rig.read(t, FileListRead{}, longHash)
 
 	require.Equal(t, seededFiles(), files[longHash])
 	require.Equal(t, 1, rig.client.requests())
@@ -378,11 +374,11 @@ func TestGetTorrentFilesBatch_RenameDuringFetchDropsOldList(t *testing.T) {
 		rig.client.mu.Lock()
 		rig.client.files[longHash] = renamed
 		rig.client.mu.Unlock()
-		require.NoError(t, rig.sm.InvalidateFileCache(t.Context(), 1, longHash))
+		require.NoError(t, rig.sm.InvalidateFileCache(t.Context(), 1, testHash(longHash)))
 	})
 
-	first := rig.read(WithFilesUntilChanged(t.Context()), t, longHash)
-	second := rig.read(WithFilesUntilChanged(t.Context()), t, longHash)
+	first := rig.read(t, FileListRead{Freshness: FilesUntilChanged()}, longHash)
+	second := rig.read(t, FileListRead{Freshness: FilesUntilChanged()}, longHash)
 
 	require.Equal(t, seededFiles(), first[longHash], "the fetch began before the rename")
 	require.Equal(t, renamed, second[longHash], "a list fetched before the rename must not stay in the file cache")
@@ -394,10 +390,10 @@ func TestFileCacheDropsKeepNoHashOnceNoFetchRuns(t *testing.T) {
 	t.Parallel()
 	rig := newFilesModeRig(longHash)
 	rig.client.onFetch = sync.OnceFunc(func() {
-		require.NoError(t, rig.sm.InvalidateFileCache(t.Context(), 1, longHash))
+		require.NoError(t, rig.sm.InvalidateFileCache(t.Context(), 1, testHash(longHash)))
 	})
-	rig.read(WithFilesUntilChanged(t.Context()), t, longHash)
-	require.NoError(t, rig.sm.InvalidateFileCache(t.Context(), 1, longHash))
+	rig.read(t, FileListRead{Freshness: FilesUntilChanged()}, longHash)
+	require.NoError(t, rig.sm.InvalidateFileCache(t.Context(), 1, testHash(longHash)))
 
 	require.Empty(t, rig.sm.filesInvalidations.dropped, "a deleted torrent must not stay in memory")
 }
@@ -418,11 +414,11 @@ func TestGetTorrentFilesBatch_FetchLimitThenCache(t *testing.T) {
 			<-release
 			inFlight.Add(-1)
 		}
-		ctx := WithFileFetchLimit(WithFilesUntilChanged(t.Context()), 4)
+		read := FileListRead{Freshness: FilesUntilChanged(), FetchLimit: 4}
 
 		done := make(chan error)
 		go func() {
-			_, err := rig.sm.GetTorrentFilesBatch(ctx, 1, hashes)
+			_, err := rig.sm.GetTorrentFilesBatch(t.Context(), 1, hashes, read)
 			done <- err
 		}()
 		synctest.Wait()
@@ -431,7 +427,7 @@ func TestGetTorrentFilesBatch_FetchLimitThenCache(t *testing.T) {
 		require.NoError(t, <-done)
 		require.Equal(t, len(hashes), rig.client.requests())
 
-		require.Len(t, rig.read(ctx, t, hashes...), len(hashes))
+		require.Len(t, rig.read(t, read, hashes...), len(hashes))
 		require.Equal(t, len(hashes), rig.client.requests(), "a second read takes each list from the cache")
 	})
 }

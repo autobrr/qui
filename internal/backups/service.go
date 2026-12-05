@@ -84,6 +84,7 @@ type Service struct {
 	inflightMu sync.Mutex
 
 	progress   map[int64]*BackupProgress
+	restores   map[int]*RestoreProgress
 	progressMu sync.RWMutex
 
 	now func() time.Time
@@ -101,8 +102,8 @@ type backupReader interface {
 
 type backupCategoryMutator interface {
 	CreateCategory(ctx context.Context, instanceID int, name string, path string) error
-	EditCategory(ctx context.Context, instanceID int, name string, path string) error
-	RemoveCategories(ctx context.Context, instanceID int, categories []string) error
+	EditCategory(ctx context.Context, instanceID int, name string, path string, actor qbittorrent.Actor) error
+	RemoveCategories(ctx context.Context, instanceID int, categories []string, actor qbittorrent.Actor) error
 }
 
 type backupTagMutator interface {
@@ -112,11 +113,13 @@ type backupTagMutator interface {
 
 type backupTorrentMutator interface {
 	AddTorrent(ctx context.Context, instanceID int, fileContent []byte, options map[string]string) (*qbt.TorrentAddResponse, error)
-	SetCategory(ctx context.Context, instanceID int, hashes []string, category string) error
+	SetCategory(ctx context.Context, instanceID int, hashes []string, category string, actor qbittorrent.Actor) error
 	SetTags(ctx context.Context, instanceID int, hashes []string, tags string) error
 	ResumeWhenComplete(instanceID int, hashes []string, opts qbittorrent.ResumeWhenCompleteOptions)
-	DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor qbittorrent.DeleteActor) error
+	DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor qbittorrent.Actor) error
 }
+
+var _ backupTorrentMutator = (*qbittorrent.SyncManager)(nil)
 
 type job struct {
 	runID      int64
@@ -186,6 +189,7 @@ func NewService(store *models.BackupStore, reader backupReader, cfg Config, noti
 		jobs:     make(chan job, cfg.WorkerCount*2),
 		inflight: make(map[int]int64),
 		progress: make(map[int64]*BackupProgress),
+		restores: make(map[int]*RestoreProgress),
 		now:      func() time.Time { return time.Now().UTC() },
 
 		activityPublisher: activity.NopPublisher{},
@@ -1482,6 +1486,14 @@ func (s *Service) UpdateSettings(ctx context.Context, settings *models.BackupSet
 
 func (s *Service) ListRuns(ctx context.Context, instanceID int, limit, offset int) ([]*models.BackupRun, error) {
 	return s.store.ListRuns(ctx, instanceID, limit, offset)
+}
+
+func (s *Service) CountRuns(ctx context.Context, instanceID int) (int, error) {
+	return s.store.CountRuns(ctx, instanceID)
+}
+
+func (s *Service) CountInstancesWithFailedBackup(ctx context.Context) (int, error) {
+	return s.store.CountInstancesWithFailedBackup(ctx)
 }
 
 func (s *Service) GetRun(ctx context.Context, runID int64) (*models.BackupRun, error) {

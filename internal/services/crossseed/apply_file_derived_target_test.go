@@ -20,7 +20,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/pkg/stringutils"
+	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 var bracketAnimePackFiles = []struct {
@@ -99,10 +101,7 @@ func createNamedFileTestTorrent(t *testing.T, rootName, fileName string, size in
 }
 
 func TestReadApplyTarget(t *testing.T) {
-	service := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{})
 
 	parsed := service.releaseCache.Parse(bracketAnimePackName)
 	require.False(t, isTVRelease(parsed), "bracket-anime pack name should parse as non-TV for this regression to mean anything")
@@ -126,10 +125,7 @@ func TestReadReleaseRetainsNonTVSelectedFileProvenance(t *testing.T) {
 		splitName = "[KIRI] Azure Compass (2024) [Web][MKV][h264][1080p][AAC 2.0][Softsubs (KIRI)][Batch]"
 		fileName  = "Azure.Compass.2024.1080p.WEB-DL.AAC2.0.H.264-FoV.mkv"
 	)
-	service := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{})
 	parsed := service.releaseCache.Parse(splitName)
 	require.False(t, isTVRelease(parsed))
 
@@ -147,10 +143,7 @@ func TestReadApplyTargetPreservesExplicitRawGroupWhenFilesSupplyTVStructure(t *t
 		rawName  = "Azure.Compass.2025.1080p.WEB-DL.AAC2.0.H.264-FoV"
 		fileName = "Azure.Compass.S01E03.1080p.WEB-DL.AAC2.0.H.264-KIRI.mkv"
 	)
-	service := &Service{
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	service := testService(t, Parts{})
 	parsed := service.releaseCache.Parse(rawName)
 	require.False(t, isTVRelease(parsed))
 	require.True(t, releaseHasExplicitGroupTag(parsed))
@@ -177,23 +170,23 @@ func (f *applyFakeSyncManager) AddTorrent(_ context.Context, _ int, data []byte,
 	if err != nil {
 		return nil, err
 	}
-	f.files[normalizeHash(meta.HashV1)] = slices.Clone(meta.Files)
+	f.files[meta.HashV1.String()] = slices.Clone(meta.Files)
 	return nil, nil
 }
 
-func (f *applyFakeSyncManager) RenameTorrentFile(_ context.Context, _ int, hash, oldPath, newPath string) error {
-	for i, file := range f.files[normalizeHash(hash)] {
+func (f *applyFakeSyncManager) RenameTorrentFile(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
+	for i, file := range f.files[hash] {
 		if file.Name == oldPath {
-			f.files[normalizeHash(hash)][i].Name = newPath
+			f.files[hash][i].Name = newPath
 		}
 	}
 	return nil
 }
 
-func (f *applyFakeSyncManager) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string) error {
-	for i, file := range f.files[normalizeHash(hash)] {
+func (f *applyFakeSyncManager) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
+	for i, file := range f.files[hash] {
 		if suffix, ok := strings.CutPrefix(file.Name, oldPath+"/"); ok {
-			f.files[normalizeHash(hash)][i].Name = newPath + "/" + suffix
+			f.files[hash][i].Name = newPath + "/" + suffix
 		}
 	}
 	return nil
@@ -214,16 +207,13 @@ func TestCrossSeedDerivesTargetStructureFromMetainfoFiles(t *testing.T) {
 		SavePath: "/downloads",
 		Progress: 1,
 	}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			sourceHash: bracketAnimePackTorrentFiles(),
 		})},
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
-	withAdder(service)
 	resp, err := service.CrossSeed(context.Background(), &CrossSeedRequest{
 		TorrentData:                  base64.StdEncoding.EncodeToString(torrentBytes),
 		TargetInstanceIDs:            []int{instanceID},
@@ -232,7 +222,7 @@ func TestCrossSeedDerivesTargetStructureFromMetainfoFiles(t *testing.T) {
 			Class:               searchCandidateClassStrict,
 			SearchCandidateName: "Sakura Trick S01 JAPANESE 1080p BluRay Opus 2.0 x265-smol",
 			SourceInstanceID:    instanceID,
-			SourceHash:          sourceHash,
+			SourceHash:          mustParseHash(t, sourceHash),
 		},
 	})
 	require.NoError(t, err)
@@ -242,7 +232,7 @@ func TestCrossSeedDerivesTargetStructureFromMetainfoFiles(t *testing.T) {
 func TestCrossSeedDoesNotReplaceExplicitTVGroupFromFiles(t *testing.T) {
 	const (
 		instanceID   = 1
-		existingHash = "existing-kiri"
+		existingHash = "c0de000000000000000000000000000000000006"
 		incomingName = "Azure.Compass.S01.1080p.WEB-DL.AAC2.0.H.264-FoV"
 		existingName = "Azure.Compass.S01.1080p.WEB-DL.AAC2.0.H.264-KIRI"
 	)
@@ -256,14 +246,12 @@ func TestCrossSeedDoesNotReplaceExplicitTVGroupFromFiles(t *testing.T) {
 
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: existingHash, Name: existingName, Progress: 1}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			existingHash: meta.Files,
 		})},
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	for _, tt := range []struct {
 		name          string
@@ -280,13 +268,13 @@ func TestCrossSeedDoesNotReplaceExplicitTVGroupFromFiles(t *testing.T) {
 					Class:               tt.decisionClass,
 					SearchCandidateName: existingName,
 					SourceInstanceID:    instanceID,
-					SourceHash:          existingHash,
+					SourceHash:          mustParseHash(t, existingHash),
 				},
 			})
 			require.NoError(t, err)
 			require.False(t, resp.Success)
 			require.Len(t, resp.Results, 1)
-			require.Equal(t, "no_match", resp.Results[0].Status,
+			require.Equal(t, runresult.NoMatch, resp.Results[0].Status,
 				"an explicit info.name group must not be replaced by a selected-file group")
 		})
 	}
@@ -297,7 +285,7 @@ func TestCrossSeedGroupFallbackRetainsNonTVSelectedFileProvenance(t *testing.T) 
 
 	const (
 		instanceID   = 1
-		existingHash = "bound-movie"
+		existingHash = "c0de000000000000000000000000000000000005"
 		size         = int64(1_000_000)
 		splitName    = "[KIRI] Azure Compass (2024) [Web][MKV][h264][1080p][AAC 2.0][Softsubs (KIRI)][Batch]"
 		taggedName   = "Azure.Compass.2024.1080p.WEB-DL.AAC2.0.H.264-KIRI"
@@ -307,14 +295,12 @@ func TestCrossSeedGroupFallbackRetainsNonTVSelectedFileProvenance(t *testing.T) 
 	torrentBytes := createNamedFileTestTorrent(t, splitName, incomingFile, size)
 	instance := &models.Instance{ID: instanceID, Name: "main"}
 	existing := qbt.Torrent{Hash: existingHash, Name: taggedName, Size: size, Progress: 1}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-		syncManager: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+		Sync: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
 			existingHash: {{Name: existingFile, Size: size}},
 		})},
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-	}
+	})
 
 	resp, err := service.CrossSeed(context.Background(), &CrossSeedRequest{
 		TorrentData:       base64.StdEncoding.EncodeToString(torrentBytes),
@@ -323,7 +309,7 @@ func TestCrossSeedGroupFallbackRetainsNonTVSelectedFileProvenance(t *testing.T) 
 			Class:                 searchCandidateClassExactSizeFallback,
 			SearchCandidateName:   splitName,
 			SourceInstanceID:      instanceID,
-			SourceHash:            existingHash,
+			SourceHash:            mustParseHash(t, existingHash),
 			Relaxed:               differencesOf(differenceGroup),
 			GroupFallbackIdentity: "kiri",
 		},
@@ -331,7 +317,7 @@ func TestCrossSeedGroupFallbackRetainsNonTVSelectedFileProvenance(t *testing.T) 
 	require.NoError(t, err)
 	require.False(t, resp.Success)
 	require.Len(t, resp.Results, 1)
-	require.Equal(t, "no_match", resp.Results[0].Status,
+	require.Equal(t, runresult.NoMatch, resp.Results[0].Status,
 		"the selected-file FoV tag must veto a KIRI group fallback even for non-TV content")
 }
 
@@ -340,8 +326,8 @@ func TestProcessCrossSeedCandidate_FileDerivedMatchedPackUsesContentPath(t *test
 
 	const (
 		instanceID   = 1
-		matchedHash  = "raw-episode-pack"
-		incomingHash = "incoming-episode"
+		matchedHash  = "c0de000000000000000000000000000000000004"
+		incomingHash = "c0de000000000000000000000000000000000003"
 		rawEpisode   = "Azure.Compass.S01E01.1080p.WEB-DL.H.264-KIRI"
 		episodeName  = "Azure.Compass.S01E02.1080p.WEB-DL.H.264-KIRI"
 		packRoot     = "Azure.Compass.S01"
@@ -368,32 +354,29 @@ func TestProcessCrossSeedCandidate_FileDerivedMatchedPackUsesContentPath(t *test
 			matchedHash: {SavePath: downloadsDir},
 		},
 	}
-	service := &Service{
-		instanceStore: &rootlessSavePathInstanceStore{instances: map[int]*models.Instance{
+	service := testService(t, Parts{
+		Instances: &rootlessSavePathInstanceStore{instances: map[int]*models.Instance{
 			instanceID: {ID: instanceID, Name: "main"},
 		}},
-		syncManager: sync, releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-	service.settler = idleSettler(service.syncManager)
+		Sync:    sync,
+		Settler: idleSettler(sync),
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	startPaused := true
-	withAdder(service)
 	result := service.processCrossSeedCandidate(
 		context.Background(),
 		CrossSeedCandidate{InstanceID: instanceID, InstanceName: "main", Torrents: []*qbt.Torrent{&matched}},
-		[]byte("torrent"), incomingHash, "", episodeName,
+		[]byte("torrent"), mustParseHash(t, incomingHash), infohash.Hash{}, episodeName,
 		&CrossSeedRequest{
 			StartPaused: &startPaused,
 			SearchDecision: searchDecisionProvenance{
-				Class: searchCandidateClassStrict, SourceInstanceID: instanceID, SourceHash: matchedHash,
+				Class: searchCandidateClassStrict, SourceInstanceID: instanceID, SourceHash: mustParseHash(t, matchedHash),
 			},
 		},
 		service.releaseCache.Parse(episodeName), episodeFiles, nil, nil,
 	)
 	require.True(t, result.Success, result.Message)
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 	require.Equal(t, packPath, sync.addedOptions["savepath"],
 		"a single episode matched into a file-derived season pack must use the pack ContentPath")
 }
@@ -403,9 +386,9 @@ type fileDerivedPackAlignmentSyncManager struct {
 	folderRenames []fileRenameInstruction
 }
 
-func (m *fileDerivedPackAlignmentSyncManager) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string) error {
+func (m *fileDerivedPackAlignmentSyncManager) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
 	m.folderRenames = append(m.folderRenames, fileRenameInstruction{oldPath: oldPath, newPath: newPath})
-	files := m.files[normalizeHash(hash)]
+	files := m.files[hash]
 	for i := range files {
 		if files[i].Name == oldPath {
 			files[i].Name = newPath
@@ -415,7 +398,7 @@ func (m *fileDerivedPackAlignmentSyncManager) RenameTorrentFolder(_ context.Cont
 			files[i].Name = newPath + "/" + suffix
 		}
 	}
-	m.files[normalizeHash(hash)] = files
+	m.files[hash] = files
 	return nil
 }
 
@@ -424,8 +407,8 @@ func TestProcessCrossSeedCandidate_FileDerivedIncomingPackStillAlignsPackRoots(t
 
 	const (
 		instanceID   = 1
-		matchedHash  = "matched-pack"
-		incomingHash = "incoming-pack"
+		matchedHash  = "c0de000000000000000000000000000000000002"
+		incomingHash = "c0de000000000000000000000000000000000001"
 		rawEpisode   = "Azure.Compass.S01E01.1080p.WEB-DL.H.264-KIRI"
 		matchedName  = "Azure.Compass.S01.1080p.WEB-DL.H.264-KIRI"
 		incomingRoot = "Incoming.Azure.Compass.S01"
@@ -454,35 +437,32 @@ func TestProcessCrossSeedCandidate_FileDerivedIncomingPackStillAlignsPackRoots(t
 		},
 	}
 	sync := &fileDerivedPackAlignmentSyncManager{rootlessSavePathSyncManager: baseSync}
-	service := &Service{
-		instanceStore: &rootlessSavePathInstanceStore{instances: map[int]*models.Instance{
+	service := testService(t, Parts{
+		Instances: &rootlessSavePathInstanceStore{instances: map[int]*models.Instance{
 			instanceID: {ID: instanceID, Name: "main"},
 		}},
-		syncManager: sync, releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-	service.settler = idleSettler(service.syncManager)
+		Sync:    sync,
+		Settler: idleSettler(sync),
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 	incomingView := service.readApplyTarget(rawEpisode, incomingFiles, true)
 	require.True(t, isTVSeasonPack(incomingView.release), "fixture must derive the incoming pack from its files")
 
 	startPaused := true
-	withAdder(service)
 	result := service.processCrossSeedCandidate(
 		context.Background(),
 		CrossSeedCandidate{InstanceID: instanceID, InstanceName: "main", Torrents: []*qbt.Torrent{&matched}},
-		[]byte("torrent"), incomingHash, "", rawEpisode,
+		[]byte("torrent"), mustParseHash(t, incomingHash), infohash.Hash{}, rawEpisode,
 		&CrossSeedRequest{
 			StartPaused: &startPaused,
 			SearchDecision: searchDecisionProvenance{
-				Class: searchCandidateClassStrict, SourceInstanceID: instanceID, SourceHash: matchedHash,
+				Class: searchCandidateClassStrict, SourceInstanceID: instanceID, SourceHash: mustParseHash(t, matchedHash),
 			},
 		},
 		incomingView.release, incomingFiles, nil, nil,
 	)
 	require.True(t, result.Success, result.Message)
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 	require.Equal(t, []fileRenameInstruction{{oldPath: incomingRoot, newPath: matchedRoot}}, sync.folderRenames,
 		"a file-derived incoming pack must not be mistaken for an episode and skip required root alignment")
 }
@@ -531,7 +511,7 @@ func TestReadReleaseReadsSeasonFromTitleNumeral(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			service := &Service{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
+			service := testService(t, Parts{})
 
 			view := service.readApplyTarget(tt.torrentName, tt.files, true)
 			require.Equal(t, tt.wantSeries, view.release.Series)
@@ -565,7 +545,7 @@ func TestReadReleaseReadsSeasonFolderNameFromFiles(t *testing.T) {
 	}
 	sameSeason := sizedFiles(seasonFolderEpisodes("Kaiju Squad (2020) - S02E%02d - Episode (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP).mkv"))
 	otherSeason := sizedFiles(seasonFolderEpisodes("Kaiju Squad (2020) - S03E%02d - Episode (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP).mkv"))
-	service := &Service{releaseCache: NewReleaseCache(), stringNormalizer: stringutils.NewDefaultNormalizer()}
+	service := testService(t, Parts{})
 
 	parsed := service.releaseCache.Parse(seasonFolderName)
 	require.Empty(t, parsed.Title, "a season folder name must parse without a title for this test to mean anything")
@@ -626,7 +606,7 @@ func TestCrossSeedAppliesSeasonFolderTorrent(t *testing.T) {
 	decision := searchDecisionProvenance{
 		Class:               searchCandidateClassStrict,
 		SourceInstanceID:    instanceID,
-		SourceHash:          sourceHash,
+		SourceHash:          mustParseHash(t, sourceHash),
 		SearchCandidateName: seasonFolderPack,
 	}
 	tests := []struct {
@@ -648,17 +628,15 @@ func TestCrossSeedAppliesSeasonFolderTorrent(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			instance := &models.Instance{ID: instanceID, Name: "main"}
 			existing := qbt.Torrent{Hash: sourceHash, Name: seasonFolderPack, SavePath: "/downloads", Progress: 1}
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-				syncManager: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
-					sourceHash: localFiles,
-				})},
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
-			service.settler = idleSettler(service.syncManager)
+			sync := &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+				sourceHash: localFiles,
+			})}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				Sync:      sync,
+				Settler:   idleSettler(sync),
+			})
 
-			withAdder(service)
 			resp, err := service.CrossSeed(t.Context(), &CrossSeedRequest{
 				TorrentData:                  base64.StdEncoding.EncodeToString(tt.torrentBytes),
 				TargetInstanceIDs:            []int{instanceID},
@@ -672,7 +650,7 @@ func TestCrossSeedAppliesSeasonFolderTorrent(t *testing.T) {
 			}
 			require.False(t, resp.Success)
 			require.Len(t, resp.Results, 1)
-			require.Equal(t, "no_match", resp.Results[0].Status)
+			require.Equal(t, runresult.NoMatch, resp.Results[0].Status)
 		})
 	}
 }
@@ -736,20 +714,18 @@ func TestCrossSeedAppliesNumeralSeasonPack(t *testing.T) {
 
 			instance := &models.Instance{ID: instanceID, Name: "main"}
 			existing := qbt.Torrent{Hash: sourceHash, Name: name, SavePath: "/downloads", Progress: 1}
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
-				syncManager: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
-					sourceHash: localFiles,
-				})},
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-			}
-			service.settler = idleSettler(service.syncManager)
+			sync := &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{existing}, map[string]qbt.TorrentFiles{
+				sourceHash: localFiles,
+			})}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
+				Sync:      sync,
+				Settler:   idleSettler(sync),
+			})
 			decision := tt.decision
 			decision.SourceInstanceID = instanceID
-			decision.SourceHash = sourceHash
+			decision.SourceHash = mustParseHash(t, sourceHash)
 
-			withAdder(service)
 			resp, err := service.CrossSeed(t.Context(), &CrossSeedRequest{
 				TorrentData:                  base64.StdEncoding.EncodeToString(torrentBytes),
 				TargetInstanceIDs:            []int{instanceID},

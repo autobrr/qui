@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/responsive-command-popover"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { parseTypedTags } from "@/lib/add-torrent-tags"
+import { useIncognito } from "@/lib/incognito"
 import { cn } from "@/lib/utils"
 import type { Category } from "@/types"
 import { Check, ChevronsUpDown, Plus, Tag, X } from "lucide-react"
@@ -31,21 +32,28 @@ function matches(value: string, query: string) {
   return query.toLowerCase().split(/\s+/).every(word => name.includes(word))
 }
 
+function matchesShown(value: string, shown: string, query: string) {
+  return matches(value, query) || matches(shown, query)
+}
+
 interface CategoryPickerProps {
   id?: string
   categories: Record<string, Category> | undefined
   value: string
   onChange: (value: string) => void
+  allowNone?: boolean
+  disabled?: boolean
 }
 
-export function CategoryPicker({ id, categories, value, onChange }: CategoryPickerProps) {
+export function CategoryPicker({ id, categories, value, onChange, allowNone = true, disabled = false }: CategoryPickerProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
 
   const sorted = useMemo(
-    () => Object.values(categories ?? {}).sort((a, b) => byName(a.name, b.name)),
-    [categories]
+    () => Object.values(categories ?? {}).map(cat => ({ cat, shown: incognito.category(cat.name) })).sort((a, b) => byName(a.shown, b.shown)),
+    [categories, incognito]
   )
 
   const handleOpenChange = (next: boolean) => {
@@ -71,10 +79,11 @@ export function CategoryPicker({ id, categories, value, onChange }: CategoryPick
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          disabled={disabled}
           className="w-full justify-between font-normal h-10"
         >
           <span className={cn("truncate", !value && "text-muted-foreground")}>
-            {value || t("addTorrentDialog.options.noCategory")}
+            {value ? incognito.category(value) : t("addTorrentDialog.options.noCategory")}
           </span>
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </Button>
@@ -92,7 +101,7 @@ export function CategoryPicker({ id, categories, value, onChange }: CategoryPick
         />
         <ResponsiveCommandList>
           <PickerList>
-            {!query.trim() && (
+            {allowNone && !query.trim() && (
               <PickerItem
                 value="__none__"
                 selected={!value}
@@ -100,15 +109,15 @@ export function CategoryPicker({ id, categories, value, onChange }: CategoryPick
                 label={<span className="text-muted-foreground">{t("addTorrentDialog.options.noCategory")}</span>}
               />
             )}
-            {sorted.filter(cat => matches(cat.name, query)).map(cat => (
+            {sorted.filter(({ cat, shown }) => matchesShown(cat.name, shown, query)).map(({ cat, shown }) => (
               <PickerItem
                 searching={query.trim() !== ""}
                 key={cat.name}
                 value={cat.name}
                 selected={cat.name === value}
                 onSelect={() => pick(cat.name)}
-                label={<CategoryName name={cat.name} />}
-                hint={cat.savePath}
+                label={<CategoryName name={shown} />}
+                hint={incognito.savePath(cat.savePath)}
               />
             ))}
           </PickerList>
@@ -141,6 +150,7 @@ interface TagPickerProps {
 
 export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [pinned, setPinned] = useState<string[]>([])
@@ -162,7 +172,7 @@ export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps
   const typedTags = parseTypedTags(trimmed)
   const isList = typedTags.length > 1
   const searchTerm = isList ? trimmed : typedTags[0] ?? ""
-  const visible = searchTerm ? ordered.filter(tag => matches(tag, searchTerm)) : ordered
+  const visible = searchTerm ? ordered.filter(tag => matchesShown(tag, incognito.tag(tag), searchTerm)) : ordered
   const canAdd = isList ? typedTags.some(tag => !selectedSet.has(tag)) : typedTags.length === 1 && !ordered.includes(typedTags[0])
   const shownChips = value.length > MAX_TAG_CHIPS ? value.slice(-(MAX_TAG_CHIPS - 1)) : value
 
@@ -260,7 +270,7 @@ export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps
                   value={tag}
                   selected={selectedSet.has(tag)}
                   onSelect={() => toggle(tag)}
-                  label={<TruncatedText openOnTap={false}>{tag}</TruncatedText>}
+                  label={<TruncatedText openOnTap={false}>{incognito.tag(tag)}</TruncatedText>}
                   hint={known.has(tag) ? undefined : t("addTorrentDialog.options.newTag")}
                 />
               ))}
@@ -280,14 +290,14 @@ export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps
               key={tag}
               className="inline-flex h-8 max-w-full items-center rounded-md border bg-secondary pl-2.5 text-xs text-secondary-foreground sm:h-7 sm:pl-2"
             >
-              <TruncatedText>{tag}</TruncatedText>
+              <TruncatedText>{incognito.tag(tag)}</TruncatedText>
               {!known.has(tag) && (
                 <span className="ml-1 text-10 text-muted-foreground">{t("addTorrentDialog.options.newTag")}</span>
               )}
               <button
                 type="button"
                 onClick={() => toggle(tag)}
-                aria-label={t("addTorrentDialog.options.removeTag", { tag })}
+                aria-label={t("addTorrentDialog.options.removeTag", { tag: incognito.tag(tag) })}
                 className="relative flex h-8 w-10 shrink-0 items-center justify-center rounded-r-md text-muted-foreground after:absolute after:-inset-y-1 after:inset-x-0 hover:bg-destructive/10 hover:text-destructive sm:h-7 sm:w-7 sm:after:hidden"
               >
                 <X className="h-3.5 w-3.5" />

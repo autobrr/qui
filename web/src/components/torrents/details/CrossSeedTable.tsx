@@ -3,19 +3,21 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { TablePlaceholder } from "@/components/kit/Placeholder"
+import { SelectionBar } from "@/components/kit/SelectionBar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Progress } from "@/components/ui/progress"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { SortIcon } from "@/components/ui/sort-icon"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { getMatchTypeLabel, isHardlinkManaged, type CrossSeedTorrent } from "@/lib/cross-seed-utils"
-import { getLinuxFileName, getLinuxTracker } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { getStatusBadgeProps } from "@/lib/torrent-table/row-display"
 import { cn, formatBytes } from "@/lib/utils"
 import type { Instance } from "@/types"
@@ -26,7 +28,7 @@ import {
   type SortingState
 } from "@tanstack/react-table"
 import { sortableDetailsTableFeatures } from "../tanstackTableFeatures"
-import { Loader2, Trash2 } from "lucide-react"
+import { ChevronRight, Loader2, Trash2 } from "lucide-react"
 import { memo, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -34,7 +36,6 @@ interface CrossSeedTableProps {
   matches: CrossSeedTorrent[]
   loading: boolean
   loadFailed: boolean
-  incognitoMode: boolean
   selectedTorrents: Set<string>
   onToggleSelection: (key: string) => void
   onSelectAll: () => void
@@ -51,7 +52,6 @@ export const CrossSeedTable = memo(function CrossSeedTable({
   matches,
   loading,
   loadFailed,
-  incognitoMode,
   selectedTorrents,
   onToggleSelection,
   onSelectAll,
@@ -62,6 +62,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
   onNavigateToTorrent,
 }: CrossSeedTableProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [sorting, setSorting] = useState<SortingState>([])
   const { data: trackerIcons } = useTrackerIcons()
   const { data: trackerCustomizations } = useTrackerCustomizations()
@@ -86,6 +87,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
           <Checkbox
             checked={selectedTorrents.has(key)}
             onCheckedChange={() => onToggleSelection(key)}
+            aria-label={t("detailsPanel.crossSeed.selectTorrent", { name: incognito.torrentName(row.original) })}
             className="h-3.5 w-3.5"
           />
         )
@@ -95,7 +97,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
     columnHelper.accessor("name", {
       header: t("crossSeedTable.name"),
       cell: (info) => {
-        const name = incognitoMode? getLinuxFileName(info.row.original.hash, 0): info.getValue()
+        const name = incognito.torrentName(info.row.original)
         const isHardlink = isHardlinkManaged(info.row.original, instanceById.get(info.row.original.instanceId))
         return (
           <div className="flex items-center gap-1.5 min-w-0">
@@ -110,7 +112,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
             {isHardlink && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Badge variant="outline" className="text-[9px] px-1 py-0 shrink-0 text-blue-500 border-blue-500/40">
+                  <Badge variant="outline" className="text-[9px] px-1 py-0 shrink-0 bg-chart-2/10 border-chart-2/40">
                     {t("crossSeedTable.hardlink")}
                   </Badge>
                 </TooltipTrigger>
@@ -151,7 +153,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
     columnHelper.accessor("tracker", {
       header: t("crossSeedTable.tracker"),
       cell: (info) => {
-        const tracker = info.getValue()
+        const tracker = incognito.tracker(info.getValue())
         if (!tracker) return <span className="text-muted-foreground">-</span>
 
         let hostname: string
@@ -161,13 +163,11 @@ export const CrossSeedTable = memo(function CrossSeedTable({
           hostname = tracker
         }
 
-        const displayName = incognitoMode? getLinuxTracker(`${info.row.original.hash}-0`): trackerDisplayNames.get(hostname.toLowerCase()) || hostname
-
-        const iconKey = incognitoMode ? displayName : hostname
+        const displayName = incognito.on ? hostname : trackerDisplayNames.get(hostname.toLowerCase()) || hostname
 
         return (
           <div className="flex items-center gap-1.5">
-            <TrackerIconImage tracker={iconKey} trackerIcons={trackerIcons} />
+            <TrackerIconImage tracker={hostname} trackerIcons={trackerIcons} />
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="truncate block max-w-[100px] text-muted-foreground">
@@ -223,16 +223,17 @@ export const CrossSeedTable = memo(function CrossSeedTable({
       cell: (info) => {
         const path = info.getValue()
         if (!path) return <span className="text-muted-foreground">-</span>
+        const shownPath = incognito.savePath(path)
         return (
           <div className="flex items-center gap-1">
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="truncate block max-w-[100px] text-muted-foreground font-mono text-10">
-                  {path}
+                  {shownPath}
                 </span>
               </TooltipTrigger>
               <TooltipContent side="top" className="max-w-[400px]">
-                <p className="text-xs font-mono break-all">{path}</p>
+                <p className="text-xs font-mono break-all">{shownPath}</p>
               </TooltipContent>
             </Tooltip>
             <CopyButton value={path} label={t("crossSeedTable.savePath")} className="h-5 w-5" iconClassName="h-3 w-3" />
@@ -241,7 +242,25 @@ export const CrossSeedTable = memo(function CrossSeedTable({
       },
       size: 130,
     }),
-  ]), [incognitoMode, selectedTorrents, onToggleSelection, trackerDisplayNames, trackerIcons, instanceById, t])
+    ...(onNavigateToTorrent ? [columnHelper.display({
+      id: "open",
+      header: () => <span className="sr-only">{t("crossSeedTable.open")}</span>,
+      cell: ({ row }) => {
+        const label = t("detailsPanel.crossSeed.openTorrent", { name: incognito.torrentName(row.original) })
+        return (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" className="size-6" aria-label={label} onClick={() => onNavigateToTorrent(row.original.instanceId, row.original.hash)}>
+                <ChevronRight />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("crossSeedTable.open")}</TooltipContent>
+          </Tooltip>
+        )
+      },
+      size: 40,
+    })] : []),
+  ]), [incognito, selectedTorrents, onToggleSelection, trackerDisplayNames, trackerIcons, instanceById, onNavigateToTorrent, t])
 
   const table = useTable({
     features: sortableDetailsTableFeatures,
@@ -252,11 +271,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
   })
 
   if (loading && matches.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    )
+    return <TablePlaceholder rows={4} columns={5} />
   }
 
   if (loadFailed) {
@@ -280,110 +295,88 @@ export const CrossSeedTable = memo(function CrossSeedTable({
       <div className="flex items-center justify-between px-3 py-1.5 border-b text-xs gap-2">
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground">
-            {selectedTorrents.size > 0? t("crossSeedTable.selectedCount", { selected: selectedTorrents.size, total: matches.length }): t("crossSeedTable.matchCount", { count: matches.length })}
+            {t("crossSeedTable.matchCount", { count: matches.length })}
           </span>
           {loading && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
         </div>
         <div className="flex items-center gap-1">
-          {selectedTorrents.size > 0 ? (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 text-xs"
-                onClick={onDeselectAll}
-              >
-                {t("detailsPanel.deselectAll")}
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                className="h-6 text-xs"
-                onClick={onDeleteMatches}
-              >
-                <Trash2 className="h-3 w-3 mr-1" />
-                {t("crossSeedTable.deleteSelected", { count: selectedTorrents.size })}
-              </Button>
-            </>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-6 text-xs"
-              onClick={onSelectAll}
-            >
+          {selectedTorrents.size < matches.length && (
+            <Button variant="ghost" size="xs" onClick={onSelectAll}>
               {t("detailsPanel.selectAll")}
             </Button>
           )}
-          <Button
-            variant="destructive"
-            size="sm"
-            className="h-6 text-xs"
-            onClick={onDeleteCurrent}
-          >
-            <Trash2 className="h-3 w-3 mr-1" />
-            {t("crossSeedTable.deleteThis")}
+          <Button variant="outline" size="xs" onClick={onDeleteCurrent}>
+            <Trash2 />
+            {t("crossSeedTable.deleteThisTorrent")}
           </Button>
         </div>
       </div>
 
-      <ScrollArea className="flex-1 min-h-0">
-        <div className="min-w-[800px]">
-          <table className="w-full text-xs">
-            <thead className="sticky top-0 z-10 bg-background border-b">
-              {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <th
-                      key={header.id}
-                      className={cn(
-                        "px-2 py-1.5 text-left font-medium text-muted-foreground select-none whitespace-nowrap",
-                        header.column.getCanSort() && "cursor-pointer hover:bg-muted/50"
-                      )}
-                      style={{ width: header.getSize() }}
-                      onClick={header.column.getToggleSortingHandler()}
-                    >
-                      <div className="flex items-center gap-1">
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        {header.column.getCanSort() && (
-                          <SortIcon sorted={header.column.getIsSorted()} />
-                        )}
-                      </div>
-                    </th>
-                  ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody>
-              {table.getRowModel().rows.map((row) => (
-                <tr
-                  key={row.id}
+      <Table stickyHeader containerClassName="flex-1 min-h-0 scrollbar-thin" className="min-w-[800px] text-xs">
+        <TableHeader>
+          {table.getHeaderGroups().map((headerGroup) => (
+            <TableRow key={headerGroup.id} className="hover:bg-transparent">
+              {headerGroup.headers.map((header) => (
+                <TableHead
+                  key={header.id}
                   className={cn(
-                    "border-b border-border/50 hover:bg-muted/30",
-                    onNavigateToTorrent && "cursor-pointer"
+                    "h-auto px-2 py-1.5 text-muted-foreground select-none",
+                    header.column.getCanSort() && "cursor-pointer hover:bg-muted/50"
                   )}
-                  onClick={(e) => {
-                    if ((e.target as HTMLElement).closest("button, [role=\"checkbox\"]")) return
-                    if (onNavigateToTorrent) {
-                      onNavigateToTorrent(row.original.instanceId, row.original.hash)
-                    }
-                  }}
+                  style={{ width: header.getSize() }}
+                  onClick={header.column.getToggleSortingHandler()}
                 >
-                  {row.getAllCells().map((cell) => (
-                    <td
-                      key={cell.id}
-                      className="px-2 py-1.5"
-                      style={{ width: cell.column.getSize() }}
-                    >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
-                  ))}
-                </tr>
+                  <div className="flex items-center gap-1">
+                    {flexRender(header.column.columnDef.header, header.getContext())}
+                    {header.column.getCanSort() && (
+                      <SortIcon sorted={header.column.getIsSorted()} />
+                    )}
+                  </div>
+                </TableHead>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </ScrollArea>
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.map((row) => (
+            <TableRow
+              key={row.id}
+              className={cn(
+                "border-border/50 hover:bg-muted/30",
+                onNavigateToTorrent && "cursor-pointer"
+              )}
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest("button, [role=\"checkbox\"]")) return
+                if (onNavigateToTorrent) {
+                  onNavigateToTorrent(row.original.instanceId, row.original.hash)
+                }
+              }}
+            >
+              {row.getAllCells().map((cell) => (
+                <TableCell
+                  key={cell.id}
+                  className="px-2 py-1.5 whitespace-normal"
+                  style={{ width: cell.column.getSize() }}
+                >
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {selectedTorrents.size > 0 && (
+        <SelectionBar
+          label={t("crossSeedTable.selectionLabel")}
+          summary={t("crossSeedTable.selectedCount", { selected: selectedTorrents.size, total: matches.length })}
+          onClear={onDeselectAll}
+        >
+          <Button variant="destructive" size="sm" onClick={onDeleteMatches}>
+            <Trash2 />
+            {t("crossSeedTable.deleteMatches", { count: selectedTorrents.size })}
+          </Button>
+        </SelectionBar>
+      )}
     </div>
   )
 })

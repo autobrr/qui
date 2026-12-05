@@ -6,7 +6,6 @@ package crossseed
 import (
 	"bytes"
 	"context"
-	"errors"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -16,7 +15,6 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/arr"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func TestCheckWebhookReportedSizeFallback(t *testing.T) {
@@ -38,7 +36,7 @@ func TestCheckWebhookReportedSizeFallback(t *testing.T) {
 				Size:        1_000_500,
 			},
 			source: qbt.Torrent{
-				Hash: "strict-tolerance", Name: "Starbound.Route.2025.1080p.WEB-DL.H.264-LUMA",
+				Hash: fakeHash("strict-tolerance"), Name: "Starbound.Route.2025.1080p.WEB-DL.H.264-LUMA",
 				Size: 1_000_000, TotalSize: 1_000_000, Progress: 1,
 			},
 			wantMatch: true, wantMatchType: "size",
@@ -51,7 +49,7 @@ func TestCheckWebhookReportedSizeFallback(t *testing.T) {
 				Size:        2_000_000,
 			},
 			source: qbt.Torrent{
-				Hash: "codec-exact", Name: "Starbound.Route.2025.1080p.WEB-DL.H.264-LUMA",
+				Hash: fakeHash("codec-exact"), Name: "Starbound.Route.2025.1080p.WEB-DL.H.264-LUMA",
 				Size: 1_000_000, TotalSize: 2_000_000, Progress: 1,
 			},
 			wantMatch: true, wantMatchType: "exact",
@@ -64,7 +62,7 @@ func TestCheckWebhookReportedSizeFallback(t *testing.T) {
 				Size:        2_000_500,
 			},
 			source: qbt.Torrent{
-				Hash: "codec-nonexact", Name: "Starbound.Route.2025.1080p.WEB-DL.H.264-LUMA",
+				Hash: fakeHash("codec-nonexact"), Name: "Starbound.Route.2025.1080p.WEB-DL.H.264-LUMA",
 				Size: 1_000_000, TotalSize: 2_000_000, Progress: 1,
 			},
 			wantMatch: false,
@@ -73,17 +71,13 @@ func TestCheckWebhookReportedSizeFallback(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			service := &Service{
-				instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager:      newFakeSyncManager(instance, []qbt.Torrent{tt.source}, nil),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{}, nil
-				},
-			}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync:      newFakeSyncManager(instance, []qbt.Torrent{tt.source}, nil),
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 
-			response, err := service.CheckWebhook(context.Background(), tt.request)
+			response, err := checkOnHeld(t, service, tt.request)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantMatch, response.CanCrossSeed)
 			if !tt.wantMatch {
@@ -135,27 +129,151 @@ func TestCheckWebhookUnknownSizePreflight(t *testing.T) {
 			name: "explicit group conflict", announcement: "Silver.Harbor.S01E05.1080p.WEB-DL.H.264-NOVA",
 			sourceName: "Silver.Harbor.S01E05.1080p.WEB-DL.H.264-LUMA", wantMatch: false,
 		},
+		{
+			name: "video audio difference", announcement: "Silver.Harbor.S01E05.1080p.BluRay.FLAC.2.0.H.264-LUMA",
+			sourceName: "Silver.Harbor.S01E05.1080p.BluRay.AAC.2.0.H.264-LUMA", wantMatch: true,
+		},
+		{
+			name: "music same format", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB FLAC]", wantMatch: true,
+		},
+		{
+			name: "music mp3 against flac", announcement: "Lumen Fields - Quiet Rivers [2025] (CD MP3 320)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [CD FLAC]", wantMatch: false,
+		},
+		{
+			name: "music v0 against 320", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB MP3 V0 (VBR))",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 320]", wantMatch: false,
+		},
+		{
+			name: "music bitrate after an mp3 tag", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB MP3 V0 (VBR))",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) WEB MP3-320", wantMatch: false,
+		},
+		{
+			name: "music same bitrate", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB MP3 320)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 320]", wantMatch: true,
+		},
+		{
+			name: "music 24-bit against flac with no bit depth", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24BIT Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB FLAC]", wantMatch: true,
+		},
+		{
+			name: "music flac with no bit depth against 16-bit", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC Lossless)",
+			sourceName: "Lumen_Fields-Quiet_Rivers-16BIT-WEB-FLAC-2025-LUMA", wantMatch: true,
+		},
+		{
+			name: "music 24-bit against 16-bit", announcement: "Lumen_Fields-Quiet_Rivers-24BIT-WEB-FLAC-2025-LUMA",
+			sourceName: "Lumen_Fields-Quiet_Rivers-16BIT-WEB-FLAC-2025-LUMA", wantMatch: false,
+		},
+		{
+			name: "music plain flac against 24-bit", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers - FLAC (24bit-48kHz)", wantMatch: false,
+		},
+		{
+			name: "music 24-bit on both", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24BIT Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 24bit FLAC]", wantMatch: true,
+		},
+		{
+			name: "music format missing locally", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB MP3 320)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025)", wantMatch: true,
+		},
+		{
+			name: "music artist and format missing locally", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC Lossless)",
+			sourceName: "Quiet Rivers", wantMatch: false,
+		},
+		{
+			name: "music artist missing on both names", announcement: "Quiet Rivers [2025] (WEB FLAC Lossless)",
+			sourceName: "Quiet Rivers", wantMatch: false,
+		},
+		{
+			name: "music album title that reads as a bitrate", announcement: "Northwind - Highway 192 [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Highway 192 (2025)", wantMatch: true,
+		},
+		{
+			name: "music artist missing locally with a format", announcement: "Various Composers performed by Lumen Fields - Lumen Fields Recital [2025] (CD FLAC Lossless)",
+			sourceName: "Lumen Fields Recital (2025) [Flac]", wantMatch: true,
+		},
+		{
+			name: "music 24-bit written as a sample rate", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24-96 Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 24bit FLAC]", wantMatch: true,
+		},
+		{
+			name: "music 16-bit written as a sample rate against 24-bit", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24BIT Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) - WEB FLAC 16-44", wantMatch: false,
+		},
+		{
+			name: "music album title with a codec word", announcement: "Northwind - Magnum Opus [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Magnum Opus (2025)", wantMatch: true,
+		},
+		{
+			name: "music album title that starts with a codec word", announcement: "Northwind - Opus No. 5 [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Opus No. 5 (2025)", wantMatch: true,
+		},
+		{
+			name: "music format after the year", announcement: "Lumen Fields - Quiet Rivers [2025] (CD MP3 320)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) - FLAC", wantMatch: false,
+		},
+		{
+			name: "music scene name with a source", announcement: "Lumen Fields - Quiet Rivers [2025] (CD MP3 320)",
+			sourceName: "Lumen_Fields-Quiet_Rivers-CD-FLAC-2025-LUMA", wantMatch: false,
+		},
+		{
+			name: "music work number in brackets", announcement: "Northwind - Symphony (Opus 5) [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Symphony (Opus 5) (2025)", wantMatch: true,
+		},
+		{
+			name: "music work number with a word in brackets", announcement: "Northwind - Symphony (Opus No. 5) [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Symphony (Opus No. 5) (2025)", wantMatch: true,
+		},
+		{
+			name: "music remix tag with a codec word", announcement: "Northwind - Quiet Rivers (MP3 Remix) [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Quiet Rivers (MP3 Remix) (2025)", wantMatch: true,
+		},
+		{
+			name: "music edition tag with a codec word", announcement: "Northwind - Quiet Rivers (AAC Edition) [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Quiet Rivers (AAC Edition) (2025)", wantMatch: true,
+		},
+		{
+			name: "music work number after a bracketed tag", announcement: "Northwind - Symphony (Live) Opus 5 [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Symphony (Live) Opus 5 (2025)", wantMatch: true,
+		},
+		{
+			name: "music codec word after a bracketed tag", announcement: "Northwind - Symphony (Live) Opus [2025] (WEB FLAC Lossless)",
+			sourceName: "Northwind - Symphony (Live) Opus (2025)", wantMatch: true,
+		},
+		{
+			name: "music 24-bit with a decimal sample rate", announcement: "Lumen Fields - Quiet Rivers [2025] WEB FLAC (24/44.1)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 24bit FLAC]", wantMatch: true,
+		},
+		{
+			name: "music mp3 against flac with a decimal sample rate", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB MP3 320)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB FLAC 24/44.1]", wantMatch: false,
+		},
+		{
+			name: "music sample rate that reads as a bitrate", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24BIT Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [24/192]", wantMatch: true,
+		},
+		{
+			name: "music 24-bit written as a sample rate in kHz", announcement: "Lumen Fields - Quiet Rivers [2025] (WEB FLAC 24-96kHz Lossless)",
+			sourceName: "Lumen Fields - Quiet Rivers (2025) [WEB 24bit FLAC]", wantMatch: true,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{{
-					Hash: "unknown-" + tt.name, Name: tt.sourceName, Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{{
+					Hash: fakeHash("unknown-" + tt.name), Name: tt.sourceName, Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
 				}}, nil),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}, nil
-				},
-				crossSeedInvoker: func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
-					t.Fatal("webhook check must not invoke CrossSeed")
-					return nil, nil
-				},
-			}
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}}
+			service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+				t.Fatal("webhook check must not invoke CrossSeed")
+				return nil, nil
+			})
 
-			response, err := service.CheckWebhook(context.Background(), &WebhookCheckRequest{
+			response, err := checkOnHeld(t, service, &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID}, TorrentName: tt.announcement,
 			})
 			require.NoError(t, err)
@@ -189,7 +307,7 @@ func TestCheckWebhookNearMissLog(t *testing.T) {
 	}{
 		{
 			name: "same group", announcement: "Silver.Harbor.S01E06.1080p.WEB-DL.H.264-LUMA",
-			sourceName: "Silver.Harbor.S01E05.1080p.WEB-DL.H.264-LUMA", wantLog: true,
+			sourceName: "Silver.Harbor.S01E06.720p.WEB-DL.H.264-LUMA", wantLog: true,
 		},
 		{
 			name: "same fansub tag", announcement: "[SubsPlease] Kingdom - 12 (1080p) [ABCD1234].mkv",
@@ -197,7 +315,7 @@ func TestCheckWebhookNearMissLog(t *testing.T) {
 		},
 		{
 			name: "other group", announcement: "Silver.Harbor.S01E06.1080p.WEB-DL.H.264-LUMA",
-			sourceName: "Silver.Harbor.S01E05.1080p.WEB-DL.H.264-NOVA", wantLog: false,
+			sourceName: "Silver.Harbor.S01E06.720p.WEB-DL.H.264-NOVA", wantLog: false,
 		},
 		{
 			name: "fansub tag split across group and site", announcement: fansubTaggedPack,
@@ -213,19 +331,15 @@ func TestCheckWebhookNearMissLog(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var logs bytes.Buffer
 			log.Logger = zerolog.New(&logs).Level(zerolog.DebugLevel)
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{{
-					Hash: "near-miss", Name: tt.sourceName, Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{{
+					Hash: fakeHash("near-miss"), Name: tt.sourceName, Size: 2_000_000, TotalSize: 2_000_000, Progress: 1,
 				}}, nil),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}, nil
-				},
-			}
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{SkipRecheck: tt.skipRecheck}}
 
-			response, err := service.CheckWebhook(t.Context(), &WebhookCheckRequest{
+			response, err := checkOnHeld(t, service, &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID}, TorrentName: tt.announcement,
 			})
 			require.NoError(t, err)
@@ -235,7 +349,7 @@ func TestCheckWebhookNearMissLog(t *testing.T) {
 	}
 }
 
-func TestCheckWebhookARRAlternateTitles(t *testing.T) {
+func TestCheckWebhookMatchesAlternateTitlesWithoutAnArrCall(t *testing.T) {
 	t.Parallel()
 
 	const (
@@ -243,54 +357,42 @@ func TestCheckWebhookARRAlternateTitles(t *testing.T) {
 		announceName = "Sousou no Frieren S02E10 1080p WEB-DL AAC2.0 H.264-KiraSubs"
 		size         = int64(1_500_000_000)
 	)
-	aliasResult := &arr.ExternalIDsResult{
-		Titles:      []string{"Frieren: Beyond Journey's End", "Sousou no Frieren", "Frieren"},
-		TitlesKnown: true,
-	}
 	instance := &models.Instance{ID: 14, Name: "primary", IsActive: true}
 
 	tests := []struct {
 		name      string
-		spy       *spyARRLookupService
+		sources   []AlternateTitleSource
 		wantMatch bool
-		wantCalls int
 	}{
-		{name: "aliases recover the match with one lookup", spy: &spyARRLookupService{result: aliasResult}, wantMatch: true, wantCalls: 1},
-		{name: "no arr service keeps rejecting", spy: nil},
-		{name: "lookup error keeps rejecting", spy: &spyARRLookupService{err: errors.New("arr down")}, wantCalls: 1},
+		{name: "alternate titles of the held release recover the match", sources: []AlternateTitleSource{corpusAlternateTitles{"Frieren: Beyond Journey's End", "Sousou no Frieren"}}, wantMatch: true},
+		{name: "no source keeps rejecting"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			source := qbt.Torrent{Hash: "frieren-source", Name: sourceName, Size: size, TotalSize: size, Progress: 1}
-			unrelated := qbt.Torrent{Hash: "unrelated-source", Name: "Quiet.Signal.2025.1080p.WEB-DL.H.264-LUMA", Size: size, TotalSize: size, Progress: 1}
-			service := &Service{
-				instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager: newFakeSyncManager(instance, []qbt.Torrent{source, unrelated}, map[string]qbt.TorrentFiles{
+			source := qbt.Torrent{Hash: fakeHash("frieren-source"), Name: sourceName, Size: size, TotalSize: size, Progress: 1}
+			unrelated := qbt.Torrent{Hash: fakeHash("unrelated-source"), Name: "Quiet.Signal.2025.1080p.WEB-DL.H.264-LUMA", Size: size, TotalSize: size, Progress: 1}
+			spy := &spyARRLookupService{result: &arr.ExternalIDsResult{Titles: []string{"Sousou no Frieren"}, TitlesKnown: true}}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{source, unrelated}, map[string]qbt.TorrentFiles{
 					source.Hash:    {{Name: source.Name, Size: size}},
 					unrelated.Hash: {{Name: unrelated.Name + ".mkv", Size: size}},
 				}),
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{}, nil
-				},
-			}
-			if tt.spy != nil {
-				service.arrService = tt.spy
-			}
+				Arr: spy,
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
+			startHeldTitlesOnFake(t, service, tt.sources...)
+			requireCaughtUpOn(t, service, "tv")
 
-			response, err := service.CheckWebhook(context.Background(), &WebhookCheckRequest{
+			response, err := service.CheckWebhook(t.Context(), &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID},
 				TorrentName: announceName,
 				Size:        uint64(size),
 			})
 			require.NoError(t, err)
 			require.Equal(t, tt.wantMatch, response.CanCrossSeed)
-			if tt.spy != nil {
-				require.Equal(t, tt.wantCalls, tt.spy.calls)
-				require.Equal(t, announceName, tt.spy.title)
-			}
+			require.Zero(t, spy.calls, "the check asks Sonarr nothing about the announce")
 			if tt.wantMatch {
 				require.Len(t, response.Matches, 1)
 				require.Equal(t, "exact", response.Matches[0].MatchType)
@@ -342,23 +444,19 @@ func TestCheckWebhookAnnouncementCheapGate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			source := qbt.Torrent{
-				Hash: "cheap-gate", Name: "Quiet.Signal.2025.1080p.WEB-DL.H.264-LUMA",
+				Hash: fakeHash("cheap-gate"), Name: "Quiet.Signal.2025.1080p.WEB-DL.H.264-LUMA",
 				Size: sourceSize - 10_000, TotalSize: sourceSize, Progress: 1,
 			}
 			sync := &announcementLookupCountingSyncManager{fakeSyncManager: newFakeSyncManager(instance, []qbt.Torrent{source}, map[string]qbt.TorrentFiles{
 				source.Hash: {{Name: source.Name + ".mkv", Size: sourceSize}},
 			})}
-			service := &Service{
-				instanceStore:    &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-				syncManager:      sync,
-				releaseCache:     NewReleaseCache(),
-				stringNormalizer: stringutils.NewDefaultNormalizer(),
-				automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-					return &models.CrossSeedAutomationSettings{}, nil
-				},
-			}
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync:      sync,
+			})
+			service.settingsSource = fixedSettings{settings: &models.CrossSeedAutomationSettings{}}
 
-			response, err := service.CheckWebhook(context.Background(), &WebhookCheckRequest{
+			response, err := checkOnHeld(t, service, &WebhookCheckRequest{
 				InstanceIDs: []int{instance.ID}, TorrentName: tt.announcement, Size: tt.size,
 			})
 			require.NoError(t, err)

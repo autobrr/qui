@@ -49,7 +49,7 @@ func TestExecuteExportToInstance_PausedRecheckFailure(t *testing.T) {
 	require.Equal(t, []string{"false"}, result.deleteFiles)
 	require.Equal(t, []recordedDelete{{
 		hashes: []string{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-		actor:  qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorAutomation, RuleName: "export paused recheck"},
+		actor:  qbittorrent.Actor{Kind: qbittorrent.ActorAutomation, RuleName: "export paused recheck"},
 	}}, result.deletes)
 	require.Zero(t, result.starts.Load())
 }
@@ -115,7 +115,7 @@ type deleteNotes struct {
 	deletes []recordedDelete
 }
 
-func (n *deleteNotes) NoteDelete(_ int, hashes []string, actor qbittorrent.DeleteActor) {
+func (n *deleteNotes) NoteDelete(_ int, hashes []string, actor qbittorrent.Actor) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.deletes = append(n.deletes, recordedDelete{hashes: slices.Clone(hashes), actor: actor})

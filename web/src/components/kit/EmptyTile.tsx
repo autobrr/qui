@@ -6,15 +6,17 @@
 import { Plus } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 export interface EmptyTileProps {
   title: string
   description?: ReactNode
   onAdd?: () => void
+  action?: { label: string; onSelect: () => void }
 }
 
-export function EmptyTile({ title, description, onAdd }: EmptyTileProps) {
+export function EmptyTile({ title, description, onAdd, action }: EmptyTileProps) {
   const content = (
     <>
       {onAdd && (
@@ -28,17 +30,27 @@ export function EmptyTile({ title, description, onAdd }: EmptyTileProps) {
       </span>
     </>
   )
-  const tileClass = "flex min-h-14 w-full items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 text-left text-muted-foreground"
-
-  return onAdd ? (
+  const tileClass = "flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-muted-foreground"
+  const tile = onAdd ? (
     <button
       type="button"
       onClick={onAdd}
-      className={cn(tileClass, "outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50")}
+      className={cn(tileClass, "outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50", !action && "border border-dashed")}
     >
       {content}
     </button>
   ) : (
-    <div className={tileClass}>{content}</div>
+    <div className={cn(tileClass, !action && "border border-dashed")}>{content}</div>
+  )
+
+  if (!action) return tile
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 rounded-lg border border-dashed pr-2">
+      <div className="min-w-0 flex-1 basis-56">{tile}</div>
+      <Button type="button" variant="outline" size="sm" className="my-2 ml-auto shrink-0 max-sm:h-10" onClick={action.onSelect}>
+        {action.label}
+      </Button>
+    </div>
   )
 }

@@ -5,9 +5,9 @@
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const defaultSearchSettings = vi.hoisted(() => ({
   instanceId: 1,
@@ -16,11 +16,11 @@ const defaultSearchSettings = vi.hoisted(() => ({
   excludeCategories: [] as string[],
   excludeTags: [] as string[],
   indexerIds: [] as number[],
+  gazelleSites: [] as string[],
   intervalSeconds: 60,
   cooldownMinutes: 720,
   maxAddedAgeDays: 0,
   skipIndividualEpisodes: false,
-  torznabEnabled: true,
   scheduleEnabled: false,
   scheduleIntervalHours: 24,
   scheduleMaxSearches: 400,
@@ -40,8 +40,10 @@ const mocks = vi.hoisted(() => ({
   searchStatus: { running: false } as Record<string, unknown>,
   instances: [{ id: 1, name: "main", isActive: true }],
   searchRuns: [] as unknown[],
+  searchRunsResponse: null as (() => Promise<unknown[]>) | null,
   indexers: [] as { id: number; indexer_id: string; name: string; base_url: string; enabled: boolean }[],
   gazelleSites: [] as { site: string; name: string; shortName: string; indexerId: number; active: boolean; replacedIndexerIds: number[] }[],
+  gazelleSitesResponse: null as (() => Promise<never>) | null,
   patchSearch: vi.fn(),
   patchSettings: vi.fn(),
   startRun: vi.fn(),
@@ -54,6 +56,8 @@ vi.mock("react-i18next", async (importOriginal) => ({
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) => {
       if (opts && "time" in opts) return `${key}:${String(opts.time)}`
+      if (opts && "remaining" in opts) return `${key}:${String(opts.remaining)}@${String(opts.interval ?? opts.seconds)}`
+      if (opts && "message" in opts) return `${key}:${String(opts.message)}`
       if (opts && "limit" in opts) return `${key}:${String(opts.limit)}/${String(opts.count)}`
       if (opts && "filters" in opts) return `${key}:${String(opts.filters)}`
       if (opts && "list" in opts) return `${key}:${String(opts.list)}`
@@ -62,11 +66,18 @@ vi.mock("react-i18next", async (importOriginal) => ({
       if (opts && "asked" in opts) return `${key}:${String(opts.name)} ${String(opts.asked)}/${String(opts.matched)}/${String(opts.failed)}`
       if (opts && "counts" in opts) return `${key}:${String(opts.counts)} +${String(opts.notAsked)} (${String(opts.reasons)})`
       if (opts && "reason" in opts) return `${key}:${String(opts.count)} ${String(opts.reason)}`
+      if (opts && "note" in opts) return `${key}:${String(opts.note)} ${String(opts.progress)}`
       return key
     },
   }),
 }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+const incognitoState = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => {
+  const off: [boolean, (value: boolean) => void] = [false, () => {}]
+  const on: [boolean, (value: boolean) => void] = [true, () => {}]
+  return { useIncognitoMode: () => incognitoState.on ? on : off }
+})
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }))
@@ -82,9 +93,9 @@ vi.mock("@/lib/api", async (importOriginal) => ({
     getCrossSeedSearchSettings: mocks.getSearchSettings,
     getInstances: () => Promise.resolve(mocks.instances),
     listTorznabIndexers: () => Promise.resolve(mocks.indexers),
-    getCrossSeedGazelleSites: () => Promise.resolve(mocks.gazelleSites),
+    getCrossSeedGazelleSites: () => mocks.gazelleSitesResponse?.() ?? Promise.resolve(mocks.gazelleSites),
     getCrossSeedSearchStatus: () => Promise.resolve(mocks.searchStatus),
-    listCrossSeedSearchRuns: () => Promise.resolve(mocks.searchRuns),
+    listCrossSeedSearchRuns: () => mocks.searchRunsResponse?.() ?? Promise.resolve(mocks.searchRuns),
     getCategories: () => Promise.resolve({}),
     getTags: () => Promise.resolve([]),
     patchCrossSeedSearchSettings: mocks.patchSearch,
@@ -95,11 +106,15 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 }))
 
 import { APIError } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
+import { planted, plantedValuesIn } from "@/test/planted"
 import type { CrossSeedAutomationSettings } from "@/types"
 import { toast } from "sonner"
 import { LibraryTab } from "../LibraryTab"
 
 afterEach(() => {
+  delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+  incognitoState.on = false
   cleanup()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
@@ -108,7 +123,9 @@ afterEach(() => {
   mocks.searchStatus = { running: false }
   mocks.indexers = []
   mocks.gazelleSites = []
+  mocks.gazelleSitesResponse = null
   mocks.searchRuns = []
+  mocks.searchRunsResponse = null
 })
 
 const redSite = { site: "redacted.sh", name: "Redacted (API)", shortName: "Redacted", indexerId: -1001 }
@@ -125,17 +142,32 @@ function renderTab() {
   )
 }
 
+describe("LibraryTab recent runs", () => {
+  it("shows placeholder rows, not No runs yet, while the runs of the Source instance load", async () => {
+    let answer: (runs: unknown[]) => void = () => {}
+    mocks.searchRunsResponse = () => new Promise(resolve => { answer = resolve })
+    renderTab()
+    fireEvent.click(await screen.findByText("scan.recentRuns"))
+
+    expect(screen.queryByText("scan.noRunsYet")).toBeNull()
+    expect(screen.queryByText("scan.noSearchRunsRecorded")).toBeNull()
+    expect(document.querySelector("[aria-busy='true']")).not.toBeNull()
+
+    await act(async () => answer([]))
+    expect(await screen.findByText("scan.noRunsYet")).toBeTruthy()
+    expect(screen.getByText("scan.noSearchRunsRecorded")).toBeTruthy()
+  })
+})
+
 describe("LibraryTab save", () => {
   it("sends the search settings and only the library fields of the cross-seed settings", async () => {
     mocks.patchSearch.mockResolvedValue({ ...mocks.searchSettings, cooldownMinutes: 900 })
     mocks.patchSettings.mockResolvedValue({ ...mocks.settings, skipAutoResumeSeededSearch: true })
-    const { container } = renderTab()
+    renderTab()
 
-    const cooldown = await waitFor(() => {
-      const input = container.querySelector<HTMLInputElement>("#search-cooldown")
-      if (!input) throw new Error("card not mounted yet")
-      return input
-    })
+    await findSave()
+    openAdvanced()
+    const cooldown = await screen.findByLabelText("scan.cooldownLabel")
     fireEvent.change(cooldown, { target: { value: "900" } })
     fireEvent.click(screen.getByRole("switch", { name: "sourceCard.autoResume" }))
     fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
@@ -166,12 +198,10 @@ describe("LibraryTab save", () => {
   })
 
   it("rejects a cooldown under the minimum before it sends anything", async () => {
-    const { container } = renderTab()
-    const cooldown = await waitFor(() => {
-      const input = container.querySelector<HTMLInputElement>("#search-cooldown")
-      if (!input) throw new Error("card not mounted yet")
-      return input
-    })
+    renderTab()
+    await findSave()
+    openAdvanced()
+    const cooldown = await screen.findByLabelText("scan.cooldownLabel")
     fireEvent.change(cooldown, { target: { value: "10" } })
     fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
 
@@ -180,7 +210,7 @@ describe("LibraryTab save", () => {
     expect(mocks.patchSettings).not.toHaveBeenCalled()
   })
 
-  it("does not start a Gazelle-only run from a stale OPS/RED-only pick", async () => {
+  it("runs a stale pick of the OPS/RED Torznab indexers as a pick of the OPS/RED sites", async () => {
     Object.assign(mocks.settings, { gazelleEnabled: true, orpheusApiKey: "ops", redactedApiKey: "red" })
     mocks.indexers = [
       { id: 1, indexer_id: "orpheus", name: "OPS", base_url: "https://orpheus.example.invalid", enabled: true },
@@ -195,11 +225,11 @@ describe("LibraryTab save", () => {
     mocks.startRun.mockResolvedValue({ id: 1 })
     renderTab()
 
-    expect(await screen.findByText("scan.indexers.helpAllEnabledNonOpsRedQueried")).toBeTruthy()
+    expect(await screen.findByText(redSite.name)).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "scan.startRun" }))
 
     await waitFor(() => expect(mocks.startRun).toHaveBeenCalledTimes(1))
-    expect(mocks.startRun.mock.calls[0][0]).toMatchObject({ indexerIds: [], disableTorznab: false })
+    expect(mocks.startRun.mock.calls[0][0]).toMatchObject({ indexerIds: [], gazelleSites: [redSite.site, opsSite.site] })
   })
 
   it("hides the Torznab indexer only of the site that has a key", async () => {
@@ -223,12 +253,171 @@ describe("LibraryTab save", () => {
     await waitFor(() => expect(mocks.startRun).toHaveBeenCalledTimes(1))
     expect(mocks.startRun.mock.calls[0][0]).toMatchObject({ indexerIds: [1] })
   })
+
+  it.each([
+    ["has not loaded", () => new Promise<never>(() => {})],
+    ["failed to load", () => Promise.reject(new Error("sites down"))],
+  ])("locks the picker while the list of RED/OPS sites %s", async (_, response) => {
+    Object.assign(mocks.settings, { gazelleEnabled: true, redactedApiKey: "red" })
+    mocks.indexers = [enabledIndexer]
+    mocks.gazelleSitesResponse = response
+    mocks.searchSettings.gazelleSites = [redSite.site]
+    renderTab()
+
+    const picker = (await screen.findByText("scan.indexers.placeholderAllEnabled")).closest("button")
+    expect(picker?.hasAttribute("disabled")).toBe(true)
+  })
+
+  it("lists the RED/OPS sites in the picker and runs a saved RED-only pick with no Torznab indexer", async () => {
+    Object.assign(mocks.settings, { gazelleEnabled: true, orpheusApiKey: "ops", redactedApiKey: "red" })
+    mocks.indexers = [enabledIndexer]
+    mocks.gazelleSites = [
+      { ...redSite, active: true, replacedIndexerIds: [] },
+      { ...opsSite, active: true, replacedIndexerIds: [] },
+    ]
+    mocks.searchSettings.gazelleSites = [redSite.site]
+    mocks.startRun.mockResolvedValue({ id: 1 })
+    renderTab()
+
+    expect(await screen.findByText("scan.indexers.helpSelectedQueried")).toBeTruthy()
+    expect(screen.getByText(redSite.name)).toBeTruthy()
+    expect(screen.getByText("overview.seededSearch.pickedDescription")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "scan.startRun" }))
+
+    await waitFor(() => expect(mocks.startRun).toHaveBeenCalledTimes(1))
+    expect(mocks.startRun.mock.calls[0][0]).toMatchObject({ indexerIds: [], gazelleSites: [redSite.site] })
+  })
+
+  it("shows no unsaved change once a pick of RED and OPS saves, though the server answers with the sites sorted", async () => {
+    Object.assign(mocks.settings, { gazelleEnabled: true, orpheusApiKey: "ops", redactedApiKey: "red" })
+    mocks.indexers = [enabledIndexer]
+    mocks.gazelleSites = [
+      { ...redSite, active: true, replacedIndexerIds: [] },
+      { ...opsSite, active: true, replacedIndexerIds: [] },
+    ]
+    mocks.patchSearch.mockResolvedValue({ ...mocks.searchSettings, gazelleSites: [opsSite.site, redSite.site] })
+    Element.prototype.scrollIntoView = vi.fn()
+    mocks.patchSettings.mockResolvedValue(mocks.settings)
+    renderTab()
+
+    await waitFor(() => expect(screen.getByText("scan.indexers.placeholderAllEnabled").closest("button")?.hasAttribute("disabled")).toBe(false))
+    fireEvent.click(screen.getByText("scan.indexers.placeholderAllEnabled"))
+    fireEvent.click(await screen.findByText(redSite.name))
+    fireEvent.click(await screen.findByText(opsSite.name))
+    expect(screen.getByText("form.unsaved")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+
+    await waitFor(() => expect(mocks.patchSearch).toHaveBeenCalledTimes(1))
+    expect(mocks.patchSearch.mock.calls[0][0]).toMatchObject({ gazelleSites: [redSite.site, opsSite.site] })
+    await waitFor(() => expect(screen.queryByText("form.unsaved")).toBeNull())
+  })
+})
+
+describe("LibraryTab RED/OPS-only pick", () => {
+  it("blocks Start when no picked RED/OPS site has a key", async () => {
+    Object.assign(mocks.settings, { gazelleEnabled: true, orpheusApiKey: "ops" })
+    mocks.indexers = [enabledIndexer]
+    mocks.gazelleSites = [
+      { ...redSite, active: false, replacedIndexerIds: [] },
+      { ...opsSite, active: true, replacedIndexerIds: [] },
+    ]
+    mocks.searchSettings.gazelleSites = [redSite.site]
+    renderTab()
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "scan.startRun" }).hasAttribute("disabled")).toBe(true))
+  })
+
+  it("asks a Torznab pick for at least 60 seconds between torrents", async () => {
+    Object.assign(mocks.settings, { gazelleEnabled: true, redactedApiKey: "red" })
+    mocks.indexers = [enabledIndexer]
+    mocks.gazelleSites = [{ ...redSite, active: true, replacedIndexerIds: [] }]
+    mocks.searchSettings = { ...defaultSearchSettings, indexerIds: [enabledIndexer.id], intervalSeconds: 10 }
+    renderTab()
+
+    const save = await findSave()
+    openAdvanced()
+    expect(inputValue("scan.intervalLabel")).toBe("10")
+    fireEvent.click(save)
+    expect(screen.getByText("validation.minIntervalSeconds")).toBeTruthy()
+    expect(mocks.patchSearch).not.toHaveBeenCalled()
+  })
+})
+
+describe("LibraryTab interval of a RED/OPS-only pick", () => {
+  const scrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView")
+  beforeEach(() => {
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
+  })
+  afterEach(() => {
+    if (scrollIntoView) Object.defineProperty(Element.prototype, "scrollIntoView", scrollIntoView)
+    else Reflect.deleteProperty(Element.prototype, "scrollIntoView")
+  })
+
+  function pickRedOnly() {
+    Object.assign(mocks.settings, { gazelleEnabled: true, redactedApiKey: "red" })
+    mocks.indexers = [enabledIndexer]
+    mocks.gazelleSites = [{ ...redSite, active: true, replacedIndexerIds: [] }]
+    mocks.searchSettings = { ...defaultSearchSettings, gazelleSites: [redSite.site], intervalSeconds: 10 }
+  }
+
+  it("hides the interval and its presets, and shows the saved value again when a Torznab indexer is picked", async () => {
+    pickRedOnly()
+    renderTab()
+
+    const picker = (await screen.findByText(redSite.name)).closest("button")
+    if (!picker) throw new Error("no site picker")
+    openAdvanced()
+    expect(screen.queryByLabelText("scan.intervalLabel")).toBeNull()
+    expect(screen.queryByRole("button", { name: "60s" })).toBeNull()
+
+    fireEvent.click(picker)
+    fireEvent.click(await screen.findByRole("option", { name: enabledIndexer.name }))
+
+    expect(inputValue("scan.intervalLabel")).toBe("10")
+    expect(screen.getByRole("button", { name: "60s" })).toBeTruthy()
+  })
+
+  it("saves and starts with a saved interval below the Torznab minimum", async () => {
+    pickRedOnly()
+    mocks.patchSearch.mockResolvedValue(mocks.searchSettings)
+    mocks.patchSettings.mockResolvedValue(mocks.settings)
+    mocks.startRun.mockResolvedValue({ id: 1 })
+    renderTab()
+    await screen.findByText(redSite.name)
+
+    fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+    await waitFor(() => expect(mocks.patchSearch).toHaveBeenCalledTimes(1))
+    expect(mocks.patchSearch.mock.calls[0][0]).toMatchObject({ indexerIds: [], gazelleSites: [redSite.site], intervalSeconds: 10 })
+
+    fireEvent.click(screen.getByRole("button", { name: "scan.startRun" }))
+    await waitFor(() => expect(mocks.startRun).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText("validation.minIntervalSeconds")).toBeNull()
+  })
+
+  it.each([
+    { name: "at the pace of the running scan", nextRunAt: undefined, eta: "2026-01-01T00:03:20.000Z" },
+    { name: "after a RED/OPS cooldown", nextRunAt: "2026-01-01T00:20:00Z", eta: "2026-01-01T00:23:20.000Z" },
+  ])("estimates the finish of a Gazelle-only run from its status, whatever the Site pick says: $name", async ({ nextRunAt, eta }) => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-01-01T00:00:00Z"))
+    Object.assign(mocks.settings, { gazelleEnabled: true, orpheusApiKey: "ops", redactedApiKey: "red" })
+    mocks.gazelleSites = [{ ...redSite, active: true, replacedIndexerIds: [] }, { ...opsSite, active: true, replacedIndexerIds: [] }]
+    mocks.searchSettings = { ...defaultSearchSettings, gazelleSites: [opsSite.site] }
+    mocks.searchStatus = { running: true, nextRunAt, secondsPerTorrent: 2, run: { ...runRecord([]), status: "running", totalTorrents: 100, processed: 0, intervalSeconds: 0 } }
+    renderTab()
+
+    expect(await screen.findByText("scan.etaPace:100@2")).toBeTruthy()
+    expect(screen.getByText(eta)).toBeTruthy()
+  })
 })
 
 const enabledIndexer = { id: 3, indexer_id: "other", name: "Other", base_url: "https://other.example.invalid", enabled: true }
 
 async function findSave() {
   return screen.findByRole("button", { name: "rules.saveChanges" })
+}
+
+function openAdvanced() {
+  fireEvent.click(screen.getByRole("button", { name: /^scan\.advanced/ }))
 }
 
 function inputValue(label: string) {
@@ -240,10 +429,10 @@ describe("LibraryTab saved fields", () => {
     ...defaultSearchSettings,
     excludeCategories: ["no-cs"],
     excludeTags: ["keep-out"],
+    gazelleSites: ["redacted.sh"],
     intervalSeconds: 10,
     maxAddedAgeDays: 30,
     skipIndividualEpisodes: true,
-    torznabEnabled: false,
     scheduleEnabled: true,
     scheduleIntervalHours: 6,
     scheduleMaxSearches: 50,
@@ -256,8 +445,9 @@ describe("LibraryTab saved fields", () => {
     mocks.patchSettings.mockResolvedValue(mocks.settings)
     renderTab()
     const save = await findSave()
+    openAdvanced()
 
-    expect(screen.getByRole("switch", { name: "scan.torznab" }).getAttribute("aria-checked")).toBe("false")
+    expect(screen.queryByLabelText("scan.intervalLabel")).toBeNull()
     expect(screen.getByRole("switch", { name: "scan.skipIndividualEpisodesLabel" }).getAttribute("aria-checked")).toBe("true")
     expect(screen.getByRole("switch", { name: "scan.schedule.enableLabel" }).getAttribute("aria-checked")).toBe("true")
     expect(inputValue("scan.maxAddedAgeLabel")).toBe("30")
@@ -275,8 +465,8 @@ describe("LibraryTab saved fields", () => {
     mocks.patchSettings.mockResolvedValue(mocks.settings)
     renderTab()
     const save = await findSave()
+    openAdvanced()
 
-    fireEvent.click(screen.getByRole("switch", { name: "scan.torznab" }))
     fireEvent.click(screen.getByRole("switch", { name: "scan.skipIndividualEpisodesLabel" }))
     fireEvent.change(screen.getByLabelText("scan.maxAddedAgeLabel"), { target: { value: "45" } })
     fireEvent.click(screen.getByRole("switch", { name: "scan.schedule.enableLabel" }))
@@ -288,7 +478,6 @@ describe("LibraryTab saved fields", () => {
     await waitFor(() => expect(mocks.patchSearch).toHaveBeenCalledTimes(1))
     expect(mocks.patchSearch).toHaveBeenCalledWith({
       ...defaultSearchSettings,
-      torznabEnabled: false,
       skipIndividualEpisodes: true,
       maxAddedAgeDays: 45,
       scheduleEnabled: true,
@@ -304,6 +493,7 @@ describe("LibraryTab saved fields", () => {
     renderTab()
     const save = await findSave()
 
+    fireEvent.click(screen.getByRole("switch", { name: "scan.schedule.enableLabel" }))
     fireEvent.change(screen.getByLabelText("scan.schedule.maxSearchesLabel"), { target: { value: "0" } })
     fireEvent.click(save)
     expect(screen.getByText("validation.atLeast")).toBeTruthy()
@@ -314,7 +504,7 @@ describe("LibraryTab saved fields", () => {
     await waitFor(() => expect(mocks.startRun).toHaveBeenCalledTimes(1))
   })
 
-  it("sends the exclude filters and the Torznab switch with Start", async () => {
+  it("sends the exclude filters with Start", async () => {
     mocks.searchSettings = { ...defaultSearchSettings, excludeCategories: ["no-cs"], excludeTags: ["keep-out"] }
     mocks.indexers = [enabledIndexer]
     mocks.startRun.mockResolvedValue({ id: 1 })
@@ -330,7 +520,6 @@ describe("LibraryTab saved fields", () => {
       tags: [],
       excludeCategories: ["no-cs"],
       excludeTags: ["keep-out"],
-      disableTorznab: false,
     })
   })
 })
@@ -363,6 +552,35 @@ describe("LibraryTab schedule controls", () => {
     fireEvent.click(screen.getByRole("switch", { name: "scan.schedule.enableLabel" }))
 
     expect(screen.queryByRole("button", { name: "scan.schedule.runNow" })).toBeNull()
+  })
+
+  it("starts Run schedule now only on the settings of a save that the server has stored", async () => {
+    let stored = { ...defaultSearchSettings }
+    let answerGlobal: (settings: unknown) => void = () => {}
+    mocks.patchSettings.mockImplementation(() => new Promise((resolve) => { answerGlobal = resolve }))
+    mocks.patchSearch.mockImplementation((patch: typeof stored) => {
+      stored = { ...stored, ...patch }
+      return Promise.resolve(stored)
+    })
+    const runsOn: number[] = []
+    mocks.runScheduleNow.mockImplementation(() => {
+      runsOn.push(stored.scheduleMaxSearches)
+      return Promise.resolve({ id: 9 })
+    })
+    renderTab()
+    const save = await findSave()
+    openAdvanced()
+    fireEvent.click(screen.getByRole("switch", { name: "scan.schedule.enableLabel" }))
+    fireEvent.change(screen.getByLabelText("scan.schedule.maxSearchesLabel"), { target: { value: "2" } })
+    fireEvent.click(save)
+
+    fireEvent.click(await screen.findByRole("button", { name: "scan.schedule.runNow" }))
+    await act(async () => answerGlobal(mocks.settings))
+    await waitFor(() => expect(stored.scheduleMaxSearches).toBe(2))
+    fireEvent.click(await screen.findByRole("button", { name: "scan.schedule.runNow" }))
+
+    await waitFor(() => expect(runsOn.length).toBeGreaterThan(0))
+    expect(runsOn).toEqual([2])
   })
 
   it("starts a scheduled run from Run schedule now", async () => {
@@ -398,7 +616,7 @@ describe("LibraryTab schedule controls", () => {
     mocks.searchStatus = { running: true, run: { ...runRecord([]), status: "running", kind: "scheduled" } }
     renderTab()
 
-    expect(await screen.findByText("scan.schedule.scheduledRunActive")).toBeTruthy()
+    expect(await screen.findByText(/scan\.schedule\.scheduledRunActive/)).toBeTruthy()
     expect(screen.getByRole("button", { name: "automation.cancel" })).toBeTruthy()
   })
 
@@ -488,5 +706,53 @@ describe("LibraryTab run results", () => {
 
     expect(await screen.findByText("scan.runKind.manual")).toBeTruthy()
     expect(screen.queryByText(/scan\.stoppedAtLimit|scan\.runFilters/)).toBeNull()
+  })
+
+  it("shows no planted torrent name, hash, indexer, category, tag or message on the runs and the active run in incognito mode", async () => {
+    incognitoState.on = true
+    const plantedResult = { torrentHash: planted.hash, torrentName: planted.name, indexerName: planted.indexer, releaseTitle: planted.name, processedAt: "2026-01-01T00:00:00Z", message: planted.message }
+    const plantedRun = {
+      ...run([{ ...plantedResult, status: "added" }, { ...plantedResult, status: "skipped" }, { ...plantedResult, status: "failed" }]),
+      errorMessage: planted.message,
+      filters: { categories: [planted.category], tags: [planted.tag], excludeCategories: [planted.category], excludeTags: [planted.tag] },
+      gazelleSummary: [{ site: "planted.example.invalid", name: planted.indexer, asked: 1, matched: 0, failed: 0 }],
+    }
+    mocks.searchRuns = [plantedRun]
+    mocks.searchStatus = {
+      running: true,
+      run: { ...plantedRun, status: "running" },
+      currentTorrent: { torrentHash: planted.hash, torrentName: planted.name, category: planted.category, tags: [planted.tag] },
+    }
+    renderTab()
+    await screen.findByText("scan.currentlyProcessing")
+    fireEvent.click(await screen.findByText("scan.recentRuns"))
+    fireEvent.click(await screen.findByText(/^scan\.torrentsCount/))
+
+    expect(await screen.findByText("scan.failed")).toBeTruthy()
+    expect(screen.getByText("scan.skippedLabel")).toBeTruthy()
+    expect(plantedValuesIn(document.body.textContent)).toEqual([])
+  })
+
+  it("shows a fake name for each picked indexer", async () => {
+    incognitoState.on = true
+    mocks.indexers = [{ id: 1, indexer_id: "planted", name: planted.indexer, base_url: "https://planted.example.invalid", enabled: true }]
+    mocks.searchSettings.indexerIds = [1]
+    const fake = renderHook(() => useIncognito()).result.current
+    renderTab()
+
+    expect(await screen.findByText(fake.tracker(planted.indexer))).toBeTruthy()
+    expect(plantedValuesIn(document.body.textContent)).toEqual([])
+  })
+
+  it("hides the backend error of a failed save", async () => {
+    incognitoState.on = true
+    mocks.patchSearch.mockRejectedValue(new Error(planted.message))
+    mocks.patchSettings.mockResolvedValue(mocks.settings)
+    renderTab()
+
+    fireEvent.click(await screen.findByRole("button", { name: "rules.saveChanges" }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(plantedValuesIn(JSON.stringify(vi.mocked(toast.error).mock.calls))).toEqual([])
   })
 })

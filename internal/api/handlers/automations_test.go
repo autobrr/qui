@@ -25,7 +25,7 @@ func TestAutomationDecodePayload_Category(t *testing.T) {
 		t.Run("target="+category, func(t *testing.T) {
 			body := `{"name":"Category rule","trackerPattern":"*","conditions":{"category":{"enabled":true,"category":"` + category + `"}}}`
 
-			payload, err := decodeAutomationPayload(strings.NewReader(body), 1, nil, nil, true)
+			payload, err := decodeAutomationPayload(strings.NewReader(body), models.InstanceRuleOwner(1), nil, nil, true)
 			require.NoError(t, err)
 			require.Equal(t, category, payload.Conditions.Category.Category)
 		})
@@ -85,7 +85,7 @@ func TestAutomationApplyRuleNow(t *testing.T) {
 	require.NoError(t, err)
 	store := models.NewAutomationStore(db)
 	rule, err := store.Create(t.Context(), &models.Automation{
-		InstanceID:     instance.ID,
+		Owner:          models.InstanceRuleOwner(instance.ID),
 		Name:           "rule",
 		TrackerPattern: "*",
 		Conditions:     &models.ActionConditions{SchemaVersion: "1", Pause: &models.PauseAction{Enabled: true}},

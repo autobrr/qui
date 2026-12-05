@@ -36,7 +36,7 @@ type fakeDiscResolver struct {
 	savePath string
 }
 
-func (f *fakeDiscResolver) GetTorrentFiles(context.Context, int, string) (*qbt.TorrentFiles, error) {
+func (f *fakeDiscResolver) GetTorrentFiles(context.Context, int, string, qbittorrent.FileListRead) (*qbt.TorrentFiles, error) {
 	return &f.files, nil
 }
 

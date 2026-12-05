@@ -33,7 +33,7 @@ func TestCancelAutomationRun(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := &Service{}
+			s := testService(t, Parts{})
 			s.runActive.Store(tt.active)
 			cancelCalled := false
 			if tt.hasCancel {

@@ -7,7 +7,12 @@
   "tabs": {
     "workflows": "Workflows",
     "reannounce": "Reanúncio Automático",
-    "orphanScan": "Varredura de Órfãos"
+    "orphanScan": "Varredura de Órfãos",
+    "activeWorkflows_one": "{{count}} ativo",
+    "activeWorkflows_other": "{{count}} ativos",
+    "instancesOn_one": "{{count}} ativa",
+    "instancesOn_other": "{{count}} ativas",
+    "scanRunning": "Executando"
   },
   "queryBuilder": {
     "noConditions": "Sem condições",
@@ -169,6 +174,17 @@
       "Mode": "Modo",
       "Files": "Arquivos"
     },
+    "fieldTypes": {
+      "string": "texto",
+      "float": "número",
+      "integer": "número inteiro",
+      "percentage": "porcentagem",
+      "bytes": "tamanho",
+      "duration": "duração",
+      "speed": "velocidade",
+      "boolean": "sim/não",
+      "choice": "opção"
+    },
     "operators": {
       "equals": "igual a",
       "notEquals": "não igual a",
@@ -235,6 +251,12 @@
       "remoteInstance": "Indisponível em instâncias remotas",
       "filesystemAccess": "Requer acesso ao sistema de arquivos. Ative \"Acesso ao Sistema de Arquivos Local\" ou configure o acesso SSH nas configurações da instância."
     },
-    "ruleSkip": "Não é executada nesta instância: {{field}} requer {{requires}}."
+    "ruleSkip": "Não é executada nesta instância: {{field}} requer {{requires}}.",
+    "loadingCategories": "Carregando categorias…",
+    "removeCondition": "Remover condição",
+    "removeGroup": "Remover grupo",
+    "dragCondition": "Arrastar condição",
+    "switchToOr": "Passar a corresponder a qualquer condição (OR)",
+    "switchToAnd": "Passar a corresponder a todas as condições (AND)"
   }
 }

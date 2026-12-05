@@ -25,6 +25,7 @@ import {
 } from "@/lib/client-settings"
 import { DEFAULT_DISPLAY_PROFILE_ID } from "@/lib/display-profiles"
 import type { DashboardInstanceStats } from "@/lib/dashboard-overview"
+import { _resetHeldPeriodsForTests } from "@/lib/statistics-queries"
 import { formatBytes } from "@/lib/utils"
 import { server } from "@/test/msw/server"
 import type { InstanceResponse, LiveSamples, ServerState, TrackerCustomization, TransferHistoryInstance, TransferHistoryRow } from "@/types"
@@ -52,10 +53,7 @@ vi.mock("sonner", async (importOriginal) => ({
   toast: { error: mocks.toastError },
 }))
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.trackerIcons }))
-vi.mock("@/lib/incognito", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/incognito")>(),
-  useIncognitoMode: () => mocks.incognitoMode,
-}))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => mocks.incognitoMode }))
 
 const HOUR = 3_600_000
 const GiB = 1024 ** 3
@@ -176,6 +174,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   localStorage.clear()
+  _resetHeldPeriodsForTests()
 })
 
 describe("DashboardOverview, 24 h", () => {
@@ -312,13 +311,22 @@ describe("DashboardOverview after a failed read", () => {
 })
 
 describe("DashboardOverview, Live", () => {
-  it("opens on the view that the user picked last, after a remount", async () => {
+  it("reads the Live samples once the pointer reaches the Live tab, and opens on the view that the user picked last, after a remount", async () => {
+    let reads = 0
+    server.use(http.get("*/api/live-samples", () => {
+      reads++
+      return HttpResponse.json(liveSamples)
+    }))
     answer = () => [hourRow("a.test", 2, GiB, 0)]
     const { unmount } = renderOverview([stats(1)])
     await screen.findByTestId("tracker-row")
     expect(screen.getByRole("tab", { name: "stream.day" }).getAttribute("aria-selected")).toBe("true")
+    const live = screen.getByRole("tab", { name: "stream.live" })
+    expect(reads).toBe(0)
 
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "stream.live" }), { button: 0 })
+    fireEvent.pointerEnter(live)
+    await vi.waitFor(() => expect(reads).toBe(1))
+    fireEvent.mouseDown(live, { button: 0 })
     expect(readRaw("qui-dashboard-chart-view")).toBe(JSON.stringify("live"))
     unmount()
 
@@ -441,6 +449,7 @@ describe("DashboardOverview instances", () => {
       "red attention.offline name=instance 1",
       "yellow attention.firewalled name=instance 2",
     ])
+    expect(within(attention).getByText("attention.firewalled name=instance 2").closest("a")?.getAttribute("href")).toBe("/instances/2?modal=connection")
   })
 
   it("does not list a disk as almost full when qui only estimates its size", () => {
@@ -467,6 +476,7 @@ describe("DashboardOverview instances", () => {
     expect(within(storage).getByText("instance 1")).toBeTruthy()
     expect(within(storage).getByText("instance 2")).toBeTruthy()
     expect(within(storage).getByRole("button", { name: "fieldHelp.trigger" })).toBeTruthy()
+    expect(within(screen.getByTestId("attention-list")).getByRole("link").getAttribute("href")).toBe("/instances/2")
   })
 
   it("judges two instances on one disk by the size of the disk, not by their own torrents", () => {
@@ -522,8 +532,16 @@ describe("DashboardOverview instances", () => {
     expect(within(sheet).getByTestId("fact-free").textContent).toBe("details.unknowndetails.freeSpace")
   })
 
-  it("opens no bottom sheet for an instance that is still loading", () => {
-    renderOverview([stats(1, { stats: null, isLoading: true })])
+  it("shows placeholders, not zero speeds and counts, while every instance loads its first stats, and opens no bottom sheet for them", () => {
+    const loading = { stats: null, serverState: null, torrentCounts: undefined, isLoading: true }
+    renderOverview([stats(1, loading, { connected: false }), stats(2, loading, { connected: false })])
+
+    expect(screen.getByLabelText("stream.uploadSpeed").textContent).toBe("")
+    expect(screen.getByLabelText("stream.downloadSpeed").textContent).toBe("")
+    expect(screen.getByTestId("library-torrents").textContent).toBe("library.torrents")
+    expect(screen.getByTestId("library-instances").textContent).toBe("library.instances")
+    expect(within(screen.getByTestId("attention-list")).getByRole("listitem").getAttribute("aria-busy")).toBe("true")
+    expect(within(screen.getByRole("region", { name: "storage.title" })).getAllByRole("listitem")).toHaveLength(2)
 
     fireEvent.click(within(screen.getByRole("list", { name: "instances.title" })).getByText("instance 1"))
     expect(screen.queryByRole("dialog")).toBeNull()

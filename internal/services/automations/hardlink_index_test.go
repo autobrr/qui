@@ -300,7 +300,7 @@ func TestGetHardlinkIndex_CanceledFinalScanIsNotCached(t *testing.T) {
 
 type fakeFilesReader struct{ files qbt.TorrentFiles }
 
-func (f fakeFilesReader) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (f fakeFilesReader) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	out := make(map[string]qbt.TorrentFiles, len(hashes))
 	for _, hash := range hashes {
 		out[hash] = f.files

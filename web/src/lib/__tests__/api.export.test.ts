@@ -61,7 +61,7 @@ describe("api.exportTorrentsArchive", () => {
       })
     )
 
-    const result = await api.exportTorrentsArchive(targets)
+    const result = await api.exportTorrentsArchive(targets, () => {})
 
     expect(captured?.method).toBe("POST")
     expect(await captured?.json()).toEqual({ targets })

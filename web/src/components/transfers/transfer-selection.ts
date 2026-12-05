@@ -10,7 +10,7 @@ export type Selection = { kind: "rows"; ids: ReadonlySet<number> } | { kind: "fi
 
 export const noSelection: Selection = { kind: "rows", ids: new Set() }
 
-const fits: Record<TransferBulkAction, (row: TransferRow) => boolean> = { retry: canRetry, cancel: canCancel, remove: canRemove }
+export const fits: Record<TransferBulkAction, (row: TransferRow) => boolean> = { retry: canRetry, cancel: canCancel, remove: canRemove }
 
 export type ChipAction = Exclude<TransferBulkAction, "retry">
 

@@ -21,12 +21,13 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
-	internalqb "github.com/autobrr/qui/internal/qbittorrent"
-	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
-	"github.com/autobrr/qui/pkg/stringutils"
+	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type discPolicySyncManager struct {
+	emptySync
 	files           map[string]qbt.TorrentFiles
 	props           map[string]*qbt.TorrentProperties
 	addedOptions    map[string]string
@@ -35,42 +36,16 @@ type discPolicySyncManager struct {
 	renameFolderErr error
 }
 
-func (m *discPolicySyncManager) GetTorrentRefs(_ context.Context, _ int, filter internalqb.TorrentRefFilter) ([]*qbt.Torrent, error) {
-	if len(filter.Hashes) > 0 {
-		torrents := make([]qbt.Torrent, 0, len(filter.Hashes))
-		for _, hash := range filter.Hashes {
-			if m.matchedTorrent != nil && strings.EqualFold(m.matchedTorrent.Hash, hash) {
-				torrents = append(torrents, *m.matchedTorrent)
-			} else {
-				torrents = append(torrents, qbt.Torrent{Hash: hash})
-			}
-		}
-		return testTorrentRefs(torrents), nil
-	}
-	if m.matchedTorrent != nil {
-		return testTorrentRefs([]qbt.Torrent{*m.matchedTorrent}), nil
-	}
-	return testTorrentRefs([]qbt.Torrent{{Hash: "dummy"}}), nil
-}
-
-func (m *discPolicySyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string) (map[string]qbt.TorrentFiles, error) {
+func (m *discPolicySyncManager) GetTorrentFilesBatch(_ context.Context, _ int, hashes []string, _ qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
 	result := make(map[string]qbt.TorrentFiles, len(hashes))
 	for _, h := range hashes {
 		if files, ok := m.files[strings.ToLower(h)]; ok {
 			cp := make(qbt.TorrentFiles, len(files))
 			copy(cp, files)
-			result[normalizeHash(h)] = cp
+			result[h] = cp
 		}
 	}
 	return result, nil
-}
-
-func (*discPolicySyncManager) ExportTorrent(context.Context, int, string) ([]byte, string, string, error) {
-	return nil, "", "", errors.New("not implemented")
-}
-
-func (*discPolicySyncManager) HasTorrentByAnyHash(context.Context, int, []string) (*qbt.Torrent, bool, error) {
-	return nil, false, nil
 }
 
 func (m *discPolicySyncManager) GetTorrentProperties(_ context.Context, _ int, hash string) (*qbt.TorrentProperties, error) {
@@ -79,10 +54,6 @@ func (m *discPolicySyncManager) GetTorrentProperties(_ context.Context, _ int, h
 		return &cp, nil
 	}
 	return &qbt.TorrentProperties{SavePath: "/downloads"}, nil
-}
-
-func (*discPolicySyncManager) GetAppPreferences(context.Context, int) (qbt.AppPreferences, error) {
-	return qbt.AppPreferences{TorrentContentLayout: "Original"}, nil
 }
 
 func (m *discPolicySyncManager) AddTorrent(_ context.Context, _ int, _ []byte, options map[string]string) (*qbt.TorrentAddResponse, error) {
@@ -98,52 +69,28 @@ func (m *discPolicySyncManager) BulkAction(_ context.Context, _ int, hashes []st
 	return nil
 }
 
-func (*discPolicySyncManager) SetTags(context.Context, int, []string, string) error {
-	return nil
+func (m *discPolicySyncManager) RecheckAdded(ctx context.Context, instanceID int, hashes []infohash.Hash) error {
+	return m.BulkAction(ctx, instanceID, hashStrings(hashes), "recheck")
 }
 
-func (*discPolicySyncManager) GetCachedInstanceTorrents(context.Context, int) ([]internalqb.CrossInstanceTorrentView, error) {
-	return nil, nil
-}
-
-func (*discPolicySyncManager) ExtractDomainFromURL(string) string {
-	return ""
-}
-
-func (*discPolicySyncManager) GetSyncOwner(context.Context, int) (*syncowner.Owner, error) {
-	return nil, nil
-}
-
-func (*discPolicySyncManager) RenameTorrent(context.Context, int, string, string) error {
-	return nil
-}
-
-func (m *discPolicySyncManager) RenameTorrentFile(_ context.Context, _ int, hash, oldPath, newPath string) error {
-	for i, file := range m.files[normalizeHash(hash)] {
+func (m *discPolicySyncManager) RenameTorrentFile(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
+	for i, file := range m.files[hash] {
 		if file.Name == oldPath {
-			m.files[normalizeHash(hash)][i].Name = newPath
+			m.files[hash][i].Name = newPath
 		}
 	}
 	return nil
 }
 
-func (m *discPolicySyncManager) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string) error {
+func (m *discPolicySyncManager) RenameTorrentFolder(_ context.Context, _ int, hash, oldPath, newPath string, _ qbittorrent.Actor) error {
 	if m.renameFolderErr != nil {
 		return m.renameFolderErr
 	}
-	for i, file := range m.files[normalizeHash(hash)] {
+	for i, file := range m.files[hash] {
 		if suffix, ok := strings.CutPrefix(file.Name, oldPath+"/"); ok {
-			m.files[normalizeHash(hash)][i].Name = newPath + "/" + suffix
+			m.files[hash][i].Name = newPath + "/" + suffix
 		}
 	}
-	return nil
-}
-
-func (*discPolicySyncManager) GetCategories(context.Context, int) (map[string]qbt.Category, error) {
-	return map[string]qbt.Category{}, nil
-}
-
-func (*discPolicySyncManager) CreateCategory(context.Context, int, string, string) error {
 	return nil
 }
 
@@ -157,7 +104,7 @@ func TestTitleRescueForcesPausedFullRecheck(t *testing.T) {
 	const (
 		instanceID  = 1
 		matchedHash = "matchedhash"
-		newHash     = "newhash"
+		newHash     = "feedfacefeedfacefeedfacefeedfacefeedface"
 		matchedName = "Original.Show.S01E01.1080p.WEB-DL.H.264-GROUP"
 		newName     = "Renamed.Show.S01E01.1080p.WEB-DL.H.264-GROUP"
 	)
@@ -177,27 +124,23 @@ func TestTitleRescueForcesPausedFullRecheck(t *testing.T) {
 		},
 		matchedTorrent: &matchedTorrent,
 	}
-	service := &Service{
-		syncManager:      mockSync,
-		instanceStore:    &discPolicyInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID}}},
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		releaseCache:     NewReleaseCache(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
 	synctest.Test(t, func(t *testing.T) {
+		service := testService(t, Parts{
+			Sync:      mockSync,
+			Instances: &discPolicyInstanceStore{instances: map[int]*models.Instance{instanceID: {ID: instanceID}}},
+		})
+		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 		script := startSettleScript(t, service, verifyScript(newHash)...)
 		startPaused := false
-		withAdder(service)
+		service.adder = NewAdder(mockSync, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
 		result := service.processCrossSeedCandidate(
 			context.Background(),
 			CrossSeedCandidate{
 				InstanceID: instanceID, InstanceName: "main", Torrents: []*qbt.Torrent{&matchedTorrent}, titleRescue: true,
 			},
 			[]byte("torrent"),
-			newHash,
-			"",
+			mustParseHash(t, newHash),
+			infohash.Hash{},
 			newName,
 			&CrossSeedRequest{StartPaused: &startPaused},
 			service.releaseCache.Parse(newName),
@@ -239,7 +182,7 @@ func TestDiscLayoutPolicy_ForcePausedEvenWhenStartPausedFalse(t *testing.T) {
 	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
-	newHash := "newhash"
+	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	matchedName := "Movie.2024.BluRay.1080p"
 
 	candidateFiles := qbt.TorrentFiles{
@@ -278,34 +221,29 @@ func TestDiscLayoutPolicy_ForcePausedEvenWhenStartPausedFalse(t *testing.T) {
 		},
 	}
 
-	service := &Service{
-		syncManager:      mockSync,
-		instanceStore:    mockInstances,
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		releaseCache:     NewReleaseCache(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-
-	candidate := CrossSeedCandidate{
-		InstanceID:   instanceID,
-		InstanceName: "test-instance",
-		Torrents:     []*qbt.Torrent{&matchedTorrent},
-	}
-
-	startPausedFalse := false
-	req := &CrossSeedRequest{
-		StartPaused: &startPausedFalse,
-	}
-
 	synctest.Test(t, func(t *testing.T) {
+		service := testService(t, Parts{
+			Sync:      mockSync,
+			Instances: mockInstances,
+		})
+		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+
+		candidate := CrossSeedCandidate{
+			InstanceID:   instanceID,
+			InstanceName: "test-instance",
+			Torrents:     []*qbt.Torrent{&matchedTorrent},
+		}
+
+		startPausedFalse := false
+		req := &CrossSeedRequest{
+			StartPaused: &startPausedFalse,
+		}
 		script := startSettleScript(t, service, completeScript(newHash)...)
-		withAdder(service)
-		result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), newHash, "", matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
+		service.adder = NewAdder(mockSync, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
+		result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 
 		require.True(t, result.Success, "Expected success, got: %s", result.Message)
-		require.Equal(t, "added", result.Status)
+		require.Equal(t, runresult.Added, result.Status)
 
 		assert.Contains(t, result.Message, "disc layout", "Result message should mention disc layout")
 		assert.Contains(t, result.Message, "BDMV", "Result message should mention the marker")
@@ -322,7 +260,7 @@ func TestDiscLayoutPolicy_ResumeOnlyAfterFullRecheck(t *testing.T) {
 	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
-	newHash := "newhash"
+	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	matchedName := "Movie.2024.DVD-GROUP"
 
 	candidateFiles := qbt.TorrentFiles{
@@ -362,32 +300,27 @@ func TestDiscLayoutPolicy_ResumeOnlyAfterFullRecheck(t *testing.T) {
 		},
 	}
 
-	service := &Service{
-		syncManager:      mockSync,
-		instanceStore:    mockInstances,
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		releaseCache:     NewReleaseCache(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
-
-	candidate := CrossSeedCandidate{
-		InstanceID:   instanceID,
-		InstanceName: "test-instance",
-		Torrents:     []*qbt.Torrent{&matchedTorrent},
-	}
-
-	startPausedTrue := true
-	req := &CrossSeedRequest{
-		StartPaused:    &startPausedTrue,
-		SkipAutoResume: false,
-	}
-
 	synctest.Test(t, func(t *testing.T) {
+		service := testService(t, Parts{
+			Sync:      mockSync,
+			Instances: mockInstances,
+		})
+		service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+
+		candidate := CrossSeedCandidate{
+			InstanceID:   instanceID,
+			InstanceName: "test-instance",
+			Torrents:     []*qbt.Torrent{&matchedTorrent},
+		}
+
+		startPausedTrue := true
+		req := &CrossSeedRequest{
+			StartPaused:    &startPausedTrue,
+			SkipAutoResume: false,
+		}
 		script := startSettleScript(t, service, completeScript(newHash)...)
-		withAdder(service)
-		result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), newHash, "", matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
+		service.adder = NewAdder(mockSync, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
+		result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 
 		require.True(t, result.Success, "Expected success, got: %s", result.Message)
 
@@ -410,7 +343,7 @@ func TestDiscLayoutPolicy_NonDiscTorrentAllowsAutoResume(t *testing.T) {
 	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
-	newHash := "newhash"
+	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	matchedName := "Movie.2024.1080p.BluRay.x264-GROUP"
 
 	candidateFiles := qbt.TorrentFiles{
@@ -448,15 +381,11 @@ func TestDiscLayoutPolicy_NonDiscTorrentAllowsAutoResume(t *testing.T) {
 		},
 	}
 
-	service := &Service{
-		syncManager:      mockSync,
-		instanceStore:    mockInstances,
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		releaseCache:     NewReleaseCache(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			return models.DefaultCrossSeedAutomationSettings(), nil
-		},
-	}
+	service := testService(t, Parts{
+		Sync:      mockSync,
+		Instances: mockInstances,
+	})
+	service.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -470,8 +399,7 @@ func TestDiscLayoutPolicy_NonDiscTorrentAllowsAutoResume(t *testing.T) {
 		SkipAutoResume: false,
 	}
 
-	withAdder(service)
-	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), newHash, "", matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
+	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 
 	require.True(t, result.Success, "Expected success, got: %s", result.Message)
 
@@ -493,7 +421,7 @@ func TestLinkModeFilesystemFallback_ResumeOnlyAfterFullRecheck(t *testing.T) {
 	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
-	newHash := "newhash"
+	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	matchedName := "Movie.2024.1080p.BluRay.x264-GROUP"
 
 	tempDir := t.TempDir()
@@ -543,36 +471,29 @@ func TestLinkModeFilesystemFallback_ResumeOnlyAfterFullRecheck(t *testing.T) {
 		},
 	}
 
-	service := &Service{
-		syncManager:      mockSync,
-		instanceStore:    mockInstances,
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		releaseCache:     NewReleaseCache(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			settings := models.DefaultCrossSeedAutomationSettings()
-			return settings, nil
-		},
-	}
-	service.SetBackendPool(fsops.NewPool(mockInstances, local.NewBackend()))
-
-	candidate := CrossSeedCandidate{
-		InstanceID:   instanceID,
-		InstanceName: "test-instance",
-		Torrents:     []*qbt.Torrent{&matchedTorrent},
-	}
-
-	startPausedFalse := false
-	req := &CrossSeedRequest{
-		StartPaused: &startPausedFalse,
-	}
-
 	synctest.Test(t, func(t *testing.T) {
+		service := testService(t, Parts{
+			Sync:      mockSync,
+			Instances: mockInstances,
+		})
+		service.backendPool = fsops.NewPool(mockInstances, local.NewBackend())
+
+		candidate := CrossSeedCandidate{
+			InstanceID:   instanceID,
+			InstanceName: "test-instance",
+			Torrents:     []*qbt.Torrent{&matchedTorrent},
+		}
+
+		startPausedFalse := false
+		req := &CrossSeedRequest{
+			StartPaused: &startPausedFalse,
+		}
 		script := startSettleScript(t, service, completeScript(newHash)...)
-		withAdder(service)
-		result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), newHash, "", matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
+		service.adder = NewAdder(mockSync, nil, service.settler, nil, service.ResumeBudgetBytes, service.RunExternalProgram)
+		result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 
 		require.True(t, result.Success, "Expected success, got: %s", result.Message)
-		require.Equal(t, "added", result.Status)
+		require.Equal(t, runresult.Added, result.Status)
 		assert.Contains(t, result.Message, "link-mode filesystem fallback")
 
 		for _, action := range mockSync.bulkActions {
@@ -591,7 +512,7 @@ func TestLinkModeFilesystemFallback_DoesNotRecheckWhenAlignmentFails(t *testing.
 	ctx := context.Background()
 	instanceID := 1
 	matchedHash := "matchedhash"
-	newHash := "newhash"
+	newHash := "feedfacefeedfacefeedfacefeedfacefeedface"
 	matchedName := "Movie.2024.1080p.BluRay.x264-GROUP"
 	sourceName := "Movie.2024.1080p.BluRay.x264-ALT"
 
@@ -643,16 +564,10 @@ func TestLinkModeFilesystemFallback_DoesNotRecheckWhenAlignmentFails(t *testing.
 		},
 	}
 
-	service := &Service{
-		syncManager:      mockSync,
-		instanceStore:    mockInstances,
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		releaseCache:     NewReleaseCache(),
-		automationSettingsLoader: func(context.Context) (*models.CrossSeedAutomationSettings, error) {
-			settings := models.DefaultCrossSeedAutomationSettings()
-			return settings, nil
-		},
-	}
+	service := testService(t, Parts{
+		Sync:      mockSync,
+		Instances: mockInstances,
+	})
 
 	candidate := CrossSeedCandidate{
 		InstanceID:   instanceID,
@@ -665,15 +580,10 @@ func TestLinkModeFilesystemFallback_DoesNotRecheckWhenAlignmentFails(t *testing.
 		StartPaused: &startPausedFalse,
 	}
 
-	withAdder(service)
-	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), newHash, "", sourceName, req, service.releaseCache.Parse(sourceName), sourceFiles, nil, nil)
+	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, sourceName, req, service.releaseCache.Parse(sourceName), sourceFiles, nil, nil)
 
 	require.False(t, result.Success)
-	require.Equal(t, "alignment_failed", result.Status)
+	require.Equal(t, runresult.AlignmentFailed, result.Status)
 	require.Contains(t, result.Message, "alignment failed")
 	require.Empty(t, mockSync.bulkActions)
-}
-
-func (*discPolicySyncManager) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
-	return nil, nil
 }

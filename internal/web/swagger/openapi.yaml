@@ -1017,6 +1017,537 @@ paths:
         '500':
           description: Failed to resolve title
 
+  /api/automations/global:
+    get:
+      tags:
+        - Instances
+      summary: List the Global automation rules
+      description: |
+        Lists the Global rules in their order. A Global rule runs on every instance together with the rules of that instance, and an instance rule beats it. A Global rule has no `instanceId`. Each rule has `willNotRunOn`, the active instances where it will not run and why, as `POST /api/automations/global/check` gives them.
+        It answers 403 to an API key with an Instance limit.
+      responses:
+        '200':
+          description: The Global rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GlobalAutomationRuleWithSkips'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          description: The rules could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    post:
+      tags:
+        - Instances
+      summary: Create a Global automation rule
+      description: |
+        Saves a new Global rule, with the checks of a rule of an instance. qui also refuses a Global rule with Export to instance or Transfer to instance turned on, and, for now, a group by hardlink signature. A rule that needs something that an instance lacks saves: a field that needs a newer qBittorrent or filesystem access, `includeHardlinks`, or a free space source that reads a path or an allowance. On an instance that lacks it, the run skips the rule and writes a `rule_skipped` activity row that says why.
+        A key that is left out takes its default: `enabled` and `notify` are true, `dryRun` is false, and the rule goes to the end of the Global list.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '201':
+          description: The rule as qui saved it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlobalAutomationRule'
+        '400':
+          description: Invalid rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          description: The rule could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/{ruleID}:
+    put:
+      tags:
+        - Instances
+      summary: Update a Global automation rule
+      description: |
+        Replaces a saved Global rule with the rule in the body, with the checks of create. A key that is left out takes its default, and `sortOrder` 0 when it is left out.
+      parameters:
+        - in: path
+          name: ruleID
+          required: true
+          schema:
+            type: integer
+          description: Automation ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '200':
+          description: The rule as qui saved it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlobalAutomationRule'
+        '400':
+          description: Invalid automation ID or rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: No Global rule has this ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rule could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - Instances
+      summary: Delete a Global automation rule
+      description: |
+        Deletes a Global rule. Its activity entries on each instance stay.
+      parameters:
+        - in: path
+          name: ruleID
+          required: true
+          schema:
+            type: integer
+          description: Automation ID
+      responses:
+        '204':
+          description: The rule was deleted
+        '400':
+          description: Invalid automation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: No Global rule has this ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rule could not be deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/order:
+    put:
+      tags:
+        - Instances
+      summary: Reorder the Global automation rules
+      description: |
+        Sets the order of the Global rules. Global rules keep their own order among themselves on every instance. An ID that is not a Global rule changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - orderedIds
+              properties:
+                orderedIds:
+                  type: array
+                  description: The IDs of the Global rules, first rule first.
+                  items:
+                    type: integer
+      responses:
+        '204':
+          description: The order is saved
+        '400':
+          description: No IDs in the body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          description: The order could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/{ruleID}/apply:
+    post:
+      tags:
+        - Instances
+      summary: Run one Global automation now on every active instance
+      description: |
+        Runs one saved Global rule now on each active instance, one instance at a time, and applies its actions. The run ignores the interval of the rule, and it also runs a rule that is turned off. A rule with dryRun set stays a simulation.
+        The answer has one line for each active instance: `ran`, `busy` when a run was in progress there, or `failed` with the reason, also when one action of the rule failed there. When one instance did not run or an action failed, the answer is 503 and still lists every instance with its activity rows.
+        On an instance where the rule cannot run (a field that needs a newer qBittorrent, a field or `includeHardlinks` that needs filesystem access, or a free space source that the instance cannot read), the line is `ran` and its activities hold one `rule_skipped` row with the `field` and what it `requires`.
+      parameters:
+        - in: path
+          name: ruleID
+          required: true
+          schema:
+            type: integer
+          description: Automation ID
+      responses:
+        '202':
+          description: The rule ran on every active instance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlobalRunResult'
+        '400':
+          description: Invalid automation ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: No Global rule has this ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The run could not start
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The rule did not run on one instance or more (the line for each instance), or the automations service is not available (an error)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/GlobalRunResult'
+                  - $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/preview:
+    post:
+      tags:
+        - Instances
+      summary: Preview a drafted Global rule on one instance
+      description: |
+        Gives the torrents of one instance that a drafted Global rule matches now, and saves nothing, as the preview of an instance rule does. When the rule cannot run on that instance, the answer has no matches and `skipped` says why.
+      parameters:
+        - $ref: '#/components/parameters/globalRunInstance'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/AutomationRulePayload'
+                - type: object
+                  properties:
+                    previewLimit:
+                      type: integer
+                      default: 25
+                      description: The most torrents to return. A value that is not a positive number counts as 25.
+                    previewOffset:
+                      type: integer
+                      default: 0
+                      description: The number of matches to skip.
+                    previewView:
+                      type: string
+                      enum:
+                        - needed
+                        - eligible
+                      default: needed
+                      description: For a delete rule with a free space condition, `needed` gives the torrents that the rule deletes to free the space, and `eligible` every torrent that it may delete.
+      responses:
+        '200':
+          description: The torrents that the rule matches
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationPreview'
+        '400':
+          description: No instanceId, an invalid rule, or a rule with no action that has a preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: No instance has this ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The preview failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available, or qui has not yet loaded since when torrents are unregistered after a restart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/dry-run:
+    post:
+      tags:
+        - Instances
+      summary: Dry run a drafted Global rule on one instance
+      description: |
+        Runs a drafted Global rule once as a Dry run on one instance, and saves no rule. The run changes no torrent and runs no program, and it writes dry-run activity rows on that instance. When the rule cannot run on that instance, the run writes one `rule_skipped` row that says why.
+      parameters:
+        - $ref: '#/components/parameters/globalRunInstance'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '202':
+          description: The Dry run is complete
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - dry-run-completed
+                  activityIds:
+                    type: array
+                    description: The IDs of the activity rows that the run wrote.
+                    items:
+                      type: integer
+                  activities:
+                    type: array
+                    description: The activity rows that the run wrote.
+                    items:
+                      $ref: '#/components/schemas/AutomationActivity'
+        '400':
+          description: No instanceId, or an invalid rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: No instance has this ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The Dry run failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/check:
+    post:
+      tags:
+        - Instances
+      summary: Check where a drafted Global rule will not run
+      description: |
+        Names each active instance where a drafted Global rule will not run, and why: a field that needs a newer qBittorrent, a field or `includeHardlinks` that needs filesystem access, or a free space source that the instance cannot read. It saves nothing. qui reads the qBittorrent version that it last saw, and leaves out the version check for an instance that it has not reached yet.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '200':
+          description: The instances where the rule will not run
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - willNotRunOn
+                properties:
+                  willNotRunOn:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GlobalRuleSkip'
+        '400':
+          description: The body is not a rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          description: The check failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/automations/global/move:
+    post:
+      tags:
+        - Instances
+      summary: Move an instance rule to Global
+      description: |
+        Makes one instance rule a Global rule in one step. The rule keeps its ID and settings, is turned off, and goes to the end of the Global list. When a Global rule already has its name, compared without case, the rule gets " (imported)", then " (imported 2)", and so on. Its Pending deletes on its old instance are dropped, as when a rule is turned off.
+        qui refuses a rule with Export to instance or Transfer to instance turned on, and names the action. The answer names the rules with the same name on other instances, which stay.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - instanceId
+                - ruleId
+              properties:
+                instanceId:
+                  type: integer
+                  description: The instance that the rule belongs to now
+                ruleId:
+                  type: integer
+                  description: The ID of the rule
+      responses:
+        '200':
+          description: The rule as a Global rule, and the rules with the same name on other instances
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - rule
+                  - sameNameRules
+                properties:
+                  rule:
+                    $ref: '#/components/schemas/GlobalAutomationRule'
+                  sameNameRules:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - instanceId
+                        - name
+                      properties:
+                        id:
+                          type: integer
+                        instanceId:
+                          type: integer
+                        name:
+                          type: string
+        '400':
+          description: No instanceId or ruleId, or a rule that a Global rule cannot be
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key has an Instance limit
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: The instance has no rule with this ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rule could not be moved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/instances:
     get:
       tags:
@@ -1409,7 +1940,7 @@ paths:
         '404':
           description: Instance not found
         '409':
-          description: The host presented a different key, the instance is already pinned, or its endpoint changed
+          description: The host presented a different key (`code` is `ssh_host_key_mismatch`), the instance is already pinned (`ssh_host_key_already_pinned`), or its endpoint changed (`ssh_endpoint_changed`)
         '502':
           description: The host could not be reached or the SSH handshake failed
         '500':
@@ -1445,7 +1976,7 @@ paths:
         '404':
           description: Instance not found
         '409':
-          description: The host presented a different key, the instance is not pinned, its endpoint changed, or an orphan scan deletion is running on it
+          description: The host presented a different key (`code` is `ssh_host_key_mismatch`), the instance is not pinned (`ssh_host_key_not_pinned`), its endpoint changed (`ssh_endpoint_changed`), or an orphan scan deletion is running on it (no `code`)
         '502':
           description: The host could not be reached or the SSH handshake failed
         '500':
@@ -2007,6 +2538,9 @@ paths:
                     description: Web API version of each instance in the response, keyed by instance ID. An empty string means the version is unknown.
                     additionalProperties:
                       type: string
+                  exprError:
+                    type: string
+                    description: The error of the Expression filter in `filters.expr` when it does not compile. The torrent list then has no rows. Absent when the filter compiles.
     post:
       tags:
         - Torrents
@@ -2211,6 +2745,7 @@ paths:
                     - setComment
                     - setCategory
                     - toggleAutoTMM
+                    - forceStart
                     - setShareLimit
                     - setUploadLimit
                     - setDownloadLimit
@@ -2233,19 +2768,19 @@ paths:
                   description: Category name for setCategory action.
                 enable:
                   type: boolean
-                  description: Enable or disable Automatic Torrent Management for toggleAutoTMM.
+                  description: Turns the setting on or off for toggleAutoTMM and forceStart.
                 ratioLimit:
                   type: number
                   format: float
-                  description: Ratio limit for setShareLimit action.
+                  description: Ratio limit for setShareLimit action. -2 uses the global limit and -1 means no limit.
                 seedingTimeLimit:
                   type: integer
                   format: int64
-                  description: Seeding time limit (minutes) for setShareLimit action.
+                  description: Seeding time limit (minutes) for setShareLimit action. -2 uses the global limit and -1 means no limit.
                 inactiveSeedingTimeLimit:
                   type: integer
                   format: int64
-                  description: Inactive seeding time limit (minutes) for setShareLimit action.
+                  description: Inactive seeding time limit (minutes) for setShareLimit action. -2 uses the global limit and -1 means no limit.
                 shareLimitAction:
                   type: string
                   description: Action when share limits are reached (qBittorrent Web API 2.12+). Qt enum names Default, Stop, Remove, EnableSuperSeeding, RemoveWithContent. Omit or empty for global default.
@@ -2275,6 +2810,10 @@ paths:
       responses:
         '200':
           description: Action performed successfully
+        '409':
+          description: A Transfer or a Share holds the torrent. The message says why.
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/field:
     post:
@@ -2632,9 +3171,11 @@ paths:
         '400':
           description: Invalid request payload or priority
         '409':
-          description: Torrent metadata not yet available
+          description: Torrent metadata not yet available, or a Transfer or a Share holds the torrent. The message says why.
         '500':
           description: Failed to update file priorities
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/{hash}/files/{fileIndex}/download:
     get:
@@ -2941,8 +3482,12 @@ paths:
           description: Torrent renamed successfully
         '400':
           description: Invalid request
+        '409':
+          description: A Transfer or a Share holds the torrent. The message says why.
         '500':
           description: Failed to rename torrent
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/{hash}/rename-file:
     put:
@@ -2974,8 +3519,12 @@ paths:
           description: Torrent file renamed successfully
         '400':
           description: Invalid request
+        '409':
+          description: A Transfer or a Share holds the torrent. The message says why.
         '500':
           description: Failed to rename torrent file
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/{hash}/rename-folder:
     put:
@@ -3007,8 +3556,12 @@ paths:
           description: Torrent folder renamed successfully
         '400':
           description: Invalid request
+        '409':
+          description: A Transfer or a Share holds the torrent. The message says why.
         '500':
           description: Failed to rename torrent folder
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds the torrent.
 
   /api/instances/{instanceID}/torrents/{hash}/peers:
     get:
@@ -3162,6 +3715,110 @@ paths:
           description: Instance is disabled
         '500':
           description: A file list or a link check could not be read
+        '503':
+          description: Not all instances of the unified scope could be read
+  /api/instances/{instanceID}/torrents/unregistered-warning:
+    post:
+      tags:
+        - Torrents
+      summary: Count the selected torrents that turned unregistered in the last 2 days
+      description: Counts the torrents of the selection that the tracker reports as unregistered now and that qui first saw as unregistered less than 2 days ago (Unregistered since). The delete dialog shows a warning when the count is above 0. The 2 days are fixed. The time is when qui first saw the verdict, not when the tracker removed the torrent, so after an upgrade it starts at the first run of the version that keeps it. An unregistered torrent with no stored time counts as seen now. An instance adds nothing until qui has loaded its stored times, about a minute after a start. The request takes the selection of a bulk action, so a selectAll request counts every torrent of the filter in one call. In the unified scope (instanceID 0), `targets` is required when addressing torrents by hash. The route only reads, and a delete does not need it.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hashes:
+                  type: array
+                  items:
+                    type: string
+                  description: Specific torrent hashes to count. In the unified scope, hashes without targets are rejected.
+                targets:
+                  type: array
+                  description: Explicit instance and hash pairs.
+                  items:
+                    type: object
+                    required:
+                      - instanceId
+                      - hash
+                    properties:
+                      instanceId:
+                        type: integer
+                      hash:
+                        type: string
+                selectAll:
+                  type: boolean
+                  description: Count all torrents that match the filters, search, and exclusions.
+                instanceIds:
+                  type: array
+                  items:
+                    type: integer
+                  description: Instances of the unified scope.
+                filters:
+                  type: object
+                  description: Filter criteria used when selectAll is true.
+                search:
+                  type: string
+                  description: Search query used when selectAll is true.
+                excludeHashes:
+                  type: array
+                  items:
+                    type: string
+                  description: Hashes to exclude when selectAll is true.
+                excludeTargets:
+                  type: array
+                  description: Instance and hash pairs to exclude when selectAll is true.
+                  items:
+                    type: object
+                    required:
+                      - instanceId
+                      - hash
+                    properties:
+                      instanceId:
+                        type: integer
+                      hash:
+                        type: string
+      responses:
+        '200':
+          description: The torrents of the selection that turned unregistered in the last 2 days.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                    description: Number of selected torrents that are unregistered now and that qui first saw as unregistered less than 2 days ago.
+                  since:
+                    type: string
+                    format: date-time
+                    description: The earliest time at which qui first saw one of these torrents as unregistered. Absent when count is 0.
+                  trackers:
+                    type: array
+                    description: The tracker that reported each counted torrent as unregistered, by host, with the most torrents first.
+                    items:
+                      type: object
+                      required:
+                        - host
+                        - count
+                      properties:
+                        host:
+                          type: string
+                        count:
+                          type: integer
+                required:
+                  - count
+                  - trackers
+        '400':
+          description: Invalid selection
+        '409':
+          description: Instance is disabled
+        '500':
+          description: The torrents of the selection could not be read
         '503':
           description: Not all instances of the unified scope could be read
   /api/instances/{instanceID}/torrents/add-peers:
@@ -3489,6 +4146,10 @@ paths:
       responses:
         '200':
           description: Category updated
+        '409':
+          description: A Transfer or a Share holds a torrent in this category. The message says why.
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds a torrent in this category.
     delete:
       tags:
         - Categories
@@ -3512,6 +4173,12 @@ paths:
       responses:
         '200':
           description: Categories deleted
+        '400':
+          description: The body is not valid JSON, names no category, or a category name contains a line break.
+        '409':
+          description: A Transfer or a Share holds a torrent in one of these categories. The message says why.
+        '503':
+          description: qui cannot check whether a Transfer or a Share holds a torrent in these categories.
 
   /api/instances/{instanceID}/tags:
     get:
@@ -3979,6 +4646,395 @@ paths:
         '500':
           description: Failed to delete transfer history
 
+  /api/instances/{instanceID}/automations:
+    get:
+      tags:
+        - Instances
+      summary: List the automation rules of an instance
+      description: |
+        Lists the automation rules of the instance in the order in which they run. The documentation of Automations lists every key of a rule, every condition field and every operator.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      responses:
+        '200':
+          description: The rules of the instance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AutomationRule'
+        '400':
+          description: Invalid instance ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rules could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    post:
+      tags:
+        - Instances
+      summary: Create an automation rule
+      description: |
+        Saves a new automation rule on the instance. qui refuses a rule with an unknown key, a value that a key does not allow, or actions that run with different conditions. The error lists each problem. A rule with an External program action needs a program that exists.
+        A key that is left out takes its default: `enabled` and `notify` are true, `dryRun` is false, and the rule goes to the end of the list.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '201':
+          description: The rule as qui saved it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRule'
+        '400':
+          description: Invalid instance ID or rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key cannot reach an instance that the rule sends torrents to
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Instance not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rule could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/instances/{instanceID}/automations/activity:
+    get:
+      tags:
+        - Instances
+      summary: List the recent activity of the automation rules
+      description: |
+        Lists the Recent Activity of the automation rules of the instance, newest first. A deleted torrent has an entry of its own. A run that changed torrents in another way, such as their tags, category or pause, has one entry with its counts in details.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+          description: The most entries to return. A value above 1000 counts as 1000, and a value that is not a positive number counts as 100.
+      responses:
+        '200':
+          description: The activity, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AutomationActivity'
+        '400':
+          description: Invalid instance ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The activity could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/instances/{instanceID}/automations/preview:
+    post:
+      tags:
+        - Instances
+      summary: Preview the torrents that a drafted rule matches
+      description: |
+        Gives the torrents that a drafted automation rule matches now, and saves nothing. The preview covers the delete action, the category action or the tag action of the rule, in that order, and the rule needs one of them enabled. A rule with both an enabled delete action and an enabled category action has no preview.
+        A delete preview with a free space condition gives the torrents that the rule deletes to free the space, or, with previewView `eligible`, every torrent that it may delete.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/AutomationRulePayload'
+                - type: object
+                  properties:
+                    previewLimit:
+                      type: integer
+                      default: 25
+                      description: The most torrents to return. A value that is not a positive number counts as 25.
+                    previewOffset:
+                      type: integer
+                      default: 0
+                      description: The number of matches to skip.
+                    previewView:
+                      type: string
+                      enum:
+                        - needed
+                        - eligible
+                      default: needed
+                      description: For a delete rule with a free space condition, `needed` gives the torrents that the rule deletes to free the space, and `eligible` every torrent that it may delete.
+      responses:
+        '200':
+          description: The torrents that the rule matches
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationPreview'
+        '400':
+          description: Invalid instance ID or rule, or a rule with no action that has a preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The preview failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available, or qui has not yet loaded since when torrents are unregistered after a restart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/instances/{instanceID}/automations/dry-run:
+    post:
+      tags:
+        - Instances
+      summary: Dry run a drafted rule
+      description: |
+        Runs a drafted automation rule once as a Dry run, and saves no rule. The rule may have any action. The run changes no torrent and runs no program, and it writes dry-run activity rows that say what the rule would do. A rule that matches nothing writes one `dry_run_no_match` row.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '202':
+          description: The Dry run is complete
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - dry-run-completed
+                  activityIds:
+                    type: array
+                    description: The IDs of the activity rows that the run wrote.
+                    items:
+                      type: integer
+                  activities:
+                    type: array
+                    description: The activity rows that the run wrote.
+                    items:
+                      $ref: '#/components/schemas/AutomationActivity'
+        '400':
+          description: Invalid instance ID or rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key cannot reach an instance that the rule sends torrents to
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Instance not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The Dry run failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/instances/{instanceID}/automations/{ruleID}:
+    put:
+      tags:
+        - Instances
+      summary: Update an automation rule
+      description: |
+        Replaces a saved automation rule with the rule in the body. A key that is left out takes its default, as on create, and `sortOrder` 0 when it is left out. qui checks the rule as on create, and skips the value checks of `conditions` and `sortingConfig` when they equal the saved ones.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+        - in: path
+          name: ruleID
+          required: true
+          schema:
+            type: integer
+          description: Automation ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRulePayload'
+      responses:
+        '200':
+          description: The rule as qui saved it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRule'
+        '400':
+          description: Invalid instance ID, automation ID or rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The API key cannot reach an instance that the rule sends torrents to
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Instance or automation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The rule could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/instances/{instanceID}/automations/pending-deletes:
+    get:
+      tags:
+        - Instances
+      summary: List the torrents that wait for a delete
+      description: |
+        Lists the Pending deletes of the instance, grouped by Automation rule, in the order of the rules. A Pending delete is a torrent that the delete condition of an enabled rule matches through the Unregistered verdict, and that the rule does not delete yet because the torrent has not been unregistered for the Unregistered wait of its Delete action. The live run of each rule stores these torrents. Between two runs, the list leaves out a stored torrent that has left the wait: a tracker works again, the torrent stopped, or it is gone.
+        The name, the tracker, and the message come from the live data of the instance. They are empty until qui has loaded the torrent and its tracker health after a restart. The message is cleaned: it holds no URL and no part of an announce URL of the torrent.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      responses:
+        '200':
+          description: The torrents that wait for a delete, by Automation rule
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - rules
+                properties:
+                  rules:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - ruleId
+                        - ruleName
+                        - torrents
+                      properties:
+                        ruleId:
+                          type: integer
+                        ruleName:
+                          type: string
+                        torrents:
+                          type: array
+                          description: The torrents of the rule, the first delete first.
+                          items:
+                            type: object
+                            required:
+                              - hash
+                              - name
+                              - tracker
+                              - message
+                              - unregisteredSince
+                              - deletesAt
+                              - awaitsTracker
+                            properties:
+                              hash:
+                                type: string
+                              name:
+                                type: string
+                                description: Empty until qui has loaded the torrent.
+                              tracker:
+                                type: string
+                                description: Host of the tracker that reported the torrent as unregistered, or of the current tracker of the torrent. Empty until qui has loaded the torrent and its tracker health.
+                              message:
+                                type: string
+                                description: The cleaned message of the tracker that reported the torrent as unregistered. Empty while no tracker reports it.
+                              unregisteredSince:
+                                type: integer
+                                format: int64
+                                description: Unix time from which qui has seen the torrent as unregistered. Until qui has loaded the tracker health after a restart, this is the time that the last run stored.
+                              deletesAt:
+                                type: integer
+                                format: int64
+                                description: Unix time at which the Unregistered wait of the rule ends.
+                              awaitsTracker:
+                                type: boolean
+                                description: True when no tracker reports the torrent as unregistered now. Once deletesAt has passed, the rule deletes the torrent only when a tracker reports it as unregistered again.
+        '400':
+          description: Invalid instance ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The torrents that wait for a delete could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The automations service is not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/instances/{instanceID}/automations/{ruleID}/apply:
     post:
       tags:
@@ -4064,7 +5120,8 @@ paths:
         each preference that this qBittorrent sent and that qui shows, in display order.
         A preference is left out when its libtorrent or platform gate does not match the
         qBittorrent build. The view never holds the qBittorrent API key. A password field
-        always has an empty value.
+        always has an empty value. An API key without `Torrents: write` gets each line of
+        `add_trackers`, `add_trackers_url`, and `add_trackers_url_list` as its scheme and host.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       responses:
@@ -4076,6 +5133,11 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/PreferenceField'
+        '500':
+          description: |
+            Reading the preferences from qBittorrent failed, and the body is plain text. Or, for an
+            API key without `Torrents: write`, qui could not hide a tracker line, and the body is
+            `{"error":"Failed to encode response"}`.
     patch:
       tags:
         - Instances
@@ -4086,7 +5148,9 @@ paths:
         value has the wrong type. It does not check ranges. The server accepts a key that the
         GET view leaves out because qBittorrent did not send it, or because its libtorrent
         or platform gate does not match. qBittorrent ignores or stores that value, and the
-        value has no effect. An empty password field keeps the saved password.
+        value has no effect. An empty password field keeps the saved password. A patch that
+        holds `add_trackers` or `add_trackers_url` needs an API key with `Torrents: write`,
+        because those lines can hold tracker passkeys.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       requestBody:
@@ -4108,8 +5172,17 @@ paths:
                   $ref: '#/components/schemas/PreferenceField'
         '400':
           description: The patch has a rejected key or value. The body names the key and the reason.
+        '403':
+          description: 'The patch holds `add_trackers` or `add_trackers_url`, and the API key needs `Torrents: write`. qui checks this before it checks the values, and saves nothing.'
+        '409':
+          description: The patch sets a new `save_path` or `temp_path`, and a Transfer or a Share holds a torrent with Auto TMM on, which the new path would move or take out of Auto TMM. qui saves nothing of the patch. The message says why, and `code` is `torrent_held`. A disabled instance also answers 409, with no `code`.
         '500':
-          description: The save failed in qBittorrent.
+          description: |
+            The save failed in qBittorrent, or reading the new preferences failed, and the body is
+            plain text. Or, for an API key without `Torrents: write`, qui could not hide a tracker
+            line of the new view, and the body is `{"error":"Failed to encode response"}`.
+        '503':
+          description: The patch sets a new `save_path` or `temp_path`, and qui cannot read the current preferences or check whether a Transfer or a Share holds a torrent with Auto TMM on. qui saves nothing and ends no Share.
 
   /api/instances/{instanceID}/preferences/test-email:
     post:
@@ -4670,7 +5743,9 @@ paths:
       description: |
         Download selected .torrent files in one ZIP. Files are grouped by category and,
         when multiple instances are selected, by instance. Failed exports are listed in
-        export-errors.txt while successful exports remain available.
+        export-errors.txt while successful exports remain available. Entries are sent one by
+        one as each export finishes, and each local header carries its sizes, so a client can
+        count the finished files while the archive streams.
       requestBody:
         required: true
         content:
@@ -4802,6 +5877,9 @@ paths:
                     description: Web API version of each instance in the response, keyed by instance ID. An empty string means the version is unknown.
                     additionalProperties:
                       type: string
+                  exprError:
+                    type: string
+                    description: The error of the Expression filter in `filters.expr` when it does not compile. The torrent list then has no rows. Absent when the filter compiles.
         '400':
           description: Missing or invalid filters parameter
           content:
@@ -4885,6 +5963,39 @@ paths:
                 $ref: '#/components/schemas/TorznabSearchResponse'
         '400':
           description: Invalid search request
+        '429':
+          $ref: '#/components/responses/TorznabRateLimited'
+        '500':
+          description: Search failed
+
+  /api/torznab/search/stream:
+    post:
+      tags:
+        - Torznab
+      summary: Search configured Torznab indexers and stream the results of each indexer as it answers
+      description: >-
+        Takes the same body as /api/torznab/search. The answer is one JSON object per line.
+        A results line holds the results of the indexers in indexerIds: first the indexers that the search cache covers, then each indexer when it answers.
+        An indexer that fails sends no line. The last line is done, with the same response as /api/torznab/search, or error.
+        A key without write access to torrents gets each result with an empty download_url, info_url as its scheme and host, and guid as a hash.
+        It answers 404 while the searchStream Experimental feature is off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TorznabSearchRequest'
+      responses:
+        '200':
+          description: One TorznabSearchStreamLine per line
+          content:
+            application/x-ndjson:
+              schema:
+                $ref: '#/components/schemas/TorznabSearchStreamLine'
+        '400':
+          description: Invalid search request
+        '404':
+          description: The searchStream Experimental feature is off
         '429':
           $ref: '#/components/responses/TorznabRateLimited'
         '500':
@@ -5556,33 +6667,105 @@ paths:
     get:
       tags:
         - Cross-Seed
-      summary: List cross-seed automation runs
-      description: Returns the most recent automation runs
+      summary: List RSS runs
+      description: Returns RSS runs, newest first, with the counts of each run per Result class. The list holds no Run results; read them from the results route of a run.
       parameters:
         - name: limit
           in: query
           schema:
             type: integer
             minimum: 1
-            maximum: 100
+            maximum: 200
+            default: 25
           description: Maximum number of runs to return
         - name: offset
           in: query
           schema:
             type: integer
             minimum: 0
+            default: 0
           description: Offset for pagination
+        - name: filter
+          in: query
+          schema:
+            type: string
+            enum: [all, added, failed]
+            default: all
+          description: all lists every run, added the runs that added a torrent, and failed the runs with a failed result or that failed as a whole.
       responses:
         '200':
-          description: Automation run history
+          description: RSS runs
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CrossSeedRun'
+                $ref: '#/components/schemas/CrossSeedRunList'
+        '400':
+          description: The filter is not all, added, or failed
         '500':
           description: Failed to load automation runs
+
+  /api/cross-seed/runs/{runID}/results:
+    get:
+      tags:
+        - Cross-Seed
+      summary: List the Run results of an RSS run
+      description: |
+        Returns the Run results of one RSS run, one page at a time. Order: would add, failed, stranded, added, exists, and skipped results, with no match last, and the sequence number within a class.
+        The first page returns upTo, the highest sequence number that it read. A later page that sends upTo back reads the same results while the run adds new ones, and newResults counts the results after upTo.
+      parameters:
+        - name: runID
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: class
+          in: query
+          schema:
+            $ref: '#/components/schemas/CrossSeedResultClass'
+          description: Only results of this Result class.
+        - name: reason
+          in: query
+          schema:
+            type: string
+          description: Only results with this Result reason, for example no_match.
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Each word must match the release title, the name of the local torrent, or the detail, without regard to case. A search uses its first 10 words.
+        - name: upTo
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+          description: The upTo of the first page. Leave it out on the first page.
+      responses:
+        '200':
+          description: One page of Run results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossSeedRunResultsPage'
+        '400':
+          description: A parameter is out of range
+        '404':
+          description: The run does not exist
+        '500':
+          description: Failed to read the run results
 
   /api/cross-seed/run:
     post:
@@ -5775,15 +6958,17 @@ paths:
                   description: Torrents with these tags are never searched
                 intervalSeconds:
                   type: integer
-                  description: Interval between processing torrents in seconds
+                  description: Wait between torrents in seconds, at least 60. A Gazelle-only run, which asks only RED/OPS sites, ignores it, and the Request slot of each site sets its pace.
                 indexerIds:
                   type: array
                   items:
                     type: integer
-                  description: Specific indexers to search
-                disableTorznab:
-                  type: boolean
-                  description: Disable Torznab searches (Gazelle-only for OPS/RED torrents; other torrents will be skipped)
+                  description: The Torznab indexer IDs of the Site pick. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
+                gazelleSites:
+                  type: array
+                  items:
+                    type: string
+                  description: The RED/OPS API hosts of the Site pick, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
                 cooldownMinutes:
                   type: integer
                   description: Cooldown period between searches for the same torrent
@@ -6222,6 +7407,9 @@ paths:
         * `404 Not Found` – no matches exist (recommendation `skip`)
         When `instanceIds` is omitted or empty, qui searches every configured instance. Provide a subset of IDs to restrict the scan.
         A season pack without a direct match is checked against the held episodes when season packs are enabled for the webhook and the Held titles experimental feature is ready. This check ignores `size`.
+        When an instance holds episodes of the pack but too few to meet the coverage threshold, the answer is still `404` and its `seasonPack` object has `belowThreshold` set. Only a `200` means that qui will build the pack.
+        Each season pack check saves a Season pack run. To check a release without saving one, use `/api/cross-seed/webhook/preview`.
+        Needs `Cross-seed: run`.
       parameters:
         - name: apikey
           in: query
@@ -6274,6 +7462,69 @@ paths:
                 $ref: '#/components/schemas/CrossSeedWebhookCheckResponse'
         '404':
           description: No cross-seed matches found across the targeted instances, or no instances were available (empty matches array and canCrossSeed=false with recommendation="skip")
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossSeedWebhookCheckResponse'
+        '400':
+          description: Invalid request body
+        '500':
+          description: Failed to check webhook
+
+  /api/cross-seed/webhook/preview:
+    post:
+      tags:
+        - Cross-Seed
+      summary: Check a release like the webhook check, without saving anything
+      description: |
+        Runs the same check as `/api/cross-seed/webhook/check` and answers with the same status and body, but saves no Season pack run.
+        The qui browser extension uses it to mark the releases on a tracker page that qui already holds.
+        Needs `Cross-seed: read`. A key with only `Cross-seed: run` gets `403`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - torrentName
+              properties:
+                torrentName:
+                  type: string
+                  description: Release name to check
+                  example: "That.Movie.2025.1080p.BluRay.x264-GROUP"
+                instanceIds:
+                  type: array
+                  items:
+                    type: integer
+                  description: Optional list of qBittorrent instance IDs to consider. When omitted or empty, qui searches all configured instances.
+                  example: [1, 2, 3]
+                size:
+                  type: integer
+                  format: uint64
+                  description: Size of the release in bytes, as in the webhook check
+                indexer:
+                  type: string
+                  minLength: 1
+                  description: Optional autobrr indexer identifier, as in the webhook check
+                findIndividualEpisodes:
+                  type: boolean
+                  description: Optional override for matching season packs vs episodes. Defaults to the Cross-Seed automation setting when omitted.
+      responses:
+        '200':
+          description: A matching torrent is ready, or qui can assemble the season pack
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossSeedWebhookCheckResponse'
+        '202':
+          description: Matches exist but torrents are still downloading
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossSeedWebhookCheckResponse'
+        '404':
+          description: No torrent matches, or the season pack is below the coverage threshold
           content:
             application/json:
               schema:
@@ -6794,7 +8045,7 @@ paths:
       tags:
         - System
       summary: Check for latest version
-      description: Check if a newer version of qui is available
+      description: Returns the result of the last successful update check. A failed check keeps the result of the check before it.
       responses:
         '200':
           description: Update available - newer version found
@@ -6803,7 +8054,95 @@ paths:
               schema:
                 $ref: '#/components/schemas/LatestVersionResponse'
         '204':
-          description: No update available - current version is latest
+          description: No update available - the last update check found no newer version
+        '503':
+          description: No update check has succeeded, because update checks are off, the first check has not run yet, or every check failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/version/whats-new:
+    get:
+      tags:
+        - System
+      summary: Get the release notes of the running version
+      description: Returns the release that the last successful update check found when that release is the running version. Versions compare as parsed versions, so a leading v does not matter.
+      responses:
+        '200':
+          description: The release of the running version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsNewResponse'
+        '204':
+          description: No release notes of the running version, because no update check has succeeded, update checks are off, the newest release on the update channel is another version, or the build is a development build
+        '500':
+          description: qui could not read the What's new prompt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/version/whats-new/prompt:
+    delete:
+      tags:
+        - System
+      summary: Dismiss the What's new prompt
+      description: Empties the What's new prompt, so that the sidebar stops offering What's new for the running version. qui sets the prompt again only when it starts on a newer version than it ran before.
+      responses:
+        '204':
+          description: No What's new prompt waits
+        '500':
+          description: qui could not store the dismiss
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/update-channel:
+    get:
+      tags:
+        - System
+      summary: Get the update channel
+      description: Returns the update channel that the update check and Self-update use, and the channel of the running build. Until the user picks a channel, qui uses the channel of its build.
+      responses:
+        '200':
+          description: The update channel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateChannelResponse'
+    put:
+      tags:
+        - System
+      summary: Set the update channel
+      description: Saves the update channel and runs an update check on it. On Stable, a nightly build stays on its version until a newer stable release ships.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateChannelRequest'
+      responses:
+        '200':
+          description: The saved update channel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateChannelResponse'
+        '400':
+          description: The channel is not stable or nightly
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The channel could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/version:
     get:
@@ -6818,6 +8157,117 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VersionResponse'
+
+  /api/mcp:
+    post:
+      tags:
+        - MCP
+      summary: MCP endpoint
+      description: |
+        The MCP endpoint, over Streamable HTTP with no session and plain JSON answers.
+        It answers 404 until MCP is turned on in Settings → MCP. It takes an API key in
+        the X-API-Key header and refuses a signed-in browser with no key. When
+        authentication is disabled, it needs no key. Every API key reaches it, and an
+        API key sees a tool only when it holds the Permission that the tool needs. A
+        request with an Origin of another site gets 403. Answers carry no tracker
+        passkey and no notification token, whatever the Permissions of the key.
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: One JSON-RPC message of the MCP protocol.
+              required:
+                - jsonrpc
+                - method
+              properties:
+                jsonrpc:
+                  type: string
+                  enum:
+                    - '2.0'
+                id:
+                  oneOf:
+                    - type: string
+                    - type: integer
+                method:
+                  type: string
+                  example: tools/list
+                params:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: The JSON-RPC answer. The answer is private to the API key.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '202':
+          description: A notification was accepted.
+        '400':
+          description: The request is not a valid MCP request, or its Accept header lacks application/json and text/event-stream.
+        '401':
+          description: The API key is not valid.
+        '403':
+          description: No API key, a signed-in browser with no key, or an Origin of another site.
+        '404':
+          description: MCP is turned off in Settings → MCP.
+
+  /api/mcp-settings:
+    get:
+      tags:
+        - MCP
+      summary: Get the MCP settings
+      description: Returns whether the MCP endpoint answers and whether an MCP client may delete. Both are off on a new install.
+      responses:
+        '200':
+          description: The MCP settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPSettings'
+        '500':
+          description: The settings could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+        - MCP
+      summary: Set the MCP settings
+      description: Saves the MCP settings that the body gives and keeps the other one. They are in force at once, with no restart. Turning MCP off also turns Allow deletes off, and Allow deletes cannot be turned on while MCP is off. Only a signed-in browser may call it, so no API key and no MCP client can turn MCP or deletes on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MCPSettingsUpdate'
+      responses:
+        '200':
+          description: The saved MCP settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPSettings'
+        '400':
+          description: The body gives neither field, a field is not true or false, or it turns Allow deletes on while MCP is off
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The request came with an API key
+        '500':
+          description: The settings could not be saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/application/info:
     get:
@@ -6834,6 +8284,33 @@ paths:
                 $ref: '#/components/schemas/ApplicationInfo'
         '500':
           description: The application configuration is not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/nav-status:
+    get:
+      tags:
+        - System
+      summary: Read the failures that the navigation marks
+      description: >-
+        Returns the number of instances whose newest finished backup failed, and the number of automation actions that
+        failed in the last 24 hours. The web UI marks Backups and Automations in its navigation while a number is above
+        zero. Only a browser session can call this route; an API key gets 403.
+      security:
+        - SessionAuth: []
+      responses:
+        '200':
+          description: The failure counts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NavStatus'
+        '403':
+          description: An API key called the route
+        '500':
+          description: The counts could not be read
           content:
             application/json:
               schema:
@@ -6862,8 +8339,8 @@ paths:
       summary: Read the database shrink status
       description: >-
         Returns the size of the SQLite database file, the free space on its disk, and the space that a shrink needs: up to
-        two times the size of the file. It also returns whether a shrink is pending and the outcome of the shrink at the
-        last start, until the web UI dismisses it. On Postgres, available is false and the other numbers are zero. An API
+        two times the size of the file. It also returns whether the Pre-migration copy fits on the disk, whether a shrink
+        is pending, and the outcome of the shrink at the last start, until the web UI dismisses it. On Postgres, available is false and the other numbers are zero. An API
         key with an instance limit cannot use this route.
       responses:
         '200':
@@ -7355,8 +8832,7 @@ paths:
         Returns what qui's server adds to a Problem report: facts about qui and each instance, the open System
         notices, the log lines, and for a search the Match policy and the Search scope. qui removes keys, stored
         secrets, and instance addresses and user names from every text part. The route contacts no outside service.
-        It answers 404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false
-        in the config. Only a signed-in browser can use this route.
+        It answers 404 while the problemReports Experimental feature is off, and 403 with reports_off while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       parameters:
@@ -7384,13 +8860,13 @@ paths:
           required: false
           schema:
             type: string
-          description: The comma-separated Torznab indexer IDs of the search. Empty means every enabled indexer.
+          description: The comma-separated Torznab indexer IDs of the search. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         - name: gazelleSites
           in: query
           required: false
           schema:
             type: string
-          description: The comma-separated RED/OPS sites of the search. Present and empty means none.
+          description: The comma-separated RED/OPS API hosts of the search. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         - name: findIndividualEpisodes
           in: query
           required: false
@@ -7411,7 +8887,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Problem reports are off in the qui config
+          description: Problem reports are off in Settings (reports_off)
           content:
             application/json:
               schema:
@@ -7430,11 +8906,10 @@ paths:
         - Problem Reports
       summary: Send a Problem report
       description: >-
-        Sends one Problem report to brrbin. qui cleans every text part again, cuts the oldest log lines when the report
-        is over 4 MiB, adds the Install key, adds the sign-in when the sender part names it, and stores a Sent reports
+        Sends one Problem report to brrbin. qui cleans the whole report again in one pass, cuts the oldest log lines
+        when the report is over 4 MiB, checks that no stored secret is left in it, adds the Install key, adds the sign-in when the sender part names it, and stores a Sent reports
         row when brrbin takes the report. A second Send with the same submissionId stores no second row. Only a
-        report whose sender part names the sign-in can attach an image. It answers 404 while the problemReports
-        Experimental feature is off, and 403 while `problemReports` is false in the config. Only a signed-in browser
+        report whose sender part names the sign-in can attach an image. It answers 404 while the problemReports Experimental feature is off, and 403 with reports_off while Problem reports are off in Settings. Only a signed-in browser
         can use this route.
       security:
         - SessionAuth: []
@@ -7479,7 +8954,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Problem reports are off in the qui config, or brrbin wants a sign-in (sign_in_required)
+          description: Problem reports are off in Settings (reports_off), or brrbin wants a sign-in (sign_in_required)
           content:
             application/json:
               schema:
@@ -7501,13 +8976,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '429':
-          description: brrbin takes no more reports for now (anonymous_full or account_limit)
+          description: >-
+            brrbin takes no more reports for now (anonymous_full or account_limit), or a rate limit in front of brrbin
+            blocked the request (rate_limited). qui stores no Sent reports row.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
-          description: Failed to build or store the report
+          description: >-
+            Failed to build or store the report, or a stored secret or a qui API key was still in the report after qui
+            removed keys (secret_found). With secret_found, qui sends nothing to brrbin and stores no Sent reports row.
           content:
             application/json:
               schema:
@@ -7526,26 +9005,24 @@ paths:
         Returns the Sent reports of this qui, the newest first, each with its Report status. When at least one report
         exists, qui first asks brrbin once for the statuses of the reports sent in the last 90 days, and stores each
         status that changed with the time of the change. A report that brrbin no longer has keeps its last status.
-        When brrbin fails, the route returns the stored statuses. It answers 404 while the problemReports Experimental
-        feature is off, and 403 while `problemReports` is false in the config. Only a signed-in browser can use this
-        route.
+        When brrbin fails, or while Problem reports are off in Settings, the route asks brrbin nothing more and returns the stored statuses. The answer also holds the address of brrbin that
+        qui sends reports to, from which the web app builds the link of each report and the privacy link. With stored=true, the route asks brrbin nothing and returns the stored statuses. It answers 404 while the problemReports Experimental feature is off. It stays open while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
+      parameters:
+        - name: stored
+          in: query
+          required: false
+          description: With true, return the stored statuses and ask brrbin nothing. Settings counts Sent reports this way.
+          schema:
+            type: boolean
       responses:
         '200':
-          description: Sent reports, the newest first
+          description: Sent reports, the newest first, and the brrbin address
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ListedProblemReport'
-        '403':
-          description: Problem reports are off in the qui config
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/SentProblemReportList'
         '404':
           description: The problemReports Experimental feature is off
         '500':
@@ -7561,9 +9038,7 @@ paths:
       summary: Delete a Sent report
       description: >-
         Deletes the report from brrbin, so the maintainers can no longer read it, then removes its Sent reports row.
-        When brrbin no longer has the report, qui removes only the row. When brrbin fails, the row stays. It answers
-        404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in the
-        config. Only a signed-in browser can use this route.
+        When brrbin no longer has the report, qui removes only the row. When brrbin fails, the row stays. It answers 404 while the problemReports Experimental feature is off. It stays open while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       parameters:
@@ -7576,12 +9051,6 @@ paths:
       responses:
         '204':
           description: The report and its row are deleted
-        '403':
-          description: Problem reports are off in the qui config
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: No Sent reports row has this id, or the problemReports Experimental feature is off
           content:
@@ -7600,6 +9069,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/problem-reports/enabled:
+    put:
+      tags:
+        - Problem Reports
+      summary: Turn Problem reports on or off
+      description: >-
+        Saves the Problem reports switch of Settings and applies it at once. While it is off, the facts, Send and
+        sign-in routes answer 403 with reports_off, and Sent reports shows the stored statuses without asking
+        brrbin. Turning it off stops a pending sign-in and keeps the stored sign-in. Delete and Sign out stay open.
+        A Send that started before the switch went off finishes. The application info returns the state in
+        problemReports. It answers 404 while the problemReports Experimental feature is off. Only a signed-in
+        browser can use this route.
+      security:
+        - SessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProblemReportSwitch'
+      responses:
+        '200':
+          description: The saved state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemReportSwitch'
+        '400':
+          description: The body is not JSON, or enabled is missing or not a boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The problemReports Experimental feature is off
+        '500':
+          description: Failed to save the switch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/problem-reports/sender:
     get:
       tags:
@@ -7608,8 +9118,7 @@ paths:
       description: >-
         Returns who the next Problem report comes from: Anonymous, or the GitHub or Discord name of the sign-in that
         qui holds. qui makes no request to brrbin for it, and never returns the sign-in token. A token that qui can
-        no longer decrypt is dropped, and the Sender is anonymous. It answers 404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in
-        the config. Only a signed-in browser can use this route.
+        no longer decrypt is dropped, and the Sender is anonymous. It answers 404 while the problemReports Experimental feature is off. It stays open while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       responses:
@@ -7619,12 +9128,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProblemReportSender'
-        '403':
-          description: Problem reports are off in the qui config
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: The problemReports Experimental feature is off
         '500':
@@ -7642,8 +9145,7 @@ paths:
         Asks brrbin for a sign-in and returns the URL of its page, which the browser opens in a popup. qui makes the
         Install key first when none exists. qui's server then polls brrbin at the interval that brrbin gave, until
         the sign-in is done, refused or expired, and stores the token encrypted. A new start replaces a pending
-        sign-in. It answers 404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in
-        the config. Only a signed-in browser can use this route.
+        sign-in. It answers 404 while the problemReports Experimental feature is off, and 403 with reports_off while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       requestBody:
@@ -7676,13 +9178,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Problem reports are off in the qui config
+          description: Problem reports are off in Settings (reports_off)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: The problemReports Experimental feature is off
+        '429':
+          description: A rate limit in front of brrbin blocked the sign-in start (rate_limited)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to read or make the Install key
           content:
@@ -7701,8 +9209,7 @@ paths:
       summary: Read the state of the sign-in
       description: >-
         Returns the state of the sign-in that the last start began. qui makes no request to brrbin for it. The state
-        is expired when qui holds no sign-in, as after a restart. It answers 404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in
-        the config. Only a signed-in browser can use this route.
+        is expired when qui holds no sign-in, as after a restart. It answers 404 while the problemReports Experimental feature is off, and 403 with reports_off while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       responses:
@@ -7713,7 +9220,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemReportSignInState'
         '403':
-          description: Problem reports are off in the qui config
+          description: Problem reports are off in Settings (reports_off)
           content:
             application/json:
               schema:
@@ -7727,19 +9234,12 @@ paths:
       description: >-
         Stops a pending sign-in, ends the sign-in on brrbin, and forgets it, so the Sender is anonymous. qui forgets
         the sign-in also when brrbin does not answer. An anonymous Sender gets 204 and qui makes no request to brrbin.
-        It answers 404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in
-        the config. Only a signed-in browser can use this route.
+        It answers 404 while the problemReports Experimental feature is off. It stays open while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       responses:
         '204':
           description: The Sender is anonymous
-        '403':
-          description: Problem reports are off in the qui config
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: The problemReports Experimental feature is off
         '500':
@@ -8120,6 +9620,18 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
   /api/system/update:
+    get:
+      tags:
+        - System
+      summary: Get the progress of a self-update
+      description: Returns the step of the self-update that runs now, and during the download the bytes received so far. The stage is idle when no update runs. A browser polls it while its POST to this path waits.
+      responses:
+        '200':
+          description: The current step
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SelfUpdateProgress'
     post:
       tags:
         - System
@@ -8331,6 +9843,8 @@ paths:
           description: Invalid request payload
         '404':
           description: Backup run not found
+        '409':
+          description: A restore of this instance is already running. A dry run is not refused.
         '500':
           description: Failed to execute restore
 
@@ -8491,7 +10005,7 @@ paths:
       tags:
         - Orphan Scan
       summary: Trigger orphan scan
-      description: Start a manual orphan file scan for an instance. Returns immediately with the run ID. A preview_ready run from a scan of a remote instance that did not read every file's identity (`identityComplete` false) cannot be confirmed, so the new scan cancels it instead of returning 409.
+      description: Start a manual orphan file scan for an instance. Returns immediately with the run ID. A preview_ready run that did not read every file's identity (`identityComplete` false) cannot be confirmed, so the new scan cancels it instead of returning 409.
       parameters:
         - $ref: '#/components/parameters/instanceID'
       responses:
@@ -8647,7 +10161,7 @@ paths:
         '400':
           description: Run is not in preview_ready status
         '409':
-          description: A scan or deletion is already in progress for this instance. Also returned when the run scanned a remote instance that does not report file identity, or whose scan did not read it for every file, where the run stays preview_ready. And when the instance's filesystem access or SSH endpoint changed since the scan, which marks the run failed.
+          description: A scan or deletion is already in progress for this instance. Also returned when the scan did not read a file identity for every file, or scanned a remote instance that does not report file identity, where the run stays preview_ready. And when the instance's filesystem access or SSH endpoint changed since the scan, which marks the run failed.
         '403':
           description: Instance has no filesystem access, local or over SSH
         '404':
@@ -8704,7 +10218,10 @@ paths:
         '409':
           description: Instance is disabled
         '500':
-          description: Failed to get RSS items
+          description: |
+            Reading the RSS items from qBittorrent failed, and the body is
+            `{"error":"Failed to get RSS items"}`. Or, for an API key without `Torrents: write`, qui
+            could not hide a link in the RSS items, and the body is `{"error":"Failed to encode response"}`.
     delete:
       tags:
         - RSS
@@ -9099,6 +10616,43 @@ paths:
         '500':
           description: Failed to get RSS matching articles
 
+  /api/instances/{instanceID}/rss/rule-preview:
+    post:
+      tags:
+        - RSS
+      summary: Preview an unsaved RSS rule
+      description: Get the articles that a rule would match before it is saved. qui saves the rule in qBittorrent as a disabled rule named qui-preview-safe-to-delete- and a random code, asks qBittorrent for its matches, and removes it again, also when the match fails. For a key without write access to torrents, each feed given as a scheme and host and a short code becomes the full URL of that feed again, and the answer hides links as the saved-rule preview does.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - rule
+              properties:
+                rule:
+                  $ref: '#/components/schemas/RSSAutoDownloadRule'
+      responses:
+        '200':
+          description: Matching articles, by feed
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+        '400':
+          description: Invalid request, or a feed in the short form matches no RSS feed or more than one
+        '409':
+          description: Instance is disabled
+        '500':
+          description: Failed to preview RSS rule
+
   /health:
     get:
       tags:
@@ -9117,6 +10671,15 @@ paths:
                   status:
                     type: string
                     example: "ok"
+    head:
+      tags:
+        - System
+      summary: Health check (headers only)
+      description: Check if the API is healthy and responding without returning a body
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
 
   /healthz/readiness:
     get:
@@ -9130,6 +10693,17 @@ paths:
           description: Service ready
         '503':
           description: Service not ready
+    head:
+      tags:
+        - System
+      summary: Readiness probe (headers only)
+      description: Check if the service and its dependencies are ready to receive traffic without returning a body
+      security: []
+      responses:
+        '200':
+          description: Service ready
+        '503':
+          description: Service not ready
 
   /healthz/liveness:
     get:
@@ -9137,6 +10711,15 @@ paths:
         - System
       summary: Liveness probe
       description: Simple liveness check to confirm the service is running
+      security: []
+      responses:
+        '200':
+          description: Service is alive
+    head:
+      tags:
+        - System
+      summary: Liveness probe (headers only)
+      description: Simple liveness check to confirm the service is running without returning a body
       security: []
       responses:
         '200':
@@ -9172,6 +10755,14 @@ components:
         header. Other clients should use an API key.
 
   parameters:
+    globalRunInstance:
+      name: instanceId
+      in: query
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      description: The instance to run the Global rule on
     transferID:
       name: transferID
       in: path
@@ -9250,6 +10841,298 @@ components:
       properties:
         error:
           type: string
+        code:
+          type: string
+          description: A stable name for the cause, on the responses that say they send one. Absent on every other error.
+
+    AutomationRulePayload:
+      type: object
+      description: An automation rule as JSON. The documentation of Automations lists every key of a rule, every condition field and every operator.
+      properties:
+        name:
+          type: string
+        trackerPattern:
+          type: string
+          description: Tracker domains that the rule applies to, separated by commas. `*` matches all trackers.
+        enabled:
+          type: boolean
+        dryRun:
+          type: boolean
+          description: When true, the rule records what it would do and changes nothing.
+        notify:
+          type: boolean
+        sortOrder:
+          type: integer
+        intervalSeconds:
+          type: integer
+          description: How often the rule runs, in seconds.
+        conditions:
+          type: object
+          additionalProperties: true
+          description: The actions of the rule, each with its condition.
+        freeSpaceSource:
+          type: object
+          additionalProperties: true
+          description: Where the `FREE_SPACE` condition field reads free space.
+        sortingConfig:
+          type: object
+          additionalProperties: true
+          description: The order in which the rule processes torrents.
+
+    AutomationRule:
+      allOf:
+        - $ref: '#/components/schemas/AutomationRulePayload'
+        - type: object
+          required:
+            - id
+            - instanceId
+            - name
+            - trackerPattern
+            - conditions
+            - enabled
+            - dryRun
+            - notify
+            - sortOrder
+            - createdAt
+            - updatedAt
+          properties:
+            id:
+              type: integer
+            instanceId:
+              type: integer
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    GlobalAutomationRule:
+      allOf:
+        - $ref: '#/components/schemas/AutomationRulePayload'
+        - type: object
+          required:
+            - id
+            - name
+            - trackerPattern
+            - conditions
+            - enabled
+            - dryRun
+            - notify
+            - sortOrder
+            - createdAt
+            - updatedAt
+          properties:
+            id:
+              type: integer
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    GlobalRuleSkip:
+      type: object
+      description: An instance where a Global rule will not run, and why.
+      required:
+        - instanceId
+        - instanceName
+        - field
+        - requires
+      properties:
+        instanceId:
+          type: integer
+        instanceName:
+          type: string
+        field:
+          type: string
+          description: The condition field, `includeHardlinks`, or `FREE_SPACE` for a free space source that the instance cannot read
+        requires:
+          type: string
+          description: What the instance lacks, for example `qBittorrent 5.1+` or `local filesystem access`
+
+    GlobalAutomationRuleWithSkips:
+      allOf:
+        - $ref: '#/components/schemas/GlobalAutomationRule'
+        - type: object
+          required:
+            - willNotRunOn
+          properties:
+            willNotRunOn:
+              type: array
+              description: The active instances where the rule will not run, and why
+              items:
+                $ref: '#/components/schemas/GlobalRuleSkip'
+
+    GlobalRunResult:
+      type: object
+      required:
+        - instances
+      properties:
+        instances:
+          type: array
+          description: One line for each active instance
+          items:
+            type: object
+            required:
+              - instanceId
+              - instanceName
+              - status
+            properties:
+              instanceId:
+                type: integer
+              instanceName:
+                type: string
+              status:
+                type: string
+                enum:
+                  - ran
+                  - busy
+                  - failed
+              reason:
+                type: string
+                description: Why the rule did not run there
+              activities:
+                type: array
+                description: The activity rows that the run wrote on the instance
+                items:
+                  $ref: '#/components/schemas/AutomationActivity'
+
+    AutomationActivity:
+      type: object
+      required:
+        - id
+        - instanceId
+        - hash
+        - action
+        - outcome
+        - createdAt
+      properties:
+        id:
+          type: integer
+        instanceId:
+          type: integer
+        hash:
+          type: string
+          description: The torrent of the entry. Empty for an entry about a whole run.
+        torrentName:
+          type: string
+        trackerDomain:
+          type: string
+        action:
+          type: string
+          description: What the rule did, for example `deleted_condition`, `tags_changed` or `paused`.
+        ruleId:
+          type: integer
+        ruleName:
+          type: string
+        ruleGlobal:
+          type: boolean
+          description: True when the entry names a Global rule. qui sets it when it writes the entry.
+        outcome:
+          type: string
+          enum:
+            - success
+            - failed
+            - dry-run
+            - skipped
+        reason:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+          description: More about the entry. Its keys depend on the action.
+        createdAt:
+          type: string
+          format: date-time
+
+    AutomationPreview:
+      type: object
+      required:
+        - totalMatches
+        - examples
+      properties:
+        totalMatches:
+          type: integer
+          description: The number of torrents that the rule matches, also those past previewLimit.
+        waitingCount:
+          type: integer
+          description: Matches that wait for the Unregistered wait of the delete action to end.
+        crossSeedCount:
+          type: integer
+          description: Cross-seeds that the delete would also remove.
+        examples:
+          type: array
+          description: The matched torrents, from previewOffset, at most previewLimit.
+          items:
+            type: object
+            required:
+              - name
+              - hash
+              - size
+              - ratio
+              - seedingTime
+              - tracker
+              - category
+              - tags
+              - state
+              - addedOn
+            properties:
+              name:
+                type: string
+              hash:
+                type: string
+              size:
+                type: integer
+                format: int64
+              ratio:
+                type: number
+              seedingTime:
+                type: integer
+                format: int64
+              tracker:
+                type: string
+              category:
+                type: string
+              tags:
+                type: string
+              state:
+                type: string
+              addedOn:
+                type: integer
+                format: int64
+              uploaded:
+                type: integer
+                format: int64
+              downloaded:
+                type: integer
+                format: int64
+              progress:
+                type: number
+              isUnregistered:
+                type: boolean
+              isCrossSeed:
+                type: boolean
+              isHardlinkCopy:
+                type: boolean
+              score:
+                type: number
+              waitsUntil:
+                type: integer
+                format: int64
+            additionalProperties: true
+        skipped:
+          type: object
+          description: Set when the rule reads a field that the qBittorrent version of the instance does not send. The rule then acts on nothing.
+          required:
+            - field
+            - requires
+          properties:
+            field:
+              type: string
+            requires:
+              type: string
 
     TransferRequest:
       type: object
@@ -9411,6 +11294,7 @@ components:
         - createdAt
         - finishedAt
         - hints
+        - step
         - progress
       properties:
         id:
@@ -9495,6 +11379,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TransferHint'
+        step:
+          type: string
+          description: >-
+            The name of the last step the Transfer recorded, for a failed Transfer the step it failed at. Empty when it has none or has ended as done or cancelled.
+            Known names: start, prepare, pass by BitTorrent, passed by BitTorrent, fall back to SFTP, copy a hardlink,
+            check on the target, check the files on the target, copy the missing files, check the partial files on the target,
+            copy the pieces that failed the check, place, add, added, rename, after, remove from source, clean up,
+            remove the placed files.
         progress:
           type: object
           nullable: true
@@ -9748,6 +11640,29 @@ components:
           description: Empty when the backup exists. Otherwise it names the path that qui checked and the cause.
           example: ""
 
+    SelfUpdateProgress:
+      type: object
+      required:
+        - stage
+        - receivedBytes
+        - totalBytes
+      properties:
+        stage:
+          type: string
+          enum: [idle, checking, downloading, installing]
+          description: idle when no update runs. checking while qui looks up the release, downloading while it receives the release archive, installing while it checks the signature and replaces the binary.
+          example: downloading
+        receivedBytes:
+          type: integer
+          format: int64
+          description: Bytes of the release archive received so far. 0 outside the downloading stage.
+          example: 12582912
+        totalBytes:
+          type: integer
+          format: int64
+          description: Size of the release archive. 0 outside the downloading stage.
+          example: 31457280
+
     TorznabSearchRequest:
       type: object
       properties:
@@ -9804,12 +11719,40 @@ components:
           type: integer
         partial:
           type: boolean
+          description: True exactly when missingIndexerIds is not empty.
+        missingIndexerIds:
+          type: array
+          description: The indexers that were asked and did not answer. Absent when every indexer answered.
+          items:
+            type: integer
         jobId:
           type: integer
           format: uint64
         cache:
           type: object
           additionalProperties: true
+
+    TorznabSearchStreamLine:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum: [results, done, error]
+        indexerIds:
+          type: array
+          items:
+            type: integer
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        response:
+          $ref: '#/components/schemas/TorznabSearchResponse'
+        error:
+          type: string
 
     CustomTheme:
       type: object
@@ -9968,7 +11911,8 @@ components:
           type: boolean
           description: >-
             True when at least one matching torrent is fully downloaded (progress 1.0), or when
-            qui can assemble the season pack from episodes that it holds (seasonPack is present).
+            qui can assemble the season pack from episodes that it holds (seasonPack is present and
+            belowThreshold is false).
             Pending-only matches return HTTP 202 with recommendation "download" while
             canCrossSeed remains false so clients rely on status and progress.
         matches:
@@ -9985,9 +11929,9 @@ components:
     CrossSeedWebhookSeasonPack:
       type: object
       description: >-
-        Present only when no torrent matches the release directly and qui can assemble the season
-        pack from episodes that one instance holds.
-      required: [instanceId, matchedEpisodes, totalEpisodes, coverage, thresholdSkipped]
+        Present only when no torrent matches the release directly and an instance that can link
+        files holds episodes of the pack. Only a 200 answer means that qui will build the pack.
+      required: [instanceId, matchedEpisodes, totalEpisodes, coverage, thresholdSkipped, belowThreshold]
       properties:
         instanceId:
           type: integer
@@ -10005,6 +11949,9 @@ components:
         thresholdSkipped:
           type: boolean
           description: True when the episode total is unknown, so the coverage threshold was not applied
+        belowThreshold:
+          type: boolean
+          description: True when the coverage is below the season pack threshold, so the answer is 404 and qui will not build the pack
 
     PathMapping:
       type: object
@@ -11031,22 +12978,48 @@ components:
           additionalProperties: true
           description: Opaque torrent filter selections
 
+    NavStatus:
+      type: object
+      description: The failures that the navigation of the web UI marks
+      required:
+        - backups
+        - automations
+      properties:
+        backups:
+          $ref: '#/components/schemas/NavFailure'
+        automations:
+          $ref: '#/components/schemas/NavFailure'
+
+    NavFailure:
+      type: object
+      required:
+        - failed
+      properties:
+        failed:
+          type: integer
+          minimum: 0
+          description: For backups, the instances whose newest finished backup failed. For automations, the actions that failed in the last 24 hours.
+
     SystemNotice:
       type: object
       description: An open System notice
       required:
         - kind
         - severity
+        - dismissible
         - cause
         - openedAt
       properties:
         kind:
           type: string
-          enum: [recording_stopped, shrink_failed, low_disk]
+          enum: [recording_stopped, shrink_failed, pre_migration_copy_failed, low_disk]
           description: The kind of the notice. The web UI shows the title and the fix of each kind.
         severity:
           type: string
           enum: [error, warning]
+        dismissible:
+          type: boolean
+          description: True when the user can close the notice with DELETE /api/system-notices/{kind}. A notice that is not dismissible closes itself when the fault is gone, and DELETE answers 409.
         reason:
           type: string
           description: Selects the fix that the notice shows. For shrink_failed it is disk_full, locked, or unknown. Absent for a kind with one fix.
@@ -11067,6 +13040,7 @@ components:
         - fileBytes
         - freeBytes
         - needBytes
+        - preMigrationCopy
         - restartAvailable
         - pending
       properties:
@@ -11085,6 +13059,20 @@ components:
           type: integer
           format: int64
           description: The free space that a shrink needs, two times the size of the file
+        preMigrationCopy:
+          type: object
+          description: Whether the Pre-migration copy that qui saves before an update migrates the database fits on the disk of the folder where the copy goes. When the database file is a symlink, that is the folder of the link. Zero values on Postgres.
+          required:
+            - fits
+            - freeBytes
+          properties:
+            fits:
+              type: boolean
+              description: True when the disk has room for the copy and still leaves 5% of the disk, at most 1 GB, free
+            freeBytes:
+              type: integer
+              format: int64
+              description: The free space on the disk of the folder where the copy goes
         restartAvailable:
           type: boolean
           description: False where qui cannot restart itself. The shrink then runs at the next start.
@@ -11132,6 +13120,22 @@ components:
           format: date-time
           description: When the release was published
           example: "2025-09-23T10:30:00Z"
+        body:
+          type: string
+          description: The release notes in GitHub Markdown
+          example: "## Highlights\n- **Faster Transfers.**"
+
+    WhatsNewResponse:
+      description: The release of the running version, and whether the What's new prompt waits for it
+      allOf:
+        - $ref: '#/components/schemas/LatestVersionResponse'
+        - type: object
+          required:
+            - prompt
+          properties:
+            prompt:
+              type: boolean
+              description: True while the What's new prompt waits for the running version, from the first start on a newer version than qui ran before until the user opens the notes or closes the prompt
 
     ApplicationInfo:
       type: object
@@ -11223,13 +13227,18 @@ components:
             type: string
         problemReports:
           type: boolean
-          description: Whether `problemReports` is true in the config. The Problem report routes answer 403 while it is false.
+          description: >-
+            Whether Problem reports are on in Settings, as PUT /api/problem-reports/enabled saved it. A new install
+            reads as on. While it is false, the facts, Send and sign-in routes answer 403 with reports_off.
 
     ProblemReportFacts:
       type: object
-      description: What qui's server adds to a Problem report, with every text part cleaned
-      required: [qui, instances, notices, logs]
+      description: What qui's server adds to a Problem report, with every text part cleaned, and the brrbin address that the report goes to
+      required: [brrbinUrl, qui, instances, notices, logs]
       properties:
+        brrbinUrl:
+          type: string
+          description: The brrbin address that qui sends reports to, the `problemReportsURL` config key without a user name, password, or trailing slash
         qui:
           type: object
           required: [version, startedAt, os, arch, appContainer, database, logLevel, experimentalFeatures]
@@ -11357,7 +13366,7 @@ components:
                     enum: [will_ask, match, no_match, not_asked, failed]
                   reason:
                     type: string
-                    enum: [disabled, no_api_key, cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, error]
+                    enum: [disabled, no_api_key, cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, no_answer, server_error, rate_limited, error]
 
     ProblemReportIndexer:
       type: object
@@ -11431,7 +13440,31 @@ components:
           type: string
           format: date-time
           description: When qui last saw the status change. A new report has its sentAt.
+        sender:
+          $ref: '#/components/schemas/ProblemReportSender'
+          description: >-
+            Who sent the report: anonymous, or the GitHub or Discord name it was sent as. brrbin shows a report at
+            `<brrbinUrl>/r/<id>` to the account that sent it. Absent for a report sent before qui stored the sender.
+    SentProblemReportList:
+      type: object
+      description: The Sent reports of this qui and the brrbin address they went to
+      required: [brrbinUrl, reports]
+      properties:
+        brrbinUrl:
+          type: string
+          description: The brrbin address that qui sends reports to, the `problemReportsURL` config key without a user name, password, or trailing slash
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListedProblemReport'
 
+    ProblemReportSwitch:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          description: Whether Problem reports are on
     ProblemReportSender:
       type: object
       description: Who a Problem report comes from
@@ -11459,6 +13492,58 @@ components:
           type: string
           description: Why brrbin refused the sign-in, for example discord_not_member. Present when the state is refused.
 
+    MCPSettings:
+      type: object
+      required:
+        - enabled
+        - allowDeletes
+      properties:
+        enabled:
+          type: boolean
+          description: The MCP endpoint answers. While it is off, `/api/mcp` answers 404.
+          example: true
+        allowDeletes:
+          type: boolean
+          description: An MCP client may delete torrents and saved data.
+          example: false
+    MCPSettingsUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        enabled:
+          type: boolean
+          description: The MCP endpoint answers. False also turns allowDeletes off.
+          example: true
+        allowDeletes:
+          type: boolean
+          description: An MCP client may delete torrents and saved data. True needs MCP on.
+          example: false
+    UpdateChannelRequest:
+      type: object
+      required:
+        - channel
+      properties:
+        channel:
+          type: string
+          enum: [stable, nightly]
+          description: Stable gets the tagged releases. Nightly gets a build of develop each night that has changes, and the stable releases.
+          example: nightly
+    UpdateChannelResponse:
+      type: object
+      required:
+        - channel
+        - buildChannel
+      properties:
+        channel:
+          type: string
+          enum: [stable, nightly]
+          description: The channel that the update check and Self-update use
+          example: nightly
+        buildChannel:
+          type: string
+          enum: [stable, nightly]
+          description: The channel of the running build. A nightly build reports nightly.
+          example: stable
     VersionResponse:
       type: object
       description: The version qui is currently running and whether a newer release is available
@@ -11589,35 +13674,139 @@ components:
           type: string
           description: The name of the Cross-seed instance that a routed add goes to. Not set when the add is not routed.
 
+    CrossSeedResultClass:
+      type: string
+      description: What a Run result means for its reader. A no match, a needed recheck, a Season pack cooldown, and a dry run are skipped. Only a result where something went wrong is stranded or failed.
+      enum:
+        - added
+        - exists
+        - skipped
+        - stranded
+        - failed
+
+    CrossSeedResultClassCounts:
+      type: object
+      properties:
+        added:
+          type: integer
+        exists:
+          type: integer
+        skipped:
+          type: integer
+        stranded:
+          type: integer
+        failed:
+          type: integer
+
     CrossSeedRunResult:
       type: object
       properties:
-        instanceId:
+        seq:
           type: integer
-        instanceName:
+          description: The sequence number of the result within its run.
+        class:
+          $ref: '#/components/schemas/CrossSeedResultClass'
+        reason:
           type: string
+          description: Why the result has its class, from a fixed list, for example no_match, skipped_recheck, season_pack_cooldown, would_add, no_instance, lookup_failed, download_failed, or request_failed, or the status of an add. A code that this version does not know reads as unknown, with the code as the detail.
+        title:
+          type: string
+          description: The title of the release in the feed.
         indexerName:
           type: string
-          nullable: true
-        success:
-          type: boolean
-        status:
+        torrentHash:
           type: string
-        message:
+          description: The hash of the local torrent that the release matches.
+        torrentName:
           type: string
-          nullable: true
-        matchedTorrentHash:
+          description: The name of the local torrent that the release matches.
+        instanceId:
+          type: integer
+          description: The instance that holds the match. Not set when the result has no instance.
+        instanceName:
           type: string
-          nullable: true
-        matchedTorrentName:
-          type: string
-          nullable: true
         crossSeedInstanceId:
           type: integer
-          description: The Cross-seed instance that a routed add goes to. instanceId stays the instance that holds the match. Not set when the add is not routed.
+          description: The Cross-seed instance that a routed add goes to. Not set when the add is not routed.
         crossSeedInstanceName:
           type: string
-          description: The name of the Cross-seed instance that a routed add goes to. Not set when the add is not routed.
+        detail:
+          type: string
+          description: The detail of the result, such as the error of a failed result. A URL in it keeps only its host.
+        at:
+          type: string
+          format: date-time
+
+    CrossSeedRunResultsPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CrossSeedRunResult'
+        total:
+          type: integer
+          description: The results that match the filter, up to upTo.
+        classCounts:
+          $ref: '#/components/schemas/CrossSeedResultClassCounts'
+        reasonCounts:
+          type: object
+          additionalProperties:
+            type: integer
+          description: The results of the whole run per Result reason. The counts stay after the skipped results are pruned.
+        resultsKept:
+          type: boolean
+          description: False for a run from before the run history. Its results were not kept.
+        skippedKept:
+          type: boolean
+          description: False when the skipped results of the run were pruned. qui keeps them for the 10 newest runs.
+        upTo:
+          type: integer
+          description: The highest sequence number that the page read. Send it back for the next page.
+        newResults:
+          type: integer
+          description: The results that match the filter and arrived after upTo.
+
+    CrossSeedRunListItem:
+      allOf:
+        - $ref: '#/components/schemas/CrossSeedRun'
+        - type: object
+          properties:
+            counts:
+              $ref: '#/components/schemas/CrossSeedResultClassCounts'
+
+    CrossSeedRunList:
+      type: object
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/CrossSeedRunListItem'
+        filterCounts:
+          type: object
+          properties:
+            all:
+              type: integer
+            added:
+              type: integer
+            failed:
+              type: integer
+        summary:
+          type: object
+          properties:
+            lastRun:
+              allOf:
+                - $ref: '#/components/schemas/CrossSeedRunListItem'
+              nullable: true
+            added7Days:
+              type: integer
+              description: The torrents that RSS runs added in the last 7 days.
+            failed7Days:
+              type: integer
+              description: The failed results of RSS runs in the last 7 days.
+        hasOlder:
+          type: boolean
+          description: True when older runs exist after this page.
 
     CrossSeedRun:
       type: object
@@ -11648,7 +13837,7 @@ components:
           description: Successful applies into the client.
         candidatesFailed:
           type: integer
-          description: Feed candidates with no add and at least one failed instance. Counted once per candidate, whatever the instance count.
+          description: The results of the run with the class failed or stranded. Each one has a Run result.
         candidatesSkipped:
           type: integer
           description: Feed candidates with no add and no failed instance. Counted once per candidate, whatever the instance count.
@@ -11658,10 +13847,14 @@ components:
         errorMessage:
           type: string
           nullable: true
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/CrossSeedRunResult'
+        dryRun:
+          type: boolean
+        resultsKept:
+          type: boolean
+          description: False for a run from before the run history. Its results were not kept.
+        createdAt:
+          type: string
+          format: date-time
 
     CrossSeedBlocklistEntry:
       type: object
@@ -11672,6 +13865,12 @@ components:
           type: string
         note:
           type: string
+        torrentName:
+          type: string
+          description: Name of the torrent in qBittorrent when it was blocked
+        tracker:
+          type: string
+          description: Tracker domain of the torrent when it was blocked
         createdAt:
           type: string
           format: date-time
@@ -11688,6 +13887,9 @@ components:
           type: string
         note:
           type: string
+        torrentName:
+          type: string
+          description: Name to save when the instance does not have the torrent
 
     CrossSeedRouteRow:
       type: object
@@ -11810,7 +14012,12 @@ components:
           type: array
           items:
             type: integer
-          description: Limit completion searches to these Torznab indexer IDs (empty means all)
+          description: The Torznab indexer IDs of the Site pick of completion searches. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
+        gazelleSites:
+          type: array
+          items:
+            type: string
+          description: The RED/OPS API hosts of the Site pick of completion searches, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         bypassTorznabCache:
           type: boolean
           default: false
@@ -11853,7 +14060,12 @@ components:
           type: array
           items:
             type: integer
-          description: Limit completion searches to these Torznab indexer IDs (empty means all)
+          description: The Torznab indexer IDs of the Site pick of completion searches. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
+        gazelleSites:
+          type: array
+          items:
+            type: string
+          description: The RED/OPS API hosts of the Site pick of completion searches, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         bypassTorznabCache:
           type: boolean
           default: false
@@ -12539,6 +14751,7 @@ components:
 
     CrossSeedSearchSettingsPatch:
       type: object
+      description: Each field left out keeps its value. A patch with indexerIds or gazelleSites replaces the whole Site pick, and a list left out of it becomes empty.
       properties:
         instanceId:
           type: integer
@@ -12565,9 +14778,15 @@ components:
           type: array
           items:
             type: integer
+          description: The Torznab indexer IDs of the Site pick. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
+        gazelleSites:
+          type: array
+          items:
+            type: string
+          description: The RED/OPS API hosts of the Site pick, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         intervalSeconds:
           type: integer
-          description: Wait between torrents. At least 60 seconds with Torznab on, 5 seconds with Torznab off.
+          description: Wait between torrents in seconds, at least 60. A Gazelle-only run, which asks only RED/OPS sites, ignores it, and the Request slot of each site sets its pace. A Site pick of only RED/OPS sites keeps the saved value for a later pick with a Torznab indexer.
         cooldownMinutes:
           type: integer
         maxAddedAgeDays:
@@ -12576,9 +14795,6 @@ components:
           description: An indexer that already searched a torrent does not search it again after this many days. 0 disables this rule.
         skipIndividualEpisodes:
           type: boolean
-        torznabEnabled:
-          type: boolean
-          description: The Torznab switch of the Library card. With Torznab off, runs ask only RED/OPS.
         scheduleEnabled:
           type: boolean
           description: Turns the Library Scan schedule on. Off by default.
@@ -12623,9 +14839,15 @@ components:
           type: array
           items:
             type: integer
+          description: The Torznab indexer IDs of the Site pick. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
+        gazelleSites:
+          type: array
+          items:
+            type: string
+          description: The RED/OPS API hosts of the Site pick, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
         intervalSeconds:
           type: integer
-          description: Wait between torrents. At least 60 seconds with Torznab on, 5 seconds with Torznab off.
+          description: Wait between torrents in seconds, at least 60. A Gazelle-only run, which asks only RED/OPS sites, ignores it, and the Request slot of each site sets its pace. A Site pick of only RED/OPS sites keeps the saved value for a later pick with a Torznab indexer.
         cooldownMinutes:
           type: integer
         maxAddedAgeDays:
@@ -12634,9 +14856,6 @@ components:
           description: An indexer that already searched a torrent does not search it again after this many days. 0 disables this rule.
         skipIndividualEpisodes:
           type: boolean
-        torznabEnabled:
-          type: boolean
-          description: The Torznab switch of the Library card. With Torznab off, runs ask only RED/OPS.
         scheduleEnabled:
           type: boolean
           description: Turns the Library Scan schedule on. Off by default.
@@ -12826,6 +15045,9 @@ components:
           nullable: true
         effectiveIntervalSeconds:
           type: integer
+        secondsPerTorrent:
+          type: number
+          description: For a Gazelle-only run, which has no interval, about two requests at the pace of the slowest RED/OPS site that the run asks
         nextScheduledRunAt:
           type: string
           format: date-time
@@ -12933,10 +15155,17 @@ components:
         reason:
           type: string
           description: Why the search did not ask the site, or why the lookup failed
-          enum: [cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, error]
+          enum: [cooldown, not_selected, source_site, already_seeded, not_music, key_rejected, timed_out, no_answer, server_error, rate_limited, error]
         detail:
           type: string
           description: Error text of a failed lookup
+        retryAt:
+          type: string
+          format: date-time
+          description: When the Rate-limit cooldown of the site ends. Present only when the reason is rate_limited
+        httpStatus:
+          type: integer
+          description: HTTP status code of the server error that the site returned. Present only when the reason is server_error
         replacedIndexerIds:
           type: array
           description: Torznab indexers of the site that the search leaves out
@@ -12994,11 +15223,12 @@ components:
           minimum: 1
         indexer_ids:
           type: array
+          description: The Torznab indexer IDs of the Site pick. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
           items:
             type: integer
         gazelle_sites:
           type: array
-          description: API hosts of the RED/OPS sites to ask. Absent means every site. A list with no indexer_ids asks no Torznab indexer.
+          description: The RED/OPS API hosts of the Site pick, for example redacted.sh. Both lists empty means every site. Otherwise the search asks exactly the listed Torznab indexers and RED/OPS sites.
           items:
             type: string
 
@@ -13156,9 +15386,28 @@ components:
             - excluded
         detail:
           type: string
+        wait:
+          $ref: '#/components/schemas/IndexerWait'
         candidates:
           type: integer
           description: Raw results this indexer contributed before filtering.
+
+    IndexerWait:
+      type: object
+      description: Why qui sends this indexer no request until a time.
+      required:
+        - kind
+        - until
+      properties:
+        kind:
+          type: string
+          enum:
+            - rate_limit
+            - prowlarr_unavailable
+            - prowlarr_query_limit
+        until:
+          type: string
+          format: date-time
 
     CrossSeedApplySelection:
       type: object
@@ -13517,10 +15766,10 @@ components:
         filesystemMode:
           type: string
           enum: [none, local, remote]
-          description: How qui reached the instance's files when this run scanned them. Deletion is refused for runs whose mode no longer matches the instance, and for `remote` runs without `identityComplete` or whose SSH endpoint changed since the scan.
+          description: How qui reached the instance's files when this run scanned them. Deletion is refused for runs whose mode no longer matches the instance, for runs without `identityComplete`, or for `remote` runs whose SSH endpoint changed since the scan.
         identityComplete:
           type: boolean
-          description: True when the scan read a file identity for every regular file it listed or protected. A `remote` run can be deleted only when it is true, since without identity a second path to a torrent's file looks like an orphan.
+          description: True when the scan read a file identity for every regular file it listed or protected. A run can be deleted only when it is true, since without identity a second path to a torrent's file looks like an orphan.
         errorMessage:
           type: string
           nullable: true
@@ -13531,6 +15780,34 @@ components:
           type: string
           format: date-time
           nullable: true
+        progress:
+          $ref: '#/components/schemas/OrphanScanProgress'
+
+    OrphanScanProgress:
+      type: object
+      description: How far a scan has come. Present only while this qui process runs the scan; a run left from before a restart has none.
+      required: [stage, torrents, rootsDone, rootsTotal, filesSeen, orphansFound]
+      properties:
+        stage:
+          type: string
+          enum: [torrents, walking, checking, saving]
+          description: "`torrents` reads the torrents and their files from qBittorrent, `walking` lists the files under the scan paths, `checking` compares file identity and looks for abandoned directories, `saving` stores the preview."
+        torrents:
+          type: integer
+          description: Number of torrents read. Zero until the `torrents` stage ends.
+        rootsDone:
+          type: integer
+          description: Scan paths walked so far.
+        rootsTotal:
+          type: integer
+          description: Scan paths to walk. Zero until the `walking` stage starts.
+        filesSeen:
+          type: integer
+          format: int64
+          description: Files listed so far, directories not included.
+        orphansFound:
+          type: integer
+          description: Orphan files found in the scan paths walked so far, before the checks and before abandoned directories are added.
 
     TransferHistoryBytes:
       type: object
@@ -13985,6 +16262,13 @@ components:
           type: array
           items:
             type: string
+        title_seasons:
+          type: object
+          description: The titles that Sonarr gives only to some seasons, keyed by the lower-case title, with the seasons that each one names. An empty list means that the title names no season.
+          additionalProperties:
+            type: array
+            items:
+              type: integer
         has_titles:
           type: boolean
         episode_map:
@@ -14670,3 +16954,5 @@ tags:
     description: Sideloaded custom theme listing (premium)
   - name: Proxy
     description: qBittorrent-compatible proxy endpoints authenticated by client API key
+  - name: MCP
+    description: The MCP endpoint, where an MCP client reads qui with an API key

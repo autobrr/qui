@@ -30,9 +30,9 @@ export function findPreviewProblem(css: string): PreviewProblem | null {
   return problem
 }
 
-export function previewCustomTheme(css: string): PreviewProblem | null {
+export function previewCustomTheme(css: string, onEnd?: () => void): PreviewProblem | null {
   const problem = findPreviewProblem(css)
-  if (!problem) paintCustomThemePreview(css as PreviewableThemeCss)
+  if (!problem) paintCustomThemePreview(css as PreviewableThemeCss, onEnd)
   return problem
 }
 

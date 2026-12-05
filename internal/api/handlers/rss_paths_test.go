@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+
+	"github.com/autobrr/qui/internal/secrets"
 )
 
 func TestRestoreRSSDest(t *testing.T) {
@@ -29,17 +31,17 @@ func TestRestoreRSSDest(t *testing.T) {
 		want   string
 		fails  bool
 	}{
-		{"to the root under its own name", `Folder\` + feed, rssStandIn([]byte(feed)), feed, false},
-		{"to a folder under its own name", feed, `Archive\` + rssStandIn([]byte(feed)), `Archive\` + feed, false},
-		{"to a folder in the short form", feed, rssStandIn([]byte(folder)) + `\` + rssStandIn([]byte(feed)), folder + `\` + feed, false},
-		{"to a folder in a folder in the short form", feed, rssStandIn([]byte(folder)) + `\` + rssStandIn([]byte(subfolder)) + `\` + rssStandIn([]byte(feed)), folder + `\` + subfolder + `\` + feed, false},
-		{"to a short form in a missing folder", feed, `Missing\` + rssStandIn([]byte(subfolder)) + `\` + rssStandIn([]byte(feed)), "", true},
+		{"to the root under its own name", `Folder\` + feed, secrets.StandIn(feed), feed, false},
+		{"to a folder under its own name", feed, `Archive\` + secrets.StandIn(feed), `Archive\` + feed, false},
+		{"to a folder in the short form", feed, secrets.StandIn(folder) + `\` + secrets.StandIn(feed), folder + `\` + feed, false},
+		{"to a folder in a folder in the short form", feed, secrets.StandIn(folder) + `\` + secrets.StandIn(subfolder) + `\` + secrets.StandIn(feed), folder + `\` + subfolder + `\` + feed, false},
+		{"to a short form in a missing folder", feed, `Missing\` + secrets.StandIn(subfolder) + `\` + secrets.StandIn(feed), "", true},
 		{"a real name shaped like a short form", `Folder\#0123abcd`, `Archive\#0123abcd`, `Archive\#0123abcd`, false},
 		{"a new plain name", feed, `Archive\Renamed`, `Archive\Renamed`, false},
 		{"the short form of another name", feed, `Archive\#0123abcd`, "", true},
 	} {
 		dest := tt.dest
-		err := restoreRSSDest(load, tt.source, &dest)
+		err := rssRestorer{load: load}.restoreDest(tt.source, &dest)
 		if tt.fails {
 			_, noMatch := errors.AsType[rssNoMatchError](err)
 			assert.True(t, noMatch, tt.name)
@@ -56,21 +58,22 @@ func TestRestoreRSSArticleID(t *testing.T) {
 	const sameCodeA, sameCodeB = "https://rss.example.invalid/feed/61522.xml", "https://rss.example.invalid/feed/135103.xml"
 	const shownAsItself = "https://tracker.example/dl/3?guid=made-up-key"
 	feed := []byte(`{"articles":[{"id":"#0123abcd"},{"id":"` + guid + `"},{"id":"` + twice + `"},{"id":"` + twice + `"},` +
-		`{"id":"` + sameCodeA + `"},{"id":"` + sameCodeB + `"},{"id":"` + shownAsItself + `"},{"id":"` + rssStandIn([]byte(shownAsItself)) + `"}]}`)
+		`{"id":"` + sameCodeA + `"},{"id":"` + sameCodeB + `"},{"id":"` + shownAsItself + `"},{"id":"` + secrets.StandIn(shownAsItself) + `"}]}`)
 	for _, tt := range []struct {
 		id    string
 		want  string
 		fails string
 	}{
 		{"#0123abcd", "#0123abcd", ""},
-		{rssStandIn([]byte(guid)), guid, ""},
+		{secrets.StandIn(guid), guid, ""},
 		{"#89abcdef", "", "matches no article"},
-		{rssStandIn([]byte(twice)), twice, ""},
-		{rssStandIn([]byte(sameCodeA)), "", "more than one"},
-		{rssStandIn([]byte(shownAsItself)), "", "more than one"},
+		{secrets.StandIn(twice), twice, ""},
+		{secrets.StandIn(sameCodeA), "", "more than one"},
+		{secrets.StandIn(shownAsItself), "", "more than one"},
 	} {
 		id := tt.id
-		err := restoreRSSArticleID(feed, &id)
+		load := func() (qbt.RSSItems, error) { return qbt.RSSItems{"Feed": feed}, nil }
+		err := rssRestorer{load: load}.restoreArticleID("Feed", &id)
 		if tt.fails != "" {
 			noMatch, ok := errors.AsType[rssNoMatchError](err)
 			require.True(t, ok, tt.id)
@@ -86,11 +89,11 @@ func TestRestoreRSSPathRefusesAShortFormOfTwoNames(t *testing.T) {
 	const sameCodeA, sameCodeB = "https://rss.example.invalid/feed/61522.xml", "https://rss.example.invalid/feed/135103.xml"
 	const feed = "https://tracker.example/rss/made-up-key/feed.xml"
 	const other = "https://tracker.example/rss/made-up-other-key/feed.xml"
-	require.Equal(t, rssStandIn([]byte(sameCodeA)), rssStandIn([]byte(sameCodeB)))
+	require.Equal(t, secrets.StandIn(sameCodeA), secrets.StandIn(sameCodeB))
 	load := func() (qbt.RSSItems, error) {
 		return qbt.RSSItems{
 			sameCodeA: []byte(`{}`), sameCodeB: []byte(`{}`),
-			feed: []byte(`{}`), rssStandIn([]byte(feed)): []byte(`{}`),
+			feed: []byte(`{}`), secrets.StandIn(feed): []byte(`{}`),
 			other: []byte(`{}`),
 		}, nil
 	}
@@ -100,13 +103,13 @@ func TestRestoreRSSPathRefusesAShortFormOfTwoNames(t *testing.T) {
 		want  string
 		fails bool
 	}{
-		{"two names with one short form", rssStandIn([]byte(sameCodeA)), "", true},
-		{"a name that is the short form of another name", rssStandIn([]byte(feed)), "", true},
-		{"a short form of one name", rssStandIn([]byte(other)), other, false},
+		{"two names with one short form", secrets.StandIn(sameCodeA), "", true},
+		{"a name that is the short form of another name", secrets.StandIn(feed), "", true},
+		{"a short form of one name", secrets.StandIn(other), other, false},
 		{"a full name beside its short form", feed, feed, false},
 	} {
 		path := tt.path
-		_, err := restoreRSSPath(load, &path, false, true)
+		err := rssRestorer{load: load}.restorePath(&path, false)
 		if tt.fails {
 			noMatch, ok := errors.AsType[rssNoMatchError](err)
 			require.True(t, ok, tt.name)
@@ -121,7 +124,7 @@ func TestRestoreRSSPathRefusesAShortFormOfTwoNames(t *testing.T) {
 func TestLogRSSPathsHidesNamesThatHoldALink(t *testing.T) {
 	const folder = "https://rss.example.invalid/folder?key=made-up-folder-key"
 	const feed = folder + "/feed.xml?key=made-up-feed-key"
-	shortFolder, shortFeed := rssStandIn([]byte(folder)), rssStandIn([]byte(feed))
+	shortFolder, shortFeed := secrets.StandIn(folder), secrets.StandIn(feed)
 
 	for _, tt := range []struct {
 		name   string

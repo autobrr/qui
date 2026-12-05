@@ -224,7 +224,7 @@ func TestFreeSpaceLedgers_ReadEachSourceOnce(t *testing.T) {
 	}}
 	rules := []*models.Automation{deleteRule, tagRule, sortRule, plainRule}
 
-	ledgers, err := svc.freeSpaceLedgers(t.Context(), instance, rules, false)
+	ledgers, _, err := svc.freeSpaceLedgers(t.Context(), instance, rules, false)
 	require.NoError(t, err)
 	require.Equal(t, map[string]int{"/mnt/a": 1, "/mnt/b": 1}, backend.calls)
 	require.Len(t, ledgers, 3)
@@ -234,17 +234,17 @@ func TestFreeSpaceLedgers_ReadEachSourceOnce(t *testing.T) {
 	require.True(t, ledgers[deleteRule.ID].projects())
 	require.False(t, ledgers[tagRule.ID].projects())
 
-	eligible, err := svc.freeSpaceLedgers(t.Context(), instance, rules, true)
+	eligible, _, err := svc.freeSpaceLedgers(t.Context(), instance, rules, true)
 	require.NoError(t, err)
 	require.False(t, eligible[deleteRule.ID].projects())
 
-	_, err = svc.freeSpaceLedgers(t.Context(), nil, rules, false)
+	_, _, err = svc.freeSpaceLedgers(t.Context(), nil, rules, false)
 	require.Error(t, err, "a rule that reads FREE_SPACE needs the instance")
-	ledgers, err = svc.freeSpaceLedgers(t.Context(), nil, []*models.Automation{plainRule}, false)
+	ledgers, _, err = svc.freeSpaceLedgers(t.Context(), nil, []*models.Automation{plainRule}, false)
 	require.NoError(t, err)
 	require.Empty(t, ledgers)
 
 	sortRule.FreeSpaceSource = source("/mnt/unreadable")
-	_, err = svc.freeSpaceLedgers(t.Context(), instance, rules, false)
+	_, _, err = svc.freeSpaceLedgers(t.Context(), instance, rules, false)
 	require.ErrorIs(t, err, errStatfs)
 }

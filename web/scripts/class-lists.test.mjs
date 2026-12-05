@@ -1,8 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { twMerge } from "tailwind-merge"
+import { extendTailwindMerge } from "tailwind-merge"
 
 import { compare } from "./class-lists.mjs"
+
+const twMerge = extendTailwindMerge({ extend: { conflictingClassGroups: { "font-size": ["leading"] } } })
 
 const plain = { Label: { options: {}, classes: ({ className }) => twMerge("flex gap-2 text-sm leading-none font-medium", className) } }
 const sized = {

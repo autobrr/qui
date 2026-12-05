@@ -1,7 +1,5 @@
 # Path standards
 
-qui must work on Windows and Unix-like hosts.
-
 - Host-only paths (data dir, backups): `filepath.Join`, `filepath.Clean`, `filepath.Rel`, `filepath.Separator`.
 - Paths to or from an `fsops.Backend`, including save paths from qBittorrent: use `backend.Paths()`. A remote backend uses slash paths, and host `filepath` changes them on a Windows host.
 - Slash-delimited formats: use `path` for torrent-internal file names, the path part of a URL, and API fields that hold a slash path. Build a full URL with `net/url`. An API field that holds a filesystem path keeps the dialect of that filesystem.

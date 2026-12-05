@@ -8,9 +8,9 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"encoding/base64"
 	"encoding/pem"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -28,7 +28,9 @@ import (
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/automations"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/orphanscan"
+	"github.com/autobrr/qui/internal/services/runhistory"
 )
 
 type secretAudience int
@@ -52,6 +54,8 @@ type secretsRig struct {
 	stubMu                          sync.Mutex
 	savedRules                      []string
 	rssWrites                       []stubRSSWrite
+	clientWrites                    []stubClientWrite
+	altSpeedLimits                  bool
 	feedReads                       int
 	feedLink, feedGUID, feedDetails string
 	downloads                       chan string
@@ -60,6 +64,20 @@ type secretsRig struct {
 type stubRSSWrite struct {
 	endpoint string
 	form     url.Values
+}
+
+type stubClientWrite struct {
+	endpoint    string
+	contentType string
+	form        url.Values
+}
+
+var stubClientWriteEndpoints = []string{"/api/v2/torrents/add", "/api/v2/app/setPreferences", "/api/v2/transfer/toggleSpeedLimitsMode"}
+
+func (rig *secretsRig) stubClientWrites() []stubClientWrite {
+	rig.stubMu.Lock()
+	defer rig.stubMu.Unlock()
+	return slices.Clone(rig.clientWrites)
 }
 
 func (rig *secretsRig) stubRecord() (savedRules []string, feedReads int) {
@@ -80,20 +98,9 @@ func (rig *secretsRig) plant(name string, audience secretAudience) string {
 	return value
 }
 
-const (
-	stubTorrentJSON = `{"name":"NAME","hash":"HASH","state":"uploading","added_on":1,"size":100,"total_size":100,"progress":1,` +
-		`"save_path":"/data","content_path":"/data/Show.S01","tracker":"TRACKER","magnet_uri":"magnet:?xt=urn:btih:HASH&tr=ESCAPED",` +
-		`"trackers":[{"url":"TRACKER"}]}`
-)
-
-func stubTorrent(hash, name, tracker string) string {
-	return strings.NewReplacer("HASH", hash, "NAME", name, "TRACKER", tracker, "ESCAPED", url.QueryEscape(tracker)).Replace(stubTorrentJSON)
-}
-
 func (rig *secretsRig) qBittorrentResponses() map[string]string {
-	pathTracker := "https://tracker.example.invalid/" + rig.plant("announce path passkey", shownWithTorrentsWrite) + "/announce"
+	pathTracker := "https://tracker.example.invalid/" + rig.plant("announce path key", shownWithTorrentsWrite) + "/announce"
 	queryTracker := "https://query.example.invalid/announce?passkey=" + rig.plant("announce query passkey", shownWithTorrentsWrite)
-	first, second := stubTorrent("aaa", stubReleaseName, pathTracker), stubTorrent("bbb", "bbb", queryTracker)
 	feedURL := "https://rss.example.invalid/rss/" + rig.plant("RSS feed key", shownWithTorrentsWrite) + "/feed.xml"
 	feedNamedByURL := "https://rss.example.invalid/rss/" + rig.plant("RSS feed name key", shownWithTorrentsWrite) + "/feed.xml"
 	goneFeedURL := "https://rss.example.invalid/rss/" + rig.plant("RSS rule feed key", shownWithTorrentsWrite) + "/gone.xml"
@@ -122,22 +129,16 @@ func (rig *secretsRig) qBittorrentResponses() map[string]string {
 			`"Same code A":{"uid":"{4}","url":"https://rss.example.invalid/feed/61522.xml","title":""` + articles(`[]`) + `},` +
 			`"Same code B":{"uid":"{5}","url":"https://rss.example.invalid/feed/135103.xml","title":""` + articles(`[]`) + `}}`
 	}
-	trackerRow := func(tracker string) string {
-		return `[{"url":"** [DHT] **","status":0},{"url":"` + tracker + `","status":2}]`
-	}
 	preferences := `{"add_trackers_enabled":true,"add_trackers":"` + pathTracker + `\n\n` + queryTracker + `","save_path":"/data",` +
 		`"proxy_password":"` + rig.plant("proxy password", shownToNobody) + `","mail_notification_password":"` + rig.plant("email password", shownToNobody) + `"}`
 	creationTasks := `[{"taskID":"task","status":"Finished","trackers":["` + pathTracker + `","` + queryTracker + `"],` +
 		`"urlSeeds":["https://seed.example.invalid/` + rig.plant("creation task web seed passkey", shownWithTorrentsWrite) + `/file"]}]`
-	return map[string]string{
-		"/api/v2/app/webapiVersion": "2.16.0",
-		"/api/v2/app/version":       "v5.2.0",
-		"/api/v2/auth/login":        "Ok.",
-		"/api/v2/sync/maindata": `{"rid":1,"full_update":true,"torrents":{"aaa":` + first + `,"bbb":` + second + `},` +
-			`"trackers":{"` + pathTracker + `":["aaa"],"` + queryTracker + `":["bbb"]},"server_state":{"connection_status":"connected"}}`,
-		"/api/v2/torrents/info":                   `[` + first + `,` + second + `]`,
-		"/api/v2/torrents/trackers?aaa":           trackerRow(pathTracker),
-		"/api/v2/torrents/trackers?bbb":           trackerRow(queryTracker),
+	responses := map[string]string{
+		"/api/v2/app/webapiVersion":               "2.16.0",
+		"/api/v2/app/version":                     "v5.2.0",
+		"/api/v2/auth/login":                      "Ok.",
+		"/api/v2/torrents/delete":                 "",
+		"/api/v2/torrents/recheck":                "",
 		"/api/v2/app/preferences":                 preferences,
 		"/api/v2/app/buildInfo":                   `{}`,
 		"/api/v2/app/defaultSavePath":             `/data`,
@@ -161,6 +162,8 @@ func (rig *secretsRig) qBittorrentResponses() map[string]string {
 		"/api/v2/rss/matchingArticles": `{"Feed":["Show.S01 https://rss.example.invalid/t/1?key=` + rig.plant("RSS article title key", shownWithTorrentsWrite) + `"],` +
 			`"` + feedNamedByURL + `":["Show.S01"]}`,
 	}
+	maps.Copy(responses, rig.stubTorrentResponses(pathTracker, queryTracker))
+	return responses
 }
 
 func (rig *secretsRig) startQBittorrent(t *testing.T) *httptest.Server {
@@ -173,8 +176,15 @@ func (rig *secretsRig) startQBittorrent(t *testing.T) *httptest.Server {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		clientWrite := r.Method == http.MethodPost && slices.Contains(stubClientWriteEndpoints, path)
 		rig.stubMu.Lock()
+		altSpeedLimits := rig.altSpeedLimits
 		switch {
+		case clientWrite:
+			rig.clientWrites = append(rig.clientWrites, stubClientWrite{endpoint: strings.TrimPrefix(path, "/api/v2/"), contentType: r.Header.Get("Content-Type"), form: r.PostForm})
+			if path == "/api/v2/transfer/toggleSpeedLimitsMode" {
+				rig.altSpeedLimits = !rig.altSpeedLimits
+			}
 		case path == "/api/v2/rss/setRule":
 			rig.savedRules = append(rig.savedRules, r.PostForm.Get("ruleDef"))
 		case rssWrite:
@@ -183,7 +193,14 @@ func (rig *secretsRig) startQBittorrent(t *testing.T) *httptest.Server {
 			rig.feedReads++
 		}
 		rig.stubMu.Unlock()
-		if rssWrite {
+		switch {
+		case rssWrite:
+			return
+		case clientWrite:
+			_, _ = io.WriteString(w, "Ok.")
+			return
+		case path == "/api/v2/transfer/speedLimitsMode" && altSpeedLimits:
+			_, _ = io.WriteString(w, "1")
 			return
 		}
 		if path == "/api/v2/rss/items" && r.URL.Query().Get("withData") != "true" {
@@ -203,55 +220,7 @@ func (rig *secretsRig) startQBittorrent(t *testing.T) *httptest.Server {
 	return srv
 }
 
-const (
-	stubCaps = `<?xml version="1.0" encoding="UTF-8"?><caps><server title="stub"/><limits default="100" max="100"/>` +
-		`<searching><search available="yes" supportedParams="q"/><tv-search available="yes" supportedParams="q,season,ep"/>` +
-		`<movie-search available="yes" supportedParams="q"/></searching>` +
-		`<categories><category id="5000" name="TV"/><category id="2000" name="Movies"/></categories></caps>`
-	stubReleaseName = "Show.S01.1080p.WEB-DL-GRP"
-)
-
-func (rig *secretsRig) torznabFeed(link string) string {
-	return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel>` +
-		`<title>stub</title><item><title>` + stubReleaseName + `</title><guid>` + rig.feedGUID + `</guid>` +
-		`<link>` + link + `</link><comments>` + rig.feedDetails + `</comments>` +
-		`<pubDate>Tue, 24 Nov 2026 08:00:00 +0000</pubDate><size>100</size><category>5000</category>` +
-		`<enclosure url="` + link + `" length="100" type="application/x-bittorrent"/>` +
-		`<torznab:attr name="seeders" value="5"/></item></channel></rss>`
-}
-
-func (rig *secretsRig) startTorznab(t *testing.T) *httptest.Server {
-	t.Helper()
-	torrent, err := base64.StdEncoding.DecodeString(walkTorrent)
-	require.NoError(t, err)
-	linkPath := "/dl/1?passkey=" + rig.plant("search result link passkey", shownWithTorrentsWrite)
-	rig.feedGUID = "https://indexer.example.invalid/t/1?key=" + rig.plant("search result GUID passkey", shownWithTorrentsWrite)
-	rig.feedDetails = "https://indexer.example.invalid/t/1?key=" + rig.plant("search result details passkey", shownWithTorrentsWrite)
-	srv := startStub(t, func(r *http.Request) string {
-		switch {
-		case r.URL.Query().Get("t") == "caps":
-			return stubCaps
-		case strings.HasPrefix(r.URL.Path, "/dl/"):
-			rig.downloads <- r.URL.Query().Get("passkey")
-			return string(torrent)
-		default:
-			return rig.torznabFeed("http://" + r.Host + linkPath)
-		}
-	})
-	rig.feedLink = srv.URL + linkPath
-	return srv
-}
-
-func startStub(t *testing.T, answer func(*http.Request) string) *httptest.Server {
-	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, answer(r))
-	}))
-	t.Cleanup(srv.Close)
-	return srv
-}
-
-func newSecretsRig(t *testing.T) *secretsRig {
+func newSecretsRig(t *testing.T, setup ...func(*Dependencies)) *secretsRig {
 	t.Helper()
 	ctx := t.Context()
 	deps, db := newTestDependenciesWithDB(t)
@@ -265,13 +234,14 @@ func newSecretsRig(t *testing.T) *secretsRig {
 	deps.Config.Config.DatabasePassword = rig.plant("database password", shownToNobody)
 	deps.Config.Config.DatabaseEngine = "postgres"
 	deps.Config.Config.DatabaseDSN = "host=db.example.invalid user=qui dbname=qui password=" + rig.plant("database DSN password", shownToNobody)
-	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports)})
+	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports), string(experimental.SearchStream)})
+	turnMCPOn(t, deps)
 	deps.InstanceCrossSeedCompletionStore = models.NewInstanceCrossSeedCompletionStore(db)
 	deps.SeasonPackRunStore = models.NewSeasonPackRunStore(db)
 	deps.OrphanScanStore = models.NewOrphanScanStore(db)
 	deps.OrphanScanService = orphanscan.NewService(orphanscan.DefaultConfig(), deps.InstanceStore, deps.OrphanScanStore, deps.SyncManager, nil, deps.BackendPool)
 	deps.AutomationActivityStore = models.NewAutomationActivityStore(db)
-	deps.AutomationService = automations.NewService(automations.Config{}, deps.InstanceStore, deps.AutomationStore, deps.AutomationActivityStore,
+	deps.AutomationService = automations.NewService(automations.Config{ApplyTimeout: automations.DefaultConfig().ApplyTimeout}, deps.InstanceStore, deps.AutomationStore, deps.AutomationActivityStore,
 		deps.TrackerCustomizationStore, deps.SyncManager, nil, nil, nil, deps.BackendPool)
 
 	basicUser := "basic"
@@ -324,19 +294,34 @@ func newSecretsRig(t *testing.T) *secretsRig {
 	})
 	require.NoError(t, err)
 
-	_, err = deps.DiscScanStore.Create(ctx, instance.ID, "aaa", "/data/Show.S01", "/data/Show.S01")
+	_, err = deps.DiscScanStore.Create(ctx, instance.ID, stubHashA, "/data/Show.S01", "/data/Show.S01")
 	require.NoError(t, err)
+
+	rig.plantUnregisteredDelete(t, db, instance.ID)
 
 	_, err = deps.OrphanScanStore.CreateRunIfNoActive(ctx, instance.ID, "manual")
 	require.NoError(t, err)
+
+	rssStore, err := models.NewCrossSeedStore(db, make([]byte, 32))
+	require.NoError(t, err)
+	rssRun, err := rssStore.CreateRun(ctx, &models.CrossSeedRun{TriggeredBy: "scheduler", Mode: models.CrossSeedRunModeAuto, Status: models.CrossSeedRunStatusSuccess, StartedAt: time.Now().UTC()})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, rssRun.ID)
+	recorder := runhistory.New(db).Record(runhistory.RSS, rssRun.ID)
+	recorder.Add(ctx, runhistory.Result{
+		Reason:       runresult.DownloadFailed,
+		ReleaseTitle: "Show.S01E01.1080p.WEB-DL-GRP",
+		Detail:       "GET https://tracker.example.invalid/dl/1?passkey=" + rig.plant("run result download passkey", shownToNobody) + ": HTTP 500",
+	})
+	recorder.Close(ctx)
 
 	backupStore := models.NewBackupStore(db)
 	run := &models.BackupRun{InstanceID: instance.ID, Kind: models.BackupRunKindManual, Status: models.BackupRunStatusSuccess, RequestedBy: "test", RequestedAt: time.Now()}
 	require.NoError(t, backupStore.CreateRun(ctx, run))
 	require.EqualValues(t, 1, run.ID)
 	require.NoError(t, backupStore.InsertItems(ctx, run.ID, []models.BackupItem{
-		{TorrentHash: "aaa", Name: "aaa", Category: new("snapshot"), SizeBytes: 100},
-		{TorrentHash: "bbb", Name: "bbb", Category: new("snapshot"), SizeBytes: 100},
+		{TorrentHash: stubHashA, Name: "aaa", Category: new("snapshot"), SizeBytes: 100},
+		{TorrentHash: stubHashB, Name: "bbb", Category: new("snapshot"), SizeBytes: 100},
 	}))
 	deps.BackupService = backups.NewService(backupStore, deps.SyncManager, backups.Config{DataDir: t.TempDir()}, nil)
 
@@ -344,6 +329,9 @@ func newSecretsRig(t *testing.T) *secretsRig {
 	require.NoError(t, err)
 	rig.planted = append(rig.planted, plantedSecret{name: "another API key", value: otherKey})
 
+	for _, f := range setup {
+		f(deps)
+	}
 	router, err := newServerCheckingHandlerPanics(t, deps).Handler()
 	require.NoError(t, err)
 	srv := httptest.NewServer(router)
@@ -370,6 +358,9 @@ func (rig *secretsRig) answer(t *testing.T, route routeKey, key string, cookie *
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept-Encoding", "identity")
+	if request.accept != "" {
+		req.Header.Set("Accept", request.accept)
+	}
 	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	if key != "" {
 		req.Header.Set("X-API-Key", key)

@@ -15,9 +15,16 @@
     "generalSettings": "常规设置",
     "manageInstances": "管理实例",
     "appearance": "外观",
-    "instanceBackups": "实例备份",
     "backToSite": "返回 getqui.com",
-    "docs": "文档"
+    "docs": "文档",
+    "searchIndexersFailing_one": "{{count}} 个索引器上次测试失败",
+    "searchIndexersFailing_other": "{{count}} 个索引器上次测试失败",
+    "backupsFailing_one": "{{count}} 个实例备份失败",
+    "backupsFailing_other": "{{count}} 个实例备份失败",
+    "automationsFailing_one": "过去 24 小时内有 {{count}} 个操作失败",
+    "automationsFailing_other": "过去 24 小时内有 {{count}} 个操作失败",
+    "rssFeedsFailing_one": "{{count}} 个订阅源更新失败",
+    "rssFeedsFailing_other": "{{count}} 个订阅源更新失败"
   },
   "sidebar": {
     "instances": "实例",
@@ -35,12 +42,41 @@
     "hideSidebar": "隐藏侧边栏",
     "showSidebar": "显示侧边栏",
     "keepOpen": "固定侧边栏",
-    "menu": "菜单"
+    "menu": "菜单",
+    "addInstance": "添加实例…",
+    "enableInstance": "启用实例"
   },
   "problemReports": {
     "reportProblem": "报告问题",
+    "reportThis": "报告此问题",
     "subtitle": "你的报告会发送给 qui 维护者。",
     "textLabel": "你的报告",
+    "image": {
+      "hint": "粘贴、拖放或选择一张 PNG、JPEG 或 WebP 图片。",
+      "pick": "选择图片",
+      "replace": "替换",
+      "remove": "移除",
+      "reading": "正在准备图片…",
+      "preview": "要发送的图片",
+      "secrets": "qui 会移除图片的元数据，但不会移除图片中的机密信息。发送前请检查图片。",
+      "errors": {
+        "unsupported": "请选择 PNG、JPEG 或 WebP 图片。",
+        "unreadable": "qui 无法读取这张图片。",
+        "tooLarge": "图片大于 10 MB。"
+      },
+      "signInFirst": "登录后可附加图片"
+    },
+    "subject": {
+      "notice": "系统通知",
+      "noticeNote": "即上方的通知。如要报告其他问题，请将其排除。",
+      "search": "{{name}} 的辅种搜索",
+      "searchSummary": "结果：{{results}}，匹配：{{matches}}",
+      "lookupSummary": "RED/OPS 查询：{{lookups}}"
+    },
+    "breakdown": {
+      "title": "搜索详情",
+      "note": "来自上方的搜索，每个原因最多包含 5 个被拒绝的发布名称。"
+    },
     "placeholders": {
       "menu": "发生了什么？你原本预期是什么结果？",
       "notice": "发生这件事时你正在做什么？",
@@ -52,7 +88,6 @@
     "view": "查看",
     "whatGetsSent": "将发送的内容",
     "whatGetsSentNote": "由 qui 自动填写。在你发送报告之前，不会有任何内容离开 qui。",
-    "loadingFacts": "正在加载报告详情...",
     "factsFailed": "无法加载报告详情：{{message}}",
     "facts": {
       "version": "版本",
@@ -73,6 +108,23 @@
       "torrentCount_other": "{{count}} 个种子",
       "notices": "系统通知",
       "openCount_other": "{{count}} 条未关闭",
+      "matchPolicy": "匹配规则",
+      "sizeTolerance": "大小容差 {{percent}}%",
+      "searchScope": "搜索范围",
+      "scopeCounts": "索引器：{{indexers}}，RED/OPS 站点：{{sites}}",
+      "skipped": "已跳过",
+      "gazelleOff": "未查询: RED/OPS 已关闭",
+      "gazelleNoKey": "未查询: 没有 API 密钥",
+      "policy": {
+        "titleRescue": "挽救标题不匹配的结果",
+        "individualEpisodes": "查找单集",
+        "allowMissingCandidateGroup": "无发布组也匹配",
+        "skipSizeCheck": "跳过大小检查",
+        "skipRepackCompare": "忽略 REPACK/PROPER 差异",
+        "simplifyHdrCompare": "简化 HDR 匹配",
+        "simplifyWebCompare": "简化 WEB 来源匹配",
+        "skipYearCompare": "忽略年份差异"
+      },
       "page": "页面",
       "browser": "浏览器",
       "screen": "{{width}} × {{height}}，像素比 {{ratio}}",
@@ -90,12 +142,13 @@
         "none": "不包含"
       },
       "notes": {
-        "warnings_other": "最近 {{count}} 条警告和错误。qui 会移除密钥和机密信息。",
-        "all_other": "日志级别 {{level}} 下最近的 {{count}} 行。qui 会移除密钥和机密信息。",
+        "warnings_other": "最近 {{count}} 条警告和错误。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
+        "all_other": "日志级别 {{level}} 下最近的 {{count}} 行。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
         "none": "报告中不包含日志行。"
       },
       "empty": "没有日志行。",
-      "debugMissing": "当前日志级别为 {{level}}，因此 qui 不会记录调试日志。如需包含，请在 设置 > 日志 中将日志级别设为 DEBUG，复现问题后再重新报告。"
+      "debugMissing": "当前日志级别为 {{level}}，因此 qui 不会记录调试日志。如需包含，请在 设置 > 日志 中将日志级别设为 DEBUG，复现问题后再重新报告。",
+      "debugMissingSearch": "当前日志级别为 {{level}}，因此 qui 不会记录此搜索的调试日志。请在 设置 > 日志 中将日志级别设为 DEBUG，重新搜索后再报告此搜索。"
     },
     "privacy": {
       "anonymous": "匿名：无姓名，无账号。brrbin 不保留 IP 地址。",
@@ -118,6 +171,7 @@
         "expired": "登录已过期。请重新登录。",
         "popupBlocked": "你的浏览器阻止了登录窗口。请允许 qui 打开弹出窗口，然后重新登录。",
         "unavailable": "brrbin 现在无法为你登录。请稍后再试。",
+        "rateLimited": "来自你网络的尝试次数过多。请等待一分钟后重新登录。",
         "startFailed": "无法开始登录：{{message}}",
         "signOutFailed": "无法退出登录：{{message}}"
       }
@@ -134,15 +188,19 @@
       },
       "signInRequired": "请登录后发送此报告。你输入的内容会作为草稿保留在这里。",
       "accountLimit": "你在过去一小时内发送了很多报告。请稍后再试。",
+      "rateLimited": "来自你网络的尝试次数过多。请等待一分钟后再发送。你输入的内容会作为草稿保留在这里。",
       "reporterFull": "你的报告已用完 brrbin 给每个人的全部空间。请在已发送的报告中删除一份旧报告，然后再发送。",
       "tooLarge": "报告太大。请选择更少的日志行或更小的图片。",
       "tokenRejected": "你的登录已结束。请重新登录后再发送。",
       "unavailable": "brrbin 现在无法接收报告。请稍后再试。",
+      "secretFound": "qui 没有发送此报告，因为移除密钥后其中仍有机密信息。这是 qui 的错误。",
+      "reportsOff": "问题报告已关闭。请在<settings>设置 → 应用</settings>中开启。",
       "sendFailed": "无法发送报告：{{message}}"
     },
     "sentReports": {
       "title": "已发送的报告",
       "subtitle": "每次打开此列表时，qui 都会检查报告状态。",
+      "subtitleOff": "问题报告已关闭，因此 qui 显示上次保存的状态。",
       "changed_other": "{{count}} 条状态已变更",
       "status": {
         "received": "已收到",
@@ -152,12 +210,17 @@
         "closedNoReason": "已关闭",
         "notSent": "未发送"
       },
+      "sentAnonymously": "匿名发送",
+      "viewOnBrrbin": "在 brrbin 上查看",
+      "viewOnBrrbinHint": "请使用 {{provider}} 账号 {{name}} 登录 brrbin 以打开此报告。",
       "delete": "删除报告",
       "deleteUnavailable": "brrbin 现在无法删除报告。请稍后再试。",
       "deleteFailed": "无法删除报告：{{message}}",
       "empty": "没有已发送的报告。",
       "back": "返回报告"
-    }
+    },
+    "sendingWithImage": "qui 正在转发报告…",
+    "sendingPercent": "正在发送图片… {{percent}}%"
   },
   "header": {
     "currentInstance": "当前实例：{{name}}。点击切换实例。",
@@ -174,17 +237,19 @@
     "tasksForInstance": "实例任务",
     "settingsForInstance": "实例设置",
     "clearSearch": "清除搜索",
-    "searchTorrents": "搜索种子...",
+    "searchTorrents": "搜索名称、分类、标签…",
     "globPattern": "Glob 模式...",
     "smartSearchTitle": "智能搜索功能：",
     "smartSearchGlob": "Glob 模式：",
     "smartSearchGlobExamples": "*.mkv, *1080p*, *S[0-9][0-9]E[0-9][0-9]*",
+    "smartSearchExclude": "隐藏匹配项：",
+    "smartSearchExcludeExamples": "-x265, -*.mkv",
     "smartSearchFuzzy": "模糊匹配：",
     "smartSearchFuzzyExample": "\"breaking bad\" 可匹配 \"Breaking.Bad\"",
     "smartSearchDots": "自动处理点号、下划线和方括号",
     "smartSearchFields": "搜索名称、分类和标签",
     "smartSearchEnter": "按回车键立即搜索",
-    "smartSearchAuto": "暂停输入 500 毫秒后自动搜索",
+    "smartSearchAuto": "暂停输入 250 毫秒后自动搜索",
     "smartSearchShortcut": "按 {{shortcutKey}} 跳转到搜索框",
     "smartSearchPalette": "按 {{shortcutKey}} 打开命令面板",
     "torrentCreationTasksTitle": "种子创建任务",
@@ -234,7 +299,6 @@
     "qbittorrentClients": "qBittorrent 客户端",
     "instances": "实例",
     "loading": "加载中...",
-    "noActiveClients": "没有活动的客户端",
     "updateAvailable": "有可用更新",
     "updateVersion": "版本 {{version}}",
     "rssRunning": "辅种 RSS 运行中",
@@ -242,7 +306,15 @@
     "scanRunning": "扫描运行中",
     "logout": "退出登录",
     "version": "版本 {{version}}",
-    "viewOnGitHub": "在 GitHub 上查看"
+    "viewOnGitHub": "在 GitHub 上查看",
+    "addInstance": "添加实例",
+    "enableInstance": "启用实例",
+    "more": "更多",
+    "find": "查找",
+    "groupPages": "页面",
+    "groupApp": "应用",
+    "disconnectedCount_one": "{{count}} 个实例已断开",
+    "disconnectedCount_other": "{{count}} 个实例已断开"
   },
   "footer": {
     "copyright": "© {{years}} autobrr - GPL-2.0-or-later"
@@ -254,10 +326,16 @@
     "scrollToTop": "回到顶部",
     "search": "搜索",
     "select": "选择",
-    "copyValue": "复制 {{label}}"
+    "copyValue": "复制 {{label}}",
+    "clearSearch": "清除搜索",
+    "removeItem": "移除 {{item}}"
   },
   "featureNotice": {
-    "gotIt": "知道了"
+    "gotIt": "知道了",
+    "problemReports": {
+      "title": "在 qui 中直接报告问题",
+      "description": "告诉维护者出了什么问题。qui 会附上他们需要的详细信息，在你发送之前不会发送任何内容。"
+    }
   },
   "placeholders": {
     "search": "搜索...",
@@ -311,12 +389,72 @@
     "switchedToMode": "已切换到{{mode}}模式",
     "switchedToTheme": "已切换到{{theme}}主题",
     "switchedToThemeVariation": "已切换到{{theme}}主题（{{variation}}）",
-    "premiumThemeError": "此主题需要许可证。请前往设置 > 主题激活许可证。"
+    "premiumThemeError": "此主题需要许可证。请前往设置 > 主题激活许可证。",
+    "unlockThemes": "解锁主题"
   },
   "updateBanner": {
     "updateAvailable": "有可用更新",
     "versionAvailable": "版本 {{version}} 现已可用",
-    "dismiss": "关闭"
+    "dismiss": "关闭",
+    "whatsNew": "更新内容",
+    "updatedTo": "已更新到 {{version}}"
+  },
+  "whatsNew": {
+    "title": "{{version}} 更新内容",
+    "released": "{{when}}发布",
+    "releasedWithCurrent": "{{when}}发布 · 当前版本 v{{version}}",
+    "empty": "此版本没有发行说明。",
+    "allChanges": "全部更改",
+    "groups": {
+      "breaking": "破坏性变更",
+      "features": "新功能",
+      "fixes": "问题修复",
+      "improvements": "改进"
+    },
+    "general": "常规",
+    "areas": {
+      "api": "API",
+      "authentication": "认证",
+      "automations": "自动化",
+      "backups": "备份",
+      "clientMigration": "客户端迁移",
+      "clientProxy": "客户端代理",
+      "configuration": "配置",
+      "crossSeed": "辅种",
+      "dashboard": "仪表盘",
+      "database": "数据库",
+      "dirScan": "目录扫描器",
+      "docker": "Docker",
+      "filesAndPaths": "文件和路径",
+      "indexers": "索引器",
+      "instances": "实例",
+      "integrations": "集成",
+      "license": "许可证",
+      "liveUpdates": "实时更新",
+      "logs": "日志",
+      "metrics": "指标",
+      "orphanScan": "孤立项目扫描",
+      "peers": "节点",
+      "preferences": "首选项",
+      "problemReports": "问题报告",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "搜索",
+      "selfUpdate": "自我更新",
+      "shares": "共享",
+      "ssh": "SSH",
+      "statistics": "统计",
+      "support": "支持",
+      "systemNotices": "系统通知",
+      "themes": "主题",
+      "torrents": "种子",
+      "trackerIcons": "Tracker 图标",
+      "transfers": "传输",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "贡献者：",
+    "fullNotes": "完整发行说明"
   },
   "systemNotice": {
     "needsAttention": "需要处理",
@@ -347,6 +485,13 @@
             "menuFix": "关闭其他程序后重试"
           }
         }
+      },
+      "pre_migration_copy_failed": {
+        "short": "数据库副本保存失败",
+        "title": "数据库副本保存失败",
+        "effect": "qui 无法为本次更新保存数据库副本，因此无法回到之前的版本。",
+        "fix": "qui 照常运行。请确认数据文件夹有可用空间，并且 qui 可以写入该文件夹，以便 qui 在下次更新前保存副本。",
+        "menuFix": "在下次更新前释放磁盘空间"
       },
       "low_disk": {
         "short": "磁盘空间不足",
@@ -380,9 +525,13 @@
         "menuFix": "检查做种库扫描设置",
         "action": "打开做种库扫描设置",
         "reasons": {
-          "torznab_off_no_gazelle": {
-            "fix": "做种库扫描设置中的 Torznab 已关闭，且未设置 RED 或 OPS API 密钥。请打开 Torznab，或在 Gazelle (OPS/RED) 设置中添加 RED 或 OPS 密钥。qui 会每小时重试一次。",
-            "menuFix": "打开 Torznab，或添加 RED 或 OPS 密钥"
+          "torznab_pick_no_indexer": {
+            "fix": "做种库扫描设置只选择了 Torznab 索引器，且没有启用的 Torznab 索引器。请启用一个 Torznab 索引器，或在做种库扫描设置中选择其他站点。qui 会每小时重试一次。",
+            "menuFix": "启用一个 Torznab 索引器"
+          },
+          "gazelle_pick_no_key": {
+            "fix": "做种库扫描设置只选择了 RED 或 OPS，且所选站点都没有 API 密钥。请在 Gazelle (OPS/RED) 设置中添加密钥，或在做种库扫描设置中选择其他站点。qui 会每小时重试一次。",
+            "menuFix": "添加 RED 或 OPS 密钥"
           },
           "no_indexer": {
             "fix": "没有启用的索引器。请启用一个 Torznab 索引器，或在 Gazelle (OPS/RED) 设置中添加 RED 或 OPS 密钥。qui 会每小时重试一次。",
@@ -406,18 +555,23 @@
       "effect": "qui 发现了一个需要你处理的故障。",
       "fix": "详情请查看 qui 日志。",
       "menuFix": "查看 qui 日志"
-    }
+    },
+    "dismissFailed": "无法忽略此通知"
   },
   "databaseShrink": {
     "done": "数据库文件已从 {{before}} 压缩到 {{after}}",
     "nextStart": "压缩将在 qui 下次启动时执行",
-    "failed": "无法请求压缩"
+    "failed": "无法请求压缩",
+    "overlayTitle": "正在压缩数据库…",
+    "overlayDetail": "数据库较大时可能需要几分钟。qui 再次响应后页面会重新加载。"
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui 现在是 {{version}}",
+    "pageShows": "此页面仍显示 {{pageVersion}}",
+    "buildChanged": "qui 构建已更改",
+    "pageShowsPrevious": "此页面仍显示旧界面",
     "reload": "重新加载",
-    "waitingDescription": "重新加载以应用最新的 qui 版本。",
-    "activatedTitle": "qui 已更新",
-    "activatedDescription": "方便时请重新加载，以完成最新版本的安装。"
+    "reloading": "正在重新加载..."
   },
   "notFound": {
     "title": "迷路了？",
@@ -426,7 +580,9 @@
     "reportTo": "欢迎在我们的",
     "githubRepository": "GitHub 仓库",
     "getBackOnTrack": "提交反馈。我们来帮你回到正轨！",
-    "returnToDashboard": "返回仪表盘"
+    "returnToDashboard": "返回仪表盘",
+    "path": "此地址没有页面：",
+    "openPalette": "搜索页面…"
   },
   "magnetHandler": {
     "registerPrompt": "将 qui 注册为磁力链接处理程序",
@@ -515,7 +671,8 @@
       "help": "您的赞助者密钥显示在结账页面上，也在附有收据的邮件中。",
       "label": "赞助者密钥",
       "submit": "添加密钥",
-      "back": "返回"
+      "back": "返回",
+      "activating": "正在激活…"
     },
     "ended": "此服务器上的赞助者密钥已失效。qui 每天都会重新检查它。如果您的支持已结束，您的主题许可证仍然保留。请在<portal>许可证门户</portal>中找到它的密钥，然后在设置的主题页中添加。",
     "removeKey": "从此服务器移除赞助者密钥",
@@ -541,6 +698,11 @@
       "hiddenToastDescription": "qui 不会再询问。可在设置的应用页中恢复快捷方式。",
       "notForYou": "不感兴趣？<reminder>关闭年度提醒</reminder>，或<heart>隐藏爱心</heart>。可在设置中恢复两者。",
       "notForYouHeart": "不感兴趣？<heart>隐藏爱心</heart>。可在设置中恢复。"
+    },
+    "removeKeyConfirm": {
+      "title": "移除支持者密钥？",
+      "description": "在你重新添加密钥之前，此服务器将失去支持者权限。",
+      "confirm": "移除支持者密钥"
     }
   },
   "labels": {
@@ -553,6 +715,50 @@
     "edit": "编辑",
     "moreActions": "更多操作",
     "enabled": "已启用",
-    "clearSelection": "清除选择"
+    "clearSelection": "清除选择",
+    "undo": "撤销",
+    "unsaved": "有未保存的更改",
+    "refreshFailed": "刷新失败。显示的值可能已过时。"
+  },
+  "listFilter": {
+    "all": "全部"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "在 Prowlarr 中不可用，直到 {{time}}",
+    "prowlarrQueryLimit": "已达到 Prowlarr 查询上限"
+  },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
+  "konami": {
+    "title": "兔子快跑",
+    "hint": "按空格键或轻触屏幕即可跳跃。",
+    "score": "得分：{{score}}",
+    "best": "最高分：{{score}}",
+    "gameOver": "游戏结束"
+  },
+  "clientSettings": {
+    "syncFailed": "你的设置未能保存到服务器。其他浏览器仍显示旧设置。",
+    "tryAgain": "重试"
+  },
+  "auth": {
+    "unreachableTitle": "无法连接到 qui",
+    "unreachableDescription": "qui 没有响应。它可能正在更新后重启，或者网络已断开。",
+    "retry": "重试",
+    "retrying": "正在重试…"
+  },
+  "routeError": {
+    "title": "此页面出错了",
+    "description": "请重新加载页面。如果错误再次出现，请报告给维护者以便修复。",
+    "reload": "重新加载页面",
+    "report": "报告问题…"
+  },
+  "incognito": {
+    "turnOn": "开启隐身模式",
+    "turnOff": "关闭隐身模式",
+    "off": "关闭",
+    "on": "开启"
   }
 }

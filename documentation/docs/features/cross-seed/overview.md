@@ -41,7 +41,7 @@ Optional: qui can query OPS/RED directly through tracker Gazelle JSON APIs. This
 
 **Optional but recommended:** Configure [Sonarr and Radarr integrations](../search.md#sonarr-and-radarr-integrations) for external ID lookups (IMDb, TMDb, TVDb, TVMaze). ID-based queries return more exact matches, most of all when names differ by locale ("AKA" content).
 
-Without *arr IDs, qui uses a fallback. Some release groups embed IMDb/TMDb/TVDb tags in their MKV files. When a search finds no usable results, qui reads these tags from the torrent's largest `.mkv` file. It then retries indexers that support ID-based search. This fallback requires [Local Filesystem Access](../instance-settings.md#local-filesystem-access) on the instance. qui caches each successful scan per torrent, so it reads the file only once. If a read fails, a later search tries again.
+Without *arr IDs, qui uses a fallback. Some release groups embed IMDb/TMDb/TVDb tags in their MKV files. When a search finds no usable results, qui reads these tags from the torrent's largest `.mkv` file. It then retries indexers that support ID-based search. This fallback requires [Local file access](../instance-settings.md#local-filesystem-access) on the instance. qui caches each successful scan per torrent, so it reads the file only once. If a read fails, a later search tries again.
 
 ## Discovery Methods
 
@@ -50,6 +50,8 @@ qui provides several ways to find cross-seed opportunities:
 ### RSS Automation
 
 qui polls tracker RSS feeds on a schedule. Configure this in the **RSS** tab on the Cross-Seed page. The tab holds every RSS setting: the schedule, the instances to search, the indexers, the source filters, the tags for added torrents, the auto-resume switch, and the recent runs.
+
+qui keeps each RSS run for 7 days, and always keeps the 10 newest runs. Open a run to load its results, 100 at a time; skipped results stay only for the 10 newest runs.
 
 - **Run interval**: How often qui polls the feeds (minimum 30 minutes)
 - **Instances to search**: The qBittorrent instances whose torrents qui searches for matches. qui adds each cross-seed to the instance that holds the match. If that instance has a Cross-seed instance, qui adds the cross-seed to the Cross-seed instance.
@@ -68,8 +70,8 @@ Library Scan searches other trackers for torrents you already seed. Configure it
 - **Source instance**: The qBittorrent instance to scan.
 - **Include categories/tags**: qui scans only torrents that match these filters. Leave them empty to scan all torrents.
 - **Exclude categories/tags**: qui never searches a torrent that matches these filters, in a manual run or in a scheduled run. For example, exclude a `no-cross-seed` category or a `no-cs` tag. These are the same pickers that RSS, webhook, and completion use.
-- **Interval**: The delay between torrents. If Torznab is on, the minimum is 60 seconds. If Torznab is off, the minimum is 5 seconds. Set 10 seconds or more for Gazelle-only runs.
-- **Torznab**: The switch beside the indexers. If you turn it off, qui asks only the OPS/RED APIs. qui saves the switch with the other settings, and the switch applies to manual runs and to scheduled runs.
+- **Interval**: The delay between torrents. The minimum is 60 seconds. If you pick only OPS/RED sites, the run has no interval, and the card hides the field. qui keeps the saved value for when you pick a Torznab indexer again.
+- **Indexers**: The Torznab indexers and the OPS/RED sites that the scan asks. Leave it empty to ask every enabled Torznab indexer and each OPS/RED site with an API key. Pick only OPS/RED sites to ask no Torznab indexer. The pick applies to manual runs and to scheduled runs.
 - **Cooldown**: qui skips torrents that it searched within this window (minimum 12 hours). qui records a Torznab cooldown after an indexer completes its search. If you enable Gazelle, qui records a cooldown when it sends a lookup or local checks find nothing to look up. If the search fails before a lookup, qui can try the torrent in the next run.
 - **Max age for repeat searches**: An indexer that already searched a torrent does not search it again after this many days. 0 turns off this rule.
 - **Skip individual episodes**: The run does not search single TV episodes. If [automatic assembly](./season-packs.md#automatic-assembly) is on, groups of episodes still start season pack searches.
@@ -102,7 +104,8 @@ If a scheduled run cannot start, qui tries again every hour. It sends one failur
 
 If the saved settings make a run impossible, qui also opens the System notice "Library Scan schedule cannot run". These settings cause the notice:
 
-- Torznab is off, and no RED or OPS API key is set.
+- The settings pick only Torznab indexers, and no Torznab indexer is enabled.
+- The settings pick only OPS/RED sites, and no picked site has an API key.
 - No indexer is enabled.
 - The instance in the saved settings does not exist.
 
@@ -116,21 +119,31 @@ The unit of a run is a search candidate: one source torrent, or one season group
 - **Results**: Each processed candidate lands in one bucket: with cross-seeds, skipped, or failed. The three buckets add up to the processed count when the run completes. A candidate with one added cross-seed and one failed apply counts as with cross-seeds. The failed apply stays in the run details.
 - **Cross-seeds added**: Successful adds into the client. One candidate can add several cross-seeds, so this number can be larger than the candidate count.
 
-:::warning
-Start a manual run sparingly. A manual run touches every matching torrent and queries Torznab and Gazelle for each one. Use RSS automation or autobrr for routine coverage. The schedule keeps each run small with the age window and the search limit.
-:::
+#### Search limits
+
+qui keeps to the limits below during a Library Scan. Each tracker sets its own rules, so read the rules of your trackers.
+
+- qui searches one torrent at a time. **Interval** sets the wait between torrents, with a minimum of 60 seconds. A run that picks only OPS/RED sites has no interval: qui holds RED to 10 requests in 10 seconds and OPS to 13 requests a minute, evenly spaced, and that sets its pace.
+- qui skips a torrent that it searched within the **Cooldown**, which is at least 12 hours.
+- When an indexer answers with HTTP 429, qui waits before it asks that indexer again. qui waits for the time in the Retry-After header, or 1 minute without one.
+- qui reuses Torznab search results for at least 24 hours. See [Search cache](../search.md#search-cache).
+- The schedule is off by default. **Max searches per run** defaults to 400, and **Only torrents added in the last (days)** defaults to 14. Both apply only to scheduled runs.
+
+Start a manual run once to catch up. Then turn on the schedule, or use RSS or autobrr, for new torrents. A manual run has no search limit.
 
 ### Auto-Search on Completion
 
 When a torrent finishes downloading, qui starts a cross-seed search. Configure this in the **Completion** tab. The **On completion** card holds the tags and the auto-resume switch. The per-instance card below it turns the search on and sets its filters.
 
 - **Categories/Tags**: Filter which completed torrents trigger searches
-- **Target indexers**: Limit completion searches to specific indexers (empty means all enabled)
+- **Indexers**: The Torznab indexers and the OPS/RED sites that completion searches ask. Leave it empty to ask all of them, or pick only OPS/RED sites to ask no Torznab indexer.
 - **Exclude categories/tags**: Skip torrents that match these filters
 - **Bypass Torznab cache**: If you enable this setting for an instance, completion searches for that instance always run a fresh Torznab search instead of using cached indexer results. Default: off. This setting does not affect Gazelle (OPS/RED) searches, because Gazelle searches do not use the Torznab cache.
 - **Search delay**: qui waits 0 to 600 seconds after completion before it searches. Default: 0. If post-completion file moves or sister-torrent injection tools need a head start before qui searches trackers, use this setting.
 
 If a torrent is still **checking** or **moving**, qui waits and runs the completion search afterward. This avoids a search against an unstable path or state.
+
+If a completion search misses an indexer or an OPS/RED site, for example because it timed out or was rate limited, the Library Scan schedule asks it again on its next run, when the schedule is on.
 
 Completion searches use the same Torznab result classifier as interactive and scheduled searches. An equal positive reported size can activate the same controlled fallback.
 
@@ -199,6 +212,8 @@ Use the per-instance blocklist to stop qui from injecting specific infohashes ag
 - **Manage**: Cross-Seed page → Blocklist tab
 - **Quick add**: Delete dialog checkbox (appears only for torrents tagged `cross-seed`)
 
+Each entry shows the torrent name and tracker of the torrent when you blocked it, so you can see later what you blocked. qui reads them from its synced copy of the instance. When you block a search result for a torrent that the instance does not have, qui saves the result name and no tracker. An entry shows only the hash when qui had no name for it: a hash you add by hand for a torrent that the instance does not have, a block before qui first synced the instance, or an entry from before qui saved names. Select an entry to change its note.
+
 The blocklist applies to these add paths:
 
 - Cross-seed applies from search, RSS, completion, autobrr, and a manual match with one target
@@ -215,7 +230,7 @@ The delete dialog also detects cross-seeds that the deletion affects. This inclu
 
 Two qBittorrent instances can save into one folder on one disk. A torrent on the second instance then reads the same files as a torrent on the first. A delete with files on the first instance removes the files of both.
 
-The delete dialog lists such a torrent with its instance name. qui finds it when both instances have [Local Filesystem Access](../instance-settings.md#local-filesystem-access). Two files are one file on disk when their folders have the same file identity on disk and their names are equal. The folders can have different paths, for example two mounts of one folder. If you select **Also delete these cross-seeded torrents**, qui deletes the torrent on the other instance too. A hardlinked or reflinked copy, or a separate copy with the same name, on another instance keeps its own files. The dialog does not list it.
+The delete dialog lists such a torrent with its instance name. qui finds it when both instances have [Local file access](../instance-settings.md#local-filesystem-access). Two files are one file on disk when their folders have the same file identity on disk and their names are equal. The folders can have different paths, for example two mounts of one folder. If you select **Also delete these cross-seeded torrents**, qui deletes the torrent on the other instance too. A hardlinked or reflinked copy, or a separate copy with the same name, on another instance keeps its own files. The dialog does not list it.
 
 qui does not compare every file of every torrent. It checks a torrent on another instance when it has the same save path or content path, the same name, the same release, or the same total size. Known limit: qui does not find a torrent that reads a file inside the folder of the selected torrent through a mount with another path, and that has another name, release, and total size. An example is a single episode that reads a file in a season pack through a second mount.
 

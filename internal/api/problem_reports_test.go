@@ -23,10 +23,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/config"
 	"github.com/autobrr/qui/internal/database"
+	"github.com/autobrr/qui/internal/domain"
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/logstream"
 	"github.com/autobrr/qui/internal/models"
@@ -64,8 +67,10 @@ func (s *stubReleases) GetLatestRelease(context.Context) *version.Release { retu
 
 type reportRig struct {
 	t        *testing.T
+	brrbin   string
 	sshKey   string
 	srv      *httptest.Server
+	router   *chi.Mux
 	cookie   *http.Cookie
 	fake     *fakebrrbin.Fake
 	hub      *logstream.Hub
@@ -81,6 +86,8 @@ type reportRigOptions struct {
 	experimentalOff   bool
 	problemReportsOff bool
 	client            *http.Client
+	brrbinSlash       bool
+	brrbinUserinfo    string
 }
 
 func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
@@ -89,6 +96,14 @@ func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
 	rig := &reportRig{t: t, fake: fakebrrbin.New(), hub: logstream.NewHub(0), db: db, releases: &stubReleases{}, notices: deps.SystemNotices}
 	brrbin := httptest.NewServer(rig.fake)
 	t.Cleanup(brrbin.Close)
+	rig.brrbin = brrbin.URL
+	configuredURL := brrbin.URL
+	if opts.brrbinUserinfo != "" {
+		configuredURL = strings.Replace(configuredURL, "://", "://"+opts.brrbinUserinfo+"@", 1)
+	}
+	if opts.brrbinSlash {
+		configuredURL += "/"
+	}
 
 	rig.stub = qbtstub.New(t, t.TempDir())
 	rig.stub.Libtorrent = "2.0.11.0"
@@ -118,6 +133,8 @@ func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
 
 	rig.store, err = models.NewProblemReportStore(db, []byte("01234567890123456789012345678901"))
 	require.NoError(t, err)
+	storedSecrets, err := models.NewStoredSecretReader(db, []byte("01234567890123456789012345678901"))
+	require.NoError(t, err)
 	crossSeed, err := models.NewCrossSeedStore(db, []byte("01234567890123456789012345678901"))
 	require.NoError(t, err)
 	_, err = crossSeed.UpsertSettings(t.Context(), &models.CrossSeedAutomationSettings{GazelleEnabled: false, RedactedAPIKey: reportREDKey})
@@ -138,12 +155,13 @@ func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
 		featureNames = nil
 	}
 	deps.Experimental = experimental.New(featureNames)
-	deps.Config.Config.ProblemReports = !opts.problemReportsOff
+	deps.Config, err = config.New(t.TempDir(), "test")
+	require.NoError(t, err)
 	client2 := opts.client
 	if client2 == nil {
 		client2 = &http.Client{}
 	}
-	deps.ProblemReports = problemreport.NewService(brrbin.URL, client2, rig.store, problemreport.Sources{
+	deps.ProblemReports = problemreport.NewService(configuredURL, client2, rig.store, problemreport.Sources{
 		Qui: func() problemreport.QuiFacts {
 			return problemreport.QuiFacts{Version: "v1.30.0", StartedAt: reportStartedAt, OS: "linux", Arch: "amd64", Database: "sqlite", LogLevel: "DEBUG", ExperimentalFeatures: deps.Experimental.Names()}
 		},
@@ -154,23 +172,20 @@ func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
 		Releases:  rig.releases,
 		Search:    deps.CrossSeedService,
 		Secrets: problemreport.StoreSecrets{
-			Instances:     deps.InstanceStore,
-			Indexers:      deps.TorznabIndexerStore,
-			Arr:           deps.ArrInstanceStore,
-			CrossSeed:     crossSeed,
-			APIKeys:       models.NewAPIKeyStore(db),
-			ClientAPIKeys: deps.ClientAPIKeyStore,
-			Notifications: deps.NotificationTargetStore,
-			Licenses:      database.NewLicenseRepo(db),
-			Config:        func() []string { return []string{"session-secret-value"} },
+			Stored: storedSecrets,
+			Config: func() *domain.Config { return &domain.Config{SessionSecret: "session-secret-value"} },
 		},
 	})
 
 	rig.apiKey = newUsedAPIKey(t, db, "script", models.AllPermissions(), nil)
 
-	router, err := NewServer(deps).Handler()
+	if opts.problemReportsOff {
+		require.NoError(t, rig.store.SetEnabled(t.Context(), false))
+	}
+
+	rig.router, err = NewServer(deps).Handler()
 	require.NoError(t, err)
-	rig.srv = httptest.NewServer(router)
+	rig.srv = httptest.NewServer(rig.router)
 	t.Cleanup(rig.srv.Close)
 
 	sessions := deps.SessionManager
@@ -309,6 +324,8 @@ func TestProblemReportFacts(t *testing.T) {
 	require.Len(t, facts.Notices, 1)
 	assert.NotContains(t, facts.Notices[0].Cause, "127.0.0.1")
 
+	assert.Equal(t, rig.brrbin, facts.BrrbinURL)
+	facts.BrrbinURL = ""
 	raw, err := json.Marshal(facts)
 	require.NoError(t, err)
 	for _, private := range []string{"127.0.0.1", "qbittorrent:8080", reportInstanceUser, rig.stub.DefaultSavePath()} {
@@ -568,6 +585,19 @@ func TestProblemReportSendRefusals(t *testing.T) {
 	}
 }
 
+func TestProblemReportSendBlockedByAPlainTextRateLimit(t *testing.T) {
+	rig := newReportRig(t, reportRigOptions{})
+	_, facts := rig.facts("startedFrom=menu")
+	rig.fake.RateLimit(true)
+
+	status, answer := rig.send(menuReport("text", facts, "none", nil), nil)
+	assert.Equal(t, http.StatusTooManyRequests, status)
+	assert.Equal(t, map[string]any{"error": "rate_limited"}, answer)
+	reports, err := rig.store.SentReports(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, reports)
+}
+
 func TestProblemReportSendTimeoutIsUnavailable(t *testing.T) {
 	rig := newReportRig(t, reportRigOptions{client: &http.Client{Timeout: time.Second}})
 	_, facts := rig.facts("startedFrom=menu")
@@ -714,36 +744,19 @@ func TestProblemReportTVDBReadFailure(t *testing.T) {
 	assert.Empty(t, rig.fake.Requests())
 }
 
-func TestProblemReportRoutesWhenOff(t *testing.T) {
+func TestProblemReportRoutesWhenTheExperimentalFeatureIsOff(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		opts   reportRigOptions
-		status int
+		name string
+		opts reportRigOptions
 	}{
-		{"problemReports = false", reportRigOptions{problemReportsOff: true}, http.StatusForbidden},
-		{"Experimental feature off and problemReports = false", reportRigOptions{experimentalOff: true, problemReportsOff: true}, http.StatusNotFound},
+		{"reports on", reportRigOptions{experimentalOff: true}},
+		{"reports off", reportRigOptions{experimentalOff: true, problemReportsOff: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rig := newReportRig(t, tc.opts)
-			status, _ := rig.facts("startedFrom=menu")
-			assert.Equal(t, tc.status, status)
-
-			for _, route := range []routeKey{
-				{http.MethodPost, "/api/problem-reports"},
-				{http.MethodGet, "/api/problem-reports"},
-				{http.MethodDelete, "/api/problem-reports/r1"},
-				{http.MethodGet, "/api/problem-reports/sender"},
-				{http.MethodPost, "/api/problem-reports/sign-in"},
-				{http.MethodGet, "/api/problem-reports/sign-in"},
-				{http.MethodDelete, "/api/problem-reports/sign-in"},
-			} {
-				req, err := http.NewRequestWithContext(t.Context(), route.Method, rig.srv.URL+route.Path, strings.NewReader("{}"))
-				require.NoError(t, err)
-				status, body := rig.do(req)
-				assert.Equal(t, tc.status, status, "%s %s", route.Method, route.Path)
-				if tc.status == http.StatusForbidden {
-					assert.Contains(t, string(body), "Problem reports are off in the qui config.")
-				}
+			for _, route := range rig.reportRoutes() {
+				status, _ := rig.call(route.Method, strings.ReplaceAll(route.Path, "{id}", "r1"), "{}")
+				assert.Equal(t, http.StatusNotFound, status, "%s %s", route.Method, route.Path)
 			}
 			assert.Empty(t, rig.fake.Requests())
 		})
@@ -760,16 +773,21 @@ func (rig *reportRig) sendReport(submissionID, text string) string {
 	return answer["id"].(string)
 }
 
-func (rig *reportRig) sentReports() []problemreport.ListedReport {
+func (rig *reportRig) sentReportList() problemreport.SentReportList {
 	rig.t.Helper()
 	req, err := http.NewRequestWithContext(rig.t.Context(), http.MethodGet, rig.srv.URL+"/api/problem-reports", nil)
 	require.NoError(rig.t, err)
 	status, body := rig.do(req)
 	require.Equal(rig.t, http.StatusOK, status, string(body))
-	var reports []problemreport.ListedReport
-	require.NoError(rig.t, json.Unmarshal(body, &reports), string(body))
-	require.NotNil(rig.t, reports, "an empty list is [], not null")
-	return reports
+	var list problemreport.SentReportList
+	require.NoError(rig.t, json.Unmarshal(body, &list), string(body))
+	require.NotNil(rig.t, list.Reports, "an empty list is [], not null")
+	return list
+}
+
+func (rig *reportRig) sentReports() []problemreport.ListedReport {
+	rig.t.Helper()
+	return rig.sentReportList().Reports
 }
 
 func (rig *reportRig) deleteReport(id string) (int, string) {
@@ -792,6 +810,43 @@ func TestProblemReportSentReportsWithNoRowsAsksBrrbinNothing(t *testing.T) {
 
 	assert.Empty(t, rig.sentReports())
 	assert.Empty(t, rig.fake.Requests())
+}
+
+func TestProblemReportSentReportsNameTheSenderAndTheBrrbinAddress(t *testing.T) {
+	rig := signInRig(t)
+	anonymous := rig.sendReport("11111111-1111-4111-8111-111111111111", "Torrents vanish")
+	older := rig.sendReport("22222222-2222-4222-8222-222222222222", "Sent before qui stored the sender")
+	_, err := rig.db.ExecContext(t.Context(), `UPDATE problem_reports SET sender = NULL, sender_name = NULL WHERE brrbin_id = ?`, older)
+	require.NoError(t, err)
+	rig.signIn("github", "someone")
+	_, facts := rig.facts("startedFrom=menu")
+	report := menuReport("Uploads stall", facts, "none", nil)
+	report["submissionId"] = "33333333-3333-4333-8333-333333333333"
+	status, answer := rig.sendAs(&problemreport.Sender{Provider: "github", Name: "someone"}, report, nil)
+	require.Equal(t, http.StatusCreated, status, answer)
+	signedIn := answer["id"].(string)
+
+	list := rig.sentReportList()
+
+	assert.Equal(t, rig.brrbin, list.BrrbinURL)
+	senders := make(map[string]*problemreport.Sender, len(list.Reports))
+	for _, listed := range list.Reports {
+		senders[listed.ID] = listed.Sender
+	}
+	assert.Equal(t, map[string]*problemreport.Sender{
+		anonymous: {Anonymous: true},
+		older:     nil,
+		signedIn:  {Provider: "github", Name: "someone"},
+	}, senders)
+}
+
+func TestProblemReportGivesTheBrrbinAddressWithoutItsUserinfoOrATrailingSlash(t *testing.T) {
+	rig := newReportRig(t, reportRigOptions{brrbinSlash: true, brrbinUserinfo: "reporter:brrbin-password-123"})
+
+	status, facts := rig.facts("startedFrom=menu")
+	require.Equal(t, http.StatusOK, status)
+	assert.Equal(t, rig.brrbin, facts.BrrbinURL)
+	assert.Equal(t, rig.brrbin, rig.sentReportList().BrrbinURL)
 }
 
 func TestProblemReportSentReportsStatuses(t *testing.T) {

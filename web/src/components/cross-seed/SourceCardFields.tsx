@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { FieldHelp } from "@/components/ui/field-help"
-import { Label } from "@/components/ui/label"
+import { Disclosure } from "@/components/cross-seed/Disclosure"
+import { Field } from "@/components/kit/Field"
+import { SwitchRow } from "@/components/kit/SwitchRow"
 import { MultiSelect } from "@/components/ui/multi-select"
-import { Switch } from "@/components/ui/switch"
 import { buildCategorySelectOptions, buildTagSelectOptions } from "@/lib/category-utils"
 import { normalizeStringList } from "@/lib/cross-seed-utils"
 import type { Category } from "@/types"
@@ -14,7 +14,6 @@ import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 interface SourceTagsFieldProps {
-  id: string
   suggestions: Array<{ label: string; value: string }>
   selected: string[]
   onChange: (tags: string[]) => void
@@ -23,44 +22,44 @@ interface SourceTagsFieldProps {
   className?: string
 }
 
-export function SourceTagsField({ id, suggestions, selected, onChange, placeholder, help, className }: SourceTagsFieldProps) {
+export function SourceTagsField({ suggestions, selected, onChange, placeholder, help, className }: SourceTagsFieldProps) {
   const { t } = useTranslation("crossseed")
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-1.5">
-        <Label htmlFor={id}>{t("sourceCard.crossSeedTags")}</Label>
-        {help && <FieldHelp>{help}</FieldHelp>}
-      </div>
-      <MultiSelect
-        id={id}
-        options={[{ label: t("rules.tagging.tagCrossSeed"), value: "cross-seed" }, ...suggestions]}
-        selected={selected}
-        onChange={values => onChange(normalizeStringList(values))}
-        placeholder={placeholder}
-        className={className}
-        creatable
-        onCreateOption={value => onChange(normalizeStringList([...selected, value]))}
-      />
-    </div>
+    <Field label={t("sourceCard.crossSeedTags")} help={help}>
+      {control => (
+        <MultiSelect
+          id={control.id}
+          options={[{ label: t("rules.tagging.tagCrossSeed"), value: "cross-seed" }, ...suggestions]}
+          selected={selected}
+          onChange={values => onChange(normalizeStringList(values))}
+          placeholder={placeholder}
+          className={className}
+          creatable
+          onCreateOption={value => onChange(normalizeStringList([...selected, value]))}
+        />
+      )}
+    </Field>
   )
 }
 
 interface AutoResumeSwitchProps {
-  id: string
   skip: boolean
   onSkipChange: (skip: boolean) => void
   help?: string
 }
 
-export function AutoResumeSwitch({ id, skip, onSkipChange, help }: AutoResumeSwitchProps) {
+export function AutoResumeSwitch({ skip, onSkipChange, help }: AutoResumeSwitchProps) {
   const { t } = useTranslation("crossseed")
   return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="flex items-center gap-1.5">
-        <Label htmlFor={id}>{t("sourceCard.autoResume")}</Label>
-        <FieldHelp>{t("sourceCard.autoResumeHelp")}{help ? ` ${help}` : ""}</FieldHelp>
+    <div className="flex items-center md:min-h-10 md:self-end">
+      <div className="flex-1">
+        <SwitchRow
+          label={t("sourceCard.autoResume")}
+          help={`${t("sourceCard.autoResumeHelp")}${help ? ` ${help}` : ""}`}
+          checked={!skip}
+          onCheckedChange={value => onSkipChange(!value)}
+        />
       </div>
-      <Switch id={id} checked={!skip} onCheckedChange={value => onSkipChange(!value)} />
     </div>
   )
 }
@@ -96,9 +95,15 @@ export function SourceFilterFields({ filters, onChange, metadata, disabled = fal
   const tagPlaceholder = (empty: string) =>
     disabled ? t("automation.selectInstancesToLoadTags") : tagOptions.length ? empty : t("automation.typeToAddTags")
 
+  const setCount = filters.categories.length + filters.tags.length + filters.excludeCategories.length + filters.excludeTags.length
+
   return (
-    <>
-      <div className="grid gap-4 md:grid-cols-2">
+    <Disclosure
+      title={t("sourceFilters.title")}
+      summary={setCount === 0 ? t("sourceFilters.noneSet") : t("sourceFilters.someSet", { count: setCount })}
+      defaultOpen={setCount > 0}
+    >
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <FilterPicker
           label={t("automation.includeCategories")}
           options={categoryOptions}
@@ -119,7 +124,7 @@ export function SourceFilterFields({ filters, onChange, metadata, disabled = fal
         />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <FilterPicker
           label={t("automation.excludeCategories")}
           options={categoryOptions}
@@ -139,7 +144,7 @@ export function SourceFilterFields({ filters, onChange, metadata, disabled = fal
           disabled={disabled}
         />
       </div>
-    </>
+    </Disclosure>
   )
 }
 
@@ -155,10 +160,10 @@ interface FilterPickerProps {
 
 function FilterPicker({ label, options, selected, onChange, placeholder, summary, disabled }: FilterPickerProps) {
   return (
-    <div className="space-y-3">
-      <Label>{label}</Label>
-      <MultiSelect options={options} selected={selected} onChange={onChange} placeholder={placeholder} creatable disabled={disabled} />
-      <p className="text-xs text-muted-foreground">{summary}</p>
-    </div>
+    <Field label={label} description={summary}>
+      {control => (
+        <MultiSelect id={control.id} options={options} selected={selected} onChange={onChange} placeholder={placeholder} creatable disabled={disabled} />
+      )}
+    </Field>
   )
 }

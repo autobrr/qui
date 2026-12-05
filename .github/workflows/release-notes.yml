@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   release-notes:
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
@@ -32,6 +33,7 @@ jobs:
           ref: main
 
       - name: Write the page
+        id: page
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
@@ -42,13 +44,38 @@ jobs:
           fi
           echo "TAG=$TAG" >>"$GITHUB_ENV"
           documentation/scripts/release-notes.sh "$TAG"
+          if [[ -n $(git status --porcelain documentation/blog) ]]; then
+            echo "changed=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node
+        if: steps.page.outputs.changed == 'true'
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24.15.0"
+
+      - name: Set up pnpm
+        if: steps.page.outputs.changed == 'true'
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          package_json_file: web/package.json
+
+      - name: Take the website screenshots
+        if: steps.page.outputs.changed == 'true'
+        env:
+          PLAYWRIGHT_VERSION: "1.65.1"
+        run: |
+          set -euo pipefail
+          npx -y "playwright@$PLAYWRIGHT_VERSION" install-deps chromium
+          sudo apt-get install -y --no-install-recommends webp
+          documentation/scripts/screenshots.sh
 
       - name: Open or update the PR
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git add documentation/blog
+          git add documentation/blog documentation/static/img/qui-hero.png documentation/static/img/qui-hero.webp
           if git diff --cached --quiet; then
             echo "The page for $TAG on main is up to date."
             exit 0
@@ -63,5 +90,5 @@ jobs:
           if [[ -z $(gh pr list --head "$branch" --state open --json number --jq '.[].number') ]]; then
             gh pr create --base main --head "$branch" \
               --title "docs(release-notes): add $TAG" --label documentation \
-              --body "Adds the release notes page for $TAG from the GitHub release. After the merge, merge main into develop."
+              --body "Adds the release notes page for $TAG from the GitHub release, and new screenshots of the demo for the getqui.com phone poster and link previews. After the merge, merge main into develop."
           fi

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -53,6 +52,68 @@ func (r *rig) export(req transfer.ExportRequest) (*transfer.Record, transfer.Exp
 	return r.get(id), res
 }
 
+func TestCancelDuringTheWaitAfterAnExportAddSendsNoRecheck(t *testing.T) {
+	r := newRig(t, exportPolls)
+	s := newShow(t, showName)
+	r.seed(s)
+	write(t, filepath.Join(r.dstDir, showName), s.files)
+	r.dst.ListAfterSyncs = 5
+	added, waiting := false, make(chan struct{})
+	r.dst.OnAdd = func(string) { added = true }
+	r.dst.OnSync = func() {
+		if added {
+			added = false
+			close(waiting)
+		}
+	}
+	req := r.exportRequest(s)
+	req.Paused, req.SkipChecking = true, false
+
+	id, done, err := r.svc.Export(t.Context(), req)
+	require.NoError(t, err)
+	<-waiting
+	require.NoError(t, r.svc.Cancel(t.Context(), id))
+	res, ok := <-done
+	r.svc.Wait()
+
+	require.True(t, ok, "the rule gets a result")
+	require.Equal(t, "Cancelled.", res.Failure)
+	require.Zero(t, r.dst.Writes("torrents/recheck"))
+	require.False(t, r.dst.Has(s.hash), "the cancel took the torrent off the target")
+	require.Equal(t, transfer.StateCancelled, r.get(id).State)
+}
+
+func TestCancelBeforeTheTargetListsAnExportTorrentStillRemovesIt(t *testing.T) {
+	r := newRig(t, exportPolls)
+	s := newShow(t, showName)
+	r.seed(s)
+	write(t, filepath.Join(r.dstDir, showName), s.files)
+	r.dst.ListAfterSyncs = 10
+	added, waiting := false, make(chan struct{})
+	r.dst.OnAdd = func(string) { added = true }
+	r.dst.OnSync = func() {
+		if added {
+			added = false
+			close(waiting)
+		}
+	}
+	req := r.exportRequest(s)
+	req.Paused, req.SkipChecking = true, false
+
+	id, done, err := r.svc.Export(t.Context(), req)
+	require.NoError(t, err)
+	<-waiting
+	require.NoError(t, r.svc.Cancel(t.Context(), id))
+	res, ok := <-done
+	r.svc.Wait()
+
+	require.True(t, ok, "the rule gets a result")
+	require.Equal(t, "Cancelled.", res.Failure)
+	require.Zero(t, r.dst.Writes("torrents/recheck"))
+	require.False(t, r.dst.Has(s.hash), "the cancel took the torrent off the target")
+	require.Equal(t, transfer.StateCancelled, r.get(id).State)
+}
+
 func TestExportAddsTheTorrentAndKeepsTheSource(t *testing.T) {
 	r := newRig(t, exportPolls)
 	r.src.WebAPIVersion, r.dst.WebAPIVersion = "2.9.3", "2.9.3"
@@ -78,18 +139,35 @@ func TestExportAddsTheTorrentAndKeepsTheSource(t *testing.T) {
 	require.Zero(t, r.src.Writes("torrents/delete"))
 }
 
-type deletes struct {
-	mu     sync.Mutex
-	actors []qbittorrent.DeleteActor
+func TestExportAddsNothingWhenTheTargetHasTheTorrent(t *testing.T) {
+	r := newRig(t, exportPolls)
+	s := newShow(t, showName)
+	r.seed(s)
+	write(t, filepath.Join(r.dstDir, showName), s.files)
+	r.dst.Seed(s.data, r.dstDir)
+
+	record, res := r.export(r.exportRequest(s))
+
+	require.Empty(t, res.Failure)
+	require.True(t, res.AlreadyOnTarget)
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Contains(t, logOf(record), "The target already has the torrent, so qui adds nothing.")
+	require.Zero(t, r.dst.Writes("torrents/add"))
+	require.True(t, r.seeding(r.source.ID, s.hash), "the source seeds on")
 }
 
-func (d *deletes) NoteDelete(_ int, _ []string, actor qbittorrent.DeleteActor) {
+type deletes struct {
+	mu     sync.Mutex
+	actors []qbittorrent.Actor
+}
+
+func (d *deletes) NoteDelete(_ int, _ []string, actor qbittorrent.Actor) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.actors = append(d.actors, actor)
 }
 
-func (d *deletes) list() []qbittorrent.DeleteActor {
+func (d *deletes) list() []qbittorrent.Actor {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.Clone(d.actors)
@@ -113,7 +191,8 @@ func TestExportFailsAndTheNextRuleRunTriesAgain(t *testing.T) {
 	require.False(t, record.FinishedAt.IsZero())
 	require.False(t, r.dst.Has(s.hash), "qui takes the failed torrent off the target")
 	require.Equal(t, "false", r.dst.LastParams("torrents/delete").Get("deleteFiles"))
-	require.Equal(t, []qbittorrent.DeleteActor{{Kind: qbittorrent.DeleteActorAutomation, RuleName: "export"}}, noted.list())
+	require.Contains(t, logOf(record), "Removed the torrent from the target, and kept its files.")
+	require.Equal(t, []qbittorrent.Actor{{Kind: qbittorrent.ActorAutomation, RuleName: "export"}}, noted.list())
 	require.Equal(t, map[string]string{showName + "/Show.S01E01.mkv": string(half["Show.S01E01.mkv"])}, tree(t, r.dstDir))
 	require.True(t, r.seeding(r.source.ID, s.hash), "the source seeds on")
 
@@ -211,7 +290,7 @@ func TestExportRunsFiveAtATimeOutsideTheTransferQueue(t *testing.T) {
 	require.Equal(t, map[transfer.State]int{transfer.StateFinishing: 5, transfer.StateWaiting: 1}, r.states(ids))
 	require.Equal(t, transfer.StateCopying, r.get(transferID).State)
 	for _, hash := range hashes {
-		require.False(t, r.store.IsClaimed(r.source.ID, hash), "an Export run claims nothing")
+		require.False(t, r.store.IsClaimed(r.source.ID, mustParse(t, hash)), "an Export run claims nothing")
 	}
 	close(hold.release)
 	for _, done := range results {
@@ -263,10 +342,10 @@ func TestExportResumesAfterACrash(t *testing.T) {
 			if tc.recheckFails {
 				req.Paused, req.SkipChecking = true, false
 			}
-			child := make(chan *os.Process, 1)
+			child := newCrashChild()
 			r.dst.SetOnAdd(func(string) {
 				if tc.killAtAdd {
-					require.NoError(t, (<-child).Kill())
+					child.kill(t)
 				}
 			})
 			runCrashChild(t, crash{DB: r.dbPath, Export: &req, At: tc.at}, child, tc.killAtAdd)
@@ -361,8 +440,8 @@ func TestExportRechecksAPausedAddAfterACrash(t *testing.T) {
 	write(t, filepath.Join(r.dstDir, showName), s.files)
 	req := r.exportRequest(s)
 	req.Paused, req.SkipChecking = true, false
-	child := make(chan *os.Process, 1)
-	r.dst.SetOnAdd(func(string) { require.NoError(t, (<-child).Kill()) })
+	child := newCrashChild()
+	r.dst.SetOnAdd(func(string) { child.kill(t) })
 	runCrashChild(t, crash{DB: r.dbPath, Export: &req}, child, true)
 	require.Zero(t, r.dst.Writes("torrents/recheck"), "qui stopped before the recheck")
 
@@ -400,7 +479,7 @@ func TestExportTouchesNothingOnATargetWithANewAddress(t *testing.T) {
 			s := newShow(t, showName)
 			r.seed(s)
 			req := r.exportRequest(s)
-			runCrashChild(t, crash{DB: r.dbPath, Export: &req, At: tc.at}, make(chan *os.Process, 1), false)
+			runCrashChild(t, crash{DB: r.dbPath, Export: &req, At: tc.at}, newCrashChild(), false)
 			moved := qbtstub.New(t, r.dstDir)
 			write(t, filepath.Join(r.dstDir, showName), s.files)
 			if tc.has {

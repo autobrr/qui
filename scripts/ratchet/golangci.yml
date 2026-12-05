@@ -6,6 +6,7 @@ version: "2"
 
 run:
   tests: false
+  allow-serial-runners: true
   relative-path-mode: gomod
 
 issues:

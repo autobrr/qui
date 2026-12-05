@@ -10,7 +10,6 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -21,7 +20,6 @@ import (
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
-	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/hardlink"
 )
 
@@ -61,39 +59,6 @@ func newAnswerBackend(answer func(p string) (*fsops.LstatInfo, error), walk ...f
 	return answerBackend{recordingBackend: newRecordingBackend(walk...), answer: answer}
 }
 
-type seededTorrents struct {
-	savePaths map[string]string
-	files     map[string]qbt.TorrentFiles
-	reads     atomic.Int32
-}
-
-func (s *seededTorrents) SeedingReady(context.Context, int) error { return nil }
-
-func (s *seededTorrents) GetCachedInstanceTorrents(context.Context, int) ([]qbittorrent.CrossInstanceTorrentView, error) {
-	s.reads.Add(1)
-	views := make([]qbittorrent.CrossInstanceTorrentView, 0, len(s.savePaths))
-	for hash, savePath := range s.savePaths {
-		torrent := &qbt.Torrent{Hash: hash, Progress: 1, SavePath: savePath}
-		views = append(views, qbittorrent.CrossInstanceTorrentView{TorrentView: &qbittorrent.TorrentView{Torrent: torrent}})
-	}
-	return views, nil
-}
-
-func (s *seededTorrents) GetTorrentFilesBatch(context.Context, int, []string) (map[string]qbt.TorrentFiles, error) {
-	return s.files, nil
-}
-
-func onlyTorrent(savePath string, names ...string) *seededTorrents {
-	files := make(qbt.TorrentFiles, 0, len(names))
-	for _, name := range names {
-		files = append(files, qbt.TorrentFile{Name: name, Priority: 1})
-	}
-	return &seededTorrents{
-		savePaths: map[string]string{"aaaa": savePath},
-		files:     map[string]qbt.TorrentFiles{"aaaa": files},
-	}
-}
-
 func answerWithID(id hardlink.FileID) func(string) (*fsops.LstatInfo, error) {
 	return func(p string) (*fsops.LstatInfo, error) {
 		return &fsops.LstatInfo{Path: p, Size: 1, FileID: id, Nlinks: 1}, nil
@@ -129,7 +94,7 @@ func TestSeedingIndexScopesRemoteIdentity(t *testing.T) {
 	require.True(t, index.complete, index.incompleteReason)
 	hash, ok := index.hash(remoteID(1))
 	require.True(t, ok)
-	require.Equal(t, "aaaa", hash)
+	require.Equal(t, indexHashA, hash)
 	require.True(t, index.knowsNotSeeding(remoteID(2)), "a file outside a complete index does not seed")
 }
 
@@ -219,11 +184,11 @@ func TestFileIDIndexBatchesAcrossTorrents(t *testing.T) {
 		"/data/b/four.mkv":  remoteID(4),
 	}
 	torrents := &seededTorrents{
-		savePaths: map[string]string{"aaaa": "/data/a", "bbbb": "/data/a", "cccc": "/data/b"},
+		savePaths: map[string]string{indexHashA: "/data/a", indexHashB: "/data/a", indexHashC: "/data/b"},
 		files: map[string]qbt.TorrentFiles{
-			"aaaa": {{Name: "one.mkv", Priority: 1}, {Name: "two.mkv", Priority: 1}},
-			"bbbb": {{Name: "three.mkv", Priority: 1}},
-			"cccc": {{Name: "four.mkv", Priority: 1}},
+			indexHashA: {{Name: "one.mkv", Priority: 1}, {Name: "two.mkv", Priority: 1}},
+			indexHashB: {{Name: "three.mkv", Priority: 1}},
+			indexHashC: {{Name: "four.mkv", Priority: 1}},
 		},
 	}
 	answer := func(p string) (*fsops.LstatInfo, error) {
@@ -335,8 +300,8 @@ func TestDotDotNameUnderMissingSavePath(t *testing.T) {
 			ctx := t.Context()
 			svc, store, dir := newDirScanTestService(t)
 			svc.torrentFiles = &seededTorrents{
-				savePaths: map[string]string{"aaaa": tt.savePath},
-				files:     map[string]qbt.TorrentFiles{"aaaa": {{Name: tt.fileName}}},
+				savePaths: map[string]string{indexHashA: tt.savePath},
+				files:     map[string]qbt.TorrentFiles{indexHashA: {{Name: tt.fileName}}},
 			}
 			backend := newAnswerBackend(func(p string) (*fsops.LstatInfo, error) {
 				switch p {

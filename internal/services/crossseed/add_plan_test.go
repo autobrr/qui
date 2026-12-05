@@ -12,7 +12,7 @@ import (
 func TestBuildCrossSeedAddPlan_ContentLayoutAndSavePathOverride(t *testing.T) {
 	t.Parallel()
 
-	service := &Service{releaseCache: NewReleaseCache()}
+	service := testService(t, Parts{})
 
 	tests := []struct {
 		name             string

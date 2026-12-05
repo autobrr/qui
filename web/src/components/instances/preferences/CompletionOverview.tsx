@@ -3,95 +3,48 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Field } from "@/components/kit/Field"
+import { FormPlaceholder, ListPlaceholder } from "@/components/kit/Placeholder"
+import { SectionError } from "@/components/kit/Section"
+import { SwitchRow } from "@/components/kit/SwitchRow"
+import { usePendingIds } from "@/components/kit/use-pending-ids"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { MultiSelect } from "@/components/ui/multi-select"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useInstances } from "@/hooks/useInstances"
 import { api } from "@/lib/api"
 import { buildCategorySelectOptions, buildTagSelectOptions } from "@/lib/category-utils"
+import { patchCache } from "@/lib/optimistic"
+import { sitePickChange, sitePickSelected, useSitePickOptions } from "@/lib/site-pick"
 import { cn } from "@/lib/utils"
-import type { Instance, InstanceCrossSeedCompletionSettings } from "@/types"
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
-import { AlertCircle, Info, Loader2 } from "lucide-react"
+import type { Instance, InstanceCrossSeedCompletionSettings, SitePick } from "@/types"
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query"
+import { AlertCircle, Loader2, Power } from "lucide-react"
 import { useMemo, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { formToSettings, MAX_COMPLETION_DELAY_SECONDS, settingsToForm, type CompletionFormState, type CompletionSave } from "./completion-form"
+import { OverviewCardHeading } from "./OverviewCardHeading"
 
-const MAX_COMPLETION_DELAY_SECONDS = 600
+const TOGGLE_KEY = ["cross-seed", "completion", "toggle"] as const
+const SAVE_KEY = ["cross-seed", "completion", "save"] as const
+const settingsKey = (instanceId: number) => ["cross-seed", "completion", instanceId] as const
 
-interface CompletionFormState {
-  enabled: boolean
-  categories: string[]
-  tags: string[]
-  excludeCategories: string[]
-  excludeTags: string[]
-  indexerIds: number[]
-  bypassTorznabCache: boolean
-  delaySeconds: number
-}
-
-const DEFAULT_COMPLETION_FORM: CompletionFormState = {
-  enabled: false,
-  categories: [],
-  tags: [],
-  excludeCategories: [],
-  excludeTags: [],
-  indexerIds: [],
-  bypassTorznabCache: false,
-  delaySeconds: 0,
-}
-
-function settingsToForm(settings: InstanceCrossSeedCompletionSettings | undefined): CompletionFormState {
-  if (!settings) return DEFAULT_COMPLETION_FORM
-  return {
-    enabled: settings.enabled,
-    categories: settings.categories ?? [],
-    tags: settings.tags ?? [],
-    excludeCategories: settings.excludeCategories ?? [],
-    excludeTags: settings.excludeTags ?? [],
-    indexerIds: settings.indexerIds ?? [],
-    bypassTorznabCache: settings.bypassTorznabCache ?? false,
-    delaySeconds: settings.delaySeconds ?? 0,
-  }
-}
-
-function formToSettings(form: CompletionFormState): Omit<InstanceCrossSeedCompletionSettings, "instanceId"> {
-  return {
-    enabled: form.enabled,
-    categories: form.categories,
-    tags: form.tags,
-    excludeCategories: form.excludeCategories,
-    excludeTags: form.excludeTags,
-    indexerIds: form.indexerIds,
-    bypassTorznabCache: form.bypassTorznabCache,
-    delaySeconds: form.delaySeconds,
-  }
-}
-
-function normalizeNumberList(values: Array<string | number>): number[] {
-  const normalized: number[] = []
-  const seen = new Set<number>()
-  values.forEach((value) => {
-    const parsed = typeof value === "number" ? value : Number(value)
-    if (!Number.isFinite(parsed) || parsed <= 0 || seen.has(parsed)) return
-    seen.add(parsed)
-    normalized.push(parsed)
-  })
-  return normalized
+function sameAsSaved(form: CompletionFormState, saved: InstanceCrossSeedCompletionSettings): boolean {
+  return JSON.stringify(settingsToForm({ ...formToSettings(form), instanceId: saved.instanceId })) === JSON.stringify(settingsToForm(saved))
 }
 
 export function CompletionOverview() {
-  const { t } = useTranslation("instances")
+  const { t } = useTranslation(["instances", "crossseed"])
   const queryClient = useQueryClient()
-  const { instances } = useInstances()
+  const { instances, isLoading: instancesLoading } = useInstances()
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
   const [formMap, setFormMap] = useState<Record<number, CompletionFormState>>({})
-  const [dirtyMap, setDirtyMap] = useState<Record<number, boolean>>({})
 
   const activeInstances = useMemo(
     () => (instances ?? []).filter((inst) => inst.isActive),
@@ -100,27 +53,13 @@ export function CompletionOverview() {
 
   const settingsQueries = useQueries({
     queries: activeInstances.map((instance) => ({
-      queryKey: ["cross-seed", "completion", instance.id],
+      queryKey: settingsKey(instance.id),
       queryFn: () => api.getInstanceCompletionSettings(instance.id),
       staleTime: 30000,
     })),
   })
 
-  const indexersQuery = useQuery({
-    queryKey: ["torznab-indexers"],
-    queryFn: () => api.listTorznabIndexers(),
-    staleTime: 5 * 60 * 1000,
-  })
-
-  const enabledIndexers = useMemo(
-    () => (indexersQuery.data ?? []).filter((indexer) => indexer.enabled),
-    [indexersQuery.data]
-  )
-  const indexerOptions = useMemo(
-    () => enabledIndexers.map((indexer) => ({ label: indexer.name, value: String(indexer.id) })),
-    [enabledIndexers]
-  )
-  const hasEnabledIndexers = enabledIndexers.length > 0
+  const sitePick = useSitePickOptions("completion")
 
   const metadataQueries = useQueries({
     queries: activeInstances.map((instance) => ({
@@ -136,31 +75,56 @@ export function CompletionOverview() {
     })),
   })
 
-  const updateMutation = useMutation({
-    mutationFn: ({ instanceId, settings }: { instanceId: number; settings: Omit<InstanceCrossSeedCompletionSettings, "instanceId"> }) =>
-      api.updateInstanceCompletionSettings(instanceId, settings),
-    onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["cross-seed", "completion", variables.instanceId] })
-      setFormMap((prev) => ({
-        ...prev,
-        [variables.instanceId]: settingsToForm(data),
-      }))
-      setDirtyMap((prev) => ({
-        ...prev,
-        [variables.instanceId]: false,
-      }))
-      toast.success(t("preferences.completionOverview.toast.settingsSaved"), {
-        description: activeInstances.find((i) => i.id === variables.instanceId)?.name,
-      })
+  const setEnabledInForm = (instanceId: number, enabled: boolean) => {
+    setFormMap((prev) => prev[instanceId] ? { ...prev, [instanceId]: { ...prev[instanceId], enabled } } : prev)
+  }
+
+  const applySaved = (data: InstanceCrossSeedCompletionSettings, { id }: CompletionSave) => {
+    queryClient.setQueryData(settingsKey(id), data)
+    setFormMap((prev) => ({ ...prev, [id]: settingsToForm(data) }))
+  }
+
+  const showSaveError = (error: Error) => {
+    toast.error(t("preferences.completionOverview.toast.saveFailed"), {
+      description: error.message || undefined,
+    })
+  }
+
+  const toggleMutation = useMutation({
+    mutationKey: TOGGLE_KEY,
+    mutationFn: ({ id, settings }: CompletionSave) => api.updateInstanceCompletionSettings(id, settings),
+    onMutate: async ({ id, settings }) => {
+      setEnabledInForm(id, settings.enabled)
+      const rollback = await patchCache<InstanceCrossSeedCompletionSettings>(queryClient, settingsKey(id), (current) => ({ ...current, enabled: settings.enabled }))
+      return () => {
+        rollback()
+        setEnabledInForm(id, !settings.enabled)
+      }
     },
-    onError: (error) => {
-      toast.error(t("preferences.completionOverview.toast.saveFailed"), {
-        description: error instanceof Error ? error.message : "Unknown error",
-      })
+    onError: (error, _save, rollback) => {
+      rollback?.()
+      showSaveError(error)
     },
+    onSuccess: (data, { id }) => {
+      queryClient.setQueryData(settingsKey(id), data)
+      setEnabledInForm(id, data.enabled)
+    },
+    onSettled: (_data, _error, { id }) => queryClient.invalidateQueries({ queryKey: settingsKey(id) }),
   })
 
+  const saveMutation = useMutation({
+    mutationKey: SAVE_KEY,
+    mutationFn: ({ id, settings }: CompletionSave) => api.updateInstanceCompletionSettings(id, settings),
+    onSuccess: applySaved,
+    onError: showSaveError,
+    onSettled: (_data, _error, { id }) => queryClient.invalidateQueries({ queryKey: settingsKey(id) }),
+  })
+
+  const toggling = usePendingIds(TOGGLE_KEY)
+  const saving = usePendingIds(SAVE_KEY)
+
   const handleToggleEnabled = (instance: Instance, enabled: boolean, queryIndex: number) => {
+    if (toggling.has(instance.id)) return
     const query = settingsQueries[queryIndex]
     if (query?.isError || (!query?.data && !formMap[instance.id])) {
       toast.error(t("preferences.completionOverview.cannotToggle"))
@@ -168,8 +132,8 @@ export function CompletionOverview() {
     }
 
     const currentForm = formMap[instance.id] ?? settingsToForm(query?.data)
-    updateMutation.mutate({
-      instanceId: instance.id,
+    toggleMutation.mutate({
+      id: instance.id,
       settings: formToSettings({ ...currentForm, enabled }),
     })
   }
@@ -177,7 +141,7 @@ export function CompletionOverview() {
   const handleFormChange = (
     instanceId: number,
     field: keyof CompletionFormState,
-    value: string[] | number[] | boolean | number,
+    value: string[] | SitePick | boolean | number,
     currentForm: CompletionFormState
   ) => {
     setFormMap((prev) => ({
@@ -186,10 +150,6 @@ export function CompletionOverview() {
         ...(prev[instanceId] ?? currentForm),
         [field]: value,
       },
-    }))
-    setDirtyMap((prev) => ({
-      ...prev,
-      [instanceId]: true,
     }))
   }
 
@@ -201,20 +161,30 @@ export function CompletionOverview() {
     }
 
     const form = formMap[instance.id] ?? settingsToForm(query?.data)
-    updateMutation.mutate({
-      instanceId: instance.id,
+    saveMutation.mutate({
+      id: instance.id,
       settings: formToSettings(form),
     })
+  }
+
+  if (instancesLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <OverviewCardHeading title={t("preferences.completionOverview.title")} description={t("preferences.completionOverview.description")} />
+        </CardHeader>
+        <CardContent>
+          <ListPlaceholder />
+        </CardContent>
+      </Card>
+    )
   }
 
   if (!instances || instances.length === 0) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t("preferences.completionOverview.title")}</CardTitle>
-          <CardDescription>
-            {t("preferences.completionOverview.noInstancesDescription")}
-          </CardDescription>
+          <OverviewCardHeading title={t("preferences.completionOverview.title")} description={t("preferences.completionOverview.noInstancesDescription")} />
         </CardHeader>
       </Card>
     )
@@ -224,38 +194,20 @@ export function CompletionOverview() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t("preferences.completionOverview.title")}</CardTitle>
-          <CardDescription>
-            {t("preferences.completionOverview.noActiveInstances")}
-          </CardDescription>
+          <OverviewCardHeading title={t("preferences.completionOverview.title")} description={t("preferences.completionOverview.noActiveInstances")} />
         </CardHeader>
       </Card>
     )
   }
 
   return (
-    <Card>
+    <Card className="pb-0">
       <CardHeader>
-        <div className="flex items-center gap-2">
-          <CardTitle>{t("preferences.completionOverview.title")}</CardTitle>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-[300px]">
-              <p>
-                <Trans
-                  ns="instances"
-                  i18nKey="preferences.completionOverview.tooltip"
-                  components={{ strong: <span className="font-semibold" /> }}
-                />
-              </p>
-            </TooltipContent>
-          </Tooltip>
-        </div>
-        <CardDescription>
-          {t("preferences.completionOverview.description")}
-        </CardDescription>
+        <OverviewCardHeading
+          title={t("preferences.completionOverview.title")}
+          description={t("preferences.completionOverview.description")}
+          help={<Trans ns="instances" i18nKey="preferences.completionOverview.tooltip" components={{ strong: <span className="font-semibold" /> }} />}
+        />
       </CardHeader>
 
       <CardContent className="p-0">
@@ -272,9 +224,14 @@ export function CompletionOverview() {
             const isError = query?.isError ?? false
             const isMetadataError = metadataQuery?.isError ?? false
             const form = formMap[instance.id] ?? settingsToForm(query?.data)
+            const siteOptions = sitePick.optionsFor(form.sitePick)
+            const selectedSites = sitePickSelected(form.sitePick, siteOptions, sitePick.sites)
+            const noSites = sitePick.loaded && siteOptions.length === 0
             const isEnabled = form.enabled
-            const isDirty = dirtyMap[instance.id] ?? false
-            const isSaving = updateMutation.isPending && updateMutation.variables?.instanceId === instance.id
+            const edited = formMap[instance.id]
+            const isDirty = edited !== undefined && query?.data !== undefined && !sameAsSaved(edited, query.data)
+            const isSaving = saving.has(instance.id)
+            const isToggling = toggling.has(instance.id)
 
             const categoryOptions = buildCategorySelectOptions(
               metadataQuery?.data?.categories ?? {},
@@ -293,9 +250,7 @@ export function CompletionOverview() {
                   <div className="flex items-center justify-between w-full pr-4">
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="font-medium truncate">{instance.name}</span>
-                      {isLoading && (
-                        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                      )}
+                      {isDirty && <Badge variant="warning" size="sm" className="shrink-0">{t("crossseed:form.unsavedShort")}</Badge>}
                       {isError && (
                         <AlertCircle className="h-4 w-4 text-destructive" />
                       )}
@@ -306,18 +261,27 @@ export function CompletionOverview() {
                         className="flex items-center gap-2"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <span className={cn(
-                          "text-xs font-medium",
-                          isEnabled ? "text-success" : "text-muted-foreground"
-                        )}>
-                          {isEnabled ? t("preferences.completionOverview.on") : t("preferences.completionOverview.off")}
-                        </span>
-                        <Switch
-                          checked={isEnabled}
-                          onCheckedChange={(enabled) => handleToggleEnabled(instance, enabled, index)}
-                          disabled={isLoading || isSaving || isError}
-                          className="scale-90"
-                        />
+                        {isLoading ? (
+                          <Skeleton className="h-5 w-9 rounded-full" />
+                        ) : (
+                          <>
+                            {isToggling && <span className="animate-appear"><Loader2 aria-hidden="true" className="size-3.5 animate-spin text-muted-foreground" /></span>}
+                            <span className={cn(
+                              "text-xs font-medium",
+                              isEnabled ? "text-success" : "text-muted-foreground"
+                            )}>
+                              {isEnabled ? t("preferences.completionOverview.on") : t("preferences.completionOverview.off")}
+                            </span>
+                            <Switch
+                              aria-label={instance.name}
+                              checked={isEnabled}
+                              onCheckedChange={(enabled) => handleToggleEnabled(instance, enabled, index)}
+                              disabled={isSaving || isError}
+                              aria-busy={isToggling || undefined}
+                              className="scale-90"
+                            />
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -325,16 +289,11 @@ export function CompletionOverview() {
 
                 <AccordionContent className="px-6 pb-4">
                   <div className="space-y-4">
-                    {isError && (
-                      <div className="flex items-center gap-2 p-3 rounded-lg border border-destructive/30 bg-destructive/10">
-                        <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
-                        <p className="text-sm text-destructive">
-                          {t("preferences.completionOverview.failedToLoadSettings")}
-                        </p>
-                      </div>
-                    )}
+                    {isError && query && <SectionError queries={[query]} />}
 
-                    {!isError && isEnabled && (
+                    {isLoading && <FormPlaceholder fields={3} />}
+
+                    {!isError && !isLoading && isEnabled && (
                       <>
                         {isMetadataError && (
                           <div className="flex items-center gap-2 p-3 rounded-lg border border-warning/30 bg-warning/10">
@@ -344,7 +303,7 @@ export function CompletionOverview() {
                             </p>
                           </div>
                         )}
-                        {indexersQuery.isError && (
+                        {sitePick.isError && (
                           <div className="flex items-center gap-2 p-3 rounded-lg border border-warning/30 bg-warning/10">
                             <AlertCircle className="h-4 w-4 text-warning shrink-0" />
                             <p className="text-sm text-warning">
@@ -352,150 +311,146 @@ export function CompletionOverview() {
                             </p>
                           </div>
                         )}
-                        {!indexersQuery.isError && !indexersQuery.isPending && !hasEnabledIndexers && (
-                          <div className="flex items-center gap-2 p-3 rounded-lg border border-warning/30 bg-warning/10">
-                            <AlertCircle className="h-4 w-4 text-warning shrink-0" />
-                            <p className="text-sm text-warning">
-                              {t("preferences.completionOverview.noIndexersWarning")}
-                            </p>
-                          </div>
-                        )}
 
-                        <div className="flex items-center justify-between rounded-md border border-border/50 bg-muted/30 p-3">
-                          <div className="space-y-0.5">
-                            <Label className="text-sm font-medium">{t("preferences.completionOverview.bypassTorznabCache")}</Label>
-                            <p className="text-xs text-muted-foreground">
-                              {t("preferences.completionOverview.bypassTorznabCacheDescription")}
-                            </p>
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <div className="rounded-md border border-border/50 bg-muted/30 p-3 space-y-3">
+                            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("preferences.completionOverview.includeFilters")}</p>
+                            <Field label={t("preferences.completionOverview.categories")} description={form.categories.length === 0? t("preferences.completionOverview.allCategoriesIncluded"): t("preferences.completionOverview.selectedCategories", { count: form.categories.length })}>
+                              {(control) => (
+                                <MultiSelect
+                                  id={control.id}
+                                  options={categoryOptions}
+                                  selected={form.categories}
+                                  onChange={(values) => handleFormChange(instance.id, "categories", values, form)}
+                                  placeholder={t("preferences.completionOverview.allCategories")}
+                                  creatable
+                                  disabled={isSaving}
+                                />
+                              )}
+                            </Field>
+                            <Field label={t("preferences.completionOverview.tags")} description={form.tags.length === 0? t("preferences.completionOverview.allTagsIncluded"): t("preferences.completionOverview.selectedTags", { count: form.tags.length })}>
+                              {(control) => (
+                                <MultiSelect
+                                  id={control.id}
+                                  options={tagOptions}
+                                  selected={form.tags}
+                                  onChange={(values) => handleFormChange(instance.id, "tags", values, form)}
+                                  placeholder={t("preferences.completionOverview.allTags")}
+                                  creatable
+                                  disabled={isSaving}
+                                />
+                              )}
+                            </Field>
                           </div>
-                          <Switch
+
+                          <div className="rounded-md border border-border/50 bg-muted/30 p-3 space-y-3">
+                            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("preferences.completionOverview.excludeFilters")}</p>
+                            <Field label={t("preferences.completionOverview.categories")} description={t("preferences.completionOverview.skipCategoriesDescription")}>
+                              {(control) => (
+                                <MultiSelect
+                                  id={control.id}
+                                  options={categoryOptions}
+                                  selected={form.excludeCategories}
+                                  onChange={(values) => handleFormChange(instance.id, "excludeCategories", values, form)}
+                                  placeholder={t("preferences.completionOverview.none")}
+                                  creatable
+                                  disabled={isSaving}
+                                />
+                              )}
+                            </Field>
+                            <Field label={t("preferences.completionOverview.tags")} description={t("preferences.completionOverview.skipTagsDescription")}>
+                              {(control) => (
+                                <MultiSelect
+                                  id={control.id}
+                                  options={tagOptions}
+                                  selected={form.excludeTags}
+                                  onChange={(values) => handleFormChange(instance.id, "excludeTags", values, form)}
+                                  placeholder={t("preferences.completionOverview.none")}
+                                  creatable
+                                  disabled={isSaving}
+                                />
+                              )}
+                            </Field>
+                          </div>
+                        </div>
+
+                        <div className="space-y-4 rounded-md border border-border/50 bg-muted/30 p-3">
+                          <div className="flex flex-wrap gap-x-6 gap-y-4">
+                            <div className="min-w-0 flex-[3_1_20rem]">
+                              <Field
+                                label={t("preferences.completionOverview.indexers")}
+                                description={noSites? undefined: selectedSites.length === 0? t("preferences.completionOverview.allIndexersSearched"): t("preferences.completionOverview.selectedIndexers", { count: selectedSites.length })}
+                              >
+                                {(control) => (
+                                  <MultiSelect
+                                    id={control.id}
+                                    options={siteOptions}
+                                    selected={selectedSites}
+                                    onChange={(values) => handleFormChange(instance.id, "sitePick", sitePickChange(form.sitePick, values, siteOptions, sitePick.sites), form)}
+                                    placeholder={noSites? t("crossseed:automation.noIndexersConfigured"): t("preferences.completionOverview.allIndexers")}
+                                    disabled={isSaving || !sitePick.loaded || siteOptions.length === 0}
+                                  />
+                                )}
+                              </Field>
+                            </div>
+                            <div className="flex-[1_1_auto]">
+                              <Field
+                                label={t("preferences.completionOverview.searchDelay")}
+                                help={t("preferences.completionOverview.searchDelayDescription")}
+                              >
+                                {(control) => (
+                                  <Input
+                                    {...control}
+                                    type="number"
+                                    min={0}
+                                    max={MAX_COMPLETION_DELAY_SECONDS}
+                                    step={1}
+                                    value={form.delaySeconds}
+                                    onChange={(event) => {
+                                      const raw = event.target.value
+                                      const parsed = raw === "" ? 0 : Number(raw)
+                                      if (!Number.isFinite(parsed)) return
+                                      const clamped = Math.min(MAX_COMPLETION_DELAY_SECONDS, Math.max(0, Math.floor(parsed)))
+                                      handleFormChange(instance.id, "delaySeconds", clamped, form)
+                                    }}
+                                    disabled={isSaving}
+                                    className="h-10 w-24 text-right"
+                                  />
+                                )}
+                              </Field>
+                            </div>
+                          </div>
+                          <SwitchRow
+                            label={t("preferences.completionOverview.bypassTorznabCache")}
+                            help={t("preferences.completionOverview.bypassTorznabCacheDescription")}
                             checked={form.bypassTorznabCache}
                             onCheckedChange={(checked) => handleFormChange(instance.id, "bypassTorznabCache", checked, form)}
                             disabled={isSaving}
                           />
                         </div>
 
-                        <div className="flex items-center justify-between gap-4 rounded-md border border-border/50 bg-muted/30 p-3">
-                          <div className="space-y-0.5">
-                            <Label htmlFor={`completion-delay-${instance.id}`} className="text-sm font-medium">
-                              {t("preferences.completionOverview.searchDelay")}
-                            </Label>
-                            <p className="text-xs text-muted-foreground">
-                              {t("preferences.completionOverview.searchDelayDescription")}
-                            </p>
-                          </div>
-                          <Input
-                            id={`completion-delay-${instance.id}`}
-                            type="number"
-                            min={0}
-                            max={MAX_COMPLETION_DELAY_SECONDS}
-                            step={1}
-                            value={form.delaySeconds}
-                            onChange={(event) => {
-                              const raw = event.target.value
-                              const parsed = raw === "" ? 0 : Number(raw)
-                              if (!Number.isFinite(parsed)) return
-                              const clamped = Math.min(MAX_COMPLETION_DELAY_SECONDS, Math.max(0, Math.floor(parsed)))
-                              handleFormChange(instance.id, "delaySeconds", clamped, form)
-                            }}
-                            disabled={isSaving}
-                            className="w-24 text-right"
-                          />
-                        </div>
-
-                        <div className="grid gap-4 md:grid-cols-2">
-                          <div className="rounded-md border border-border/50 bg-muted/30 p-3 space-y-3">
-                            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("preferences.completionOverview.includeFilters")}</p>
-                            <div className="space-y-2">
-                              <Label size="sm">{t("preferences.completionOverview.categories")}</Label>
-                              <MultiSelect
-                                options={categoryOptions}
-                                selected={form.categories}
-                                onChange={(values) => handleFormChange(instance.id, "categories", values, form)}
-                                placeholder={t("preferences.completionOverview.allCategories")}
-                                creatable
-                                disabled={isSaving}
-                              />
-                              <p className="text-xs text-muted-foreground">
-                                {form.categories.length === 0? t("preferences.completionOverview.allCategoriesIncluded"): t("preferences.completionOverview.selectedCategories", { count: form.categories.length })}
-                              </p>
-                            </div>
-                            <div className="space-y-2">
-                              <Label size="sm">{t("preferences.completionOverview.tags")}</Label>
-                              <MultiSelect
-                                options={tagOptions}
-                                selected={form.tags}
-                                onChange={(values) => handleFormChange(instance.id, "tags", values, form)}
-                                placeholder={t("preferences.completionOverview.allTags")}
-                                creatable
-                                disabled={isSaving}
-                              />
-                              <p className="text-xs text-muted-foreground">
-                                {form.tags.length === 0? t("preferences.completionOverview.allTagsIncluded"): t("preferences.completionOverview.selectedTags", { count: form.tags.length })}
-                              </p>
-                            </div>
-                            <div className="space-y-2">
-                              <Label size="sm">{t("preferences.completionOverview.indexers")}</Label>
-                              <MultiSelect
-                                options={indexerOptions}
-                                selected={form.indexerIds.map(String)}
-                                onChange={(values) => handleFormChange(instance.id, "indexerIds", normalizeNumberList(values), form)}
-                                placeholder={t("preferences.completionOverview.allIndexers")}
-                                disabled={isSaving || indexersQuery.isPending || (!hasEnabledIndexers && !indexersQuery.isPending)}
-                              />
-                              <p className="text-xs text-muted-foreground">
-                                {form.indexerIds.length === 0? t("preferences.completionOverview.allIndexersSearched"): t("preferences.completionOverview.selectedIndexers", { count: form.indexerIds.length })}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="rounded-md border border-border/50 bg-muted/30 p-3 space-y-3">
-                            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("preferences.completionOverview.excludeFilters")}</p>
-                            <div className="space-y-2">
-                              <Label size="sm">{t("preferences.completionOverview.categories")}</Label>
-                              <MultiSelect
-                                options={categoryOptions}
-                                selected={form.excludeCategories}
-                                onChange={(values) => handleFormChange(instance.id, "excludeCategories", values, form)}
-                                placeholder={t("preferences.completionOverview.none")}
-                                creatable
-                                disabled={isSaving}
-                              />
-                              <p className="text-xs text-muted-foreground">{t("preferences.completionOverview.skipCategoriesDescription")}</p>
-                            </div>
-                            <div className="space-y-2">
-                              <Label size="sm">{t("preferences.completionOverview.tags")}</Label>
-                              <MultiSelect
-                                options={tagOptions}
-                                selected={form.excludeTags}
-                                onChange={(values) => handleFormChange(instance.id, "excludeTags", values, form)}
-                                placeholder={t("preferences.completionOverview.none")}
-                                creatable
-                                disabled={isSaving}
-                              />
-                              <p className="text-xs text-muted-foreground">{t("preferences.completionOverview.skipTagsDescription")}</p>
-                            </div>
-                          </div>
-                        </div>
-
                         <div className="flex justify-end">
                           <Button
                             onClick={() => handleSave(instance, index)}
-                            disabled={isSaving || !isDirty}
+                            pending={isSaving}
+                            disabled={!isDirty || isToggling}
                             size="sm"
                           >
-                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             {isDirty ? t("preferences.completionOverview.saveChanges") : t("preferences.completionOverview.saved")}
                           </Button>
                         </div>
                       </>
                     )}
 
-                    {!isError && !isEnabled && (
+                    {!isError && !isLoading && !isEnabled && (
                       <div className="flex flex-col items-center justify-center py-6 text-center space-y-2 border border-dashed rounded-lg">
                         <p className="text-sm text-muted-foreground">
                           {t("preferences.completionOverview.enableAutoSearchMessage")}
                         </p>
+                        <Button variant="outline" size="sm" onClick={() => handleToggleEnabled(instance, true, index)}>
+                          <Power />
+                          {t("preferences.completionOverview.enableAction")}
+                        </Button>
                       </div>
                     )}
                   </div>

@@ -336,13 +336,16 @@ func (s *stream) task(ctx context.Context, t task) error {
 		}
 		for piece := from; piece < to; piece++ {
 			at := int64(piece)*info.PieceLength - start
-			if err := s.piece(ctx, t.p, piece, data[at:min(at+info.PieceLength, end-start)]); err != nil {
+			if err := s.checkPiece(t.p, piece, data[at:min(at+info.PieceLength, end-start)]); err != nil {
 				return err
 			}
-			if s.written >= s.c.j.svc.deps.Config.FlushBytes || piece == t.to-1 {
-				if err := s.checkpoint(ctx); err != nil {
-					return err
-				}
+		}
+		if err := s.writeWindow(ctx, t.p, from, to, data); err != nil {
+			return err
+		}
+		if s.written >= s.c.j.svc.deps.Config.FlushBytes || to == t.to {
+			if err := s.checkpoint(ctx); err != nil {
+				return err
 			}
 		}
 	}
@@ -413,22 +416,28 @@ func (s *stream) readFile(ctx context.Context, f file, name string, r *reading, 
 	return r, nil
 }
 
-func (s *stream) piece(ctx context.Context, p *part, piece int, data []byte) error {
-	info := p.src.info
+func (s *stream) checkPiece(p *part, piece int, data []byte) error {
 	sum := sha1.Sum(data) //nolint:gosec // BitTorrent v1 pieces are SHA-1
-	if !bytes.Equal(sum[:], info.Pieces[piece*sha1.Size:(piece+1)*sha1.Size]) {
+	if !bytes.Equal(sum[:], p.src.info.Pieces[piece*sha1.Size:(piece+1)*sha1.Size]) {
 		return permanent("Piece %d on %s does not match the .torrent. qBittorrent can find the damage with a recheck.", piece, s.c.source)
 	}
-	for _, seg := range p.segments(int64(piece)*info.PieceLength, int64(len(data))) {
-		if s.c.j.writes(p, seg) {
-			if err := s.write(ctx, p, seg, data[seg.at:seg.at+seg.n]); err != nil {
-				return err
-			}
+	return nil
+}
+
+func (s *stream) writeWindow(ctx context.Context, p *part, from, to int, data []byte) error {
+	for _, seg := range p.segments(int64(from)*p.src.info.PieceLength, int64(len(data))) {
+		if !s.c.j.writes(p, seg) {
+			s.c.j.meter.add(seg.n)
+			continue
+		}
+		if err := s.write(ctx, p, seg, data[seg.at:seg.at+seg.n]); err != nil {
+			return err
 		}
 	}
-	s.pending = append(s.pending, copied{part: p, piece: piece})
+	for i := range to - from {
+		s.pending = append(s.pending, copied{part: p, piece: from + i})
+	}
 	s.written += int64(len(data))
-	s.c.j.meter.add(int64(len(data)))
 	return nil
 }
 
@@ -464,7 +473,7 @@ func (s *stream) write(ctx context.Context, p *part, seg segment, data []byte) e
 	if err != nil {
 		return err
 	}
-	if _, err := o.writer.Write(data); err != nil {
+	if err := put(o.writer, data, s.c.j.meter); err != nil {
 		return temporary("qui cannot write on %s: %w", s.c.target, targetError{err})
 	}
 	o.next += seg.n
@@ -569,3 +578,32 @@ func (p *part) allProven() bool {
 func (p *part) isProven(piece int) bool {
 	return p.proven[piece/8]&(0x80>>(piece%8)) != 0
 }
+
+func put(w fsops.FileWriter, data []byte, m *meter) error {
+	if stream, ok := w.(fsops.StreamWriter); ok {
+		_, err := stream.WriteFrom(&metered{data: data, m: m})
+		return err
+	}
+	if _, err := w.Write(data); err != nil {
+		return err
+	}
+	m.add(int64(len(data)))
+	return nil
+}
+
+type metered struct {
+	data []byte
+	m    *meter
+}
+
+func (r *metered) Read(p []byte) (int, error) {
+	if len(r.data) == 0 {
+		return 0, io.EOF
+	}
+	n := copy(p, r.data)
+	r.data = r.data[n:]
+	r.m.add(int64(n))
+	return n, nil
+}
+
+func (r *metered) Len() int { return len(r.data) }

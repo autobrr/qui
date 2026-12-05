@@ -209,19 +209,19 @@ func mediaIDTestFixture(t *testing.T, report mediainfo.Report, analyzeErr error)
 
 	cache := newFakeMediaIDCache()
 	analyzeCalls := 0
-	svc := &Service{
-		mediaIDCacheStore: cache,
-		analyzeMediaFile: func(context.Context, string) (mediainfo.Report, error) {
-			analyzeCalls++
-			return report, analyzeErr
-		},
-	}
 	instance := &models.Instance{ID: 1, HasLocalFilesystemAccess: true}
-	svc.SetBackendPool(fsops.NewPool(
-		&discPolicyInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		local.NewBackend(),
-	))
-	torrent := &qbt.Torrent{Name: "Movie.2024.1080p.WEB-DL-GROUP", Hash: "ABC123", SavePath: dir}
+	svc := testService(t, Parts{
+		MediaIDCache: cache,
+		BackendPool: fsops.NewPool(
+			&discPolicyInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+			local.NewBackend(),
+		),
+	})
+	svc.analyzeMediaFile = func(context.Context, string) (mediainfo.Report, error) {
+		analyzeCalls++
+		return report, analyzeErr
+	}
+	torrent := &qbt.Torrent{Name: "Movie.2024.1080p.WEB-DL-GROUP", Hash: "abc123", SavePath: dir}
 	files := qbt.TorrentFiles{{Name: "movie.mkv", Size: 10, Progress: 1}}
 	return svc, cache, instance, torrent, files, &analyzeCalls
 }
@@ -231,7 +231,7 @@ func TestLookupMediaFileIDs(t *testing.T) {
 	imdbReport := generalReport(mediainfo.Field{Name: "IMDB", Value: "tt0111161"})
 
 	t.Run("nil store disables the fallback", func(t *testing.T) {
-		svc := &Service{}
+		svc := testService(t, Parts{})
 		require.Nil(t, svc.lookupMediaFileIDs(ctx, &models.Instance{HasLocalFilesystemAccess: true}, &qbt.Torrent{Hash: "abc"}, nil, "movie"))
 	})
 

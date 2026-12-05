@@ -17,6 +17,7 @@ import (
 
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type Adder struct {
@@ -34,6 +35,7 @@ type Request struct {
 	Settings     Settings
 	Polls        int
 	PollInterval time.Duration
+	Actor        qbittorrent.Actor
 }
 
 type Settings struct {
@@ -110,7 +112,7 @@ func (a *Adder) Add(ctx context.Context, req Request) Result {
 		return Result{Failure: AddRefused, Err: err}
 	}
 	if req.Settings.hasAfterAdd() {
-		if err := a.afterAdd(qbittorrent.WithPostAddBulkActionRetry(ctx), req); err != nil {
+		if err := a.afterAdd(ctx, req); err != nil {
 			return Result{Failure: AfterAddFailed, Err: err}
 		}
 		if hasDeadline {
@@ -128,13 +130,17 @@ func (s Settings) hasAfterAdd() bool {
 
 func (a *Adder) afterAdd(ctx context.Context, req Request) error {
 	hashes := []string{req.Hash}
+	added := infohash.ParseAll(hashes)
 	if len(req.Settings.FilePriorities) > 0 {
+		if err := a.sync.AwaitAdded(ctx, req.InstanceID, added); err != nil {
+			return err
+		}
 		byPriority := map[int][]int{}
 		for index, priority := range req.Settings.FilePriorities {
 			byPriority[priority] = append(byPriority[priority], index)
 		}
 		for _, priority := range slices.Sorted(maps.Keys(byPriority)) {
-			if err := a.sync.SetTorrentFilePriority(ctx, req.InstanceID, req.Hash, byPriority[priority], priority); err != nil {
+			if err := a.sync.SetTorrentFilePriority(ctx, req.InstanceID, req.Hash, byPriority[priority], priority, req.Actor); err != nil {
 				return err
 			}
 		}
@@ -151,7 +157,7 @@ func (a *Adder) afterAdd(ctx context.Context, req Request) error {
 		}
 	}
 	if req.Settings.Recheck {
-		return a.sync.BulkAction(ctx, req.InstanceID, hashes, "recheck")
+		return a.sync.RecheckAdded(ctx, req.InstanceID, added)
 	}
 	return nil
 }
@@ -206,11 +212,7 @@ const staleRefreshes = 2
 const defaultRefreshInterval = 1500
 
 func (a *Adder) stalePolls(ctx context.Context, req Request) (int, error) {
-	client, err := a.sync.GetClient(ctx, req.InstanceID)
-	if err != nil {
-		return 0, fmt.Errorf("read the status refresh interval: %w", err)
-	}
-	prefs, err := client.GetAppPreferencesCtx(ctx)
+	prefs, err := a.sync.GetAppPreferences(ctx, req.InstanceID)
 	if err != nil {
 		return 0, fmt.Errorf("read the status refresh interval: %w", err)
 	}
@@ -219,7 +221,7 @@ func (a *Adder) stalePolls(ctx context.Context, req Request) (int, error) {
 }
 
 func (a *Adder) Recheck(ctx context.Context, req Request) Result {
-	if err := a.sync.BulkAction(qbittorrent.WithPostAddBulkActionRetry(ctx), req.InstanceID, []string{req.Hash}, "recheck"); err != nil {
+	if err := a.sync.RecheckAdded(ctx, req.InstanceID, infohash.ParseAll([]string{req.Hash})); err != nil {
 		return Result{Failure: AfterAddFailed, Err: err}
 	}
 	return a.ConfirmRecheck(ctx, req)
@@ -269,7 +271,7 @@ func (a *Adder) poll(ctx context.Context, owner *syncowner.Owner, req Request) R
 	if err := owner.Sync(ctx); err != nil {
 		return Result{Failure: PollFailed, Err: err}
 	}
-	torrent, found, err := a.sync.HasTorrentByAnyHash(ctx, req.InstanceID, []string{req.Hash})
+	torrent, found, err := a.sync.HasTorrentByAnyHash(ctx, req.InstanceID, infohash.ParseAll([]string{req.Hash}))
 	switch {
 	case err != nil:
 		return Result{Failure: PollFailed, Err: err}

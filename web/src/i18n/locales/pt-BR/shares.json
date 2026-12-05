@@ -51,7 +51,6 @@
     "description_one": "Entregue os arquivos de {{name}} a alguém cujo cliente o qui não gerencia.",
     "description_other": "Entregue os arquivos de {{count}} torrents a alguém cujo cliente o qui não gerencia. Cada torrent ganha seu próprio Compartilhamento.",
     "cancel": "Cancelar",
-    "create": "Criar",
     "done": "Concluído",
     "warning": "Seu amigo vê o endereço IP do seu cliente. Qualquer pessoa com o .torrent pode baixar até o Compartilhamento terminar.",
     "refused": "Não compartilhado",
@@ -69,7 +68,9 @@
       "copyMessage": "Copiar mensagem",
       "copied": "Mensagem copiada",
       "copyFailed": "Falha ao copiar a mensagem"
-    }
+    },
+    "create_one": "Criar Compartilhamento",
+    "create_other": "Criar {{count}} Compartilhamentos"
   },
   "message": {
     "intro": "Estou compartilhando \"{{name}}\" ({{size}}) com você. Abra o arquivo .torrent anexo em um cliente BitTorrent, como qBittorrent, Transmission ou Deluge, para baixar direto de mim. Ele para de funcionar em {{date}}.",
@@ -89,7 +90,7 @@
     "connectedPeers": "Peers conectados",
     "noPeers": "Nenhum ainda",
     "unlock": "Desbloquear",
-    "stop": "Parar",
+    "stop": "Parar…",
     "remove": "Remover",
     "state": {
       "active": "Ativo",
@@ -105,6 +106,17 @@
       "torrent_moved": "O torrent foi movido.",
       "files_renamed": "Os arquivos do torrent foram renomeados.",
       "share_torrent_gone": "O torrent do Compartilhamento não está mais no cliente."
+    },
+    "emptyHow": "Selecione torrents na lista de torrents e escolha Compartilhar.",
+    "stopConfirm": {
+      "title": "Parar este Compartilhamento?",
+      "description": "O destinatário não poderá mais baixar {{name}} por este Compartilhamento. Um Compartilhamento parado não recomeça.",
+      "confirm": "Parar Compartilhamento"
+    },
+    "failed": {
+      "unlock": "Não foi possível desbloquear o Compartilhamento",
+      "stop": "Não foi possível parar o Compartilhamento",
+      "remove": "Não foi possível remover o Compartilhamento"
     }
   }
 }

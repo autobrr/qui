@@ -4,7 +4,7 @@
  */
 
 import type { UseQueryResult } from "@tanstack/react-query"
-import { Loader2, RefreshCw } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 import type { FormEvent, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -12,14 +12,19 @@ import { useShownSectionTitle } from "@/components/layout/shown-section"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldHelp } from "@/components/ui/field-help"
+import { cn } from "@/lib/utils"
 
-type SectionQuery = Pick<UseQueryResult, "isLoading" | "isLoadingError" | "error" | "refetch">
+import { Placeholder, type PlaceholderShape } from "./Placeholder"
+
+type SectionQuery = Pick<UseQueryResult, "isLoading" | "isLoadingError" | "error" | "refetch"> & Partial<Pick<UseQueryResult, "isRefetchError">>
 
 export interface SectionSubmit {
   label: string
   onSubmit: () => void
   pending?: boolean
+  pendingLabel?: string
   disabled?: boolean
+  dirty?: boolean
 }
 
 interface SectionProps {
@@ -30,30 +35,40 @@ interface SectionProps {
   submit?: SectionSubmit
   footer?: ReactNode
   queries?: readonly SectionQuery[]
+  loadingShape?: PlaceholderShape
   id?: string
   children?: ReactNode
 }
 
 const PAD = "px-6 max-sm:px-4"
 
-export function Section({ title, description, help, actions, submit, footer, queries = [], id, children }: SectionProps) {
+export function Section({ title, description, help, actions, submit, footer, queries = [], loadingShape = "list", id, children }: SectionProps) {
+  const { t } = useTranslation("common")
   const repeatsPageTitle = title === useShownSectionTitle()
   const failed = queries.filter((query) => query.isLoadingError)
   const loading = failed.length === 0 && queries.some((query) => query.isLoading)
   const ready = failed.length === 0 && !loading
+  const stale = ready ? queries.filter((query) => query.isRefetchError) : []
+  const blocked = !ready || submit?.disabled === true || submit?.dirty === false
 
   const content = (children || queries.length > 0) && (
     <CardContent className={`space-y-6 ${PAD}`}>
-      {failed.length > 0 ? <SectionError queries={failed} /> : loading ? <SectionPlaceholder /> : children}
+      {failed.length > 0 ? <SectionError queries={failed} /> : loading ? <Placeholder shape={loadingShape} /> : children}
+      {stale.length > 0 && <SectionStale queries={stale} />}
     </CardContent>
   )
   const bottom = (footer || submit) && (
     <CardFooter className={`gap-3 ${PAD} max-sm:flex-col max-sm:items-stretch`}>
       {footer && <div className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground">{footer}</div>}
+      {submit?.dirty && (
+        <span role="status" className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", !footer && "ml-auto")}>
+          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />
+          {t("kit.unsaved")}
+        </span>
+      )}
       {submit && (
-        <Button type="submit" className="ml-auto max-sm:h-11 max-sm:w-full" disabled={!ready || submit.pending || submit.disabled}>
-          {submit.pending && <Loader2 className="animate-spin" />}
-          {submit.label}
+        <Button type="submit" className={cn("max-sm:h-11 max-sm:w-full", !submit.dirty && "ml-auto")} pending={submit.pending} disabled={blocked}>
+          {submit.pending && submit.pendingLabel ? submit.pendingLabel : submit.label}
         </Button>
       )}
     </CardFooter>
@@ -61,7 +76,7 @@ export function Section({ title, description, help, actions, submit, footer, que
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
-    if (submit && ready && !submit.pending && !submit.disabled) submit.onSubmit()
+    if (submit && !blocked && !submit.pending) submit.onSubmit()
   }
 
   return (
@@ -95,15 +110,24 @@ export function Section({ title, description, help, actions, submit, footer, que
   )
 }
 
-function SectionPlaceholder() {
+function SectionStale({ queries }: { queries: readonly SectionQuery[] }) {
+  const { t } = useTranslation("common")
+
   return (
-    <div aria-busy="true" className="space-y-1.5">
-      {[0, 1, 2].map((row) => <div key={row} className="h-14 animate-pulse rounded-lg bg-muted/50" />)}
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />
+        {t("kit.refreshFailed")}
+      </span>
+      <Button type="button" variant="outline" size="xs" className="max-sm:h-9" onClick={() => queries.forEach((query) => void query.refetch())}>
+        <RefreshCw />
+        {t("kit.retry")}
+      </Button>
     </div>
   )
 }
 
-function SectionError({ queries }: { queries: readonly SectionQuery[] }) {
+export function SectionError({ queries }: { queries: readonly SectionQuery[] }) {
   const { t } = useTranslation("common")
   const detail = queries.map((query) => query.error).find((error) => error instanceof Error && error.message) as Error | undefined
 

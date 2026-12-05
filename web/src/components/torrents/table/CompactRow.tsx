@@ -5,17 +5,19 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
-import { getLinuxCategory, getLinuxIsoName, getLinuxRatio, getLinuxTags, getLinuxTracker } from "@/lib/incognito"
+import type { IncognitoView } from "@/lib/incognito"
 import { formatSpeedWithUnit } from "@/lib/speedUnits"
 import { getRowBackgroundClass, getStatusBadgeProps } from "@/lib/torrent-table/row-display"
 import { themeArea } from "@/lib/theme-areas"
-import { extractTrackerHost, resolveTrackerDisplay, type TrackerCustomizationLookup } from "@/lib/tracker-customizations"
+import { resolveShownTracker, type TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
 import { cn, formatBytes, getRatioColor } from "@/lib/utils"
 import type { Torrent } from "@/types"
 import { Folder, Tag } from "lucide-react"
 import { useMemo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
+import { BusyMark } from "./BusyMark"
+import { CellText } from "./CellText"
 import { TrackerIcon } from "./TrackerIcon"
 
 interface CompactRowProps {
@@ -27,12 +29,14 @@ interface CompactRowProps {
   rowIndex: number
   isSelected: boolean
   isRowSelected: boolean
+  isBusy?: boolean
   showCheckbox: boolean
   onClick: (e: React.MouseEvent) => void
   onContextMenu: () => void
+  onPointerDown: (event: React.PointerEvent) => void
   onCheckboxPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void
   onCheckboxChange: (torrent: Torrent, rowId: string, checked: boolean) => void
-  incognitoMode: boolean
+  incognito: IncognitoView
   speedUnit: "bytes" | "bits"
   supportsTrackerHealth: boolean
   trackerIcons?: Record<string, string>
@@ -49,12 +53,14 @@ export function CompactRow({
   rowIndex,
   isSelected,
   isRowSelected,
+  isBusy = false,
   showCheckbox,
   onClick,
   onContextMenu,
+  onPointerDown,
   onCheckboxPointerDown,
   onCheckboxChange,
-  incognitoMode,
+  incognito,
   speedUnit,
   supportsTrackerHealth,
   trackerIcons,
@@ -62,22 +68,21 @@ export function CompactRow({
   style,
 }: CompactRowProps) {
   const { t } = useTranslation("torrents")
-  const displayName = incognitoMode ? getLinuxIsoName(torrent.hash) : torrent.name
-  const displayCategory = incognitoMode ? getLinuxCategory(torrent.hash) : torrent.category
-  const displayTags = incognitoMode ? getLinuxTags(torrent.hash) : torrent.tags
-  const displayRatio = incognitoMode ? getLinuxRatio(torrent.hash) : torrent.ratio
+  const displayName = incognito.torrentName(torrent)
+  const displayCategory = incognito.category(torrent.category)
+  const displayTags = incognito.tags(torrent.tags)
+  const displayRatio = incognito.ratio(torrent)
 
   const { variant: statusBadgeVariant, label: statusBadgeLabel, className: statusBadgeClass } = useMemo(
     () => getStatusBadgeProps(torrent, supportsTrackerHealth, t),
     [torrent, supportsTrackerHealth, t]
   )
 
-  const trackerRaw = incognitoMode ? getLinuxTracker(torrent.hash) : torrent.tracker
-  const trackerHost = useMemo(() => extractTrackerHost(trackerRaw), [trackerRaw])
   const trackerDisplayInfo = useMemo(
-    () => resolveTrackerDisplay(trackerHost, trackerCustomizationLookup),
-    [trackerHost, trackerCustomizationLookup]
+    () => resolveShownTracker(torrent.tracker, trackerCustomizationLookup, incognito),
+    [torrent.tracker, trackerCustomizationLookup, incognito]
   )
+  const trackerHost = trackerDisplayInfo.host
   const trackerLabel = trackerDisplayInfo.displayName || ""
   const trackerIconSrc = resolveTrackerIconSrc(trackerIcons, trackerDisplayInfo.primaryDomain, trackerHost)
   const trackerTitle = trackerDisplayInfo.isCustomized ? `${trackerDisplayInfo.displayName} (${trackerHost})` : trackerHost
@@ -91,8 +96,10 @@ export function CompactRow({
         getRowBackgroundClass(isRowSelected, isSelected, rowIndex)
       )}
       style={style}
+      aria-busy={isBusy || undefined}
       onClick={(e) => onClick(e)}
       onContextMenu={onContextMenu}
+      onPointerDown={onPointerDown}
     >
       {torrent.progress < 1 && (
         <div
@@ -131,9 +138,10 @@ export function CompactRow({
             </span>
           )}
         </div>
-        <h3 className="flex-1 font-medium text-sm truncate min-w-0">
-          {displayName}
+        <h3 className="flex-1 font-medium text-sm min-w-0">
+          <CellText className="block">{displayName}</CellText>
         </h3>
+        {isBusy && <BusyMark />}
         {groupPill}
         <Badge variant={statusBadgeVariant} className={cn("flex-shrink-0", statusBadgeClass)}>
           {statusBadgeLabel}
@@ -167,7 +175,7 @@ export function CompactRow({
             <div className="flex items-center gap-1 min-w-0 overflow-hidden">
               <Tag className="h-3 w-3 flex-shrink-0" />
               <span className="truncate">
-                {Array.isArray(displayTags) ? displayTags.join(", ") : displayTags}
+                {displayTags}
               </span>
             </div>
           )}

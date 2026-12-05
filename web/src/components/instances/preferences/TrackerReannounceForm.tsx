@@ -5,10 +5,15 @@
 
 import { buildCategoryTree, type CategoryNode } from "@/components/torrents/CategoryTree"
 import { ReannounceEnableWarningAlert, ReannounceEnableWarningDialog } from "@/components/instances/preferences/ReannounceEnableWarning"
+import { ReannounceOutcomeFilter } from "@/components/instances/preferences/ReannounceOutcomeFilter"
+import { useReannounceOutcomeFilter } from "@/components/instances/preferences/use-reannounce-outcome-filter"
+import { reannounceCategoriesQueryOptions, reannounceTagsQueryOptions, useSaveReannounceSettings } from "@/components/instances/preferences/use-reannounce-settings"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { MultiSelect, type Option } from "@/components/ui/multi-select"
@@ -29,9 +34,9 @@ import { api } from "@/lib/api"
 import { DEFAULT_REANNOUNCE_SETTINGS } from "@/lib/instance-validation"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
 import { cn, formatErrorReason, normalizeTrackerDomains } from "@/lib/utils"
-import { REANNOUNCE_CONSTRAINTS, type InstanceFormData, type InstanceReannounceActivity, type InstanceReannounceSettings } from "@/types"
+import { REANNOUNCE_CONSTRAINTS, type InstanceReannounceActivity, type InstanceReannounceSettings } from "@/types"
 import { useQuery } from "@tanstack/react-query"
-import { HardDrive, Info, RefreshCcw } from "lucide-react"
+import { ChevronDown, HardDrive, Info, RefreshCcw } from "lucide-react"
 import { useEffect, useMemo, useState, type ComponentProps } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -55,7 +60,8 @@ interface PersistSettingsCallbacks {
 
 export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess, variant = "card", formId }: TrackerReannounceFormProps) {
   const { t } = useTranslation("instances")
-  const { instances, updateInstance, isUpdating } = useInstances()
+  const { instances } = useInstances()
+  const saveMutation = useSaveReannounceSettings()
   const { formatISOTimestamp } = useDateTimeFormatters()
 
   const translateReason = (reason: string | undefined) => {
@@ -79,7 +85,6 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
     [instances]
   )
   const [settings, setSettings] = useState<InstanceReannounceSettings>(() => cloneSettings(instance?.reannounceSettings))
-  const [hideSkipped, setHideSkipped] = useState(true)
   const [activeTab, setActiveTab] = useState("settings")
   const [pendingEnableSettings, setPendingEnableSettings] = useState<InstanceReannounceSettings | null>(null)
   const [showEnableDialog, setShowEnableDialog] = useState(false)
@@ -98,17 +103,13 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
   const { data: trackerIcons } = useTrackerIcons()
 
   const categoriesQuery = useQuery({
-    queryKey: ["instance-categories", instanceId],
-    queryFn: () => api.getCategories(instanceId),
+    ...reannounceCategoriesQueryOptions(instanceId),
     enabled: !!instance,
-    staleTime: 1000 * 60 * 5,
   })
 
   const tagsQuery = useQuery({
-    queryKey: ["instance-tags", instanceId],
-    queryFn: () => api.getTags(instanceId),
+    ...reannounceTagsQueryOptions(instanceId),
     enabled: !!instance,
-    staleTime: 1000 * 60 * 5,
   })
 
   const trackerCustomizationMaps = useMemo(
@@ -233,21 +234,8 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
       return
     }
 
-    const sanitized = sanitizeSettings(nextSettings)
-    const payload: Partial<InstanceFormData> = {
-      name: instance.name,
-      host: instance.host,
-      username: instance.username,
-      tlsSkipVerify: instance.tlsSkipVerify,
-      reannounceSettings: sanitized,
-    }
-
-    if (instance.basicUsername !== undefined) {
-      payload.basicUsername = instance.basicUsername
-    }
-
-    updateInstance(
-      { id: instanceId, data: payload },
+    saveMutation.mutate(
+      { id: instanceId, instance, settings: sanitizeSettings(nextSettings) },
       {
         onSuccess: () => {
           toast.success(t("preferences.reannounceOverview.form.updated"), { description: successMessage })
@@ -296,15 +284,12 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
   }
 
   const handleToggleEnabled = (enabled: boolean) => {
-    const nextSettings = { ...settings, enabled }
-    setSettings(nextSettings)
-
-    if (!enabled) {
-      persistSettings(nextSettings, t("preferences.reannounceOverview.form.monitoringDisabled"))
-    }
+    setSettings((prev) => ({ ...prev, enabled }))
   }
 
   useActivityStream(variant !== "embedded" && Boolean(instance && settings.enabled))
+
+  const outcome = useReannounceOutcomeFilter(instanceId)
 
   const activityQuery = useQuery({
     queryKey: ["instance-reannounce-activity", instanceId],
@@ -316,8 +301,8 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
     return <p className="text-sm text-muted-foreground">{t("preferences.dialog.instanceNotAvailable")}</p>
   }
 
-  const allActivityEvents: InstanceReannounceActivity[] = (activityQuery.data ?? []).slice(-50).reverse()
-  const activityEvents = hideSkipped? (activityQuery.data ?? []).filter((event) => event.outcome !== "skipped").slice(-50).reverse(): allActivityEvents
+  const allActivityEvents: InstanceReannounceActivity[] = activityQuery.data ?? []
+  const activityEvents = allActivityEvents.filter((event) => outcome.matches(event.outcome)).reverse()
   const activityEnabled = Boolean(instance && settings.enabled)
 
   const outcomeBadges: Record<InstanceReannounceActivity["outcome"], Pick<ComponentProps<typeof Badge>, "variant" | "className">> = {
@@ -370,7 +355,7 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
             id="tracker-monitoring"
             checked={settings.enabled}
             onCheckedChange={handleToggleEnabled}
-            disabled={isUpdating}
+            disabled={saveMutation.isPending}
           />
         </div>
       </div>
@@ -406,206 +391,215 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
 
   const settingsContent = (
     <div className="space-y-6">
-      <ReannounceEnableWarningAlert />
+      {!instance.reannounceSettings?.enabled && <ReannounceEnableWarningAlert />}
 
-      <div className="space-y-4">
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">{t("preferences.reannounceOverview.form.timingBehavior")}</h3>
-          <Separator className="flex-1" />
-        </div>
-
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          <NumberField
-            id="initial-wait"
-            label={t("preferences.reannounceOverview.form.initialWait")}
-            description={t("preferences.reannounceOverview.form.initialWaitDescription")}
-            tooltip="How long to wait after a torrent is added before checking its status. Gives the tracker time to register it naturally. Minimum 5 seconds."
-            min={REANNOUNCE_CONSTRAINTS.MIN_INITIAL_WAIT}
-            value={settings.initialWaitSeconds}
-            onChange={(value) => setSettings((prev) => ({ ...prev, initialWaitSeconds: value }))}
-          />
-          <NumberField
-            id="reannounce-interval"
-            label={t("preferences.reannounceOverview.form.retryInterval")}
-            description={t("preferences.reannounceOverview.form.retryIntervalDescription")}
-            tooltip="How often to retry inside a single reannounce attempt. With Quick Retry enabled, this also becomes the cooldown between scans. Minimum 5 seconds."
-            min={REANNOUNCE_CONSTRAINTS.MIN_INTERVAL}
-            value={settings.reannounceIntervalSeconds}
-            onChange={(value) => setSettings((prev) => ({ ...prev, reannounceIntervalSeconds: value }))}
-          />
-          <NumberField
-            id="max-age"
-            label={t("preferences.reannounceOverview.form.maxTorrentAge")}
-            description={t("preferences.reannounceOverview.form.maxTorrentAgeDescription")}
-            tooltip="Stop monitoring torrents older than this (in seconds). Prevents checking old torrents that are permanently dead. Minimum 60 seconds."
-            min={REANNOUNCE_CONSTRAINTS.MIN_MAX_AGE}
-            value={settings.maxAgeSeconds}
-            onChange={(value) => setSettings((prev) => ({ ...prev, maxAgeSeconds: value }))}
-          />
-          <NumberField
-            id="max-retries"
-            label={t("preferences.reannounceOverview.form.maxRetries")}
-            description={t("preferences.reannounceOverview.form.maxRetriesDescription")}
-            tooltip="Maximum consecutive retries within a single scan cycle. Each scan can retry up to this many times before waiting for the next cycle. Some slow trackers may need up to 50 retries (at 7s intervals = ~6 minutes). Range: 1-50."
-            min={REANNOUNCE_CONSTRAINTS.MIN_MAX_RETRIES}
-            max={REANNOUNCE_CONSTRAINTS.MAX_MAX_RETRIES}
-            value={settings.maxRetries}
-            onChange={(value) => setSettings((prev) => ({ ...prev, maxRetries: value }))}
-          />
-        </div>
-
-        <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/40">
-          <div className="flex items-center gap-2">
-            <Label htmlFor="quick-retry" className="text-base">{t("preferences.reannounceOverview.form.quickRetry")}</Label>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-[300px]">
-                <p>{t("preferences.reannounceOverview.form.quickRetryTooltip")}</p>
-              </TooltipContent>
-            </Tooltip>
-          </div>
-          <Switch
-            id="quick-retry"
-            checked={settings.aggressive}
-            onCheckedChange={(aggressive) => setSettings((prev) => ({ ...prev, aggressive }))}
-          />
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">{t("preferences.reannounceOverview.form.scopeFiltering")}</h3>
-          <Separator className="flex-1" />
-        </div>
-
-        <div className="space-y-4">
-          <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/40">
-            <div className="space-y-0.5">
-              <Label htmlFor="monitor-all" className="text-base">{t("preferences.reannounceOverview.form.monitorAllStalled")}</Label>
-              <p className="text-sm text-muted-foreground">
-                {t("preferences.reannounceOverview.form.monitorAllDescriptionEnabled")}<br />
-                {t("preferences.reannounceOverview.form.monitorAllDescriptionDisabled")}
-              </p>
+      {!settings.enabled ? (
+        <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+          {t("preferences.reannounceOverview.form.offHint")}
+        </p>
+      ) : (
+        <>
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">{t("preferences.reannounceOverview.form.timingBehavior")}</h3>
+              <Separator className="flex-1" />
             </div>
-            <Switch
-              id="monitor-all"
-              checked={settings.monitorAll}
-              onCheckedChange={(v) => {
-                setSettings((prev) => {
-                  const next = { ...prev, monitorAll: v }
-                  if (v) {
-                    next.excludeCategories = true
-                    next.excludeTags = true
-                    next.excludeTrackers = true
-                  }
-                  return next
-                })
-              }}
-            />
-          </div>
 
-
-          <div className="grid gap-6 pt-2 animate-in fade-in slide-in-from-top-2 duration-200">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="scope-categories">{t("preferences.reannounceOverview.form.categories")}</Label>
-                <Tabs
-                  value={settings.excludeCategories ? "exclude" : "include"}
-                  onValueChange={(v) => setSettings((prev) => ({ ...prev, excludeCategories: v === "exclude" }))}
-                  className="h-7"
-                >
-                  <TabsList className="h-7">
-                    <TabsTrigger
-                      value="include"
-                      className="text-xs h-5 px-2"
-                      disabled={settings.monitorAll}
-                    >
-                      {t("preferences.reannounceOverview.form.include")}
-                    </TabsTrigger>
-                    <TabsTrigger value="exclude" className="text-xs h-5 px-2">{t("preferences.reannounceOverview.form.exclude")}</TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              </div>
-              <MultiSelect
-                options={categoryOptions}
-                selected={settings.categories}
-                onChange={(values) => setSettings((prev) => ({ ...prev, categories: values }))}
-                placeholder={t("preferences.reannounceOverview.form.selectCategories")}
-                creatable
-                onCreateOption={(value) => appendUniqueValue("categories", value)}
+            <div className="grid gap-6 sm:grid-cols-2">
+              <NumberField
+                id="initial-wait"
+                label={t("preferences.reannounceOverview.form.initialWait")}
+                help={t("preferences.reannounceOverview.form.initialWaitDescription")}
+                min={REANNOUNCE_CONSTRAINTS.MIN_INITIAL_WAIT}
+                value={settings.initialWaitSeconds}
+                onChange={(value) => setSettings((prev) => ({ ...prev, initialWaitSeconds: value }))}
+              />
+              <NumberField
+                id="reannounce-interval"
+                label={t("preferences.reannounceOverview.form.retryInterval")}
+                help={t("preferences.reannounceOverview.form.retryIntervalDescription")}
+                min={REANNOUNCE_CONSTRAINTS.MIN_INTERVAL}
+                value={settings.reannounceIntervalSeconds}
+                onChange={(value) => setSettings((prev) => ({ ...prev, reannounceIntervalSeconds: value }))}
               />
             </div>
 
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="scope-tags">{t("preferences.reannounceOverview.form.tags")}</Label>
-                <Tabs
-                  value={settings.excludeTags ? "exclude" : "include"}
-                  onValueChange={(v) => setSettings((prev) => ({ ...prev, excludeTags: v === "exclude" }))}
-                  className="h-7"
-                >
-                  <TabsList className="h-7">
-                    <TabsTrigger
-                      value="include"
-                      className="text-xs h-5 px-2"
-                      disabled={settings.monitorAll}
-                    >
-                      {t("preferences.reannounceOverview.form.include")}
-                    </TabsTrigger>
-                    <TabsTrigger value="exclude" className="text-xs h-5 px-2">{t("preferences.reannounceOverview.form.exclude")}</TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              </div>
-              <MultiSelect
-                options={tagOptions}
-                selected={settings.tags}
-                onChange={(values) => setSettings((prev) => ({ ...prev, tags: values }))}
-                placeholder={t("preferences.reannounceOverview.form.selectTags")}
-                creatable
-                onCreateOption={(value) => appendUniqueValue("tags", value)}
-              />
+            <Collapsible className="rounded-lg border">
+              <CollapsibleTrigger className="group flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium outline-none transition-colors hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50">
+                <span className="flex-1">{t("preferences.reannounceOverview.form.advanced")}</span>
+                <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="space-y-4 border-t p-3">
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <NumberField
+                      id="max-age"
+                      label={t("preferences.reannounceOverview.form.maxTorrentAge")}
+                      help={t("preferences.reannounceOverview.form.maxTorrentAgeDescription")}
+                      min={REANNOUNCE_CONSTRAINTS.MIN_MAX_AGE}
+                      value={settings.maxAgeSeconds}
+                      onChange={(value) => setSettings((prev) => ({ ...prev, maxAgeSeconds: value }))}
+                    />
+                    <NumberField
+                      id="max-retries"
+                      label={t("preferences.reannounceOverview.form.maxRetries")}
+                      help={t("preferences.reannounceOverview.form.maxRetriesDescription")}
+                      min={REANNOUNCE_CONSTRAINTS.MIN_MAX_RETRIES}
+                      max={REANNOUNCE_CONSTRAINTS.MAX_MAX_RETRIES}
+                      value={settings.maxRetries}
+                      onChange={(value) => setSettings((prev) => ({ ...prev, maxRetries: value }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/40">
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="quick-retry">{t("preferences.reannounceOverview.form.quickRetry")}</Label>
+                      <FieldHelp>{t("preferences.reannounceOverview.form.quickRetryTooltip")}</FieldHelp>
+                    </div>
+                    <Switch
+                      id="quick-retry"
+                      checked={settings.aggressive}
+                      onCheckedChange={(aggressive) => setSettings((prev) => ({ ...prev, aggressive }))}
+                    />
+                  </div>
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">{t("preferences.reannounceOverview.form.scopeFiltering")}</h3>
+              <Separator className="flex-1" />
             </div>
 
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="scope-trackers">{t("preferences.reannounceOverview.form.trackerDomains")}</Label>
-                <Tabs
-                  value={settings.excludeTrackers ? "exclude" : "include"}
-                  onValueChange={(v) => setSettings((prev) => ({ ...prev, excludeTrackers: v === "exclude" }))}
-                  className="h-7"
-                >
-                  <TabsList className="h-7">
-                    <TabsTrigger
-                      value="include"
-                      className="text-xs h-5 px-2"
-                      disabled={settings.monitorAll}
-                    >
-                      {t("preferences.reannounceOverview.form.include")}
-                    </TabsTrigger>
-                    <TabsTrigger value="exclude" className="text-xs h-5 px-2">{t("preferences.reannounceOverview.form.exclude")}</TabsTrigger>
-                  </TabsList>
-                </Tabs>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/40">
+                <div className="space-y-0.5">
+                  <Label htmlFor="monitor-all" className="text-base">{t("preferences.reannounceOverview.form.monitorAllStalled")}</Label>
+                  <p className="text-sm text-muted-foreground">
+                    {t("preferences.reannounceOverview.form.monitorAllDescriptionEnabled")}<br />
+                    {t("preferences.reannounceOverview.form.monitorAllDescriptionDisabled")}
+                  </p>
+                </div>
+                <Switch
+                  id="monitor-all"
+                  checked={settings.monitorAll}
+                  onCheckedChange={(v) => {
+                    setSettings((prev) => {
+                      const next = { ...prev, monitorAll: v }
+                      if (v) {
+                        next.excludeCategories = true
+                        next.excludeTags = true
+                        next.excludeTrackers = true
+                      }
+                      return next
+                    })
+                  }}
+                />
               </div>
-              <MultiSelect
-                options={trackerOptions}
-                selected={selectedTrackerValues}
-                onChange={(values) => setSettings((prev) => ({ ...prev, trackers: normalizeTrackerDomains(values) }))}
-                placeholder={t("preferences.reannounceOverview.form.selectTrackerDomains")}
-                creatable
-                onCreateOption={(value) => appendUniqueValue("trackers", value)}
-                hideCheckIcon
-              />
+
+
+              <div className="grid gap-6 pt-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="scope-categories">{t("preferences.reannounceOverview.form.categories")}</Label>
+                    <Tabs
+                      value={settings.excludeCategories ? "exclude" : "include"}
+                      onValueChange={(v) => setSettings((prev) => ({ ...prev, excludeCategories: v === "exclude" }))}
+                      className="h-7"
+                    >
+                      <TabsList className="h-7">
+                        <TabsTrigger
+                          value="include"
+                          className="text-xs h-5 px-2"
+                          disabled={settings.monitorAll}
+                        >
+                          {t("preferences.reannounceOverview.form.include")}
+                        </TabsTrigger>
+                        <TabsTrigger value="exclude" className="text-xs h-5 px-2">{t("preferences.reannounceOverview.form.exclude")}</TabsTrigger>
+                      </TabsList>
+                    </Tabs>
+                  </div>
+                  <MultiSelect
+                    options={categoryOptions}
+                    selected={settings.categories}
+                    onChange={(values) => setSettings((prev) => ({ ...prev, categories: values }))}
+                    placeholder={t("preferences.reannounceOverview.form.selectCategories")}
+                    creatable
+                    onCreateOption={(value) => appendUniqueValue("categories", value)}
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="scope-tags">{t("preferences.reannounceOverview.form.tags")}</Label>
+                    <Tabs
+                      value={settings.excludeTags ? "exclude" : "include"}
+                      onValueChange={(v) => setSettings((prev) => ({ ...prev, excludeTags: v === "exclude" }))}
+                      className="h-7"
+                    >
+                      <TabsList className="h-7">
+                        <TabsTrigger
+                          value="include"
+                          className="text-xs h-5 px-2"
+                          disabled={settings.monitorAll}
+                        >
+                          {t("preferences.reannounceOverview.form.include")}
+                        </TabsTrigger>
+                        <TabsTrigger value="exclude" className="text-xs h-5 px-2">{t("preferences.reannounceOverview.form.exclude")}</TabsTrigger>
+                      </TabsList>
+                    </Tabs>
+                  </div>
+                  <MultiSelect
+                    options={tagOptions}
+                    selected={settings.tags}
+                    onChange={(values) => setSettings((prev) => ({ ...prev, tags: values }))}
+                    placeholder={t("preferences.reannounceOverview.form.selectTags")}
+                    creatable
+                    onCreateOption={(value) => appendUniqueValue("tags", value)}
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="scope-trackers">{t("preferences.reannounceOverview.form.trackerDomains")}</Label>
+                    <Tabs
+                      value={settings.excludeTrackers ? "exclude" : "include"}
+                      onValueChange={(v) => setSettings((prev) => ({ ...prev, excludeTrackers: v === "exclude" }))}
+                      className="h-7"
+                    >
+                      <TabsList className="h-7">
+                        <TabsTrigger
+                          value="include"
+                          className="text-xs h-5 px-2"
+                          disabled={settings.monitorAll}
+                        >
+                          {t("preferences.reannounceOverview.form.include")}
+                        </TabsTrigger>
+                        <TabsTrigger value="exclude" className="text-xs h-5 px-2">{t("preferences.reannounceOverview.form.exclude")}</TabsTrigger>
+                      </TabsList>
+                    </Tabs>
+                  </div>
+                  <MultiSelect
+                    options={trackerOptions}
+                    selected={selectedTrackerValues}
+                    onChange={(values) => setSettings((prev) => ({ ...prev, trackers: normalizeTrackerDomains(values) }))}
+                    placeholder={t("preferences.reannounceOverview.form.selectTrackerDomains")}
+                    creatable
+                    onCreateOption={(value) => appendUniqueValue("trackers", value)}
+                    hideCheckIcon
+                  />
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
+        </>
+      )}
 
       {!formId && (
         <div className="flex justify-end pt-4">
-          <Button type="submit" disabled={isUpdating}>
-            {isUpdating ? t("preferences.reannounceOverview.form.saving") : t("preferences.reannounceOverview.form.saveChanges")}
+          <Button type="submit" pending={saveMutation.isPending}>
+            {t("preferences.reannounceOverview.form.saveChanges")}
           </Button>
         </div>
       )}
@@ -623,31 +617,26 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
               : t("preferences.reannounceOverview.form.activityDisabled")}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 mr-2">
-            <Switch
-              id="hide-skipped"
-              checked={hideSkipped}
-              onCheckedChange={setHideSkipped}
-              className="scale-75"
-            />
-            <Label htmlFor="hide-skipped" className="text-sm font-normal cursor-pointer">
-              {t("preferences.reannounceOverview.hideSkipped")}
-            </Label>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={activityQuery.isFetching}
-            onClick={() => activityQuery.refetch()}
-            className="h-8 px-2 lg:px-3"
-          >
-            <RefreshCcw className={cn("h-3.5 w-3.5 mr-2", activityQuery.isFetching && "animate-spin")} />
-            {t("preferences.reannounceOverview.form.refresh")}
-          </Button>
-        </div>
       </div>
+
+      <ReannounceOutcomeFilter filter={outcome} events={allActivityEvents}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={activityQuery.isFetching}
+              onClick={() => activityQuery.refetch()}
+              aria-label={t("preferences.reannounceOverview.form.refresh")}
+              className="ml-auto shrink-0"
+            >
+              <RefreshCcw className={cn("h-3.5 w-3.5", activityQuery.isFetching && "animate-spin")} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{t("preferences.reannounceOverview.form.refresh")}</TooltipContent>
+        </Tooltip>
+      </ReannounceOutcomeFilter>
 
       {activityQuery.isError ? (
         <div className="h-[150px] flex flex-col items-center justify-center border border-destructive/30 rounded-lg bg-destructive/10 text-center p-4">
@@ -662,8 +651,8 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
         </div>
       ) : activityEvents.length === 0 ? (
         <div className="h-[300px] flex flex-col items-center justify-center border border-dashed rounded-lg bg-muted/40 text-center p-6">
-          <p className="text-sm text-muted-foreground">{t("preferences.reannounceOverview.noActivityRecordedYet")}</p>
-          {activityEnabled && (
+          <p className="text-sm text-muted-foreground">{allActivityEvents.length > 0 ? t("preferences.reannounceOverview.noMatchingEventsFound") : t("preferences.reannounceOverview.noActivityRecordedYet")}</p>
+          {activityEnabled && allActivityEvents.length === 0 && (
             <p className="text-xs text-muted-foreground/60 mt-1">
               {t("preferences.reannounceOverview.eventsWillAppear")}
             </p>
@@ -746,7 +735,7 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
       open={showEnableDialog}
       onOpenChange={handleEnableDialogChange}
       onConfirm={confirmEnable}
-      confirming={isUpdating}
+      confirming={saveMutation.isPending}
     />
   )
 
@@ -795,15 +784,14 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
 interface NumberFieldProps {
   id: string
   label: string
-  description?: string
-  tooltip?: string
+  help: string
   value: number
   min: number
   max?: number
   onChange: (value: number) => void
 }
 
-function NumberField({ id, label, description, tooltip, value, min, max, onChange }: NumberFieldProps) {
+function NumberField({ id, label, help, value, min, max, onChange }: NumberFieldProps) {
   const [inputValue, setInputValue] = useState<string>(() => String(value))
 
   useEffect(() => {
@@ -825,17 +813,8 @@ function NumberField({ id, label, description, tooltip, value, min, max, onChang
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <Label htmlFor={id} className="text-sm font-medium">{label}</Label>
-        {tooltip && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Info className="h-3.5 w-3.5 text-muted-foreground/70 cursor-help" />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-[250px]">
-              <p>{tooltip}</p>
-            </TooltipContent>
-          </Tooltip>
-        )}
+        <Label htmlFor={id}>{label}</Label>
+        <FieldHelp>{help}</FieldHelp>
       </div>
       <Input
         id={id}
@@ -857,7 +836,6 @@ function NumberField({ id, label, description, tooltip, value, min, max, onChang
         onBlur={(event) => sanitizeAndCommit(event.target.value)}
         className="h-9"
       />
-      {description && <p className="text-[11px] text-muted-foreground">{description}</p>}
     </div>
   )
 }

@@ -28,7 +28,7 @@ type captureTorrentWriter struct {
 type restoreDelete struct {
 	hashes      []string
 	deleteFiles bool
-	actor       qbittorrent.DeleteActor
+	actor       qbittorrent.Actor
 }
 
 func (w *captureTorrentWriter) AddTorrent(_ context.Context, _ int, _ []byte, options map[string]string) (*qbt.TorrentAddResponse, error) {
@@ -38,7 +38,7 @@ func (w *captureTorrentWriter) AddTorrent(_ context.Context, _ int, _ []byte, op
 	return nil, nil
 }
 
-func (w *captureTorrentWriter) SetCategory(_ context.Context, _ int, hashes []string, _ string) error {
+func (w *captureTorrentWriter) SetCategory(_ context.Context, _ int, hashes []string, _ string, _ qbittorrent.Actor) error {
 	w.postAdd = append(w.postAdd, hashes...)
 	return nil
 }
@@ -49,7 +49,7 @@ func (w *captureTorrentWriter) SetTags(_ context.Context, _ int, hashes []string
 }
 func (w *captureTorrentWriter) ResumeWhenComplete(int, []string, qbittorrent.ResumeWhenCompleteOptions) {
 }
-func (w *captureTorrentWriter) DeleteTorrents(_ context.Context, _ int, hashes []string, deleteFiles bool, actor qbittorrent.DeleteActor) error {
+func (w *captureTorrentWriter) DeleteTorrents(_ context.Context, _ int, hashes []string, deleteFiles bool, actor qbittorrent.Actor) error {
 	w.deletes = append(w.deletes, restoreDelete{hashes: hashes, deleteFiles: deleteFiles, actor: actor})
 	if w.failBatch && len(hashes) > 1 {
 		return errors.New("batch delete refused")
@@ -83,7 +83,7 @@ func runRestoreAdd(t *testing.T, manifest ManifestItem) (map[string]string, []st
 
 	applied := RestoreApplied{}
 	var errs []RestoreError
-	warnings, err := svc.applyTorrentPlan(context.Background(), plan, &applied, &errs, nil, RestoreOptions{SkipHashCheck: true})
+	warnings, err := svc.applyTorrentPlan(context.Background(), plan, &applied, &errs, nil, RestoreOptions{SkipHashCheck: true}, newTracker(t, svc, 1))
 	require.NoError(t, err)
 	require.Empty(t, errs)
 	require.Len(t, writer.addOptions, 1)
@@ -130,7 +130,7 @@ func TestApplyTorrentPlanUsesCategoryPlacementWhenNoSavePath(t *testing.T) {
 func TestApplyTorrentPlanDeletesAsBackupRestore(t *testing.T) {
 	t.Parallel()
 
-	restore := qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorBackupRestore}
+	restore := qbittorrent.Actor{Kind: qbittorrent.ActorBackupRestore}
 	tests := []struct {
 		name      string
 		failBatch bool
@@ -163,7 +163,7 @@ func TestApplyTorrentPlanDeletesAsBackupRestore(t *testing.T) {
 
 			applied := RestoreApplied{}
 			var errs []RestoreError
-			_, err := svc.applyTorrentPlan(t.Context(), plan, &applied, &errs, nil, RestoreOptions{})
+			_, err := svc.applyTorrentPlan(t.Context(), plan, &applied, &errs, nil, RestoreOptions{}, newTracker(t, svc, 1))
 			require.NoError(t, err)
 			require.Empty(t, errs)
 			require.Equal(t, []string{"aaaa", "bbbb"}, applied.Torrents.Deleted)

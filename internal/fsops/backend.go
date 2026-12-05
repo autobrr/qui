@@ -50,6 +50,10 @@ type FileWriter interface {
 	Flush() (confirmed bool, err error)
 }
 
+type StreamWriter interface {
+	WriteFrom(r io.Reader) (int64, error)
+}
+
 type Connector interface {
 	Connections(ctx context.Context, n int) ([]Backend, error)
 }

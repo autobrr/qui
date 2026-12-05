@@ -14,15 +14,14 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/rs/zerolog/log"
-	"golang.org/x/time/rate"
 
 	"github.com/autobrr/qui/internal/buildinfo"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 var sharedTransport = func() *http.Transport {
@@ -47,14 +46,22 @@ func blockLiveTrackerDials(t *http.Transport) {
 			}
 		}
 		panic("gazellemusic: test tried to dial a live tracker at " + address +
-			" (give NewClient a test server baseURL, or stub the lookup)")
+			" (give the client a Route to a fake site, or stub the lookup)")
 	}
 	t.DialContext = dialer.DialContext
 }
 
 var ErrAccessDenied = errors.New("rejected the API key or this IP")
 
-var sharedLimiters sync.Map
+var ErrNoAnswer = errors.New("the site did not answer in time")
+
+type ServerError struct {
+	Status int
+}
+
+func (e *ServerError) Error() string {
+	return fmt.Sprintf("the site returned server error %d", e.Status)
+}
 
 type TrackerSpec struct {
 	Host        string
@@ -64,15 +71,19 @@ type TrackerSpec struct {
 	LegacyFlags []string
 }
 
-func (s TrackerSpec) TargetHashes(torrentBytes []byte) ([]string, error) {
+func (s TrackerSpec) TargetHashes(torrentBytes []byte) ([]infohash.Hash, error) {
 	flags := append([]string{s.SourceFlag}, s.LegacyFlags...)
 	hashes, err := CalculateHashesWithSources(torrentBytes, flags)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]string, 0, len(flags))
+	out := make([]infohash.Hash, 0, len(flags))
 	for _, flag := range flags {
-		out = append(out, hashes[flag])
+		hash, err := infohash.Parse(hashes[flag])
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, hash)
 	}
 	return out, nil
 }
@@ -140,80 +151,51 @@ type TorrentSearchResult struct {
 	GroupID   int64
 	Size      int64
 	Title     string
-	InfoHash  string
+	InfoHash  infohash.Hash
 }
 
 type Client struct {
 	baseURL    string
 	apiKey     string
 	httpClient *http.Client
-	limiter    *rate.Limiter
+	slots      *RequestSlots
 	host       string
 	spec       TrackerSpec
 }
 
-func sharedLimiterForTracker(spec TrackerSpec) (*rate.Limiter, error) {
-	if spec.Host == "" || spec.RateLimit <= 0 || spec.RatePeriod <= 0 {
-		return nil, fmt.Errorf("invalid tracker rate limits: host=%q limit=%d period=%d", spec.Host, spec.RateLimit, spec.RatePeriod)
-	}
-
-	hostKey := strings.ToLower(strings.TrimSpace(spec.Host))
-	if hostKey == "" {
-		return nil, fmt.Errorf("invalid tracker host: %q", spec.Host)
-	}
-
-	if v, ok := sharedLimiters.Load(hostKey); ok {
-		return v.(*rate.Limiter), nil
-	}
-
-	interval := time.Duration(spec.RatePeriod) * time.Second / time.Duration(spec.RateLimit)
-	lim := rate.NewLimiter(rate.Every(interval), 1)
-	actual, _ := sharedLimiters.LoadOrStore(hostKey, lim)
-	return actual.(*rate.Limiter), nil
+type Route struct {
+	BaseURL   string
+	Transport http.RoundTripper
 }
 
-func NewClient(trackerHost, baseURL, apiKey string) (*Client, error) {
-	site, ok := SiteByHost(trackerHost)
-	if !ok {
-		return nil, fmt.Errorf("unsupported gazelle host: %s", trackerHost)
-	}
-	host, spec := site.Host, site.TrackerSpec
-	limiter, err := sharedLimiterForTracker(spec)
-	if err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(baseURL) == "" {
-		baseURL = "https://" + host
-	} else if testing.Testing() {
-		limiter = rate.NewLimiter(rate.Inf, 1)
-	}
+func SiteRoute(site Site) Route {
+	return Route{BaseURL: "https://" + site.Host, Transport: sharedTransport}
+}
 
+func NewClient(site Site, apiKey string, slots *RequestSlots, route Route) *Client {
 	return &Client{
-		baseURL: baseURL,
+		baseURL: route.BaseURL,
 		apiKey:  apiKey,
 		httpClient: &http.Client{
 			Timeout:   30 * time.Second,
-			Transport: sharedTransport,
+			Transport: route.Transport,
 		},
-		limiter: limiter,
-		host:    host,
-		spec:    spec,
-	}, nil
+		slots: slots,
+		host:  site.Host,
+		spec:  site.TrackerSpec,
+	}
 }
 
 func (c *Client) Host() string       { return c.host }
 func (c *Client) SourceFlag() string { return c.spec.SourceFlag }
 
-func (c *Client) TargetHashes(torrentBytes []byte) ([]string, error) {
+func (c *Client) TargetHashes(torrentBytes []byte) ([]infohash.Hash, error) {
 	return c.spec.TargetHashes(torrentBytes)
 }
 
-func (c *Client) request(ctx context.Context, method, endpoint string, params url.Values) ([]byte, int, error) {
-	if err := c.limiter.Wait(ctx); err != nil {
-		if ctx.Err() == nil {
-			err = fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
-		}
-		return nil, 0, fmt.Errorf("rate limit wait failed: %w", err)
+func (c *Client) request(ctx context.Context, cooldownWait time.Duration, method, endpoint string, params url.Values) ([]byte, int, error) {
+	if err := c.slots.take(ctx, c.host, cooldownWait); err != nil {
+		return nil, 0, err
 	}
 	reqURL, err := url.Parse(c.baseURL)
 	if err != nil {
@@ -231,13 +213,19 @@ func (c *Client) request(ctx context.Context, method, endpoint string, params ur
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, 0, fmt.Errorf("request to %s: %w", endpoint, err)
+		return nil, 0, fmt.Errorf("request to %s: %w", endpoint, noAnswer(err))
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, resp.StatusCode, fmt.Errorf("read response from %s: %w", endpoint, err)
+	body, readErr := io.ReadAll(resp.Body)
+	if cooldown, refused := refusalCooldown(resp, body, time.Now()); refused {
+		return body, resp.StatusCode, c.slots.refuse(c.host, cooldown)
+	}
+	if resp.StatusCode >= http.StatusInternalServerError {
+		return body, resp.StatusCode, &ServerError{Status: resp.StatusCode}
+	}
+	if readErr != nil {
+		return nil, resp.StatusCode, fmt.Errorf("read response from %s: %w", endpoint, noAnswer(readErr))
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		text := strings.TrimSpace(string(body))
@@ -257,12 +245,19 @@ func (c *Client) request(ctx context.Context, method, endpoint string, params ur
 	return body, resp.StatusCode, nil
 }
 
-func (c *Client) ajax(ctx context.Context, action string, params url.Values) (*AjaxResponse, error) {
+func noAnswer(err error) error {
+	if timeout, ok := errors.AsType[net.Error](err); ok && timeout.Timeout() {
+		return fmt.Errorf("%w: %w", ErrNoAnswer, err)
+	}
+	return err
+}
+
+func (c *Client) ajax(ctx context.Context, cooldownWait time.Duration, action string, params url.Values) (*AjaxResponse, error) {
 	if params == nil {
 		params = url.Values{}
 	}
 	params.Set("action", action)
-	body, _, err := c.request(ctx, http.MethodGet, "ajax.php", params)
+	body, _, err := c.request(ctx, cooldownWait, http.MethodGet, "ajax.php", params)
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +275,7 @@ func (c *Client) ajax(ctx context.Context, action string, params url.Values) (*A
 }
 
 func (c *Client) CheckKey(ctx context.Context) error {
-	_, err := c.ajax(ctx, "index", nil)
+	_, err := c.ajax(ctx, 0, "index", nil)
 	return err
 }
 
@@ -288,12 +283,12 @@ func isAccessDeniedText(text string) bool {
 	return strings.EqualFold(text, "Your IP address has been banned.") || strings.EqualFold(text, "invalid token")
 }
 
-func (c *Client) SearchByHash(ctx context.Context, hash string) (*TorrentSearchResult, error) {
+func (c *Client) SearchByHash(ctx context.Context, hash infohash.Hash) (*TorrentSearchResult, error) {
 	params := url.Values{}
-	params.Set("hash", strings.ToUpper(hash))
+	params.Set("hash", hash.Upper())
 
-	resp, err := c.ajax(ctx, "torrent", params)
-	if errors.Is(err, ErrAccessDenied) {
+	resp, err := c.ajax(ctx, waitWithinDeadline, "torrent", params)
+	if errors.Is(err, ErrAccessDenied) || IsRateLimited(err) {
 		return nil, err
 	}
 	if err != nil {
@@ -301,7 +296,7 @@ func (c *Client) SearchByHash(ctx context.Context, hash string) (*TorrentSearchR
 		if strings.Contains(lower, "bad id parameter") ||
 			strings.Contains(lower, "bad parameters") ||
 			strings.Contains(lower, "bad hash parameter") {
-			log.Debug().Str("hash", hash).Str("site", c.host).Msg("gazelle: no match by hash")
+			log.Debug().Stringer("hash", hash).Str("site", c.host).Msg("gazelle: no match by hash")
 			return nil, nil
 		}
 		return nil, err
@@ -312,12 +307,19 @@ func (c *Client) SearchByHash(ctx context.Context, hash string) (*TorrentSearchR
 		return nil, err
 	}
 
+	var infoHash infohash.Hash
+	if torrentResp.Torrent.InfoHash != "" {
+		if infoHash, err = infohash.Parse(torrentResp.Torrent.InfoHash); err != nil {
+			return nil, ErrInconsistentIdentity
+		}
+	}
+
 	return &TorrentSearchResult{
 		TorrentID: torrentResp.Torrent.ID,
 		GroupID:   torrentResp.Group.ID,
 		Size:      torrentResp.Torrent.Size,
 		Title:     torrentResp.Group.Name,
-		InfoHash:  torrentResp.Torrent.InfoHash,
+		InfoHash:  infoHash,
 	}, nil
 }
 
@@ -325,7 +327,7 @@ func (c *Client) SearchByFilename(ctx context.Context, filename string) ([]Torre
 	params := url.Values{}
 	params.Set("filelist", filename)
 
-	resp, err := c.ajax(ctx, "browse", params)
+	resp, err := c.ajax(ctx, waitWithinDeadline, "browse", params)
 	if err != nil {
 		return nil, err
 	}
@@ -349,12 +351,12 @@ func (c *Client) SearchByFilename(ctx context.Context, filename string) ([]Torre
 	return results, nil
 }
 
-func (c *Client) DownloadTorrent(ctx context.Context, torrentID int64) ([]byte, error) {
+func (c *Client) DownloadTorrent(ctx context.Context, torrentID int64, cooldownWait time.Duration) ([]byte, error) {
 	params := url.Values{}
 	params.Set("action", "download")
 	params.Set("id", strconv.FormatInt(torrentID, 10))
 
-	body, _, err := c.request(ctx, http.MethodGet, "ajax.php", params)
+	body, _, err := c.request(ctx, cooldownWait, http.MethodGet, "ajax.php", params)
 	if err != nil {
 		return nil, err
 	}

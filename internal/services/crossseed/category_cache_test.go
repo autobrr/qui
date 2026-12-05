@@ -68,9 +68,9 @@ func TestEnsureCrossCategory_RevalidatesWhenRequestedSavePathChanges(t *testing.
 	syncManager := &categoryCacheSyncManager{
 		categories: make(map[string]qbt.Category),
 	}
-	service := &Service{
-		syncManager: syncManager,
-	}
+	service := testService(t, Parts{
+		Sync: syncManager,
+	})
 
 	ctx := context.Background()
 	ensure := func(path string) error {
@@ -112,9 +112,9 @@ func TestEnsureCrossCategory_CacheMatchesPathCaseInsensitively(t *testing.T) {
 	syncManager := &categoryCacheSyncManager{
 		categories: make(map[string]qbt.Category),
 	}
-	service := &Service{
-		syncManager: syncManager,
-	}
+	service := testService(t, Parts{
+		Sync: syncManager,
+	})
 
 	ctx := context.Background()
 	ensure := func(path string) error {
@@ -148,9 +148,9 @@ func TestEnsureCrossCategory_ConcurrentDifferentRequestedPathsCreateOnce(t *test
 		getStarted: make(chan struct{}),
 		releaseGet: make(chan struct{}),
 	}
-	service := &Service{
-		syncManager: syncManager,
-	}
+	service := testService(t, Parts{
+		Sync: syncManager,
+	})
 
 	ctx := context.Background()
 	errs := make(chan error, 2)
@@ -226,8 +226,4 @@ func TestShouldWarnOnCategorySavePathMismatch(t *testing.T) {
 			require.Equal(t, tt.expectedWarn, warn)
 		})
 	}
-}
-
-func (*categoryCacheSyncManager) GetDirectoryContentCtx(context.Context, int, string, qbt.DirectoryContentMode, bool) (any, error) {
-	return nil, nil
 }

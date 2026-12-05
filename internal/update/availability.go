@@ -10,6 +10,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/autobrr/qui/internal/buildinfo"
+	qversion "github.com/autobrr/qui/pkg/version"
 )
 
 type Inputs struct {
@@ -52,14 +53,13 @@ func Measure(log zerolog.Logger, disableSelfUpdate bool, version string) Inputs 
 			return err == nil
 		}, os.Getpid(), os.Getenv("KUBERNETES_SERVICE_HOST") != ""),
 		DisableSelfUpdate: disableSelfUpdate,
-		ReleaseVersion:    buildinfo.IsRelease(version),
+		ReleaseVersion:    buildinfo.IsRelease(version) || qversion.ChannelOf(version) == qversion.ChannelNightly,
 	}
 
 	binaryPath, err := resolveBinaryPath()
 	if err == nil {
 		in.BinaryPath = binaryPath
-		err = probeWritable(filepath.Dir(binaryPath))
-		in.DirWritable = err == nil
+		in.DirWritable, err = dirWritable(in.AppContainer, filepath.Dir(binaryPath))
 	}
 
 	log.Debug().
@@ -85,6 +85,14 @@ func resolveBinaryPath() (string, error) {
 		return "", err
 	}
 	return filepath.EvalSymlinks(exe)
+}
+
+func dirWritable(appContainer bool, dir string) (bool, error) {
+	if appContainer {
+		return false, nil
+	}
+	err := probeWritable(dir)
+	return err == nil, err
 }
 
 func probeWritable(dir string) error {

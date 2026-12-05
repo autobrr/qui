@@ -315,7 +315,7 @@ func TestAdapterShutdownKeepsTheCauseOfADeleteThatTheNextReadingWouldShow(t *tes
 
 	_, adapter, sync := start()
 	sync()
-	adapter.NoteDelete(1, []string{deleted}, qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorAutomation, RuleName: "Remove old"})
+	adapter.NoteDelete(1, []string{deleted}, qbittorrent.Actor{Kind: qbittorrent.ActorAutomation, RuleName: "Remove old"})
 	gone.Store(true)
 	sync()
 	require.NoError(t, adapter.Shutdown(t.Context()))

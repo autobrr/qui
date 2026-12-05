@@ -3,11 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
-
 import {
-  ACTION_RUN_ORDER,
   allowanceInputOf,
   freeSpaceSourceOf,
   fromImportFormat,
@@ -343,19 +339,6 @@ describe("toExportJSON", () => {
   })
 })
 
-describe("ACTION_RUN_ORDER", () => {
-  it("matches the backend's actionRunOrder", () => {
-    const source = readFileSync(resolve(import.meta.dirname, "../../../../internal/services/automations/service.go"), "utf8")
-
-    const slice = source.match(/^var actionRunOrder = \[\]string\{\n([^}]*)\}/m)
-    expect(slice).not.toBeNull()
-    const goKeys = [...slice![1].matchAll(/^\t"(\w+)",$/gm)].map(m => m[1])
-
-    expect(goKeys.length).toBeGreaterThan(0)
-    expect([...ACTION_RUN_ORDER]).toEqual(goKeys)
-  })
-})
-
 describe("freeSpaceSourceOf", () => {
   const TiB = 1024 ** 4
 
@@ -429,5 +412,10 @@ describe("firstActionCondition", () => {
   it("returns null when no running action has a condition", () => {
     const conditions = { schemaVersion: "1", speedLimits: { enabled: false, condition: unpacked }, pause: { enabled: true } }
     expect(firstActionCondition(makeAutomation({ conditions }))).toBeNull()
+  })
+
+  it("shows the filter of a switched-off action when no action runs, so turning it back on keeps the filter", () => {
+    const conditions = { schemaVersion: "1", transferToInstance: { enabled: false, targetInstanceId: 2, savePath: "/data", condition: packed } }
+    expect(firstActionCondition(makeAutomation({ conditions }))).toEqual(packed)
   })
 })

@@ -4,7 +4,7 @@
  */
 
 import { afterEach, expect, it, vi } from "vitest"
-import { cleanup, render } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -27,7 +27,7 @@ const { settingsQuery, mutation } = vi.hoisted(() => ({
       autoCleanupMaxFiles: 100,
     },
   },
-  mutation: { mutate: () => {}, isPending: false },
+  mutation: { mutate: vi.fn(), isPending: false },
 }))
 
 vi.mock("@/hooks/useOrphanScan", () => ({
@@ -37,17 +37,26 @@ vi.mock("@/hooks/useOrphanScan", () => ({
 
 import { OrphanScanSettingsForm } from "@/components/instances/preferences/OrphanScanSettingsForm"
 
+const savedSettings = settingsQuery.data
+
 afterEach(() => {
+  settingsQuery.data = savedSettings
+  mutation.isPending = false
+  mutation.mutate.mockClear()
   cleanup()
   vi.unstubAllGlobals()
 })
 
-function renderForm(isRemote: boolean, hasIdentity = false) {
-  return render(
+function formTree(isRemote: boolean, hasIdentity = false) {
+  return (
     <TooltipProvider>
       <OrphanScanSettingsForm instanceId={1} isRemote={isRemote} hasIdentity={hasIdentity} />
     </TooltipProvider>
   )
+}
+
+function renderForm(isRemote: boolean, hasIdentity = false) {
+  return render(formTree(isRemote, hasIdentity))
 }
 
 it.each([
@@ -64,4 +73,49 @@ it("shows no remote note for a local instance", () => {
   const { container } = renderForm(false)
 
   expect(container.textContent).not.toContain("preferences.orphanScanOverview.remoteLimits")
+})
+
+it("keeps an edit until the saved settings change, then shows the saved ones", () => {
+  const { rerender } = renderForm(false)
+  const gracePeriod = () => screen.getByLabelText<HTMLInputElement>("preferences.orphanScanSettings.gracePeriod")
+
+  expect(gracePeriod().value).toBe("10")
+
+  fireEvent.change(gracePeriod(), { target: { value: "20" } })
+  rerender(formTree(false))
+  expect(gracePeriod().value).toBe("20")
+
+  settingsQuery.data = { ...savedSettings, gracePeriodMinutes: 45 }
+  rerender(formTree(false))
+  expect(gracePeriod().value).toBe("45")
+})
+
+it("keeps Save off until the user acknowledges a newly turned on auto-cleanup", () => {
+  const { container } = renderForm(false)
+  const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "preferences.orphanScan.saveChanges" })
+  expect(save().disabled).toBe(false)
+
+  fireEvent.click(screen.getByRole("switch", { name: "preferences.orphanScanSettings.autoCleanupLabel" }))
+  expect(save().disabled).toBe(true)
+
+  const form = container.querySelector("form")
+  if (!form) throw new Error("no form")
+  fireEvent.submit(form)
+  expect(mutation.mutate).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole("checkbox", { name: "preferences.orphanScanSettings.autoDeleteAcknowledge" }))
+  expect(save().disabled).toBe(false)
+  fireEvent.click(save())
+  expect(mutation.mutate).toHaveBeenCalledWith(expect.objectContaining({ autoCleanupEnabled: true }), expect.anything())
+})
+
+it("keeps the Enabled switch off while a save waits, so the save cannot drop a flip", () => {
+  const { rerender } = renderForm(false)
+  const enabled = () => screen.getByRole<HTMLButtonElement>("switch", { name: "preferences.orphanScanSettings.enabled" })
+  expect(enabled().disabled).toBe(false)
+
+  mutation.isPending = true
+  rerender(formTree(false))
+
+  expect(enabled().disabled).toBe(true)
 })

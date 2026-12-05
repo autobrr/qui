@@ -26,9 +26,11 @@ import (
 
 	"github.com/autobrr/qui/internal/api/ctxkeys"
 	"github.com/autobrr/qui/internal/api/middleware"
+	"github.com/autobrr/qui/internal/api/secretshapes"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+	"github.com/autobrr/qui/internal/secrets"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/pkg/httphelpers"
 )
@@ -101,7 +103,7 @@ func (r streamRequest) clientKey() string {
 func streamOptionsKey(opts StreamOptions) string {
 	view := opts.View
 	filtersKey := "__none__"
-	raw, err := json.Marshal(view.Filters)
+	raw, err := json.Marshal(view.Filters) //nolint:forbidigo // the filter part of the stream group key is not an exit
 	if err != nil {
 		log.Warn().Err(err).Msg("Failed to marshal filter options for stream key; using fallback")
 	} else if len(raw) > 0 && string(raw) != "null" {
@@ -134,12 +136,13 @@ func streamOptionsKey(opts StreamOptions) string {
 	)
 }
 
-func streamGroupKey(opts StreamOptions) string {
-	key := streamOptionsKey(opts)
-	if !opts.View.FullPasskeyAccess {
-		key += "|hideTrackerPasskeys"
-	}
-	return key
+type groupKey struct {
+	view     string
+	audience secrets.Audience
+}
+
+func streamGroupKey(opts StreamOptions) groupKey {
+	return groupKey{view: streamOptionsKey(opts), audience: opts.View.Audience}
 }
 
 type syncProvider interface {
@@ -181,8 +184,8 @@ type StreamManager struct {
 
 	subscriptions  map[string]*subscriptionState
 	instanceIndex  map[int]map[string]*subscriptionState
-	groups         map[string]*subscriptionGroup
-	instanceGroups map[int]map[string]*subscriptionGroup
+	groups         map[groupKey]*subscriptionGroup
+	instanceGroups map[int]map[groupKey]*subscriptionGroup
 	syncLoops      map[int]*syncLoopState
 	heartbeatLoops map[int]*heartbeatLoopState
 	syncBackoff    map[int]*backoffState
@@ -231,14 +234,14 @@ type subscriptionState struct {
 	id        string
 	options   StreamOptions
 	created   time.Time
-	groupKey  string
+	groupKey  groupKey
 	clientKey string
 	conn      *streamConnection
 	joining   bool
 }
 
 type subscriptionGroup struct {
-	key     string
+	key     groupKey
 	options StreamOptions
 	version StreamVersion
 
@@ -329,8 +332,8 @@ func NewStreamManager(clientPool *qbittorrent.ClientPool, syncManager syncProvid
 		instanceDB:     instanceStore,
 		subscriptions:  make(map[string]*subscriptionState),
 		instanceIndex:  make(map[int]map[string]*subscriptionState),
-		groups:         make(map[string]*subscriptionGroup),
-		instanceGroups: make(map[int]map[string]*subscriptionGroup),
+		groups:         make(map[groupKey]*subscriptionGroup),
+		instanceGroups: make(map[int]map[groupKey]*subscriptionGroup),
 		syncLoops:      make(map[int]*syncLoopState),
 		heartbeatLoops: make(map[int]*heartbeatLoopState),
 		syncBackoff:    make(map[int]*backoffState),
@@ -517,7 +520,7 @@ func (m *StreamManager) registerSubscription(opts StreamOptions, clientKey strin
 
 	for _, instanceID := range opts.instanceIDs() {
 		if _, exists := m.instanceGroups[instanceID]; !exists {
-			m.instanceGroups[instanceID] = make(map[string]*subscriptionGroup)
+			m.instanceGroups[instanceID] = make(map[groupKey]*subscriptionGroup)
 		}
 		m.instanceGroups[instanceID][state.groupKey] = group
 
@@ -549,14 +552,14 @@ func (m *StreamManager) Unregister(id string) {
 
 	m.mu.Lock()
 	if state, ok := m.subscriptions[id]; ok {
-		groupKey := state.groupKey
+		key := state.groupKey
 		delete(m.subscriptions, id)
 
-		groupRemoved := m.removeGroupSubscriberLocked(groupKey, id)
+		groupRemoved := m.removeGroupSubscriberLocked(key, id)
 
 		for _, instanceID := range state.options.instanceIDs() {
 			if groupRemoved {
-				m.removeInstanceGroupLocked(instanceID, groupKey)
+				m.removeInstanceGroupLocked(instanceID, key)
 			}
 			m.removeInstanceSubscriberLocked(instanceID, id)
 		}
@@ -564,8 +567,8 @@ func (m *StreamManager) Unregister(id string) {
 	m.mu.Unlock()
 }
 
-func (m *StreamManager) removeGroupSubscriberLocked(groupKey, id string) bool {
-	group, exists := m.groups[groupKey]
+func (m *StreamManager) removeGroupSubscriberLocked(key groupKey, id string) bool {
+	group, exists := m.groups[key]
 	if !exists {
 		return false
 	}
@@ -578,16 +581,16 @@ func (m *StreamManager) removeGroupSubscriberLocked(groupKey, id string) bool {
 	if remaining != 0 {
 		return false
 	}
-	delete(m.groups, groupKey)
+	delete(m.groups, key)
 	return true
 }
 
-func (m *StreamManager) removeInstanceGroupLocked(instanceID int, groupKey string) {
+func (m *StreamManager) removeInstanceGroupLocked(instanceID int, key groupKey) {
 	groups := m.instanceGroups[instanceID]
 	if groups == nil {
 		return
 	}
-	delete(groups, groupKey)
+	delete(groups, key)
 	if len(groups) == 0 {
 		delete(m.instanceGroups, instanceID)
 	}
@@ -742,7 +745,7 @@ func (m *StreamManager) Serve(w http.ResponseWriter, r *http.Request) {
 	if !m.validateInstances(w, r, requests) {
 		return
 	}
-	applyPasskeyAccess(r, requests)
+	setAudience(r, requests)
 
 	conn := m.openConnection(activityRequested, requestAPIKeyID(r))
 	defer m.closeConnection(conn)
@@ -823,10 +826,10 @@ func (m *StreamManager) validateInstances(w http.ResponseWriter, r *http.Request
 	return true
 }
 
-func applyPasskeyAccess(r *http.Request, requests []streamRequest) {
-	full := middleware.CanReadTrackerPasskeys(r)
+func setAudience(r *http.Request, requests []streamRequest) {
+	audience := middleware.AudienceOf(r)
 	for i := range requests {
-		requests[i].options.View.FullPasskeyAccess = full
+		requests[i].options.View.Audience = audience
 	}
 }
 
@@ -862,7 +865,7 @@ func (m *StreamManager) ChangeSubscriptions(w http.ResponseWriter, r *http.Reque
 	if !m.validateInstances(w, r, requests) {
 		return
 	}
-	applyPasskeyAccess(r, requests)
+	setAudience(r, requests)
 
 	remove := make(map[string]struct{}, len(change.Remove)+len(requests))
 	for _, key := range change.Remove {
@@ -1049,7 +1052,7 @@ func (m *StreamManager) onSession(w http.ResponseWriter, r *http.Request) ([]str
 	}
 	raw, _ := r.Context().Value(subscriptionIDsContextKey).([]string)
 
-	if !m.writePayloadToSession(w, &StreamPayload{Type: streamEventConnection, ConnectionID: conn.id}) {
+	if !m.writePayloadToSession(w, secrets.Audience{}, &StreamPayload{Type: streamEventConnection, ConnectionID: conn.id}) {
 		return nil, false
 	}
 
@@ -1094,7 +1097,7 @@ func (m *StreamManager) writeInitToSession(w http.ResponseWriter, sub *subscript
 		return false
 	}
 
-	return m.writePayloadToSession(w, clonePayloadForSubscriber(payload, sub))
+	return m.writePayloadToSession(w, group.options.View.Audience, clonePayloadForSubscriber(payload, sub))
 }
 
 func (m *StreamManager) writeKeepaliveToSession(w http.ResponseWriter) bool {
@@ -1102,18 +1105,18 @@ func (m *StreamManager) writeKeepaliveToSession(w http.ResponseWriter) bool {
 		return false
 	}
 
-	return m.writePayloadToSession(w, &StreamPayload{
+	return m.writePayloadToSession(w, secrets.Audience{}, &StreamPayload{
 		Type: streamEventHeartbeat,
 		Meta: &StreamMeta{Timestamp: time.Now()},
 	})
 }
 
-func (m *StreamManager) writePayloadToSession(w http.ResponseWriter, payload *StreamPayload) bool {
+func (m *StreamManager) writePayloadToSession(w http.ResponseWriter, audience secrets.Audience, payload *StreamPayload) bool {
 	if payload == nil {
 		return false
 	}
 
-	encoded, err := json.Marshal(payload)
+	encoded, err := secretshapes.Encoder.Marshal(audience, payload)
 	if err != nil {
 		m.eventsDropped.Add(1)
 		log.Error().Err(err).Str("type", payload.Type).Msg("Failed to marshal SSE payload")
@@ -1355,7 +1358,7 @@ func (m *StreamManager) processGroup(group *subscriptionGroup) {
 		}
 
 		for _, sub := range subs {
-			m.publish(sub, clonePayloadForSubscriber(payload, sub), false)
+			m.publish(sub, opts.View.Audience, clonePayloadForSubscriber(payload, sub), false)
 		}
 	}
 }
@@ -1374,7 +1377,7 @@ func (m *StreamManager) publishJoinInits(group *subscriptionGroup) {
 				return
 			}
 		}
-		m.publish(sub, clonePayloadForSubscriber(payload, sub), true)
+		m.publish(sub, group.options.View.Audience, clonePayloadForSubscriber(payload, sub), true)
 	}
 }
 
@@ -1397,7 +1400,7 @@ func (m *StreamManager) buildGroupInitPayload(group *subscriptionGroup, opts Str
 		return payload
 	}
 
-	response, errPayload := m.materializeGroupResponse(opts, metaCopy, group.key)
+	response, errPayload := m.materializeGroupResponse(opts, metaCopy, group.key.view)
 	if errPayload != nil {
 		if payload := group.buildInitPayload(opts, nil, metaCopy); payload != nil {
 			return payload
@@ -1414,7 +1417,7 @@ func (m *StreamManager) buildGroupUpdatePayload(group *subscriptionGroup, opts S
 	}
 
 	metaCopy := cloneMeta(meta)
-	response, errPayload := m.materializeGroupResponse(opts, metaCopy, group.key)
+	response, errPayload := m.materializeGroupResponse(opts, metaCopy, group.key.view)
 	if errPayload != nil {
 		group.baselineMu.Lock()
 		group.rebuildFailed = true
@@ -1426,7 +1429,7 @@ func (m *StreamManager) buildGroupUpdatePayload(group *subscriptionGroup, opts S
 	return group.buildUpdatePayload(opts, response, metaCopy)
 }
 
-func (m *StreamManager) materializeGroupResponse(opts StreamOptions, metaCopy *StreamMeta, groupKey string) (*qbittorrent.TorrentResponse, *StreamPayload) {
+func (m *StreamManager) materializeGroupResponse(opts StreamOptions, metaCopy *StreamMeta, groupView string) (*qbittorrent.TorrentResponse, *StreamPayload) {
 	ctx, cancel := context.WithTimeout(m.ctx, 10*time.Second)
 	defer cancel()
 	view := opts.View
@@ -1454,7 +1457,7 @@ func (m *StreamManager) materializeGroupResponse(opts StreamOptions, metaCopy *S
 		log.Error().Err(err).
 			Int("instanceID", view.InstanceID).
 			Ints("instanceIDs", view.InstanceIDs).
-			Str("groupKey", groupKey).
+			Str("groupKey", groupView).
 			Msg("Failed to build torrent response for SSE subscribers")
 
 		if metaCopy == nil {
@@ -1560,8 +1563,8 @@ func (m *StreamManager) buildInstanceMeta(ctx context.Context, instanceID int) *
 	return meta
 }
 
-func (m *StreamManager) getGroup(key string) *subscriptionGroup {
-	if key == "" {
+func (m *StreamManager) getGroup(key groupKey) *subscriptionGroup {
+	if key.view == "" {
 		return nil
 	}
 
@@ -1598,11 +1601,11 @@ func (m *StreamManager) publishToInstance(instanceID int, payload *StreamPayload
 	m.mu.RUnlock()
 
 	for _, sub := range subs {
-		m.publish(sub, clonePayloadForSubscriber(payload, sub), false)
+		m.publish(sub, secrets.Audience{}, clonePayloadForSubscriber(payload, sub), false)
 	}
 }
 
-func (m *StreamManager) publish(sub *subscriptionState, payload *StreamPayload, init bool) {
+func (m *StreamManager) publish(sub *subscriptionState, audience secrets.Audience, payload *StreamPayload, init bool) {
 	if payload == nil {
 		return
 	}
@@ -1619,7 +1622,7 @@ func (m *StreamManager) publish(sub *subscriptionState, payload *StreamPayload, 
 		Type: sse.Type(payload.Type),
 	}
 
-	encoded, err := json.Marshal(payload)
+	encoded, err := secretshapes.Encoder.Marshal(audience, payload)
 	if err != nil {
 		m.eventsDropped.Add(1)
 		log.Error().Err(err).Str("subscriptionID", id).Msg("Failed to marshal SSE payload")
@@ -1636,7 +1639,7 @@ func (m *StreamManager) publish(sub *subscriptionState, payload *StreamPayload, 
 			errorPayload.Meta.StreamKey = payload.Meta.StreamKey
 		}
 
-		if errorBytes, marshalErr := json.Marshal(errorPayload); marshalErr == nil {
+		if errorBytes, marshalErr := secretshapes.Encoder.Marshal(secrets.Audience{}, errorPayload); marshalErr == nil {
 			errMsg := &sse.Message{Type: sse.Type(streamEventError)}
 			errMsg.AppendData(string(errorBytes))
 			if pubErr := m.server.Publish(errMsg, conn.id); pubErr != nil && !errors.Is(pubErr, sse.ErrProviderClosed) {
@@ -1701,7 +1704,7 @@ func (m *StreamManager) broadcastActivity(ev activity.Event) {
 
 	evCopy := ev
 	payload := &ActivityPayload{Type: streamEventActivity, Activity: &evCopy}
-	encoded, err := json.Marshal(payload)
+	encoded, err := secretshapes.Encoder.Marshal(secrets.Audience{}, payload)
 	if err != nil {
 		m.eventsDropped.Add(1)
 		log.Error().Err(err).Str("kind", string(ev.Kind)).Msg("Failed to marshal SSE activity payload")
@@ -1720,7 +1723,7 @@ func (m *StreamManager) broadcastActivityHeartbeat() {
 		Type: streamEventHeartbeat,
 		Meta: &StreamMeta{Timestamp: time.Now()},
 	}
-	encoded, err := json.Marshal(payload)
+	encoded, err := secretshapes.Encoder.Marshal(secrets.Audience{}, payload)
 	if err != nil {
 		m.eventsDropped.Add(1)
 		return

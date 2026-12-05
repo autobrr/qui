@@ -14,8 +14,8 @@ The webhook flow below is one of two triggers. The second trigger is [Automatic 
 ## How it works
 
 1. autobrr sees a season pack release.
-2. autobrr sends the torrent name (and optionally the torrent file) to the qui `/api/cross-seed/season-pack/check` endpoint.
-3. If you provide a torrent file, qui parses its file list to determine the playable episode files. If not, qui queries metadata providers for episode counts.
+2. autobrr sends the torrent name to `/api/cross-seed/webhook/check` through your main cross-seed filter (or to `/api/cross-seed/season-pack/check`, optionally with the torrent file, if you use a separate filter). On `/api/cross-seed/webhook/check`, a direct match always wins; qui checks season-pack assembly when no direct match exists and **Enable season pack matching** is on.
+3. If autobrr sends the torrent file to `/api/cross-seed/season-pack/check`, qui parses its file list to determine the playable episode files. `/api/cross-seed/webhook/check` takes no torrent file, so there qui queries metadata providers for episode counts.
 4. qui scans your qBittorrent instances for completed individual episodes that match the release details of the season pack.
 5. qui computes coverage from completed, matching local episodes:
    - If the request includes torrent data, the playable episode files in the pack torrent define the expected pack layout.
@@ -23,9 +23,9 @@ The webhook flow below is one of two triggers. The second trigger is [Automatic 
    - If Sonarr cannot resolve the show, qui falls back to metadata providers: TVDB when configured, then TVMaze.
    - If the request includes torrent data, qui never uses a total lower than the playable episode count inside the pack torrent.
 6. qui responds with:
-   - `200 OK`: coverage meets the threshold, ready to apply
-   - `404 Not Found`: local coverage is too low, the release is not a season pack, or the feature is disabled
-7. If qui returns `200 OK`, autobrr sends the torrent file to `/api/cross-seed/season-pack/apply`.
+   - `200 OK`: ready to apply. Coverage meets the threshold, or neither a provider nor the torrent file gives an episode total, so qui skips the threshold and sets `thresholdSkipped`. On `/api/cross-seed/webhook/check`, a response from season-pack assembly includes a `seasonPack` object (`instanceId`, `matchedEpisodes`, `totalEpisodes`, `coverage`, `thresholdSkipped`, `belowThreshold`). A direct match of the pack name skips assembly: a complete match answers `200` and a match that is still downloading answers `202`, both without a coverage check and without a `seasonPack` object.
+   - `404 Not Found`: local coverage is too low, the release is not a season pack, or the feature is disabled. When coverage is too low, `/api/cross-seed/webhook/check` still includes the `seasonPack` object with `belowThreshold` set to `true`. Only a `200` means that qui builds the pack.
+7. If qui returns `200 OK`, autobrr sends the torrent file to `/api/cross-seed/apply` (or `/api/cross-seed/season-pack/apply` with a separate filter).
 8. qui links the matched episodes, applies your configured season-pack tags, and adds the season pack torrent. qui never links a local episode file if its size or release details differ from the pack file. qui treats that episode as missing and downloads it instead. If these demotions drop coverage below the threshold, the apply fails as `drifted`.
 9. If episodes or extras are missing, qui adds the torrent paused, attempts an automatic recheck, and queues automatic resume. After the recheck, qui resumes the torrent when qBittorrent confirms the linked bytes. qBittorrent then downloads the missing files. If the recheck reports far fewer bytes than the linked bytes, some links are invalid, and qui leaves the torrent paused for manual review. In hardlink mode, qui also leaves the torrent paused when a linked file fails its recheck on a piece it does not share with a pending file, because a download into that file would change the local episode. See [Hardlink mode](./hardlink-mode.md#linked-files-that-fail-a-recheck). qui reports best-effort fallbacks by name, including `automatic recheck failed`, `automatic resume is unavailable`, and `automatic resume queue is full`.
 
@@ -36,15 +36,17 @@ qui also assembles season packs without autobrr webhooks. To turn this on, enabl
 If the switch is on, qui diverts a season pack into the assembly pipeline when all of these conditions are true:
 
 - RSS automation, an autobrr cross-seed action, or a manual apply sends the season pack to cross-seed
-- You seed episodes of the same show and season
+- You seed at least one episode of that season that matches the pack under the matching settings, such as the same resolution and group, and that the webhook source filters allow
 - No direct cross-seed match applies
 
 The diverted pack then goes through the same steps as a webhook apply: qui computes coverage, links the matched episodes, and lets qBittorrent download the rest.
 
 Automatic assembly uses the same settings as the webhook flow: the coverage threshold, the matching settings, category routing, tags, and metadata providers. qui records each attempt in the [Activity](#activity) panel.
 
+When an automatic attempt fails, RSS, library search runs, and completion skip that pack for 12 hours, or until you seed more of its episodes, and record no new run. A pack with no playable episode files is skipped for good, while autobrr and a manual apply can still try it.
+
 :::note
-Automatic assembly also extends library search runs. If a show has three or more seeded episodes of one season and no seeded pack, the search run queries your indexers for the season pack and assembles a match through the same pipeline. If you want to search for season packs without single-episode searches, enable **Skip individual episodes** in the Library Scan form.
+Automatic assembly also extends library search runs. If a show has three or more seeded episodes of one season and no seeded pack, the search run queries your Torznab indexers for the season pack and assembles a match through the same pipeline. A run that picks only OPS/RED sites skips this search, because it asks no Torznab indexer. If you want to search for season packs without single-episode searches, enable **Skip individual episodes** in the Library Scan form.
 :::
 
 ## Coverage model
@@ -135,7 +137,7 @@ In hardlink mode, qui can also apply piece-boundary protection to incomplete pac
 
 ## Prerequisites
 
-- The target instance must have **Local filesystem access** enabled, or be a [remote instance](../ssh-access.md)
+- The target instance must have **Local file access** enabled, or be a [remote instance](../ssh-access.md)
 - You must enable **Hardlink or reflink mode** on the target instance. Season packs always use linked trees. A remote instance supports hardlink mode only; reflink mode needs local access.
 - You must configure a writable link-mode base directory for the instance. In the current UI/API, this is the same base directory field used by hardlink/reflink mode.
 
@@ -148,7 +150,7 @@ See [Hardlink Mode](./hardlink-mode.md) for setup instructions.
 ### 1. Enable season packs in qui
 
 - Go to **Cross-Seed > Season packs**
-- Enable the feature
+- Turn on **Enable season pack matching**
 - Set the coverage threshold (default 75%)
 - Optionally, add a TVDB API key for better episode count accuracy. qui uses TVMaze as a free fallback without any configuration.
 - Optionally, configure **Category routing** for season pack injects. Add rules that map a resolution (and optionally a source) to a qBittorrent category. Then set an **Anything else** fallback category for packs that match no rule. If you run multiple Sonarr instances, point each rule to the category that Sonarr monitors on its qBittorrent download client (for example, route `1080p` to `tv-hd` and `2160p` to `tv-uhd`). Sonarr picks up the assembled pack and imports it. If Sonarr uses hardlinks and the library sits on the same filesystem, the same on-disk bytes back both the library and every seeded episode. If a category does not exist yet, qui creates it on demand. qui leaves existing categories untouched. If no rule matches and you set no fallback, season packs use the global Category Mode configured under **Cross-Seed > Categories and tags > Categories**.
@@ -175,17 +177,31 @@ If you do not already have an API key for autobrr:
 
 - Go to **Settings > API keys**
 - Click **Create API Key**
-- Under **Permissions**, pick **Cross-seed: run** for check and apply. To read the run list with this key, also pick **Cross-seed: read**.
-- Pick no instance under **Instance limit**, because the cross-seed routes refuse a key with an Instance limit. See [API key permissions](../../api/permissions.md).
+- Under **Customize access**, tick **Run** for **Cross-seed** for check and apply. To read the run list with this key, also tick **Read** for **Cross-seed**.
+- Leave **Limit to some instances** off, because the cross-seed routes refuse a key with an Instance limit. See [API key permissions](../../api/permissions.md).
 - Copy the generated key
 
 ### 3. Configure the autobrr external filter
 
-:::warning
-Create a **separate autobrr filter** for season packs. Do not reuse your existing cross-seed filter. The endpoints and payload differ.
+:::note
+A separate season-pack filter is optional. The recommended setup is the single cross-seed filter in [autobrr Integration](./autobrr.md), which handles episodes, movies, and season packs when **Enable season pack matching** is on.
+
+The dedicated `/api/cross-seed/season-pack/check` and `/api/cross-seed/season-pack/apply` endpoints keep working unchanged. Use the steps below only if you still want a separate filter.
 :::
 
-Set the filter priorities in this order:
+#### Retiring a separate season-pack filter
+
+If you already run a separate season-pack filter and want to move to the single cross-seed filter:
+
+1. Turn on **Enable season pack matching** in **Cross-Seed > Season packs** if it is not already on (it is already on if your season-pack filter works).
+2. Check your main qui cross-seed filter in autobrr: make sure it does not exclude season packs (remove any **Seasons** or **Episodes** restriction that drops packs), and confirm its `/apply` payload includes `"torrentName": {{ toRawJson .TorrentName }}` (filters set up before qui v1.27.0 omit it).
+3. Disable or delete the season-pack filter in autobrr.
+
+While both filters run, a season pack that both send at the same moment is added once.
+
+#### Separate filter setup (optional)
+
+If you still want a separate season-pack filter, set the filter priorities in this order:
 
 1. Your regular [qui cross-seed filter](https://autobrr.com/filters/cross-seed-qui#create-the-filter)
 2. The season-pack filter from this guide
@@ -297,6 +313,7 @@ The `/runs` endpoint accepts an optional `limit` query parameter (default 20, ma
 When qui applies a season pack, it:
 
 - Always adds the torrent with an explicit `savepath` that points to the linked tree
+- Puts the linked tree in its folder with the same rule as every other add, so two packs with the same name never share a folder. See [Isolation folders](./link-directories.md#isolation-folders).
 - Applies the **Cross-seed tags** configured in **Cross-Seed > Season packs**
 - Adds incomplete packs in a paused state, attempts an automatic recheck, and queues automatic resume on a best-effort basis. After the recheck, qui resumes the torrent when qBittorrent confirms the linked bytes. If the recheck reports far fewer bytes, or a hardlinked file fails the recheck on a piece it does not share with a pending file, the torrent remains paused for manual review.
 - Resolves the category in this order:
@@ -315,10 +332,12 @@ To remove these episode torrents automatically, make an [automation](../automati
 - Condition: `Season pack status` is `packed`. This matches only when a pack of the same release is in the client. See [Season pack status](../automations.md#season-pack-status).
 - Action: Remove with files (preserve cross-seeds).
 
+The rule removes an episode once its [Unregistered wait](../automations.md#unregistered-wait) is over, 2 days by default after qui first saw it as unregistered. Set **Unregistered for at least** to 0 to remove it on the first match.
+
 The action deletes only the files of the episode torrent. The pack keeps its data. qui makes the hardlinks or reflinks of the pack before it adds the pack, and a pack that you downloaded has its own copy. With hardlinks or reflinks, the rule frees little or no disk space.
 
 :::warning
-Keep the `Season pack status` condition in the rule. It limits the rule to episodes that a pack already covers. Without it, the rule removes every torrent that the tracker reports as unregistered. That happens to all torrents of a tracker during an outage or after a passkey change.
+Keep the `Season pack status` condition in the rule. It limits the rule to episodes that a pack already covers. Without it, the rule removes every torrent that the tracker reports as unregistered. That happens to all torrents of a tracker during an outage or after a passkey change. The Unregistered wait holds these deletes for 2 days by default. A rule with a wait of 0 or a rule on the raw tracker message removes them on its next run, and a manual delete removes them at once. The delete dialog warns when the selection holds torrents that qui first saw as unregistered less than 2 days ago, but it does not stop the delete.
 :::
 
 ## Instance selection
@@ -332,7 +351,7 @@ If `instanceIds` is omitted or contains multiple instances:
 
 ## Activity
 
-Each check request, apply request, and automatic assembly attempt records a season-pack run. qui keeps the newest 200 applied runs, and the newest 200 runs with another status. Recent runs appear in **Cross-Seed > Season packs**. The list shows only applied runs by default. To show other runs, turn on the **Ready**, **Skipped**, or **Failed** chip. Each chip shows the number of runs with that status. The panel displays the torrent name, phase (`check` or `apply`), status, reason, message, selected instance, matched episodes, total episodes, coverage, link mode, and timestamp.
+Each check request, apply request, and automatic assembly attempt records a season-pack run. `/api/cross-seed/webhook/preview` answers like `/api/cross-seed/webhook/check` but records no run, and needs only **Cross-seed: read**. qui keeps the newest 200 applied runs, and the newest 200 runs with another status. Recent runs appear in **Cross-Seed > Season packs**. The list shows only applied runs by default. To show other runs, turn on the **Ready**, **Skipped**, or **Failed** chip. Each chip shows the number of runs with that status. The panel displays the torrent name, phase (`check` or `apply`), status, reason, message, selected instance, matched episodes, total episodes, coverage, link mode, and timestamp.
 
 You can also query recent runs directly:
 
@@ -346,13 +365,13 @@ Start with autobrr:
 
 - A rejected check usually appears as `[external webhook status code] not matching: got 404 want: 200`
 - This status means qui processed the season-pack check, but the release was not ready to apply.
-- Verify that the release matched the season-pack filter and not the standard cross-seed filter.
+- If you use the single cross-seed filter, verify that it does not exclude season packs and that **Enable season pack matching** is on. If you still use the separate season-pack filter, verify that the release matched it.
 
 Then check qui:
 
 - Open **Cross-Seed > Season packs**, turn on all status chips, and find the row for the torrent name.
 - Check the phase (`check` or `apply`), status, reason, message, coverage, matched episodes, total episodes, selected instance, and link mode.
-- If the row is missing, autobrr failed to reach qui or used the wrong endpoint or API key. Confirm this with `/api/cross-seed/season-pack/runs?limit=20`.
+- If the row is missing, qui may have answered without a season-pack check. Both endpoints answer `404` without a row when your instances hold no episode of that season. `/api/cross-seed/webhook/check` also writes no row when it finds a direct match, when **Enable season pack matching** is off or the name is not a season pack, while qui builds its list of held titles after a start, an instance reconnect, or new category mapping rules, when none of the requested instances exists or is active (qui logs `Webhook check skipped because no instances were available`), and when no requested instance can link files: it needs filesystem write access, and hardlinks or reflinks with a hardlink base directory. `/api/cross-seed/season-pack/check` reads the full torrent list during that build and writes its row. If none of these applies, autobrr failed to reach qui or used the wrong endpoint or API key. Confirm this with `/api/cross-seed/season-pack/runs?limit=20`.
 
 For deeper logs, set:
 

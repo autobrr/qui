@@ -9,6 +9,7 @@
     "integrations": "整合",
     "clientProxy": "用戶端代理",
     "apiKeys": "API 金鑰",
+    "mcp": "MCP",
     "externalPrograms": "外部程式",
     "shares": "共享",
     "notifications": "通知",
@@ -23,11 +24,38 @@
   "nav": {
     "general": "一般",
     "connections": "連線",
-    "access": "存取"
+    "access": "存取",
+    "marks": {
+      "update": "有更新",
+      "disconnected_one": "{{count}} 個已中斷",
+      "disconnected_other": "{{count}} 個已中斷",
+      "license": "檢查授權"
+    },
+    "hints": {
+      "application": "版本、更新與伺服器資訊",
+      "dateTime": "時區、日期格式與語言",
+      "displayProfiles": "已儲存的種子清單外觀",
+      "statistics": "qui 記錄的內容與保留時間",
+      "trackers": "重新命名 Tracker 並合併其網域",
+      "premiumThemes": "主題、主題選單與授權",
+      "instances": "qui 管理的 qBittorrent 用戶端",
+      "indexers": "搜尋與輔種尋找種子的來源",
+      "searchCache": "qui 保留搜尋結果的時間",
+      "integrations": "用 Sonarr 與 Radarr 取得更精確的比對",
+      "notifications": "qui 傳送提醒的位置與對應事件",
+      "externalPrograms": "qui 針對種子執行的指令碼與程式",
+      "shares": "你分享的種子所用的 Tracker",
+      "clientProxy": "讓其他應用程式透過 qui 存取 qBittorrent",
+      "apiKeys": "供呼叫 qui 的指令碼與應用程式使用的金鑰",
+      "mcp": "讓 AI 用戶端讀取與變更 qui",
+      "security": "你的密碼",
+      "logs": "即時日誌、日誌檔案與日誌層級"
+    }
   },
   "language": {
     "cardTitle": "語言",
-    "cardDescription": "選擇您偏好的顯示語言"
+    "cardDescription": "選擇您偏好的顯示語言",
+    "loadFailed": "無法載入{{language}}"
   },
   "changePassword": {
     "currentPassword": "目前密碼",
@@ -60,7 +88,8 @@
     "icons": {
       "title": "實例圖示",
       "description": "選擇實例在側邊欄和選單中的顯示方式。"
-    }
+    },
+    "testDisabledReason": "請先開啟該實例再進行測試"
   },
   "integrations": {
     "title": "Sonarr 和 Radarr",
@@ -75,9 +104,7 @@
     "idLabel": "ID：{{id}}",
     "labels": {
       "created": "建立時間：",
-      "lastUsed": "最後使用：",
-      "showHost": "顯示主機",
-      "hideHost": "隱藏主機"
+      "lastUsed": "最後使用："
     },
     "createDialog": {
       "title": "新建代理金鑰",
@@ -91,19 +118,16 @@
       "title": "已為 {{name}} 建立金鑰",
       "warning": "請立即複製代理 URL。qui 只顯示一次。",
       "proxyUrl": "代理 URL",
-      "showProxyUrl": "顯示代理 URL",
-      "hideProxyUrl": "隱藏代理 URL",
       "done": "完成"
     },
     "deleteDialog": {
       "title": "刪除金鑰？",
       "description": "{{name}} 將無法再透過 qui 存取 qBittorrent。此操作無法復原。",
-      "delete": "刪除"
+      "delete": "刪除",
+      "confirm": "刪除金鑰"
     },
     "toasts": {
-      "created": "用戶端 API 金鑰建立成功",
       "createFailed": "建立用戶端 API 金鑰失敗",
-      "deleted": "用戶端 API 金鑰已刪除",
       "deleteFailed": "刪除用戶端 API 金鑰失敗：{{error}}"
     },
     "emptyTitle": "尚無金鑰",
@@ -114,11 +138,15 @@
       "clientNameRequired": "用戶端名稱為必填項",
       "selectInstance": "請選擇一個 qBittorrent 實例"
     },
-    "created": "建立時間：{{date}}"
+    "created": "建立時間：{{date}}",
+    "incognito": {
+      "turnOn": "開啟隱身模式",
+      "turnOff": "關閉隱身模式"
+    },
+    "createBlocked": "請先複製代理 URL 並點擊「完成」"
   },
   "apiKeys": {
     "cardTitle": "API 金鑰",
-    "loadingAuthMode": "正在載入認證模式...",
     "authDisabledTitle": "內建認證已停用，API 金鑰不可用",
     "authDisabledDescription": "透過反向代理和 CIDR 允許清單的請求可以直接使用 qui API。",
     "cardDescription": "管理用於外部存取的 API 金鑰",
@@ -127,7 +155,6 @@
     "createButton": "建立 API 金鑰",
     "editButton": "編輯 {{name}}",
     "deleteButton": "刪除 {{name}}",
-    "loading": "正在載入 API 金鑰...",
     "empty": "尚未建立任何 API 金鑰",
     "createDialog": {
       "title": "建立 API 金鑰",
@@ -135,14 +162,12 @@
       "nameLabel": "名稱",
       "namePlaceholder": "例如：自動化指令碼",
       "nameRequired": "名稱為必填項",
-      "submit": "建立 API 金鑰",
-      "creating": "建立中..."
+      "submit": "建立 API 金鑰"
     },
     "editDialog": {
       "title": "編輯 API 金鑰",
       "description": "變更從此金鑰的下一個請求起生效。qui 不會再次顯示金鑰本身。",
-      "submit": "儲存變更",
-      "saving": "正在儲存..."
+      "submit": "儲存變更"
     },
     "templates": {
       "title": "範本",
@@ -173,12 +198,15 @@
           "name": "qui-extension（輔種）",
           "description": "新增種子、手動輔種配對與季包組裝"
         }
+      },
+      "custom": {
+        "name": "自訂",
+        "description": "自行選擇每項權限"
       }
     },
     "permissions": {
-      "title": "權限",
       "help": "寫入包含讀取和執行。執行不包含讀取，因為設定中保存著憑證。",
-      "required": "請至少選擇一項權限。",
+      "required": "請選擇範本，或在「自訂存取權限」下勾選一項權限。",
       "access": "存取",
       "allAreas": "全部區域",
       "allAreasExcept": "除{{areas}}外的全部區域",
@@ -211,37 +239,37 @@
         "settings": "設定",
         "logs": "日誌",
         "system": "系統"
-      }
+      },
+      "customize": "自訂存取權限"
     },
     "instanceLimit": {
-      "title": "實例限制",
       "help": "選擇此金鑰可以存取的實例。不選擇表示所有實例，包括之後新增的實例。",
       "reaches": "可存取",
       "all": "所有實例",
       "only": "僅 {{instances}}",
       "none": "無實例。此限制只包含已刪除的實例。",
-      "deleted": "已刪除的實例 {{id}}"
+      "deleted": "已刪除的實例 {{id}}",
+      "toggle": "僅限部分實例",
+      "pickOne": "請選擇一個實例，或關閉「僅限部分實例」。"
     },
     "newKey": {
-      "label": "您的新 API 金鑰",
       "warning": "請立即儲存此金鑰。之後將無法再次檢視。",
       "done": "完成",
-      "apiKey": "API 金鑰"
+      "apiKey": "API 金鑰",
+      "title": "已為 {{name}} 建立金鑰"
     },
     "deleteDialog": {
       "title": "刪除 API 金鑰？",
-      "description": "此操作無法復原。使用此金鑰的所有應用程式將無法存取。",
-      "cancel": "取消",
-      "delete": "刪除"
+      "description": "所有使用 {{name}} 的應用程式將無法再存取 qui。此操作無法復原。",
+      "deleteKey": "刪除金鑰"
     },
     "toasts": {
-      "created": "API 金鑰建立成功",
       "createFailed": "建立 API 金鑰失敗",
-      "deleted": "API 金鑰已刪除",
       "deleteFailed": "刪除 API 金鑰失敗",
-      "updated": "API 金鑰更新成功",
       "updateFailed": "更新 API 金鑰失敗"
-    }
+    },
+    "createBlocked": "請先複製金鑰並點擊「完成」",
+    "emptyDescription": "為每個使用 qui API 的應用程式建立一個金鑰。"
   },
   "externalPrograms": {
     "cardTitle": "外部程式",
@@ -274,12 +302,10 @@
     "launchInTerminalDescription": "啟用後，程式將在新的終端視窗中開啟。對於 GUI 應用程式或不需要終端輸出的程式，請停用此選項。",
     "enableProgram": "已啟用",
     "toasts": {
-      "created": "外部程式建立成功",
       "createFailed": "建立外部程式失敗：{{error}}",
-      "updated": "外部程式更新成功",
       "updateFailed": "更新外部程式失敗：{{error}}",
-      "deleted": "外部程式已刪除",
-      "deleteFailed": "刪除外部程式失敗：{{error}}"
+      "deleteFailed": "刪除外部程式失敗：{{error}}",
+      "toggleFailed": "更新外部程式失敗"
     },
     "validation": {
       "nameRequired": "程式名稱為必填項",
@@ -302,7 +328,8 @@
     "save": "儲存",
     "emptyTitle": "沒有外部程式",
     "emptyDescription": "新增程式或指令碼，即可從種子的右鍵選單中執行。",
-    "pathMappingsCount_other": "{{count}} 條路徑對應"
+    "pathMappingsCount_other": "{{count}} 條路徑對應",
+    "deleteConfirm": "刪除程式"
   },
   "notifications": {
     "cardTitle": "通知",
@@ -340,7 +367,8 @@
       "deleteTitle": "刪除通知目標？",
       "deleteDescription": "這將移除 {{name}}。如有需要，可以稍後重新新增。",
       "save": "儲存",
-      "delete": "刪除"
+      "delete": "刪除",
+      "deleteConfirm": "刪除目標"
     },
     "validation": {
       "nameRequired": "名稱為必填項",
@@ -350,9 +378,7 @@
     "toasts": {
       "created": "通知目標建立成功",
       "createFailed": "建立通知目標失敗",
-      "updated": "通知目標更新成功",
       "updateFailed": "更新通知目標失敗",
-      "deleted": "通知目標已刪除",
       "deleteFailed": "刪除通知目標失敗",
       "testSent": "測試通知傳送成功",
       "testFailed": "傳送測試通知失敗"
@@ -368,7 +394,6 @@
     "cardTitle": "日期和時間",
     "cardDescription": "配置時區、日期格式和時間顯示偏好",
     "timezone": "時區",
-    "detected": "已檢測",
     "regions": {
       "UTC": "UTC",
       "Americas": "美洲",
@@ -384,7 +409,10 @@
     "euFormat": "歐洲格式（DD/MM/YYYY）",
     "relativeFormat": "相對（例如：「2 小時前」）",
     "preview": "預覽",
-    "previewDescription": "日期和時間將以此方式在應用中顯示"
+    "previewDescription": "日期和時間將以此方式在應用中顯示",
+    "searchTimezones": "搜尋時區",
+    "noTimezone": "找不到時區",
+    "detectedHeading": "已檢測"
   },
   "statistics": {
     "cardTitle": "統計",
@@ -404,7 +432,6 @@
       "label": "歷史大小"
     },
     "deleteHistory": {
-      "label": "刪除歷史",
       "description": "刪除一個實例或所有實例的傳輸歷史。刪除後無法復原。",
       "instance": "實例",
       "allInstances": "所有實例",
@@ -412,13 +439,12 @@
       "everything": "全部",
       "before": "某日期之前的全部",
       "date": "日期",
-      "button": "刪除歷史",
       "confirmTitle": "刪除歷史？",
       "confirmEverything": "qui 將刪除 {{name}} 的全部歷史。記錄將以新的基準重新開始。此操作無法復原。",
       "confirmBefore": "qui 將刪除 {{name}} 在 {{date}} 之前的歷史。如果記錄在該日期之前開始，首次記錄之前的位元組也會刪除，「自…起記錄」會改為該日期。此操作無法復原。",
       "sqliteSpace": "資料庫檔案大小不變。SQLite 會將可用空間重新用於新的歷史。",
       "postgresSpace": "刪除所有實例的全部歷史會立即將空間歸還給磁碟。其他刪除之後，Postgres 會將可用空間重新用於新的歷史。",
-      "confirm": "刪除",
+      "confirm": "刪除歷史",
       "deleted": "歷史已刪除",
       "failed": "刪除歷史失敗",
       "shrink": {
@@ -427,17 +453,18 @@
         "nextStart": "在此安裝方式下，qui 無法自行重新啟動。壓縮將在 qui 下次啟動時執行。",
         "tooLittleSpace": "磁碟可用空間為 {{free}}，壓縮最多需要 {{need}}。不勾選此項是安全的：SQLite 會將閒置空間重新用於新的歷史記錄。",
         "manualDocs": "手動壓縮檔案"
-      }
+      },
+      "open": "刪除歷史…"
     },
     "toasts": {
-      "saved": "統計設定已儲存",
       "saveFailed": "無法儲存統計設定"
     }
   },
   "security": {
     "changePassword": {
       "title": "修改密碼",
-      "description": "更新您的帳戶密碼"
+      "description": "更新您的帳戶密碼",
+      "signOutNote": "儲存後將登出。請使用新密碼重新登入。"
     },
     "browserIntegration": {
       "title": "瀏覽器整合",
@@ -475,7 +502,7 @@
       "mutedCount_other": "{{count}} 個已靜音",
       "mutedMessages": "已靜音訊息",
       "clearAll": "清除全部",
-      "clear": "清除",
+      "clear": "清空檢視",
       "noEntriesMatch": "沒有條目匹配目前篩選條件",
       "waiting": "等待日誌條目...",
       "showing": "顯示 {{shown}} / {{total}} 條（最多 {{max}} 條，{{mode}}）",
@@ -514,7 +541,8 @@
       "description": "目前的日誌檔案及其輪替副本。",
       "emptyTitle": "沒有日誌檔案",
       "emptyDescription": "設定日誌檔案路徑，即可將日誌儲存到磁碟。",
-      "download": "下載"
+      "download": "下載",
+      "downloadProgress": "已下載 {{percent}}%"
     },
     "validation": {
       "maxSize": "請輸入 1 或更大的數",
@@ -544,7 +572,6 @@
       "colors": "色彩變化"
     },
     "groups": {
-      "all": "全部",
       "free": "免費",
       "licensed": "需授權",
       "custom": "自訂"
@@ -566,8 +593,6 @@
       "premiumRequiredDescription": "新增有效的授權以解鎖所有主題。"
     },
     "license": {
-      "loadingTitle": "授權管理",
-      "loadingDescription": "正在載入主題授權...",
       "managementTitle": "授權管理",
       "managementDescription": "管理您的主題授權",
       "providers": {
@@ -647,7 +672,8 @@
         "title": "移除授權？",
         "description": "確定要從此裝置移除此授權嗎？qui 也會嘗試釋放遠端啟用名額，但即使該請求失敗，本機移除仍會完成。",
         "keyLabel": "要移除的授權金鑰：",
-        "recoverPrefix": "如有需要，您可以稍後從"
+        "recoverPrefix": "如有需要，您可以稍後從",
+        "confirm": "移除授權"
       },
       "addDialog": {
         "title": "新增授權",
@@ -723,7 +749,7 @@
       "remove": "移除",
       "removeTitle": "要移除 {{theme}} 嗎？",
       "removeDescription": "qui 將從主題資料夾中刪除此主題的檔案。此操作無法復原。使用此主題的裝置將顯示預設主題。",
-      "removeConfirm": "移除",
+      "removeConfirm": "移除主題",
       "removed": "主題已移除",
       "removeFailed": "無法移除主題：{{message}}",
       "editLoadFailed": "無法讀取主題檔案：{{message}}",
@@ -755,7 +781,8 @@
         "previewing": "正在此瀏覽器中預覽",
         "previewWaits": "變更 CSS 後即開始預覽。",
         "emptyStatus": "貼上或撰寫主題的 CSS 以檢視預覽。"
-      }
+      },
+      "editOpening": "正在開啟 {{theme}}…"
     },
     "layout": {
       "title": "主題同步",
@@ -782,13 +809,15 @@
     },
     "deleteDialog": {
       "title": "刪除實例？",
-      "description": "qui 將不再使用 {{name}} 查詢 ID。此操作無法復原。"
+      "description": "qui 將不再使用 {{name}} 查詢 ID。此操作無法復原。",
+      "confirm": "刪除實例"
     },
     "unknownError": "未知錯誤",
     "actions": {
       "testConnection": "測試連線",
       "delete": "刪除",
-      "save": "儲存"
+      "save": "儲存",
+      "testing": "正在測試…最多 {{seconds}} 秒"
     },
     "form": {
       "type": "類型",
@@ -814,7 +843,8 @@
         "sonarrShort": "Sonarr",
         "radarrShort": "Radarr"
       },
-      "apiKeyKeep": "留空以保留目前金鑰。"
+      "apiKeyKeep": "留空以保留目前金鑰。",
+      "advanced": "進階"
     },
     "validation": {
       "nameRequired": "名稱為必填項",
@@ -827,15 +857,13 @@
       "basicPasswordKeepOrEnter": "請輸入新的基本認證密碼或保留現有密碼"
     },
     "toasts": {
-      "created": "ARR 實例建立成功",
       "createFailed": "建立 ARR 實例失敗：{{error}}",
-      "updated": "ARR 實例更新成功",
       "updateFailed": "更新 ARR 實例失敗：{{error}}",
-      "deleted": "ARR 實例已刪除",
       "deleteFailed": "刪除 ARR 實例失敗：{{error}}",
       "connectionSuccess": "連線成功",
       "connectionFailed": "連線失敗：{{error}}",
-      "testFailed": "測試連線失敗：{{error}}"
+      "testFailed": "測試連線失敗：{{error}}",
+      "toggleFailed": "更新 ARR 實例失敗"
     },
     "status": {
       "connected": "已連線",
@@ -852,7 +880,6 @@
     "deleteAllIndexers": "刪除所有索引器",
     "deleteAllDescription": "確定要刪除全部 {{count}} 個索引器嗎？此操作無法復原。",
     "toast": {
-      "deletedSuccess": "索引器已刪除",
       "deleteFailed": "刪除索引器失敗",
       "deleteAllSuccess": "已刪除全部 {{count}} 個索引器",
       "deleteAllPartial": "已刪除 {{success}} 個索引器，{{failed}} 個失敗：{{names}}",
@@ -864,7 +891,9 @@
       "failedIndexers": "失敗的索引器：{{names}}",
       "capsSynced": "已從後端同步功能資訊",
       "failedToSyncCaps": "同步功能資訊失敗",
-      "testFailed": "連線測試失敗"
+      "testFailed": "連線測試失敗",
+      "testingProgress_one": "已測試 {{done}}/{{count}} 個索引器...",
+      "testingProgress_other": "已測試 {{done}}/{{count}} 個索引器..."
     },
     "priorityLabels": {
       "interactive": "互動式",
@@ -936,7 +965,8 @@
         "native": "原生 Torznab"
       },
       "buttons": {
-        "save": "儲存"
+        "save": "儲存",
+        "contacting": "正在聯絡索引器…"
       },
       "toast": {
         "createdSuccess": "索引器建立成功",
@@ -957,7 +987,8 @@
         "apiKeyRequired": "請輸入 API 金鑰。",
         "priorityInvalid": "請輸入 0 或更大的整數。",
         "timeoutInvalid": "請輸入 5 到 120 之間的整數。"
-      }
+      },
+      "advanced": "進階"
     },
     "autodiscovery": {
       "title": "發現索引器",
@@ -986,7 +1017,10 @@
         "import": "匯入 {{count}} 個索引器",
         "importPlural": "匯入 {{count}} 個索引器",
         "selectAll": "全選",
-        "deselectAll": "取消全選"
+        "deselectAll": "取消全選",
+        "importing": "正在匯入 {{done}}/{{total}}",
+        "retry_one": "重試 {{count}} 個索引器",
+        "retry_other": "重試 {{count}} 個索引器"
       },
       "selectionCount": "已選擇 {{selected}} / {{total}}",
       "noIndexersFound": "未找到索引器",
@@ -1003,7 +1037,6 @@
         "importSuccess": "成功：{{details}}",
         "importWithWarnings": "{{details}}（{{warningCount}} 個有警告）",
         "moreWarnings": "...還有 {{count}} 個警告",
-        "moreErrors": "...還有 {{count}} 個錯誤",
         "created": "{{count}} 個已建立",
         "updated": "{{count}} 個已更新",
         "failed": "{{count}} 個失敗"
@@ -1014,7 +1047,8 @@
         "manual": "手動輸入",
         "storedKey": "將使用該伺服器已儲存的 API 金鑰。",
         "indexerCount_other": "{{count}} 個索引器"
-      }
+      },
+      "imported": "已匯入"
     },
     "table": {
       "name": "名稱",
@@ -1025,7 +1059,6 @@
       "working": "正常",
       "failed": "失敗",
       "untested": "未測試",
-      "testAll": "全部測試",
       "clearFilters": "清除篩選",
       "showingCount": "顯示 {{shown}} / {{total}} 個索引器",
       "noMatch": "沒有索引器匹配目前篩選條件",
@@ -1033,7 +1066,6 @@
       "filterStatus": "狀態",
       "filterTestStatus": "測試狀態",
       "filterBackend": "後端",
-      "filterAll": "全部",
       "filterJackett": "Jackett",
       "filterProwlarr": "Prowlarr",
       "filterNative": "原生",
@@ -1046,7 +1078,11 @@
       "sortAndFilter": "排序和篩選",
       "order": "順序",
       "filterEnabled": "已啟用",
-      "filterDisabled": "已停用"
+      "filterDisabled": "已停用",
+      "testAllCount_one": "測試 {{count}} 個索引器",
+      "testAllCount_other": "測試全部 {{count}} 個",
+      "testShown_one": "測試顯示的 {{count}} 個",
+      "testShown_other": "測試顯示的 {{count}} 個"
     },
     "activity": {
       "title": "排程器活動",
@@ -1054,18 +1090,18 @@
       "queued": "排隊中",
       "rateLimited": "速率受限",
       "noActiveTasks": "沒有活動任務或速率限制",
-      "andMore": "...還有 {{count}} 個",
       "workersStatus": "{{used}}/{{total}} 個工作執行緒",
       "ready": "就緒",
       "left": "剩餘 {{time}}",
-      "description": "正在執行、在佇列中等待或等待速率限制結束的搜尋。"
+      "description": "正在執行、在佇列中等待或等待速率限制結束的搜尋。",
+      "jobTitle": "{{priority}}搜尋，開始於 {{time}}",
+      "indexersDone_one": "已完成 {{completed}}/{{count}} 個索引器",
+      "indexersDone_other": "已完成 {{completed}}/{{count}} 個索引器"
     },
     "searchHistory": {
       "title": "搜尋歷史",
       "searches": "{{count}} 次搜尋",
       "noSearchesYet": "暫無搜尋記錄",
-      "successful": "{{count}} 次成功",
-      "failed": "{{count}} 次失敗",
       "source": "來源：{{source}}",
       "results": "{{count}} 個結果",
       "detail": {
@@ -1091,14 +1127,18 @@
       },
       "description": "qui 最近傳送到索引器的搜尋。",
       "showAll": "顯示全部（{{count}}）",
-      "showFewer": "收合"
+      "showFewer": "收合",
+      "lastN_one": "最近 1 次搜尋中 {{successful}} 次成功，{{failed}} 次失敗",
+      "lastN_other": "最近 {{count}} 次中 {{successful}} 次成功，{{failed}} 次失敗",
+      "noMatch": "沒有符合篩選條件的搜尋"
     },
     "list": {
       "testing": "測試中",
       "priority": "優先順序 {{priority}}",
       "emptyTitle": "還沒有索引器",
       "emptyDescription": "從 Jackett 或 Prowlarr 中探索，或手動新增一個。",
-      "capabilities_other": "{{count}} 項功能"
+      "capabilities_other": "{{count}} 項功能",
+      "testedAgo": "{{status}}，{{age}}測試"
     }
   },
   "gazelle": {
@@ -1150,18 +1190,46 @@
       "commit": "提交",
       "buildDate": "構建日期",
       "updateStatus": "更新狀態",
+      "availableUpdate": "可用更新",
+      "lastChecked": "上次檢查",
       "statuses": {
         "disabled": "已停用",
-        "disabledDetail": "更新檢查已停用",
         "devBuild": "開發版本",
         "checking": "檢查中...",
-        "checkingDetail": "正在檢查更新",
-        "updateAvailable": "有可用更新",
         "upToDate": "已是最新",
-        "upToDateDetail": "正在執行最新版本",
-        "notCheckedYet": "尚未檢查",
-        "lastChecked": "上次檢查 {{date}}"
+        "couldNotCheck": "無法檢查",
+        "couldNotCheckDetail": "尚無成功的更新檢查",
+        "requestFailedDetail": "對 qui 的請求失敗",
+        "notCheckedYet": "尚未檢查"
       }
+    },
+    "problemReports": {
+      "label": "問題回報",
+      "onDescription": "回報問題會將你的文字和 qui 加入的資訊傳送給 qui 維護者。",
+      "offDescription": "qui 不顯示任何回報問題的入口，也不傳送回報。",
+      "offDescriptionSignedIn": "qui 不顯示任何回報問題的入口，也不傳送回報。你仍以 {{name}} 的身分透過 {{provider}} 登入。",
+      "sentReports": "已傳送的回報（{{count}}）",
+      "saveFailed": "無法儲存問題回報開關：{{message}}"
+    },
+    "channel": {
+      "title": "更新",
+      "description": "選擇 qui 提供哪些版本作為更新。",
+      "label": "更新頻道",
+      "help": "穩定版提供每個帶標籤的發行版。Nightly 在最新開發程式碼有變動的每晚提供一個已簽署的建置。",
+      "stable": "穩定版",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "此 nightly 建置會一直保留，直到推出更新的穩定版。qui 從不降級，因為 nightly 可能以舊版本無法讀取的方式變更資料庫。",
+      "stableOnNightlyBuildSqlite": "此 nightly 建置會一直保留，直到推出更新的穩定版。qui 從不降級，因為 nightly 可能以舊版本無法讀取的方式變更資料庫。要回到穩定版，請<docs>還原 qui 在更新前儲存的資料庫副本</docs>，或你在更新前自行製作的備份。",
+      "stableOnNightlyBuildPostgres": "此 nightly 建置會一直保留，直到推出更新的穩定版。qui 從不降級，因為 nightly 可能以舊版本無法讀取的方式變更資料庫。要回到穩定版，請<docs>還原更新前用 pg_dump 做的備份</docs>。",
+      "confirmNightlyTitle": "切換到 Nightly？",
+      "confirmNightlyDescription": "Nightly 建置來自最新的開發程式碼。安裝後，qui 在下一個穩定版推出之前無法回到穩定版。為保留回到穩定版的退路，請先備份資料庫。",
+      "confirmNightlyDescriptionSqlite": "Nightly 建置來自最新的開發程式碼。安裝後，qui 在下一個穩定版推出之前無法回到穩定版。在 nightly 變更資料庫之前，qui 會在資料資料夾中儲存一份副本，讓您可以回到穩定版。",
+      "confirmNightlyDescriptionSqliteLowSpace": "Nightly 建置來自最新的開發程式碼。安裝後，qui 在下一個穩定版推出之前無法回到穩定版。在 nightly 變更資料庫之前，如果磁碟有足夠空間，qui 會在資料資料夾中儲存一份副本。為保留回到穩定版的退路，請先備份資料庫。",
+      "confirmNightlyDescriptionPostgres": "Nightly 建置來自最新的開發程式碼。安裝後，qui 在下一個穩定版推出之前無法回到穩定版。qui 不會保留 Postgres 資料庫的副本。為保留回到穩定版的退路，請先用 pg_dump 備份資料庫。",
+      "confirmNightlyLowSpace": "您的資料庫大小為 {{size}}，磁碟可用空間為 {{free}}。qui 會保留一部分磁碟空間，因此可能沒有空間儲存副本。",
+      "confirmNightly": "切換到 Nightly",
+      "saved": "已儲存更新頻道",
+      "saveFailed": "無法儲存更新頻道"
     },
     "support": {
       "description": "qui 是免費的。贊助者和主題授權支付 qui 的開發工作。",
@@ -1182,7 +1250,11 @@
         "restartingTitle": "正在重新啟動 qui…",
         "restartingDetail": "qui 再次回應後頁面會重新載入。",
         "slowTitle": "qui 尚未回應",
-        "slowDetail": "qui 可能仍在啟動，此頁面會繼續等待。請查看 qui 日誌。如果你變更了連接埠或基礎 URL，請在新位址開啟 qui。"
+        "slowDetail": "qui 可能仍在啟動，此頁面會繼續等待。請查看 qui 日誌。如果你變更了連接埠或基礎 URL，請在新位址開啟 qui。",
+        "waitingDetail": "qui 已停止。qui 重新啟動並回應後頁面會重新載入。",
+        "reloadingTitle": "qui 已恢復",
+        "reloadingDetail": "正在重新載入頁面…",
+        "shrinkSlowDetail": "資料庫較大時可能需要幾分鐘。qui 再次回應後頁面會重新載入。如果耗時明顯更長，請查看 qui 日誌。"
       }
     },
     "update": {
@@ -1230,9 +1302,18 @@
         "installedDetail": "重新載入頁面以開啟新版本。",
         "reload": "重新載入頁面",
         "noBackup": "qui 已更新，但未保留備份：{{error}}。如需回復，請手動下載舊版本。",
-        "rollbackIntro": "如果新版本無法啟動，請執行此命令，然後再次啟動 qui：",
+        "rollbackIntro": "如果新版本無法啟動，請執行此命令，然後再次啟動 qui。如果 qui 隨後拒絕啟動，它會指出要還原的資料庫副本，回復步驟說明了具體做法。",
         "rollbackLabel": "回復命令",
-        "rollbackDocs": "回復步驟"
+        "rollbackDocs": "回復步驟",
+        "restartingTitle": "已安裝 v{{version}}，正在重新啟動…"
+      },
+      "howTo": "如何更新…",
+      "notesFor": "{{version}} 發行說明",
+      "stages": {
+        "downloading": "正在下載並驗證 {{version}}…",
+        "checking": "正在尋找 {{version}}…",
+        "downloadingPercent": "正在下載 {{version}}… {{percent}}%",
+        "installing": "正在驗證並安裝 {{version}}…"
       }
     },
     "runtime": {
@@ -1258,6 +1339,9 @@
       "database": "資料庫",
       "configDir": "配置目錄",
       "dataDir": "資料目錄"
+    },
+    "elapsed": {
+      "clock": "已過去 {{time}}"
     }
   },
   "trackerCustomizations": {
@@ -1303,8 +1387,8 @@
       "conflictsWith": "與以下條目衝突：{{name}}",
       "skip": "跳過",
       "overwrite": "覆蓋",
-      "importing": "匯入中……",
-      "import": "匯入"
+      "import": "匯入",
+      "importingProgress": "正在匯入 {{done}}/{{total}}"
     },
     "toasts": {
       "noCustomizationsToExport": "沒有可匯出的自訂配置",
@@ -1322,12 +1406,71 @@
     "emptyTitle": "尚無 Tracker",
     "emptyDescription": "實例中有種子後，Tracker 會顯示在這裡。",
     "importButton": "匯入",
-    "exportButton": "匯出",
     "selectionLabel": "已選擇的 Tracker",
     "selectedCount_other": "已選擇 {{count}} 個",
     "deleteDialog": {
       "title": "刪除自訂？",
-      "description": "{{name}} 的 Tracker 將重新顯示其原始網域。此操作無法復原。"
+      "description": "{{name}} 的 Tracker 將重新顯示其原始網域。此操作無法復原。",
+      "confirm": "刪除自訂"
+    },
+    "copyJsonButton": "複製為 JSON",
+    "pickTrackersToMerge": "選擇要合併到 {{name}} 的 Tracker"
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "讓 Claude Code 等 MCP 用戶端讀取和變更 qui。",
+    "enabled": {
+      "label": "MCP 端點",
+      "onDescription": "MCP 用戶端可以連線到下方的位址。",
+      "offDescription": "關閉期間，任何 MCP 用戶端都無法連線。"
+    },
+    "allowDeletes": {
+      "label": "允許刪除",
+      "onDescription": "MCP 用戶端可以在其 API 金鑰允許的範圍內刪除種子、種子檔案和其他已儲存的資料。",
+      "offDescription": "MCP 用戶端無法刪除任何內容。",
+      "needsEndpoint": "開啟 MCP 端點後可用。"
+    },
+    "address": {
+      "label": "位址"
+    },
+    "header": {
+      "label": "API 金鑰標頭",
+      "hint": "在<keys>API 金鑰</keys>中建立金鑰。金鑰的權限決定 MCP 用戶端能做什麼。",
+      "noKey": "不需要 API 金鑰，因為驗證已關閉。"
+    },
+    "clients": {
+      "title": "連線用戶端",
+      "description": "選擇你的 MCP 用戶端，然後複製它的設定。",
+      "descriptionOff": "先開啟 MCP 端點，再選擇你的 MCP 用戶端並複製它的設定。",
+      "pick": "MCP 用戶端",
+      "run": "在終端機中執行。",
+      "runWithKey": "在終端機中執行，並以 API 金鑰取代 <mono>{{placeholder}}</mono>。",
+      "addToFile": "新增至 <mono>{{file}}</mono>。",
+      "addToFileWithKey": "新增至 <mono>{{file}}</mono>，並以 API 金鑰取代 <mono>{{placeholder}}</mono>。",
+      "addToFileWithVariable": "新增至 <mono>{{file}}</mono>，並在 {{client}} 執行的環境中將 <mono>{{variable}}</mono> 設為 API 金鑰。",
+      "needsVersion": "需要 {{client}} {{version}} 或更新版本。",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "grokBuild": {
+        "name": "Grok Build"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "t3Code": {
+        "name": "T3 Code"
+      },
+      "other": {
+        "value": "其他用戶端請使用 Streamable HTTP，並填入上方的位址和標頭。",
+        "valueNoKey": "其他用戶端請使用 Streamable HTTP，並填入上方的位址。"
+      }
+    },
+    "toasts": {
+      "saveFailed": "無法儲存 MCP 設定"
     }
   }
 }

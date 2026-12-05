@@ -4,6 +4,7 @@
 package redact
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -11,17 +12,22 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
 var sensitiveParams = []string{"apikey", "api_key", "passkey", "token", "password", "authkey", "torrent_pass"}
 
-var sensitiveParamRegex = regexp.MustCompile(`(?i)(apikey|api_key|passkey|token|password|authkey|torrent_pass)=([^&\s]*)`)
+var sensitiveParamName = `(?i:` + strings.Join(sensitiveParams, "|") + `)`
+
+var sensitiveParamNameRegex = regexp.MustCompile(sensitiveParamName)
+
+var sensitiveParamRegex = regexp.MustCompile(`(` + sensitiveParamName + `)=([^&\s]*)`)
 
 var proxyPathRegex = regexp.MustCompile(`(/proxy/)([^/]+)(/|$)`)
 
-var pathTokenRegex = regexp.MustCompile(`^[A-Za-z0-9_-]{24,}$`)
+var pathTokenRegex = regexp.MustCompile(`^(.*\.)?[A-Za-z0-9_-]{24,}$`)
 
 var urlInTextRegex = regexp.MustCompile(`(?:https?|udp|wss?)://[^\s"'<>]+|magnet:\?[^\s"'<>]+`)
 
@@ -32,7 +38,7 @@ func URLString(raw string) string {
 
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		return regexRedact(raw)
+		return unparsedURLRedacted(raw)
 	}
 
 	modified := false
@@ -57,7 +63,7 @@ func URLString(raw string) string {
 		segmentModified := false
 		for i, segment := range segments {
 			if pathTokenRegex.MatchString(segment) {
-				segments[i] = "REDACTED"
+				segments[i] = pathTokenRegex.ReplaceAllString(segment, "${1}REDACTED")
 				segmentModified = true
 			}
 		}
@@ -70,16 +76,9 @@ func URLString(raw string) string {
 
 	query := parsed.Query()
 	for key, values := range query {
-		redactedWholeParam := false
-		for _, param := range sensitiveParams {
-			if strings.EqualFold(key, param) {
-				query[key] = []string{"REDACTED"}
-				modified = true
-				redactedWholeParam = true
-				break
-			}
-		}
-		if redactedWholeParam {
+		if sensitiveParamNameRegex.MatchString(key) {
+			query[key] = []string{"REDACTED"}
+			modified = true
 			continue
 		}
 		for i, value := range values {
@@ -100,6 +99,38 @@ func URLString(raw string) string {
 	return parsed.String()
 }
 
+func URLHost(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	if strings.Contains(raw, "://") {
+		parsed, err := url.Parse(raw)
+		if err != nil || parsed.Host == "" {
+			return ""
+		}
+		return parsed.Host
+	}
+	if strings.ContainsAny(raw, "/?#@ \t\r\n") {
+		return ""
+	}
+	return raw
+}
+
+func StripURLs(s string) string {
+	if s == "" {
+		return s
+	}
+	result := quotedURLInTextRegex.ReplaceAllStringFunc(s, func(quoted string) string {
+		return `"` + cmp.Or(URLHost(quoted[1:len(quoted)-1]), "REDACTED") + `"`
+	})
+	result = urlInTextRegex.ReplaceAllStringFunc(result, func(match string) string {
+		trimmed := strings.TrimRight(match, ".,;:)")
+		suffix := match[len(trimmed):]
+		return cmp.Or(URLHost(trimmed), "REDACTED") + suffix
+	})
+	return String(result)
+}
+
 func URLError(err error) error {
 	if err == nil {
 		return nil
@@ -118,12 +149,27 @@ func URLError(err error) error {
 
 var userinfoPasswordRegex = regexp.MustCompile(`(://[^/:@\s]+):([^@\s]+)@`)
 
+var quotedURLInTextRegex = regexp.MustCompile(`"(?:https?|udp|wss?)://(?:[^"\\\n]|\\.)*"`)
+
 func String(s string) string {
 	if s == "" {
 		return s
 	}
-	result := urlInTextRegex.ReplaceAllStringFunc(s, URLString)
+	result := quotedURLInTextRegex.ReplaceAllStringFunc(s, quotedURLString)
+	result = urlInTextRegex.ReplaceAllStringFunc(result, URLString)
 	return regexRedact(result)
+}
+
+func quotedURLString(quoted string) string {
+	unquoted, err := strconv.Unquote(quoted)
+	if err != nil || !strings.Contains(quoted, `\`) {
+		return `"` + URLString(quoted[1:len(quoted)-1]) + `"`
+	}
+	redacted := URLString(unquoted)
+	if redacted == unquoted {
+		return quoted
+	}
+	return strconv.Quote(redacted)
 }
 
 const sensitiveFieldName = `[A-Za-z0-9_.-]*(?i:key|pass|token|secret|auth)[A-Za-z0-9_.-]*`
@@ -142,6 +188,18 @@ var (
 	authorizationRegex     = regexp.MustCompile(`(?i)(authorization:[ \t]*)(?:[^\s"\\]|\\.)(?:="[^"\r\n]*"|[^\r\n"\\]|\\.)*`)
 	keyValueSecretRegex    = regexp.MustCompile(`(^|[^A-Za-z0-9_.\-/@])(` + sensitiveFieldName + `:[ \t]*)(?:\[` + flatJSONItem + `*\]|\{` + flatJSONItem + `*\}|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|` + escapedQuotedValue + `|[^\s,;"'}\]]+)`)
 )
+
+var secretMarkers = [][]byte{[]byte("key"), []byte("pass"), []byte("token"), []byte("secret"), []byte("auth"), []byte("://"), []byte("magnet:?"), []byte("/proxy/")}
+
+func HasSecretMarker(text []byte) bool {
+	folded := bytes.ReplaceAll(bytes.ToLower(text), []byte("ſ"), []byte("s"))
+	for _, marker := range secretMarkers {
+		if bytes.Contains(folded, marker) {
+			return true
+		}
+	}
+	return false
+}
 
 func Text(s string) string {
 	if s == "" {
@@ -206,6 +264,35 @@ func jsonEscapedForms(secret string) []string {
 		}
 	}
 	return forms
+}
+
+func unparsedURLRedacted(raw string) string {
+	redacted := regexRedact(unparsedUserinfoRedacted(raw))
+	if _, err := url.Parse(redacted); err == nil {
+		return URLString(redacted)
+	}
+	return redacted
+}
+
+func unparsedUserinfoRedacted(raw string) string {
+	_, rest, ok := strings.Cut(raw, "://")
+	if !ok {
+		return raw
+	}
+	authority := rest
+	if end := strings.IndexAny(rest, "/?#"); end >= 0 {
+		authority = rest[:end]
+	}
+	at := strings.LastIndex(authority, "@")
+	if at < 0 {
+		return raw
+	}
+	colon := strings.Index(authority[:at], ":")
+	if colon < 0 {
+		return raw
+	}
+	start := len(raw) - len(rest)
+	return raw[:start+colon+1] + "REDACTED" + raw[start+at:]
 }
 
 func regexRedact(s string) string {

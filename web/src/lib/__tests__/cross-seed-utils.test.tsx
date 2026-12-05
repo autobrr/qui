@@ -24,11 +24,12 @@ import {
   isInsideBase,
   normalizePath,
   parseNonNegativeInt,
+  searchRunEta,
   toCompatibleMatch,
   useLocalCrossSeedMatches
 } from "@/lib/cross-seed-utils"
 import { makeTorrent } from "@/test/mockTorrent"
-import type { LocalCrossSeedMatch } from "@/types"
+import type { CrossSeedSearchRun, LocalCrossSeedMatch } from "@/types"
 
 const mockedApi = vi.mocked(api, true)
 
@@ -400,5 +401,40 @@ describe("changedSecret", () => {
     { name: "new key", value: "new-key", saved: undefined, want: "new-key" },
   ])("$name", ({ value, saved, want }) => {
     expect(changedSecret(value, saved)).toBe(want)
+  })
+})
+
+describe("searchRunEta", () => {
+  const now = Date.parse("2026-01-01T00:00:00Z")
+  const run: CrossSeedSearchRun = {
+    id: 1,
+    instanceId: 1,
+    kind: "manual",
+    status: "running",
+    startedAt: "2026-01-01T00:00:00Z",
+    totalTorrents: 10,
+    processed: 4,
+    torrentsWithCrossSeeds: 0,
+    crossSeedsAdded: 0,
+    torrentsFailed: 0,
+    torrentsSkipped: 0,
+    filters: { categories: [], tags: [] },
+    indexerIds: [],
+    intervalSeconds: 30,
+    cooldownMinutes: 720,
+    results: [],
+    createdAt: "2026-01-01T00:00:00Z",
+  }
+
+  it("counts the remaining torrents at the fixed interval", () => {
+    const eta = searchRunEta({ running: true, run, recentResults: [] }, now)
+    expect(eta).toEqual({ eta: new Date(now + 6 * 30 * 1000), remaining: 6, paced: false, seconds: 30 })
+  })
+
+  it("gives no estimate for a limited run, a finished run, or no run", () => {
+    expect(searchRunEta({ running: true, run: { ...run, searchLimit: 5 }, recentResults: [] }, now)).toBeNull()
+    expect(searchRunEta({ running: true, run: { ...run, processed: 10 }, recentResults: [] }, now)).toBeNull()
+    expect(searchRunEta({ running: false, recentResults: [] }, now)).toBeNull()
+    expect(searchRunEta(undefined, now)).toBeNull()
   })
 })

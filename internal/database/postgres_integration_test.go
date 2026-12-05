@@ -20,6 +20,11 @@ import (
 	"github.com/autobrr/qui/internal/services/filesmanager"
 )
 
+const (
+	keepHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	dropHash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+)
+
 func TestCleanupUnusedStringsPostgresIntegration(t *testing.T) {
 	t.Parallel()
 
@@ -64,7 +69,7 @@ func TestMigratedSQLiteFilesmanagerCleanupPostgresIntegration(t *testing.T) {
 	t.Cleanup(cancel)
 
 	sqlitePath := filepath.Join(t.TempDir(), "fixture.db")
-	sqliteDB, err := New(sqlitePath)
+	sqliteDB, err := New(sqlitePath, "")
 	require.NoError(t, err)
 
 	var (
@@ -80,8 +85,8 @@ func TestMigratedSQLiteFilesmanagerCleanupPostgresIntegration(t *testing.T) {
 	require.NoError(t, conn.QueryRowContext(ctx, "INSERT INTO string_pool (value) VALUES (?) RETURNING id", "instance-name").Scan(&instanceNameID))
 	require.NoError(t, conn.QueryRowContext(ctx, "INSERT INTO string_pool (value) VALUES (?) RETURNING id", "instance-host").Scan(&hostID))
 	require.NoError(t, conn.QueryRowContext(ctx, "INSERT INTO string_pool (value) VALUES (?) RETURNING id", "instance-user").Scan(&usernameID))
-	require.NoError(t, conn.QueryRowContext(ctx, "INSERT INTO string_pool (value) VALUES (?) RETURNING id", "keep-hash").Scan(&keepHashID))
-	require.NoError(t, conn.QueryRowContext(ctx, "INSERT INTO string_pool (value) VALUES (?) RETURNING id", "drop-hash").Scan(&dropHashID))
+	require.NoError(t, conn.QueryRowContext(ctx, "INSERT INTO string_pool (value) VALUES (?) RETURNING id", keepHash).Scan(&keepHashID))
+	require.NoError(t, conn.QueryRowContext(ctx, "INSERT INTO string_pool (value) VALUES (?) RETURNING id", dropHash).Scan(&dropHashID))
 	require.NoError(t, conn.QueryRowContext(ctx, "INSERT INTO string_pool (value) VALUES (?) RETURNING id", "file.mkv").Scan(&fileNameID))
 
 	_, err = conn.ExecContext(ctx, `
@@ -124,9 +129,10 @@ func TestMigratedSQLiteFilesmanagerCleanupPostgresIntegration(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, report.Applied)
 
-	pgDB, err := Open(OpenOptions{
+	pgDB, _, err := Open(OpenOptions{
 		Engine:      string(DialectPostgres),
 		PostgresDSN: testDSN,
+		Migrations:  EmbeddedMigrations(),
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() {
@@ -134,16 +140,16 @@ func TestMigratedSQLiteFilesmanagerCleanupPostgresIntegration(t *testing.T) {
 	})
 
 	repo := filesmanager.NewRepository(pgDB)
-	deleted, err := repo.DeleteCacheForRemovedTorrents(ctx, 1, []string{"keep-hash"})
+	deleted, err := repo.DeleteCacheForRemovedTorrents(ctx, 1, []string{keepHash})
 	require.NoError(t, err)
 	require.Equal(t, 1, deleted)
 
 	var count int
-	require.NoError(t, pgDB.QueryRowContext(ctx, "SELECT COUNT(*) FROM torrent_files_cache_view WHERE instance_id = ? AND torrent_hash = ?", 1, "keep-hash").Scan(&count))
+	require.NoError(t, pgDB.QueryRowContext(ctx, "SELECT COUNT(*) FROM torrent_files_cache_view WHERE instance_id = ? AND torrent_hash = ?", 1, keepHash).Scan(&count))
 	require.Equal(t, 1, count)
-	require.NoError(t, pgDB.QueryRowContext(ctx, "SELECT COUNT(*) FROM torrent_files_cache_view WHERE instance_id = ? AND torrent_hash = ?", 1, "drop-hash").Scan(&count))
+	require.NoError(t, pgDB.QueryRowContext(ctx, "SELECT COUNT(*) FROM torrent_files_cache_view WHERE instance_id = ? AND torrent_hash = ?", 1, dropHash).Scan(&count))
 	require.Zero(t, count)
-	require.NoError(t, pgDB.QueryRowContext(ctx, "SELECT COUNT(*) FROM torrent_files_sync_view WHERE instance_id = ? AND torrent_hash = ?", 1, "drop-hash").Scan(&count))
+	require.NoError(t, pgDB.QueryRowContext(ctx, "SELECT COUNT(*) FROM torrent_files_sync_view WHERE instance_id = ? AND torrent_hash = ?", 1, dropHash).Scan(&count))
 	require.Zero(t, count)
 }
 
@@ -151,9 +157,10 @@ func openPostgresTestDB(t *testing.T) (*DB, context.Context) {
 	t.Helper()
 
 	ctx, testDSN := openPostgresTestSchema(t)
-	db, err := Open(OpenOptions{
+	db, _, err := Open(OpenOptions{
 		Engine:      string(DialectPostgres),
 		PostgresDSN: testDSN,
+		Migrations:  EmbeddedMigrations(),
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() {
@@ -244,4 +251,43 @@ func TestImportForeignKeysIgnoreOtherSchemasPostgresIntegration(t *testing.T) {
 	fks, err := postgresForeignKeysForTable(ctx, tx, "linker")
 	require.NoError(t, err)
 	require.Empty(t, fks, "a foreign key into another schema must not filter the copy against a local table")
+}
+
+func TestVersionRecordPostgresIntegration(t *testing.T) {
+	t.Parallel()
+
+	ctx, dsn := openPostgresTestSchema(t)
+	open := func(version string, extra ...string) PreMigrationCopy {
+		t.Helper()
+		set := migrationSetWithExtras(t, EmbeddedMigrations().Postgres, extra...)
+		db, copied, err := Open(OpenOptions{Engine: string(DialectPostgres), PostgresDSN: dsn, Version: version, Migrations: Migrations{Postgres: set}})
+		require.NoError(t, err)
+		require.NoError(t, db.Close())
+		return copied
+	}
+	record := func() (string, *string) {
+		t.Helper()
+		pool, err := pgxpool.New(ctx, dsn)
+		require.NoError(t, err)
+		defer pool.Close()
+		var opened string
+		var stable *string
+		require.NoError(t, pool.QueryRow(ctx, "SELECT last_opened, last_stable FROM database_version WHERE id = 1").Scan(&opened, &stable))
+		return opened, stable
+	}
+
+	require.Zero(t, open("v1.38.0"))
+	opened, stable := record()
+	require.Equal(t, "1.38.0", opened)
+	require.Equal(t, new("1.38.0"), stable)
+
+	require.Zero(t, open("v1.39.0-nightly.20261201"))
+	opened, stable = record()
+	require.Equal(t, "1.39.0-nightly.20261201", opened)
+	require.Equal(t, new("1.38.0"), stable)
+
+	require.Zero(t, open("v1.39.0-nightly.20261202", "a"))
+	opened, stable = record()
+	require.Equal(t, "1.39.0-nightly.20261202", opened)
+	require.Nil(t, stable)
 }

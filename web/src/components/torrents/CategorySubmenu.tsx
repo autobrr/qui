@@ -19,13 +19,14 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { useIncognito } from "@/lib/incognito"
 import { cn } from "@/lib/utils"
 import type { Category } from "@/types"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { Folder, Search, X } from "lucide-react"
 import { memo, useDeferredValue, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { buildCategoryTree, type CategoryNode } from "./CategoryTree"
+import { type CategoryChoice, listCategoryChoices } from "./category-choices"
 
 interface CategorySubmenuProps {
   type: "context" | "dropdown"
@@ -49,6 +50,7 @@ export const CategorySubmenu = memo(function CategorySubmenu({
   useSubcategories = false,
 }: CategorySubmenuProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const onSetCategoryRef = useRef(onSetCategory)
   onSetCategoryRef.current = onSetCategory
 
@@ -65,64 +67,10 @@ export const CategorySubmenu = memo(function CategorySubmenu({
   const hasCategories = Object.keys(availableCategories).length > 0
   const categoryCount = Object.keys(availableCategories).length
 
-  const filteredCategories = useMemo(() => {
-    const query = deferredSearchQuery.trim().toLowerCase()
-
-    if (useSubcategories) {
-      const tree = buildCategoryTree(availableCategories, {})
-      const shouldIncludeCache = new Map<CategoryNode, boolean>()
-
-      const shouldIncludeNode = (node: CategoryNode): boolean => {
-        const cached = shouldIncludeCache.get(node)
-        if (cached !== undefined) {
-          return cached
-        }
-
-        const nodeMatches = query === "" || node.name.toLowerCase().includes(query)
-        if (nodeMatches) {
-          shouldIncludeCache.set(node, true)
-          return true
-        }
-
-        for (const child of node.children) {
-          if (shouldIncludeNode(child)) {
-            shouldIncludeCache.set(node, true)
-            return true
-          }
-        }
-
-        shouldIncludeCache.set(node, false)
-        return false
-      }
-
-      const flattened: Array<{ name: string; displayName: string; level: number }> = []
-
-      const visitNodes = (nodes: CategoryNode[]) => {
-        for (const node of nodes) {
-          if (shouldIncludeNode(node)) {
-            flattened.push({
-              name: node.name,
-              displayName: node.displayName,
-              level: node.level,
-            })
-            visitNodes(node.children)
-          }
-        }
-      }
-
-      visitNodes(tree)
-      return flattened
-    }
-
-    const names = Object.keys(availableCategories).sort()
-    const namesFiltered = query ? names.filter(cat => cat.toLowerCase().includes(query)) : names
-
-    return namesFiltered.map((name) => ({
-      name,
-      displayName: name,
-      level: 0,
-    }))
-  }, [availableCategories, deferredSearchQuery, useSubcategories])
+  const filteredCategories = useMemo(
+    () => listCategoryChoices(availableCategories, useSubcategories, deferredSearchQuery, incognito),
+    [availableCategories, useSubcategories, deferredSearchQuery, incognito]
+  )
 
   const hasFilteredCategories = filteredCategories.length > 0
   const shouldUseVirtualization = categoryCount > VIRTUALIZATION_THRESHOLD
@@ -134,7 +82,7 @@ export const CategorySubmenu = memo(function CategorySubmenu({
     overscan: 5,
   })
 
-  const renderCategoryItem = (category: { name: string; displayName: string; level: number }) => (
+  const renderCategoryItem = (category: CategoryChoice) => (
     <MenuItem
       key={category.name}
       onClick={() => onSetCategoryRef.current(category.name)}
@@ -148,7 +96,7 @@ export const CategorySubmenu = memo(function CategorySubmenu({
       <TruncatedText
         className="flex-1"
         openOnTap={false}
-        tooltipContent={category.name !== category.displayName ? category.name : undefined}
+        tooltipContent={category.fullName !== category.displayName ? category.fullName : undefined}
         style={category.level > 0 ? { paddingLeft: category.level * 12 } : undefined}
       >
         {category.displayName}

@@ -6,7 +6,7 @@ import ts from "typescript"
 
 const scriptPath = fs.realpathSync(import.meta.filename)
 const saved = "web/feature-map.json"
-const overlays = new Set(["AlertDialogContent", "DialogContent", "DrawerContent", "SheetContent"])
+const overlays = new Set(["AlertDialogContent", "BottomSheet", "DialogContent", "DrawerContent", "ResponsiveDialog", "SheetContent"])
 
 function load(config) {
   const host = {

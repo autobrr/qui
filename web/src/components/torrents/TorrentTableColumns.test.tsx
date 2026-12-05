@@ -5,16 +5,25 @@
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import i18n from "@/i18n"
-import { getLinuxTags } from "@/lib/incognito"
+import { type IncognitoView, useIncognito } from "@/lib/incognito"
+import { buildTrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import type { Torrent } from "@/types"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import type { ReactElement } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { createColumns, type TableViewMode } from "./TorrentTableColumns"
 
+const incognitoState = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognitoState.on, () => {}] }))
+
+function incognitoView(on = false): IncognitoView {
+  incognitoState.on = on
+  return renderHook(() => useIncognito()).result.current
+}
+
 function iconColumnSizes(viewMode: TableViewMode) {
-  return createColumns({ incognitoMode: false, viewMode }, i18n.getFixedT(null, "torrents"))
+  return createColumns({ incognito: incognitoView(), viewMode }, i18n.getFixedT(null, "torrents"))
     .filter(col => col.id === "status_icon" || col.id === "tracker_icon")
     .map(({ size, minSize, maxSize }) => ({ size, minSize, maxSize }))
 }
@@ -36,7 +45,7 @@ describe("reannounce column", () => {
   afterEach(cleanup)
 
   function reannounceCell(state: string, reannounce: number | undefined): string {
-    const column = createColumns({ incognitoMode: false }, i18n.getFixedT(null, "torrents"))
+    const column = createColumns({ incognito: incognitoView() }, i18n.getFixedT(null, "torrents"))
       .find(col => "accessorKey" in col && col.accessorKey === "reannounce")!
     const cell = column.cell as (ctx: { row: { original: Torrent } }) => ReactElement
     return render(cell({ row: { original: { state, reannounce } as Torrent } })).container.textContent ?? ""
@@ -63,7 +72,7 @@ describe("popularity and private columns", () => {
   afterEach(cleanup)
 
   function cellText(accessorKey: "popularity" | "private", original: Partial<Torrent>): string {
-    const column = createColumns({ incognitoMode: false }, i18n.getFixedT(null, "torrents"))
+    const column = createColumns({ incognito: incognitoView() }, i18n.getFixedT(null, "torrents"))
       .find(col => "accessorKey" in col && col.accessorKey === accessorKey)!
     const cell = column.cell as (ctx: { row: { original: Torrent } }) => ReactElement
     return render(cell({ row: { original: original as Torrent } })).container.textContent ?? ""
@@ -92,7 +101,7 @@ describe("name column", () => {
   afterEach(cleanup)
 
   function nameCell(original: Partial<Torrent>): string {
-    const column = createColumns({ incognitoMode: false }, i18n.getFixedT(null, "torrents"))
+    const column = createColumns({ incognito: incognitoView() }, i18n.getFixedT(null, "torrents"))
       .find(col => "accessorKey" in col && col.accessorKey === "name")!
     const cell = column.cell as (ctx: { row: { original: Torrent } }) => ReactElement
     return render(cell({ row: { original: { name: "Example.Show.S01E01-GRP", ...original } as Torrent } }), { wrapper: TooltipProvider }).container.textContent ?? ""
@@ -119,8 +128,8 @@ describe("cut-off cell text", () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(50)
   }
 
-  function focusCell(accessorKey: "name" | "category" | "tags", text: string, incognitoMode = false) {
-    const column = createColumns({ incognitoMode }, i18n.getFixedT(null, "torrents"))
+  function focusCell(accessorKey: "name" | "category" | "tags", text: string, incognito = false) {
+    const column = createColumns({ incognito: incognitoView(incognito) }, i18n.getFixedT(null, "torrents"))
       .find(col => "accessorKey" in col && col.accessorKey === accessorKey)!
     const cell = column.cell as (ctx: { row: { original: Torrent } }) => ReactElement
     const original = { hash: "9f8e7d6c5b4a3210", name: "Example.Show.S01E01-GRP", category: "tv-shows", tags: "seed, keep" } as Torrent
@@ -150,7 +159,7 @@ describe("cut-off cell text", () => {
 
   it("measures no cell until the pointer enters it", () => {
     layout(200)
-    const column = createColumns({ incognitoMode: false }, i18n.getFixedT(null, "torrents"))
+    const column = createColumns({ incognito: incognitoView() }, i18n.getFixedT(null, "torrents"))
       .find(col => "accessorKey" in col && col.accessorKey === "tags")!
     const cell = column.cell as (ctx: { row: { original: Torrent } }) => ReactElement
     render(cell({ row: { original: { hash: "9f8e7d6c5b4a3210", tags: "seed, keep" } as Torrent } }), { wrapper: TooltipProvider })
@@ -160,7 +169,46 @@ describe("cut-off cell text", () => {
 
   it("shows the fake tags in the tooltip in incognito mode", () => {
     layout(200)
-    const fake = getLinuxTags("9f8e7d6c5b4a3210")
+    const fake = incognitoView(true).tags("seed, keep")
+    expect(fake).not.toContain("seed")
     expect(focusCell("tags", fake, true)).toContain(fake)
+  })
+})
+
+describe("tracker column in incognito mode", () => {
+  afterEach(cleanup)
+
+  const lookup = buildTrackerCustomizationLookup([{ id: 1, displayName: "Planted Tracker", domains: ["tracker.planted.invalid"], createdAt: "", updatedAt: "" }])
+
+  function trackerCell(id: "tracker" | "tracker_icon", incognito: IncognitoView) {
+    const column = createColumns({ incognito, trackerCustomizationLookup: lookup }, i18n.getFixedT(null, "torrents"))
+      .find(col => col.id === id || ("accessorKey" in col && col.accessorKey === id))!
+    const cell = column.cell as (ctx: { row: { original: Torrent } }) => ReactElement
+    const original = { hash: "9f8e7d6c5b4a3210", tracker: "https://tracker.planted.invalid/announce" } as Torrent
+    return render(cell({ row: { original } }), { wrapper: TooltipProvider }).container
+  }
+
+  it("shows the fake name that the sidebar shows for a customized tracker", () => {
+    const incognito = incognitoView(true)
+    const sidebarName = incognito.tracker("Planted Tracker")
+    expect(trackerCell("tracker", incognito).textContent).toBe(sidebarName)
+  })
+
+  it("labels the tracker icon with the fake host", () => {
+    const incognito = incognitoView(true)
+    const icon = trackerCell("tracker_icon", incognito).querySelector("[role=img]")
+    expect(icon?.getAttribute("aria-label")).toBe(incognito.tracker("tracker.planted.invalid"))
+  })
+
+  it("sorts by the fake name it shows", () => {
+    const incognito = incognitoView(true)
+    const column = createColumns({ incognito, trackerCustomizationLookup: lookup }, i18n.getFixedT(null, "torrents"))
+      .find(col => "accessorKey" in col && col.accessorKey === "tracker")!
+    const accessor = "accessorFn" in column ? column.accessorFn : undefined
+    expect(accessor?.({ tracker: "https://tracker.planted.invalid/announce" } as Torrent, 0)).toBe(incognito.tracker("Planted Tracker"))
+  })
+
+  it("shows the customized name with incognito mode off", () => {
+    expect(trackerCell("tracker", incognitoView()).textContent).toBe("Planted Tracker")
   })
 })

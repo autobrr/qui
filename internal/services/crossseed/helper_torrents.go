@@ -7,10 +7,6 @@ type helperTorrents interface {
 	IsHelper(instanceID int, hash string) bool
 }
 
-func (s *Service) SetHelperTorrents(helpers helperTorrents) {
-	s.helpers = helpers
-}
-
 func (s *Service) isHelper(instanceID int, hash string) bool {
-	return s.helpers != nil && s.helpers.IsHelper(instanceID, hash)
+	return s.helpers.IsHelper(instanceID, hash)
 }

@@ -62,6 +62,14 @@ func (f *file) Write(p []byte) (int, error) {
 	return n, nil
 }
 
+func (f *file) WriteFrom(r io.Reader) (int64, error) {
+	n, err := f.f.ReadFrom(r)
+	if err != nil {
+		return n, requestError("write", f.path, err)
+	}
+	return n, nil
+}
+
 func (f *file) Flush() (bool, error) {
 	if version, ok := f.client.HasExtension(fsyncExtension); !ok || version != "1" {
 		return false, nil

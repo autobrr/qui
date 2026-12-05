@@ -427,9 +427,7 @@ func TestAddTorrentHandler_MagnetRedirectPartialFailure_Returns201WithFailedURLs
 	assert.Equal(t, http.StatusCreated, w.Code)
 	assert.Contains(t, w.Body.String(), `"added":1`)
 	assert.Contains(t, w.Body.String(), `"failed":1`)
-	assert.Contains(t, w.Body.String(), `"failedURLs"`)
-	assert.Contains(t, w.Body.String(), magnetURL)
-	assert.Contains(t, w.Body.String(), "qBittorrent rejected torrent URL")
+	assert.Contains(t, w.Body.String(), `"failedURLs":[{"url":"`+sourceURL+`","error":"qBittorrent rejected torrent URL"}]`)
 
 	require.Len(t, mockSync.addTorrentFromURLsCalls, 1)
 	assert.Equal(t, []string{magnetURL}, mockSync.addTorrentFromURLsCalls[0].urls)
@@ -722,4 +720,93 @@ func TestAddTorrentHandler_FailedFile_NamesTheUploadedFile(t *testing.T) {
 
 	assert.Equal(t, http.StatusCreated, w.Code)
 	assert.Contains(t, w.Body.String(), `"failedFiles":[{"filename":"Example.Show.S01E02.torrent","error":"torrent file is not valid"}]`)
+}
+
+type cancelingJackettService struct {
+	cancel  context.CancelFunc
+	failURL string
+	calls   []string
+}
+
+func (m *cancelingJackettService) DownloadTorrent(_ context.Context, req jackett.TorrentDownloadRequest) ([]byte, error) {
+	m.calls = append(m.calls, req.DownloadURL)
+	if req.DownloadURL == m.failURL {
+		m.cancel()
+		return nil, context.DeadlineExceeded
+	}
+	return []byte("torrent data"), nil
+}
+
+func TestAddTorrentHandler_IndexerURLsLeftWhenTheRequestRunsOutOfTimeAreListedAsFailed(t *testing.T) {
+	t.Parallel()
+
+	addedURL := "http://indexer.example.com/download/a"
+	slowURL := "http://indexer.example.com/download/b"
+	untriedURL := "http://indexer.example.com/download/c"
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	mockSync := &fullMockSyncManager{}
+	mockJackett := &cancelingJackettService{cancel: cancel, failURL: slowURL}
+	handler := &TorrentsHandler{torrentAdder: mockSync, torrentDownloader: mockJackett}
+
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+	_ = writer.WriteField("urls", addedURL+"\n"+slowURL+"\n"+untriedURL)
+	_ = writer.WriteField("indexer_id", "7")
+	_ = writer.Close()
+
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/instances/1/torrents", body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("instanceID", "1")
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+
+	w := httptest.NewRecorder()
+	handler.AddTorrent(w, req)
+
+	assert.Equal(t, http.StatusCreated, w.Code)
+	assert.Equal(t, []string{addedURL, slowURL}, mockJackett.calls)
+	assert.Contains(t, w.Body.String(), `"added":1`)
+	assert.Contains(t, w.Body.String(), `"failed":2`)
+	assert.Contains(t, w.Body.String(), `"url":"`+untriedURL+`"`)
+}
+
+func TestAddTorrentHandler_DirectURLsLeftWhenTheRequestRunsOutOfTimeAreListedAsFailed(t *testing.T) {
+	t.Parallel()
+
+	addedURL := "http://tracker.example.com/a.torrent"
+	slowURL := "http://tracker.example.com/b.torrent"
+	untriedURL := "http://tracker.example.com/c.torrent"
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	mockSync := &fullMockSyncManager{
+		addTorrentFromURLsFunc: func(urls []string) (*qbt.TorrentAddResponse, error) {
+			if urls[0] == slowURL {
+				cancel()
+				return nil, context.DeadlineExceeded
+			}
+			return &qbt.TorrentAddResponse{SuccessCount: 1}, nil
+		},
+	}
+	handler := &TorrentsHandler{torrentAdder: mockSync}
+
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+	_ = writer.WriteField("urls", addedURL+"\n"+slowURL+"\n"+untriedURL)
+	_ = writer.Close()
+
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/instances/1/torrents", body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("instanceID", "1")
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+
+	w := httptest.NewRecorder()
+	handler.AddTorrent(w, req)
+
+	assert.Equal(t, http.StatusCreated, w.Code)
+	require.Len(t, mockSync.addTorrentFromURLsCalls, 2)
+	assert.Contains(t, w.Body.String(), `"added":1`)
+	assert.Contains(t, w.Body.String(), `"failed":2`)
+	assert.Contains(t, w.Body.String(), `"url":"`+untriedURL+`"`)
 }

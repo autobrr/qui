@@ -4,6 +4,7 @@
 package automations
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +22,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -67,7 +69,7 @@ func benchRunService(b *testing.B, pairs int) (*Service, *models.Instance, *atom
 	require.NoError(b, err)
 	b.Cleanup(func() { _ = clientPool.Close() })
 	syncManager := qbittorrent.NewSyncManager(clientPool, nil)
-	matcher := crossseed.NewService(instanceStore, syncManager, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, false, nil, nil, nil, nil)
+	matcher := crossseed.NewService(crossseed.Parts{Instances: instanceStore, Sync: syncManager, Settings: defaultCrossSeedSettings{}, MetadataTransport: testutil.NoNetwork{}})
 	svc := NewService(DefaultConfig(), instanceStore, nil, nil, nil, syncManager, nil, nil, matcher, fsops.NewPool(instanceStore, localbackend.NewBackend()))
 	return svc, instance, fileReads
 }
@@ -194,7 +196,7 @@ func benchmarkPlanRun(b *testing.B, rule *models.Automation, want int, planned f
 		}
 		plan := svc.buildRunPlan(ctx, runPlanInput{
 			instanceID: instance.ID, states: states, deletions: &deletionSelection{}, torrents: torrents, torrentByHash: torrentByHash,
-			ruleByID: map[int]*models.Automation{rule.ID: rule}, crossSeeds: groups, evalCtx: evalCtx, scope: scope,
+			rules: storedOrder(rule), crossSeeds: groups, evalCtx: evalCtx, scope: scope,
 		})
 		if got := planned(plan); got != want {
 			b.Fatalf("planned %d changes, want %d", got, want)
@@ -231,4 +233,10 @@ func BenchmarkRunSessionCrossSeedFacts(b *testing.B) {
 		}
 	}
 	b.ReportMetric(float64(fileReads.Load())/float64(b.N), "fileReads/op")
+}
+
+type defaultCrossSeedSettings struct{}
+
+func (defaultCrossSeedSettings) GetSettings(context.Context) (*models.CrossSeedAutomationSettings, error) {
+	return models.DefaultCrossSeedAutomationSettings(), nil
 }

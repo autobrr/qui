@@ -7,13 +7,14 @@ import { Link } from "@tanstack/react-router"
 import type { ElementType } from "react"
 import { useTranslation } from "react-i18next"
 
-import { ShrinkFailedActions } from "@/components/database/ShrinkFailedActions"
+import { openProblemReport } from "@/components/problem-reports/open"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { SystemNoticeDismissButton } from "@/components/ui/SystemNoticeDismissButton"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useNow } from "@/hooks/useNow"
+import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { useSystemNoticeDescription } from "@/hooks/useSystemNoticeDescription"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { systemNoticeDotColor } from "@/lib/system-notice"
@@ -55,7 +56,7 @@ export function SystemNoticeDetail({ notice, titleAs: Title = "p", titleId, onNa
   const { t } = useTranslation("common")
   const now = useNow()
   const description = useSystemNoticeDescription(notice.kind, notice.reason)
-  const hasDismissButton = notice.kind === "low_disk"
+  const canReport = useProblemReportsAvailable()
   const { formatClockTime } = useDateTimeFormatters()
   const openedAt = new Date(notice.openedAt)
   const ageFrom = new Date(Math.min(openedAt.getTime(), now - 60 * 1000))
@@ -79,21 +80,39 @@ export function SystemNoticeDetail({ notice, titleAs: Title = "p", titleId, onNa
         <code className="min-w-0 flex-1 break-words py-0.5 font-mono text-[11px] leading-relaxed text-muted-foreground">{notice.cause}</code>
         <CopyButton value={notice.cause} label={t("systemNotice.causeLabel")} className="size-6" iconClassName="size-3" />
       </div>
-      {(description.action || hasDismissButton) && (
+      {(description.action || notice.dismissible || canReport || description.logLink) && (
         <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2.5 pl-9">
           {description.action && (
-            <Button asChild size="sm" className="h-7 px-2.5 text-xs">
-              <Link to={description.action.to} search={description.action.search} onClick={onNavigate}>
+            "run" in description.action ? (
+              <Button size="xs" disabled={description.action.pending} onClick={description.action.run}>
                 {description.action.label}
-              </Link>
+              </Button>
+            ) : (
+              <Button asChild size="xs">
+                <Link to={description.action.to} search={description.action.search} onClick={onNavigate}>
+                  {description.action.label}
+                </Link>
+              </Button>
+            )
+          )}
+          {notice.dismissible && <SystemNoticeDismissButton kind={notice.kind} />}
+          {canReport && (
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => {
+                onNavigate?.()
+                openProblemReport({ startedFrom: "notice", notice })
+              }}
+            >
+              {t("problemReports.reportThis")}
             </Button>
           )}
-          {hasDismissButton && <SystemNoticeDismissButton kind={notice.kind} />}
-        </div>
-      )}
-      {notice.kind === "shrink_failed" && (
-        <div className="border-t px-4 py-2.5 pl-9">
-          <ShrinkFailedActions notice={notice} onNavigate={onNavigate} />
+          {description.logLink && (
+            <Link to="/settings" search={{ tab: "logs" }} onClick={onNavigate} className="text-xs underline underline-offset-2">
+              {t("systemNotice.actions.openLog")}
+            </Link>
+          )}
         </div>
       )}
     </div>

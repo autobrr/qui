@@ -4,6 +4,8 @@
  */
 
 export * from "./common"
+export * from "./sensitive"
+export * from "./closed-sets.generated"
 export * from "./auth"
 export * from "./app"
 export * from "./instances"
@@ -12,6 +14,8 @@ export * from "./activity"
 export * from "./automation"
 export * from "./dashboard"
 export * from "./statistics-settings"
+export * from "./mcp"
+export * from "./update-channel"
 export * from "./backups"
 export * from "./torrent-creation"
 export * from "./external-programs"

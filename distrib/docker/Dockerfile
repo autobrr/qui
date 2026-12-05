@@ -15,6 +15,7 @@ RUN pnpm install --frozen-lockfile
 
 COPY web ./
 COPY internal/themes/testdata/outside_files.json /app/internal/themes/testdata/
+COPY internal/api/handlers/testdata/preview_actions.json /app/internal/api/handlers/testdata/
 RUN pnpm run build
 
 # Go build stage

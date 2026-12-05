@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { CrossSeedSearchState } from "@/hooks/useCrossSeedWarning"
 import { getLocalMatchTypeInfo, hasBreakableLocalMatches, type CrossSeedTorrent } from "@/lib/cross-seed-utils"
-import { getLinuxIsoName, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { cn } from "@/lib/utils"
 import type { UncheckedInstance } from "@/types"
 import { useTranslation } from "react-i18next"
@@ -54,7 +54,7 @@ export function CrossSeedWarning({
 }: CrossSeedWarningProps) {
   const { t } = useTranslation("torrents")
   const [isExpanded, setIsExpanded] = useState(false)
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
 
   if (searchState === "idle") {
     const isHighRisk = deleteFiles
@@ -264,7 +264,7 @@ export function CrossSeedWarning({
                         className="flex items-center gap-2 py-0.5 text-xs min-w-0"
                       >
                         <span className="truncate min-w-0 flex-1">
-                          {incognitoMode? getLinuxIsoName(torrent.hash): torrent.name}
+                          {incognito.torrentName(torrent)}
                         </span>
                         {trackerDomain && (
                           <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-10 font-medium text-muted-foreground">
@@ -272,7 +272,7 @@ export function CrossSeedWarning({
                           </span>
                         )}
                         {getLocalMatchTypeInfo(torrent.matchType).independentlyUsable && (
-                          <span className="shrink-0 rounded bg-blue-500/10 px-1.5 py-0.5 text-10 font-medium text-blue-500">
+                          <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-10 font-medium", torrent.matchType === "reflink"? "bg-chart-5/10": "bg-chart-2/10")}>
                             {torrent.matchType === "reflink"? t("crossSeedTable.matchTypes.reflink.label"): t("crossSeedTable.matchTypes.hardlink.label")}
                           </span>
                         )}
@@ -290,7 +290,7 @@ export function CrossSeedWarning({
                         <div className="space-y-0.5">
                           {torrents.slice(8).map((t) => (
                             <p key={`${t.hash}-${t.instanceId}`} className="truncate text-xs">
-                              {incognitoMode ? getLinuxIsoName(t.hash) : t.name}
+                              {incognito.torrentName(t)}
                             </p>
                           ))}
                         </div>

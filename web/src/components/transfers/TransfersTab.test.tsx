@@ -4,13 +4,14 @@
  */
 
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
-import { getLinuxIsoName, getLinuxSavePath } from "@/lib/incognito"
+import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
+import { useIncognito } from "@/lib/incognito"
 import type { TransferDetail, TransferList, TransferRow } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 
@@ -28,11 +29,11 @@ vi.mock("@/hooks/useMediaQuery", () => ({
 }))
 
 const incognito = vi.hoisted(() => ({ on: false }))
-vi.mock("@/lib/incognito", async importOriginal => {
-  const off: [boolean, (value: boolean) => void] = [false, () => {}]
-  const on: [boolean, (value: boolean) => void] = [true, () => {}]
-  return { ...await importOriginal<typeof import("@/lib/incognito")>(), useIncognitoMode: () => incognito.on ? on : off }
-})
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
+
+function fakeName(hash: string): string {
+  return renderHook(() => useIncognito()).result.current.torrentName({ hash, name: "" })
+}
 
 const finished = "2026-11-17T11:00:00Z"
 
@@ -41,17 +42,17 @@ function row(edit: Partial<TransferRow>): TransferRow {
     id: 1, kind: "transfer", way: "sftp", state: "waiting", startedBy: "user", ruleId: null, ruleName: "",
     sourceInstanceId: 1, targetInstanceId: 2, hash: "aaaa", name: "Show.S01.1080p-GRP", torrents: 1, size: 0,
     after: "removeWithFiles", leaveStopped: false, retryAt: null, failureClass: "", failureReason: "",
-    createdAt: "2026-11-17T10:00:00Z", finishedAt: null, hints: [], progress: null,
+    createdAt: "2026-11-17T10:00:00Z", finishedAt: null, hints: [], step: "", progress: null,
     ...edit,
   }
 }
 
 const copying = row({
-  id: 1, name: "Show.S01.1080p-GRP", state: "copying", torrents: 3, size: 1024 * 1024 * 1024,
+  id: 1, name: "Show.S01.1080p-GRP", state: "copying", step: "check the files on the target", torrents: 3, size: 1024 * 1024 * 1024,
   progress: { done: 512 * 1024 * 1024, total: 1024 * 1024 * 1024, speed: 1024 * 1024 },
 })
 const failed = row({
-  id: 2, name: "Film.2019.2160p-ABC", state: "failed", way: "bittorrent", startedBy: "rule", ruleId: 7, ruleName: "Move old seeds",
+  id: 2, name: "Film.2019.2160p-ABC", state: "failed", step: "pass by BitTorrent", way: "bittorrent", startedBy: "rule", ruleId: 7, ruleName: "Move old seeds",
   failureClass: "permanent", failureReason: "A file on the target does not match.", finishedAt: finished,
   hints: [{ kind: "tcpAndUtp", instanceId: 2 }],
 })
@@ -82,6 +83,9 @@ const detail: TransferDetail = {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  _resetClientSettingsForTests()
+  seedAndMarkReady({})
   requests = []
   server.use(
     http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])),
@@ -161,6 +165,38 @@ function answerBulk(result: { done: number; skipped: number; failed: number; rea
 const stepLabels = (dialog: HTMLElement) =>
   within(within(dialog).getByRole("tabpanel")).getAllByRole("listitem").map(item => item.querySelector("div > span")?.textContent)
 
+function serveWaitingAndFailed(waiting = 12, failed = 7) {
+  const counts = { active: 0, waiting, finished: 0, failed }
+  server.use(http.get("*/api/transfers", ({ request }) => {
+    const query = new URL(request.url).searchParams
+    const offset = Number(query.get("offset"))
+    const filter = query.get("filter") ?? "all"
+    requests.push(`GET /api/transfers?${query}`)
+    const state = filter === "failed" ? "failed" : "waiting"
+    const total = filter === "failed" ? counts.failed : counts.waiting + counts.failed
+    const rows = Array.from({ length: Math.min(5, total - offset) }, (_, i) =>
+      row({ id: (filter === "failed" ? 995 : 1000) - offset - i, state, hash: `${filter}${offset + i}`, name: `Built.${filter}.E${offset + i + 1}.1080p-GRP` }))
+    return HttpResponse.json({ rows, counts })
+  }))
+}
+
+async function tickTwoRowsOnPageTwo() {
+  renderTab(5)
+  const pages = await screen.findByRole("navigation", { name: "Pages of the list" })
+  fireEvent.click(within(pages).getByRole("button", { name: "Next" }))
+  await tick("Built.all.E6.1080p-GRP")
+  await tick("Built.all.E7.1080p-GRP")
+  expect(within(selectionBar()!).getByText("2 selected")).toBeTruthy()
+}
+
+async function expectFirstFailedPageWithNoTicks() {
+  await screen.findByText("Built.failed.E1.1080p-GRP")
+  expect(requests).toContain("GET /api/transfers?limit=5&offset=0&filter=failed")
+  expect(within(screen.getByRole("navigation", { name: "Pages of the list" })).getByText("1–5 of 7")).toBeTruthy()
+  expect(selectionBar()).toBeNull()
+  expect(screen.getAllByRole("checkbox").map(box => box.getAttribute("data-state"))).toEqual(Array(6).fill("unchecked"))
+}
+
 describe("the Transfers tab", () => {
   it("shows each row with what it allows, and lists the rows of a filter, with the count of each filter", async () => {
     renderTab()
@@ -169,14 +205,16 @@ describe("the Transfers tab", () => {
     expect(text).toContain("+2 cross-seeds")
     expect(text).toContain("seedbox → homelab")
     expect(text).toContain("Copy over SFTP")
-    expect(text).toContain("50% · 1 MiB/s · 8m left")
+    expect(text).toContain("50% · 512 MiB of 1 GiB · 1 MiB/s · 8m left")
     expect(text).toContain("Copying")
+    expect(within(tr).getAllByText("Checking the files on the target")).toHaveLength(2)
     expect(text).toContain("By you")
     expect(buttonNames(tr)).toEqual(["Details", "Cancel"])
     expect(within(tr).getAllByText("1 GiB")).toHaveLength(2)
 
     const failedRow = await rowOf("Film.2019.2160p-ABC")
     expect(within(failedRow).queryAllByText(/iB$/)).toEqual([])
+    expect(failedRow.textContent).not.toContain("Passing by a Transfer torrent")
     expect(failedRow.textContent).toContain("A file on the target does not match.")
     expect(failedRow.textContent).toContain("By rule Move old seeds")
     expect(failedRow.textContent).toContain("homelab uses qBittorrent's default \"TCP and μTP\"")
@@ -192,9 +230,8 @@ describe("the Transfers tab", () => {
     expect(retryRow.textContent).toMatch(/Retry in \d+ years?/)
     expect(buttonNames(retryRow)).toEqual(["Details", "Retry", "Cancel"])
 
-    const filters = within(screen.getByRole("tablist", { name: "Show" })).getAllByRole("tab")
-      .map(filter => Array.from(filter.childNodes, node => node.textContent))
-    expect(filters).toEqual([["All", "4"], ["Active", "1"], ["Waiting", "0"], ["Finished", "1"], ["Failed", "2"]])
+    const filters = within(screen.getByRole("tablist", { name: "Show" })).getAllByRole("tab").map(filter => filter.textContent)
+    expect(filters).toEqual(["All 4", "Active 1", "Waiting 0", "Finished 1", "Failed 2"])
 
     const failedFilter = screen.getByRole("tab", { name: /^Failed/ })
     fireEvent.mouseDown(failedFilter, { button: 0 })
@@ -244,6 +281,100 @@ describe("the Transfers tab", () => {
     }
   })
 
+  it("goes back to the first page and clears the picked rows when the user picks another filter", async () => {
+    serveWaitingAndFailed()
+    Element.prototype.scrollIntoView = vi.fn()
+    try {
+      await tickTwoRowsOnPageTwo()
+
+      fireEvent.mouseDown(screen.getByRole("tab", { name: /^Failed/ }), { button: 0 })
+
+      await expectFirstFailedPageWithNoTicks()
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it("opens the first page of a picked filter that has fewer pages than the page that showed", async () => {
+    serveWaitingAndFailed(20, 8)
+    Element.prototype.scrollIntoView = vi.fn()
+    try {
+      renderTab(5)
+      const pages = await screen.findByRole("navigation", { name: "Pages of the list" })
+      for (const shown of ["6–10", "11–15", "16–20"]) {
+        fireEvent.click(within(pages).getByRole("button", { name: "Next" }))
+        await within(pages).findByText(`${shown} of 28`)
+      }
+
+      fireEvent.mouseDown(screen.getByRole("tab", { name: /^Failed/ }), { button: 0 })
+
+      await screen.findByText("Built.failed.E1.1080p-GRP")
+      expect(within(screen.getByRole("navigation", { name: "Pages of the list" })).getByText("1–5 of 8")).toBeTruthy()
+      expect(requests.filter(request => request.includes("filter=failed"))).toEqual(["GET /api/transfers?limit=5&offset=0&filter=failed"])
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it("starts no Shift range from a row that was ticked before a switch to another filter and back", async () => {
+    serveWaitingAndFailed()
+    renderTab(5)
+    await tick("Built.all.E1.1080p-GRP")
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /^Failed/ }), { button: 0 })
+    await screen.findByText("Built.failed.E1.1080p-GRP")
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /^All/ }), { button: 0 })
+    await screen.findByText("Built.all.E1.1080p-GRP")
+
+    await tick("Built.all.E3.1080p-GRP", true)
+
+    expect(within(selectionBar()!).getByText("1 selected")).toBeTruthy()
+  })
+
+  it("goes back to the first page and clears the picked rows when another browser picks another filter", async () => {
+    serveWaitingAndFailed()
+    Element.prototype.scrollIntoView = vi.fn()
+    try {
+      await tickTwoRowsOnPageTwo()
+
+      act(() => { applyServerSettings({ "qui-list-filter:transfers": JSON.stringify("failed") }) })
+
+      await expectFirstFailedPageWithNoTicks()
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it("closes the question of a bulk step and sends nothing when another browser picks another filter", async () => {
+    serveWaitingAndFailed()
+    answerBulk({ done: 7, skipped: 0, failed: 0, reasons: [] })
+    renderTab(5)
+    await rowOf("Built.all.E1.1080p-GRP")
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select the rows of this page" }))
+    fireEvent.click(within(selectionBar()!).getByRole("button", { name: "Select all 19" }))
+    fireEvent.click(within(selectionBar()!).getByRole("button", { name: "Remove" }))
+    await screen.findByRole("alertdialog")
+
+    act(() => { applyServerSettings({ "qui-list-filter:transfers": JSON.stringify("failed") }) })
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    await screen.findByText("Built.failed.E1.1080p-GRP")
+    expect(selectionBar()).toBeNull()
+    expect(requests.filter(request => request.startsWith("POST"))).toEqual([])
+  })
+
+  it("opens on the filter that the user picked last", async () => {
+    renderTab()
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: /^Failed/ }), { button: 0 })
+    await waitFor(() => expect(screen.queryByText("Show.S01.1080p-GRP")).toBeNull())
+    cleanup()
+    requests = []
+
+    renderTab()
+    await screen.findByText("Film.2019.2160p-ABC")
+    expect(screen.getByRole("tab", { selected: true }).textContent).toMatch(/^Failed/)
+    expect(requests).toEqual(["GET /api/transfers?filter=failed"])
+  })
+
   it("shows no pages when the rows fit on one page", async () => {
     renderTab()
     await rowOf("Film.2019.2160p-ABC")
@@ -287,7 +418,7 @@ describe("the Transfers tab", () => {
     expect(requests.filter(r => r.endsWith("/retry"))).toEqual(["POST /api/transfers/2/retry", "POST /api/transfers/4/retry"])
   })
 
-  it("sends one Cancel and one Remove for a row while the answers wait, and keeps the Cancel question open until its answer", async () => {
+  it("takes a removed row off the list before the answer, sends one Cancel while its answer waits, and keeps the Cancel question open until its answer", async () => {
     let answer: () => void = () => {}
     const answered = new Promise<void>(resolve => { answer = resolve })
     server.use(
@@ -305,8 +436,8 @@ describe("the Transfers tab", () => {
     renderTab()
     const remove = within(await rowOf("Film.2019.2160p-ABC")).getByRole<HTMLButtonElement>("button", { name: "Remove" })
     fireEvent.click(remove)
-    await waitFor(() => expect(remove.disabled).toBe(true))
-    fireEvent.click(remove)
+    await waitFor(() => expect(screen.queryByText("Film.2019.2160p-ABC")).toBeNull())
+    expect(screen.getByRole("tab", { name: /^Failed/ }).textContent).toBe("Failed 1")
 
     const cancel = within(await rowOf("Show.S01.1080p-GRP")).getByRole<HTMLButtonElement>("button", { name: "Cancel" })
     fireEvent.click(cancel)
@@ -315,11 +446,46 @@ describe("the Transfers tab", () => {
     await waitFor(() => expect(requests).toContain("POST /api/transfers/1/cancel"))
     expect(screen.getByRole("alertdialog")).toBe(dialog)
     expect(cancel.disabled).toBe(true)
+    expect((await rowOf("Show.S01.1080p-GRP")).textContent).toContain("Cancelling…")
     answer()
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
     expect(requests.filter(r => r.startsWith("DELETE") || r.endsWith("/cancel"))).toEqual(["DELETE /api/transfers/2", "POST /api/transfers/1/cancel"])
+    const tr = await rowOf("Show.S01.1080p-GRP")
+    expect(tr.textContent).toContain("Cancelling…")
+    expect(tr.textContent).not.toContain("Copying")
+    expect(buttonNames(tr)).toEqual(["Details"])
+  })
+
+  it("brings a removed row back and says why when qui refuses the remove", async () => {
+    let refuse: () => void = () => {}
+    const refused = new Promise<void>(resolve => { refuse = resolve })
+    server.use(http.delete("*/api/transfers/:id", async () => {
+      await refused
+      return HttpResponse.json({ error: "The row is in use." }, { status: 409 })
+    }))
+    renderTab()
+    fireEvent.click(within(await rowOf("Film.2019.2160p-ABC")).getByRole("button", { name: "Remove" }))
+    await waitFor(() => expect(screen.queryByText("Film.2019.2160p-ABC")).toBeNull())
+
+    refuse()
+    expect(await rowOf("Film.2019.2160p-ABC")).toBeTruthy()
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+  })
+
+  it("keeps Cancel on a row whose bulk Cancel qui refused or skipped", async () => {
+    answerBulk({ done: 0, skipped: 1, failed: 0, reasons: [] })
+    renderTab()
+    await tick("Show.S01.1080p-GRP")
+    fireEvent.click(within(selectionBar()!).getByRole("button", { name: "Cancel" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel the rows" }))
+    await waitFor(() => expect(toast.info).toHaveBeenCalled())
+    await waitFor(() => expect(selectionBar()).toBeNull())
+
+    const tr = await rowOf("Show.S01.1080p-GRP")
+    expect(tr.textContent).not.toContain("Cancelling…")
+    expect(buttonNames(tr)).toContain("Cancel")
   })
 
   it("cancels a Transfer only after the user confirms", async () => {
@@ -669,7 +835,7 @@ describe("the Transfers tab", () => {
   it("shows made-up names in incognito mode, and hides the failure reason", async () => {
     incognito.on = true
     renderTab()
-    await screen.findAllByText(getLinuxIsoName("aaaa"))
+    await screen.findAllByText(fakeName("aaaa"))
     const table = screen.getByRole("table").textContent ?? ""
     for (const name of ["Show.S01.1080p-GRP", "Film.2019.2160p-ABC", "Album.2020.FLAC-XYZ", "Doc.2018.720p-QRS"]) {
       expect(table).not.toContain(name)
@@ -687,11 +853,11 @@ describe("the Transfers tab", () => {
       members: [{ ...detail.members[0], category: "movies-private", tags: ["tracker-tag"] }],
     })))
     renderTab()
-    await screen.findAllByText(getLinuxIsoName("aaaa"))
+    await screen.findAllByText(fakeName("aaaa"))
     const tr = document.querySelector<HTMLElement>("[data-transfer-id='2']")!
     fireEvent.click(within(tr).getByRole("button", { name: "Details" }))
     const dialog = await screen.findByRole("dialog")
-    await within(dialog).findByText(getLinuxIsoName("aaaa"))
+    await within(dialog).findByText(fakeName("aaaa"))
     let text = within(dialog).getByRole("tabpanel").textContent ?? ""
     expect(text).toContain("Hidden in incognito mode")
     const real = ["Film.2019.2160p-ABC", "/srv/movies", "A file on the target does not match.", "Passing 70 B", "movies-private", "tracker-tag"]
@@ -702,13 +868,13 @@ describe("the Transfers tab", () => {
     expectNoRealValue()
     openTab(dialog, /^Torrents/)
     text = within(dialog).getByRole("tabpanel").textContent ?? ""
-    expect(text).toContain(getLinuxIsoName("bbbb"))
-    expect(text).toContain(getLinuxSavePath("bbbb"))
+    expect(text).toContain(fakeName("bbbb"))
+    expect(text).toContain(renderHook(() => useIncognito()).result.current.savePath("/srv/movies"))
     expectNoRealValue()
     openTab(dialog, /^Steps/)
     text = within(dialog).getByRole("tabpanel").textContent ?? ""
     expect(text).toContain("Placed the files")
-    expect(text).toContain(getLinuxIsoName("bbbb"))
+    expect(text).toContain(fakeName("bbbb"))
     expectNoRealValue()
     openTab(dialog, /^Log/)
     expect(within(dialog).getByRole("tabpanel").textContent).toContain("Hidden in incognito mode")

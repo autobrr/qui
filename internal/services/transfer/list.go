@@ -9,12 +9,14 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/dbinterface"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type Filter string
@@ -57,6 +59,7 @@ type Row struct {
 	CreatedAt        time.Time
 	FinishedAt       time.Time
 	Hints            []Hint
+	Step             string
 }
 
 type Counts struct {
@@ -74,7 +77,7 @@ type List struct {
 func (s *Store) List(ctx context.Context, filter Filter, limit, offset int) (*List, error) {
 	query := `SELECT t.id, t.kind, t.way, t.state, t.started_by, t.rule_id, t.source_instance_id, t.target_instance_id,
 			m.hash, m.name, (SELECT COUNT(*) FROM torrent_transfer_members c WHERE c.transfer_id = t.id),
-			t.size, t.options_json, t.log_json, t.retry_at, t.failure_class, t.failure_reason, t.created_at, t.finished_at
+			t.size, t.options_json, t.log_json, t.steps_json, t.retry_at, t.failure_class, t.failure_reason, t.created_at, t.finished_at
 		FROM torrent_transfers t
 		JOIN torrent_transfer_members m ON m.transfer_id = t.id AND m.position = 0`
 	clause, args := whereState(filter, "t.state")
@@ -138,12 +141,12 @@ func scanRow(rows *sql.Rows) (Row, error) {
 		r                           Row
 		kind, way, state, startedBy string
 		ruleID                      sql.NullInt64
-		options, logLines           string
+		options, logLines, steps    string
 		failureClass                string
 		retryAt, finishedAt         sql.NullTime
 	)
 	if err := rows.Scan(&r.ID, &kind, &way, &state, &startedBy, &ruleID, &r.SourceInstanceID, &r.TargetInstanceID,
-		&r.Hash, &r.Name, &r.Torrents, &r.Size, &options, &logLines, &retryAt, &failureClass, &r.FailureReason, &r.CreatedAt, &finishedAt); err != nil {
+		&r.Hash, &r.Name, &r.Torrents, &r.Size, &options, &logLines, &steps, &retryAt, &failureClass, &r.FailureReason, &r.CreatedAt, &finishedAt); err != nil {
 		return Row{}, fmt.Errorf("list transfers: %w", err)
 	}
 	r.Kind, r.Way, r.State, r.StartedBy, r.FailureClass = Kind(kind), Way(way), State(state), StartedBy(startedBy), FailureClass(failureClass)
@@ -163,8 +166,34 @@ func scanRow(rows *sql.Rows) (Row, error) {
 			r.Hints = append(r.Hints, *line.Hint)
 		}
 	}
+	if namesStep(r.State) {
+		var trail []Step
+		if err := json.Unmarshal([]byte(steps), &trail); err != nil {
+			return Row{}, fmt.Errorf("decode transfer %d: %w", r.ID, err)
+		}
+		r.Step = CurrentStep(r.State, trail)
+	}
 	return r, nil
 }
+
+func namesStep(state State) bool {
+	return state != StateDone && state != StateCancelled
+}
+
+func CurrentStep(state State, steps []Step) string {
+	if !namesStep(state) {
+		return ""
+	}
+	for _, step := range slices.Backward(steps) {
+		if step.Name == stepNames || step.Name == string(state) || state == StateFailed && cleanupSteps[step.Name] {
+			continue
+		}
+		return step.Name
+	}
+	return ""
+}
+
+var cleanupSteps = map[string]bool{stepCleanUp: true, stepRemovePlaced: true}
 
 func (s *Store) counts(ctx context.Context) (Counts, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT state, COUNT(*) FROM torrent_transfers GROUP BY state`)
@@ -290,12 +319,16 @@ func dropGoneHelpers(ctx context.Context, tx dbinterface.TxQuerier, f finished, 
 		return nil, nil, fmt.Errorf("read helper torrents of transfer %d: %w", f.id, err)
 	}
 	for rows.Next() {
-		var key torrentKey
-		if err := rows.Scan(&key.instanceID, &key.hash); err != nil {
+		var (
+			key  torrentKey
+			hash string
+		)
+		if err := rows.Scan(&key.instanceID, &hash); err != nil {
 			rows.Close()
 			return nil, nil, fmt.Errorf("read helper torrents of transfer %d: %w", f.id, err)
 		}
-		if gone(key.instanceID, key.hash, f.at) {
+		key.hash, _ = infohash.Parse(hash)
+		if gone(key.instanceID, key.hash.String(), f.at) {
 			dropped = append(dropped, key)
 		} else {
 			kept = append(kept, key)
@@ -307,7 +340,7 @@ func dropGoneHelpers(ctx context.Context, tx dbinterface.TxQuerier, f finished, 
 		return nil, nil, fmt.Errorf("read helper torrents of transfer %d: %w", f.id, err)
 	}
 	for _, key := range dropped {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM helper_torrents WHERE instance_id = ? AND hash = ?`, key.instanceID, key.hash); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM helper_torrents WHERE instance_id = ? AND hash = ?`, key.instanceID, key.hash.String()); err != nil {
 			return nil, nil, fmt.Errorf("remove helper torrent of transfer %d: %w", f.id, err)
 		}
 	}
@@ -331,10 +364,14 @@ func (s *Store) ForgetGoneHelpers(ctx context.Context, gone HelperGone) (int, er
 	defer rows.Close()
 	var found []orphan
 	for rows.Next() {
-		var o orphan
-		if err := rows.Scan(&o.key.instanceID, &o.key.hash, &o.ownerID); err != nil {
+		var (
+			o    orphan
+			hash string
+		)
+		if err := rows.Scan(&o.key.instanceID, &hash, &o.ownerID); err != nil {
 			return 0, fmt.Errorf("read helper torrents without a transfer: %w", err)
 		}
+		o.key.hash, _ = infohash.Parse(hash)
 		found = append(found, o)
 	}
 	if err := rows.Err(); err != nil {
@@ -356,7 +393,7 @@ func (s *Store) ForgetGoneHelpers(ctx context.Context, gone HelperGone) (int, er
 
 	var dropped []orphan
 	for _, o := range found {
-		if gone(o.key.instanceID, o.key.hash, since[o.key]) {
+		if gone(o.key.instanceID, o.key.hash.String(), since[o.key]) {
 			dropped = append(dropped, o)
 			delete(since, o.key)
 		}
@@ -384,7 +421,7 @@ func (s *Store) deleteOrphans(ctx context.Context, orphans []orphan) error {
 	defer func() { _ = tx.Rollback() }()
 	for _, o := range orphans {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM helper_torrents WHERE instance_id = ? AND hash = ? AND owner_kind = ? AND owner_id = ?`,
-			o.key.instanceID, o.key.hash, string(OwnerTransfer), o.ownerID); err != nil {
+			o.key.instanceID, o.key.hash.String(), string(OwnerTransfer), o.ownerID); err != nil {
 			return fmt.Errorf("remove helper torrent of transfer %d: %w", o.ownerID, err)
 		}
 	}

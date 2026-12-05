@@ -138,9 +138,11 @@ A task that you created with the steps above needs no change.
 An update replaces `qui-tray.exe` only when the file is already in the folder with `qui.exe`. An update from 1.30.0 or older does not add the file, because those versions have no Tray. After that update, copy `qui-tray.exe` from the Windows zip on [GitHub Releases](https://github.com/autobrr/qui/releases/latest) into the folder with `qui.exe`. Later updates replace both files.
 :::
 
+To get nightly builds, see [Update channel](./installation.md#update-channel).
+
 ### Update from the web UI
 
-Click **Install update** in the update banner or in **Settings → Application**. You do not have to stop the task or quit the Tray. qui replaces `qui.exe` and `qui-tray.exe` (see the note above) and restarts on the new version, and the task stays **Running**. For the conditions and the rollback, see [Update from the web UI](./installation.md#update-from-the-web-ui).
+Click **Install update** in the **What's new** dialog or in **Settings → Application**. You do not have to stop the task or quit the Tray. qui replaces `qui.exe` and `qui-tray.exe` (see the note above) and restarts on the new version, and the task stays **Running**. For the conditions and the rollback, see [Update from the web UI](./installation.md#update-from-the-web-ui).
 
 ### Update an MSI install
 
@@ -163,23 +165,31 @@ If you use the Tray, click **Quit** in the Tray menu instead of step 1, and star
 
 ### Roll back an update
 
-The update keeps the previous version as `qui-v<old version>.bak.exe` next to `qui.exe`, and as `qui-tray-v<old version>.bak.exe` next to `qui-tray.exe`. Each update deletes older backups. The first `qui.exe` process still runs from the file that it started from, so that backup stays until the task stops.
+The update keeps the previous version as `qui-v<old version>.bak.exe` next to `qui.exe`, and as `qui-tray-v<old version>.bak.exe` next to `qui-tray.exe`. Each update keeps only the newest backup and deletes older ones. If the `.bak.exe` for the version you want is gone, download that release from [GitHub Releases](https://github.com/autobrr/qui/releases). The first `qui.exe` process still runs from the file that it started from, so that backup stays until the task stops.
 
-1. Open **Task Scheduler**, right-click the **qui** task, and click **End**.
-2. In **Command Prompt** or **PowerShell**, move the backup back. Replace `1.30.0` with the version in the backup file name. Replace `C:\qui` with the folder of `qui.exe`. After an MSI install, that folder is `%LOCALAPPDATA%\Programs\qui`:
-   ```bat
-   cmd /c move /Y "C:\qui\qui-v1.30.0.bak.exe" "C:\qui\qui.exe"
-   cmd /c move /Y "C:\qui\qui-tray-v1.30.0.bak.exe" "C:\qui\qui-tray.exe"
-   ```
-3. Right-click the **qui** task and click **Run**.
-
-If you use the Tray, click **Quit** in the Tray menu before step 2, and start `qui-tray.exe` again after it.
-
-If the backup is from 1.30.0 or older, skip the second `move` command and do not start `qui-tray.exe`, because it is still the new version. Start `qui.exe` as you did before the update.
+Before qui v1.38.0 or newer applies a database migration to a SQLite database that already holds data, it saves a copy of the database in `%APPDATA%\qui` (or your `dataDir` folder if `dataDir` is set in `config.toml`). qui v1.38.0 and newer refuse to start on a database that a newer qui migrated, and print the name of the copy to restore. Releases v1.37.x and older start anyway and can fail later with errors such as `no such column`.
 
 :::warning
-If you want a full rollback, back up `%APPDATA%\qui\` before you update. A new version can migrate the database, which changes its structure. The old version cannot always read a migrated database, and a move of the backup binary does not undo a migration.
+Restoring a copy of the database drops every change made since the update, brings back changed or revoked credentials and ended Shares, and keeps **Nightly** as the update channel if you switched before the update. See [Roll back an update](./installation.md#roll-back-an-update) for the full list of what changes and for Postgres steps.
 :::
+
+Look in `%APPDATA%\qui` (or your `dataDir` folder) for the copy named after the version you go back to: `qui-v1.38.0.db` for `qui-v1.38.0.bak.exe`. To go back to v1.37.x or older, use the date-named copy (for example `qui-2026-12-02.db`). When qui refuses to start and names a copy, restore that copy. Do not restore a copy of another version: an older copy also drops the changes of earlier updates. If there is no such copy, skip step 2 and move only the binaries back. qui v1.38.0 and newer then start if the database needs no copy, or refuse and name the copy to restore. Do not start v1.37.x or older without its date-named copy: those releases do not check, and can fail later with errors such as `no such column`.
+
+1. Stop qui: in **Task Scheduler**, right-click the **qui** task and click **End**. If you use the Tray, click **Quit** in the Tray menu.
+2. In **Command Prompt** or **PowerShell**, move the current database aside and put the copy of the database in its place. This command runs through `cmd /c` so it works in both shells. Replace `%APPDATA%\qui` if `dataDir` is set, `2026-12-02-1030` with the current date and time so the name is new, and `1.38.0` with the version in the name of the copy (or use the date-named copy for v1.37.x and older):
+   ```bat
+   cmd /c "cd /d %APPDATA%\qui && move qui.db qui.db.after-update-2026-12-02-1030 && (if exist qui.db-wal move qui.db-wal qui.db.after-update-2026-12-02-1030-wal) && (if exist qui.db-shm move qui.db-shm qui.db.after-update-2026-12-02-1030-shm) && move qui-v1.38.0.db qui.db"
+   ```
+   `move` without `/Y` asks before it overwrites a file. `qui.db`, `qui.db-wal`, and `qui.db-shm` move together because a leftover `qui.db-wal` from the newer version can corrupt the restored database. Keep the moved-aside files until the old version runs well, then delete them.
+3. If you have not yet moved the binaries back, move them now. Do not run this if step 2 failed. Replace `1.38.0` with the version in the backup file name. Replace `C:\qui` with the folder of `qui.exe`. After an MSI install, that folder is `%LOCALAPPDATA%\Programs\qui`:
+   ```bat
+   cmd /c move /Y "C:\qui\qui-v1.38.0.bak.exe" "C:\qui\qui.exe"
+   cmd /c move /Y "C:\qui\qui-tray-v1.38.0.bak.exe" "C:\qui\qui-tray.exe"
+   ```
+   If the backup is from 1.30.0 or older, skip the second `move` command and do not start `qui-tray.exe`, because it is still the new version.
+4. Start qui again: in **Task Scheduler**, right-click the **qui** task and click **Run**, or start `qui-tray.exe`. If you rolled back to 1.30.0 or older, start `qui.exe` as you did before the update.
+
+If you use Postgres, qui keeps no copy of the database. See [Roll back an update](./installation.md#roll-back-an-update) in the installation guide for `pg_dump` and restore steps.
 
 ## Switch from the zip
 

@@ -4,10 +4,10 @@
  */
 
 import { CompactRow } from "@/components/torrents/table/CompactRow"
-import { getLinuxIsoName } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import type { TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import { makeTorrent } from "@/test/mockTorrent"
-import { cleanup, fireEvent, render } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook } from "@testing-library/react"
 import type { Torrent } from "@/types"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import "@/i18n"
@@ -18,6 +18,14 @@ vi.mock("react-i18next", async (importOriginal) => ({
     t: (key: string) => key,
   }),
 }))
+
+const incognitoState = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognitoState.on, () => {}] }))
+
+function incognitoView(on: boolean) {
+  incognitoState.on = on
+  return renderHook(() => useIncognito()).result.current
+}
 
 afterEach(cleanup)
 
@@ -40,9 +48,10 @@ function renderCompactRow(overrides: {
       showCheckbox={overrides.showCheckbox ?? true}
       onClick={vi.fn()}
       onContextMenu={vi.fn()}
+      onPointerDown={vi.fn()}
       onCheckboxPointerDown={vi.fn()}
       onCheckboxChange={overrides.onCheckboxChange ?? vi.fn()}
-      incognitoMode={overrides.incognitoMode ?? false}
+      incognito={incognitoView(overrides.incognitoMode ?? false)}
       speedUnit="bytes"
       supportsTrackerHealth={false}
       trackerIcons={undefined}
@@ -64,7 +73,7 @@ describe("CompactRow", () => {
     const torrent = makeTorrent({ name: "Ubuntu 24.04 ISO", hash: "hash-xyz" })
     const { container } = renderCompactRow({ torrent, incognitoMode: true })
     expect(container.textContent).not.toContain("Ubuntu 24.04 ISO")
-    expect(container.textContent).toContain(getLinuxIsoName(torrent.hash))
+    expect(container.textContent).toContain(incognitoView(true).torrentName(torrent))
   })
 
   it("renders the progress percentage", () => {

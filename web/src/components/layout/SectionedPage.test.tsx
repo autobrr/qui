@@ -6,7 +6,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState, type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { SIDEWAYS_PHONE_QUERY } from "@/hooks/useMediaQuery"
+import { MOBILE_QUERY, NARROW_PHONE_QUERY, SIDEWAYS_PHONE_QUERY } from "@/hooks/useMediaQuery"
 
 import { SectionedPage } from "./SectionedPage"
 
@@ -25,7 +25,9 @@ function stubWidth(initial: Width) {
   let kind = initial
   const listeners = new Set<() => void>()
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: (kind === "phone" && query === "(max-width: 767px)") || (kind === "sideways" && query === SIDEWAYS_PHONE_QUERY),
+    matches:
+      (kind === "phone" && (query === MOBILE_QUERY || query === NARROW_PHONE_QUERY)) ||
+      (kind === "sideways" && query === SIDEWAYS_PHONE_QUERY),
     media: query,
     addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
     removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
@@ -54,6 +56,25 @@ function renderPage(section: Section | undefined, onSectionChange = vi.fn(), con
 }
 
 describe("SectionedPage", () => {
+  it("shows the status of a section beside its label and tells the page when the user points at a section", () => {
+    stubWidth("desktop")
+    const onSectionIntent = vi.fn()
+    const groups = [{ sections: [{ value: "a", label: "Alpha" }, { value: "b", label: "Beta", status: <span>2 running</span> }] }] as const
+    render(
+      <main>
+        <SectionedPage title="Settings" groups={groups} section="a" defaultSection="a" onSectionChange={vi.fn()} onSectionIntent={onSectionIntent}>
+          {(shown) => <p>content of {shown}</p>}
+        </SectionedPage>
+      </main>
+    )
+
+    const beta = screen.getByRole("button", { name: /Beta/ })
+    expect(beta.textContent).toContain("2 running")
+    fireEvent.focus(beta)
+
+    expect(onSectionIntent).toHaveBeenCalledWith("b")
+  })
+
   it("shows the default section on a wide screen and opens a new one at the top of the page", () => {
     stubWidth("desktop")
     const { onSectionChange } = renderPage(undefined)
@@ -83,6 +104,42 @@ describe("SectionedPage", () => {
 
     expect(back).toHaveBeenCalledOnce()
     expect(onSectionChange).toHaveBeenCalledTimes(1)
+  })
+
+  it("asks the page before it leaves a section, from the phone back button and from the section list, and not for the section that already shows", () => {
+    const setWidth = stubWidth("phone")
+    const onSectionChange = vi.fn()
+    const leaves: (() => void)[] = []
+    const groups = [{ sections: [{ value: "a", label: "Alpha", hint: "What Alpha holds" }, { value: "b", label: "Beta" }] }] as const
+    const page = (current: Section | undefined) => (
+      <main>
+        <SectionedPage title="Settings" groups={groups} section={current} defaultSection="a" onSectionChange={onSectionChange} confirmLeave={(leave) => leaves.push(leave)} sectionHref={(section) => `/settings?tab=${section}`}>
+          {(shown) => <p>content of {shown}</p>}
+        </SectionedPage>
+      </main>
+    )
+    const view = render(page(undefined))
+
+    expect(screen.getByText("What Alpha holds")).not.toBeNull()
+    expect(screen.getByRole("link", { name: /Beta/ }).getAttribute("href")).toBe("/settings?tab=b")
+    fireEvent.click(screen.getByRole("link", { name: /Beta/ }))
+    expect(leaves).toHaveLength(0)
+    expect(onSectionChange).toHaveBeenLastCalledWith("b", { replace: false })
+
+    view.rerender(page("b"))
+    onSectionChange.mockClear()
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }))
+    expect(leaves).toHaveLength(1)
+    expect(onSectionChange).not.toHaveBeenCalled()
+
+    setWidth("desktop")
+    fireEvent.click(screen.getByRole("link", { name: "Beta" }))
+    expect(leaves).toHaveLength(1)
+    fireEvent.click(screen.getByRole("link", { name: "Alpha" }))
+    expect(leaves).toHaveLength(2)
+    expect(onSectionChange).toHaveBeenCalledTimes(1)
+    act(() => leaves[1]())
+    expect(onSectionChange).toHaveBeenLastCalledWith("a", { replace: true })
   })
 
   it("returns to the menu in place when a link opened the section, also after a tap on another section", () => {

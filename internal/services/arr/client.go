@@ -46,9 +46,20 @@ func NewClient(baseURL, apiKey string, basicUsername, basicPassword *string, ins
 		basicUser:    strings.TrimSpace(stringOrEmpty(basicUsername)),
 		basicPass:    strings.TrimSpace(stringOrEmpty(basicPassword)),
 		httpClient: &http.Client{
-			Timeout: timeout,
+			Timeout:       timeout,
+			CheckRedirect: dropAPIKeyOffHost,
 		},
 	}
+}
+
+func dropAPIKeyOffHost(req *http.Request, via []*http.Request) error {
+	if !strings.EqualFold(req.URL.Hostname(), via[0].URL.Hostname()) {
+		req.Header.Del("X-Api-Key")
+	}
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	return nil
 }
 
 func (c *Client) Ping(ctx context.Context) error {
@@ -230,6 +241,7 @@ func mergeLookupResults(base, hydrated *ExternalIDsLookupResult) *ExternalIDsLoo
 	for _, title := range hydrated.Titles {
 		addUniqueTitle(&result.Titles, title)
 	}
+	result.TitleSeasons = hydrated.TitleSeasons
 	if result.IDs == nil && len(result.Titles) == 0 {
 		return nil
 	}

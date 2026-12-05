@@ -6,36 +6,37 @@
 import { CopyButton } from "@/components/ui/copy-button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
+import { Skeleton } from "@/components/ui/skeleton"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useTorrentDetailTab } from "@/hooks/useTorrentDetailTab"
+import { useIncognito } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
 import { formatSpeedWithUnit, type SpeedUnit } from "@/lib/speedUnits"
 import { formatBytes, formatDuration, getRatioColor } from "@/lib/utils"
 import type { Torrent, TorrentProperties } from "@/types"
-import { Loader2 } from "lucide-react"
-import { memo, useMemo } from "react"
+import { memo, useMemo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { CategoryTagBadges } from "./CategoryTagBadges"
+import { LoadFailed } from "./LoadFailed"
 import { PieceBar } from "./PieceBar"
 import { StatRow } from "./StatRow"
 
 interface GeneralTabHorizontalProps {
   instanceId: number
   torrent: Torrent
-  properties: TorrentProperties | undefined
-  loading: boolean
+  properties: TorrentProperties
+  pending: boolean
+  commentPending: boolean
+  createdByPending: boolean
+  error?: Error | null
+  onRetry?: () => void
   speedUnit: SpeedUnit
   downloadLimit: number
   uploadLimit: number
-  displayName?: string
-  displaySavePath: string
-  displayTempPath?: string
   tempPathEnabled: boolean
-  displayInfohashV1: string
-  displayInfohashV2?: string
-  displayComment?: string
-  displayCreatedBy?: string
+  infohashV1: string
+  infohashV2?: string
   queueingEnabled?: boolean
   reannounceIn?: string
 }
@@ -44,23 +45,34 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
   instanceId,
   torrent,
   properties,
-  loading,
+  pending,
+  commentPending,
+  createdByPending,
+  error,
+  onRetry,
   speedUnit,
   downloadLimit,
   uploadLimit,
-  displayName,
-  displaySavePath,
-  displayTempPath,
   tempPathEnabled,
-  displayInfohashV1,
-  displayInfohashV2,
-  displayComment,
-  displayCreatedBy,
+  infohashV1,
+  infohashV2,
   queueingEnabled,
   reannounceIn,
 }: GeneralTabHorizontalProps) {
   const { t } = useTranslation("torrents")
   const { formatTimestamp } = useDateTimeFormatters()
+  const incognito = useIncognito()
+  const savePath = properties.save_path
+  const tempPath = properties.download_path
+  const displayName = incognito.torrentName(torrent)
+  const displaySavePath = incognito.savePath(savePath)
+  const displayTempPath = incognito.savePath(tempPath)
+  const displayInfohashV1 = incognito.hash(infohashV1)
+  const displayInfohashV2 = incognito.hash(infohashV2 ?? "")
+  const displayComment = incognito.comment(properties.comment)
+  const displayCreatedBy = incognito.createdBy(properties.created_by)
+  const placeholder = <Skeleton className="inline-block h-3 w-14 align-middle" />
+  const later = (value: ReactNode) => pending ? placeholder : value
 
   const isDownloading = torrent.progress < 1
   const isChecking = torrent.state?.includes("checking") ?? false
@@ -69,9 +81,9 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
   const { data: pieceStates, isLoading: loadingPieces } = useTorrentDetailTab(instanceId, needsPieceStates ? torrent.hash : null, "pieces")
 
   const piecesStats = useMemo(() => {
-    const totalFromProperties = properties?.pieces_num || 0
-    const haveFromProperties = properties?.pieces_have || 0
-    const isCompleteFromProperties = (properties?.completion_date != null && properties.completion_date !== -1)
+    const totalFromProperties = properties.pieces_num || 0
+    const haveFromProperties = properties.pieces_have || 0
+    const isCompleteFromProperties = (properties.completion_date != null && properties.completion_date !== -1)
       || (totalFromProperties > 0 && haveFromProperties >= totalFromProperties)
 
     if (!needsPieceStates) {
@@ -91,11 +103,11 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
     const have = haveFromProperties
     const progress = total > 0 ? (have / total) * 100 : 0
     return { have, total, progress }
-  }, [needsPieceStates, pieceStates, properties?.completion_date, properties?.pieces_have, properties?.pieces_num])
+  }, [needsPieceStates, pieceStates, properties.completion_date, properties.pieces_have, properties.pieces_num])
 
   const downloadLimitLabel = downloadLimit > 0? formatSpeedWithUnit(downloadLimit, speedUnit): t("generalTab.unlimited")
   const uploadLimitLabel = uploadLimit > 0? formatSpeedWithUnit(uploadLimit, speedUnit): t("generalTab.unlimited")
-  const pieceSizeLabel = properties?.piece_size? formatBytes(properties.piece_size): "—"
+  const pieceSizeLabel = later(properties.piece_size ? formatBytes(properties.piece_size) : "—")
 
   const formatTimeLimit = (minutes: number | undefined): string => {
     if (minutes === undefined || minutes === -1) return t("generalTab.unlimited")
@@ -103,25 +115,14 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
     return formatDuration((minutes || 0) * 60)
   }
 
-  if (loading && !properties) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-5 w-5 animate-spin" />
-      </div>
-    )
-  }
-
-  if (!properties) {
-    return (
-      <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
-        {t("generalTab.noDataAvailable")}
-      </div>
-    )
-  }
+  const withAverage = (speed: number, average: number) => pending
+    ? formatSpeedWithUnit(speed || 0, speedUnit)
+    : `${formatSpeedWithUnit(speed || 0, speedUnit)} - (${formatSpeedWithUnit(average || 0, speedUnit)} avg.)`
 
   return (
     <ScrollArea className="h-full">
-      <div className="p-3">
+      <div className="p-3" aria-busy={pending || undefined}>
+        {error && pending && onRetry && <div className="mb-2"><LoadFailed onRetry={onRetry} /></div>}
         <CategoryTagBadges torrent={torrent} className="mb-2 flex flex-wrap gap-1.5" />
         <div className="grid grid-cols-2 gap-6 h-5">
           <div className="flex items-start gap-2 min-w-0">
@@ -132,7 +133,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               {displayName || t("generalTab.na")}
             </TruncatedText>
             {displayName && (
-              <CopyButton value={displayName} label={t("detailsPanel.labels.torrentName")} className="h-5 w-5" iconClassName="h-4 w-4" />
+              <CopyButton value={torrent.name} label={t("detailsPanel.labels.torrentName")} className="h-5 w-5" iconClassName="h-4 w-4" />
             )}
           </div>
           <div className="flex items-start gap-2 min-w-0">
@@ -154,7 +155,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               {displayInfohashV1 || t("generalTab.na")}
             </TruncatedText>
             {displayInfohashV1 && (
-              <CopyButton value={displayInfohashV1} label={t("detailsPanel.labels.infoHashV1")} className="h-5 w-5" iconClassName="h-4 w-4" />
+              <CopyButton value={infohashV1} label={t("detailsPanel.labels.infoHashV1")} className="h-5 w-5" iconClassName="h-4 w-4" />
             )}
           </div>
           {displayInfohashV2 && (
@@ -165,7 +166,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               <TruncatedText className="text-xs font-mono text-muted-foreground">
                 {displayInfohashV2}
               </TruncatedText>
-              <CopyButton value={displayInfohashV2} label={t("detailsPanel.labels.infoHashV2")} className="h-5 w-5" iconClassName="h-4 w-4" />
+              <CopyButton value={infohashV2 ?? ""} label={t("detailsPanel.labels.infoHashV2")} className="h-5 w-5" iconClassName="h-4 w-4" />
             </div>
           )}
         </div>
@@ -179,7 +180,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               {displaySavePath || t("generalTab.na")}
             </TruncatedText>
             {displaySavePath && (
-              <CopyButton value={displaySavePath} label={t("detailsPanel.labels.savePath")} className="h-5 w-5" iconClassName="h-4 w-4" />
+              <CopyButton value={savePath} label={t("detailsPanel.labels.savePath")} className="h-5 w-5" iconClassName="h-4 w-4" />
             )}
           </div>
           {tempPathEnabled && displayTempPath ? (
@@ -190,32 +191,34 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               <TruncatedText className="text-xs font-mono text-muted-foreground">
                 {displayTempPath}
               </TruncatedText>
-              <CopyButton value={displayTempPath} label={t("detailsPanel.labels.downloadPath")} className="h-5 w-5" iconClassName="h-4 w-4" />
+              <CopyButton value={tempPath} label={t("detailsPanel.labels.downloadPath")} className="h-5 w-5" iconClassName="h-4 w-4" />
             </div>
           ) : null}
         </div>
 
 
-        {(displayComment || displayCreatedBy) && (
+        {(commentPending || createdByPending || displayComment || displayCreatedBy) && (
           <div className="grid grid-cols-2 gap-6">
-            {displayComment && (
+            {(commentPending || displayComment) && (
               <div className="flex items-start gap-2 min-w-0">
                 <span className="text-10 font-semibold uppercase tracking-wider text-muted-foreground shrink-0 whitespace-nowrap">
                   {t("generalTab.comment")}
                 </span>
                 <span className="min-w-0 flex-1 font-mono text-xs text-muted-foreground whitespace-pre-wrap break-words">
-                  {renderTextWithLinks(displayComment)}
+                  {commentPending ? placeholder : renderTextWithLinks(displayComment)}
                 </span>
               </div>
             )}
-            {displayCreatedBy && (
+            {(createdByPending || displayCreatedBy) && (
               <div className="flex items-start gap-2 min-w-0">
                 <span className="text-10 font-semibold uppercase tracking-wider text-muted-foreground shrink-0 whitespace-nowrap">
                   {t("generalTab.createdBy")}
                 </span>
-                <TruncatedText className="min-w-0 flex-1 text-xs text-muted-foreground">
-                  {renderTextWithLinks(displayCreatedBy)}
-                </TruncatedText>
+                {createdByPending ? <span className="text-xs">{placeholder}</span> : (
+                  <TruncatedText className="min-w-0 flex-1 text-xs text-muted-foreground">
+                    {renderTextWithLinks(displayCreatedBy)}
+                  </TruncatedText>
+                )}
               </div>
             )}
           </div>
@@ -233,7 +236,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               value={(properties.share_ratio || 0).toFixed(2)}
               valueStyle={{ color: getRatioColor(properties.share_ratio || 0) }}
             />
-            <StatRow label={t("generalTab.wasted")} value={formatBytes(properties.total_wasted || 0)} />
+            <StatRow label={t("generalTab.wasted")} value={later(formatBytes(properties.total_wasted || 0))} />
             {torrent.seq_dl && <StatRow label={t("generalTab.sequentialDownload")} value={t("generalTab.enabled")} />}
           </div>
 
@@ -241,13 +244,13 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
             <h4 className="text-10 font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">{t("generalTab.network")}</h4>
             <StatRow
               label="DL"
-              value={`${formatSpeedWithUnit(properties.dl_speed || 0, speedUnit)} - (${formatSpeedWithUnit(properties.dl_speed_avg || 0, speedUnit)} avg.)`}
-              highlight="green"
+              value={withAverage(properties.dl_speed, properties.dl_speed_avg)}
+              valueClassName="text-chart-text-2"
             />
             <StatRow
               label="UL"
-              value={`${formatSpeedWithUnit(properties.up_speed || 0, speedUnit)} - (${formatSpeedWithUnit(properties.up_speed_avg || 0, speedUnit)} avg.)`}
-              highlight="blue"
+              value={withAverage(properties.up_speed, properties.up_speed_avg)}
+              valueClassName="text-chart-text-3"
             />
             <StatRow
               label={t("generalTab.seeds")}
@@ -279,8 +282,8 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
             {properties.completion_date > 0 && (
               <StatRow label={t("generalTab.completedOn")} value={formatTimestamp(properties.completion_date, true)} />
             )}
-            {properties.creation_date > 0 && (
-              <StatRow label={t("generalTab.createdOn")} value={formatTimestamp(properties.creation_date, true)} />
+            {(pending || properties.creation_date > 0) && (
+              <StatRow label={t("generalTab.createdOn")} value={later(formatTimestamp(properties.creation_date, true))} />
             )}
           </div>
 

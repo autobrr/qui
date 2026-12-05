@@ -22,7 +22,7 @@ import (
 )
 
 type RuleReader interface {
-	Get(ctx context.Context, instanceID, id int) (*models.Automation, error)
+	Get(ctx context.Context, owner models.RuleOwner, id int) (*models.Automation, error)
 }
 
 type TransfersHandler struct {
@@ -76,7 +76,7 @@ func (h *TransfersHandler) Start(w http.ResponseWriter, r *http.Request) {
 		log.Error().Err(err).Msg("transfer: failed to start the Transfer")
 		RespondError(w, http.StatusInternalServerError, "Failed to start the Transfer")
 	default:
-		RespondJSON(w, http.StatusAccepted, startTransferResponse{ID: id})
+		RespondJSON(w, r, http.StatusAccepted, startTransferResponse{ID: id})
 	}
 }
 
@@ -133,6 +133,7 @@ type transferRow struct {
 	CreatedAt        time.Time          `json:"createdAt"`
 	FinishedAt       *time.Time         `json:"finishedAt"`
 	Hints            []transfer.Hint    `json:"hints"`
+	Step             string             `json:"step"`
 	Progress         *transferProgress  `json:"progress"`
 }
 
@@ -183,7 +184,7 @@ func (n *ruleNames) name(ctx context.Context, instanceID int, id *int) string {
 		return name
 	}
 	var name string
-	if rule, err := n.rules.Get(ctx, instanceID, *id); err == nil && rule != nil {
+	if rule, err := n.rules.Get(ctx, models.InstanceRuleOwner(instanceID), *id); err == nil && rule != nil {
 		name = rule.Name
 	}
 	n.names[key] = name
@@ -198,7 +199,7 @@ func (h *TransfersHandler) row(ctx context.Context, row transfer.Row, names *rul
 		Hash: row.Hash, Name: row.Name, Torrents: row.Torrents, Size: row.Size,
 		After: row.Options.After, LeaveStopped: row.Options.LeaveStopped,
 		FailureClass: string(row.FailureClass), FailureReason: row.FailureReason,
-		CreatedAt: row.CreatedAt, Hints: row.Hints,
+		CreatedAt: row.CreatedAt, Hints: row.Hints, Step: row.Step,
 	}
 	if out.Hints == nil {
 		out.Hints = []transfer.Hint{}
@@ -243,7 +244,7 @@ func (h *TransfersHandler) List(w http.ResponseWriter, r *http.Request) {
 	for _, row := range list.Rows {
 		res.Rows = append(res.Rows, h.row(r.Context(), row, names))
 	}
-	RespondJSON(w, http.StatusOK, res)
+	RespondJSON(w, r, http.StatusOK, res)
 }
 
 func queryNumber(value string, fallback int) (int, error) {
@@ -275,9 +276,9 @@ func (h *TransfersHandler) Get(w http.ResponseWriter, r *http.Request) {
 	row := transfer.Row{
 		ID: record.ID, Kind: record.Kind, Way: record.Way, State: record.State, StartedBy: record.StartedBy,
 		RuleID: record.RuleID, SourceInstanceID: record.SourceInstanceID, TargetInstanceID: record.TargetInstanceID,
-		Hash: record.Members[0].Hash, Name: record.Members[0].Name, Torrents: len(record.Members), Size: record.Size, Options: record.Options,
+		Hash: record.Members[0].Hash.String(), Name: record.Members[0].Name, Torrents: len(record.Members), Size: record.Size, Options: record.Options,
 		RetryAt: record.RetryAt, FailureClass: record.FailureClass, FailureReason: record.FailureReason,
-		CreatedAt: record.CreatedAt, FinishedAt: record.FinishedAt,
+		CreatedAt: record.CreatedAt, FinishedAt: record.FinishedAt, Step: transfer.CurrentStep(record.State, record.Steps),
 	}
 	res := transferDetail{Steps: record.Steps, Log: record.Log, Members: make([]transferMember, len(record.Members))}
 	if res.Steps == nil {
@@ -297,10 +298,10 @@ func (h *TransfersHandler) Get(w http.ResponseWriter, r *http.Request) {
 		if tags == nil {
 			tags = []string{}
 		}
-		res.Members[i] = transferMember{Hash: m.Hash, Name: m.Name, TargetInstanceID: m.TargetInstanceID,
+		res.Members[i] = transferMember{Hash: m.Hash.String(), Name: m.Name, TargetInstanceID: m.TargetInstanceID,
 			SavePath: m.Placement.SavePath, Category: m.Placement.Category, Tags: tags}
 	}
-	RespondJSON(w, http.StatusOK, res)
+	RespondJSON(w, r, http.StatusOK, res)
 }
 
 type transferSummaryResponse struct {
@@ -341,10 +342,10 @@ func (h *TransfersHandler) Summary(w http.ResponseWriter, r *http.Request) {
 		if tags == nil {
 			tags = []string{}
 		}
-		res.Members[i] = transferMember{Hash: m.Hash, Name: m.Name, TargetInstanceID: m.TargetInstanceID,
+		res.Members[i] = transferMember{Hash: m.Hash.String(), Name: m.Name, TargetInstanceID: m.TargetInstanceID,
 			SavePath: m.Placement.SavePath, Category: m.Placement.Category, Tags: tags}
 	}
-	RespondJSON(w, http.StatusOK, res)
+	RespondJSON(w, r, http.StatusOK, res)
 }
 
 func (h *TransfersHandler) respondActionError(w http.ResponseWriter, err error, action string) {
@@ -375,7 +376,7 @@ func (h *TransfersHandler) Retry(w http.ResponseWriter, r *http.Request) {
 		h.respondActionError(w, err, "retry")
 		return
 	}
-	RespondJSON(w, http.StatusAccepted, startTransferResponse{ID: newID})
+	RespondJSON(w, r, http.StatusAccepted, startTransferResponse{ID: newID})
 }
 
 func (h *TransfersHandler) Cancel(w http.ResponseWriter, r *http.Request) {
@@ -477,5 +478,5 @@ func (h *TransfersHandler) Bulk(w http.ResponseWriter, r *http.Request) {
 	if errored > 0 {
 		log.Error().Err(lastErr).Int("rows", errored).Str("action", req.Action).Msg("transfer: a bulk action failed on some rows")
 	}
-	RespondJSON(w, http.StatusOK, res)
+	RespondJSON(w, r, http.StatusOK, res)
 }

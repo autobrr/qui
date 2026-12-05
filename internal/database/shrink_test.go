@@ -17,7 +17,7 @@ import (
 func openWithFreePages(t *testing.T, markShrink bool) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "qui.db")
-	db, err := New(path)
+	db, err := New(path, "")
 	require.NoError(t, err)
 	ctx := t.Context()
 	_, err = db.ExecContext(ctx, "CREATE TABLE shrink_filler (data BLOB)")
@@ -37,7 +37,7 @@ func openWithFreePages(t *testing.T, markShrink bool) string {
 
 func reopen(t *testing.T, path string) *DB {
 	t.Helper()
-	db, err := New(path)
+	db, err := New(path, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	return db

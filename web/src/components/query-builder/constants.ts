@@ -4,15 +4,8 @@
  */
 
 import type { TFunction } from "i18next";
-import type { AutomationRuleSkip, ConditionField, ConditionOperator } from "@/types";
+import { CONDITION_FIELD_VALUES, type AutomationRuleSkip, type ConditionField, type ConditionOperator } from "@/types";
 import { CONDITION_FIELDS } from "./fields.generated";
-
-export const WRAPPING_BETWEEN_FIELDS: ReadonlySet<ConditionField> = new Set<ConditionField>([
-  "SYSTEM_HOUR",
-  "SYSTEM_MINUTE",
-  "SYSTEM_DAY_OF_WEEK",
-  "SYSTEM_MONTH",
-]);
 
 export { CONDITION_FIELDS };
 
@@ -32,6 +25,8 @@ export const SORT_FIELDS: ReadonlySet<ConditionField> = new Set((Object.keys(CON
   .filter((field) => sortKind(field) !== undefined && !field.startsWith("SYSTEM_")));
 
 export const SCORE_FIELDS: ReadonlySet<ConditionField> = new Set([...SORT_FIELDS].filter((field) => sortKind(field) === "number"));
+
+export const WRAPPING_BETWEEN_FIELDS: ReadonlySet<ConditionField> = new Set(CONDITION_FIELD_VALUES.filter((field) => "wrapsBetween" in CONDITION_FIELDS[field]));
 
 export type FieldType = "string" | "state" | "trackerStatus" | "bytes" | "duration" | "float" | "percentage" | "speed" | "integer" | "boolean" | "hardlinkScope" | "seasonPackStatus";
 
@@ -138,6 +133,11 @@ export interface DisabledStateValue {
   reason: string
 }
 
+export interface FieldHint {
+  field: ConditionField
+  hint: string
+}
+
 export const FIELD_REQUIREMENTS: Partial<Record<ConditionField, CapabilityKey>> = Object.fromEntries(
   Object.entries(CONDITION_FIELDS).flatMap(([field, spec]) =>
     "requires" in spec ? [[field, spec.requires]] : []
@@ -155,10 +155,21 @@ export function getFieldLabel(field: string, t: TFunction): string {
   return t(`queryBuilder.fields.${field}`);
 }
 
+export function getFieldTypeLabel(field: string, t: TFunction): string {
+  return t(`queryBuilder.fieldTypes.${getFieldSpec(field).type === "enum" ? "choice" : getFieldType(field)}`);
+}
+
+export function getRuleSkipFieldLabel(field: string | undefined, t: TFunction): string {
+  if (field === "includeHardlinks") {
+    return t("instances:preferences.workflowDialog.delete.includeHardlinkedCopies");
+  }
+  return t([`queryBuilder.fields.${field}`, "common:status.unknown"], { ns: "automations" });
+}
+
 export function getRuleSkipReason(skip: Partial<AutomationRuleSkip> | undefined, t: TFunction): string {
   return t("queryBuilder.ruleSkip", {
     ns: "automations",
-    field: t([`queryBuilder.fields.${skip?.field}`, "common:status.unknown"], { ns: "automations" }),
+    field: getRuleSkipFieldLabel(skip?.field, t),
     requires: skip?.requires,
   });
 }

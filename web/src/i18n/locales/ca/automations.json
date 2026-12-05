@@ -7,7 +7,12 @@
   "tabs": {
     "workflows": "Workflows",
     "reannounce": "Reanuncia",
-    "orphanScan": "Exploració d'orfes"
+    "orphanScan": "Exploració d'orfes",
+    "activeWorkflows_one": "{{count}} activat",
+    "activeWorkflows_other": "{{count}} activats",
+    "instancesOn_one": "{{count}} activada",
+    "instancesOn_other": "{{count}} activades",
+    "scanRunning": "En execució"
   },
   "queryBuilder": {
     "noConditions": "Cap condició",
@@ -168,6 +173,17 @@
       "Mode": "Mode",
       "Files": "Fitxers"
     },
+    "fieldTypes": {
+      "string": "text",
+      "float": "nombre",
+      "integer": "nombre enter",
+      "percentage": "percentatge",
+      "bytes": "mida",
+      "duration": "durada",
+      "speed": "velocitat",
+      "boolean": "sí/no",
+      "choice": "opció"
+    },
     "operators": {
       "equals": "és igual a",
       "notEquals": "no és igual a",
@@ -235,6 +251,12 @@
       "filesystemAccess": "Requereix accés al sistema de fitxers. Activa «Accés al sistema de fitxers local» o configura l'accés SSH a la configuració de la instància."
     },
     "wrappingRangeHint": "L'interval dona la volta: agafa {{min}} i valors superiors, i després tot el que queda per sota de {{max}}.",
-    "ruleSkip": "No s'executa en aquesta instància: {{field}} necessita {{requires}}."
+    "ruleSkip": "No s'executa en aquesta instància: {{field}} necessita {{requires}}.",
+    "loadingCategories": "S'estan carregant les categories…",
+    "removeCondition": "Elimina la condició",
+    "removeGroup": "Elimina el grup",
+    "dragCondition": "Arrossega la condició",
+    "switchToOr": "Passa a coincidir amb qualsevol condició (OR)",
+    "switchToAnd": "Passa a coincidir amb totes les condicions (AND)"
   }
 }

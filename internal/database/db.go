@@ -15,7 +15,6 @@ import (
 	"runtime"
 	"runtime/debug"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -27,14 +26,12 @@ import (
 	"modernc.org/sqlite"
 
 	"github.com/autobrr/qui/internal/dbinterface"
+	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/fsops/local"
 )
 
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
-
-func SQLiteMigrations() fs.FS {
-	return migrationsFS
-}
 
 type DB struct {
 	writerConn  *sql.DB
@@ -44,6 +41,9 @@ type DB struct {
 	stmtMu      sync.RWMutex
 	dialect     Dialect
 	sqlitePath  string
+	statfs      func(ctx context.Context, dir string) (*fsops.StatfsResult, error)
+
+	freshInstall bool
 
 	writerSem chan struct{}
 
@@ -415,9 +415,10 @@ func (t *Tx) promoteStatementsToCache() {
 }
 
 const (
-	defaultBusyTimeout       = 5 * time.Second
-	defaultBusyTimeoutMillis = int(defaultBusyTimeout / time.Millisecond)
-	connectionSetupTimeout   = 5 * time.Second
+	defaultBusyTimeout           = 5 * time.Second
+	defaultBusyTimeoutMillis     = int(defaultBusyTimeout / time.Millisecond)
+	connectionSetupTimeout       = 5 * time.Second
+	sqliteConnectionSetupTimeout = 30 * time.Second
 
 	startupCheckpointWarnAfter = 3 * time.Second
 )
@@ -426,20 +427,24 @@ const sqliteTimeParams = "_timezone=UTC&_time_format=sqlite"
 
 type pragmaExecFn func(ctx context.Context, stmt string) error
 
+func runSQLiteConnectionHook(dsn string, exec pragmaExecFn) error {
+	ctx, cancel := context.WithTimeout(context.Background(), sqliteConnectionSetupTimeout)
+	defer cancel()
+
+	return applyConnectionPragmas(ctx, func(ctx context.Context, stmt string) error {
+		if err := exec(ctx, stmt); err != nil {
+			return fmt.Errorf("connection hook exec %q: %w", stmt, err)
+		}
+		return nil
+	}, isReadOnlyDSN(dsn))
+}
+
 func init() {
 	sqlite.RegisterConnectionHook(func(conn sqlite.ExecQuerierContext, dsn string) error {
-		ctx, cancel := context.WithTimeout(context.Background(), connectionSetupTimeout)
-		defer cancel()
-
-		readOnly := isReadOnlyDSN(dsn)
-
-		return applyConnectionPragmas(ctx, func(ctx context.Context, stmt string) error {
+		return runSQLiteConnectionHook(dsn, func(ctx context.Context, stmt string) error {
 			_, err := conn.ExecContext(ctx, stmt, nil)
-			if err != nil {
-				return fmt.Errorf("connection hook exec %q: %w", stmt, err)
-			}
-			return nil
-		}, readOnly)
+			return err
+		})
 	})
 }
 
@@ -522,22 +527,23 @@ func openSQLiteReader(databasePath string) (*sql.DB, error) {
 	return readerPool, nil
 }
 
-func New(databasePath string) (*DB, error) {
+func openSQLite(opts OpenOptions) (*DB, PreMigrationCopy, error) {
+	databasePath := opts.SQLitePath
 	log.Info().Msgf("Initializing database at: %s", databasePath)
 
 	dir := filepath.Dir(databasePath)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return nil, fmt.Errorf("failed to create database directory %s: %w", dir, err)
+		return nil, PreMigrationCopy{}, fmt.Errorf("failed to create database directory %s: %w", dir, err)
 	}
 	log.Debug().Msgf("Database directory ensured: %s", dir)
 
 	if err := secureDatabaseFiles(databasePath); err != nil {
-		return nil, err
+		return nil, PreMigrationCopy{}, err
 	}
 
 	writerConn, err := sql.Open("sqlite", databasePath+"?"+sqliteTimeParams)
 	if err != nil {
-		return nil, fmt.Errorf("failed to open writer connection at %s: %w", databasePath, err)
+		return nil, PreMigrationCopy{}, fmt.Errorf("failed to open writer connection at %s: %w", databasePath, err)
 	}
 
 	writerConn.SetMaxOpenConns(1)
@@ -545,14 +551,14 @@ func New(databasePath string) (*DB, error) {
 	writerConn.SetConnMaxLifetime(0)
 	log.Debug().Msg("Writer connection opened with single connection")
 
-	ctx, cancel := context.WithTimeout(context.Background(), connectionSetupTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), sqliteConnectionSetupTimeout)
 	defer cancel()
 	if err := applyConnectionPragmas(ctx, func(ctx context.Context, stmt string) error {
 		_, execErr := writerConn.ExecContext(ctx, stmt)
 		return execErr
 	}, false); err != nil {
 		writerConn.Close()
-		return nil, err
+		return nil, PreMigrationCopy{}, err
 	}
 
 	slowCheckpoint := time.AfterFunc(startupCheckpointWarnAfter, func() {
@@ -562,13 +568,13 @@ func New(databasePath string) (*DB, error) {
 	slowCheckpoint.Stop()
 	if err != nil {
 		writerConn.Close()
-		return nil, fmt.Errorf("apply wal checkpoint: %w", err)
+		return nil, PreMigrationCopy{}, fmt.Errorf("apply wal checkpoint: %w", err)
 	}
 
 	readerPool, err := openSQLiteReader(databasePath)
 	if err != nil {
 		writerConn.Close()
-		return nil, err
+		return nil, PreMigrationCopy{}, err
 	}
 
 	readerPoolSize := sqliteReaderPoolSize()
@@ -577,7 +583,7 @@ func New(databasePath string) (*DB, error) {
 	readerPool.SetConnMaxLifetime(0)
 	log.Debug().Msg("Reader pool opened in read-only mode")
 
-	ctx2, cancel2 := context.WithTimeout(context.Background(), connectionSetupTimeout)
+	ctx2, cancel2 := context.WithTimeout(context.Background(), sqliteConnectionSetupTimeout)
 	defer cancel2()
 	if err := applyConnectionPragmas(ctx2, func(ctx context.Context, stmt string) error {
 		_, execErr := readerPool.ExecContext(ctx, stmt)
@@ -585,7 +591,7 @@ func New(databasePath string) (*DB, error) {
 	}, true); err != nil {
 		writerConn.Close()
 		readerPool.Close()
-		return nil, err
+		return nil, PreMigrationCopy{}, err
 	}
 
 	db := &DB{
@@ -595,13 +601,16 @@ func New(databasePath string) (*DB, error) {
 		readerStmts: newStmtCache(),
 		dialect:     DialectSQLite,
 		sqlitePath:  databasePath,
+		statfs:      local.NewBackend().Statfs,
 		writerSem:   make(chan struct{}, 1),
 	}
 
-	if err := db.migrate(); err != nil {
+	removeStaleTempCopies(dir, time.Now())
+	copied, err := db.migrate(opts.Migrations.SQLite, opts.Version)
+	if err != nil {
 		writerConn.Close()
 		readerPool.Close()
-		return nil, fmt.Errorf("failed to run migrations: %w", err)
+		return nil, copied, fmt.Errorf("failed to run migrations: %w", err)
 	}
 
 	cleanupCtx, cleanupCancel := context.WithCancel(context.Background())
@@ -611,11 +620,11 @@ func New(databasePath string) (*DB, error) {
 	if _, err := os.Stat(databasePath); err != nil {
 		writerConn.Close()
 		readerPool.Close()
-		return nil, fmt.Errorf("database file was not created at %s: %w", databasePath, err)
+		return nil, PreMigrationCopy{}, fmt.Errorf("database file was not created at %s: %w", databasePath, err)
 	}
 	log.Info().Msgf("Database initialized successfully at: %s", databasePath)
 
-	return db, nil
+	return db, copied, nil
 }
 
 func (db *DB) getStmt(ctx context.Context, query string, tx *Tx) (*sql.Stmt, error) {
@@ -1140,7 +1149,11 @@ func (db *DB) Conn() *sql.DB {
 	return db.writerConn
 }
 
-func (db *DB) migrate() error {
+func (db *DB) FreshInstall() bool {
+	return db.freshInstall
+}
+
+func (db *DB) migrate(migrations fs.FS, version string) (PreMigrationCopy, error) {
 	ctx := context.Background()
 
 	if _, err := db.writerConn.ExecContext(ctx, `
@@ -1150,45 +1163,45 @@ func (db *DB) migrate() error {
 			applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 		)
 		`); err != nil {
-		return fmt.Errorf("failed to create migrations table: %w", err)
+		return PreMigrationCopy{}, fmt.Errorf("failed to create migrations table: %w", err)
 	}
 
-	if err := db.normalizeMigrationFilenames(ctx); err != nil {
-		return fmt.Errorf("failed to normalize migration filenames: %w", err)
-	}
-
-	entries, err := migrationsFS.ReadDir("migrations")
+	files, err := migrationFiles(migrations)
 	if err != nil {
-		return fmt.Errorf("failed to read migrations directory: %w", err)
+		return PreMigrationCopy{}, fmt.Errorf("failed to read migrations directory: %w", err)
 	}
-
-	var files []string
-	for _, entry := range entries {
-		if !entry.IsDir() && filepath.Ext(entry.Name()) == ".sql" {
-			files = append(files, entry.Name())
-		}
-	}
-	sort.Strings(files)
-
-	pendingMigrations, err := db.findPendingMigrations(ctx, files)
+	applied, err := readAppliedMigrations(ctx, db.writerConn)
 	if err != nil {
-		return fmt.Errorf("failed to find pending migrations: %w", err)
+		return PreMigrationCopy{}, err
+	}
+	record, err := readVersionRecord(ctx, db.writerConn, sqliteVersionTableQuery)
+	if err != nil {
+		return PreMigrationCopy{}, err
+	}
+	plan := planMigrations(applied, files, sharedMigrationFilenameRenames, sqliteMigrationFilenameRenames)
+	if err := db.refuseNewerDatabase(applied, files, record, version, sqliteMigrationFilenameRenames); err != nil {
+		return PreMigrationCopy{}, err
+	}
+	db.freshInstall = len(applied) == 0
+
+	var copied PreMigrationCopy
+	if len(applied) > 0 && plan.changesDatabase() {
+		copied = db.takePreMigrationCopy(ctx, preMigrationCopyName(record, time.Now()))
 	}
 
-	if len(pendingMigrations) == 0 {
+	if len(plan.pending) == 0 {
 		log.Debug().Msg("No pending migrations")
-		return nil
 	}
-
-	if err := db.applyAllMigrations(ctx, pendingMigrations); err != nil {
-		return fmt.Errorf("failed to apply migrations: %w", err)
+	if err := db.applyMigrationPlan(ctx, migrations, plan, version); err != nil {
+		return copied, fmt.Errorf("failed to apply migrations: %w", err)
 	}
-
-	return nil
+	return copied, nil
 }
 
-func (db *DB) normalizeMigrationFilenames(ctx context.Context) error {
-	return db.normalizeMigrationFilenamesWithExecer(ctx, db.writerConn, sharedMigrationFilenameRenames, sqliteMigrationFilenameRenames)
+func (db *DB) normalizeMigrationFilenames(ctx context.Context, execer interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}) error {
+	return db.normalizeMigrationFilenamesWithExecer(ctx, execer, sharedMigrationFilenameRenames, sqliteMigrationFilenameRenames)
 }
 
 func (db *DB) normalizeMigrationFilenamesWithExecer(
@@ -1222,27 +1235,10 @@ func (db *DB) normalizeMigrationFilenamesWithExecer(
 	return nil
 }
 
-func (db *DB) findPendingMigrations(ctx context.Context, allFiles []string) ([]string, error) {
-	var pendingMigrations []string
-
-	for _, filename := range allFiles {
-		var count int
-		err := db.writerConn.QueryRowContext(ctx, "SELECT COUNT(*) FROM migrations WHERE filename = ?", filename).Scan(&count)
-		if err != nil {
-			return nil, fmt.Errorf("failed to check migration status for %s: %w", filename, err)
-		}
-
-		if count == 0 {
-			pendingMigrations = append(pendingMigrations, filename)
-		}
-	}
-
-	return pendingMigrations, nil
-}
-
-func (db *DB) applyAllMigrations(ctx context.Context, migrations []string) error {
+func (db *DB) applyMigrationPlan(ctx context.Context, migrationSet fs.FS, plan migrationPlan, version string) error {
 	needsForeignKeysOff := map[string]bool{
 		"010_add_files_cache_and_string_interning.sql": true,
+		"142_allow_global_automation_rules.sql":        true,
 	}
 
 	tx, err := db.writerConn.BeginTx(ctx, nil)
@@ -1256,22 +1252,30 @@ func (db *DB) applyAllMigrations(ctx context.Context, migrations []string) error
 			tx = nil
 		}
 	}
-	defer rollbackActive()
+	foreignKeysTurnedOff := false
+	defer func() {
+		rollbackActive()
+		if !foreignKeysTurnedOff {
+			return
+		}
+		if _, err := db.writerConn.ExecContext(context.Background(), "PRAGMA foreign_keys = ON"); err != nil {
+			log.Error().Err(err).Msg("CRITICAL: Failed to re-enable foreign keys after migration - manual intervention required")
+		}
+	}()
 
-	for _, filename := range migrations {
+	if err := db.normalizeMigrationFilenames(ctx, tx); err != nil {
+		return fmt.Errorf("failed to normalize migration filenames: %w", err)
+	}
+
+	for _, filename := range plan.pending {
 		if needsForeignKeysOff[filename] {
 			if err := tx.Commit(); err != nil {
 				return fmt.Errorf("failed to commit before %s: %w", filename, err)
 			}
 			tx = nil
+			foreignKeysTurnedOff = true
 
-			defer func() {
-				if _, err := db.writerConn.ExecContext(context.Background(), "PRAGMA foreign_keys = ON"); err != nil {
-					log.Error().Err(err).Msg("CRITICAL: Failed to re-enable foreign keys after migration - manual intervention required")
-				}
-			}()
-
-			if err := db.applyMigrationWithForeignKeysOff(ctx, filename); err != nil {
+			if err := db.applyMigrationWithForeignKeysOff(ctx, migrationSet, filename); err != nil {
 				return err
 			}
 
@@ -1280,10 +1284,14 @@ func (db *DB) applyAllMigrations(ctx context.Context, migrations []string) error
 				return fmt.Errorf("failed to begin new transaction after %s: %w", filename, err)
 			}
 		} else {
-			if err := execMigration(ctx, tx, filename); err != nil {
+			if err := execMigration(ctx, tx, migrationSet, filename); err != nil {
 				return err
 			}
 		}
+	}
+
+	if err := db.writeVersionRecord(ctx, tx, version, plan.changesDatabase()); err != nil {
+		return err
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -1291,16 +1299,18 @@ func (db *DB) applyAllMigrations(ctx context.Context, migrations []string) error
 	}
 	tx = nil
 
-	log.Info().Msgf("Applied %d migrations successfully", len(migrations))
+	if len(plan.pending) > 0 {
+		log.Info().Msgf("Applied %d migrations successfully", len(plan.pending))
+	}
 	return nil
 }
 
-func (db *DB) applyMigrationWithForeignKeysOff(ctx context.Context, filename string) error {
+func (db *DB) applyMigrationWithForeignKeysOff(ctx context.Context, migrationSet fs.FS, filename string) error {
 	if _, err := db.writerConn.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
 		return fmt.Errorf("failed to disable foreign keys for %s: %w", filename, err)
 	}
 
-	if err := db.execMigrationInOwnTx(ctx, filename); err != nil {
+	if err := db.execMigrationInOwnTx(ctx, migrationSet, filename); err != nil {
 		return err
 	}
 
@@ -1310,7 +1320,7 @@ func (db *DB) applyMigrationWithForeignKeysOff(ctx context.Context, filename str
 	return nil
 }
 
-func (db *DB) execMigrationInOwnTx(ctx context.Context, filename string) error {
+func (db *DB) execMigrationInOwnTx(ctx context.Context, migrationSet fs.FS, filename string) error {
 	fkTx, err := db.writerConn.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("failed to begin migration transaction for %s: %w", filename, err)
@@ -1324,7 +1334,7 @@ func (db *DB) execMigrationInOwnTx(ctx context.Context, filename string) error {
 		}
 	}()
 
-	if err := execMigration(ctx, fkTx, filename); err != nil {
+	if err := execMigration(ctx, fkTx, migrationSet, filename); err != nil {
 		return err
 	}
 
@@ -1335,8 +1345,8 @@ func (db *DB) execMigrationInOwnTx(ctx context.Context, filename string) error {
 	return nil
 }
 
-func execMigration(ctx context.Context, tx *sql.Tx, filename string) error {
-	content, err := migrationsFS.ReadFile("migrations/" + filename)
+func execMigration(ctx context.Context, tx *sql.Tx, migrationSet fs.FS, filename string) error {
+	content, err := fs.ReadFile(migrationSet, filename)
 	if err != nil {
 		return fmt.Errorf("failed to read migration file %s: %w", filename, err)
 	}

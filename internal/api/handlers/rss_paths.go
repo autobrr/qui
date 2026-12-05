@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"encoding/json/v2"
 	"errors"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 
 	"github.com/autobrr/qui/internal/api/middleware"
+	"github.com/autobrr/qui/internal/secrets"
 )
 
 type rssNoMatchError string
@@ -30,16 +32,18 @@ type rssNames struct {
 	path, parent, dest, articleID, feedURL *string
 }
 
+type rssRestorer struct {
+	audience secrets.Audience
+	load     func() (qbt.RSSItems, error)
+}
+
 func (h *RSSHandler) restoreRSSNames(w http.ResponseWriter, r *http.Request, instanceID int, names rssNames) bool {
-	if middleware.CanReadTrackerPasskeys(r) {
-		return true
-	}
 	ctx := r.Context()
-	withArticles := names.articleID != nil && isRSSStandIn(*names.articleID)
-	err := names.restore(sync.OnceValues(func() (qbt.RSSItems, error) {
+	withArticles := names.articleID != nil && secrets.IsStandIn(*names.articleID)
+	restorer := rssRestorer{audience: middleware.AudienceOf(r), load: sync.OnceValues(func() (qbt.RSSItems, error) {
 		return h.syncManager.GetRSSItems(ctx, instanceID, withArticles)
-	}), withArticles)
-	return respondRSSRestore(w, err, instanceID)
+	})}
+	return respondRSSRestore(w, restorer.restore(names), instanceID)
 }
 
 func respondRSSRestore(w http.ResponseWriter, err error, instanceID int) bool {
@@ -57,77 +61,92 @@ func respondRSSRestore(w http.ResponseWriter, err error, instanceID int) bool {
 	return false
 }
 
-func (n rssNames) restore(load func() (qbt.RSSItems, error), withArticles bool) error {
+func rssRestoreError(err error, subject, candidates string) error {
+	switch {
+	case errors.Is(err, secrets.ErrNoMatch):
+		return rssNoMatchError(subject + " matches no " + candidates)
+	case errors.Is(err, secrets.ErrAmbiguous):
+		return rssNoMatchError(subject + " matches more than one " + candidates)
+	}
+	return err
+}
+
+func (rr rssRestorer) restore(n rssNames) error {
 	var source string
-	feed, err := restoreRSSPath(load, n.path, false, withArticles)
-	if err != nil {
+	if err := rr.restorePath(n.path, false); err != nil {
 		return err
 	}
 	if n.path != nil {
 		source = *n.path
 	}
-	if _, err := restoreRSSPath(load, n.parent, true, false); err != nil {
+	if err := rr.restorePath(n.parent, true); err != nil {
 		return err
 	}
-	if err := restoreRSSDest(load, source, n.dest); err != nil {
+	if err := rr.restoreDest(source, n.dest); err != nil {
 		return err
 	}
-	if err := restoreRSSFeedURL(load, n.feedURL); err != nil {
+	if err := rr.restoreFeedURL(n.feedURL); err != nil {
 		return err
 	}
-	if withArticles {
-		return restoreRSSArticleID(feed, n.articleID)
+	if n.articleID != nil {
+		return rr.restoreArticleID(source, n.articleID)
 	}
 	return nil
 }
 
-func restoreRSSFeedURL(load func() (qbt.RSSItems, error), feedURL *string) error {
-	if feedURL == nil || !isRSSStandIn(*feedURL) {
+func (rr rssRestorer) restoreFeedURL(feedURL *string) error {
+	if feedURL == nil {
 		return nil
 	}
-	items, err := load()
+	restored, err := secrets.Restore(rr.audience, secrets.TrackerPasskey, *feedURL, func() ([]string, error) {
+		items, err := rr.load()
+		if err != nil {
+			return nil, err
+		}
+		return rssFeedURLs(items, nil)
+	})
 	if err != nil {
-		return err
+		return rssRestoreError(err, "The RSS feed URL "+*feedURL, "RSS feed")
 	}
-	urls, err := rssFeedURLs(items, nil)
-	if err != nil {
-		return err
-	}
-	feeds := []string{*feedURL}
-	err = restoreRSSFeedURLs(feeds, urls, "The RSS feed URL ")
-	*feedURL = feeds[0]
-	return err
+	*feedURL = restored
+	return nil
 }
 
-func restoreRSSPath(load func() (qbt.RSSItems, error), path *string, keepLast, force bool) ([]byte, error) {
+func (rr rssRestorer) restorePath(path *string, keepLast bool) error {
 	if path == nil {
-		return nil, nil
+		return nil
 	}
 	parts := strings.Split(*path, `\`)
 	resolve := parts
 	if keepLast {
 		resolve = parts[:len(parts)-1]
 	}
-	if !force && !slices.ContainsFunc(resolve, isRSSStandIn) {
-		return nil, nil
+	for i, part := range resolve {
+		name, err := secrets.Restore(rr.audience, secrets.TrackerPasskey, part, func() ([]string, error) {
+			level, err := rr.level(parts[:i])
+			if err != nil {
+				return nil, err
+			}
+			return slices.Collect(maps.Keys(level)), nil
+		})
+		if err != nil {
+			return rssRestoreError(err, "The RSS path part "+part, "RSS feed or folder")
+		}
+		parts[i] = name
 	}
-	level, err := load()
+	*path = strings.Join(parts, `\`)
+	return nil
+}
+
+func (rr rssRestorer) level(names []string) (qbt.RSSItems, error) {
+	level, err := rr.load()
 	if err != nil {
 		return nil, err
 	}
-	var item []byte
-	for i, part := range resolve {
-		if i > 0 {
-			level = rssChildren(item)
-		}
-		name, err := findRSSItem(level, part)
-		if err != nil {
-			return nil, err
-		}
-		parts[i], item = name, level[name]
+	for _, name := range names {
+		level = rssChildren(level[name])
 	}
-	*path = strings.Join(parts, `\`)
-	return item, nil
+	return level, nil
 }
 
 func rssChildren(item []byte) qbt.RSSItems {
@@ -138,83 +157,69 @@ func rssChildren(item []byte) qbt.RSSItems {
 	return children
 }
 
-func findRSSItem(level qbt.RSSItems, part string) (string, error) {
-	if !isRSSStandIn(part) {
-		return part, nil
-	}
-	var names []string
-	for name := range level {
-		if name == part || rssStandIn([]byte(name)) == part {
-			names = append(names, name)
-		}
-	}
-	switch len(names) {
-	case 0:
-		return "", rssNoMatchError("The RSS path part " + part + " matches no RSS feed or folder")
-	case 1:
-		return names[0], nil
-	}
-	return "", rssNoMatchError("The RSS path part " + part + " matches more than one RSS feed or folder")
-}
-
-func restoreRSSDest(load func() (qbt.RSSItems, error), source string, dest *string) error {
+func (rr rssRestorer) restoreDest(source string, dest *string) error {
 	if dest == nil {
 		return nil
 	}
-	if _, err := restoreRSSPath(load, dest, true, false); err != nil {
+	if err := rr.restorePath(dest, true); err != nil {
 		return err
 	}
 	parent, last, found := strings.CutLast(*dest, `\`)
 	if !found {
 		parent, last = "", *dest
 	}
-	if !isRSSStandIn(last) {
-		return nil
-	}
 	_, name, _ := strings.CutLast(`\`+source, `\`)
+	restored, err := secrets.Restore(rr.audience, secrets.TrackerPasskey, last, func() ([]string, error) {
+		return []string{name}, nil
+	})
 	switch {
-	case last == name:
-		return nil
-	case rssStandIn([]byte(name)) != last:
+	case err != nil:
 		return rssNoMatchError("The RSS destination name " + last + " is not the name of the moved item")
 	case found:
-		*dest = parent + `\` + name
+		*dest = parent + `\` + restored
 	default:
-		*dest = name
+		*dest = restored
 	}
 	return nil
 }
 
-func restoreRSSArticleID(feed []byte, id *string) error {
+func (rr rssRestorer) restoreArticleID(path string, id *string) error {
+	restored, err := secrets.Restore(rr.audience, secrets.TrackerPasskey, *id, func() ([]string, error) {
+		parts := strings.Split(path, `\`)
+		level, err := rr.level(parts[:len(parts)-1])
+		if err != nil {
+			return nil, err
+		}
+		return rssArticleIDs(level[parts[len(parts)-1]]), nil
+	})
+	if err != nil {
+		return rssRestoreError(err, "The RSS article ID "+*id, "article of the feed")
+	}
+	*id = restored
+	return nil
+}
+
+func rssArticleIDs(feed []byte) []string {
 	var parsed struct {
 		Articles []struct {
 			ID string `json:"id"`
 		} `json:"articles"`
 	}
-	if feed != nil && json.Unmarshal(feed, &parsed) != nil {
-		parsed.Articles = nil
-	}
-	var ids []string
-	for _, article := range parsed.Articles {
-		if (article.ID == *id || rssStandIn([]byte(article.ID)) == *id) && !slices.Contains(ids, article.ID) {
-			ids = append(ids, article.ID)
-		}
-	}
-	switch len(ids) {
-	case 0:
-		return rssNoMatchError("The RSS article ID " + *id + " matches no article of the feed")
-	case 1:
-		*id = ids[0]
+	if feed == nil || json.Unmarshal(feed, &parsed) != nil {
 		return nil
 	}
-	return rssNoMatchError("The RSS article ID " + *id + " matches more than one article of the feed")
+	ids := make([]string, len(parsed.Articles))
+	for i, article := range parsed.Articles {
+		ids[i] = article.ID
+	}
+	return ids
 }
 
 func logRSSPaths(event *zerolog.Event, err error, fields ...string) *zerolog.Event {
 	var names []string
 	for pair := range slices.Chunk(fields, 2) {
 		for name := range strings.SplitSeq(pair[1], `\`) {
-			if holdsRSSLink([]byte(name)) {
+			if secrets.HoldsLink(name) {
 				names = append(names, name)
 			}
 		}
@@ -222,7 +227,7 @@ func logRSSPaths(event *zerolog.Event, err error, fields ...string) *zerolog.Eve
 	slices.SortFunc(names, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
 	hide := func(text string) string {
 		for _, name := range names {
-			text = strings.ReplaceAll(text, name, rssStandIn([]byte(name)))
+			text = strings.ReplaceAll(text, name, secrets.StandIn(name))
 		}
 		return text
 	}
@@ -231,4 +236,9 @@ func logRSSPaths(event *zerolog.Event, err error, fields ...string) *zerolog.Eve
 		event = event.Str(pair[0], hide(pair[1]))
 	}
 	return event
+}
+
+func logRSSFeedURL(event *zerolog.Event, err error, feedURL string) *zerolog.Event {
+	hidden := secrets.StandIn(feedURL)
+	return event.Str(zerolog.ErrorFieldName, strings.ReplaceAll(err.Error(), feedURL, hidden)).Str("url", hidden)
 }

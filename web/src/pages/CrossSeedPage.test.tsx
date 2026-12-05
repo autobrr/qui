@@ -12,8 +12,10 @@ vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => ({ t: (key: string) => key }),
 }))
+const noBlock = vi.hoisted(() => ({ status: "idle" }))
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+  useBlocker: () => noBlock,
 }))
 vi.mock("@/contexts/SyncStreamContext", () => ({ useActivityStream: () => undefined }))
 vi.mock("@/lib/api", () => ({
@@ -34,6 +36,7 @@ vi.mock("@/components/cross-seed/CategoriesTab", () => ({ CategoriesTab: () => <
 vi.mock("@/components/cross-seed/AfterInjectionTab", () => ({ AfterInjectionTab: () => <div data-testid="tab-after-injection" /> }))
 vi.mock("@/components/cross-seed/BlocklistTab", () => ({ BlocklistTab: () => <div data-testid="tab-blocklist" /> }))
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { CROSS_SEED_TABS } from "@/components/cross-seed/tabs"
 import { CrossSeedPage } from "./CrossSeedPage"
 
@@ -44,7 +47,9 @@ describe("CrossSeedPage tabs", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>
-        <CrossSeedPage activeTab={tab} onTabChange={() => {}} />
+        <TooltipProvider>
+          <CrossSeedPage activeTab={tab} onTabChange={() => {}} />
+        </TooltipProvider>
       </QueryClientProvider>
     )
 

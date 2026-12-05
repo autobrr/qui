@@ -5,11 +5,12 @@
   },
   "tabs": {
     "transfers": "Transfers",
-    "shares": "Shares"
+    "shares": "Shares",
+    "running_one": "{{count}} running",
+    "running_other": "{{count}} running"
   },
   "chips": {
     "label": "Show",
-    "all": "All",
     "active": "Active",
     "waiting": "Waiting",
     "finished": "Finished",
@@ -33,7 +34,8 @@
     "byDeletedRule": "By a rule that is gone",
     "retryAt": "Retry {{time}}",
     "timeLeft": "{{time}} left",
-    "unknownInstance": "Instance {{id}}"
+    "unknownInstance": "Instance {{id}}",
+    "bytes": "{{done}} of {{total}}"
   },
   "ways": {
     "sftp": "Copy over SFTP",
@@ -50,7 +52,8 @@
     "done": "Done",
     "failed": "Failed",
     "cancelled": "Cancelled",
-    "fallback": "Unknown state"
+    "fallback": "Unknown state",
+    "cancelling": "Cancelling…"
   },
   "hints": {
     "tcpAndUtp": "{{instance}} uses qBittorrent's default \"TCP and μTP\". In qui's tests, \"TCP only\" was about three times faster. Change it in the BitTorrent settings of {{instance}}."
@@ -62,7 +65,6 @@
     "remove": "Remove",
     "retried": "The Transfer runs again.",
     "cancelled": "qui cancels the Transfer and takes back what it did.",
-    "removed": "The row is removed.",
     "failed": "Failed: {{message}}"
   },
   "cancelDialog": {
@@ -73,11 +75,18 @@
   },
   "list": {
     "description": "Torrents that qui moves to another instance, and the runs of Export to Instance rules.",
-    "empty": "No Transfer here yet.",
     "pages": "Pages of the list",
     "range": "{{from}}–{{to}} of {{total}}",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "nothing": {
+      "all": "No Transfer yet",
+      "active": "Nothing is moving",
+      "waiting": "Nothing is waiting",
+      "finished": "Nothing finished yet",
+      "failed": "Nothing failed"
+    },
+    "nothingHint": "Start one with Transfer to instance… in the menu of a torrent, or with an Export to instance rule."
   },
   "bulk": {
     "label": "Selected rows",
@@ -184,7 +193,12 @@
       "auto": "Auto",
       "copy": "Copy through qui",
       "bittorrent": "Transfer torrent"
-    }
+    },
+    "categoryNeedsTarget": "Select a target instance first.",
+    "moreOptions": "More options",
+    "moreOptionsHint": "Save path, category, tags, way, leave stopped",
+    "changedCount_one": "{{count}} changed",
+    "changedCount_other": "{{count}} changed"
   },
   "dialog": {
     "title": "Transfer to another instance",
@@ -194,7 +208,8 @@
     "start": "Start Transfer",
     "starting": "Starting…",
     "started": "The Transfer of {{name}} waits for its turn.",
-    "cancel": "Close"
+    "cancel": "Close",
+    "showTransfers": "Show Transfers"
   },
   "summary": {
     "title": "Summary",
@@ -215,5 +230,16 @@
     "crossSeedsStayForced_other": "{{count}} cross-seeds stay on {{source}}. They read these files through hardlinks, and a Transfer torrent cannot make hardlinks. To move them too, select the way \"Auto\" or \"Copy through qui\".",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "On {{instance}}"
+  },
+  "currentSteps": {
+    "prepare": "Preparing both sides",
+    "copyHardlink": "Copying a hardlink",
+    "check": "Checking on the target",
+    "checkFiles": "Checking the files on the target",
+    "checkPartials": "Checking the partial files on the target",
+    "place": "Placing the files",
+    "after": "Handling the source",
+    "removePlaced": "Removing the placed files",
+    "fallBackToSftp": "Copying over SFTP instead"
   }
 }

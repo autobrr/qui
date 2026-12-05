@@ -5,7 +5,6 @@
 
 import { useCallback, useState } from "react"
 import { api } from "@/lib/api"
-import { getLinuxCategory, getLinuxIsoName } from "@/lib/incognito"
 import { isAllInstancesScope } from "@/lib/instances"
 import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import type { ActionTarget } from "@/lib/torrent-selection"
@@ -15,12 +14,11 @@ import { toast } from "sonner"
 
 interface UseTorrentExporterOptions {
   instanceId: number
-  incognitoMode: boolean
 }
 
 const TORRENT_ARCHIVE_THRESHOLD = 10
 
-export function useTorrentExporter({ instanceId, incognitoMode }: UseTorrentExporterOptions) {
+export function useTorrentExporter({ instanceId }: UseTorrentExporterOptions) {
   const { t } = useTranslation("torrents")
   const [isExporting, setIsExporting] = useState(false)
 
@@ -69,14 +67,16 @@ export function useTorrentExporter({ instanceId, incognitoMode }: UseTorrentExpo
       }
 
       if (targets.length > TORRENT_ARCHIVE_THRESHOLD) {
-        archiveToastId = toast.loading(t("contextMenu.exportTorrents", { count: targets.length }))
+        const toastId = toast.loading(t("contextMenu.exportTorrents", { count: targets.length }))
+        archiveToastId = toastId
         const { blob, filename } = await api.exportTorrentsArchive(targets.map(torrent => ({
           instanceId: getTorrentTargetInstanceId(torrent, instanceId),
           instanceName: (torrent as Torrent & { instanceName?: string }).instanceName ?? "",
           hash: torrent.hash,
-          category: incognitoMode ? getLinuxCategory(torrent.hash) : torrent.category,
-          ...(incognitoMode && { filename: buildDownloadName(torrent.hash, torrent.hash, true) }),
-        })))
+          category: torrent.category,
+        })), done => {
+          toast.loading(t("contextMenu.toast.exportingProgress", { done: Math.min(done, targets.length), total: targets.length }), { id: toastId })
+        })
         triggerBrowserDownload(blob, filename || "qui-torrents.zip")
         toast.success(t("creationTasks.toast.downloadStarted"), { id: archiveToastId })
         return
@@ -84,22 +84,29 @@ export function useTorrentExporter({ instanceId, incognitoMode }: UseTorrentExpo
 
       const filenameCounts = new Map<string, number>()
       let exportedCount = 0
+      if (targets.length > 1) {
+        archiveToastId = toast.loading(t("contextMenu.toast.exportingProgress", { done: 0, total: targets.length }))
+      }
 
       for (const torrent of targets) {
         const targetInstanceId = getTorrentTargetInstanceId(torrent, instanceId)
         const { blob, filename } = await api.exportTorrent(targetInstanceId, torrent.hash)
         const fallbackName = filename || torrent.name || torrent.hash
-        const downloadName = buildDownloadName(torrent.hash, fallbackName, incognitoMode)
+        const downloadName = buildDownloadName(torrent.hash, fallbackName)
         const uniqueName = ensureUniqueFilename(downloadName, filenameCounts)
 
         triggerBrowserDownload(blob, uniqueName)
         exportedCount += 1
+        if (archiveToastId !== undefined) {
+          toast.loading(t("contextMenu.toast.exportingProgress", { done: exportedCount, total: targets.length }), { id: archiveToastId })
+        }
       }
 
+      const progressToast = archiveToastId === undefined ? [] : [{ id: archiveToastId }] as const
       if (exportedCount === 0) {
-        toast.info(t("contextMenu.toast.noTorrentsExported"))
+        toast.info(t("contextMenu.toast.noTorrentsExported"), ...progressToast)
       } else {
-        toast.success(exportedCount === 1? t("contextMenu.toast.torrentExported"): t("contextMenu.toast.torrentsExported", { count: exportedCount }))
+        toast.success(exportedCount === 1? t("contextMenu.toast.torrentExported"): t("contextMenu.toast.torrentsExported", { count: exportedCount }), ...progressToast)
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : t("contextMenu.toast.exportFailed")
@@ -111,7 +118,7 @@ export function useTorrentExporter({ instanceId, incognitoMode }: UseTorrentExpo
     } finally {
       setIsExporting(false)
     }
-  }, [incognitoMode, instanceId, t])
+  }, [instanceId, t])
 
   return { exportTorrents, isExporting }
 }
@@ -220,9 +227,8 @@ function triggerBrowserDownload(blob: Blob, filename: string): void {
   URL.revokeObjectURL(objectUrl)
 }
 
-function buildDownloadName(hash: string, fallback: string, incognitoMode: boolean): string {
-  const trimmedFallback = fallback.trim() || hash
-  const baseName = incognitoMode ? getLinuxIsoName(hash).replace(/\.iso$/i, "") : trimmedFallback
+function buildDownloadName(hash: string, fallback: string): string {
+  const baseName = fallback.trim() || hash
   if (baseName.toLowerCase().endsWith(".torrent")) {
     return baseName
   }

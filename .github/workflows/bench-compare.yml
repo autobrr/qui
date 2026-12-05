@@ -1,0 +1,57 @@
+name: Benchmark comparison
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "**.go"
+      - go.mod
+      - go.sum
+      - .bench.json
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Benchmarks against the merge base
+    if: >-
+      !github.event.pull_request.draft &&
+      (github.event.pull_request.base.ref == 'develop' || github.event.pull_request.base.ref == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Compare the benchmarks that the pull request touches
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          echo "::remove-matcher owner=go::"
+          status=0
+          go run ./scripts/benchcompare compare -base "origin/$BASE_REF" -timeout 40m > "$RUNNER_TEMP/report.md" || status=$?
+          cat "$RUNNER_TEMP/report.md"
+          {
+            echo "## Benchmarks against the merge base"
+            echo
+            cat "$RUNNER_TEMP/report.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: bench-compare
+          path: ${{ runner.temp }}/report.md
+          if-no-files-found: ignore
+          retention-days: 30

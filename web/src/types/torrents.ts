@@ -5,34 +5,51 @@
 
 import type { QBittorrentAppInfo } from "./app"
 import type { InstanceError } from "./instances"
+import type { FilePath, PeerAddress, SavePath, TorrentCategory, TorrentComment, TorrentCreatedBy, TorrentHash, TorrentName, TorrentTags, TrackerAddress, TrackerMessage } from "./sensitive"
+
+export interface TorrentSelection {
+  targets?: Array<{ instanceId: number; hash: string }>
+  selectAll?: boolean
+  filters?: TorrentFilters
+  search?: string
+  excludeHashes?: string[]
+  excludeTargets?: Array<{ instanceId: number; hash: string }>
+  instanceIds?: number[]
+}
+
+export interface UnregisteredDeleteWarning {
+  count: number
+  since?: string
+  trackers: Array<{ host: TrackerAddress; count: number }>
+}
 
 export interface TorrentTracker {
-  url: string
+  url: TrackerAddress
   status: number
   num_peers: number
   num_seeds: number
   num_leeches: number
   num_downloaded: number
-  msg: string
+  msg: TrackerMessage
 }
 
 export interface TorrentProperties {
   addition_date: number
-  comment: string
+  comment: TorrentComment
   completion_date: number
-  created_by: string
+  created_by: TorrentCreatedBy
   creation_date: number
   dl_limit: number
   dl_speed: number
   dl_speed_avg: number
-  download_path: string
+  download_path: SavePath
   eta: number
-  hash: string
-  infohash_v1: string
-  infohash_v2: string
+  hash: TorrentHash
+  infohash_v1: TorrentHash
+  infohash_v2: TorrentHash
   is_private: boolean
   last_seen: number
-  name: string
+  name: TorrentName
   nb_connections: number
   nb_connections_limit: number
   peers: number
@@ -41,7 +58,7 @@ export interface TorrentProperties {
   pieces_have: number
   pieces_num: number
   reannounce: number
-  save_path: string
+  save_path: SavePath
   seeding_time: number
   seeds: number
   seeds_total: number
@@ -62,7 +79,7 @@ export interface TorrentFile {
   availability: number
   index: number
   is_seed?: boolean
-  name: string
+  name: FilePath
   piece_range: number[]
   priority: number
   progress: number
@@ -81,7 +98,7 @@ export interface TorrentFileMediaInfoStream {
 
 export interface TorrentFileMediaInfoResponse {
   fileIndex: number
-  relativePath: string
+  relativePath: FilePath
   streams: TorrentFileMediaInfoStream[]
   rawJSON: string
 }
@@ -91,28 +108,30 @@ export interface Torrent {
   amount_left: number
   auto_tmm: boolean
   availability: number
-  category: string
+  category: TorrentCategory
   completed: number
   completion_on: number
-  content_path: string
+  content_path: SavePath
   dl_limit: number
   dlspeed: number
-  download_path: string
+  download_path: SavePath
   downloaded: number
   downloaded_session: number
   eta: number
   f_l_piece_prio: boolean
   force_start: boolean
-  hash: string
-  infohash_v1: string
-  infohash_v2: string
+  hash: TorrentHash
+  infohash_v1: TorrentHash
+  infohash_v2: TorrentHash
   popularity?: number
   private?: boolean
+  comment?: TorrentComment
+  created_by?: TorrentCreatedBy
   last_activity: number
   max_ratio: number
   max_seeding_time: number
   max_inactive_seeding_time?: number
-  name: string
+  name: TorrentName
   num_complete: number
   num_incomplete: number
   num_leechs: number
@@ -124,7 +143,7 @@ export interface Torrent {
   ratio: number
   ratio_limit: number
   reannounce?: number
-  save_path: string
+  save_path: SavePath
   seeding_time: number
   seeding_time_limit: number
   inactive_seeding_time_limit?: number
@@ -135,10 +154,10 @@ export interface Torrent {
   size: number
   state: string
   super_seeding: boolean
-  tags: string
+  tags: TorrentTags
   time_active: number
   total_size: number
-  tracker: string
+  tracker: TrackerAddress
   trackers_count: number
   trackers?: TorrentTracker[]
   tracker_health?: "unregistered" | "tracker_down" | "tracker_error"
@@ -156,10 +175,10 @@ export interface CopyGroupRow {
 }
 
 export interface DuplicateTorrentMatch {
-  hash: string
-  infohash_v1?: string
-  infohash_v2?: string
-  name: string
+  hash: TorrentHash
+  infohash_v1?: TorrentHash
+  infohash_v2?: TorrentHash
+  name: TorrentName
   matched_hashes?: string[]
 }
 
@@ -254,6 +273,7 @@ export interface TorrentResponse {
   webAPIVersions?: Record<number, string>
   windowPageCount?: number
   copyGroupsReady?: boolean
+  exprError?: string
 }
 
 export interface AddTorrentFailedURL {
@@ -315,8 +335,8 @@ export interface MainData {
 }
 
 export interface Category {
-  name: string
-  savePath: string
+  name: TorrentCategory
+  savePath: SavePath
 }
 
 export interface ServerState {
@@ -366,7 +386,7 @@ export interface TransferInfo {
 }
 
 export interface TorrentPeer {
-  ip?: string
+  ip?: PeerAddress
   port?: number
   connection?: string
   flags?: string
@@ -408,7 +428,7 @@ export type DiscScanStatus = "pending" | "scanning" | "completed" | "failed" | "
 export interface DiscScanRun {
   id: number
   instanceId: number
-  torrentHash: string
+  torrentHash: TorrentHash
   discPath: string
   resolvedPath: string
   status: DiscScanStatus

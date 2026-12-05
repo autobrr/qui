@@ -5,32 +5,13 @@
 
 import { describe, expect, it, vi } from "vitest"
 import type { QueryClient, QueryKey } from "@tanstack/react-query"
-import type { ActivityEvent } from "@/types"
+import { ACTIVITY_EVENT_KIND_VALUES, type ActivityEvent } from "@/types"
 import {
   ACTIVITY_FEATURE_PREFIXES,
   activityQueryKeys,
   invalidateAllActivity,
   invalidateForActivity
 } from "@/lib/activity-invalidation"
-
-const ALL_KINDS_MAP = {
-  "backup.run": true,
-  "dirscan.run": true,
-  "orphanscan.run": true,
-  "discscan.run": true,
-  "crossseed.status": true,
-  "crossseed.search": true,
-  "reannounce.activity": true,
-  "automation.activity": true,
-  "indexer.activity": true,
-  "search.history": true,
-  "tracker.icons": true,
-  "theme.settings": true,
-  "theme.custom": true,
-  "client.settings": true,
-} satisfies Record<ActivityEvent["kind"], true>
-
-const ALL_KINDS = Object.keys(ALL_KINDS_MAP) as ActivityEvent["kind"][]
 
 function isPrefixOf(prefix: QueryKey, key: QueryKey): boolean {
   return prefix.length <= key.length && prefix.every((segment, i) => segment === key[i])
@@ -42,15 +23,15 @@ function ev(partial: Partial<ActivityEvent> & Pick<ActivityEvent, "kind">): Acti
 
 describe("activityQueryKeys", () => {
   it("scopes instance-keyed feeds by instanceId when present", () => {
-    expect(activityQueryKeys(ev({ kind: "backup.run", instanceId: 5 }))).toEqual([["instance-backups", 5]])
+    expect(activityQueryKeys(ev({ kind: "backup.run", instanceId: 5 }))).toEqual([["instance-backups", 5], ["nav-status"]])
     expect(activityQueryKeys(ev({ kind: "orphanscan.run", instanceId: 3 }))).toEqual([["orphan-scan", 3]])
     expect(activityQueryKeys(ev({ kind: "discscan.run", instanceId: 3, resourceId: "7" }))).toEqual([["disc-scans", 3]])
     expect(activityQueryKeys(ev({ kind: "reannounce.activity", instanceId: 9 }))).toEqual([["instance-reannounce-activity", 9]])
-    expect(activityQueryKeys(ev({ kind: "automation.activity", instanceId: 2 }))).toEqual([["automation-activity", 2]])
+    expect(activityQueryKeys(ev({ kind: "automation.activity", instanceId: 2 }))).toEqual([["automation-activity", 2], ["nav-status"]])
   })
 
   it("falls back to the feature prefix when no instanceId is present", () => {
-    expect(activityQueryKeys(ev({ kind: "backup.run" }))).toEqual([["instance-backups"]])
+    expect(activityQueryKeys(ev({ kind: "backup.run" }))).toEqual([["instance-backups"], ["nav-status"]])
     expect(activityQueryKeys(ev({ kind: "orphanscan.run" }))).toEqual([["orphan-scan"]])
   })
 
@@ -67,7 +48,7 @@ describe("activityQueryKeys", () => {
   })
 
   it("uses global prefixes for global feeds", () => {
-    expect(activityQueryKeys(ev({ kind: "crossseed.status" }))).toEqual([["cross-seed", "status"]])
+    expect(activityQueryKeys(ev({ kind: "crossseed.status" }))).toEqual([["cross-seed", "status"], ["cross-seed", "runs"]])
     expect(activityQueryKeys(ev({ kind: "search.history" }))).toEqual([["searchHistory"]])
     expect(activityQueryKeys(ev({ kind: "indexer.activity" }))).toEqual([["indexer-activity"]])
     expect(activityQueryKeys(ev({ kind: "tracker.icons" }))).toEqual([["tracker-icons"]])
@@ -116,7 +97,7 @@ describe("invalidateAllActivity", () => {
   })
 
   it("covers the key family of every activity kind", () => {
-    for (const kind of ALL_KINDS) {
+    for (const kind of ACTIVITY_EVENT_KIND_VALUES) {
       const keys = activityQueryKeys(ev({ kind }))
       expect(keys.length).toBeGreaterThan(0)
       for (const key of keys) {

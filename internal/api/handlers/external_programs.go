@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog/log"
 
@@ -19,25 +18,26 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/externalprograms"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type ExternalProgramsHandler struct {
 	externalProgramStore   *models.ExternalProgramStore
 	externalProgramService *externalprograms.Service
-	clientPool             *qbittorrent.ClientPool
+	syncManager            *qbittorrent.SyncManager
 	automationStore        *models.AutomationStore
 }
 
 func NewExternalProgramsHandler(
 	store *models.ExternalProgramStore,
 	service *externalprograms.Service,
-	pool *qbittorrent.ClientPool,
+	syncManager *qbittorrent.SyncManager,
 	automationStore *models.AutomationStore,
 ) *ExternalProgramsHandler {
 	return &ExternalProgramsHandler{
 		externalProgramStore:   store,
 		externalProgramService: service,
-		clientPool:             pool,
+		syncManager:            syncManager,
 		automationStore:        automationStore,
 	}
 }
@@ -69,10 +69,7 @@ func (h *ExternalProgramsHandler) ListExternalPrograms(w http.ResponseWriter, r 
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(programs); err != nil {
-		log.Error().Err(err).Msg("Failed to encode external programs response")
-	}
+	RespondJSON(w, r, http.StatusOK, programs)
 }
 
 func (h *ExternalProgramsHandler) CreateExternalProgram(w http.ResponseWriter, r *http.Request) {
@@ -101,11 +98,7 @@ func (h *ExternalProgramsHandler) CreateExternalProgram(w http.ResponseWriter, r
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	if err := json.NewEncoder(w).Encode(program); err != nil {
-		log.Error().Err(err).Msg("Failed to encode created program response")
-	}
+	RespondJSON(w, r, http.StatusCreated, program)
 }
 
 func (h *ExternalProgramsHandler) UpdateExternalProgram(w http.ResponseWriter, r *http.Request) {
@@ -150,10 +143,7 @@ func (h *ExternalProgramsHandler) UpdateExternalProgram(w http.ResponseWriter, r
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(program); err != nil {
-		log.Error().Err(err).Msg("Failed to encode updated program response")
-	}
+	RespondJSON(w, r, http.StatusOK, program)
 }
 
 func (h *ExternalProgramsHandler) DeleteExternalProgram(w http.ResponseWriter, r *http.Request) {
@@ -182,9 +172,7 @@ func (h *ExternalProgramsHandler) DeleteExternalProgram(w http.ResponseWriter, r
 
 		if len(refs) > 0 {
 			if !force {
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusConflict)
-				if err := json.NewEncoder(w).Encode(struct {
+				RespondJSON(w, r, http.StatusConflict, struct {
 					Error       string                        `json:"error"`
 					Message     string                        `json:"message"`
 					Automations []*models.AutomationReference `json:"automations"`
@@ -192,9 +180,7 @@ func (h *ExternalProgramsHandler) DeleteExternalProgram(w http.ResponseWriter, r
 					Error:       "Program is referenced by automations",
 					Message:     "This program is used by one or more automation rules. Use force=true to delete anyway, which will remove the external program action from these automations.",
 					Automations: refs,
-				}); err != nil {
-					log.Error().Err(err).Msg("Failed to encode conflict response")
-				}
+				})
 				return
 			}
 
@@ -275,32 +261,19 @@ func (h *ExternalProgramsHandler) ExecuteExternalProgram(w http.ResponseWriter, 
 		return
 	}
 
-	client, err := h.clientPool.GetClient(ctx, req.InstanceID)
-	if err != nil {
-		log.Error().Err(err).Int("instanceId", req.InstanceID).Msg("Failed to get client for instance")
-		http.Error(w, fmt.Sprintf("Failed to get client for instance: %v", err), http.StatusInternalServerError)
-		return
-	}
-
-	torrents, err := client.GetTorrents(qbt.TorrentFilterOptions{})
+	torrents, err := h.syncManager.GetTorrentsByHashFresh(ctx, req.InstanceID, infohash.ParseAll(req.Hashes))
 	if err != nil {
 		log.Error().Err(err).Int("instanceId", req.InstanceID).Msg("Failed to get torrents from instance")
 		http.Error(w, fmt.Sprintf("Failed to get torrents: %v", err), http.StatusInternalServerError)
 		return
 	}
 
-	torrentIndex := make(map[string]*qbt.Torrent, len(torrents))
-	for i := range torrents {
-		torrentIndex[strings.ToLower(torrents[i].Hash)] = &torrents[i]
-	}
-
 	results := make([]externalProgramExecuteResult, 0, len(req.Hashes))
-	for _, hash := range req.Hashes {
-		result := externalProgramExecuteResult{Hash: hash}
+	for i, torrent := range torrents {
+		result := externalProgramExecuteResult{Hash: req.Hashes[i]}
 
-		torrent, found := torrentIndex[strings.ToLower(hash)]
-		if !found {
-			result.Error = fmt.Sprintf("Torrent with hash %s not found", hash)
+		if torrent == nil {
+			result.Error = fmt.Sprintf("Torrent with hash %s not found", req.Hashes[i])
 			results = append(results, result)
 			continue
 		}
@@ -320,12 +293,9 @@ func (h *ExternalProgramsHandler) ExecuteExternalProgram(w http.ResponseWriter, 
 		results = append(results, result)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(struct {
+	RespondJSON(w, r, http.StatusOK, struct {
 		Results []externalProgramExecuteResult `json:"results"`
-	}{results}); err != nil {
-		log.Error().Err(err).Msg("Failed to encode execute response")
-	}
+	}{results})
 }
 
 type externalProgramExecuteResult struct {

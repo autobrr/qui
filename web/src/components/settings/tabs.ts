@@ -9,35 +9,36 @@ export const SETTINGS_NAV_GROUPS = [
   {
     labelKey: "nav.general",
     tabs: [
-      { tab: "application", labelKey: "tabs.application" },
-      { tab: "datetime", labelKey: "tabs.dateTime" },
-      { tab: "display-profiles", labelKey: "tabs.displayProfiles" },
-      { tab: "statistics", labelKey: "tabs.statistics" },
-      { tab: "trackers", labelKey: "tabs.trackers" },
-      { tab: "themes", labelKey: "tabs.premiumThemes" },
+      { tab: "application", labelKey: "tabs.application", hintKey: "nav.hints.application" },
+      { tab: "datetime", labelKey: "tabs.dateTime", hintKey: "nav.hints.dateTime" },
+      { tab: "display-profiles", labelKey: "tabs.displayProfiles", hintKey: "nav.hints.displayProfiles" },
+      { tab: "statistics", labelKey: "tabs.statistics", hintKey: "nav.hints.statistics" },
+      { tab: "trackers", labelKey: "tabs.trackers", hintKey: "nav.hints.trackers" },
+      { tab: "themes", labelKey: "tabs.premiumThemes", hintKey: "nav.hints.premiumThemes" },
     ],
   },
   {
     labelKey: "nav.connections",
     tabs: [
-      { tab: "instances", labelKey: "tabs.instances" },
-      { tab: "indexers", labelKey: "tabs.indexers" },
-      { tab: "search-cache", labelKey: "tabs.searchCache" },
-      { tab: "integrations", labelKey: "tabs.integrations" },
-      { tab: "notifications", labelKey: "tabs.notifications" },
-      { tab: "external-programs", labelKey: "tabs.externalPrograms" },
-      { tab: "shares", labelKey: "tabs.shares" },
+      { tab: "instances", labelKey: "tabs.instances", hintKey: "nav.hints.instances" },
+      { tab: "indexers", labelKey: "tabs.indexers", hintKey: "nav.hints.indexers" },
+      { tab: "search-cache", labelKey: "tabs.searchCache", hintKey: "nav.hints.searchCache" },
+      { tab: "integrations", labelKey: "tabs.integrations", hintKey: "nav.hints.integrations" },
+      { tab: "notifications", labelKey: "tabs.notifications", hintKey: "nav.hints.notifications" },
+      { tab: "external-programs", labelKey: "tabs.externalPrograms", hintKey: "nav.hints.externalPrograms" },
+      { tab: "shares", labelKey: "tabs.shares", hintKey: "nav.hints.shares" },
     ],
   },
   {
     labelKey: "nav.access",
     tabs: [
-      { tab: "client-api", labelKey: "tabs.clientProxy" },
-      { tab: "api", labelKey: "tabs.apiKeys" },
-      { tab: "security", labelKey: "tabs.security" },
+      { tab: "client-api", labelKey: "tabs.clientProxy", hintKey: "nav.hints.clientProxy" },
+      { tab: "api", labelKey: "tabs.apiKeys", hintKey: "nav.hints.apiKeys" },
+      { tab: "mcp", labelKey: "tabs.mcp", hintKey: "nav.hints.mcp" },
+      { tab: "security", labelKey: "tabs.security", hintKey: "nav.hints.security" },
     ],
   },
-  { tabs: [{ tab: "logs", labelKey: "tabs.logs" }] },
+  { tabs: [{ tab: "logs", labelKey: "tabs.logs", hintKey: "nav.hints.logs" }] },
 ] as const
 
 export type SettingsTab = (typeof SETTINGS_NAV_GROUPS)[number]["tabs"][number]["tab"]

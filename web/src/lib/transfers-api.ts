@@ -4,12 +4,11 @@
  */
 
 import { apiRequest } from "@/lib/api"
+import type { SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TransferAfter, TransferWayChoice } from "@/types"
 
 export type TransferKind = "transfer" | "export"
 export type TransferWay = "sftp" | "local" | "none" | "bittorrent"
 export type TransferState = "waiting" | "copying" | "checking" | "finishing" | "done" | "failed" | "cancelled"
-export type TransferAfter = "removeWithFiles" | "keepFiles" | "keepSeeding"
-export type TransferWayChoice = "auto" | "copy" | "bittorrent"
 export type TransferFilter = "all" | "active" | "waiting" | "finished" | "failed"
 export type TransferBulkAction = "retry" | "cancel" | "remove"
 
@@ -34,8 +33,8 @@ export interface TransferRow {
   ruleName: string
   sourceInstanceId: number
   targetInstanceId: number
-  hash: string
-  name: string
+  hash: TorrentHash
+  name: TorrentName
   torrents: number
   size: number
   after: TransferAfter
@@ -46,6 +45,7 @@ export interface TransferRow {
   createdAt: string
   finishedAt: string | null
   hints: TransferHint[]
+  step: string
   progress: TransferProgress | null
 }
 
@@ -62,12 +62,12 @@ export interface TransferList {
 }
 
 export interface TransferMember {
-  hash: string
-  name: string
+  hash: TorrentHash
+  name: TorrentName
   targetInstanceId: number
-  savePath: string
-  category: string
-  tags: string[]
+  savePath: SavePath
+  category: TorrentCategory
+  tags: TorrentTag[]
 }
 
 export interface TransferStep {

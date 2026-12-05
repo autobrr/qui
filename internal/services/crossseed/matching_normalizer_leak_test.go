@@ -15,10 +15,9 @@ import (
 
 func TestNormalizerForService_ReusesSharedSingleton(t *testing.T) {
 	require.Same(t, stringutils.DefaultNormalizer, normalizerForService(nil))
-	require.Same(t, stringutils.DefaultNormalizer, normalizerForService(&Service{}))
 
-	custom := stringutils.NewDefaultNormalizer()
-	require.Same(t, custom, normalizerForService(&Service{stringNormalizer: custom}))
+	svc := testService(t, Parts{})
+	require.Same(t, svc.stringNormalizer, normalizerForService(svc))
 }
 
 func TestReleasesMatch_DoesNotLeakGoroutines(t *testing.T) {

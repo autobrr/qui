@@ -3,6 +3,7 @@ version: 2
 before:
   hooks:
     - go mod tidy
+    - go mod vendor
 
 builds:
   - id: qui
@@ -10,6 +11,7 @@ builds:
       - CGO_ENABLED=0
     flags:
       - -trimpath
+      - -mod=readonly
     ldflags:
       - -s -w
       - -X github.com/autobrr/qui/internal/buildinfo.Version={{.Version}}
@@ -46,6 +48,7 @@ builds:
       - CGO_ENABLED=0
     flags:
       - -trimpath
+      - -mod=readonly
     ldflags:
       - -s -w -H windowsgui
       - -X github.com/autobrr/qui/internal/buildinfo.Version={{.Version}}
@@ -82,6 +85,13 @@ archives:
       {{- if eq .Arch "amd64" }}x86_64
       {{- else }}{{ .Arch }}{{ end }}
 
+source:
+  enabled: true
+  prefix_template: "{{ .ProjectName }}-{{ .Version }}/"
+  files:
+    - vendor/modules.txt
+    - vendor/**/*
+
 msi:
   - id: qui-msi
     ids:
@@ -99,6 +109,7 @@ release:
   draft: true
   # A re-run of a failed tag build replaces the draft that it left.
   replace_existing_draft: true
+  target_commitish: "{{ .FullCommit }}"
   # Stop before the build when the tag is already an immutable release.
   preflight:
     fail_on_error: true
@@ -110,7 +121,7 @@ release:
     ## Docker images
 
     - `docker pull ghcr.io/{{ .Env.GITHUB_REPOSITORY_OWNER }}/qui:{{ .Tag }}`
-    - `docker pull ghcr.io/{{ .Env.GITHUB_REPOSITORY_OWNER }}/qui:latest`
+    - `docker pull ghcr.io/{{ .Env.GITHUB_REPOSITORY_OWNER }}/qui:{{ if .Prerelease }}nightly{{ else }}latest{{ end }}`
 
 
     ## What to do next?

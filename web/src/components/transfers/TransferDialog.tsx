@@ -10,10 +10,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDebounce } from "@/hooks/useDebounce"
 import { useInstances } from "@/hooks/useInstances"
-import { useMediaQuery } from "@/hooks/useMediaQuery"
+import { BELOW_LG_QUERY, NARROW_PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
+import { useIncognito } from "@/lib/incognito"
 import { transfersApi, type TransferRequest, type TransferSummary } from "@/lib/transfers-api"
 import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
 import { AlertTriangle, ChevronDown, Info, Loader2, ShieldCheck } from "lucide-react"
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
@@ -21,7 +23,6 @@ import { toast } from "sonner"
 import { TransferForm } from "./TransferForm"
 import { emptyTransferForm, transferRequestOf, type TransferFormValue } from "./transfer-form-value"
 import { TransferHints } from "./TransferHints"
-import { useIncognitoDisplay } from "./use-incognito-display"
 import { useInstanceName } from "./use-instance-name"
 
 interface TransferDialogProps {
@@ -33,19 +34,16 @@ interface TransferDialogProps {
   name: string
 }
 
-const STACKED_QUERY = "(max-width: 1023px)"
-
-const PHONE_QUERY = "(max-width: 639px)"
-
 const fadeBelow = "[mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)]"
 
 export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId, hash, name }: TransferDialogProps) {
   const { t } = useTranslation("transfers")
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   const instanceName = useInstanceName()
-  const shownName = display.name({ hash, name })
+  const shownName = incognito.torrentName({ hash, name })
   const queryClient = useQueryClient()
-  const stacked = useMediaQuery(STACKED_QUERY)
+  const navigate = useNavigate()
+  const stacked = useMediaQuery(BELOW_LG_QUERY)
   const { instances } = useInstances()
   const targets = useMemo(() => instances?.filter(instance => instance.id !== sourceInstanceId), [instances, sourceInstanceId])
   const [value, setValue] = useState<TransferFormValue>(emptyTransferForm)
@@ -63,10 +61,12 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   const start = useMutation({
     mutationFn: (req: TransferRequest) => transfersApi.start(req),
     onSuccess: () => {
-      toast.success(t("dialog.started", { name: shownName }))
+      toast.success(t("dialog.started", { name: shownName }), {
+        action: { label: t("dialog.showTransfers"), onClick: () => void navigate({ to: "/transfers" }) },
+      })
       void queryClient.invalidateQueries({ queryKey: ["transfers", "list"] })
     },
-    onError: (error: Error) => toast.error(t("actions.failed", { message: display.text(error.message) })),
+    onError: (error: Error) => toast.error(t("actions.failed", { message: incognito.reason(error.message) })),
   })
 
   const closeAfterStart = () => {
@@ -77,11 +77,10 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
 
   const settled = request !== null && JSON.stringify(request) === JSON.stringify(debounced)
   const current = settled && summary.isSuccess && !summary.isFetching && !summary.isPlaceholderData
-  const canStart = current && !start.isPending
 
   let state: SummaryState
   if (request === null) state = { kind: "pickTarget" }
-  else if (summary.isError) state = { kind: "refused", message: display.text(summary.error.message) }
+  else if (summary.isError) state = { kind: "refused", message: incognito.reason(summary.error.message) }
   else if (summary.data) state = { kind: "summary", summary: summary.data.summary, current, targetInstanceId: summary.data.request.targetInstanceId }
   else state = { kind: "loading" }
 
@@ -129,8 +128,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
           </div>
           <div className="flex gap-2 sm:justify-end">
             <Button variant="outline" className="h-11 px-5 sm:h-10" onClick={() => onOpenChange(false)}>{t("dialog.cancel")}</Button>
-            <Button className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none" disabled={!canStart} onClick={() => request && start.mutate(request, { onSuccess: closeAfterStart })}>
-              {start.isPending && <Loader2 className="animate-spin" aria-hidden />}
+            <Button className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none" disabled={!current} pending={start.isPending} onClick={() => request && start.mutate(request, { onSuccess: closeAfterStart })}>
               {start.isPending ? t("dialog.starting") : t("dialog.start")}
             </Button>
           </div>
@@ -313,12 +311,12 @@ function SummaryNotes({ state, className }: { state: SummaryState; className?: s
 function MemberList({ summary, hash, targetInstanceId }: { summary: TransferSummary; hash: string; targetInstanceId: number }) {
   const { t } = useTranslation("transfers")
   const instanceName = useInstanceName()
-  const display = useIncognitoDisplay()
+  const incognito = useIncognito()
   return (
     <ul className="space-y-1.5 text-sm">
       {summary.members.map(member => (
         <li key={member.hash} className="flex items-start gap-2">
-          <span className="min-w-0 flex-1 text-xs leading-5 [overflow-wrap:anywhere]">{display.name(member)}</span>
+          <span className="min-w-0 flex-1 text-xs leading-5 [overflow-wrap:anywhere]">{incognito.torrentName(member)}</span>
           {member.targetInstanceId !== targetInstanceId ? (
             <Badge variant="outline" className="shrink-0 font-normal">{t("summary.crossSeedInstance", { instance: instanceName(member.targetInstanceId) })}</Badge>
           ) : member.hash !== hash && (
@@ -366,7 +364,7 @@ function useMoreBelow(ref: RefObject<HTMLElement | null>, content: unknown): boo
 
 function Warnings({ warnings }: { warnings: string[] }) {
   const { t } = useTranslation("transfers")
-  const phone = useMediaQuery(PHONE_QUERY)
+  const phone = useMediaQuery(NARROW_PHONE_QUERY)
   const [open, setOpen] = useState(false)
   const listId = useId()
   const notes = warnings.map(warning => <Note key={warning} tone="warning" oneLine={phone && !open}>{warning}</Note>)

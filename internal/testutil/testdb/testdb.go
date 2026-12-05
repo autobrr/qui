@@ -32,7 +32,7 @@ func NewMigratedSQLite(t testing.TB, name string) *database.DB {
 	t.Helper()
 
 	dbPath := CloneMigratedSQLite(t, name)
-	db, err := database.New(dbPath)
+	db, err := database.New(dbPath, "")
 	if err != nil {
 		t.Fatalf("open cloned migrated test database: %v", err)
 	}
@@ -48,7 +48,7 @@ func NewMigratedSQLite(t testing.TB, name string) *database.DB {
 func RunSQLiteMigration(t testing.TB, db *database.DB, filename string) {
 	t.Helper()
 
-	body, err := fs.ReadFile(database.SQLiteMigrations(), "migrations/"+filename)
+	body, err := fs.ReadFile(database.EmbeddedMigrations().SQLite, filename)
 	if err != nil {
 		t.Fatalf("read migration %s: %v", filename, err)
 	}
@@ -85,7 +85,7 @@ func NewMigratedPostgres(t testing.TB, name string) *database.DB {
 		adminPool.Close()
 		t.Fatalf("configure PostgreSQL test schema: %v", err)
 	}
-	db, err := database.Open(database.OpenOptions{Engine: string(database.DialectPostgres), PostgresDSN: testDSN})
+	db, _, err := database.Open(database.OpenOptions{Engine: string(database.DialectPostgres), PostgresDSN: testDSN, Migrations: database.EmbeddedMigrations()})
 	if err != nil {
 		_, _ = adminPool.Exec(context.Background(), "DROP SCHEMA "+quotedSchema+" CASCADE")
 		adminPool.Close()
@@ -160,7 +160,7 @@ var migratedTemplatePath = sync.OnceValues(func() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return cachedTemplate(dir, database.SQLiteMigrations(), buildMigratedTemplate)
+	return cachedTemplate(dir, database.EmbeddedMigrations().SQLite, buildMigratedTemplate)
 })
 
 func templateCacheDir() (string, error) {
@@ -290,7 +290,7 @@ func migrationsKey(migrations fs.FS) (string, error) {
 }
 
 func buildMigratedTemplate(dbPath string) error {
-	db, err := database.New(dbPath)
+	db, err := database.New(dbPath, "")
 	if err != nil {
 		return fmt.Errorf("create migrated template database: %w", err)
 	}

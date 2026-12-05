@@ -16,9 +16,16 @@
     "generalSettings": "General Settings",
     "manageInstances": "Manage Instances",
     "appearance": "Appearance",
-    "instanceBackups": "Instance Backups",
     "backToSite": "Back to getqui.com",
-    "docs": "Docs"
+    "docs": "Docs",
+    "searchIndexersFailing_one": "{{count}} indexer failed its last test",
+    "searchIndexersFailing_other": "{{count}} indexers failed their last test",
+    "backupsFailing_one": "{{count}} instance with a failed backup",
+    "backupsFailing_other": "{{count}} instances with a failed backup",
+    "automationsFailing_one": "{{count}} failed action in the last 24 hours",
+    "automationsFailing_other": "{{count}} failed actions in the last 24 hours",
+    "rssFeedsFailing_one": "{{count}} feed failed to update",
+    "rssFeedsFailing_other": "{{count}} feeds failed to update"
   },
   "sidebar": {
     "instances": "Instances",
@@ -36,12 +43,41 @@
     "hideSidebar": "Hide sidebar",
     "showSidebar": "Show sidebar",
     "keepOpen": "Keep sidebar open",
-    "menu": "Menu"
+    "menu": "Menu",
+    "addInstance": "Add an instance…",
+    "enableInstance": "Enable an instance"
   },
   "problemReports": {
     "reportProblem": "Report a problem",
+    "reportThis": "Report this",
     "subtitle": "Your report goes to the qui maintainers.",
     "textLabel": "Your report",
+    "image": {
+      "hint": "Paste, drop, or pick a PNG, JPEG, or WebP image.",
+      "pick": "Pick an image",
+      "replace": "Replace",
+      "remove": "Remove",
+      "reading": "Preparing the image…",
+      "preview": "The image to send",
+      "secrets": "qui removes the metadata of the image, but not secrets in it. Check the image before you send.",
+      "errors": {
+        "unsupported": "Pick a PNG, JPEG, or WebP image.",
+        "unreadable": "qui could not read this image.",
+        "tooLarge": "The image is larger than 10 MB."
+      },
+      "signInFirst": "Sign in to attach an image"
+    },
+    "subject": {
+      "notice": "System notice",
+      "noticeNote": "The notice above. Leave it out to report something else.",
+      "search": "Cross-seed search for {{name}}",
+      "searchSummary": "Results: {{results}}, matches: {{matches}}",
+      "lookupSummary": "RED/OPS lookups: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "Search details",
+      "note": "From the search above, with up to 5 rejected release names for each reason."
+    },
     "placeholders": {
       "menu": "What happened, and what did you expect?",
       "notice": "What were you doing when this happened?",
@@ -54,7 +90,6 @@
     "view": "View",
     "whatGetsSent": "What gets sent",
     "whatGetsSentNote": "qui fills this in. Nothing leaves qui until you send the report.",
-    "loadingFacts": "Loading report details...",
     "factsFailed": "Could not load report details: {{message}}",
     "facts": {
       "version": "Version",
@@ -77,6 +112,23 @@
       "notices": "System notices",
       "openCount_one": "{{count}} open",
       "openCount_other": "{{count}} open",
+      "matchPolicy": "Match policy",
+      "sizeTolerance": "Size tolerance {{percent}}%",
+      "searchScope": "Search scope",
+      "scopeCounts": "Indexers: {{indexers}}, RED/OPS sites: {{sites}}",
+      "skipped": "skipped",
+      "gazelleOff": "not asked: RED/OPS is off",
+      "gazelleNoKey": "not asked: no API key",
+      "policy": {
+        "titleRescue": "Rescue title mismatches",
+        "individualEpisodes": "Find individual episodes",
+        "allowMissingCandidateGroup": "Match without a release group",
+        "skipSizeCheck": "Skip the size check",
+        "skipRepackCompare": "Ignore REPACK/PROPER differences",
+        "simplifyHdrCompare": "Simplify HDR matching",
+        "simplifyWebCompare": "Simplify WEB source matching",
+        "skipYearCompare": "Ignore year differences"
+      },
       "page": "Page",
       "browser": "Browser",
       "screen": "{{width}} × {{height}}, pixel ratio {{ratio}}",
@@ -95,14 +147,15 @@
         "none": "Leave out"
       },
       "notes": {
-        "warnings_one": "{{count}} recent warning or error. qui removes keys and secrets.",
-        "warnings_other": "{{count}} recent warnings and errors. qui removes keys and secrets.",
-        "all_one": "{{count}} recent line at log level {{level}}. qui removes keys and secrets.",
-        "all_other": "{{count}} recent lines at log level {{level}}. qui removes keys and secrets.",
+        "warnings_one": "{{count}} recent warning or error. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
+        "warnings_other": "{{count}} recent warnings and errors. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
+        "all_one": "{{count}} recent line at log level {{level}}. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
+        "all_other": "{{count}} recent lines at log level {{level}}. qui removes the passwords, keys and addresses that it stores, and text that looks like a key.",
         "none": "No log lines go with your report."
       },
       "empty": "No log lines.",
-      "debugMissing": "Log level is {{level}}, so qui does not record debug lines. To include them, set Log level to DEBUG in Settings > Logs, reproduce the problem, then report again."
+      "debugMissing": "Log level is {{level}}, so qui does not record debug lines. To include them, set Log level to DEBUG in Settings > Logs, reproduce the problem, then report again.",
+      "debugMissingSearch": "Log level is {{level}}, so qui does not record debug lines about this search. Set Log level to DEBUG in Settings > Logs, search again, then report the search."
     },
     "privacy": {
       "anonymous": "Anonymous: no name, no account. brrbin keeps no IP address.",
@@ -125,6 +178,7 @@
         "expired": "Sign-in expired. Sign in again.",
         "popupBlocked": "Your browser blocked the sign-in window. Allow pop-ups for qui, then sign in again.",
         "unavailable": "brrbin cannot sign you in right now. Try again later.",
+        "rateLimited": "Too many tries from your network. Wait a minute, then sign in again.",
         "startFailed": "Could not start sign-in: {{message}}",
         "signOutFailed": "Could not sign out: {{message}}"
       }
@@ -141,15 +195,19 @@
       },
       "signInRequired": "Sign in to send this report. Your text stays here as a draft.",
       "accountLimit": "You sent many reports in the last hour. Try again later.",
+      "rateLimited": "Too many tries from your network. Wait a minute, then send again. Your text stays here as a draft.",
       "reporterFull": "Your reports use all the room brrbin gives one person. Delete an old report in Sent reports, then send again.",
       "tooLarge": "The report is too large. Pick fewer log lines or a smaller image.",
       "tokenRejected": "Your sign-in ended. Sign in again, then send.",
       "unavailable": "brrbin cannot take reports right now. Try again later.",
+      "secretFound": "qui did not send this report, because a secret was still in it after qui removed keys. This is a bug in qui.",
+      "reportsOff": "Problem reports are off. Turn them on in <settings>Settings → Application</settings>.",
       "sendFailed": "Could not send the report: {{message}}"
     },
     "sentReports": {
       "title": "Sent reports",
       "subtitle": "qui checks report statuses each time you open this list.",
+      "subtitleOff": "Problem reports are off, so qui shows the last statuses it saved.",
       "changed_one": "{{count}} status changed",
       "changed_other": "{{count}} statuses changed",
       "status": {
@@ -160,12 +218,17 @@
         "closedNoReason": "Closed",
         "notSent": "Not sent"
       },
+      "sentAnonymously": "Sent anonymously",
+      "viewOnBrrbin": "View on brrbin",
+      "viewOnBrrbinHint": "Sign in to brrbin with {{provider}} as {{name}} to open this report.",
       "delete": "Delete report",
       "deleteUnavailable": "brrbin cannot delete reports right now. Try again later.",
       "deleteFailed": "Could not delete the report: {{message}}",
       "empty": "No sent reports.",
       "back": "Back to report"
-    }
+    },
+    "sendingWithImage": "qui is forwarding the report…",
+    "sendingPercent": "Sending image… {{percent}}%"
   },
   "header": {
     "currentInstance": "Current instance: {{name}}. Click to switch instances.",
@@ -182,17 +245,19 @@
     "tasksForInstance": "Tasks for instance",
     "settingsForInstance": "Settings for instance",
     "clearSearch": "Clear search",
-    "searchTorrents": "Search torrents...",
+    "searchTorrents": "Search name, category, tag…",
     "globPattern": "Glob pattern...",
     "smartSearchTitle": "Smart Search Features:",
     "smartSearchGlob": "Glob patterns:",
     "smartSearchGlobExamples": "*.mkv, *1080p*, *S[0-9][0-9]E[0-9][0-9]*",
+    "smartSearchExclude": "Hide matches:",
+    "smartSearchExcludeExamples": "-x265, -*.mkv",
     "smartSearchFuzzy": "Fuzzy matching:",
     "smartSearchFuzzyExample": "\"breaking bad\" finds \"Breaking.Bad\"",
     "smartSearchDots": "Handles dots, underscores, and brackets",
     "smartSearchFields": "Searches name, category, and tags",
     "smartSearchEnter": "Press Enter for instant search",
-    "smartSearchAuto": "Auto-searches after 500ms pause",
+    "smartSearchAuto": "Auto-searches after 250ms pause",
     "smartSearchShortcut": "Press {{shortcutKey}} to focus search",
     "smartSearchPalette": "Press {{shortcutKey}} to open the command palette",
     "torrentCreationTasksTitle": "Torrent Creation Tasks",
@@ -243,7 +308,6 @@
     "qbittorrentClients": "qBittorrent Clients",
     "instances": "Instances",
     "loading": "Loading...",
-    "noActiveClients": "No active clients",
     "updateAvailable": "Update Available",
     "updateVersion": "Version {{version}}",
     "rssRunning": "Cross-seed RSS running",
@@ -251,7 +315,15 @@
     "scanRunning": "Scan running",
     "logout": "Logout",
     "version": "Version {{version}}",
-    "viewOnGitHub": "View on GitHub"
+    "viewOnGitHub": "View on GitHub",
+    "addInstance": "Add instance",
+    "enableInstance": "Enable instance",
+    "more": "More",
+    "find": "Find",
+    "groupPages": "Pages",
+    "groupApp": "App",
+    "disconnectedCount_one": "{{count}} instance disconnected",
+    "disconnectedCount_other": "{{count}} instances disconnected"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -263,10 +335,16 @@
     "scrollToTop": "Scroll to top",
     "search": "Search",
     "select": "Select",
-    "copyValue": "Copy {{label}}"
+    "copyValue": "Copy {{label}}",
+    "clearSearch": "Clear search",
+    "removeItem": "Remove {{item}}"
   },
   "featureNotice": {
-    "gotIt": "Got it"
+    "gotIt": "Got it",
+    "problemReports": {
+      "title": "Report a problem from qui",
+      "description": "Tell the maintainers what went wrong. qui adds the details they need, and sends nothing until you do."
+    }
   },
   "placeholders": {
     "search": "Search...",
@@ -320,12 +398,72 @@
     "switchedToMode": "Switched to {{mode}} mode",
     "switchedToTheme": "Switched to {{theme}} theme",
     "switchedToThemeVariation": "Switched to {{theme}} theme ({{variation}})",
-    "premiumThemeError": "This theme needs a license. Open Settings → Themes to activate one."
+    "premiumThemeError": "This theme needs a license. Open Settings → Themes to activate one.",
+    "unlockThemes": "Unlock themes"
   },
   "updateBanner": {
     "updateAvailable": "Update Available",
     "versionAvailable": "Version {{version}} is now available",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "whatsNew": "What's new",
+    "updatedTo": "Updated to {{version}}"
+  },
+  "whatsNew": {
+    "title": "What's new in {{version}}",
+    "released": "Released {{when}}",
+    "releasedWithCurrent": "Released {{when}} · You're on v{{version}}",
+    "empty": "This release has no notes.",
+    "allChanges": "All changes",
+    "groups": {
+      "breaking": "Breaking changes",
+      "features": "New features",
+      "fixes": "Bug fixes",
+      "improvements": "Improvements"
+    },
+    "general": "General",
+    "areas": {
+      "api": "API",
+      "authentication": "Authentication",
+      "automations": "Automations",
+      "backups": "Backups",
+      "clientMigration": "Client migration",
+      "clientProxy": "Client proxy",
+      "configuration": "Configuration",
+      "crossSeed": "Cross-seed",
+      "dashboard": "Dashboard",
+      "database": "Database",
+      "dirScan": "Dir Scan",
+      "docker": "Docker",
+      "filesAndPaths": "Files and paths",
+      "indexers": "Indexers",
+      "instances": "Instances",
+      "integrations": "Integrations",
+      "license": "License",
+      "liveUpdates": "Live updates",
+      "logs": "Logs",
+      "metrics": "Metrics",
+      "orphanScan": "Orphan scan",
+      "peers": "Peers",
+      "preferences": "Preferences",
+      "problemReports": "Problem reports",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "Search",
+      "selfUpdate": "Self-update",
+      "shares": "Shares",
+      "ssh": "SSH",
+      "statistics": "Statistics",
+      "support": "Support",
+      "systemNotices": "System notices",
+      "themes": "Themes",
+      "torrents": "Torrents",
+      "trackerIcons": "Tracker icons",
+      "transfers": "Transfers",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "Contributors:",
+    "fullNotes": "Full release notes"
   },
   "systemNotice": {
     "needsAttention": "Needs attention",
@@ -356,6 +494,13 @@
             "menuFix": "Stop the other program, then try again"
           }
         }
+      },
+      "pre_migration_copy_failed": {
+        "short": "Database copy failed",
+        "title": "Database copy failed",
+        "effect": "qui could not save a copy of the database for this update, so there is no way back to the previous version.",
+        "fix": "qui runs as usual. Make sure that the data folder has free space and that qui can write to it, so that qui can save a copy before the next update.",
+        "menuFix": "Free disk space before the next update"
       },
       "low_disk": {
         "short": "Low disk",
@@ -389,9 +534,13 @@
         "menuFix": "Check the Library Scan settings",
         "action": "Open the Library Scan settings",
         "reasons": {
-          "torznab_off_no_gazelle": {
-            "fix": "Torznab is off in the Library Scan settings, and no RED or OPS API key is set. Turn Torznab on, or add a RED or OPS key in the Gazelle (OPS/RED) settings. qui tries again every hour.",
-            "menuFix": "Turn Torznab on, or add a RED or OPS key"
+          "torznab_pick_no_indexer": {
+            "fix": "The Library Scan settings pick only Torznab indexers, and no Torznab indexer is enabled. Enable a Torznab indexer, or pick other sites in the Library Scan settings. qui tries again every hour.",
+            "menuFix": "Enable a Torznab indexer"
+          },
+          "gazelle_pick_no_key": {
+            "fix": "The Library Scan settings pick only RED or OPS, and no picked site has an API key. Add the key in the Gazelle (OPS/RED) settings, or pick other sites in the Library Scan settings. qui tries again every hour.",
+            "menuFix": "Add the RED or OPS key"
           },
           "no_indexer": {
             "fix": "No indexer is enabled. Enable a Torznab indexer, or add a RED or OPS key in the Gazelle (OPS/RED) settings. qui tries again every hour.",
@@ -415,18 +564,23 @@
       "effect": "qui found a fault that needs an action from you.",
       "fix": "The qui log has the details.",
       "menuFix": "Read the qui log"
-    }
+    },
+    "dismissFailed": "Couldn't dismiss the notice"
   },
   "databaseShrink": {
     "done": "Database file shrunk from {{before}} to {{after}}",
     "nextStart": "The shrink runs at the next start of qui",
-    "failed": "Failed to request the shrink"
+    "failed": "Failed to request the shrink",
+    "overlayTitle": "Shrinking the database…",
+    "overlayDetail": "This can take a few minutes on a large database. The page reloads when qui answers again."
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui is now {{version}}",
+    "pageShows": "This page still shows {{pageVersion}}",
+    "buildChanged": "The qui build changed",
+    "pageShowsPrevious": "This page still shows the previous interface",
     "reload": "Reload",
-    "waitingDescription": "Reload to apply the latest qui release.",
-    "activatedTitle": "qui updated",
-    "activatedDescription": "Reload when convenient to finish installing the latest release."
+    "reloading": "Reloading..."
   },
   "notFound": {
     "title": "Oops! Lost in the swarm?",
@@ -435,7 +589,9 @@
     "reportTo": "feel free to report this to our",
     "githubRepository": "GitHub repository",
     "getBackOnTrack": "Otherwise, let us help you get back on track!",
-    "returnToDashboard": "Return to dashboard"
+    "returnToDashboard": "Return to dashboard",
+    "path": "No page at",
+    "openPalette": "Search pages…"
   },
   "magnetHandler": {
     "registerPrompt": "Register qui as your magnet link handler",
@@ -532,7 +688,8 @@
       "help": "Your supporter key is on the checkout page and in the email with your receipt.",
       "label": "Supporter key",
       "submit": "Add key",
-      "back": "Back"
+      "back": "Back",
+      "activating": "Activating…"
     },
     "ended": "The supporter key on this server is not valid any more. qui checks it again each day. If your support ended, your theme license stays. Find its key in the <portal>license portal</portal>, and add it in Settings, under Themes.",
     "removeKey": "Remove the supporter key from this server",
@@ -560,6 +717,11 @@
       "hiddenToastDescription": "qui will not ask again. Bring the shortcut back in Settings, under Application.",
       "notForYou": "Not for you? <reminder>Turn off the yearly reminder</reminder>, or <heart>hide the heart</heart>. Settings brings both back.",
       "notForYouHeart": "Not for you? <heart>Hide the heart</heart>. Settings brings it back."
+    },
+    "removeKeyConfirm": {
+      "title": "Remove the supporter key?",
+      "description": "This server loses supporter access until you add the key again.",
+      "confirm": "Remove supporter key"
     }
   },
   "labels": {
@@ -572,6 +734,50 @@
     "edit": "Edit",
     "moreActions": "More actions",
     "enabled": "Enabled",
-    "clearSelection": "Clear selection"
+    "clearSelection": "Clear selection",
+    "undo": "Undo",
+    "unsaved": "Unsaved changes",
+    "refreshFailed": "Could not refresh. The values shown may be out of date."
+  },
+  "listFilter": {
+    "all": "All"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "Unavailable in Prowlarr until {{time}}",
+    "prowlarrQueryLimit": "Prowlarr query limit reached"
+  },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
+  "konami": {
+    "title": "Rabbit Run",
+    "hint": "Press Space or tap to jump.",
+    "score": "Score: {{score}}",
+    "best": "Best: {{score}}",
+    "gameOver": "Game over"
+  },
+  "clientSettings": {
+    "syncFailed": "Your settings did not reach the server. Other browsers still show the old ones.",
+    "tryAgain": "Try again"
+  },
+  "auth": {
+    "unreachableTitle": "Can't reach qui",
+    "unreachableDescription": "qui did not answer. It may be restarting after an update, or the network may be down.",
+    "retry": "Try again",
+    "retrying": "Trying again…"
+  },
+  "routeError": {
+    "title": "This page hit an error",
+    "description": "Reload the page. If the error comes back, report it so the maintainers can fix it.",
+    "reload": "Reload page",
+    "report": "Report a problem…"
+  },
+  "incognito": {
+    "turnOn": "Turn on incognito mode",
+    "turnOff": "Turn off incognito mode",
+    "off": "Off",
+    "on": "On"
   }
 }

@@ -6,10 +6,12 @@ package jackett
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/rs/zerolog/log"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/autobrr/qui/internal/models"
 )
@@ -38,35 +40,51 @@ func (k requestKind) holdsSlot(indexer *models.TorznabIndexer) bool {
 	return indexer.Backend == models.TorznabBackendNative && (k == requestSearch || k == requestDirScanDownload)
 }
 
-type rateLimitRecorder interface {
+type slotStore interface {
 	RecordError(ctx context.Context, indexerID int, errorMessage, errorCode string) error
+	GetDecryptedAPIKey(indexer *models.TorznabIndexer) (string, error)
+	GetDecryptedBasicPassword(indexer *models.TorznabIndexer) (string, error)
 }
 
 type requestSlots struct {
-	mu       sync.Mutex
-	gap      time.Duration
-	indexers map[int]*slotState
-	recorder rateLimitRecorder
-	publish  func()
-	onFree   func()
+	mu          sync.Mutex
+	gap         time.Duration
+	indexers    map[int]*slotState
+	store       slotStore
+	publish     func()
+	onFree      func()
+	watching    map[prowlarrServerKey]struct{}
+	statusReads singleflight.Group
+	life        context.Context
+	stop        context.CancelFunc
+}
+
+type scopeWait struct {
+	until time.Time
+	kind  WaitKind
 }
 
 type slotState struct {
-	lastAnswer time.Time
-	busy       bool
-	freed      chan struct{}
-	cooldowns  map[string]time.Time
+	lastAnswer  time.Time
+	busy        bool
+	freed       chan struct{}
+	scopeWaits  map[string]scopeWait
+	unavailable *unavailableInProwlarr
 }
 
-func newRequestSlots(gap time.Duration, recorder rateLimitRecorder, publish func()) *requestSlots {
+func newRequestSlots(gap time.Duration, store slotStore, publish func()) *requestSlots {
 	if gap <= 0 {
 		gap = defaultRequestGap
 	}
+	life, stop := context.WithCancel(context.Background())
 	return &requestSlots{
 		gap:      gap,
 		indexers: make(map[int]*slotState),
-		recorder: recorder,
+		store:    store,
 		publish:  publish,
+		watching: make(map[prowlarrServerKey]struct{}),
+		life:     life,
+		stop:     stop,
 	}
 }
 
@@ -124,8 +142,12 @@ func (r *requestSlots) refusal(indexer *models.TorznabIndexer, kind requestKind)
 
 func (r *requestSlots) refusalLocked(indexer *models.TorznabIndexer, kind requestKind, now time.Time) error {
 	scope := kind.scope()
-	if until := r.stateLocked(indexer.ID).cooldowns[scope]; until.After(now) {
-		return &RateLimitError{IndexerID: indexer.ID, IndexerName: indexer.Name, Scope: scope, RetryAt: until}
+	state := r.stateLocked(indexer.ID)
+	if unavailable := state.unavailable; unavailable != nil && unavailable.until.After(now) {
+		return &RateLimitError{IndexerID: indexer.ID, IndexerName: indexer.Name, Kind: WaitProwlarrUnavailable, Scope: scope, RetryAt: unavailable.until}
+	}
+	if wait := state.scopeWaits[scope]; wait.until.After(now) {
+		return &RateLimitError{IndexerID: indexer.ID, IndexerName: indexer.Name, Kind: wait.kind, Scope: scope, RetryAt: wait.until}
 	}
 	return nil
 }
@@ -154,7 +176,7 @@ func (r *requestSlots) askLocked(indexer *models.TorznabIndexer, kind requestKin
 func (r *requestSlots) stateLocked(indexerID int) *slotState {
 	state, ok := r.indexers[indexerID]
 	if !ok {
-		state = &slotState{cooldowns: make(map[string]time.Time)}
+		state = &slotState{scopeWaits: make(map[string]scopeWait)}
 		r.indexers[indexerID] = state
 	}
 	return state
@@ -174,14 +196,9 @@ func (t *slotTicket) done(ctx context.Context, err error) error {
 		state.lastAnswer = now
 		close(state.freed)
 	}
-	scope := t.kind.scope()
-	retryAt := now.Add(retryAfter)
+	scope, retryAt := t.kind.scope(), now.Add(retryAfter)
 	if rateLimited {
-		if until := state.cooldowns[scope]; until.After(retryAt) {
-			retryAt = until
-		} else {
-			state.cooldowns[scope] = retryAt
-		}
+		state.hold(scope, retryAt, WaitRateLimit)
 	}
 	onFree := r.onFree
 	r.mu.Unlock()
@@ -192,25 +209,43 @@ func (t *slotTicket) done(ctx context.Context, err error) error {
 	if !rateLimited {
 		return err
 	}
-	return r.recordRateLimit(ctx, t.indexer, scope, retryAfter, retryAt, err)
+	return r.applyRateLimit(ctx, t.indexer, scope, retryAt, retryAfter, err)
 }
 
-func (r *requestSlots) recordRateLimit(ctx context.Context, indexer *models.TorznabIndexer, scope string, retryAfter time.Duration, retryAt time.Time, cause error) *RateLimitError {
-	localRetryAt := retryAt.In(time.Local)
-	if r.recorder != nil {
-		message := fmt.Sprintf("Rate limit triggered for %s %s requests until %s", indexer.Name, scope, localRetryAt.Format(time.RFC3339))
-		recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rateLimitRecordTimeout)
-		go func() {
-			defer cancel()
-			if err := r.recorder.RecordError(recordCtx, indexer.ID, message, "rate_limit"); err != nil {
-				log.Debug().Err(err).Int("indexer_id", indexer.ID).Msg("Failed to record rate-limit error")
-			}
-		}()
+func (r *requestSlots) applyRateLimit(ctx context.Context, indexer *models.TorznabIndexer, scope string, retryAt time.Time, retryAfter time.Duration, cause error) *RateLimitError {
+	kind := WaitRateLimit
+	if indexer.Backend == models.TorznabBackendProwlarr {
+		var unavailable *RateLimitError
+		if kind, unavailable = r.prowlarrWaitKind(ctx, indexer, scope); unavailable != nil {
+			return unavailable
+		}
 	}
+	retryAt, kind = r.holdScope(indexer.ID, scope, retryAt, kind)
+	return r.recordRateLimit(ctx, indexer, kind, scope, retryAfter, retryAt, cause)
+}
+
+func (r *requestSlots) holdScope(indexerID int, scope string, until time.Time, kind WaitKind) (time.Time, WaitKind) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.stateLocked(indexerID).hold(scope, until, kind)
+}
+
+func (s *slotState) hold(scope string, until time.Time, kind WaitKind) (time.Time, WaitKind) {
+	if wait := s.scopeWaits[scope]; wait.until.After(until) {
+		return wait.until, wait.kind
+	}
+	s.scopeWaits[scope] = scopeWait{until: until, kind: kind}
+	return until, kind
+}
+
+func (r *requestSlots) recordRateLimit(ctx context.Context, indexer *models.TorznabIndexer, kind WaitKind, scope string, retryAfter time.Duration, retryAt time.Time, cause error) *RateLimitError {
+	localRetryAt := retryAt.In(time.Local)
+	r.recordIndexerError(ctx, indexer, fmt.Sprintf("Rate limit triggered for %s %s requests until %s", indexer.Name, scope, localRetryAt.Format(time.RFC3339)), "rate_limit")
 
 	log.Warn().
 		Int("indexer_id", indexer.ID).
 		Str("indexer", indexer.Name).
+		Str("kind", string(kind)).
 		Str("scope", scope).
 		Dur("retry_after", retryAfter).
 		Time("retry_at", localRetryAt).
@@ -221,19 +256,61 @@ func (r *requestSlots) recordRateLimit(ctx context.Context, indexer *models.Torz
 		r.publish()
 	}
 
-	return &RateLimitError{IndexerID: indexer.ID, IndexerName: indexer.Name, Scope: scope, RetryAt: retryAt}
+	return &RateLimitError{IndexerID: indexer.ID, IndexerName: indexer.Name, Kind: kind, Scope: scope, RetryAt: retryAt}
 }
 
-func (r *requestSlots) cooldownIndexers(scope string) map[int]time.Time {
+func (r *requestSlots) recordIndexerError(ctx context.Context, indexer *models.TorznabIndexer, message, code string) {
+	if r.store == nil {
+		return
+	}
+	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rateLimitRecordTimeout)
+	go func() {
+		defer cancel()
+		if err := r.store.RecordError(recordCtx, indexer.ID, message, code); err != nil {
+			log.Debug().Err(err).Int("indexer_id", indexer.ID).Str("code", code).Msg("Failed to record indexer wait error")
+		}
+	}()
+}
+
+type indexerWaitRow struct {
+	indexerID int
+	kind      WaitKind
+	scopes    []string
+	until     time.Time
+}
+
+func (r *requestSlots) waits() []indexerWaitRow {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	now := time.Now()
-	cooldowns := make(map[int]time.Time)
+	var rows []indexerWaitRow
 	for indexerID, state := range r.indexers {
-		if until := state.cooldowns[scope]; until.After(now) {
-			cooldowns[indexerID] = until
+		if unavailable := state.unavailable; unavailable != nil && unavailable.until.After(now) {
+			rows = append(rows, indexerWaitRow{indexerID: indexerID, kind: WaitProwlarrUnavailable, scopes: []string{rateLimitScopeQuery, rateLimitScopeGrab}, until: unavailable.until})
+			continue
+		}
+		first := len(rows)
+		for _, scope := range []string{rateLimitScopeQuery, rateLimitScopeGrab} {
+			wait := state.scopeWaits[scope]
+			if !wait.until.After(now) {
+				continue
+			}
+			if i := slices.IndexFunc(rows[first:], func(row indexerWaitRow) bool { return row.kind == wait.kind }); i >= 0 {
+				row := &rows[first+i]
+				row.scopes = append(row.scopes, scope)
+				row.until = maxTime(row.until, wait.until)
+				continue
+			}
+			rows = append(rows, indexerWaitRow{indexerID: indexerID, kind: wait.kind, scopes: []string{scope}, until: wait.until})
 		}
 	}
-	return cooldowns
+	return rows
+}
+
+func maxTime(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }

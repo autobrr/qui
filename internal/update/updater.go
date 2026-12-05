@@ -18,13 +18,19 @@ import (
 	"github.com/creativeprojects/go-selfupdate"
 	selfupdateapply "github.com/creativeprojects/go-selfupdate/update"
 	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/pkg/version"
 )
 
-const releaseChecksumsAsset = "checksums.txt"
+const (
+	releaseChecksumsAsset = "checksums.txt"
+	rollbackDocsURL       = "https://getqui.com/docs/getting-started/installation#roll-back-an-update"
+)
 
 var (
 	ErrReleaseNotFound = errors.New("release not found")
 	ErrNotNewer        = errors.New("release is not newer than the running version")
+	ErrStableChannel   = errors.New("the Stable update channel takes no prerelease")
 	ErrSwap            = errors.New("could not replace the binary")
 )
 
@@ -34,6 +40,7 @@ type Config struct {
 	Repository string
 	Version    string
 	BinaryPath string
+	Channel    func() version.Channel
 }
 
 type Result struct {
@@ -46,13 +53,19 @@ type Updater struct {
 	config      Config
 	source      selfupdate.Source
 	certificate []byte
+	progress    *progressTracker
 }
 
 func NewUpdater(config Config) *Updater {
 	return &Updater{
 		config:      config,
 		certificate: releaseSigningCertificate,
+		progress:    &progressTracker{current: Progress{Stage: StageIdle}},
 	}
+}
+
+func (u *Updater) Progress() Progress {
+	return u.progress.snapshot()
 }
 
 func (u *Updater) Run(ctx context.Context) error {
@@ -67,7 +80,7 @@ func (u *Updater) Run(ctx context.Context) error {
 	}
 
 	backup := backupPath(binary, current)
-	updater, archive, err := u.newSelfUpdater(savePath(backup))
+	updater, archive, err := u.newSelfUpdater(savePath(backup), u.config.Channel() == version.ChannelNightly)
 	if err != nil {
 		return err
 	}
@@ -91,12 +104,17 @@ func (u *Updater) Run(ctx context.Context) error {
 	}
 
 	fmt.Printf("Successfully updated to version: %s\n", result.Version)
-	if result.BackupError != "" {
-		fmt.Printf("Warning: %s, a rollback needs a manual download\n", result.BackupError)
-	} else {
-		fmt.Printf("To roll back, stop qui and run:\n%s\n", result.RollbackCommand)
-	}
+	printRollbackSteps(os.Stdout, result)
 	return nil
+}
+
+func printRollbackSteps(w io.Writer, result Result) {
+	if result.BackupError != "" {
+		fmt.Fprintf(w, "Warning: %s, a rollback needs a manual download\n", result.BackupError)
+		return
+	}
+	fmt.Fprintf(w, "To roll back, stop qui and run:\n%s\n", result.RollbackCommand)
+	fmt.Fprintf(w, "If qui then refuses to start, it names the copy of the database to restore. The steps are at %s\n", rollbackDocsURL)
 }
 
 func (u *Updater) Install(ctx context.Context, tag string) (Result, error) {
@@ -105,11 +123,22 @@ func (u *Updater) Install(ctx context.Context, tag string) (Result, error) {
 		return Result{}, fmt.Errorf("could not parse version: %w", err)
 	}
 
-	updater, archive, err := u.newSelfUpdater(savePath(backupPath(u.config.BinaryPath, current)))
+	target, err := semver.NewVersion(tag)
+	if err != nil {
+		return Result{}, fmt.Errorf("could not parse version %s: %w", tag, err)
+	}
+	nightly := u.config.Channel() == version.ChannelNightly
+	if target.Prerelease() != "" && !nightly {
+		return Result{}, fmt.Errorf("%w: %s", ErrStableChannel, tag)
+	}
+
+	updater, archive, err := u.newSelfUpdater(savePath(backupPath(u.config.BinaryPath, current)), nightly)
 	if err != nil {
 		return Result{}, err
 	}
 
+	u.progress.enter(StageChecking, 0)
+	defer u.progress.enter(StageIdle, 0)
 	release, found, err := updater.DetectVersion(ctx, selfupdate.ParseSlug(u.config.Repository), tag)
 	if err != nil {
 		return Result{}, fmt.Errorf("could not find release %s: %w", tag, err)

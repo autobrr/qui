@@ -353,7 +353,7 @@ func collectGroupingConditionUsage(cond *models.RuleCondition, usage *groupingCo
 		return
 	}
 
-	if cond.Field == models.FieldGroupSize || cond.Field == models.FieldIsGrouped {
+	if isRuleGroupField(cond.Field) {
 		groupID := strings.TrimSpace(cond.GroupID)
 		if groupID == "" {
 			usage.hasUnscoped = true
@@ -477,94 +477,58 @@ func buildGroupKey(keys []string, t qbt.Torrent, scope *ruleScope, evalCtx *Eval
 
 	parts := make([]string, 0, len(keys))
 	for _, k := range keys {
+		var v string
+		var ok bool
 		switch k {
 		case groupKeyContentPath:
-			v := normalizePath(t.ContentPath)
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, v)
+			v = normalizePath(t.ContentPath)
+			ok = v != ""
 		case groupKeySavePath:
-			v := normalizePath(t.SavePath)
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, v)
+			v = normalizePath(t.SavePath)
+			ok = v != ""
 		case groupKeyEffectiveName:
-			v := strings.TrimSpace(torrentEffectiveName(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentEffectiveName(t, evalCtx))
 		case groupKeyContentType:
-			v := strings.TrimSpace(torrentContentType(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentContentType(t, evalCtx))
 		case groupKeyTrackerDomain:
-			domains := scope.trackerDomains(&t)
-			if len(domains) == 0 {
-				return "", false
+			if domains := scope.trackerDomains(&t); len(domains) > 0 {
+				v, ok = strings.ToLower(domains[0]), true
 			}
-			parts = append(parts, strings.ToLower(domains[0]))
 		case groupKeyRlsSource:
-			v := strings.TrimSpace(torrentRlsSource(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsSource(t, evalCtx))
 		case groupKeyRlsResolution:
-			v := strings.TrimSpace(torrentRlsResolution(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsResolution(t, evalCtx))
 		case groupKeyRlsCodec:
-			v := strings.TrimSpace(torrentRlsCodec(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsCodec(t, evalCtx))
 		case groupKeyRlsHDR:
-			v := strings.TrimSpace(torrentRlsHDR(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsHDR(t, evalCtx))
 		case groupKeyRlsAudio:
-			v := strings.TrimSpace(torrentRlsAudio(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsAudio(t, evalCtx))
 		case groupKeyRlsChannels:
-			v := strings.TrimSpace(torrentRlsChannels(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsChannels(t, evalCtx))
 		case groupKeyRlsGroup:
-			v := strings.TrimSpace(torrentRlsGroup(t, evalCtx))
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, strings.ToLower(v))
+			v, ok = lowerTrimmedPart(torrentRlsGroup(t, evalCtx))
 		case groupKeyHardlinkSignature:
-			if evalCtx == nil || evalCtx.HardlinkSignatureByHash == nil {
-				return "", false
+			if evalCtx != nil && evalCtx.HardlinkSignatureByHash != nil {
+				v = strings.TrimSpace(evalCtx.HardlinkSignatureByHash[t.Hash])
+				ok = v != ""
 			}
-			v := strings.TrimSpace(evalCtx.HardlinkSignatureByHash[t.Hash])
-			if v == "" {
-				return "", false
-			}
-			parts = append(parts, v)
-		default:
+		}
+		if !ok {
 			return "", false
 		}
+		parts = append(parts, v)
 	}
 
 	return strings.Join(parts, "|"), true
+}
+
+func lowerTrimmedPart(v string) (string, bool) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return "", false
+	}
+	return strings.ToLower(v), true
 }
 
 func containsKey(list []string, want string) bool {

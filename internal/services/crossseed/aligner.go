@@ -12,17 +12,20 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const alignRenameAttempts = 3
 
 type alignerSync interface {
-	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string) (map[string]qbt.TorrentFiles, error)
-	RenameTorrentFile(ctx context.Context, instanceID int, hash, oldPath, newPath string) error
-	RenameTorrentFolder(ctx context.Context, instanceID int, hash, oldPath, newPath string) error
+	GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error)
+	RenameTorrentFile(ctx context.Context, instanceID int, hash, oldPath, newPath string, actor qbittorrent.Actor) error
+	RenameTorrentFolder(ctx context.Context, instanceID int, hash, oldPath, newPath string, actor qbittorrent.Actor) error
 }
 
 var _ alignerSync = (*qbittorrent.SyncManager)(nil)
+
+var crossSeedActor = qbittorrent.Actor{Kind: qbittorrent.ActorCrossSeed}
 
 type FileRename struct {
 	OldPath string
@@ -58,26 +61,22 @@ func (a *Aligner) detach(ctx context.Context) (context.Context, context.CancelFu
 	return context.WithTimeout(context.WithoutCancel(ctx), a.timeout)
 }
 
-func (a *Aligner) WaitForFiles(ctx context.Context, instanceID int, hashes []string) (string, qbt.TorrentFiles, bool) {
+func (a *Aligner) WaitForFiles(ctx context.Context, instanceID int, hashes []infohash.Hash) (string, qbt.TorrentFiles, bool) {
 	ctx, cancel := a.detach(ctx)
 	defer cancel()
 
-	unique := dedupeHashes(hashes...)
-	lookup := make([]string, 0, len(unique))
-	for _, hash := range unique {
-		hash = normalizeHash(hash)
-		if len(hash) == 64 {
-			hash = hash[:40]
-		}
-		lookup = append(lookup, hash)
+	ids := make([]infohash.Hash, len(hashes))
+	for i, hash := range hashes {
+		ids[i] = hash.TorrentID()
 	}
+	lookup := infohash.NewSet(ids...).Strings()
 	if len(lookup) == 0 {
 		return "", nil, false
 	}
 
 	deadline := time.Now().Add(a.filesWait)
 	for {
-		filesByHash, err := a.sync.GetTorrentFilesBatch(qbittorrent.WithForceFilesRefresh(ctx), instanceID, lookup)
+		filesByHash, err := a.sync.GetTorrentFilesBatch(ctx, instanceID, lookup, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 		if err == nil {
 			for _, hash := range lookup {
 				if files := filesByHash[hash]; len(files) > 0 {
@@ -110,9 +109,9 @@ func (a *Aligner) rename(ctx context.Context, instanceID int, hash, oldPath, new
 	var err error
 	for attempt := 1; attempt <= alignRenameAttempts; attempt++ {
 		if folder {
-			err = a.sync.RenameTorrentFolder(ctx, instanceID, hash, oldPath, newPath)
+			err = a.sync.RenameTorrentFolder(ctx, instanceID, hash, oldPath, newPath, crossSeedActor)
 		} else {
-			err = a.sync.RenameTorrentFile(ctx, instanceID, hash, oldPath, newPath)
+			err = a.sync.RenameTorrentFile(ctx, instanceID, hash, oldPath, newPath, crossSeedActor)
 		}
 
 		watch := a.verifyWait
@@ -155,13 +154,13 @@ func (a *Aligner) rename(ctx context.Context, instanceID int, hash, oldPath, new
 }
 
 func (a *Aligner) renameApplied(ctx context.Context, instanceID int, hash, oldPath, newPath string, folder bool) bool {
-	filesByHash, err := a.sync.GetTorrentFilesBatch(qbittorrent.WithForceFilesRefresh(ctx), instanceID, []string{hash})
+	filesByHash, err := a.sync.GetTorrentFilesBatch(ctx, instanceID, []string{hash}, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	if err != nil {
 		return false
 	}
 
 	oldFound, newFound := false, false
-	for _, f := range filesByHash[normalizeHash(hash)] {
+	for _, f := range filesByHash[hash] {
 		if f.Name == oldPath || folder && strings.HasPrefix(f.Name, oldPath+"/") {
 			oldFound = true
 		}

@@ -18,20 +18,11 @@ const localeRules = {
   "zh-TW": { hasOne: false, cjk: true },
 }
 
-const namespaces = [
-  "common",
-  "auth",
-  "settings",
-  "torrents",
-  "dashboard",
-  "crossseed",
-  "rss",
-  "search",
-  "instances",
-  "automations",
-  "transfers",
-  "shares",
-]
+const namespaces = [...new Set(fs.readdirSync(localesRoot, { withFileTypes: true })
+  .filter(entry => entry.isDirectory())
+  .flatMap(entry => fs.readdirSync(path.join(localesRoot, entry.name)))
+  .filter(file => file.endsWith(".json"))
+  .map(file => path.basename(file, ".json")))].sort()
 
 const passthroughTerms = new Set([
   "qBittorrent", "BitTorrent", "libtorrent", "autobrr", "qui", "GitHub", "WebUI",
@@ -40,8 +31,9 @@ const passthroughTerms = new Set([
   "DHT", "PEX", "UPnP", "NAT-PMP", "RSS", "SSE", "PWA",
   "TMM", "AutoTMM", "IPv4", "IPv6", "TCP", "UDP", "UTP",
   "SSL", "TLS", "HTTP", "HTTPS", "SOCKS4", "SOCKS5", "SMTP", "SMTPS", "STARTTLS",
-  "API", "JSON", "CSV", "URL", "IMDb", "TVDb",
+  "API", "JSON", "TOML", "Shell", "CSV", "URL", "IMDb", "TVDb",
   "Torznab", "Gazelle", "OPS", "RED",
+  "MCP", "Claude Code", "Codex", "Grok Build", "VS Code", "T3 Code",
   "FLAC", "MP3", "MKV", "REPACK", "PROPER",
   "Freeleech", "cross-seed",
   "KB/s", "MB/s", "KiB", "MiB", "GiB", "TiB",

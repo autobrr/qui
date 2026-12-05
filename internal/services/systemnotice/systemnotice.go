@@ -21,6 +21,7 @@ type Kind string
 const (
 	RecordingStopped           Kind = "recording_stopped"
 	ShrinkFailed               Kind = "shrink_failed"
+	PreMigrationCopyFailed     Kind = "pre_migration_copy_failed"
 	RedactedKeyRejected        Kind = "redacted_key_rejected"
 	OrpheusKeyRejected         Kind = "orpheus_key_rejected"
 	LowDisk                    Kind = "low_disk"
@@ -61,6 +62,14 @@ var definitions = map[Kind]definition{
 			"locked":    "Another program held the database file. Stop the other program, for example a backup tool or a database viewer, then try again. The database did not change.",
 		},
 	},
+	PreMigrationCopyFailed: {
+		severity:    SeverityWarning,
+		title:       "Database copy failed",
+		dismissible: true,
+		fixes: map[string]string{
+			"": "qui could not save a copy of the database for this update, so there is no way back to the previous version. qui runs as usual. Make sure that the data folder has free space and that qui can write to it, so that qui can save a copy before the next update.",
+		},
+	},
 	LowDisk: {
 		severity:    SeverityWarning,
 		title:       "Low disk",
@@ -73,10 +82,11 @@ var definitions = map[Kind]definition{
 		severity: SeverityError,
 		title:    "Library Scan schedule cannot run",
 		fixes: map[string]string{
-			"":                       "qui cannot start the scheduled Library Scan run. qui tries again every hour.",
-			"torznab_off_no_gazelle": "Torznab is off in the Library Scan settings, and no RED or OPS API key is set. Turn Torznab on, or add a RED or OPS key in the Gazelle (OPS/RED) settings. qui tries again every hour.",
-			"no_indexer":             "No indexer is enabled. Enable a Torznab indexer, or add a RED or OPS key in the Gazelle (OPS/RED) settings. qui tries again every hour.",
-			"instance_missing":       "The instance in the saved Library Scan settings does not exist. Pick an instance in the Library Scan settings, then save. qui tries again every hour.",
+			"":                        "qui cannot start the scheduled Library Scan run. qui tries again every hour.",
+			"torznab_pick_no_indexer": "The Library Scan settings pick only Torznab indexers, and no Torznab indexer is enabled. Enable a Torznab indexer, or pick other sites in the Library Scan settings. qui tries again every hour.",
+			"gazelle_pick_no_key":     "The Library Scan settings pick only RED or OPS, and no picked site has an API key. Add the key in the Gazelle (OPS/RED) settings, or pick other sites in the Library Scan settings. qui tries again every hour.",
+			"no_indexer":              "No indexer is enabled. Enable a Torznab indexer, or add a RED or OPS key in the Gazelle (OPS/RED) settings. qui tries again every hour.",
+			"instance_missing":        "The instance in the saved Library Scan settings does not exist. Pick an instance in the Library Scan settings, then save. qui tries again every hour.",
 		},
 	},
 	RedactedKeyRejected: keyRejected("Redacted"),
@@ -96,11 +106,12 @@ func keyRejected(site string) definition {
 const notifyTimeout = 10 * time.Second
 
 type Notice struct {
-	Kind     Kind      `json:"kind"`
-	Severity Severity  `json:"severity"`
-	Reason   string    `json:"reason,omitempty"`
-	Cause    string    `json:"cause"`
-	OpenedAt time.Time `json:"openedAt"`
+	Kind        Kind      `json:"kind"`
+	Severity    Severity  `json:"severity"`
+	Dismissible bool      `json:"dismissible"`
+	Reason      string    `json:"reason,omitempty"`
+	Cause       string    `json:"cause"`
+	OpenedAt    time.Time `json:"openedAt"`
 }
 
 type Module struct {
@@ -127,7 +138,8 @@ func (m *Module) OpenWithReason(kind Kind, reason, cause string) {
 	if !isOpen {
 		m.openings++
 		m.opened[kind] = m.openings
-		notice = Notice{Kind: kind, Severity: definitions[kind].severity, OpenedAt: time.Now().UTC()}
+		def := definitions[kind]
+		notice = Notice{Kind: kind, Severity: def.severity, Dismissible: def.dismissible, OpenedAt: time.Now().UTC()}
 	}
 	notice.Reason = reason
 	notice.Cause = cause

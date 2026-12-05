@@ -9,6 +9,7 @@ import { FilterSidebar } from "@/components/torrents/FilterSidebar"
 import { TorrentCreationTasks } from "@/components/torrents/TorrentCreationTasks"
 import { TorrentCreatorDialog } from "@/components/torrents/TorrentCreatorDialog"
 import { TorrentDetailsPanel } from "@/components/torrents/TorrentDetailsPanel"
+import { TorrentDetailsSheetTitle } from "@/components/torrents/TorrentDetailsSheetTitle"
 import { TorrentTableResponsive } from "@/components/torrents/TorrentTableResponsive"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
@@ -27,10 +28,10 @@ import { useSwipeToClose } from "@/hooks/useSwipeToClose"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import { useTitleBarSpeeds } from "@/hooks/useTitleBarSpeeds"
 import { useTorrentListEscape } from "@/hooks/useTorrentListEscape"
+import { useTorrentListNarrowing, type Narrowing } from "@/hooks/useTorrentListNarrowing"
 import { api } from "@/lib/api"
 import { isAllInstancesScope, normalizeUnifiedInstanceIds } from "@/lib/instances"
 import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
-import { navigateWithSearch } from "@/lib/router-search"
 import { hasSelection, selectionScope } from "@/lib/torrent-selection"
 import { cn } from "@/lib/utils"
 import type { Category, CrossInstanceTorrent, Torrent, TorrentCounts } from "@/types"
@@ -38,6 +39,8 @@ import { useNavigate, useSearch } from "@tanstack/react-router"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels"
+
+const SEARCH_NARROWING: readonly Narrowing[] = ["search"]
 
 export interface TorrentsSearch {
   modal?: "add-torrent" | "create-torrent" | "tasks"
@@ -405,12 +408,11 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
     setSelectedTorrent(null)
     dispatchSelection({ type: "clear" })
   }, [dispatchSelection])
-  const clearListSearch = useCallback(() => {
-    navigateWithSearch({ navigate, search: { ...routeSearch, q: undefined }, replace: true })
-  }, [navigate, routeSearch])
+  const { active: searchNarrowing, clear: clearNarrowing } = useTorrentListNarrowing(instanceId, SEARCH_NARROWING)
+  const clearListSearch = useCallback(() => clearNarrowing(SEARCH_NARROWING), [clearNarrowing])
   useTorrentListEscape({
     hasSelection: selectedTorrent !== null || hasSelection(selection),
-    hasSearch: Boolean(routeSearch?.q),
+    hasSearch: searchNarrowing.length > 0,
     clearSelection: clearListSelection,
     clearSearch: clearListSearch,
   })
@@ -604,11 +606,7 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
             hideClose
             {...swipeToClose}
           >
-            <SheetHeader className="sr-only">
-              <SheetTitle>
-                {selectedTorrent ? t("page.torrentDetailsWithName", { name: selectedTorrent.name }) : t("page.torrentDetails")}
-              </SheetTitle>
-            </SheetHeader>
+            <TorrentDetailsSheetTitle torrent={selectedTorrent} />
             {selectedTorrent && (
               <TorrentDetailsPanel
                 instanceId={selectedTorrentInstanceId}
@@ -629,17 +627,18 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
           instanceId={instanceId}
           open={isCreateTorrentModalOpen}
           onOpenChange={handleCreateTorrentModalChange}
+          onShowTasks={() => handleTasksModalChange(true)}
         />
       )}
 
       {!isAllInstances && (
         <Dialog open={isTasksModalOpen} onOpenChange={handleTasksModalChange}>
-          <DialogContent className="w-full sm:max-w-screen-sm md:max-w-screen-md lg:max-w-screen-xl xl:max-w-screen-xl max-h-[85vh] overflow-hidden flex flex-col">
+          <DialogContent className="sm:max-w-screen-sm md:max-w-screen-md lg:max-w-screen-xl xl:max-w-screen-xl max-h-[85vh] overflow-hidden flex flex-col">
             <DialogHeader>
               <DialogTitle>{t("creationTasks.dialogTitle")}</DialogTitle>
             </DialogHeader>
             <div className="flex-1 overflow-auto">
-              <TorrentCreationTasks instanceId={instanceId} />
+              <TorrentCreationTasks instanceId={instanceId} onCreateTorrent={() => handleCreateTorrentModalChange(true)} />
             </div>
           </DialogContent>
         </Dialog>

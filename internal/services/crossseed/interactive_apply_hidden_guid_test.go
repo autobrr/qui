@@ -4,12 +4,12 @@
 package crossseed
 
 import (
-	"context"
-	"errors"
+	"cmp"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/autobrr/go-cache/ttlcache"
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
@@ -18,29 +18,32 @@ import (
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
-var errStopAfterDownload = errors.New("stop after the download")
-
 func TestApplyTorrentSearchResultsFindsSelectionByHiddenGUID(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name           string
 		cached         TorrentSearchResult
+		torznabPath    string
+		cachedFor      string
+		wantErr        error
 		wantError      string
+		wantRetryTime  bool
 		wantDownloaded []string
 	}{
 		{
 			name: "torznab result",
 			cached: TorrentSearchResult{
-				Indexer:     "Indexer",
-				IndexerID:   7,
-				Title:       "Show.S01.1080p.WEB-DL-GRP",
-				DownloadURL: "https://indexer.example.invalid/dl/1?passkey=made-up-passkey",
-				GUID:        "https://indexer.example.invalid/t/1?key=made-up-key",
-				Size:        100,
+				Indexer:   "Indexer",
+				IndexerID: 7,
+				Title:     "Show.S01.1080p.WEB-DL-GRP",
+				GUID:      "https://indexer.example.invalid/t/1?key=made-up-key",
+				Size:      100,
 			},
-			wantError:      "download torrent: stop after the download",
-			wantDownloaded: []string{"https://indexer.example.invalid/dl/1?passkey=made-up-passkey"},
+			torznabPath:    "dl/1?passkey=made-up-passkey",
+			wantError:      "download torrent: indexer Indexer 7 grab rate-limited until ",
+			wantRetryTime:  true,
+			wantDownloaded: []string{"dl/1?passkey=made-up-passkey"},
 		},
 		{
 			name: "RED or OPS result",
@@ -53,6 +56,18 @@ func TestApplyTorrentSearchResultsFindsSelectionByHiddenGUID(t *testing.T) {
 			},
 			wantError: "download torrent: gazelle API key not configured for api.example.invalid",
 		},
+		{
+			name: "results of another torrent on the instance",
+			cached: TorrentSearchResult{
+				Indexer:     "Indexer",
+				IndexerID:   7,
+				Title:       "Show.S01.1080p.WEB-DL-GRP",
+				DownloadURL: "https://indexer.example.invalid/dl/1?passkey=made-up-passkey",
+				Size:        100,
+			},
+			cachedFor: strings.Repeat("d", 40),
+			wantErr:   ErrInvalidRequest,
+		},
 	}
 
 	for _, tt := range tests {
@@ -61,33 +76,45 @@ func TestApplyTorrentSearchResultsFindsSelectionByHiddenGUID(t *testing.T) {
 
 			const instanceID = 1
 			sourceHash := strings.Repeat("c", 40)
-			var downloaded []string
-			svc := &Service{
-				instanceStore: &duplicateFilteringInstanceStore{
+			torznab := newTorznabServer(t, 7)
+			torznab.refuse("dl/1", http.StatusTooManyRequests)
+			if tt.torznabPath != "" {
+				tt.cached.DownloadURL = torznab.url(tt.torznabPath)
+			}
+			svc := testService(t, Parts{
+				Instances: &duplicateFilteringInstanceStore{
 					instances: map[int]*models.Instance{instanceID: {ID: instanceID, Name: "Main"}},
 				},
-				syncManager: &duplicateFilteringSyncManager{
+				Sync: &duplicateFilteringSyncManager{
 					torrents: map[int][]qbt.Torrent{instanceID: {{Hash: sourceHash, Name: tt.cached.Title, Progress: 1}}},
 				},
-				searchResultCache: ttlcache.New[string, cachedTorrentSearchResults](),
-				torrentDownloadFunc: func(_ context.Context, req jackett.TorrentDownloadRequest) ([]byte, error) {
-					downloaded = append(downloaded, req.DownloadURL)
-					return nil, errStopAfterDownload
-				},
-			}
-			svc.cacheSearchResults(instanceID, sourceHash, []TorrentSearchResult{tt.cached})
+				Torznab: torznab.jackett,
+			})
+			svc.cacheSearchResults(instanceID, cmp.Or(tt.cachedFor, sourceHash), []TorrentSearchResult{tt.cached})
 
-			resp, err := svc.ApplyTorrentSearchResults(t.Context(), instanceID, sourceHash, &ApplyTorrentSearchRequest{
+			resp, err := svc.ApplyTorrentSearchResults(t.Context(), instanceID, mustParseHash(t, sourceHash), &ApplyTorrentSearchRequest{
 				Selections: []TorrentSearchSelection{{
 					IndexerID: tt.cached.IndexerID,
 					Title:     tt.cached.Title,
 					GUID:      jackett.HiddenGUID(tt.cached.IndexerID, tt.cached.GUID, tt.cached.DownloadURL),
 				}},
 			})
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				require.Empty(t, torznab.downloads())
+				return
+			}
 			require.NoError(t, err)
 			require.Len(t, resp.Results, 1)
-			require.Equal(t, tt.wantError, resp.Results[0].Error)
-			require.Equal(t, tt.wantDownloaded, downloaded)
+			if tt.wantRetryTime {
+				retryTime, found := strings.CutPrefix(resp.Results[0].Error, tt.wantError)
+				require.True(t, found, resp.Results[0].Error)
+				_, err := time.Parse(time.RFC3339, retryTime)
+				require.NoError(t, err)
+			} else {
+				require.Equal(t, tt.wantError, resp.Results[0].Error)
+			}
+			require.Equal(t, tt.wantDownloaded, torznab.downloads())
 		})
 	}
 }

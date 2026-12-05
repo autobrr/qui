@@ -18,6 +18,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/linktree"
+	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/pathcmp"
 )
 
@@ -41,14 +42,15 @@ type instanceGetter interface {
 
 type Service struct {
 	*models.CrossSeedRouteStore
-	instances instanceGetter
-	clients   *qbittorrent.ClientPool
-	backends  *fsops.Pool
-	saveMu    sync.Mutex
+	instances   instanceGetter
+	clients     *qbittorrent.ClientPool
+	syncManager *qbittorrent.SyncManager
+	backends    *fsops.Pool
+	saveMu      sync.Mutex
 }
 
-func NewService(store *models.CrossSeedRouteStore, instances instanceGetter, clients *qbittorrent.ClientPool, backends *fsops.Pool) *Service {
-	return &Service{CrossSeedRouteStore: store, instances: instances, clients: clients, backends: backends}
+func NewService(store *models.CrossSeedRouteStore, instances instanceGetter, clients *qbittorrent.ClientPool, syncManager *qbittorrent.SyncManager, backends *fsops.Pool) *Service {
+	return &Service{CrossSeedRouteStore: store, instances: instances, clients: clients, syncManager: syncManager, backends: backends}
 }
 
 func (s *Service) CheckAvailable(ctx context.Context, instanceID int, forListing bool) error {
@@ -63,7 +65,7 @@ func (s *Service) CheckAvailable(ctx context.Context, instanceID int, forListing
 	if deadline, ok := ctx.Deadline(); ok {
 		loginTimeout = time.Until(deadline)
 	}
-	client, err := s.clients.GetClientWithTimeout(ctx, instanceID, loginTimeout)
+	client, err := s.clients.AwaitClientWithTimeout(ctx, instanceID, loginTimeout)
 	if err != nil {
 		return fmt.Errorf("%w: %s: %w", ErrUnavailable, instance.Name, err)
 	}
@@ -101,10 +103,10 @@ func (s *Service) Get(ctx context.Context, sourceInstanceID int) (*models.CrossS
 }
 
 type HashFinder interface {
-	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []string) (*qbt.Torrent, bool, error)
+	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error)
 }
 
-func (s *Service) FindLinked(ctx context.Context, finder HashFinder, instanceID int, hashes []string) (*qbt.Torrent, string, error) {
+func (s *Service) FindLinked(ctx context.Context, finder HashFinder, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, string, error) {
 	route, err := s.CrossSeedRouteStore.Get(ctx, instanceID)
 	if err != nil {
 		return nil, "", fmt.Errorf("read cross-seed route: %w", err)
@@ -136,7 +138,7 @@ func (s *Service) FindLinked(ctx context.Context, finder HashFinder, instanceID 
 	return nil, "", nil
 }
 
-func (s *Service) findOn(ctx context.Context, finder HashFinder, instanceID int, hashes []string) (*qbt.Torrent, string, error) {
+func (s *Service) findOn(ctx context.Context, finder HashFinder, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, string, error) {
 	instance, err := s.instances.Get(ctx, instanceID)
 	if err != nil {
 		return nil, "", err

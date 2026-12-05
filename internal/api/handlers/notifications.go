@@ -10,14 +10,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog/log"
 
-	"github.com/autobrr/qui/internal/api/middleware"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/pkg/redact"
@@ -49,8 +47,8 @@ type notificationTestRequest struct {
 
 const maxNotificationBodySize = 1 << 20
 
-func (h *NotificationsHandler) ListEvents(w http.ResponseWriter, _ *http.Request) {
-	RespondJSON(w, http.StatusOK, notifications.EventDefinitions())
+func (h *NotificationsHandler) ListEvents(w http.ResponseWriter, r *http.Request) {
+	RespondJSON(w, r, http.StatusOK, notifications.EventDefinitions())
 }
 
 func (h *NotificationsHandler) ListTargets(w http.ResponseWriter, r *http.Request) {
@@ -66,20 +64,7 @@ func (h *NotificationsHandler) ListTargets(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if !middleware.CanReadNotificationURLs(r) {
-		for _, target := range targets {
-			target.URL = notificationURLScheme(target.URL)
-		}
-	}
-	RespondJSON(w, http.StatusOK, targets)
-}
-
-func notificationURLScheme(rawURL string) string {
-	parsed, err := url.Parse(rawURL)
-	if err != nil || parsed.Scheme == "" {
-		return ""
-	}
-	return parsed.Scheme + "://"
+	RespondJSON(w, r, http.StatusOK, targets)
 }
 
 func (h *NotificationsHandler) CreateTarget(w http.ResponseWriter, r *http.Request) {
@@ -144,7 +129,7 @@ func (h *NotificationsHandler) CreateTarget(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	RespondJSON(w, http.StatusCreated, created)
+	RespondJSON(w, r, http.StatusCreated, created)
 }
 
 func (h *NotificationsHandler) UpdateTarget(w http.ResponseWriter, r *http.Request) {
@@ -230,7 +215,7 @@ func (h *NotificationsHandler) UpdateTarget(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, updated)
+	RespondJSON(w, r, http.StatusOK, updated)
 }
 
 func (h *NotificationsHandler) DeleteTarget(w http.ResponseWriter, r *http.Request) {
@@ -256,7 +241,7 @@ func (h *NotificationsHandler) DeleteTarget(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	RespondJSON(w, http.StatusNoContent, nil)
+	RespondJSON(w, r, http.StatusNoContent, nil)
 }
 
 func validateNotificationURL(ctx context.Context, url string) error {
@@ -317,5 +302,5 @@ func (h *NotificationsHandler) TestTarget(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{"status": "sent"})
+	RespondJSON(w, r, http.StatusOK, map[string]string{"status": "sent"})
 }

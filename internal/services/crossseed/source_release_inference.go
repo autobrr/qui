@@ -18,7 +18,7 @@ import (
 )
 
 func (s *Service) deriveSourceReleaseForSearch(sourceRelease *rls.Release, files qbt.TorrentFiles) *rls.Release {
-	if sourceRelease == nil || len(files) == 0 || s == nil || s.releaseCache == nil {
+	if sourceRelease == nil || len(files) == 0 || s == nil {
 		return sourceRelease
 	}
 
@@ -238,11 +238,6 @@ func withTitleNumeralSeason(release, other *rls.Release) *rls.Release {
 }
 
 func (s *Service) inferTVSeriesEpisodeFromFiles(torrentRelease *rls.Release, files qbt.TorrentFiles) (series, episode int, isPack, ok bool) {
-	normalizer := s.stringNormalizer
-	if normalizer == nil {
-		normalizer = stringutils.DefaultNormalizer
-	}
-
 	type seriesInfo struct {
 		filesSeen int
 		episodes  map[int]struct{}
@@ -251,7 +246,7 @@ func (s *Service) inferTVSeriesEpisodeFromFiles(torrentRelease *rls.Release, fil
 	fileReleases := make([]*rls.Release, 0, len(files))
 	lowestSeasonlessEpisode := 0
 	for _, file := range files {
-		if shouldIgnoreFile(file.Name, normalizer) {
+		if shouldIgnoreFile(file.Name, s.stringNormalizer) {
 			continue
 		}
 		fileRelease := s.matcher().parseFileRelease(file.Name)

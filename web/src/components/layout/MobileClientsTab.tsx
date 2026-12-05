@@ -88,16 +88,32 @@ export function MobileClientsTab() {
   const currentInstance = instances?.find(i => i.id.toString() === currentInstanceId)
   const currentInstanceLabel = isOnAllInstancesPage? (hasMultipleActiveInstances ? t("header.unified") : (activeInstances[0]?.name ?? null)): (currentInstance && currentInstance.isActive ? currentInstance.name : null)
 
-  if (activeInstances.length === 0) {
+  if (isLoadingInstances) {
     return (
       <button className={cn(tabClass, "text-muted-foreground")} type="button" disabled>
-        <HardDrive className={cn("h-5 w-5", isLoadingInstances && "animate-pulse")} />
-        <span className="block max-w-full truncate text-center">
-          {isLoadingInstances ? t("mobileNav.loading") : t("mobileNav.noActiveClients")}
-        </span>
+        <HardDrive className="h-5 w-5 animate-pulse" />
+        <span className="block max-w-full truncate text-center">{t("mobileNav.loading")}</span>
       </button>
     )
   }
+
+  if (activeInstances.length === 0) {
+    const hasInstances = (instances?.length ?? 0) > 0
+    return (
+      <Link
+        to="/settings"
+        search={hasInstances ? { tab: "instances" } : { tab: "instances", modal: "add-instance" }}
+        className={cn(tabClass, "text-muted-foreground transition-colors hover:text-foreground")}
+      >
+        <HardDrive className="h-5 w-5" />
+        <span className="block max-w-full truncate text-center">
+          {hasInstances ? t("mobileNav.enableInstance") : t("mobileNav.addInstance")}
+        </span>
+      </Link>
+    )
+  }
+
+  const disconnectedCount = activeInstances.filter((instance) => !instance.connected).length
 
   const activeTabClass = cn(
     tabClass,
@@ -110,9 +126,10 @@ export function MobileClientsTab() {
         <HardDrive className={cn("h-5 w-5", isOnInstancePage && "text-primary")} />
         <Badge
           className="absolute -top-1 -right-2 h-4 w-4 p-0 flex items-center justify-center text-[9px]"
-          variant="default"
+          variant={disconnectedCount > 0 ? "destructive" : "default"}
         >
-          {activeInstances.length}
+          <span aria-hidden="true">{activeInstances.length}</span>
+          {disconnectedCount > 0 && <span className="sr-only">{t("mobileNav.disconnectedCount", { count: disconnectedCount })}</span>}
         </Badge>
       </div>
       <TruncatedText className="block max-w-full text-center" openOnTap={false}>
@@ -170,7 +187,7 @@ export function MobileClientsTab() {
                 <TruncatedText className="flex-1 min-w-0" openOnTap={false}>
                   {instance.name}
                 </TruncatedText>
-                {!instance.connected && <span className="sr-only">{t("header.disconnected")}</span>}
+                {!instance.connected && <span className="shrink-0 text-xs text-muted-foreground">{t("header.disconnected")}</span>}
                 <span className="flex items-center gap-1.5">
                   {hasRss && (
                     <Tooltip>

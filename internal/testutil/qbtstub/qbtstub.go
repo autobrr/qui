@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -28,6 +29,8 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type Layout uint8
@@ -49,12 +52,14 @@ type Torrent struct {
 	Layout       Layout
 	Tags         []string
 	Files        []string
+	Sizes        []int64
 	InfohashV1   string
 	InfohashV2   string
 	Popularity   float64
 	Private      bool
 	NoMetadata   bool
 	AddedOn      int64
+	CompletionOn int64
 	Uploaded     int64
 	Peers        []qbt.TorrentPeer
 	Moving       bool
@@ -67,47 +72,50 @@ type Torrent struct {
 
 type Server struct {
 	*httptest.Server
-	t                   *testing.T
-	mu                  sync.Mutex
-	rid                 int
-	torrents            map[string]*Torrent
-	categories          map[string]string
-	addedTags           map[string][]string
-	downloadPaths       map[string]*qbt.CategoryDownloadPath
-	savePath            string
-	ConflictAfter       int
-	Reject              int
-	SlowMoves           bool
-	ScanDirs            map[string]any
-	DownloadPath        string
-	DownloadPathOff     bool
-	SubcategoriesOff    bool
-	AutoManagement      bool
-	RefreshInterval     int
-	StaleSyncs          int
-	Platform            string
-	Libtorrent          string
-	CategoriesStatus    int
-	WebAPIVersion       string
-	WebAPIVersionStatus int
-	HangWebAPIVersion   bool
-	PartialUpdates      bool
-	LeaveOutNew         bool
-	FailSyncs           int
-	CheckSyncs          int
-	RecheckSyncs        int
-	ListAfterSyncs      int
-	StaleFileLists      int
-	HashCheck           bool
-	IncompleteFilesExt  bool
-	OnAdd               func(hash string)
-	DropAddAnswers      int
-	OnWrite             func(endpoint string)
-	OnSync              func()
-	ListenPort          int
-	BittorrentProtocol  int
-	FreeSpace           int64
-	Unreachable         bool
+	t                     *testing.T
+	mu                    sync.Mutex
+	rid                   int
+	torrents              map[string]*Torrent
+	categories            map[string]string
+	addedTags             map[string][]string
+	downloadPaths         map[string]*qbt.CategoryDownloadPath
+	savePath              string
+	ConflictAfter         int
+	Reject                int
+	SlowMoves             bool
+	ScanDirs              map[string]any
+	DownloadPath          string
+	DownloadPathOff       bool
+	SubcategoriesOff      bool
+	CategoryChangedTMMOff bool
+	TorrentChangedTMMOff  bool
+	AutoManagement        bool
+	RefreshInterval       int
+	StaleSyncs            int
+	Platform              string
+	Libtorrent            string
+	CategoriesStatus      int
+	PreferencesStatus     int
+	WebAPIVersion         string
+	WebAPIVersionStatus   int
+	HangWebAPIVersion     bool
+	PartialUpdates        bool
+	LeaveOutNew           bool
+	FailSyncs             int
+	CheckSyncs            int
+	RecheckSyncs          int
+	ListAfterSyncs        int
+	StaleFileLists        int
+	HashCheck             bool
+	IncompleteFilesExt    bool
+	OnAdd                 func(hash string)
+	DropAddAnswers        int
+	OnWrite               func(endpoint string)
+	OnSync                func()
+	ListenPort            int
+	BittorrentProtocol    int
+	FreeSpace             int64
+	Unreachable           bool
 
 	swarm                  *Swarm
 	externalV4, externalV6 string
@@ -389,6 +397,9 @@ func (s *Server) apiFiles(t *Torrent) []map[string]any {
 	out := make([]map[string]any, 0, len(names))
 	for i, name := range names {
 		size, priority := int64(1), 1
+		if i < len(t.Sizes) {
+			size = t.Sizes[i]
+		}
 		if t.add != nil {
 			size, priority = t.add.sizes[i], t.add.priorities[i]
 		}
@@ -399,12 +410,34 @@ func (s *Server) apiFiles(t *Torrent) []map[string]any {
 
 func (s *Server) categoryPath(name string) string {
 	if p := s.categories[name]; p != "" {
-		return p
+		if path.IsAbs(p) || filepath.IsAbs(p) {
+			return p
+		}
+		return join(s.savePath, p)
 	}
 	if name == "" {
 		return s.savePath
 	}
 	return join(s.savePath, name)
+}
+
+func (s *Server) setCategory(t *Torrent, category string) {
+	if t.Category == category {
+		return
+	}
+	t.Category = category
+	if !t.AutoTMM {
+		return
+	}
+	if s.TorrentChangedTMMOff {
+		t.AutoTMM = false
+		return
+	}
+	s.moveATM(t, s.categoryPath(category))
+}
+
+func (s *Server) inCategoryTree(category, name string) bool {
+	return category == name || (!s.SubcategoriesOff || s.webAPIAtLeast("2.15.0")) && strings.HasPrefix(category, name+"/")
 }
 
 func (s *Server) move(t *Torrent, dest string) {
@@ -462,6 +495,12 @@ func (s *Server) remove(t *Torrent) {
 	}
 }
 
+func (s *Server) torrent(raw string) (*Torrent, bool) {
+	hash, err := infohash.Parse(raw)
+	t, ok := s.torrents[hash.String()]
+	return t, err == nil && ok && len(raw) == len(t.Hash)
+}
+
 func (s *Server) selected(list, sep string) []*Torrent {
 	var out []*Torrent
 	for h := range strings.SplitSeq(list, sep) {
@@ -471,7 +510,7 @@ func (s *Server) selected(list, sep string) []*Torrent {
 			}
 			return out
 		}
-		if t, ok := s.torrents[strings.ToLower(h)]; ok {
+		if t, ok := s.torrent(h); ok {
 			out = append(out, t)
 		}
 	}
@@ -542,14 +581,22 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, map[string]any{"platform": s.Platform, "libtorrent": s.Libtorrent})
 	case "app/preferences":
+		if s.PreferencesStatus != 0 {
+			w.WriteHeader(s.PreferencesStatus)
+			return
+		}
 		downloadPath := s.DownloadPath
 		if downloadPath == "" {
 			downloadPath = join(s.savePath, "incomplete")
 		}
-		writeJSON(w, map[string]any{"save_path": s.savePath, "temp_path": downloadPath,
-			"temp_path_enabled": !s.DownloadPathOff, "use_subcategories": !s.SubcategoriesOff, "auto_tmm_enabled": s.AutoManagement, "torrent_changed_tmm_enabled": true,
-			"category_changed_tmm_enabled": true, "scan_dirs": s.ScanDirs, "listen_port": s.ListenPort,
-			"bittorrent_protocol": s.BittorrentProtocol, "refresh_interval": cmp.Or(s.RefreshInterval, 1)})
+		prefs := map[string]any{"save_path": s.savePath, "temp_path": downloadPath,
+			"temp_path_enabled": !s.DownloadPathOff, "auto_tmm_enabled": s.AutoManagement, "torrent_changed_tmm_enabled": !s.TorrentChangedTMMOff,
+			"category_changed_tmm_enabled": !s.CategoryChangedTMMOff, "scan_dirs": s.ScanDirs, "listen_port": s.ListenPort,
+			"bittorrent_protocol": s.BittorrentProtocol, "refresh_interval": cmp.Or(s.RefreshInterval, 1)}
+		if s.webAPIAtLeast("2.9.0") && !s.webAPIAtLeast("2.15.0") {
+			prefs["use_subcategories"] = !s.SubcategoriesOff
+		}
+		writeJSON(w, prefs)
 	case "sync/maindata":
 		s.syncs++
 		if ch, ok := s.synced[s.syncs]; ok {
@@ -586,7 +633,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			row := map[string]any{"name": t.Name, "save_path": t.SavePath, "download_path": t.DownloadPath,
 				"content_path": s.contentPath(content), "category": t.Category, "auto_tmm": t.AutoTMM,
 				"progress": progress, "infohash_v1": t.InfohashV1, "infohash_v2": t.InfohashV2,
-				"tags": strings.Join(t.Tags, ", "), "added_on": t.AddedOn, "uploaded": t.Uploaded}
+				"tags": strings.Join(t.Tags, ", "), "added_on": t.AddedOn, "completion_on": t.CompletionOn, "uploaded": t.Uploaded}
 			if state != "" {
 				row["state"] = state
 			}
@@ -634,7 +681,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			"server_state": map[string]any{"connection_status": "connected",
 				"last_external_address_v4": s.externalV4, "last_external_address_v6": s.externalV6, "free_space_on_disk": s.FreeSpace}})
 	case "sync/torrentPeers":
-		t, ok := s.torrents[strings.ToLower(param("hash"))]
+		t, ok := s.torrent(param("hash"))
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -644,8 +691,20 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			peers[net.JoinHostPort(p.IP, strconv.Itoa(p.Port))] = p
 		}
 		writeJSON(w, map[string]any{"rid": 1, "full_update": true, "peers": peers})
+	case "torrents/info":
+		rows := []qbt.Torrent{}
+		for h, t := range s.torrents {
+			rows = append(rows, qbt.Torrent{Hash: h, Name: t.Name, SavePath: t.SavePath})
+		}
+		writeJSON(w, rows)
+	case "torrents/properties":
+		if t, ok := s.torrent(param("hash")); ok {
+			writeJSON(w, qbt.TorrentProperties{Hash: t.Hash, Name: t.Name, SavePath: t.SavePath, DownloadPath: t.DownloadPath})
+			return
+		}
+		http.NotFound(w, r)
 	case "torrents/files":
-		if t, ok := s.torrents[strings.ToLower(param("hash"))]; ok {
+		if t, ok := s.torrent(param("hash")); ok {
 			writeJSON(w, s.apiFiles(t))
 			return
 		}
@@ -694,10 +753,21 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusConflict)
 				return
 			}
-			t.Category = category
-			if t.AutoTMM {
-				s.moveATM(t, s.categoryPath(category))
+			s.setCategory(t, category)
+		}
+	case "torrents/removeCategories":
+		for name := range strings.SplitSeq(param("categories"), "\n") {
+			destination := ""
+			if parent, _, found := strings.CutLast(name, "/"); found && s.webAPIAtLeast("2.15.0") {
+				destination = parent
 			}
+			for _, t := range s.torrents {
+				if t.Category != "" && s.inCategoryTree(t.Category, name) {
+					s.setCategory(t, destination)
+				}
+			}
+			maps.DeleteFunc(s.categories, func(c, _ string) bool { return s.inCategoryTree(c, name) })
+			maps.DeleteFunc(s.downloadPaths, func(c string, _ *qbt.CategoryDownloadPath) bool { return s.inCategoryTree(c, name) })
 		}
 	case "torrents/setAutoManagement":
 		for _, t := range s.selected(param("hashes"), "|") {
@@ -763,6 +833,21 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		s.addPeers(w, param)
 	case "app/getFreeSpaceAtPath":
 		s.freeSpaceAt(w, r)
+	case "app/setPreferences":
+		var prefs struct {
+			SavePath *string `json:"save_path"`
+			TempPath *string `json:"temp_path"`
+		}
+		if json.Unmarshal([]byte(param("json")), &prefs) != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if prefs.SavePath != nil {
+			s.savePath = *prefs.SavePath
+		}
+		if prefs.TempPath != nil {
+			s.DownloadPath = *prefs.TempPath
+		}
 	case "torrents/renameFile":
 		s.renameFile(w, param)
 	case "torrents/recheck":
@@ -781,6 +866,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, categories)
 	case "torrents/editCategory":
+		_, sentSavePath := params["savePath"]
+		partial := s.webAPIAtLeast("2.16.1")
+		if !sentSavePath && !partial {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		name := param("category")
 		if _, ok := s.categories[name]; !ok {
 			if s.webAPIAtLeast("2.15.0") {
@@ -792,10 +883,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		savePath, option := s.categories[name], s.downloadPaths[name]
-		_, sentSavePath := params["savePath"]
 		_, sentOption := params["downloadPathEnabled"]
-		partial := s.webAPIAtLeast("2.16.1")
-		if sentSavePath || !partial {
+		if sentSavePath {
 			savePath = param("savePath")
 			if savePath != "" {
 				savePath = path.Clean(savePath)
@@ -820,7 +909,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, t := range s.torrents {
 			if t.AutoTMM && t.Category == name {
-				s.moveATM(t, s.categoryPath(name))
+				if s.CategoryChangedTMMOff {
+					t.AutoTMM = false
+				} else {
+					s.moveATM(t, s.categoryPath(name))
+				}
 			}
 		}
 	default:

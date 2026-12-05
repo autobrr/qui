@@ -14,6 +14,7 @@ import (
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+	"github.com/autobrr/rls"
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
@@ -70,67 +71,15 @@ func parseEnsembleSeasonPseudoHash(hash string) (ensembleGroupKey, bool) {
 	return ensembleGroupKey{normalizedTitle: rest[:idx], season: season}, true
 }
 
+type ensembleGroup struct {
+	displayTitle string
+	episodes     map[int]struct{}
+	addedOn      int64
+}
+
 func (s *Service) buildEnsembleSeasonCandidates(torrents, packSource []*qbt.Torrent, copyAddedOn map[string]int64) []*qbt.Torrent {
-	type groupInfo struct {
-		displayTitle string
-		episodes     map[int]struct{}
-		addedOn      int64
-	}
-	groups := make(map[ensembleGroupKey]*groupInfo)
-	packs := make(map[ensembleGroupKey]struct{})
-
-	for _, pack := range packSource {
-		release := s.releaseCache.Parse(pack.Name)
-		if !isTVSeasonPack(release) {
-			continue
-		}
-		if releases.IsEpisodeRange(release) {
-			continue
-		}
-		key := ensembleGroupKey{
-			normalizedTitle: s.stringNormalizer.Normalize(release.Title),
-			season:          release.Series,
-		}
-		if key.normalizedTitle != "" {
-			packs[key] = struct{}{}
-		}
-	}
-
-	for _, torrent := range torrents {
-		if s.sourceGate().check(torrent, sourceFilter{}) != sourcePass {
-			continue
-		}
-		release := s.releaseCache.Parse(torrent.Name)
-		isRange := releases.IsEpisodeRange(release)
-		if !isTVEpisode(release) && !isRange {
-			continue
-		}
-		key := ensembleGroupKey{
-			normalizedTitle: s.stringNormalizer.Normalize(release.Title),
-			season:          release.Series,
-		}
-		if key.normalizedTitle == "" {
-			continue
-		}
-		group := groups[key]
-		if group == nil {
-			group = &groupInfo{episodes: make(map[int]struct{})}
-			groups[key] = group
-		}
-		if group.displayTitle == "" {
-			group.displayTitle = release.Title
-		}
-		group.addedOn = max(group.addedOn, torrent.AddedOn, copyAddedOn[torrent.Hash])
-		if isRange {
-			for _, se := range release.SeriesEpisodes() {
-				if se[0] == release.Series {
-					group.episodes[se[1]] = struct{}{}
-				}
-			}
-		} else {
-			group.episodes[release.Episode] = struct{}{}
-		}
-	}
+	packs := s.seededSeasonPacks(packSource)
+	groups := s.ensembleEpisodeGroups(torrents, copyAddedOn)
 
 	virtual := make([]*qbt.Torrent, 0, len(groups))
 	for key, group := range groups {
@@ -158,6 +107,71 @@ func (s *Service) buildEnsembleSeasonCandidates(torrents, packSource []*qbt.Torr
 	return virtual
 }
 
+func (s *Service) seededSeasonPacks(packSource []*qbt.Torrent) map[ensembleGroupKey]struct{} {
+	packs := make(map[ensembleGroupKey]struct{})
+	for _, pack := range packSource {
+		release := s.releaseCache.Parse(pack.Name)
+		if !isTVSeasonPack(release) {
+			continue
+		}
+		if releases.IsEpisodeRange(release) {
+			continue
+		}
+		key := ensembleGroupKey{
+			normalizedTitle: s.stringNormalizer.Normalize(release.Title),
+			season:          release.Series,
+		}
+		if key.normalizedTitle != "" {
+			packs[key] = struct{}{}
+		}
+	}
+	return packs
+}
+
+func (s *Service) ensembleEpisodeGroups(torrents []*qbt.Torrent, copyAddedOn map[string]int64) map[ensembleGroupKey]*ensembleGroup {
+	groups := make(map[ensembleGroupKey]*ensembleGroup)
+	for _, torrent := range torrents {
+		if s.sourceGate().check(torrent, sourceFilter{}) != sourcePass {
+			continue
+		}
+		release := s.releaseCache.Parse(torrent.Name)
+		isRange := releases.IsEpisodeRange(release)
+		if !isTVEpisode(release) && !isRange {
+			continue
+		}
+		key := ensembleGroupKey{
+			normalizedTitle: s.stringNormalizer.Normalize(release.Title),
+			season:          release.Series,
+		}
+		if key.normalizedTitle == "" {
+			continue
+		}
+		group := groups[key]
+		if group == nil {
+			group = &ensembleGroup{episodes: make(map[int]struct{})}
+			groups[key] = group
+		}
+		if group.displayTitle == "" {
+			group.displayTitle = release.Title
+		}
+		group.addedOn = max(group.addedOn, torrent.AddedOn, copyAddedOn[torrent.Hash])
+		group.addEpisodes(release, isRange)
+	}
+	return groups
+}
+
+func (g *ensembleGroup) addEpisodes(release *rls.Release, isRange bool) {
+	if !isRange {
+		g.episodes[release.Episode] = struct{}{}
+		return
+	}
+	for _, se := range release.SeriesEpisodes() {
+		if se[0] == release.Series {
+			g.episodes[se[1]] = struct{}{}
+		}
+	}
+}
+
 func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *searchRunState, torrent *qbt.Torrent, processedAt time.Time) (bool, error) {
 	key, ok := parseEnsembleSeasonPseudoHash(torrent.Hash)
 	if !ok {
@@ -165,7 +179,7 @@ func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *sea
 		return false, nil
 	}
 
-	if state.opts.DisableTorznab || len(state.resolvedTorznabIndexerIDs) == 0 {
+	if state.gazelleOnly() {
 		s.recordEnsembleOutcome(state, torrent, processedAt, models.CrossSeedSearchResultStatusSkipped, noEligibleIndexersSkipReason)
 		return false, nil
 	}
@@ -227,17 +241,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 			continue
 		}
 		normName := canonicalReleaseNameKey(res.Title)
-		if _, dup := attemptedNames[normName]; dup {
-			continue
-		}
-		attemptedNames[normName] = struct{}{}
-		hashes := torrentSearchResultInfoHashes(res.InfoHashV1, res.InfoHashV2)
-		if len(hashes) > 0 && s.syncManager != nil {
-			if _, exists, hashErr := s.syncManager.HasTorrentByAnyHash(ctx, state.opts.InstanceID, hashes); hashErr == nil && exists {
-				continue
-			}
-		}
-		if s.seasonPackFailCooldownActive(ctx, res.Title, time.Duration(state.opts.CooldownMinutes)*time.Minute) {
+		if s.ensembleListingSkipped(ctx, state.opts.InstanceID, res, attemptedNames, normName) {
 			continue
 		}
 
@@ -247,7 +251,12 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		}
 
 		match := torrentSearchResultFromJackett(res, "season pack from seeded episodes", 0, searchDecisionProvenance{Class: searchCandidateClassStrict})
-		attemptResult, attemptErr := s.executeCrossSeedSearchAttempt(ctx, state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
+		attemptResult, attemptResp, attemptErr := s.crossSeedSearchAttempt(ctx, state.opts.InstanceID, state.opts.triggerDefaults, torrent, match, processedAt)
+		if attemptResp != nil && attemptResp.seasonPackSkip != "" {
+			delete(attemptedNames, normName)
+			admitted--
+			continue
+		}
 		if attemptResult != nil {
 			switch attemptResult.Status {
 			case models.CrossSeedSearchResultStatusAdded:
@@ -287,6 +296,32 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		return
 	}
 	s.finishSearchCandidate(state, successCount, failedAttempt)
+}
+
+var releaseNameKeyRe = regexp.MustCompile(`[^\p{L}\p{N}]+`)
+
+func canonicalReleaseNameKey(name string) string {
+	return releaseNameKeyRe.ReplaceAllString(strings.ToLower(name), "")
+}
+
+func (s *Service) ensembleListingSkipped(ctx context.Context, instanceID int, res jackett.SearchResult, attemptedNames map[string]struct{}, normName string) bool {
+	if _, dup := attemptedNames[normName]; dup {
+		return true
+	}
+	if hashes := torrentSearchResultInfoHashes(res.InfoHashV1, res.InfoHashV2); len(hashes) > 0 {
+		if _, exists, hashErr := s.syncManager.HasTorrentByAnyHash(ctx, instanceID, hashes); hashErr == nil && exists {
+			attemptedNames[normName] = struct{}{}
+			return true
+		}
+	}
+	if hold, waits := s.seasonPackWait(ctx, s.listingSeasonPack(ctx, res.Title, res.InfoHashV1, res.InfoHashV2, []int{instanceID})); waits {
+		if hold.scope == models.SeasonPackCooldownRelease {
+			attemptedNames[normName] = struct{}{}
+		}
+		return true
+	}
+	attemptedNames[normName] = struct{}{}
+	return false
 }
 
 func (s *Service) ensemblePackAdmissible(title string, key ensembleGroupKey) bool {

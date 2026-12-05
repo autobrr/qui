@@ -4,11 +4,15 @@
  */
 
 import { Page } from "@/components/layout/Page"
+import { SectionError } from "@/components/kit/Section"
+import { ChartPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
 import { DeletedTorrents } from "@/components/statistics/DeletedTorrents"
 import { EventsChart } from "@/components/statistics/EventsChart"
 import { GroupTable } from "@/components/statistics/GroupTable"
 import { InstanceFilter, PeriodPicker, SeriesColorPicker, type InstanceOption, type PeriodChoice } from "@/components/statistics/StatisticsControls"
 import { LibraryGrowthChart } from "@/components/statistics/LibraryGrowthChart"
+import { CHART_HEIGHT, StatisticsDescriptionPlaceholder, StatisticsPlaceholder, StatisticsToolbarPlaceholder } from "@/components/statistics/StatisticsPlaceholder"
+import { Tile, TILE_GRID } from "@/components/statistics/Tile"
 import { TopTorrents } from "@/components/statistics/TopTorrents"
 import { useStatisticsPeriod } from "@/hooks/useStatisticsPeriod"
 import { useClientSettingsSettled } from "@/lib/client-settings"
@@ -17,7 +21,9 @@ import { TransferChart } from "@/components/statistics/TransferChart"
 import { YearView } from "@/components/statistics/YearView"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { FieldHelp } from "@/components/ui/field-help"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useTransferHistoryLibrary } from "@/hooks/useTransferHistoryLibrary"
 import { useIsPhone } from "@/hooks/useMediaQuery"
 import { usePersistedDateTimePreferences } from "@/hooks/usePersistedDateTimePreferences"
@@ -25,9 +31,8 @@ import { usePrefetchTransferHistoryRows, useTransferHistoryRows, useTransferHist
 import { api } from "@/lib/api"
 import { formatCalendarDay } from "@/lib/dateTimeUtils"
 import { useTrackerGroupName } from "@/hooks/useTrackerGroupName"
-import { getLinuxCategoryName, getLinuxReleaseGroup, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import {
-  BROWSER_TIME_ZONE,
   buildBars,
   chartRange,
   comparisonEnd,
@@ -36,7 +41,7 @@ import {
   formatRatio,
   groupTotals,
   HISTORY_WRITE_MS,
-  presetPeriod,
+  latestRecordingStart,
   previousPeriod,
   recordedFrom,
   recordingSince,
@@ -50,13 +55,13 @@ import {
   type TopTorrent
 } from "@/lib/statistics"
 import { buildEventDays } from "@/lib/statistics-events"
+import { allTimeQuery, chartQuery, heldPresetPeriod } from "@/lib/statistics-queries"
 import { buildLibraryPoints, newestUniqueSize } from "@/lib/statistics-library"
 import { cn, formatBytes } from "@/lib/utils"
-import type { LiveTrackerGroup, TableGrouping, TransferHistoryBytes, TransferHistoryGrouping, TransferHistoryLibraryRow, TransferHistoryRow } from "@/types"
+import type { LiveTrackerGroup, TableGrouping, TransferHistoryBytes, TransferHistoryGrouping, TransferHistoryInstance, TransferHistoryLibraryRow, TransferHistoryRow } from "@/types"
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { getRouteApi } from "@tanstack/react-router"
-import { Loader2 } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 interface PeriodState {
@@ -97,7 +102,7 @@ function relativeChange(now: number, before: number): number | undefined {
 }
 
 function presetState(preset: PeriodPreset): PeriodState {
-  return { choice: preset, period: presetPeriod(preset, new Date()), moved: false }
+  return { choice: preset, period: heldPresetPeriod(preset), moved: false }
 }
 
 const statisticsRoute = getRouteApi("/_authenticated/statistics")
@@ -113,12 +118,11 @@ export function StatisticsRoute() {
     savePreset(period)
     void navigate({ search: previous => ({ ...previous, period: undefined }), replace: true })
   }, [period, settingsLoaded, savePreset, navigate])
+  useTransferHistoryStatus()
   if (!settingsLoaded) {
     return (
-      <Page title={t("title")}>
-        <div className="flex h-64 items-center justify-center">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        </div>
+      <Page title={t("title")} description={<StatisticsDescriptionPlaceholder />} toolbar={<StatisticsToolbarPlaceholder />}>
+        <StatisticsPlaceholder />
       </Page>
     )
   }
@@ -128,7 +132,7 @@ export function StatisticsRoute() {
 export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) {
   const { t, i18n } = useTranslation("statistics")
   const locale = i18n.resolvedLanguage ?? i18n.language
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const narrow = useIsPhone()
   const { preferences } = usePersistedDateTimePreferences()
   const [savedPreset, savePreset] = useStatisticsPeriod()
@@ -150,7 +154,7 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
       if (document.visibilityState !== "visible") {
         return
       }
-      setPeriodState(state => Date.now() - state.period.to.getTime() < HISTORY_WRITE_MS ? state : { choice, period: presetPeriod(choice, new Date()), moved: true })
+      setPeriodState(state => Date.now() - state.period.to.getTime() < HISTORY_WRITE_MS ? state : { choice, period: heldPresetPeriod(choice), moved: true })
     }
     const timer = setInterval(move, 60_000)
     document.addEventListener("visibilitychange", move)
@@ -179,8 +183,8 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
   const previous = previousPeriod(period)
   const comparable = previous?.from !== undefined && selected.length > 0 && recordedFrom(selected, previous.from)
   const ready = statusQuery.isSuccess
-  const chart = useTransferHistoryRows(selected, ready ? { from: period.from, to: period.to, bucket: period.unit, groupBy: "tracker", timeZone: period.unit === "day" ? BROWSER_TIME_ZONE : undefined } : undefined)
-  const allTime = useTransferHistoryRows(selected, ready && !period.from ? { to: period.to, bucket: "total", groupBy: "tracker" } : undefined)
+  const chart = useTransferHistoryRows(selected, ready ? chartQuery(period) : undefined)
+  const allTime = useTransferHistoryRows(selected, ready && !period.from ? allTimeQuery(period) : undefined)
   const compared = useTransferHistoryRows(selected, comparable ? { from: previous.to, to: comparisonEnd(period), bucket: "total", groupBy: "tracker" } : undefined)
   const before = useTransferHistoryRows(selected, comparable ? { from: previous.from, to: previous.to, bucket: "total", groupBy: "tracker" } : undefined)
   const byTracker = grouping === "tracker"
@@ -214,6 +218,28 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
     }
   }
 
+  const prefetchPeriod = (preset: PeriodPreset) => {
+    if (!ready) {
+      return
+    }
+    const next = heldPresetPeriod(preset)
+    prefetchRows(selected, chartQuery(next))
+    if (!next.from) {
+      prefetchRows(selected, allTimeQuery(next))
+    }
+  }
+  const prefetchInstances = (ids: number[]) => {
+    if (!ready) {
+      return
+    }
+    const instances: TransferHistoryInstance[] = ids.length === 0 ? statuses : statuses.filter(status => ids.includes(status.instanceId))
+    prefetchRows(instances, chartQuery(period))
+    if (!period.from) {
+      prefetchRows(instances, allTimeQuery(period))
+    }
+  }
+
+  const listScope = `${periodState.choice === "custom" ? `${period.from?.getTime()}-${period.to.getTime()}` : periodState.choice}:${selectedIds.join(",")}`
   const series = `${periodState.choice}:${selected.map(instance => instance.instanceId).join(",")}:${grouping}`
   const complete = ready && chart.rows !== undefined && (period.from !== undefined || allTime.rows !== undefined) && (!comparable || (compared.rows !== undefined && before.rows !== undefined)) && (byTracker || grouped.rows !== undefined) && top.torrents !== undefined && library.rows !== undefined
   const [lastComplete, setLastComplete] = useState<PageRows>()
@@ -224,7 +250,7 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
   const shown: PageRows = keep && lastComplete ? lastComplete : { series, period, chart: chart.rows, allTime: allTime.rows, compared: compared.rows, before: before.rows, grouped: grouped.rows, torrents: top.torrents, library: library.rows }
 
   const since = useMemo(() => recordingSince(selected), [selected])
-  const partial = period.from !== undefined && selected.length > 0 && !recordedFrom(selected, period.from)
+  const partialSince = period.from !== undefined && selected.length > 0 && !recordedFrom(selected, period.from) ? latestRecordingStart(selected) : undefined
   const totals = useMemo<TransferHistoryBytes | undefined>(
     () => shown.period.from ? shown.chart && sumBytes(shown.chart.flat(), false) : shown.allTime && sumBytes(shown.allTime.flat(), true),
     [shown.period.from, shown.chart, shown.allTime]
@@ -249,6 +275,7 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
   const unique = libraryPoints && newestUniqueSize(libraryPoints)
   const newestCount = [...libraryPoints ?? []].reverse().find(point => point.torrents !== null)?.torrents ?? undefined
   const growthError = statusQuery.error ?? library.error
+  const growthFailed = statusQuery.error ? [statusQuery] : library.failed
   const eventDays = useMemo(() => shown.library && (buildEventDays(shown.library, shown.period, since) ?? []), [shown.library, shown.period, since])
 
   const tableRows = useMemo(() => {
@@ -263,13 +290,13 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
         return displayName(group)
       case "category":
         if (group === "") return t("table.noCategory")
-        return incognitoMode ? getLinuxCategoryName(group) : group
+        return incognito.category(group)
       default:
         if (group === "") return t("table.none")
-        if (by === "releaseGroup" && incognitoMode) return getLinuxReleaseGroup(group)
+        if (by === "releaseGroup") return incognito.releaseGroup(group)
         return by === "contentType" ? t([`common:contentTypeLabels.${group}`, "common:contentTypeLabels.unknown"]) : group
     }
-  }, [displayName, incognitoMode, t])
+  }, [displayName, incognito, t])
 
   const formatDay = (date: Date) => date.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })
   const formatRangeDay = (date: Date) => {
@@ -278,7 +305,7 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
   }
   const customLabel = periodState.choice === "custom" && period.from ? t("customRange.range", { from: formatRangeDay(period.from), to: formatRangeDay(new Date(period.to.getTime() - 1)) }) : undefined
   const formatChange = new Intl.NumberFormat(locale, { style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 0 })
-  const error = statusQuery.error ?? (chart.error ? undefined : allTime.error ?? compared.error ?? before.error)
+  const failedTotals = statusQuery.error ? [statusQuery] : chart.error ? [] : [...allTime.failed, ...compared.failed, ...before.failed]
   const loading = statusQuery.isPending || (!keep && (chart.pending || allTime.pending))
 
   const change = (key: Metric) => {
@@ -295,56 +322,58 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
         setPeriodState(presetState(preset))
       }}
       onCustom={(firstDay, lastDay) => setPeriodState({ choice: "custom", period: customPeriod(firstDay, lastDay, new Date()), moved: false })}
+      onPrefetch={prefetchPeriod}
     />
   )
-  const instanceFilter = options.length > 1 && <InstanceFilter options={options} selected={selectedIds} onChange={setSelectedIds} />
-  const recording = (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      {since ? t("recordingSince", { date: formatCalendarDay(since, preferences) }) : !statusQuery.isPending && t("notRecording")}
-      {partial && <Badge variant="outline" className="py-0 font-normal text-muted-foreground">{t("partial")}</Badge>}
-    </span>
+  const instanceFilter = options.length > 1 && <InstanceFilter options={options} selected={selectedIds} onChange={setSelectedIds} onPrefetch={prefetchInstances} />
+  const recording = since ? t("recordingSince", { date: formatCalendarDay(since, preferences) }) : statusQuery.isPending ? <StatisticsDescriptionPlaceholder /> : t("notRecording")
+  const partialBadge = partialSince && (
+    <Tooltip>
+      <TooltipTrigger className="inline-flex">
+        <Badge variant="outline" size="sm" className="text-muted-foreground">{t("partial")}</Badge>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">{t("partialHelp", { date: formatCalendarDay(partialSince, preferences) })}</TooltipContent>
+    </Tooltip>
   )
-  const listScope = `${periodState.choice === "custom" ? `${period.from?.getTime()}-${period.to.getTime()}` : periodState.choice}:${selectedIds.join(",")}`
+  const tilesLoading = totals === undefined && failedTotals.length === 0 && !chart.error
 
   return (
     <Page
       title={t("title")}
+      badge={partialBadge}
       description={recording}
-      controls={narrow ? (
+      toolbar={(
         <>
           {periodPicker}
           {instanceFilter}
           <SeriesColorPicker />
-        </>
-      ) : (
-        <>
-          <SeriesColorPicker />
-          {instanceFilter}
-          {periodPicker}
         </>
       )}
     >
       <div className="@container space-y-4 sm:space-y-6">
-        {error && <p className="text-sm text-destructive">{t("errors.load", { message: error.message })}</p>}
+        {failedTotals.length > 0 && <SectionError queries={failedTotals} />}
 
-        <div className="grid grid-cols-2 max-sm:rounded-xl max-sm:border max-sm:bg-card max-sm:shadow-sm sm:grid-cols-6 sm:gap-4 xl:grid-cols-5 sideways:grid-cols-5 sideways:gap-2 max-sm:sideways:gap-0">
-          <Tile label={t("tiles.uploaded")} value={totals && formatBytes(totals.uploaded)} hint={change("uploaded")} />
-          <Tile label={t("tiles.downloaded")} value={totals && formatBytes(totals.downloaded)} hint={change("downloaded")} />
+        <div className={TILE_GRID}>
+          <Tile label={t("tiles.uploaded")} value={totals && formatBytes(totals.uploaded)} hint={change("uploaded")} loading={tilesLoading} />
+          <Tile label={t("tiles.downloaded")} value={totals && formatBytes(totals.downloaded)} hint={change("downloaded")} loading={tilesLoading} />
           <Tile
             label={t("tiles.ratio")}
             value={totals && formatRatio(totals)}
             hint={totals && formatBuffer(totals) && t("tiles.buffer", { buffer: formatBuffer(totals) })}
+            loading={tilesLoading}
           />
           <Tile
             label={t("tiles.crossSeed")}
             value={totals && formatBytes(totals.statisticsCrossSeedUploaded)}
             hint={totals && totals.uploaded > 0 ? t("tiles.crossSeedShare", { percent: Math.round((totals.statisticsCrossSeedUploaded / totals.uploaded) * 100) }) : undefined}
+            loading={tilesLoading}
             wide
           />
           <Tile
             label={t("tiles.unique")}
             value={unique && formatBytes(unique.uniqueSize)}
             hint={unique ? t("tiles.uniqueTotal", { size: formatBytes(unique.totalSize) }) : libraryPoints && libraryPoints.length > 0 && t("tiles.uniqueNone")}
+            loading={!libraryPoints && !growthError}
             wide
           />
         </div>
@@ -364,15 +393,15 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
           </CardHeader>
           <CardContent className="px-4 sm:px-6">
             {chart.error ? (
-              <div className="flex h-[260px] items-center justify-center text-sm text-destructive sm:h-[300px] sideways:h-[220px]">{t("errors.load", { message: chart.error.message })}</div>
+              <div className={cn("flex items-center", CHART_HEIGHT)}><SectionError queries={chart.failed} /></div>
             ) : loading ? (
-              <div className="flex h-[260px] items-center justify-center sm:h-[300px] sideways:h-[220px]"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+              <ChartPlaceholder className={CHART_HEIGHT} />
             ) : bars.some(bar => bar.bytes.size > 0) ? yearView ? (
               <YearView bars={bars} groups={groups} to={shown.period.to} since={since} displayName={displayName} />
             ) : (
               <TransferChart bars={bars} groups={groups} metric={metric} unit={shown.period.unit} displayName={displayName} />
             ) : (
-              <div className="flex h-[260px] items-center justify-center text-sm text-muted-foreground sm:h-[300px] sideways:h-[220px]">{t("chart.empty")}</div>
+              <div className={cn("flex items-center justify-center text-sm text-muted-foreground", CHART_HEIGHT)}>{t("chart.empty")}</div>
             )}
           </CardContent>
         </Card>
@@ -384,7 +413,7 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
               grouping={grouping}
               onGroupingChange={setGrouping}
               rows={loading ? undefined : tableRows}
-              error={statusQuery.error ?? chart.error ?? (period.from ? undefined : allTime.error) ?? (byTracker ? undefined : grouped.error)}
+              failed={statusQuery.error ? [statusQuery] : chart.error ? chart.failed : [...(period.from ? [] : allTime.failed), ...(byTracker ? [] : grouped.failed)]}
               liveLoaded={liveIds.length > 0 && live.groups !== undefined}
               liveError={live.error}
               period={shown.period}
@@ -399,21 +428,25 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
 
           <Card className="gap-0 overflow-hidden pt-4 pb-4 sm:pt-6">
             <CardHeader className="px-4 pb-4 sm:px-6">
-              <CardTitle>{t("topTorrents.title")}</CardTitle>
+              <CardTitle className="flex items-center gap-1.5">
+                {t("topTorrents.title")}
+                <FieldHelp>
+                  <span className="block space-y-1">
+                    <span className="block">{t("topTorrents.note")}</span>
+                    <span className="block">{t("topTorrents.seededNote")}</span>
+                  </span>
+                </FieldHelp>
+              </CardTitle>
               <CardDescription>{t("topTorrents.description")}</CardDescription>
             </CardHeader>
             {statusQuery.error ? (
-              <div className="flex h-24 items-center justify-center px-4 text-sm text-destructive sm:px-6">{t("errors.load", { message: statusQuery.error.message })}</div>
+              <div className="px-4 sm:px-6"><SectionError queries={[statusQuery]} /></div>
             ) : ready ? (
-              <TopTorrents scope={listScope} torrents={shown.torrents} error={top.error} period={shown.period} instances={selected} since={since} displayGroup={displayName} />
+              <TopTorrents scope={listScope} torrents={shown.torrents} failed={top.failed} period={shown.period} instances={selected} since={since} displayGroup={displayName} />
             ) : (
-              <div className="flex h-24 items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+              <TablePlaceholder className="border-t" />
             )}
-            <div className="space-y-1 px-4 pt-3 text-xs text-muted-foreground sm:px-6">
-              <p>{t("topTorrents.note")}</p>
-              <p>{t("topTorrents.seededNote")}</p>
-              {!period.from && <p>{t("table.baselineNote")}</p>}
-            </div>
+            {!period.from && <p className="px-4 pt-3 text-xs text-muted-foreground sm:px-6">{t("table.baselineNote")}</p>}
           </Card>
         </div>
 
@@ -425,9 +458,9 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
             </CardHeader>
             <CardContent className="px-4 sm:px-6">
               {growthError ? (
-                <div className="flex h-[240px] items-center justify-center text-sm text-destructive">{t("errors.load", { message: growthError.message })}</div>
+                <div className="flex h-[240px] items-center"><SectionError queries={growthFailed} /></div>
               ) : !libraryPoints ? (
-                <div className="flex h-[240px] items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+                <ChartPlaceholder className="h-[240px]" />
               ) : libraryPoints.length > 0 ? (
                 <>
                   <LibraryGrowthChart points={libraryPoints} />
@@ -445,9 +478,9 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
             </CardHeader>
             <CardContent className="px-4 sm:px-6">
               {growthError ? (
-                <div className="flex h-[240px] items-center justify-center text-sm text-destructive">{t("errors.load", { message: growthError.message })}</div>
+                <div className="flex h-[240px] items-center"><SectionError queries={growthFailed} /></div>
               ) : !eventDays ? (
-                <div className="flex h-[240px] items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+                <ChartPlaceholder className="h-[240px]" />
               ) : eventDays.some(day => day.added + day.completed + day.deleted > 0) ? (
                 <EventsChart days={eventDays} />
               ) : (
@@ -463,7 +496,7 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
             <CardDescription>{t("deletes.description")}</CardDescription>
           </CardHeader>
           {statusQuery.error ? (
-            <div className="flex h-24 items-center justify-center px-4 text-sm text-destructive sm:px-6">{t("errors.load", { message: statusQuery.error.message })}</div>
+            <div className="px-4 sm:px-6"><SectionError queries={[statusQuery]} /></div>
           ) : ready ? (
             <DeletedTorrents
               scope={listScope}
@@ -472,29 +505,12 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
               displayGroup={displayName}
             />
           ) : (
-            <div className="flex h-24 items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+            <TablePlaceholder className="border-t" />
           )}
         </Card>
 
         {!period.from && <p className="text-xs text-muted-foreground">{t("allTimeNote")}</p>}
       </div>
     </Page>
-  )
-}
-
-function Tile({ label, value, hint, wide = false }: { label: string; value?: string; hint?: ReactNode; wide?: boolean }) {
-  return (
-    <Card className={cn(
-      "gap-2 py-4 max-sm:gap-0 max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:bg-transparent max-sm:py-3 max-sm:shadow-none max-sm:nth-[-n+2]:border-t-0 max-sm:even:border-l max-sm:last:col-span-2 xl:col-span-1 sideways:col-span-1 sideways:last:col-span-1 sideways:gap-1 sideways:py-3 max-sm:sideways:border-t-0 max-sm:sideways:border-l max-sm:sideways:first:border-l-0",
-      wide ? "sm:col-span-3" : "sm:col-span-2"
-    )}>
-      <CardContent className="px-4 max-sm:sideways:px-2">
-        <div className="text-xs text-muted-foreground sm:text-sm sideways:text-xs">{label}</div>
-        <div>
-          <div className="mt-0.5 whitespace-nowrap text-lg font-semibold tabular-nums sm:mt-1 sm:text-2xl sideways:mt-0.5 sideways:text-lg max-sm:sideways:text-base">{value ?? "–"}</div>
-          <div className="text-xs text-muted-foreground empty:hidden sm:mt-1 sm:min-h-4 sm:empty:block">{hint}</div>
-        </div>
-      </CardContent>
-    </Card>
   )
 }

@@ -27,7 +27,7 @@ func packBudgetCases(tb testing.TB) map[string]*SeasonPackCheckRequest {
 
 func (l *bigHeldLibrary) checksPacks(svc *Service) *Service {
 	l.instance.HasLocalFilesystemAccess, l.instance.UseHardlinks, l.instance.HardlinkBaseDir = true, true, "/links"
-	svc.automationSettingsLoader = defaultSettings(true, 0.75)
+	svc.settingsSource = defaultSettings(true, 0.75)
 	return svc
 }
 
@@ -80,19 +80,20 @@ func BenchmarkSeasonPackCheck(b *testing.B) {
 	for _, size := range []int{6_200, 50_000} {
 		library := newBigHeldLibrary(b, size)
 		source := countedAlternateTitles(3)
-		fullScan := library.checksPacks(library.fullScan(library.releases))
+		fullScan := library.checksPacks(library.fullScan(b, library.releases))
 		heldTitles := library.checksPacks(library.heldTitles(b.Context(), b, library.releases, source))
 		waitForAlternateTitles(b, heldTitles)
 		for name, req := range packBudgetCases(b) {
-			b.Run(fmt.Sprintf("%d torrents/%s/full scan", size, name), func(b *testing.B) { benchmarkPackCheck(b, fullScan, req, 0) })
-			b.Run(fmt.Sprintf("%d torrents/%s/held titles", size, name), func(b *testing.B) { benchmarkPackCheck(b, heldTitles, req, 20*time.Millisecond) })
+			b.Run(fmt.Sprintf("%d torrents/%s/full scan", size, name), func(b *testing.B) { library.benchmarkPackCheck(b, fullScan, req, 0) })
+			b.Run(fmt.Sprintf("%d torrents/%s/held titles", size, name), func(b *testing.B) { library.benchmarkPackCheck(b, heldTitles, req, 20*time.Millisecond) })
 		}
 	}
 }
 
-func benchmarkPackCheck(b *testing.B, svc *Service, req *SeasonPackCheckRequest, target time.Duration) {
+func (l *bigHeldLibrary) benchmarkPackCheck(b *testing.B, svc *Service, req *SeasonPackCheckRequest, target time.Duration) {
 	b.Helper()
 	checkSeasonPack(b, svc, req)
+	l.syncNow(b)
 	b.ReportAllocs()
 	for b.Loop() {
 		checkSeasonPack(b, svc, req)

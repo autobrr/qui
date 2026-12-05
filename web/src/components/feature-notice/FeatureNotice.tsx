@@ -4,14 +4,14 @@
  */
 
 import * as PopperPrimitive from "@radix-ui/react-popper"
-import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useCallback, useId, useState, useSyncExternalStore, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
-import { subscribeClientSettings, useClientSetting, useClientSettingsLoaded } from "@/lib/client-settings"
+import { isClientSettingsLoaded, readClientSetting, subscribeClientSettings, subscribeClientSettingsLoaded, useClientSetting, useClientSettingsLoaded } from "@/lib/client-settings"
 import { isDemo } from "@/lib/demo"
 import { cn } from "@/lib/utils"
-import { getDueNoticeId, SEEN_SETTING, seenKey } from "./due-notice"
+import { getDueNoticeId, markFeatureNoticeSeen, SEEN_SETTING, seenKey } from "./due-notice"
 import { FEATURE_NOTICES, type FeatureNoticeEntry, type FeatureNoticeId } from "./notices"
 
 interface FeatureNoticeProps {
@@ -35,9 +35,21 @@ function FeatureNoticeBubble({ id, onAction, side = "bottom", children }: Featur
   const [control, setControl] = useState<HTMLElement | null>(null)
   const present = control !== null
 
-  useEffect(() => {
-    if (loaded && present && inUse && !seen) setSeen(true)
-  }, [loaded, present, inUse, seen, setSeen])
+  const anchorRef = useCallback((element: HTMLElement | null) => {
+    if (!element) return
+    setControl(element)
+    const markSeenWhileInUse = () => {
+      if (isClientSettingsLoaded() && notice.isInUse() && !readClientSetting(seenKey(id), SEEN_SETTING)) markFeatureNoticeSeen(id)
+    }
+    markSeenWhileInUse()
+    const stopSettings = subscribeClientSettings(markSeenWhileInUse)
+    const stopLoaded = subscribeClientSettingsLoaded(markSeenWhileInUse)
+    return () => {
+      stopSettings()
+      stopLoaded()
+      setControl(null)
+    }
+  }, [id, notice])
 
   const open = loaded && present && !seen && !inUse && getDueNoticeId() === id
 
@@ -50,7 +62,7 @@ function FeatureNoticeBubble({ id, onAction, side = "bottom", children }: Featur
     <PopperPrimitive.Root>
       <PopperPrimitive.Anchor
         asChild
-        ref={setControl}
+        ref={anchorRef}
         className={open ? "motion-safe:animate-feature-notice-pulse motion-reduce:ring-2 motion-reduce:ring-primary/30" : undefined}
       >
         {children}

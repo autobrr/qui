@@ -26,7 +26,7 @@ func cloneAppPreferences(prefs *qbt.AppPreferences) *qbt.AppPreferences {
 }
 
 func (c *Client) GetAppPreferences(ctx context.Context) (*qbt.AppPreferences, error) {
-	if c == nil || c.Client == nil {
+	if c == nil || c.api == nil {
 		return nil, errors.New("qbittorrent client unavailable")
 	}
 
@@ -62,7 +62,7 @@ func (c *Client) refreshAppPreferences(ctx context.Context) (*qbt.AppPreferences
 	requestCtx, cancel := context.WithTimeout(ctx, appPreferencesRequestTimeout)
 	defer cancel()
 
-	prefs, err := c.GetAppPreferencesCtx(requestCtx)
+	prefs, err := c.api.GetAppPreferencesCtx(requestCtx)
 	if err != nil {
 		return nil, fmt.Errorf("get app preferences: %w", err)
 	}

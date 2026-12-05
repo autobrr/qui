@@ -4,10 +4,10 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, renderHook, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { Torrent, TorrentProperties } from "@/types"
-import { getLinuxCategory, getLinuxTags } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 import { makeTorrent } from "@/test/mockTorrent"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { GeneralTabHorizontal } from "./GeneralTabHorizontal"
@@ -21,10 +21,10 @@ vi.mock("react-i18next", async (importOriginal) => ({
 
 const incognito = vi.hoisted(() => ({ on: false }))
 
-vi.mock("@/lib/incognito", async (importOriginal) => {
+vi.mock("@/lib/incognito/mode", () => {
   const off: [boolean, (value: boolean) => void] = [false, () => {}]
   const on: [boolean, (value: boolean) => void] = [true, () => {}]
-  return { ...await importOriginal<typeof import("@/lib/incognito")>(), useIncognitoMode: () => incognito.on ? on : off }
+  return { useIncognitoMode: () => incognito.on ? on : off }
 })
 
 vi.mock("@/hooks/useTorrentDetailTab", () => ({
@@ -47,7 +47,7 @@ afterEach(() => {
   incognito.on = false
 })
 
-function renderGeneralTab(displayComment?: string, displayCreatedBy?: string, torrent: Partial<Torrent> = {}) {
+function renderGeneralTab(comment?: string, createdBy?: string, torrent: Partial<Torrent> = {}, pending = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -58,16 +58,15 @@ function renderGeneralTab(displayComment?: string, displayCreatedBy?: string, to
         <GeneralTabHorizontal
           instanceId={1}
           torrent={makeTorrent({ progress: 1, state: "uploading", ...torrent })}
-          properties={{} as TorrentProperties}
-          loading={false}
+          properties={{ save_path: "/downloads", comment: comment ?? "", created_by: createdBy ?? "" } as TorrentProperties}
+          pending={pending}
+          commentPending={pending}
+          createdByPending={pending}
           speedUnit="bytes"
           downloadLimit={0}
           uploadLimit={0}
-          displaySavePath="/downloads"
           tempPathEnabled={false}
-          displayInfohashV1="abcdef"
-          displayComment={displayComment}
-          displayCreatedBy={displayCreatedBy}
+          infohashV1="abcdef"
         />
       </TooltipProvider>
     </QueryClientProvider>
@@ -102,6 +101,16 @@ describe("GeneralTabHorizontal comment and creator", () => {
 
     expect(screen.queryByText("generalTab.comment")).toBeNull()
     expect(screen.queryByText("generalTab.createdBy")).toBeNull()
+    expect(screen.queryByText("generalTab.createdOn:")).toBeNull()
+  })
+
+  it("holds the comment, creator and creation date rows while the details load", () => {
+    const { container } = renderGeneralTab(undefined, undefined, {}, true)
+
+    expect(screen.getByText("generalTab.comment")).toBeTruthy()
+    expect(screen.getByText("generalTab.createdBy")).toBeTruthy()
+    expect(screen.getByText("generalTab.createdOn:")).toBeTruthy()
+    expect(container.querySelectorAll("[data-slot=skeleton]").length).toBeGreaterThanOrEqual(3)
   })
 })
 
@@ -122,10 +131,10 @@ describe("GeneralTabHorizontal category and tags", () => {
 
     expect(screen.queryByText("tv-shows")).toBeNull()
     expect(screen.queryByText("seed")).toBeNull()
-    expect(screen.getByText(getLinuxCategory(hash))).toBeTruthy()
-    for (const tag of getLinuxTags(hash).split(", ")) {
-      expect(screen.getByText(tag)).toBeTruthy()
-    }
+    const fake = renderHook(() => useIncognito()).result.current
+    expect(screen.getByText(fake.category("tv-shows"))).toBeTruthy()
+    expect(screen.getByText(fake.tag("seed"))).toBeTruthy()
+    expect(screen.getByText(fake.tag("keep"))).toBeTruthy()
   })
 
   it("shows no badges without a category or tags", () => {

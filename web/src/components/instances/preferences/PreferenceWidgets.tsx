@@ -113,7 +113,7 @@ function NumberWidget({ id, field, labels, value, onChange, disabled }: WidgetPr
           }}
           onBlur={() => setText(null)}
         />
-        {unit && <span className="min-w-12 text-sm text-muted-foreground">{unit}</span>}
+        {unit && <span className="min-w-12 shrink-0 text-sm text-muted-foreground">{unit}</span>}
       </div>
     </div>
   )
@@ -391,7 +391,7 @@ interface NetworkBindingProps {
 export function NetworkBindingWidget({ instanceId, interfaceLabels, addressLabels, iface, address, interfaceName, onChange }: NetworkBindingProps) {
   const { t } = useTranslation("instances")
   const [incognitoMode] = useIncognitoMode()
-  const { data: interfaces, isError } = useQuery({
+  const { data: interfaces, isError, isFetching, refetch } = useQuery({
     queryKey: networkBindingKey(instanceId),
     queryFn: () => api.getNetworkBinding(instanceId),
     gcTime: 0,
@@ -420,6 +420,14 @@ export function NetworkBindingWidget({ instanceId, interfaceLabels, addressLabel
             className={blur}
           />
         </div>
+        {isError && (
+          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground md:col-span-2" role="alert">
+            {t("preferences.networkBinding.loadFailed")}
+            <Button type="button" variant="outline" size="xs" pending={isFetching} onClick={() => void refetch()}>
+              {t("preferences.dialog.retry")}
+            </Button>
+          </p>
+        )}
       </div>
     )
   }

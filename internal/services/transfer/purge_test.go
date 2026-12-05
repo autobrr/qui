@@ -17,7 +17,7 @@ import (
 
 func (r *rig) ended(hash string, state transfer.State) int64 {
 	r.t.Helper()
-	return r.endedWithHelper(hash, state, r.target.ID, "helper"+hash)
+	return r.endedWithHelper(hash, state, r.target.ID, hashOf("helper"+hash).String())
 }
 
 func (r *rig) endedWithHelper(hash string, state transfer.State, instanceID int, helperHash string) int64 {
@@ -26,7 +26,7 @@ func (r *rig) endedWithHelper(hash string, state transfer.State, instanceID int,
 	record := group(hash)
 	record.SourceInstanceID, record.TargetInstanceID = r.source.ID, r.target.ID
 	require.NoError(r.t, r.store.Create(ctx, record))
-	require.NoError(r.t, r.store.RegisterHelper(ctx, transfer.Helper{InstanceID: instanceID, Hash: helperHash,
+	require.NoError(r.t, r.store.RegisterHelper(ctx, transfer.Helper{InstanceID: instanceID, Hash: mustParse(r.t, helperHash),
 		Random: []byte{1}, Owner: transfer.OwnerTransfer, OwnerID: record.ID}))
 	require.NoError(r.t, r.store.Finish(ctx, record.ID, state))
 	nextClockStep()
@@ -125,7 +125,7 @@ func TestTheRowOfATransferTakesOnlyItsGoneHelpersAlong(t *testing.T) {
 					t.Helper()
 					r.sync.SetHelperTorrents(r.store)
 					require.Equal(t, tc.protected, r.store.IsHelper(instanceID, hash))
-					err := r.sync.RefuseHelperFiles(t.Context(), instanceID, []string{hash})
+					err := r.sync.CheckChange(t.Context(), instanceID, qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}.On([]string{hash}), qbittorrent.Actor{Kind: qbittorrent.ActorUser})
 					if tc.protected {
 						require.ErrorIs(t, err, qbittorrent.ErrHelperTorrentFiles)
 					} else {
@@ -213,7 +213,7 @@ func TestAKeptHelperGoesAtALaterHourlyPassOnceQuiSeesItGone(t *testing.T) {
 				r.sync.SetHelperTorrents(r.store)
 				for _, h := range helpers {
 					require.Equal(t, !h.goes, r.store.IsHelper(h.instanceID, h.hash), h.name)
-					err := r.sync.RefuseHelperFiles(ctx, h.instanceID, []string{h.hash})
+					err := r.sync.CheckChange(ctx, h.instanceID, qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}.On([]string{h.hash}), qbittorrent.Actor{Kind: qbittorrent.ActorUser})
 					if h.goes {
 						require.NoError(t, err, h.name)
 					} else {

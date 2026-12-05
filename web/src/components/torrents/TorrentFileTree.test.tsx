@@ -10,10 +10,13 @@ import type { TorrentFile } from "@/types"
 import { TorrentFileSortBar, TorrentFileTree } from "./TorrentFileTree"
 import "@/i18n"
 
+const translation = vi.hoisted(() => ({ t: (key: string) => key }))
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => translation,
 }))
+
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [true, () => {}] }))
 
 afterEach(cleanup)
 
@@ -66,8 +69,6 @@ describe("TorrentFileTree", () => {
             files={files}
             sort={{ column: "name", direction: "asc" }}
             supportsFilePriority={false}
-            pendingFileIndices={new Set()}
-            incognitoMode
             torrentHash="abc"
             onToggleFile={() => {}}
             onToggleFileRange={() => {}}

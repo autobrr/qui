@@ -1,0 +1,3517 @@
+[
+  {
+    "title": "Breaking Bad",
+    "sortTitle": "breaking bad",
+    "status": "ended",
+    "ended": true,
+    "overview": "When Walter White, a chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of two years left to live, he chooses to enter a dangerous world of drugs and crime with the intent to secure his family's financial security.",
+    "network": "AMC",
+    "airTime": "21:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCover/1/banner.jpg?h=11d8491574928723a7cb",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/81189-g21.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCover/1/poster.jpg?h=654177c109680f7222c3",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/81189-10.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCover/1/fanart.jpg?h=fedaca230f901f9e7472",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/81189-21.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCover/1/clearlogo.png?h=3887baaeb0c812aec8ab",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/81189/clearlogo/611b4df33bac5.png"
+      }
+    ],
+    "language": {
+      "id": 1,
+      "name": "English"
+    },
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/81189-10.jpg",
+    "seasonType": "official",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 5,
+        "monitored": false
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "episodeCount": 62
+      },
+      {
+        "name": "DVD Order",
+        "type": "dvd",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "episodeCount": 62
+      }
+    ],
+    "translations": [],
+    "year": 2008,
+    "path": "/data/tv/Breaking Bad",
+    "qualityProfileId": 1,
+    "seasonFolder": true,
+    "monitored": false,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 48,
+    "tvdbId": 81189,
+    "tvRageId": 18164,
+    "tvMazeId": 169,
+    "tmdbId": 1396,
+    "firstAired": "2008-01-20T00:00:00Z",
+    "lastAired": "2013-09-29T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakingbad",
+    "originalTitle": "Breaking Bad",
+    "cleanOriginalTitle": "breakingbad",
+    "imdbId": "tt0903747",
+    "titleSlug": "breaking-bad",
+    "folder": "Breaking Bad",
+    "folders": [],
+    "certification": "TV-MA",
+    "genres": [
+      "Crime",
+      "Drama",
+      "Thriller",
+      "Western"
+    ],
+    "tags": [],
+    "added": "2000-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 2709592,
+      "value": 9.5
+    },
+    "statistics": {
+      "seasonCount": 5,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1,
+    "id": 1
+  },
+  {
+    "title": "Breaking Band",
+    "sortTitle": "breaking band",
+    "status": "ended",
+    "ended": true,
+    "overview": "Six emerging musicians are each paired with one rock legend, who provides guidance to help the up and comers work to achieve their dreams of stardom. Mentors Dave Navarro, Moby, Sebastian Bach, Robin Zander, Belinda Carlisle, and Mark McGrath share invaluable advice and collaborate with their proteges before deciding whether to join them on stage for a live performance at YouTube Space LA.",
+    "network": "AXS TV",
+    "airTime": "21:30",
+    "images": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 6
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Breaking Band",
+        "overview": "Six emerging musicians are each paired with one rock legend, who provides guidance to help the up and comers work to achieve their dreams of stardom. Mentors Dave Navarro, Moby, Sebastian Bach, Robin Zander, Belinda Carlisle, and Mark McGrath share invaluable advice and collaborate with their proteges before deciding whether to join them on stage for a live performance at YouTube Space LA."
+      }
+    ],
+    "year": 2016,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 30,
+    "tvdbId": 306432,
+    "tvRageId": 0,
+    "tvMazeId": 6101,
+    "tmdbId": 0,
+    "firstAired": "2016-01-24T00:00:00Z",
+    "lastAired": "2016-02-28T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakingband",
+    "originalTitle": "Breaking Band",
+    "cleanOriginalTitle": "breakingband",
+    "imdbId": "tt4854852",
+    "titleSlug": "breaking-band",
+    "folder": "Breaking Band",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Breaking Band"
+      }
+    ],
+    "genres": [
+      "Musical",
+      "Reality"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 11,
+      "value": 6.4
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Bradley & Barney Walsh: Breaking Dad",
+    "sortTitle": "bradley barney walsh breaking dad",
+    "status": "continuing",
+    "ended": false,
+    "overview": "Actor Bradley Walsh and his 20-year-old son Barney are hitting the road together for a brand-new four-part series, travelling over 2000 miles from Los Angeles to New Orleans.",
+    "network": "ITV1",
+    "airTime": "20:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/a3b4581d8f3c2b2fe679f6d28504382726d0d38554f799745bedde11adc8ee26/67ec2f1a2b3d8.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/357539/banners/67ec2f1a2b3d8.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/d372590ded1af8a22308ee044888a54f3817f82e831b88d4f07e56b79bef45c2/60ef7c4f4f42d.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/357539/posters/60ef7c4f4f42d.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/202f2f0c6bcc4294a92e0eae43c7337c21c0b03a543d1cd82ad7fd97547d5b0d/67ece38e63eeb.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/357539/backgrounds/67ece38e63eeb.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/357539/posters/60ef7c4f4f42d.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": true,
+        "title": "Europe"
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 5,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 6,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 7,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "episodeCount": 41
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Bradley & Barney Walsh: Breaking Dad",
+        "overview": "Actor Bradley Walsh and his 20-year-old son Barney are hitting the road together for a brand-new four-part series, travelling over 2000 miles from Los Angeles to New Orleans."
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Breaking Dad"
+      }
+    ],
+    "year": 2019,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 28,
+    "tvdbId": 357539,
+    "tvRageId": 0,
+    "tvMazeId": 39967,
+    "tmdbId": 85466,
+    "firstAired": "2019-01-02T00:00:00Z",
+    "lastAired": "2026-06-12T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "bradleybarneywalshbreakingdad",
+    "originalTitle": "Bradley & Barney Walsh: Breaking Dad",
+    "cleanOriginalTitle": "bradleybarneywalshbreakingdad",
+    "imdbId": "tt9516768",
+    "titleSlug": "bradley-walsh-and-son-breaking-dad",
+    "folder": "Bradley & Barney Walsh - Breaking Dad",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Bradley & Barney Walsh - Breaking Dad"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Breaking Dad"
+      }
+    ],
+    "genres": [
+      "Comedy",
+      "Documentary",
+      "Reality"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 217,
+      "value": 7.4
+    },
+    "statistics": {
+      "seasonCount": 7,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Breaking The Band",
+    "sortTitle": "breaking the band",
+    "status": "ended",
+    "ended": true,
+    "overview": "Sold out tours, chart-topping hits, and runaway world domination can all mean nothing when you’re in a band on the brink of collapse. Tempers flare, arguments erupt and the sweet sound of musical success comes to an abrupt end. Breaking the Band shows the battling egos, power struggles and inter-band rivalries that split up The Beatles, The Supremes, Fleetwood Mac, The Eagles, The Beach Boys, N.W.A, Van Halen and Sonny and Cher. From crippling drug addictions to scandalous affairs Breaking the Band uncovers the incredible true stories by recreating the key moments the cameras missed in addition to using rare band interviews and off-stage footage to piece together each dramatic tale.",
+    "network": "ReelzChannel",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/4de2a6e8b5bfa24f25e573de4e0307ce189d0c3e3b984a80aa8252e1af8e4b71/660afb96c91f7.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/348998/banners/660afb96c91f7.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/fa16a4562288719dd39b3c9bcfa95d6d1e1fd2c9820cc1dd0bd4fde2c061a584/5b22b772b154b.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/5b22b772b154b.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/1bc62b08640557c7df385d99262510e9ddc73b372509e1ce2f084ca9c9bcf608/5b379ec3483d2.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/5b379ec3483d2.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/5b22b772b154b.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "episodeCount": 42
+      },
+      {
+        "name": "DVD Order",
+        "type": "dvd",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "episodeCount": 42
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Breaking The Band",
+        "overview": "Sold out tours, chart-topping hits, and runaway world domination can all mean nothing when you’re in a band on the brink of collapse. Tempers flare, arguments erupt and the sweet sound of musical success comes to an abrupt end. Breaking the Band shows the battling egos, power struggles and inter-band rivalries that split up The Beatles, The Supremes, Fleetwood Mac, The Eagles, The Beach Boys, N.W.A, Van Halen and Sonny and Cher. From crippling drug addictions to scandalous affairs Breaking the Band uncovers the incredible true stories by recreating the key moments the cameras missed in addition to using rare band interviews and off-stage footage to piece together each dramatic tale."
+      }
+    ],
+    "year": 2018,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 47,
+    "tvdbId": 348998,
+    "tvRageId": 0,
+    "tvMazeId": 37136,
+    "tmdbId": 80106,
+    "firstAired": "2018-06-10T00:00:00Z",
+    "lastAired": "2022-06-26T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakingband",
+    "originalTitle": "Breaking The Band",
+    "cleanOriginalTitle": "breakingband",
+    "imdbId": "tt8068670",
+    "titleSlug": "breaking-the-band",
+    "folder": "Breaking The Band",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Breaking The Band"
+      }
+    ],
+    "certification": "TV-PG",
+    "genres": [
+      "Documentary"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 100,
+      "value": 6.9
+    },
+    "statistics": {
+      "seasonCount": 4,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Metástasis",
+    "sortTitle": "metástasis",
+    "status": "ended",
+    "ended": true,
+    "overview": "“Metástasis” is the story of a struggling high school chemistry teacher who is diagnosed with inoperable lung cancer. He turns to a life of crime, producing and selling meth with a former student in order to secure his family’s financial future before he passes away.",
+    "network": "Univision",
+    "airTime": "22:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/413cfdc2d243a20fce16f1d0dbc43f01cc9974dbf21b0befb03c104044a9480f/6632efedb1a6e.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/273859/banners/6632efedb1a6e.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/b98be65901b95b7389834ef35ac5c26cb29d3de99d0c112622f4848c61f24dd2/273859-1.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/273859-1.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/d31b93ac8c2919692e2bdab934c46ba0686dd5ad12a70e2eff398c9abff09ce2/273859-1.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/273859-1.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 3,
+      "name": "Spanish"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/273859-1.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 62
+      },
+      {
+        "name": "DVD Order",
+        "type": "dvd",
+        "seasonNumbers": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "episodeCount": 62
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Metástasis",
+        "overview": "“Metástasis” is the story of a struggling high school chemistry teacher who is diagnosed with inoperable lung cancer. He turns to a life of crime, producing and selling meth with a former student in order to secure his family’s financial future before he passes away."
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "title": "Metástasis",
+        "overview": "Metástasis Se centra en Walter Blanco (Diego Trujillo), un profesor de 50 años que enseña química en el colegio \"Los Monarcas\". Walter se convierte en criminal después de que le diagnostiquen un cáncer pulmonar y comienza a cocinar metanfetamina junto con su antiguo alumno Jose Miguel (Roberto Urbina) con el fin de asegurar el futuro de su familia."
+      }
+    ],
+    "year": 2014,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 60,
+    "tvdbId": 273859,
+    "tvRageId": 42983,
+    "tvMazeId": 0,
+    "tmdbId": 72812,
+    "firstAired": "2014-06-08T00:00:00Z",
+    "lastAired": "2014-09-18T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "metastasis",
+    "originalTitle": "Metástasis",
+    "cleanOriginalTitle": "metastasis",
+    "imdbId": "tt3190448",
+    "titleSlug": "metastasis",
+    "folder": "Metástasis",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Metástasis"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "folder": "Metástasis"
+      }
+    ],
+    "certification": "TV-14",
+    "genres": [
+      "Crime",
+      "Drama",
+      "Thriller"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 5457,
+      "value": 2.5
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Baking Bad",
+    "sortTitle": "baking bad",
+    "status": "ended",
+    "ended": true,
+    "network": "Twitch",
+    "images": [],
+    "originalLanguage": {
+      "id": 4,
+      "name": "German"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 5
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "title": "Baking Bad"
+      }
+    ],
+    "year": 0,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 0,
+    "tvdbId": 357407,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 0,
+    "seriesType": "standard",
+    "cleanTitle": "bakingbad",
+    "originalTitle": "Baking Bad",
+    "cleanOriginalTitle": "bakingbad",
+    "imdbId": "tt3808074",
+    "titleSlug": "baking-bad",
+    "folder": "Baking Bad",
+    "folders": [
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "folder": "Baking Bad"
+      }
+    ],
+    "genres": [
+      "Food"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 27,
+      "value": 5.2
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Breaking In",
+    "sortTitle": "breaking in",
+    "status": "ended",
+    "ended": true,
+    "overview": "Contra Security, corporate America's answer to \"The A-Team\", gives clients a sense of security by first ripping it away. The firm is led by OZ, a larger-than-life head honcho who is a man of mystery and master of manipulation. The members of the odd squad include alluring bad girl Melanie, who is in charge of lock-picking, safe-cracking and heart-breaking; and Cash, a fanboy who specializes in strategy, logistics and office pranks only a mad genius could think up.\r\n\r\nOz's newest recruit, plucked right out of college, is lovable and charming computer hacker Cameron Price. Unfortunately for Cameron, cracking into state-of-the-art security systems is a lot easier than dealing with his co-workers. Between Melanie's sex appeal and Cash's hazing, Cameron has more than a few obstacles to overcome if he wants to cement his status as part of the team and become Oz's go-to guy.",
+    "network": "FOX",
+    "airTime": "21:30",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/c89796ce37dcd65c442560879ba2d76a59bc12f571581dd58adf20362f0c998b/206751-g.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/206751-g.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/a42a71bc808eef530ddd17329610736073e05875cd8c259d357b87cd7be5253e/206751-1.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/206751-1.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/20472af5db7c4a616d98d7220a17445be0477af48ceb7390929a3a445e2fc1b1/206751-5.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/206751-5.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCoverProxy/1806b494c1c9912c1d3cde5bb7928a41689106f435be79a43839597f398058fb/611b8ff2df330.png",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/206751/clearlogo/611b8ff2df330.png"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/206751-1.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2
+        ],
+        "episodeCount": 20
+      },
+      {
+        "name": "DVD Order",
+        "type": "dvd",
+        "seasonNumbers": [
+          1,
+          2
+        ],
+        "episodeCount": 20
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 25,
+          "name": "Czech"
+        },
+        "title": "Breaking In",
+        "overview": "Skupinka mladých géniů je zaměstnána ve firmě, která se specializuje na profesionální zabezpečení systémů. Jejich úkol je však lehce neortodoxní - vždy se mají k zákazníkovi \"nabořit\", aby ten zjistil, jak proniknutelná či neproniknutelná je jeho bezpečnostní síť."
+      },
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "title": "Breaking In",
+        "overview": "„Breaking In“ ist eine unkonventionelle Workplace-Comedy über eine High-Tech-Sicherheitsfirma, die extreme und oft fragliche Maßnahmen ergreift um ihre Dienstleistung zu verkaufen. Im Mittelpunkt steht eine Gruppe von Genies, die in der Firma für Computer-Sicherheit arbeiten - und sich damit brüsten, jedes Sicherheitssystem knacken zu können. Sie wurden handverlesen von ihrem manipulativen Chef, dem Superhirn hinter der Firma, ausgesucht.\r\n\r\n Contra Security gibt ihren Klienten ein Gefühl der Sicherheit nachdem sie es ihnen genommen haben. Die Firma wird von Oz (Christian Slater) geführt, der ein Meister der Geheimnisse und Manipulation ist. Die Mitglieder seiner sonderbaren Truppe sind: das verführerisches Bad-Girl Melanie (Odette Yustman), die für das Knacken von Schlössern und Safes zuständig ist und auch mal das eine oder andere Herz bricht und dann gibt es noch Cash (Alphonso McAuley), ein selbsternannter Experte spezialisiert in Sachen Strategie, Logistik und Bürostreiche, die sich nur ein verrücktes Genie ausdenken könnte.\r\n\r\n Oz' taufrischer Neuzugang, den er direkt vom College abgefangen hat, ist der liebenswerte und charmante Computer-Hacker Cameron Price (Bret Harrison). Zu Camerons Leid muss er erfahren, dass das Hacken in hochmodernste Sicherheitssysteme einfacher ist, als mit seinen Kollegen auszukommen. Melanies Sexappeal und Cashs Schikane sind nur die kleinen Hürden, die Cameron überwinden muss, wenn er seinen Status als Teil des Teams und Oz' Experte festigen will."
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Breaking In",
+        "overview": "Contra Security, corporate America's answer to \"The A-Team\", gives clients a sense of security by first ripping it away. The firm is led by OZ, a larger-than-life head honcho who is a man of mystery and master of manipulation. The members of the odd squad include alluring bad girl Melanie, who is in charge of lock-picking, safe-cracking and heart-breaking; and Cash, a fanboy who specializes in strategy, logistics and office pranks only a mad genius could think up.\r\n\r\nOz's newest recruit, plucked right out of college, is lovable and charming computer hacker Cameron Price. Unfortunately for Cameron, cracking into state-of-the-art security systems is a lot easier than dealing with his co-workers. Between Melanie's sex appeal and Cash's hazing, Cameron has more than a few obstacles to overcome if he wants to cement his status as part of the team and become Oz's go-to guy."
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Breaking In",
+        "overview": "Le quotidien d'une équipe de brillants informaticiens, qui travaillent au sein d'un firme spécialisée dans la sécurité high tech. Tous officient pour un chef manipulateur et sont parfois amenés à prendre des mesures - très douteuses - pour vendre leurs systèmes de sécurité."
+      },
+      {
+        "language": {
+          "id": 23,
+          "name": "Hebrew"
+        },
+        "title": "הפורצים",
+        "overview": "חברת קונטרה אבטחה היא התשובה העסקית ל-צוות לעניין אשר נותנת ללקוחותיה תחושת ביטחון ע\"י גרימת חוסר ביטחון. החברה מנוהלת ע\"י המנהיג הכריזמטי אוז, אדם מיסתורי ומומחה מניפולציה. הקבוצה כוללת את מלני, ילדה רעה ויפהפיה האחראית על פריצת מנעולים, קש, יפיוף המתמחה בלוגיסטיקה ותכנון אסטרטגי. האחרון בקבוצה, בחור שנשלף ישירות מתעלוליו באוניברסיטה המתמחה בפריצות מחשב."
+      },
+      {
+        "language": {
+          "id": 22,
+          "name": "Hungarian"
+        },
+        "title": "Simlisek",
+        "overview": "Cameron az egyetem legnagyobb számítógépzsenije és pénzért bármit megold a rászorulóknak. Oz cégét pedig azért bérelték fel, hogy ellenőrizzék az egyetem biztonsági rendszerét, így aztán Cameron-ra bukkantak. Cameron kényszerhelyzetbe kerül és végül beáll Oz csapatába..."
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "title": "Breaking In",
+        "overview": "Un eclettico team di geni ventenni che lavorano in un'azienda specializzata in sicurezza di alta tecnologia hanno il compito di entrare nei sistemi informatici di sicurezza per verificarne l'effettiva validità."
+      },
+      {
+        "language": {
+          "id": 21,
+          "name": "Korean"
+        },
+        "title": "브레이킹 인",
+        "overview": "\"A-Team\"에 대한 미국 기업의 답변 인 Contra Security는 고객에게 먼저 그것을 제거함으로써 보안 의식을 제공합니다. 이 회사는 수수께끼와 조작의 주인 인 사람보다 큰 생명력을 가진 오초 (OZ)가 이끌고 있습니다. 홀수 분대원들은 자물쇠 따기, 안전 균열 및 심장 파괴를 담당하는 매혹적인 나쁜 소녀 멜라니를 포함합니다. Cash는 전략, 물류 및 사무실 장난을 전문으로하는 fanboy만이 생각할 수있는 미친 천재입니다. 오즈의 최신 채용 정보는 대학 밖에서 뽑아 내고 사랑스럽고 매력적인 컴퓨터 해커 카메론 프라이스입니다. 불행하게도 카메론의 경우 최첨단 보안 시스템을 사용하는 것이 동료 직원을 다루는 것보다 훨씬 쉽습니다. 멜라니의 성적 매력과 현금의 괴롭힘 사이에서, 카메론은 팀의 일원으로 자신의 지위를 확고히하고 오즈의 가녀가되기를 원한다면 극복해야 할 몇 가지 장애물이 있습니다."
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "title": "Взлом",
+        "overview": "Не совсем обычная комедия про высококачественую техническую фирму по обеспечению безопасности, которая принимает экстремальные и очень часто сомнительные меры для того что бы их услуги продавались успешнее.\r\nКоманда талантливых чудаков-гениев, работает на мастера манипуляции по имени Оз. Команда фирмы включает в себя: Мэлани, которая специализируется на вскрывании замков, безопасном взломе и разбивании сердец."
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "title": "Breaking In",
+        "overview": "Un variopinto equipo de jóvenes genios, empleados en una empresa de seguridad de alta tecnología, se dedica a irrumpir en los sistemas de seguridad informática de otras compañías."
+      }
+    ],
+    "year": 2011,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 25,
+    "tvdbId": 206751,
+    "tvRageId": 26082,
+    "tvMazeId": 510,
+    "tmdbId": 34541,
+    "firstAired": "2011-04-06T00:00:00Z",
+    "lastAired": "2012-08-22T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakingin",
+    "originalTitle": "Breaking In",
+    "cleanOriginalTitle": "breakingin",
+    "imdbId": "tt1630574",
+    "titleSlug": "breaking-in",
+    "folder": "Breaking In",
+    "folders": [
+      {
+        "language": {
+          "id": 25,
+          "name": "Czech"
+        },
+        "folder": "Breaking In"
+      },
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "folder": "Breaking In"
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Breaking In"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Breaking In"
+      },
+      {
+        "language": {
+          "id": 23,
+          "name": "Hebrew"
+        },
+        "folder": "הפורצים"
+      },
+      {
+        "language": {
+          "id": 22,
+          "name": "Hungarian"
+        },
+        "folder": "Simlisek"
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "folder": "Breaking In"
+      },
+      {
+        "language": {
+          "id": 21,
+          "name": "Korean"
+        },
+        "folder": "브레이킹 인"
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "folder": "Взлом"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "folder": "Breaking In"
+      }
+    ],
+    "certification": "TV-14",
+    "genres": [
+      "Action",
+      "Comedy",
+      "Crime"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 7758,
+      "value": 7.1
+    },
+    "statistics": {
+      "seasonCount": 2,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Now, We Are Breaking Up",
+    "sortTitle": "now we are breaking up",
+    "status": "ended",
+    "ended": true,
+    "overview": "Successful but pragmatic to a fault, a fashion designer becomes entangled with a charming photographer — forcing her to challenge her entire worldview.",
+    "network": "SBS",
+    "airTime": "22:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/ff783aebb9b38ace18d446252fa9be39006bac77e1ab08186df3c3033fb4b0c8/627e8f50e58c4.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/398219/banners/627e8f50e58c4.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/b3b42b8354db30e4485de5ed7418e4c05c413a93133bf73e0747086ff562f3f4/6182cedd04097.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/398219/posters/6182cedd04097.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/fd17f13adac930a0da746681a43a78b48d8e366809a359ec282cb67b9ee2d828/6453bf4ac3186.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/398219/backgrounds/6453bf4ac3186.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 21,
+      "name": "Korean"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/398219/posters/6182cedd04097.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 16
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 21,
+          "name": "Korean"
+        },
+        "title": "지금 헤어지는 중입니다",
+        "overview": "이별이라 쓰고 사랑이라 읽는 달고 짜고 맵고 시고 쓴 진짜 이별 이야기를 다룬 로맨틱 코미디 드라마."
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Now, We Are Breaking Up",
+        "overview": "Successful but pragmatic to a fault, a fashion designer becomes entangled with a charming photographer — forcing her to challenge her entire worldview."
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Now, We Are Breaking Up",
+        "overview": "Plusieurs histoires d’amour et de rupture émotionnelles, impliquant le monde de la mode, de la photographie et des relations publiques."
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "title": "現正分手中",
+        "overview": "此劇講述寫作「離別」、讀成「愛情」的酸甜苦辣離別真實故事。"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Agora Terminamos",
+        "overview": "A série é uma história de amor e separações no mundo romântico.  Ele ilustra o cenário atual no contexto da indústria da moda.  Ha Yeong-eun (Song Hye-kyo) é uma linda e moderna líder do departamento de design de uma empresa de moda chamada 'The One'.  Yoon Jae-gook (Jang Ki-yong) é um fotógrafo freelance de sucesso."
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Agora Terminamos",
+        "overview": "A série é uma história de amor e separações no mundo romântico. Ele ilustra o cenário atual no contexto da indústria da moda. Ha Yeong-eun (Song Hye-kyo) é uma linda e moderna líder do departamento de design de uma empresa de moda chamada 'The One'. Yoon Jae-gook (Jang Ki-yong) é um fotógrafo freelance de sucesso."
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "title": "А теперь мы расстаёмся",
+        "overview": "Дорама о любви и расставании руководительницы модной дизайнерской компании и обаятельного внештатного фотографа. Начальнице придется расставить приоритеты и разобраться, действительно ли карьера — единственная цель в ее жизни."
+      },
+      {
+        "language": {
+          "id": 32,
+          "name": "Thai"
+        },
+        "title": "เลิกรา แต่ไม่เลิกรัก",
+        "overview": "แม้ว่าแฟชั่นดีไซเนอร์จะหวังอยากสร้างผลงานคลาสสิกที่จะคงอยู่ตลอดกาล พวกเขาก็ยังต้องตามเทรนด์ที่เปลี่ยนอยู่เรื่อย ๆ ความรักก็เหมือนกัน คนเรานัดพบและออกเดตหลายครั้งเพื่อตามหารักยั่งยืนหนึ่งครั้ง แต่ทั้งโชคชะตาและความรักกลับไม่มีอะไรคงอยู่ตลอดไป ข้ออ้างอย่างเช่น \"ไม่ได้เกิดมาคู่กัน\" หรือ \"เวลาของเราหมดแล้ว\" มักจะถูกยกมาใช้บอกเลิกอีกฝ่ายเสมอ และนี่ก็อาจจะแค่เป็นวิถีชีวิตก็ได้ แฟชั่นดีไซเนอร์ฮายองอึนคือผู้ที่อยู่กับความเป็นจริงและเย็นชา เธอหน้าตาสะสวยและมีหน้าที่การงานดี สำหรับเธอแล้ว ผู้ชายก็แค่แรงกระตุ้น ในอดีตเธอเคยทุ่มเทให้กับความรัก แต่ตอนนี้เธอตั้งใจจะไม่ทำแบบนั้นอีกแล้ว อย่างไรก็ตาม ยุนแจกุก ช่างภาพแฟชั่นชื่อดังผู้ซื่อตรงและซื่อสัตย์กับความรัก กลับมาปรากฏตัวอยู่ต่อหน้ายองอึน ละครเรื่องนี้จะเล่าว่ายองอึนและแจกุกส่งผลต่อคำนิยามของความรักของแต่อีกฝ่ายอย่างไร ทุกคนต่างก็มีคำนิยามของใครของมัน ทั้งแจกุก ยองอึน และเพื่อน ๆ ของเธอจะมาบอกเล่าถึงคำนิยามนั้นด้วยเรื่องราวของตัวเอง"
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "title": "现在正在分手中",
+        "overview": "该剧是通过写“离别”，呈现出既是离别又可以理解为是爱的夹杂着酸甜苦辣的离别故事。"
+      },
+      {
+        "language": {
+          "id": 26,
+          "name": "Arabic"
+        },
+        "title": "الآن نحن نفترق",
+        "overview": "مسلسل درامي رومانسي يدور حول قصص الحب والانفصال في عالم رومانسي، حيث تأتي أحداث السيناريو الحالي في سياق صناعة الأزياء."
+      }
+    ],
+    "year": 2021,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 64,
+    "tvdbId": 398219,
+    "tvRageId": 0,
+    "tvMazeId": 54178,
+    "tmdbId": 129887,
+    "firstAired": "2021-11-12T00:00:00Z",
+    "lastAired": "2022-01-08T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "nowwearebreakingup",
+    "originalTitle": "지금 헤어지는 중입니다",
+    "cleanOriginalTitle": "지금헤어지는중입니다",
+    "imdbId": "tt14408016",
+    "titleSlug": "398219-",
+    "folder": "Now, We Are Breaking Up",
+    "folders": [
+      {
+        "language": {
+          "id": 21,
+          "name": "Korean"
+        },
+        "folder": "지금 헤어지는 중입니다"
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Now, We Are Breaking Up"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Now, We Are Breaking Up"
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "folder": "現正分手中"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Agora Terminamos"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Agora Terminamos"
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "folder": "А теперь мы расстаёмся"
+      },
+      {
+        "language": {
+          "id": 32,
+          "name": "Thai"
+        },
+        "folder": "เลิกรา แต่ไม่เลิกรัก"
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "folder": "现在正在分手中"
+      },
+      {
+        "language": {
+          "id": 26,
+          "name": "Arabic"
+        },
+        "folder": "الآن نحن نفترق"
+      }
+    ],
+    "certification": "14",
+    "genres": [
+      "Drama",
+      "Romance"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 1955,
+      "value": 6.4
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Breaking News",
+    "sortTitle": "breaking news",
+    "status": "continuing",
+    "ended": false,
+    "overview": "In this newsroom, breaking means losing. Our reporters don't know what's about to be on the teleprompter, and every laugh is a point against them.",
+    "network": "Dropout",
+    "airTime": "19:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/795d181e9cf1497f08087193fd0af0bbd3e8b445df5ef1bd4ac3ae07e9fff250/6135592c7fa4a.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/404643/banners/6135592c7fa4a.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/2f7ba553d329f8870be67cc9b0d78c5dc1e5bd0ea07dc4576379d179ffab3886/6487b4b463534.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/404643/posters/6487b4b463534.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/f49532249d0b75f4f23779d6adfc3835dbb4d968282f35359c0170061c025d56/6138014dea37a.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/404643/backgrounds/6138014dea37a.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/404643/posters/6487b4b463534.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 5,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 6,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 7,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "episodeCount": 108
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Breaking News",
+        "overview": "In this newsroom, breaking means losing. Our reporters don't know what's about to be on the teleprompter, and every laugh is a point against them."
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "title": "Noticias Sobresalientes",
+        "overview": "En esta sala de prensa, salirse del personaje significa perder. Nuestros reporteros no saben lo que estará en el teleguía, y cada risa es un punto en su contra."
+      }
+    ],
+    "year": 2018,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 7,
+    "tvdbId": 404643,
+    "tvRageId": 0,
+    "tvMazeId": 63012,
+    "tmdbId": 203942,
+    "firstAired": "2018-07-07T00:00:00Z",
+    "lastAired": "2024-10-15T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakingnews",
+    "originalTitle": "Breaking News",
+    "cleanOriginalTitle": "breakingnews",
+    "imdbId": "tt10887470",
+    "titleSlug": "breaking-news-no-laugh-newsroom",
+    "folder": "Breaking News",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Breaking News"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "folder": "Noticias Sobresalientes"
+      }
+    ],
+    "genres": [
+      "Comedy"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 271,
+      "value": 7.4
+    },
+    "statistics": {
+      "seasonCount": 7,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Broken Blade",
+    "sortTitle": "broken blade",
+    "status": "ended",
+    "ended": true,
+    "overview": "In the continent of Cruzon, an impending war between the Kingdom of Krishna and the nation of Athens is brimming. The people of this land are able to wield the crystals from the ground for whatever purpose they desire. Yet one person, Rygart Arrow, is not. He is an \"un-sorcerer\", a person unable to wield the crystals. But this characteristic will enable him to pilot an ancient mecha, one strong enough to put up a fight against the invading army of Athens.",
+    "network": "Tokyo MX",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/17a5663e1ee162b2541cc8bd63819c81a6889503c2e4ba7c60d68b684f5f186e/179791-g.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/179791-g.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/a4595d1977ee9f81f12125a096912f801cd68ea3454b9e89973279f1b8fa4d48/179791-5.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/179791-5.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/5555566e0c5b11b002c7c2a2a11063cdf0f7690ef08da7e441a1e0be27d63ed9/179791-1.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/179791-1.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCoverProxy/a5aee461f7b146026c0b946b50c2696a0c82ea1a31df4dc74f7bbbe1050ceb8e/611c859edc954.png",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/179791/clearlogo/611c859edc954.png"
+      }
+    ],
+    "originalLanguage": {
+      "id": 8,
+      "name": "Japanese"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/179791-5.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 12
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "title": "Broken Blade",
+        "overview": "Rygart Arrow ist der Einzige auf der Welt, der nicht über die Fähigkeit verfügt, Quartz zu aktivieren. Jene Energiequelle sorgt dafür, dass alle Maschinen angetrieben werden. Er verfügt jedoch über illustre Beziehungen, darunter der König und die Königin seines Landes Krisna, die ehemalige Schulfreunde von ihm sind. Ebenso Zess, die Person, die die Armee des benachbarten Königreichs bei ihrem Angriff auf Krisna anführt."
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Broken Blade",
+        "overview": "In the continent of Cruzon, an impending war between the Kingdom of Krishna and the nation of Athens is brimming. The people of this land are able to wield the crystals from the ground for whatever purpose they desire. Yet one person, Rygart Arrow, is not. He is an \"un-sorcerer\", a person unable to wield the crystals. But this characteristic will enable him to pilot an ancient mecha, one strong enough to put up a fight against the invading army of Athens."
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Broken Blade",
+        "overview": "Cruson, terre dépourvue de carburant... Pour faire face à ce cruel manque d'énergie, une nouvelle technologie fut créée, mêlant magie et minéral : la manipulation du Quartz. Chaque habitant naît avec la faculté de pouvoir le contrôler à différents degrés. Lygatt Arrow est un Impuissant, il ne peut contrôler le Quartz. Lui et son frère vivent à la campagne, marginalisés par les autres. Le Roi Hözl et la Reine Shee-Gyun, souverains de Kreeshna et anciens camarades de Lygatt, le convoquent à la Capitale, Bynnon-Ten. Il y apprend la terrible nouvelle : la guerre est proche ! Athnès veut annexer le Royaume de Kreeshna et demande en secret les têtes de la famille Royale. Zeth, leur ancien ami, se dirige vers la Capitale pour faire capituler Hözl. C'est alors que la vie de Lygatt bascule, il découvre qu'il peut piloter un Golem mécanique vieux de 1000 ans déterré par Hözl. Lygatt va devoir prendre part dans la bataille qui s'annonce, et donc choisir entre ses deux amis, Hözl ou Zeth."
+      },
+      {
+        "language": {
+          "id": 23,
+          "name": "Hebrew"
+        },
+        "title": "להב שבור",
+        "overview": "רייגרט אררו הוא \"אל-מכשף\" שנולד לעולם שבו אנשים יכולים להשתמש בקסם. אותם אנשים יכולים להשתמש בקווארץ ולעשות איתו דברים רבים, אך רייגרט לא יכול להשתמש בקווארץ, מה שיוצר קושי רב בחייו. באקדמיה הצבאית אסאם, הוא מתחבר עם הוזל וסיגיין -השליטים העתידיים של ממלכת קריסנה, וזס -אחיו של שר המלחמה של האומה אתונה. שנים לאחר מכן, הוא מגלה שבהיותו \"אל-מכשף\" הוא יכול לשלוט בגולם עתיק ועוצמתי בדיוק כשזס מוביל פלוגה שיוצאת לתקוף את בירת קריסנה, דבר שמכריח אותו לבחור צד בין שני חבריו, הוזל וזס."
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "title": "Break Blade",
+        "overview": "Nel continente di Cruzon, una guerra imminente tra il Regno di Krishna e la nazione di Atene è in piena espansione. La gente di questa terra è in grado di brandire i cristalli da terra per qualsiasi scopo desideri. Eppure una persona, Rygart Arrow, non lo è. È un \"non-stregone\", una persona incapace di brandire i cristalli. Ma questa caratteristica gli consentirà di pilotare un antico mecha, uno abbastanza forte da combattere contro l'esercito invasore di Atene."
+      },
+      {
+        "language": {
+          "id": 8,
+          "name": "Japanese"
+        },
+        "title": "ブレイクブレイド",
+        "overview": "地中から採掘される“石英”を“魔力”と呼ばれる力で操り、動力源とする世界“クルゾン大陸”。そんな世において希少な“魔力を持たない存在”のライガットは、学友であり国王でもあるホズルに召喚されたことで、その運命が大きく動き出す――。\r\n古代ゴゥレム“デルフィング”の搭乗士となり、出会い、別れ、そして戦友の死……。戦火の果てにあるものとは――。"
+      },
+      {
+        "language": {
+          "id": 21,
+          "name": "Korean"
+        },
+        "title": "브레이크 블레이드",
+        "overview": "많든 적든 모든 사람들은 석영을 움직일 수 있는 마력을 갖고 태어나지만, 라이가트는 마력이 전혀 없는 특이한 체질이다. 크리슈나 국왕 호즐의 부름을 받고 왕도에 온 라이가트는 왕국이 지금 전쟁을 치르고 있으며 침략군인 연방군의 지휘자가 친구인 제스라는 것을 알고 당황한다.\r\n\r\n도움을 요청하는 호즐. 총조차 쏠 수 없어 곤란해하는 라이가트를 호즐은 석영채굴장으로 데려가 발굴된 고대 골렘을 보여준다. 그 골렘은 마력을 사용한 흔적이 없는데다가, 고위 마도전사들도 움직이지 못해 마력이 없는 라이가트에게 도움을 요청한 것.\r\n\r\n그때 아테네스 연방군의 소규모 기습으로 라이가트는 얼떨결에 고대 골렘에 탑승하게 되는데..."
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "title": "Сломанный меч",
+        "overview": "Континент Крузон. Мир, в котором правит не электричество, а магия. Основным ресурсом и двигателем производства здесь стал кварц. Люди очищают совместимый кварц и создают кварцевые двигатели и ускорители, которые двигают механизмы. Всё от движков големов до поршней пневматических винтовок. У всех была эта сила — подчинять кварц. Люди называли её «магией». В этом мире родиться «без магии» равносильно болезни. Ригарт — один из тех неудачников, у кого нет никаких способностей к магии. Но сейчас на маленькое королевство, где он живёт, надвигается война. Теперь на её пути Крисна — родной дом Ригарта. Чтобы спасти своих друзей и родной дом от захватчиков, Ригарту придётся повстречаться со своим школьным другом Зессом, командиром отряда «Валькирьи». Но все-таки сам он ничего бы не смог сделать, если бы не произошло событие, которое изменило все..."
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "title": "Broken Blade",
+        "overview": "En el continente de Cruzon, una guerra inminente entre el Reino de Krishna y la nación de Atenas es desbordante. La gente de esta tierra puede empuñar los cristales desde el suelo para cualquier propósito que deseen. Sin embargo, una persona, Rygart Arrow, no lo es. Él es un \"no hechicero\", una persona incapaz de manejar los cristales. Pero esta característica le permitirá pilotar un mecha antiguo, uno lo suficientemente fuerte como para luchar contra el ejército invasor de Atenas."
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "title": "破刃之剑",
+        "overview": "本故事主要讲述已无法从地底采取化石燃料的世界，克鲁森大陆。人们为使万物移动所“选择”的动力能源，是寄宿在人们手中的“力量”。从地底中所采取的“石英”，无论力量的强弱谁都可以对其下达命令，人们将这种力量称之为“魔力”。这样的世界中“没有魔力”的稀有者莱卡特，在某一天，受到了昔日的朋友同时也是现任国王的荷之尔召见，向王都前去的莱卡特将在那里得知令人惊讶的事实。过去一同学习，并建立起坚毅的友情的莱卡特、杰斯、赫兹尔、西宫4人，将被战乱的漩涡毫不留情的吞没。"
+      }
+    ],
+    "year": 2014,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 25,
+    "tvdbId": 179791,
+    "tvRageId": 41844,
+    "tvMazeId": 16259,
+    "tmdbId": 44163,
+    "firstAired": "2014-04-06T00:00:00Z",
+    "lastAired": "2014-06-22T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "brokenblade",
+    "originalTitle": "ブレイクブレイド",
+    "cleanOriginalTitle": "ブレイクブレイド",
+    "imdbId": "tt3509378",
+    "titleSlug": "broken-blade",
+    "folder": "Broken Blade",
+    "folders": [
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "folder": "Broken Blade"
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Broken Blade"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Broken Blade"
+      },
+      {
+        "language": {
+          "id": 23,
+          "name": "Hebrew"
+        },
+        "folder": "להב שבור"
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "folder": "Break Blade"
+      },
+      {
+        "language": {
+          "id": 8,
+          "name": "Japanese"
+        },
+        "folder": "ブレイクブレイド"
+      },
+      {
+        "language": {
+          "id": 21,
+          "name": "Korean"
+        },
+        "folder": "브레이크 블레이드"
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "folder": "Сломанный меч"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "folder": "Broken Blade"
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "folder": "破刃之剑"
+      }
+    ],
+    "certification": "TV-MA",
+    "genres": [
+      "Action",
+      "Animation",
+      "Anime",
+      "Drama",
+      "Science Fiction"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 330,
+      "value": 6.8
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Breaking Italy Podcast",
+    "sortTitle": "breaking italy podcast",
+    "status": "ended",
+    "ended": true,
+    "overview": "Breaking Italy, Alessandro Masala's show, debuts even in a podcast version, where our Shy will discuss various topics with his guests.",
+    "network": "YouTube",
+    "airTime": "15:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/ab66d8135c89eb1b5b61edae13c0cf17470556f0f1537eba961faa118f02cca0/5ce2a13d1eb1c.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/5ce2a13d1eb1c.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/bde3b4db0a1c048b387ff2b6fd726d193cada2808bed6611e92e0c177acaa1ef/62092654.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/series/364224/posters/62092654.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/8259d22d87897dd0a49eb7b458a3de74bfb573d02fddb611d91aaef5db122679/5ce2a1b50f5d3.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/5ce2a1b50f5d3.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 5,
+      "name": "Italian"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/series/364224/posters/62092654.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "episodeCount": 32
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Breaking Italy Podcast",
+        "overview": "Breaking Italy, Alessandro Masala's show, debuts even in a podcast version, where our Shy will discuss various topics with his guests."
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "title": "Breaking Italy Night",
+        "overview": "Breaking Italy, il programma di Alessandro Masala, debutta anche in versione podcast, dove il nostro Shy discuterà di vari argomenti con i suoi ospiti."
+      }
+    ],
+    "year": 2019,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 134,
+    "tvdbId": 364224,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 0,
+    "firstAired": "2019-05-18T00:00:00Z",
+    "lastAired": "2024-06-01T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakingitalypodcast",
+    "originalTitle": "Breaking Italy Night",
+    "cleanOriginalTitle": "breakingitalynight",
+    "titleSlug": "breaking-italy-podcast",
+    "folder": "Breaking Italy Podcast",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Breaking Italy Podcast"
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "folder": "Breaking Italy Night"
+      }
+    ],
+    "genres": [
+      "Podcast",
+      "Talk Show"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 4,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Breaking the News (2018)",
+    "sortTitle": "breaking the news 2018",
+    "status": "continuing",
+    "ended": false,
+    "overview": "TV version of Radio Scotland's topical panel show, hosted by Des Clarke.",
+    "network": "BBC Scotland",
+    "airTime": "23:30",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/fe2fe353f67fd8dcbe745adac64f48725cd3c0993a34283c76054e8ea6638fd6/664e737c21dab.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/359219/banners/664e737c21dab.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/7913f571b7374e9bf978761d9196b89035912267504c35eba0c108ef36b9814d/5c59ecf079827.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/5c59ecf079827.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/22debc04126d8055654864940f39c147217df609eead232348cc0f3b25c16332/618d9c6f3ba1f.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/359219/backgrounds/618d9c6f3ba1f.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/5c59ecf079827.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 5,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "episodeCount": 51
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Breaking the News (2018)",
+        "overview": "TV version of Radio Scotland's topical panel show, hosted by Des Clarke."
+      }
+    ],
+    "year": 2019,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 29,
+    "tvdbId": 359219,
+    "tvRageId": 0,
+    "tvMazeId": 45575,
+    "tmdbId": 0,
+    "firstAired": "2019-03-01T00:00:00Z",
+    "lastAired": "2000-01-01T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakingnews2018",
+    "originalTitle": "Breaking the News (2018)",
+    "cleanOriginalTitle": "breakingnews2018",
+    "imdbId": "tt10102954",
+    "titleSlug": "breaking-the-news-2018",
+    "folder": "Breaking the News (2018)",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Breaking the News (2018)"
+      }
+    ],
+    "certification": "TV-14",
+    "genres": [
+      "Comedy",
+      "Game Show"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 9,
+      "value": 8.2
+    },
+    "statistics": {
+      "seasonCount": 5,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Breaking Bad Fortune Teller",
+    "sortTitle": "breaking bad fortune teller",
+    "status": "ended",
+    "ended": true,
+    "overview": "During the Ming Dynasty, the emperor sets out for Xinjiang to advocate peace. Shortly after his absence, mysterious occurrences plague the palace and Daoist Tian Mu Tong (Zhang Xiao Chen) is called to cast out demons. Together with eunuch Xiao Mo Gu (Zhang Hao Ran) and Jin Yi Wei leader Yun Xiang Rong (Lu Qing), Mu Tong uncovers deep dark secrets and conspiracies hidden within conspiracies.",
+    "airTime": "00:00",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/ac63a8f9c142a5dd242a56cd258947aca22f2d4e4a67f8ee33f03395aa978727/61f834ad1d22d.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/415491/posters/61f834ad1d22d.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 10,
+      "name": "Chinese"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/415491/posters/61f834ad1d22d.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 40
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "title": "绝命卦师",
+        "overview": "明朝时，皇帝出征新疆，主张和平。 在他离开后不久，宫中发生了神秘事件，天目童道人（张晓晨饰）被召去赶鬼。 穆童与太监萧墨古（张浩然饰）和锦衣卫首领云想容（陆清饰）一起揭开了隐藏在阴谋中的深刻黑暗秘密和阴谋。"
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Breaking Bad Fortune Teller",
+        "overview": "During the Ming Dynasty, the emperor sets out for Xinjiang to advocate peace. Shortly after his absence, mysterious occurrences plague the palace and Daoist Tian Mu Tong (Zhang Xiao Chen) is called to cast out demons. Together with eunuch Xiao Mo Gu (Zhang Hao Ran) and Jin Yi Wei leader Yun Xiang Rong (Lu Qing), Mu Tong uncovers deep dark secrets and conspiracies hidden within conspiracies."
+      }
+    ],
+    "year": 2016,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 25,
+    "tvdbId": 415491,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 232533,
+    "firstAired": "2016-04-11T00:00:00Z",
+    "lastAired": "2016-04-11T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakingbadfortuneteller",
+    "originalTitle": "绝命卦师",
+    "cleanOriginalTitle": "绝命卦师",
+    "titleSlug": "415491-",
+    "folder": "Breaking Bad Fortune Teller",
+    "folders": [
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "folder": "绝命卦师"
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Breaking Bad Fortune Teller"
+      }
+    ],
+    "genres": [
+      "Fantasy",
+      "History",
+      "Mystery"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Break It Down",
+    "sortTitle": "break it down",
+    "status": "ended",
+    "ended": true,
+    "overview": "Featuring legendary skater Danny Way and the youngest X Games gold medalist Tom Schaar, the special shows a behind-the-scenes look at the X Games.",
+    "network": "Disney XD",
+    "airTime": "00:00",
+    "images": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 1
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Break It Down",
+        "overview": "Featuring legendary skater Danny Way and the youngest X Games gold medalist Tom Schaar, the special shows a behind-the-scenes look at the X Games."
+      }
+    ],
+    "year": 2013,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 0,
+    "tvdbId": 404253,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 0,
+    "firstAired": "2013-01-01T00:00:00Z",
+    "lastAired": "2013-01-01T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakitdown",
+    "originalTitle": "Break It Down",
+    "cleanOriginalTitle": "breakitdown",
+    "imdbId": "tt3150080",
+    "titleSlug": "404253-break-it-down",
+    "folder": "Break It Down",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Break It Down"
+      }
+    ],
+    "genres": [
+      "Family"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Break It Down",
+    "sortTitle": "break it down",
+    "status": "ended",
+    "ended": true,
+    "overview": "Mankind has created monuments of engineering that have withstood the tests of time. This series is about the monuments that weren’t so lucky. It’s an all-new season of precision demolitions featuring highly skilled salvage teams that put as much care into tearing down manmade marvels as the architects did building them up.",
+    "network": "National Geographic",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/4e540614e1ce2f1c5b1c619fa7c9a890e1fdc7914101f2266017f00780942d79/179711.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/text/179711.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/1f647cbdb6a831b4fbaa8f7645b39d327d3224654ef37c3eb8bc6e1d19965dfd/179711-1.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/179711-1.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/a12c7d9dfec16faccef96df8f712ed8b2ef64af2538168ec938712416ba67336/5b37277f9d388.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/5b37277f9d388.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/179711-1.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2
+        ],
+        "episodeCount": 14
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "title": "Mega Breakdown – Recycling XXL",
+        "overview": "Schon der Bau von übergroßen Gebäuden, Maschinen und Fahrzeugen stellt eine gewaltige Herausforderung dar. Noch schwieriger wird es, wenn eine Brücke, ein Kampfjet oder ein Öltanker ausgedient haben. Wohin dann mit ihnen? Die Dokumentarserie zeigt, wie auch der größte Schrott fachgerecht entsorgt und recycelt wird."
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Break It Down",
+        "overview": "Mankind has created monuments of engineering that have withstood the tests of time. This series is about the monuments that weren’t so lucky. It’s an all-new season of precision demolitions featuring highly skilled salvage teams that put as much care into tearing down manmade marvels as the architects did building them up."
+      }
+    ],
+    "year": 2008,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 30,
+    "tvdbId": 179711,
+    "tvRageId": 26172,
+    "tvMazeId": 32633,
+    "tmdbId": 0,
+    "firstAired": "2008-05-01T00:00:00Z",
+    "lastAired": "2011-06-02T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakitdown",
+    "originalTitle": "Break It Down",
+    "cleanOriginalTitle": "breakitdown",
+    "titleSlug": "break-it-down",
+    "folder": "Break It Down",
+    "folders": [
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "folder": "Mega Breakdown – Recycling XXL"
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Break It Down"
+      }
+    ],
+    "genres": [
+      "Documentary"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 2,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Break Point (2023)",
+    "sortTitle": "break point 2023",
+    "status": "ended",
+    "ended": true,
+    "overview": "Travel alongside some of the world's most talented tennis players as they swing for greatness and Grand Slams through an action-packed season.",
+    "network": "Netflix",
+    "airTime": "03:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/91281498adba1c1ab4ed5c733aa3a0e5e465a91f21b547f8ffab0b4ae4cae6a7/63b0897c432ce.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/428389/banners/63b0897c432ce.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/2b3a44991579c8e284b7ad3859d447d22dc2915ae03983148a8e9dcdd5a98851/63f50e70aa9b6.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/428389/posters/63f50e70aa9b6.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/880b72a6b820bb13886765985441c729ed397376b66bb327df82385a8774ceb0/639bdbcc84bef.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/428389/backgrounds/639bdbcc84bef.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCoverProxy/94f1fa8220c754e2e28271bbeac757712cc8b4292ef295c3b45da9de352f969c/6449f652a5e0b.png",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/428389/clearlogo/6449f652a5e0b.png"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/428389/posters/63f50e70aa9b6.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2
+        ],
+        "episodeCount": 16
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Break Point (2023)",
+        "overview": "Travel alongside some of the world's most talented tennis players as they swing for greatness and Grand Slams through an action-packed season."
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Break Point",
+        "overview": "Em uma temporada eletrizante, acompanhe a trajetória de algumas das maiores estrelas do tênis em busca do sucesso e da vitória nos Grand Slams."
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Break Point",
+        "overview": "Dans cette saison pleine d'action, regardez les joueurs de tennis les plus talentueux au monde monter au filet et tenter de réaliser un Grand Chelem."
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "title": "Break Point",
+        "overview": "Así viven las futuras estrellas deportivas los triunfos y las decepciones en una temporada de tenis llena de drama y acción. Con Félix Auger‑Aliassime y Ons Jabeur, entre otros."
+      },
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "title": "Break Point",
+        "overview": "Im Mittelpunkt von „Break Point“ vom Team hinter „Formula 1: Drive to Survive“ steht das Leben einer ausgewählten Gruppe von Top-Tennisprofis auf und neben dem Platz, die in zermürbenden Grand Slams und anderen Turnieren auf der ganzen Welt antreten. Ihr Traum: einen Pokal in den Händen zu halten und zur Nummer 1 zu werden. Jetzt, wo einige Tennislegenden dem Ende ihrer Laufbahn entgegensehen, hat eine neue Generation die Chance, ins Rampenlicht zu rücken. „Break Point“ geht im Verlauf eines Jahres mit diesen Tennisprofis auf Tuchfühlung, während sie auf der ATP- und WTA-Tour auf der ganzen Welt antreten. Von karrierebedrohenden Verletzungen und emotionalen Enttäuschungen bis hin zu triumphalen Siegen und privaten Momenten abseits des Platzes erhält das Publikum einen Einblick hinter die Kulissen in das stressige Leben einiger der besten Tennisprofis der Welt."
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "title": "Брейк-пойнт",
+        "overview": "Путешествуйте с самыми талантливыми теннисистами мира, которые на протяжении насыщенного событиями сезона будут стремиться к новым победам и завоеванию Большого шлема."
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "title": "Tennistä, hikeä ja kyyneliä",
+        "overview": "Seuraa vauhdikasta menoa turnauksesta toiseen, kun joukko maailman johtavia tennispelaajia tähtää huipulle suuruuksien joukkoon!"
+      },
+      {
+        "language": {
+          "id": 7,
+          "name": "Dutch"
+        },
+        "title": "Break Point",
+        "overview": "Reis mee met enkele van de beste tennissers ter wereld die willen schitteren op Grand Slam-toernooien in een seizoen boordevol actie."
+      }
+    ],
+    "year": 2023,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 48,
+    "tvdbId": 428389,
+    "tvRageId": 0,
+    "tvMazeId": 65904,
+    "tmdbId": 216386,
+    "firstAired": "2023-01-13T00:00:00Z",
+    "lastAired": "2024-01-10T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakpoint2023",
+    "originalTitle": "Break Point (2023)",
+    "cleanOriginalTitle": "breakpoint2023",
+    "imdbId": "tt17048442",
+    "titleSlug": "428389-break-point",
+    "folder": "Break Point (2023)",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Break Point (2023)"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Break Point"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Break Point"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "folder": "Break Point"
+      },
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "folder": "Break Point"
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "folder": "Брейк-пойнт"
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "folder": "Tennistä, hikeä ja kyyneliä"
+      },
+      {
+        "language": {
+          "id": 7,
+          "name": "Dutch"
+        },
+        "folder": "Break Point"
+      }
+    ],
+    "certification": "6+",
+    "genres": [
+      "Documentary",
+      "Reality",
+      "Sport"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 5061,
+      "value": 7.3
+    },
+    "statistics": {
+      "seasonCount": 2,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Break Up",
+    "sortTitle": "break up",
+    "status": "ended",
+    "ended": true,
+    "images": [
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/c8093ec9b6ba0079a61d74501206e21e0caa2e6e5b74bf44e0671eae35c5d348/5cfc29e25e67f.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/5cfc29e25e67f.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 2,
+      "name": "French"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 2
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Break Up",
+        "overview": "Sara, une jeune scénariste, peine à oublier son ex-petit ami, Benoît. C’est d’autant plus difficile que ce dernier est une star de cinéma et que son visage s’affiche sur tous les murs autour d’elle. Lorsqu’une nouvelle opportunité professionnelle se présente, Sara replonge alors dans les tourments qui sont les siens."
+      }
+    ],
+    "year": 2019,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 10,
+    "tvdbId": 362308,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 0,
+    "firstAired": "2019-05-17T00:00:00Z",
+    "lastAired": "2019-05-17T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakup",
+    "originalTitle": "Break Up",
+    "cleanOriginalTitle": "breakup",
+    "titleSlug": "break-up",
+    "folder": "Break Up",
+    "folders": [
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Break Up"
+      }
+    ],
+    "genres": [
+      "Comedy",
+      "Romance"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 0,
+      "value": 0
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Dogs Behaving Very Badly",
+    "sortTitle": "dogs behaving very badly",
+    "status": "continuing",
+    "ended": false,
+    "overview": "Graeme seeks to save bewildered owners from their four-legged friends' terrible behaviour.",
+    "network": "5",
+    "airTime": "20:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/80223948d8511b11986b1bbcfd95c52649d4d8ce718e7a413e548331f7971b5a/65fc3b582f1f8.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/358646/banners/65fc3b582f1f8.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/26b80fb684cef7a13eb287daba4f8ba961c355e2956229fdabcbae06bec79c97/6692c48d8ceb4.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/358646/posters/6692c48d8ceb4.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/609c9b09682df959c980b2ca713e0e4bb4168d047249d1e5b1f633af5fb26542/5ce4607cc72d9.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/5ce4607cc72d9.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/358646/posters/6692c48d8ceb4.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 5,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 6,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 7,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 8,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "episodeCount": 100
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Dogs Behaving Very Badly",
+        "overview": "Graeme seeks to save bewildered owners from their four-legged friends' terrible behaviour."
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "title": "Perros muy maleducados",
+        "overview": "Gran Bretaña es una nación de amantes de los perros, pero ¿qué ocurre cuando la felicidad doméstica se convierte en caos? Por suerte, hay alguien a quien se puede llamar. Graeme Hall, maestro adiestrador de perros, tiene la misión de restablecer la armonía por todo el país. Se ha forjado su reputación buscando soluciones rápidas pero duraderas para casi cualquier comportamiento canino no deseado, desde arrastrar a los dueños en un interesante paseo hasta escaparse de casa."
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "title": "Huonosti käyttäytyvät koirat",
+        "overview": "Mitä tapahtuu, kun ihmisen paras ystävä aiheuttaakin pelkkiä ongelmia ja harmia? Brittiläinen koirankouluttaja Graeme \"Dogfather\" Hall on tunnettu uskomattomista taidoistaan ongelmakoirien kanssa, ja hän lupaa pysyvän ratkaisun lähes mihin tahansa käytösongelmaan. Sarjassa Graeme saa koulutettavakseen joukon vaikeita koiria - onnistuuko hän pitämään lupauksensa?"
+      }
+    ],
+    "year": 2019,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 52,
+    "tvdbId": 358646,
+    "tvRageId": 0,
+    "tvMazeId": 40497,
+    "tmdbId": 97530,
+    "firstAired": "2019-01-15T00:00:00Z",
+    "lastAired": "2026-06-07T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "dogsbehavingverybadly",
+    "originalTitle": "Dogs Behaving Very Badly",
+    "cleanOriginalTitle": "dogsbehavingverybadly",
+    "imdbId": "tt9606804",
+    "titleSlug": "dogs-behaving-very-badly",
+    "folder": "Dogs Behaving Very Badly",
+    "folders": [
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Dogs Behaving Very Badly"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "folder": "Perros muy maleducados"
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "folder": "Huonosti käyttäytyvät koirat"
+      }
+    ],
+    "certification": "U",
+    "genres": [
+      "Reality"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 168,
+      "value": 7.5
+    },
+    "statistics": {
+      "seasonCount": 8,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Bangkok Breaking",
+    "sortTitle": "bangkok breaking",
+    "status": "ended",
+    "ended": true,
+    "overview": "Newly arrived in Bangkok, Wanchai joins the road rescue service and unravels a city-wide conspiracy with the help of a journalist.",
+    "network": "Netflix",
+    "airTime": "14:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/6070ea1b7d4bcbb5098a8250617c78b4e5f36f76721fda0227cfbfefc61759d5/614da1d272d7c.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/404462/banners/614da1d272d7c.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/75ff558bbd51f1ef4a0e2b585523b762a9328ef0b21b4b292f538411da14fe1f/61423ac3ac6a0.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/404462/posters/61423ac3ac6a0.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/ef1ff7b844e777421fd8a49fe769bdb059ecffb7e3911626c65dedef36871bfa/61423aedaa330.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/404462/backgrounds/61423aedaa330.jpg"
+      }
+    ],
+    "originalLanguage": {
+      "id": 32,
+      "name": "Thai"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/404462/posters/61423ac3ac6a0.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1
+        ],
+        "episodeCount": 6
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 32,
+          "name": "Thai"
+        },
+        "title": "Bangkok Breaking มหานครเมืองลวง",
+        "overview": "ใหม่มาถึงกรุงเทพฯ วันชัยเข้าร่วมบริการกู้ภัยทางถนนและคลี่คลายการสมคบคิดทั่วเมืองด้วยความช่วยเหลือของนักข่าว"
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Bangkok Breaking",
+        "overview": "Newly arrived in Bangkok, Wanchai joins the road rescue service and unravels a city-wide conspiracy with the help of a journalist."
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "title": "Corrupción en Bangkok",
+        "overview": "Mientras lucha por ganarse la vida en Bangkok, un hombre entra a un servicio de rescate de emergencia y descubre que debe desentrañar una conspiración."
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Bangkok no Limite",
+        "overview": "Recém-chegado a Bangkok, Wanchai se junta à equipe de resgate de vítimas de acidentes de trânsito e revela uma grande conspiração com a ajuda de uma jornalista."
+      },
+      {
+        "language": {
+          "id": 20,
+          "name": "Greek"
+        },
+        "title": "Διαφθορά στην Μπανγκόκ",
+        "overview": "Πασχίζοντας να επιβιώσει στην Μπανγκόκ, ένας άντρας πιάνει δουλειά στη βοήθεια ατυχημάτων και συνειδητοποιεί ότι πρέπει να αποκαλύψει μια μεγάλη συνωμοσία στην πόλη."
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Bangkok Breaking",
+        "overview": "Peinant à gagner correctement sa vie à Bangkok, un homme rejoint un service de secours. Il réalise alors qu'il devra déjouer une vaste conspiration."
+      },
+      {
+        "language": {
+          "id": 17,
+          "name": "Turkish"
+        },
+        "title": "Bangkok Breaking",
+        "overview": "Bangkok'ta hayatını kazanmaya çalışan bir adam acil yardım ve kurtarma hizmetlerinde işe girer ve tüm şehri saran bir komployu ortaya çıkarması gerektiğini fark eder."
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "title": "曼谷危情",
+        "overview": "這名努力在曼谷討生活的男子加入了一支緊急救援隊，卻意識到自己必須揭開一樁殃及全曼谷的陰謀。"
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "title": "Bangkok Breaking",
+        "overview": "Bangkokissa kituuttava mies ryhtyy pelastustyöntekijäksi ja alkaa selvittää kaupunginlaajuista salaliittoa."
+      }
+    ],
+    "year": 2021,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 60,
+    "tvdbId": 404462,
+    "tvRageId": 0,
+    "tvMazeId": 57880,
+    "tmdbId": 132158,
+    "firstAired": "2021-09-23T00:00:00Z",
+    "lastAired": "2021-09-23T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "bangkokbreaking",
+    "originalTitle": "Bangkok Breaking มหานครเมืองลวง",
+    "cleanOriginalTitle": "bangkokbreakingมหานครเมืองลวง",
+    "imdbId": "tt14202282",
+    "titleSlug": "bangkok-breaking",
+    "folder": "Bangkok Breaking",
+    "folders": [
+      {
+        "language": {
+          "id": 32,
+          "name": "Thai"
+        },
+        "folder": "Bangkok Breaking มหานครเมืองลวง"
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Bangkok Breaking"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "folder": "Corrupción en Bangkok"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Bangkok no Limite"
+      },
+      {
+        "language": {
+          "id": 20,
+          "name": "Greek"
+        },
+        "folder": "Διαφθορά στην Μπανγκόκ"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Bangkok Breaking"
+      },
+      {
+        "language": {
+          "id": 17,
+          "name": "Turkish"
+        },
+        "folder": "Bangkok Breaking"
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "folder": "曼谷危情"
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "folder": "Bangkok Breaking"
+      }
+    ],
+    "certification": "TV-MA",
+    "genres": [
+      "Action",
+      "Adventure",
+      "Crime",
+      "Drama",
+      "Thriller"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 477,
+      "value": 5.9
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  },
+  {
+    "title": "Prison Break",
+    "sortTitle": "prison break",
+    "status": "ended",
+    "ended": true,
+    "overview": "Due to a political conspiracy, an innocent man is sent to death row and his only hope is his brother, who makes it his mission to deliberately get himself sent to the same prison to break them both out from the inside.",
+    "network": "FOX",
+    "airTime": "21:00",
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCoverProxy/c728a5269fc26bc94fd8382d3cf32bc18c373615955cd3ebbfdc4f1906d4498d/5c9dff708b17f.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/graphical/5c9dff708b17f.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/092628d23e8cfc809512077a43eae441dad219ce56e428763ac1ba003f93ce90/5c9e0957ce5be.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/posters/5c9e0957ce5be.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCoverProxy/0bc78abf8f21eb59671add519c4a6b32784b6fade64002db86370fdad3f6685c/5c9e06b046ab6.jpg",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/fanart/original/5c9e06b046ab6.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCoverProxy/3724ddeceb47055831183e2a558a7d9f584b9a88fbcd109c5ab02a6c434cb673/611c4d12f1c8e.png",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/360115/clearlogo/611c4d12f1c8e.png"
+      }
+    ],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "remotePoster": "https://artworks.thetvdb.com/banners/posters/5c9e0957ce5be.jpg",
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "monitored": false
+      },
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 4,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 5,
+        "monitored": true
+      }
+    ],
+    "seasonTypes": [
+      {
+        "name": "Aired Order",
+        "type": "official",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "episodeCount": 88
+      },
+      {
+        "name": "DVD Order",
+        "type": "dvd",
+        "seasonNumbers": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "episodeCount": 87
+      }
+    ],
+    "translations": [
+      {
+        "language": {
+          "id": 25,
+          "name": "Czech"
+        },
+        "title": "Útěk z vězení",
+        "overview": "Lincoln Burrows je odsouzen k trestu smrti za vraždu bratra viceprezidentky. Všem tvrdí, že je nevinný a že jde o spiknutí. Jediný, kdo mu alespoň trochu důvěřuje, je jeho bratr, Michael Scofield. Michael je génius a chce svému bratru pomoct. Vymyslí brilantní plán na útěk a celý ho zakomponuje do obrovského tetování, kterým nechá pokrýt téměř celé své tělo. Přepadne banku a dostává se do stejného vězení jako jeho bratr. Začíná se rozjíždět největší útěk století, který Michael do detailu naplánoval. Všechno však nejde podle plánu a Michael občas musí použít svůj geniální mozek k improvizaci.\r\n\r\nZa zdmi věznice pomalu začíná Lincolnova právnička a bývalá přítelkyně rozplétat obrovské spiknutí, do kterého jsou zapleteni lidé na nejvyšších místech, a těm se to samozřejmě nelíbí. Nikdo není v bezpečí a každý musí spoléhat sám na sebe..."
+      },
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "title": "Prison Break",
+        "overview": "Michael Scofield ist ein erfolgreicher Ingenieur, doch er ist verzweifelt. Sein Bruder Lincoln Burrows wurde eines schrecklichen Mordes schuldig gesprochen und sitzt nun in der Todeszelle des Fox River Staatsgefängnisses. Trotz der erdrückenden Beweislage gegen Lincoln ist Michael von der Unschuld seines Bruders fest überzeugt. Michael sieht keinen anderen Ausweg mehr und entschließt sich zu einem waghalsigen Ausbruchsversuch. Notgedrungen überfällt Michael also eine Bank und wird kurzerhand in dasselbe Gefängnis gesteckt, in dem sein Bruder sitzt. Zusammen wollen die beiden nun Ausbrechen und die Unschuld von Lincoln beweisen. Pikanterweise verdient sich Michael mit dem Bau von Gefängnissen seinen Lebensunterhalt, was dazu führt, dass er die gesamten Pläne des Fox River besitzt.."
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "title": "Prison Break",
+        "overview": "Due to a political conspiracy, an innocent man is sent to death row and his only hope is his brother, who makes it his mission to deliberately get himself sent to the same prison to break them both out from the inside."
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "title": "Prison Break",
+        "overview": "Michael Scofield lutte contre la montre : son frère Lincoln est dans le couloir de la mort, en attente de son exécution. Persuadé de son innocence mais à court de solutions, Michael décide de se faire incarcérer à son tour dans le pénitencier d’Etat de Fox River pour organiser leur évasion."
+      },
+      {
+        "language": {
+          "id": 39,
+          "name": "Croatian"
+        },
+        "title": "Zakon braće"
+      },
+      {
+        "language": {
+          "id": 22,
+          "name": "Hungarian"
+        },
+        "title": "A szökés",
+        "overview": "Michael Scofield reménytelen ember egy reménytelen helyzetben. Bátyját, Lincoln Burrowst bűnösnek találják egy brutális gyilkosságban, és a Fox Riveri Fegyházban várja a kivégzését. A bizonyítékok ellenére Michael hisz bátyja ártatlanságában. Mivel Lincoln szabadulására semmi remény, az óra pedig ketyeg a kivégzésig, Michael fegyveres rablást követ el egy bank ellen, hogy ő is sittre kerüljön a bátyja mellé. A terve őrültség, de beválik: a börtönt belülről alaposan kiismerve, mérnöki zsenialitása segítségével megpróbálja megszöktetni Lincolnt a fegyházból.\r\n\r\nA filmsorozat minden részben feltár egy újabb kirakós darabot, hogyan viszi véghez Michael merész tervét, hogy a háttérből irányítva fényt derítsen az országos méretű összeesküvésre, aminek bátyja is az áldozata lett."
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "title": "Prison Break",
+        "overview": "Condannato a morte per l'omicidio di un potente uomo di Washington, Lincoln Burrows si dice vittima di un complotto. L'unico a credere in lui è il fratello Michael Scofield, ingegnere edile, che ha architettato un piano per farlo evadere, ma per metterlo in pratica deve farsi rinchiudere nello stesso carcere. Da qui inizia una lunga, rocambolesca fuga per la libertà per Michael, suo fratello e gli altri che si uniranno a loro."
+      },
+      {
+        "language": {
+          "id": 21,
+          "name": "Korean"
+        },
+        "title": "프리즌 브레이크",
+        "overview": "2005년 8월 FOX에서 방영을 시작한 스릴러. 로욜라 대학에서 건축학을 전공한 후 미들턴 재판소 건축 설계 엔지니어로 근무하던 마이클 스코필드(웬트워스 밀러)는 그의 형인 링컨(도미닉 퍼셀)이 부통령 동생의 살인 누명을 쓰고 수감되어 사형을 선고받자, 형을 탈옥시키고 누명을 벗기기 위해 몸 전체에 교도소의 지도를 문신으로 세기고 의도적으로 은행강도를 저질러 형이 있는 감옥에 수감된다. 하지만 그가 들어가기 전에 세워둔 완벽하다고 생각했던 계획들은 인간이라는 장애물 앞에 조금씩 어긋나기 시작한다."
+      },
+      {
+        "language": {
+          "id": 12,
+          "name": "Polish"
+        },
+        "title": "Prison Break: Skazany na śmierć",
+        "overview": "Z powodu politycznego spisku niewinny człowiek trafia na krzesło elektryczne, a jego jedyną nadzieją jest brat, który postanawia celowo trafić do tego samego więzienia, aby pomóc im obu uciec od środka."
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Prison Break",
+        "overview": "Quando o seu irmão é condenado por um assassinato que não cometeu, Michael Scofield decide tirá-lo da prisão. Mas não pela porta de frente."
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "title": "Побег",
+        "overview": "Майкл убежден в невиновности брата, осужденного на казнь, и решает сам восстановить справедливость. Он намеренно совершает преступление, за которое попадает в ту самую тюрьму, где сидит брат. Ту самую, которую Майкл хорошо знает, потому что сам же ее и создавал, как инженер-строитель… План спасения гениально прост…"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "title": "Prison Break",
+        "overview": "Michael Scofield (Wentworth Miller) es un hombre desesperado en un situación desesperada. Su hermano Lincoln Burrows (Dominic Purcell), condenado a la pena capital está a la espera de ser ejecutado. A pesar de todas las evidencias, Michael cree en su inocencia, por lo que decide robar un banco para dejarse atrapar y ser encarcelado en la misma prisión que su hermano. Su objetivo: escapar juntos."
+      },
+      {
+        "language": {
+          "id": 14,
+          "name": "Swedish"
+        },
+        "title": "Prison Break",
+        "overview": "De flesta undviker att hamna i Fox River Prison, men Michael Scofield gör vad som helst för att hamna just där. Hans bror har blivit dödsdömd för ett brott han inte har begått och Michaels uppdrag blir att få ut honom – från insidan."
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "title": "越狱",
+        "overview": "麦克（文特沃斯•米勒 Wentworth Miller 饰）和哥哥林肯（多米尼克•珀塞尔 Dominic Purcell 饰）自从母亲去世、父亲失踪后就相依为命。林肯虽然是个街头混混，但他为了弟弟能顺利完成学业，出人头地，瞒着他向高利贷借了9万美金，骗迈克说那是母亲的保 险。迈克凭着这笔钱顺利成为了一名建筑结构工程师，并踏入了上流社会。而林肯为了还高利贷，无奈之下答应了一名陌生男子的要求，去枪杀一个人。当林肯按照计划来到停车场时，发现他的目标已经中枪死亡了，慌乱之下林肯跑回了家。警察很快就在林肯家里捉住了他，无辜的林肯这时才发现一切证据都指向自己。麦克终于在好友那里得知了哥哥为自己所做的一切，他十分后悔当时自己对哥哥的傲慢，经过调查，麦克相信哥哥是被人陷害的，而陷害他的可能牵涉到幕后的政府高官！眼看各种办法都无法帮哥哥洗脱罪名，麦克记起自己以前曾经接过关押林肯的狐狸河监狱的改造工程，他有那里的整套图纸，于是，麦克通过一年时间的精心准备后，故意犯案进入了狐狸河监狱，他要凭借自己的力量将被判了死刑的林肯顺利救走……"
+      },
+      {
+        "language": {
+          "id": 20,
+          "name": "Greek"
+        },
+        "title": "Prison Break",
+        "overview": "Όταν ο αδελφός του καταδικάζεται άδικα για φόνο, ένας μηχανικός κάνει τα πάντα για να τον βγάλει από το περιβόητο σωφρονιστικό ίδρυμα Φοξ Ρίβερ."
+      },
+      {
+        "language": {
+          "id": 23,
+          "name": "Hebrew"
+        },
+        "title": "נמלטים",
+        "overview": "מייקל סקופילד (וונתוורת מילר, 'צעירים לנצח', 'דינוטופיה') הוא בחור צעיר, ללא עבר פלילי, שמחליט יום אחד לבצע שוד רק כדי להיתפס ולהיכנס לכלא. ולמה לעזאזל להיכנס למקום שאף אחד לא רוצה להיכנס אליו מבחירה? אחיו של מייקל, לינקולן בורוס יושב בכלא, ממתין לביצוע גזר דינו - עונש מוות. מייקל, הבטוח בחפותו של אחיו, נכנס לכלא במטרה לסייע לאחיו להימלט מהכלא."
+      },
+      {
+        "language": {
+          "id": 17,
+          "name": "Turkish"
+        },
+        "title": "Büyük Kaçış",
+        "overview": "Prison Break Bir yapı mühendisi olan Michael Scofield işlememiş olduğu bir suçtan idam cezasına çarptırılan abisi Lincoln Burrows'u kurtarmak için tüm yasal yolların tükendiğini farkedince işleri kendi eline alır. Mükkemmel kurgulanmış kaçış planıyla abisini kurtarmak için bir bankayı soyar ve abisinin bulunduğu hapisaneye gönderilir. Michael planını uygulmaya başladıktan sonra hesaba katmadığı tek bir şeyin olduğunu anlar: İnsanlar. Ünlü bir mafya tetikcisi olan John Abruzzi, çocuk tecavüzcüsü ve katil T-Bag ve azılı gardiyan şefi Brad Bellick onun planını zora sokmaktadır..."
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "title": "Pako",
+        "overview": "Insinööri, jonka veli tuomitaan syyttömänä murhasta, päättää vapauttaa tämän pahamaineisesta Fox Riverin vankilasta."
+      },
+      {
+        "language": {
+          "id": 42,
+          "name": "Estonian"
+        },
+        "title": "Põgenemine"
+      },
+      {
+        "language": {
+          "id": 7,
+          "name": "Dutch"
+        },
+        "title": "Prison Break",
+        "overview": "Vanwege een politieke samenzwering wordt een onschuldige man naar de dodencel gestuurd en zijn enige hoop is zijn broer, die het tot zijn missie maakt om zich opzettelijk naar dezelfde gevangenis te laten sturen om ze allebei van binnenuit uit te breken."
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "title": "Prison Break: Em Busca da Verdade",
+        "overview": "Lincoln Burrows, um homem que foi sentenciado à morte por supostamente ter assassinado o irmão da vice-presidente dos EUA e seu irmão, Michael Scofield, um engenheiro civil, que cria um plano para resgatá-lo da prisão antes que seja executado."
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "title": "越獄",
+        "overview": "麥克（文特沃斯•米勒 Wentworth Miller 飾）和哥哥林肯（多明尼克•珀塞爾 Dominic Purcell 飾）自從母親去世、父親失蹤後就相依為命。林肯雖然是個街頭混混，但他為了弟弟能順利完成學業，出人頭地，瞞著他向高利貸借了9萬美金，騙邁克說那是母親的保 險。邁克憑著這筆錢順利成為了一名建築結構工程師，並踏入了上流社會。而林肯為了還高利貸，無奈之下答應了一名陌生男子的要求，去槍殺一個人。當林肯按照計畫來到停車場時，發現他的目標已經中槍死亡了，慌亂之下林肯跑回了家。員警很快就在林肯家裡捉住了他，無辜的林肯這時才發現一切證據都指向自己。麥克終於在好友那裡得知了哥哥為自己所做的一切，他十分後悔當時自己對哥哥的傲慢，經過調查，麥克相信哥哥是被人陷害的，而陷害他的可能牽涉到幕後的政府高官！眼看各種辦法都無法幫哥哥洗脫罪名，麥克記起自己以前曾經接過關押林肯的狐狸河監獄的改造工程，他有那裡的整套圖紙，於是，麥克通過一年時間的精心準備後，故意犯案進入了狐狸河監獄，他要憑藉自己的力量將被判了死刑的林肯順利救走……"
+      },
+      {
+        "language": {
+          "id": 26,
+          "name": "Arabic"
+        },
+        "title": "الهروب من السجن",
+        "overview": "يسجن رجل بريء ويحكم عليه بالإعدام، وأمله الوحيد الآن في أخيه الأصغر الذي يفتعل جريمة لكي يرسل نفسه للسجن ويضع خطة من أجل هروبهم معًا، بالإضافة لبعض المدنيين الأخرين في السجن، تقابلهما مجموعة من المشاكل والمعضلات المشوقة والمثيرة فيحاولان حلها من أجل تنفيذ الخطة مهما كلفهما الأمر."
+      },
+      {
+        "language": {
+          "id": 28,
+          "name": "Bulgarian"
+        },
+        "title": "Бягство от затвора",
+        "overview": "Историята се върти около човек, осъден на смърт за престъпление, което не е извършил, а неговият брат разработва план за бягството му от затвора."
+      },
+      {
+        "language": {
+          "id": 8,
+          "name": "Japanese"
+        },
+        "title": "プリズン・ブレイク"
+      }
+    ],
+    "year": 2005,
+    "qualityProfileId": 0,
+    "seasonFolder": false,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 45,
+    "tvdbId": 360115,
+    "tvRageId": 0,
+    "tvMazeId": 541,
+    "tmdbId": 2288,
+    "firstAired": "2005-08-29T00:00:00Z",
+    "lastAired": "2017-05-30T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "prisonbreak",
+    "originalTitle": "Prison Break",
+    "cleanOriginalTitle": "prisonbreak",
+    "imdbId": "tt0455275",
+    "titleSlug": "prison-break",
+    "folder": "Prison Break",
+    "folders": [
+      {
+        "language": {
+          "id": 25,
+          "name": "Czech"
+        },
+        "folder": "Útěk z vězení"
+      },
+      {
+        "language": {
+          "id": 4,
+          "name": "German"
+        },
+        "folder": "Prison Break"
+      },
+      {
+        "language": {
+          "id": 1,
+          "name": "English"
+        },
+        "folder": "Prison Break"
+      },
+      {
+        "language": {
+          "id": 2,
+          "name": "French"
+        },
+        "folder": "Prison Break"
+      },
+      {
+        "language": {
+          "id": 39,
+          "name": "Croatian"
+        },
+        "folder": "Zakon braće"
+      },
+      {
+        "language": {
+          "id": 22,
+          "name": "Hungarian"
+        },
+        "folder": "A szökés"
+      },
+      {
+        "language": {
+          "id": 5,
+          "name": "Italian"
+        },
+        "folder": "Prison Break"
+      },
+      {
+        "language": {
+          "id": 21,
+          "name": "Korean"
+        },
+        "folder": "프리즌 브레이크"
+      },
+      {
+        "language": {
+          "id": 12,
+          "name": "Polish"
+        },
+        "folder": "Prison Break - Skazany na śmierć"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Prison Break"
+      },
+      {
+        "language": {
+          "id": 11,
+          "name": "Russian"
+        },
+        "folder": "Побег"
+      },
+      {
+        "language": {
+          "id": 3,
+          "name": "Spanish"
+        },
+        "folder": "Prison Break"
+      },
+      {
+        "language": {
+          "id": 14,
+          "name": "Swedish"
+        },
+        "folder": "Prison Break"
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "folder": "越狱"
+      },
+      {
+        "language": {
+          "id": 20,
+          "name": "Greek"
+        },
+        "folder": "Prison Break"
+      },
+      {
+        "language": {
+          "id": 23,
+          "name": "Hebrew"
+        },
+        "folder": "נמלטים"
+      },
+      {
+        "language": {
+          "id": 17,
+          "name": "Turkish"
+        },
+        "folder": "Büyük Kaçış"
+      },
+      {
+        "language": {
+          "id": 16,
+          "name": "Finnish"
+        },
+        "folder": "Pako"
+      },
+      {
+        "language": {
+          "id": 42,
+          "name": "Estonian"
+        },
+        "folder": "Põgenemine"
+      },
+      {
+        "language": {
+          "id": 7,
+          "name": "Dutch"
+        },
+        "folder": "Prison Break"
+      },
+      {
+        "language": {
+          "id": 18,
+          "name": "Portuguese"
+        },
+        "folder": "Prison Break - Em Busca da Verdade"
+      },
+      {
+        "language": {
+          "id": 10,
+          "name": "Chinese"
+        },
+        "folder": "越獄"
+      },
+      {
+        "language": {
+          "id": 26,
+          "name": "Arabic"
+        },
+        "folder": "الهروب من السجن"
+      },
+      {
+        "language": {
+          "id": 28,
+          "name": "Bulgarian"
+        },
+        "folder": "Бягство от затвора"
+      },
+      {
+        "language": {
+          "id": 8,
+          "name": "Japanese"
+        },
+        "folder": "プリズン・ブレイク"
+      }
+    ],
+    "certification": "TV-14",
+    "genres": [
+      "Action",
+      "Crime",
+      "Drama",
+      "Mystery",
+      "Suspense",
+      "Thriller"
+    ],
+    "tags": [],
+    "added": "0001-01-01T00:00:00Z",
+    "ratings": {
+      "votes": 685380,
+      "value": 8.3
+    },
+    "statistics": {
+      "seasonCount": 5,
+      "episodeFileCount": 0,
+      "episodeCount": 0,
+      "totalEpisodeCount": 0,
+      "sizeOnDisk": 0,
+      "percentOfEpisodes": 0
+    },
+    "languageProfileId": 1
+  }
+]

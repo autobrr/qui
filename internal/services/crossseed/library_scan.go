@@ -23,17 +23,15 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/jackett"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 type dedupCacheEntry struct {
 	deduplicated    []*qbt.Torrent
 	duplicateHashes map[string][]string
 }
-
-var minSearchIntervalSecondsGazelleOnly = 5
 
 type SearchRunOptions struct {
 	triggerDefaults
@@ -44,8 +42,7 @@ type SearchRunOptions struct {
 	ExcludeCategories      []string
 	ExcludeTags            []string
 	IntervalSeconds        int
-	IndexerIDs             []int
-	DisableTorznab         bool
+	SitePick               models.SitePick
 	CooldownMinutes        int
 	RequestedBy            string
 	SpecificHashes         []string
@@ -57,8 +54,6 @@ type SearchRunOptions struct {
 	ScheduleMaxSearches    int
 	ScheduleMaxAgeDays     int
 }
-
-var errTorznabOffNoGazelle = errors.New("torznab disabled but gazelle not configured")
 
 type candidateStaleWork struct {
 	indexerIDs []int
@@ -73,6 +68,7 @@ type SearchRunStatus struct {
 	RecentResults            []models.CrossSeedSearchResult `json:"recentResults"`
 	NextRunAt                *time.Time                     `json:"nextRunAt,omitempty"`
 	EffectiveIntervalSeconds int                            `json:"effectiveIntervalSeconds,omitempty"`
+	SecondsPerTorrent        float64                        `json:"secondsPerTorrent,omitzero"`
 	NextScheduledRunAt       *time.Time                     `json:"nextScheduledRunAt,omitempty"`
 }
 
@@ -101,35 +97,22 @@ type searchRunState struct {
 	lastCandidateErr error
 
 	resolvedTorznabIndexerIDs []int
-	resolvedTorznabIndexerErr error
 	torznabErr                error
 	torznabSearched           bool
 
 	searches int
 
 	gazelleClients *gazelleClientSet
+	gazellePace    time.Duration
 }
 
-func normalizeSearchRunTiming(intervalSeconds, cooldownMinutes int, disableTorznab bool) (int, int) {
-	minIntervalSeconds := minSearchIntervalSecondsTorznab
-	if disableTorznab {
-		minIntervalSeconds = minSearchIntervalSecondsGazelleOnly
+func normalizeSearchRunTiming(intervalSeconds, cooldownMinutes int, gazelleOnly bool) (int, int) {
+	if gazelleOnly {
+		intervalSeconds = 0
+	} else {
+		intervalSeconds = max(intervalSeconds, minSearchIntervalSecondsTorznab)
 	}
-	if intervalSeconds < minIntervalSeconds {
-		intervalSeconds = minIntervalSeconds
-	}
-	if cooldownMinutes < minSearchCooldownMinutes {
-		cooldownMinutes = minSearchCooldownMinutes
-	}
-	return intervalSeconds, cooldownMinutes
-}
-
-func searchRunLoopInterval(opts SearchRunOptions) time.Duration {
-	intervalSeconds := opts.IntervalSeconds
-	if opts.DisableTorznab && intervalSeconds < minSearchIntervalSecondsGazelleOnly {
-		intervalSeconds = minSearchIntervalSecondsGazelleOnly
-	}
-	return time.Duration(intervalSeconds) * time.Second
+	return intervalSeconds, max(cooldownMinutes, minSearchCooldownMinutes)
 }
 
 func (s *Service) updateSearchRunWithRetry(ctx context.Context, run *models.CrossSeedSearchRun) error {
@@ -174,32 +157,25 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 	if gazelleErr != nil {
 		log.Warn().Err(gazelleErr).Str("kind", string(opts.Kind)).Msg("[CROSSSEED-SEARCH] Failed to initialize Gazelle client cache; continuing without Gazelle")
 	}
-	hasGazelle := gazelleClients != nil && len(gazelleClients.byHost) > 0
-	var torznabErr error
-	if opts.DisableTorznab && !hasGazelle {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidRequest, errTorznabOffNoGazelle)
+	gazelleKeys := gazelleClients.hosts()
+	sites := s.resolveSitePick(ctx, opts.SitePick, gazelleKeys)
+	torznabIDs, torznabErr := s.runIndexerIDs(ctx, sites, gazelleKeys)
+	var usableKeys []string
+	if gazelleErr == nil && !gazelleClients.disabled() {
+		usableKeys = slices.Collect(maps.Keys(gazelleClients.byHost))
 	}
-	if s.jackettService == nil {
-		if !hasGazelle {
-			return nil, fmt.Errorf("%w: torznab search is not configured", ErrNoIndexersConfigured)
-		}
-		opts.DisableTorznab = true
-	} else if !opts.DisableTorznab {
-		indexers, indexersErr := s.jackettService.GetEnabledIndexersInfo(ctx)
-		if indexersErr != nil {
-			if !hasGazelle {
-				return nil, fmt.Errorf("failed to load enabled torznab indexers: %w", indexersErr)
-			}
-			log.Warn().Err(indexersErr).Str("kind", string(opts.Kind)).Msg("[CROSSSEED-SEARCH] Failed to probe Torznab indexers; continuing in Gazelle-only mode")
-			opts.DisableTorznab = true
-			torznabErr = fmt.Errorf("load torznab indexers: %w", indexersErr)
-		} else if len(indexers) == 0 {
-			if !hasGazelle {
-				return nil, ErrNoIndexersConfigured
-			}
-			opts.DisableTorznab = true
-		}
+	asksGazelle := sites.asksGazelle(usableKeys)
+	switch {
+	case torznabErr != nil && !asksGazelle:
+		return nil, fmt.Errorf("failed to load enabled torznab indexers: %w", torznabErr)
+	case torznabErr != nil:
+		log.Warn().Err(torznabErr).Str("kind", string(opts.Kind)).Msg("[CROSSSEED-SEARCH] Failed to probe Torznab indexers; continuing in Gazelle-only mode")
+		torznabIDs = nil
+		torznabErr = fmt.Errorf("load torznab indexers: %w", torznabErr)
+	case len(torznabIDs) == 0 && !asksGazelle:
+		return nil, pickWithoutSourceError(opts.SitePick, ErrNoIndexersConfigured)
 	}
+	opts.useSitePick(sites, torznabIDs)
 
 	opts.triggerDefaults = defaultsFor(triggerSeededSearch, settings)
 	opts.addTags = normalizeStringSlice(opts.addTags)
@@ -210,12 +186,9 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 	}
 	opts.RescueTitleMismatches = settings.RescueTitleMismatches && !settings.SkipRecheck
 	opts.EnsembleSeasonSearch = settings.SeasonPackAutomationEnabled &&
-		len(opts.SpecificHashes) == 0 && !opts.DisableTorznab
+		len(opts.SpecificHashes) == 0 && len(torznabIDs) > 0
 
-	if opts.DisableTorznab {
-		opts.IndexerIDs = []int{}
-	}
-	opts.IntervalSeconds, opts.CooldownMinutes = normalizeSearchRunTiming(opts.IntervalSeconds, opts.CooldownMinutes, opts.DisableTorznab)
+	opts.IntervalSeconds, opts.CooldownMinutes = normalizeSearchRunTiming(opts.IntervalSeconds, opts.CooldownMinutes, len(torznabIDs) == 0)
 
 	s.searchMu.Lock()
 	if s.searchCancel != nil && len(opts.SpecificHashes) == 0 {
@@ -234,7 +207,7 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 			ExcludeCategories: slices.Clone(opts.ExcludeCategories),
 			ExcludeTags:       slices.Clone(opts.ExcludeTags),
 		},
-		IndexerIDs:      append([]int(nil), opts.IndexerIDs...),
+		IndexerIDs:      opts.recordedIndexerIDs(),
 		IntervalSeconds: opts.IntervalSeconds,
 		CooldownMinutes: opts.CooldownMinutes,
 		SearchLimit:     searchLimit,
@@ -263,10 +236,9 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 		}(),
 	}
 
-	if opts.DisableTorznab {
-		state.resolvedTorznabIndexerIDs = []int{}
-	} else {
-		state.resolvedTorznabIndexerIDs, state.resolvedTorznabIndexerErr = s.searchRunIndexerIDs(ctx, opts.IndexerIDs, state.gazelleClients.hosts())
+	state.resolvedTorznabIndexerIDs = torznabIDs
+	if opts.IntervalSeconds == 0 {
+		state.gazellePace = sites.gazellePace(usableKeys)
 	}
 
 	runCtx, cancel := context.WithCancel(context.Background())
@@ -274,9 +246,7 @@ func (s *Service) StartSearchRun(ctx context.Context, opts SearchRunOptions) (*m
 	s.searchState = state
 	s.searchMu.Unlock()
 
-	if s.activityPublisher != nil {
-		s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: opts.InstanceID})
-	}
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: opts.InstanceID})
 
 	go s.searchRunLoop(withRouteRun(runCtx), state)
 
@@ -300,7 +270,8 @@ func (s *Service) GetSearchRunStatus(ctx context.Context) (*SearchRunStatus, err
 	if state != nil && state.run.CompletedAt == nil && state.opts.RequestedBy != "completion" {
 		status.Running = true
 		status.Run = cloneSearchRun(state.run)
-		status.EffectiveIntervalSeconds = int(searchRunLoopInterval(state.opts) / time.Second)
+		status.EffectiveIntervalSeconds = state.opts.IntervalSeconds
+		status.SecondsPerTorrent = state.gazellePace.Seconds()
 		if state.currentCandidate != nil {
 			candidate := *state.currentCandidate
 			status.CurrentTorrent = &candidate
@@ -355,12 +326,11 @@ func (s *Service) validateSearchRunOptions(ctx context.Context, opts *SearchRunO
 	if opts.InstanceID <= 0 {
 		return fmt.Errorf("%w: instance id must be positive", ErrInvalidRequest)
 	}
-	opts.IntervalSeconds, opts.CooldownMinutes = normalizeSearchRunTiming(opts.IntervalSeconds, opts.CooldownMinutes, opts.DisableTorznab)
 	opts.Categories = normalizeStringSlice(opts.Categories)
 	opts.Tags = normalizeStringSlice(opts.Tags)
 	opts.ExcludeCategories = normalizeStringSlice(opts.ExcludeCategories)
 	opts.ExcludeTags = normalizeStringSlice(opts.ExcludeTags)
-	opts.IndexerIDs = uniquePositiveInts(opts.IndexerIDs)
+	opts.SitePick = opts.SitePick.Clean()
 	if opts.RequestedBy == "" {
 		opts.RequestedBy = "manual"
 	}
@@ -418,7 +388,7 @@ func (s *Service) contentPrefilterRejectionForCrossSeedResponse(instanceID int, 
 		return contentPrefilterRejectedTorrent{}, false
 	}
 
-	return s.contentPrefilterRejectionForHashes(instanceID, sourceHash, indexerID, hashes)
+	return s.contentPrefilterRejectionForHashes(instanceID, sourceHash, indexerID, parseHashes(hashes...))
 }
 
 func (s *Service) searchRunLoop(ctx context.Context, state *searchRunState) {
@@ -432,7 +402,7 @@ func (s *Service) searchRunLoop(ctx context.Context, state *searchRunState) {
 		return
 	}
 
-	interval := searchRunLoopInterval(state.opts)
+	interval := time.Duration(state.opts.IntervalSeconds) * time.Second
 
 	for {
 		if ctx.Err() != nil {
@@ -452,10 +422,6 @@ func (s *Service) searchRunLoop(ctx context.Context, state *searchRunState) {
 
 		delayAfterCandidate, err := s.processSearchCandidate(ctx, state, candidate)
 		if err != nil && !errors.Is(err, context.Canceled) {
-			if isSearchRunScopedError(state, err) {
-				state.lastError = err
-				return
-			}
 			state.lastCandidateErr = err
 		}
 
@@ -500,10 +466,6 @@ func (s *Service) stopAtSearchLimit(ctx context.Context, state *searchRunState) 
 	state.run.WaitingTorrents = waiting
 	state.run.Message = &msg
 	s.searchMu.Unlock()
-}
-
-func isSearchRunScopedError(state *searchRunState, err error) bool {
-	return state != nil && state.resolvedTorznabIndexerErr != nil && errors.Is(err, state.resolvedTorznabIndexerErr)
 }
 
 func (s *Service) finalizeSearchRun(state *searchRunState, canceled bool) {
@@ -560,9 +522,7 @@ func (s *Service) finalizeSearchRun(state *searchRunState, canceled bool) {
 	s.notifySearchRun(context.Background(), state, canceled)
 	s.wakeLibrarySchedule()
 
-	if s.activityPublisher != nil {
-		s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: state.run.InstanceID})
-	}
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedSearch, InstanceID: state.run.InstanceID})
 }
 
 func dedupCacheKey(instanceID int, torrents []*qbt.Torrent) string {
@@ -585,14 +545,12 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 	}
 
 	cacheKey := dedupCacheKey(instanceID, torrents)
-	if s.dedupCache != nil {
-		if entry, ok := s.dedupCache.Get(cacheKey); ok && entry != nil {
-			log.Debug().
-				Int("instanceID", instanceID).
-				Int("cachedCount", len(entry.deduplicated)).
-				Msg("[CROSSSEED-DEDUP] Using cached deduplication result")
-			return entry.deduplicated, entry.duplicateHashes
-		}
+	if entry, ok := s.dedupCache.Get(cacheKey); ok && entry != nil {
+		log.Debug().
+			Int("instanceID", instanceID).
+			Int("cachedCount", len(entry.deduplicated)).
+			Msg("[CROSSSEED-DEDUP] Using cached deduplication result")
+		return entry.deduplicated, entry.duplicateHashes
 	}
 
 	type torrentWithRelease struct {
@@ -693,22 +651,21 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 		}
 	}
 
-	if len(contested) > 0 && s.syncManager != nil {
-		filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, contested)
+	if len(contested) > 0 {
+		filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, contested, qbittorrent.FileListRead{})
 		if err != nil {
 			log.Warn().Err(err).Int("instanceID", instanceID).Msg("Failed to batch fetch torrent files for deduplication")
 		}
 		for _, hash := range contested {
-			normHash := normalizeHash(hash)
-			hasRootCache[normHash] = detectCommonRoot(filesMap[normHash]) != ""
+			hasRootCache[hash] = detectCommonRoot(filesMap[hash]) != ""
 		}
 	}
 
 	for _, group := range groups {
 		for _, idx := range group.members[1:] {
 			rep, current := &parsed[group.representativeIdx], &parsed[idx]
-			repHasRoot := hasRootCache[normalizeHash(rep.torrent.Hash)]
-			currentHasRoot := hasRootCache[normalizeHash(current.torrent.Hash)]
+			repHasRoot := hasRootCache[rep.torrent.Hash]
+			currentHasRoot := hasRootCache[current.torrent.Hash]
 
 			promoteCurrent := (currentHasRoot && !repHasRoot) ||
 				(currentHasRoot == repHasRoot && current.torrent.AddedOn < rep.torrent.AddedOn)
@@ -733,7 +690,7 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 			log.Trace().
 				Str("representative", rep.torrent.Name).
 				Str("representativeHash", rep.torrent.Hash).
-				Bool("representativeHasRootFolder", hasRootCache[normalizeHash(rep.torrent.Hash)]).
+				Bool("representativeHasRootFolder", hasRootCache[rep.torrent.Hash]).
 				Int64("addedOn", rep.torrent.AddedOn).
 				Int("duplicateCount", len(group.duplicates)).
 				Strs("duplicateHashes", group.duplicates).
@@ -757,12 +714,10 @@ func (s *Service) deduplicateSourceTorrents(ctx context.Context, instanceID int,
 		duplicateMap[rep.torrent.Hash] = append([]string(nil), group.duplicates...)
 	}
 
-	if s.dedupCache != nil {
-		s.dedupCache.Set(cacheKey, &dedupCacheEntry{
-			deduplicated:    deduplicated,
-			duplicateHashes: duplicateMap,
-		}, ttlcache.DefaultTTL)
-	}
+	s.dedupCache.Set(cacheKey, &dedupCacheEntry{
+		deduplicated:    deduplicated,
+		duplicateHashes: duplicateMap,
+	}, ttlcache.DefaultTTL)
 
 	return deduplicated, duplicateMap
 }
@@ -925,7 +880,7 @@ func (s *Service) refreshSearchQueue(ctx context.Context, state *searchRunState)
 	}
 	if scheduled {
 		unsearched := func(t *qbt.Torrent) bool {
-			return state.staleWork[stringutils.DefaultNormalizer.Normalize(t.Hash)].unsearched
+			return state.staleWork[t.Hash].unsearched
 		}
 		slices.SortStableFunc(state.queue, func(a, b *qbt.Torrent) int {
 			switch ua, ub := unsearched(a), unsearched(b); {
@@ -1010,7 +965,7 @@ func (s *Service) shouldSkipCandidate(ctx context.Context, state *searchRunState
 		return true, nil
 	}
 
-	cacheKey := stringutils.DefaultNormalizer.Normalize(torrent.Hash)
+	cacheKey := torrent.Hash
 	if cacheKey != "" && state.skipCache != nil {
 		if cached, ok := state.skipCache[cacheKey]; ok {
 			return cached, nil
@@ -1024,7 +979,7 @@ func (s *Service) shouldSkipCandidate(ctx context.Context, state *searchRunState
 		return true, nil
 	}
 
-	if state != nil && state.opts.DisableTorznab {
+	if state != nil && state.gazelleOnly() {
 		if s.gazelleTargetsSeeded(ctx, state.opts.InstanceID, torrent) {
 			if cacheKey != "" && state.skipCache != nil {
 				state.skipCache[cacheKey] = true
@@ -1034,13 +989,6 @@ func (s *Service) shouldSkipCandidate(ctx context.Context, state *searchRunState
 	}
 
 	if s.automationStore == nil {
-		if cacheKey != "" && state.skipCache != nil {
-			state.skipCache[cacheKey] = false
-		}
-		return false, nil
-	}
-
-	if state.resolvedTorznabIndexerErr != nil && !state.opts.DisableTorznab {
 		if cacheKey != "" && state.skipCache != nil {
 			state.skipCache[cacheKey] = false
 		}
@@ -1097,7 +1045,7 @@ func (s *Service) staleSearchWork(ctx context.Context, state *searchRunState, to
 
 	hashes := append([]string{torrent.Hash}, state.duplicateHashes[torrent.Hash]...)
 	requested := state.resolvedTorznabIndexerIDs
-	if !state.opts.DisableTorznab && len(requested) > 0 {
+	if len(requested) > 0 {
 		history, err := s.newestIndexerSearchHistory(ctx, state.opts.InstanceID, hashes)
 		if err != nil {
 			return candidateStaleWork{}, err
@@ -1110,7 +1058,7 @@ func (s *Service) staleSearchWork(ctx context.Context, state *searchRunState, to
 		}
 	}
 
-	if len(state.gazelleClients.hosts()) > 0 {
+	if state.sitePick().asksGazelle(state.gazelleClients.hosts()) {
 		last, found, err := s.newestSearchHistory(ctx, state.opts.InstanceID, hashes)
 		if err != nil {
 			return candidateStaleWork{}, err
@@ -1161,37 +1109,19 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 		return s.processEnsembleSeasonCandidate(ctx, state, torrent, processedAt)
 	}
 
-	if !state.opts.DisableTorznab && state.resolvedTorznabIndexerErr != nil {
-		state.lastError = state.resolvedTorznabIndexerErr
-		s.appendSearchResult(state, models.CrossSeedSearchResult{
-			TorrentHash:  torrent.Hash,
-			TorrentName:  torrent.Name,
-			IndexerName:  "",
-			ReleaseTitle: "",
-			Status:       models.CrossSeedSearchResultStatusFailed,
-			Message:      fmt.Sprintf("search failed: %v", state.resolvedTorznabIndexerErr),
-			ProcessedAt:  processedAt,
-		})
-		s.finishSearchCandidate(state, 0, true)
-		return false, state.resolvedTorznabIndexerErr
-	}
-
-	staleCacheKey := stringutils.DefaultNormalizer.Normalize(torrent.Hash)
-	staleWork, hasStaleWork := state.staleWork[staleCacheKey]
+	staleWork, hasStaleWork := state.staleWork[torrent.Hash]
 	var cooldownIndexerIDs []int
 	if hasStaleWork {
 		cooldownIndexerIDs = subtractInts(state.resolvedTorznabIndexerIDs, staleWork.indexerIDs)
 	}
-	scope := s.collectSearchScope(ctx, state.opts.InstanceID, torrent, searchScopeFacts{
-		requestedIndexerIDs:  state.resolvedTorznabIndexerIDs,
-		picked:               len(uniquePositiveInts(state.opts.IndexerIDs)) > 0,
-		torznabOff:           state.opts.DisableTorznab,
+	scope := s.collectSearchScope(ctx, state.opts.InstanceID, torrent, state.sitePick(), searchScopeFacts{
+		gazelleOnly:          state.gazelleOnly(),
 		cooldownIndexerIDs:   cooldownIndexerIDs,
 		skipGazelle:          hasStaleWork && !staleWork.gazelle,
 		gazelleOff:           state.gazelleClients.disabled(),
 		gazelleKeys:          state.gazelleClients.hosts(),
 		duplicateSourceSites: state.duplicateSourceSites[torrent.Hash],
-	}, false)
+	})
 	if s.skipRefusedSource(state, torrent, scope.err, processedAt) { //nolint:contextcheck // the run row is saved with its own context, so a canceled run keeps it
 		return false, nil
 	}
@@ -1231,6 +1161,10 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 		})
 		s.finishSearchCandidate(state, 0, false)
 		return false, nil
+	}
+
+	if err := s.waitOutGazelleCooldowns(ctx, state, scope.gazelleHosts()); err != nil {
+		return false, err
 	}
 
 	searchCtx := jackett.WithSearchPriority(ctx, jackett.RateLimitPriorityBackground)
@@ -1398,7 +1332,7 @@ func (s *Service) recordGazelleLookups(state *searchRunState, lookups []GazelleL
 
 func (s *Service) gazelleTargetsSeeded(ctx context.Context, instanceID int, torrent *qbt.Torrent) bool {
 	sourceSite, isGazelleSource := s.detectGazelleSourceSite(torrent)
-	if !isGazelleSource || s.syncManager == nil {
+	if !isGazelleSource {
 		return false
 	}
 	var torrentBytes []byte
@@ -1455,7 +1389,7 @@ func (s *Service) finishSearchCandidate(state *searchRunState, crossSeedsAdded i
 }
 
 func (s *Service) reportIndexerOutcomes(jobID uint64, indexerAdds, indexerFails map[int]int) {
-	if s.jackettService == nil || jobID == 0 {
+	if jobID == 0 {
 		return
 	}
 
@@ -1483,6 +1417,11 @@ func (s *Service) reportIndexerOutcomes(jobID uint64, indexerAdds, indexerFails 
 }
 
 func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID int, defaults triggerDefaults, torrent *qbt.Torrent, match TorrentSearchResult, processedAt time.Time) (*models.CrossSeedSearchResult, error) {
+	result, _, err := s.crossSeedSearchAttempt(ctx, instanceID, defaults, torrent, match, processedAt)
+	return result, err
+}
+
+func (s *Service) crossSeedSearchAttempt(ctx context.Context, instanceID int, defaults triggerDefaults, torrent *qbt.Torrent, match TorrentSearchResult, processedAt time.Time) (*models.CrossSeedSearchResult, *CrossSeedResponse, error) {
 	result := &models.CrossSeedSearchResult{
 		TorrentHash:  torrent.Hash,
 		TorrentName:  torrent.Name,
@@ -1490,15 +1429,15 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 		ReleaseTitle: match.Title,
 		ProcessedAt:  processedAt,
 	}
-	if !match.SearchDecision.matchesSource(instanceID, torrent.Hash) {
+	if !match.SearchDecision.matchesSource(instanceID, parseHash(torrent.Hash)) {
 		result.Status = models.CrossSeedSearchResultStatusFailed
 		result.Message = "file-evidence source binding mismatch"
-		return result, errors.New(result.Message)
+		return result, nil, errors.New(result.Message)
 	}
 
 	if rejection, rejected := s.contentPrefilterRejectionForHashes(instanceID, torrent.Hash, match.IndexerID, torrentSearchResultInfoHashes(match.InfoHashV1, match.InfoHashV2)); rejected {
 		result.Status = models.CrossSeedSearchResultStatusSkipped
-		if contentPrefilterRejectedExistingStatus(rejection) == contentPrefilterRejectedSizeStatus {
+		if contentPrefilterRejectedExistingStatus(rejection) == runresult.SizeMismatch {
 			result.Status = models.CrossSeedSearchResultStatusFailed
 		}
 		result.Message = contentPrefilterRejectedExistingMessage(rejection)
@@ -1509,7 +1448,7 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 			Str("matchTitle", match.Title).
 			Str("rejectionReason", rejection.Reason).
 			Msg("[CROSSSEED-SEARCH-AUTO] Search result failed due to prior content prefilter rejection")
-		return result, nil
+		return result, nil, nil
 	}
 
 	data, err := s.downloadTorrent(ctx, jackett.TorrentDownloadRequest{
@@ -1518,21 +1457,21 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 		GUID:        match.GUID,
 		Title:       match.Title,
 		Size:        match.Size,
-	})
+	}, gazelleDownloadCooldownWait)
 	if err != nil {
 		result.Status = models.CrossSeedSearchResultStatusFailed
 		result.Message = fmt.Sprintf("download failed: %v", err)
-		return result, fmt.Errorf("download failed: %w", err)
+		return result, nil, fmt.Errorf("download failed: %w", err)
 	}
 
 	request := defaults.request(base64.StdEncoding.EncodeToString(data), match.Indexer)
 	request.TargetInstanceIDs = []int{instanceID}
-	request.SearchDecision = match.SearchDecision.bindSource(instanceID, torrent.Hash)
-	resp, err := s.invokeCrossSeed(ctx, request)
+	request.SearchDecision = match.SearchDecision.bindSource(instanceID, parseHash(torrent.Hash))
+	resp, err := s.injection.CrossSeed(ctx, request)
 	if err != nil {
 		result.Status = models.CrossSeedSearchResultStatusFailed
 		result.Message = fmt.Sprintf("cross-seed failed: %v", err)
-		return result, fmt.Errorf("cross-seed failed: %w", err)
+		return result, nil, fmt.Errorf("cross-seed failed: %w", err)
 	}
 	for _, instanceResult := range resp.Results {
 		if instanceResult.CrossSeedInstanceID != 0 {
@@ -1547,12 +1486,17 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 		if resp.titleRescueUsed {
 			result.Message += "; verification pending"
 		}
-		return result, nil
+		return result, resp, nil
+	}
+	if resp.seasonPackSkip != "" {
+		result.Status = models.CrossSeedSearchResultStatusSkipped
+		result.Message = resp.seasonPackSkip
+		return result, resp, nil
 	}
 
 	if rejection, rejected := s.contentPrefilterRejectionForCrossSeedResponse(instanceID, torrent.Hash, match.IndexerID, resp); rejected {
 		result.Status = models.CrossSeedSearchResultStatusSkipped
-		if contentPrefilterRejectedExistingStatus(rejection) == contentPrefilterRejectedSizeStatus {
+		if contentPrefilterRejectedExistingStatus(rejection) == runresult.SizeMismatch {
 			result.Status = models.CrossSeedSearchResultStatusFailed
 		}
 		result.Message = contentPrefilterRejectedExistingMessage(rejection)
@@ -1563,12 +1507,12 @@ func (s *Service) executeCrossSeedSearchAttempt(ctx context.Context, instanceID 
 			Str("matchTitle", match.Title).
 			Str("rejectionReason", rejection.Reason).
 			Msg("[CROSSSEED-SEARCH-AUTO] Existing search result failed due to prior content prefilter rejection")
-		return result, nil
+		return result, resp, nil
 	}
 
 	result.Message = extractFailureMessage(resp.Results, match.Indexer)
 	result.Status = classifyFailedCrossSeedSearchResult(resp.Results)
-	return result, nil
+	return result, resp, nil
 }
 
 func extractSuccessMessage(results []InstanceCrossSeedResult, indexer string) string {
@@ -1600,7 +1544,7 @@ func extractFailureMessage(results []InstanceCrossSeedResult, indexer string) st
 	if msg := results[0].Message; msg != "" {
 		return msg
 	}
-	if status := results[0].Status; status != "" {
+	if status := results[0].Status.String(); status != "" {
 		return status
 	}
 	return fallback
@@ -1654,6 +1598,27 @@ func (s *Service) setCurrentCandidate(state *searchRunState, torrent *qbt.Torren
 		state.currentCandidate = status
 	}
 	s.searchMu.Unlock()
+}
+
+func (s *Service) waitOutGazelleCooldowns(ctx context.Context, state *searchRunState, hosts []string) error {
+	for {
+		until := s.gazelleSlots.CooldownEnd(hosts)
+		wait := time.Until(until)
+		if wait <= 0 {
+			return nil
+		}
+		log.Debug().Str("kind", string(state.opts.Kind)).Strs("sites", hosts).Time("until", until).Msg("[CROSSSEED-SEARCH] Waiting out a RED/OPS rate-limit cooldown before the next torrent")
+		s.setNextWake(state, until)
+		t := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			s.setNextWake(state, time.Time{})
+			return ctx.Err()
+		case <-t.C:
+		}
+		s.setNextWake(state, time.Time{})
+	}
 }
 
 func (s *Service) setNextWake(state *searchRunState, next time.Time) {

@@ -867,8 +867,11 @@ func TestPoolSFTPInitWithNoEndStopsAtTheTimeout(t *testing.T) {
 		t.Fatal("the extra connection never reached its sftp init")
 	}
 	t.Cleanup(func() { _ = client.Close() })
-	closed := make(chan error, 1)
-	go func() { closed <- client.Wait() }()
+	closed := make(chan struct{})
+	go func() {
+		_ = client.Wait()
+		close(closed)
+	}()
 	select {
 	case <-closed:
 	case <-time.After(10 * time.Second):

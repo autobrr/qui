@@ -3,13 +3,18 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { Automation } from "@/types"
+import type { AutomationRule } from "@/types"
 import { getTrackerTokens } from "@/lib/workflow-utils"
 import { BYTE_LADDER, formatValueWithUnit, scaleToUnit } from "@/lib/unit-format"
 import { type ClassValue, clsx } from "clsx"
 import { extendTailwindMerge } from "tailwind-merge"
 
-const twMerge = extendTailwindMerge({ extend: { theme: { text: ["10", "13"] } } })
+const twMerge = extendTailwindMerge({
+  extend: {
+    theme: { text: ["10", "13"] },
+    conflictingClassGroups: { "font-size": ["leading"] },
+  },
+})
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -159,7 +164,7 @@ export function formatErrorReason(reason: string): string {
   return reason
 }
 
-export function parseTrackerDomains(rule: Automation): string[] {
+export function parseTrackerDomains(rule: Pick<AutomationRule, "trackerPattern">): string[] {
   return getTrackerTokens(rule).map((token) => token.startsWith("!") ? token.slice(1) : token)
 }
 

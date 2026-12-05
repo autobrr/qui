@@ -9,15 +9,15 @@ description: Disguise torrent names, trackers, and save paths for screen sharing
 
 Incognito mode disguises your torrent data so you can share your screen. qui replaces torrent names with Linux ISO names. It also replaces categories, tags, trackers, and save paths with matching fake values.
 
-The disguise is display-only. qui does not change any data in qBittorrent. Each torrent maps to the same fake values every time, based on its info hash. The pool of fake names is small, so two torrents can show the same fake name.
+The disguise is display-only. qui does not change any data in qBittorrent. While the page stays open, each real value gets the same fake value on every screen (table, details, cross-seed tab, Statistics, Workflows, and sidebar). Two real values never share a fake value. When the fake names run out, qui reuses names from the start of the list with a number, for example `linuxtracker-2.org`. Fake values can differ after a page reload.
 
 ## Turn it on
 
 Incognito mode is one global toggle:
 
 - On the torrent list, click the eye icon in the status bar at the bottom. The label reads **Incognito off** or **Incognito on**.
-- On mobile, tap the **Incognito** button in the torrent view.
-- The eye button in the header of the Dashboard and **Hide host** on a key under **Settings > Client proxy** toggle the same setting.
+- On a phone, tap **More** in the bottom bar, open **Appearance**, and turn on **Incognito**. This works on every page. In the torrent view, the **Incognito** button does the same.
+- The eye button in the page header and **Turn on incognito mode** on a key under **Settings > Client proxy** toggle the same setting.
 
 qui saves the toggle with your client settings and syncs it to the server. The setting applies across tabs and browsers, and it is off by default.
 
@@ -35,7 +35,11 @@ qui saves the toggle with your client settings and syncs it to the server. The s
 | Release groups on the Statistics page | Linux release teams, for example `Debian CD Images Team` |
 | Peer addresses | `192.168.x.x` with masked ports |
 | Instance hosts and external IP addresses on the Dashboard | `••••••` |
-| Ratios and sidebar filter counts | Deterministic fake numbers |
+| Ratios | Fake numbers |
+
+The filter sidebar shows the real counts. Its categories, tags, and trackers are your real ones with fake names, so clicking one filters the list as usual.
+
+The path fields of the **Add torrent** and **Set location** dialogs start empty and show the fake current path as a hint. A path you pick from the suggestions also shows as a fake hint, and a path you type shows as you type it. Error messages in the orphan scan preview and in the runs of the orphan scan overview can name a path, so they read **Hidden in incognito mode**.
 
 qui blurs some values instead of replacing them:
 
@@ -45,10 +49,10 @@ qui blurs some values instead of replacing them:
 
 ## What it does not hide
 
-Sizes, speeds, progress, states, and dates stay real. Incognito mode is a visual disguise for casual viewers, not a privacy control.
+Sizes, speeds, progress, states, dates, and instance names stay real. Incognito mode is a visual disguise for casual viewers, not a privacy control.
 
 :::warning
-If you export a `.torrent` file while incognito mode is on, qui renames the downloaded file with the fake name. The file still contains the real torrent data. Do not share exported files as if they were disguised.
+Copied values and exported `.torrent` files keep the real values. Copy actions (for example, **Copy names** and **Copy full paths**) copy the real names and paths, and an exported `.torrent` file keeps its real file name. Do not paste copied values into a shared screen or share exported files.
 :::
 
 ## Spreadsheet disguise themes

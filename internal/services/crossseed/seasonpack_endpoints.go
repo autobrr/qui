@@ -55,11 +55,15 @@ func (s *Service) CheckSeasonPackWebhook(ctx context.Context, req *SeasonPackChe
 	if err != nil {
 		return nil, err
 	}
+	saveSeasonPackRun(ctx, s.seasonPackRunStore, result.run)
 	resp := &SeasonPackCheckResponse{
 		Ready:            result.ready,
 		Reason:           result.reason,
 		Message:          result.message,
 		ThresholdSkipped: result.thresholdSkipped,
+	}
+	if result.reason == seasonPackSourceFilteredReason {
+		resp.Reason, resp.Message = seasonPackNoMatchesReason, seasonPackNoMatchesMessage
 	}
 	for _, match := range result.matches {
 		resp.Matches = append(resp.Matches, SeasonPackCheckMatch{
@@ -73,15 +77,17 @@ func (s *Service) CheckSeasonPackWebhook(ctx context.Context, req *SeasonPackChe
 }
 
 func (s *Service) ApplySeasonPackWebhook(ctx context.Context, req *SeasonPackApplyRequest) (*SeasonPackApplyResponse, error) {
-	result, err := s.applySeasonPack(ctx, seasonPackRequest{
+	packReq := seasonPackRequest{
 		name:        req.TorrentName,
 		torrentData: req.TorrentData,
 		instanceIDs: req.InstanceIDs,
 		indexer:     req.Indexer,
-	})
+	}
+	result, err := s.applySeasonPack(ctx, packReq)
 	if err != nil {
 		return nil, err
 	}
+	s.recordSubmittedSeasonPackOutcome(ctx, packReq, result)
 	return &SeasonPackApplyResponse{
 		Applied:         result.applied,
 		Reason:          result.reason,

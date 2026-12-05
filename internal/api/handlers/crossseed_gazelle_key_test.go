@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 )
@@ -120,8 +121,9 @@ func TestAutomationSettingsChecksGazelleKeyOnSave(t *testing.T) {
 				server.Close()
 			}
 
-			handler, store := newTestCrossSeedHandler(t)
-			handler.gazelleBaseURL = server.URL
+			store := newTestCrossSeedStore(t)
+			svc := newCrossSeedService(t, crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: store, Settings: store, GazelleRoute: gazelleSiteAt(server.URL)})
+			handler := &CrossSeedHandler{service: svc}
 
 			req := httptest.NewRequestWithContext(t.Context(), tt.method, "/api/cross-seed/settings", strings.NewReader(tt.body))
 			resp := httptest.NewRecorder()
@@ -150,6 +152,42 @@ func TestAutomationSettingsChecksGazelleKeyOnSave(t *testing.T) {
 	}
 }
 
+func TestAutomationSettingsSaveChecksTheSubmittedKey(t *testing.T) {
+	tests := []struct {
+		method string
+		body   string
+	}{
+		{method: http.MethodPut, body: `{"seasonPackCoverageThreshold":0.75,"gazelleEnabled":true,"orpheusApiKey":"submitted-key"}`},
+		{method: http.MethodPatch, body: `{"orpheusApiKey":"submitted-key"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.method, func(t *testing.T) {
+			var checked []string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				checked = append(checked, r.Header.Get("Authorization"))
+				_, _ = w.Write([]byte(`{"status":"success","response":{"username":"user"}}`))
+			}))
+			t.Cleanup(server.Close)
+			store := newTestCrossSeedStore(t)
+			_, err := store.UpsertSettings(t.Context(), &models.CrossSeedAutomationSettings{GazelleEnabled: true, OrpheusAPIKey: "stored-key"})
+			require.NoError(t, err)
+			svc := newCrossSeedService(t, crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: store, Settings: store, GazelleRoute: gazelleSiteAt(server.URL)})
+			handler := &CrossSeedHandler{service: svc}
+
+			req := httptest.NewRequestWithContext(t.Context(), tt.method, "/api/cross-seed/settings", strings.NewReader(tt.body))
+			resp := httptest.NewRecorder()
+			if tt.method == http.MethodPut {
+				handler.UpdateAutomationSettings(resp, req)
+			} else {
+				handler.PatchAutomationSettings(resp, req)
+			}
+
+			require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+			require.Equal(t, []string{"submitted-key"}, checked)
+		})
+	}
+}
+
 func TestAutomationSettingsSaveClosesKeyRejectedNotice(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -173,8 +211,8 @@ func TestAutomationSettingsSaveClosesKeyRejectedNotice(t *testing.T) {
 			require.NoError(t, err)
 			notices := systemnotice.New(nil)
 			notices.Open(systemnotice.OrpheusKeyRejected, "rejected")
-			svc := crossseed.NewService(nil, nil, nil, store, nil, nil, nil, nil, nil, nil, nil, nil, notices, false, nil, nil, nil, nil)
-			handler := &CrossSeedHandler{service: svc, gazelleBaseURL: server.URL}
+			svc := newCrossSeedService(t, crossseed.Parts{Sync: internalqb.NewSyncManager(nil, nil), CrossSeedStore: store, Settings: store, SystemNotices: notices, GazelleRoute: gazelleSiteAt(server.URL)})
+			handler := &CrossSeedHandler{service: svc}
 
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodPatch, "/api/cross-seed/settings", strings.NewReader(tt.body))
 			resp := httptest.NewRecorder()

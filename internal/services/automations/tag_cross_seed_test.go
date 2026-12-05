@@ -8,7 +8,6 @@ import (
 	"maps"
 	"slices"
 	"testing"
-	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/assert"
@@ -81,7 +80,7 @@ func TestExpandTagStatesForCrossSeeds_PropagatesToSiblings(t *testing.T) {
 				},
 			}
 
-			expandTagStatesForCrossSeeds(states, map[int]*models.Automation{1: rule}, crossSeedGroupsForTest(torrents))
+			expandTagStatesForCrossSeeds(states, storedOrder(rule), crossSeedGroupsForTest(torrents))
 
 			sib, ok := states["sibling"]
 			require.True(t, ok, "expected sibling state to be created")
@@ -156,7 +155,7 @@ func TestExpandTagStatesForCrossSeeds_SiblingOtherRuleDecisionWins(t *testing.T)
 		},
 	}
 
-	expandTagStatesForCrossSeeds(states, map[int]*models.Automation{1: rule}, crossSeedGroupsForTest(torrents))
+	expandTagStatesForCrossSeeds(states, storedOrder(rule), crossSeedGroupsForTest(torrents))
 
 	sib := states["sibling"]
 	assert.Equal(t, "remove", sib.tagActions["managed"], "sibling's own decision from another rule must win")
@@ -217,7 +216,7 @@ func TestExpandTagStatesForCrossSeeds_SameRuleConflicts(t *testing.T) {
 				},
 			}
 
-			expandTagStatesForCrossSeeds(states, map[int]*models.Automation{1: rule}, crossSeedGroupsForTest(torrents))
+			expandTagStatesForCrossSeeds(states, storedOrder(rule), crossSeedGroupsForTest(torrents))
 
 			if tc.wantEntry {
 				assert.Equal(t, tc.wantAction, states["sibling"].tagActions["managed"])
@@ -256,7 +255,7 @@ func TestExpandTagStatesForCrossSeeds_SharedFilesNotPath(t *testing.T) {
 		},
 	}
 
-	expandTagStatesForCrossSeeds(states, map[int]*models.Automation{1: rule}, crossSeeds)
+	expandTagStatesForCrossSeeds(states, storedOrder(rule), crossSeeds)
 
 	require.Contains(t, states, "linked")
 	assert.Equal(t, "add", states["linked"].tagActions["managed"])
@@ -303,7 +302,7 @@ func TestExpandTagStatesForCrossSeeds_UnknownRuleIntentSkipped(t *testing.T) {
 			tagExpandByTag: map[string]tagExpandIntent{"managed": {rule: ref, action: "add"}},
 		},
 	}
-	expandTagStatesForCrossSeeds(states, map[int]*models.Automation{}, crossSeedGroupsForTest(torrents))
+	expandTagStatesForCrossSeeds(states, storedOrder(), crossSeedGroupsForTest(torrents))
 	require.NotContains(t, states, "sibling")
 }
 
@@ -350,7 +349,7 @@ func TestExpandTagStatesForCrossSeeds_NoOpSiblingRecordsNothing(t *testing.T) {
 				},
 			}
 
-			expandTagStatesForCrossSeeds(states, map[int]*models.Automation{1: rule}, crossSeedGroupsForTest(torrents))
+			expandTagStatesForCrossSeeds(states, storedOrder(rule), crossSeedGroupsForTest(torrents))
 
 			changes := buildTagChangesForTest(states)
 			require.NotContains(t, changes, "sibling", "no-op sibling must not produce a tagChange")
@@ -378,7 +377,7 @@ func TestExpandTagStatesForCrossSeeds_InjectedConflictsResolveByRuleOrder(t *tes
 	})
 	removeRule.ID = 2
 	removeRule.Name = "Later remove rule"
-	ruleByID := map[int]*models.Automation{1: addRule, 2: removeRule}
+	order := storedOrder(addRule, removeRule)
 	addRef := ruleRef{id: 1, name: addRule.Name}
 	removeRef := ruleRef{id: 2, name: removeRule.Name}
 
@@ -424,7 +423,7 @@ func TestExpandTagStatesForCrossSeeds_InjectedConflictsResolveByRuleOrder(t *tes
 				},
 			}
 
-			expandTagStatesForCrossSeeds(states, ruleByID, crossSeedGroupsForTest(torrents))
+			expandTagStatesForCrossSeeds(states, order, crossSeedGroupsForTest(torrents))
 
 			sib := states["m-sibling"]
 			require.NotNil(t, sib)
@@ -457,7 +456,7 @@ func TestProcessAndExpand_Tag_FullMode_AnyMatchWins(t *testing.T) {
 	require.Contains(t, states, "sibling")
 	require.Equal(t, "remove", states["sibling"].tagActions["managed"], "precondition: full mode strips non-matching sibling")
 
-	expandTagStatesForCrossSeeds(states, map[int]*models.Automation{1: rule}, crossSeedGroupsForTest(torrents))
+	expandTagStatesForCrossSeeds(states, storedOrder(rule), crossSeedGroupsForTest(torrents))
 
 	assert.Equal(t, "add", states["trigger"].tagActions["managed"])
 	assert.NotContains(t, states["sibling"].tagActions, "managed",
@@ -491,7 +490,7 @@ func TestProcessAndExpand_Tag_FullMode_SteadyStateKeepsSiblingTag(t *testing.T) 
 	require.Contains(t, states, "sibling")
 	require.Equal(t, "remove", states["sibling"].tagActions["managed"], "precondition: full mode strips non-matching sibling")
 
-	expandTagStatesForCrossSeeds(states, map[int]*models.Automation{1: rule}, crossSeedGroupsForTest(torrents))
+	expandTagStatesForCrossSeeds(states, storedOrder(rule), crossSeedGroupsForTest(torrents))
 
 	assert.NotContains(t, states["sibling"].tagActions, "managed",
 		"assert intent must cancel the sibling's remove while any copy still matches")
@@ -522,7 +521,7 @@ func TestProcessAndExpand_Tag_DeleteFromClient_ReaddsSiblings(t *testing.T) {
 	require.Contains(t, states, "trigger")
 	require.NotContains(t, states, "sibling", "precondition: managed reset records nothing for non-matching sibling")
 
-	expandTagStatesForCrossSeeds(states, map[int]*models.Automation{1: rule}, crossSeedGroupsForTest(torrents))
+	expandTagStatesForCrossSeeds(states, storedOrder(rule), crossSeedGroupsForTest(torrents))
 
 	changes := buildTagChangesForTest(states)
 	require.Contains(t, changes, "trigger")
@@ -540,7 +539,6 @@ func TestRecordDryRunActivities_Tags_IncludeCrossSeeds_CountsSiblings(t *testing
 	sm := qbittorrent.NewSyncManager(nil, nil)
 	s := &Service{
 		activityStore: activityStore,
-		activityRuns:  newActivityRunStore(24*time.Hour, 10),
 		syncManager:   sm,
 	}
 
@@ -579,7 +577,7 @@ func TestRecordDryRunActivities_Tags_IncludeCrossSeeds_CountsSiblings(t *testing
 	require.Contains(t, states, "h1")
 	require.NotContains(t, states, "h2")
 
-	expandTagStatesForCrossSeeds(states, ruleByID, crossSeedGroupsForTest(torrents))
+	expandTagStatesForCrossSeeds(states, storedOrder(slices.Collect(maps.Values(ruleByID))...), crossSeedGroupsForTest(torrents))
 	plan, torrentByHash := dryRunTestPlan(t, s, torrents, states, ruleByID, nil)
 	_ = s.recordDryRunActivities(t.Context(), 1, plan, torrentRefMap(torrentByHash), noSkipWindow(), true)
 
@@ -733,7 +731,7 @@ func TestExpandTagStatesForCrossSeeds_LaterAddKeepsResetReadd(t *testing.T) {
 	addRule.ID = 2
 
 	states := processTorrents(torrentRefs(torrents), []*models.Automation{resetRule, addRule}, nil, nil, noSkipWindow(resetRule, addRule), nil, nil)
-	expandTagStatesForCrossSeeds(states, map[int]*models.Automation{1: resetRule, 2: addRule}, crossSeedGroupsForTest(torrents))
+	expandTagStatesForCrossSeeds(states, storedOrder(resetRule, addRule), crossSeedGroupsForTest(torrents))
 
 	changes := buildTagChangesForTest(states)
 	require.Contains(t, changes, "m-sibling", "a later add must keep the re-add after the client-wide delete")
@@ -772,7 +770,7 @@ func TestExpandTagStatesForCrossSeeds_SameRuleInjectedAddOverRemove(t *testing.T
 			}
 
 			states := processTorrents(torrentRefs(torrents), []*models.Automation{rule}, nil, nil, noSkipWindow(rule), nil, nil)
-			expandTagStatesForCrossSeeds(states, map[int]*models.Automation{1: rule}, crossSeedGroupsForTest(torrents))
+			expandTagStatesForCrossSeeds(states, storedOrder(rule), crossSeedGroupsForTest(torrents))
 
 			require.Contains(t, states, "m-sibling")
 			assert.Equal(t, "add", states["m-sibling"].tagActions["managed"])
@@ -804,7 +802,7 @@ func TestProcessAndExpand_Tag_OtherRuleNoOpDecisionWins(t *testing.T) {
 		evalCtx := &EvalContext{SameInstanceContentByHash: sharingByContentPath(torrents)}
 
 		states := processTorrents(torrentRefs(torrents), []*models.Automation{addRule, removeRule}, evalCtx, buildCrossSeedGroups(torrentRefs(torrents), evalCtx), noSkipWindow(addRule, removeRule), nil, nil)
-		expandTagStatesForCrossSeeds(states, map[int]*models.Automation{1: addRule, 2: removeRule}, crossSeedGroupsForTest(torrents))
+		expandTagStatesForCrossSeeds(states, storedOrder(addRule, removeRule), crossSeedGroupsForTest(torrents))
 
 		changes := buildTagChangesForTest(states)
 		if sibTags == "" {
@@ -839,7 +837,7 @@ func TestProcessAndExpand_Tag_OtherFullRuleNonMatchWins(t *testing.T) {
 
 	states := processTorrents(torrentRefs(torrents), []*models.Automation{fullRule, addRule}, evalCtx, buildCrossSeedGroups(torrentRefs(torrents), evalCtx), noSkipWindow(fullRule, addRule), nil, nil)
 	require.Contains(t, states["trigger"].tagExpandByTag, "managed", "precondition: the trigger expands the tag")
-	expandTagStatesForCrossSeeds(states, map[int]*models.Automation{1: addRule, 2: fullRule}, crossSeedGroupsForTest(torrents))
+	expandTagStatesForCrossSeeds(states, storedOrder(addRule, fullRule), crossSeedGroupsForTest(torrents))
 
 	assert.NotContains(t, buildTagChangesForTest(states), "sibling", "the full rule's non-match keeps the tag off the copy")
 }

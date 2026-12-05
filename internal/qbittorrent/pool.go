@@ -120,7 +120,7 @@ type ClientPool struct {
 	cache             *ttlcache.Cache[string, *TorrentResponse]
 	mu                sync.RWMutex
 	creationMu        sync.Mutex
-	creationLocks     map[int]*sync.Mutex
+	creationLocks     map[int]instanceLock
 	closed            bool
 	healthTicker      *time.Ticker
 	healthCtx         context.Context
@@ -147,7 +147,7 @@ func NewClientPool(instanceStore *models.InstanceStore, errorStore *models.Insta
 		errorStore:        errorStore,
 		cache:             cache,
 		clientTimeout:     clientTimeout,
-		creationLocks:     make(map[int]*sync.Mutex),
+		creationLocks:     make(map[int]instanceLock),
 		healthTicker:      time.NewTicker(healthCheckInterval),
 		failureTracker:    make(map[int]*failureInfo),
 		decryptionTracker: make(map[int]*decryptionErrorInfo),
@@ -228,7 +228,7 @@ func (cp *ClientPool) applySyncManagerSinkIfCurrent(sm *SyncManager, sinks syncE
 	sm.SetSyncEventSink(sinks)
 }
 
-func (cp *ClientPool) getInstanceLock(instanceID int) *sync.Mutex {
+func (cp *ClientPool) getInstanceLock(instanceID int) instanceLock {
 	cp.creationMu.Lock()
 	defer cp.creationMu.Unlock()
 
@@ -236,7 +236,7 @@ func (cp *ClientPool) getInstanceLock(instanceID int) *sync.Mutex {
 		return lock
 	}
 
-	lock := &sync.Mutex{}
+	lock := make(instanceLock, 1)
 	cp.creationLocks[instanceID] = lock
 	return lock
 }
@@ -262,6 +262,10 @@ func (cp *ClientPool) GetClient(ctx context.Context, instanceID int) (*Client, e
 }
 
 func (cp *ClientPool) GetClientWithTimeout(ctx context.Context, instanceID int, timeout time.Duration) (*Client, error) {
+	return cp.getClient(ctx, instanceID, timeout, false)
+}
+
+func (cp *ClientPool) getClient(ctx context.Context, instanceID int, timeout time.Duration, awaitHealthCheck bool) (*Client, error) {
 	cp.mu.RLock()
 	if cp.closed {
 		cp.mu.RUnlock()
@@ -282,7 +286,12 @@ func (cp *ClientPool) GetClientWithTimeout(ctx context.Context, instanceID int, 
 
 		instanceLock := cp.getInstanceLock(instanceID)
 		if !instanceLock.TryLock() {
-			return nil, &InstanceHealthBlockerError{Kind: InstanceHealthBlockerHealthCheckInProgress, InstanceID: instanceID}
+			if !awaitHealthCheck {
+				return nil, &InstanceHealthBlockerError{Kind: InstanceHealthBlockerHealthCheckInProgress, InstanceID: instanceID}
+			}
+			if err := instanceLock.lockWithin(ctx); err != nil {
+				return nil, fmt.Errorf("wait for the health check of instance %d: %w", instanceID, err)
+			}
 		}
 		defer instanceLock.Unlock()
 
@@ -539,9 +548,9 @@ func (cp *ClientPool) Close() error {
 	cp.stopHealth()
 	cp.healthTicker.Stop()
 
-	instanceIDs := make([]int, 0, len(cp.clients))
-	for id := range cp.clients {
-		instanceIDs = append(instanceIDs, id)
+	clients := make([]*Client, 0, len(cp.clients))
+	for id, client := range cp.clients {
+		clients = append(clients, client)
 		delete(cp.clients, id)
 	}
 	sm := cp.syncManager
@@ -550,10 +559,16 @@ func (cp *ClientPool) Close() error {
 	cp.mu.Unlock()
 
 	if sm != nil {
-		for _, id := range instanceIDs {
-			sm.StopTrackerHealthRefresh(id)
+		for _, client := range clients {
+			sm.StopTrackerHealthRefresh(client.instanceID)
 		}
 		sm.trackerHealthLoops.Wait()
+		sm.stopDebouncedSyncs()
+	}
+	for _, client := range clients {
+		if owner := client.SyncOwner(); owner != nil {
+			owner.Close()
+		}
 	}
 	cp.background.Wait()
 

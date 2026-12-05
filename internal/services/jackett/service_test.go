@@ -246,8 +246,11 @@ func TestGetActivityStatusMergesCooldownScopes(t *testing.T) {
 	if !cooldown.CooldownEnd.Equal(grabUntil) {
 		t.Errorf("cooldown end = %s, want %s", cooldown.CooldownEnd, grabUntil)
 	}
-	if cooldown.Reason != "query,grab" {
-		t.Errorf("reason = %q, want %q", cooldown.Reason, "query,grab")
+	if !slices.Equal(cooldown.Scopes, []string{rateLimitScopeQuery, rateLimitScopeGrab}) {
+		t.Errorf("scopes = %v, want [query grab]", cooldown.Scopes)
+	}
+	if cooldown.Kind != WaitRateLimit {
+		t.Errorf("kind = %q, want %q", cooldown.Kind, WaitRateLimit)
 	}
 }
 
@@ -2480,7 +2483,7 @@ func TestExtractInfoHashFromAttributes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := extractInfoHashFromAttributes(tt.attrs)
-			if result != tt.expected {
+			if result.String() != tt.expected {
 				t.Errorf("extractInfoHashFromAttributes() = %q, want %q", result, tt.expected)
 			}
 		})
@@ -2538,7 +2541,7 @@ func TestExtractInfoHashFromMagnet(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := extractInfoHashFromMagnet(tt.magnet)
-			if result != tt.expected {
+			if result.String() != tt.expected {
 				t.Errorf("extractInfoHashFromMagnet() = %q, want %q", result, tt.expected)
 			}
 		})
@@ -2975,48 +2978,63 @@ func TestRecentSurfacesTotalIndexerFailure(t *testing.T) {
 	}
 }
 
-func TestRecentPartialCoverageMarksPartial(t *testing.T) {
-	store := &mockTorznabIndexerStore{
-		indexers: []*models.TorznabIndexer{
-			{ID: 1, Name: "IndexerOne", Enabled: true},
-			{ID: 2, Name: "IndexerTwo", Enabled: true},
-		},
-	}
-	service := NewService(store)
-	service.searchExecutor = func(_ context.Context, _ []*models.TorznabIndexer, _ url.Values, _ *searchContext) ([]Result, []int, error) {
-		return []Result{{
-			IndexerID: 2,
-			Tracker:   "IndexerTwo",
-			Title:     "Example",
-			GUID:      "guid-2",
-			Link:      "http://example/2",
-		}}, []int{2}, nil
-	}
+func TestRecentMarksPartialOnlyWhenAnIndexerDidNotAnswer(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		coverage []int
+		partial  bool
+		missing  []int
+	}{
+		{name: "one of two indexers answered", coverage: []int{2}, partial: true, missing: []int{1}},
+		{name: "both indexers answered", coverage: []int{1, 2}, partial: false, missing: []int{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &mockTorznabIndexerStore{
+				indexers: []*models.TorznabIndexer{
+					{ID: 1, Name: "IndexerOne", Enabled: true},
+					{ID: 2, Name: "IndexerTwo", Enabled: true},
+				},
+			}
+			service := NewService(store)
+			service.searchExecutor = func(_ context.Context, _ []*models.TorznabIndexer, _ url.Values, _ *searchContext) ([]Result, []int, error) {
+				return []Result{{
+					IndexerID: 2,
+					Tracker:   "IndexerTwo",
+					Title:     "Example",
+					GUID:      "guid-2",
+					Link:      "http://example/2",
+				}}, tc.coverage, nil
+			}
 
-	respCh := make(chan *SearchResponse, 1)
-	errCh := make(chan error, 1)
-	if err := service.Recent(context.Background(), 0, 0, nil, func(resp *SearchResponse, err error) {
-		if err != nil {
-			errCh <- err
-		} else {
-			respCh <- resp
-		}
-	}); err != nil {
-		t.Fatalf("Recent returned error: %v", err)
-	}
+			respCh := make(chan *SearchResponse, 1)
+			errCh := make(chan error, 1)
+			if err := service.Recent(context.Background(), 0, 0, nil, func(resp *SearchResponse, err error) {
+				if err != nil {
+					errCh <- err
+				} else {
+					respCh <- resp
+				}
+			}); err != nil {
+				t.Fatalf("Recent returned error: %v", err)
+			}
 
-	select {
-	case resp := <-respCh:
-		if !resp.Partial {
-			t.Fatal("expected Recent to mark incomplete coverage as partial")
-		}
-		if resp.Total != 1 {
-			t.Fatalf("expected 1 result, got %d", resp.Total)
-		}
-	case err := <-errCh:
-		t.Fatalf("expected partial success, got error %v", err)
-	case <-time.After(2 * time.Second):
-		t.Fatal("Recent never invoked its callback")
+			select {
+			case resp := <-respCh:
+				if resp.Partial != tc.partial {
+					t.Fatalf("expected partial %v, got %v", tc.partial, resp.Partial)
+				}
+				if !slices.Equal(resp.MissingIndexerIDs, tc.missing) {
+					t.Fatalf("expected missing indexers %v, got %v", tc.missing, resp.MissingIndexerIDs)
+				}
+				if resp.Total != 1 {
+					t.Fatalf("expected 1 result, got %d", resp.Total)
+				}
+			case err := <-errCh:
+				t.Fatalf("expected a response, got error %v", err)
+			case <-time.After(2 * time.Second):
+				t.Fatal("Recent never invoked its callback")
+			}
+		})
 	}
 }
 

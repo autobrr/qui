@@ -13,19 +13,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog"
+import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useIsMobile } from "@/hooks/useMediaQuery"
 import { CrossSeedWarning } from "./CrossSeedWarning"
 import { DeleteFilesPreference } from "./DeleteFilesPreference"
+import { RecentlyUnregisteredWarning } from "./RecentlyUnregisteredWarning"
 import type { CrossSeedWarningResult } from "@/hooks/useCrossSeedWarning"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useRef, type MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
-import type { Torrent } from "@/types"
+import type { Torrent, UnregisteredDeleteWarning } from "@/types"
 import { AlertTriangle } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { getLinuxIsoName, useIncognitoMode } from "@/lib/incognito"
+import { useIncognito } from "@/lib/incognito"
 
 const LARGE_DELETE = 10
 
@@ -45,8 +47,9 @@ interface DeleteTorrentDialogProps {
   blockCrossSeeds: boolean
   onBlockCrossSeedsChange: (checked: boolean) => void
   crossSeedWarning?: CrossSeedWarningResult | null
+  unregisteredWarning?: UnregisteredDeleteWarning | null
+  isUnregisteredWarningLoading?: boolean
   onConfirm: (event: MouseEvent<HTMLButtonElement>) => void
-  isPending?: boolean
   isAllSelected?: boolean
   previewTorrents?: Torrent[]
 }
@@ -67,13 +70,14 @@ export function DeleteTorrentDialog({
   blockCrossSeeds,
   onBlockCrossSeedsChange,
   crossSeedWarning,
+  unregisteredWarning = null,
+  isUnregisteredWarningLoading = false,
   onConfirm,
-  isPending,
   isAllSelected = false,
   previewTorrents = [],
 }: DeleteTorrentDialogProps) {
   const { t } = useTranslation("torrents")
-  const [incognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const crossSeedCount = deleteCrossSeeds ? (crossSeedWarning?.affectedTorrents.length ?? 0) : 0
   const displayCount = count + crossSeedCount
   const isLarge = isAllSelected || displayCount >= LARGE_DELETE
@@ -82,7 +86,6 @@ export function DeleteTorrentDialog({
   const isMobile = useIsMobile()
   const cancelRef = useRef<HTMLButtonElement>(null)
 
-  const destructiveClass = "bg-destructive text-destructive-foreground hover:bg-destructive/90"
   const title = isAllSelected ? t("deleteDialog.titleSelectAll", { count }) : t("deleteDialog.title", { count: displayCount })
   const description = (
     <>
@@ -94,10 +97,16 @@ export function DeleteTorrentDialog({
       )}
     </>
   )
-  const confirmLabel = isLarge ? t("deleteDialog.deleteCount", { count: displayCount }) : t("deleteDialog.delete")
-  const changeOpen = (next: boolean) => isPending || onOpenChange(next)
+  const confirmLabel = deleteFiles
+    ? t("deleteDialog.deleteCountWithFiles", { count: displayCount })
+    : t("deleteDialog.deleteCount", { count: displayCount })
   const body = (
     <>
+      {isUnregisteredWarningLoading ? (
+        <Skeleton className="h-9 w-full" />
+      ) : (
+        <RecentlyUnregisteredWarning warning={unregisteredWarning} total={count} />
+      )}
       {isLarge && (
         <div className="flex gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
@@ -109,7 +118,7 @@ export function DeleteTorrentDialog({
               </p>
             )}
             <ul className={cn("space-y-0.5 text-xs text-muted-foreground", isAllSelected && "mt-2")}>
-              {shown.map(torrent => <li key={torrent.hash} className="truncate">{incognitoMode ? getLinuxIsoName(torrent.hash) : torrent.name}</li>)}
+              {shown.map(torrent => <li key={torrent.hash} className="truncate">{incognito.torrentName(torrent)}</li>)}
               {displayCount > shown.length && <li>{t("deleteDialog.andMore", { more: displayCount - shown.length })}</li>}
             </ul>
           </div>
@@ -121,7 +130,6 @@ export function DeleteTorrentDialog({
         onCheckedChange={onDeleteFilesChange}
         isLocked={isDeleteFilesLocked}
         onToggleLock={onToggleDeleteFilesLock}
-        disabled={isPending}
       />
       {crossSeedWarning && (
         <CrossSeedWarning
@@ -133,7 +141,6 @@ export function DeleteTorrentDialog({
           deleteCrossSeeds={deleteCrossSeeds}
           onDeleteCrossSeedsChange={onDeleteCrossSeedsChange}
           onSearch={crossSeedWarning.search}
-          disabled={isPending}
         />
       )}
       {showBlockCrossSeeds && (
@@ -142,7 +149,6 @@ export function DeleteTorrentDialog({
             id="blockCrossSeeds"
             checked={blockCrossSeeds}
             onCheckedChange={(checked) => onBlockCrossSeedsChange(checked === true)}
-            disabled={isPending}
           />
           <label
             htmlFor="blockCrossSeeds"
@@ -157,26 +163,23 @@ export function DeleteTorrentDialog({
 
   if (isMobile) {
     return (
-      <Drawer open={open} onOpenChange={changeOpen} dismissible={!isPending}>
-        <DrawerContent
-          className="max-h-[92dvh]"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault()
-            cancelRef.current?.focus({ preventScroll: true })
-          }}
-        >
-          <DrawerHeader className="text-left">
-            <DrawerTitle>{title}</DrawerTitle>
-            <DrawerDescription>{description}</DrawerDescription>
-          </DrawerHeader>
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">{body}</div>
-          <div className="grid shrink-0 grid-cols-2 gap-2 border-t px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <Button ref={cancelRef} variant="outline" className="h-11" disabled={isPending} onClick={() => onOpenChange(false)}>
+      <BottomSheet
+        open={open}
+        onOpenChange={onOpenChange}
+        title={title}
+        description={description}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          cancelRef.current?.focus({ preventScroll: true })
+        }}
+        footer={
+          <div className="grid grid-cols-2 gap-2">
+            <Button ref={cancelRef} variant="outline" className="h-11" onClick={() => onOpenChange(false)}>
               {t("deleteDialog.cancel")}
             </Button>
             <Button
-              className={cn("h-11", destructiveClass)}
-              disabled={isPending}
+              variant="destructive"
+              className="h-11"
               onClick={(event) => {
                 onConfirm(event)
                 if (!event.defaultPrevented) onOpenChange(false)
@@ -185,22 +188,24 @@ export function DeleteTorrentDialog({
               {confirmLabel}
             </Button>
           </div>
-        </DrawerContent>
-      </Drawer>
+        }
+      >
+        <div className="space-y-4">{body}</div>
+      </BottomSheet>
     )
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={changeOpen}>
-      <AlertDialogContent className="sm:max-w-2xl">
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent className="sm:max-w-2xl max-h-[90dvh] flex flex-col">
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
-        {body}
+        <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto">{body}</div>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>{t("deleteDialog.cancel")}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={onConfirm} disabled={isPending}>
+          <AlertDialogCancel>{t("deleteDialog.cancel")}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onConfirm}>
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

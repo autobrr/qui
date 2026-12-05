@@ -14,7 +14,7 @@ qui cross-seeds between Orpheus (OPS) and Redacted (RED) using the trackers' Gaz
 - If you set **only one** key, Gazelle matching still works, but coverage is **partial**:
   - OPS-sourced torrents need the **RED** key because qui queries the opposite site
   - RED-sourced torrents need the **OPS** key because qui queries the opposite site
-- Library Scan (Seeded Torrent Search) can run in Gazelle-only mode without Torznab. Use an interval of **10+ seconds**.
+- Library Scan (Seeded Torrent Search) asks only OPS/RED when you pick only OPS/RED sites in its **Indexers** field. Such a run has no interval: the Request slot of each site sets its pace.
 - **Search Cross-Seeds** in the torrent list also works without Torznab indexers. It then asks only the Gazelle sites that have a key.
 :::
 
@@ -24,9 +24,10 @@ If you enable Gazelle matching:
 
 - If a torrent comes from OPS or RED, qui queries **only the opposite site** (RED -> OPS, OPS -> RED).
 - If a torrent comes from another source, qui checks it against the Gazelle sites you configured.
-- qui asks Torznab and the Gazelle sites at the same time. qui removes the Torznab indexer of each OPS/RED site that has an API key from per-torrent searches (manual, completion, library scan). qui asks that site through its API instead. If you set only the RED key, qui keeps the OPS Torznab indexer, and the other way around.
-- qui asks the two Gazelle sites at the same time. In each search, qui waits 45 seconds at most for them. When a site does not answer in that time, qui returns the other results, and the site shows "failed: timed out". A Library Scan adds one failed row for that site and asks it again at the next run.
-- If qui cannot load the Torznab indexers, it still asks the OPS/RED sites that have a key. The search dialog then shows a note that Torznab failed. The Library Scan run history shows the error, and a completion search writes a warning to the log.
+- qui asks the Torznab indexers and the Gazelle sites of the site pick at the same time. When you pick no site, a search asks every site. A pick of Torznab indexers alone asks no Gazelle site, and a pick of OPS/RED sites alone asks no Torznab indexer.
+- qui removes the Torznab indexer of each OPS/RED site that has an API key from per-torrent searches (manual, completion, library scan). qui asks that site through its API instead, and a pick of that Torznab indexer counts as a pick of the site. If you set only the RED key, qui keeps the OPS Torznab indexer, and the other way around.
+- qui asks the two Gazelle sites at the same time. In each search, qui waits 45 seconds at most for them. When a site does not answer in that time, qui returns the other results, and the site shows "failed: the site didn't answer and may be down". When the 45 seconds end before the search gets its turn at the site, the site shows "failed: timed out". A Library Scan adds one failed row for that site and asks it again at the next run.
+- If qui cannot load the Torznab indexers, it still asks the picked OPS/RED sites that have a key. The search dialog then shows a note that Torznab failed. The Library Scan run history shows the error, and a completion search writes a warning to the log.
 - If Torznab is unavailable, qui still returns a successful empty result for a torrent that Gazelle handled. If a local prefilter proves the target tracker content is already present, qui sends no remote Gazelle request.
 
 Gazelle support gives qui music-specific handling for OPS/RED. The tracker-native APIs search by Gazelle release metadata and source-specific infohashes. Direct Gazelle API use lets Gazelle-only scans run without a Torznab backend. qui paces API requests and tracks key coverage separately from Torznab indexer rules.
@@ -47,6 +48,8 @@ The **Indexers** section of the **Search Cross-Seeds** dialog names the indexers
 
 To leave an indexer out of one search, select **Change** and clear its check box. If you select only Torznab indexers, the search asks no Gazelle site. If you select only Gazelle sites, the search asks no Torznab indexer.
 
+The indexer pickers of the **Completion** and **Library** tabs list the sites the same way, and a pick there follows the same rules.
+
 Below the check boxes, the dialog lists each site that the search does not ask, with the reason:
 
 | Text | Meaning |
@@ -58,7 +61,7 @@ A site that is not asked because most of the bytes of the torrent are not audio,
 
 If the site rejected the API key on the last search, its entry shows "will ask: the site rejected the API key last time". When Gazelle matching is on and no site has an API key, the dialog shows "RED/OPS is on, but no API key is set" with a link to the settings. The dialog also shows both when the list of check boxes is closed.
 
-After the search, a site with a match shows the number of matches. A match from a Gazelle site shows **Redacted (API)** or **Orpheus (API)** as its indexer. If a lookup fails, the dialog shows the name of the site above the results, with "failed: the site rejected the API key", "failed: timed out", or "failed:" and the error.
+After the search, a site with a match shows the number of matches. A match from a Gazelle site shows **Redacted (API)** or **Orpheus (API)** as its indexer. If a lookup fails, the dialog shows the name of the site above the results, with "failed: the site rejected the API key", "failed: the site didn't answer and may be down", "failed: the site returned a server error" and the HTTP status code, "failed: timed out", "failed: rate limited until" and the time (with the date when the cooldown ends on another day), or "failed:" and the error.
 
 The search report that you copy from the dialog has a `RED/OPS:` section with one line for each site that has an API key. When Gazelle matching is off or no site has an API key, the report has no `RED/OPS:` section. The report is there also when the search asked no Torznab indexer.
 
@@ -99,14 +102,15 @@ If you set only one key, expect this behavior:
 If you disable Gazelle or set no API keys:
 
 - qui falls back to Torznab (Jackett/Prowlarr) where available
-- Gazelle-only modes (Torznab disabled) cannot run
+- A Library Scan that picks only OPS/RED sites cannot run
 
 ## How it matches
 
 In order:
 
-1. Infohash match with the Gazelle-style `info["source"]` swap logic (see [nemorosa](https://github.com/KyokoMiki/nemorosa)). qui tries the current source flag first (`RED` or `OPS`), then the flag the site used before its rename (`PTH` or `APL`). Uploads from before a rename still carry the old flag.
+1. Infohash match with the Gazelle-style `info["source"]` swap logic (see [nemorosa](https://github.com/KyokoMiki/nemorosa)). qui asks with the current source flag (`RED` or `OPS`).
 2. Filename search plus exact total size
+3. Infohash match with the flag the site used before its rename (`PTH` or `APL`), which uploads from before the rename still carry. qui asks it only when the filename search cannot decide: no filename gives a usable search, or no search for a music file comes back with 20 results or fewer, because each one returns more or fails.
 
 If the target tracker is down or returns an error, qui logs a warning, does not stamp the torrent's Gazelle cooldown, and continues the run. The torrent stays eligible for the next run.
 
@@ -120,9 +124,9 @@ UI: **Settings > Indexers > Gazelle (OPS/RED)**, below the Torznab indexers
 
 ## Common issues
 
-### "torznab disabled but gazelle not configured"
+### "the pick asks only RED/OPS sites, and none of them has a usable API key"
 
-You tried to run in Gazelle-only mode with Torznab disabled, but qui has no usable Gazelle client.
+You picked only OPS/RED sites for a search, but qui has no usable API key for them.
 
 Fix:
 
@@ -162,12 +166,19 @@ For example, if you set only the RED key:
 
 ## Rate limiting
 
-qui rate-limits requests to OPS/RED and shares the limit across the whole qui process. Multiple qBittorrent instances do not multiply API pressure.
+Each RED and OPS site has one Request slot shared across the whole qui process. Every request to that site takes it: searches, `.torrent` downloads, and API key checks, across every trigger (completion search, manual search in the dialog, Library Scan) and every qBittorrent instance. Multiple instances do not multiply API pressure. The slot opens at the site's pace: 13 evenly spaced requests a minute on Orpheus (about one every 4.6 seconds), and 10 requests in 10 seconds on Redacted (one a second). Requests take turns in the order they arrive.
+
+When a site refuses a request for its rate limit (HTTP 429, or a response with the error "Rate limit exceeded"), qui puts the site in a Rate-limit cooldown and sends it nothing until the cooldown ends. The cooldown lasts as long as the site's response says (the `Retry-After` header, or Orpheus's `ttl`), or 1 minute when the response gives no time. The cooldown lives in memory only, so after a restart qui learns it again from the next refusal. During a cooldown:
+
+- **Searches (completion search, manual search, Library Scan):** Each search has 45 seconds for its RED/OPS lookup. A lookup waits out a cooldown that ends within those 45 seconds, then asks. Otherwise it fails at once, and the search reports it as failed with the time the cooldown ends. A Library Scan first waits until no site that the next torrent asks is in a cooldown, so only a cooldown that starts during a lookup fails it.
+- **Match downloads (completion search, Library Scan):** When a completion search or Library Scan finds a match, downloading the `.torrent` waits out a cooldown of up to 60 seconds. A longer cooldown fails the add.
+- **Search dialog Add button and settings API key check:** Neither waits out a cooldown. During a cooldown, **Add** fails at once, and the API key check sends nothing and shows the "could not check the key" warning instead of a rejected key. Both still wait for their turn at the site's pace: about 4.6 seconds on Orpheus for each request ahead of them.
 
 Gazelle and Torznab also differ in how qui applies time-based search constraints:
 
-- If you enable Torznab, Library Scan keeps the per-torrent interval floor of 60 seconds used for indexer searches.
-- If you disable Torznab and configure Gazelle, Library Scan can use a lower interval floor because requests go directly to the tracker APIs instead of through Torznab indexers.
+- If a Library Scan asks Torznab indexers, it keeps the per-torrent interval floor of 60 seconds used for indexer searches.
+- If a Library Scan picks only OPS/RED sites, it has no interval between torrents. The Request slot of each site sets its pace, about 9 seconds a torrent on Orpheus.
+- Before a Library Scan searches its next torrent, it waits until no OPS/RED site that the torrent asks is in a Rate-limit cooldown.
 - qui stamps the Gazelle cooldown for a torrent when a Gazelle lookup completes, with or without a match. It also stamps it when Gazelle was enabled for the run but had nothing to look up for that torrent. Causes: the torrent failed the content gate, the local prefilter found the content, the target hash is already present, or a copy of the group seeds on each Gazelle site. A lookup that fails (tracker down, rate limited) does not stamp it, so the torrent stays eligible next run.
 - qui does not stamp the Gazelle cooldown when the API key for the target site is missing. If you add the key later, the next run searches the torrent on that site.
 - qui stamps Torznab cooldowns per indexer, and only for indexers that completed the search. An indexer that was rate limited or failed stays eligible on the next run.
@@ -175,11 +186,10 @@ Gazelle and Torznab also differ in how qui applies time-based search constraints
 
 ### Library Scan without Torznab
 
-If you configure Gazelle, Seeded Torrent Search (Library Scan) can run with **no enabled Torznab indexers**.
+If you configure Gazelle, Seeded Torrent Search (Library Scan) can run with **no enabled Torznab indexers**, or with a pick of only OPS/RED sites.
 
 In that mode:
 
 - qui still processes all source torrents
 - Matches come only from the configured Gazelle sites (RED/OPS)
-- You can lower the Library Scan interval below the Torznab floor, down to a minimum of 5 seconds. Actual request pacing still respects the shared OPS/RED API rate limits.
-- Use 10 seconds or more to reduce API pressure. The interval is per-torrent pacing, and each torrent can trigger multiple API calls.
+- If you pick only OPS/RED sites, the run has no interval, and the **Library** tab hides the field. The shared OPS/RED Request slots set the pace. qui keeps the saved interval for when you pick a Torznab indexer again.

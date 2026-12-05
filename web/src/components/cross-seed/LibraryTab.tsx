@@ -3,20 +3,26 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Field } from "@/components/kit/Field"
+import { SwitchRow } from "@/components/kit/SwitchRow"
+import { Disclosure } from "@/components/cross-seed/Disclosure"
+import { LibraryRunStatus } from "@/components/cross-seed/LibraryRunStatus"
 import { RunFooter } from "@/components/cross-seed/RunFooter"
 import { AutoResumeSwitch, SourceFilterFields, SourceTagsField } from "@/components/cross-seed/SourceCardFields"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { sameForm, useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
+import { UnsavedMark } from "@/components/cross-seed/UnsavedMark"
+import { ListPlaceholder } from "@/components/kit/Placeholder"
+import { Section } from "@/components/kit/Section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { MultiSelect } from "@/components/ui/multi-select"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { Switch } from "@/components/ui/switch"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import {
   CROSS_SEED_SEARCH_SETTINGS_KEY,
@@ -26,31 +32,36 @@ import {
   useAggregatedInstanceMetadata,
   useCrossSeedSearchSettings,
   useCrossSeedSearchStatus,
-  useEnabledIndexers,
+  settingsWithPatch,
   useFormatDateValue,
   useMissingIndexersToast
 } from "@/hooks/useCrossSeedSettings"
 import { APIError, api } from "@/lib/api"
-import { crossSeedRouteText, normalizeNumberList, normalizeStringList, parseNonNegativeInt } from "@/lib/cross-seed-utils"
+import { crossSeedRouteText, normalizeStringList, parseNonNegativeInt, searchRunEta } from "@/lib/cross-seed-utils"
+import { patchCache } from "@/lib/optimistic"
+import { cn } from "@/lib/utils"
+import { useIncognito } from "@/lib/incognito"
 import { libraryRunState } from "@/lib/run-state"
+import { redOpsOnlyPick, redOpsPickWithoutKey, sitePickChange, sitePickForSave, sitePickSelected, useSitePickOptions } from "@/lib/site-pick"
 import type {
   CrossSeedGazelleLookupReason,
   CrossSeedGazelleSiteSummary,
   CrossSeedAutomationSettings,
   CrossSeedSearchFilters,
   CrossSeedSearchResult,
+  CrossSeedAutomationSettingsPatch,
   CrossSeedSearchSettings,
+  CrossSeedSearchSettingsPatch,
   Instance
 } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, Clock, History, Loader2, Rocket, XCircle } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { CalendarClock, CheckCircle2, ChevronDown, Clock, History, Loader2, Rocket, XCircle } from "lucide-react"
+import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 const MIN_SEEDED_SEARCH_INTERVAL_SECONDS = 60
-const MIN_GAZELLE_ONLY_SEARCH_INTERVAL_SECONDS = 5
 const MIN_SEEDED_SEARCH_COOLDOWN_MINUTES = 720
 const MIN_SCHEDULE_VALUE = 1
 
@@ -63,13 +74,14 @@ const gazelleReasonKeys: Partial<Record<CrossSeedGazelleLookupReason, string>> =
 
 function GazelleRunSummary({ summary }: { summary: CrossSeedGazelleSiteSummary[] }) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const sites = summary.map(site => {
     const notAsked = Object.entries(site.notAsked ?? {}) as Array<[CrossSeedGazelleLookupReason, number]>
     const notAskedTotal = notAsked.reduce((total, [, count]) => total + count, 0)
     const reasons = notAsked
       .map(([reason, count]) => t("scan.gazelleSummary.reasonCount", { count, reason: t(gazelleReasonKeys[reason] ?? "scan.gazelleSummary.reasons.other") }))
       .join(", ")
-    const counts = t("scan.gazelleSummary.site", { name: site.name, asked: site.asked, matched: site.matched, failed: site.failed })
+    const counts = t("scan.gazelleSummary.site", { name: incognito.tracker(site.name), asked: site.asked, matched: site.matched, failed: site.failed })
     return notAskedTotal > 0 ? t("scan.gazelleSummary.siteWithNotAsked", { counts, notAsked: notAskedTotal, reasons }) : counts
   })
   return <p className="px-2 pt-0.5 text-[11px] text-muted-foreground">{t("scan.gazelleSummary.line", { sites: sites.join("; ") })}</p>
@@ -77,9 +89,10 @@ function GazelleRunSummary({ summary }: { summary: CrossSeedGazelleSiteSummary[]
 
 function RunFiltersLine({ filters }: { filters: CrossSeedSearchFilters }) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const describe = (categories?: string[] | null, tags?: string[] | null) => [
-    ...(categories?.length ? [t("scan.runFilters.categories", { list: categories.join(", ") })] : []),
-    ...(tags?.length ? [t("scan.runFilters.tags", { list: tags.join(", ") })] : []),
+    ...(categories?.length ? [t("scan.runFilters.categories", { list: categories.map(incognito.category).join(", ") })] : []),
+    ...(tags?.length ? [t("scan.runFilters.tags", { list: tags.map(incognito.tag).join(", ") })] : []),
   ].join("; ")
   const include = describe(filters.categories, filters.tags)
   const exclude = describe(filters.excludeCategories, filters.excludeTags)
@@ -100,17 +113,20 @@ function NextScheduledRun({ at, running }: { at: string; running: boolean }) {
   return <span className="text-xs text-muted-foreground">{text}</span>
 }
 
-export function LibraryTab({ settings }: { settings: CrossSeedAutomationSettings }) {
-  const { data: searchSettings } = useCrossSeedSearchSettings()
+export function LibraryTab({ settings, unsavedRef }: { settings: CrossSeedAutomationSettings; unsavedRef?: UnsavedRef }) {
+  const { t } = useTranslation("crossseed")
+  const searchSettingsQuery = useCrossSeedSearchSettings()
+  const searchSettings = searchSettingsQuery.data
   const { instances } = useActiveInstances()
   if (!searchSettings || !instances) {
-    return null
+    return <Section title={t("scan.title")} queries={[searchSettingsQuery]} loadingShape="form" />
   }
   return (
     <LibraryCard
       settings={settings}
       searchSettings={searchSettings}
       instances={instances}
+      unsavedRef={unsavedRef}
     />
   )
 }
@@ -119,35 +135,59 @@ interface LibraryCardProps {
   settings: CrossSeedAutomationSettings
   searchSettings: CrossSeedSearchSettings
   instances: Instance[]
+  unsavedRef?: UnsavedRef
 }
 
-function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) {
+type LibraryForm = ReturnType<typeof libraryForm>
+
+function libraryForm(searchSettings: CrossSeedSearchSettings, settings: CrossSeedAutomationSettings, instances: Instance[]) {
+  return {
+    searchInstanceId: searchSettings.instanceId ?? instances[0]?.id ?? null,
+    searchFilters: {
+      categories: normalizeStringList(searchSettings.categories ?? []),
+      tags: normalizeStringList(searchSettings.tags ?? []),
+      excludeCategories: normalizeStringList(searchSettings.excludeCategories ?? []),
+      excludeTags: normalizeStringList(searchSettings.excludeTags ?? []),
+    },
+    searchSitePick: { indexerIds: searchSettings.indexerIds ?? [], gazelleSites: searchSettings.gazelleSites ?? [] },
+    searchIntervalSeconds: searchSettings.intervalSeconds ?? MIN_SEEDED_SEARCH_INTERVAL_SECONDS,
+    searchCooldownMinutes: searchSettings.cooldownMinutes ?? MIN_SEEDED_SEARCH_COOLDOWN_MINUTES,
+    seededSearchTags: settings.seededSearchTags,
+    skipAutoResume: settings.skipAutoResumeSeededSearch,
+    skipIndividualEpisodes: searchSettings.skipIndividualEpisodes,
+    maxAddedAgeDays: searchSettings.maxAddedAgeDays,
+    scheduleEnabled: searchSettings.scheduleEnabled,
+    scheduleIntervalHours: searchSettings.scheduleIntervalHours,
+    scheduleMaxSearches: searchSettings.scheduleMaxSearches,
+    scheduleMaxAgeDays: searchSettings.scheduleMaxAgeDays,
+  }
+}
+
+function LibraryCard({ settings, searchSettings, instances, unsavedRef }: LibraryCardProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const queryClient = useQueryClient()
   const formatDateValue = useFormatDateValue()
-  const enabledIndexers = useEnabledIndexers()
-  const hasEnabledIndexers = enabledIndexers.length > 0
   const { handleIndexerError } = useMissingIndexersToast()
 
-  const [searchInstanceId, setSearchInstanceId] = useState<number | null>(searchSettings.instanceId ?? instances[0]?.id ?? null)
-  const [searchFilters, setSearchFilters] = useState(() => ({
-    categories: normalizeStringList(searchSettings.categories ?? []),
-    tags: normalizeStringList(searchSettings.tags ?? []),
-    excludeCategories: normalizeStringList(searchSettings.excludeCategories ?? []),
-    excludeTags: normalizeStringList(searchSettings.excludeTags ?? []),
-  }))
-  const [searchIndexerIds, setSearchIndexerIds] = useState<number[]>(searchSettings.indexerIds ?? [])
-  const [searchIntervalSeconds, setSearchIntervalSeconds] = useState(searchSettings.intervalSeconds ?? MIN_SEEDED_SEARCH_INTERVAL_SECONDS)
-  const [searchCooldownMinutes, setSearchCooldownMinutes] = useState(searchSettings.cooldownMinutes ?? MIN_SEEDED_SEARCH_COOLDOWN_MINUTES)
-  const [seededSearchTags, setSeededSearchTags] = useState<string[]>(settings.seededSearchTags)
-  const [skipAutoResume, setSkipAutoResume] = useState(settings.skipAutoResumeSeededSearch)
-  const [seededSearchTorznabEnabled, setSeededSearchTorznabEnabled] = useState(searchSettings.torznabEnabled)
-  const [skipIndividualEpisodes, setSkipIndividualEpisodes] = useState(searchSettings.skipIndividualEpisodes)
-  const [maxAddedAgeDays, setMaxAddedAgeDays] = useState(searchSettings.maxAddedAgeDays)
-  const [scheduleEnabled, setScheduleEnabled] = useState(searchSettings.scheduleEnabled)
-  const [scheduleIntervalHours, setScheduleIntervalHours] = useState(searchSettings.scheduleIntervalHours)
-  const [scheduleMaxSearches, setScheduleMaxSearches] = useState(searchSettings.scheduleMaxSearches)
-  const [scheduleMaxAgeDays, setScheduleMaxAgeDays] = useState(searchSettings.scheduleMaxAgeDays)
+  const [form, setForm] = useState(() => libraryForm(searchSettings, settings, instances))
+  const { searchInstanceId, searchFilters, searchSitePick, searchIntervalSeconds, searchCooldownMinutes, seededSearchTags, skipAutoResume, skipIndividualEpisodes, maxAddedAgeDays, scheduleEnabled, scheduleIntervalHours, scheduleMaxSearches, scheduleMaxAgeDays } = form
+  const setField = <K extends keyof LibraryForm>(key: K) => (value: LibraryForm[K]) => setForm(current => ({ ...current, [key]: value }))
+  const setSearchInstanceId = setField("searchInstanceId")
+  const setSearchFilters = setField("searchFilters")
+  const setSearchSitePick = setField("searchSitePick")
+  const setSearchIntervalSeconds = setField("searchIntervalSeconds")
+  const setSearchCooldownMinutes = setField("searchCooldownMinutes")
+  const setSeededSearchTags = setField("seededSearchTags")
+  const setSkipAutoResume = setField("skipAutoResume")
+  const setSkipIndividualEpisodes = setField("skipIndividualEpisodes")
+  const setMaxAddedAgeDays = setField("maxAddedAgeDays")
+  const setScheduleEnabled = setField("scheduleEnabled")
+  const setScheduleIntervalHours = setField("scheduleIntervalHours")
+  const setScheduleMaxSearches = setField("scheduleMaxSearches")
+  const setScheduleMaxAgeDays = setField("scheduleMaxAgeDays")
+  const dirty = !sameForm(form, libraryForm(searchSettings, settings, instances))
+  useUnsavedMark(unsavedRef, dirty)
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({})
   const [searchResultsOpen, setSearchResultsOpen] = useState(false)
 
@@ -156,64 +196,39 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
   const searchRunsRefetchInterval =
     searchStatus?.running && searchStatus.run?.instanceId === searchInstanceId ? 5_000 : false
 
-  const { data: searchRuns, refetch: refetchSearchRuns } = useQuery({
+  const { data: searchRuns, isLoading: searchRunsLoading, refetch: refetchSearchRuns } = useQuery({
     queryKey: ["cross-seed", "search-runs", searchInstanceId],
     queryFn: () => searchInstanceId ? api.listCrossSeedSearchRuns(searchInstanceId, { limit: 10 }) : Promise.resolve([]),
     enabled: !!searchInstanceId,
     refetchInterval: searchRunsRefetchInterval,
   })
 
-  const activeSearchInstanceIdRef = useRef<number | null>(null)
-
-  useEffect(() => {
-    const isRunning = searchStatus?.running ?? false
-    const activeInstanceId = searchStatus?.run?.instanceId
-
-    if (isRunning && activeInstanceId != null) {
-      activeSearchInstanceIdRef.current = activeInstanceId
-      return
-    }
-
-    if (activeSearchInstanceIdRef.current != null && activeSearchInstanceIdRef.current === searchInstanceId) {
-      void refetchSearchRuns()
-    }
-    activeSearchInstanceIdRef.current = null
-  }, [refetchSearchRuns, searchInstanceId, searchStatus?.running, searchStatus?.run?.instanceId])
-
   const searchInstanceIds = useMemo(() => searchInstanceId ? [searchInstanceId] : [], [searchInstanceId])
   const { data: searchMetadata } = useAggregatedInstanceMetadata(searchInstanceIds)
 
   const saveMutation = useMutation({
-    mutationFn: async () => {
-      const global = await api.patchCrossSeedSettings({
-        seededSearchTags,
-        skipAutoResumeSeededSearch: skipAutoResume,
-      })
-      const search = await api.patchCrossSeedSearchSettings({
-        instanceId: searchInstanceId,
-        ...searchFilters,
-        indexerIds: seededSearchEffectiveIndexerIds,
-        intervalSeconds: searchIntervalSeconds,
-        cooldownMinutes: searchCooldownMinutes,
-        maxAddedAgeDays,
-        skipIndividualEpisodes,
-        torznabEnabled: seededSearchTorznabEnabled,
-        scheduleEnabled,
-        scheduleIntervalHours,
-        scheduleMaxSearches,
-        scheduleMaxAgeDays,
-      })
-      return { search, global }
+    mutationFn: async ({ global, search }: { global: CrossSeedAutomationSettingsPatch; search: CrossSeedSearchSettingsPatch }) => {
+      const savedGlobal = await api.patchCrossSeedSettings(global)
+      const savedSearch = await api.patchCrossSeedSearchSettings(search)
+      return { search: savedSearch, global: savedGlobal }
+    },
+    onMutate: async ({ global, search }) => {
+      const rollbackGlobal = await patchCache<CrossSeedAutomationSettings>(queryClient, CROSS_SEED_SETTINGS_KEY, (current) => settingsWithPatch(current, global))
+      const rollbackSearch = await patchCache<CrossSeedSearchSettings>(queryClient, CROSS_SEED_SEARCH_SETTINGS_KEY, (current) => ({ ...current, ...search }))
+      return () => {
+        rollbackGlobal()
+        rollbackSearch()
+      }
     },
     onSuccess: ({ search, global }) => {
-      toast.success(t("toast.settingsUpdated"))
       queryClient.setQueryData(CROSS_SEED_SEARCH_SETTINGS_KEY, search)
       queryClient.setQueryData(CROSS_SEED_SETTINGS_KEY, global)
       void queryClient.refetchQueries({ queryKey: CROSS_SEED_STATUS_KEY })
       void refetchSearchStatus()
     },
-    onError: (error: Error) => {
-      toast.error(error.message)
+    onError: (error: Error, _payload, rollback) => {
+      rollback?.()
+      toast.error(t("toast.failedToSaveSettings"), { description: incognito.reason(error.message) })
       void queryClient.invalidateQueries({ queryKey: CROSS_SEED_SEARCH_SETTINGS_KEY })
       void queryClient.invalidateQueries({ queryKey: CROSS_SEED_SETTINGS_KEY })
     },
@@ -230,7 +245,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
       if (handleIndexerError(error, t("scan.searchNeedsTorznabUnlessGazelle"))) {
         return
       }
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
     },
   })
 
@@ -247,7 +262,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
         void refetchSearchStatus()
         return
       }
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
     },
   })
 
@@ -259,7 +274,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
       refetchSearchRuns()
     },
     onError: (error: Error) => {
-      toast.error(error.message)
+      toast.error(incognito.reason(error.message))
     },
   })
 
@@ -270,16 +285,19 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
   const gazelleSavedHasOpsKey = Boolean((settings.orpheusApiKey ?? "").trim())
   const gazelleSavedHasRedKey = Boolean((settings.redactedApiKey ?? "").trim())
   const gazelleSavedConfigured = gazelleSavedEnabled && (gazelleSavedHasOpsKey || gazelleSavedHasRedKey)
-  const { data: gazelleSites } = useQuery({
-    queryKey: ["cross-seed", "gazelle-sites", gazelleSavedEnabled, gazelleSavedHasOpsKey, gazelleSavedHasRedKey],
-    queryFn: () => api.getCrossSeedGazelleSites(),
-    staleTime: 60 * 1000,
-  })
-  const gazelleSavedFullyConfigured = (gazelleSites ?? []).length > 0 && (gazelleSites ?? []).every(site => site.active)
+  const sitePick = useSitePickOptions("library")
+  const hasEnabledIndexers = sitePick.indexers.length > 0
+  const gazelleSavedFullyConfigured = sitePick.sites.length > 0 && sitePick.sites.every(site => site.active)
 
-  const seededSearchNeedsGazelle = !seededSearchTorznabEnabled && !gazelleSavedConfigured
-  const seededSearchGazelleOnlyRun = !seededSearchTorznabEnabled && gazelleSavedConfigured
+  const seededSearchOptions = sitePick.optionsFor(searchSitePick)
+  const seededSearchSelected = sitePickSelected(searchSitePick, seededSearchOptions, sitePick.sites)
+  const seededSearchPick = sitePickForSave(searchSitePick, seededSearchOptions, sitePick.sites)
+  const seededSearchHasOptions = seededSearchOptions.length > 0
 
+  const seededSearchRedOpsOnly = redOpsOnlyPick(seededSearchPick)
+  const seededSearchNeedsGazelle = sitePick.loaded && redOpsPickWithoutKey(seededSearchPick, sitePick.sites)
+
+  const runEta = searchRunEta(searchStatus, Date.now())
   const runState = libraryRunState({
     hasInstance: Boolean(searchInstanceId),
     startPending: startSearchRunMutation.isPending,
@@ -288,76 +306,20 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
     needsGazelle: seededSearchNeedsGazelle,
     hasSearchSource: hasEnabledIndexers || gazelleSavedConfigured,
     scheduledRun: activeSearchRun?.kind === "scheduled",
+    progress: searchRunning && activeSearchRun ? {
+      processed: activeSearchRun.processed,
+      total: activeSearchRun.totalTorrents,
+      eta: runEta ? formatDateValue(runEta.eta) : undefined,
+    } : undefined,
   }, t)
-  const seededSearchIntervalMinimum = seededSearchTorznabEnabled ? MIN_SEEDED_SEARCH_INTERVAL_SECONDS : MIN_GAZELLE_ONLY_SEARCH_INTERVAL_SECONDS
+  const seededSearchIndexerPlaceholder = t(seededSearchHasOptions ? "scan.indexers.placeholderAllEnabled" : "scan.indexers.placeholderNoTorznabConfigured")
 
-  useEffect(() => {
-    setSearchIntervalSeconds(prev => (prev < seededSearchIntervalMinimum ? seededSearchIntervalMinimum : prev))
-  }, [seededSearchIntervalMinimum])
-
-  const seededSearchIndexerExclusions = useMemo(
-    () => new Set((gazelleSites ?? []).flatMap(site => site.replacedIndexerIds)),
-    [gazelleSites]
-  )
-
-  const seededSearchIndexerOptions = useMemo(
-    () => enabledIndexers
-      .filter(idx => !seededSearchIndexerExclusions.has(idx.id))
-      .map(indexer => ({ label: indexer.name, value: String(indexer.id) })),
-    [enabledIndexers, seededSearchIndexerExclusions]
-  )
-
-  const seededSearchHasOnlyOpsRedIndexers = useMemo(() => (
-    enabledIndexers.length > 0 &&
-    seededSearchIndexerOptions.length === 0 &&
-    seededSearchIndexerExclusions.size > 0
-  ), [enabledIndexers.length, seededSearchIndexerOptions.length, seededSearchIndexerExclusions.size])
-
-  const seededSearchIndexerPlaceholder = useMemo(() => {
-    if (!seededSearchTorznabEnabled) {
-      return gazelleSavedConfigured ? t("scan.indexers.placeholderTorznabDisabledGazelleOnly") : t("scan.indexers.placeholderTorznabDisabledEnableGazelle")
-    }
-    if (seededSearchIndexerOptions.length > 0) {
-      return seededSearchIndexerExclusions.size > 0 ? t("scan.indexers.placeholderAllEnabledNonOpsRed") : t("scan.indexers.placeholderAllEnabled")
-    }
-    if (seededSearchHasOnlyOpsRedIndexers) {
-      return t("scan.indexers.placeholderOnlyOpsRedEnabled")
-    }
-    return t("scan.indexers.placeholderNoTorznabConfigured")
-  }, [gazelleSavedConfigured, seededSearchIndexerExclusions.size, seededSearchHasOnlyOpsRedIndexers, seededSearchIndexerOptions.length, seededSearchTorznabEnabled, t])
-
-  const seededSearchEffectiveIndexerIds = searchIndexerIds.filter(id => !seededSearchIndexerExclusions.has(id))
-
-  const seededSearchIndexerHelpText = useMemo(() => {
-    if (!seededSearchTorznabEnabled) {
-      if (gazelleSavedConfigured) {
-        return t("scan.indexers.helpTorznabDisabledGazelleCheck")
-      }
-      return t("scan.indexers.helpTorznabDisabledEnableGazelle")
-    }
-
-    if (seededSearchIndexerOptions.length === 0) {
-      if (seededSearchHasOnlyOpsRedIndexers) {
-        return t("scan.indexers.helpOnlyOpsRedEnabled")
-      }
-
-      if (gazelleSavedConfigured) {
-        return t("scan.indexers.helpNoNonOpsRedTorznab")
-      }
-      return t("scan.indexers.helpNoTorznabConfigured")
-    }
-
-    if (seededSearchEffectiveIndexerIds.length === 0) {
-      if (gazelleSavedConfigured) {
-        return t("scan.indexers.helpAllEnabledNonOpsRedQueried")
-      }
-      return t("scan.indexers.helpAllEnabledTorznabQueried")
-    }
-    if (gazelleSavedConfigured) {
-      return t("scan.indexers.helpSelectedTorznabQueriedGazelle", { count: seededSearchEffectiveIndexerIds.length })
-    }
-    return t("scan.indexers.helpSelectedQueried", { count: seededSearchEffectiveIndexerIds.length })
-  }, [gazelleSavedConfigured, seededSearchEffectiveIndexerIds.length, seededSearchHasOnlyOpsRedIndexers, seededSearchIndexerOptions.length, seededSearchTorznabEnabled, t])
+  const seededSearchIndexerHelpText = (() => {
+    const count = seededSearchSelected.length
+    if (!seededSearchHasOptions) return undefined
+    if (count > 0) return t("scan.indexers.helpSelectedQueried", { count })
+    return t(gazelleSavedConfigured ? "scan.indexers.helpAllEnabledNonOpsRedQueried" : "scan.indexers.helpAllEnabledTorznabQueried")
+  })()
 
   const seededSearchGazelleStatus = useMemo(() => {
     if (!settings.gazelleEnabled) {
@@ -370,14 +332,14 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
     if (red) return t("scan.gazelleStatus.enabledRedMissingOps")
     return t("scan.gazelleStatus.enabledKeysMissing")
   }, [settings, t])
-  const seededSearchIntervalPresets = seededSearchGazelleOnlyRun ? [10, 30, 60] : [60, 120, 300]
+  const seededSearchIntervalPresets = [60, 120, 300]
 
-  const seededSearchFlowSummary = gazelleSavedConfigured ? (gazelleSavedFullyConfigured ? t("overview.seededSearch.gazelleFullDescription") : t("overview.seededSearch.gazellePartialDescription")) : t("overview.seededSearch.noGazelleDescription")
+  const seededSearchFlowSummary = seededSearchSelected.length > 0 ? t("overview.seededSearch.pickedDescription") : gazelleSavedConfigured ? (gazelleSavedFullyConfigured ? t("overview.seededSearch.gazelleFullDescription") : t("overview.seededSearch.gazellePartialDescription")) : t("overview.seededSearch.noGazelleDescription")
 
   const validate = (withSchedule: boolean): boolean => {
     const errors: Record<string, string> = {}
-    if (searchIntervalSeconds < seededSearchIntervalMinimum) {
-      errors.searchIntervalSeconds = t("validation.minIntervalSeconds", { min: seededSearchIntervalMinimum })
+    if (!seededSearchRedOpsOnly && searchIntervalSeconds < MIN_SEEDED_SEARCH_INTERVAL_SECONDS) {
+      errors.searchIntervalSeconds = t("validation.minIntervalSeconds", { min: MIN_SEEDED_SEARCH_INTERVAL_SECONDS })
     }
     if (searchCooldownMinutes < MIN_SEEDED_SEARCH_COOLDOWN_MINUTES) {
       errors.searchCooldownMinutes = t("validation.minCooldown", { min: MIN_SEEDED_SEARCH_COOLDOWN_MINUTES })
@@ -393,8 +355,25 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
   }
 
   const handleSave = () => {
-    if (!validate(true)) return
-    saveMutation.mutate()
+    if (!validate(scheduleEnabled)) return
+    saveMutation.mutate({
+      global: { seededSearchTags, skipAutoResumeSeededSearch: skipAutoResume },
+      search: {
+        instanceId: searchInstanceId,
+        ...searchFilters,
+        ...seededSearchPick,
+        intervalSeconds: searchIntervalSeconds,
+        cooldownMinutes: searchCooldownMinutes,
+        maxAddedAgeDays,
+        skipIndividualEpisodes,
+        scheduleEnabled,
+        scheduleIntervalHours,
+        scheduleMaxSearches,
+        scheduleMaxAgeDays,
+      },
+    }, {
+      onSuccess: ({ search, global }) => setForm(current => sameForm(current, form) ? libraryForm(search, global, instances) : current),
+    })
   }
 
   const handleStartSearchRun = () => {
@@ -425,30 +404,12 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
       instanceId: searchInstanceId,
       ...searchFilters,
       intervalSeconds: searchIntervalSeconds,
-      indexerIds: seededSearchTorznabEnabled ? seededSearchEffectiveIndexerIds : [],
-      disableTorznab: !seededSearchTorznabEnabled,
+      ...seededSearchPick,
       cooldownMinutes: searchCooldownMinutes,
       skipIndividualEpisodes,
       maxAddedAgeDays,
     })
   }
-
-  const estimatedCompletionInfo = useMemo(() => {
-    if (!activeSearchRun || (activeSearchRun.searchLimit ?? 0) > 0) {
-      return null
-    }
-    const total = activeSearchRun.totalTorrents ?? 0
-    const interval = searchStatus?.effectiveIntervalSeconds ?? activeSearchRun.intervalSeconds ?? 0
-    if (total === 0 || interval <= 0) {
-      return null
-    }
-    const remaining = Math.max(total - activeSearchRun.processed, 0)
-    if (remaining === 0) {
-      return null
-    }
-    const eta = new Date(Date.now() + remaining * interval * 1000)
-    return { eta, remaining, interval }
-  }, [activeSearchRun, searchStatus?.effectiveIntervalSeconds])
 
   const searchRunStats = useMemo(() => {
     if (!searchRuns || searchRuns.length === 0) {
@@ -468,75 +429,52 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
         <CardDescription>{t("scan.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
-        <Alert className="border-destructive/20 bg-destructive/10 text-destructive mb-8">
-          <AlertTriangle className="h-4 w-4 !text-destructive" />
-          <AlertTitle>{t("scan.runSparingly")}</AlertTitle>
-          <AlertDescription>
-            {t("scan.runSparinglyDescription")}
-          </AlertDescription>
-        </Alert>
+        {activeSearchRun && <LibraryRunStatus run={activeSearchRun} status={searchStatus} running={searchRunning} eta={runEta} />}
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-3">
-            <div className="flex items-center gap-1.5">
-              <Label htmlFor="search-interval">{t("scan.intervalLabel")}</Label>
-              <FieldHelp>
-                {t("scan.waitTimeDescription", { min: seededSearchIntervalMinimum })}
-                {seededSearchGazelleOnlyRun && t("scan.gazelleOnlyNote")}
-              </FieldHelp>
-            </div>
-            <Input
-              id="search-interval"
-              type="number"
-              min={seededSearchIntervalMinimum}
-              value={searchIntervalSeconds}
-              onChange={event => {
-                setSearchIntervalSeconds(Number(event.target.value) || seededSearchIntervalMinimum)
-                if (validationErrors.searchIntervalSeconds) {
-                  setValidationErrors(prev => ({ ...prev, searchIntervalSeconds: "" }))
-                }
-              }}
-              className={validationErrors.searchIntervalSeconds ? "border-destructive" : ""}
-            />
-            {validationErrors.searchIntervalSeconds && (
-              <p className="text-sm text-destructive">{validationErrors.searchIntervalSeconds}</p>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Field label={t("scan.sourceInstance")} description={!instances.length && t("scan.addInstanceToSearch")}>
+            {control => (
+              <Select
+                value={searchInstanceId ? String(searchInstanceId) : ""}
+                onValueChange={(value) => setSearchInstanceId(Number(value))}
+                disabled={!instances.length}
+              >
+                <SelectTrigger {...control} className="w-full">
+                  <SelectValue placeholder={t("scan.selectAnInstance")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {instances.map(instance => (
+                    <SelectItem key={instance.id} value={String(instance.id)}>
+                      {instance.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-            <div className="flex flex-wrap gap-2">
-              {seededSearchIntervalPresets.map(seconds => (
-                <Button
-                  key={seconds}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSearchIntervalSeconds(seconds)}
-                  disabled={seconds < seededSearchIntervalMinimum}
-                >
-                  {seconds}s
-                </Button>
-              ))}
+          </Field>
+
+          <div className="space-y-2">
+            <Field label={gazelleSavedConfigured ? t("scan.indexersAndRedOps") : t("scan.torznabIndexers")} description={seededSearchIndexerHelpText}>
+              {control => (
+                <MultiSelect
+                  id={control.id}
+                  options={seededSearchOptions}
+                  selected={seededSearchSelected}
+                  onChange={values => setSearchSitePick(sitePickChange(searchSitePick, values, seededSearchOptions, sitePick.sites))}
+                  placeholder={seededSearchIndexerPlaceholder}
+                  disabled={!seededSearchHasOptions || !sitePick.loaded}
+                />
+              )}
+            </Field>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span>{seededSearchFlowSummary}</span>
+              <span className="flex flex-wrap items-center gap-x-2">
+                <span>{seededSearchGazelleStatus}</span>
+                <Link to="/settings" search={{ tab: "indexers" }} className="font-medium text-primary underline-offset-4 hover:underline">
+                  {t("indexersMissing.manageLink")}
+                </Link>
+              </span>
             </div>
-          </div>
-          <div className="space-y-3">
-            <div className="flex items-center gap-1.5">
-              <Label htmlFor="search-cooldown">{t("scan.cooldownLabel")}</Label>
-              <FieldHelp>{t("scan.cooldownDescription", { min: MIN_SEEDED_SEARCH_COOLDOWN_MINUTES })}</FieldHelp>
-            </div>
-            <Input
-              id="search-cooldown"
-              type="number"
-              min={MIN_SEEDED_SEARCH_COOLDOWN_MINUTES}
-              value={searchCooldownMinutes}
-              onChange={event => {
-                setSearchCooldownMinutes(Number(event.target.value) || MIN_SEEDED_SEARCH_COOLDOWN_MINUTES)
-                if (validationErrors.searchCooldownMinutes) {
-                  setValidationErrors(prev => ({ ...prev, searchCooldownMinutes: "" }))
-                }
-              }}
-              className={validationErrors.searchCooldownMinutes ? "border-destructive" : ""}
-            />
-            {validationErrors.searchCooldownMinutes && (
-              <p className="text-sm text-destructive">{validationErrors.searchCooldownMinutes}</p>
-            )}
           </div>
         </div>
 
@@ -547,94 +485,8 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
           disabled={!searchInstanceId}
         />
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-3">
-            <Label>{t("scan.sourceInstance")}</Label>
-            <Select
-              value={searchInstanceId ? String(searchInstanceId) : ""}
-              onValueChange={(value) => setSearchInstanceId(Number(value))}
-              disabled={!instances.length}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder={t("scan.selectAnInstance")} />
-              </SelectTrigger>
-              <SelectContent>
-                {instances.map(instance => (
-                  <SelectItem key={instance.id} value={String(instance.id)}>
-                    {instance.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {!instances.length && (
-              <p className="text-xs text-muted-foreground">{t("scan.addInstanceToSearch")}</p>
-            )}
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <Label>
-                {gazelleSavedConfigured ? t("scan.torznabIndexersNonOpsRed") : t("scan.torznabIndexers")}
-              </Label>
-              <div className="flex items-center gap-2">
-                <Label htmlFor="library-torznab-enabled" className="text-xs font-normal text-muted-foreground">{t("scan.torznab")}</Label>
-                <Switch id="library-torznab-enabled" checked={seededSearchTorznabEnabled} onCheckedChange={value => setSeededSearchTorznabEnabled(!!value)} />
-              </div>
-            </div>
-            <MultiSelect
-              options={seededSearchIndexerOptions}
-              selected={seededSearchEffectiveIndexerIds.map(String)}
-              onChange={values => setSearchIndexerIds(normalizeNumberList(values))}
-              placeholder={seededSearchIndexerPlaceholder}
-              disabled={!seededSearchIndexerOptions.length || !seededSearchTorznabEnabled}
-            />
-            <p className="text-xs text-muted-foreground">
-              {seededSearchIndexerHelpText}
-            </p>
-            <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-              <span>{seededSearchFlowSummary}</span>
-              <Link to="/settings" search={{ tab: "indexers" }} className="underline underline-offset-2 hover:text-foreground">
-                {seededSearchGazelleStatus}
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="flex items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5">
-                <Label htmlFor="skip-individual-episodes">{t("scan.skipIndividualEpisodesLabel")}</Label>
-                <FieldHelp>{t("scan.skipIndividualEpisodesDescription")}</FieldHelp>
-              </div>
-              {skipIndividualEpisodes && settings.seasonPackAutomationEnabled === false && (
-                <p className="text-xs text-muted-foreground">{t("scan.skipIndividualEpisodesAutomationOff")}</p>
-              )}
-            </div>
-            <Switch
-              id="skip-individual-episodes"
-              checked={skipIndividualEpisodes}
-              onCheckedChange={value => setSkipIndividualEpisodes(!!value)}
-            />
-          </div>
-          <div className="space-y-3">
-            <div className="flex items-center gap-1.5">
-              <Label htmlFor="max-added-age-days">{t("scan.maxAddedAgeLabel")}</Label>
-              <FieldHelp>{t("scan.maxAddedAgeDescription")}</FieldHelp>
-            </div>
-            <Input
-              id="max-added-age-days"
-              type="number"
-              min={0}
-              value={maxAddedAgeDays}
-              onChange={event => setMaxAddedAgeDays(parseNonNegativeInt(event.target.value))}
-            />
-          </div>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <SourceTagsField
-            id="seeded-search-tags"
             suggestions={[{ label: t("rules.tagging.tagSeededSearch"), value: "seeded-search" }]}
             selected={seededSearchTags}
             onChange={setSeededSearchTags}
@@ -642,101 +494,136 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
             help={t("rules.tagging.seededTagsDescription")}
           />
           <AutoResumeSwitch
-            id="auto-resume-seeded-search"
             skip={skipAutoResume}
             onSkipChange={setSkipAutoResume}
             help={t("rules.postInjection.seededSearchDescription")}
           />
         </div>
 
+        <Disclosure
+          title={t("scan.advanced")}
+          summary={seededSearchRedOpsOnly ? t("scan.advancedSummaryNoInterval", { cooldown: searchCooldownMinutes }) : t("scan.advancedSummary", { interval: searchIntervalSeconds, cooldown: searchCooldownMinutes })}
+          forceOpen={Boolean(validationErrors.searchIntervalSeconds || validationErrors.searchCooldownMinutes)}
+        >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {!seededSearchRedOpsOnly && (
+              <div className="space-y-2">
+                <Field
+                  label={t("scan.intervalLabel")}
+                  help={t("scan.waitTimeDescription", { min: MIN_SEEDED_SEARCH_INTERVAL_SECONDS })}
+                  error={validationErrors.searchIntervalSeconds || undefined}
+                >
+                  {control => (
+                    <Input
+                      {...control}
+                      type="number"
+                      min={MIN_SEEDED_SEARCH_INTERVAL_SECONDS}
+                      value={searchIntervalSeconds}
+                      onChange={event => {
+                        setSearchIntervalSeconds(Number(event.target.value) || MIN_SEEDED_SEARCH_INTERVAL_SECONDS)
+                        if (validationErrors.searchIntervalSeconds) {
+                          setValidationErrors(prev => ({ ...prev, searchIntervalSeconds: "" }))
+                        }
+                      }}
+                    />
+                  )}
+                </Field>
+                <div className="flex flex-wrap gap-2">
+                  {seededSearchIntervalPresets.map(seconds => (
+                    <Button
+                      key={seconds}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSearchIntervalSeconds(seconds)}
+                    >
+                      {seconds}s
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <Field
+              label={t("scan.cooldownLabel")}
+              help={t("scan.cooldownDescription", { min: MIN_SEEDED_SEARCH_COOLDOWN_MINUTES })}
+              error={validationErrors.searchCooldownMinutes || undefined}
+            >
+              {control => (
+                <Input
+                  {...control}
+                  type="number"
+                  min={MIN_SEEDED_SEARCH_COOLDOWN_MINUTES}
+                  value={searchCooldownMinutes}
+                  onChange={event => {
+                    setSearchCooldownMinutes(Number(event.target.value) || MIN_SEEDED_SEARCH_COOLDOWN_MINUTES)
+                    if (validationErrors.searchCooldownMinutes) {
+                      setValidationErrors(prev => ({ ...prev, searchCooldownMinutes: "" }))
+                    }
+                  }}
+                />
+              )}
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <SwitchRow
+              label={t("scan.skipIndividualEpisodesLabel")}
+              help={t("scan.skipIndividualEpisodesDescription")}
+              description={skipIndividualEpisodes && settings.seasonPackAutomationEnabled === false && t("scan.skipIndividualEpisodesAutomationOff")}
+              checked={skipIndividualEpisodes}
+              onCheckedChange={value => setSkipIndividualEpisodes(!!value)}
+            />
+            <Field label={t("scan.maxAddedAgeLabel")} help={t("scan.maxAddedAgeDescription")}>
+              {control => (
+                <Input
+                  {...control}
+                  type="number"
+                  min={0}
+                  value={maxAddedAgeDays}
+                  onChange={event => setMaxAddedAgeDays(parseNonNegativeInt(event.target.value))}
+                />
+              )}
+            </Field>
+          </div>
+        </Disclosure>
+
         <Separator />
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5">
-              <Label htmlFor="library-schedule-enabled">{t("scan.schedule.enableLabel")}</Label>
-              <FieldHelp>{t("scan.schedule.enableHelp")}</FieldHelp>
+          <SwitchRow
+            label={t("scan.schedule.enableLabel")}
+            help={t("scan.schedule.enableHelp")}
+            checked={scheduleEnabled}
+            onCheckedChange={value => setScheduleEnabled(!!value)}
+          />
+          {scheduleEnabled && (
+            <div className="grid gap-4 md:grid-cols-3">
+              <ScheduleNumberField
+                label={t("scan.schedule.intervalLabel")}
+                help={t("scan.schedule.intervalHelp")}
+                value={scheduleIntervalHours}
+                onChange={setScheduleIntervalHours}
+                error={validationErrors.scheduleIntervalHours}
+              />
+              <ScheduleNumberField
+                label={t("scan.schedule.maxSearchesLabel")}
+                help={t("scan.schedule.maxSearchesHelp")}
+                value={scheduleMaxSearches}
+                onChange={setScheduleMaxSearches}
+                error={validationErrors.scheduleMaxSearches}
+              />
+              <ScheduleNumberField
+                label={t("scan.schedule.maxAgeLabel")}
+                help={t("scan.schedule.maxAgeHelp")}
+                value={scheduleMaxAgeDays}
+                onChange={setScheduleMaxAgeDays}
+                error={validationErrors.scheduleMaxAgeDays}
+              />
             </div>
-            <Switch id="library-schedule-enabled" checked={scheduleEnabled} onCheckedChange={value => setScheduleEnabled(!!value)} />
-          </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            <ScheduleNumberField
-              id="library-schedule-interval-hours"
-              label={t("scan.schedule.intervalLabel")}
-              help={t("scan.schedule.intervalHelp")}
-              value={scheduleIntervalHours}
-              onChange={setScheduleIntervalHours}
-              error={validationErrors.scheduleIntervalHours}
-            />
-            <ScheduleNumberField
-              id="library-schedule-max-searches"
-              label={t("scan.schedule.maxSearchesLabel")}
-              help={t("scan.schedule.maxSearchesHelp")}
-              value={scheduleMaxSearches}
-              onChange={setScheduleMaxSearches}
-              error={validationErrors.scheduleMaxSearches}
-            />
-            <ScheduleNumberField
-              id="library-schedule-max-age-days"
-              label={t("scan.schedule.maxAgeLabel")}
-              help={t("scan.schedule.maxAgeHelp")}
-              value={scheduleMaxAgeDays}
-              onChange={setScheduleMaxAgeDays}
-              error={validationErrors.scheduleMaxAgeDays}
-            />
-          </div>
+          )}
         </div>
 
         <Separator />
-
-        {activeSearchRun && (
-          <div className="rounded-lg border bg-muted/50 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium">{t("scan.status")}</p>
-              <Badge variant={searchRunning ? "default" : "secondary"}>{searchRunning ? t("scan.runningUpper") : t("scan.idleUpper")}</Badge>
-            </div>
-            {searchStatus?.currentTorrent && (
-              <div className="text-xs">
-                <span className="text-muted-foreground">{t("scan.currentlyProcessing")}</span>{" "}
-                <span className="font-medium">{searchStatus.currentTorrent.torrentName}</span>
-              </div>
-            )}
-            <div className="grid gap-2 text-xs">
-              <div className="flex items-center gap-4">
-                <span className="text-muted-foreground flex items-center gap-1">
-                  {t("scan.progress")}
-                  <FieldHelp>{t("scan.dueCandidatesHelp")}</FieldHelp>
-                </span>
-                <span className="font-medium">{t("scan.torrentsProgress", { processed: activeSearchRun.processed, total: activeSearchRun.totalTorrents || "?" })}</span>
-              </div>
-              <div className="flex items-center gap-4">
-                <span className="text-muted-foreground">{t("scan.results")}</span>
-                <span className="font-medium">
-                  {t("scan.resultsDetail", { added: activeSearchRun.torrentsWithCrossSeeds, skipped: activeSearchRun.torrentsSkipped, failed: activeSearchRun.torrentsFailed })}
-                </span>
-              </div>
-              <div className="flex items-center gap-4">
-                <span className="text-muted-foreground">{t("scan.crossSeedsAdded")}</span>
-                <span className="font-medium">{activeSearchRun.crossSeedsAdded}</span>
-              </div>
-              <div className="flex items-center gap-4">
-                <span className="text-muted-foreground">{t("scan.started")}</span>
-                <span className="font-medium">{formatDateValue(activeSearchRun.startedAt)}</span>
-              </div>
-              {estimatedCompletionInfo && (
-                <div className="flex items-center gap-4">
-                  <span className="text-muted-foreground">{t("scan.estCompletion")}</span>
-                  <span className="font-medium">
-                    {formatDateValue(estimatedCompletionInfo.eta)}
-                    <span className="text-xs text-muted-foreground font-normal ml-2">
-                      {t("scan.etaDetail", { remaining: estimatedCompletionInfo.remaining, interval: estimatedCompletionInfo.interval })}
-                    </span>
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
 
         <Collapsible open={searchResultsOpen} onOpenChange={setSearchResultsOpen}>
           <div className="rounded-xl border bg-card text-card-foreground shadow-sm">
@@ -744,9 +631,11 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
               <div className="flex items-center gap-2">
                 <History className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium">{t("scan.recentRuns")}</span>
-                {searchRunStats.totalRuns > 0 ? (
+                {searchRunsLoading ? (
+                  <Skeleton className="h-4 w-24" />
+                ) : searchRunStats.totalRuns > 0 ? (
                   <Badge variant="secondary">
-                    {searchRunStats.totalFailed > 0? t("scan.runSummaryWithFailures", { runs: searchRunStats.totalRuns, added: searchRunStats.totalAdded, failed: searchRunStats.totalFailed }): t("scan.runSummary", { runs: searchRunStats.totalRuns, added: searchRunStats.totalAdded })}
+                    {searchRunStats.totalFailed > 0? t("scan.runSummaryWithFailures", { count: searchRunStats.totalRuns, added: searchRunStats.totalAdded, failed: searchRunStats.totalFailed }): t("scan.runSummary", { count: searchRunStats.totalRuns, added: searchRunStats.totalAdded })}
                   </Badge>
                 ) : (
                   <span className="text-xs text-muted-foreground">{t("scan.noRunsYet")}</span>
@@ -757,7 +646,9 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
 
             <CollapsibleContent>
               <div className="px-4 pb-3 space-y-2">
-                {searchRuns && searchRuns.length > 0 ? (
+                {searchRunsLoading ? (
+                  <ListPlaceholder rows={3} />
+                ) : searchRuns && searchRuns.length > 0 ? (
                   <div className="space-y-1">
                     {searchRuns.map(run => {
                       const sourceName = instances.find(instance => instance.id === run.instanceId)?.name ?? String(run.instanceId)
@@ -787,7 +678,7 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
                                 </span>
                                 {run.errorMessage && (
                                   <TruncatedText className="min-w-0 text-xs text-muted-foreground">
-                                    {t("scan.runError", { message: run.errorMessage })}
+                                    {t("scan.runError", { message: incognito.reason(run.errorMessage) })}
                                   </TruncatedText>
                                 )}
                               </div>
@@ -813,8 +704,8 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
                               <div className="pl-5 pr-2 py-2 space-y-1 border-l-2 border-muted ml-1.5 mt-1 max-h-48 overflow-y-auto">
                                 {successResults.map((result, i) => (
                                   <div key={`success-${result.torrentHash}-${i}`} className="flex items-center gap-2 text-xs">
-                                    <Badge variant="default" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName || t("common:status.unknown")}</TruncatedText></Badge>
-                                    <span className="truncate text-muted-foreground">{result.torrentName}</span>
+                                    <Badge variant="default" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName ? incognito.tracker(result.indexerName) : t("common:status.unknown")}</TruncatedText></Badge>
+                                    <TruncatedText className="min-w-0 text-muted-foreground">{incognito.torrentName({ hash: result.torrentHash, name: result.torrentName })}</TruncatedText>
                                     {routeLabel(result)}
                                   </div>
                                 ))}
@@ -827,12 +718,12 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
                                     {skippedResults.map((result, i) => (
                                       <div key={`skipped-${result.torrentHash}-${i}`} className="flex flex-col gap-0.5 text-xs">
                                         <div className="flex items-center gap-2">
-                                          <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName || t("common:status.unknown")}</TruncatedText></Badge>
-                                          <span className="truncate text-muted-foreground">{result.torrentName}</span>
+                                          <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName ? incognito.tracker(result.indexerName) : t("common:status.unknown")}</TruncatedText></Badge>
+                                          <TruncatedText className="min-w-0 text-muted-foreground">{incognito.torrentName({ hash: result.torrentHash, name: result.torrentName })}</TruncatedText>
                                           {routeLabel(result)}
                                         </div>
                                         {result.message && (
-                                          <span className="text-muted-foreground/70 pl-[104px] text-10">{result.message}</span>
+                                          <span className="text-muted-foreground/70 pl-[104px] text-10">{incognito.reason(result.message)}</span>
                                         )}
                                       </div>
                                     ))}
@@ -844,11 +735,11 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
                                     {failedResults.map((result, i) => (
                                       <div key={`failed-${result.torrentHash}-${i}`} className="flex flex-col gap-0.5 text-xs">
                                         <div className="flex items-center gap-2">
-                                          <Badge variant="destructive" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName || t("common:status.unknown")}</TruncatedText></Badge>
-                                          <span className="truncate text-muted-foreground">{result.torrentName}</span>
+                                          <Badge variant="destructive" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName ? incognito.tracker(result.indexerName) : t("common:status.unknown")}</TruncatedText></Badge>
+                                          <TruncatedText className="min-w-0 text-muted-foreground">{incognito.torrentName({ hash: result.torrentHash, name: result.torrentName })}</TruncatedText>
                                           {routeLabel(result)}
                                         </div>
-                                        <span className="text-muted-foreground/70 pl-[104px] text-10">{result.message || t("scan.noMessageProvided")}</span>
+                                        <span className="text-muted-foreground/70 pl-[104px] text-10">{result.message ? incognito.reason(result.message) : t("scan.noMessageProvided")}</span>
                                       </div>
                                     ))}
                                   </div>
@@ -873,38 +764,51 @@ function LibraryCard({ settings, searchSettings, instances }: LibraryCardProps) 
       <RunFooter
         state={runState}
         runLabel={t("scan.startRun")}
-        runIcon={startSearchRunMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Rocket className="mr-2 h-4 w-4" />}
+        runIcon={<Rocket className="mr-2 h-4 w-4" />}
+        runPending={startSearchRunMutation.isPending}
+        runHelp={t("scan.startRunHelp")}
         onRun={handleStartSearchRun}
         onCancel={() => cancelSearchRunMutation.mutate()}
         cancelDialog={{ title: t("scan.cancelDialog.title"), description: t("scan.cancelDialog.description") }}
         options={
           <>
             {searchSettings.scheduleEnabled && (
-              <Button
-                variant="outline"
-                className="min-h-11 md:min-h-9"
-                onClick={() => runScheduleNowMutation.mutate()}
-                disabled={searchRunning || runScheduleNowMutation.isPending}
-              >
-                {runScheduleNowMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarClock className="mr-2 h-4 w-4" />}
-                {t("scan.schedule.runNow")}
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className={cn("inline-flex", searchRunning && "cursor-not-allowed")}>
+                    <Button
+                      variant="outline"
+                      className="min-h-11 md:min-h-9"
+                      onClick={() => runScheduleNowMutation.mutate()}
+                      pending={runScheduleNowMutation.isPending}
+                      disabled={searchRunning || saveMutation.isPending}
+                    >
+                      <CalendarClock className="mr-2 h-4 w-4" />
+                      {t("scan.schedule.runNow")}
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent align="start" className="max-w-xs text-xs">
+                  {t(searchRunning ? "scan.schedule.runNowBusy" : "scan.schedule.runNowHelp")}
+                </TooltipContent>
+              </Tooltip>
             )}
             {searchStatus?.nextScheduledRunAt && <NextScheduledRun at={searchStatus.nextScheduledRunAt} running={searchRunning} />}
           </>
         }
       >
-        <Button className="min-h-11 md:min-h-9" onClick={handleSave} disabled={saveMutation.isPending}>
-          {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {t("rules.saveChanges")}
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {dirty && <UnsavedMark />}
+          <Button className="min-h-11 md:min-h-9" onClick={handleSave} pending={saveMutation.isPending}>
+            {t("rules.saveChanges")}
+          </Button>
+        </div>
       </RunFooter>
     </Card>
   )
 }
 
 interface ScheduleNumberFieldProps {
-  id: string
   label: string
   help: string
   value: number
@@ -912,22 +816,18 @@ interface ScheduleNumberFieldProps {
   error?: string
 }
 
-function ScheduleNumberField({ id, label, help, value, onChange, error }: ScheduleNumberFieldProps) {
+function ScheduleNumberField({ label, help, value, onChange, error }: ScheduleNumberFieldProps) {
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-1.5">
-        <Label htmlFor={id}>{label}</Label>
-        <FieldHelp>{help}</FieldHelp>
-      </div>
-      <Input
-        id={id}
-        type="number"
-        min={MIN_SCHEDULE_VALUE}
-        value={value}
-        onChange={event => onChange(parseNonNegativeInt(event.target.value))}
-        className={error ? "border-destructive" : ""}
-      />
-      {error && <p className="text-sm text-destructive">{error}</p>}
-    </div>
+    <Field label={label} help={help} error={error || undefined}>
+      {control => (
+        <Input
+          {...control}
+          type="number"
+          min={MIN_SCHEDULE_VALUE}
+          value={value}
+          onChange={event => onChange(parseNonNegativeInt(event.target.value))}
+        />
+      )}
+    </Field>
   )
 }

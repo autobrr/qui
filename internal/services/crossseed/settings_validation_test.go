@@ -9,7 +9,7 @@ import (
 )
 
 func TestUpdateAutomationSettingsNilCheck(t *testing.T) {
-	s := &Service{}
+	s := testService(t, Parts{})
 
 	_, err := s.UpdateAutomationSettings(context.Background(), nil)
 	if err == nil {

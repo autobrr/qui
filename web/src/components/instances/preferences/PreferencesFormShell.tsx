@@ -4,7 +4,7 @@
  */
 
 import { cn } from "@/lib/utils"
-import { useEffect, useRef, useState, type FormEventHandler, type ReactNode } from "react"
+import { useCallback, useState, useSyncExternalStore, type FormEventHandler, type ReactNode } from "react"
 
 interface PreferencesFormShellProps {
   children: ReactNode
@@ -25,46 +25,28 @@ export function PreferencesFormShell({
   contentClassName,
   footerClassName,
 }: PreferencesFormShellProps) {
-  const scrollRef = useRef<HTMLDivElement | null>(null)
-  const contentRef = useRef<HTMLDivElement | null>(null)
-  const [showTopFade, setShowTopFade] = useState(false)
-  const [showBottomFade, setShowBottomFade] = useState(false)
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
+  const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null)
 
-  useEffect(() => {
-    const scrollElement = scrollRef.current
-    const contentElement = contentRef.current
-
-    if (!scrollElement) {
-      return
-    }
-
-    const updateFades = () => {
-      const nextShowTopFade = scrollElement.scrollTop > 4
-      const nextShowBottomFade = scrollElement.scrollTop + scrollElement.clientHeight < scrollElement.scrollHeight - 4
-
-      setShowTopFade(nextShowTopFade)
-      setShowBottomFade(nextShowBottomFade)
-    }
-
-    updateFades()
-
-    const resizeObserver = typeof ResizeObserver === "undefined"? null: new ResizeObserver(() => {
-      updateFades()
-    })
-
-    scrollElement.addEventListener("scroll", updateFades, { passive: true })
-    window.addEventListener("resize", updateFades)
-    resizeObserver?.observe(scrollElement)
-    if (contentElement) {
-      resizeObserver?.observe(contentElement)
-    }
-
+  const subscribe = useCallback((onChange: () => void) => {
+    if (!scrollElement) return () => {}
+    const observer = new ResizeObserver(onChange)
+    scrollElement.addEventListener("scroll", onChange, { passive: true })
+    window.addEventListener("resize", onChange)
+    observer.observe(scrollElement)
+    if (contentElement) observer.observe(contentElement)
     return () => {
-      scrollElement.removeEventListener("scroll", updateFades)
-      window.removeEventListener("resize", updateFades)
-      resizeObserver?.disconnect()
+      scrollElement.removeEventListener("scroll", onChange)
+      window.removeEventListener("resize", onChange)
+      observer.disconnect()
     }
-  }, [])
+  }, [scrollElement, contentElement])
+
+  const showTopFade = useSyncExternalStore(subscribe, () => !!scrollElement && scrollElement.scrollTop > 4)
+  const showBottomFade = useSyncExternalStore(
+    subscribe,
+    () => !!scrollElement && scrollElement.scrollTop + scrollElement.clientHeight < scrollElement.scrollHeight - 4
+  )
 
   return (
     <form onSubmit={onSubmit} noValidate={noValidate} className={cn("flex min-h-0 flex-1 flex-col", className)}>
@@ -81,8 +63,8 @@ export function PreferencesFormShell({
             showBottomFade ? "opacity-100" : "opacity-0"
           )}
         />
-        <div ref={scrollRef} className={cn("min-h-0 flex-1 overflow-y-auto md:pr-4 pb-8", contentClassName)}>
-          <div ref={contentRef}>
+        <div ref={setScrollElement} className={cn("min-h-0 flex-1 overflow-y-auto md:pr-4 pb-8", contentClassName)}>
+          <div ref={setContentElement}>
             {children}
           </div>
         </div>

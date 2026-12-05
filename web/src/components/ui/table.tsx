@@ -7,26 +7,45 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+const StickyHeaderContext = React.createContext(false)
+
+type TableProps = React.ComponentProps<"table"> & {
+  stickyHeader?: boolean
+  containerClassName?: string
+}
+
+function Table({ className, stickyHeader, containerClassName, ...props }: TableProps) {
   return (
-    <div
-      data-slot="table-container"
-      className="relative w-full overflow-x-auto"
-    >
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
-    </div>
+    <StickyHeaderContext.Provider value={Boolean(stickyHeader)}>
+      <div
+        data-slot="table-container"
+        className={cn(
+          "relative w-full",
+          stickyHeader ? "overflow-auto overscroll-y-none" : "overflow-x-auto",
+          containerClassName
+        )}
+      >
+        <table
+          data-slot="table"
+          className={cn("w-full caption-bottom text-sm", className)}
+          {...props}
+        />
+      </div>
+    </StickyHeaderContext.Provider>
   )
 }
 
 function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
+  const stickyHeader = React.useContext(StickyHeaderContext)
+
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
+      className={cn(
+        "[&_tr]:border-b",
+        stickyHeader && "sticky top-0 z-10 bg-background",
+        className
+      )}
       {...props}
     />
   )

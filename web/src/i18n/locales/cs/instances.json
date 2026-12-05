@@ -4,7 +4,8 @@
     "status": {
       "disabled": "Vypnuto",
       "connected": "Připojeno",
-      "disconnected": "Odpojeno"
+      "disconnected": "Odpojeno",
+      "connecting": "Připojování…"
     },
     "tooltips": {
       "moveUp": "Přesunout nahoru",
@@ -19,18 +20,13 @@
       "title": "Smazat instanci",
       "description": "Jste si jisti, že chcete smazat \"{{name}}\"? Tato akce nemůže být vrácena.",
       "cancel": "Zrušit",
-      "confirm": "Smazat"
+      "confirm": "Smazat {{name}}"
     },
     "toast": {
-      "instanceDisabledTitle": "Instance vypnutá",
       "testSuccessTitle": "Test připojení úspěšný",
       "testSuccessDescription": "Úspěšně připojeno k instanci qBittorrentu",
       "testFailedTitle": "Test připojení selhal",
       "testFailedDescription": "Nepodařilo se připojit k instanci qBittorrentu",
-      "connectionFailed": "Připojení selhalo",
-      "instanceEnabledTitle": "Instance zapnutá",
-      "instanceEnabledDescription": "qui bude pokračovat v připojení k této instanci qBittorrentu.",
-      "instanceDisabledDescription": "qui se přestane pokoušet dosáhnout této instance qBittorrentu.",
       "statusUpdateFailedTitle": "Status aktualizace selhal",
       "statusUpdateFailedDescription": "Nepodařilo se aktualizovat status instance",
       "instanceDeletedTitle": "Instance smazána",
@@ -49,7 +45,8 @@
       "authentication": "Ověření",
       "ban": "Zákaz",
       "api": "API"
-    }
+    },
+    "editConnection": "Upravit připojení…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "Klíč API je povinný"
     },
     "buttons": {
-      "updateInstance": "Aktualizovat instanci",
       "addInstance": "Přidat instanci"
     },
     "toast": {
-      "instanceUpdatedTitle": "Instance aktualizována",
-      "instanceUpdatedDescription": "Instance aktualizována úspěšně. Testování připojení probíhá v pozadí...",
-      "updateFailedDescription": "Nepodařilo se aktualizovat instanci",
       "instanceCreatedTitle": "Instance vytvořena",
-      "instanceCreatedDescription": "Instance vytvořena úspěšně. Testování připojení probíhá v pozadí...",
       "createFailedDescription": "Nepodařilo se vytvořit instanci"
     },
     "authType": {
@@ -106,14 +98,12 @@
     "sshAfterSave": "Přístup přes SSH k souborům instance se nastavuje v nastavení instance po uložení.",
     "addTitle": "Přidat instanci",
     "addDescription": "Nastavte novou qBittorrent instanci",
-    "editTitle": "Upravit instanci"
-  },
-  "settingsButton": {
-    "tooltip": "Nastavení instance"
+    "advancedConnection": "Pokročilé možnosti připojení"
   },
   "passwordBanner": {
     "title": "Detekovány problémy s heslem",
-    "description": "Některé instance nemohou dešifrovat svá uložená hesla, pravděpodobně kvůli změně konfigurace. Zkontrolujte postižené instance níže a vyřešte tento problém."
+    "description": "Některé instance nemohou dešifrovat svá uložená hesla, pravděpodobně po změně konfigurace. Znovu zadejte heslo každé postižené instance.",
+    "openSettings": "Znovu zadat hesla"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +111,7 @@
       "configureDescription": "Nastavte všechna nastavení a předvolby pro",
       "instanceNotAvailable": "Instance data není dostupná. Zavřete a znovu otevřete tento dialog.",
       "loadingFallback": "Načítám...",
-      "errorFallback": "Nepodařilo se načíst nastavení. Zkuste to znovu.",
       "retry": "Zkusit znovu",
-      "deleteDialog": {
-        "title": "Smazat instanci",
-        "description": "Jste si jisti, že chcete smazat \"{{name}}\"? Tato akce je nevratná.",
-        "cancel": "Zrušit",
-        "confirm": "Smazat"
-      },
       "actions": {
         "disableInstance": "Vypnout instanci",
         "enableInstance": "Zapnout instanci",
@@ -146,7 +129,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "Připraveno",
+          "unpinned": "Klíč nepotvrzen"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +150,21 @@
           "title": "Přístup přes SSH",
           "description": "Přistupujte k souborům této instance přes SSH, když qui a qBittorrent běží na různých strojích"
         }
-      }
+      },
+      "filterPlaceholder": "Filtrovat nastavení na této kartě",
+      "filterEmpty": "Filtru neodpovídá žádné nastavení na této kartě.",
+      "sectionCount_one": "{{count}} nastavení",
+      "sectionCount_few": "{{count}} nastavení",
+      "sectionCount_many": "{{count}} nastavení",
+      "sectionCount_other": "{{count}} nastavení",
+      "unsavedChanges": "Neuložené změny",
+      "disabledFallback": "Zapněte instanci, abyste mohli měnit její nastavení qBittorrentu."
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "Název instance",
-        "url": "URL",
-        "skipTlsVerification": "Přeskočit TLS ověření",
-        "skipTlsDescription": "Povolit připojení k instancím qBittorrent, které používají vlastně podepsané nebo jinak neautoritativní certifikáty.",
-        "localFilesystemAccess": "Lokální přístup k souborům",
-        "localFilesystemDescription": "Povolte, pokud qui může přístupovat k lokálním cestám ke stažení této instance (vyžadováno pro detekci hardlinků v automatizacích).",
-        "httpBasicAuth": "HTTP Basic Autentizace",
-        "httpBasicAuthDescription": "Povolte, pokud je váš qBittorrent za reverzní proxy s Basic Autentizací",
-        "username": "Uživatelské jméno",
-        "password": "Heslo",
-        "qbittorrentAuth": "qBittorrent Autentizace",
-        "qbittorrentAuthDescription": "Vyberte, jak se má qui autentizovat k qBittorrentu."
-      },
       "placeholders": {
-        "instanceName": "např. Hlavní server",
-        "url": "http://localhost:8080",
-        "username": "admin",
-        "passwordKeepCurrent": "Ponechte prázdné pro zachování aktuálního hesla",
-        "basicUsername": "Uživatelské jméno",
-        "basicPassword": "Heslo"
-      },
-      "validation": {
-        "nameRequired": "Název instance je povinný",
-        "passwordRequired": "Heslo je povinné",
-        "apiKeyRequired": "API klíč je povinný pro autentizaci API klíčem"
+        "passwordKeepCurrent": "Ponechte prázdné pro zachování aktuálního hesla"
       },
       "toast": {
-        "missingCredentialsTitle": "Chybí přihlašovací údaje",
         "updatedTitle": "Instance aktualizována",
         "updatedDescription": "Instance nastavení aktualizována úspěšně.",
         "updateFailedTitle": "Aktualizace selhala",
@@ -203,7 +173,10 @@
     },
     "common": {
       "saveChanges": "Uložit změny",
-      "saving": "Ukládám..."
+      "saveCount_one": "Uložit {{count}} změnu",
+      "saveCount_few": "Uložit {{count}} změny",
+      "saveCount_many": "Uložit {{count}} změny",
+      "saveCount_other": "Uložit {{count}} změn"
     },
     "speedLimits": {
       "downloadLimit": "Stahovací limit",
@@ -437,8 +410,7 @@
     },
     "reannounce": {
       "title": "Nastavení opakovaného hlášení",
-      "saveChanges": "Uložit změny",
-      "saving": "Ukládání..."
+      "saveChanges": "Uložit změny"
     },
     "orphanScan": {
       "configureTitle": "Nastavení vyhledávání sirotků",
@@ -470,21 +442,17 @@
       "description": "Automatizace správy torrentů s pravidly na základě podmínek.",
       "noInstancesDescription": "Žádné instance nejsou nakonfigurovány. Přidejte jednu v Nastavení pro použití této služby.",
       "activeCount": "{{enabled}}/{{total}} aktivní",
-      "today": "{{count}} dnes",
       "failed": "{{count}} selhalo",
       "outcomeFailed": "Selhalo",
-      "failedToLoadRules": "Nepodařilo se načíst pravidla",
-      "checkConnection": "Zkontrolujte spojení s instancí.",
-      "loadingRules": "Načítání pravidel...",
       "noAutomationsConfigured": "Žádné automatizace nejsou nakonfigurovány.",
       "addFirstRule": "Přidejte své první pravidlo",
       "import": "Importovat",
+      "export": "Exportovat",
       "addRule": "Přidat pravidlo",
-      "events": "{{count}} událostí",
-      "eventsFiltered": "{{filtered}} z {{total}}",
-      "all": "Vše",
+      "outcomeFilter": "Filtr výsledku",
       "success": "Úspěch",
       "errors": "Chyby",
+      "refresh": "Obnovit",
       "clearActivityTitle": "Smazat historii aktivit",
       "clearActivityDescription": "Smazat historii aktivit starší než vybraný časový úsek.\nTato akce nemůže být vrácena.",
       "keepActivityLabel": "Zachovat aktivitu za posledních:",
@@ -495,13 +463,11 @@
       "thirtyDays": "30 dní",
       "deleteAll": "Vše smazat",
       "cancel": "Zrušit",
-      "filterPlaceholder": "Filtrovat podle názvu, hashe nebo pravidla...",
-      "failedToLoadActivity": "Nepodařilo se načíst aktivitu",
-      "loadingActivity": "Načítá se aktivita...",
+      "filterPlaceholder": "Název, hash nebo pravidlo",
       "noMatchingEvents": "Žádné shodující se události nebyly nalezeny.",
       "noActivityYet": "Žádná aktivita nebyla zaznamenána.",
       "tryDifferentSearch": "Zkuste jiný hledaný termín nebo vymažte filtr.",
-      "eventsWillAppear": "Události se zde objeví, když jsou detekovány zamrzlé torrenty.",
+      "eventsWillAppear": "Zde se zobrazují běhy a zkušební běhy postupů automatizace této instance. Spusťte jeden z nabídky postupu.",
       "loadMore": "Načíst více ({{remaining}} zbývajících)",
       "dryRun": "Zkušební běh",
       "removed": "Odebráno",
@@ -509,6 +475,10 @@
       "original": "Původní: {{domain}}",
       "programLabel": "Program: {{name}}",
       "ruleLabel": "Pravidlo: {{name}}",
+      "waitEndedCauses": {
+        "stopped": "Zastaveno: {{count}}",
+        "trackerWorks": "Tracker opět funguje nebo byly upraveny trackery: {{count}}"
+      },
       "trackers": "{{count}} trackerů",
       "trackers_other": "{{count}} trackerů",
       "limit": "Limit",
@@ -535,9 +505,55 @@
       "runDryRunNow": "Spustit zkušební běh nyní",
       "duplicate": "Duplikovat",
       "copyTo": "Kopírovat do...",
-      "editJSON": "Upravit jako JSON",
-      "exportJSON": "Exportovat JSON",
+      "editJSON": "Upravit jako JSON…",
       "dragToReorder": "Přetáhnout pro seřazení postupu automatizace",
+      "ruleActions": "Akce pro {{name}}",
+      "editRule": "Upravit {{name}}",
+      "global": {
+        "title": "Globální",
+        "empty": "Zatím žádné globální workflowy.",
+        "willNotRunOn": "Nespustí se na {{instances}}",
+        "willNotRunOnMore": "Nespustí se na {{instances}} +{{more}}",
+        "willNotRunReason": "{{instance}}: {{reason}}",
+        "runOn": "Na:",
+        "enableEverywhere": "Potvrzením se toto pravidlo zapne na každé instanci.",
+        "dryRunTitle": "Zkušební běh „{{name}}“?",
+        "dryRunDescription": "qui spustí workflow jednou na vybrané instanci a jen zaznamená, co by udělal. Žádný torrent se nezmění.",
+        "dryRunConfirm": "Zkušební běh",
+        "runNowTitle": "Spustit „{{name}}“ nyní na každé instanci?",
+        "runNowDescription": "qui spustí uložený workflow jednou na každé aktivní instanci a použije jeho akce na odpovídající torrenty. Spustí se i tehdy, když je workflow vypnutý.",
+        "runResultTitle": "„{{name}}“ na každé instanci",
+        "runResult": "Výsledek pro každou instanci",
+        "runSummary": "Proběhl na {{ran}} z {{total}} instancí.",
+        "close": "Zavřít",
+        "runStatus": {
+          "ran": "Proběhl",
+          "busy": "Zaneprázdněno",
+          "failed": "Selhal",
+          "skipped": "Přeskočen"
+        },
+        "runReason": {
+          "actionFailed": "Na této instanci selhala akce. Nedávná aktivita ukazuje kterou.",
+          "couldNotRun": "qui nemohl spustit pravidlo na této instanci. Úplná chyba je v logu qui."
+        },
+        "fullError": "Úplná chyba",
+        "addRule": "Přidat globální workflow",
+        "moveToGlobal": "Přesunout do globálních…",
+        "nameMarked": "{{name}} (globální)",
+        "pendingHere": "Globální workflowy, které zde čekají na smazání torrentů:",
+        "pendingLine": "{{name}}: {{waiting}}",
+        "move": {
+          "title": "Přesunout „{{name}}“ do globálních?",
+          "description": "Opustí {{instance}} a poběží na každé instanci. Začne vypnutý.",
+          "confirm": "Přesunout do globálních",
+          "failed": "Workflow se nepodařilo přesunout.",
+          "doneTitle": "„{{name}}“ je teď globální workflow",
+          "turnedOff": "Je vypnutý. Zapněte ho v řádku Globální, až budete připraveni.",
+          "sameName": "Workflowy se stejným názvem na jiných instancích:",
+          "sameNameLine": "{{name}} na {{instance}}"
+        },
+        "wontRunHere": "(zde se nespustí)"
+      },
       "actions": {
         "ratioLimit": "Omezení poměru",
         "seedingTime": "Čas seedování",
@@ -559,7 +575,10 @@
         "dryRun": "Zkušební běh",
         "exportToInstance": "Exportovat do instance",
         "transferToInstance": "Přenést do instance",
-        "ruleSkipped": "Pravidlo nespuštěno"
+        "ruleSkipped": "Pravidlo nespuštěno",
+        "deleteWaiting": "Čeká na smazání",
+        "unregisteredWaitStarted": "Čekání začalo",
+        "unregisteredWaitEnded": "Čekání skončilo"
       },
       "shareLimit": {
         "global": "Globální",
@@ -632,7 +651,13 @@
         "exportFailed_other": "{{count}} torrentů se nepodařilo exportovat",
         "transferredDryRun_one": "{{count}} torrent by byl přenesen",
         "transferredDryRun_few": "{{count}} torrenty by byly přeneseny",
-        "transferredDryRun_other": "{{count}} torrentů by bylo přeneseno"
+        "transferredDryRun_other": "{{count}} torrentů by bylo přeneseno",
+        "deleteWaiting_one": "{{count}} torrent by čekal na smazání",
+        "deleteWaiting_few": "{{count}} torrenty by čekaly na smazání",
+        "deleteWaiting_other": "{{count}} torrentů by čekalo na smazání",
+        "torrents_one": "{{count}} torrent",
+        "torrents_few": "{{count}} torrenty",
+        "torrents_other": "{{count}} torrentů"
       },
       "deleteDialog": {
         "title": "Smazat pravidlo",
@@ -647,19 +672,99 @@
       "noTorrentsMatch": "Žádné torrenty nejsou momentálně shodující se s \"{{name}}\".",
       "enableRule": "Pravidlo aktivovat",
       "importDialog": {
-        "title": "Importovat kroky automatizace",
-        "description": "Vložte JSON kroků automatizace k importu. Postup automatizace bude vytvořen vypnutý a přidán na konec.",
-        "placeholder": "Vložte JSON kroků automatizace...",
-        "importFailed": "Nepodařilo se importovat kroky automatizace",
-        "cancel": "Zrušit",
-        "importing": "Importuje se...",
-        "import": "Importovat",
         "errors": {
           "invalidJson": "Neplatný formát JSON",
           "notObject": "Očekáván objekt JSON",
           "missingName": "Chybí nebo je neplatné pole 'name'",
           "missingConditions": "Chybí nebo je neplatné pole 'conditions'"
         }
+      },
+      "workflowImport": {
+        "title": "Importovat workflowy",
+        "description": "Importované workflowy začínají vypnuté.",
+        "chooseFiles": "Vybrat soubory",
+        "noFiles": "Nejsou vybrány žádné soubory",
+        "pasteLabel": "Vložte JSON",
+        "placeholder": "Vložte workflow nebo seznam workflowů",
+        "pasted": "Vložený JSON",
+        "targetLabel": "Importovat do",
+        "targetPlaceholder": "Vyberte globální nebo instanci",
+        "global": "Globální",
+        "cancel": "Zrušit",
+        "import": "Importovat",
+        "importing": "Importuji...",
+        "done": "Hotovo",
+        "item": "{{source}}, položka {{item}}",
+        "renamed": "Přejmenováno z {{name}}",
+        "summary": {
+          "imported_one": "{{count}} workflow importován do {{instance}}",
+          "imported_few": "{{count}} workflowy importovány do {{instance}}",
+          "imported_other": "{{count}} workflowů importováno do {{instance}}",
+          "failed_one": "{{count}} selhal",
+          "failed_few": "{{count}} selhaly",
+          "failed_other": "{{count}} selhalo",
+          "importedAny_one": "{{count}} workflow importován",
+          "importedAny_few": "{{count}} workflowy importovány",
+          "importedAny_other": "{{count}} workflowů importováno",
+          "skipped_one": "{{count}} přeskočen",
+          "skipped_few": "{{count}} přeskočeny",
+          "skipped_other": "{{count}} přeskočeno"
+        },
+        "status": {
+          "imported": "Importováno",
+          "importedWithNotes": "Importováno s poznámkami",
+          "failed": "Selhalo",
+          "skipped": "Přeskočeno"
+        },
+        "notes": {
+          "droppedKey": "Klíč {{key}} odebrán",
+          "targetOff": "{{action}} vypnuto: vyberte cíl znovu",
+          "programOff": "{{action}} vypnuto: vyberte program znovu"
+        },
+        "problems": {
+          "unreadable": "Soubor nelze přečíst: {{detail}}",
+          "invalidJson": "Neplatný JSON: {{detail}}",
+          "wrongShape": "Není to workflow ani seznam workflowů",
+          "emptyList": "Seznam neobsahuje žádné workflowy",
+          "notObject": "Není to workflow",
+          "missingName": "Workflow nemá název",
+          "missingConditions": "Workflow nemá podmínky",
+          "newerVersion": "Vytvořeno novější verzí qui",
+          "notPart": "Není část instance s názvem a seznamem workflowů",
+          "globalNotList": "Globální část není seznam workflowů"
+        },
+        "partsLabel": "Kam jde každá část",
+        "partTarget": "Importovat {{name}} do",
+        "skip": "Přeskočit",
+        "partCount_one": "{{count}} workflow",
+        "partCount_few": "{{count}} workflowy",
+        "partCount_other": "{{count}} workflowů",
+        "partCountFrom_one": "{{count}} workflow z {{source}}",
+        "partCountFrom_few": "{{count}} workflowy z {{source}}",
+        "partCountFrom_other": "{{count}} workflowů z {{source}}",
+        "skipped": {
+          "part_one": "Přeskočená část s {{count}} workflowem",
+          "part_few": "Přeskočená část s {{count}} workflowy",
+          "part_other": "Přeskočená část s {{count}} workflowy",
+          "unknownKey": "Neznámý klíč, přeskočeno"
+        },
+        "importingCount": "Importuji {{done}} z {{total}}…"
+      },
+      "workflowExport": {
+        "title": "Exportovat workflowy",
+        "description": "Stáhne jeden soubor s workflowy každého řádku, který vyberete.",
+        "global": "Globální",
+        "count_one": "{{count}} workflow",
+        "count_few": "{{count}} workflowy",
+        "count_other": "{{count}} workflowů",
+        "loading": "Načítání...",
+        "loadFailed": "Nelze načíst",
+        "cancel": "Zrušit",
+        "downloadCount_one": "Stáhnout {{count}} postup",
+        "downloadCount_few": "Stáhnout {{count}} postupy",
+        "downloadCount_many": "Stáhnout {{count}} postupu",
+        "downloadCount_other": "Stáhnout {{count}} postupů",
+        "nothingToDownload": "Vybrané instance nemají žádné postupy automatizace."
       },
       "editJsonDialog": {
         "title": "Upravit „{{name}}“ jako JSON",
@@ -670,7 +775,6 @@
         "save": "Uložit"
       },
       "toast": {
-        "workflowDeleted": "Postup automatizace smazán",
         "deleteAutomationFailed": "Nepodařilo se smazat automatizaci",
         "toggleRuleFailed": "Nepodařilo se zapnout/vypnout pravidlo",
         "dryRunCompleted": "Zkušební běh dokončen pro \"{{name}}\"",
@@ -680,23 +784,34 @@
         "switchViewFailed": "Nepodařilo se přepnout zobrazení náhledu",
         "workflowCopied": "Postup automatizace zkopírován do schránky",
         "copyFailed": "Nepodařilo se zkopírovat do schránky",
-        "createdWorkflow": "Vytvořen postup automatizace \"{{name}}\"",
         "copiedWorkflow": "Postup automatizace \"{{name}}\" zkopírována do {{instance}}",
-        "importedWorkflow": "Importován postup automatizace \"{{name}}\"",
         "updatedWorkflow": "„{{name}}“ aktualizováno",
         "createFailed": "Nepodařilo se vytvořit postup automatizace",
         "reorderFailed": "Nepodařilo se seřadit postupy automatizace",
         "exportedTorrents": "Exportováno {{count}} torrentů do CSV",
         "exportFailed": "Nepodařilo se exportovat náhled",
         "deletedActivityEntries": "Smazáno {{count}} aktivit",
-        "deleteActivityFailed": "Nepodařilo se smazat aktivitu"
+        "deleteActivityFailed": "Nepodařilo se smazat aktivitu",
+        "showResult": "Zobrazit výsledek",
+        "dryRunRunning": "Probíhá zkušební běh „{{name}}“…",
+        "exportProgress": "Exportuji {{done}} z {{total}} torrentů…"
       },
       "exported": "Exportováno",
       "transferStarted": "Spuštěno",
-      "skipped": "Přeskočeno"
+      "skipped": "Přeskočeno",
+      "deleteEntries": "Smazat záznamy",
+      "running": "Běží",
+      "saving": "Ukládá se",
+      "moreActions": "Další akce",
+      "enableWorkflow": "Zapnout {{name}}",
+      "copyJSON": "Kopírovat jako JSON",
+      "deleteMenu": "Smazat…",
+      "deletedToday": "Dnes smazáno: {{count}}",
+      "allInstancesOffDescription": "Všechny instance jsou vypnuté. Zapněte některou v Nastavení, aby běžely její postupy automatizace.",
+      "openInstanceSettings": "Otevřít nastavení instancí"
     },
     "runWorkflowNow": {
-      "action": "Spustit nyní",
+      "action": "Spustit nyní…",
       "title": "Spustit \"{{name}}\" nyní?",
       "description": "qui nyní jednou spustí uložený postup automatizace a použije jeho akce na odpovídající torrenty. Spustí se i tehdy, když je postup vypnutý.",
       "dryRunDescription": "Tento postup automatizace je nastaven jako zkušební běh, takže qui jen zaznamená, co by udělal. Žádný torrent se nezmění.",
@@ -712,7 +827,8 @@
         "inProgress": "Probíhá jiný běh. Zkuste to za chvíli znovu.",
         "failed": "Postup automatizace se nepodařilo spustit",
         "skipped": "„{{name}}“ se nespustilo. Podívejte se do protokolu aktivity."
-      }
+      },
+      "noDeletes": "Akci smazání teď neodpovídá žádný torrent."
     },
     "workflowPreview": {
       "loadingPreview": "Načítá se náhled. To může trvat nějakou dobu...",
@@ -749,7 +865,23 @@
       "exportCSV": "Exportovat CSV",
       "saveWithoutPreview": "Uložit bez náhledu",
       "previewFailed": "Náhled se nezdařil: {{error}}",
-      "skipPreviewHint": "Pravidlo se při dalším spuštění stejně použije na každý odpovídající torrent. Můžete uložit bez čekání na náhled."
+      "skipPreviewHint": "Pravidlo se při dalším spuštění stejně použije na každý odpovídající torrent. Můžete uložit bez čekání na náhled.",
+      "deletes": "Smazání",
+      "deletesNow": "Hned",
+      "waitsUntil": "Po {{time}}",
+      "waitsForTracker": "Až tracker znovu odpoví neregistrovaný"
+    },
+    "pendingDeletes": {
+      "count_one": "{{count}} čeká",
+      "count_few": "{{count}} čekají",
+      "count_many": "{{count}} čeká",
+      "count_other": "{{count}} čeká",
+      "title": "Čeká na smazání: {{name}}",
+      "description": "Toto pravidlo smaže každý torrent, až jeho čas vyprší, pokud tracker znovu nezačne fungovat nebo se torrent nezastaví.",
+      "message": "Zpráva trackeru",
+      "unregisteredSince": "Neregistrovaný od",
+      "nextRun": "Při dalším spuštění",
+      "empty": "Na toto pravidlo nečeká žádný torrent."
     },
     "orphanScanOverview": {
       "title": "Vyhledání sirotků",
@@ -763,12 +895,10 @@
       "summaryGrace": "Lhůta {{grace}}min",
       "summaryInterval": "Interval {{interval}}h",
       "summaryMax": "Max {{max}} položek",
-      "loading": "Načítá se...",
       "itemsSummary_one": "{{count}} položka ({{size}})",
       "itemsSummary_few": "{{count}} položky ({{size}})",
       "itemsSummary_many": "{{count}} položek ({{size}})",
       "itemsSummary_other": "{{count}} položek ({{size}})",
-      "cancel": "Zrušit",
       "autoCleanupEnabled": "Automatické vyčištění zapnuto (≤{{max}} souborů)",
       "autoCleanupDisabled": "Automatické vyčištění vypnuto",
       "autoCleanupRemote": "Tato vzdálená instance se automaticky nečistí",
@@ -788,6 +918,7 @@
       "scannedPaths": "Vybrané cesty ke skenování ({{total}})",
       "scanPathsLoading": "Načítání cest ke skenování...",
       "scanPathsLoadFailed": "Cesty ke skenování se nepodařilo načíst",
+      "runsLoadFailed": "Skeny se nepodařilo načíst",
       "zeroOrphans": "0 sirotků",
       "deletedStats": "{{deleted}} smazáno · {{size}}",
       "deletedFiles_one": "{{count}} soubor",
@@ -812,19 +943,57 @@
       "statusFailed": "Selhalo",
       "statusCanceled": "Zrušeno",
       "toast": {
-        "scanningEnabled": "Naplánované vyhledávání zapnuto",
-        "scanningDisabled": "Naplánované vyhledávání vypnuto",
         "updateFailed": "Selhala aktualizace",
         "updateFailedDescription": "Nelze aktualizovat nastavení",
         "scanStarted": "Vyhledávání spuštěno",
         "scanStartFailed": "Selhala spuštění vyhledávání",
         "scanCanceled": "Vyhledávání zrušeno",
-        "cancelFailed": "Selhala zrušení"
+        "cancelFailed": "Selhala zrušení",
+        "discardFailed": "Výsledky se nepodařilo zahodit"
       },
       "errorMessage": "Chybová zpráva",
       "scanPaths": "Cesty ke skenování",
       "noFilesystemAccess": "Žádný přístup k souborovému systému",
-      "noFilesystemAccessTooltip": "Vyhledání sirotků potřebuje přístup k souborům této instance. Povolte „Lokální přístup k souborům“ nebo nastavte přístup přes SSH v nastavení instance."
+      "noFilesystemAccessTooltip": "Vyhledání sirotků potřebuje přístup k souborům této instance. Povolte „Lokální přístup k souborům“ nebo nastavte přístup přes SSH v nastavení instance.",
+      "scanningPaths_one": "Prohledává se {{count}} cesta",
+      "scanningPaths_few": "Prohledávají se {{count}} cesty",
+      "scanningPaths_many": "Prohledává se {{count}} cest",
+      "scanningPaths_other": "Prohledává se {{count}} cest",
+      "deletingItems_one": "Maže se {{count}} položka",
+      "deletingItems_few": "Mažou se {{count}} položky",
+      "deletingItems_many": "Maže se {{count}} položek",
+      "deletingItems_other": "Maže se {{count}} položek",
+      "scanNowBlocked": "Vyhledávání už probíhá",
+      "cancelScan": "Zrušit vyhledávání…",
+      "discardResults": "Zahodit výsledky…",
+      "showOlderScans": "Zobrazit starší vyhledávání",
+      "cancelConfirm": {
+        "title": "Zrušit toto vyhledávání?",
+        "description": "Vyhledávání se hned zastaví a nesmaže žádné soubory. Nové vyhledávání můžete spustit kdykoli.",
+        "keep": "Pokračovat ve vyhledávání",
+        "confirm": "Zrušit vyhledávání"
+      },
+      "discardConfirm": {
+        "title": "Zahodit výsledky vyhledávání?",
+        "description_one": "Seznam {{count}} nepárové položky zmizí. Žádný soubor se nesmaže a příští vyhledávání ji najde znovu.",
+        "description_few": "Seznam {{count}} nepárových položek zmizí. Žádný soubor se nesmaže a příští vyhledávání je najde znovu.",
+        "description_many": "Seznam {{count}} nepárových položek zmizí. Žádný soubor se nesmaže a příští vyhledávání je najde znovu.",
+        "description_other": "Seznam {{count}} nepárových položek zmizí. Žádný soubor se nesmaže a příští vyhledávání je najde znovu.",
+        "keep": "Ponechat výsledky",
+        "confirm": "Zahodit výsledky"
+      },
+      "progressTorrents": "Načítají se torrenty z qBittorrentu",
+      "progressWalking": "Prochází se cesta {{current}} z {{total}}",
+      "progressFilesSeen_one": "{{files}} soubor prohlédnut",
+      "progressFilesSeen_few": "{{files}} soubory prohlédnuty",
+      "progressFilesSeen_many": "{{files}} souborů prohlédnuto",
+      "progressFilesSeen_other": "{{files}} souborů prohlédnuto",
+      "progressOrphans_one": "Zatím {{orphans}} osiřelý soubor",
+      "progressOrphans_few": "Zatím {{orphans}} osiřelé soubory",
+      "progressOrphans_many": "Zatím {{orphans}} osiřelých souborů",
+      "progressOrphans_other": "Zatím {{orphans}} osiřelých souborů",
+      "progressChecking": "Kontroluje se identita souborů",
+      "progressSaving": "Ukládá se náhled"
     },
     "orphanScanPreview": {
       "title": "Náhled sirotků",
@@ -839,14 +1008,13 @@
       "size": "Velikost",
       "modified": "Změněno",
       "status": "Stav",
-      "loadingFiles": "Načítá se...",
       "noItems": "Není co zobrazit.",
       "showing": "Zobrazují se {{shown}} z {{total}}",
       "loadMore": "Načíst více",
       "exportCSV": "Exportovat CSV",
       "close": "Zavřít",
-      "deleteItems": "Smazat",
       "remoteDeleteUnavailable": "Toto vyhledávání nemůže mazat, protože vzdálená instance nehlásí identitu souborů nebo ji vyhledávání nedokázalo přečíst u všech souborů. Exportujte seznam a soubory na serveru odstraňte sami.",
+      "localDeleteUnavailable": "Toto vyhledávání nemůže mazat, protože nedokázalo přečíst identitu všech souborů (například kvůli nečitelným složkám nebo oprávněním). Exportujte seznam nebo opravte oprávnění složek a spusťte nové vyhledávání.",
       "toast": {
         "deletionStarted": "Smazání spuštěno",
         "deletionDescription": "Nepárové soubory a opuštěné adresáře jsou odstraňovány",
@@ -863,7 +1031,12 @@
         "skipped": "Přeskočeno",
         "failed": "Selhalo"
       },
-      "directory": "Adresář"
+      "directory": "Adresář",
+      "exporting": "Exportuje se {{done}} z {{total}}",
+      "deleteItems_one": "Smazat {{count}} položku ({{size}})",
+      "deleteItems_few": "Smazat {{count}} položky ({{size}})",
+      "deleteItems_many": "Smazat {{count}} položek ({{size}})",
+      "deleteItems_other": "Smazat {{count}} položek ({{size}})"
     },
     "orphanScanSettings": {
       "settingsTitle": "Nastavení",
@@ -910,13 +1083,12 @@
       "ignorePaths": "Ignorování cest",
       "ignorePathsTooltip": "Cesty, které mají být vyloučeny z vyhledávání. Soubory v těchto adresářích nebudou nikdy označeny jako nepárové. Zadejte jednu cestu na řádek.",
       "ignorePathsPlaceholder": "/downloads/preserve\n/downloads/manual\n/data/keep",
-      "saving": "Ukládá se...",
-      "saveChanges": "Uložit změny",
       "toast": {
         "settingsSaved": "Vyhledávání sirotků aktualizováno",
         "updateFailed": "Selhala aktualizace",
         "updateFailedDescription": "Nelze aktualizovat nastavení"
-      }
+      },
+      "scanIntervalOff": "Platí, když jsou plánovaná vyhledávání zapnutá"
     },
     "completionOverview": {
       "title": "Automatické vyhledávání po dokončení",
@@ -926,10 +1098,8 @@
       "description": "Spustí křížové vyhledávání hned po dokončení torrentu.",
       "on": "Zapnuto",
       "off": "Vypnuto",
-      "failedToLoadSettings": "Selhalo načítání nastavení. Zkuste obnovit stránku.",
       "metadataWarning": "Nelze načíst kategorie a tagy z qBittorrentu. Můžete stále zadávat vlastní hodnoty.",
       "indexerWarning": "Nelze načíst Torznab indexery. Vyhledávání po dokončení bude používat všechny dostupné indexery.",
-      "noIndexersWarning": "Žádné povolené Torznab indexery nenalezeny. Povolte alespoň jeden v Nastavení → Indexery.",
       "bypassTorznabCache": "Přeskočit Torznab cache",
       "bypassTorznabCacheDescription": "Když je zapnuto, vyhledávání po dokončení pro tuto instanci vždy dotazuje indexery (bez ukládaných výsledků). Výchozí vypnuto.",
       "searchDelay": "Prodleva vyhledávání (sekundy)",
@@ -963,14 +1133,18 @@
       "cannotToggle": "Nelze přepnout - selhalo načítání nastavení",
       "cannotSave": "Nelze uložit - selhalo načítání nastavení",
       "toast": {
-        "settingsSaved": "Nastavení uloženo",
         "saveFailed": "Selhalo uložení nastavení"
-      }
+      },
+      "enableAction": "Zapnout automatické vyhledávání"
+    },
+    "unregisteredDeleteFacts": {
+      "since": "Neregistrovaný od {{time}}",
+      "tracker": "Tracker: {{host}}",
+      "message": "Zpráva: {{message}}"
     },
     "activityRunDialog": {
       "run": "spustit",
       "dryRunNote": "Testovací spuštění: žádné změny nebyly použity.",
-      "storedInMemory": "uloženo do paměti",
       "name": "Název",
       "hash": "Hash",
       "tracker": "Tracker",
@@ -980,9 +1154,7 @@
       "ratio": "Poměr",
       "added": "Přidáno",
       "original": "Originál: {{domain}}",
-      "loading": "Načítá se...",
-      "notAvailable": "Podrobnosti spuštění nejsou dostupné (v paměti pouze).",
-      "failedToLoad": "Selhalo načítání podrobností spuštění.",
+      "noActivityTorrents": "Pro tento záznam nebyl uložen žádný seznam torrentů.",
       "noTorrents": "Žádné torrenty zaznamenány pro toto spuštění.",
       "torrentCount": "{{count}} torrent",
       "torrentCount_other": "{{count}} torrentů",
@@ -1009,7 +1181,10 @@
         "dry_run_no_match": "Zkušební běh (bez shody)",
         "exported_to_instance": "Exportováno do instance",
         "transferred_to_instance": "Přenést do instance",
-        "rule_skipped": "Pravidlo nespuštěno"
+        "rule_skipped": "Pravidlo nespuštěno",
+        "delete_waiting": "Zkušební běh (čeká na smazání)",
+        "unregistered_wait_started": "Začal čekat na smazání",
+        "unregistered_wait_ended": "Už nečeká na smazání"
       }
     },
     "reannounceOverview": {
@@ -1026,17 +1201,15 @@
       "summaryRetry": "Zkusit znovu {{seconds}}s",
       "summaryMax": "Max {{count}}x",
       "summaryQuick": "Rychlé",
-      "eventCount": "{{count}} událostí",
-      "eventCountFiltered": "{{filtered}} z {{total}}",
       "monitoringAllStalled": "Monitoruje všechny zamrzlé torrenty",
       "filteredByCategoriesTagsTrackers": "Filtrováno podle kategorií/tagů/trackerů",
       "noFiltersConfigured": "Žádné filtry nenastaveny",
       "configure": "Konfigurovat",
       "recentActivity": "Nedávná aktivita",
       "retentionTooltip": "Uchovává posledních 100 úspěšných, 100 selhalo, 50 přeskočených",
-      "showSkipped": "Zobrazit přeskočené",
-      "hideSkipped": "Skrýt přeskočené",
+      "outcomeFilter": "Filtr výsledku",
       "filterPlaceholder": "Filtrovat podle názvu nebo hashu...",
+      "loadMore": "Načíst více ({{remaining}} zbývajících)",
       "failedToLoadActivity": "Selhalo načítání aktivity",
       "checkConnectionToInstance": "Zkontrolovat připojení k instanci.",
       "loadingActivity": "Načítá se aktivita...",
@@ -1064,7 +1237,6 @@
       "form": {
         "instanceMissing": "Instance chybí",
         "settingsSaved": "Nastavení uloženo",
-        "monitoringDisabled": "Monitorování vypnuto",
         "updated": "Tracker monitorování aktualizováno",
         "updateFailed": "Selhala aktualizace",
         "unableToUpdate": "Nelze aktualizovat nastavení",
@@ -1098,7 +1270,6 @@
         "selectTags": "Vybrat tagy...",
         "trackerDomains": "Tracker domény",
         "selectTrackerDomains": "Vybrat tracker domény...",
-        "saving": "Ukládá se...",
         "saveChanges": "Uložit změny",
         "refresh": "Obnovit",
         "activityEnabled": "Reálný log opakovaného hlášení a výsledků.",
@@ -1106,16 +1277,17 @@
         "trackersLabel": "Trackery:",
         "reasonLabel": "Důvod:",
         "activityTab": "Aktivita",
-        "settingsTab": "Nastavení"
+        "settingsTab": "Nastavení",
+        "advanced": "Pokročilé",
+        "offHint": "Zapněte monitorování a nastavte jeho časování a rozsah."
       },
       "collapse": "Sbalit",
       "expand": "Rozbalit",
       "toast": {
-        "monitoringEnabled": "Monitoring zapnuto",
-        "monitoringDisabled": "Monitoring vypnuto",
         "updateFailed": "Selhala aktualizace",
         "updateFailedDescription": "Nelze aktualizovat nastavení"
-      }
+      },
+      "enableAction": "Zapnout monitorování…"
     },
     "workflowDialog": {
       "editWorkflow": "Upravit automatizaci",
@@ -1185,7 +1357,8 @@
         "contentLayoutDefaultPlaceholder": "Výchozí (bez preference)",
         "contentLayoutDefault": "Výchozí",
         "skipChecking": "Přeskočit ověření",
-        "addPaused": "Přidat pozastaveno"
+        "addPaused": "Přidat pozastaveno",
+        "addInstance": "Přidejte instanci v Nastavení"
       },
       "transfer": {
         "title": "Přenést do instance",
@@ -1212,7 +1385,8 @@
         "addFieldMultiplier": "Přidat pole násobitele",
         "addBonus": "Přidat bonus",
         "notSupportedForSimpleSort": "Nepodporováno pro jednoduché řazení",
-        "notSupportedForScoreMultiplier": "Nepodporováno pro násobitele skóre"
+        "notSupportedForScoreMultiplier": "Nepodporováno pro násobitele skóre",
+        "removeScoreRule": "Odebrat pravidlo skóre"
       },
       "conditionsLabel": "Podmínky (volitelné)",
       "mixedActionConditions": "Každá akce v tomto postupu automatizace má vlastní podmínku. qui nyní používá jednu podmínku pro každý postup automatizace. Pokud uložíte, každá akce dostane podmínku uvedenou výše. Chcete-li zachovat ostatní, vytvořte nejprve jeden postup automatizace pro každou podmínku.",
@@ -1235,7 +1409,9 @@
         "move": "Přesunout",
         "externalProgram": "Spustit externí program",
         "exportToInstance": "Exportovat do instance",
-        "transferToInstance": "Přenést do instance"
+        "transferToInstance": "Přenést do instance",
+        "deleteRunsAlone": "Smazání běží samostatně. Nejprve odeberte ostatní akce.",
+        "deleteAloneHint": "Smazání běží samostatně. Odeberte ho, chcete-li přidat jiné akce."
       },
       "option": {
         "noChange": "Bez změny",
@@ -1280,7 +1456,8 @@
         "aboutDisplayNames": "O názvech zobrazení",
         "displayNameDescription": "Používá přátelská jména z Tracker přizpůsobení místo přímo z hostnames (např. \"MyTracker\" místo \"tracker.example.com\").",
         "addAction": "Přidat tag akci",
-        "multipleActionsHelp": "Použít více tagových akcí, když potřebujete různé režimy (např. přidat jeden tag a odebrat druhý v stejné automatizaci)."
+        "multipleActionsHelp": "Použít více tagových akcí, když potřebujete různé režimy (např. přidat jeden tag a odebrat druhý v stejné automatizaci).",
+        "loadingTags": "Načítání tagů…"
       },
       "category": {
         "moveToCategory": "Přesunout do kategorie",
@@ -1310,7 +1487,12 @@
         "includeHardlinkedCopies": "Zahrnout hardlinkové kopie",
         "includeHardlinkedCopiesDescription": "Také smazat torrenty, které sdílí stejné podkladové soubory přes hardlinky. Zahrnuje pouze hardlinky plně uvnitř qBittorrentu; nikdy neřídí hardlinky mimo.",
         "localAccessRequired": "Vyžaduje \"Místní přístup k souborovému systému\" pro povolení v nastavení instance.",
-        "remoteNotAvailable": "Není dostupné pro vzdálené instance"
+        "remoteNotAvailable": "Není dostupné pro vzdálené instance",
+        "wait": "Neregistrované alespoň",
+        "waitHelp": "Pravidlo smaže torrent, až když je tak dlouho neregistrovaný. 0 ho smaže při první shodě.",
+        "rawTrackerHint": "Tato podmínka maže při první shodě. Před smazáním čeká jen podmínka Neregistrované.",
+        "waitLocked": "Jinou dobu nastavíte, když podmínku změníte na Neregistrované.",
+        "waitUnit": "Jednotka doby bez registrace"
       },
       "move": {
         "newSavePath": "Nová cesta uložení",
@@ -1346,7 +1528,9 @@
           "pathRequired": "Cesta je vyžadována při použití \"Cesta na serveru\".",
           "filesystemAccessRequired": "Zdroj volného místa založený na cestě vyžaduje lokální přístup k souborovému systému nebo přístup přes SSH.",
           "allowanceRequired": "Zadejte povolené místo větší než 0.",
-          "allowanceAccessRequired": "Zdroj povoleného místa vyžaduje lokální přístup k souborovému systému nebo SSH přístup se shellem."
+          "allowanceAccessRequired": "Zdroj povoleného místa vyžaduje lokální přístup k souborovému systému nebo SSH přístup se shellem.",
+          "remedyUseDefault": "Přepněte zdroj na Výchozí (qBittorrent).",
+          "remedySetUpAccess": "Nastavte lokální nebo SSH přístup k souborovému systému v nastavení instance, nebo přepněte zdroj na Výchozí (qBittorrent)."
         },
         "pathSourceFilesystemAccessRequired": "Cesta na serveru (vyžaduje lokální nebo SSH přístup)",
         "allowanceSource": "Povolené místo na cestě",
@@ -1368,7 +1552,6 @@
         "aria": "O konfiguraci skupin podmínek",
         "tooltip": "GROUP_SIZE a IS_GROUPED nyní vybírají skupinu pro každou podmínku. Definujte volitelné vlastní skupiny zde pro tyto selektory.",
         "description": "Vyberte skupinu přímo na každém řádku GROUP_SIZE / IS_GROUPED podmínky. Vnitřní skupiny jsou vždy dostupné; vlastní skupiny níže jsou volitelné.",
-        "builtInTitle": "Vnitřní skupiny",
         "customGroupsTitle": "Vlastní skupiny (dostupné v selektorech skupin podmínek a ID skupin akcí)",
         "keys": "Klíče: {{keys}}",
         "addCustomGroup": "Přidat vlastní skupinu",
@@ -1396,7 +1579,11 @@
             "label": "Hardlink signatura",
             "description": "Skupiny torrentú, které sdílí stejné fyzické soubory přes hardlinky (vyžaduje místní přístup k souborovému systému)"
           }
-        }
+        },
+        "builtInCount_one": "Vnitřní skupiny ({{count}})",
+        "builtInCount_few": "Vnitřní skupiny ({{count}})",
+        "builtInCount_many": "Vnitřní skupiny ({{count}})",
+        "builtInCount_other": "Vnitřní skupiny ({{count}})"
       },
       "interval": {
         "default": "Výchozí (15m)",
@@ -1413,7 +1600,8 @@
         "custom": "Vlastní ({{seconds}}s)",
         "cooldownAria": "Čekání na zobrazení volného místa",
         "cooldownDescription": "Po odebrání souborů, qui čeká ~5 minut před spuštěním dalších smazání volného místa, aby qBittorrent mohl aktualizovat volné místo na disku.",
-        "cooldownWarning": "Efektivní minimum ~5m kvůli čekání"
+        "cooldownWarning": "Efektivní minimum ~5m kvůli čekání",
+        "oneMinuteFreeSpace": "1 minuta (ne s Volným místem)"
       },
       "csv": {
         "name": "Název",
@@ -1427,7 +1615,9 @@
         "state": "Stav",
         "addedOn": "Přidáno",
         "path": "Cesta",
-        "score": "Skóre"
+        "score": "Skóre",
+        "deletes": "Smazání",
+        "deletesNow": "Hned"
       },
       "footer": {
         "enabled": "Povoleno",
@@ -1451,7 +1641,10 @@
         "and": "a",
         "crossSeeds": "{{count}} křížové sdílení",
         "crossSeeds_other": "{{count}} křížová sdílení",
-        "toCategory": "do kategorie"
+        "toCategory": "do kategorie",
+        "waitingSummary_one": "{{count}} torrent ještě není neregistrovaný dost dlouho, takže ho toto pravidlo zatím nesmaže.",
+        "waitingSummary_few": "{{count}} torrenty ještě nejsou neregistrované dost dlouho, takže je toto pravidlo zatím nesmaže.",
+        "waitingSummary_other": "{{count}} torrentů ještě není neregistrovaných dost dlouho, takže je toto pravidlo zatím nesmaže."
       },
       "enableDryRunPrompt": {
         "title": "Povolit simulaci?",
@@ -1507,7 +1700,8 @@
           "noMatches": "Žádné shody",
           "exportedToInstance": "Exportováno do instance",
           "transferredToInstance": "Přenést do instance",
-          "ruleSkipped": "Pravidlo nespuštěno"
+          "ruleSkipped": "Pravidlo nespuštěno",
+          "deleteWaiting": "Čeká na smazání"
         },
         "actionFallback": "Neznámá akce ({{action}})",
         "summary": {
@@ -1526,7 +1720,10 @@
           "noMatches": "Žádné torrenty neodpovídají této simulaci",
           "impacted": "{{count}} torrent byl ovlivněn",
           "impacted_other": "{{count}} torrenty by byly ovlivněny",
-          "completed": "Simulace dokončena"
+          "completed": "Simulace dokončena",
+          "deleteWaiting_one": "{{count}} torrent by čekal na smazání",
+          "deleteWaiting_few": "{{count}} torrenty by čekaly na smazání",
+          "deleteWaiting_other": "{{count}} torrentů by čekalo na smazání"
         }
       },
       "toast": {
@@ -1539,7 +1736,6 @@
         "enableAction": "Povolit alespoň jednu akci",
         "deleteRequiresCondition": "Smazání vyžaduje alespoň jednu podmínku",
         "moveRequiresPath": "Přesunutí vyžaduje cestu",
-        "invalidRegexPatternUnsupported": "Neplatný regex vzor - Go/RE2 nepodporuje Perl funkce jako lookahead/lookbehind",
         "selectExternalProgram": "Vyberte externí program",
         "dryRunCompleted": "Simulace dokončena",
         "dryRunFailed": "Selhalo spuštění simulace",
@@ -1553,8 +1749,6 @@
         "switchedIntervalForFreeSpace": "Přepnuto na 5 minutový interval, protože smazání volného místa má ~5 minutové spoždění",
         "pathSourceUnsupportedWindows": "Zdroj volného místa založený na cestě není podporován na Windows. Přepnuto na výchozí (qBittorrent).",
         "qbitPathSourceUnsupported": "Tato instance neumí hlásit volné místo pro cestu. Přepnuto na výchozí zdroj.",
-        "switchFreeSpaceSourceDefault": "Přepnout zdroj volného místa na výchozí (qBittorrent)",
-        "enterPathOrDefault": "Zadejte cestu nebo přepněte zdroj volného místa zpět na výchozí (qBittorrent)",
         "addScoreRule": "Přidat alespoň jedno pravidlo skóre pro řazení skóre",
         "fieldMultiplierInvalid": "Multiplikátor pole musí být platné číslo",
         "conditionalScoreInvalid": "Podmíněné skóre musí být platné číslo",
@@ -1570,11 +1764,38 @@
         "groupIdInvalid": "ID skupiny musí obsahovat pouze alfanumerické znaky a podtržítka",
         "selectGroupKey": "Vyberte alespoň jeden klíč",
         "groupExists": "Skupina s tímto ID již existuje",
-        "customGroupAdded": "Vlastní skupina přidána",
-        "setUpFilesystemAccessOrDefault": "Nastavte lokální nebo SSH přístup k souborovému systému v nastavení instance, nebo použijte Výchozí (qBittorrent)"
+        "customGroupAdded": "Vlastní skupina přidána"
       },
       "trackerMatchInclude": "Zahrnout",
-      "trackerMatchExclude": "Vyloučit"
+      "trackerMatchExclude": "Vyloučit",
+      "advanced": {
+        "title": "Pokročilé",
+        "hint": "Priorita, plán, simulace a oznámení",
+        "changedCount_one": "{{count}} změněno",
+        "changedCount_few": "{{count}} změněny",
+        "changedCount_many": "{{count}} změněno",
+        "changedCount_other": "{{count}} změněno",
+        "everyInterval": "Každých {{interval}}",
+        "dryRunHelp": "Pracovní postup zapíše, co by udělal, a žádný torrent nezmění.",
+        "dryRunNowHelp": "Spustí formulář jednou jako simulaci a ukáže, co by změnil. Nic se neuloží.",
+        "notifyOff": "Notifikace vypnuta"
+      },
+      "livePreview": {
+        "pickTracker": "Vyberte tracker pro náhled ovlivněných torrentů.",
+        "pickCategory": "Vyberte kategorii pro náhled ovlivněných torrentů.",
+        "fixFreeSpaceSource": "Opravte zdroj Volného místa pro náhled ovlivněných torrentů."
+      },
+      "trackersLoading": "Načítání trackerů… můžete zadat doménu",
+      "removeItem": "Odebrat {{name}}",
+      "opensInNewTab": "(otevře se na nové kartě)",
+      "global": {
+        "addTitle": "Přidat globální automatizaci",
+        "editTitle": "Upravit globální automatizaci",
+        "pickerHint": "Samotná automatizace se spouští na každé aktivní instanci, kde může.",
+        "willNotRunTitle": "Kde se tento workflow nespustí",
+        "willNotRunLine": "{{instance}}: „{{field}}“ vyžaduje {{requires}}.",
+        "previewOn": "Instance pro náhled, zkušební běh a návrhy:"
+      }
     },
     "sections": {
       "whenAdding": "Při přidání torrentu",
@@ -1803,7 +2024,8 @@
       "i2pOutboundLength": "Délka odchozích I2P",
       "i2pInboundLengthVariance": "Odchylka délky příchozích I2P",
       "i2pOutboundLengthVariance": "Odchylka délky odchozích I2P",
-      "optionValue": "Hodnota {{value}}"
+      "optionValue": "Hodnota {{value}}",
+      "sendTestEmailSaveFirst": "Pro odeslání testovacího e-mailu zapněte e-mailová oznámení a uložte je."
     },
     "units": {
       "minutes": "minuty"
@@ -1813,14 +2035,16 @@
       "allAddresses": "Všechny adresy",
       "allIPv4Addresses": "Všechny adresy IPv4",
       "allIPv6Addresses": "Všechny adresy IPv6",
-      "notAvailable": "(není k dispozici)"
+      "notAvailable": "(není k dispozici)",
+      "loadFailed": "qui nemohl načíst síťová rozhraní této instance, proto je vazba jen pro čtení."
     },
     "toast": {
       "saved": "Předvolby uloženy",
       "saveFailed": "Předvolby se nepodařilo uložit",
       "testEmailQueued": "qBittorrent zařadil testovací e-mail do fronty",
       "testEmailQueuedDescription": "qBittorrent použije uložená nastavení. Zkontrolujte doručenou poštu a v logu qBittorrentu chyby.",
-      "testEmailFailed": "Testovací e-mail se nepodařilo odeslat"
+      "testEmailFailed": "Testovací e-mail se nepodařilo odeslat",
+      "held": "Přenos nebo sdílení používá torrent s Auto TMM na této instanci a nová výchozí cesta pro ukládání nebo stahování by ho přesunula nebo mu vypnula Auto TMM. Uložte znovu, až přenos nebo sdílení skončí."
     },
     "ssh": {
       "localWins": "Lokální přístup k souborům je zapnutý, takže qui čte soubory této instance lokálně a tato nastavení SSH nepoužívá.",
@@ -1849,7 +2073,8 @@
         "test": "Testovat připojení",
         "testing": "Testuje se...",
         "confirm": "Potvrdit klíč hostitele",
-        "replace": "Nahradit klíč hostitele"
+        "replace": "Nahradit klíč hostitele",
+        "confirming": "Potvrzuje se…"
       },
       "test": {
         "title": "Připojení",
@@ -1906,14 +2131,19 @@
       "toast": {
         "saved": "Nastavení SSH uloženo",
         "cleared": "Přístup přes SSH odebrán"
-      }
+      },
+      "removeDialog": {
+        "title": "Odebrat přístup přes SSH?",
+        "description": "qui smaže uložený klíč. Pro obnovení přístupu přes SSH klíč znovu vložte.",
+        "confirm": "Odebrat přístup přes SSH"
+      },
+      "localOnNotNeeded": "Lokální přístup k souborům je zapnutý, takže qui čte soubory této instance lokálně a přístup přes SSH nepotřebuje."
     }
   },
   "backups": {
     "pageTitle": "Zálohy",
     "pageDescription": "Spravujte zálohy torrentů pro vaše instance",
     "selectInstancePlaceholder": "Vyberte instanci",
-    "loadingCapabilities": "Načítání schopností instance...",
     "runKinds": {
       "manual": "Manuální",
       "hourly": "Hodinově",
@@ -1922,17 +2152,12 @@
       "monthly": "Měsíčně",
       "import": "Importovat"
     },
-    "navigation": {
-      "backToTorrents": "Zpět k torrentům"
-    },
     "selection": {
       "checkingHeading": "Kontrola kompatibility instance",
-      "selectHeading": "Vyberte instanci pro správu záloh",
       "noCompatibleHeading": "Nebyly nalezeny kompatibilní instance",
       "connectHeading": "Připojte qBittorrent instanci",
       "noInstancesDescription": "Nejsou nakonfigurované žádné qBittorrent instance. Nejprve přidejte instanci pro použití funkce zálohování.",
       "checkingDescription": "Kontroluji, které instance podporují zálohování torrentů.",
-      "chooseDescription": "Vyberte qBittorrent instanci z rozbalovacího menu výše pro zobrazení a správu jejích záloh.",
       "noCompatibleDescription": "Žádná z vašich qBittorrent instance nepodporuje zálohování torrentů. Upgradujte na qBittorrent 4.5.0+ (Web API 2.8.11+) pro povolení této funkce.",
       "goToInstances": "Přejít k instancím"
     },
@@ -1960,7 +2185,6 @@
     },
     "settings": {
       "title": "Nastavení zálohování",
-      "loading": "Načítání nastavení...",
       "enableBackups": "Povolit zálohování",
       "enableBackupsDescription": "Povolte automatické zálohování pro tuto instanci. Vyberte alespoň jednu časovou jednotku níže; vypněte pro manuální zálohování.",
       "includeCategories": "Zahrnout kategorie",
@@ -1984,7 +2208,8 @@
         "weeklyTooltip": "Spustí se jednou, když je poslední záloha nejméně sedm dní stará.",
         "monthly": "Měsíčně",
         "monthlyDescription": "Kolik měsíčních záloh si mám uchovat před rotací.",
-        "monthlyTooltip": "Spustí se, když je předchozí záloha z předchozího kalendářního měsíce."
+        "monthlyTooltip": "Spustí se, když je předchozí záloha z předchozího kalendářního měsíce.",
+        "offHint": "Zapněte zálohy a vyberte plán."
       },
       "actions": {
         "runManualBackup": "Spustit manuální zálohu",
@@ -2014,13 +2239,11 @@
       "autoResumeEnabled": "Torrenty automaticky začnou znovu, pokud qBittorrent hlásí obnovená data jako plně ověřená.",
       "autoResumeDisabled": "Automatické pokračování je vypnuto. Torrenty zůstávají pozastavené, dokud je nenastartujete manuálně.",
       "autoResumeRequiresSkipRecheck": "Povolte přeskočit ověření, aby bylo možné automaticky pokračovat po ověření.",
-      "loadingPlan": "Načítání plánu obnovení...",
       "excludedBadge": "vyloučené",
       "excludedSummary": "{{count}} torrenty vyloučeny z tohoto obnovení.",
       "excludedSummary_one": "{{count}} torrent vyloučen z tohoto obnovení.",
       "excludedSummary_few": "{{count}} torrenty vyloučeny z tohoto obnovení.",
       "excludedSummary_other": "{{count}} torrenty vyloučeny z tohoto obnovení.",
-      "refreshingPlan": "Obnovení plánu...",
       "reincludeAll": "Zahrnout vše",
       "refreshPlan": "Obnovení plánu",
       "executing": "Spuštění...",
@@ -2051,12 +2274,32 @@
       "warnings": "Varování",
       "errors": "Chyby",
       "failedToLoadPlan": "Selhalo načítání plánu obnovení",
-      "excludedToast": "Vyloučen {{name}} z obnovení",
-      "includedToast": "Zahrnout {{name}}",
-      "includedAllToast": "Zahrnout všechny torrenty",
       "dryRunCompleted": "Simulace obnovení dokončena",
       "executed": "Obnovení dokončeno",
-      "failedToExecute": "Selhalo spuštění obnovení"
+      "failedToExecute": "Selhalo spuštění obnovení",
+      "alreadyRunning": "Obnova této instance už probíhá",
+      "applying": "Přidává se {{add}}, aktualizuje {{update}}, odebírá {{delete}}…",
+      "addOptions": "Pro přidané torrenty",
+      "planSummary": "{{add}} k přidání, {{update}} k aktualizaci, {{delete}} k odebrání",
+      "planLoadingSummary_one": "Záloha {{kind}} z {{date}} s {{count}} torrentem. Sestavuje se plán obnovy…",
+      "planLoadingSummary_few": "Záloha {{kind}} z {{date}} se {{count}} torrenty. Sestavuje se plán obnovy…",
+      "planLoadingSummary_many": "Záloha {{kind}} z {{date}} s {{count}} torrenty. Sestavuje se plán obnovy…",
+      "planLoadingSummary_other": "Záloha {{kind}} z {{date}} s {{count}} torrenty. Sestavuje se plán obnovy…",
+      "confirm": {
+        "title": "Obnovit z této zálohy?",
+        "description": "Režim {{mode}} teď změní torrenty v qBittorrentu. Zkušební běh ukáže stejný plán bez jakékoli změny.",
+        "completeDeletes_one": "Úplný režim odebere z qBittorrentu {{count}} torrent, který v této záloze není. Jeho soubory zůstanou na disku.",
+        "completeDeletes_few": "Úplný režim odebere z qBittorrentu {{count}} torrenty, které v této záloze nejsou. Jejich soubory zůstanou na disku.",
+        "completeDeletes_many": "Úplný režim odebere z qBittorrentu {{count}} torrentů, které v této záloze nejsou. Jejich soubory zůstanou na disku.",
+        "completeDeletes_other": "Úplný režim odebere z qBittorrentu {{count}} torrentů, které v této záloze nejsou. Jejich soubory zůstanou na disku.",
+        "action": "Obnovit: přidat {{add}}, aktualizovat {{update}}, odebrat {{delete}}"
+      },
+      "progress": {
+        "planning": "Porovnává se záloha s qBittorrentem…",
+        "categories": "Obnovují se kategorie…",
+        "tags": "Obnovují se štítky…",
+        "torrents": "Obnovují se torrenty: {{done}} z {{total}}"
+      }
     },
     "import": {
       "title": "Importovat zálohu",
@@ -2072,15 +2315,12 @@
     "history": {
       "title": "Historie záloh",
       "deleteAll": "Smazat vše",
-      "delete": "Smazat",
       "cancel": "Zrušit",
       "deleteAllTitle": "Smazat všechny zálohy?",
       "deleteAllDescription": "Odstraní všechny uložené archivy záloh a manifesty pro tuto instanci. Tato akce nelze vrátit zpět.",
       "deleteOneTitle": "Smazat zálohu?",
       "deleteOneDescription": "Odstraní archiv zálohy a manifest z disku. Tato akce nelze vrátit zpět.",
-      "queueBackup": "Zálohovat do fronty",
       "restoreFromLatest": "Obnovit z poslední zálohy",
-      "loading": "Načítání záloh...",
       "noBackupsOnPage": "Na této stránce nejsou žádné zálohy. Použijte stránkování pro návrat.",
       "noBackupsYet": "Zatím nejsou žádné zálohy.",
       "paginationSummary": "Stránka {{page}} • Zobrazují se {{count}} záloh",
@@ -2101,7 +2341,12 @@
         "restoreFromBackup": "Obnovit torrenty z této zálohy",
         "downloadBackup": "Stáhnout archiv zálohy",
         "downloadUnavailable": "Není možné stáhnout",
-        "deleteBackup": "Smazat tuto zálohu"
+        "deleteBackup": "Smazat tuto zálohu",
+        "downloadUnavailableReason": {
+          "running": "Záloha stále probíhá",
+          "empty": "Tato záloha neobsahuje žádné torrenty",
+          "failed": "Tato záloha nebyla dokončena"
+        }
       },
       "downloadFormats": {
         "zip": "Stáhnout jako ZIP",
@@ -2110,13 +2355,18 @@
         "tarBr": "Stáhnout jako TAR.BR",
         "tarXz": "Stáhnout jako TAR.XZ",
         "tar": "Stáhnout jako TAR"
-      }
+      },
+      "deleteAllConfirm": "Smazat všechny zálohy",
+      "deleteOneConfirm": "Smazat zálohu",
+      "deleteAllDescriptionCount_one": "Odstraní {{count}} uloženou zálohu této instance i s jejím archivem a manifestem. Tuto akci nelze vrátit zpět.",
+      "deleteAllDescriptionCount_few": "Odstraní všechny {{count}} uložené zálohy této instance i s jejich archivy a manifesty. Tuto akci nelze vrátit zpět.",
+      "deleteAllDescriptionCount_many": "Odstraní všech {{count}} uložených záloh této instance i s jejich archivy a manifesty. Tuto akci nelze vrátit zpět.",
+      "deleteAllDescriptionCount_other": "Odstraní všech {{count}} uložených záloh této instance i s jejich archivy a manifesty. Tuto akci nelze vrátit zpět."
     },
     "manifest": {
       "title": "Manifest zálohy",
       "runDescription": "Spustit #{{id}}",
       "emptyDescription": "Vyberte zálohu pro zobrazení jejího manifestu",
-      "loading": "Načítání manifestu...",
       "torrentsCount": "Torrenty: {{count}}",
       "categoriesCount": "Kategorie: {{count}}",
       "tagsCount": "Tagy: {{count}}",
@@ -2136,7 +2386,8 @@
         "tags": "Tagy",
         "size": "Velikost",
         "cachedTorrent": "Zachovaný torrent"
-      }
+      },
+      "showFewer": "Zobrazit méně"
     },
     "toasts": {
       "settingsUpdated": "Nastavení zálohy aktualizována",
@@ -2145,9 +2396,7 @@
       "settingsAppliedPartial": "Aplikována na {{applied}}/{{total}} instance",
       "backupQueued": "Záloha vložena do fronty",
       "failedToQueueBackup": "Selhalo vložení zálohy do fronty",
-      "backupDeleted": "Záloha smazána",
       "failedToDeleteBackup": "Selhalo smazání zálohy",
-      "allBackupsDeleted": "Všechny zálohy smazány",
       "failedToDeleteBackups": "Selhalo smazání záloh"
     },
     "statusLabels": {
@@ -2178,7 +2427,8 @@
     "emptyTitle": "Žádné instance nakonfigurovány",
     "emptyDescription": "Přidejte klienta qBittorrent, aby qui mohl spravovat jeho torrenty.",
     "tlsSkipped": "Bez kontroly TLS",
-    "reorderFailed": "Nepodařilo se změnit pořadí instance"
+    "reorderFailed": "Nepodařilo se změnit pořadí instance",
+    "dragToReorder": "Přetažením změníte pořadí instance"
   },
   "publicPeerAddress": {
     "label": "Veřejná adresa peeru",
@@ -2192,10 +2442,12 @@
       "previewElsewhere": "Všude jinde",
       "automatic": "Automaticky",
       "letters": "Písmena",
+      "lettersOrEmoji": "Písmena nebo emoji",
+      "emoji": "Emoji",
       "color": "Barva",
       "colorCurrent": "Barva · {{color}}",
       "reset": "Obnovit výchozí",
-      "description": "Vyberte jedno: Automaticky, písmena (jen sbalený panel) nebo ikona.",
+      "description": "Vyberte jedno: Automaticky, písmena (jen sbalený panel), emoji nebo ikona.",
       "iconHeading": "Ikona",
       "arrowHint": "Mezi ikonami se pohybujte šipkami."
     },

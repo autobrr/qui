@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/testutil/syncsnap"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func refHashes(torrents []*qbt.Torrent) []string {
@@ -112,7 +113,7 @@ func TestReadsOfNamedHashesFindHelperTorrents(t *testing.T) {
 	t.Parallel()
 	sm, _, _ := newHelperRig(t)
 	ctx := t.Context()
-	named := TorrentRefFilter{Hashes: []string{hashA}}
+	named := TorrentRefFilter{Hashes: infohash.ParseAll([]string{hashA})}
 
 	refs, err := sm.GetTorrentRefs(ctx, 1, named)
 	require.NoError(t, err)
@@ -161,7 +162,7 @@ func TestReadersThatAskForHelperTorrentsGetThem(t *testing.T) {
 	require.Equal(t, 2, resp.Total)
 	require.Equal(t, 2, resp.Counts.Tags["qui-transfer"], "the Sidebar counts of the torrent list count the Helper torrent")
 
-	require.ErrorIs(t, sm.RefuseHelperFiles(ctx, 1, []string{"all"}), ErrHelperTorrentFiles, "the delete guard's all list sees the Helper torrent")
+	require.ErrorIs(t, sm.CheckChange(ctx, 1, Change{Kind: ChangeDeleteWithFiles}.On([]string{"all"}), userActor), ErrHelperTorrentFiles, "the delete guard's all list sees the Helper torrent")
 }
 
 func TestHelperTorrentsGetNoFinishOrAddEvent(t *testing.T) {

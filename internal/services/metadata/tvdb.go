@@ -34,11 +34,11 @@ type tvdbProvider struct {
 	client *http.Client
 }
 
-func newTVDBProvider(apiKey, pin string) *tvdbProvider {
+func newTVDBProvider(apiKey, pin string, transport http.RoundTripper) *tvdbProvider {
 	return &tvdbProvider{
 		apiKey: apiKey,
 		pin:    pin,
-		client: &http.Client{Timeout: 15 * time.Second},
+		client: &http.Client{Timeout: 15 * time.Second, Transport: transport},
 	}
 }
 

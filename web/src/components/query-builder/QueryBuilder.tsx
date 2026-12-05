@@ -21,7 +21,7 @@ import {
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ConditionGroup, parseDropZoneID } from "./ConditionGroup";
-import type { DisabledField, DisabledStateValue } from "./constants";
+import type { DisabledField, DisabledStateValue, FieldHint } from "./constants";
 
 export interface GroupOption {
   id: string
@@ -35,8 +35,10 @@ interface QueryBuilderProps {
   className?: string;
   allowEmpty?: boolean;
   categoryOptions?: Array<{ label: string; value: string }>;
+  categoriesLoading?: boolean;
   disabledFields?: DisabledField[];
   disabledStateValues?: DisabledStateValue[];
+  fieldHints?: FieldHint[];
   groupOptions?: GroupOption[];
 }
 
@@ -46,8 +48,10 @@ export function QueryBuilder({
   className,
   allowEmpty,
   categoryOptions,
+  categoriesLoading,
   disabledFields,
   disabledStateValues,
+  fieldHints,
   groupOptions,
 }: QueryBuilderProps) {
   const { t } = useTranslation("automations");
@@ -240,8 +244,10 @@ export function QueryBuilder({
           onRemove={allowEmpty ? () => onChange(null) : undefined}
           isRoot
           categoryOptions={categoryOptions}
+          categoriesLoading={categoriesLoading}
           disabledFields={disabledFields}
           disabledStateValues={disabledStateValues}
+          fieldHints={fieldHints}
           groupOptions={groupOptions}
         />
       </div>

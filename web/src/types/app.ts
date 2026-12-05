@@ -10,7 +10,7 @@ export interface ApplicationDatabaseInfo {
   target: string
 }
 
-export type ExperimentalFeature = "problemReports" | "heldTitles"
+export type ExperimentalFeature = "problemReports" | "searchStream"
 
 export interface ApplicationInfo {
   version: string
@@ -46,12 +46,30 @@ export interface VersionInfo {
   restart: boolean
 }
 
+export interface LatestRelease {
+  tag_name: string
+  name?: string
+  html_url: string
+  published_at: string
+  body?: string
+}
+
+export interface RunningRelease extends LatestRelease {
+  prompt: boolean
+}
+
 export interface SystemNotice {
   kind: string
   severity: "error" | "warning"
+  dismissible: boolean
   reason?: string
   cause: string
   openedAt: string
+}
+
+export interface NavFailures {
+  backups: { failed: number }
+  automations: { failed: number }
 }
 
 export interface DatabaseShrinkStatus {
@@ -59,6 +77,7 @@ export interface DatabaseShrinkStatus {
   fileBytes: number
   freeBytes: number
   needBytes: number
+  preMigrationCopy: { fits: boolean; freeBytes: number }
   restartAvailable: boolean
   pending: boolean
   result?: { beforeBytes: number; afterBytes: number }
@@ -68,6 +87,12 @@ export interface SelfUpdateResult {
   version: string
   rollbackCommand: string
   backupError: string
+}
+
+export interface SelfUpdateProgress {
+  stage: "idle" | "checking" | "downloading" | "installing"
+  receivedBytes: number
+  totalBytes: number
 }
 
 export interface PreferenceField {

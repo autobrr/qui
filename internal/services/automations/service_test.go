@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/assert"
@@ -393,11 +392,11 @@ func TestRulesCanShareSortingBatch_RejectsRuleScopedSortingContext(t *testing.T)
 func TestPrepareRuleForDryRun(t *testing.T) {
 	interval := 900
 	rule := &models.Automation{
-		ID:         42,
-		InstanceID: 99,
-		Name:       "Test Rule",
-		Enabled:    false,
-		DryRun:     false,
+		ID:      42,
+		Owner:   models.InstanceRuleOwner(99),
+		Name:    "Test Rule",
+		Enabled: false,
+		DryRun:  false,
 		Conditions: &models.ActionConditions{
 			Pause: &models.PauseAction{Enabled: true},
 		},
@@ -408,25 +407,25 @@ func TestPrepareRuleForDryRun(t *testing.T) {
 	require.NotNil(t, got)
 
 	assert.Equal(t, 42, got.ID)
-	assert.Equal(t, 7, got.InstanceID)
+	assert.Equal(t, models.InstanceRuleOwner(7), got.Owner)
 	assert.Equal(t, "Test Rule", got.Name)
 	assert.True(t, got.Enabled)
 	assert.True(t, got.DryRun)
 	assert.Equal(t, rule.Conditions, got.Conditions)
 	assert.Equal(t, rule.IntervalSeconds, got.IntervalSeconds)
 
-	assert.Equal(t, 99, rule.InstanceID)
+	assert.Equal(t, models.InstanceRuleOwner(99), rule.Owner)
 	assert.False(t, rule.Enabled)
 	assert.False(t, rule.DryRun)
 }
 
 func TestPrepareRuleForDryRun_AssignsEphemeralRuleIDForUnsavedRules(t *testing.T) {
 	rule := &models.Automation{
-		ID:         0,
-		InstanceID: 10,
-		Name:       "Unsaved Rule",
-		Enabled:    false,
-		DryRun:     false,
+		ID:      0,
+		Owner:   models.InstanceRuleOwner(10),
+		Name:    "Unsaved Rule",
+		Enabled: false,
+		DryRun:  false,
 		Conditions: &models.ActionConditions{
 			Move: &models.MoveAction{Enabled: true, Path: "/data"},
 		},
@@ -436,12 +435,12 @@ func TestPrepareRuleForDryRun_AssignsEphemeralRuleIDForUnsavedRules(t *testing.T
 	require.NotNil(t, got)
 	require.Positive(t, got.ID)
 	assert.Equal(t, dryRunEphemeralRuleIDBase+7, got.ID)
-	assert.Equal(t, 7, got.InstanceID)
+	assert.Equal(t, models.InstanceRuleOwner(7), got.Owner)
 	assert.True(t, got.Enabled)
 	assert.True(t, got.DryRun)
 
 	assert.Equal(t, 0, rule.ID)
-	assert.Equal(t, 10, rule.InstanceID)
+	assert.Equal(t, models.InstanceRuleOwner(10), rule.Owner)
 	assert.False(t, rule.Enabled)
 	assert.False(t, rule.DryRun)
 }
@@ -449,7 +448,7 @@ func TestPrepareRuleForDryRun_AssignsEphemeralRuleIDForUnsavedRules(t *testing.T
 func TestPrepareRuleForPreview_AssignsEphemeralRuleIDForUnsavedRules(t *testing.T) {
 	rule := &models.Automation{
 		ID:         0,
-		InstanceID: 10,
+		Owner:      models.InstanceRuleOwner(10),
 		Name:       "Unsaved Rule",
 		Conditions: &models.ActionConditions{},
 	}
@@ -1517,7 +1516,7 @@ func TestExecuteExternalProgramsFromAutomation_NilServiceWithActivityStore(t *te
 
 	assert.Equal(t, "abc123", mockDB.activities[0].Hash)
 	assert.Equal(t, "Test Torrent 1", mockDB.activities[0].TorrentName)
-	assert.Equal(t, "external_program", mockDB.activities[0].Action)
+	assert.Equal(t, models.ActivityActionExternalProgram, mockDB.activities[0].Action)
 	assert.Equal(t, models.ActivityOutcomeFailed, mockDB.activities[0].Outcome)
 	assert.Contains(t, mockDB.activities[0].Reason, "not configured")
 
@@ -1539,7 +1538,7 @@ func dryRunTestPlan(t *testing.T, s *Service, torrents []qbt.Torrent, states map
 		deletions:     &deletionSelection{},
 		torrents:      torrentRefs(torrents),
 		torrentByHash: torrentRefMap(torrentByHash),
-		ruleByID:      ruleByID,
+		rules:         storedOrder(slices.Collect(maps.Values(ruleByID))...),
 		crossSeeds:    buildCrossSeedGroups(torrentRefs(torrents), evalCtx),
 		evalCtx:       evalCtx,
 		scope:         noSkipWindow(slices.Collect(maps.Values(ruleByID))...),
@@ -1556,7 +1555,6 @@ func TestRecordDryRunActivities_Resumes(t *testing.T) {
 	sm := qbittorrent.NewSyncManager(nil, nil)
 	s := &Service{
 		activityStore: activityStore,
-		activityRuns:  newActivityRunStore(24*time.Hour, 10),
 		syncManager:   sm,
 	}
 
@@ -1661,7 +1659,6 @@ func TestRecordDryRunActivities_NoMatches_LogsSummary(t *testing.T) {
 	sm := qbittorrent.NewSyncManager(nil, nil)
 	s := &Service{
 		activityStore: activityStore,
-		activityRuns:  newActivityRunStore(24*time.Hour, 10),
 		syncManager:   sm,
 	}
 
@@ -1689,7 +1686,6 @@ func TestRecordDryRunActivities_CategoryUnknownGroupID_DoesNotPanicAndSkips(t *t
 	sm := qbittorrent.NewSyncManager(nil, nil)
 	s := &Service{
 		activityStore: activityStore,
-		activityRuns:  newActivityRunStore(24*time.Hour, 10),
 		syncManager:   sm,
 	}
 
@@ -1735,7 +1731,6 @@ func TestRecordDryRunActivities_MoveGroupRequiresAllMembersMatchCondition(t *tes
 	sm := qbittorrent.NewSyncManager(nil, nil)
 	s := &Service{
 		activityStore: activityStore,
-		activityRuns:  newActivityRunStore(24*time.Hour, 10),
 		syncManager:   sm,
 	}
 
@@ -1813,7 +1808,6 @@ func TestRecordDryRunActivities_MoveGroupSkipsGroupMissingSharedFilePeer(t *test
 			mockDB := &mockQuerier{activities: make([]*models.AutomationActivity, 0)}
 			s := &Service{
 				activityStore: models.NewAutomationActivityStore(mockDB),
-				activityRuns:  newActivityRunStore(24*time.Hour, 10),
 				syncManager:   qbittorrent.NewSyncManager(nil, nil),
 			}
 			torrents := []qbt.Torrent{
@@ -1853,7 +1847,6 @@ func TestRecordDryRunActivities_NoMatches_DoesNotLogSummaryWhenDisabled(t *testi
 	sm := qbittorrent.NewSyncManager(nil, nil)
 	s := &Service{
 		activityStore: activityStore,
-		activityRuns:  newActivityRunStore(24*time.Hour, 10),
 		syncManager:   sm,
 	}
 
@@ -1920,19 +1913,23 @@ type mockQuerier struct {
 	activities []*models.AutomationActivity
 }
 
+func (m *mockQuerier) Dialect() string {
+	return "sqlite"
+}
+
 func (m *mockQuerier) QueryRowContext(_ context.Context, _ string, _ ...any) *sql.Row {
 	return nil
 }
 
 func (m *mockQuerier) ExecContext(_ context.Context, query string, args ...any) (sql.Result, error) {
-	if len(args) >= 10 && strings.Contains(query, "automation_activity") {
+	if len(args) >= 10 && strings.Contains(query, "automation_activity") && !strings.Contains(query, "automation_activity_torrents") {
 		activity := &models.AutomationActivity{
 			InstanceID:  args[0].(int),
 			Hash:        args[1].(string),
 			TorrentName: args[2].(string),
-			Action:      args[4].(string),
+			Action:      models.ActivityAction(args[4].(string)),
 			RuleName:    args[6].(string),
-			Outcome:     args[7].(string),
+			Outcome:     models.ActivityOutcome(args[7].(string)),
 			Reason:      args[8].(string),
 		}
 		if details, ok := args[9].(sql.NullString); ok && details.Valid {
@@ -1948,8 +1945,13 @@ func (m *mockQuerier) QueryContext(_ context.Context, _ string, _ ...any) (*sql.
 }
 
 func (m *mockQuerier) BeginTx(_ context.Context, _ *sql.TxOptions) (dbinterface.TxQuerier, error) {
-	return nil, nil
+	return mockTx{m}, nil
 }
+
+type mockTx struct{ *mockQuerier }
+
+func (mockTx) Commit() error   { return nil }
+func (mockTx) Rollback() error { return nil }
 
 type mockResult struct{}
 
@@ -2019,14 +2021,15 @@ func TestReserveExports(t *testing.T) {
 }
 
 func TestExecuteExportToInstance_SkipsTorrentThatReachedTarget(t *testing.T) {
+	const doneHash = "dddddddddddddddddddddddddddddddddddddddd"
 	s := &Service{
-		targetLookup:    fakeTargetLookup{onTarget: map[string]bool{"done": true}},
-		inFlightExports: map[string]struct{}{"2:done": {}},
+		targetLookup:    fakeTargetLookup{onTarget: map[string]bool{doneHash: true}},
+		inFlightExports: map[string]struct{}{"2:" + doneHash: {}},
 	}
 	s.SetExportRunner(noExports{t})
 	action := &models.ExportToInstanceAction{Enabled: true, TargetInstanceID: 2}
 
-	results := s.executeExportToInstance(t.Context(), 1, []pendingExportToInstance{{hash: "done", action: action, mark: exportReady}})
+	results := s.executeExportToInstance(t.Context(), 1, []pendingExportToInstance{{hash: doneHash, action: action, mark: exportReady}})
 
 	for activity := range results {
 		t.Fatalf("unexpected activity: %s %s", activity.Outcome, activity.Reason)

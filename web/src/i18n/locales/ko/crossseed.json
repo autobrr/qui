@@ -1,8 +1,6 @@
 {
   "pageTitle": "Cross-Seed",
   "pageDescription": "호환되는 토렌트를 식별하고 인스턴스 전반에서 cross-seeding을 자동화합니다.",
-  "automationOnBadge": "자동화 켜짐",
-  "automationOffBadge": "자동화 꺼짐",
   "indexersMissing": {
     "title": "Torznab 인덱서 누락",
     "description": "RSS 자동화에는 활성화된 Torznab 인덱서가 하나 이상 필요합니다. 시드 중인 토렌트 검색은 활성화된 경우 Gazelle을 통해 OPS/RED 일치를 계속 실행할 수 있습니다.",
@@ -13,6 +11,7 @@
     "seededSearch": {
       "gazelleFullDescription": "Gazelle은 모든 소스 토렌트에 대해 RED/OPS를 확인합니다. Torznab은 선택한 OPS/RED 이외의 인덱서를 쿼리합니다.",
       "gazellePartialDescription": "Gazelle은 모든 소스 토렌트에 대해 구성된 사이트를 확인합니다. Torznab은 선택한 인덱서를 쿼리합니다.",
+      "pickedDescription": "각 검색은 선택한 사이트에만 요청합니다.",
       "noGazelleDescription": "Gazelle 없이는 모든 일치가 Torznab 인덱서에 의존합니다."
     }
   },
@@ -31,7 +30,15 @@
   "nav": {
     "sources": "소스",
     "matching": "매칭",
-    "injection": "주입"
+    "injection": "주입",
+    "status": {
+      "running": "실행 중",
+      "failed": "실패",
+      "on": "켜짐",
+      "off": "꺼짐"
+    },
+    "blocked_one": "{{count}}개 차단됨",
+    "blocked_other": "{{count}}개 차단됨"
   },
   "automation": {
     "title": "RSS 자동화",
@@ -87,18 +94,26 @@
     "items": "항목 {{count}}개",
     "failedCount": "실패 {{count}}개",
     "runError": "오류: {{message}}",
-    "runSummary": "실행 {{runs}}회 • +{{added}}",
-    "runSummaryWithFailures": "실행 {{runs}}회 • +{{added}} • 실패 {{failed}}개",
+    "runSummary_other": "실행 {{count}}회 • +{{added}}",
+    "runSummaryWithFailures_other": "실행 {{count}}회 • +{{added}} • 실패 {{failed}}개",
     "runDisabledCooldown": "수동 실행은 {{minutes}}분 간격으로 제한됩니다. {{remaining}} 후에 다시 시도하세요."
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "autobrr가 /apply 웹훅 엔드포인트를 호출할 때 고려되는 로컬 토렌트를 필터링합니다.",
-    "emptyFiltersNote": "필터가 비어 있으면 모든 토렌트가 확인됩니다. 카테고리와 태그 필터를 모두 구성하면 토렌트가 둘 다 일치해야 합니다."
+    "description": "autobrr는 /check로 qui에 공지와 일치하는 항목이 있는지 묻고, /apply로 크로스 시드를 추가합니다.",
+    "filters": {
+      "heading": "로컬 토렌트 필터",
+      "description": "이 필터는 공지된 릴리스가 아니라 로컬 토렌트에 적용됩니다. 필터가 비어 있으면 모든 토렌트를 확인하고, 카테고리와 태그 필터를 모두 설정하면 토렌트가 둘 다 일치해야 합니다."
+    },
+    "seasonPacksOnly": {
+      "title": "autobrr에서 개별 에피소드 건너뛰기",
+      "description": "여기서 에피소드를 제외하면 qui가 해당 에피소드로 시즌 팩을 조립할 수 없습니다. 대신 qui용 autobrr 필터에서 Episodes를 0으로 설정하세요. 영화에는 시즌이 없어 값을 입력하면 영화가 제외되므로 Seasons는 비워 두세요."
+    }
   },
   "completion": {
     "title": "완료 시",
-    "description": "다운로드 완료 후 검색이 추가한 크로스 시드의 태그와 자동 재개 설정입니다. 아래에서 인스턴스별로 검색을 켭니다."
+    "description": "다운로드 완료 후 검색이 추가한 크로스 시드의 태그와 자동 재개 설정입니다. 아래에서 인스턴스별로 검색을 켭니다.",
+    "save": "태그 및 자동 재개 저장"
   },
   "sourceCard": {
     "crossSeedTags": "크로스 시드 태그",
@@ -108,11 +123,8 @@
   "scan": {
     "title": "라이브러리 스캔",
     "description": "선택한 인스턴스에서 이미 시드 중인 토렌트를 순회하고, 동일한 콘텐츠를 가장 오래된 사본으로 통합한 후, 고유한 릴리스마다 Torznab을 한 번 쿼리합니다. Gazelle이 활성화된 경우 RED/OPS API 일치도 시도됩니다.",
-    "runSparingly": "신중하게 실행",
-    "runSparinglyDescription": "이 심층 스캔은 시드 중인 모든 토렌트를 확인하며 내장된 대기 시간에도 불구하고 트래커에 부담을 줄 수 있습니다. 일상적인 커버리지에는 autobrr 공지나 RSS 자동화를 사용하고, 수동 검색 실행은 가끔 보충하는 용도로 남겨 두세요.",
     "intervalLabel": "토렌트 간 간격(초)",
     "waitTimeDescription": "다음 시드 중인 토렌트를 스캔하기 전 대기 시간입니다. 최소 {{min}}초.",
-    "gazelleOnlyNote": " 10초 이상 권장. 이는 토렌트별 속도 조절이며, 각 토렌트가 여러 Gazelle API 호출을 유발할 수 있습니다.",
     "cooldownLabel": "대기 시간(분)",
     "cooldownDescription": "이 기간보다 최근에 검색된 시드 중인 토렌트는 건너뜁니다. 최소 {{min}}분.",
     "skipIndividualEpisodesLabel": "개별 에피소드 건너뛰기",
@@ -124,8 +136,7 @@
     "selectAnInstance": "인스턴스 선택",
     "addInstanceToSearch": "이미 시드 중인 토렌트를 검색하려면 인스턴스를 추가하세요.",
     "torznabIndexers": "Torznab 인덱서",
-    "torznabIndexersNonOpsRed": "Torznab 인덱서(OPS/RED 제외)",
-    "torznab": "Torznab",
+    "indexersAndRedOps": "인덱서 및 RED/OPS 사이트",
     "status": "상태",
     "currentlyProcessing": "현재 처리 중:",
     "progress": "진행률:",
@@ -138,6 +149,7 @@
     "started": "시작됨:",
     "estCompletion": "예상 완료:",
     "etaDetail": "≈ 남은 후보 {{remaining}}개 @ {{interval}}초 간격",
+    "etaPace": "≈ 남은 후보 {{remaining}}개, 후보당 약 {{seconds}}초",
     "recentRuns": "최근 실행",
     "noRunsYet": "아직 실행 없음",
     "noSearchRunsRecorded": "아직 기록된 검색 실행이 없습니다.",
@@ -147,27 +159,17 @@
     "startRun": "실행 시작",
     "runningUpper": "실행 중",
     "idleUpper": "대기",
-    "runSummary": "{{runs}}회 실행 • +{{added}} 크로스시드",
-    "runSummaryWithFailures": "{{runs}}회 실행 • +{{added}} 크로스시드 • {{failed}}개 실패",
+    "runSummary_other": "{{count}}회 실행 • +{{added}} 크로스시드",
+    "runSummaryWithFailures_other": "{{count}}회 실행 • +{{added}} 크로스시드 • {{failed}}개 실패",
     "searchNeedsTorznabUnlessGazelle": "시드 중인 토렌트 검색에는 Torznab 인덱서가 필요합니다(Gazelle을 통해 OPS/RED만 스캔하는 경우 제외).",
     "torrentsCount": "후보 {{count}}개",
     "failedCount": "실패 {{count}}개",
     "runError": "오류: {{message}}",
     "indexers": {
-      "placeholderTorznabDisabledGazelleOnly": "Torznab 비활성화됨(Gazelle 전용)",
-      "placeholderTorznabDisabledEnableGazelle": "Torznab 비활성화됨(Gazelle 활성화 필요)",
-      "placeholderAllEnabledNonOpsRed": "활성화된 모든 비-OPS/RED 인덱서(모두 선택 시 비워둠)",
       "placeholderAllEnabled": "활성화된 모든 인덱서(모두 선택 시 비워둠)",
-      "placeholderOnlyOpsRedEnabled": "OPS/RED만 활성화됨(Gazelle)",
       "placeholderNoTorznabConfigured": "구성된 Torznab 인덱서 없음",
-      "helpTorznabDisabledGazelleCheck": "Torznab이 비활성화되었습니다. Gazelle이 모든 소스 토렌트에 대해 RED/OPS를 확인합니다.",
-      "helpTorznabDisabledEnableGazelle": "Torznab이 비활성화되었습니다. Gazelle 전용 모드에서 시드 중인 토렌트 검색을 실행하려면 Gazelle(OPS/RED)을 활성화하십시오.",
-      "helpOnlyOpsRedEnabled": "OPS/RED Torznab 인덱서만 활성화되었습니다. 여기서는 Torznab이 사용되지 않으며 Gazelle이 RED/OPS를 계속 확인합니다.",
-      "helpNoNonOpsRedTorznab": "비-OPS/RED Torznab 인덱서가 없습니다. Gazelle이 모든 소스 토렌트에 대해 RED/OPS를 계속 확인합니다.",
-      "helpNoTorznabConfigured": "구성된 Torznab 인덱서가 없습니다.",
       "helpAllEnabledNonOpsRedQueried": "활성화된 모든 비-OPS/RED Torznab 인덱서를 쿼리합니다. Gazelle도 RED/OPS를 확인합니다.",
       "helpAllEnabledTorznabQueried": "활성화된 모든 Torznab 인덱서에서 일치 항목을 쿼리합니다.",
-      "helpSelectedTorznabQueriedGazelle_other": "선택된 Torznab 인덱서 {{count}}개만 쿼리합니다. Gazelle은 계속 RED/OPS를 확인합니다.",
       "helpSelectedQueried_other": "선택된 인덱서 {{count}}개만 쿼리합니다."
     },
     "gazelleStatus": {
@@ -210,7 +212,9 @@
       "nextRun": "다음 예약 실행: {{time}}",
       "dueNow": "예약 실행 시간이 되었습니다",
       "dueAfterCurrentRun": "예약 실행은 현재 실행이 끝난 뒤 시작됩니다",
-      "scheduledRunActive": "예약 실행이 진행 중입니다."
+      "scheduledRunActive": "예약 실행이 진행 중입니다.",
+      "runNowHelp": "저장된 예약 설정으로 지금 스캔을 시작합니다.",
+      "runNowBusy": "스캔이 실행 중입니다. 끝날 때까지 기다리거나 취소하세요."
     },
     "runKind": {
       "scheduled": "예약",
@@ -222,7 +226,11 @@
       "exclude": "제외: {{filters}}",
       "categories": "카테고리 {{list}}",
       "tags": "태그 {{list}}"
-    }
+    },
+    "advanced": "고급",
+    "advancedSummary": "토렌트 사이 {{interval}}초 대기, 쿨다운 {{cooldown}}분",
+    "advancedSummaryNoInterval": "쿨다운 {{cooldown}}분",
+    "startRunHelp": "이 양식의 설정으로 지금 스캔을 시작합니다."
   },
   "rules": {
     "hardlinkReflink": "하드링크 / 리플링크 모드",
@@ -269,7 +277,6 @@
       "ignoreYearDescription": "한 릴리스에는 연도가 포함되고 다른 릴리스에는 포함되지 않은 경우 일치를 허용합니다.",
       "tvdbApiKey": "TVDB API 키",
       "pasteTvdbApiKey": "TVDB API 키 붙여 넣기",
-      "enableToConfigure": "구성하려면 활성화",
       "tvdbPin": "TVDB 구독자 PIN",
       "pasteTvdbPin": "TVDB PIN 붙여 넣기",
       "tvdbDescription": "선택 사항. 확인 엔드포인트가 토렌트 데이터 없이 호출될 때 임계값 정확도를 향상합니다. TVMaze가 무료 대체로 자동 사용됩니다.",
@@ -291,7 +298,11 @@
           "remux": "Remux",
           "hdtv": "HDTV"
         }
-      }
+      },
+      "offHint": "시즌 팩 매칭을 설정하려면 위의 스위치를 켜세요.",
+      "tolerancesNone": "모든 세부 정보가 일치해야 합니다",
+      "tolerancesRelaxed_one": "비교 {{count}}개 완화됨",
+      "tolerancesRelaxed_other": "비교 {{count}}개 완화됨"
     },
     "matching": {
       "title": "에피소드",
@@ -316,7 +327,11 @@
       "pieceBoundaryDisabled": "조각 경계 안전 확인이 현재 비활성화됨",
       "pieceBoundaryEnabled": "조각 경계 안전 확인이 활성화됨",
       "pieceBoundaryDisabledDescription": "추가 파일이 콘텐츠와 조각을 공유하더라도 일치를 허용합니다. 콘텐츠가 다르면 기존 시드 파일이 손상될 수 있습니다. 대신 리플링크 모드를 고려하세요.",
-      "pieceBoundaryEnabledDescription": "추가 파일이 콘텐츠와 조각을 공유하면 일치가 차단되어 기존 시드 파일을 보호합니다."
+      "pieceBoundaryEnabledDescription": "추가 파일이 콘텐츠와 조각을 공유하면 일치가 차단되어 기존 시드 파일을 보호합니다.",
+      "advanced": "고급 안전 설정",
+      "advancedSafe": "재검사와 조각 경계 검사가 켜져 있습니다",
+      "advancedRisky": "안전 검사 하나가 꺼져 있습니다",
+      "rescueNeedsRecheck": "이 기능을 사용하려면 재검사 건너뛰기를 끄세요."
     },
     "categories": {
       "title": "카테고리",
@@ -363,7 +378,6 @@
       "title": "주입 후 동작",
       "description": "cross-seed 토렌트가 성공적으로 주입된 후의 동작을 제어합니다.",
       "seededSearchDescription": "시드 검색 및 대화 상자로 주입된 토렌트를 자동으로 재개",
-      "webhookDescription": "/apply 웹훅 토렌트를 자동으로 재개",
       "pooledPartialCompletion": "추가 데이터가 있는 토렌트 자동 풀링",
       "pooledPartialCompletionDescription": "기존 자동 시작 최대 다운로드 값을 사용하고 교차 시드의 추가 파일을 처리하기 위해 관련 교차 시드 풀마다 하나의 다운로드 작업을 조정합니다.",
       "maxAutoResumeDownload": "자동 시작 최대 다운로드(MiB)",
@@ -387,30 +401,26 @@
     "tabDescriptions": {
       "matching": "모든 소스에 대해 qui가 어떤 후보를 추가할지 결정하는 규칙입니다.",
       "categories": "qui가 새 크로스시드마다 지정하는 카테고리와 태그입니다."
-    }
+    },
+    "saveInstance": "{{instance}} 저장"
   },
   "run": {
-    "starting": "실행을 시작하는 중입니다."
+    "starting": "실행을 시작하는 중입니다.",
+    "rssSince": "{{time}}부터 실행 중",
+    "rssProgress": "{{time}}부터 실행 중 · 피드 항목 {{items}}개 · {{added}}개 추가됨",
+    "progressWithEta": "{{progress}} · 약 {{eta}} 완료",
+    "noteWithProgress": "{{note}} · {{progress}}"
   },
   "seasonPackRuns": {
     "title": "최근 시즌 팩 실행",
     "noRunsYet": "아직 실행 없음",
-    "runsCount_other": "실행 {{count}}회",
-    "appliedCount_other": "적용 {{count}}개",
-    "failedCount_other": "실패 {{count}}개",
     "filterByName": "이름으로 필터링…",
     "refresh": "새로 고침",
     "loadError": "시즌 팩 실행을 불러오지 못했습니다.",
-    "loading": "시즌 팩 실행 불러오는 중...",
     "noActivity": "아직 시즌 팩 웹훅 활동이 없습니다.",
     "noMatches": "필터와 일치하는 실행이 없습니다.",
     "statusFilter": "상태 필터",
-    "showStatus": {
-      "applied": "적용됨 표시 ({{total}})",
-      "ready": "준비됨 표시 ({{total}})",
-      "skipped": "건너뜀 표시 ({{total}})",
-      "failed": "실패 표시 ({{total}})"
-    },
+    "showAll": "모두 표시 ({{total}})",
     "coverage": "커버리지",
     "episodes": "에피소드",
     "instance": "인스턴스",
@@ -426,7 +436,9 @@
       "check": "확인",
       "apply": "적용",
       "resume": "재개"
-    }
+    },
+    "summary_one": "실행 {{count}}회 · 적용 {{applied}} · 실패 {{failed}}",
+    "summary_other": "실행 {{count}}회 · 적용 {{applied}} · 실패 {{failed}}"
   },
   "cancelDialog": {
     "title": "RSS 자동화 실행을 취소하시겠습니까?",
@@ -435,7 +447,6 @@
     "cancelRun": "실행 취소"
   },
   "toast": {
-    "settingsUpdated": "설정이 업데이트되었습니다",
     "settingsSavedKeyUnchecked": "설정이 저장되었지만 qui가 새 API 키를 확인하지 못했습니다",
     "searchRunStarted": "검색 실행이 시작되었습니다",
     "searchRunCanceled": "검색 실행이 취소되었습니다",
@@ -450,11 +461,10 @@
     "unknownError": "알 수 없는 오류",
     "noIndexersConfigured": "구성된 Torznab 인덱서 없음",
     "pickInstanceBeforeRunning": "RSS 자동화를 실행하기 전에 검색할 인스턴스를 하나 이상 선택하세요.",
-    "enableAutomationAfterIndexers": "Torznab 인덱서를 구성한 후에만 RSS 자동화를 활성화하세요.",
     "saveSettingsFirst": "실행하기 전에 업데이트된 검색할 인스턴스를 적용하려면 RSS 자동화 설정을 저장하세요.",
     "selectInstanceToRun": "실행할 인스턴스를 선택하세요",
-    "seededSearchNeedsGazelle": "시드 중인 토렌트 검색에는 Gazelle이 필요합니다",
-    "enableGazelleDescription": "Torznab을 비활성화한 채 실행하기 전에 Gazelle 일치(OPS/RED)를 활성화하세요.",
+    "seededSearchNeedsGazelle": "선택한 RED/OPS 사이트에 API 키가 없습니다",
+    "enableGazelleDescription": "Gazelle (OPS/RED) 설정에 API 키를 추가하거나 다른 사이트를 선택하세요.",
     "seededSearchNeedsTorznabOrGazelle": "시드 중인 토렌트 검색에는 Torznab 또는 Gazelle이 필요합니다",
     "configureTorznabOrGazelle": "Torznab 인덱서를 하나 이상 구성하거나 OPS/RED 토렌트에 대해 Gazelle 일치를 활성화하세요.",
     "selectAtLeastOneInstance": "RSS 자동화를 위해 인스턴스를 하나 이상 선택하세요.",
@@ -503,28 +513,39 @@
     "atLeast": "최소 {{min}} 이상이어야 합니다"
   },
   "blocklist": {
-    "title": "Cross-Seed 차단 목록",
     "noInstancesDescription": "차단된 cross-seed infohash를 관리하려면 인스턴스를 추가하세요.",
-    "description": "인스턴스별로 특정 infohash가 주입되지 않도록 방지합니다.",
     "instanceLabel": "인스턴스",
-    "selectInstance": "인스턴스 선택",
     "infohashLabel": "Infohash",
     "infohashPlaceholder": "예: 63e07ff523710ca268567dad344ce1e0e6b7e8a3",
     "noteLabel": "메모(선택 사항)",
     "notePlaceholder": "이 해시가 차단된 이유는 무엇인가요?",
-    "add": "추가",
-    "blockedHashes": "차단된 해시",
-    "blockedHashesDescription": "항목은 선택한 인스턴스에만 적용됩니다.",
-    "noBlockedInfohashes": "차단된 infohash가 없습니다.",
-    "tableInfohash": "Infohash",
-    "tableNote": "메모",
-    "tableAdded": "추가됨",
-    "removeAriaLabel": "차단 목록에서 {{hash}} 제거",
+    "sectionTitle": "차단된 토렌트",
+    "sectionDescription": "크로스 시드는 이 토렌트들을 이 인스턴스에 추가하지 않습니다.",
+    "blockHash": "해시 차단",
+    "emptyTitle": "차단된 토렌트 없음",
+    "emptyDescription": "검색 결과나 삭제 대화 상자에서 크로스 시드를 차단하거나, 여기에서 해시를 추가하세요.",
+    "blockedAt": "{{date}}에 차단됨",
+    "copyHash": "해시 복사",
+    "remove": "제거",
+    "removeDialog": {
+      "title": "차단 목록에서 제거할까요?",
+      "description": "크로스 시드가 {{name}}을(를) {{instance}}에 다시 추가할 수 있습니다."
+    },
+    "addDialog": {
+      "title": "해시 차단",
+      "description": "크로스 시드는 이 해시의 토렌트를 인스턴스에 추가하지 않습니다.",
+      "submit": "차단"
+    },
+    "editDialog": {
+      "title": "메모 편집",
+      "save": "저장"
+    },
     "toast": {
-      "addedToBlocklist": "차단 목록에 추가됨",
-      "removedFromBlocklist": "차단 목록에서 제거됨",
-      "selectAnInstance": "인스턴스 선택",
-      "invalidInfohash": "Infohash는 16진수 40자 또는 64자여야 합니다"
+      "invalidInfohash": "Infohash는 16진수 40자 또는 64자여야 합니다",
+      "hashCopied": "해시 복사됨",
+      "addFailed": "해시를 차단하지 못했습니다",
+      "noteSaveFailed": "메모를 저장하지 못했습니다",
+      "removeFailed": "차단 목록에서 해시를 제거하지 못했습니다"
     }
   },
   "routeConfirm": {
@@ -538,13 +559,11 @@
     "routesUnknown": "qui가 크로스시드 경로를 읽지 못해, 이 삭제 후 보호를 잃는 소스 인스턴스를 표시할 수 없습니다.",
     "routeReadFailed": "qui가 {{source}}의 크로스시드 경로를 읽지 못해 변경 사항을 저장하지 않았습니다.",
     "routeChanged": "{{source}}의 크로스 시드 경로가 다른 탭에서 변경되어 qui가 양식을 저장하지 않았습니다. 경로를 확인한 뒤 다시 저장하세요.",
-    "confirm": "계속",
     "cancel": "취소"
   },
   "dirScan": {
     "title": "디렉터리 스캐너",
     "description": "로컬 디렉터리에서 완료된 다운로드를 스캔하여 자동으로 cross-seed합니다.",
-    "settings": "설정",
     "enabled": "활성화됨",
     "disabled": "비활성화됨",
     "noLocalAccessWarning": "파일시스템 접근이 가능한 qBittorrent 인스턴스가 없습니다. 디렉터리 스캐너를 사용하려면 인스턴스 설정에서 \"로컬 파일시스템 접근\"을 활성화하거나 SSH 접근을 설정하세요.",
@@ -565,7 +584,6 @@
     "added": "추가 {{count}}개",
     "noTorrentsAddedOrFailed": "이 실행에서 추가되거나 실패한 토렌트가 없습니다.",
     "addedOrFailed": "추가 / 실패",
-    "recentScanRuns": "최근 스캔 실행",
     "recentScanRunsDescription": "이 디렉터리에 대해 최근 10회 실행이 유지됩니다.",
     "noScanRunsYet": "아직 스캔 실행이 없습니다.",
     "showError": "오류 표시",
@@ -581,8 +599,6 @@
     "requeueNoMatchTooltip": "미일치 파일을 표시하여 다음 스캔에서 다시 검색합니다. 일치된 파일은 영향을 받지 않습니다. 인덱서를 추가한 후, 또는 트래커에 콘텐츠가 있을 것 같을 때 사용하세요.",
     "requeueNoMatchSuccess_other": "다음 스캔에서 미일치 파일 {{count}}개를 재시도합니다.",
     "toast": {
-      "scannerEnabled": "디렉터리 스캐너가 활성화되었습니다",
-      "scannerDisabled": "디렉터리 스캐너가 비활성화되었습니다",
       "failedToUpdateSettings": "설정을 업데이트하지 못했습니다: {{error}}",
       "scanStarted": "스캔이 시작되었습니다",
       "scanStartFailed": "스캔을 시작하지 못했습니다: {{error}}",
@@ -592,7 +608,6 @@
       "directoryCreateFailed": "디렉터리를 추가하지 못했습니다: {{error}}",
       "directoryUpdated": "디렉터리가 업데이트되었습니다",
       "directoryUpdateFailed": "디렉터리를 업데이트하지 못했습니다: {{error}}",
-      "directoryDeleted": "디렉터리가 삭제되었습니다",
       "directoryDeleteFailed": "디렉터리를 삭제하지 못했습니다: {{error}}",
       "settingsSaved": "설정이 저장되었습니다",
       "settingsSaveFailed": "설정을 저장하지 못했습니다: {{error}}",
@@ -665,7 +680,9 @@
       "typeToAddTags": "입력하여 태그 추가",
       "noTags": "태그 없음",
       "cancel": "취소",
-      "save": "저장"
+      "save": "저장",
+      "advanced": "고급",
+      "advancedSummary": "크기 허용 오차 및 실행당 검색 수"
     },
     "directoryDialog": {
       "addTitle": "스캔 디렉터리 추가",
@@ -702,14 +719,35 @@
       "saveButton": "변경 사항 저장",
       "allowedDownloadClientsLabel": "허용된 다운로드 클라이언트",
       "allowedDownloadClientsPlaceholder": "모든 클라이언트(전체는 비워 두기)",
-      "allowedDownloadClientsHelp": "Sonarr/Radarr 다운로드 클라이언트 이름이 일치할 때만 웹훅 스캔을 트리거합니다. 정확한 이름은 Sonarr/Radarr에서 복사되며, 일치는 대소문자를 구분하지 않습니다."
+      "allowedDownloadClientsHelp": "Sonarr/Radarr 다운로드 클라이언트 이름이 일치할 때만 웹훅 스캔을 트리거합니다. 정확한 이름은 Sonarr/Radarr에서 복사되며, 일치는 대소문자를 구분하지 않습니다.",
+      "advanced": "고급",
+      "advancedSummary": "qBittorrent 경로 접두사 및 허용된 다운로드 클라이언트"
     },
     "deleteDialog": {
-      "title": "디렉터리를 삭제하시겠습니까?",
       "description": "스캔 디렉터리와 실행 기록이 제거됩니다. 이미 추가된 토렌트는 영향을 받지 않습니다.",
       "cancel": "취소",
-      "delete": "삭제"
-    }
+      "titleFor": "{{path}}을(를) 삭제할까요?",
+      "deleteDirectory": "디렉터리 삭제"
+    },
+    "runBlocked": {
+      "disabled": "이 디렉터리는 꺼져 있습니다. 스캔하려면 편집해서 켜세요."
+    },
+    "scannerSettings": "스캐너 설정…",
+    "actions": {
+      "scanNow": "지금 스캔",
+      "cancelScan": "스캔 취소",
+      "edit": "디렉터리 편집",
+      "delete": "디렉터리 삭제…",
+      "showRuns": "실행 기록 보기",
+      "hideRuns": "실행 기록 숨기기"
+    },
+    "cancelDialog": {
+      "title": "스캔을 취소할까요?",
+      "description": "qui가 {{path}} 스캔을 중지합니다. 이미 추가한 토렌트는 유지됩니다."
+    },
+    "showInjections": "추가된 토렌트와 실패한 토렌트 보기",
+    "hideInjections": "추가된 토렌트와 실패한 토렌트 숨기기",
+    "recentScanRunsFor": "{{path}}의 최근 스캔 실행"
   },
   "route": {
     "foundOnAddedTo": "{{source}}에서 찾음, {{crossSeed}}에 추가됨",
@@ -718,6 +756,57 @@
   "routeStatus": {
     "unavailable": "Cross-seed 인스턴스를 사용할 수 없음",
     "cannotSeeData": "Cross-seed 인스턴스가 데이터를 볼 수 없음"
+  },
+  "runResult": {
+    "classes": {
+      "failed": "실패",
+      "stranded": "중단됨",
+      "added": "추가됨",
+      "exists": "이미 있음",
+      "skipped": "건너뜀"
+    },
+    "reasons": {
+      "added": "추가됨",
+      "addedHardlink": "하드링크로 추가됨",
+      "addedReflink": "리플링크로 추가됨",
+      "exists": "이미 qBittorrent에 있음",
+      "noMatch": "일치 항목 없음",
+      "rejected": "파일 크기가 다름",
+      "blocked": "차단 목록에 있음",
+      "requiresLinkMode": "하드링크 또는 리플링크 모드 필요",
+      "belowThreshold": "일치하는 파일이 너무 적음",
+      "skippedRecheck": "재검사 필요",
+      "unsafePieces": "추가 파일이 조각을 공유함",
+      "contentMismatch": "내용이 다름",
+      "seasonPackCooldown": "시즌 팩 대기 시간 대기 중",
+      "wouldAdd": "실제 실행 시 추가됨",
+      "noInstance": "받을 수 있는 인스턴스 없음",
+      "alignmentFailed": "이름 변경 실패",
+      "pauseFailed": "일시 정지 실패",
+      "partialPoolFailed": "부분 풀 실패",
+      "error": "추가 실패",
+      "noSavePath": "저장 경로 없음",
+      "invalidContentPath": "잘못된 콘텐츠 경로",
+      "hardlinkError": "하드링크 실패",
+      "reflinkError": "리플링크 실패",
+      "sizeMismatch": "크기 불일치",
+      "crossSeedUnavailable": "Cross-seed 인스턴스를 사용할 수 없음",
+      "crossSeedCannotSee": "Cross-seed 인스턴스가 데이터를 볼 수 없음",
+      "lookupFailed": "일치 항목 검색 실패",
+      "downloadFailed": "다운로드 실패",
+      "requestFailed": "추가 요청 실패",
+      "canceled": "취소됨"
+    },
+    "indexerLabel": "인덱서",
+    "instanceLabel": "인스턴스",
+    "matches": "{{name}}와(과) 일치",
+    "loading": "결과를 불러오는 중",
+    "loadFailed": "결과를 불러오지 못했습니다",
+    "retry": "다시 시도",
+    "showMore": "더 보기",
+    "showing": "{{total}}개 중 {{shown}}개 표시",
+    "notKept": "업그레이드 이전의 결과는 보관되지 않았습니다",
+    "skippedNotKept": "건너뛴 결과는 최근 10회 실행에 대해서만 보관됩니다"
   },
   "routeForm": {
     "crossSeedInstance": "Cross-seed 인스턴스",
@@ -745,6 +834,23 @@
       "cannotSeeFolder": "Cross-seed 인스턴스가 폴더를 볼 수 없음",
       "cannotWrite": "qui가 이 인스턴스의 폴더에 쓸 수 없음"
     },
-    "markerHint": "네트워크 마운트(NFS)는 최대 60초 동안 오래된 폴더 목록을 보여 줄 수 있습니다. 1분 기다린 후 다시 테스트하세요."
+    "markerHint": "네트워크 마운트(NFS)는 최대 60초 동안 오래된 폴더 목록을 보여 줄 수 있습니다. 1분 기다린 후 다시 테스트하세요.",
+    "routesTo": "{{name}}(으)로 라우팅",
+    "pickCrossSeedInstance": "경로를 테스트하거나 저장하려면 Cross-seed 인스턴스를 선택하세요.",
+    "receivesFrom": "{{names}}에서 받음"
+  },
+  "form": {
+    "unsaved": "저장되지 않은 변경 사항",
+    "unsavedShort": "저장 안 됨",
+    "discardTitle": "저장되지 않은 변경 사항을 버릴까요?",
+    "discardDescription": "이 섹션에 저장되지 않은 변경 사항이 있습니다. 섹션을 떠나면 사라집니다.",
+    "discard": "변경 사항 버리기",
+    "keepEditing": "계속 편집"
+  },
+  "sourceFilters": {
+    "title": "소스 필터",
+    "noneSet": "모든 카테고리와 태그, 제외 없음",
+    "someSet_one": "필터 {{count}}개 설정됨",
+    "someSet_other": "필터 {{count}}개 설정됨"
   }
 }

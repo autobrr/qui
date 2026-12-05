@@ -2,7 +2,7 @@ name: Benchmark approval
 
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
 
 permissions: {}
 
@@ -23,15 +23,28 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - name: Check whether Go or benchmark config files changed
+        id: changed
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin "$HEAD"
+          if git diff --quiet "origin/$BASE_REF...$HEAD" -- .bench.json '*.go'; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.changed.outputs.run == 'true'
         with:
           go-version-file: go.mod
           cache: false
       - name: Check the benchmark limits and starting commits
+        if: steps.changed.outputs.run == 'true'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
-          git fetch --no-tags origin "$HEAD"
           go run ./scripts/benchcompare check -base "origin/$BASE_REF" -head "$HEAD" -labels "$LABELS"

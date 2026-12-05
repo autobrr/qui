@@ -33,7 +33,6 @@ describe("PeersTable", () => {
         loading={false}
         speedUnit="bytes"
         showFlags={false}
-        incognitoMode={false}
       />,
       { wrapper: TooltipProvider }
     )

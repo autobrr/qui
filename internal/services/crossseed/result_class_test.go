@@ -16,9 +16,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
-	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 const (
@@ -77,7 +77,7 @@ func TestReadersSortEachStatus(t *testing.T) {
 			success := tt.rss == rssAdded
 			respond := func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 				return &CrossSeedResponse{Success: success, Results: []InstanceCrossSeedResult{
-					{InstanceID: 1, InstanceName: "main", Success: success, Status: tt.status},
+					{InstanceID: 1, InstanceName: "main", Success: success, Status: runresult.Parse(tt.status)},
 				}}, nil
 			}
 
@@ -94,10 +94,11 @@ type crossSeedResponder func(context.Context, *CrossSeedRequest) (*CrossSeedResp
 func readSourceLoop(t *testing.T, respond crossSeedResponder) bool {
 	t.Helper()
 	calls := 0
-	service := &Service{crossSeedInvoker: func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
+	service := testService(t, Parts{})
+	service.injection = newInjectionStandIn(func(ctx context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 		calls++
 		return respond(ctx, req)
-	}}
+	})
 	_, err := service.invokeBoundAnnouncementMatches(t.Context(), []boundAnnouncementMatch{
 		{instanceID: 1, instanceName: "main", torrent: &qbt.Torrent{Hash: "source-one"}},
 		{instanceID: 1, instanceName: "main", torrent: &qbt.Torrent{Hash: "source-two"}},
@@ -111,22 +112,19 @@ func readRSS(t *testing.T, respond crossSeedResponder) string {
 	const name = "Quiet.Meridian.2025.1080p.WEB-DL.H.264-LUMA"
 	instance := &models.Instance{ID: 1, Name: "main", IsActive: true}
 	local := qbt.Torrent{Hash: "local", Name: name, Size: 1024, TotalSize: 1024, Progress: 1}
-	service := &Service{
-		instanceStore: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
-		syncManager: newFakeSyncManager(instance, []qbt.Torrent{local}, map[string]qbt.TorrentFiles{
+	torznab := newTorznabServer(t, 10)
+	service := testService(t, Parts{
+		Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+		Sync: newFakeSyncManager(instance, []qbt.Torrent{local}, map[string]qbt.TorrentFiles{
 			local.Hash: {{Name: name + ".mkv", Size: 1024}},
 		}),
-		releaseCache:     NewReleaseCache(),
-		stringNormalizer: stringutils.NewDefaultNormalizer(),
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			return []byte("torrent"), nil
-		},
-		crossSeedInvoker: respond,
-	}
-	run := &models.CrossSeedRun{}
+		Torznab: torznab.jackett,
+	})
+	service.injection = newInjectionStandIn(respond)
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	status, _, err := service.processAutomationCandidate(t.Context(), run,
 		&models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instance.ID}}, nil,
-		jackett.SearchResult{Indexer: "Indexer", IndexerID: 10, Title: name, DownloadURL: "https://example.invalid/item.torrent", GUID: "guid", Size: 1024},
+		jackett.SearchResult{Indexer: "Indexer", IndexerID: 10, Title: name, DownloadURL: torznab.url("item.torrent"), GUID: "guid", Size: 1024},
 		AutomationRunOptions{}, map[int]jackett.EnabledIndexerInfo{})
 	require.NoError(t, err)
 
@@ -146,15 +144,14 @@ func readRSS(t *testing.T, respond crossSeedResponder) string {
 
 func readSearchRun(t *testing.T, respond crossSeedResponder) models.CrossSeedSearchResultStatus {
 	t.Helper()
-	service := &Service{
-		torrentDownloadFunc: func(context.Context, jackett.TorrentDownloadRequest) ([]byte, error) {
-			return []byte("torrent"), nil
-		},
-		crossSeedInvoker: respond,
-	}
+	torznab := newTorznabServer(t, 1)
+	service := testService(t, Parts{
+		Torznab: torznab.jackett,
+	})
+	service.injection = newInjectionStandIn(respond)
 	result, err := service.executeCrossSeedSearchAttempt(t.Context(), 1, triggerDefaults{},
-		&qbt.Torrent{Hash: "source", Name: "source"},
-		TorrentSearchResult{Indexer: "Indexer", DownloadURL: "https://example.invalid/item.torrent"},
+		&qbt.Torrent{Hash: fakeHash("source"), Name: "source"},
+		TorrentSearchResult{Indexer: "Indexer", IndexerID: 1, DownloadURL: torznab.url("item.torrent")},
 		time.Now())
 	require.NoError(t, err)
 	return result.Status
@@ -163,7 +160,10 @@ func readSearchRun(t *testing.T, respond crossSeedResponder) models.CrossSeedSea
 func readWebhook(t *testing.T, respond crossSeedResponder) string {
 	t.Helper()
 	notifier := &recordingNotifier{}
-	service := &Service{notifier: notifier, crossSeedInvoker: respond}
+	service := testService(t, Parts{
+		Notifier: notifier,
+	})
+	service.injection = newInjectionStandIn(respond)
 	_, err := service.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentData: "ZGF0YQ=="})
 	require.NoError(t, err)
 
@@ -203,9 +203,9 @@ func TestTroubleshootingPageMatchesClasses(t *testing.T) {
 		outcome := strings.TrimSpace(cells[2])
 		for _, match := range statuses {
 			status := match[1]
-			class, ok := resultClasses[status]
-			require.True(t, ok, "status %s on the page has no entry in resultClasses", status)
-			require.Contains(t, allowed[outcome], class, "status %s has the outcome %q on the page and the class %s", status, outcome, class)
+			reason := runresult.Parse(status)
+			require.NotEqual(t, "unknown", reason.Code(), "status %s on the page is no Result reason", status)
+			require.Contains(t, allowed[outcome], reason.Class(), "status %s has the outcome %q on the page and the class %s", status, outcome, reason.Class())
 			read++
 		}
 	}
@@ -228,12 +228,15 @@ func TestWebhookNotificationCountsOnlyFailures(t *testing.T) {
 			t.Parallel()
 			results := make([]InstanceCrossSeedResult, 0, len(tt.statuses))
 			for i, status := range tt.statuses {
-				results = append(results, InstanceCrossSeedResult{InstanceID: i + 1, InstanceName: status, Status: status})
+				results = append(results, InstanceCrossSeedResult{InstanceID: i + 1, InstanceName: status, Status: runresult.Parse(status)})
 			}
 			notifier := &recordingNotifier{}
-			service := &Service{notifier: notifier, crossSeedInvoker: func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+			service := testService(t, Parts{
+				Notifier: notifier,
+			})
+			service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 				return &CrossSeedResponse{Results: results}, nil
-			}}
+			})
 			_, err := service.AutobrrApply(t.Context(), &AutobrrApplyRequest{TorrentData: "ZGF0YQ=="})
 			require.NoError(t, err)
 
@@ -258,9 +261,9 @@ func TestApplyReplyEncodesClassBesideUnchangedStatus(t *testing.T) {
 		Title:   "Cedar.Harbor.S01E01",
 		Indexer: "alpha",
 		InstanceResults: []InstanceCrossSeedResult{
-			{InstanceID: 1, InstanceName: "lib", Status: "alignment_failed", Message: "rename failed"},
-			{InstanceID: 2, InstanceName: "seeds", Success: true, Status: "added_hardlink", CrossSeedInstanceID: 3, CrossSeedInstanceName: "routed"},
-			{InstanceID: 4, InstanceName: "new", Status: "a_status_with_no_table_entry"},
+			{InstanceID: 1, InstanceName: "lib", Status: runresult.AlignmentFailed, Message: "rename failed"},
+			{InstanceID: 2, InstanceName: "seeds", Success: true, Status: runresult.AddedHardlink, CrossSeedInstanceID: 3, CrossSeedInstanceName: "routed"},
+			{InstanceID: 4, InstanceName: "new", Status: runresult.Parse("a_status_with_no_table_entry")},
 		},
 	}}})
 	require.NoError(t, err)
@@ -270,4 +273,85 @@ func TestApplyReplyEncodesClassBesideUnchangedStatus(t *testing.T) {
 		{"instance_id":2,"instance_name":"seeds","success":true,"status":"added_hardlink","cross_seed_instance_id":3,"cross_seed_instance_name":"routed","class":"added"},
 		{"instance_id":4,"instance_name":"new","success":false,"status":"a_status_with_no_table_entry","class":"failed"}
 	]}]}`, string(encoded))
+}
+
+func TestProcessAutomationCandidate_NonInstanceResultsLeaveInstanceNameEmpty(t *testing.T) {
+	t.Parallel()
+
+	const matchedTitle = "Quiet.Meridian.2025.1080p.WEB-DL.H.264-LUMA"
+	instance := &models.Instance{ID: 1, Name: "main", IsActive: true}
+	local := qbt.Torrent{Hash: fakeHash("local"), Name: matchedTitle, Size: 1024, TotalSize: 1024, Progress: 1}
+
+	tests := []struct {
+		name             string
+		title            string
+		dryRun           bool
+		respond          crossSeedResponder
+		wantStatus       string
+		wantInstanceName string
+		wantIndexerName  string
+	}{
+		{
+			name:             "no_match",
+			title:            "Unmatched.Release.2025.1080p.WEB-DL.H.264-OTHER",
+			wantStatus:       "no_match",
+			wantInstanceName: "",
+			wantIndexerName:  "TrackerA",
+		},
+		{
+			name:             "dry-run",
+			title:            matchedTitle,
+			dryRun:           true,
+			wantStatus:       "dry-run",
+			wantInstanceName: "",
+			wantIndexerName:  "TrackerA",
+		},
+		{
+			name:             "no_result",
+			title:            matchedTitle,
+			respond:          func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) { return &CrossSeedResponse{}, nil },
+			wantStatus:       "no_result",
+			wantInstanceName: "",
+			wantIndexerName:  "TrackerA",
+		},
+		{
+			name:  "added keeps instance and indexer",
+			title: matchedTitle,
+			respond: func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+				return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, InstanceName: "main", Success: true, Status: runresult.Added}}}, nil
+			},
+			wantStatus:       "added",
+			wantInstanceName: "main",
+			wantIndexerName:  "TrackerA",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			torznab := newTorznabServer(t, 10)
+			service := testService(t, Parts{
+				Instances: &fakeInstanceStore{instances: map[int]*models.Instance{instance.ID: instance}},
+				Sync: newFakeSyncManager(instance, []qbt.Torrent{local}, map[string]qbt.TorrentFiles{
+					local.Hash: {{Name: matchedTitle + ".mkv", Size: 1024}},
+				}),
+				Torznab: torznab.jackett,
+			})
+			if tt.respond != nil {
+				service.injection = newInjectionStandIn(tt.respond)
+			}
+
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
+			_, _, err := service.processAutomationCandidate(t.Context(), run,
+				&models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instance.ID}}, nil,
+				jackett.SearchResult{Indexer: "TrackerA", IndexerID: 10, Title: tt.title, DownloadURL: torznab.url("item.torrent"), GUID: "guid", Size: 1024},
+				AutomationRunOptions{DryRun: tt.dryRun}, map[int]jackett.EnabledIndexerInfo{})
+			require.NoError(t, err)
+			require.Len(t, run.Results, 1)
+			require.Equal(t, tt.wantStatus, run.Results[0].Status)
+			require.Equal(t, tt.wantInstanceName, run.Results[0].InstanceName)
+			require.Equal(t, tt.wantIndexerName, run.Results[0].IndexerName)
+		})
+	}
 }

@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Progress } from "@/components/ui/progress"
 import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useMobileScroll, useRegisterMobileScrollContainer } from "@/contexts/MobileScrollContext"
@@ -25,49 +24,42 @@ import { useActiveTaskCount } from "@/hooks/useActiveTaskCount"
 import { useSwipeActions } from "@/hooks/useSwipeActions"
 import { useCopyGroupRows, type CopyGroupRow } from "@/hooks/useCopyGroupRows"
 import { useTorrentListController } from "@/hooks/useTorrentListController"
+import { useTorrentListNarrowing, type Narrowing } from "@/hooks/useTorrentListNarrowing"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
-import { useClientSetting } from "@/lib/client-settings"
-import { EMPTY_SIDEBAR_FILTERS, hasSidebarFilters } from "@/lib/filter-views"
-import { buildTrackerCustomizationLookup, extractTrackerHost, getTrackerCustomizationsCacheKey, resolveTrackerDisplay, type TrackerCustomizationLookup } from "@/lib/tracker-customizations"
+import { instanceTrackersQueryOptions } from "@/hooks/useInstanceTrackers"
+import { prefetchTorrentDetails } from "@/hooks/useTorrentDetailTab"
+import { useQueryClient } from "@tanstack/react-query"
+import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
+import { buildTrackerCustomizationLookup, extractTrackerHost, getTrackerCustomizationsCacheKey, resolveShownTracker, type TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
 import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
 import { actionTargetInstanceIds, buildActionTarget, EMPTY_ACTION_TARGET, getSelectionIdentity as selectionIdentity, hasSelection, rememberTickedTorrents, selectAllButtonEvent, selectionReducer, type ActionTargetScope } from "@/lib/torrent-selection"
-import { getToggleSelectionState, getTotalSize } from "@/lib/torrent-utils"
+import { getTotalSize } from "@/lib/torrent-utils"
+import { api } from "@/lib/api"
+import { buildTorrentFieldRequest, type TorrentFieldName, type TorrentFieldScope, type TorrentFieldSelection } from "@/lib/torrent-field-request"
 import { isAllInstancesScope } from "@/lib/instances"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { navigateWithSearch } from "@/lib/router-search"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import {
-  ArrowRightLeft,
   ArrowUpDown,
-  Blocks,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
-  Download,
   Eye,
   EyeOff,
-  FastForward,
   FileEdit,
-  FileUp,
   Filter,
+  Hand,
   Folder,
-  FolderOpen,
-  Gauge,
-  GitBranch,
   ListTodo,
   Loader2,
   MoreVertical,
   Pause,
   Play,
   Plus,
-  Radio,
   Search,
-  Settings2,
-  Share2,
-  Sprout,
   Tag,
   Trash2,
   X
@@ -75,9 +67,17 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { AddTorrentDialog } from "./AddTorrentDialog"
+import { MobileTorrentActionsSheet } from "./mobile-actions/MobileTorrentActionsSheet"
 import type { BulkActionPick } from "./bulk-actions/bulk-action-state"
 import { useBulkActions } from "./bulk-actions/bulk-actions-context"
 import { TorrentListEmptyState } from "./TorrentListEmptyState"
+import { TorrentCardsSkeleton } from "./TorrentCardsSkeleton"
+import { BusyMark } from "./table/BusyMark"
+import { SEEN_SETTING, seenKey } from "@/components/feature-notice/due-notice"
+import { isStreamStatusDegraded, useStreamStatus } from "@/hooks/torrent-table/useStreamStatus"
+import { useBusyTorrentKeys } from "@/hooks/usePendingTorrentEdits"
+import { torrentEditKey } from "@/lib/pending-torrent-edits"
+import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import { useTorrentSelectionContext, type ListFacts } from "@/contexts/TorrentSelectionContext"
 import { useCrossSeedFilter } from "@/hooks/useCrossSeedFilter"
 import { useInstanceCapabilities, useInstancesSupport } from "@/hooks/useInstanceCapabilities"
@@ -86,7 +86,7 @@ import { usePersistedCompactViewState, type ViewMode } from "@/hooks/usePersiste
 import { useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
 import { withSortedField } from "@/lib/copy-groups"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
-import { getLinuxCategory, getLinuxIsoName, getLinuxRatio, getLinuxTags, getLinuxTracker, useIncognitoMode } from "@/lib/incognito"
+import { type IncognitoView, useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { formatSpeedWithUnit, useSpeedUnits, type SpeedUnit } from "@/lib/speedUnits"
 import { unitLabel } from "@/lib/unit-format"
 import { getCopyGroupAccentClass, getStatusBadgeProps } from "@/lib/torrent-table/row-display"
@@ -95,6 +95,7 @@ import { cn, formatBytes, getRatioColor } from "@/lib/utils"
 import type { Category, Torrent, TorrentCounts, TorrentFilters } from "@/types"
 import { CopyGroupMenuItems } from "./table/CopyGroupMenuItems"
 import { CopyGroupPill } from "./table/CopyGroupPill"
+import { DEFAULT_MOBILE_SORT_STATE, MOBILE_SORT_STORAGE_KEY, mobileListSort, parseMobileSortState, type MobileSortState } from "./torrent-list-warm"
 import { getDefaultSortOrder, TORRENT_SORT_OPTIONS, type TorrentSortOptionValue } from "./torrentSortOptions"
 import { transferShareOffer } from "./transfer-share-offer"
 
@@ -161,29 +162,8 @@ function shallowEqualTrackerIcons(
   return true
 }
 
-interface MobileSortState {
-  field: TorrentSortOptionValue
-  order: "asc" | "desc"
-}
-
-const DEFAULT_MOBILE_SORT_STATE: MobileSortState = {
-  field: "added_on",
-  order: getDefaultSortOrder("added_on"),
-}
-
-const MOBILE_SORT_STORAGE_KEY = "qui:torrent-mobile-sort"
-
-function isValidSortField(value: unknown): value is TorrentSortOptionValue {
-  return TORRENT_SORT_OPTIONS.some(option => option.value === value)
-}
-
-function parseMobileSortState(raw: string): MobileSortState {
-  const parsed = JSON.parse(raw) as Partial<MobileSortState>
-  const field = isValidSortField(parsed?.field) ? parsed.field : DEFAULT_MOBILE_SORT_STATE.field
-  const defaultOrder = getDefaultSortOrder(field)
-  const order = parsed?.order === "asc" || parsed?.order === "desc" ? parsed.order : defaultOrder
-  return { field, order }
-}
+const MOBILE_NARROWINGS: readonly Narrowing[] = ["sidebar", "search"]
+const GESTURE_HINT_ID = "mobile-card-gestures"
 
 const trackerIconSizeClasses = {
   xs: "h-3 w-3 text-[8px]",
@@ -258,13 +238,16 @@ function SwipeableCard({
   sortedField,
   onToggleCopyGroup,
   isSelected,
+  isBusy,
   onSelect,
   onClick,
+  onPrefetchDetails,
   onLongPress,
   swipeOpen,
   onSwipeOpenChange,
   onSwipeAction,
-  incognitoMode,
+  onSwipeDeleteIntent,
+  incognito,
   selectionMode,
   speedUnit,
   viewMode,
@@ -277,13 +260,16 @@ function SwipeableCard({
   sortedField: string
   onToggleCopyGroup: (id: string) => void
   isSelected: boolean
+  isBusy: boolean
   onSelect: (selected: boolean) => void
   onClick: () => void
+  onPrefetchDetails: (torrent: Torrent) => void
   onLongPress: (torrent: Torrent) => void
   swipeOpen: boolean
   onSwipeOpenChange: (open: boolean) => void
   onSwipeAction: (pick: BulkActionPick) => void
-  incognitoMode: boolean
+  onSwipeDeleteIntent: () => void
+  incognito: IncognitoView
   selectionMode: boolean
   speedUnit: SpeedUnit
   viewMode: ViewMode
@@ -336,6 +322,12 @@ function SwipeableCard({
     }
   }
 
+  const handleCardPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "touch") return
+    if (event.target instanceof Element && event.target.closest("button, a, input")) return
+    onPrefetchDetails(cardTorrent)
+  }
+
   const handleTouchEnd = () => {
     if (longPressTimer !== null) {
       clearTimeout(longPressTimer)
@@ -345,22 +337,19 @@ function SwipeableCard({
     setHasMoved(false)
   }
 
-  const displayName = incognitoMode ? getLinuxIsoName(torrent.hash) : torrent.name
-  const displayCategory = incognitoMode ? getLinuxCategory(torrent.hash) : torrent.category
-  const displayTags = incognitoMode ? getLinuxTags(torrent.hash) : torrent.tags
-  const displayRatio = incognitoMode ? getLinuxRatio(torrent.hash) : torrent.ratio
+  const displayName = incognito.torrentName(torrent)
+  const displayCategory = incognito.category(torrent.category)
+  const displayTags = incognito.tags(torrent.tags)
+  const displayRatio = incognito.ratio(torrent)
   const { variant: statusBadgeVariant, label: statusBadgeLabel, className: statusBadgeClass } = useMemo(
     () => getStatusBadgeProps(torrent, supportsTrackerHealth, t),
     [torrent, supportsTrackerHealth, t]
   )
-  const trackerValue = incognitoMode ? getLinuxTracker(torrent.hash) : torrent.tracker
-  const trackerMeta = useMemo(() => getTrackerDisplayMeta(trackerValue), [trackerValue])
-  const trackerDisplayInfo = useMemo(() => {
-    if (!trackerCustomizationLookup || trackerCustomizationLookup.size === 0) {
-      return { displayName: trackerMeta.host, primaryDomain: trackerMeta.host, isCustomized: false }
-    }
-    return resolveTrackerDisplay(trackerMeta.host, trackerCustomizationLookup)
-  }, [trackerMeta.host, trackerCustomizationLookup])
+  const trackerDisplayInfo = useMemo(
+    () => resolveShownTracker(torrent.tracker, trackerCustomizationLookup, incognito),
+    [torrent.tracker, trackerCustomizationLookup, incognito]
+  )
+  const trackerMeta = getTrackerDisplayMeta(trackerDisplayInfo.host)
   const iconDomain = trackerDisplayInfo.primaryDomain || trackerMeta.host
   const trackerIconSrc = resolveTrackerIconSrc(trackerIcons, iconDomain, trackerMeta.host)
   const trackerDisplayName = trackerDisplayInfo.displayName || trackerMeta.title
@@ -405,6 +394,7 @@ function SwipeableCard({
       onTouchMove={!selectionMode ? handleTouchMove : undefined}
       onTouchEnd={!selectionMode ? handleTouchEnd : undefined}
       onTouchCancel={!selectionMode ? handleTouchEnd : undefined}
+      onPointerDown={!selectionMode ? handleCardPointerDown : undefined}
       onClick={() => {
         if (selectionMode) {
           onSelect(!isSelected)
@@ -473,6 +463,7 @@ function SwipeableCard({
 
           {helperBadge}
 
+          {isBusy && <BusyMark />}
           <Badge variant={statusBadgeVariant} className={cn("text-10 px-1 py-0 h-4 flex-shrink-0", statusBadgeClass)}>
             {statusBadgeLabel}
           </Badge>
@@ -531,7 +522,8 @@ function SwipeableCard({
                 </span>
               </span>
             </div>
-            <Badge variant={statusBadgeVariant} className={cn("flex-shrink-0 ml-auto", statusBadgeClass)}>
+            {isBusy && <BusyMark className="ml-auto" />}
+            <Badge variant={statusBadgeVariant} className={cn("flex-shrink-0", !isBusy && "ml-auto", statusBadgeClass)}>
               {statusBadgeLabel}
             </Badge>
           </div>
@@ -597,9 +589,12 @@ function SwipeableCard({
               )}
             </div>
 
-            <Badge variant={statusBadgeVariant} className={statusBadgeClass}>
-              {statusBadgeLabel}
-            </Badge>
+            <span className="flex items-center gap-1.5">
+              {isBusy && <BusyMark />}
+              <Badge variant={statusBadgeVariant} className={statusBadgeClass}>
+                {statusBadgeLabel}
+              </Badge>
+            </span>
           </div>
         </>
       )}
@@ -617,7 +612,7 @@ function SwipeableCard({
               <div className="flex items-center gap-1 min-w-0 overflow-hidden">
                 <Tag className="h-3 w-3 flex-shrink-0" />
                 <span className="truncate">
-                  {Array.isArray(displayTags) ? displayTags.join(", ") : displayTags}
+                  {displayTags}
                 </span>
               </div>
             )}
@@ -680,7 +675,7 @@ function SwipeableCard({
           {displayTags && (
             <div className="flex items-center gap-1 flex-wrap justify-end ml-auto overflow-hidden max-h-4">
               <Tag className="h-3 w-3 text-muted-foreground flex-shrink-0" />
-              {(Array.isArray(displayTags) ? displayTags : displayTags.split(",")).map((tag, i) => (
+              {displayTags.split(",").map((tag, i) => (
                 <Badge key={i} variant="secondary" className="text-10 px-1.5 py-0 h-4">
                   {tag.trim()}
                 </Badge>
@@ -701,6 +696,7 @@ function SwipeableCard({
             stopped={/^(paused|stopped)(DL|UP)$/.test(cardTorrent.state)}
             dense={viewMode === "ultra-compact"}
             onAction={onSwipeAction}
+            onDeleteIntent={onSwipeDeleteIntent}
           />
         </div>
       )}
@@ -708,10 +704,11 @@ function SwipeableCard({
   )
 }
 
-function SwipeActions({ stopped, dense, onAction }: {
+function SwipeActions({ stopped, dense, onAction, onDeleteIntent }: {
   stopped: boolean
   dense: boolean
   onAction: (pick: BulkActionPick) => void
+  onDeleteIntent: () => void
 }) {
   const { t } = useTranslation("torrents")
   const toggleLabel = stopped ? t("managementBar.resume") : t("managementBar.pause")
@@ -737,6 +734,8 @@ function SwipeActions({ stopped, dense, onAction }: {
         type="button"
         aria-label={t("managementBar.delete")}
         onClick={() => onAction({ action: "delete" })}
+        onPointerDown={onDeleteIntent}
+        onFocus={onDeleteIntent}
         className={cn(actionClass, "bg-destructive text-destructive-foreground")}
       >
         <Trash2 className={iconClass} />
@@ -785,7 +784,7 @@ export function TorrentCardsMobile({
   const sortField = sortState.field
   const sortOrder = sortState.order
 
-  const backendSortField = sortField === "num_seeds" ? "num_complete" : sortField === "num_leechs" ? "num_incomplete" : sortField
+  const backendSortField = mobileListSort(sortState).sort
 
   const currentSortOption = useMemo(() => {
     return TORRENT_SORT_OPTIONS.find(option => option.value === sortField) ?? TORRENT_SORT_OPTIONS[0]
@@ -811,6 +810,7 @@ export function TorrentCardsMobile({
   }, [setSortState])
 
   const [incognitoMode, setIncognitoMode] = useIncognitoMode()
+  const incognito = useIncognito()
   const [speedUnit, setSpeedUnit] = useSpeedUnits()
   const { viewMode } = usePersistedCompactViewState("mobile")
   const trackerIconsQuery = useTrackerIcons()
@@ -850,7 +850,7 @@ export function TorrentCardsMobile({
     return newLookup
   }, [trackerCustomizationsQuery.data])
 
-  const { pick, isExporting } = useBulkActions()
+  const { pick, warm, isExporting } = useBulkActions()
 
   const routeSearch = useSearch({ strict: false }) as { q?: string; modal?: string }
   const effectiveSearch = routeSearch?.q || ""
@@ -870,6 +870,7 @@ export function TorrentCardsMobile({
     trackerHealthSupported,
 
     isLoading,
+    showsPreviousScope,
     isLoadingMore,
     hasLoadedAll,
     loadedRows,
@@ -881,6 +882,14 @@ export function TorrentCardsMobile({
     groupExpansion,
     toggleGroup,
     copyGroupsReady,
+    isCrossSeedFiltering,
+    isStreaming,
+    streamConnected,
+    streamError,
+    streamRetrying,
+    streamNextRetryAt,
+    streamRetryAttempt,
+    streamMeta,
   } = useTorrentListController({
     instanceId,
     instanceIds,
@@ -890,6 +899,21 @@ export function TorrentCardsMobile({
     order: sortOrder,
     groupCopies: groupCopiesSetting,
   })
+
+  const streamStatus = useStreamStatus({
+    isCrossSeedFiltering,
+    isStreaming,
+    streamConnected,
+    streamError,
+    streamRetrying,
+    streamNextRetryAt,
+    streamRetryAttempt,
+    streamMeta,
+    hasRows: torrents.length > 0,
+  })
+  const busyKeys = useBusyTorrentKeys()
+  const settingsSettled = useClientSettingsSettled()
+  const [gestureHintSeen, setGestureHintSeen] = useClientSetting<boolean>(seenKey(GESTURE_HINT_ID), SEEN_SETTING)
 
   const { data: capabilities } = useInstanceCapabilities(instanceId, { enabled: instanceId > 0 })
   const supportsTrackerHealth = resolveTrackerHealthSupport({
@@ -932,6 +956,19 @@ export function TorrentCardsMobile({
   const { count: effectiveSelectionCount, previewTorrents: selectedTorrents } = actionTarget
   const actionInstanceIds = useMemo(() => actionTargetInstanceIds(actionTarget, instanceId), [actionTarget, instanceId])
   const supportsTorrentExport = useInstancesSupport(actionInstanceIds, "supportsTorrentExport")
+  const supportsSetComment = useInstancesSupport(actionInstanceIds, "supportsSetComment")
+  const supportsRenameTorrent = instanceId > 0 && (capabilities?.supportsRenameTorrent ?? true)
+  const selectAllTarget = actionTarget.kind === "selectAll" ? actionTarget.selectAll : undefined
+  const fetchTorrentField = useCallback(async (field: TorrentFieldName, fieldSelection?: TorrentFieldSelection): Promise<string[]> => {
+    const scope: TorrentFieldScope = {
+      isCrossInstance: isCrossInstanceEndpoint ?? false,
+      sort: backendSortField,
+      order: sortOrder,
+      ...selectAllTarget,
+    }
+    const response = await api.getTorrentField(instanceId, field, buildTorrentFieldRequest(scope, fieldSelection))
+    return response.values
+  }, [instanceId, selectAllTarget, backendSortField, sortOrder, isCrossInstanceEndpoint])
   const offer = transferShareOffer(selectedTorrents, effectiveSelectionCount, actionInstanceIds)
 
   const selectionBarVisible = selectionMode && effectiveSelectionCount > 0
@@ -1016,10 +1053,20 @@ export function TorrentCardsMobile({
 
 
 
+  const queryClient = useQueryClient()
+  const prefetchDetails = useCallback((torrent: Torrent) => {
+    prefetchTorrentDetails(queryClient, getTorrentTargetInstanceId(torrent, instanceId), torrent.hash)
+  }, [queryClient, instanceId])
+  const warmTorrentCreator = useCallback(() => {
+    void queryClient.prefetchQuery(instanceTrackersQueryOptions(instanceId))
+  }, [queryClient, instanceId])
+
   const handleLongPress = useCallback((torrent: Torrent) => {
     setSwipedKey(null)
     dispatchSelection({ type: "selectOnly", key: getSelectionIdentity(torrent) })
   }, [dispatchSelection, getSelectionIdentity])
+
+  const warmDelete = useCallback(() => warm("delete"), [warm])
 
   const pickSwipeAction = useCallback((bulkPick: BulkActionPick) => {
     pick(bulkPick)
@@ -1057,13 +1104,8 @@ export function TorrentCardsMobile({
 
   const stateUnknownForSelection = isAllSelected && selectedTorrents.length < effectiveSelectionCount
 
-  const handleClearSearch = useCallback(() => {
-    if (routeSearch && Object.prototype.hasOwnProperty.call(routeSearch, "q")) {
-      const next = { ...(routeSearch || {}) }
-      delete next.q
-      navigateWithSearch({ navigate, search: next, replace: true })
-    }
-  }, [navigate, routeSearch])
+  const narrowing = useTorrentListNarrowing(instanceId, MOBILE_NARROWINGS)
+  const showGestureHint = settingsSettled && !gestureHintSeen && !selectionMode && torrents.length > 0
 
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden" onPointerDownCapture={closeSwipedCard}>
@@ -1071,12 +1113,19 @@ export function TorrentCardsMobile({
         {selectionMode ? (
           <div className="bg-primary text-primary-foreground px-4 mb-3 flex min-h-7 items-center justify-between">
             <div className="flex items-center gap-2">
-              <button
-                onClick={() => dispatchSelection({ type: "clear" })}
-                className="p-1"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => dispatchSelection({ type: "clear" })}
+                    className="p-1"
+                    aria-label={t("mobileCards.clearSelection")}
+                  >
+                    <X aria-hidden="true" className="h-4 w-4" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{t("mobileCards.clearSelection")}</TooltipContent>
+              </Tooltip>
               <span className="text-sm font-medium flex items-center gap-2">
                 {isAllSelected? t("mobileCards.selection.allSelectedCount", { count: effectiveSelectionCount }): t("mobileCards.selection.selectedCount", { count: effectiveSelectionCount })}
                 {selectedTotalSize > 0 && (
@@ -1088,6 +1137,7 @@ export function TorrentCardsMobile({
             </div>
             <button
               onClick={handleSelectAll}
+              disabled={showsPreviousScope}
               className="text-sm font-medium"
             >
               {effectiveSelectionCount === totalCount ? t("detailsPanel.deselectAll") : t("detailsPanel.selectAll")}
@@ -1095,9 +1145,9 @@ export function TorrentCardsMobile({
           </div>
         ) : (
           <div className="flex items-center justify-between text-xs mb-3">
-            <div className="text-muted-foreground">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-muted-foreground">
               {torrents.length === 0 && isLoading ? (
-                t("statusBar.loadingTorrents")
+                <span className="animate-appear">{t("statusBar.loadingTorrents")}</span>
               ) : totalCount === 0 ? (
                 t("mobileCards.noTorrentsFound")
               ) : copyGroupsReady === false ? (
@@ -1114,7 +1164,13 @@ export function TorrentCardsMobile({
                   ) : (
                     t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })
                   )}
+                  {showsPreviousScope && <BusyMark />}
                 </>
+              )}
+              {isStreamStatusDegraded(streamStatus) && (
+                <span className={cn("truncate", streamStatus.tone === "error" ? "text-destructive" : "text-warning")}>
+                  · {streamStatus.dataAge ? `${streamStatus.label} (${streamStatus.dataAge})` : streamStatus.label}
+                </span>
               )}
             </div>
             <div className="flex items-center gap-1">
@@ -1187,7 +1243,7 @@ export function TorrentCardsMobile({
             <Button
               variant="ghost"
               size="sm"
-              onClick={handleClearSearch}
+              onClick={() => narrowing.clear(["search"])}
               className="h-7 px-2 text-xs font-medium text-primary hover:text-primary"
               aria-label={t("mobileCards.clearSearchFilter")}
             >
@@ -1214,13 +1270,24 @@ export function TorrentCardsMobile({
         {torrents.length === 0 && !isLoading && (
           <div className="flex h-full items-center justify-center px-4">
             <TorrentListEmptyState
-              hasFilters={hasSidebarFilters(filters)}
-              hasSearch={Boolean(effectiveSearch)}
-              onClearFilters={onFilterChange ? () => onFilterChange(EMPTY_SIDEBAR_FILTERS) : undefined}
+              narrowing={narrowing}
+              onAddTorrent={!isAllInstancesView && onAddTorrentModalChange ? () => onAddTorrentModalChange(true) : undefined}
             />
           </div>
         )}
+        {torrents.length === 0 && isLoading && <TorrentCardsSkeleton viewMode={viewMode} />}
+        {showGestureHint && (
+          <div className="mb-2 flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            <Hand aria-hidden="true" className="size-4 shrink-0" />
+            <p className="min-w-0 flex-1">{t("mobileCards.gestureHint")}</p>
+            <Button variant="ghost" size="icon" className="size-7 shrink-0" onClick={() => setGestureHintSeen(true)} aria-label={t("mobileCards.dismissHint")}>
+              <X aria-hidden="true" />
+            </Button>
+          </div>
+        )}
         <div
+          aria-busy={showsPreviousScope || undefined}
+          className={cn(showsPreviousScope && "pointer-events-none opacity-60 transition-opacity")}
           style={{
             height: `${virtualizer.getTotalSize()}px`,
             width: "100%",
@@ -1253,13 +1320,16 @@ export function TorrentCardsMobile({
                   sortedField={backendSortField}
                   onToggleCopyGroup={toggleGroup}
                   isSelected={isSelected}
+                  isBusy={busyKeys.size > 0 && busyKeys.has(torrentEditKey(getTorrentTargetInstanceId(torrent, instanceId), torrent.hash))}
                   onSelect={(selected) => handleSelect(selectionIdentity, selected)}
                   onClick={() => onTorrentSelect?.(torrent)}
+                  onPrefetchDetails={prefetchDetails}
                   onLongPress={handleLongPress}
                   swipeOpen={!selectionMode && swipedKey === selectionIdentity}
                   onSwipeOpenChange={(open) => setCardSwiped(selectionIdentity, open)}
                   onSwipeAction={pickSwipeAction}
-                  incognitoMode={incognitoMode}
+                  onSwipeDeleteIntent={warmDelete}
+                  incognito={incognito}
                   selectionMode={selectionMode}
                   speedUnit={speedUnit}
                   viewMode={viewMode}
@@ -1324,6 +1394,8 @@ export function TorrentCardsMobile({
 
             <button
               onClick={() => pickBulkAction({ action: "setTags" })}
+              onPointerDown={() => warm("setTags")}
+              onFocus={() => warm("setTags")}
               className="flex flex-col items-center justify-center gap-1 px-3 py-2 text-xs font-medium transition-colors min-w-0 flex-1 text-muted-foreground hover:text-foreground"
             >
               <Tag className="h-5 w-5" />
@@ -1331,7 +1403,11 @@ export function TorrentCardsMobile({
             </button>
 
             <button
-              onClick={() => setShowActionsSheet(true)}
+              onClick={() => {
+                warmDelete()
+                setShowActionsSheet(true)
+              }}
+              aria-label={t("mobileCards.moreActions")}
               className="flex flex-col items-center justify-center gap-1 px-3 py-2 text-xs font-medium transition-colors min-w-0 flex-1 text-muted-foreground hover:text-foreground"
             >
               <MoreVertical className="h-5 w-5" />
@@ -1341,296 +1417,31 @@ export function TorrentCardsMobile({
         </div>
       )}
 
-      <Sheet open={showActionsSheet} onOpenChange={setShowActionsSheet}>
-        <SheetContent side="bottom" className="max-h-[85dvh] pb-8">
-          <SheetHeader>
-            <SheetTitle>
-              {isAllSelected? t("mobileCards.actionsForAll", { count: effectiveSelectionCount }): t("mobileCards.actionsForCount", { count: effectiveSelectionCount })}
-            </SheetTitle>
-          </SheetHeader>
-          <div className="grid gap-2 py-4 px-4 min-h-0 overflow-y-auto">
-            {(() => {
-              const { allEnabled: allForceStarted, mixed: forceStartMixed } = getToggleSelectionState(selectedTorrents.map(t => t.force_start), stateUnknownForSelection)
-
-              if (forceStartMixed) {
-                return (
-                  <>
-                    <Button
-                      variant="outline"
-                      onClick={() => pickBulkAction({ action: "forceStart", enable: true })}
-                      className="justify-start"
-                    >
-                      <FastForward className="mr-2 h-4 w-4" />
-                      {t("contextMenu.forceStart")} {t("contextMenu.mixed")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => pickBulkAction({ action: "forceStart", enable: false })}
-                      className="justify-start"
-                    >
-                      <FastForward className="mr-2 h-4 w-4" />
-                      {t("contextMenu.disableForceStart")} {t("contextMenu.mixed")}
-                    </Button>
-                  </>
-                )
-              }
-
-              return (
-                <Button
-                  variant="outline"
-                  onClick={() => pickBulkAction({ action: "forceStart", enable: !allForceStarted })}
-                  className="justify-start"
-                >
-                  <FastForward className="mr-2 h-4 w-4" />
-                  {allForceStarted ? t("contextMenu.disableForceStart") : t("contextMenu.forceStart")}
-                </Button>
-              )
-            })()}
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "recheck" })}
-              className="justify-start"
-            >
-              <CheckCircle2 className="mr-2 h-4 w-4" />
-              {t("managementBar.forceRecheck")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "reannounce" })}
-              className="justify-start"
-            >
-              <Radio className="mr-2 h-4 w-4" />
-              {t("managementBar.reannounce")}
-            </Button>
-            {offer.transfer && (
-              <Button
-                variant="outline"
-                onClick={() => pickBulkAction({ action: "transfer" })}
-                className="justify-start"
-              >
-                <ArrowRightLeft className="mr-2 h-4 w-4" />
-                {t("contextMenu.transferToInstance")}
-              </Button>
-            )}
-            {offer.share && (
-              <Button
-                variant="outline"
-                onClick={() => pickBulkAction({ action: "share" })}
-                className="justify-start"
-              >
-                <Share2 className="mr-2 h-4 w-4" />
-                {t("contextMenu.shareWithSomeone")}
-              </Button>
-            )}
-            {(() => {
-              const { allEnabled: allSeqDlEnabled, mixed: seqDlMixed } = getToggleSelectionState(selectedTorrents.map(t => t.seq_dl), stateUnknownForSelection)
-
-              if (seqDlMixed) {
-                return (
-                  <>
-                    <Button
-                      variant="outline"
-                      onClick={() => pickBulkAction({ action: "toggleSequentialDownload", enable: true })}
-                      className="justify-start"
-                    >
-                      <Blocks className="mr-2 h-4 w-4" />
-                      {t("managementBar.sequentialDownload.enable")} {t("contextMenu.mixed")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => pickBulkAction({ action: "toggleSequentialDownload", enable: false })}
-                      className="justify-start"
-                    >
-                      <Blocks className="mr-2 h-4 w-4" />
-                      {t("managementBar.sequentialDownload.disable")} {t("contextMenu.mixed")}
-                    </Button>
-                  </>
-                )
-              }
-
-              return (
-                <Button
-                  variant="outline"
-                  onClick={() => pickBulkAction({ action: "toggleSequentialDownload", enable: !allSeqDlEnabled })}
-                  className="justify-start"
-                >
-                  <Blocks className="mr-2 h-4 w-4" />
-                  {allSeqDlEnabled ? t("managementBar.sequentialDownload.disable") : t("managementBar.sequentialDownload.enable")}
-                </Button>
-              )
-            })()}
-            {onFilterChange && !isAllInstancesView && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  filterCrossSeeds(selectedTorrents)
-                  setShowActionsSheet(false)
-                }}
-                disabled={isFilteringCrossSeeds || selectedTorrents.length !== 1}
-                className="justify-start"
-              >
-                <GitBranch className="mr-2 h-4 w-4" />
-                {t("contextMenu.filterCrossSeeds")}
-              </Button>
-            )}
-            {canCrossSeedSearch && onCrossSeedSearch && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  if (!singleSelectedTorrent) {
-                    return
-                  }
-                  onCrossSeedSearch(singleSelectedTorrent)
-                  setShowActionsSheet(false)
-                }}
-                disabled={effectiveSelectionCount !== 1 || !singleSelectedTorrent || isCrossSeedSearching}
-                className="justify-start"
-              >
-                <Search className="mr-2 h-4 w-4" />
-                {t("contextMenu.searchCrossSeeds")}
-              </Button>
-            )}
-            {onManualCrossSeed && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  if (!singleSelectedTorrent) {
-                    return
-                  }
-                  onManualCrossSeed(singleSelectedTorrent)
-                  setShowActionsSheet(false)
-                }}
-                disabled={effectiveSelectionCount !== 1 || !singleSelectedTorrent || singleSelectedTorrent.progress < 1}
-                className="justify-start"
-              >
-                <FileUp className="mr-2 h-4 w-4" />
-                {t("contextMenu.manualCrossSeed")}
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "increasePriority" })}
-              className="justify-start"
-            >
-              <ChevronUp className="mr-2 h-4 w-4" />
-              {t("managementBar.increasePriority")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "decreasePriority" })}
-              className="justify-start"
-            >
-              <ChevronDown className="mr-2 h-4 w-4" />
-              {t("managementBar.decreasePriority")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "topPriority" })}
-              className="justify-start"
-            >
-              <ChevronUp className="mr-2 h-4 w-4" />
-              {t("managementBar.topPriority")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "bottomPriority" })}
-              className="justify-start"
-            >
-              <ChevronDown className="mr-2 h-4 w-4" />
-              {t("managementBar.bottomPriority")}
-            </Button>
-            {(() => {
-              const { allEnabled, mixed } = getToggleSelectionState(selectedTorrents.map(t => t.auto_tmm), stateUnknownForSelection)
-
-              if (mixed) {
-                return (
-                  <>
-                    <Button
-                      variant="outline"
-                      onClick={() => pickBulkAction({ action: "toggleAutoTMM", enable: true })}
-                      className="justify-start"
-                    >
-                      <Settings2 className="mr-2 h-4 w-4" />
-                      {t("mobileCards.enableTmmMixed")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => pickBulkAction({ action: "toggleAutoTMM", enable: false })}
-                      className="justify-start"
-                    >
-                      <Settings2 className="mr-2 h-4 w-4" />
-                      {t("mobileCards.disableTmmMixed")}
-                    </Button>
-                  </>
-                )
-              }
-
-              return (
-                <Button
-                  variant="outline"
-                  onClick={() => pickBulkAction({ action: "toggleAutoTMM", enable: !allEnabled })}
-                  className="justify-start"
-                >
-                  {allEnabled ? (
-                    <>
-                      <Settings2 className="mr-2 h-4 w-4" />
-                      {t("managementBar.tmm.disable")}
-                    </>
-                  ) : (
-                    <>
-                      <Settings2 className="mr-2 h-4 w-4" />
-                      {t("managementBar.tmm.enable")}
-                    </>
-                  )}
-                </Button>
-              )
-            })()}
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "setShareLimit" })}
-              className="justify-start"
-            >
-              <Sprout className="mr-2 h-4 w-4" />
-              {t("contextMenu.setShareLimits")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "setSpeedLimits" })}
-              className="justify-start"
-            >
-              <Gauge className="mr-2 h-4 w-4" />
-              {t("contextMenu.setSpeedLimits")}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => pickBulkAction({ action: "setLocation" })}
-              className="justify-start"
-            >
-              <FolderOpen className="mr-2 h-4 w-4" />
-              {t("managementBar.setLocation")}
-            </Button>
-            {supportsTorrentExport && (
-              <Button
-                variant="outline"
-                onClick={() => pickBulkAction({ action: "export" })}
-                disabled={isExporting}
-                className="justify-start"
-              >
-                <Download className="mr-2 h-4 w-4" />
-                {effectiveSelectionCount > 1 ? t("contextMenu.exportTorrents", { count: effectiveSelectionCount }) : t("contextMenu.exportTorrent")}
-              </Button>
-            )}
-            <Button
-              variant="destructive"
-              onClick={() => pickBulkAction({ action: "delete" })}
-              className="justify-start !bg-destructive !text-destructive-foreground"
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              {t("managementBar.delete")}
-            </Button>
-          </div>
-        </SheetContent>
-      </Sheet>
+      <MobileTorrentActionsSheet
+        open={showActionsSheet}
+        onOpenChange={setShowActionsSheet}
+        isAllSelected={isAllSelected}
+        effectiveSelectionCount={effectiveSelectionCount}
+        selectedTorrents={selectedTorrents}
+        singleSelectedTorrent={singleSelectedTorrent}
+        stateUnknownForSelection={stateUnknownForSelection}
+        offer={offer}
+        canFilterCrossSeeds={Boolean(onFilterChange && !isAllInstancesView)}
+        isFilteringCrossSeeds={isFilteringCrossSeeds}
+        onFilterCrossSeeds={() => filterCrossSeeds(selectedTorrents)}
+        canCrossSeedSearch={Boolean(canCrossSeedSearch)}
+        isCrossSeedSearching={Boolean(isCrossSeedSearching)}
+        onCrossSeedSearch={onCrossSeedSearch}
+        onManualCrossSeed={onManualCrossSeed}
+        supportsTorrentExport={supportsTorrentExport}
+        supportsRenameTorrent={supportsRenameTorrent}
+        supportsSetComment={supportsSetComment}
+        isExporting={isExporting}
+        onPickBulkAction={pickBulkAction}
+        onDeleteIntent={warmDelete}
+        instanceId={instanceId}
+        onFetchTorrentField={fetchTorrentField}
+      />
 
       <DisplayProfileSheet open={showProfileSheet} onOpenChange={setShowProfileSheet} returnFocusRef={sortButtonRef} />
 
@@ -1662,9 +1473,13 @@ export function TorrentCardsMobile({
 
             <button
               onClick={() => window.dispatchEvent(new Event("qui-open-mobile-filters"))}
-              className="flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-xs font-medium transition-colors min-w-0 flex-1 text-muted-foreground hover:text-foreground active:scale-95"
+              aria-label={narrowing.sidebarCount > 0 ? t("mobileCards.filtersActive", { count: narrowing.sidebarCount }) : undefined}
+              className="relative flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 text-xs font-medium transition-colors min-w-0 flex-1 text-muted-foreground hover:text-foreground active:scale-95"
             >
               <Filter className="h-5 w-5" />
+              {narrowing.sidebarCount > 0 && (
+                <Badge size="sm" className="absolute top-0.5 left-1/2 ml-1.5">{narrowing.sidebarCount}</Badge>
+              )}
               <span className="truncate text-10">{t("filterSidebar.title")}</span>
             </button>
 
@@ -1680,6 +1495,8 @@ export function TorrentCardsMobile({
 
             {supportsTorrentCreation && (
               <button
+                onPointerDown={warmTorrentCreator}
+                onFocus={warmTorrentCreator}
                 onClick={() => {
                   const next = { ...(routeSearch || {}), modal: "create-torrent" }
                   navigateWithSearch({ navigate, search: next, replace: true })

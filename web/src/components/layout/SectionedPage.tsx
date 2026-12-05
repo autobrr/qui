@@ -8,26 +8,69 @@ import { ShownSectionContext } from "@/components/layout/shown-section"
 import { SIDEWAYS_PHONE_QUERY, useIsMobile, useMediaQuery } from "@/hooks/useMediaQuery"
 import { cn } from "@/lib/utils"
 import { ChevronRight } from "lucide-react"
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react"
 
 export interface SectionNavGroup<S extends string> {
   label?: string
-  sections: readonly { value: S; label: string }[]
+  sections: readonly { value: S; label: string; status?: ReactNode; hint?: string }[]
+}
+
+interface SectionEntryProps {
+  href?: string
+  current?: boolean
+  className: string
+  onOpen: () => void
+  onIntent: () => void
+  intentOnPress?: boolean
+  children: ReactNode
+}
+
+function opensElsewhere(event: MouseEvent) {
+  return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+}
+
+function SectionEntry({ href, current, className, onOpen, onIntent, intentOnPress = false, children }: SectionEntryProps) {
+  const shared = {
+    className,
+    "aria-current": current ? "page" as const : undefined,
+    onFocus: onIntent,
+    ...(intentOnPress ? { onPointerDown: onIntent } : { onPointerEnter: onIntent }),
+  }
+  if (href === undefined) {
+    return <button type="button" onClick={onOpen} {...shared}>{children}</button>
+  }
+  return (
+    <a
+      href={href}
+      onClick={(event) => {
+        if (opensElsewhere(event)) return
+        event.preventDefault()
+        onOpen()
+      }}
+      {...shared}
+    >
+      {children}
+    </a>
+  )
 }
 
 interface SectionedPageProps<S extends string> {
   title: string
   description?: ReactNode
   badge?: ReactNode
+  controls?: ReactNode
   notice?: ReactNode
   groups: readonly SectionNavGroup<S>[]
   section: S | undefined
   defaultSection: S
   onSectionChange: (section: S | undefined, options: { replace: boolean }) => void
+  onSectionIntent?: (section: S) => void
+  sectionHref?: (section: S) => string
+  confirmLeave?: (leave: () => void) => void
   children: (section: S) => ReactNode
 }
 
-export function SectionedPage<S extends string>({ title, description, badge, notice, groups, section, defaultSection, onSectionChange, children }: SectionedPageProps<S>) {
+export function SectionedPage<S extends string>({ title, description, badge, controls, notice, groups, section, defaultSection, onSectionChange, onSectionIntent, sectionHref, confirmLeave, children }: SectionedPageProps<S>) {
   const rootRef = useRef<HTMLDivElement>(null)
   const sideways = useMediaQuery(SIDEWAYS_PHONE_QUERY)
   const phone = useIsMobile() || sideways
@@ -43,30 +86,39 @@ export function SectionedPage<S extends string>({ title, description, badge, not
     if (showMenu && main) main.scrollTop = menuScrollTop.current
   }, [showMenu])
 
-  const openSection = (next: S, fromMenu: boolean) => {
-    const main = scroller()
-    if (main) {
-      if (fromMenu) menuScrollTop.current = main.scrollTop
-      main.scrollTop = 0
-    }
-    setMenuTap((tap) => ({ ...tap, tapped: fromMenu ? next : undefined }))
-    onSectionChange(next, { replace: !fromMenu })
+  const leaveWith = (leave: () => void) => {
+    if (confirmLeave) confirmLeave(leave)
+    else leave()
   }
 
-  const backToMenu = () => {
+  const openSection = (next: S, fromMenu: boolean) => {
+    const open = () => {
+      const main = scroller()
+      if (main) {
+        if (fromMenu) menuScrollTop.current = main.scrollTop
+        main.scrollTop = 0
+      }
+      setMenuTap((tap) => ({ ...tap, tapped: fromMenu ? next : undefined }))
+      onSectionChange(next, { replace: !fromMenu })
+    }
+    if (fromMenu || next === (section ?? defaultSection)) open()
+    else leaveWith(open)
+  }
+
+  const backToMenu = () => leaveWith(() => {
     if (section !== undefined && menuTap.tapped === section) {
       window.history.back()
     } else {
       onSectionChange(undefined, { replace: true })
     }
-  }
+  })
 
   if (showMenu) {
     return (
-      <Page title={title} description={description} badge={badge}>
+      <Page title={title} description={description} badge={badge} controls={controls}>
         <div ref={rootRef} className="space-y-6">
           {notice}
-          <PhoneMenu label={title} groups={groups} onSelect={(next) => openSection(next, true)} />
+          <PhoneMenu label={title} groups={groups} onSelect={(next) => openSection(next, true)} onIntent={onSectionIntent} sectionHref={sectionHref} />
         </div>
       </Page>
     )
@@ -77,7 +129,7 @@ export function SectionedPage<S extends string>({ title, description, badge, not
   const header = phone ? { title: sectionLabel, back: { label: title, onClick: backToMenu } } : { title, description, badge }
 
   return (
-    <Page {...header}>
+    <Page {...header} controls={controls}>
       {notice}
       <div ref={rootRef} className={cn(!phone && "flex items-start gap-6")}>
         {!phone && (
@@ -86,18 +138,20 @@ export function SectionedPage<S extends string>({ title, description, badge, not
               <div key={group.sections[0].value} className="space-y-1">
                 {group.label && <p className="px-3 pb-1 text-sm font-semibold text-foreground">{group.label}</p>}
                 {group.sections.map((entry) => (
-                  <button
+                  <SectionEntry
                     key={entry.value}
-                    type="button"
-                    onClick={() => openSection(entry.value, false)}
-                    aria-current={shown === entry.value ? "page" : undefined}
+                    href={sectionHref?.(entry.value)}
+                    current={shown === entry.value}
+                    onOpen={() => openSection(entry.value, false)}
+                    onIntent={() => onSectionIntent?.(entry.value)}
                     className={cn(
-                      "w-full rounded-md px-3 py-1.5 text-left text-sm font-medium transition-colors",
+                      "flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm font-medium transition-colors",
                       shown === entry.value ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground"
                     )}
                   >
-                    {entry.label}
-                  </button>
+                    <span className="min-w-0 flex-1">{entry.label}</span>
+                    {entry.status && <span className="flex shrink-0 items-center">{entry.status}</span>}
+                  </SectionEntry>
                 ))}
               </div>
             ))}
@@ -112,7 +166,7 @@ export function SectionedPage<S extends string>({ title, description, badge, not
   )
 }
 
-function PhoneMenu<S extends string>({ label, groups, onSelect }: { label: string; groups: readonly SectionNavGroup<S>[]; onSelect: (section: S) => void }) {
+function PhoneMenu<S extends string>({ label, groups, onSelect, onIntent, sectionHref }: { label: string; groups: readonly SectionNavGroup<S>[]; onSelect: (section: S) => void; onIntent?: (section: S) => void; sectionHref?: (section: S) => string }) {
   return (
     <nav aria-label={label} className="space-y-6">
       {groups.map((group) => (
@@ -121,14 +175,20 @@ function PhoneMenu<S extends string>({ label, groups, onSelect }: { label: strin
           <ul className="divide-y overflow-hidden rounded-xl border bg-card">
             {group.sections.map((entry) => (
               <li key={entry.value}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(entry.value)}
-                  className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-medium outline-none transition-colors active:bg-accent hover:bg-accent/50 focus-visible:bg-accent/50"
+                <SectionEntry
+                  href={sectionHref?.(entry.value)}
+                  onOpen={() => onSelect(entry.value)}
+                  onIntent={() => onIntent?.(entry.value)}
+                  intentOnPress
+                  className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-[15px] font-medium outline-none transition-colors active:bg-accent hover:bg-accent/50 focus-visible:bg-accent/50"
                 >
-                  <span className="min-w-0 flex-1">{entry.label}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block">{entry.label}</span>
+                    {entry.hint && <span className="block text-xs font-normal text-muted-foreground">{entry.hint}</span>}
+                  </span>
+                  {entry.status && <span className="flex shrink-0 items-center">{entry.status}</span>}
                   <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                </button>
+                </SectionEntry>
               </li>
             ))}
           </ul>

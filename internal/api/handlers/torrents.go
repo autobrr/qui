@@ -31,6 +31,7 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/redact"
 	"github.com/autobrr/qui/pkg/torrentname"
 )
@@ -50,13 +51,13 @@ type deleteMatchFinder interface {
 }
 
 type torrentContentResolver interface {
-	GetTorrentFiles(ctx context.Context, instanceID int, hash string) (*qbt.TorrentFiles, error)
+	GetTorrentFiles(ctx context.Context, instanceID int, hash string, read qbittorrent.FileListRead) (*qbt.TorrentFiles, error)
 	GetTorrentProperties(ctx context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error)
 	GetTorrentRefs(ctx context.Context, instanceID int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error)
 }
 
 type torrentDeleter interface {
-	DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor qbittorrent.DeleteActor) error
+	DeleteTorrents(ctx context.Context, instanceID int, hashes []string, deleteFiles bool, actor qbittorrent.Actor) error
 }
 
 type TorrentsHandler struct {
@@ -69,33 +70,49 @@ type TorrentsHandler struct {
 	archiveExporter   torrentArchiveExporter
 	deleteMatches     deleteMatchFinder
 	deleter           torrentDeleter
+	unregistered      unregisteredSource
 	installPaths      installPaths
-	held              heldTorrents
 }
 
-type heldTorrents interface {
-	Hold(instanceID int, hash string) error
-}
+var userActor = qbittorrent.Actor{Kind: qbittorrent.ActorUser}
 
-func (h *TorrentsHandler) SetHeldTorrents(held heldTorrents) {
-	h.held = held
-}
+const heldCode = "torrent_held"
 
-var bulkActionMoves = []string{"delete", "deleteWithFiles", "setLocation", "setCategory", "toggleAutoTMM"}
-
-func (h *TorrentsHandler) respondIfHeld(w http.ResponseWriter, instanceID int, hashes ...string) bool {
-	if h.held == nil {
-		return false
+func respondIfRefused(w http.ResponseWriter, err error, instanceID int, operation string) bool {
+	if held, ok := errors.AsType[*qbittorrent.HeldError](err); ok {
+		RespondErrorCode(w, http.StatusConflict, heldCode, held.Error())
+		return true
 	}
-	for _, list := range hashes {
-		for hash := range strings.SplitSeq(list, "|") {
-			if err := h.held.Hold(instanceID, hash); err != nil {
-				RespondError(w, http.StatusConflict, err.Error())
-				return true
-			}
+	if check, ok := errors.AsType[*qbittorrent.HoldCheckError](err); ok {
+		if respondIfInstanceDisabled(w, check.Err, instanceID, operation) {
+			return true
 		}
+		RespondError(w, http.StatusServiceUnavailable, "Unable to verify whether a Transfer or Share holds this torrent")
+		return true
 	}
 	return false
+}
+
+func bulkActionChange(req BulkActionRequest) (qbittorrent.Change, bool) {
+	switch req.Action {
+	case "delete":
+		if req.DeleteFiles {
+			return qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}, true
+		}
+		return qbittorrent.Change{Kind: qbittorrent.ChangeDelete}, true
+	case "deleteWithFiles":
+		return qbittorrent.Change{Kind: qbittorrent.ChangeDeleteWithFiles}, true
+	case "setLocation":
+		return qbittorrent.Change{Kind: qbittorrent.ChangeSetLocation, Path: req.Location}, true
+	case "setCategory":
+		return qbittorrent.Change{Kind: qbittorrent.ChangeSetCategory, Category: req.Category}, true
+	case "toggleAutoTMM":
+		if req.Enable {
+			return qbittorrent.Change{Kind: qbittorrent.ChangeAutoTMMOn}, true
+		}
+		return qbittorrent.Change{Kind: qbittorrent.ChangeAutoTMMOff}, true
+	}
+	return qbittorrent.Change{}, false
 }
 
 func truncateExpr(expr string, maxLen int) string {
@@ -142,6 +159,7 @@ func NewTorrentsHandler(syncManager *qbittorrent.SyncManager, jackettService *ja
 		archiveExporter: syncManager,
 		deleteMatches:   crossSeedService,
 		deleter:         syncManager,
+		unregistered:    syncUnregisteredSource{syncManager: syncManager},
 	}
 	if jackettService != nil {
 		h.torrentDownloader = jackettService
@@ -241,7 +259,7 @@ func (h *TorrentsHandler) ListTorrents(w http.ResponseWriter, r *http.Request) {
 		CopyGroups:         groupCopiesParam(r),
 		UniqueSize:         uniqueSizeParam(r),
 		CacheOnly:          preferCached,
-		FullPasskeyAccess:  middleware.CanReadTrackerPasskeys(r),
+		Audience:           middleware.AudienceOf(r),
 		WithHelperTorrents: true,
 	})
 	if err != nil {
@@ -267,7 +285,7 @@ func (h *TorrentsHandler) ListTorrents(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Data-Source", "fresh")
 	}
 
-	RespondJSON(w, http.StatusOK, response)
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func groupCopiesParam(r *http.Request) bool {
@@ -398,7 +416,7 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 					continue
 				}
 
-				value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.MagnetURI)
+				value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.MagnetURI) //nolint:forbidigo // a magnet_uri request without Torrents: write got its 403 above
 				if shouldIncludeTorrentFieldValue(req.Field, value) {
 					values = append(values, value)
 					resolvedCount++
@@ -410,10 +428,7 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 			return
 		}
 
-		RespondJSON(w, http.StatusOK, &qbittorrent.TorrentFieldResponse{
-			Values: values,
-			Total:  len(values),
-		})
+		respondTorrentField(w, r, req.Field, values)
 		return
 	}
 
@@ -428,16 +443,21 @@ func (h *TorrentsHandler) GetTorrentField(w http.ResponseWriter, r *http.Request
 
 	values := make([]string, 0, len(torrents))
 	for _, torrent := range torrents {
-		value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.Torrent.MagnetURI)
+		value := torrentFieldValue(req.Field, torrent.Name, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2, torrent.ContentPath, torrent.Tags, torrent.Torrent.MagnetURI) //nolint:forbidigo // a magnet_uri request without Torrents: write got its 403 above
 		if shouldIncludeTorrentFieldValue(req.Field, value) {
 			values = append(values, value)
 		}
 	}
 
-	RespondJSON(w, http.StatusOK, &qbittorrent.TorrentFieldResponse{
-		Values: values,
-		Total:  len(values),
-	})
+	respondTorrentField(w, r, req.Field, values)
+}
+
+func respondTorrentField(w http.ResponseWriter, r *http.Request, field string, values []string) {
+	if field == "magnet_uri" {
+		RespondJSON(w, r, http.StatusOK, &qbittorrent.TorrentMagnetResponse{Values: values, Total: len(values)})
+		return
+	}
+	RespondJSON(w, r, http.StatusOK, &qbittorrent.TorrentFieldResponse{Values: values, Total: len(values)})
 }
 
 func torrentFieldValue(field, name, hash, infohashV1, infohashV2, contentPath, tags, magnetURI string) string {
@@ -445,11 +465,10 @@ func torrentFieldValue(field, name, hash, infohashV1, infohashV2, contentPath, t
 	case "name":
 		return strings.TrimSpace(name)
 	case "hash":
-		return preferredHashValue(&qbt.Torrent{
-			Hash:       hash,
-			InfohashV1: infohashV1,
-			InfohashV2: infohashV2,
-		})
+		if preferred := preferredHash(hash, infohashV1, infohashV2); !preferred.IsZero() {
+			return preferred.Upper()
+		}
+		return ""
 	case "full_path":
 		return strings.TrimSpace(contentPath)
 	case "tags":
@@ -466,62 +485,52 @@ func shouldIncludeTorrentFieldValue(field, value string) bool {
 }
 
 func resolvedTorrentFieldHash(hash, infohashV1, infohashV2 string) string {
-	preferred := preferredHashValue(&qbt.Torrent{
-		Hash:       hash,
-		InfohashV1: infohashV1,
-		InfohashV2: infohashV2,
-	})
-	if preferred != "" {
-		return preferred
+	if preferred := preferredHash(hash, infohashV1, infohashV2); !preferred.IsZero() {
+		return preferred.Upper()
 	}
 	return strings.TrimSpace(hash)
 }
 
-func torrentFieldHashVariants(hash, infohashV1, infohashV2 string) []string {
-	candidates := []string{
-		hash,
-		infohashV1,
-		infohashV2,
-		resolvedTorrentFieldHash(hash, infohashV1, infohashV2),
+func preferredHash(hash, infohashV1, infohashV2 string) infohash.Hash {
+	hashes := torrentHashes(hash, infohashV1, infohashV2)
+	return cmp.Or(hashes[1], hashes[0], hashes[2])
+}
+
+func torrentHashes(hash, infohashV1, infohashV2 string) [3]infohash.Hash {
+	var hashes [3]infohash.Hash
+	for i, raw := range [3]string{hash, infohashV1, infohashV2} {
+		hashes[i], _ = infohash.Parse(raw)
 	}
-	seen := make(map[string]struct{}, len(candidates))
-	var variants []string
-	for _, candidate := range candidates {
-		normalized := normalizeHashValue(candidate)
-		if normalized == "" {
-			continue
-		}
-		if _, ok := seen[normalized]; ok {
-			continue
-		}
-		seen[normalized] = struct{}{}
-		variants = append(variants, normalized)
-	}
-	return variants
+	return hashes
 }
 
 func hasTorrentFieldHash(hash, infohashV1, infohashV2 string) bool {
-	return normalizeHashValue(hash) != "" || normalizeHashValue(infohashV1) != "" || normalizeHashValue(infohashV2) != ""
+	return strings.TrimSpace(hash) != "" || strings.TrimSpace(infohashV1) != "" || strings.TrimSpace(infohashV2) != ""
 }
 
-func matchesRequestedHashSet(requestedHashes map[string]struct{}, hash, infohashV1, infohashV2 string) bool {
+func matchesRequestedHashSet(requestedHashes map[infohash.Hash]struct{}, hash, infohashV1, infohashV2 string) bool {
 	if len(requestedHashes) == 0 {
 		return false
 	}
-	for _, candidate := range torrentFieldHashVariants(hash, infohashV1, infohashV2) {
-		if _, ok := requestedHashes[candidate]; ok {
+	for _, candidate := range torrentHashes(hash, infohashV1, infohashV2) {
+		if _, ok := requestedHashes[candidate]; ok && !candidate.IsZero() {
 			return true
 		}
 	}
 	return false
 }
 
-func matchesExcludedTargetSet(excludeTargets map[string]struct{}, instanceID int, hash, infohashV1, infohashV2 string) bool {
+type instanceHash struct {
+	instanceID int
+	hash       infohash.Hash
+}
+
+func matchesExcludedTargetSet(excludeTargets map[instanceHash]struct{}, instanceID int, hash, infohashV1, infohashV2 string) bool {
 	if len(excludeTargets) == 0 {
 		return false
 	}
-	for _, candidate := range torrentFieldHashVariants(hash, infohashV1, infohashV2) {
-		if _, ok := excludeTargets[fmt.Sprintf("%d:%s", instanceID, candidate)]; ok {
+	for _, candidate := range torrentHashes(hash, infohashV1, infohashV2) {
+		if _, ok := excludeTargets[instanceHash{instanceID: instanceID, hash: candidate}]; ok && !candidate.IsZero() {
 			return true
 		}
 	}
@@ -555,7 +564,7 @@ func (h *TorrentsHandler) CheckDuplicates(w http.ResponseWriter, r *http.Request
 	}
 
 	if len(req.Hashes) == 0 {
-		RespondJSON(w, http.StatusOK, struct {
+		RespondJSON(w, r, http.StatusOK, struct {
 			Duplicates []qbittorrent.DuplicateTorrentMatch `json:"duplicates"`
 		}{Duplicates: []qbittorrent.DuplicateTorrentMatch{}})
 		return
@@ -566,7 +575,8 @@ func (h *TorrentsHandler) CheckDuplicates(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	torrents, err := h.syncManager.GetTorrentRefs(r.Context(), instanceID, qbittorrent.TorrentRefFilter{Hashes: req.Hashes})
+	hashes := infohash.ParseAll(req.Hashes)
+	torrents, err := h.syncManager.GetTorrentRefs(r.Context(), instanceID, qbittorrent.TorrentRefFilter{Hashes: hashes})
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "torrents:checkDuplicates") {
 			return
@@ -576,11 +586,10 @@ func (h *TorrentsHandler) CheckDuplicates(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	requested := make(map[string][]string, len(req.Hashes))
-	for _, hash := range req.Hashes {
-		key := normalizeHashValue(hash)
-		if !slices.Contains(requested[key], hash) {
-			requested[key] = append(requested[key], hash)
+	requested := make(map[infohash.Hash][]string, len(req.Hashes))
+	for i, hash := range hashes {
+		if !hash.IsZero() && !slices.Contains(requested[hash], req.Hashes[i]) {
+			requested[hash] = append(requested[hash], req.Hashes[i])
 		}
 	}
 
@@ -591,13 +600,28 @@ func (h *TorrentsHandler) CheckDuplicates(w http.ResponseWriter, r *http.Request
 			InfohashV1:    strings.TrimSpace(torrent.InfohashV1),
 			InfohashV2:    strings.TrimSpace(torrent.InfohashV2),
 			Name:          torrent.Name,
-			MatchedHashes: requested[normalizeHashValue(torrent.Hash)],
+			MatchedHashes: matchedHashes(requested, torrent),
 		}
 	}
 
-	RespondJSON(w, http.StatusOK, struct {
+	RespondJSON(w, r, http.StatusOK, struct {
 		Duplicates []qbittorrent.DuplicateTorrentMatch `json:"duplicates"`
 	}{Duplicates: matches})
+}
+
+func matchedHashes(requested map[infohash.Hash][]string, torrent *qbt.Torrent) []string {
+	var matched []string
+	hashes := torrentHashes(torrent.Hash, torrent.InfohashV1, torrent.InfohashV2)
+	for i, hash := range hashes {
+		switch {
+		case slices.Contains(hashes[:i], hash):
+		case matched == nil:
+			matched = requested[hash]
+		default:
+			matched = append(slices.Clip(matched), requested[hash]...)
+		}
+	}
+	return matched
 }
 
 func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
@@ -816,8 +840,10 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 				}
 
 				if ctx.Err() != nil {
-					log.Warn().Int("instanceID", instanceID).Msg("Request cancelled, stopping torrent additions")
-					break
+					failedURLs = append(failedURLs, failedURL{URL: url, Error: errURLNotTried.Error()})
+					failedCount++
+					lastError = errURLNotTried
+					continue
 				}
 
 				if strings.HasPrefix(strings.ToLower(url), "magnet:") {
@@ -861,7 +887,7 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 								return
 							}
 							log.Debug().Err(err).Int("instanceID", instanceID).Str("url", redact.URLString(magnetURL)).Msg("Failed to add magnet link from indexer redirect")
-							failedURLs = append(failedURLs, failedURL{URL: magnetURL, Error: err.Error()})
+							failedURLs = append(failedURLs, failedURL{URL: url, Error: err.Error()})
 							failedCount++
 							lastError = err
 						} else if err := torrentURLAddFailureError(resp); err != nil {
@@ -872,7 +898,7 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 								Int64("failureCount", resp.FailureCount).
 								Int64("pendingCount", resp.PendingCount).
 								Msg("qBittorrent reported failed magnet link from indexer redirect")
-							failedURLs = append(failedURLs, failedURL{URL: magnetURL, Error: err.Error()})
+							failedURLs = append(failedURLs, failedURL{URL: url, Error: err.Error()})
 							failedCount++
 							lastError = err
 						} else {
@@ -913,8 +939,10 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 				}
 
 				if ctx.Err() != nil {
-					log.Warn().Int("instanceID", instanceID).Msg("Request cancelled, stopping torrent additions")
-					break
+					failedURLs = append(failedURLs, failedURL{URL: url, Error: errURLNotTried.Error()})
+					failedCount++
+					lastError = errURLNotTried
+					continue
 				}
 
 				resp, err := h.torrentAdder.AddTorrentFromURLs(ctx, instanceID, []string{url}, options)
@@ -984,8 +1012,10 @@ func (h *TorrentsHandler) AddTorrent(w http.ResponseWriter, r *http.Request) {
 	if len(failedFiles) > 0 {
 		response["failedFiles"] = failedFiles
 	}
-	RespondJSON(w, http.StatusCreated, response)
+	RespondJSON(w, r, http.StatusCreated, response)
 }
+
+var errURLNotTried = errors.New("request timed out before qui tried this URL")
 
 func torrentURLAddFailureError(resp *qbt.TorrentAddResponse) error {
 	if resp == nil || resp.FailureCount == 0 {
@@ -1029,16 +1059,16 @@ type BulkActionTarget struct {
 
 const allInstancesID = 0
 
-func normalizeHashValue(hash string) string {
-	return strings.ToLower(strings.TrimSpace(hash))
-}
-
 func addBulkTarget(targetsByInstance map[int][]string, seen map[int]map[string]struct{}, instanceID int, hash string) {
 	if instanceID <= 0 {
 		return
 	}
 
-	normalized := normalizeHashValue(hash)
+	hash = strings.TrimSpace(hash)
+	normalized := hash
+	if id, err := infohash.Parse(hash); err == nil {
+		normalized = id.String()
+	}
 	if normalized == "" {
 		return
 	}
@@ -1052,7 +1082,7 @@ func addBulkTarget(targetsByInstance map[int][]string, seen map[int]map[string]s
 	}
 
 	seen[instanceID][normalized] = struct{}{}
-	targetsByInstance[instanceID] = append(targetsByInstance[instanceID], strings.TrimSpace(hash))
+	targetsByInstance[instanceID] = append(targetsByInstance[instanceID], hash)
 }
 
 var errPartialResults = errors.New("selection read returned partial results")
@@ -1093,7 +1123,7 @@ func (h *TorrentsHandler) selectAllTorrents(r *http.Request, cacheOnly bool, sco
 		Search:             search,
 		Filters:            filters,
 		CacheOnly:          cacheOnly,
-		FullPasskeyAccess:  middleware.CanReadTrackerPasskeys(r),
+		Audience:           middleware.AudienceOf(r),
 		WithHelperTorrents: true,
 	}
 	var torrents []qbittorrent.CrossInstanceTorrentView
@@ -1130,21 +1160,20 @@ func (h *TorrentsHandler) selectAllTorrents(r *http.Request, cacheOnly bool, sco
 	}), nil
 }
 
-func selectionExcluded(excludeHashes, excludeTargets map[string]struct{}, torrent qbittorrent.CrossInstanceTorrentView) bool {
+func selectionExcluded(excludeHashes map[infohash.Hash]struct{}, excludeTargets map[instanceHash]struct{}, torrent qbittorrent.CrossInstanceTorrentView) bool {
 	return matchesRequestedHashSet(excludeHashes, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2) ||
 		matchesExcludedTargetSet(excludeTargets, torrent.InstanceID, torrent.Hash, torrent.InfohashV1, torrent.InfohashV2)
 }
 
-func buildExcludeHashSet(excludeHashes []string) map[string]struct{} {
+func buildExcludeHashSet(excludeHashes []string) map[infohash.Hash]struct{} {
 	if len(excludeHashes) == 0 {
 		return nil
 	}
 
-	result := make(map[string]struct{}, len(excludeHashes))
-	for _, hash := range excludeHashes {
-		normalized := normalizeHashValue(hash)
-		if normalized != "" {
-			result[normalized] = struct{}{}
+	result := make(map[infohash.Hash]struct{}, len(excludeHashes))
+	for _, hash := range infohash.ParseAll(excludeHashes) {
+		if !hash.IsZero() {
+			result[hash] = struct{}{}
 		}
 	}
 
@@ -1155,18 +1184,18 @@ func buildExcludeHashSet(excludeHashes []string) map[string]struct{} {
 	return result
 }
 
-func buildExcludeTargetSet(excludeTargets []BulkActionTarget) map[string]struct{} {
+func buildExcludeTargetSet(excludeTargets []BulkActionTarget) map[instanceHash]struct{} {
 	if len(excludeTargets) == 0 {
 		return nil
 	}
 
-	result := make(map[string]struct{}, len(excludeTargets))
+	result := make(map[instanceHash]struct{}, len(excludeTargets))
 	for _, target := range excludeTargets {
-		normalized := normalizeHashValue(target.Hash)
-		if target.InstanceID <= 0 || normalized == "" {
+		hash, err := infohash.Parse(target.Hash)
+		if target.InstanceID <= 0 || err != nil {
 			continue
 		}
-		result[fmt.Sprintf("%d:%s", target.InstanceID, normalized)] = struct{}{}
+		result[instanceHash{instanceID: target.InstanceID, hash: hash}] = struct{}{}
 	}
 
 	if len(result) == 0 {
@@ -1227,8 +1256,8 @@ func appendTargetsFromCrossInstanceTorrents(
 	targetsByInstance map[int][]string,
 	seen map[int]map[string]struct{},
 	torrents []qbittorrent.CrossInstanceTorrentView,
-	excludeHashes map[string]struct{},
-	excludeTargets map[string]struct{},
+	excludeHashes map[infohash.Hash]struct{},
+	excludeTargets map[instanceHash]struct{},
 ) {
 	for _, torrent := range torrents {
 		if selectionExcluded(excludeHashes, excludeTargets, torrent) {
@@ -1236,24 +1265,6 @@ func appendTargetsFromCrossInstanceTorrents(
 		}
 		addBulkTarget(targetsByInstance, seen, torrent.InstanceID, torrent.Hash)
 	}
-}
-
-func preferredHashValue(torrent *qbt.Torrent) string {
-	infoHashV1 := strings.TrimSpace(torrent.InfohashV1)
-	if infoHashV1 != "" {
-		return strings.ToUpper(infoHashV1)
-	}
-
-	hash := strings.TrimSpace(torrent.Hash)
-	infoHashV2 := strings.TrimSpace(torrent.InfohashV2)
-	if hash != "" && (infoHashV2 == "" || !strings.EqualFold(infoHashV2, hash)) {
-		return strings.ToUpper(hash)
-	}
-	if infoHashV2 != "" {
-		return strings.ToUpper(infoHashV2)
-	}
-
-	return ""
 }
 
 func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
@@ -1312,9 +1323,10 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.Sort(targetInstanceIDs)
 
-	if slices.Contains(bulkActionMoves, req.Action) {
+	if change, gated := bulkActionChange(req); gated && len(targetInstanceIDs) > 1 {
 		for _, targetInstanceID := range targetInstanceIDs {
-			if h.respondIfHeld(w, targetInstanceID, targetsByInstance[targetInstanceID]...) {
+			err := h.syncManager.CheckChange(r.Context(), targetInstanceID, change.On(targetsByInstance[targetInstanceID]), userActor)
+			if respondIfRefused(w, err, targetInstanceID, "torrents:holdCheck") {
 				return
 			}
 		}
@@ -1327,6 +1339,9 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 		}
 
 		actionErr := h.executeBulkActionForInstance(r.Context(), targetInstanceID, req, hashes)
+		if respondIfRefused(w, actionErr, targetInstanceID, "torrents:holdCheck") {
+			return
+		}
 		if actionErr != nil {
 			if instanceID != allInstancesID {
 				if respondIfInstanceDisabled(w, actionErr, targetInstanceID, "torrents:bulkAction") {
@@ -1351,7 +1366,7 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 		Int("targetCount", len(flattenTargetHashes(targetsByInstance))).
 		Msg("Bulk action completed with optimistic cache update")
 
-	RespondJSON(w, http.StatusOK, map[string]string{
+	RespondJSON(w, r, http.StatusOK, map[string]string{
 		"message": "Bulk action completed successfully",
 	})
 }
@@ -1414,29 +1429,7 @@ func (h *TorrentsHandler) resolveTorrentSelection(w http.ResponseWriter, r *http
 }
 
 func (h *TorrentsHandler) GetDeleteCrossSeeds(w http.ResponseWriter, r *http.Request) {
-	instanceID, err := strconv.Atoi(chi.URLParam(r, "instanceID"))
-	if err != nil {
-		RespondError(w, http.StatusBadRequest, "Invalid instance ID")
-		return
-	}
-
-	var req BulkActionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		RespondError(w, http.StatusBadRequest, "Invalid request body")
-		return
-	}
-	normalizedInstanceIDs, instanceIDsErr := normalizeInstanceIDs(req.InstanceIDs)
-	if instanceIDsErr != nil {
-		RespondError(w, http.StatusBadRequest, instanceIDsErr.Error())
-		return
-	}
-	req.InstanceIDs = normalizedInstanceIDs
-	if message := torrentSelectionError(instanceID, req); message != "" {
-		RespondError(w, http.StatusBadRequest, message)
-		return
-	}
-
-	targetsByInstance, ok := h.resolveTorrentSelection(w, r, instanceID, req)
+	instanceID, targetsByInstance, ok := h.decodeTorrentSelection(w, r)
 	if !ok {
 		return
 	}
@@ -1451,8 +1444,7 @@ func (h *TorrentsHandler) GetDeleteCrossSeeds(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	hideMatchPasskeys(r, response.Matches)
-	RespondJSON(w, http.StatusOK, response)
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func flattenTargetHashes(targetsByInstance map[int][]string) []string {
@@ -1513,9 +1505,9 @@ func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, inst
 	case "setComment":
 		return h.syncManager.SetComment(ctx, instanceID, hashes, req.Comment)
 	case "setCategory":
-		return h.syncManager.SetCategory(ctx, instanceID, hashes, req.Category)
+		return h.syncManager.SetCategory(ctx, instanceID, hashes, req.Category, userActor)
 	case "toggleAutoTMM":
-		return h.syncManager.SetAutoTMM(ctx, instanceID, hashes, req.Enable)
+		return h.syncManager.SetAutoTMM(ctx, instanceID, hashes, req.Enable, userActor)
 	case "forceStart":
 		return h.syncManager.SetForceStart(ctx, instanceID, hashes, req.Enable)
 	case "setShareLimit":
@@ -1528,7 +1520,7 @@ func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, inst
 		if req.Location == "" {
 			return errors.New("location parameter is required for setLocation action")
 		}
-		return h.syncManager.SetLocation(ctx, instanceID, hashes, req.Location)
+		return h.syncManager.SetLocation(ctx, instanceID, hashes, req.Location, userActor)
 	case "editTrackers":
 		if req.TrackerOldURL == "" || req.TrackerNewURL == "" {
 			return errors.New("both trackerOldURL and trackerNewURL are required for editTrackers action")
@@ -1546,7 +1538,7 @@ func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, inst
 		return h.syncManager.BulkRemoveTrackers(ctx, instanceID, hashes, req.TrackerURLs)
 	case "delete", "deleteWithFiles":
 		deleteFiles := req.Action == "deleteWithFiles" || req.DeleteFiles
-		return h.deleter.DeleteTorrents(ctx, instanceID, hashes, deleteFiles, qbittorrent.DeleteActor{Kind: qbittorrent.DeleteActorUser})
+		return h.deleter.DeleteTorrents(ctx, instanceID, hashes, deleteFiles, userActor)
 	default:
 		return h.syncManager.BulkAction(ctx, instanceID, hashes, req.Action)
 	}
@@ -1569,7 +1561,7 @@ func (h *TorrentsHandler) GetCategories(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, categories)
+	RespondJSON(w, r, http.StatusOK, categories)
 }
 
 func (h *TorrentsHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
@@ -1602,7 +1594,7 @@ func (h *TorrentsHandler) CreateCategory(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	RespondJSON(w, http.StatusCreated, map[string]string{
+	RespondJSON(w, r, http.StatusCreated, map[string]string{
 		"message": "Category created successfully",
 	})
 }
@@ -1628,8 +1620,8 @@ func (h *TorrentsHandler) EditCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.syncManager.EditCategory(r.Context(), instanceID, req.Name, req.SavePath); err != nil {
-		if respondIfInstanceDisabled(w, err, instanceID, "torrents:editCategory") {
+	if err := h.syncManager.EditCategory(r.Context(), instanceID, req.Name, req.SavePath, userActor); err != nil {
+		if respondIfRefused(w, err, instanceID, "torrents:editCategory") || respondIfInstanceDisabled(w, err, instanceID, "torrents:editCategory") {
 			return
 		}
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("Failed to edit category")
@@ -1637,7 +1629,7 @@ func (h *TorrentsHandler) EditCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{
+	RespondJSON(w, r, http.StatusOK, map[string]string{
 		"message": "Category updated successfully",
 	})
 }
@@ -1662,8 +1654,12 @@ func (h *TorrentsHandler) RemoveCategories(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	if err := h.syncManager.RemoveCategories(r.Context(), instanceID, req.Categories); err != nil {
-		if respondIfInstanceDisabled(w, err, instanceID, "torrents:removeCategories") {
+	if err := h.syncManager.RemoveCategories(r.Context(), instanceID, req.Categories, userActor); err != nil {
+		if errors.Is(err, qbittorrent.ErrInvalidCategoryName) {
+			RespondError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if respondIfRefused(w, err, instanceID, "torrents:removeCategories") || respondIfInstanceDisabled(w, err, instanceID, "torrents:removeCategories") {
 			return
 		}
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("Failed to remove categories")
@@ -1671,7 +1667,7 @@ func (h *TorrentsHandler) RemoveCategories(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{
+	RespondJSON(w, r, http.StatusOK, map[string]string{
 		"message": "Categories removed successfully",
 	})
 }
@@ -1693,7 +1689,7 @@ func (h *TorrentsHandler) GetTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, tags)
+	RespondJSON(w, r, http.StatusOK, tags)
 }
 
 func (h *TorrentsHandler) GetActiveTrackers(w http.ResponseWriter, r *http.Request) {
@@ -1713,12 +1709,7 @@ func (h *TorrentsHandler) GetActiveTrackers(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		for domain, trackerURL := range trackers {
-			trackers[domain] = qbittorrent.TrackerOrigin(trackerURL)
-		}
-	}
-	RespondJSON(w, http.StatusOK, trackers)
+	RespondJSON(w, r, http.StatusOK, trackers)
 }
 
 func (h *TorrentsHandler) CreateTags(w http.ResponseWriter, r *http.Request) {
@@ -1750,7 +1741,7 @@ func (h *TorrentsHandler) CreateTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusCreated, map[string]string{
+	RespondJSON(w, r, http.StatusCreated, map[string]string{
 		"message": "Tags created successfully",
 	})
 }
@@ -1784,7 +1775,7 @@ func (h *TorrentsHandler) DeleteTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{
+	RespondJSON(w, r, http.StatusOK, map[string]string{
 		"message": "Tags deleted successfully",
 	})
 }
@@ -1812,7 +1803,7 @@ func (h *TorrentsHandler) GetTorrentProperties(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, properties)
+	RespondJSON(w, r, http.StatusOK, properties)
 }
 
 func (h *TorrentsHandler) GetTorrentTrackers(w http.ResponseWriter, r *http.Request) {
@@ -1838,10 +1829,7 @@ func (h *TorrentsHandler) GetTorrentTrackers(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		trackers = qbittorrent.TrackersWithoutPasskeys(trackers)
-	}
-	RespondJSON(w, http.StatusOK, trackers)
+	RespondJSON(w, r, http.StatusOK, trackers)
 }
 
 func (h *TorrentsHandler) GetTorrentWebSeeds(w http.ResponseWriter, r *http.Request) {
@@ -1867,12 +1855,7 @@ func (h *TorrentsHandler) GetTorrentWebSeeds(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		for i := range webseeds {
-			webseeds[i].URL = qbittorrent.TrackerOrigin(webseeds[i].URL)
-		}
-	}
-	RespondJSON(w, http.StatusOK, webseeds)
+	RespondJSON(w, r, http.StatusOK, webseeds)
 }
 
 func (h *TorrentsHandler) GetTorrentPieceStates(w http.ResponseWriter, r *http.Request) {
@@ -1898,7 +1881,7 @@ func (h *TorrentsHandler) GetTorrentPieceStates(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, pieceStates)
+	RespondJSON(w, r, http.StatusOK, pieceStates)
 }
 
 type EditTrackerRequest struct {
@@ -1940,7 +1923,7 @@ func (h *TorrentsHandler) EditTorrentTracker(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{"status": "success"})
+	RespondJSON(w, r, http.StatusOK, map[string]string{"status": "success"})
 }
 
 type AddTrackerRequest struct {
@@ -1981,7 +1964,7 @@ func (h *TorrentsHandler) AddTorrentTrackers(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{"status": "success"})
+	RespondJSON(w, r, http.StatusOK, map[string]string{"status": "success"})
 }
 
 type RemoveTrackerRequest struct {
@@ -2022,7 +2005,7 @@ func (h *TorrentsHandler) RemoveTorrentTrackers(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{"status": "success"})
+	RespondJSON(w, r, http.StatusOK, map[string]string{"status": "success"})
 }
 
 func (h *TorrentsHandler) RenameTorrent(w http.ResponseWriter, r *http.Request) {
@@ -2052,12 +2035,8 @@ func (h *TorrentsHandler) RenameTorrent(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if h.respondIfHeld(w, instanceID, hash) {
-		return
-	}
-
-	if err := h.syncManager.RenameTorrent(r.Context(), instanceID, hash, req.Name); err != nil {
-		if respondIfInstanceDisabled(w, err, instanceID, "torrents:rename") {
+	if err := h.syncManager.RenameTorrent(r.Context(), instanceID, hash, req.Name, userActor); err != nil {
+		if respondIfRefused(w, err, instanceID, "torrents:rename") || respondIfInstanceDisabled(w, err, instanceID, "torrents:rename") {
 			return
 		}
 		log.Error().Err(err).Int("instanceID", instanceID).Str("hash", hash).Msg("Failed to rename torrent")
@@ -2065,7 +2044,7 @@ func (h *TorrentsHandler) RenameTorrent(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{"message": "Torrent renamed successfully"})
+	RespondJSON(w, r, http.StatusOK, map[string]string{"message": "Torrent renamed successfully"})
 }
 
 func (h *TorrentsHandler) RenameTorrentFile(w http.ResponseWriter, r *http.Request) {
@@ -2096,12 +2075,8 @@ func (h *TorrentsHandler) RenameTorrentFile(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	if h.respondIfHeld(w, instanceID, hash) {
-		return
-	}
-
-	if err := h.syncManager.RenameTorrentFile(r.Context(), instanceID, hash, req.OldPath, req.NewPath); err != nil {
-		if respondIfInstanceDisabled(w, err, instanceID, "torrents:renameFile") {
+	if err := h.syncManager.RenameTorrentFile(r.Context(), instanceID, hash, req.OldPath, req.NewPath, userActor); err != nil {
+		if respondIfRefused(w, err, instanceID, "torrents:renameFile") || respondIfInstanceDisabled(w, err, instanceID, "torrents:renameFile") {
 			return
 		}
 		log.Error().Err(err).Int("instanceID", instanceID).Str("hash", hash).Str("oldPath", req.OldPath).Str("newPath", req.NewPath).Msg("Failed to rename torrent file")
@@ -2109,7 +2084,7 @@ func (h *TorrentsHandler) RenameTorrentFile(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{"message": "Torrent file renamed successfully"})
+	RespondJSON(w, r, http.StatusOK, map[string]string{"message": "Torrent file renamed successfully"})
 }
 
 func (h *TorrentsHandler) RenameTorrentFolder(w http.ResponseWriter, r *http.Request) {
@@ -2140,12 +2115,8 @@ func (h *TorrentsHandler) RenameTorrentFolder(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	if h.respondIfHeld(w, instanceID, hash) {
-		return
-	}
-
-	if err := h.syncManager.RenameTorrentFolder(r.Context(), instanceID, hash, req.OldPath, req.NewPath); err != nil {
-		if respondIfInstanceDisabled(w, err, instanceID, "torrents:renameFolder") {
+	if err := h.syncManager.RenameTorrentFolder(r.Context(), instanceID, hash, req.OldPath, req.NewPath, userActor); err != nil {
+		if respondIfRefused(w, err, instanceID, "torrents:renameFolder") || respondIfInstanceDisabled(w, err, instanceID, "torrents:renameFolder") {
 			return
 		}
 		log.Error().Err(err).Int("instanceID", instanceID).Str("hash", hash).Str("oldPath", req.OldPath).Str("newPath", req.NewPath).Msg("Failed to rename torrent folder")
@@ -2153,7 +2124,7 @@ func (h *TorrentsHandler) RenameTorrentFolder(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{"message": "Torrent folder renamed successfully"})
+	RespondJSON(w, r, http.StatusOK, map[string]string{"message": "Torrent folder renamed successfully"})
 }
 
 func (h *TorrentsHandler) GetTorrentPeers(w http.ResponseWriter, r *http.Request) {
@@ -2221,7 +2192,7 @@ func (h *TorrentsHandler) GetTorrentPeers(w http.ResponseWriter, r *http.Request
 		Int("peerCount", len(sortedPeers)).
 		Msg("Torrent peers response with sorted peers")
 
-	RespondJSON(w, http.StatusOK, response)
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func (h *TorrentsHandler) GetTorrentFiles(w http.ResponseWriter, r *http.Request) {
@@ -2239,12 +2210,12 @@ func (h *TorrentsHandler) GetTorrentFiles(w http.ResponseWriter, r *http.Request
 
 	refreshParam := strings.TrimSpace(r.URL.Query().Get("refresh"))
 	forceRefresh := refreshParam != "" && refreshParam != "0" && !strings.EqualFold(refreshParam, "false")
-	ctx := r.Context()
+	var read qbittorrent.FileListRead
 	if forceRefresh {
-		ctx = qbittorrent.WithForceFilesRefresh(ctx)
+		read.Freshness = qbittorrent.FilesFresh()
 	}
 
-	files, err := h.syncManager.GetTorrentFiles(ctx, instanceID, hash)
+	files, err := h.syncManager.GetTorrentFiles(r.Context(), instanceID, hash, read)
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, "torrents:getFiles") {
 			return
@@ -2259,7 +2230,7 @@ func (h *TorrentsHandler) GetTorrentFiles(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, files)
+	RespondJSON(w, r, http.StatusOK, files)
 }
 
 type SetTorrentFilePriorityRequest struct {
@@ -2296,8 +2267,8 @@ func (h *TorrentsHandler) SetTorrentFilePriority(w http.ResponseWriter, r *http.
 		return
 	}
 
-	if err := h.syncManager.SetTorrentFilePriority(r.Context(), instanceID, hash, req.Indices, req.Priority); err != nil {
-		if respondIfInstanceDisabled(w, err, instanceID, "torrents:setFilePriority") {
+	if err := h.syncManager.SetTorrentFilePriority(r.Context(), instanceID, hash, req.Indices, req.Priority, userActor); err != nil {
+		if respondIfRefused(w, err, instanceID, "torrents:setFilePriority") || respondIfInstanceDisabled(w, err, instanceID, "torrents:setFilePriority") {
 			return
 		}
 		switch {
@@ -2392,7 +2363,7 @@ func (h *TorrentsHandler) AddPeers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]bool{"success": true})
+	RespondJSON(w, r, http.StatusOK, map[string]bool{"success": true})
 }
 
 func (h *TorrentsHandler) BanPeers(w http.ResponseWriter, r *http.Request) {
@@ -2426,7 +2397,7 @@ func (h *TorrentsHandler) BanPeers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]bool{"success": true})
+	RespondJSON(w, r, http.StatusOK, map[string]bool{"success": true})
 }
 
 func (h *TorrentsHandler) CreateTorrent(w http.ResponseWriter, r *http.Request) {
@@ -2469,7 +2440,7 @@ func (h *TorrentsHandler) CreateTorrent(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	RespondJSON(w, http.StatusCreated, resp)
+	RespondJSON(w, r, http.StatusCreated, resp)
 }
 
 func (h *TorrentsHandler) GetTorrentCreationStatus(w http.ResponseWriter, r *http.Request) {
@@ -2499,13 +2470,7 @@ func (h *TorrentsHandler) GetTorrentCreationStatus(w http.ResponseWriter, r *htt
 		return
 	}
 
-	if !middleware.CanReadTrackerPasskeys(r) {
-		for i := range tasks {
-			qbittorrent.HideTrackerURLs(tasks[i].Trackers)
-			qbittorrent.HideTrackerURLs(tasks[i].URLSeeds)
-		}
-	}
-	RespondJSON(w, http.StatusOK, tasks)
+	RespondJSON(w, r, http.StatusOK, tasks)
 }
 
 func (h *TorrentsHandler) GetActiveTaskCount(w http.ResponseWriter, r *http.Request) {
@@ -2516,7 +2481,7 @@ func (h *TorrentsHandler) GetActiveTaskCount(w http.ResponseWriter, r *http.Requ
 	}
 
 	count := h.syncManager.GetActiveTaskCount(r.Context(), instanceID)
-	RespondJSON(w, http.StatusOK, map[string]int{"count": count})
+	RespondJSON(w, r, http.StatusOK, map[string]int{"count": count})
 }
 
 func (h *TorrentsHandler) DownloadTorrentCreationFile(w http.ResponseWriter, r *http.Request) {
@@ -2601,7 +2566,7 @@ func (h *TorrentsHandler) DeleteTorrentCreationTask(w http.ResponseWriter, r *ht
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, map[string]string{"message": "Torrent creation task deleted successfully"})
+	RespondJSON(w, r, http.StatusOK, map[string]string{"message": "Torrent creation task deleted successfully"})
 }
 
 func (h *TorrentsHandler) ListCrossInstanceTorrents(w http.ResponseWriter, r *http.Request) {
@@ -2686,7 +2651,7 @@ func (h *TorrentsHandler) ListCrossInstanceTorrents(w http.ResponseWriter, r *ht
 		Filters:            filters,
 		SidebarCounts:      true,
 		CopyGroups:         groupCopiesParam(r),
-		FullPasskeyAccess:  middleware.CanReadTrackerPasskeys(r),
+		Audience:           middleware.AudienceOf(r),
 		WithHelperTorrents: true,
 	})
 	if err != nil {
@@ -2698,7 +2663,7 @@ func (h *TorrentsHandler) ListCrossInstanceTorrents(w http.ResponseWriter, r *ht
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, response)
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func (h *TorrentsHandler) GetDirectoryContent(w http.ResponseWriter, r *http.Request) {
@@ -2740,7 +2705,7 @@ func (h *TorrentsHandler) GetDirectoryContent(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, response)
+	RespondJSON(w, r, http.StatusOK, response)
 }
 
 func parseDirectoryContentMode(raw string) (qbt.DirectoryContentMode, bool) {
@@ -2901,7 +2866,7 @@ func parseTorrentContentFileParams(w http.ResponseWriter, r *http.Request) (int,
 }
 
 func fetchTorrentFilesAndPropsForContentFile(ctx context.Context, resolver torrentContentResolver, instanceID int, hash string, fileIndex int, context string, w http.ResponseWriter) (string, int, *qbt.TorrentProperties, bool) {
-	files, err := resolver.GetTorrentFiles(ctx, instanceID, hash)
+	files, err := resolver.GetTorrentFiles(ctx, instanceID, hash, qbittorrent.FileListRead{})
 	if err != nil {
 		if respondIfInstanceDisabled(w, err, instanceID, context) {
 			return "", 0, nil, false
@@ -2949,7 +2914,7 @@ func fetchTorrentFilesAndPropsForContentFile(ctx context.Context, resolver torre
 
 func resolveTorrentContentFilePathOnDisk(ctx context.Context, resolver torrentContentResolver, instanceID int, hash string, props *qbt.TorrentProperties, targetFileName string, filesLen int, w http.ResponseWriter) (string, bool) {
 	contentPath := ""
-	if torrents, err := resolver.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{Hashes: []string{hash}}); err != nil {
+	if torrents, err := resolver.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{Hashes: infohash.ParseAll([]string{hash})}); err != nil {
 		log.Warn().Err(err).Int("instanceID", instanceID).Str("hash", hash).Msg("Failed to get torrent content path for fallback resolution")
 	} else if len(torrents) > 0 {
 		contentPath = torrents[0].ContentPath
@@ -3206,7 +3171,7 @@ func (h *TorrentsHandler) GetTorrentFileMediaInfo(w http.ResponseWriter, r *http
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, torrentFileMediaInfoResponse{
+	RespondJSON(w, r, http.StatusOK, torrentFileMediaInfoResponse{
 		FileIndex:    resolved.FileIndex,
 		RelativePath: resolved.RelativePath,
 		Streams:      mapReportToMediaInfoStreams(report),
@@ -3280,7 +3245,7 @@ func (h *TorrentsHandler) GetContentPathMediaInfo(w http.ResponseWriter, r *http
 		return
 	}
 
-	RespondJSON(w, http.StatusOK, contentPathMediaInfoResponse{
+	RespondJSON(w, r, http.StatusOK, contentPathMediaInfoResponse{
 		ContentPath:   relativePath,
 		SummaryTxt:    summaryTxt,
 		MediaInfoJSON: json.RawMessage(rawJSON),

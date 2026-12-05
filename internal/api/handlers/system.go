@@ -25,6 +25,7 @@ type restartRequester interface {
 
 type selfUpdater interface {
 	Install(ctx context.Context, tag string) (update.Result, error)
+	Progress() update.Progress
 }
 
 type SystemHandler struct {
@@ -85,7 +86,7 @@ func (h *SystemHandler) Update(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, update.ErrReleaseNotFound):
 			status = http.StatusNotFound
-		case errors.Is(err, update.ErrNotNewer):
+		case errors.Is(err, update.ErrNotNewer), errors.Is(err, update.ErrStableChannel):
 			status = http.StatusConflict
 		case errors.Is(err, update.ErrSwap):
 			status = http.StatusInternalServerError
@@ -102,5 +103,9 @@ func (h *SystemHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Info().Str("version", result.Version).Str("backupError", result.BackupError).Msg("self-update installed, restarting")
-	RespondJSON(w, http.StatusOK, result)
+	RespondJSON(w, r, http.StatusOK, result)
+}
+
+func (h *SystemHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
+	RespondJSON(w, r, http.StatusOK, h.updater.Progress())
 }

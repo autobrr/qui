@@ -17,7 +17,7 @@ A custom theme is a `.css` file in the custom themes directory on the server. It
 
 The theme picker is under **Settings → Themes**. At the top, it shows the theme in use with a larger picture and its description. If the theme has color variations, click a color dot under its name to change the variation.
 
-Below that, a grid shows a small picture of each theme: free themes, licensed themes, and your custom themes. Click a theme to apply it. If a theme has color variations, its picture shows the colors as dots. The grid shows two rows. To see all themes, click **Show all** below the grid. To find a theme, type a part of its name or description in the search field. To show only one group, click **Free**, **Licensed**, or **Custom** above the grid.
+Below that, a grid shows a small picture of each theme: free themes, licensed themes, and your custom themes. Click a theme to apply it. If a theme has color variations, its picture shows the colors as dots. The grid shows two rows. To see all themes, click **Show all** below the grid. To find a theme, type a part of its name or description in the search field. To show only one group, click **Free**, **Licensed**, or **Custom** above the grid. The grid opens on the last group that you picked, in each browser and on each device.
 
 If you do not have an active license, a lock icon marks each licensed theme, and its picture shows only its preview colors. You cannot apply a locked theme. To get a license, click **Get a license** above the grid.
 
@@ -204,8 +204,8 @@ Define any of these tokens in the `:root` (light) and `.dark` blocks. If you omi
 | Semantic colors | `--primary(-foreground)`, `--secondary(-foreground)`, `--muted(-foreground)`, `--accent(-foreground)`, `--destructive(-foreground)` |
 | Controls | `--border`, `--input`, `--ring` |
 | Sidebar | `--sidebar`, `--sidebar-foreground`, `--sidebar-primary(-foreground)`, `--sidebar-accent(-foreground)`, `--sidebar-border`, `--sidebar-ring` |
-| Charts | `--chart-1` … `--chart-5` |
-| Chart text | `--chart-text-1` … `--chart-text-5`. The ratio and speed text in the torrent list. Each one takes its `--chart-*` color when the theme does not set it. |
+| Charts | `--chart-1` … `--chart-5`. They also mark kinds in lists, for example the actions in the workflow activity log, so keep the five colors apart. |
+| Chart text | `--chart-text-1` … `--chart-text-5`. The ratio and speed text, and the values in the log viewer. Each one takes its `--chart-*` color when the theme does not set it. |
 | Ratio colors (qui-specific) | `--ratio-bad`, `--ratio-almost`, `--ratio-good`, `--ratio-best` |
 | Status colors | `--success`, `--warning`, `--info`. They have no `-foreground` token: text on a solid status fill uses `--background`. |
 | Typography | `--font-sans`, `--font-serif`, `--font-mono` |
@@ -214,8 +214,8 @@ Define any of these tokens in the `:root` (light) and `.dark` blocks. If you omi
 
 ### Requirements and notes
 
-- **Both blocks are required.** A file must contain a `:root` block **and** a `.dark` block, each with at least one variable, even for a `@lightOnly` theme. If qui cannot parse a file, it skips the file and lists the error in the **Custom themes** card in **Settings → Themes**.
-- **`@name`** sets the display name. If you omit `@name`, qui defaults to "Untitled Theme". `@description` and `@lightOnly` are optional.
+- **Both blocks are required.** A file must contain a `:root` block **and** a `.dark` block, each with at least one variable, even for a `@lightOnly` or `@darkOnly` theme. If qui cannot parse a file, it skips the file and lists the error in the **Custom themes** card in **Settings → Themes**.
+- **`@name`** sets the display name. If you omit `@name`, qui defaults to "Untitled Theme". `@description`, `@lightOnly`, and `@darkOnly` are optional. A theme with `@lightOnly: true` shows its `:root` colors in dark mode too, and a theme with `@darkOnly: true` shows its `.dark` colors in light mode too.
 - **Fonts.** If you set `--font-sans`, `--font-serif`, or `--font-mono` to a font that qui knows (for example Inter, Montserrat, or JetBrains Mono), qui loads it from Google Fonts. The browser must be able to reach fonts.googleapis.com. To use any other font, embed it with an `@font-face` rule and a `data:` address. A file that you put into the directory yourself can also use `@import`.
 - **Arbitrary CSS works.** qui adds the file to the page as a stylesheet, so you can add rules beyond design tokens. Use the [theme areas](#theme-areas) as selectors, and keep each selector narrow, because a broad selector affects the entire app. qui refuses a theme from the theme editor or the API that [loads a file from another website](#themes-cannot-load-files-from-other-websites). qui does not apply that rule to a file that you put into the directory yourself, so only use theme files that you trust or wrote yourself.
 - **Variations.** qui does not support variations (the multi-swatch built-in themes) in custom themes.

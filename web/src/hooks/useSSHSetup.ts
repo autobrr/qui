@@ -5,7 +5,7 @@
 
 import { api, APIError } from "@/lib/api"
 import type { SSHCredentials, SSHTestResponse } from "@/types"
-import { useCallback, useReducer } from "react"
+import { useCallback, useReducer, useRef } from "react"
 
 export type SSHSetupState =
   | { kind: "idle"; result: SSHTestResponse | null; error: string | null }
@@ -21,6 +21,7 @@ export type SSHSetupAction =
   | { type: "pin" }
   | { type: "testFailed"; error: string }
   | { type: "failed"; error: string }
+  | { type: "reset" }
 
 export const initialSSHSetupState: SSHSetupState = { kind: "idle", result: null, error: null }
 
@@ -40,11 +41,20 @@ export function sshSetupReducer(state: SSHSetupState, action: SSHSetupAction): S
       return { kind: "idle", result: null, error: action.error }
     case "failed":
       return { kind: "idle", result: state.result, error: action.error }
+    case "reset":
+      return initialSSHSetupState
   }
 }
 
-function isHostKeyConflict(message: string): boolean {
-  return /host key|endpoint changed|different key/i.test(message)
+const STALE_PIN_CODES = new Set([
+  "ssh_host_key_mismatch",
+  "ssh_host_key_already_pinned",
+  "ssh_host_key_not_pinned",
+  "ssh_endpoint_changed",
+])
+
+function isStalePin(error: unknown): boolean {
+  return error instanceof APIError && error.code !== undefined && STALE_PIN_CODES.has(error.code)
 }
 
 function errorText(error: unknown): string {
@@ -58,15 +68,17 @@ interface UseSSHSetupOptions {
 
 export function useSSHSetup({ instanceId, onChanged }: UseSSHSetupOptions) {
   const [state, dispatch] = useReducer(sshSetupReducer, initialSSHSetupState)
+  const generation = useRef(0)
 
   const test = useCallback(async () => {
+    const run = generation.current
     dispatch({ type: "test" })
     try {
       const result = await api.testSSH(instanceId)
       await onChanged()
-      dispatch({ type: "tested", result })
+      if (run === generation.current) dispatch({ type: "tested", result })
     } catch (error) {
-      dispatch({ type: "testFailed", error: errorText(error) })
+      if (run === generation.current) dispatch({ type: "testFailed", error: errorText(error) })
     }
   }, [instanceId, onChanged])
 
@@ -76,12 +88,13 @@ export function useSSHSetup({ instanceId, onChanged }: UseSSHSetupOptions) {
       await api.setSSHCredentials(instanceId, credentials)
       await onChanged()
       dispatch({ type: "saved" })
+      void test()
       return true
     } catch (error) {
       dispatch({ type: "failed", error: errorText(error) })
       return false
     }
-  }, [instanceId, onChanged])
+  }, [instanceId, onChanged, test])
 
   const clear = useCallback(async () => {
     dispatch({ type: "save" })
@@ -109,7 +122,7 @@ export function useSSHSetup({ instanceId, onChanged }: UseSSHSetupOptions) {
         await api.confirmSSHHostKey(instanceId, hostKey)
       }
     } catch (error) {
-      if (!(error instanceof APIError && error.status === 409 && isHostKeyConflict(error.message))) {
+      if (!isStalePin(error)) {
         dispatch({ type: "failed", error: errorText(error) })
         return
       }
@@ -118,5 +131,10 @@ export function useSSHSetup({ instanceId, onChanged }: UseSSHSetupOptions) {
     await test()
   }, [instanceId, onChanged, state.result?.hostKey, test])
 
-  return { state, test, save, clear, pin }
+  const reset = useCallback(() => {
+    generation.current += 1
+    dispatch({ type: "reset" })
+  }, [])
+
+  return { state, test, save, clear, pin, reset }
 }

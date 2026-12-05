@@ -13,6 +13,8 @@ description: Why a cross-seed was not added, why rechecks happen, and how to fix
 
 Indexers limit request frequency. If you see an error such as `indexer TorrentLeech query rate-limited until ...`, qui uses the Retry-After value from the response, or 1 minute if the indexer sends none. It skips that indexer until the cooldown ends. qui tracks search (`query`) and download (`grab`) cooldowns separately. The **Scheduler Activity** panel on the Indexers page shows which indexers are in cooldown and when they become ready.
 
+If Prowlarr turned the indexer off after failures, the error reads `indexer ... is Unavailable in Prowlarr until ...`. Fix the indexer in Prowlarr and press **Test** there, and qui uses it again within a minute.
+
 ### Release didn't match
 
 qui uses strict matching to ensure that cross-seeds have identical files. Both releases must match on:
@@ -72,6 +74,11 @@ Library scan and completion search rows use **added**, **skipped**, or **failed*
 | `reflink_error` | Failed | You enabled reflink mode, but qui failed to create or use the reflink tree. | See [Reflink mode failed](#reflink-mode-failed) and [Reflink Requirements](./hardlink-mode.md#reflink-requirements). |
 | `no_save_path` | Failed | qui did not find a valid target save path for the cross-seed. The matched torrent has no usable SavePath and the category does not provide an explicit SavePath. | Check the matched torrent's save path and category save path in qBittorrent, then review [category behavior](./rules.md#category-behavior-details). |
 | `error`, `alignment_failed`, or `pause_failed` | Failed | qBittorrent rejected the add (`error`), a required file or folder rename failed or qui could not confirm it in qBittorrent (`alignment_failed`), or qui failed to pause a misaligned torrent after an alignment failure (`pause_failed`). | Check the instance connection, qBittorrent logs, and save path/category behavior in [Categories and tags](./rules.md#category-behavior-details). |
+| `skipped` | Skipped | RSS found a season pack that waits out its [Season pack cooldown](./season-packs.md). | Nothing. RSS tries the pack again after the cooldown. |
+| `dry-run` | Skipped | A dry run of RSS found a match. A real run would add it. | Turn off **Dry run** and run RSS again to add it. |
+| `no_result` | Skipped | RSS found a match, but no target instance could take the release. | Check the target instances of RSS and the row message. |
+| `lookup_failed`, `download_failed`, or `request_failed` | Failed | RSS could not search for local matches (`lookup_failed`), download the torrent from the indexer (`download_failed`), or send the add (`request_failed`). | Read the row message, then check the indexer and the qui log. |
+| `canceled` | Failed | The RSS run stopped before it finished this release. | Run RSS again. |
 
 Failed search or completion runs can trigger notification events. See [Notifications](../notifications.md#event-types) for the event keys.
 
@@ -194,7 +201,7 @@ If you enable **Skip recheck**, qui skips only decisions that require verificati
 
 Common causes:
 - **Filesystem mismatch**: the hardlink base directory resides on a different filesystem or volume than the download paths. Hardlinks cannot cross filesystems.
-- **Missing filesystem access**: the target instance has no "Local filesystem access" in Instance Settings and no [SSH access](../ssh-access.md). For a remote instance, do not turn on "Local filesystem access". Set up SSH access.
+- **Missing filesystem access**: the target instance has no "Local file access" in Instance Settings and no [SSH access](../ssh-access.md). For a remote instance, do not turn on "Local file access". Set up SSH access.
 - **No hardlinks on the SSH server**: the server of a remote instance cannot create hardlinks. The SSH tab of the instance shows "No hardlinks" in its list of limits.
 - **Permissions**: qui cannot read the instance content paths or write to the hardlink base directory.
 - **Invalid base directory**: the hardlink base directory path does not exist and qui failed to create it.
@@ -249,7 +256,7 @@ Common causes:
 - **Filesystem does not support reflinks**: the filesystem at the base directory does not support copy-on-write clones. On Linux, use BTRFS or XFS (with reflink enabled). On macOS, use APFS.
 - **Pooled/virtual mount**: the base directory resides on a pooled or virtual filesystem (such as `mergerfs`, other FUSE mounts, or `overlayfs`) that does not implement reflink cloning. Use a direct disk mount for both your seeded data and the reflink base directory.
 - **Filesystem mismatch**: the base directory resides on a different filesystem than the download paths.
-- **Missing local filesystem access**: the target instance does not have "Local filesystem access" enabled.
+- **Missing local filesystem access**: the target instance does not have "Local file access" enabled.
 - **Skip recheck enabled**: if reflink mode requires a recheck (extra files), qui skips the cross-seed.
 
 ## Cross-seed skipped: "extra files share pieces with content"

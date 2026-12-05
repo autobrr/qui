@@ -199,6 +199,12 @@ func (s *Service) classifyUnknownSizePreflight(input searchCandidateInput, skipR
 		decision.Accepted = false
 		decision.Class = searchCandidateClassRejected
 		decision.RejectReason = "unknown size requires verification"
+		return decision
+	}
+	if reason := unknownSizeMusicRejectReason(input.Source, input.Candidate); reason != "" {
+		decision.Accepted = false
+		decision.Class = searchCandidateClassRejected
+		decision.RejectReason = reason
 	}
 	return decision
 }

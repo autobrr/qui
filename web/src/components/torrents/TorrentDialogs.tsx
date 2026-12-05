@@ -5,7 +5,6 @@
 
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -13,9 +12,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import {
   Dialog,
   DialogContent,
@@ -28,10 +27,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { api } from "@/lib/api"
+import { useIncognito } from "@/lib/incognito"
 import {
   buildTagEditorItems,
   buildTagUpdatePlan,
@@ -42,33 +41,22 @@ import {
   type TagUpdatePlan
 } from "@/lib/tag-editor"
 import { cn } from "@/lib/utils"
-import { useIsMobile } from "@/hooks/useMediaQuery"
-import { useInstancesSupport } from "@/hooks/useInstanceCapabilities"
 import { usePathAutocomplete } from "@/hooks/usePathAutocomplete"
-import type { Category, InstanceCapabilities, Torrent, TorrentFilters } from "@/types"
+import type { Category, InstanceCapabilities, Torrent } from "@/types"
+import { skipToken, useQuery } from "@tanstack/react-query"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { AlertTriangle, Loader2, Plus } from "lucide-react"
-import type { ChangeEvent, KeyboardEvent, ReactNode } from "react"
+import type { ChangeEvent, KeyboardEvent, MouseEvent } from "react"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
-import { buildCategoryTree, type CategoryNode } from "./CategoryTree"
-import {
-  buildShareLimitFormState,
-  buildSpeedLimitFormState,
-  isUnresolvedMixed,
-  shareLimitsUnresolved,
-  shareLimitValues,
-  speedLimitsUnresolved,
-  speedLimitValues,
-  type ShareLimitFormState,
-  type ShareLimitMode,
-  type SpeedLimitField,
-  type SpeedLimitFormState,
-  type TorrentLimitSnapshot
-} from "./torrentLimitDialogHelpers"
-
+import { listCategoryChoices } from "./category-choices"
+import { TagListPlaceholder } from "./TagListPlaceholder"
+import { canReadTagBaseline, tagBaselineQuery, type TagSelectionRequest } from "./tag-baseline"
+export { ShareLimitDialog } from "./ShareLimitDialog"
+export { SpeedLimitsDialog } from "./SpeedLimitsDialog"
 export type { TorrentLimitSnapshot } from "./torrentLimitDialogHelpers"
+
+const NO_TAG_SELECTION: TagSelectionRequest = { instanceId: -1 }
 
 interface TagEditorDialogProps {
   open: boolean
@@ -76,19 +64,8 @@ interface TagEditorDialogProps {
   availableTags: string[] | null
   selectedTorrents: Torrent[]
   hashCount: number
-  selectionRequest?: {
-    instanceId: number
-    instanceIds?: number[]
-    hashes?: string[]
-    targets?: Array<{ instanceId: number; hash: string }>
-    selectAll?: boolean
-    filters?: TorrentFilters
-    search?: string
-    excludeHashes?: string[]
-    excludeTargets?: Array<{ instanceId: number; hash: string }>
-  }
+  selectionRequest?: TagSelectionRequest
   onConfirm: (plan: TagUpdatePlan) => void
-  isPending?: boolean
   isLoadingTags?: boolean
 }
 
@@ -100,43 +77,25 @@ export const TagEditorDialog = memo(function TagEditorDialog({
   hashCount,
   selectionRequest,
   onConfirm,
-  isPending = false,
   isLoadingTags = false,
 }: TagEditorDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [items, setItems] = useState<TagEditorItem[]>([])
   const [newTag, setNewTag] = useState("")
-  const [selectionTagValues, setSelectionTagValues] = useState<string[]>([])
-  const [isLoadingSelectionTags, setIsLoadingSelectionTags] = useState(false)
-  const [selectionBaselineError, setSelectionBaselineError] = useState<string | null>(null)
   const hasEditedRef = useRef(false)
   const previousOpenRef = useRef(false)
   const previousSelectionRequestKeyRef = useRef<string | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
-  const selectionRequestKey = useMemo(() => JSON.stringify({
-    instanceId: selectionRequest?.instanceId,
-    instanceIds: selectionRequest?.instanceIds ?? [],
-    hashes: selectionRequest?.hashes ?? [],
-    targets: selectionRequest?.targets ?? [],
-    selectAll: selectionRequest?.selectAll ?? false,
-    filters: selectionRequest?.filters ?? null,
-    search: selectionRequest?.search ?? "",
-    excludeHashes: selectionRequest?.excludeHashes ?? [],
-    excludeTargets: selectionRequest?.excludeTargets ?? [],
-  }), [selectionRequest])
-  const selectionRequestSnapshot = useMemo(() => ({
-    instanceId: selectionRequest?.instanceId ?? -1,
-    instanceIds: selectionRequest?.instanceIds,
-    hashes: selectionRequest?.hashes,
-    targets: selectionRequest?.targets,
-    selectAll: selectionRequest?.selectAll,
-    filters: selectionRequest?.filters,
-    search: selectionRequest?.search,
-    excludeHashes: selectionRequest?.excludeHashes,
-    excludeTargets: selectionRequest?.excludeTargets,
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [selectionRequestKey])
+  const baselineRequest = selectionRequest ?? NO_TAG_SELECTION
   const requiresRemoteBaseline = hashCount > selectedTorrents.length
+  const canFetchRemoteBaseline = canReadTagBaseline(baselineRequest)
+  const baselineOptions = tagBaselineQuery(baselineRequest)
+  const baselineQuery = useQuery({
+    ...baselineOptions,
+    enabled: open && requiresRemoteBaseline && canFetchRemoteBaseline,
+  })
+  const selectionRequestKey = JSON.stringify(baselineOptions.queryKey)
   const selectedTorrentTagsKey = useMemo(
     () => JSON.stringify(requiresRemoteBaseline ? [] : selectedTorrents.map(torrent => torrent.tags)),
     [requiresRemoteBaseline, selectedTorrents]
@@ -145,17 +104,24 @@ export const TagEditorDialog = memo(function TagEditorDialog({
     () => JSON.parse(selectedTorrentTagsKey) as string[],
     [selectedTorrentTagsKey]
   )
-  const hasValidInstance = selectionRequestSnapshot.instanceId >= 0
-  const hasExplicitSelection = (selectionRequestSnapshot.targets?.length ?? 0) > 0 || (selectionRequestSnapshot.hashes?.length ?? 0) > 0
-  const canFetchRemoteBaseline = hasValidInstance && (selectionRequestSnapshot.selectAll === true || hasExplicitSelection)
+  const baselineValues = baselineQuery.data?.values
+  const selectionTagValues = useMemo(
+    () => requiresRemoteBaseline ? baselineValues ?? [] : selectedTorrentTagValues,
+    [requiresRemoteBaseline, baselineValues, selectedTorrentTagValues]
+  )
+  const selectionBaselineError = !requiresRemoteBaseline
+    ? null
+    : !canFetchRemoteBaseline
+      ? t("dialogs.tagEditor.baselineError")
+      : baselineQuery.error
+        ? baselineQuery.error.message || t("dialogs.tagEditor.baselineError")
+        : null
+  const isLoadingSelectionTags = requiresRemoteBaseline && canFetchRemoteBaseline && baselineValues === undefined && !baselineQuery.error
 
   useEffect(() => {
     if (!open) {
       setItems([])
       setNewTag("")
-      setSelectionTagValues([])
-      setIsLoadingSelectionTags(false)
-      setSelectionBaselineError(null)
       hasEditedRef.current = false
       previousOpenRef.current = false
       previousSelectionRequestKeyRef.current = null
@@ -171,60 +137,7 @@ export const TagEditorDialog = memo(function TagEditorDialog({
     }
     previousOpenRef.current = true
     previousSelectionRequestKeyRef.current = selectionRequestKey
-    setSelectionBaselineError(null)
-
-    if (!requiresRemoteBaseline) {
-      setSelectionTagValues(selectedTorrentTagValues)
-      setIsLoadingSelectionTags(false)
-      return
-    }
-
-    let cancelled = false
-
-    if (!canFetchRemoteBaseline) {
-      setIsLoadingSelectionTags(true)
-      setSelectionBaselineError(t("dialogs.tagEditor.baselineError"))
-      return () => {
-        cancelled = true
-      }
-    }
-
-    setIsLoadingSelectionTags(true)
-
-    void api.getTorrentField(selectionRequestSnapshot.instanceId, "tags", {
-      hashes: selectionRequestSnapshot.hashes,
-      targets: selectionRequestSnapshot.targets,
-      selectAll: selectionRequestSnapshot.selectAll,
-      filters: selectionRequestSnapshot.selectAll ? selectionRequestSnapshot.filters : undefined,
-      search: selectionRequestSnapshot.selectAll ? selectionRequestSnapshot.search : undefined,
-      excludeHashes: selectionRequestSnapshot.selectAll ? selectionRequestSnapshot.excludeHashes : undefined,
-      excludeTargets: selectionRequestSnapshot.selectAll ? selectionRequestSnapshot.excludeTargets : undefined,
-      instanceIds: selectionRequestSnapshot.instanceIds,
-    }).then((response) => {
-      if (cancelled) {
-        return
-      }
-
-      setSelectionTagValues(response.values)
-      setSelectionBaselineError(null)
-      setIsLoadingSelectionTags(false)
-    }).catch((error: Error) => {
-      if (cancelled) {
-        return
-      }
-
-      setSelectionBaselineError(error.message || t("dialogs.tagEditor.baselineError"))
-      setIsLoadingSelectionTags(false)
-      onOpenChange(false)
-      toast.error(t("dialogs.tagEditor.loadFailed"), {
-        description: error.message || t("dialogs.tagEditor.baselineError"),
-      })
-    })
-
-    return () => {
-      cancelled = true
-    }
-  }, [canFetchRemoteBaseline, hashCount, onOpenChange, open, requiresRemoteBaseline, selectedTorrentTagValues, selectionRequestKey, selectionRequestSnapshot, t])
+  }, [open, selectionRequestKey])
 
   useEffect(() => {
     if (!open || isLoadingTags || isLoadingSelectionTags || hasEditedRef.current || selectionBaselineError) {
@@ -339,7 +252,7 @@ export const TagEditorDialog = memo(function TagEditorDialog({
             className="pointer-events-none"
           />
           <span className={cn("truncate text-sm font-medium", isNew && "text-primary italic")}>
-            {item.tag}
+            {incognito.tag(item.tag)}
           </span>
           {isNew && <span className="text-xs text-muted-foreground">{t("dialogs.tagEditor.new")}</span>}
         </div>
@@ -348,7 +261,7 @@ export const TagEditorDialog = memo(function TagEditorDialog({
         </span>
       </button>
     )
-  }, [knownTagSet, toggleTag, t])
+  }, [knownTagSet, toggleTag, incognito, t])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -362,18 +275,11 @@ export const TagEditorDialog = memo(function TagEditorDialog({
         <div className="py-4 space-y-4">
           {selectionBaselineError ? (
             <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-              {selectionBaselineError}
+              <div className="font-medium">{t("dialogs.tagEditor.loadFailed")}</div>
+              <div>{selectionBaselineError}</div>
             </div>
           ) : isLoadingState ? (
-            <div className="space-y-2">
-              <Label>{t("dialogs.tagEditor.availableTags")}</Label>
-              <div className="h-48 border rounded-md p-3 flex items-center justify-center">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span className="text-sm">{t("dialogs.tagEditor.loadingTags")}</span>
-                </div>
-              </div>
-            </div>
+            <TagListPlaceholder tags={availableTags} />
           ) : items.length > 0 ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -448,25 +354,33 @@ export const TagEditorDialog = memo(function TagEditorDialog({
                   }
                 }}
               />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => addNewTag(newTag)}
-                disabled={isLoadingState || !newTag.trim()}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-label={t("dialogs.tagEditor.addTag")}
+                      onClick={() => addNewTag(newTag)}
+                      disabled={isLoadingState || !newTag.trim()}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{t("dialogs.tagEditor.addTag")}</TooltipContent>
+              </Tooltip>
             </div>
           </div>
 
           {hasChanges ? (
             <div className="text-sm text-muted-foreground wrap-anywhere">
               {updatePlan.add.length > 0 && (
-                <div>{t("dialogs.tagEditor.addEverywhere", { tags: updatePlan.add.join(", ") })}</div>
+                <div>{t("dialogs.tagEditor.addEverywhere", { tags: updatePlan.add.map(incognito.tag).join(", ") })}</div>
               )}
               {updatePlan.remove.length > 0 && (
-                <div>{t("dialogs.tagEditor.removeEverywhere", { tags: updatePlan.remove.join(", ") })}</div>
+                <div>{t("dialogs.tagEditor.removeEverywhere", { tags: updatePlan.remove.map(incognito.tag).join(", ") })}</div>
               )}
             </div>
           ) : (
@@ -477,7 +391,7 @@ export const TagEditorDialog = memo(function TagEditorDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={handleCancel}>{t("dialogs.tagEditor.cancel")}</Button>
-          <Button onClick={handleConfirm} disabled={isPending || !hasChanges || isLoadingState || Boolean(selectionBaselineError)}>{t("dialogs.tagEditor.apply")}</Button>
+          <Button onClick={handleConfirm} disabled={!hasChanges || isLoadingState || Boolean(selectionBaselineError)}>{t("dialogs.applyCount", { count: hashCount })}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -490,7 +404,6 @@ interface SetCategoryDialogProps {
   availableCategories: Record<string, Category>
   hashCount: number
   onConfirm: (category: string) => void
-  isPending?: boolean
   initialCategory?: string
   isLoadingCategories?: boolean
   useSubcategories?: boolean
@@ -518,8 +431,15 @@ export const SetLocationDialog = memo(function SetLocationDialog({
   capabilities,
 }: SetLocationDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [location, setLocation] = useState("")
+  const [picked, setPicked] = useState("")
   const wasOpen = useRef(false)
+  const pickLocation = useCallback((path: string) => {
+    setLocation(path)
+    setPicked(path)
+  }, [])
+  const hidePicked = incognito.on && location !== "" && location === picked
 
   const supportsPathAutocomplete = capabilities?.supportsPathAutocomplete ?? false
 
@@ -533,26 +453,26 @@ export const SetLocationDialog = memo(function SetLocationDialog({
     showSuggestions,
     inputRef: autocompleteInputRef,
     listRef: suggestionListRef,
-  } = usePathAutocomplete(setLocation, instanceId)
+  } = usePathAutocomplete(pickLocation, instanceId)
 
   const inputRef = useRef<HTMLInputElement>(null)
   const effectiveInputRef = supportsPathAutocomplete ? autocompleteInputRef : inputRef
 
   useEffect(() => {
     if (open && !wasOpen.current) {
-      setLocation(initialLocation)
+      const prefill = incognito.on ? "" : initialLocation
+      setLocation(prefill)
       if (supportsPathAutocomplete) {
-        handleAutocompleteChange(initialLocation)
+        handleAutocompleteChange(prefill)
       }
       setTimeout(() => effectiveInputRef.current?.focus(), 0)
     }
     wasOpen.current = open
-  }, [open, initialLocation, supportsPathAutocomplete, handleAutocompleteChange, effectiveInputRef])
+  }, [open, initialLocation, incognito.on, supportsPathAutocomplete, handleAutocompleteChange, effectiveInputRef])
 
   const handleConfirm = useCallback(() => {
     if (location.trim()) {
       onConfirm(location.trim())
-      setLocation("")
     }
   }, [location, onConfirm])
 
@@ -581,6 +501,10 @@ export const SetLocationDialog = memo(function SetLocationDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
+          <Alert variant="warning">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>{t("dialogs.locationWarning.description")}</AlertDescription>
+          </Alert>
           <div className="space-y-2">
             <Label htmlFor="location">{t("dialogs.setLocation.location")}</Label>
             <Input
@@ -589,16 +513,17 @@ export const SetLocationDialog = memo(function SetLocationDialog({
               type="text"
               autoComplete="off"
               spellCheck={false}
-              value={location}
+              value={hidePicked ? "" : location}
               onChange={(e: ChangeEvent<HTMLInputElement>) => {
                 setLocation(e.target.value)
+                setPicked("")
                 if (supportsPathAutocomplete) {
                   handleAutocompleteChange(e.target.value)
                 }
               }}
               onKeyDown={handleKeyDown}
               onBlur={supportsPathAutocomplete ? handleAutocompleteBlur : undefined}
-              placeholder={t("dialogs.setLocation.placeholder")}
+              placeholder={hidePicked ? incognito.savePath(location) : incognito.on && initialLocation ? incognito.savePath(initialLocation) : t("dialogs.setLocation.placeholder")}
               disabled={isPending}
             />
             {supportsPathAutocomplete && showSuggestions && suggestions.length > 0 && (
@@ -616,7 +541,7 @@ export const SetLocationDialog = memo(function SetLocationDialog({
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => handleSelect(entry)}
                       >
-                        <TruncatedText className="block text-left" openOnTap={false}>{entry}</TruncatedText>
+                        <TruncatedText className="block text-left" openOnTap={false}>{incognito.savePath(entry)}</TruncatedText>
                       </button>
                     ))}
                   </div>
@@ -629,11 +554,8 @@ export const SetLocationDialog = memo(function SetLocationDialog({
           <Button variant="outline" onClick={handleCancel} disabled={isPending}>
             {t("dialogs.setLocation.cancel")}
           </Button>
-          <Button
-            onClick={handleConfirm}
-            disabled={isPending || !location.trim()}
-          >
-            {t("dialogs.setLocation.confirm")}
+          <Button onClick={handleConfirm} disabled={!location.trim()} pending={isPending}>
+            {t("dialogs.setLocation.confirmCount", { count: hashCount })}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -646,7 +568,6 @@ interface RenameTorrentDialogProps {
   onOpenChange: (open: boolean) => void
   currentName?: string
   onConfirm: (name: string) => void | Promise<void>
-  isPending?: boolean
 }
 
 interface SetCommentDialogProps {
@@ -655,8 +576,7 @@ interface SetCommentDialogProps {
   hashCount: number
   instanceId: number
   torrentHash?: string
-  onConfirm: (comment: string) => void | Promise<void>
-  isPending?: boolean
+  onConfirm: (comment: string) => void
 }
 
 export const SetCommentDialog = memo(function SetCommentDialog({
@@ -666,79 +586,37 @@ export const SetCommentDialog = memo(function SetCommentDialog({
   instanceId,
   torrentHash,
   onConfirm,
-  isPending = false,
 }: SetCommentDialogProps) {
   const { t } = useTranslation("torrents")
-  const [comment, setComment] = useState("")
-  const [isLoadingComment, setIsLoadingComment] = useState(false)
-  const wasOpen = useRef(false)
+  const [draft, setDraft] = useState<string | null>(null)
+  const [wasOpen, setWasOpen] = useState(open)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    setDraft(null)
+  }
 
-  const focusCommentField = useCallback(() => {
-    setTimeout(() => document.getElementById("torrentComment")?.focus({ preventScroll: true }), 0)
-  }, [])
-
-  useEffect(() => {
-    if (!open) {
-      setComment("")
-      setIsLoadingComment(false)
-      wasOpen.current = false
-      return
-    }
-
-    const didOpen = !wasOpen.current
-    wasOpen.current = true
-
-    if (!didOpen || hashCount !== 1 || !torrentHash) {
-      setComment("")
-      setIsLoadingComment(false)
-      if (didOpen) {
-        focusCommentField()
-      }
-      return
-    }
-
-    let cancelled = false
-    setIsLoadingComment(true)
-
-    void api.getTorrentProperties(instanceId, torrentHash).then((properties) => {
-      if (cancelled) {
-        return
-      }
-      setComment(properties.comment ?? "")
-      setIsLoadingComment(false)
-      focusCommentField()
-    }).catch(() => {
-      if (cancelled) {
-        return
-      }
-      setComment("")
-      setIsLoadingComment(false)
-      focusCommentField()
-    })
-
-    return () => {
-      cancelled = true
-    }
-  }, [open, hashCount, instanceId, torrentHash, focusCommentField])
-
-  const handleConfirm = useCallback(() => {
-    onConfirm(comment)
-  }, [comment, onConfirm])
-
-  const handleClose = useCallback((nextOpen: boolean) => {
-    if (!nextOpen) {
-      setComment("")
-    }
-    onOpenChange(nextOpen)
-  }, [onOpenChange])
-
-  const countLabel = hashCount > 1 ? ` (${hashCount})` : ""
+  const singleHash = open && hashCount === 1 && torrentHash ? torrentHash : null
+  const { data: properties, isPending } = useQuery({
+    queryKey: ["torrent-properties", instanceId, singleHash],
+    queryFn: singleHash ? () => api.getTorrentProperties(instanceId, singleHash) : skipToken,
+    staleTime: 30000,
+    retry: false,
+  })
+  const isLoadingComment = singleHash !== null && isPending
+  const comment = draft ?? (singleHash ? properties?.comment ?? "" : "")
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="sm:max-w-md"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          textareaRef.current?.focus({ preventScroll: true })
+        }}
+      >
         <DialogHeader>
-          <DialogTitle>{t("commentDialog.title")}{countLabel}</DialogTitle>
+          <DialogTitle>{t("commentDialog.title")}{hashCount > 1 ? ` (${hashCount})` : ""}</DialogTitle>
           <DialogDescription>
             {hashCount > 1? t("commentDialog.descriptionMultiple"): t("commentDialog.descriptionSingle")}
           </DialogDescription>
@@ -746,26 +624,20 @@ export const SetCommentDialog = memo(function SetCommentDialog({
         <div className="py-4 space-y-2">
           <Label htmlFor="torrentComment">{t("commentDialog.label")}</Label>
           <Textarea
+            ref={textareaRef}
             id="torrentComment"
             value={comment}
-            onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setComment(e.target.value)}
+            onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDraft(e.target.value)}
             placeholder={isLoadingComment ? t("commentDialog.loadingPlaceholder") : t("commentDialog.placeholder")}
-            disabled={isPending || isLoadingComment}
+            readOnly={isLoadingComment}
           />
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => handleClose(false)} disabled={isPending}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("commentDialog.cancel")}
           </Button>
-          <Button onClick={handleConfirm} disabled={isPending || isLoadingComment}>
-            {isPending ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t("commentDialog.saving")}
-              </>
-            ) : (
-              t("commentDialog.save")
-            )}
+          <Button onClick={() => onConfirm(comment)} disabled={isLoadingComment}>
+            {t("commentDialog.save")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -778,7 +650,6 @@ export const RenameTorrentDialog = memo(function RenameTorrentDialog({
   onOpenChange,
   currentName = "",
   onConfirm,
-  isPending = false,
 }: RenameTorrentDialogProps) {
   const { t } = useTranslation("torrents")
   const [name, setName] = useState("")
@@ -824,9 +695,8 @@ export const RenameTorrentDialog = memo(function RenameTorrentDialog({
               value={name}
               onChange={(e: ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
               placeholder={t("dialogs.renameTorrent.placeholder")}
-              disabled={isPending}
               onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-                if (e.key === "Enter" && !isPending && name.trim()) {
+                if (e.key === "Enter" && name.trim()) {
                   e.preventDefault()
                   handleConfirm()
                 }
@@ -835,10 +705,10 @@ export const RenameTorrentDialog = memo(function RenameTorrentDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => handleClose(false)} disabled={isPending}>
+          <Button variant="outline" onClick={() => handleClose(false)}>
             {t("dialogs.renameTorrent.cancel")}
           </Button>
-          <Button onClick={handleConfirm} disabled={isPending || !name.trim()}>
+          <Button onClick={handleConfirm} disabled={!name.trim()}>
             {t("dialogs.renameTorrent.confirm")}
           </Button>
         </DialogFooter>
@@ -980,9 +850,9 @@ export const RenameTorrentFileDialog = memo(function RenameTorrentFileDialog({
           </Button>
           <Button
             onClick={handleConfirm}
-            disabled={isPending || !initialPath || !newName.trim() || !hasChanges || !fileExists}
+            disabled={!initialPath || !newName.trim() || !hasChanges || !fileExists}
+            pending={isPending}
           >
-            {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             {t("dialogs.renameFile.confirm")}
           </Button>
         </DialogFooter>
@@ -1164,9 +1034,9 @@ export const RenameTorrentFolderDialog = memo(function RenameTorrentFolderDialog
           </Button>
           <Button
             onClick={handleConfirm}
-            disabled={isPending || !folderExists || !newName.trim() || !hasChanges}
+            disabled={!folderExists || !newName.trim() || !hasChanges}
+            pending={isPending}
           >
-            {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             {t("dialogs.renameFolder.confirm")}
           </Button>
         </DialogFooter>
@@ -1181,12 +1051,12 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
   availableCategories,
   hashCount,
   onConfirm,
-  isPending = false,
   initialCategory = "",
   isLoadingCategories = false,
   useSubcategories = false,
 }: SetCategoryDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [choice, setChoice] = useState<{ source: "list" | "typed"; category: string }>({ source: "list", category: "" })
   const [searchQuery, setSearchQuery] = useState("")
   const [dialogCategories, setDialogCategories] = useState<Record<string, Category>>({})
@@ -1214,8 +1084,6 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
 
   const handleConfirm = useCallback(() => {
     onConfirm(choice.category)
-    setChoice({ source: "list", category: "" })
-    setSearchQuery("")
   }, [choice.category, onConfirm])
 
   const handleCancel = useCallback(() => {
@@ -1224,69 +1092,14 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
     onOpenChange(false)
   }, [onOpenChange])
 
-  const categoryList = useMemo(() => Object.keys(dialogCategories).sort(), [dialogCategories])
-
-  const filteredCategories = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-
-    if (dialogUseSubcategories) {
-      const tree = buildCategoryTree(dialogCategories, {})
-      const shouldIncludeCache = new Map<CategoryNode, boolean>()
-
-      const shouldIncludeNode = (node: CategoryNode): boolean => {
-        const cached = shouldIncludeCache.get(node)
-        if (cached !== undefined) {
-          return cached
-        }
-
-        const nodeMatches = query === "" || node.name.toLowerCase().includes(query)
-        if (nodeMatches) {
-          shouldIncludeCache.set(node, true)
-          return true
-        }
-
-        for (const child of node.children) {
-          if (shouldIncludeNode(child)) {
-            shouldIncludeCache.set(node, true)
-            return true
-          }
-        }
-
-        shouldIncludeCache.set(node, false)
-        return false
-      }
-
-      const flattened: Array<{ name: string; displayName: string; level: number }> = []
-
-      const visitNodes = (nodes: CategoryNode[]) => {
-        for (const node of nodes) {
-          if (shouldIncludeNode(node)) {
-            flattened.push({
-              name: node.name,
-              displayName: node.displayName,
-              level: node.level,
-            })
-            visitNodes(node.children)
-          }
-        }
-      }
-
-      visitNodes(tree)
-      return flattened
-    }
-
-    const names = categoryList
-    const namesFiltered = query ? names.filter(cat => cat.toLowerCase().includes(query)) : names
-
-    return namesFiltered.map((name) => ({
-      name,
-      displayName: name,
-      level: 0,
-    }))
-  }, [categoryList, dialogCategories, dialogUseSubcategories, searchQuery])
+  const filteredCategories = useMemo(
+    () => listCategoryChoices(dialogCategories, dialogUseSubcategories, searchQuery, incognito),
+    [dialogCategories, dialogUseSubcategories, searchQuery, incognito]
+  )
 
   const showLoadingCategories = isLoadingCategories && dialogCategoryCount === 0
-  const showSearch = !showLoadingCategories && categoryList.length > 10
+  const showSearch = !showLoadingCategories && dialogCategoryCount > 10
+  const hiddenUnlistedCategory = incognito.on && choice.source === "list" && choice.category !== "" && !Object.hasOwn(dialogCategories, choice.category)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1339,7 +1152,7 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
 
                   <div>
                     {filteredCategories.map((category) => (
-                      <Tooltip key={category.name} disabled={category.name === category.displayName}>
+                      <Tooltip key={category.name} disabled={category.fullName === category.displayName}>
                         <TooltipTrigger asChild openOnTap>
                           <button
                             type="button"
@@ -1356,7 +1169,7 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
                             </span>
                           </button>
                         </TooltipTrigger>
-                        <TooltipContent>{category.name}</TooltipContent>
+                        <TooltipContent>{category.fullName}</TooltipContent>
                       </Tooltip>
                     ))}
                   </div>
@@ -1375,8 +1188,8 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
             <Label htmlFor="newCategory">{t("dialogs.setCategory.createNew")}</Label>
             <Input
               id="newCategory"
-              placeholder={t("dialogs.setCategory.createPlaceholder")}
-              value={choice.source === "typed" || !Object.hasOwn(dialogCategories, choice.category) ? choice.category : ""}
+              placeholder={hiddenUnlistedCategory ? incognito.category(choice.category) : t("dialogs.setCategory.createPlaceholder")}
+              value={!hiddenUnlistedCategory && (choice.source === "typed" || !Object.hasOwn(dialogCategories, choice.category)) ? choice.category : ""}
               onChange={(e: ChangeEvent<HTMLInputElement>) => setChoice({ source: e.target.value ? "typed" : "list", category: e.target.value })}
               onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
                 if (e.key === "Enter") {
@@ -1388,11 +1201,8 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={handleCancel}>{t("dialogs.tagEditor.cancel")}</Button>
-          <Button
-            onClick={handleConfirm}
-            disabled={isPending}
-          >
-            {t("dialogs.setCategory.setCategory")}
+          <Button onClick={handleConfirm}>
+            {t("dialogs.setCategory.confirmCount", { count: hashCount })}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1502,8 +1312,16 @@ interface EditTrackerDialogProps {
   selectedHashes: string[]
   onConfirm: (oldURL: string, newURL: string) => void
   isPending?: boolean
+  torrentCount?: number
+  scanProgress?: ScanProgress
   onConvertHttpToHttps?: () => void
   isConverting?: boolean
+  convertProgress?: ScanProgress
+}
+
+interface ScanProgress {
+  done: number
+  total: number
 }
 
 export const EditTrackerDialog = memo(function EditTrackerDialog({
@@ -1516,10 +1334,16 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
   selectedHashes,
   onConfirm,
   isPending = false,
+  torrentCount,
+  scanProgress,
   onConvertHttpToHttps,
   isConverting = false,
+  convertProgress,
 }: EditTrackerDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
+  const shownTracker = incognito.tracker(tracker)
+  const maskOldURL = incognito.on && trackerURLs.length === 1
   const [oldURL, setOldURL] = useState("")
   const [newURL, setNewURL] = useState("")
   const wasOpen = useRef(false)
@@ -1537,7 +1361,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
   }, [open, tracker, trackerURLs])
 
   useEffect(() => {
-    if (!open || !oldURL) return
+    if (!open) return
     if (trackerURLs.includes(oldURL)) return
     if (oldURL.startsWith("http://")) {
       const httpsMatch = trackerURLs.find((url) => isHttpsVersionOf(url, oldURL))
@@ -1551,11 +1375,10 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
     }
   }, [open, oldURL, trackerURLs])
 
-  const handleConfirm = useCallback((): void => {
+  const handleConfirm = useCallback((event: MouseEvent<HTMLButtonElement>): void => {
+    event.preventDefault()
     if (oldURL.trim() && newURL.trim()) {
       onConfirm(oldURL.trim(), newURL.trim())
-      setOldURL("")
-      setNewURL("")
     }
   }, [oldURL, newURL, onConfirm])
 
@@ -1567,6 +1390,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
 
   const hashCount = selectedHashes.length
   const isFilteredMode = hashCount === 0
+  const confirmCount = hashCount || torrentCount
 
   const hasHttpUrls = useMemo(
     () => trackerURLs.some((url) => url.startsWith("http://")),
@@ -1577,9 +1401,9 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="max-w-xl">
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("dialogs.editTracker.title")} - {tracker}</AlertDialogTitle>
+          <AlertDialogTitle>{t("dialogs.editTracker.title")} - {shownTracker}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("dialogs.editTracker.description", { tracker })}
+            {t("dialogs.editTracker.description", { tracker: shownTracker })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="space-y-4 py-4">
@@ -1587,7 +1411,9 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
             <Label htmlFor="oldURL">{t("dialogs.editTracker.currentUrl")}</Label>
             {loadingURLs ? (
               <div className="flex items-center justify-center py-3 text-sm text-muted-foreground">
-                <span className="animate-pulse">{t("dialogs.editTracker.loadingUrls")}</span>
+                <span className="animate-pulse">
+                  {scanProgress ? t("dialogs.editTracker.scanningProgress", { done: scanProgress.done, total: scanProgress.total }) : t("dialogs.editTracker.loadingUrls")}
+                </span>
               </div>
             ) : trackerURLs && trackerURLs.length > 1 ? (
               <div className="space-y-2">
@@ -1599,7 +1425,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
                   <option value="">{t("dialogs.editTracker.selectTrackerUrl")}</option>
                   {trackerURLs.map((url) => (
                     <option key={url} value={url}>
-                      {url}
+                      {incognito.tracker(url)}
                     </option>
                   ))}
                 </select>
@@ -1611,9 +1437,10 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
               <>
                 <Input
                   id="oldURL"
-                  value={oldURL}
+                  value={maskOldURL ? incognito.tracker(oldURL) : oldURL}
                   onChange={(e) => setOldURL(e.target.value)}
-                  placeholder={trackerURLs.length === 0 ? t("dialogs.editTracker.currentUrlPlaceholder", { tracker }) : ""}
+                  readOnly={maskOldURL}
+                  placeholder={trackerURLs.length === 0 ? t("dialogs.editTracker.currentUrlPlaceholder", { tracker: shownTracker }) : ""}
                   className="font-mono text-sm"
                 />
                 {trackerURLs.length === 0 && (
@@ -1635,7 +1462,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
               id="newURL"
               value={newURL}
               onChange={(e) => setNewURL(e.target.value)}
-              placeholder={t("dialogs.editTracker.newUrlPlaceholder", { tracker })}
+              placeholder={t("dialogs.editTracker.newUrlPlaceholder", { tracker: shownTracker })}
               className="font-mono text-sm"
             />
             <p className="text-xs text-muted-foreground">
@@ -1659,7 +1486,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
                 disabled={isConverting || loadingURLs || isPending}
                 className="w-full"
               >
-                {isConverting ? t("dialogs.editTracker.converting") : t("dialogs.editTracker.convertHttpToHttps")}
+                {!isConverting ? t("dialogs.editTracker.convertHttpToHttps") : convertProgress ? t("dialogs.editTracker.convertingProgress", { done: convertProgress.done, total: convertProgress.total }) : t("dialogs.editTracker.converting")}
               </Button>
               <p className="text-xs text-muted-foreground mt-1">
                 {t("dialogs.editTracker.convertHttpToHttpsHelp")}
@@ -1669,609 +1496,16 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel onClick={handleCancel}>{t("dialogs.editTracker.cancel")}</AlertDialogCancel>
-          <AlertDialogAction
+          <Button
             onClick={handleConfirm}
-            disabled={!oldURL.trim() || !newURL.trim() || oldURL === newURL || isPending || loadingURLs || isConverting}
+            pending={isPending}
+            disabled={!oldURL.trim() || !newURL.trim() || oldURL === newURL || loadingURLs || isConverting}
           >
-            {t("dialogs.editTracker.confirm")}
-          </AlertDialogAction>
+            {confirmCount ? t("dialogs.editTracker.confirmCount", { count: confirmCount }) : t("dialogs.editTracker.confirm")}
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  )
-})
-
-const SHARE_LIMIT_FIELDS = [
-  { key: "ratio", labelKey: "dialogs.shareLimit.ratioLimit", placeholderKey: "dialogs.shareLimit.ratioPlaceholder", descriptionKey: "dialogs.shareLimit.ratioCustomHelp", step: "0.01" },
-  { key: "seedTime", labelKey: "dialogs.shareLimit.seedingTimeLimit", placeholderKey: "dialogs.shareLimit.seedTimePlaceholder", descriptionKey: "dialogs.shareLimit.seedTimeCustomHelp", step: "1" },
-  { key: "inactiveTime", labelKey: "dialogs.shareLimit.inactiveSeedingLimit", placeholderKey: "dialogs.shareLimit.inactivePlaceholder", descriptionKey: "dialogs.shareLimit.inactiveCustomHelp", step: "1" },
-] as const
-
-const SPEED_LIMIT_FIELDS = [
-  { key: "upload", labelKey: "dialogs.speedLimits.uploadLimit" },
-  { key: "download", labelKey: "dialogs.speedLimits.downloadLimit" },
-] as const
-
-interface LimitSheetProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  title: string
-  description: string
-  headerAction?: ReactNode
-  unresolvedMessage?: string
-  cancelLabel: string
-  confirmLabel: string
-  confirmDisabled: boolean
-  onConfirm: () => void
-  children: ReactNode
-}
-
-function LimitSheet({ open, onOpenChange, title, description, headerAction, unresolvedMessage, cancelLabel, confirmLabel, confirmDisabled, onConfirm, children }: LimitSheetProps) {
-  return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[92dvh]">
-        <DrawerHeader className="flex items-start justify-between gap-3 text-left">
-          <div className="space-y-1">
-            <DrawerTitle className="text-base">{title}</DrawerTitle>
-            <DrawerDescription>{description}</DrawerDescription>
-          </div>
-          {headerAction}
-        </DrawerHeader>
-        <div className="min-h-0 flex-1 divide-y overflow-y-auto px-4">{children}</div>
-        <div className="shrink-0 space-y-2 border-t px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          {unresolvedMessage && <p className="text-xs text-warning">{unresolvedMessage}</p>}
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" className="h-11" onClick={() => onOpenChange(false)}>{cancelLabel}</Button>
-            <Button className="h-11" disabled={confirmDisabled} onClick={onConfirm}>{confirmLabel}</Button>
-          </div>
-        </div>
-      </DrawerContent>
-    </Drawer>
-  )
-}
-
-interface ShareLimitDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  hashCount: number
-  torrents?: TorrentLimitSnapshot[]
-  onConfirm: (ratioLimit: number, seedingTimeLimit: number, inactiveSeedingTimeLimit: number, shareLimitAction?: string, shareLimitsMode?: string) => void
-  isPending?: boolean
-  instanceIds: number[] | undefined
-}
-
-export const ShareLimitDialog = memo(function ShareLimitDialog({
-  open,
-  onOpenChange,
-  hashCount,
-  torrents,
-  onConfirm,
-  isPending = false,
-  instanceIds,
-}: ShareLimitDialogProps) {
-  const { t } = useTranslation("torrents")
-  const capabilityInstanceIds = open ? instanceIds : []
-  const supportsShareLimitsAction = useInstancesSupport(capabilityInstanceIds, "supportsShareLimitsAction")
-  const supportsShareLimitsMode = useInstancesSupport(capabilityInstanceIds, "supportsShareLimitsMode")
-  const [form, setForm] = useState(() => buildShareLimitFormState(torrents))
-  const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    if (open) setForm(buildShareLimitFormState(torrents))
-  }
-
-  const updateField = useCallback(<K extends keyof ShareLimitFormState>(key: K, patch: Partial<ShareLimitFormState[K]>) => {
-    setForm(prev => ({ ...prev, [key]: { ...prev[key], ...patch } }))
-  }, [])
-
-  const hasUnresolvedMixed = shareLimitsUnresolved(form, supportsShareLimitsAction, supportsShareLimitsMode)
-
-  const handleConfirm = useCallback((): void => {
-    const values = shareLimitValues(form, supportsShareLimitsAction, supportsShareLimitsMode)
-    onConfirm(
-      values.ratioLimit,
-      values.seedingTimeLimit,
-      values.inactiveSeedingTimeLimit,
-      values.shareLimitAction,
-      values.shareLimitsMode
-    )
-    onOpenChange(false)
-  }, [form, onConfirm, onOpenChange, supportsShareLimitsAction, supportsShareLimitsMode])
-
-  const setAllGlobal = useCallback(() => {
-    setForm(prev => ({
-      ratio: { ...prev.ratio, mode: "global", touched: true },
-      seedTime: { ...prev.seedTime, mode: "global", touched: true },
-      inactiveTime: { ...prev.inactiveTime, mode: "global", touched: true },
-      action: supportsShareLimitsAction ? { ...prev.action, value: "default", touched: true } : prev.action,
-      matchingMode: supportsShareLimitsMode ? { ...prev.matchingMode, value: "default", touched: true } : prev.matchingMode,
-    }))
-  }, [supportsShareLimitsAction, supportsShareLimitsMode])
-
-  const isMobile = useIsMobile()
-  const modeItems = (
-    <>
-      <SelectItem value="global">{t("dialogs.shareLimit.useGlobal")}</SelectItem>
-      <SelectItem value="unlimited">{t("dialogs.shareLimit.unlimited")}</SelectItem>
-      <SelectItem value="custom">{t("dialogs.shareLimit.custom")}</SelectItem>
-    </>
-  )
-  const actionItems = (
-    <>
-      <SelectItem value="default">{t("shareLimits.defaultUseGlobal")}</SelectItem>
-      <SelectItem value="Stop">{t("shareLimits.stopTorrent")}</SelectItem>
-      <SelectItem value="Remove">{t("shareLimits.removeTorrent")}</SelectItem>
-      <SelectItem value="RemoveWithContent">{t("shareLimits.removeWithContent")}</SelectItem>
-      <SelectItem value="EnableSuperSeeding">{t("shareLimits.enableSuperSeeding")}</SelectItem>
-    </>
-  )
-  const matchingModeItems = (
-    <>
-      <SelectItem value="default">{t("shareLimits.defaultUseGlobal")}</SelectItem>
-      <SelectItem value="MatchAny">{t("shareLimits.matchAnyLimit")}</SelectItem>
-      <SelectItem value="MatchAll">{t("shareLimits.matchAllLimits")}</SelectItem>
-    </>
-  )
-
-  if (isMobile) {
-    const choiceRow = (key: "action" | "matchingMode", labelKey: string, items: ReactNode) => (
-      <div className="space-y-2 py-3">
-        <div className="flex items-center justify-between gap-3">
-          <Label className="text-sm font-medium">{t(labelKey)}</Label>
-          {form[key].isMixed && form[key].touched && (
-            <span className="text-xs text-muted-foreground">{t("shareLimits.wasMixed")}</span>
-          )}
-        </div>
-        <Select
-          value={isUnresolvedMixed(form[key]) ? "" : form[key].value}
-          onValueChange={(value: string) => updateField(key, { value, touched: true })}
-        >
-          <SelectTrigger className={cn("h-10 w-full", isUnresolvedMixed(form[key]) && "border-warning")}>
-            <SelectValue placeholder={t("shareLimits.selectValue")} />
-          </SelectTrigger>
-          <SelectContent>{items}</SelectContent>
-        </Select>
-      </div>
-    )
-
-    return (
-      <LimitSheet
-        open={open}
-        onOpenChange={onOpenChange}
-        title={t("dialogs.shareLimit.title", { count: hashCount })}
-        description={t("dialogs.shareLimit.description")}
-        headerAction={
-          <Button variant="outline" size="sm" className="shrink-0" onClick={setAllGlobal}>
-            {t("dialogs.shareLimit.setAllGlobal")}
-          </Button>
-        }
-        unresolvedMessage={hasUnresolvedMixed ? t("dialogs.shareLimit.unresolvedMixed") : undefined}
-        cancelLabel={t("dialogs.shareLimit.cancel")}
-        confirmLabel={isPending ? t("dialogs.shareLimit.setting") : t("dialogs.shareLimit.confirm")}
-        confirmDisabled={isPending || hasUnresolvedMixed}
-        onConfirm={handleConfirm}
-      >
-        {SHARE_LIMIT_FIELDS.map(({ key, labelKey, placeholderKey, descriptionKey, step }) => {
-          const field = form[key]
-          const unresolved = isUnresolvedMixed(field)
-          return (
-            <div key={key} className="space-y-2 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <Label className="text-sm font-medium">{t(labelKey)}</Label>
-                  {field.isMixed && field.touched && (
-                    <p className="text-xs text-muted-foreground">{t("dialogs.shareLimit.wasMixed")}</p>
-                  )}
-                </div>
-                <Select
-                  value={unresolved ? "" : field.mode}
-                  onValueChange={(value: ShareLimitMode) => updateField(key, { mode: value, touched: true })}
-                >
-                  <SelectTrigger className={cn("h-10 w-[150px] shrink-0", unresolved && "border-warning")}>
-                    <SelectValue placeholder={t("dialogs.shareLimit.selectValue")} />
-                  </SelectTrigger>
-                  <SelectContent>{modeItems}</SelectContent>
-                </Select>
-              </div>
-              {field.mode === "custom" && !unresolved && (
-                <>
-                  <Input
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    step={step}
-                    className="h-10"
-                    value={field.customValue}
-                    onChange={(e) => {
-                      const val = key === "ratio" ? parseFloat(e.target.value) : parseInt(e.target.value, 10)
-                      if (Number.isFinite(val)) updateField(key, { customValue: val })
-                    }}
-                    placeholder={t(placeholderKey)}
-                  />
-                  <p className="text-xs text-muted-foreground">{t(descriptionKey)}</p>
-                </>
-              )}
-            </div>
-          )
-        })}
-        {supportsShareLimitsAction && choiceRow("action", "shareLimits.whenLimitsReached", actionItems)}
-        {supportsShareLimitsMode && choiceRow("matchingMode", "shareLimits.limitsMatchingMode", matchingModeItems)}
-      </LimitSheet>
-    )
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[85dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("dialogs.shareLimit.title", { count: hashCount })}</DialogTitle>
-          <DialogDescription>
-            {t("dialogs.shareLimit.description")}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="py-2 space-y-4">
-          <div className="flex justify-end">
-            <Button variant="outline" size="sm" onClick={setAllGlobal}>
-              {t("dialogs.shareLimit.setAllGlobal")}
-            </Button>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-sm font-medium">{t("dialogs.shareLimit.ratioLimit")}</Label>
-              {form.ratio.isMixed && form.ratio.touched && (
-                <span className="text-xs text-muted-foreground">{t("dialogs.shareLimit.wasMixed")}</span>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <Select
-                value={isUnresolvedMixed(form.ratio) ? "" : form.ratio.mode}
-                onValueChange={(value: ShareLimitMode) => updateField("ratio", { mode: value, touched: true })}
-              >
-                <SelectTrigger className="w-[140px]">
-                  <SelectValue placeholder={t("dialogs.shareLimit.selectValue")} />
-                </SelectTrigger>
-                <SelectContent>{modeItems}</SelectContent>
-              </Select>
-              {form.ratio.mode === "custom" && (
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  className="flex-1"
-                  value={form.ratio.customValue}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value)
-                    if (Number.isFinite(val)) updateField("ratio", { customValue: val })
-                  }}
-                  placeholder={t("dialogs.shareLimit.ratioPlaceholder")}
-                />
-              )}
-            </div>
-            {!isUnresolvedMixed(form.ratio) && (
-              <p className="text-xs text-muted-foreground">
-                {form.ratio.mode === "global" ? t("dialogs.shareLimit.ratioGlobalHelp") : form.ratio.mode === "unlimited" ? t("dialogs.shareLimit.ratioUnlimitedHelp") : t("dialogs.shareLimit.ratioCustomHelp")}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-sm font-medium">{t("dialogs.shareLimit.seedingTimeLimit")}</Label>
-              {form.seedTime.isMixed && form.seedTime.touched && (
-                <span className="text-xs text-muted-foreground">{t("dialogs.shareLimit.wasMixed")}</span>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <Select
-                value={isUnresolvedMixed(form.seedTime) ? "" : form.seedTime.mode}
-                onValueChange={(value: ShareLimitMode) => updateField("seedTime", { mode: value, touched: true })}
-              >
-                <SelectTrigger className="w-[140px]">
-                  <SelectValue placeholder={t("dialogs.shareLimit.selectValue")} />
-                </SelectTrigger>
-                <SelectContent>{modeItems}</SelectContent>
-              </Select>
-              {form.seedTime.mode === "custom" && (
-                <Input
-                  type="number"
-                  min="0"
-                  className="flex-1"
-                  value={form.seedTime.customValue}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value, 10)
-                    if (Number.isFinite(val)) updateField("seedTime", { customValue: val })
-                  }}
-                  placeholder={t("dialogs.shareLimit.seedTimePlaceholder")}
-                />
-              )}
-            </div>
-            {!isUnresolvedMixed(form.seedTime) && (
-              <p className="text-xs text-muted-foreground">
-                {form.seedTime.mode === "global" ? t("dialogs.shareLimit.seedTimeGlobalHelp") : form.seedTime.mode === "unlimited" ? t("dialogs.shareLimit.seedTimeUnlimitedHelp") : t("dialogs.shareLimit.seedTimeCustomHelp")}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-sm font-medium">{t("dialogs.shareLimit.inactiveSeedingLimit")}</Label>
-              {form.inactiveTime.isMixed && form.inactiveTime.touched && (
-                <span className="text-xs text-muted-foreground">{t("dialogs.shareLimit.wasMixed")}</span>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <Select
-                value={isUnresolvedMixed(form.inactiveTime) ? "" : form.inactiveTime.mode}
-                onValueChange={(value: ShareLimitMode) => updateField("inactiveTime", { mode: value, touched: true })}
-              >
-                <SelectTrigger className="w-[140px]">
-                  <SelectValue placeholder={t("dialogs.shareLimit.selectValue")} />
-                </SelectTrigger>
-                <SelectContent>{modeItems}</SelectContent>
-              </Select>
-              {form.inactiveTime.mode === "custom" && (
-                <Input
-                  type="number"
-                  min="0"
-                  className="flex-1"
-                  value={form.inactiveTime.customValue}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value, 10)
-                    if (Number.isFinite(val)) updateField("inactiveTime", { customValue: val })
-                  }}
-                  placeholder={t("dialogs.shareLimit.inactivePlaceholder")}
-                />
-              )}
-            </div>
-            {!isUnresolvedMixed(form.inactiveTime) && (
-              <p className="text-xs text-muted-foreground">
-                {form.inactiveTime.mode === "global" ? t("dialogs.shareLimit.inactiveGlobalHelp") : form.inactiveTime.mode === "unlimited" ? t("dialogs.shareLimit.inactiveUnlimitedHelp") : t("dialogs.shareLimit.inactiveCustomHelp")}
-              </p>
-            )}
-          </div>
-
-          {supportsShareLimitsAction && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-medium">{t("shareLimits.whenLimitsReached")}</Label>
-                {form.action.isMixed && form.action.touched && (
-                  <span className="text-xs text-muted-foreground">{t("shareLimits.wasMixed")}</span>
-                )}
-              </div>
-              <Select
-                value={isUnresolvedMixed(form.action) ? "" : form.action.value}
-                onValueChange={(value: string) => updateField("action", { value, touched: true })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t("shareLimits.selectValue")} />
-                </SelectTrigger>
-                <SelectContent>{actionItems}</SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                {t("shareLimits.actionWhenReached")}
-              </p>
-            </div>
-          )}
-
-          {supportsShareLimitsMode && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-medium">{t("shareLimits.limitsMatchingMode")}</Label>
-                {form.matchingMode.isMixed && form.matchingMode.touched && (
-                  <span className="text-xs text-muted-foreground">{t("shareLimits.wasMixed")}</span>
-                )}
-              </div>
-              <Select
-                value={isUnresolvedMixed(form.matchingMode) ? "" : form.matchingMode.value}
-                onValueChange={(value: string) => updateField("matchingMode", { value, touched: true })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t("shareLimits.selectValue")} />
-                </SelectTrigger>
-                <SelectContent>{matchingModeItems}</SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                {t("shareLimits.matchingModeHelp")}
-              </p>
-            </div>
-          )}
-        </div>
-        <DialogFooter className="flex-col sm:flex-row gap-2">
-          {hasUnresolvedMixed && (
-            <p className="text-xs text-warning text-left sm:flex-1">
-              {t("dialogs.shareLimit.unresolvedMixed")}
-            </p>
-          )}
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              {t("dialogs.shareLimit.cancel")}
-            </Button>
-            <Button
-              onClick={handleConfirm}
-              disabled={isPending || hasUnresolvedMixed}
-            >
-              {isPending ? t("dialogs.shareLimit.setting") : t("dialogs.shareLimit.confirm")}
-            </Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-})
-
-interface SpeedLimitsDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  hashCount: number
-  torrents?: TorrentLimitSnapshot[]
-  onConfirm: (uploadLimit: number, downloadLimit: number) => void
-  isPending?: boolean
-}
-
-export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
-  open,
-  onOpenChange,
-  hashCount,
-  torrents,
-  onConfirm,
-  isPending = false,
-}: SpeedLimitsDialogProps) {
-  const { t } = useTranslation("torrents")
-  const [form, setForm] = useState(() => buildSpeedLimitFormState(torrents))
-  const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    if (open) setForm(buildSpeedLimitFormState(torrents))
-  }
-
-  const updateField = useCallback((key: keyof SpeedLimitFormState, patch: Partial<SpeedLimitField>) => {
-    setForm(prev => ({ ...prev, [key]: { ...prev[key], ...patch } }))
-  }, [])
-
-  const hasUnresolvedMixed = speedLimitsUnresolved(form)
-
-  const handleConfirm = useCallback((): void => {
-    const values = speedLimitValues(form)
-    onConfirm(values.uploadLimit, values.downloadLimit)
-  }, [form, onConfirm])
-
-  const isMobile = useIsMobile()
-  if (isMobile) {
-    return (
-      <LimitSheet
-        open={open}
-        onOpenChange={onOpenChange}
-        title={t("dialogs.speedLimits.title", { count: hashCount })}
-        description={t("dialogs.speedLimits.description")}
-        unresolvedMessage={hasUnresolvedMixed ? t("dialogs.speedLimits.unresolvedMixed") : undefined}
-        cancelLabel={t("dialogs.speedLimits.cancel")}
-        confirmLabel={isPending ? t("dialogs.speedLimits.setting") : t("dialogs.speedLimits.confirm")}
-        confirmDisabled={isPending || hasUnresolvedMixed}
-        onConfirm={handleConfirm}
-      >
-        {SPEED_LIMIT_FIELDS.map(({ key, labelKey }) => {
-          const field = form[key]
-          return (
-            <div key={key} className="space-y-2 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <Label htmlFor={`${key}EnabledSheet`} className="text-sm font-medium">{t(labelKey)}</Label>
-                  {isUnresolvedMixed(field) && (
-                    <p className="text-xs text-warning">{t("dialogs.speedLimits.selectValue")}</p>
-                  )}
-                  {field.isMixed && field.touched && (
-                    <p className="text-xs text-muted-foreground">{t("dialogs.speedLimits.wasMixed")}</p>
-                  )}
-                </div>
-                <Switch
-                  id={`${key}EnabledSheet`}
-                  checked={field.enabled}
-                  onCheckedChange={(enabled) => updateField(key, { enabled, touched: true })}
-                />
-              </div>
-              {field.enabled && (
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  className="h-10"
-                  value={field.limit}
-                  onChange={(e) => updateField(key, { limit: parseInt(e.target.value) || 0, touched: true })}
-                  placeholder="0"
-                />
-              )}
-            </div>
-          )
-        })}
-      </LimitSheet>
-    )
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[85dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("dialogs.speedLimits.title", { count: hashCount })}</DialogTitle>
-          <DialogDescription>
-            {t("dialogs.speedLimits.description")}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="py-2 space-y-4">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Switch
-                  id="uploadEnabled"
-                  checked={form.upload.enabled}
-                  onCheckedChange={(enabled) => updateField("upload", { enabled, touched: true })}
-                />
-                <Label htmlFor="uploadEnabled">{t("dialogs.speedLimits.uploadLimit")}</Label>
-              </div>
-              {isUnresolvedMixed(form.upload) && (
-                <span className="text-xs text-warning">{t("dialogs.speedLimits.selectValue")}</span>
-              )}
-              {form.upload.isMixed && form.upload.touched && (
-                <span className="text-xs text-muted-foreground">{t("dialogs.speedLimits.wasMixed")}</span>
-              )}
-            </div>
-            <Input
-              type="number"
-              min="0"
-              value={form.upload.limit}
-              disabled={!form.upload.enabled}
-              onChange={(e) => updateField("upload", { limit: parseInt(e.target.value) || 0, touched: true })}
-              placeholder="0"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Switch
-                  id="downloadEnabled"
-                  checked={form.download.enabled}
-                  onCheckedChange={(enabled) => updateField("download", { enabled, touched: true })}
-                />
-                <Label htmlFor="downloadEnabled">{t("dialogs.speedLimits.downloadLimit")}</Label>
-              </div>
-              {isUnresolvedMixed(form.download) && (
-                <span className="text-xs text-warning">{t("dialogs.speedLimits.selectValue")}</span>
-              )}
-              {form.download.isMixed && form.download.touched && (
-                <span className="text-xs text-muted-foreground">{t("dialogs.speedLimits.wasMixed")}</span>
-              )}
-            </div>
-            <Input
-              type="number"
-              min="0"
-              value={form.download.limit}
-              disabled={!form.download.enabled}
-              onChange={(e) => updateField("download", { limit: parseInt(e.target.value) || 0, touched: true })}
-              placeholder="0"
-            />
-          </div>
-        </div>
-        <DialogFooter className="flex-col sm:flex-row gap-2">
-          {hasUnresolvedMixed && (
-            <p className="text-xs text-warning text-left sm:flex-1">
-              {t("dialogs.speedLimits.unresolvedMixed")}
-            </p>
-          )}
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              {t("dialogs.speedLimits.cancel")}
-            </Button>
-            <Button
-              onClick={handleConfirm}
-              disabled={isPending || hasUnresolvedMixed}
-            >
-              {isPending ? t("dialogs.speedLimits.setting") : t("dialogs.speedLimits.confirm")}
-            </Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   )
 })
 
@@ -2281,7 +1515,6 @@ interface TmmConfirmDialogProps {
   count: number
   enable: boolean
   onConfirm: () => void
-  isPending?: boolean
 }
 
 export const TmmConfirmDialog = memo(function TmmConfirmDialog({
@@ -2290,7 +1523,6 @@ export const TmmConfirmDialog = memo(function TmmConfirmDialog({
   count,
   enable,
   onConfirm,
-  isPending = false,
 }: TmmConfirmDialogProps) {
   const { t } = useTranslation("torrents")
   return (
@@ -2309,49 +1541,8 @@ export const TmmConfirmDialog = memo(function TmmConfirmDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("dialogs.tmm.cancel")}
           </Button>
-          <Button className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={onConfirm} disabled={isPending}>
-            {enable ? t("dialogs.tmm.enable") : t("dialogs.tmm.disable")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-})
-
-interface LocationWarningDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  count: number
-  onConfirm: () => void
-  isPending?: boolean
-}
-
-export const LocationWarningDialog = memo(function LocationWarningDialog({
-  open,
-  onOpenChange,
-  count,
-  onConfirm,
-  isPending = false,
-}: LocationWarningDialogProps) {
-  const { t } = useTranslation("torrents")
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-warning" />
-            {t("dialogs.locationWarning.title", { count })}
-          </DialogTitle>
-          <DialogDescription>
-            {t("dialogs.locationWarning.description")}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("dialogs.tmm.cancel")}
-          </Button>
-          <Button className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={onConfirm} disabled={isPending}>
-            {t("dialogs.locationWarning.continue")}
+          <Button variant="destructive" onClick={onConfirm}>
+            {enable ? t("dialogs.tmm.enableCount", { count }) : t("dialogs.tmm.disableCount", { count })}
           </Button>
         </DialogFooter>
       </DialogContent>

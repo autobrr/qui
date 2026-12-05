@@ -3,16 +3,13 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
 import type { InstanceResponse } from "@/types"
 
-const themeState = vi.hoisted(() => ({ theme: "minimal" }))
-
-vi.mock("@/hooks/useTheme", () => ({ useTheme: () => themeState }))
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, params, children, ...props }: { to: string; params?: Record<string, string>; children: ReactNode }) => (
     <a href={to.replace("$instanceId", params?.instanceId ?? "")} {...props}>{children}</a>
@@ -54,5 +51,12 @@ describe("HeaderInstanceTitle", () => {
 
     expect(screen.getByRole("button", { name: /Unified/ }).getAttribute("aria-haspopup")).toBe("menu")
     expect(screen.queryByRole("heading")).toBeNull()
+  })
+
+  it("opens the instance menu from the name", () => {
+    renderTitle([instance(1, "main"), instance(2, "spare")], "Unified")
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: /Unified/ }), { button: 0, ctrlKey: false })
+    expect(screen.getByRole("menu")).toBeTruthy()
   })
 })

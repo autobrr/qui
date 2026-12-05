@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 )
 
 func (s *Service) webhookSeasonPackPrep(input webhookCheckInput) *seasonPackPrep {
@@ -35,18 +36,21 @@ func (s *Service) webhookSeasonPackLookup(ctx context.Context, prep *seasonPackP
 	return lookup
 }
 
-func (s *Service) webhookSeasonPackCheck(ctx context.Context, input webhookCheckInput, direct *heldLookup) (*WebhookSeasonPack, error) {
+func (s *Service) webhookSeasonPackCheck(ctx context.Context, input webhookCheckInput, direct *heldLookup) (*WebhookSeasonPack, *models.SeasonPackRun, error) {
 	prep := s.webhookSeasonPackPrep(input)
 	if prep == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	lookup := s.webhookSeasonPackLookup(ctx, prep, direct)
 	if lookup == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	result, err := s.checkPreparedSeasonPack(ctx, prep, lookup)
-	if err != nil || !result.ready {
-		return nil, err
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(result.matches) == 0 {
+		return nil, result.run, nil
 	}
 	return &WebhookSeasonPack{
 		InstanceID:       result.best.instanceID,
@@ -54,7 +58,8 @@ func (s *Service) webhookSeasonPackCheck(ctx context.Context, input webhookCheck
 		TotalEpisodes:    result.best.total,
 		Coverage:         result.best.coverage,
 		ThresholdSkipped: result.thresholdSkipped,
-	}, nil
+		BelowThreshold:   !result.ready,
+	}, result.run, nil
 }
 
 func (s *Service) webhookSeasonPackApply(ctx context.Context, input webhookCheckInput, request *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -80,12 +85,14 @@ func (s *Service) webhookSeasonPackApply(ctx context.Context, input webhookCheck
 	prep.skipAutoResume = request.SkipAutoResume
 	if problem := s.readSeasonPackTorrent(prep, request.TorrentData); problem != "" {
 		s.recordApplyRun(ctx, prep.packName, "invalid_torrent", problem, 0, 0, 0, 0, 0, "")
+		s.recordPreparedSeasonPackOutcome(ctx, prep, &seasonPackApplyResult{reason: "invalid_torrent", message: problem})
 		return response, nil
 	}
 	result, err := s.applyPreparedSeasonPack(ctx, prep, request.IndexerName)
 	if err != nil {
 		return nil, err
 	}
+	s.recordPreparedSeasonPackOutcome(ctx, prep, result)
 	response.Success = result.applied
 	if result.applied {
 		response.Results = append(response.Results, s.seasonPackAddedResult(ctx, prep.packName, result))
@@ -106,7 +113,7 @@ func (s *Service) webhookSeasonPackApply(ctx context.Context, input webhookCheck
 
 func foundNoDirectMatch(response *CrossSeedResponse) bool {
 	return response.TorrentInfo != nil && !slices.ContainsFunc(response.Results, func(result InstanceCrossSeedResult) bool {
-		return result.Status != "no_match"
+		return result.Status != runresult.NoMatch
 	})
 }
 
@@ -134,20 +141,20 @@ func (s *Service) applyNamelessSeasonPack(ctx context.Context, request *CrossSee
 	return nil
 }
 
-func seasonPackRefusedStatus(reason string) string {
+func seasonPackRefusedStatus(reason string) runresult.Reason {
 	switch reason {
 	case "already_exists":
-		return StatusExists
+		return runresult.Exists
 	case "drifted", "below_threshold":
-		return "below_threshold"
+		return runresult.BelowThreshold
 	case "blocked":
-		return StatusBlocked
+		return runresult.Blocked
 	case "skipped_recheck":
-		return "skipped_recheck"
-	case crossSeedUnavailableStatus:
-		return crossSeedUnavailableStatus
-	case crossSeedCannotSeeStatus:
-		return crossSeedCannotSeeStatus
+		return runresult.SkippedRecheck
+	case runresult.CrossSeedUnavailable.String():
+		return runresult.CrossSeedUnavailable
+	case runresult.CrossSeedCannotSee.String():
+		return runresult.CrossSeedCannotSee
 	}
-	return "error"
+	return runresult.Error
 }

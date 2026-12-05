@@ -15,9 +15,16 @@
     "generalSettings": "일반 설정",
     "manageInstances": "인스턴스 관리",
     "appearance": "테마",
-    "instanceBackups": "인스턴스 백업",
     "backToSite": "getqui.com으로 돌아가기",
-    "docs": "문서"
+    "docs": "문서",
+    "searchIndexersFailing_one": "인덱서 {{count}}개가 마지막 테스트에 실패했습니다",
+    "searchIndexersFailing_other": "인덱서 {{count}}개가 마지막 테스트에 실패했습니다",
+    "backupsFailing_one": "백업에 실패한 인스턴스 {{count}}개",
+    "backupsFailing_other": "백업에 실패한 인스턴스 {{count}}개",
+    "automationsFailing_one": "최근 24시간 동안 실패한 작업 {{count}}개",
+    "automationsFailing_other": "최근 24시간 동안 실패한 작업 {{count}}개",
+    "rssFeedsFailing_one": "피드 {{count}}개를 업데이트하지 못했습니다",
+    "rssFeedsFailing_other": "피드 {{count}}개를 업데이트하지 못했습니다"
   },
   "sidebar": {
     "instances": "인스턴스",
@@ -35,12 +42,41 @@
     "hideSidebar": "사이드바 숨기기",
     "showSidebar": "사이드바 표시",
     "keepOpen": "사이드바 고정",
-    "menu": "메뉴"
+    "menu": "메뉴",
+    "addInstance": "인스턴스 추가…",
+    "enableInstance": "인스턴스 활성화"
   },
   "problemReports": {
     "reportProblem": "문제 신고",
+    "reportThis": "신고",
     "subtitle": "신고 내용은 qui 관리자에게 전달됩니다.",
     "textLabel": "신고 내용",
+    "image": {
+      "hint": "PNG, JPEG 또는 WebP 이미지를 붙여넣거나, 끌어다 놓거나, 선택하세요.",
+      "pick": "이미지 선택",
+      "replace": "바꾸기",
+      "remove": "제거",
+      "reading": "이미지 준비 중…",
+      "preview": "보낼 이미지",
+      "secrets": "qui는 이미지의 메타데이터를 제거하지만, 이미지 속 비밀 정보는 제거하지 않습니다. 보내기 전에 이미지를 확인하세요.",
+      "errors": {
+        "unsupported": "PNG, JPEG 또는 WebP 이미지를 선택하세요.",
+        "unreadable": "qui가 이 이미지를 읽지 못했습니다.",
+        "tooLarge": "이미지가 10MB보다 큽니다."
+      },
+      "signInFirst": "이미지를 첨부하려면 로그인하세요"
+    },
+    "subject": {
+      "notice": "시스템 알림",
+      "noticeNote": "위의 알림입니다. 다른 내용을 신고하려면 제외하세요.",
+      "search": "{{name}}의 크로스 시드 검색",
+      "searchSummary": "결과: {{results}}, 일치: {{matches}}",
+      "lookupSummary": "RED/OPS 조회: {{lookups}}"
+    },
+    "breakdown": {
+      "title": "검색 상세",
+      "note": "위 검색의 내용이며, 사유마다 거부된 릴리스 이름을 최대 5개까지 포함합니다."
+    },
     "placeholders": {
       "menu": "무슨 일이 일어났고 어떤 결과를 기대했나요?",
       "notice": "이 문제가 생겼을 때 무엇을 하고 있었나요?",
@@ -52,7 +88,6 @@
     "view": "보기",
     "whatGetsSent": "전송되는 내용",
     "whatGetsSentNote": "qui가 이 항목을 채웁니다. 신고를 보내기 전에는 아무것도 qui 밖으로 나가지 않습니다.",
-    "loadingFacts": "세부 정보를 불러오는 중...",
     "factsFailed": "세부 정보를 불러오지 못했습니다: {{message}}",
     "facts": {
       "version": "버전",
@@ -73,6 +108,23 @@
       "torrentCount_other": "토렌트 {{count}}개",
       "notices": "시스템 알림",
       "openCount_other": "{{count}}개 열림",
+      "matchPolicy": "일치 규칙",
+      "sizeTolerance": "크기 허용 오차 {{percent}}%",
+      "searchScope": "검색 범위",
+      "scopeCounts": "인덱서: {{indexers}}, RED/OPS 사이트: {{sites}}",
+      "skipped": "건너뜀",
+      "gazelleOff": "조회 안 함: RED/OPS가 꺼져 있음",
+      "gazelleNoKey": "조회 안 함: API 키 없음",
+      "policy": {
+        "titleRescue": "제목 불일치 복구",
+        "individualEpisodes": "개별 에피소드 찾기",
+        "allowMissingCandidateGroup": "릴리스 그룹 없이 일치",
+        "skipSizeCheck": "크기 검사 건너뛰기",
+        "skipRepackCompare": "REPACK/PROPER 차이 무시",
+        "simplifyHdrCompare": "HDR 일치 단순화",
+        "simplifyWebCompare": "WEB 소스 일치 단순화",
+        "skipYearCompare": "연도 차이 무시"
+      },
       "page": "페이지",
       "browser": "브라우저",
       "screen": "{{width}} × {{height}}, 픽셀 비율 {{ratio}}",
@@ -90,12 +142,13 @@
         "none": "제외"
       },
       "notes": {
-        "warnings_other": "최근 경고 및 오류 {{count}}줄. qui가 키와 비밀 값을 제거합니다.",
-        "all_other": "로그 수준 {{level}}의 최근 {{count}}줄. qui가 키와 비밀 값을 제거합니다.",
+        "warnings_other": "최근 경고 및 오류 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
+        "all_other": "로그 수준 {{level}}의 최근 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
         "none": "신고에 로그 줄을 포함하지 않습니다."
       },
       "empty": "로그 줄이 없습니다.",
-      "debugMissing": "로그 수준이 {{level}}이므로 qui가 디버그 줄을 기록하지 않습니다. 포함하려면 설정 > 로그에서 로그 수준을 DEBUG로 바꾼 뒤 문제를 재현하고 다시 신고하세요."
+      "debugMissing": "로그 수준이 {{level}}이므로 qui가 디버그 줄을 기록하지 않습니다. 포함하려면 설정 > 로그에서 로그 수준을 DEBUG로 바꾼 뒤 문제를 재현하고 다시 신고하세요.",
+      "debugMissingSearch": "로그 수준이 {{level}}이므로 qui가 이 검색의 디버그 줄을 기록하지 않습니다. 설정 > 로그에서 로그 수준을 DEBUG로 바꾸고 다시 검색한 뒤 검색을 신고하세요."
     },
     "privacy": {
       "anonymous": "익명: 이름도 계정도 없습니다. brrbin은 IP 주소를 보관하지 않습니다.",
@@ -118,6 +171,7 @@
         "expired": "로그인이 만료되었습니다. 다시 로그인하세요.",
         "popupBlocked": "브라우저가 로그인 창을 차단했습니다. qui에서 팝업을 허용한 뒤 다시 로그인하세요.",
         "unavailable": "brrbin이 지금은 로그인을 처리할 수 없습니다. 나중에 다시 시도하세요.",
+        "rateLimited": "네트워크에서 시도가 너무 많습니다. 1분 기다린 뒤 다시 로그인하세요.",
         "startFailed": "로그인을 시작하지 못했습니다: {{message}}",
         "signOutFailed": "로그아웃하지 못했습니다: {{message}}"
       }
@@ -134,15 +188,19 @@
       },
       "signInRequired": "이 신고를 보내려면 로그인하세요. 작성한 내용은 초안으로 여기에 남습니다.",
       "accountLimit": "지난 한 시간 동안 신고를 많이 보냈습니다. 나중에 다시 시도하세요.",
+      "rateLimited": "네트워크에서 시도가 너무 많습니다. 1분 기다린 뒤 다시 보내세요. 작성한 내용은 초안으로 여기에 남습니다.",
       "reporterFull": "신고가 brrbin이 한 사람에게 주는 공간을 모두 쓰고 있습니다. 보낸 신고에서 오래된 신고를 삭제한 뒤 다시 보내세요.",
       "tooLarge": "신고가 너무 큽니다. 로그 줄을 줄이거나 더 작은 이미지를 고르세요.",
       "tokenRejected": "로그인이 끝났습니다. 다시 로그인한 뒤 보내세요.",
       "unavailable": "brrbin이 지금은 신고를 받을 수 없습니다. 나중에 다시 시도하세요.",
+      "secretFound": "qui가 키를 제거한 뒤에도 비밀 값이 남아 있어 이 신고를 보내지 않았습니다. qui의 버그입니다.",
+      "reportsOff": "문제 신고가 꺼져 있습니다. <settings>설정 → 애플리케이션</settings>에서 켜세요.",
       "sendFailed": "신고를 보내지 못했습니다: {{message}}"
     },
     "sentReports": {
       "title": "보낸 신고",
       "subtitle": "이 목록을 열 때마다 qui가 신고 상태를 확인합니다.",
+      "subtitleOff": "문제 신고가 꺼져 있어 qui가 마지막으로 저장한 상태를 보여 줍니다.",
       "changed_other": "상태 {{count}}건 변경됨",
       "status": {
         "received": "접수됨",
@@ -152,12 +210,17 @@
         "closedNoReason": "닫힘",
         "notSent": "전송되지 않음"
       },
+      "sentAnonymously": "익명으로 보냄",
+      "viewOnBrrbin": "brrbin에서 보기",
+      "viewOnBrrbinHint": "이 신고를 열려면 {{provider}}의 {{name}} 계정으로 brrbin에 로그인하세요.",
       "delete": "신고 삭제",
       "deleteUnavailable": "brrbin이 지금은 신고를 삭제할 수 없습니다. 나중에 다시 시도하세요.",
       "deleteFailed": "신고를 삭제하지 못했습니다: {{message}}",
       "empty": "보낸 신고가 없습니다.",
       "back": "신고로 돌아가기"
-    }
+    },
+    "sendingWithImage": "qui가 신고 내용을 전달하는 중…",
+    "sendingPercent": "이미지 보내는 중… {{percent}}%"
   },
   "header": {
     "currentInstance": "현재 인스턴스: {{name}}. 클릭하여 인스턴스를 전환합니다.",
@@ -174,17 +237,19 @@
     "tasksForInstance": "인스턴스 작업",
     "settingsForInstance": "인스턴스 설정",
     "clearSearch": "검색 지우기",
-    "searchTorrents": "토렌트 검색...",
+    "searchTorrents": "이름, 카테고리, 태그 검색…",
     "globPattern": "Glob 패턴...",
     "smartSearchTitle": "스마트 검색 기능:",
     "smartSearchGlob": "Glob 패턴:",
     "smartSearchGlobExamples": "*.mkv, *1080p*, *S[0-9][0-9]E[0-9][0-9]*",
+    "smartSearchExclude": "일치 항목 숨기기:",
+    "smartSearchExcludeExamples": "-x265, -*.mkv",
     "smartSearchFuzzy": "유사 일치:",
     "smartSearchFuzzyExample": "\"breaking bad\"로 \"Breaking.Bad\"를 찾습니다",
     "smartSearchDots": "점, 밑줄, 대괄호를 처리합니다",
     "smartSearchFields": "이름, 카테고리, 태그를 검색합니다",
     "smartSearchEnter": "Enter를 눌러 즉시 검색",
-    "smartSearchAuto": "500ms 일시정지 후 자동 검색",
+    "smartSearchAuto": "250ms 일시정지 후 자동 검색",
     "smartSearchShortcut": "{{shortcutKey}}를 눌러 검색창으로 이동",
     "smartSearchPalette": "{{shortcutKey}}를 눌러 명령 팔레트 열기",
     "torrentCreationTasksTitle": "토렌트 생성 작업",
@@ -234,7 +299,6 @@
     "qbittorrentClients": "qBittorrent 클라이언트",
     "instances": "인스턴스",
     "loading": "불러오는 중...",
-    "noActiveClients": "활성 클라이언트 없음",
     "updateAvailable": "업데이트 사용 가능",
     "updateVersion": "버전 {{version}}",
     "rssRunning": "Cross-seed RSS 실행 중",
@@ -242,7 +306,15 @@
     "scanRunning": "스캔 실행 중",
     "logout": "로그아웃",
     "version": "버전 {{version}}",
-    "viewOnGitHub": "GitHub에서 보기"
+    "viewOnGitHub": "GitHub에서 보기",
+    "addInstance": "인스턴스 추가",
+    "enableInstance": "인스턴스 활성화",
+    "more": "더보기",
+    "find": "찾기",
+    "groupPages": "페이지",
+    "groupApp": "앱",
+    "disconnectedCount_one": "{{count}}개 인스턴스 연결 끊김",
+    "disconnectedCount_other": "{{count}}개 인스턴스 연결 끊김"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -254,10 +326,16 @@
     "scrollToTop": "맨 위로 스크롤",
     "search": "검색",
     "select": "선택",
-    "copyValue": "{{label}} 복사"
+    "copyValue": "{{label}} 복사",
+    "clearSearch": "검색 지우기",
+    "removeItem": "{{item}} 제거"
   },
   "featureNotice": {
-    "gotIt": "확인"
+    "gotIt": "확인",
+    "problemReports": {
+      "title": "qui에서 바로 문제 신고",
+      "description": "무엇이 잘못됐는지 qui 관리자에게 알려 주세요. qui가 필요한 정보를 덧붙이며, 직접 보내기 전에는 아무것도 보내지 않습니다."
+    }
   },
   "placeholders": {
     "search": "검색...",
@@ -311,12 +389,72 @@
     "switchedToMode": "{{mode}} 모드로 전환했습니다",
     "switchedToTheme": "{{theme}} 테마로 전환했습니다",
     "switchedToThemeVariation": "{{theme}} 테마({{variation}})로 전환했습니다",
-    "premiumThemeError": "이 테마에는 라이선스가 필요합니다. 설정 → 테마에서 라이선스를 활성화하세요."
+    "premiumThemeError": "이 테마에는 라이선스가 필요합니다. 설정 → 테마에서 라이선스를 활성화하세요.",
+    "unlockThemes": "테마 잠금 해제"
   },
   "updateBanner": {
     "updateAvailable": "업데이트 사용 가능",
     "versionAvailable": "버전 {{version}}을(를) 지금 사용할 수 있습니다",
-    "dismiss": "닫기"
+    "dismiss": "닫기",
+    "whatsNew": "업데이트 내용",
+    "updatedTo": "{{version}}(으)로 업데이트됨"
+  },
+  "whatsNew": {
+    "title": "{{version}} 업데이트 내용",
+    "released": "{{when}} 출시",
+    "releasedWithCurrent": "{{when}} 출시 · 현재 v{{version}} 사용 중",
+    "empty": "이 릴리스에는 릴리스 노트가 없습니다.",
+    "allChanges": "모든 변경 사항",
+    "groups": {
+      "breaking": "호환되지 않는 변경 사항",
+      "features": "새로운 기능",
+      "fixes": "버그 수정",
+      "improvements": "개선 사항"
+    },
+    "general": "일반",
+    "areas": {
+      "api": "API",
+      "authentication": "인증",
+      "automations": "자동화",
+      "backups": "백업",
+      "clientMigration": "클라이언트 마이그레이션",
+      "clientProxy": "클라이언트 프록시",
+      "configuration": "구성",
+      "crossSeed": "Cross-Seed",
+      "dashboard": "대시보드",
+      "database": "데이터베이스",
+      "dirScan": "디렉터리 스캐너",
+      "docker": "Docker",
+      "filesAndPaths": "파일 및 경로",
+      "indexers": "인덱서",
+      "instances": "인스턴스",
+      "integrations": "통합",
+      "license": "라이선스",
+      "liveUpdates": "실시간 업데이트",
+      "logs": "로그",
+      "metrics": "메트릭",
+      "orphanScan": "고아 항목 스캔",
+      "peers": "피어",
+      "preferences": "환경 설정",
+      "problemReports": "문제 신고",
+      "qbittorrent": "qBittorrent",
+      "rss": "RSS",
+      "search": "검색",
+      "selfUpdate": "자체 업데이트",
+      "shares": "공유",
+      "ssh": "SSH",
+      "statistics": "통계",
+      "support": "후원",
+      "systemNotices": "시스템 알림",
+      "themes": "테마",
+      "torrents": "토렌트",
+      "trackerIcons": "트래커 아이콘",
+      "transfers": "전송",
+      "webUi": "Web UI",
+      "windows": "Windows"
+    },
+    "contributors": "기여자:",
+    "fullNotes": "전체 릴리스 노트"
   },
   "systemNotice": {
     "needsAttention": "확인 필요",
@@ -347,6 +485,13 @@
             "menuFix": "다른 프로그램을 종료한 후 다시 시도"
           }
         }
+      },
+      "pre_migration_copy_failed": {
+        "short": "데이터베이스 복사 실패",
+        "title": "데이터베이스 복사 실패",
+        "effect": "qui가 이번 업데이트를 위한 데이터베이스 사본을 저장하지 못했습니다. 따라서 이전 버전으로 되돌릴 방법이 없습니다.",
+        "fix": "qui는 평소처럼 실행됩니다. 다음 업데이트 전에 qui가 사본을 저장할 수 있도록 데이터 폴더에 여유 공간이 있는지, qui가 그 폴더에 쓸 수 있는지 확인하세요.",
+        "menuFix": "다음 업데이트 전에 디스크 공간 확보"
       },
       "low_disk": {
         "short": "디스크 공간 부족",
@@ -380,9 +525,13 @@
         "menuFix": "라이브러리 스캔 설정 확인",
         "action": "라이브러리 스캔 설정 열기",
         "reasons": {
-          "torznab_off_no_gazelle": {
-            "fix": "라이브러리 스캔 설정에서 Torznab이 꺼져 있고, RED 또는 OPS API 키가 설정되어 있지 않습니다. Torznab을 켜거나 Gazelle (OPS/RED) 설정에 RED 또는 OPS 키를 추가하세요. qui는 매시간 다시 시도합니다.",
-            "menuFix": "Torznab을 켜거나 RED 또는 OPS 키 추가"
+          "torznab_pick_no_indexer": {
+            "fix": "라이브러리 스캔 설정에서 Torznab 인덱서만 선택했고, 활성화된 Torznab 인덱서가 없습니다. Torznab 인덱서를 활성화하거나 라이브러리 스캔 설정에서 다른 사이트를 선택하세요. qui는 매시간 다시 시도합니다.",
+            "menuFix": "Torznab 인덱서 활성화"
+          },
+          "gazelle_pick_no_key": {
+            "fix": "라이브러리 스캔 설정에서 RED 또는 OPS만 선택했고, 선택한 사이트에 API 키가 없습니다. Gazelle (OPS/RED) 설정에 키를 추가하거나 라이브러리 스캔 설정에서 다른 사이트를 선택하세요. qui는 매시간 다시 시도합니다.",
+            "menuFix": "RED 또는 OPS 키 추가"
           },
           "no_indexer": {
             "fix": "활성화된 인덱서가 없습니다. Torznab 인덱서를 활성화하거나 Gazelle (OPS/RED) 설정에 RED 또는 OPS 키를 추가하세요. qui는 매시간 다시 시도합니다.",
@@ -406,18 +555,23 @@
       "effect": "qui가 사용자의 조치가 필요한 오류를 발견했습니다.",
       "fix": "자세한 내용은 qui 로그를 확인하세요.",
       "menuFix": "qui 로그 확인"
-    }
+    },
+    "dismissFailed": "알림을 닫지 못했습니다"
   },
   "databaseShrink": {
     "done": "데이터베이스 파일을 {{before}}에서 {{after}}(으)로 축소했습니다",
     "nextStart": "축소는 qui가 다음에 시작할 때 실행됩니다",
-    "failed": "축소를 요청하지 못했습니다"
+    "failed": "축소를 요청하지 못했습니다",
+    "overlayTitle": "데이터베이스 축소 중…",
+    "overlayDetail": "데이터베이스가 크면 몇 분 걸릴 수 있습니다. qui가 다시 응답하면 페이지가 새로 고쳐집니다."
   },
-  "pwaUpdate": {
+  "pageVersion": {
+    "updated": "qui가 이제 {{version}}입니다",
+    "pageShows": "이 페이지는 아직 {{pageVersion}}을(를) 표시합니다",
+    "buildChanged": "qui 빌드가 변경되었습니다",
+    "pageShowsPrevious": "이 페이지는 아직 이전 인터페이스를 표시합니다",
     "reload": "새로고침",
-    "waitingDescription": "최신 qui 릴리스를 적용하려면 새로고침하세요.",
-    "activatedTitle": "qui가 업데이트됨",
-    "activatedDescription": "편할 때 새로고침하여 최신 릴리스 설치를 완료하세요."
+    "reloading": "새로고침 중..."
   },
   "notFound": {
     "title": "이런! 군집 속에서 길을 잃으셨나요?",
@@ -426,7 +580,9 @@
     "reportTo": "편하게 다음 위치에 보고해 주세요:",
     "githubRepository": "GitHub 저장소",
     "getBackOnTrack": "그렇지 않다면, 다시 제자리로 돌아가도록 도와드리겠습니다!",
-    "returnToDashboard": "대시보드로 돌아가기"
+    "returnToDashboard": "대시보드로 돌아가기",
+    "path": "페이지 없음:",
+    "openPalette": "페이지 검색…"
   },
   "magnetHandler": {
     "registerPrompt": "qui를 마그넷 링크 핸들러로 등록",
@@ -515,7 +671,8 @@
       "help": "후원자 키는 결제 페이지와 영수증 이메일에 있습니다.",
       "label": "후원자 키",
       "submit": "키 추가",
-      "back": "뒤로"
+      "back": "뒤로",
+      "activating": "활성화 중…"
     },
     "ended": "이 서버의 후원자 키가 더 이상 유효하지 않습니다. qui는 매일 키를 다시 확인합니다. 후원이 끝났다면 테마 라이선스는 그대로 남아 있습니다. <portal>라이선스 포털</portal>에서 라이선스 키를 찾아 설정의 테마에서 추가하세요.",
     "removeKey": "이 서버에서 후원자 키 제거",
@@ -541,6 +698,11 @@
       "hiddenToastDescription": "qui가 더 이상 묻지 않습니다. 설정의 애플리케이션에서 바로가기를 다시 표시할 수 있습니다.",
       "notForYou": "관심 없으신가요? <reminder>연간 알림 끄기</reminder> 또는 <heart>하트 숨기기</heart>. 설정에서 둘 다 되돌릴 수 있습니다.",
       "notForYouHeart": "관심 없으신가요? <heart>하트 숨기기</heart>. 설정에서 되돌릴 수 있습니다."
+    },
+    "removeKeyConfirm": {
+      "title": "후원자 키를 제거하시겠습니까?",
+      "description": "키를 다시 추가할 때까지 이 서버는 후원자 권한을 잃습니다.",
+      "confirm": "후원자 키 제거"
     }
   },
   "labels": {
@@ -553,6 +715,50 @@
     "edit": "편집",
     "moreActions": "추가 작업",
     "enabled": "사용",
-    "clearSelection": "선택 해제"
+    "clearSelection": "선택 해제",
+    "undo": "실행 취소",
+    "unsaved": "저장하지 않은 변경 사항",
+    "refreshFailed": "새로 고치지 못했습니다. 표시된 값이 최신이 아닐 수 있습니다."
+  },
+  "listFilter": {
+    "all": "전체"
+  },
+  "indexerWait": {
+    "unavailableInProwlarr": "{{time}}까지 Prowlarr에서 사용할 수 없음",
+    "prowlarrQueryLimit": "Prowlarr 쿼리 한도에 도달함"
+  },
+  "codeBlock": {
+    "json": "JSON",
+    "shell": "Shell",
+    "toml": "TOML"
+  },
+  "konami": {
+    "title": "토끼 달리기",
+    "hint": "스페이스 키를 누르거나 화면을 탭하면 점프합니다.",
+    "score": "점수: {{score}}",
+    "best": "최고 점수: {{score}}",
+    "gameOver": "게임 오버"
+  },
+  "clientSettings": {
+    "syncFailed": "설정이 서버에 전달되지 않았습니다. 다른 브라우저에는 아직 이전 설정이 표시됩니다.",
+    "tryAgain": "다시 시도"
+  },
+  "auth": {
+    "unreachableTitle": "qui에 연결할 수 없습니다",
+    "unreachableDescription": "qui가 응답하지 않습니다. 업데이트 후 다시 시작 중이거나 네트워크가 끊겼을 수 있습니다.",
+    "retry": "다시 시도",
+    "retrying": "다시 시도하는 중…"
+  },
+  "routeError": {
+    "title": "이 페이지에서 오류가 발생했습니다",
+    "description": "페이지를 새로고침하세요. 오류가 다시 나타나면 관리자가 고칠 수 있도록 신고해 주세요.",
+    "reload": "페이지 새로고침",
+    "report": "문제 신고…"
+  },
+  "incognito": {
+    "turnOn": "시크릿 모드 켜기",
+    "turnOff": "시크릿 모드 끄기",
+    "off": "꺼짐",
+    "on": "켜짐"
   }
 }

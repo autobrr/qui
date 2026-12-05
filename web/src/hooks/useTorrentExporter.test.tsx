@@ -30,13 +30,12 @@ vi.mock("react-i18next", () => ({
   }),
 }))
 
-vi.mock("@/lib/incognito", () => ({
-  getLinuxIsoName: vi.fn((hash: string) => `linux-${hash}.iso`),
-  getLinuxCategory: vi.fn((hash: string) => `linux-category-${hash}`),
+const incognito = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => ({
+  useIncognitoMode: () => [incognito.on, () => {}],
 }))
 
 import { api } from "@/lib/api"
-import { getLinuxIsoName } from "@/lib/incognito"
 import { useTorrentExporter } from "@/hooks/useTorrentExporter"
 import { makeTorrent } from "@/test/mockTorrent"
 import { makeFilters } from "@/test/mockFilters"
@@ -72,6 +71,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  incognito.on = false
   clickSpy.mockRestore()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
@@ -93,9 +93,10 @@ function exportArgs({ hashes, torrents, isAllSelected, filters = makeFilters(), 
   return [target, sortField, sortOrder]
 }
 
-function setupHook(incognitoMode = false) {
+function setupHook(incognitoOn = false) {
+  incognito.on = incognitoOn
   return renderHook(() =>
-    useTorrentExporter({ instanceId: INSTANCE_ID, incognitoMode }))
+    useTorrentExporter({ instanceId: INSTANCE_ID }))
 }
 
 describe("useTorrentExporter", () => {
@@ -184,7 +185,7 @@ describe("useTorrentExporter", () => {
         instanceName: "Seedbox",
         hash: torrent.hash,
         category: torrent.category,
-      })))
+      })), expect.any(Function))
       expect(mockedApi.exportTorrent).not.toHaveBeenCalled()
       expect(clickedDownloads).toEqual(["qui-torrents.zip"])
       expect(mockedToast.success).toHaveBeenCalledWith(
@@ -211,7 +212,7 @@ describe("useTorrentExporter", () => {
       expect(mockedApi.exportTorrentsArchive).not.toHaveBeenCalled()
     })
 
-    it("disguises archive filenames and categories in incognito mode", async () => {
+    it("exports archive entries with real categories and no fake filename in incognito mode", async () => {
       mockedApi.exportTorrentsArchive.mockResolvedValue(makeExportResult("qui-torrents.zip"))
       const torrents = Array.from({ length: 11 }, (_, index) =>
         makeTorrent({ hash: `hash-${index}`, category: "Secret" }))
@@ -229,9 +230,8 @@ describe("useTorrentExporter", () => {
         instanceId: INSTANCE_ID,
         instanceName: "",
         hash: torrent.hash,
-        category: `linux-category-${torrent.hash}`,
-        filename: `linux-${torrent.hash}.torrent`,
-      })))
+        category: "Secret",
+      })), expect.any(Function))
     })
 
     it("dedupes torrents in hash order, exports each, downloads per blob, and toasts plural", async () => {
@@ -256,8 +256,10 @@ describe("useTorrentExporter", () => {
       expect(mockedApi.exportTorrent).toHaveBeenNthCalledWith(1, INSTANCE_ID, "aaa")
       expect(mockedApi.exportTorrent).toHaveBeenNthCalledWith(2, INSTANCE_ID, "ccc")
       expect(clickedDownloads).toHaveLength(2)
+      expect(mockedToast.loading).toHaveBeenLastCalledWith("contextMenu.toast.exportingProgress", { id: "archive-toast" })
       expect(mockedToast.success).toHaveBeenCalledWith(
-        "contextMenu.toast.torrentsExported/2"
+        "contextMenu.toast.torrentsExported/2",
+        { id: "archive-toast" }
       )
     })
 
@@ -362,7 +364,7 @@ describe("useTorrentExporter", () => {
       expect(clickedDownloads).toEqual(["named-torrent.torrent", "bbb.torrent"])
     })
 
-    it("uses getLinuxIsoName (stripping .iso) in incognito mode", async () => {
+    it("keeps the real file name in incognito mode", async () => {
       mockedApi.exportTorrent.mockResolvedValue(makeExportResult("real-name.torrent"))
 
       const { result } = setupHook(true)
@@ -374,8 +376,7 @@ describe("useTorrentExporter", () => {
         }))
       })
 
-      expect(getLinuxIsoName).toHaveBeenCalledWith("aaa")
-      expect(clickedDownloads).toEqual(["linux-aaa.torrent"])
+      expect(clickedDownloads).toEqual(["real-name.torrent"])
     })
   })
 

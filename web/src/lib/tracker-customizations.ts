@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { IncognitoView } from "@/lib/incognito"
 import type { TrackerCustomization } from "@/types"
 
 export interface TrackerDisplayInfo {
@@ -73,6 +74,47 @@ export function buildTrackerCustomizationLookup(
   }
 
   return lookup
+}
+
+const NO_CUSTOMIZATIONS: TrackerCustomizationLookup = new Map()
+
+export interface ShownTracker extends TrackerDisplayInfo {
+  host: string
+}
+
+const shownTrackerCache = new WeakMap<IncognitoView, WeakMap<TrackerCustomizationLookup, Map<string, ShownTracker>>>()
+
+export function resolveShownTracker(
+  tracker: string | undefined | null,
+  lookup: TrackerCustomizationLookup | undefined,
+  incognito: IncognitoView
+): ShownTracker {
+  const host = extractTrackerHost(tracker)
+  const customizations = lookup ?? NO_CUSTOMIZATIONS
+  let byLookup = shownTrackerCache.get(incognito)
+  if (!byLookup) {
+    byLookup = new WeakMap()
+    shownTrackerCache.set(incognito, byLookup)
+  }
+  let byHost = byLookup.get(customizations)
+  if (!byHost) {
+    byHost = new Map()
+    byLookup.set(customizations, byHost)
+  }
+  let shown = byHost.get(host)
+  if (!shown) {
+    shown = shownTrackerOf(host, customizations, incognito)
+    byHost.set(host, shown)
+  }
+  return shown
+}
+
+function shownTrackerOf(host: string, lookup: TrackerCustomizationLookup, incognito: IncognitoView): ShownTracker {
+  const info = resolveTrackerDisplay(host, lookup)
+  if (!incognito.on) return { ...info, host }
+  const displayName = incognito.tracker(info.displayName)
+  const shownHost = info.displayName === host ? displayName : incognito.tracker(host)
+  return { displayName, primaryDomain: displayName, isCustomized: info.isCustomized, host: shownHost }
 }
 
 export function resolveTrackerDisplay(

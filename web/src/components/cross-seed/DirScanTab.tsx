@@ -11,23 +11,18 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Clock,
   FolderSearch,
   Info,
   Loader2,
-  Pause,
-  Play,
   Plus,
   RefreshCw,
   RotateCcw,
   Settings2,
-  Trash2,
   XCircle
 } from "lucide-react"
 
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -35,7 +30,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -75,25 +69,30 @@ import {
 } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { Disclosure } from "@/components/cross-seed/Disclosure"
+import { DirectoryCard } from "@/components/cross-seed/DirScanDirectoryCard"
+import { DirectoryStatusBadge, RunFilesBadge } from "@/components/cross-seed/DirScanRunStatus"
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
+import { EmptyTile } from "@/components/kit/EmptyTile"
+import { ListPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
+import { Section } from "@/components/kit/Section"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
 import i18n from "@/i18n"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { api } from "@/lib/api"
 import { buildCategorySelectOptions, buildTagSelectOptions } from "@/lib/category-utils"
+import { useIncognito, type IncognitoView } from "@/lib/incognito"
 import {
   isRunActive,
-  useCancelDirScan,
   useCreateDirScanDirectory,
   useDeleteDirScanDirectory,
   useDirScanDirectories,
   useDirScanRunInjections,
   useDirScanRuns,
   useDirScanSettings,
-  useDirScanStatus,
   useRequeueDirScanNoMatch,
   useResetDirScanFiles,
-  useTriggerDirScan,
   useUpdateDirScanDirectory,
   useUpdateDirScanSettings
 } from "@/hooks/useDirScan"
@@ -103,7 +102,6 @@ import type {
   DirScanMatchMode,
   DirScanRun,
   DirScanRunInjection,
-  DirScanRunStatus,
   Instance
 } from "@/types"
 import { useQueries } from "@tanstack/react-query"
@@ -116,47 +114,23 @@ function formatRelativeTimeStr(date: string | Date): string {
   return formatRelativeTime(typeof date === "string" ? new Date(date) : date)
 }
 
-function getRunDiscoveredFiles(run: DirScanRun): number {
-  return run.filesFound + run.filesSkipped
-}
-
-function getRunFilesLabel(run: DirScanRun): string {
-  return i18n.t("dirScan.eligible", { ns: "crossseed", count: run.filesFound })
-}
-
-function RunFilesBadge({ run }: { run: DirScanRun }) {
-  const { t } = useTranslation("crossseed")
-  const discovered = getRunDiscoveredFiles(run)
-  const showDetails = discovered > run.filesFound
-
-  if (!showDetails) {
-    return <span className="text-muted-foreground">{getRunFilesLabel(run)}</span>
-  }
-
-  return (
-    <Tooltip>
-      <TooltipTrigger className="cursor-default text-muted-foreground">
-        {getRunFilesLabel(run)}
-      </TooltipTrigger>
-      <TooltipContent>
-        {t("dirScan.discovered", { count: discovered, skipped: run.filesSkipped })}
-      </TooltipContent>
-    </Tooltip>
-  )
-}
-
 export function DirScanTab({ instances }: DirScanTabProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { formatISOTimestamp } = useDateTimeFormatters()
   const [selectedDirectoryId, setSelectedDirectoryId] = useState<number | null>(null)
   const [showSettingsDialog, setShowSettingsDialog] = useState(false)
   const [showDirectoryDialog, setShowDirectoryDialog] = useState(false)
   const [editingDirectory, setEditingDirectory] = useState<DirScanDirectory | null>(null)
-  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<DirScanDirectory | null>(null)
 
-  const { data: settings, isLoading: settingsLoading } = useDirScanSettings()
-  const { data: directories = [], isLoading: directoriesLoading } = useDirScanDirectories()
+  const settingsQuery = useDirScanSettings()
+  const directoriesQuery = useDirScanDirectories()
+  const settings = settingsQuery.data
+  const directories = directoriesQuery.data ?? []
   const updateSettings = useUpdateDirScanSettings()
+  const deleteDirectory = useDeleteDirScanDirectory()
+  const selectedDirectory = directories.find((directory) => directory.id === selectedDirectoryId)
 
   const scanTargets = useMemo(
     () => instances.filter((i) => i.capabilities.read),
@@ -165,19 +139,17 @@ export function DirScanTab({ instances }: DirScanTabProps) {
 
   const handleToggleEnabled = useCallback(
     (enabled: boolean) => {
+      if (updateSettings.isPending) return
       updateSettings.mutate(
         { enabled },
         {
-          onSuccess: () => {
-            toast.success(enabled ? t("dirScan.toast.scannerEnabled") : t("dirScan.toast.scannerDisabled"))
-          },
           onError: (error) => {
-            toast.error(t("dirScan.toast.failedToUpdateSettings", { error: error.message }))
+            toast.error(t("dirScan.toast.failedToUpdateSettings", { error: incognito.reason(error.message) }))
           },
         }
       )
     },
-    [t, updateSettings]
+    [t, incognito, updateSettings]
   )
 
   const handleAddDirectory = useCallback(() => {
@@ -190,19 +162,24 @@ export function DirScanTab({ instances }: DirScanTabProps) {
     setShowDirectoryDialog(true)
   }, [])
 
-  if (settingsLoading || directoriesLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
-      </div>
-    )
+  const handleDelete = (directory: DirScanDirectory) => {
+    if (selectedDirectoryId === directory.id) setSelectedDirectoryId(null)
+    deleteDirectory.mutate(directory.id, {
+      onError: (error) => {
+        toast.error(t("dirScan.toast.directoryDeleteFailed", { error: incognito.reason(error.message) }))
+      },
+    })
+  }
+
+  if (!settings || directoriesQuery.isLoading || directoriesQuery.isLoadingError) {
+    return <Section title={t("dirScan.title")} queries={[settingsQuery, directoriesQuery]} />
   }
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1.5">
               <CardTitle className="flex items-center gap-2">
                 <FolderSearch className="size-5" />
@@ -212,22 +189,21 @@ export function DirScanTab({ instances }: DirScanTabProps) {
                 {t("dirScan.description")}
               </CardDescription>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center justify-between gap-4 sm:justify-end">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setShowSettingsDialog(true)}
               >
                 <Settings2 className="size-4 mr-2" />
-                {t("dirScan.settings")}
+                {t("dirScan.scannerSettings")}
               </Button>
               <Label htmlFor="dir-scan-enabled" className="flex items-center gap-2">
-                {settings?.enabled ? t("dirScan.enabled") : t("dirScan.disabled")}
+                {settings.enabled ? t("dirScan.enabled") : t("dirScan.disabled")}
                 <Switch
                   id="dir-scan-enabled"
-                  checked={settings?.enabled ?? false}
+                  checked={settings.enabled}
                   onCheckedChange={handleToggleEnabled}
-                  disabled={updateSettings.isPending}
                 />
               </Label>
             </div>
@@ -247,7 +223,7 @@ export function DirScanTab({ instances }: DirScanTabProps) {
       )}
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
             <CardTitle>{t("dirScan.scanDirectories")}</CardTitle>
             <CardDescription>
@@ -264,11 +240,11 @@ export function DirScanTab({ instances }: DirScanTabProps) {
         </CardHeader>
         <CardContent>
           {directories.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
-              <FolderSearch className="size-12 mb-4 opacity-50" />
-              <p>{t("dirScan.noDirectories")}</p>
-              <p className="text-sm">{t("dirScan.addDirectoryToStart")}</p>
-            </div>
+            <EmptyTile
+              title={t("dirScan.noDirectories")}
+              description={t("dirScan.addDirectoryToStart")}
+              onAdd={scanTargets.length > 0 ? handleAddDirectory : undefined}
+            />
           ) : (
             <div className="space-y-4">
               {directories.map((directory) => (
@@ -277,7 +253,7 @@ export function DirScanTab({ instances }: DirScanTabProps) {
                   directory={directory}
                   instances={instances}
                   onEdit={handleEditDirectory}
-                  onDelete={setDeleteConfirmId}
+                  onDelete={setDeleteTarget}
                   onSelect={setSelectedDirectoryId}
                   isSelected={selectedDirectoryId === directory.id}
                   formatRelativeTime={formatRelativeTimeStr}
@@ -288,9 +264,10 @@ export function DirScanTab({ instances }: DirScanTabProps) {
         </CardContent>
       </Card>
 
-      {selectedDirectoryId && (
+      {selectedDirectory && (
         <DirectoryDetails
-          directoryId={selectedDirectoryId}
+          directoryId={selectedDirectory.id}
+          path={incognito.savePath(selectedDirectory.path)}
           formatDateTime={formatISOTimestamp}
           formatRelativeTime={formatRelativeTimeStr}
         />
@@ -310,187 +287,30 @@ export function DirScanTab({ instances }: DirScanTabProps) {
         instances={scanTargets}
       />
 
-      <DeleteDirectoryDialog
-        directoryId={deleteConfirmId}
-        onOpenChange={(open) => !open && setDeleteConfirmId(null)}
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={t("dirScan.deleteDialog.titleFor", { path: deleteTarget ? incognito.savePath(deleteTarget.path) : "" })}
+        description={t("dirScan.deleteDialog.description")}
+        confirmLabel={t("dirScan.deleteDialog.deleteDirectory")}
+        onConfirm={() => {
+          if (deleteTarget) handleDelete(deleteTarget)
+        }}
       />
-    </div>
-  )
-}
-
-interface DirectoryCardProps {
-  directory: DirScanDirectory
-  instances: Instance[]
-  onEdit: (directory: DirScanDirectory) => void
-  onDelete: (id: number) => void
-  onSelect: (id: number | null) => void
-  isSelected: boolean
-  formatRelativeTime: (date: string | Date) => string
-}
-
-function DirectoryCard({
-  directory,
-  instances,
-  onEdit,
-  onDelete,
-  onSelect,
-  isSelected,
-  formatRelativeTime,
-}: DirectoryCardProps) {
-  const { t } = useTranslation("crossseed")
-  const { data: status } = useDirScanStatus(directory.id)
-  const triggerScan = useTriggerDirScan(directory.id)
-  const cancelScan = useCancelDirScan(directory.id)
-
-  const targetInstance = useMemo(
-    () => instances.find((i) => i.id === directory.targetInstanceId),
-    [instances, directory.targetInstanceId]
-  )
-
-  const runs = useMemo(() => status?.runs ?? [], [status])
-  const activeRuns = useMemo(() => runs.filter(isRunActive), [runs])
-  const fullScanActive = activeRuns.some((run) => run.triggeredBy !== "webhook")
-
-  const handleTrigger = useCallback(() => {
-    triggerScan.mutate(undefined, {
-      onSuccess: () => toast.success(t("dirScan.toast.scanStarted")),
-      onError: (error) => toast.error(t("dirScan.toast.scanStartFailed", { error: error.message })),
-    })
-  }, [t, triggerScan])
-
-  const handleCancel = useCallback(() => {
-    cancelScan.mutate(undefined, {
-      onSuccess: () => toast.success(t("dirScan.toast.scanCanceled")),
-      onError: (error) => toast.error(t("dirScan.toast.scanCancelFailed", { error: error.message })),
-    })
-  }, [t, cancelScan])
-
-  return (
-    <div
-      className={`rounded-lg border p-4 transition-colors cursor-pointer ${
-        isSelected ? "border-primary bg-primary/5" : "hover:border-muted-foreground/50"
-      }`}
-      onClick={() => onSelect(isSelected ? null : directory.id)}
-    >
-      <div className="grid grid-cols-[1fr_auto] items-start gap-4">
-        <div className="min-w-0 space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-sm truncate">{directory.path}</span>
-            {!directory.enabled && (
-              <Badge variant="secondary">
-                {t("dirScan.disabled")}
-              </Badge>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>{targetInstance?.name ? t("dirScan.target", { name: targetInstance.name }) : t("dirScan.targetUnknown")}</span>
-            <span>{t("dirScan.interval", { minutes: directory.scanIntervalMinutes })}</span>
-            {directory.category && <span>{t("dirScan.category", { category: directory.category })}</span>}
-            {directory.lastScanAt && (
-              <span>{t("dirScan.lastScan", { time: formatRelativeTime(directory.lastScanAt) })}</span>
-            )}
-          </div>
-          {runs.map((run) => (
-            <DirectoryStatusBadge key={run.id} run={run} />
-          ))}
-        </div>
-        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-          {activeRuns.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCancel}
-              disabled={cancelScan.isPending}
-            >
-              {cancelScan.isPending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Pause className="size-4" />
-              )}
-            </Button>
-          )}
-          {!fullScanActive && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleTrigger}
-              disabled={triggerScan.isPending || !directory.enabled}
-            >
-              {triggerScan.isPending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Play className="size-4" />
-              )}
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onEdit(directory)}
-          >
-            <Settings2 className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onDelete(directory.id)}
-          >
-            <Trash2 className="size-4 text-destructive" />
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function DirectoryStatusBadge({ run }: { run: DirScanRun }) {
-  const { t } = useTranslation("crossseed")
-  const statusConfig: Record<DirScanRunStatus, { icon: React.ReactNode; color: string; label: string }> = {
-    queued: { icon: <Clock className="size-3" />, color: "text-info", label: t("dirScan.statusLabels.queued") },
-    scanning: { icon: <Loader2 className="size-3 animate-spin" />, color: "text-info", label: t("dirScan.statusLabels.scanning") },
-    searching: { icon: <Loader2 className="size-3 animate-spin" />, color: "text-info", label: t("dirScan.statusLabels.searching") },
-    injecting: { icon: <Loader2 className="size-3 animate-spin" />, color: "text-info", label: t("dirScan.statusLabels.injecting") },
-    success: { icon: <CheckCircle2 className="size-3" />, color: "text-success", label: t("dirScan.statusLabels.success") },
-    failed: { icon: <XCircle className="size-3" />, color: "text-destructive", label: t("dirScan.statusLabels.failed") },
-    canceled: { icon: <Clock className="size-3" />, color: "text-warning", label: t("dirScan.statusLabels.canceled") },
-  }
-
-  const config = statusConfig[run.status]
-  const hasStats = run.filesFound > 0 || run.filesSkipped > 0 || run.matchesFound > 0 || run.torrentsAdded > 0
-
-  return (
-    <div className={`flex items-center gap-1.5 text-xs ${config.color}`}>
-      {config.icon}
-      <span>
-        {run.triggeredBy === "webhook" ? t("dirScan.webhookScanStatus", { status: config.label }) : config.label}
-      </span>
-      {hasStats && (
-        <span className="inline-flex items-center gap-1">
-          <span className="text-muted-foreground">(</span>
-          <RunFilesBadge run={run} />
-          <span className="text-muted-foreground">
-            {run.filesSkipped > 0 ? `, ${t("dirScan.skipped", { count: run.filesSkipped })}` : ""}
-            , {t("dirScan.matches", { count: run.matchesFound })}, {t("dirScan.added", { count: run.torrentsAdded })})
-          </span>
-        </span>
-      )}
     </div>
   )
 }
 
 interface DirectoryDetailsProps {
   directoryId: number
+  path: string
   formatDateTime: (date: string) => string
   formatRelativeTime: (date: string | Date) => string
 }
 
-function formatTrackerName(injection: DirScanRunInjection): string {
-  return (
-    injection.trackerDisplayName ||
-    injection.indexerName ||
-    injection.trackerDomain ||
-    i18n.t("dirScan.unknown", { ns: "crossseed" })
-  )
+function formatTrackerName(injection: DirScanRunInjection, incognito: IncognitoView): string {
+  const tracker = injection.trackerDisplayName || injection.indexerName || injection.trackerDomain
+  return tracker ? incognito.tracker(tracker) : i18n.t("dirScan.unknown", { ns: "crossseed" })
 }
 
 function InjectionStatusBadge({ injection }: { injection: DirScanRunInjection }) {
@@ -520,6 +340,7 @@ function RunRow({
   formatRelativeTime: (date: string | Date) => string
 }) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { data: injections = [], isLoading } = useDirScanRunInjections(directoryId, run.id, {
     enabled: expanded,
     active: expanded && isRunActive(run),
@@ -531,9 +352,21 @@ function RunRow({
       <TableRow>
         <TableCell>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onToggle}>
-              {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={onToggle}
+                  aria-expanded={expanded}
+                  aria-label={t(expanded ? "dirScan.hideInjections" : "dirScan.showInjections")}
+                >
+                  {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t(expanded ? "dirScan.hideInjections" : "dirScan.showInjections")}</TooltipContent>
+            </Tooltip>
             <Tooltip>
               <TooltipTrigger className="cursor-default">
                 {formatRelativeTime(run.startedAt)}
@@ -551,7 +384,7 @@ function RunRow({
                   <Info className="size-3.5 text-muted-foreground" />
                 </TooltipTrigger>
                 <TooltipContent className="max-w-lg whitespace-pre-wrap">
-                  {run.errorMessage}
+                  {incognito.reason(run.errorMessage)}
                 </TooltipContent>
               </Tooltip>
             )}
@@ -579,9 +412,7 @@ function RunRow({
         <TableRow>
           <TableCell colSpan={6} className="bg-muted/20 py-3">
             {isLoading ? (
-              <div className="flex items-center justify-center py-6">
-                <Loader2 className="size-5 animate-spin text-muted-foreground" />
-              </div>
+              <ListPlaceholder rows={2} />
             ) : injections.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-2">
                 {t("dirScan.noTorrentsAddedOrFailed")}
@@ -608,10 +439,10 @@ function RunRow({
                         </TableCell>
                         <TableCell className="max-w-[520px]">
                           <TruncatedText className="block">
-                            {inj.torrentName}
+                            {incognito.torrentName({ hash: inj.infoHash, name: inj.torrentName })}
                           </TruncatedText>
                           <div className="text-xs text-muted-foreground">
-                            <span className="font-mono">{inj.infoHash.slice(0, 8)}</span>
+                            <span className="font-mono">{incognito.hash(inj.infoHash).slice(0, 8)}</span>
                           </div>
                           {inj.status === "failed" && inj.errorMessage && (
                             <details className="mt-1">
@@ -619,12 +450,12 @@ function RunRow({
                                 {t("dirScan.showError")}
                               </summary>
                               <pre className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">
-                                {inj.errorMessage}
+                                {incognito.reason(inj.errorMessage)}
                               </pre>
                             </details>
                           )}
                         </TableCell>
-                        <TableCell>{formatTrackerName(inj)}</TableCell>
+                        <TableCell>{formatTrackerName(inj, incognito)}</TableCell>
                         <TableCell>{t(`common:contentTypeLabels.${inj.contentType}`, inj.contentType)}</TableCell>
                         <TableCell>{inj.linkMode ? t(`dirScan.linkModeLabels.${inj.linkMode}`, inj.linkMode) : "-"}</TableCell>
                         <TableCell>
@@ -648,8 +479,9 @@ function RunRow({
   )
 }
 
-function DirectoryDetails({ directoryId, formatDateTime, formatRelativeTime }: DirectoryDetailsProps) {
+function DirectoryDetails({ directoryId, path, formatDateTime, formatRelativeTime }: DirectoryDetailsProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { data: runs = [], isLoading } = useDirScanRuns(directoryId, { limit: 10 })
   const resetFiles = useResetDirScanFiles(directoryId)
   const requeueNoMatch = useRequeueDirScanNoMatch(directoryId)
@@ -663,10 +495,10 @@ function DirectoryDetails({ directoryId, formatDateTime, formatRelativeTime }: D
         setShowResetDialog(false)
       },
       onError: (error) => {
-        toast.error(t("dirScan.toast.resetFailed", { error: error.message }))
+        toast.error(t("dirScan.toast.resetFailed", { error: incognito.reason(error.message) }))
       },
     })
-  }, [t, resetFiles])
+  }, [t, incognito, resetFiles])
 
   const handleRequeueNoMatch = useCallback(() => {
     requeueNoMatch.mutate(undefined, {
@@ -674,29 +506,19 @@ function DirectoryDetails({ directoryId, formatDateTime, formatRelativeTime }: D
         toast.success(t("dirScan.requeueNoMatchSuccess", { count: response.requeued }))
       },
       onError: (error) => {
-        toast.error(t("dirScan.toast.requeueFailed", { error: error.message }))
+        toast.error(t("dirScan.toast.requeueFailed", { error: incognito.reason(error.message) }))
       },
     })
-  }, [t, requeueNoMatch])
-
-  if (isLoading) {
-    return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-8">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        </CardContent>
-      </Card>
-    )
-  }
+  }, [t, incognito, requeueNoMatch])
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start justify-between">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1.5">
-          <CardTitle>{t("dirScan.recentScanRuns")}</CardTitle>
+          <CardTitle className="[overflow-wrap:anywhere]">{t("dirScan.recentScanRunsFor", { path })}</CardTitle>
           <CardDescription>{t("dirScan.recentScanRunsDescription")}</CardDescription>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -733,7 +555,9 @@ function DirectoryDetails({ directoryId, formatDateTime, formatRelativeTime }: D
         </div>
       </CardHeader>
       <CardContent>
-        {runs.length === 0 ? (
+        {isLoading ? (
+          <TablePlaceholder rows={3} columns={6} />
+        ) : runs.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-4">
             {t("dirScan.noScanRunsYet")}
           </p>
@@ -824,14 +648,16 @@ function buildSettingsFormState(settings: SettingsDialogProps["settings"]) {
 
 function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDialogProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const { formatDate } = useDateTimeFormatters()
   const updateSettings = useUpdateDirScanSettings()
   const [form, setForm] = useState(() => buildSettingsFormState(settings))
+  const [wasOpen, setWasOpen] = useState(open)
 
-  useEffect(() => {
-    if (!open) return
-    setForm(buildSettingsFormState(settings))
-  }, [open, settings])
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setForm(buildSettingsFormState(settings))
+  }
 
   const instanceIds = useMemo(
     () => Array.from(new Set(instances.map((i) => i.id).filter((id) => id > 0))),
@@ -919,13 +745,13 @@ function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDia
     updateSettings.mutate(form, {
       onSuccess: () => {
         toast.success(t("dirScan.toast.settingsSaved"))
-        onOpenChange(false)
       },
       onError: (error) => {
-        toast.error(t("dirScan.toast.settingsSaveFailed", { error: error.message }))
+        toast.error(t("dirScan.toast.settingsSaveFailed", { error: incognito.reason(error.message) }))
       },
     })
-  }, [t, form, updateSettings, onOpenChange])
+    onOpenChange(false)
+  }, [t, incognito, form, updateSettings, onOpenChange])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -964,70 +790,6 @@ function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDia
                 <SelectItem value="flexible">{t("dirScan.settingsDialog.matchModeFlexible")}</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="size-tolerance" className="flex items-center gap-1">
-              {t("dirScan.settingsDialog.sizeToleranceLabel")}
-              <FieldHelp>{t("dirScan.settingsDialog.sizeToleranceHelp")}</FieldHelp>
-            </Label>
-            <Input
-              id="size-tolerance"
-              type="number"
-              min={0}
-              max={10}
-              step={0.5}
-              value={form.sizeTolerancePercent}
-              onChange={(e) =>
-                setForm((prev) => ({
-                  ...prev,
-                  sizeTolerancePercent: parseFloat(e.target.value) || 0,
-                }))
-              }
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="min-piece-ratio" className="flex items-center gap-1">
-              {t("dirScan.settingsDialog.minPieceRatioLabel")}
-              <FieldHelp>{t("dirScan.settingsDialog.minPieceRatioHelp")}</FieldHelp>
-            </Label>
-            <Input
-              id="min-piece-ratio"
-              type="number"
-              min={0}
-              max={100}
-              value={form.minPieceRatio}
-              onChange={(e) =>
-                setForm((prev) => ({
-                  ...prev,
-                  minPieceRatio: parseFloat(e.target.value) || 0,
-                }))
-              }
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="max-searchees-per-run" className="flex items-center gap-1">
-              {t("dirScan.settingsDialog.maxSearcheesPerRunLabel")}
-              <FieldHelp>{t("dirScan.settingsDialog.maxSearcheesPerRunHelp")}</FieldHelp>
-            </Label>
-            <Input
-              id="max-searchees-per-run"
-              type="number"
-              min={0}
-              step={1}
-              value={form.maxSearcheesPerRun}
-              onChange={(e) =>
-                setForm((prev) => {
-                  const parsed = Number.parseInt(e.target.value, 10)
-                  return {
-                    ...prev,
-                    maxSearcheesPerRun: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
-                  }
-                })
-              }
-            />
           </div>
 
           <div className="space-y-2 rounded-lg border p-3">
@@ -1109,37 +871,59 @@ function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDia
           </div>
 
           {form.allowPartial && (
-            <div className="flex items-center gap-2">
-              <Switch
-                id="download-missing-files"
-                checked={form.downloadMissingFiles}
-                onCheckedChange={(checked) =>
-                  setForm((prev) => ({ ...prev, downloadMissingFiles: checked }))
-                }
-              />
-              <Label htmlFor="download-missing-files" className="flex items-center gap-1">
-                {t("dirScan.settingsDialog.downloadMissingFiles")}
-                <FieldHelp>{t("dirScan.settingsDialog.downloadMissingFilesHelp")}</FieldHelp>
-              </Label>
-            </div>
-          )}
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="min-piece-ratio" className="flex items-center gap-1">
+                  {t("dirScan.settingsDialog.minPieceRatioLabel")}
+                  <FieldHelp>{t("dirScan.settingsDialog.minPieceRatioHelp")}</FieldHelp>
+                </Label>
+                <Input
+                  id="min-piece-ratio"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={form.minPieceRatio}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      minPieceRatio: parseFloat(e.target.value) || 0,
+                    }))
+                  }
+                />
+              </div>
 
-          <div className="flex items-center gap-2">
-            <Switch
-              id="skip-piece-boundary"
-              checked={form.skipPieceBoundarySafetyCheck}
-              onCheckedChange={(checked) =>
-                setForm((prev) => ({ ...prev, skipPieceBoundarySafetyCheck: checked }))
-              }
-            />
-            <Label htmlFor="skip-piece-boundary" className="flex items-center gap-1">
-              {t("dirScan.settingsDialog.skipPieceBoundarySafetyCheck")}
-              <FieldHelp>
-                {t("dirScan.settingsDialog.skipPieceBoundarySafetyCheckHelp")}{" "}
-                {t("dirScan.settingsDialog.skipPieceBoundarySafetyCheckDescription")}
-              </FieldHelp>
-            </Label>
-          </div>
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="skip-piece-boundary"
+                  checked={form.skipPieceBoundarySafetyCheck}
+                  onCheckedChange={(checked) =>
+                    setForm((prev) => ({ ...prev, skipPieceBoundarySafetyCheck: checked }))
+                  }
+                />
+                <Label htmlFor="skip-piece-boundary" className="flex items-center gap-1">
+                  {t("dirScan.settingsDialog.skipPieceBoundarySafetyCheck")}
+                  <FieldHelp>
+                    {t("dirScan.settingsDialog.skipPieceBoundarySafetyCheckHelp")}{" "}
+                    {t("dirScan.settingsDialog.skipPieceBoundarySafetyCheckDescription")}
+                  </FieldHelp>
+                </Label>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="download-missing-files"
+                  checked={form.downloadMissingFiles}
+                  onCheckedChange={(checked) =>
+                    setForm((prev) => ({ ...prev, downloadMissingFiles: checked }))
+                  }
+                />
+                <Label htmlFor="download-missing-files" className="flex items-center gap-1">
+                  {t("dirScan.settingsDialog.downloadMissingFiles")}
+                  <FieldHelp>{t("dirScan.settingsDialog.downloadMissingFilesHelp")}</FieldHelp>
+                </Label>
+              </div>
+            </>
+          )}
 
           <div className="flex items-center gap-2">
             <Switch
@@ -1154,6 +938,56 @@ function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDia
               <FieldHelp>{t("dirScan.settingsDialog.startPausedHelp")}</FieldHelp>
             </Label>
           </div>
+
+          <Disclosure
+            title={t("dirScan.settingsDialog.advanced")}
+            summary={t("dirScan.settingsDialog.advancedSummary", { tolerance: form.sizeTolerancePercent, max: form.maxSearcheesPerRun })}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="size-tolerance" className="flex items-center gap-1">
+                {t("dirScan.settingsDialog.sizeToleranceLabel")}
+                <FieldHelp>{t("dirScan.settingsDialog.sizeToleranceHelp")}</FieldHelp>
+              </Label>
+              <Input
+                id="size-tolerance"
+                type="number"
+                min={0}
+                max={10}
+                step={0.5}
+                value={form.sizeTolerancePercent}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    sizeTolerancePercent: parseFloat(e.target.value) || 0,
+                  }))
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="max-searchees-per-run" className="flex items-center gap-1">
+                {t("dirScan.settingsDialog.maxSearcheesPerRunLabel")}
+                <FieldHelp>{t("dirScan.settingsDialog.maxSearcheesPerRunHelp")}</FieldHelp>
+              </Label>
+              <Input
+                id="max-searchees-per-run"
+                type="number"
+                min={0}
+                step={1}
+                value={form.maxSearcheesPerRun}
+                onChange={(e) =>
+                  setForm((prev) => {
+                    const parsed = Number.parseInt(e.target.value, 10)
+                    return {
+                      ...prev,
+                      maxSearcheesPerRun: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
+                    }
+                  })
+                }
+              />
+            </div>
+
+          </Disclosure>
 
           <div className="space-y-2">
             <Label className="flex items-center gap-1">
@@ -1191,8 +1025,7 @@ function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDia
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("dirScan.settingsDialog.cancel")}
           </Button>
-          <Button onClick={handleSave} disabled={updateSettings.isPending}>
-            {updateSettings.isPending && <Loader2 className="size-4 mr-2 animate-spin" />}
+          <Button onClick={handleSave}>
             {t("dirScan.settingsDialog.save")}
           </Button>
         </DialogFooter>
@@ -1210,6 +1043,7 @@ interface DirectoryDialogProps {
 
 function DirectoryDialog({ open, onOpenChange, directory, instances }: DirectoryDialogProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
   const createDirectory = useCreateDirScanDirectory()
   const updateDirectory = useUpdateDirScanDirectory(directory?.id ?? 0)
   const isEditing = directory !== null
@@ -1297,7 +1131,7 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(t("dirScan.toast.directoryUpdateFailed", { error: error.message }))
+          toast.error(t("dirScan.toast.directoryUpdateFailed", { error: incognito.reason(error.message) }))
         },
       })
     } else {
@@ -1307,11 +1141,11 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(t("dirScan.toast.directoryCreateFailed", { error: error.message }))
+          toast.error(t("dirScan.toast.directoryCreateFailed", { error: incognito.reason(error.message) }))
         },
       })
     }
-  }, [t, isEditing, form, createDirectory, updateDirectory, onOpenChange])
+  }, [t, incognito, isEditing, form, createDirectory, updateDirectory, onOpenChange])
 
   const isPending = createDirectory.isPending || updateDirectory.isPending
 
@@ -1333,21 +1167,6 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
               placeholder={t("dirScan.directoryDialog.pathPlaceholder")}
               value={form.path}
               onChange={(e) => setForm((prev) => ({ ...prev, path: e.target.value }))}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="qbit-path-prefix" className="flex items-center gap-1">
-              {t("dirScan.directoryDialog.qbitPathPrefixLabel")}
-              <FieldHelp>{t("dirScan.directoryDialog.qbitPathPrefixHelp")}</FieldHelp>
-            </Label>
-            <Input
-              id="qbit-path-prefix"
-              placeholder={t("dirScan.directoryDialog.qbitPathPrefixPlaceholder")}
-              value={form.qbitPathPrefix}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, qbitPathPrefix: e.target.value }))
-              }
             />
           </div>
 
@@ -1433,23 +1252,6 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
           </div>
 
           <div className="space-y-2">
-            <Label className="flex items-center gap-1">
-              {t("dirScan.directoryDialog.allowedDownloadClientsLabel")}
-              <FieldHelp>{t("dirScan.directoryDialog.allowedDownloadClientsHelp")}</FieldHelp>
-            </Label>
-            <MultiSelect
-              options={(form.allowedDownloadClients ?? []).map((value) => ({ label: value, value }))}
-              selected={form.allowedDownloadClients ?? []}
-              onChange={(values) =>
-                setForm((prev) => ({ ...prev, allowedDownloadClients: values }))
-              }
-              placeholder={t("dirScan.directoryDialog.allowedDownloadClientsPlaceholder")}
-              creatable
-              disabled={isPending}
-            />
-          </div>
-
-          <div className="space-y-2">
             <Label htmlFor="scan-interval" className="flex items-center gap-1">
               {t("dirScan.directoryDialog.intervalLabel")}
               <FieldHelp>{t("dirScan.directoryDialog.intervalHelp")}</FieldHelp>
@@ -1493,6 +1295,44 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
             />
             <Label htmlFor="dir-enabled">{t("dirScan.directoryDialog.enabledLabel")}</Label>
           </div>
+
+          <Disclosure
+            title={t("dirScan.directoryDialog.advanced")}
+            summary={t("dirScan.directoryDialog.advancedSummary")}
+            forceOpen={Boolean(form.qbitPathPrefix || form.allowedDownloadClients?.length)}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="qbit-path-prefix" className="flex items-center gap-1">
+                {t("dirScan.directoryDialog.qbitPathPrefixLabel")}
+                <FieldHelp>{t("dirScan.directoryDialog.qbitPathPrefixHelp")}</FieldHelp>
+              </Label>
+              <Input
+                id="qbit-path-prefix"
+                placeholder={t("dirScan.directoryDialog.qbitPathPrefixPlaceholder")}
+                value={form.qbitPathPrefix}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, qbitPathPrefix: e.target.value }))
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="flex items-center gap-1">
+                {t("dirScan.directoryDialog.allowedDownloadClientsLabel")}
+                <FieldHelp>{t("dirScan.directoryDialog.allowedDownloadClientsHelp")}</FieldHelp>
+              </Label>
+              <MultiSelect
+                options={(form.allowedDownloadClients ?? []).map((value) => ({ label: value, value }))}
+                selected={form.allowedDownloadClients ?? []}
+                onChange={(values) =>
+                  setForm((prev) => ({ ...prev, allowedDownloadClients: values }))
+                }
+                placeholder={t("dirScan.directoryDialog.allowedDownloadClientsPlaceholder")}
+                creatable
+                disabled={isPending}
+              />
+            </div>
+          </Disclosure>
 
           {isRegularMode && (
             <div className="rounded-lg border border-warning/50 bg-warning/5 p-4 space-y-3">
@@ -1541,60 +1381,14 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
           </Button>
           <Button
             onClick={handleSave}
-            disabled={isPending || !form.path || !form.targetInstanceId || (isRegularMode && !regularModeAcknowledged)}
+            pending={isPending}
+            disabled={!form.path || !form.targetInstanceId || (isRegularMode && !regularModeAcknowledged)}
           >
-            {isPending && <Loader2 className="size-4 mr-2 animate-spin" />}
             {isEditing ? t("dirScan.directoryDialog.saveButton") : t("dirScan.directoryDialog.addButton")}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-interface DeleteDirectoryDialogProps {
-  directoryId: number | null
-  onOpenChange: (open: boolean) => void
-}
-
-function DeleteDirectoryDialog({ directoryId, onOpenChange }: DeleteDirectoryDialogProps) {
-  const { t } = useTranslation("crossseed")
-  const deleteDirectory = useDeleteDirScanDirectory()
-
-  const handleDelete = useCallback(() => {
-    if (!directoryId) return
-    deleteDirectory.mutate(directoryId, {
-      onSuccess: () => {
-        toast.success(t("dirScan.toast.directoryDeleted"))
-        onOpenChange(false)
-      },
-      onError: (error) => {
-        toast.error(t("dirScan.toast.directoryDeleteFailed", { error: error.message }))
-      },
-    })
-  }, [t, directoryId, deleteDirectory, onOpenChange])
-
-  return (
-    <AlertDialog open={directoryId !== null} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("dirScan.deleteDialog.title")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("dirScan.deleteDialog.description")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("dirScan.deleteDialog.cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={handleDelete}
-            variant="destructive"
-          >
-            {deleteDirectory.isPending && <Loader2 className="size-4 mr-2 animate-spin" />}
-            {t("dirScan.deleteDialog.delete")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   )
 }
 

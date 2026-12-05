@@ -65,7 +65,7 @@
       "count": 3
     },
     "qui/no-direct-effect": {
-      "count": 3
+      "count": 2
     },
     "shadcn/no-restyle": {
       "count": 20
@@ -75,25 +75,16 @@
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     },
-    "shadcn/no-raw-colors": {
-      "count": 3
-    },
     "shadcn/no-restyle": {
-      "count": 11
+      "count": 9
     }
   },
   "src/components/cross-seed/LibraryTab.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     },
-    "qui/no-direct-effect": {
-      "count": 2
-    },
     "shadcn/no-arbitrary-values": {
       "count": 5
-    },
-    "shadcn/no-restyle": {
-      "count": 3
     }
   },
   "src/components/cross-seed/MatchingTab.tsx": {
@@ -106,25 +97,12 @@
       "count": 2
     }
   },
-  "src/components/cross-seed/RssRunItem.tsx": {
-    "shadcn/require-static-classes": {
-      "count": 2
-    }
-  },
-  "src/components/cross-seed/RssTab.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
-    },
-    "shadcn/no-raw-colors": {
-      "count": 2
-    }
-  },
   "src/components/cross-seed/SeasonPackRunsPanel.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "shadcn/no-restyle": {
-      "count": 6
+      "count": 2
     }
   },
   "src/components/cross-seed/tabs.ts": {
@@ -145,7 +123,7 @@
       "count": 1
     },
     "shadcn/no-arbitrary-values": {
-      "count": 2
+      "count": 1
     },
     "shadcn/no-restyle": {
       "count": 6
@@ -164,20 +142,7 @@
       "count": 1
     }
   },
-  "src/components/database/DatabaseShrinkProvider.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    }
-  },
-  "src/components/database/ShrinkFailedActions.tsx": {
-    "shadcn/no-restyle": {
-      "count": 2
-    }
-  },
   "src/components/display-profiles/DisplayProfileChip.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 10
     }
@@ -192,11 +157,6 @@
       "count": 1
     }
   },
-  "src/components/display-profiles/DisplayProfileSheet.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    }
-  },
   "src/components/display-profiles/NewDisplayProfileDialog.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -204,9 +164,6 @@
   },
   "src/components/feature-notice/FeatureNotice.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "qui/no-direct-effect": {
       "count": 1
     },
     "shadcn/no-restyle": {
@@ -230,7 +187,7 @@
   },
   "src/components/indexers/IndexerToolbar.tsx": {
     "shadcn/no-restyle": {
-      "count": 5
+      "count": 1
     }
   },
   "src/components/indexers/SearchHistoryPanel.tsx": {
@@ -241,16 +198,6 @@
   "src/components/instances/InstanceErrorDisplay.tsx": {
     "shadcn/no-arbitrary-values": {
       "count": 1
-    }
-  },
-  "src/components/instances/InstanceForm.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "src/components/instances/InstanceSettingsButton.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
     }
   },
   "src/components/instances/marks/InstanceMarkEditor.tsx": {
@@ -267,19 +214,8 @@
     }
   },
   "src/components/instances/preferences/AutomationActivityRunDialog.tsx": {
-    "qui/no-direct-effect": {
-      "count": 2
-    },
-    "shadcn/no-raw-colors": {
-      "count": 6
-    },
     "shadcn/no-restyle": {
-      "count": 12
-    }
-  },
-  "src/components/instances/preferences/CompletionOverview.tsx": {
-    "shadcn/no-restyle": {
-      "count": 4
+      "count": 10
     }
   },
   "src/components/instances/preferences/InstancePreferencesDialog.tsx": {
@@ -292,38 +228,18 @@
       "count": 2
     }
   },
-  "src/components/instances/preferences/InstanceSettingsPanel.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "qui/no-direct-effect": {
-      "count": 2
-    },
-    "shadcn/no-restyle": {
-      "count": 8
-    }
-  },
   "src/components/instances/preferences/OrphanScanOverview.tsx": {
     "shadcn/no-restyle": {
       "count": 1
-    },
-    "shadcn/require-static-classes": {
-      "count": 2
     }
   },
   "src/components/instances/preferences/OrphanScanPreviewDialog.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-arbitrary-values": {
       "count": 1
     }
   },
   "src/components/instances/preferences/OrphanScanSettingsForm.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "qui/no-direct-effect": {
       "count": 1
     },
     "shadcn/no-restyle": {
@@ -350,30 +266,30 @@
     }
   },
   "src/components/instances/preferences/PreferencesFormShell.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-arbitrary-values": {
       "count": 1
     }
   },
   "src/components/instances/preferences/ReannounceOverview.tsx": {
+    "qui/incognito-screen": {
+      "count": 4
+    },
     "shadcn/no-restyle": {
-      "count": 8
+      "count": 7
     },
     "shadcn/require-static-classes": {
       "count": 1
     }
   },
   "src/components/instances/preferences/TrackerReannounceForm.tsx": {
+    "qui/incognito-screen": {
+      "count": 5
+    },
     "qui/no-direct-effect": {
       "count": 3
     },
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
-      "count": 16
+      "count": 9
     },
     "shadcn/require-static-classes": {
       "count": 1
@@ -381,7 +297,7 @@
   },
   "src/components/instances/preferences/WorkflowDialog.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 16
+      "count": 15
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
@@ -393,32 +309,28 @@
       "count": 1
     },
     "shadcn/no-restyle": {
-      "count": 87
+      "count": 82
     }
   },
   "src/components/instances/preferences/WorkflowPreviewDialog.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     },
-    "shadcn/no-raw-colors": {
-      "count": 4
-    },
     "shadcn/no-restyle": {
       "count": 2
     }
   },
+  "src/components/instances/preferences/WorkflowRuleRow.tsx": {
+    "shadcn/no-restyle": {
+      "count": 51
+    }
+  },
   "src/components/instances/preferences/WorkflowsOverview.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 6
-    },
-    "qui/no-direct-effect": {
-      "count": 1
-    },
-    "shadcn/no-raw-colors": {
-      "count": 20
+      "count": 4
     },
     "shadcn/no-restyle": {
-      "count": 102
+      "count": 43
     },
     "shadcn/require-static-classes": {
       "count": 2
@@ -474,7 +386,12 @@
       "count": 2
     },
     "shadcn/no-restyle": {
-      "count": 5
+      "count": 1
+    }
+  },
+  "src/components/layout/HeaderBrand.tsx": {
+    "shadcn/no-restyle": {
+      "count": 4
     }
   },
   "src/components/layout/HeaderInstanceTitle.tsx": {
@@ -498,9 +415,6 @@
   },
   "src/components/layout/MobileFooterNav.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
-    "qui/no-direct-effect": {
       "count": 2
     },
     "shadcn/no-raw-colors": {
@@ -559,10 +473,15 @@
       "count": 1
     },
     "shadcn/no-arbitrary-values": {
-      "count": 3
+      "count": 2
     },
     "shadcn/no-restyle": {
       "count": 2
+    }
+  },
+  "src/components/problem-reports/ReportSubject.tsx": {
+    "shadcn/no-arbitrary-values": {
+      "count": 1
     }
   },
   "src/components/problem-reports/SenderMenu.tsx": {
@@ -596,11 +515,8 @@
     "react-refresh/only-export-components": {
       "count": 2
     },
-    "shadcn/no-raw-colors": {
-      "count": 10
-    },
     "shadcn/no-restyle": {
-      "count": 15
+      "count": 14
     }
   },
   "src/components/query-builder/FieldCombobox.tsx": {
@@ -633,9 +549,6 @@
     }
   },
   "src/components/search/ChecklistPicker.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 1
     }
@@ -665,24 +578,11 @@
       "count": 11
     }
   },
-  "src/components/settings/ApiKeysManager.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 2
-    },
-    "shadcn/no-restyle": {
-      "count": 3
-    }
-  },
   "src/components/settings/ApplicationSettings.tsx": {
     "qui/no-direct-effect": {
       "count": 2
     },
     "shadcn/require-static-classes": {
-      "count": 1
-    }
-  },
-  "src/components/settings/ArrInstancesManager.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
   },
@@ -692,9 +592,6 @@
     }
   },
   "src/components/settings/ExternalProgramsManager.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 2
     }
@@ -713,9 +610,6 @@
     },
     "qui/no-direct-effect": {
       "count": 2
-    },
-    "shadcn/no-raw-colors": {
-      "count": 8
     },
     "shadcn/no-restyle": {
       "count": 8
@@ -741,7 +635,7 @@
   },
   "src/components/settings/TimeLanguageSettings.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/settings/TrackerCustomizationsManager.tsx": {
@@ -773,11 +667,8 @@
     }
   },
   "src/components/statistics/DeletedTorrents.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     },
     "qui/no-direct-effect": {
       "count": 3
@@ -869,7 +760,7 @@
       "count": 1
     },
     "shadcn/no-arbitrary-values": {
-      "count": 6
+      "count": 4
     },
     "shadcn/no-raw-colors": {
       "count": 1
@@ -979,30 +870,16 @@
     "react-refresh/only-export-components": {
       "count": 1
     },
-    "shadcn/no-arbitrary-values": {
-      "count": 8
-    },
     "shadcn/no-restyle": {
       "count": 21
     }
   },
   "src/components/torrents/CrossSeedWarning.tsx": {
-    "shadcn/no-raw-colors": {
-      "count": 2
-    },
     "shadcn/no-restyle": {
       "count": 10
     }
   },
   "src/components/torrents/DeleteFilesPreference.tsx": {
-    "shadcn/no-restyle": {
-      "count": 3
-    }
-  },
-  "src/components/torrents/DeleteTorrentDialog.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 3
     }
@@ -1022,11 +899,6 @@
       "count": 1
     }
   },
-  "src/components/torrents/FilterClearButton.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "src/components/torrents/FilterSidebar.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -1041,9 +913,6 @@
   "src/components/torrents/ManualCrossSeedDialog.tsx": {
     "qui/no-direct-effect": {
       "count": 1
-    },
-    "shadcn/no-restyle": {
-      "count": 4
     }
   },
   "src/components/torrents/SelectAllHotkey.tsx": {
@@ -1058,7 +927,7 @@
   },
   "src/components/torrents/TorrentCardsMobile.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 5
+      "count": 4
     },
     "qui/disable-reason": {
       "count": 1
@@ -1070,7 +939,7 @@
       "count": 3
     },
     "shadcn/no-restyle": {
-      "count": 27
+      "count": 25
     },
     "shadcn/require-static-classes": {
       "count": 3
@@ -1094,10 +963,10 @@
   },
   "src/components/torrents/TorrentDetailsPanel.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
+      "count": 1
     },
     "qui/no-direct-effect": {
       "count": 6
@@ -1105,11 +974,8 @@
     "shadcn/no-arbitrary-values": {
       "count": 1
     },
-    "shadcn/no-raw-colors": {
-      "count": 2
-    },
     "shadcn/no-restyle": {
-      "count": 15
+      "count": 14
     },
     "shadcn/require-static-classes": {
       "count": 1
@@ -1120,16 +986,13 @@
       "count": 2
     },
     "qui/disable-reason": {
-      "count": 2
-    },
-    "qui/no-direct-effect": {
-      "count": 11
-    },
-    "shadcn/no-arbitrary-values": {
       "count": 1
     },
+    "qui/no-direct-effect": {
+      "count": 10
+    },
     "shadcn/no-restyle": {
-      "count": 24
+      "count": 2
     }
   },
   "src/components/torrents/TorrentDiscReportDialog.tsx": {
@@ -1191,7 +1054,7 @@
       "count": 1
     },
     "qui/no-direct-effect": {
-      "count": 7
+      "count": 6
     },
     "shadcn/no-arbitrary-values": {
       "count": 3
@@ -1220,20 +1083,14 @@
     "shadcn/no-arbitrary-values": {
       "count": 1
     },
-    "shadcn/no-raw-colors": {
-      "count": 2
-    },
     "shadcn/no-restyle": {
-      "count": 12
+      "count": 8
     },
     "shadcn/require-static-classes": {
       "count": 1
     }
   },
   "src/components/torrents/details/MobileDetails.tsx": {
-    "shadcn/no-raw-colors": {
-      "count": 2
-    },
     "shadcn/no-restyle": {
       "count": 1
     },
@@ -1244,9 +1101,6 @@
   "src/components/torrents/details/PeersTable.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
-    },
-    "shadcn/no-raw-colors": {
-      "count": 2
     }
   },
   "src/components/torrents/details/PieceBar.tsx": {
@@ -1255,24 +1109,10 @@
     },
     "qui/no-direct-effect": {
       "count": 1
-    },
-    "shadcn/no-raw-colors": {
-      "count": 1
-    }
-  },
-  "src/components/torrents/details/StatRow.tsx": {
-    "shadcn/require-static-classes": {
-      "count": 1
     }
   },
   "src/components/torrents/details/TorrentFileTable.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "qui/no-direct-effect": {
-      "count": 1
-    },
-    "shadcn/no-raw-colors": {
       "count": 1
     }
   },
@@ -1334,6 +1174,9 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
+    "qui/incognito-screen": {
+      "count": 2
+    },
     "shadcn/no-restyle": {
       "count": 4
     }
@@ -1363,12 +1206,6 @@
     }
   },
   "src/components/transfers/TransfersTab.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 4
     }
@@ -1381,9 +1218,6 @@
   "src/components/ui/ThemeToggle.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
-    },
-    "qui/no-direct-effect": {
-      "count": 2
     }
   },
   "src/components/ui/badge.tsx": {
@@ -1601,11 +1435,6 @@
       "count": 1
     }
   },
-  "src/hooks/useAuth.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "src/hooks/useClientSettingsSync.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -1615,9 +1444,6 @@
     }
   },
   "src/hooks/useCrossSeedSearch.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "qui/layer-order": {
       "count": 1
     },
@@ -1685,14 +1511,6 @@
   "src/hooks/useInstancePreferences.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "src/hooks/useInstances.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
     }
   },
   "src/hooks/useKeyboardNavigation.ts": {
@@ -1720,7 +1538,7 @@
   },
   "src/hooks/useOrphanScan.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
+      "count": 1
     }
   },
   "src/hooks/usePathAutocomplete.ts": {
@@ -1794,11 +1612,6 @@
     }
   },
   "src/hooks/useSeriesColors.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "src/hooks/useStatisticsPeriod.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
@@ -1918,11 +1731,31 @@
       "count": 1
     }
   },
-  "src/lib/client-settings.ts": {
+  "src/lib/client-settings/local-store.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 5
+      "count": 1
+    }
+  },
+  "src/lib/client-settings/profile-mapping.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "src/lib/client-settings/react-bindings.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
     },
     "qui/no-direct-effect": {
+      "count": 1
+    }
+  },
+  "src/lib/client-settings/save-queue.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "src/lib/client-settings/server-snapshot.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
   },
@@ -2107,23 +1940,20 @@
     },
     "qui/no-direct-effect": {
       "count": 4
-    },
-    "shadcn/no-restyle": {
-      "count": 2
     }
   },
   "src/pages/InstanceBackups.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 5
+      "count": 2
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
+    "qui/incognito-screen": {
+      "count": 14
     },
     "qui/no-direct-effect": {
       "count": 6
     },
     "shadcn/no-restyle": {
-      "count": 25
+      "count": 24
     }
   },
   "src/pages/Login.tsx": {
@@ -2134,26 +1964,9 @@
       "count": 4
     }
   },
-  "src/pages/NotFound.tsx": {
-    "shadcn/no-restyle": {
-      "count": 3
-    }
-  },
   "src/pages/RSSPage.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 9
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "qui/no-direct-effect": {
-      "count": 4
-    },
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
-      "count": 32
+      "count": 2
     }
   },
   "src/pages/Search.tsx": {
@@ -2179,7 +1992,7 @@
       "count": 2
     },
     "shadcn/no-restyle": {
-      "count": 3
+      "count": 1
     }
   },
   "src/pages/Torrents.tsx": {
@@ -2191,11 +2004,6 @@
     },
     "shadcn/no-arbitrary-values": {
       "count": 2
-    }
-  },
-  "src/router.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     }
   },
   "src/routes/_authenticated.tsx": {
@@ -2223,7 +2031,7 @@
       "count": 1
     },
     "react-refresh/only-export-components": {
-      "count": 2
+      "count": 1
     }
   },
   "src/routes/_authenticated/instances.index.tsx": {

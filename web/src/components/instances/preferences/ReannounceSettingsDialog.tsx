@@ -12,9 +12,10 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog"
-import { useInstances } from "@/hooks/useInstances"
+import { useIsMutating } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { TrackerReannounceForm } from "./TrackerReannounceForm"
+import { reannounceSaveKey } from "./use-reannounce-settings"
 
 const FORM_ID = "reannounce-settings-dialog-form"
 
@@ -32,7 +33,7 @@ export function ReannounceSettingsDialog({
   instanceName,
 }: ReannounceSettingsDialogProps) {
   const { t } = useTranslation("instances")
-  const { isUpdating } = useInstances()
+  const saving = useIsMutating({ mutationKey: reannounceSaveKey }) > 0
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -52,8 +53,8 @@ export function ReannounceSettingsDialog({
         </div>
 
         <DialogFooter className="flex-shrink-0 border-t pt-4">
-          <Button type="submit" form={FORM_ID} disabled={isUpdating}>
-            {isUpdating ? t("preferences.reannounce.saving") : t("preferences.reannounce.saveChanges")}
+          <Button type="submit" form={FORM_ID} pending={saving}>
+            {t("preferences.reannounce.saveChanges")}
           </Button>
         </DialogFooter>
       </DialogContent>

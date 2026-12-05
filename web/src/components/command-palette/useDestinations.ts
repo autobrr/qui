@@ -6,15 +6,17 @@
 import { AUTOMATIONS_NAV_GROUPS, DEFAULT_AUTOMATIONS_TAB } from "@/components/automations/tabs"
 import { CROSS_SEED_NAV_GROUPS, DEFAULT_CROSS_SEED_TAB } from "@/components/cross-seed/tabs"
 import { NAV_ITEMS } from "@/components/layout/navigation"
+import { openProblemReport } from "@/components/problem-reports/open"
 import { DEFAULT_SETTINGS_TAB, SETTINGS_NAV_GROUPS } from "@/components/settings/tabs"
 import { useLayoutRoute } from "@/contexts/LayoutRouteContext"
 import { useInstances } from "@/hooks/useInstances"
+import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { isDemo } from "@/lib/demo"
 import { useIncognitoMode } from "@/lib/incognito"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { navigateWithSearch } from "@/lib/router-search"
-import { useLocation, useNavigate } from "@tanstack/react-router"
-import { EyeOff, GitBranch, HardDrive, Plus, Rss, Settings, Zap } from "lucide-react"
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router"
+import { EyeOff, GitBranch, HardDrive, MessageSquareWarning, Plus, Rss, Settings, Zap } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import type { PaletteEntry, PaletteGroup } from "./palette"
 import { useThemeEntry } from "./useThemeEntry"
@@ -22,11 +24,13 @@ import { useThemeEntry } from "./useThemeEntry"
 export function useDestinations(close: () => void): PaletteGroup[] {
   const { t } = useTranslation(["common", "settings", "crossseed", "rss", "dashboard", "search", "automations", "instances", "torrents"])
   const navigate = useNavigate()
+  const router = useRouter()
   const location = useLocation()
   const { instances } = useInstances()
   const { state: layoutRoute } = useLayoutRoute()
   const [incognito, setIncognito] = useIncognitoMode()
   const themeEntry = useThemeEntry(close)
+  const problemReportsAvailable = useProblemReportsAvailable()
 
   const pathname = location.pathname
   const routeSearch = location.search as Record<string, unknown>
@@ -46,6 +50,9 @@ export function useDestinations(close: () => void): PaletteGroup[] {
     const path = `/instances/${instance.id}`
     const params = { instanceId: String(instance.id) }
     const open = go(() => navigate({ to: "/instances/$instanceId", params }))
+    const preload = () => {
+      router.preloadRoute({ to: "/instances/$instanceId", params }).catch(() => undefined)
+    }
     return {
       id: `instance.${instance.id}`,
       label: instance.name,
@@ -56,7 +63,7 @@ export function useDestinations(close: () => void): PaletteGroup[] {
       sections: [{
         id: `instance.${instance.id}.actions`,
         entries: [
-          { id: `instance.${instance.id}.open`, label: t("torrents:page.routeTitle"), icon: HardDrive, trail: instance.name, ownListOnly: true, run: open },
+          { id: `instance.${instance.id}.open`, label: t("torrents:page.routeTitle"), icon: HardDrive, trail: instance.name, ownListOnly: true, run: open, preload },
           {
             id: `instance.${instance.id}.add`,
             label: t("common:header.addTorrent"),
@@ -68,6 +75,7 @@ export function useDestinations(close: () => void): PaletteGroup[] {
         ],
       }],
       run: open,
+      preload,
     }
   })
   if (activeInstances.length > 1) {
@@ -78,6 +86,9 @@ export function useDestinations(close: () => void): PaletteGroup[] {
       current: pathname === "/instances" || pathname === "/instances/",
       shortcut: "0",
       run: go(() => navigate({ to: "/instances" })),
+      preload: () => {
+        router.preloadRoute({ to: "/instances" }).catch(() => undefined)
+      },
     })
   }
 
@@ -164,6 +175,9 @@ export function useDestinations(close: () => void): PaletteGroup[] {
     current: item.isActive ? item.isActive(pathname, routeSearch) : pathname === item.href,
     sections: pageSections[item.id],
     run: go(() => navigateWithSearch({ navigate, to: item.href, search: item.search ?? {} })),
+    preload: () => {
+      router.preloadRoute({ to: item.href, search: item.search ?? {} }).catch(() => undefined)
+    },
   }))
 
   const actionEntries: PaletteEntry[] = []
@@ -180,12 +194,20 @@ export function useDestinations(close: () => void): PaletteGroup[] {
   actionEntries.push(
     {
       id: "action.incognito",
-      label: incognito ? t("dashboard:incognito.turnOff") : t("dashboard:incognito.turnOn"),
+      label: incognito ? t("common:incognito.turnOff") : t("common:incognito.turnOn"),
       icon: EyeOff,
       run: go(() => setIncognito(!incognito)),
     },
     themeEntry
   )
+  if (problemReportsAvailable) {
+    actionEntries.push({
+      id: "action.report-problem",
+      label: t("common:problemReports.reportProblem"),
+      icon: MessageSquareWarning,
+      run: go(() => openProblemReport()),
+    })
+  }
 
   return [
     { id: "instances", label: t("common:sidebar.instances"), entries: instanceEntries },

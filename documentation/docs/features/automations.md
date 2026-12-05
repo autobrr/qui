@@ -141,7 +141,7 @@ System Day and System Year do not wrap. A month boundary depends on the length o
 | --- | --- |
 | Tracker | Any tracker of the torrent (URL, domain, or customization display name) |
 | Private | Boolean: the torrent uses a private tracker (requires qBittorrent 5.0+) |
-| Unregistered | Boolean: the tracker reports unregistered (requires qBittorrent 5.1+) |
+| Unregistered | Boolean: the tracker reports unregistered (requires qBittorrent 5.1+). A delete rule waits for its [Unregistered wait](#unregistered-wait) before it deletes for this condition. |
 | Tracker status | Per-tracker announce status. See [Tracker status values](#tracker-status-values) (requires qBittorrent 5.1+). |
 | Tracker message | Per-tracker status message. Use `nil` for an empty message (requires qBittorrent 5.1+). |
 | Comment | Torrent comment field (requires qBittorrent 5.0+) |
@@ -237,7 +237,7 @@ The State field matches these status buckets:
 | `checkingResumeData` | Checking resume data |
 | `moving` | Moving files |
 | `missingFiles` | Files not found |
-| `unregistered` | Tracker reports unregistered |
+| `unregistered` | Tracker reports unregistered (older form). New rules cannot pick it, and qui refuses saves that add it or change a rule that has it. Existing rules still run, and you can rename them or turn them on or off. Use the **Unregistered** condition instead. |
 
 `tracker_down` and `tracker_error` require qBittorrent 5.1+ (Web API 2.11.4+). On older instances, the query builder disables these values.
 
@@ -356,6 +356,9 @@ When you edit workflows, qui provides immediate feedback for delete, category, a
 - When conditions and actions change, the **Live impact preview** in the workflow dialog updates.
 - It shows the current **impacted count** and a preview list of matching torrents.
 - For category and tag rules, the preview summary splits direct matches and cross-seed expansions.
+- For delete rules, the **Live impact preview** counts and lists only the torrents the rule deletes now. When torrents wait, it adds one sentence under the list, such as "2 torrents have not been unregistered long enough, so this rule does not delete them yet." It does not list the waiting torrents.
+- The save or enable confirmation dialog for a delete rule shows both counts, and shows the waiting count instead of "No torrents currently match" when nothing deletes now. It lists the torrents that delete now first, then the waiting torrents, in one list. When torrents wait, a **Deletes** column shows **Now**, **After \<date and time\>**, or **When the tracker answers unregistered** (the wait is over, but the tracker does not answer unregistered now). Its CSV export holds every row and a **Deletes** column (`Now` or the ISO time).
+- A delete dry run writes a "Waiting to delete" line with the waiting count to the activity log next to the delete line. "No match" appears only when nothing matches or waits.
 
 When you save an enabled delete, category, or tag workflow in the workflow dialog, qui opens a confirmation dialog that loads the same preview. In the workflow list, this dialog opens when you flip the switch. The preview does not block the save. Click **Save without preview** while it loads, or after it fails, to save at once. If **Dry run** is off, an enabled workflow acts on every matching torrent on its next run. If **Dry run** is on, the workflow writes the result to automation activity and does not change the torrents.
 
@@ -576,6 +579,32 @@ Remove torrents from qBittorrent. **Delete must be standalone.** You cannot comb
 
 Delete skips a torrent while qBittorrent checks it, because the progress of the torrent is not correct until the check ends. qui still deletes a checking torrent that another match pulls in, such as a cross-seed in `deleteWithFilesIncludeCrossSeeds` mode.
 
+#### Unregistered wait
+
+Delete rules reading `Unregistered` wait before deleting so a tracker mistake does not remove healthy torrents. The wait covers deletes only. Tag, pause, category, and other actions on `Unregistered is true` still run on the first match because you can undo them.
+
+| **Unregistered for at least** (`unregisteredWaitSeconds`) | Behavior |
+| --- | --- |
+| Unset (default) | 2 days (`172800` whole seconds) |
+| `0` | Off; deletes on the first match |
+| Range | 0 to 365 days (`31536000`); qui refuses other values |
+
+The editor shows **Unregistered for at least** (hours or days, set to 2 days) only for rules reading **Unregistered**, **State** with `unregistered` (an older stored form), or a conditional score rule using either. It locks **Unregistered for at least** at 2 days for rules using **State** with `unregistered`; change the condition to **Unregistered** to set another wait. Existing rules wait 2 days. Rules on other fields only (ratio, tags, raw Tracker message) do not wait.
+
+A delete rule on **Tracker message** or **Tracker status** alone, for example `Tracker message contains unregistered`, reads the raw tracker answer and gets no wait: it deletes on the first match. When an `AND` joins such a condition with **Unregistered**, the rule waits for the Unregistered condition. The editor shows a hint under each such condition of a delete rule. To get the wait, use **Unregistered**.
+
+- **Unregistered since:** qui stores in its database when it first sees a torrent as unregistered. Restarts of qui or qBittorrent and tracker downtime do not move it. It starts over when a tracker works again (DHT, PeX, and LSD do not count), the torrent stops, you edit its trackers in qui, or it leaves the client.
+- **Live check:** Past its wait, a torrent whose tracker is down waits until the tracker answers unregistered again. Before a live delete, qui re-reads those trackers from qBittorrent and keeps working torrents. If that read fails, qui skips those deletes until the next run; other delete rules (ratio) still delete.
+- **Stopped torrents and startup:** Stopped torrents never become due because qBittorrent forgets tracker answers on stop, so a pause rule stops delete rules from deleting them. After startup, rules with a wait above 0 skip an instance until its first tracker health pass loads stored times (about a minute); the preview says to try again in a minute.
+- **Conditions and other rules:** A rule deletes for `Unregistered` only when it matches both with **Unregistered since** set and after the wait with a live unregistered answer. `Unregistered is not true` keeps waiting torrents; an `OR` matching another condition deletes at once. Another delete rule (ratio below 1) or a **Delete trigger** past its wait pulling in a cross-seed, hardlink copy, or group member still deletes a waiting torrent. All-or-none group deletes (`atomic: "all"`, keep-files with `groupId`) hold while one member waits.
+- **Manual deletes:** The wait does not cover a delete from the torrent list or the details panel. The delete dialog warns when the selection holds torrents that qui first saw as unregistered less than 2 days ago, with their count, the earliest time, and their trackers. The 2 days are fixed and count from when qui first saw the verdict, so after the upgrade to the version with the wait, they count from its first run. The warning never blocks the delete.
+
+The activity log gets a **Wait started** line when a live run of an enabled delete rule finds torrents that start to wait, and a **Wait ended** line when waiting torrents lose their unregistered time, with the count for each rule and the cause: the torrent stopped, or a tracker works again or its trackers were edited. A line for one torrent names it. A line for more torrents counts them and lists them when you open it. A tracker outage or a restart of qui does not report the same torrents again. A torrent that is gone, deleted, or no longer matches the rule leaves the wait with no line.
+
+For a rule with **Notify** on, the **Automations actions applied** notification also reports the torrents that start to wait: their count, the rule and its wait, the trackers with the most torrents, and up to 3 names. qui sends it when they start to wait, and not again while they wait or when they leave the wait.
+
+When a rule on **Unregistered** deletes a torrent that is unregistered, its activity row and its log line show what qui knows of since when it saw the torrent as unregistered, and the host, status, and message of the tracker that said so, with URLs and the announce passkey removed from the message. A cross-seed, hardlink copy, or group member that the rule deletes with it shows none of this.
+
 In the modes `deleteWithFilesPreserveCrossSeeds` and `deleteWithFilesIncludeCrossSeeds`, qui also checks the other active instances with local filesystem access. Two instances can save into one folder on one disk. If a torrent on another instance uses the same file on disk as the torrent that the rule deletes, qui removes the torrent and keeps the files. In include mode, qui keeps the files of the whole group. A rule never deletes a torrent on another instance.
 
 If an instance with local filesystem access is offline, qui cannot check it. These two modes then keep the files of each torrent that they delete, and the log names the offline instance. qui ignores an instance that you turned off in qui. `deleteWithFiles` does not check other instances. The [Cross-Seed overview](./cross-seed/overview.md) tells what qui finds across instances and what it misses.
@@ -604,7 +633,7 @@ If you enable "Include hardlinked copies" (available only with `deleteWithFilesI
 
 qui follows both hardlinks and shared file paths until it finds every affected torrent. If a hardlinked episode shares its path with a season pack, qui includes the pack and its other cross-seeds. If a file check fails, qui skips the entire deletion group.
 
-- **Requires**: You must enable Local Filesystem Access on the instance. The option is not available on a [remote instance](./ssh-access.md).
+- **Requires**: You must enable Local file access on the instance. The option is not available on a [remote instance](./ssh-access.md).
 - **Safe scope**: qui includes only hardlinks fully contained within qBittorrent's torrent set. qui never follows hardlinks to files outside qBittorrent (for example, your media library).
 - **Preview**: The preview marks hardlink-expanded torrents as "Cross-seed (hardlinked)".
 - **Free Space projection**: If you use Free Space conditions, qui deduplicates hardlink groups in the space projection. Torrents that share the same physical files count once.
@@ -1058,7 +1087,7 @@ If you use both fields together, you can distinguish cross-instance hardlinks fr
 
 `HARDLINK_SCOPE_CROSS` requires:
 
-1. **Local Filesystem Access** enabled on **all** instances whose files you want considered. qui skips instances without this access. Their files are not scanned, and unresolved hardlinks show as `outside_qbittorrent`.
+1. **Local file access** enabled on **all** instances whose files you want considered. qui skips instances without this access. Their files are not scanned, and unresolved hardlinks show as `outside_qbittorrent`.
 2. **Same filesystem** across all instances. Hardlinks cannot cross filesystem boundaries.
 3. **Matching paths in Docker**: The same volume mount requirements as `HARDLINK_SCOPE`, applied to every instance.
 
@@ -1129,7 +1158,7 @@ A partially downloaded pack still counts as a pack. Add a `PROGRESS` condition t
 
 #### Example: tag packs, packed, and unpacked
 
-One rule per status. A rule has one condition, and every tag action in the rule uses it. Thus three tag actions with three conditions cannot be in one rule, and qui does not save such a rule (see [Actions](#actions)). Mode `full` removes a tag again when the torrent stops matching, for example after you delete the pack. Import each rule on its own.
+One rule per status. A rule has one condition, and every tag action in the rule uses it. Thus three tag actions with three conditions cannot be in one rule, and qui does not save such a rule (see [Actions](#actions)). Mode `full` removes a tag again when the torrent stops matching, for example after you delete the pack.
 
 ```json
 {
@@ -1178,7 +1207,7 @@ The `Has Missing Files` field detects whether any file of a completed torrent is
 - If **any** file is missing from its expected path, this condition returns `true`.
 
 :::note
-Requires filesystem access on the instance: "Local filesystem access", or [SSH access](./ssh-access.md) for a remote instance. On a remote instance, qui looks for the files on the remote machine. If the connection drops during the check, the torrents that qui did not check stay unknown until the next run.
+Requires filesystem access on the instance: "Local file access", or [SSH access](./ssh-access.md) for a remote instance. On a remote instance, qui looks for the files on the remote machine. If the connection drops during the check, the torrents that qui did not check stay unknown until the next run.
 :::
 
 ## Important behavior
@@ -1201,6 +1230,7 @@ When several rules give the same torrent the same kind of action:
 - Pause applies only to a running torrent and resume only to a stopped one, so a run never does both to the same torrent.
 - **Any match** triggers recheck and reannounce. No rule turns them off.
 - **Accumulative** for tag actions. qui combines tags across matching rules.
+- An instance rule beats a Global rule. See [Global rules](#global-rules).
 
 ### Run order
 
@@ -1318,7 +1348,7 @@ By default, Free Space uses qBittorrent's reported free space, based on its defa
 | Allowance on a path | Subtracts the size of the files under a path from an allowance that you enter |
 
 :::note
-Path on server requires filesystem access on the instance: "Local Filesystem Access", or [SSH access](./ssh-access.md) for a remote instance. With SSH access, qui reads the free space on the remote machine, and the server must report free space (see [Read the test result](./ssh-access.md#read-the-test-result)). If qui cannot reach the remote machine, the run fails and sends a notification. qui does not use the value from qBittorrent instead, because that value can come from a different disk.
+Path on server requires filesystem access on the instance: "Local file access", or [SSH access](./ssh-access.md) for a remote instance. With SSH access, qui reads the free space on the remote machine, and the server must report free space (see [Read the test result](./ssh-access.md#read-the-test-result)). If qui cannot reach the remote machine, the run fails and sends a notification. qui does not use the value from qBittorrent instead, because that value can come from a different disk.
 
 Path on the qBittorrent host needs no filesystem access. qBittorrent measures the free space, so the disk must exist only on the qBittorrent host. It needs qBittorrent 5.3 (WebAPI 2.15.2) or later. On older instances, the UI disables the option.
 :::
@@ -1341,7 +1371,7 @@ On a shared seedbox, the free space of the disk is not the space that you may fi
 - If qui cannot read a folder or a file under the path, the run fails and sends a notification.
 
 :::note
-Allowance on a path needs "Local Filesystem Access", or a remote instance where qui can run commands on the host (see [SSH access](./ssh-access.md#read-the-test-result)). On a remote instance where qui only has SFTP, qui cannot tell a hardlinked file from a second copy, so the source is not available. It is also not available on Windows with local access.
+Allowance on a path needs "Local file access", or a remote instance where qui can run commands on the host (see [SSH access](./ssh-access.md#read-the-test-result)). On a remote instance where qui only has SFTP, qui cannot tell a hardlinked file from a second copy, so the source is not available. It is also not available on Windows with local access.
 :::
 
 :::note
@@ -1352,13 +1382,62 @@ When qui runs on Windows, Path on server works only for a remote instance. For a
 
 qui groups torrents by action value and sends them to qBittorrent in batches of up to 50 hashes per API call.
 
+## Global rules
+
+A Global workflow belongs to no instance. It runs on every active instance, including instances you add later, together with each instance's own workflows. One edit reaches every instance.
+
+The Workflows card has a **Global** row at the top, above the instance rows. It shows how many Global workflows are turned on. Click it to open the list, and click **Add Global workflow** to add one.
+
+A Global workflow has one value for each path and setting on every instance. There are no per-instance overrides, and you cannot pick which instances it covers. Instances that are turned off in qui are skipped.
+
+The menu of a Global workflow has **Run dry-run now**, **Run now**, **Duplicate**, **Edit as JSON**, **Copy as JSON**, and **Delete**. It has no **Copy to...** and no **Move to Global**.
+
+### Order and intervals
+
+An instance workflow beats a Global workflow for every action:
+
+- Where the first match wins (Move, and which delete workflow claims a torrent), Global workflows come after the instance's own workflows.
+- For every other action (speed limits, share limits, auto management, category, external program), Global workflows run first, so the value of the instance workflow stays.
+- A delete by any workflow still wins over every other action, Global or not.
+- Global workflows keep their own order among themselves, and instance workflows keep theirs.
+
+A Global workflow runs on its own interval on each instance, and a run includes only the workflows that are due. When only the Global workflow is due in a run, its value applies until the instance workflow is due again.
+
+### Limits and instance compatibility
+
+A Global workflow cannot use **Export to Instance** or **Transfer to Instance**, because both name one instance. The editor does not offer them, and qui refuses to save a Global workflow with either one turned on.
+
+A Global workflow still saves when a condition or action needs something an instance lacks: a newer qBittorrent, local filesystem access, a delete with hardlinked files included (`includeHardlinks`), or a free space source that reads a path or an allowance. The editor and a warning badge on the row ("Won't run on" and the instances) name those instances and why. On each of those instances, the run skips the workflow and writes a skip line with the reason in that instance's Recent Activity.
+
+### Preview, dry run, and Run now
+
+- Preview and dry run in the editor run on one instance that you pick in the **On:** picker.
+- Turning a Global workflow on shows the usual confirmation with a preview on the instance in the **On:** picker.
+- **Run dry-run now** in the menu also asks for the instance.
+- **Run now** runs the workflow once on every active instance, also when it is turned off, and then lists each instance as **Ran**, **Busy** (a run was already going on that instance), **Failed** with the reason, or **Skipped**.
+
+### Activity and notifications
+
+A Global workflow has no Recent Activity of its own. What it did shows in the Recent Activity of the instance where it acted, with `(Global)` after its name. Notifications from a Global workflow also name the instance where it acted, and add `(Global)` to the workflow name.
+
+Pending deletes of a Global delete workflow show on each instance under "Global workflows waiting to delete torrents here:". The unregistered wait is kept per instance, so the same torrent on two instances waits separately on each.
+
+### Move an instance workflow to Global
+
+**Move to Global** in the menu of an instance workflow turns it into a Global workflow. It keeps its settings, starts turned off, and goes to the end of the Global list.
+
+- If Global already has a workflow with that name (case does not matter), the moved workflow gets `(imported)`, then `(imported 2)`, and so on.
+- Its pending deletes on its old instance are dropped, as when you turn a workflow off.
+- Workflows with the same name on other instances stay; after the move, qui lists them so you can delete the copies the Global workflow replaces.
+
+Turn the moved workflow on in the **Global** row when you are ready.
+
 ## Rules as JSON
 
-A rule can move as JSON. The rule menu has two entries, and the **Import** button sits above the rule list:
+A rule can move as JSON. The workflow menu has two JSON entries, and **Import** and **Export** sit in the header of the Workflows card:
 
-- **Export JSON** copies the rule to the clipboard.
+- **Copy as JSON** copies the rule to the clipboard.
 - **Edit as JSON** opens the rule's JSON in an editor. Save updates the rule in place. The rule keeps its enabled state and its position in the list.
-- **Import** creates a new rule from pasted JSON. The new rule starts disabled and goes to the end of the list. It keeps its name. If the instance already has a rule with that name, qui adds `(copy)` to the name.
 
 The JSON carries the name, the tracker fields, the conditions, the sorting config, the free space source, the interval, dry-run, and notify. It does not carry the id, the instance id, the enabled state, or the sort order. The export omits `intervalSeconds` at the default 15 minutes, `dryRun` when off, and `notify` when on; when you remove one of these keys, the rule goes back to that default.
 
@@ -1373,7 +1452,7 @@ intervalSeconds: expected a whole number, got a string
 
 qui accepts and ignores the keys `id`, `instanceId`, `createdAt`, and `updatedAt`. You can paste a rule from an API response.
 
-An export keeps `externalProgram.programId` and `exportToInstance.targetInstanceId`. These IDs belong to the qui that made the export. When an enabled action has an ID that does not exist on your qui, the import fails. When the ID exists but means a different program or instance, the import succeeds. Before you enable an imported rule, select the program or the target instance again. The instance ID is in the URL of the instance page, `/instances/<id>`.
+An export keeps `externalProgram.programId`, `exportToInstance.targetInstanceId`, and `transferToInstance` target IDs. These IDs belong to the qui that made the export. Import turns each such action off, so it never runs the wrong program or sends torrents to the wrong instance. Before you turn one back on, pick the program or the target again. **Edit as JSON** does not turn them off: there, an enabled action whose ID does not exist on your qui fails to save, and an ID that exists but means a different program or instance saves. The instance ID is in the URL of the instance page, `/instances/<id>`.
 
 qui also checks each condition. It rejects an unknown field, an unknown operator, and an operator that the field does not allow, for example `GREATER_THAN` on a yes/no field. It rejects a value that the field does not list, for example a misspelled torrent state, and an unknown `exportToInstance.contentLayout`. It rejects a `groupId` or `defaultGroupId` that names no built-in group and no group in `conditions.grouping`. The line names the operators or values that the field allows:
 
@@ -1382,6 +1461,96 @@ conditions.pause.condition.operator: PRIVATE does not allow GREATER_THAN; it all
 ```
 
 If you edit a rule and do not change its conditions, qui does not run these condition checks. You can switch an older rule on or off and rename it, also when one of its conditions fails the check. qui treats the sorting the same way. It checks the score conditions of the sorting only when you change the sorting. When you change the groups in `conditions.grouping`, qui also checks the group IDs in the score conditions.
+
+### Import
+
+**Import** in the header of the Workflows card opens the **Import workflows** dialog. There is no other Import.
+
+You can pass workflows as files, pasted JSON, or both in one import:
+
+- **Choose files** takes one or more `.json` files at once.
+- **Paste JSON** takes pasted JSON in an editor that highlights syntax errors.
+
+Each file or paste can be one workflow, a list of workflows, or a Rule file (an object with `quiWorkflows`). Anything else is one failed line. A list item that is not a workflow fails on its own line, and the other items still import.
+
+Plain workflows and lists go to one target that you pick under **Import into**: Global or an instance. With one instance, it starts on that instance. Otherwise **Import** stays off until you pick a target.
+
+A Rule file shows one row per part under **Where each part goes**:
+
+- Each instance part defaults to the instance with the same name (case does not matter).
+- A part whose name matches no instance, or more than one, starts on **Skip**.
+- The `global` part starts on Global.
+- You can send any part to any target, for example the part of your old "main" to your new "seedbox".
+- **Skip** is offered only for parts of a Rule file.
+
+Before saving, Import changes each workflow as follows:
+
+- Every workflow comes in turned off.
+- Every turned-on **Export to Instance** and **Transfer to Instance** action is turned off, with the note "pick the target again".
+- Every turned-on **External Program** action is turned off, with the note "pick the program again" (the IDs in these actions belong to the qui that made the file).
+- Top-level keys that start with `_` (for example `_slug`) are dropped and listed.
+- A name already taken on its target (case does not matter) gets `(imported)`, then `(imported 2)`, and up. Names only clash within one target, so the same name in Global and in an instance both import unchanged. Workflows imported earlier in the same import count as taken.
+
+Workflows go to the end of their target in file order, so the workflow that won on the old qui still wins.
+
+The dialog stays open and lists one line per workflow, with its target: imported, imported with notes (a key dropped or an action turned off), failed with qui's reason, or skipped. A renamed workflow shows its old name under the new one. A heading counts imported, failed, and skipped. A failed workflow does not stop the others.
+
+A Rule file from a newer qui (a `quiWorkflows` value other than `1`) is one failed line, "Made by a newer qui". A top-level key that qui does not know is one skipped line.
+
+qui checks each imported workflow as strictly as **Edit as JSON** does, with the checks above. An old workflow that no longer passes the check fails with qui's message.
+
+### Export and the Rule file
+
+**Export** in the header of the Workflows card opens **Export workflows**: one checkbox row for Global and each instance with its workflow count, all ticked. The download button names the number of ticked workflows, for example **Download 12 workflows**. It writes one file, `qui-workflows-<YYYY-MM-DD>.json`.
+
+The file is a Rule file (one JSON object):
+
+- `quiWorkflows` is the version of the format (`1`) and marks the file as a Rule file.
+- `global` holds the Global workflows and is left out when Global is unticked.
+- `instances` holds one part per ticked instance, with its `name` and its `workflows`.
+- Workflows keep their order within each part.
+
+Each workflow inside is the same JSON that **Copy as JSON** copies for one workflow. The file holds no workflow or instance IDs of its own. Instance and program IDs inside actions stay as they are; Import turns those actions off. **Copy as JSON** in the menu of one workflow still copies that one workflow as plain JSON.
+
+```json
+{
+  "quiWorkflows": 1,
+  "global": [
+    {
+      "name": "Limit upload on public trackers",
+      "trackerPattern": "*",
+      "conditions": {
+        "schemaVersion": "1",
+        "speedLimits": {
+          "enabled": true,
+          "uploadKiB": 1024,
+          "condition": { "field": "PRIVATE", "operator": "EQUAL", "value": "false" }
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "main",
+      "workflows": [
+        {
+          "name": "Tag stalled torrents",
+          "trackerPattern": "*",
+          "conditions": {
+            "schemaVersion": "1",
+            "tag": {
+              "enabled": true,
+              "tags": ["stalled"],
+              "mode": "full",
+              "condition": { "field": "STATE", "operator": "EQUAL", "value": "stalled_downloading" }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+```
 
 <AutomationsJsonReference />
 
@@ -1430,12 +1599,15 @@ Remove torrents the tracker no longer recognizes:
 - Tracker: `*`
 - Condition: `Unregistered is true`
 - Action: Delete (keep files)
+- Unregistered for at least: 2 days (default)
 
 To see these torrents without a rule, select the **Unregistered** status filter in the sidebar.
 
-qui sets **Unregistered** when no tracker of the torrent works and the message of a failed tracker has a known phrase, for example "unregistered" or "torrent not found". The torrent must be 1 hour old or more. A message that names the passkey or the torrent pass, or says "User does not exist", does not count. qui reads the tracker messages again every 60 seconds, and a rule acts on the first match.
+qui sets **Unregistered** when no tracker of the torrent works and the message of a failed tracker has a known phrase, for example "unregistered" or "torrent not found". The torrent must be 1 hour old or more. A message that names the passkey or the torrent pass, or says "User does not exist", does not count. qui reads the tracker messages again every 60 seconds. By default, a delete rule waits 2 days from **Unregistered since** before deleting, and checks the tracker again right before deleting. Set **Unregistered for at least** to `0` to delete on the first match. See [Unregistered wait](#unregistered-wait) for how the timer resets and interacts with other rules.
 
-A torrent with two trackers can match while it still works. If one tracker says unregistered and the other tracker is down, the torrent matches until the other tracker works again. On qBittorrent 5.1, the torrent can also match for a short time while the working tracker sends an announce.
+A torrent with two trackers can match while it still works. If one tracker says unregistered and the other tracker is down, the torrent matches until the other tracker works again. On qBittorrent 5.1, the torrent can also match for a short time while the working tracker sends an announce. Because the wait resets when a tracker works again, the default Unregistered wait protects these torrents from immediate removal.
+
+On the Workflows page, a delete rule with torrents that wait shows a count such as **3 waiting**. Click it to list each torrent with its tracker, the message of the tracker, **Unregistered since**, and when the rule deletes it, or "When the tracker answers unregistered" for a torrent whose wait is over while its tracker is down.
 
 Run a dry run before you turn on the rule.
 

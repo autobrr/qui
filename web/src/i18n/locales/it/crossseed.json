@@ -1,8 +1,6 @@
 {
   "pageTitle": "Cross-Seed",
   "pageDescription": "Identifica i torrent compatibili e automatizza il cross-seeding tra le tue istanze.",
-  "automationOnBadge": "Automazione attiva",
-  "automationOffBadge": "Automazione disattivata",
   "indexersMissing": {
     "title": "Indexer Torznab mancanti",
     "description": "L'automazione RSS richiede almeno un indexer Torznab abilitato. La ricerca dei torrent in distribuzione può comunque eseguire le corrispondenze OPS/RED tramite Gazelle, se abilitato.",
@@ -13,6 +11,7 @@
     "seededSearch": {
       "gazelleFullDescription": "Gazelle verifica RED/OPS per ogni torrent di origine. Torznab interroga gli indexer non-OPS/RED selezionati.",
       "gazellePartialDescription": "Gazelle verifica i siti configurati per ogni torrent di origine. Torznab interroga gli indexer selezionati.",
+      "pickedDescription": "Ogni ricerca interroga solo i siti selezionati.",
       "noGazelleDescription": "Senza Gazelle, ogni corrispondenza si basa sugli indexer Torznab."
     }
   },
@@ -31,7 +30,15 @@
   "nav": {
     "sources": "Sorgenti",
     "matching": "Corrispondenza",
-    "injection": "Iniezione"
+    "injection": "Iniezione",
+    "status": {
+      "running": "In esecuzione",
+      "failed": "Non riuscito",
+      "on": "Attivo",
+      "off": "Disattivo"
+    },
+    "blocked_one": "{{count}} bloccato",
+    "blocked_other": "{{count}} bloccati"
   },
   "automation": {
     "title": "Automazione RSS",
@@ -87,18 +94,28 @@
     "items": "{{count}} elementi",
     "failedCount": "{{count}} non riusciti",
     "runError": "Errore: {{message}}",
-    "runSummary": "{{runs}} esecuzioni • +{{added}}",
-    "runSummaryWithFailures": "{{runs}} esecuzioni • +{{added}} • {{failed}} non riusciti",
+    "runSummary_one": "{{count}} esecuzione • +{{added}}",
+    "runSummary_other": "{{count}} esecuzioni • +{{added}}",
+    "runSummaryWithFailures_one": "{{count}} esecuzione • +{{added}} • {{failed}} non riusciti",
+    "runSummaryWithFailures_other": "{{count}} esecuzioni • +{{added}} • {{failed}} non riusciti",
     "runDisabledCooldown": "Le esecuzioni manuali sono limitate a un intervallo di {{minutes}} minuti. Riprova tra {{remaining}}."
   },
   "webhook": {
     "title": "Webhook / autobrr",
-    "description": "Filtra quali torrent locali vengono considerati quando autobrr chiama l'endpoint webhook /apply.",
-    "emptyFiltersNote": "Filtri vuoti significano che vengono verificati tutti i torrent. Se configuri sia i filtri per categoria sia quelli per tag, i torrent devono corrispondere a entrambi."
+    "description": "autobrr chiama /check per chiedere a qui se hai una corrispondenza per un annuncio, e /apply per aggiungere il cross-seed.",
+    "filters": {
+      "heading": "Filtri dei torrent locali",
+      "description": "Questi filtri si applicano ai tuoi torrent locali, non alla release annunciata. Filtri vuoti controllano tutti i torrent e, se imposti sia i filtri per categoria sia quelli per tag, un torrent deve corrispondere a entrambi."
+    },
+    "seasonPacksOnly": {
+      "title": "Salta gli episodi singoli in autobrr",
+      "description": "Se escludi gli episodi da questi filtri, qui non può usarli per assemblare i pacchetti stagionali. Imposta invece Episodes a 0 nel tuo filtro autobrr per qui. Lascia Seasons vuoto, perché i film non hanno una stagione e qualsiasi valore in Seasons li esclude."
+    }
   },
   "completion": {
     "title": "Al completamento",
-    "description": "Tag e ripresa automatica per i cross-seed aggiunti dalla ricerca avviata dopo un download completato. Attiva la ricerca per istanza qui sotto."
+    "description": "Tag e ripresa automatica per i cross-seed aggiunti dalla ricerca avviata dopo un download completato. Attiva la ricerca per istanza qui sotto.",
+    "save": "Salva tag e ripresa automatica"
   },
   "sourceCard": {
     "crossSeedTags": "Tag cross-seed",
@@ -108,11 +125,8 @@
   "scan": {
     "title": "Scansione della libreria",
     "description": "Scorre i torrent che già distribuisci sull'istanza selezionata, raggruppa i contenuti identici verso la copia più vecchia e interroga Torznab una volta per ogni release unica. Se Gazelle è abilitato, viene tentata anche la corrispondenza tramite API RED/OPS.",
-    "runSparingly": "Usa con parsimonia",
-    "runSparinglyDescription": "Questa scansione approfondita interessa ogni torrent che distribuisci e può sovraccaricare i tracker nonostante i tempi di attesa integrati. Preferisci gli annunci di autobrr o l'automazione RSS per una copertura regolare e riserva le ricerche manuali a recuperi occasionali.",
     "intervalLabel": "Intervallo tra i torrent (secondi)",
     "waitTimeDescription": "Tempo di attesa prima di scansionare il prossimo torrent in distribuzione. Minimo {{min}} secondi.",
-    "gazelleOnlyNote": " Consigliato 10s+; questo è il ritmo per torrent, e ogni torrent può attivare più chiamate all'API Gazelle.",
     "cooldownLabel": "Attesa (minuti)",
     "cooldownDescription": "Ignora i torrent in distribuzione cercati più di recente rispetto a questo intervallo. Minimo {{min}} minuti.",
     "skipIndividualEpisodesLabel": "Salta episodi singoli",
@@ -124,8 +138,7 @@
     "selectAnInstance": "Seleziona un'istanza",
     "addInstanceToSearch": "Aggiungi un'istanza per cercare i torrent che già distribuisci.",
     "torznabIndexers": "Indexer Torznab",
-    "torznabIndexersNonOpsRed": "Indexer Torznab (non-OPS/RED)",
-    "torznab": "Torznab",
+    "indexersAndRedOps": "Indexer e siti RED/OPS",
     "status": "Stato",
     "currentlyProcessing": "In elaborazione:",
     "progress": "Avanzamento:",
@@ -139,6 +152,7 @@
     "started": "Avviato:",
     "estCompletion": "Fine stimata:",
     "etaDetail": "≈ {{remaining}} candidati rimanenti a intervalli di {{interval}}s",
+    "etaPace": "≈ {{remaining}} candidati rimanenti, circa {{seconds}}s ciascuno",
     "recentRuns": "Esecuzioni recenti",
     "noRunsYet": "Ancora nessuna esecuzione",
     "noSearchRunsRecorded": "Nessuna ricerca registrata finora.",
@@ -148,28 +162,19 @@
     "startRun": "Avvia esecuzione",
     "runningUpper": "IN CORSO",
     "idleUpper": "INATTIVO",
-    "runSummary": "{{runs}} esecuzioni • +{{added}} cross-seed",
-    "runSummaryWithFailures": "{{runs}} esecuzioni • +{{added}} cross-seed • {{failed}} non riusciti",
+    "runSummary_one": "{{count}} esecuzione • +{{added}} cross-seed",
+    "runSummary_other": "{{count}} esecuzioni • +{{added}} cross-seed",
+    "runSummaryWithFailures_one": "{{count}} esecuzione • +{{added}} cross-seed • {{failed}} non riusciti",
+    "runSummaryWithFailures_other": "{{count}} esecuzioni • +{{added}} cross-seed • {{failed}} non riusciti",
     "searchNeedsTorznabUnlessGazelle": "La ricerca dei torrent in distribuzione richiede indexer Torznab (a meno che tu non stia scansionando solo OPS/RED tramite Gazelle).",
     "torrentsCount": "{{count}} candidati",
     "failedCount": "{{count}} non riusciti",
     "runError": "Errore: {{message}}",
     "indexers": {
-      "placeholderTorznabDisabledGazelleOnly": "Torznab disabilitato (solo Gazelle)",
-      "placeholderTorznabDisabledEnableGazelle": "Torznab disabilitato (abilita Gazelle)",
-      "placeholderAllEnabledNonOpsRed": "Tutti gli indexer non OPS/RED abilitati (lasciare vuoto per tutti)",
       "placeholderAllEnabled": "Tutti gli indexer abilitati (lasciare vuoto per tutti)",
-      "placeholderOnlyOpsRedEnabled": "Solo OPS/RED abilitati (Gazelle)",
       "placeholderNoTorznabConfigured": "Nessun indexer Torznab configurato",
-      "helpTorznabDisabledGazelleCheck": "Torznab disabilitato. Gazelle controllerà RED/OPS per ogni torrent sorgente.",
-      "helpTorznabDisabledEnableGazelle": "Torznab disabilitato. Abilita Gazelle (OPS/RED) per eseguire la ricerca di torrent in distribuzione in modalità solo Gazelle.",
-      "helpOnlyOpsRedEnabled": "Solo gli indexer Torznab OPS/RED sono abilitati. Torznab non contribuisce in questa fase; Gazelle continua a controllare RED/OPS.",
-      "helpNoNonOpsRedTorznab": "Nessun indexer Torznab non OPS/RED. Gazelle controllerà RED/OPS per ogni torrent sorgente.",
-      "helpNoTorznabConfigured": "Nessun indexer Torznab configurato.",
       "helpAllEnabledNonOpsRedQueried": "Tutti gli indexer Torznab non OPS/RED abilitati verranno interrogati. Gazelle controlla anche RED/OPS.",
       "helpAllEnabledTorznabQueried": "Tutti gli indexer Torznab abilitati verranno interrogati.",
-      "helpSelectedTorznabQueriedGazelle_one": "Solo {{count}} indexer Torznab selezionato verrà interrogato. Gazelle continua a controllare RED/OPS.",
-      "helpSelectedTorznabQueriedGazelle_other": "Solo {{count}} indexer Torznab selezionati verranno interrogati. Gazelle continua a controllare RED/OPS.",
       "helpSelectedQueried_one": "Solo {{count}} indexer selezionato verrà interrogato.",
       "helpSelectedQueried_other": "Solo {{count}} indexer selezionati verranno interrogati."
     },
@@ -213,7 +218,9 @@
       "nextRun": "Prossima esecuzione pianificata: {{time}}",
       "dueNow": "Esecuzione pianificata da avviare ora",
       "dueAfterCurrentRun": "L'esecuzione pianificata parte dopo quella in corso",
-      "scheduledRunActive": "È in corso un'esecuzione pianificata."
+      "scheduledRunActive": "È in corso un'esecuzione pianificata.",
+      "runNowHelp": "Avvia ora una scansione con le impostazioni di pianificazione salvate.",
+      "runNowBusy": "È in corso una scansione. Attendi che finisca o annullala."
     },
     "runKind": {
       "scheduled": "Pianificata",
@@ -226,7 +233,11 @@
       "exclude": "Escludi: {{filters}}",
       "categories": "categorie {{list}}",
       "tags": "tag {{list}}"
-    }
+    },
+    "advanced": "Avanzate",
+    "advancedSummary": "Attesa di {{interval}} s tra i torrent, pausa di {{cooldown}} min",
+    "advancedSummaryNoInterval": "Pausa di {{cooldown}} min",
+    "startRunHelp": "Avvia ora una scansione con le impostazioni di questo modulo."
   },
   "rules": {
     "hardlinkReflink": "Modalità Hardlink / Reflink",
@@ -273,7 +284,6 @@
       "ignoreYearDescription": "Consenti le corrispondenze quando una release include un anno e l'altra no.",
       "tvdbApiKey": "Chiave API TVDB",
       "pasteTvdbApiKey": "Incolla la chiave API TVDB",
-      "enableToConfigure": "Abilita per configurare",
       "tvdbPin": "PIN abbonato TVDB",
       "pasteTvdbPin": "Incolla il PIN TVDB",
       "tvdbDescription": "Facoltativo. Migliora la precisione della soglia quando l'endpoint di verifica viene chiamato senza dati del torrent. TVMaze viene usato automaticamente come ripiego gratuito.",
@@ -295,7 +305,11 @@
           "remux": "Remux",
           "hdtv": "HDTV"
         }
-      }
+      },
+      "offHint": "Attiva uno degli interruttori sopra per configurare la corrispondenza dei pacchetti stagionali.",
+      "tolerancesNone": "Ogni dettaglio deve corrispondere",
+      "tolerancesRelaxed_one": "{{count}} confronto allentato",
+      "tolerancesRelaxed_other": "{{count}} confronti allentati"
     },
     "matching": {
       "title": "Episodi",
@@ -320,7 +334,11 @@
       "pieceBoundaryDisabled": "Verifica di sicurezza dei confini dei pezzi attualmente disabilitata",
       "pieceBoundaryEnabled": "Verifica di sicurezza dei confini dei pezzi abilitata",
       "pieceBoundaryDisabledDescription": "Consenti le corrispondenze anche se i file aggiuntivi condividono pezzi con il contenuto. Può corrompere i file esistenti in distribuzione se il contenuto differisce. Considera invece la modalità reflink.",
-      "pieceBoundaryEnabledDescription": "Le corrispondenze vengono bloccate quando i file aggiuntivi condividono pezzi con il contenuto, proteggendo i tuoi file esistenti in distribuzione."
+      "pieceBoundaryEnabledDescription": "Le corrispondenze vengono bloccate quando i file aggiuntivi condividono pezzi con il contenuto, proteggendo i tuoi file esistenti in distribuzione.",
+      "advanced": "Sicurezza avanzata",
+      "advancedSafe": "Il ricontrollo e il controllo dei confini dei pezzi sono attivi",
+      "advancedRisky": "Un controllo di sicurezza è disattivato",
+      "rescueNeedsRecheck": "Disattiva Salta il ricontrollo per usarlo."
     },
     "categories": {
       "title": "Categorie",
@@ -367,7 +385,6 @@
       "title": "Comportamento post-iniezione",
       "description": "Controlla cosa succede dopo che i torrent cross-seed sono stati iniettati con successo.",
       "seededSearchDescription": "Riprendi automaticamente la ricerca in distribuzione e i torrent iniettati tramite finestra di dialogo",
-      "webhookDescription": "Riprendi automaticamente i torrent del webhook /apply",
       "pooledPartialCompletion": "Raggruppa automaticamente i torrent con dati aggiuntivi",
       "pooledPartialCompletionDescription": "Usa il valore massimo di download esistente per l'avvio automatico e coordina un downloader per ogni pool di cross-seed correlati per gestire i file aggiuntivi nei cross-seed.",
       "maxAutoResumeDownload": "Download massimo per l'avvio automatico (MiB)",
@@ -391,33 +408,26 @@
     "tabDescriptions": {
       "matching": "Regole che decidono quali candidati qui aggiunge, per tutte le sorgenti.",
       "categories": "La categoria e i tag che qui assegna a ogni nuovo cross-seed."
-    }
+    },
+    "saveInstance": "Salva {{instance}}"
   },
   "run": {
-    "starting": "L'esecuzione è in fase di avvio."
+    "starting": "L'esecuzione è in fase di avvio.",
+    "rssSince": "In esecuzione da {{time}}",
+    "rssProgress": "In esecuzione da {{time}} · {{items}} elementi del feed · {{added}} aggiunti",
+    "progressWithEta": "{{progress}} · fine verso {{eta}}",
+    "noteWithProgress": "{{note}} · {{progress}}"
   },
   "seasonPackRuns": {
     "title": "Esecuzioni recenti dei pacchetti stagionali",
     "noRunsYet": "Nessuna esecuzione",
-    "runsCount_one": "{{count}} esecuzione",
-    "runsCount_other": "{{count}} esecuzioni",
-    "appliedCount_one": "{{count}} applicato",
-    "appliedCount_other": "{{count}} applicati",
-    "failedCount_one": "{{count}} fallito",
-    "failedCount_other": "{{count}} falliti",
     "filterByName": "Filtra per nome…",
     "refresh": "Aggiorna",
     "loadError": "Caricamento delle esecuzioni dei pacchetti stagionali non riuscito.",
-    "loading": "Caricamento delle esecuzioni dei pacchetti stagionali...",
     "noActivity": "Ancora nessuna attività del webhook dei pacchetti stagionali.",
     "noMatches": "Nessuna esecuzione corrisponde ai tuoi filtri.",
     "statusFilter": "Filtro di stato",
-    "showStatus": {
-      "applied": "Mostra gli applicati ({{total}})",
-      "ready": "Mostra i pronti ({{total}})",
-      "skipped": "Mostra gli ignorati ({{total}})",
-      "failed": "Mostra i non riusciti ({{total}})"
-    },
+    "showAll": "Mostra tutti ({{total}})",
     "coverage": "Copertura",
     "episodes": "Episodi",
     "instance": "Istanza",
@@ -433,7 +443,9 @@
       "check": "Verifica",
       "apply": "Applicazione",
       "resume": "Ripresa"
-    }
+    },
+    "summary_one": "{{count}} esecuzione · {{applied}} applicate · {{failed}} non riuscite",
+    "summary_other": "{{count}} esecuzioni · {{applied}} applicate · {{failed}} non riuscite"
   },
   "cancelDialog": {
     "title": "Annullare l'esecuzione dell'automazione RSS?",
@@ -442,7 +454,6 @@
     "cancelRun": "Annulla esecuzione"
   },
   "toast": {
-    "settingsUpdated": "Impostazioni aggiornate",
     "settingsSavedKeyUnchecked": "Impostazioni salvate, ma qui non è riuscito a verificare la nuova chiave API",
     "searchRunStarted": "Ricerca avviata",
     "searchRunCanceled": "Ricerca annullata",
@@ -457,11 +468,10 @@
     "unknownError": "Errore sconosciuto",
     "noIndexersConfigured": "Nessun indexer Torznab configurato",
     "pickInstanceBeforeRunning": "Scegli almeno un'istanza da cercare prima di avviare l'automazione RSS.",
-    "enableAutomationAfterIndexers": "Abilita l'automazione RSS solo dopo aver configurato gli indexer Torznab.",
     "saveSettingsFirst": "Salva le impostazioni dell'automazione RSS per applicare le istanze da cercare aggiornate prima dell'esecuzione.",
     "selectInstanceToRun": "Seleziona un'istanza su cui eseguire",
-    "seededSearchNeedsGazelle": "La ricerca di torrent in distribuzione richiede Gazelle",
-    "enableGazelleDescription": "Abilita la corrispondenza Gazelle (OPS/RED) prima di eseguire con Torznab disabilitato.",
+    "seededSearchNeedsGazelle": "I siti RED/OPS scelti non hanno una chiave API",
+    "enableGazelleDescription": "Aggiungi la chiave API nelle impostazioni Gazelle (OPS/RED), oppure scegli altri siti.",
     "seededSearchNeedsTorznabOrGazelle": "La ricerca di torrent in distribuzione richiede Torznab o Gazelle",
     "configureTorznabOrGazelle": "Configura almeno un indexer Torznab oppure abilita la corrispondenza Gazelle per i torrent OPS/RED.",
     "selectAtLeastOneInstance": "Seleziona almeno un'istanza per l'automazione RSS.",
@@ -513,28 +523,39 @@
     "atLeast": "Deve essere almeno {{min}}"
   },
   "blocklist": {
-    "title": "Blocklist Cross-Seed",
     "noInstancesDescription": "Aggiungi istanze per gestire gli infohash cross-seed bloccati.",
-    "description": "Impedisci l'iniezione di infohash specifici per ogni singola istanza.",
     "instanceLabel": "Istanza",
-    "selectInstance": "Seleziona istanza",
     "infohashLabel": "Infohash",
     "infohashPlaceholder": "es. 63e07ff523710ca268567dad344ce1e0e6b7e8a3",
     "noteLabel": "Nota (facoltativa)",
     "notePlaceholder": "Perché questo hash è bloccato?",
-    "add": "Aggiungi",
-    "blockedHashes": "Hash bloccati",
-    "blockedHashesDescription": "Le voci vengono applicate solo all'istanza selezionata.",
-    "noBlockedInfohashes": "Nessun infohash bloccato.",
-    "tableInfohash": "Infohash",
-    "tableNote": "Nota",
-    "tableAdded": "Aggiunto",
-    "removeAriaLabel": "Rimuovi {{hash}} dalla blocklist",
+    "sectionTitle": "Torrent bloccati",
+    "sectionDescription": "Il cross-seed non aggiunge mai questi torrent a questa istanza.",
+    "blockHash": "Blocca un hash",
+    "emptyTitle": "Nessun torrent bloccato",
+    "emptyDescription": "Blocca un cross-seed dai risultati di ricerca o dalla finestra di eliminazione, oppure aggiungi qui un hash.",
+    "blockedAt": "Bloccato il {{date}}",
+    "copyHash": "Copia hash",
+    "remove": "Rimuovi",
+    "removeDialog": {
+      "title": "Rimuovere dalla blocklist?",
+      "description": "Il cross-seed può aggiungere di nuovo {{name}} a {{instance}}."
+    },
+    "addDialog": {
+      "title": "Blocca un hash",
+      "description": "Il cross-seed non aggiunge mai il torrent con questo hash all'istanza.",
+      "submit": "Blocca"
+    },
+    "editDialog": {
+      "title": "Modifica nota",
+      "save": "Salva"
+    },
     "toast": {
-      "addedToBlocklist": "Aggiunto alla blocklist",
-      "removedFromBlocklist": "Rimosso dalla blocklist",
-      "selectAnInstance": "Seleziona un'istanza",
-      "invalidInfohash": "L'infohash deve avere 40 o 64 caratteri esadecimali"
+      "invalidInfohash": "L'infohash deve avere 40 o 64 caratteri esadecimali",
+      "hashCopied": "Hash copiato",
+      "addFailed": "Impossibile bloccare l'hash",
+      "noteSaveFailed": "Impossibile salvare la nota",
+      "removeFailed": "Impossibile rimuovere l'hash dalla blocklist"
     }
   },
   "routeConfirm": {
@@ -549,13 +570,11 @@
     "routesUnknown": "qui non è riuscito a leggere le route di cross-seed, quindi non può indicare le istanze di origine che perdono la protezione dopo questa eliminazione.",
     "routeReadFailed": "qui non è riuscito a leggere la route di cross-seed di {{source}}, quindi non ha salvato la modifica.",
     "routeChanged": "Il percorso di cross-seed di {{source}} è cambiato in un'altra scheda, quindi qui non ha salvato il modulo. Controlla il percorso, poi salva di nuovo.",
-    "confirm": "Continua",
     "cancel": "Annulla"
   },
   "dirScan": {
     "title": "Scanner di directory",
     "description": "Analizza le directory locali per individuare i download completati e sottoporli automaticamente a cross-seed.",
-    "settings": "Impostazioni",
     "enabled": "Abilitato",
     "disabled": "Disabilitato",
     "noLocalAccessWarning": "Nessuna istanza qBittorrent ha accesso al filesystem. Abilita \"Accesso al filesystem locale\" o configura l'accesso SSH nelle impostazioni dell'istanza per usare lo Scanner di directory.",
@@ -576,7 +595,6 @@
     "added": "{{count}} aggiunti",
     "noTorrentsAddedOrFailed": "Nessun torrent aggiunto o non riuscito in questa esecuzione.",
     "addedOrFailed": "Aggiunti / Non riusciti",
-    "recentScanRuns": "Esecuzioni recenti",
     "recentScanRunsDescription": "Ultime 10 esecuzioni conservate per questa directory.",
     "noScanRunsYet": "Ancora nessuna esecuzione di analisi.",
     "showError": "Mostra errore",
@@ -593,8 +611,6 @@
     "requeueNoMatchSuccess_one": "La prossima scansione riproverà {{count}} file senza corrispondenza.",
     "requeueNoMatchSuccess_other": "La prossima scansione riproverà {{count}} file senza corrispondenza.",
     "toast": {
-      "scannerEnabled": "Scanner di directory abilitato",
-      "scannerDisabled": "Scanner di directory disabilitato",
       "failedToUpdateSettings": "Aggiornamento delle impostazioni non riuscito: {{error}}",
       "scanStarted": "Analisi avviata",
       "scanStartFailed": "Avvio dell'analisi non riuscito: {{error}}",
@@ -604,7 +620,6 @@
       "directoryCreateFailed": "Aggiunta della directory non riuscita: {{error}}",
       "directoryUpdated": "Directory aggiornata",
       "directoryUpdateFailed": "Aggiornamento della directory non riuscito: {{error}}",
-      "directoryDeleted": "Directory eliminata",
       "directoryDeleteFailed": "Eliminazione della directory non riuscita: {{error}}",
       "settingsSaved": "Impostazioni salvate",
       "settingsSaveFailed": "Salvataggio delle impostazioni non riuscito: {{error}}",
@@ -672,7 +687,9 @@
       "typeToAddTags": "Digita per aggiungere tag",
       "noTags": "Nessun tag",
       "cancel": "Annulla",
-      "save": "Salva"
+      "save": "Salva",
+      "advanced": "Avanzate",
+      "advancedSummary": "Tolleranza di dimensione e ricerche per esecuzione"
     },
     "directoryDialog": {
       "addTitle": "Aggiungi directory di scansione",
@@ -709,19 +726,40 @@
       "saveButton": "Salva le modifiche",
       "allowedDownloadClientsLabel": "Client di download consentiti",
       "allowedDownloadClientsPlaceholder": "Tutti i client (lascia vuoto per tutti)",
-      "allowedDownloadClientsHelp": "Attiva le scansioni da webhook solo quando il nome del client di download di Sonarr/Radarr corrisponde. I nomi esatti vengono copiati da Sonarr/Radarr; la corrispondenza non distingue tra maiuscole e minuscole."
+      "allowedDownloadClientsHelp": "Attiva le scansioni da webhook solo quando il nome del client di download di Sonarr/Radarr corrisponde. I nomi esatti vengono copiati da Sonarr/Radarr; la corrispondenza non distingue tra maiuscole e minuscole.",
+      "advanced": "Avanzate",
+      "advancedSummary": "Prefisso percorso qBittorrent e client di download consentiti"
     },
     "deleteDialog": {
-      "title": "Eliminare la directory?",
       "description": "Questa operazione rimuoverà la directory di scansione e la sua cronologia delle esecuzioni. I torrent già aggiunti non saranno interessati.",
       "cancel": "Annulla",
-      "delete": "Elimina"
+      "titleFor": "Eliminare {{path}}?",
+      "deleteDirectory": "Elimina la directory"
     },
     "linkModeLabels": {
       "regular": "Normale",
       "hardlink": "Hardlink",
       "reflink": "Reflink"
-    }
+    },
+    "runBlocked": {
+      "disabled": "Questa directory è disattivata. Modificala e attivala per scansionarla."
+    },
+    "scannerSettings": "Impostazioni dello scanner…",
+    "actions": {
+      "scanNow": "Scansiona ora",
+      "cancelScan": "Annulla la scansione",
+      "edit": "Modifica la directory",
+      "delete": "Elimina la directory…",
+      "showRuns": "Mostra le esecuzioni",
+      "hideRuns": "Nascondi le esecuzioni"
+    },
+    "cancelDialog": {
+      "title": "Annullare la scansione?",
+      "description": "qui interrompe la scansione di {{path}}. I torrent già aggiunti restano."
+    },
+    "showInjections": "Mostra i torrent aggiunti e non riusciti",
+    "hideInjections": "Nascondi i torrent aggiunti e non riusciti",
+    "recentScanRunsFor": "Scansioni recenti di {{path}}"
   },
   "route": {
     "foundOnAddedTo": "Trovato su {{source}}, aggiunto a {{crossSeed}}",
@@ -730,6 +768,57 @@
   "routeStatus": {
     "unavailable": "Istanza di cross-seed non disponibile",
     "cannotSeeData": "L'istanza di cross-seed non vede i dati"
+  },
+  "runResult": {
+    "classes": {
+      "failed": "Non riusciti",
+      "stranded": "Bloccati",
+      "added": "Aggiunti",
+      "exists": "Già presenti",
+      "skipped": "Ignorati"
+    },
+    "reasons": {
+      "added": "Aggiunto",
+      "addedHardlink": "Aggiunto con hardlink",
+      "addedReflink": "Aggiunto con reflink",
+      "exists": "Già in qBittorrent",
+      "noMatch": "Nessuna corrispondenza",
+      "rejected": "Le dimensioni dei file differiscono",
+      "blocked": "Nella lista di blocco",
+      "requiresLinkMode": "Richiede la modalità hardlink o reflink",
+      "belowThreshold": "Troppo pochi file corrispondenti",
+      "skippedRecheck": "Richiede un nuovo controllo",
+      "unsafePieces": "I file extra condividono dei pezzi",
+      "contentMismatch": "Il contenuto differisce",
+      "seasonPackCooldown": "Attende il periodo di attesa del season pack",
+      "wouldAdd": "Verrebbe aggiunto",
+      "noInstance": "Nessuna istanza può accettarlo",
+      "alignmentFailed": "Rinomina non riuscita",
+      "pauseFailed": "Pausa non riuscita",
+      "partialPoolFailed": "Pool parziale non riuscito",
+      "error": "Aggiunta non riuscita",
+      "noSavePath": "Nessun percorso di salvataggio",
+      "invalidContentPath": "Percorso del contenuto non valido",
+      "hardlinkError": "Hardlink non riuscito",
+      "reflinkError": "Reflink non riuscito",
+      "sizeMismatch": "Dimensione diversa",
+      "crossSeedUnavailable": "Istanza di cross-seed non disponibile",
+      "crossSeedCannotSee": "L'istanza di cross-seed non vede i dati",
+      "lookupFailed": "Ricerca di corrispondenze non riuscita",
+      "downloadFailed": "Download non riuscito",
+      "requestFailed": "Richiesta di aggiunta non riuscita",
+      "canceled": "Annullato"
+    },
+    "indexerLabel": "Indexer",
+    "instanceLabel": "Istanza",
+    "matches": "corrisponde a {{name}}",
+    "loading": "Caricamento dei risultati",
+    "loadFailed": "Impossibile caricare i risultati",
+    "retry": "Riprova",
+    "showMore": "Mostra altro",
+    "showing": "Visualizzati {{shown}} di {{total}}",
+    "notKept": "I risultati di prima dell'aggiornamento non sono stati conservati",
+    "skippedNotKept": "I risultati saltati vengono conservati per le 10 esecuzioni più recenti"
   },
   "routeForm": {
     "crossSeedInstance": "Istanza di cross-seed",
@@ -757,6 +846,23 @@
       "cannotSeeFolder": "l'istanza di cross-seed non vede la cartella",
       "cannotWrite": "qui non può scrivere nella cartella su questa istanza"
     },
-    "markerHint": "Un mount di rete (NFS) può mostrare un elenco di cartelle vecchio fino a 60 secondi. Attendi un minuto, poi testa di nuovo."
+    "markerHint": "Un mount di rete (NFS) può mostrare un elenco di cartelle vecchio fino a 60 secondi. Attendi un minuto, poi testa di nuovo.",
+    "routesTo": "Instrada a {{name}}",
+    "pickCrossSeedInstance": "Scegli un'istanza di cross-seed per testare o salvare l'instradamento.",
+    "receivesFrom": "Riceve da {{names}}"
+  },
+  "form": {
+    "unsaved": "Modifiche non salvate",
+    "unsavedShort": "Non salvato",
+    "discardTitle": "Scartare le modifiche non salvate?",
+    "discardDescription": "Questa sezione ha modifiche non salvate. Andranno perse se la lasci.",
+    "discard": "Scarta le modifiche",
+    "keepEditing": "Continua a modificare"
+  },
+  "sourceFilters": {
+    "title": "Filtri di origine",
+    "noneSet": "Tutte le categorie e i tag, nessuno escluso",
+    "someSet_one": "{{count}} filtro impostato",
+    "someSet_other": "{{count}} filtri impostati"
   }
 }

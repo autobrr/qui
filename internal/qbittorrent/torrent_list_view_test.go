@@ -6,9 +6,11 @@ package qbittorrent
 import (
 	"testing"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/secrets"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -16,6 +18,8 @@ const (
 	viewTestPasskey = "abc123xyz"
 	viewTestTracker = "https://tracker.example.invalid/" + viewTestPasskey + "/announce"
 	viewTestOrigin  = "https://tracker.example.invalid"
+	viewTestHashA   = "aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111"
+	viewTestHashB   = "bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222"
 )
 
 func newViewTestManager(t *testing.T) (*SyncManager, int) {
@@ -29,10 +33,10 @@ func newViewTestManager(t *testing.T) (*SyncManager, int) {
 		require.NoError(t, err)
 		clients[instance.ID] = newRuleTestClient(t, instance.ID, map[string]any{
 			"torrents": map[string]any{
-				"aa": map[string]any{"name": "A", "state": "stalledUP", "category": "movies", "progress": 1,
-					"tracker": viewTestTracker, "trackers_count": 1,
-					"magnet_uri": "magnet:?xt=urn:btih:aa&tr=" + viewTestTracker},
-				"bb": map[string]any{"name": "B", "state": "downloading", "category": "tv", "progress": 0.5},
+				viewTestHashA: map[string]any{"name": "A", "state": "stalledUP", "category": "movies", "progress": 1,
+					"tracker": viewTestTracker, "trackers_count": 1, "trackers": []map[string]any{{"url": viewTestTracker}},
+					"magnet_uri": "magnet:?xt=urn:btih:" + viewTestHashA + "&tr=" + viewTestTracker},
+				viewTestHashB: map[string]any{"name": "B", "state": "downloading", "category": "tv", "progress": 0.5},
 			},
 		})
 		ids = append(ids, instance.ID)
@@ -51,7 +55,7 @@ func viewTestTrackers(resp *TorrentResponse) []string {
 	return trackers
 }
 
-func TestListTorrentsHidesPasskeysUnlessTheViewStatesFullAccess(t *testing.T) {
+func TestListTorrentsHidesPasskeysUnlessTheAudienceOfTheViewSeesThem(t *testing.T) {
 	t.Parallel()
 	sm, id := newViewTestManager(t)
 
@@ -65,18 +69,18 @@ func TestListTorrentsHidesPasskeysUnlessTheViewStatesFullAccess(t *testing.T) {
 	} {
 		for _, access := range []struct {
 			name        string
-			full        bool
+			audience    secrets.Audience
 			wantTracker string
 			wantMatches int
 		}{
-			{"access not stated", false, viewTestOrigin, 0},
-			{"full access", true, viewTestTracker, scope.rows},
+			{"the zero Audience", secrets.Audience{}, viewTestOrigin, 0},
+			{"an Audience that sees tracker passkeys", secrets.NewAudience(secrets.TrackerPasskey), viewTestTracker, scope.rows},
 		} {
 			t.Run(scope.name+"/"+access.name, func(t *testing.T) {
 				t.Parallel()
 				view := scope.view
-				view.FullPasskeyAccess = access.full
-				view.Filters = FilterOptions{Hashes: []string{"aa"}}
+				view.Audience = access.audience
+				view.Filters = FilterOptions{Hashes: []string{viewTestHashA}}
 
 				resp, err := sm.ListTorrents(t.Context(), view)
 				require.NoError(t, err)
@@ -96,6 +100,44 @@ func TestListTorrentsHidesPasskeysUnlessTheViewStatesFullAccess(t *testing.T) {
 					require.Len(t, viewTestTrackers(resp), access.wantMatches, expression)
 				}
 			})
+		}
+	}
+}
+
+func viewTestRows(resp *TorrentResponse) []*qbt.Torrent {
+	rows := make([]*qbt.Torrent, 0, len(resp.Torrents)+len(resp.CrossInstanceTorrents))
+	for _, row := range resp.Torrents {
+		rows = append(rows, row.Torrent)
+	}
+	for _, row := range resp.CrossInstanceTorrents {
+		rows = append(rows, row.Torrent)
+	}
+	return rows
+}
+
+func TestListTorrentsHidesRowsAndKeepsTheCachedRows(t *testing.T) {
+	t.Parallel()
+	sm, id := newViewTestManager(t)
+
+	for _, view := range []TorrentListView{{InstanceID: id}, {Unified: true}} {
+		view.Filters = FilterOptions{Hashes: []string{viewTestHashA}}
+		hidden, err := sm.ListTorrents(t.Context(), view)
+		require.NoError(t, err)
+		view.Audience = secrets.Full()
+		full, err := sm.ListTorrents(t.Context(), view)
+		require.NoError(t, err)
+
+		require.NotEmpty(t, viewTestRows(hidden))
+		for _, row := range viewTestRows(hidden) {
+			require.Equal(t, viewTestOrigin, row.Tracker)
+			require.Equal(t, []qbt.TorrentTracker{{Url: viewTestOrigin}}, row.Trackers)
+			require.Empty(t, row.MagnetURI)
+		}
+		require.Len(t, viewTestRows(full), len(viewTestRows(hidden)))
+		for _, row := range viewTestRows(full) {
+			require.Equal(t, viewTestTracker, row.Tracker)
+			require.Equal(t, []qbt.TorrentTracker{{Url: viewTestTracker}}, row.Trackers)
+			require.Contains(t, row.MagnetURI, viewTestPasskey)
 		}
 	}
 }

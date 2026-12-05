@@ -27,7 +27,7 @@ When matching paths, qui normalizes Unicode paths to canonical NFC form. If the 
 :::info
 If multiple **active** qBittorrent instances see the same files and their torrent save paths overlap, qui also protects files that torrents from those other instances reference. qui applies this protection even when it scans a single instance.
 
-For a scan with **[Local Filesystem Access](./instance-settings.md#local-filesystem-access)**, the other instances are those with local filesystem access. If the scanned instance also has SSH settings, the instances with SSH settings for the same server count too. For a scan of a [remote instance](./ssh-access.md), they are the instances with SSH settings for the same server. See [Remote instances](#remote-instances).
+For a scan with **[Local file access](./instance-settings.md#local-filesystem-access)**, the other instances are those with local filesystem access. If the scanned instance also has SSH settings, the instances with SSH settings for the same server count too. For a scan of a [remote instance](./ssh-access.md), they are the instances with SSH settings for the same server. See [Remote instances](#remote-instances).
 
 To protect files safely, qui must determine whether the scan paths overlap. If any of those other instances is unreachable or not ready, the scan fails to prevent false positives.
 :::
@@ -46,6 +46,7 @@ Orphan scan also works on a [remote instance](./ssh-access.md), which is an inst
 
 Deletion and auto-cleanup need file identity. File identity tells qui when two paths are the same file.
 
+- On a local instance, deletion and auto-cleanup work only for a scan that read the identity of every file. If qui is not allowed to read a folder in a scanned path, the scan skips that folder, the run shows a warning, and you can only preview and export the list. A file in the skipped folder can be a hardlink of a listed file. Fix the folder permissions and run a new scan.
 - On a remote instance where qui can run commands on the host, deletion and auto-cleanup work under the same rules as on a local instance. They work only for a scan that read the identity of every file. If the scan could not do that, the run shows a warning, and you can only preview and export the list. This happens when `find` fails on the server, when a scanned folder holds too many entries to read at one time, or when files change while qui reads them. Run a new scan.
 - On a remote instance where qui only has SFTP, you can only preview and export. Use the exported list to remove the files on the server yourself. qui reads no file identity there. A file that a torrent uses can show in the preview when the scan also reaches it at a second path, for example through a bind mount. The rule in [Abandoned directories](#abandoned-directories) for a folder that a torrent reaches through a symbolic link or a bind mount also does not apply. Such a folder can show in the preview. qui removes nothing on such an instance.
 
@@ -61,7 +62,7 @@ If you switch an instance between local and SSH access after a scan, also run a 
 
 The torrents of another active instance protect files in a scan of a remote instance only when that instance has SSH settings for the same server. Two instances are on the same server when they have the same SSH host and port, or the same pinned host key. For example, you save one instance with the IP address of the server and one with its hostname. After you confirm the host key on both, each instance protects the files of the other. The other instance needs no complete SSH access for this.
 
-The torrents of an instance without SSH settings for the same server do not protect files in the scan of a remote instance, also when that instance has Local Filesystem Access. qui compares paths, and the same path on two machines is not the same file.
+The torrents of an instance without SSH settings for the same server do not protect files in the scan of a remote instance, also when that instance has Local file access. qui compares paths, and the same path on two machines is not the same file.
 
 ## Directories no torrent points at
 
@@ -147,6 +148,13 @@ If paths are unavailable or skipped and no scan path completes, the run fails.
 The run also fails if qui cannot establish torrent ownership.
 qui ignores a missing default or category path only if no torrent uses the same path as a scan root.
 Otherwise, qui reports the path as unavailable.
+
+qBittorrent creates a save path folder only when a torrent first writes to it.
+A missing folder does not make the scan partial when every torrent of this instance in it is queued or downloading and has nothing downloaded yet.
+This also covers the **Keep incomplete torrents in** folder of such a torrent.
+When **Keep incomplete torrents in** is on, an unfinished torrent with data is in that folder, so its missing save path does not make the scan partial either.
+Any other torrent in a missing folder still makes the scan partial.
+This includes a stopped torrent with nothing downloaded, a checking, moving or erroring torrent, a torrent that qBittorrent reports with missing files, and any torrent with data in that folder.
 
 ## Settings
 

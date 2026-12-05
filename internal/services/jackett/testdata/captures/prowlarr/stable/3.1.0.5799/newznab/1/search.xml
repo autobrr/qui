@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="1.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:torznab="http://torznab.com/schemas/2015/feed">
+  <channel>
+    <atom:link rel="self" type="application/rss+xml" />
+    <title>Prowlarr</title>
+    <item>
+      <title>Capture.Show.S01E01.1080p.WEB.H264-CAPTURE</title>
+      <description />
+      <guid>http://torznab:9117/details/1</guid>
+      <prowlarrindexer id="1" type="private">Capture Torznab</prowlarrindexer>
+      <comments>http://torznab:9117/details/1</comments>
+      <pubDate>Fri, 02 Jan 2026 03:04:05 +0000</pubDate>
+      <size>1234567890</size>
+      <link>http://localhost:9696/1/download?apikey=0123456789abcdef0123456789abcdef&amp;link=normalized&amp;file=Capture.Show.S01E01.1080p.WEB.H264-CAPTURE</link>
+      <category>5040</category>
+      <category>105040</category>
+      <enclosure url="http://localhost:9696/1/download?apikey=0123456789abcdef0123456789abcdef&amp;link=normalized&amp;file=Capture.Show.S01E01.1080p.WEB.H264-CAPTURE" length="1234567890" type="application/x-bittorrent" />
+      <torznab:attr name="category" value="5040" />
+      <torznab:attr name="category" value="105040" />
+      <torznab:attr name="tag" value="freeleech" />
+      <torznab:attr name="genre" value="" />
+      <torznab:attr name="tvdbid" value="81189" />
+      <torznab:attr name="seeders" value="12" />
+      <torznab:attr name="files" value="0" />
+      <torznab:attr name="grabs" value="0" />
+      <torznab:attr name="peers" value="15" />
+      <torznab:attr name="infohash" value="0123456789abcdef0123456789abcdef01234567" />
+      <torznab:attr name="downloadvolumefactor" value="0" />
+      <torznab:attr name="uploadvolumefactor" value="1" />
+    </item>
+    <item>
+      <title>Capture.Movie.1999.1080p.BluRay.x264-CAPTURE</title>
+      <description />
+      <guid>http://torznab:9117/details/2</guid>
+      <prowlarrindexer id="1" type="private">Capture Torznab</prowlarrindexer>
+      <comments>http://torznab:9117/details/2</comments>
+      <pubDate>Fri, 02 Jan 2026 03:04:05 +0000</pubDate>
+      <size>9876543210</size>
+      <link>http://localhost:9696/1/download?apikey=0123456789abcdef0123456789abcdef&amp;link=normalized&amp;file=Capture.Movie.1999.1080p.BluRay.x264-CAPTURE</link>
+      <category>2040</category>
+      <category>102040</category>
+      <enclosure url="http://localhost:9696/1/download?apikey=0123456789abcdef0123456789abcdef&amp;link=normalized&amp;file=Capture.Movie.1999.1080p.BluRay.x264-CAPTURE" length="9876543210" type="application/x-bittorrent" />
+      <torznab:attr name="category" value="2040" />
+      <torznab:attr name="category" value="102040" />
+      <torznab:attr name="genre" value="" />
+      <torznab:attr name="imdb" value="0133093" />
+      <torznab:attr name="tmdbid" value="603" />
+      <torznab:attr name="seeders" value="3" />
+      <torznab:attr name="files" value="0" />
+      <torznab:attr name="grabs" value="0" />
+      <torznab:attr name="peers" value="4" />
+      <torznab:attr name="infohash" value="89abcdef0123456789abcdef0123456789abcdef" />
+      <torznab:attr name="downloadvolumefactor" value="1" />
+      <torznab:attr name="uploadvolumefactor" value="1" />
+    </item>
+  </channel>
+</rss>

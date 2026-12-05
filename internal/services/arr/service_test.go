@@ -20,8 +20,20 @@ import (
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
+type testTx struct {
+	*sql.Tx
+}
+
+func (testTx) Dialect() string {
+	return "sqlite"
+}
+
 type testQuerier struct {
 	db *sql.DB
+}
+
+func (q *testQuerier) Dialect() string {
+	return "sqlite"
 }
 
 func (q *testQuerier) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
@@ -37,7 +49,11 @@ func (q *testQuerier) QueryContext(ctx context.Context, query string, args ...an
 }
 
 func (q *testQuerier) BeginTx(ctx context.Context, opts *sql.TxOptions) (dbinterface.TxQuerier, error) {
-	return q.db.BeginTx(ctx, opts)
+	tx, err := q.db.BeginTx(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &testTx{Tx: tx}, nil
 }
 
 func openTestDB(t *testing.T) *sql.DB {
@@ -58,6 +74,7 @@ func openTestDB(t *testing.T) *sql.DB {
 			tvdb_id INTEGER,
 			tvmaze_id INTEGER,
 			titles_json TEXT,
+			title_seasons_json TEXT,
 			episode_map_season INTEGER,
 			episode_map_episode INTEGER,
 			episode_map_absolute INTEGER,
@@ -550,7 +567,7 @@ func TestService_LookupExternalIDsRefetchesPreMapRowOnce(t *testing.T) {
 	parseCalls := 0
 	service, cacheStore := newArrLookupTestService(t, models.ArrInstanceTypeSonarr, sonarrEpisodeMapHandler(t, &parseCalls, solitudeMappedEpisode))
 
-	require.NoError(t, cacheStore.SetWithTitles(ctx, titleHash, string(ContentTypeTV), nil, &models.ExternalIDs{TVDbID: 471000}, []string{"Solitude"}, nil, false, false, time.Hour))
+	require.NoError(t, cacheStore.SetWithTitles(ctx, titleHash, string(ContentTypeTV), nil, &models.ExternalIDs{TVDbID: 471000}, []string{"Solitude"}, nil, nil, false, false, time.Hour))
 
 	result, err := service.LookupExternalIDs(ctx, title, ContentTypeTV)
 	require.NoError(t, err)

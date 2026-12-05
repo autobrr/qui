@@ -15,6 +15,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/stringutils"
 )
 
 func benchCrossMatchService(b *testing.B, pairs int, extraFile, sharedFolder bool) *Service {
@@ -50,7 +51,7 @@ func benchCrossMatchService(b *testing.B, pairs int, extraFile, sharedFolder boo
 			crossMatchTorrent(1, candidateHash, name, candidateDir, candidateDir, nil).view,
 		)
 	}
-	svc := hardlinkTestService(nil)
+	svc := hardlinkTestService(b, nil)
 	svc.syncManager = sm
 	svc.instanceStore = newOrderedInstanceStore(&models.Instance{ID: 1, Name: "local", IsActive: true, HasLocalFilesystemAccess: true})
 	return svc
@@ -131,7 +132,7 @@ func BenchmarkFindCopyGroups(b *testing.B) {
 		}
 	}
 	b.Run("warm parser", func(b *testing.B) {
-		svc := newTestService()
+		svc := newTestService(b)
 		run(b, svc)
 		b.ReportAllocs()
 		for b.Loop() {
@@ -139,9 +140,15 @@ func BenchmarkFindCopyGroups(b *testing.B) {
 		}
 	})
 	b.Run("cold parser", func(b *testing.B) {
+		svc := newTestService(b)
+		warmCache, warmNormalizer := svc.releaseCache, svc.stringNormalizer
 		b.ReportAllocs()
 		for b.Loop() {
-			run(b, newTestService())
+			svc.releaseCache, svc.stringNormalizer = NewReleaseCache(), stringutils.NewDefaultNormalizer()
+			run(b, svc)
+			svc.releaseCache.Close()
+			svc.stringNormalizer.Close()
 		}
+		svc.releaseCache, svc.stringNormalizer = warmCache, warmNormalizer
 	})
 }

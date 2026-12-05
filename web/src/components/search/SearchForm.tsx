@@ -9,9 +9,12 @@ import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
+import { TruncatedText } from "@/components/ui/truncated-text"
+import { useNow } from "@/hooks/useNow"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { getSearchTypeLabel, getSearchTypeOptions, inferSearchTypeFromCategories, type SearchType } from "@/lib/search-derived-params"
-import { activeAdvancedFields, advancedFieldsFor, NUMERIC_FIELDS, type AdvancedField, type AdvancedParams } from "@/lib/search-results"
+import { activeAdvancedFields, advancedFieldsFor, NUMERIC_FIELDS, PAGING_FIELDS, type AdvancedField, type AdvancedParams } from "@/lib/search-results"
 import { cn } from "@/lib/utils"
 import type { TorznabIndexer, TorznabRecentSearch } from "@/types"
 import { History, Loader2, Search as SearchIcon, Server, SlidersHorizontal, X } from "lucide-react"
@@ -56,6 +59,8 @@ interface SearchFormProps {
   params: AdvancedParams
   onParamsChange: (params: AdvancedParams) => void
   indexers: TorznabIndexer[]
+  indexersPending: boolean
+  cooldownEnds: ReadonlyMap<number, number>
   selectedIndexerIds: ReadonlySet<number>
   onIndexersChange: (ids: Set<number>) => void
   recent: TorznabRecentSearch[]
@@ -67,13 +72,22 @@ interface SearchFormProps {
 }
 
 export function SearchForm(props: SearchFormProps) {
-  const { type, onTypeChange, typeReady, params, onParamsChange, indexers, selectedIndexerIds, onIndexersChange, pending, canSubmit, onSubmit } = props
+  const { type, onTypeChange, typeReady, params, onParamsChange, indexers, indexersPending, cooldownEnds, selectedIndexerIds, onIndexersChange, pending, canSubmit, onSubmit } = props
   const { t } = useTranslation("search")
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const now = useNow(10_000)
   const inputRef = useRef<HTMLInputElement>(null)
   const active = activeAdvancedFields(type, params)
   const allIndexers = selectedIndexerIds.size === indexers.length
   const mixedBackends = new Set(indexers.map(indexer => indexer.backend)).size > 1
+  const fields = advancedFieldsFor(type)
+  const contentFields = fields.filter(field => !PAGING_FIELDS.has(field))
+  const pagingFields = fields.filter(field => PAGING_FIELDS.has(field))
+  const indexerNote = (indexer: TorznabIndexer) => {
+    if (indexer.last_test_status === "error") return { text: t("settings:indexers.table.failed"), tone: "destructive" as const }
+    if ((cooldownEnds.get(indexer.id) ?? 0) > now) return { text: t("settings:indexers.activity.rateLimited"), tone: "warning" as const }
+    return undefined
+  }
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -112,24 +126,26 @@ export function SearchForm(props: SearchFormProps) {
         <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:order-3 sm:order-4">
           <ChecklistPicker
             title={t("picker.indexersTitle")}
-            options={indexers.map(indexer => ({ value: String(indexer.id), label: indexer.name, detail: mixedBackends ? t(BACKEND_KEYS[indexer.backend]) : undefined }))}
+            options={indexers.map(indexer => ({ value: String(indexer.id), label: indexer.name, detail: mixedBackends ? t(BACKEND_KEYS[indexer.backend]) : undefined, note: indexerNote(indexer) }))}
             selected={new Set(Array.from(selectedIndexerIds, String))}
             onChange={ids => onIndexersChange(new Set(Array.from(ids, Number)))}
             trigger={
-              <Button type="button" variant="outline" size="sm" className={cn(selectedIndexerIds.size === 0 && "border-destructive/60 text-destructive")}>
+              <Button type="button" variant="outline" size="sm" disabled={indexersPending} className={cn(!indexersPending && selectedIndexerIds.size === 0 && "border-destructive/60 text-destructive")}>
                 <Server className="size-3.5 max-sm:hidden" />
                 {t("form.indexers")}
-                <span className="rounded bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">
-                  {allIndexers ? indexers.length : t("form.indexerCount", { selected: selectedIndexerIds.size, total: indexers.length })}
-                </span>
+                {indexersPending ? <Skeleton className="h-4 w-5" /> : (
+                  <span className="rounded bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">
+                    {allIndexers ? indexers.length : t("form.indexerCount", { selected: selectedIndexerIds.size, total: indexers.length })}
+                  </span>
+                )}
               </Button>
             }
           />
-          <Button type="button" variant="outline" size="sm" aria-expanded={advancedOpen} aria-controls="search-advanced" onClick={() => setAdvancedOpen(open => !open)} className={cn(advancedOpen && "bg-accent")}>
+          {fields.length > 0 && <Button type="button" variant="outline" size="sm" aria-expanded={advancedOpen} aria-controls="search-advanced" onClick={() => setAdvancedOpen(open => !open)} className={cn(advancedOpen && "bg-accent")}>
             <SlidersHorizontal className="size-3.5 max-sm:hidden" />
             {t("searchForm.advanced")}
             {active.length > 0 && <span className="rounded bg-primary px-1.5 text-xs tabular-nums text-primary-foreground">{active.length}</span>}
-          </Button>
+          </Button>}
           {!advancedOpen && active.map(field => (
             <span key={field} className="inline-flex h-8 items-center gap-1 rounded-md border bg-muted/40 pr-1 pl-2.5 text-xs">
               <span className="text-muted-foreground">{t(FIELD_KEYS[field].label)}</span>
@@ -141,23 +157,19 @@ export function SearchForm(props: SearchFormProps) {
           ))}
         </div>
 
-        {advancedOpen && (
+        {advancedOpen && fields.length > 0 && (
           <div id="search-advanced" className="order-5 basis-full space-y-3 rounded-lg border bg-muted/30 p-3 sm:p-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {advancedFieldsFor(type).map(field => (
-                <div key={field} className="space-y-1.5">
-                  <Label htmlFor={`advanced-${field}`} size="sm" className="text-muted-foreground">{t(FIELD_KEYS[field].label)}</Label>
-                  <Input
-                    id={`advanced-${field}`}
-                    inputMode={NUMERIC_FIELDS.has(field) ? "numeric" : undefined}
-                    autoComplete="off"
-                    placeholder={t(FIELD_KEYS[field].placeholder)}
-                    value={params[field] ?? ""}
-                    onChange={event => setParam(field, event.target.value)}
-                  />
+            {contentFields.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              {contentFields.map(field => <AdvancedInput key={field} field={field} value={params[field] ?? ""} onChange={value => setParam(field, value)} />)}
+            </div>}
+            {pagingFields.length > 0 && (
+              <div role="group" aria-labelledby="search-paging" className={cn("space-y-1.5", contentFields.length > 0 && "border-t pt-3")}>
+                <p id="search-paging" className="text-xs font-medium text-muted-foreground">{t("advanced.paging")}</p>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                  {pagingFields.map(field => <AdvancedInput key={field} field={field} value={params[field] ?? ""} onChange={value => setParam(field, value)} />)}
                 </div>
-              ))}
-            </div>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">{t("searchForm.advancedNote")}</p>
               {active.length > 0 && (
@@ -171,6 +183,23 @@ export function SearchForm(props: SearchFormProps) {
       </form>
       {Children.toArray(props.children).length > 0 && <div className="overflow-clip rounded-b-xl border-t">{props.children}</div>}
     </Card>
+  )
+}
+
+function AdvancedInput({ field, value, onChange }: { field: AdvancedField; value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation("search")
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={`advanced-${field}`} size="sm" className="text-muted-foreground">{t(FIELD_KEYS[field].label)}</Label>
+      <Input
+        id={`advanced-${field}`}
+        inputMode={NUMERIC_FIELDS.has(field) ? "numeric" : undefined}
+        autoComplete="off"
+        placeholder={t(FIELD_KEYS[field].placeholder)}
+        value={value}
+        onChange={event => onChange(event.target.value)}
+      />
+    </div>
   )
 }
 
@@ -280,7 +309,7 @@ function QueryInput({ query, onQueryChange, type, recent, onRecent, inputRef }: 
             >
               <History className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{search.query}</span>
+                <TruncatedText className="block font-medium" openOnTap={false}>{search.query}</TruncatedText>
                 <span className="block truncate text-xs text-muted-foreground">
                   <RecentMeta search={search} />
                 </span>

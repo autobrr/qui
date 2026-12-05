@@ -38,12 +38,12 @@ Recorded results from real releases prove each one, unless the text says otherwi
 ## Consequences
 
 - A `forbidigo` rule reports the library filter options in the production code of `internal/qbittorrent`.
-- Reannounce keeps the library filter on purpose: it asks qBittorrent for the stalled torrents among its candidates. Cross-seed and the other reads of reannounce read the Sync snapshot since #4047 and #4050 (ADR 0051), where qui applies its own rule. That rule also matches a category exactly, so their results did not change.
+- Reannounce kept the library filter until ADR 0106: it asked qBittorrent for the stalled torrents among its candidates. It now asks for its candidates with no filter and keeps the stalled ones by state. Cross-seed and the other reads of reannounce read the Sync snapshot since #4047 and #4050 (ADR 0051), where qui applies its own rule. That rule also matches a category exactly, so their results did not change.
 - A new qBittorrent release needs one capture run. A changed result fails the test, and a person then decides if qui follows.
 
 ## Benchmark results
 
-`BenchmarkFilteredList` sends one filtered page of 300 rows through `GetTorrentsWithFilters`, with cached counts and the cached read, at 50,000 torrents. The table gives the median of 6 runs on one machine, before and after this change.
+`BenchmarkFilteredList` sends one filtered page of 300 rows through `ListTorrents`, with cached counts and the cached read, at 50,000 torrents. The table gives the median of 6 runs on one machine, before and after this change.
 
 | Filter | Time before | Time after | Memory before | Memory after |
 |---|---|---|---|---|

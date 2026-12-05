@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { Download, Send, Trash2 } from "lucide-react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -82,6 +82,52 @@ describe("ResourceList", () => {
     expect(children.indexOf(separator)).toBe(children.indexOf(within(menu).getByRole("menuitem", { name: "Delete" })) - 1)
   })
 
+  const renderOffStep = () => {
+    render(
+      <TooltipProvider delayDuration={0}>
+        <ResourceList
+          label="Items"
+          items={[{ id: 1, name: "alpha" }]}
+          itemKey={(item) => item.id}
+          row={(item) => ({
+            title: item.name,
+            actions: [
+              { label: "Test", icon: Send, disabled: true, disabledReason: "Switch it on to test it", onSelect: () => {} },
+              { label: "Download", icon: Download, onSelect: () => {} },
+            ],
+          })}
+          empty={{ title: "None yet" }}
+        />
+      </TooltipProvider>
+    )
+    const button = within(screen.getByRole("listitem", { name: "alpha" })).getByRole("button", { name: "Test" })
+    if (!button.parentElement) throw new Error("the step has no wrapper")
+    return button.parentElement
+  }
+
+  it("tells why a step is off on a focus, and as the second line of its menu item", () => {
+    const touchWindow: Window & { ontouchstart?: unknown } = window
+    delete touchWindow.ontouchstart
+    const wrapper = renderOffStep()
+
+    fireEvent.focus(wrapper)
+    expect(screen.getByRole("tooltip").textContent).toContain("Switch it on to test it")
+
+    const menu = openMenu("alpha")
+    expect(within(menu).getByRole("menuitem", { name: /Test/ }).textContent).toBe("TestSwitch it on to test it")
+  })
+
+  it("tells why a step is off on a tap", () => {
+    vi.stubGlobal("ontouchstart", null)
+    const wrapper = renderOffStep()
+
+    fireEvent.pointerDown(wrapper, { pointerType: "touch" })
+    fireEvent.pointerUp(wrapper, { pointerType: "touch" })
+    fireEvent.click(wrapper)
+
+    expect(screen.getByRole("tooltip").textContent).toContain("Switch it on to test it")
+  })
+
   it("shows a lone step as a button on a phone, with no menu", () => {
     const onSelect = vi.fn()
     renderList([{ id: 1, name: "qui.log" }], (item) => ({ title: item.name, actions: [{ label: "Download", icon: Download, onSelect }] }))
@@ -120,5 +166,69 @@ describe("ResourceList", () => {
     fireEvent.click(toggle)
     expect(screen.queryByText("the request")).toBeNull()
     expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it("closes the delete question at once, dims the row while the delete runs, and brings the row back when it fails", async () => {
+    let fail: (error: Error) => void = () => {}
+    const onSelect = vi.fn(() => new Promise<void>((_resolve, reject) => {
+      fail = reject
+    }))
+    const onOpen = vi.fn()
+    renderList([{ id: 1, name: "seedbox" }, { id: 2, name: "nas" }], (item) => ({
+      title: item.name,
+      onOpen,
+      actions: [{ label: "Delete", icon: Trash2, destructive: true, onSelect, confirm: { title: "Delete seedbox?", description: "It goes away.", confirmLabel: "Delete seedbox" } }],
+    }))
+    const seedbox = screen.getByRole("listitem", { name: "seedbox" })
+
+    fireEvent.click(within(seedbox).getAllByRole("button", { name: "Delete" })[0])
+    fireEvent.click(screen.getByRole("button", { name: "Delete seedbox" }))
+
+    expect(onSelect).toHaveBeenCalledOnce()
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    expect(seedbox.getAttribute("aria-busy")).toBe("true")
+    expect(within(seedbox).getAllByRole("button", { name: "Delete" }).every((button) => button.hasAttribute("disabled"))).toBe(true)
+    expect(within(seedbox).getByRole("button", { name: "seedbox" }).hasAttribute("disabled")).toBe(true)
+    expect(screen.getByRole("listitem", { name: "nas" }).hasAttribute("aria-busy")).toBe(false)
+
+    fail(new Error("server down"))
+
+    await waitFor(() => expect(seedbox.hasAttribute("aria-busy")).toBe(false))
+    expect(within(seedbox).getAllByRole("button", { name: "Delete" })[0].hasAttribute("disabled")).toBe(false)
+  })
+
+  it("dims a row that the caller marks pending", () => {
+    renderList([{ id: 1, name: "seedbox" }], (item) => ({ title: item.name, pending: true, actions: [{ label: "Send test", icon: Send, onSelect: vi.fn() }] }))
+    const row = screen.getByRole("listitem", { name: "seedbox" })
+
+    expect(row.getAttribute("aria-busy")).toBe("true")
+    expect(within(row).getAllByRole("button", { name: "Send test" })[0].hasAttribute("disabled")).toBe(true)
+  })
+
+  it("keeps a pending switch at full strength and ignores a flip until its request ends", () => {
+    const onCheckedChange = vi.fn()
+    renderList([{ id: 1, name: "seedbox" }], (item) => ({ title: item.name, enabled: { checked: false, onCheckedChange, pending: item.id === 1 } }))
+    const toggle = screen.getByRole("switch", { name: "Enabled" })
+
+    expect(toggle.hasAttribute("disabled")).toBe(false)
+    expect(toggle.getAttribute("aria-busy")).toBe("true")
+    fireEvent.click(toggle)
+    expect(onCheckedChange).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [[{ id: 1, name: "alpha" }], false, 0, 0],
+    [[{ id: 1, name: "alpha" }, { id: 2, name: "beta" }], false, 2, 0],
+    [[{ id: 1, name: "alpha" }, { id: 2, name: "beta" }], true, 2, 2],
+  ])("gives each row of a sortable list of %j a drag handle, off while a move saves (%s)", (items, disabled, handles, off) => {
+    render(
+      <TooltipProvider>
+        <ResourceList label="Items" items={items} itemKey={(item) => item.id} row={(item) => ({ title: item.name })} sortable={{ handleLabel: "Drag", disabled, onMove: () => {} }} empty={{ title: "None yet" }} />
+      </TooltipProvider>
+    )
+
+    const shown = screen.queryAllByRole<HTMLButtonElement>("button", { name: "Drag" })
+    expect(shown).toHaveLength(handles)
+    expect(shown.filter((handle) => handle.disabled)).toHaveLength(off)
   })
 })

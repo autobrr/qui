@@ -12,30 +12,37 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func TestCandidateRequiresVerification(t *testing.T) {
 	t.Parallel()
 
+	const (
+		bound  = "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+		strict = "5757575757575757575757575757575757575757"
+	)
+	boundHash := mustParseHash(t, bound)
 	for _, tt := range []struct {
 		name           string
 		candidate      CrossSeedCandidate
 		selectedHash   string
 		sourceInstance int
-		sourceHash     string
+		sourceHash     infohash.Hash
 		relaxed        matchDifferences
 		want           bool
 	}{
 		{name: "title rescue", candidate: CrossSeedCandidate{titleRescue: true}, want: true},
-		{name: "bound relaxed season", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: "bound", sourceInstance: 1, sourceHash: "bound", relaxed: differencesOf(differenceSeason), want: true},
-		{name: "bound relaxed episode", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: "bound", sourceInstance: 1, sourceHash: "bound", relaxed: differencesOf(differenceEpisode), want: true},
-		{name: "bound relaxed group", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: "bound", sourceInstance: 1, sourceHash: "bound", relaxed: differencesOf(differenceGroup), want: true},
-		{name: "bound relaxed group and codec", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: "bound", sourceInstance: 1, sourceHash: "bound", relaxed: differencesOf(differenceGroup, differenceCodec), want: true},
-		{name: "strict alternative hash", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: "strict", sourceInstance: 1, sourceHash: "bound", relaxed: differencesOf(differenceGroup)},
-		{name: "same hash on another instance", candidate: CrossSeedCandidate{InstanceID: 2}, selectedHash: "bound", sourceInstance: 1, sourceHash: "bound", relaxed: differencesOf(differenceGroup)},
-		{name: "empty bound hash", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: "bound", sourceInstance: 1, relaxed: differencesOf(differenceGroup)},
-		{name: "bound relaxed codec", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: "bound", sourceInstance: 1, sourceHash: "bound", relaxed: differencesOf(differenceCodec)},
-		{name: "no relaxation", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: "bound", sourceInstance: 1, sourceHash: "bound"},
+		{name: "bound relaxed season", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: bound, sourceInstance: 1, sourceHash: boundHash, relaxed: differencesOf(differenceSeason), want: true},
+		{name: "bound relaxed episode", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: bound, sourceInstance: 1, sourceHash: boundHash, relaxed: differencesOf(differenceEpisode), want: true},
+		{name: "bound relaxed group", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: bound, sourceInstance: 1, sourceHash: boundHash, relaxed: differencesOf(differenceGroup), want: true},
+		{name: "bound relaxed group and codec", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: bound, sourceInstance: 1, sourceHash: boundHash, relaxed: differencesOf(differenceGroup, differenceCodec), want: true},
+		{name: "strict alternative hash", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: strict, sourceInstance: 1, sourceHash: boundHash, relaxed: differencesOf(differenceGroup)},
+		{name: "same hash on another instance", candidate: CrossSeedCandidate{InstanceID: 2}, selectedHash: bound, sourceInstance: 1, sourceHash: boundHash, relaxed: differencesOf(differenceGroup)},
+		{name: "empty bound hash", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: bound, sourceInstance: 1, relaxed: differencesOf(differenceGroup)},
+		{name: "bound relaxed codec", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: bound, sourceInstance: 1, sourceHash: boundHash, relaxed: differencesOf(differenceCodec)},
+		{name: "no relaxation", candidate: CrossSeedCandidate{InstanceID: 1}, selectedHash: bound, sourceInstance: 1, sourceHash: boundHash},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			require.Equal(t, tt.want, candidateRequiresVerification(
@@ -56,7 +63,7 @@ func TestCandidateRequiresVerification(t *testing.T) {
 func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 	t.Parallel()
 
-	const newHash = "newhash"
+	const newHash = "feedfacefeedfacefeedfacefeedfacefeedface"
 	files := func() qbt.TorrentFiles {
 		return qbt.TorrentFiles{{Name: renameOnlySourceFile, Size: renameOnlySize}}
 	}
@@ -68,7 +75,7 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 			SearchDecision: searchDecisionProvenance{
 				Class:            searchCandidateClassExactSizeFallback,
 				SourceInstanceID: 1,
-				SourceHash:       "matchedhash",
+				SourceHash:       mustParseHash(t, "c0de000000000000000000000000000000000002"),
 				Relaxed:          differencesOf(differenceSeason),
 			},
 		}
@@ -77,10 +84,9 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 	run := func(t *testing.T, req *CrossSeedRequest) (InstanceCrossSeedResult, *renameOnlySyncManager) {
 		t.Helper()
 		instance := &models.Instance{ID: 1}
-		service, sync, candidate := newRenameOnlyService(t, instance, "matchedhash", renameOnlySourceFile, files(), newHash, files())
-		withAdder(service)
+		service, sync, candidate := newRenameOnlyService(t, instance, "c0de000000000000000000000000000000000002", renameOnlySourceFile, files(), newHash, files())
 		result := service.processCrossSeedCandidate(
-			context.Background(), candidate, []byte("torrent"), newHash, "",
+			context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{},
 			renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), files(), nil, nil,
 		)
 		return result, sync
@@ -89,8 +95,8 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 	t.Run("relaxed season forces a paused add and a recheck", func(t *testing.T) {
 		result, sync := run(t, newRequest())
 
-		require.Equal(t, "added", result.Status, "message: %s", result.Message)
-		require.Contains(t, sync.bulkActions, "recheck:"+normalizeHash(newHash))
+		require.Equal(t, runresult.Added, result.Status, "message: %s", result.Message)
+		require.Contains(t, sync.bulkActions, "recheck:"+newHash)
 	})
 
 	t.Run("relaxed episode is dropped when rechecks are disabled", func(t *testing.T) {
@@ -101,7 +107,7 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 		result, sync := run(t, req)
 
 		require.False(t, result.Success)
-		require.Equal(t, "skipped_recheck", result.Status)
+		require.Equal(t, runresult.SkippedRecheck, result.Status)
 		require.Empty(t, sync.addTorrentOpts, "the torrent must never be added")
 	})
 
@@ -111,8 +117,8 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 
 		result, sync := run(t, req)
 
-		require.Equal(t, "added", result.Status, "message: %s", result.Message)
-		require.Contains(t, sync.bulkActions, "recheck:"+normalizeHash(newHash))
+		require.Equal(t, runresult.Added, result.Status, "message: %s", result.Message)
+		require.Contains(t, sync.bulkActions, "recheck:"+newHash)
 	})
 
 	t.Run("relaxed group is dropped when rechecks are disabled", func(t *testing.T) {
@@ -123,7 +129,7 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 		result, sync := run(t, req)
 
 		require.False(t, result.Success)
-		require.Equal(t, "skipped_recheck", result.Status)
+		require.Equal(t, runresult.SkippedRecheck, result.Status)
 		require.Empty(t, sync.addTorrentOpts, "the torrent must never be added")
 	})
 
@@ -136,7 +142,7 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 
 			result, sync := run(t, req)
 
-			require.Equal(t, "added", result.Status, "skipRecheck=%v message: %s", skipRecheck, result.Message)
+			require.Equal(t, runresult.Added, result.Status, "skipRecheck=%v message: %s", skipRecheck, result.Message)
 			for _, action := range sync.bulkActions {
 				require.NotContains(t, action, "recheck:")
 			}
@@ -149,7 +155,7 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 
 		result, sync := run(t, req)
 
-		require.Equal(t, "added", result.Status, "message: %s", result.Message)
+		require.Equal(t, runresult.Added, result.Status, "message: %s", result.Message)
 		for _, action := range sync.bulkActions {
 			require.NotContains(t, action, "recheck:")
 		}
@@ -170,9 +176,9 @@ func TestProcessCrossSeedCandidate_StrictAlternativeDoesNotSpendBoundRelaxation(
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			const (
-				boundHash  = "bound"
+				boundHash  = "c0de000000000000000000000000000000000001"
 				strictHash = "strict"
-				newHash    = "newhash"
+				newHash    = "feedfacefeedfacefeedfacefeedfacefeedface"
 			)
 			downloadsDir := filepath.Join(t.TempDir(), "downloads", "movies")
 			sourceFiles := qbt.TorrentFiles{{Name: renameOnlySourceFile, Size: renameOnlySize}}
@@ -199,13 +205,12 @@ func TestProcessCrossSeedCandidate_StrictAlternativeDoesNotSpendBoundRelaxation(
 			sync.props[strictHash] = &qbt.TorrentProperties{SavePath: downloadsDir}
 
 			startPaused := false
-			withAdder(service)
 			result := service.processCrossSeedCandidate(
 				context.Background(),
 				candidate,
 				[]byte("torrent"),
-				newHash,
-				"",
+				mustParseHash(t, newHash),
+				infohash.Hash{},
 				renameOnlySourceFile,
 				&CrossSeedRequest{
 					StartPaused: &startPaused,
@@ -213,7 +218,7 @@ func TestProcessCrossSeedCandidate_StrictAlternativeDoesNotSpendBoundRelaxation(
 					SearchDecision: searchDecisionProvenance{
 						Class:            searchCandidateClassExactSizeFallback,
 						SourceInstanceID: 1,
-						SourceHash:       boundHash,
+						SourceHash:       mustParseHash(t, boundHash),
 						Relaxed:          differencesOf(differenceGroup),
 					},
 				},
@@ -223,7 +228,7 @@ func TestProcessCrossSeedCandidate_StrictAlternativeDoesNotSpendBoundRelaxation(
 			)
 
 			require.True(t, result.Success, "message: %s", result.Message)
-			require.Equal(t, "added", result.Status)
+			require.Equal(t, runresult.Added, result.Status)
 			require.NotNil(t, result.MatchedTorrent)
 			require.Equal(t, strictHash, result.MatchedTorrent.Hash)
 			for _, action := range sync.bulkActions {

@@ -98,6 +98,11 @@ const profiles = {
       "Bash(golangci-lint run:*)",
     ],
   },
+  "release-notes": {
+    prompt: env.RELEASE_NOTES_PROMPT,
+    tools: ["Read"],
+    allowedTools: ["Read"],
+  },
 };
 const profile = profiles[env.AGENT_PROFILE ?? "triage"];
 

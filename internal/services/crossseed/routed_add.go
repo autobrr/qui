@@ -18,14 +18,11 @@ import (
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 )
 
-const crossSeedUnavailableStatus = "crossseed_instance_unavailable"
-
 const crossSeedUnavailablePrefix = "Cross-seed instance unavailable: "
-
-const crossSeedCannotSeeStatus = "crossseed_instance_cannot_see_data"
 
 const (
 	visibleRetries    = 3
@@ -67,7 +64,7 @@ func (c CrossSeedCandidate) receiver() (int, string) {
 	return c.InstanceID, c.InstanceName
 }
 
-func (c CrossSeedCandidate) newResult(status, message string) InstanceCrossSeedResult {
+func (c CrossSeedCandidate) newResult(status runresult.Reason, message string) InstanceCrossSeedResult {
 	result := InstanceCrossSeedResult{InstanceID: c.InstanceID, InstanceName: c.InstanceName, Status: status, Message: message}
 	if c.route != nil {
 		result.CrossSeedInstanceID, result.CrossSeedInstanceName = c.receiver()
@@ -120,33 +117,33 @@ func (s *Service) sortSourceInstancesFirst(ctx context.Context, candidates []Cro
 	slices.SortStableFunc(candidates, func(a, b CrossSeedCandidate) int { return cmp.Compare(rank(a), rank(b)) })
 }
 
-func routeFailure(err error) (string, string) {
+func routeFailure(err error) (runresult.Reason, string) {
 	ruleErr, ok := errors.AsType[*crossseedroute.RuleError](err)
 	if !ok {
-		return "error", "Failed to read the cross-seed route: " + err.Error()
+		return runresult.Error, "Failed to read the cross-seed route: " + err.Error()
 	}
 	if errors.Is(err, crossseedroute.ErrUnavailable) {
-		return crossSeedUnavailableStatus, ruleErr.Message
+		return runresult.CrossSeedUnavailable, ruleErr.Message
 	}
-	return crossSeedUnavailableStatus, crossSeedUnavailablePrefix + ruleErr.Message
+	return runresult.CrossSeedUnavailable, crossSeedUnavailablePrefix + ruleErr.Message
 }
 
-func (s *Service) loadSource(ctx context.Context, route *candidateRoute, sourceID int) (string, string) {
-	backend, source, err := s.getBackendPool().Require(ctx, sourceID, models.CapabilityWrite)
+func (s *Service) loadSource(ctx context.Context, route *candidateRoute, sourceID int) (runresult.Reason, string, bool) {
+	backend, source, err := s.backendPool.Require(ctx, sourceID, models.CapabilityWrite)
 	if err != nil {
-		return "error", fmt.Sprintf("Failed to read the Source instance: %v", err)
+		return runresult.Error, fmt.Sprintf("Failed to read the Source instance: %v", err), true
 	}
 	switch {
 	case models.FilesystemAccessMode(source) != models.FilesystemModeLocal:
-		return crossSeedUnavailableStatus, crossSeedUnavailablePrefix + source.Name + " needs Local Filesystem Access to route its cross-seeds"
+		return runresult.CrossSeedUnavailable, crossSeedUnavailablePrefix + source.Name + " needs Local Filesystem Access to route its cross-seeds", true
 	case !source.UseHardlinks && !source.UseReflinks:
-		return crossSeedUnavailableStatus, crossSeedUnavailablePrefix + source.Name + " must use hardlink or reflink mode to route its cross-seeds"
+		return runresult.CrossSeedUnavailable, crossSeedUnavailablePrefix + source.Name + " must use hardlink or reflink mode to route its cross-seeds", true
 	}
 	route.source, route.backend = source, backend
-	return "", ""
+	return runresult.Reason{}, "", false
 }
 
-func (s *Service) checkVisible(ctx context.Context, route *candidateRoute, d fsops.PathDialect, baseDir, target string) (string, string) {
+func (s *Service) checkVisible(ctx context.Context, route *candidateRoute, d fsops.PathDialect, baseDir, target string) (runresult.Reason, string, bool) {
 	dir, _ := crossseedroute.ToCrossSeed(d, route.rows, baseDir, d.Dir(target))
 	name := d.Base(target)
 	key := failedRouteDir{route.source.ID, fsops.CleanPath(d, baseDir)}
@@ -158,20 +155,20 @@ func (s *Service) checkVisible(ctx context.Context, route *candidateRoute, d fso
 	if _, ok := failed.Load(key); ok {
 		retries = 0
 	}
-	stopped := func() (string, string) {
-		return "error", "Visibility check stopped: " + context.Cause(ctx).Error()
+	stopped := func() (runresult.Reason, string, bool) {
+		return runresult.Error, "Visibility check stopped: " + context.Cause(ctx).Error(), true
 	}
 	for attempt := 0; ; attempt++ {
-		content, err := s.syncManager.GetDirectoryContentCtx(ctx, route.crossSeed.ID, dir, qbt.DirectoryContentFiles, false)
+		content, err := s.syncManager.AwaitDirectoryContent(ctx, route.crossSeed.ID, dir, qbt.DirectoryContentFiles)
 		found, err := crossseedroute.ListingHas(content, err, dir, name)
 		switch {
 		case found:
-			return "", ""
+			return runresult.Reason{}, "", false
 		case ctx.Err() != nil:
 			return stopped()
 		case err != nil && !errors.Is(err, crossseedroute.ErrCannotSeeFolder):
 			cause := strings.TrimPrefix(err.Error(), crossseedroute.ErrUnavailable.Error()+": ")
-			return crossSeedUnavailableStatus, crossSeedUnavailablePrefix + route.crossSeed.Name + ": " + cause
+			return runresult.CrossSeedUnavailable, crossSeedUnavailablePrefix + route.crossSeed.Name + ": " + cause, true
 		case attempt < retries:
 			select {
 			case <-ctx.Done():
@@ -181,6 +178,6 @@ func (s *Service) checkVisible(ctx context.Context, route *candidateRoute, d fso
 			continue
 		}
 		failed.Store(key, struct{}{})
-		return crossSeedCannotSeeStatus, "Cross-seed instance cannot see the data at " + dir
+		return runresult.CrossSeedCannotSee, "Cross-seed instance cannot see the data at " + dir, true
 	}
 }

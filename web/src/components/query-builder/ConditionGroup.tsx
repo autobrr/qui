@@ -4,6 +4,7 @@
  */
 
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { ConditionOperator, RuleCondition } from "@/types";
 import {
@@ -15,7 +16,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Plus, X } from "lucide-react";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import type { DisabledField, DisabledStateValue } from "./constants";
+import type { DisabledField, DisabledStateValue, FieldHint } from "./constants";
 import { DropZone } from "./DropZone";
 import { LeafCondition } from "./LeafCondition";
 import type { GroupOption } from "./QueryBuilder";
@@ -28,8 +29,10 @@ interface ConditionGroupProps {
   depth?: number;
   isRoot?: boolean;
   categoryOptions?: Array<{ label: string; value: string }>;
+  categoriesLoading?: boolean;
   disabledFields?: DisabledField[];
   disabledStateValues?: DisabledStateValue[];
+  fieldHints?: FieldHint[];
   groupOptions?: GroupOption[];
 }
 
@@ -56,8 +59,10 @@ export function ConditionGroup({
   depth = 0,
   isRoot = false,
   categoryOptions,
+  categoriesLoading,
   disabledFields,
   disabledStateValues,
+  fieldHints,
   groupOptions,
 }: ConditionGroupProps) {
   const { t } = useTranslation("automations");
@@ -155,15 +160,17 @@ export function ConditionGroup({
         onChange={onChange}
         onRemove={onRemove ?? (() => {})}
         categoryOptions={categoryOptions}
+        categoriesLoading={categoriesLoading}
         disabledFields={disabledFields}
         disabledStateValues={disabledStateValues}
+        fieldHints={fieldHints}
         groupOptions={groupOptions}
       />
     );
   }
 
   const childIds = children.map((child, index) => child.clientId ?? `${id}-${index}`);
-  const nestedColorClasses = depth % 2 === 1? "border-cyan-500/40 bg-cyan-500/10": "border-amber-500/45 bg-amber-500/10";
+  const nestedColorClasses = depth % 2 === 1? "border-chart-2/40 bg-chart-2/10": "border-chart-4/45 bg-chart-4/10";
 
   return (
     <div
@@ -189,18 +196,25 @@ export function ConditionGroup({
             <GripVertical className="size-4" />
           </button>
         )}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className={cn(
-            "h-7 px-3 font-mono text-xs font-semibold",
-            condition.operator === "AND"? "border-blue-500/50 bg-blue-500/10 text-blue-500": "border-orange-500/50 bg-orange-500/10 text-orange-500"
-          )}
-          onClick={toggleOperator}
-        >
-          {condition.operator}
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={cn(
+                "h-7 border px-3 font-mono text-xs font-semibold",
+                condition.operator === "AND"? "border-chart-3/50 bg-chart-3/10": "border-chart-5/50 bg-chart-5/10"
+              )}
+              onClick={toggleOperator}
+            >
+              {condition.operator}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {condition.operator === "AND" ? t("queryBuilder.switchToOr") : t("queryBuilder.switchToAnd")}
+          </TooltipContent>
+        </Tooltip>
         <span className="text-xs text-muted-foreground">
           {condition.operator === "AND" ? t("queryBuilder.allConditionsMustMatch") : t("queryBuilder.anyConditionMustMatch")}
         </span>
@@ -212,6 +226,7 @@ export function ConditionGroup({
             size="sm"
             className="ml-auto h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
             onClick={onRemove}
+            aria-label={t("queryBuilder.removeGroup")}
           >
             <X className="size-4" />
           </Button>
@@ -235,8 +250,10 @@ export function ConditionGroup({
                     onRemove={() => removeChild(index)}
                     depth={depth + 1}
                     categoryOptions={categoryOptions}
+                    categoriesLoading={categoriesLoading}
                     disabledFields={disabledFields}
                     disabledStateValues={disabledStateValues}
+                    fieldHints={fieldHints}
                     groupOptions={groupOptions}
                   />
                 ) : (
@@ -247,8 +264,10 @@ export function ConditionGroup({
                     onRemove={() => removeChild(index)}
                     isOnly={children.length === 1 && isRoot && !onRemove}
                     categoryOptions={categoryOptions}
+                    categoriesLoading={categoriesLoading}
                     disabledFields={disabledFields}
                     disabledStateValues={disabledStateValues}
+                    fieldHints={fieldHints}
                     groupOptions={groupOptions}
                   />
                 )}

@@ -9,6 +9,7 @@
     "integrations": "Integracions",
     "clientProxy": "Proxy del client",
     "apiKeys": "Claus API",
+    "mcp": "MCP",
     "externalPrograms": "Programes externs",
     "shares": "Comparticions",
     "notifications": "Notificacions",
@@ -23,11 +24,38 @@
   "nav": {
     "general": "General",
     "connections": "Connexions",
-    "access": "Accés"
+    "access": "Accés",
+    "marks": {
+      "update": "Actualització",
+      "disconnected_one": "{{count}} desconnectada",
+      "disconnected_other": "{{count}} desconnectades",
+      "license": "Revisa la llicència"
+    },
+    "hints": {
+      "application": "Versió, actualitzacions i detalls del servidor",
+      "dateTime": "Fus horari, format de data i idioma",
+      "displayProfiles": "Aspectes desats de la llista de torrents",
+      "statistics": "Què registra qui i quant de temps ho conserva",
+      "trackers": "Canvia el nom dels trackers i fusiona els seus dominis",
+      "premiumThemes": "Temes, el menú de temes i la teva llicència",
+      "instances": "Els clients qBittorrent que gestiona qui",
+      "indexers": "On cerquen torrents la Cerca i el Cross-seed",
+      "searchCache": "Quant de temps conserva qui els resultats de cerca",
+      "integrations": "Sonarr i Radarr per a coincidències més exactes",
+      "notifications": "On envia qui les alertes i per a quins esdeveniments",
+      "externalPrograms": "Scripts i aplicacions que qui executa sobre un torrent",
+      "shares": "El tracker darrere dels torrents que comparteixes",
+      "clientProxy": "Permet que altres aplicacions arribin a qBittorrent a través de qui",
+      "apiKeys": "Claus per a scripts i aplicacions que criden qui",
+      "mcp": "Permet que un client d'IA llegeixi i canviï qui",
+      "security": "La teva contrasenya",
+      "logs": "Registre en directe, fitxers de registre i nivell de registre"
+    }
   },
   "language": {
     "cardTitle": "Idioma",
-    "cardDescription": "Tria l'idioma en què vols que es mostri tot"
+    "cardDescription": "Tria l'idioma en què vols que es mostri tot",
+    "loadFailed": "No s'ha pogut carregar {{language}}"
   },
   "changePassword": {
     "currentPassword": "Contrasenya actual",
@@ -60,7 +88,8 @@
     "icons": {
       "title": "Icones de les instàncies",
       "description": "Tria com es mostren les instàncies a la barra lateral i als menús."
-    }
+    },
+    "testDisabledReason": "Activa la instància per provar-la"
   },
   "integrations": {
     "title": "Sonarr i Radarr",
@@ -75,9 +104,7 @@
     "idLabel": "ID: {{id}}",
     "labels": {
       "created": "Creada:",
-      "lastUsed": "Últim ús:",
-      "showHost": "Mostra l'amfitrió",
-      "hideHost": "Amaga l'amfitrió"
+      "lastUsed": "Últim ús:"
     },
     "createDialog": {
       "title": "Clau de proxy nova",
@@ -91,19 +118,16 @@
       "title": "S'ha creat la clau per a {{name}}",
       "warning": "Copia ara l'URL del proxy. qui només la mostra un cop.",
       "proxyUrl": "URL del proxy",
-      "showProxyUrl": "Mostra l'URL del proxy",
-      "hideProxyUrl": "Amaga l'URL del proxy",
       "done": "Fet"
     },
     "deleteDialog": {
       "title": "Vols eliminar la clau?",
       "description": "{{name}} perdrà l'accés a qBittorrent a través de qui. No es pot desfer.",
-      "delete": "Elimina"
+      "delete": "Elimina",
+      "confirm": "Elimina la clau"
     },
     "toasts": {
-      "created": "S'ha creat la clau API de client correctament",
       "createFailed": "No s'ha pogut crear la clau API de client",
-      "deleted": "S'ha eliminat la clau API de client correctament",
       "deleteFailed": "No s'ha pogut eliminar la clau API de client: {{error}}"
     },
     "emptyTitle": "Encara no hi ha cap clau",
@@ -114,11 +138,15 @@
       "clientNameRequired": "El nom del client és obligatori",
       "selectInstance": "Selecciona una instància de qBittorrent"
     },
-    "created": "Creada: {{date}}"
+    "created": "Creada: {{date}}",
+    "incognito": {
+      "turnOn": "Activa el mode incògnit",
+      "turnOff": "Desactiva el mode incògnit"
+    },
+    "createBlocked": "Primer copia l'URL del proxy i prem Fet"
   },
   "apiKeys": {
     "cardTitle": "Claus API",
-    "loadingAuthMode": "S'està carregant el mode d'autenticació...",
     "authDisabledTitle": "Les claus API no estan disponibles mentre l'autenticació integrada estigui desactivada",
     "authDisabledDescription": "Les peticions que passin el teu proxy invers i la llista d'adreces CIDR permeses poden fer servir l'API de qui directament.",
     "cardDescription": "Gestiona les claus API per a l'accés extern",
@@ -127,7 +155,6 @@
     "createButton": "Crea una clau API",
     "editButton": "Edita {{name}}",
     "deleteButton": "Elimina {{name}}",
-    "loading": "S'estan carregant les claus API...",
     "empty": "Encara no s'ha creat cap clau API",
     "createDialog": {
       "title": "Crea una clau API",
@@ -135,14 +162,12 @@
       "nameLabel": "Nom",
       "namePlaceholder": "p. ex., Script d'automatització",
       "nameRequired": "El nom és obligatori",
-      "submit": "Crea la clau API",
-      "creating": "S'està creant..."
+      "submit": "Crea la clau API"
     },
     "editDialog": {
       "title": "Edita la clau API",
       "description": "Els canvis s'apliquen a la següent petició d'aquesta clau. qui no torna a mostrar mai la clau.",
-      "submit": "Desa els canvis",
-      "saving": "S'està desant..."
+      "submit": "Desa els canvis"
     },
     "templates": {
       "title": "Plantilla",
@@ -173,12 +198,15 @@
           "name": "qui-extension (Cross-Seed)",
           "description": "Afegeix torrents, coincidència manual i paquets de temporada"
         }
+      },
+      "custom": {
+        "name": "Personalitzat",
+        "description": "Tria tu mateix cada permís"
       }
     },
     "permissions": {
-      "title": "Permisos",
       "help": "L'escriptura inclou la lectura i l'execució. L'execució no inclou la lectura, perquè la configuració conté credencials.",
-      "required": "Tria almenys un permís.",
+      "required": "Tria una plantilla o marca un permís a Personalitza l'accés.",
       "access": "Accés",
       "allAreas": "Totes les àrees",
       "allAreasExcept": "Totes les àrees excepte {{areas}}",
@@ -211,37 +239,37 @@
         "settings": "Configuració",
         "logs": "Registres",
         "system": "Sistema"
-      }
+      },
+      "customize": "Personalitza l'accés"
     },
     "instanceLimit": {
-      "title": "Límit d'instàncies",
       "help": "Tria les instàncies a què pot accedir aquesta clau. Si no en tries cap, són totes les instàncies, també les que afegeixis més endavant.",
       "reaches": "Abast",
       "all": "Totes les instàncies",
       "only": "Només {{instances}}",
       "none": "Cap instància. El límit només conté instàncies eliminades.",
-      "deleted": "Instància eliminada {{id}}"
+      "deleted": "Instància eliminada {{id}}",
+      "toggle": "Limita a algunes instàncies",
+      "pickOne": "Tria una instància o desactiva Limita a algunes instàncies."
     },
     "newKey": {
-      "label": "La teva clau API nova",
       "warning": "Desa aquesta clau ara. No la podràs tornar a veure.",
       "done": "Fet",
-      "apiKey": "Clau API"
+      "apiKey": "Clau API",
+      "title": "S'ha creat la clau per a {{name}}"
     },
     "deleteDialog": {
       "title": "Vols eliminar la clau API?",
-      "description": "Aquesta acció no es pot desfer. Qualsevol aplicació que faci servir aquesta clau perdrà l'accés.",
-      "cancel": "Cancel·la",
-      "delete": "Elimina"
+      "description": "Totes les aplicacions que facin servir {{name}} perdran l'accés a qui. No es pot desfer.",
+      "deleteKey": "Elimina la clau"
     },
     "toasts": {
-      "created": "S'ha creat la clau API correctament",
       "createFailed": "No s'ha pogut crear la clau API",
-      "deleted": "S'ha eliminat la clau API correctament",
       "deleteFailed": "No s'ha pogut eliminar la clau API",
-      "updated": "S'ha actualitzat la clau API correctament",
       "updateFailed": "No s'ha pogut actualitzar la clau API"
-    }
+    },
+    "createBlocked": "Primer copia la clau i prem Fet",
+    "emptyDescription": "Crea una clau per a cada aplicació que faci servir l'API de qui."
   },
   "externalPrograms": {
     "cardTitle": "Programes externs",
@@ -274,12 +302,10 @@
     "launchInTerminalDescription": "Quan està activat, el programa s'obre en una finestra de terminal nova. Desactiva-ho per a aplicacions gràfiques o programes que no necessitin sortida per terminal.",
     "enableProgram": "Activat",
     "toasts": {
-      "created": "S'ha creat el programa extern correctament",
       "createFailed": "No s'ha pogut crear el programa extern: {{error}}",
-      "updated": "S'ha actualitzat el programa extern correctament",
       "updateFailed": "No s'ha pogut actualitzar el programa extern: {{error}}",
-      "deleted": "S'ha eliminat el programa extern correctament",
-      "deleteFailed": "No s'ha pogut eliminar el programa extern: {{error}}"
+      "deleteFailed": "No s'ha pogut eliminar el programa extern: {{error}}",
+      "toggleFailed": "No s'ha pogut actualitzar el programa extern"
     },
     "validation": {
       "nameRequired": "El nom del programa és obligatori",
@@ -303,7 +329,8 @@
     "emptyTitle": "Cap programa extern",
     "emptyDescription": "Afegeix un programa o un script per executar-lo des del menú contextual del torrent.",
     "pathMappingsCount_one": "{{count}} assignació de camí",
-    "pathMappingsCount_other": "{{count}} assignacions de camins"
+    "pathMappingsCount_other": "{{count}} assignacions de camins",
+    "deleteConfirm": "Elimina el programa"
   },
   "notifications": {
     "cardTitle": "Notificacions",
@@ -341,7 +368,8 @@
       "deleteTitle": "Vols eliminar la destinació de notificació?",
       "deleteDescription": "Això suprimirà {{name}}. Si cal, la pots tornar a afegir més endavant.",
       "save": "Desa",
-      "delete": "Elimina"
+      "delete": "Elimina",
+      "deleteConfirm": "Elimina la destinació"
     },
     "validation": {
       "nameRequired": "El nom és obligatori",
@@ -351,9 +379,7 @@
     "toasts": {
       "created": "S'ha creat la destinació de notificació correctament",
       "createFailed": "No s'ha pogut crear la destinació de notificació",
-      "updated": "S'ha actualitzat la destinació de notificació correctament",
       "updateFailed": "No s'ha pogut actualitzar la destinació de notificació",
-      "deleted": "S'ha eliminat la destinació de notificació correctament",
       "deleteFailed": "No s'ha pogut eliminar la destinació de notificació",
       "testSent": "S'ha enviat la notificació de prova correctament",
       "testFailed": "No s'ha pogut enviar la notificació de prova"
@@ -369,7 +395,6 @@
     "cardTitle": "Data i hora",
     "cardDescription": "Configura el fus horari, el format de data i com es mostra l'hora",
     "timezone": "Fus horari",
-    "detected": "detectat",
     "regions": {
       "UTC": "UTC",
       "Americas": "Amèrica",
@@ -385,7 +410,10 @@
     "euFormat": "Format europeu (DD/MM/AAAA)",
     "relativeFormat": "Relatiu (p. ex., \"fa 2 hores\")",
     "preview": "Previsualització",
-    "previewDescription": "Així és com es mostraran les dates i les hores a l'aplicació"
+    "previewDescription": "Així és com es mostraran les dates i les hores a l'aplicació",
+    "searchTimezones": "Cerca fusos horaris",
+    "noTimezone": "No s'ha trobat cap fus horari",
+    "detectedHeading": "Detectat"
   },
   "statistics": {
     "cardTitle": "Estadístiques",
@@ -405,7 +433,6 @@
       "label": "Mida de l'historial"
     },
     "deleteHistory": {
-      "label": "Elimina l'historial",
       "description": "Elimina l'historial de transferències d'una instància o de totes les instàncies. No el podràs recuperar.",
       "instance": "Instància",
       "allInstances": "Totes les instàncies",
@@ -413,13 +440,12 @@
       "everything": "Tot",
       "before": "Tot abans d'una data",
       "date": "Data",
-      "button": "Elimina l'historial",
       "confirmTitle": "Vols eliminar l'historial?",
       "confirmEverything": "qui elimina tot l'historial de {{name}}. L'enregistrament torna a començar amb una nova base. No es pot desfer.",
       "confirmBefore": "qui elimina l'historial de {{name}} abans del {{date}}. Si l'enregistrament va començar abans d'aquesta data, també s'eliminen els bytes d'abans del primer enregistrament, i «Enregistrant des de» passa a aquesta data. No es pot desfer.",
       "sqliteSpace": "El fitxer de la base de dades manté la mida. SQLite torna a fer servir l'espai lliure per a l'historial nou.",
       "postgresSpace": "Eliminar-ho tot de totes les instàncies retorna l'espai al disc de seguida. Després d'una altra eliminació, Postgres torna a fer servir l'espai lliure per a l'historial nou.",
-      "confirm": "Elimina",
+      "confirm": "Elimina l'historial",
       "deleted": "Historial eliminat",
       "failed": "No s'ha pogut eliminar l'historial",
       "shrink": {
@@ -428,17 +454,18 @@
         "nextStart": "qui no es pot reiniciar sol en aquesta instal·lació. La reducció s'executa en el proper inici de qui.",
         "tooLittleSpace": "El disc té {{free}} lliures i una reducció necessita fins a {{need}}. Pots deixar-ho desactivat sense risc: SQLite torna a fer servir l'espai lliure per a l'historial nou.",
         "manualDocs": "Redueix el fitxer a mà"
-      }
+      },
+      "open": "Elimina l'historial…"
     },
     "toasts": {
-      "saved": "S'ha desat la configuració de les estadístiques",
       "saveFailed": "No s'ha pogut desar la configuració de les estadístiques"
     }
   },
   "security": {
     "changePassword": {
       "title": "Canvia la contrasenya",
-      "description": "Actualitza la contrasenya del teu compte"
+      "description": "Actualitza la contrasenya del teu compte",
+      "signOutNote": "En desar, es tanca la teva sessió. Torna a iniciar la sessió amb la contrasenya nova."
     },
     "browserIntegration": {
       "title": "Integració amb el navegador",
@@ -478,7 +505,7 @@
       "mutedCount_other": "{{count}} silenciats",
       "mutedMessages": "Missatges silenciats",
       "clearAll": "Neteja-ho tot",
-      "clear": "Neteja",
+      "clear": "Buida la vista",
       "noEntriesMatch": "Cap entrada coincideix amb el filtre actual",
       "waiting": "S'estan esperant entrades de registre...",
       "showing": "Es mostren {{shown}} de {{total}} entrades ({{max}} {{mode}})",
@@ -517,7 +544,8 @@
       "description": "El fitxer de registre actual i les seves còpies rotades.",
       "emptyTitle": "No hi ha fitxers de registre",
       "emptyDescription": "Defineix un camí de fitxer de registre per desar el registre al disc.",
-      "download": "Baixa"
+      "download": "Baixa",
+      "downloadProgress": "{{percent}} % baixat"
     },
     "validation": {
       "maxSize": "Introdueix 1 o més",
@@ -550,7 +578,6 @@
       "colors": "Variacions de color"
     },
     "groups": {
-      "all": "Tots",
       "free": "Gratuïts",
       "licensed": "Amb llicència",
       "custom": "Personalitzats"
@@ -572,8 +599,6 @@
       "premiumRequiredDescription": "Afegeix una llicència vàlida per desbloquejar tots els temes."
     },
     "license": {
-      "loadingTitle": "Gestió de llicències",
-      "loadingDescription": "S'estan carregant les llicències dels temes...",
       "managementTitle": "Gestió de llicències",
       "managementDescription": "Gestiona la llicència dels temes",
       "providers": {
@@ -653,7 +678,8 @@
         "title": "Vols suprimir la llicència?",
         "description": "Segur que vols suprimir aquesta llicència d'aquesta màquina? qui també intentarà alliberar la ranura d'activació remota, però la supressió local es completarà igualment si aquesta petició falla.",
         "keyLabel": "Clau de llicència que se suprimirà:",
-        "recoverPrefix": "Si cal, la pots recuperar més endavant des del teu"
+        "recoverPrefix": "Si cal, la pots recuperar més endavant des del teu",
+        "confirm": "Suprimeix la llicència"
       },
       "addDialog": {
         "title": "Afegeix una llicència",
@@ -730,7 +756,7 @@
       "remove": "Suprimeix",
       "removeTitle": "Vols suprimir {{theme}}?",
       "removeDescription": "qui elimina el fitxer d'aquest tema de la carpeta de temes. No es pot desfer. Un dispositiu que utilitzi aquest tema mostrarà el tema per defecte.",
-      "removeConfirm": "Suprimeix",
+      "removeConfirm": "Suprimeix el tema",
       "removed": "S'ha suprimit el tema",
       "removeFailed": "No s'ha pogut suprimir el tema: {{message}}",
       "editLoadFailed": "No s'ha pogut llegir el fitxer del tema: {{message}}",
@@ -762,7 +788,8 @@
         "previewing": "Previsualització en aquest navegador",
         "previewWaits": "La previsualització comença quan canvies el CSS.",
         "emptyStatus": "Enganxa o escriu el CSS d'un tema per veure'n una previsualització."
-      }
+      },
+      "editOpening": "S'està obrint {{theme}}…"
     },
     "layout": {
       "title": "Sincronització del tema",
@@ -789,13 +816,15 @@
     },
     "deleteDialog": {
       "title": "Vols eliminar la instància?",
-      "description": "qui deixarà de fer servir {{name}} per cercar identificadors. No es pot desfer."
+      "description": "qui deixarà de fer servir {{name}} per cercar identificadors. No es pot desfer.",
+      "confirm": "Elimina la instància"
     },
     "unknownError": "Error desconegut",
     "actions": {
       "testConnection": "Prova la connexió",
       "delete": "Elimina",
-      "save": "Desa"
+      "save": "Desa",
+      "testing": "S'està provant… fins a {{seconds}} s"
     },
     "form": {
       "type": "Tipus",
@@ -821,7 +850,8 @@
         "sonarrShort": "Sonarr",
         "radarrShort": "Radarr"
       },
-      "apiKeyKeep": "Deixa-ho buit per mantenir la clau actual."
+      "apiKeyKeep": "Deixa-ho buit per mantenir la clau actual.",
+      "advanced": "Avançat"
     },
     "validation": {
       "nameRequired": "El nom és obligatori",
@@ -834,15 +864,13 @@
       "basicPasswordKeepOrEnter": "Introdueix una contrasenya nova d'autenticació bàsica o mantén l'existent"
     },
     "toasts": {
-      "created": "S'ha creat la instància ARR correctament",
       "createFailed": "No s'ha pogut crear la instància ARR: {{error}}",
-      "updated": "S'ha actualitzat la instància ARR correctament",
       "updateFailed": "No s'ha pogut actualitzar la instància ARR: {{error}}",
-      "deleted": "S'ha eliminat la instància ARR correctament",
       "deleteFailed": "No s'ha pogut eliminar la instància ARR: {{error}}",
       "connectionSuccess": "Connexió correcta",
       "connectionFailed": "Ha fallat la connexió: {{error}}",
-      "testFailed": "No s'ha pogut provar la connexió: {{error}}"
+      "testFailed": "No s'ha pogut provar la connexió: {{error}}",
+      "toggleFailed": "No s'ha pogut actualitzar la instància ARR"
     },
     "status": {
       "connected": "Connectada",
@@ -859,7 +887,6 @@
     "deleteAllIndexers": "Elimina tots els indexadors",
     "deleteAllDescription": "Segur que vols eliminar els {{count}} indexadors? Aquesta acció no es pot desfer.",
     "toast": {
-      "deletedSuccess": "S'ha eliminat l'indexador",
       "deleteFailed": "No s'ha pogut eliminar l'indexador",
       "deleteAllSuccess": "S'han eliminat els {{count}} indexadors",
       "deleteAllPartial": "S'han eliminat {{success}} indexadors; {{failed}} han fallat: {{names}}",
@@ -871,7 +898,9 @@
       "failedIndexers": "Indexadors fallits: {{names}}",
       "capsSynced": "S'han sincronitzat les capacitats des del backend",
       "failedToSyncCaps": "No s'han pogut sincronitzar les capacitats",
-      "testFailed": "La prova de connexió ha fallat"
+      "testFailed": "La prova de connexió ha fallat",
+      "testingProgress_one": "S'han provat {{done}} de {{count}} indexador...",
+      "testingProgress_other": "S'han provat {{done}} de {{count}} indexadors..."
     },
     "priorityLabels": {
       "interactive": "Interactiu",
@@ -943,7 +972,8 @@
         "native": "Torznab natiu"
       },
       "buttons": {
-        "save": "Desa"
+        "save": "Desa",
+        "contacting": "S'està contactant amb l'indexador…"
       },
       "toast": {
         "createdSuccess": "S'ha creat l'indexador correctament",
@@ -964,7 +994,8 @@
         "apiKeyRequired": "Introdueix la clau de l'API.",
         "priorityInvalid": "Introdueix un nombre enter, 0 o més.",
         "timeoutInvalid": "Introdueix un nombre enter del 5 al 120."
-      }
+      },
+      "advanced": "Avançat"
     },
     "autodiscovery": {
       "title": "Descobreix indexadors",
@@ -993,7 +1024,10 @@
         "import": "Importa {{count}} indexador",
         "importPlural": "Importa {{count}} indexadors",
         "selectAll": "Selecciona'ls tots",
-        "deselectAll": "Desselecciona'ls tots"
+        "deselectAll": "Desselecciona'ls tots",
+        "importing": "S'estan important {{done}} de {{total}}",
+        "retry_one": "Torna a provar {{count}} indexador",
+        "retry_other": "Torna a provar {{count}} indexadors"
       },
       "selectionCount": "{{selected}} de {{total}} seleccionats",
       "noIndexersFound": "No s'ha trobat cap indexador",
@@ -1010,7 +1044,6 @@
         "importSuccess": "Correcte: {{details}}",
         "importWithWarnings": "{{details}} ({{warningCount}} amb avisos)",
         "moreWarnings": "...i {{count}} avisos més",
-        "moreErrors": "...i {{count}} errors més",
         "created": "{{count}} creats",
         "updated": "{{count}} actualitzats",
         "failed": "{{count}} fallits"
@@ -1022,7 +1055,8 @@
         "storedKey": "Es fa servir la clau API desada d'aquest servidor.",
         "indexerCount_one": "{{count}} indexador",
         "indexerCount_other": "{{count}} indexadors"
-      }
+      },
+      "imported": "Importat"
     },
     "table": {
       "name": "Nom",
@@ -1033,7 +1067,6 @@
       "working": "Funcionant",
       "failed": "Ha fallat",
       "untested": "Sense provar",
-      "testAll": "Prova'ls tots",
       "clearFilters": "Neteja els filtres",
       "showingCount": "Es mostren {{shown}} de {{total}} indexadors",
       "noMatch": "Cap indexador coincideix amb els filtres actuals",
@@ -1041,7 +1074,6 @@
       "filterStatus": "Estat",
       "filterTestStatus": "Estat de la prova",
       "filterBackend": "Backend",
-      "filterAll": "Tots",
       "filterJackett": "Jackett",
       "filterProwlarr": "Prowlarr",
       "filterNative": "Natiu",
@@ -1054,7 +1086,11 @@
       "sortAndFilter": "Ordena i filtra",
       "order": "Ordre",
       "filterEnabled": "Activats",
-      "filterDisabled": "Desactivats"
+      "filterDisabled": "Desactivats",
+      "testAllCount_one": "Prova {{count}} indexador",
+      "testAllCount_other": "Prova'ls tots ({{count}})",
+      "testShown_one": "Prova el {{count}} mostrat",
+      "testShown_other": "Prova els {{count}} mostrats"
     },
     "activity": {
       "title": "Activitat del planificador",
@@ -1062,18 +1098,18 @@
       "queued": "En cua",
       "rateLimited": "Limitat per freqüència",
       "noActiveTasks": "No hi ha cap tasca activa ni cap límit de freqüència",
-      "andMore": "...i {{count}} més",
       "workersStatus": "{{used}}/{{total}} processos",
       "ready": "A punt",
       "left": "en queden {{time}}",
-      "description": "Cerques que s'executen ara, esperen a la cua o esperen que passi un límit de freqüència."
+      "description": "Cerques que s'executen ara, esperen a la cua o esperen que passi un límit de freqüència.",
+      "jobTitle": "Cerca ({{priority}}), iniciada a les {{time}}",
+      "indexersDone_one": "{{completed}} de {{count}} indexador fet",
+      "indexersDone_other": "{{completed}} de {{count}} indexadors fets"
     },
     "searchHistory": {
       "title": "Historial de cerques",
       "searches": "{{count}} cerques",
       "noSearchesYet": "Encara no hi ha cap cerca",
-      "successful": "{{count}} correctes",
-      "failed": "{{count}} fallides",
       "source": "Origen: {{source}}",
       "results": "{{count}} resultats",
       "detail": {
@@ -1099,7 +1135,10 @@
       },
       "description": "Les últimes cerques que qui ha enviat als teus indexadors.",
       "showAll": "Mostra'ls tots ({{count}})",
-      "showFewer": "Mostra'n menys"
+      "showFewer": "Mostra'n menys",
+      "lastN_one": "{{successful}} correctes, {{failed}} fallides en l'última cerca",
+      "lastN_other": "{{successful}} correctes, {{failed}} fallides de les últimes {{count}}",
+      "noMatch": "Cap cerca coincideix amb el filtre"
     },
     "list": {
       "testing": "Provant",
@@ -1107,7 +1146,8 @@
       "emptyTitle": "Encara no hi ha indexadors",
       "emptyDescription": "Descobreix-los a Jackett o Prowlarr, o afegeix-ne un a mà.",
       "capabilities_one": "{{count}} capacitat",
-      "capabilities_other": "{{count}} capacitats"
+      "capabilities_other": "{{count}} capacitats",
+      "testedAgo": "{{status}}, provat {{age}}"
     }
   },
   "gazelle": {
@@ -1159,18 +1199,46 @@
       "commit": "Commit",
       "buildDate": "Data de compilació",
       "updateStatus": "Estat de l'actualització",
+      "availableUpdate": "Actualització disponible",
+      "lastChecked": "Última comprovació",
       "statuses": {
         "disabled": "Desactivada",
-        "disabledDetail": "La comprovació d'actualitzacions està desactivada",
         "devBuild": "Compilació de desenvolupament",
         "checking": "S'està comprovant...",
-        "checkingDetail": "S'estan comprovant les actualitzacions",
-        "updateAvailable": "Actualització disponible",
         "upToDate": "Al dia",
-        "upToDateDetail": "S'està executant l'última versió",
-        "notCheckedYet": "Encara no s'ha comprovat",
-        "lastChecked": "Última comprovació: {{date}}"
+        "couldNotCheck": "No s'ha pogut comprovar",
+        "couldNotCheckDetail": "Cap comprovació d'actualitzacions no ha tingut èxit",
+        "requestFailedDetail": "La sol·licitud a qui ha fallat",
+        "notCheckedYet": "Encara no s'ha comprovat"
       }
+    },
+    "problemReports": {
+      "label": "Informes de problemes",
+      "onDescription": "Informa d'un problema envia el teu text, amb les dades que afegeix qui, als mantenidors de qui.",
+      "offDescription": "qui no mostra cap manera d'informar d'un problema i no envia cap informe.",
+      "offDescriptionSignedIn": "qui no mostra cap manera d'informar d'un problema i no envia cap informe. Encara tens la sessió iniciada com a {{name}} amb {{provider}}.",
+      "sentReports": "Informes enviats ({{count}})",
+      "saveFailed": "No s'ha pogut desar l'interruptor dels informes de problemes: {{message}}"
+    },
+    "channel": {
+      "title": "Actualitzacions",
+      "description": "Trieu quines versions ofereix qui com a actualitzacions.",
+      "label": "Canal d'actualitzacions",
+      "help": "Estable ofereix cada versió etiquetada. Nightly ofereix una compilació signada del codi de desenvolupament més recent cada nit que canvia.",
+      "stable": "Estable",
+      "nightly": "Nightly",
+      "stableOnNightlyBuild": "Aquesta compilació nightly es manté instal·lada fins que surti una versió estable més nova. qui no torna mai a una versió anterior, perquè una nightly pot canviar la base de dades de maneres que una versió anterior no pot llegir.",
+      "stableOnNightlyBuildSqlite": "Aquesta compilació nightly es manté instal·lada fins que surti una versió estable més nova. qui no torna mai a una versió anterior, perquè una nightly pot canviar la base de dades de maneres que una versió anterior no pot llegir. Per tornar a Estable, <docs>restaura la còpia de la base de dades</docs> que qui va desar abans de l'actualització, o la teva pròpia còpia de seguretat d'abans.",
+      "stableOnNightlyBuildPostgres": "Aquesta compilació nightly es manté instal·lada fins que surti una versió estable més nova. qui no torna mai a una versió anterior, perquè una nightly pot canviar la base de dades de maneres que una versió anterior no pot llegir. Per tornar a Estable, <docs>restaura una còpia de seguretat de pg_dump</docs> d'abans de l'actualització.",
+      "confirmNightlyTitle": "Canviar a Nightly?",
+      "confirmNightlyDescription": "Les compilacions nightly surten del codi de desenvolupament més recent. Un cop n'instal·lis una, qui no pot tornar a Estable fins que surti la propera versió estable. Per conservar una manera de tornar a Estable, fes primer una còpia de seguretat de la base de dades.",
+      "confirmNightlyDescriptionSqlite": "Les compilacions nightly surten del codi de desenvolupament més recent. Un cop n'instal·lis una, qui no pot tornar a Estable fins que surti la propera versió estable. Abans que una nightly canviï la base de dades, qui en desa una còpia a la carpeta de dades, perquè puguis tornar a Estable.",
+      "confirmNightlyDescriptionSqliteLowSpace": "Les compilacions nightly surten del codi de desenvolupament més recent. Un cop n'instal·lis una, qui no pot tornar a Estable fins que surti la propera versió estable. Abans que una nightly canviï la base de dades, qui en desa una còpia a la carpeta de dades si el disc té espai per a ella. Per conservar una manera de tornar a Estable, fes primer una còpia de seguretat de la base de dades.",
+      "confirmNightlyDescriptionPostgres": "Les compilacions nightly surten del codi de desenvolupament més recent. Un cop n'instal·lis una, qui no pot tornar a Estable fins que surti la propera versió estable. qui no conserva cap còpia d'una base de dades Postgres. Per conservar una manera de tornar a Estable, fes primer una còpia de seguretat de la base de dades amb pg_dump.",
+      "confirmNightlyLowSpace": "La teva base de dades ocupa {{size}} i el disc té {{free}} lliures. qui manté lliure una part del disc, així que és possible que no tingui espai per a una còpia.",
+      "confirmNightly": "Canvia a Nightly",
+      "saved": "Canal d'actualitzacions desat",
+      "saveFailed": "No s'ha pogut desar el canal d'actualitzacions"
     },
     "support": {
       "description": "qui és gratuït. Els mecenes i les llicències dels temes paguen la feina que s'hi fa.",
@@ -1191,7 +1259,11 @@
         "restartingTitle": "S'està reiniciant qui…",
         "restartingDetail": "La pàgina es recarrega quan qui torna a respondre.",
         "slowTitle": "qui encara no ha respost",
-        "slowDetail": "Pot ser que qui encara s'estigui iniciant, i aquesta pàgina continua esperant. Consulteu els registres de qui. Si heu canviat el port o l'URL base, obriu qui a la nova adreça."
+        "slowDetail": "Pot ser que qui encara s'estigui iniciant, i aquesta pàgina continua esperant. Consulteu els registres de qui. Si heu canviat el port o l'URL base, obriu qui a la nova adreça.",
+        "waitingDetail": "qui s'ha aturat. La pàgina es recarrega quan qui torna a arrencar i respon.",
+        "reloadingTitle": "qui torna a funcionar",
+        "reloadingDetail": "S'està recarregant la pàgina…",
+        "shrinkSlowDetail": "Una base de dades gran pot trigar diversos minuts. La pàgina es torna a carregar quan qui torna a respondre. Si triga molt més, consulteu els registres de qui."
       }
     },
     "update": {
@@ -1239,9 +1311,18 @@
         "installedDetail": "Torneu a carregar la pàgina per obrir la versió nova.",
         "reload": "Recarrega la pàgina",
         "noBackup": "qui s'ha actualitzat, però no ha conservat cap còpia de seguretat: {{error}}. Per tornar enrere, baixa la versió anterior manualment.",
-        "rollbackIntro": "Si la versió nova no s'inicia, executeu aquesta ordre i torneu a iniciar qui:",
+        "rollbackIntro": "Si la versió nova no s'inicia, executeu aquesta ordre i torneu a iniciar qui. Si aleshores qui es nega a iniciar-se, indica la còpia de la base de dades que cal restaurar, i els passos per tornar enrere expliquen com fer-ho.",
         "rollbackLabel": "Ordre per tornar enrere",
-        "rollbackDocs": "Passos per tornar enrere"
+        "rollbackDocs": "Passos per tornar enrere",
+        "restartingTitle": "v{{version}} instal·lada, s'està reiniciant…"
+      },
+      "howTo": "Com actualitzar…",
+      "notesFor": "Notes de {{version}}",
+      "stages": {
+        "downloading": "S'està baixant i comprovant {{version}}…",
+        "checking": "S'està cercant {{version}}…",
+        "downloadingPercent": "S'està baixant {{version}}… {{percent}} %",
+        "installing": "S'està comprovant i instal·lant {{version}}…"
       }
     },
     "runtime": {
@@ -1267,6 +1348,9 @@
       "database": "Base de dades",
       "configDir": "Directori de configuració",
       "dataDir": "Directori de dades"
+    },
+    "elapsed": {
+      "clock": "{{time}} fins ara"
     }
   },
   "trackerCustomizations": {
@@ -1311,10 +1395,10 @@
       "conflictsWith": "En conflicte amb: {{name}}",
       "skip": "Omet",
       "overwrite": "Sobreescriu",
-      "importing": "S'està important...",
       "import": "Importa",
       "conflictCount_one": "{{count}} conflicte",
-      "conflictCount_other": "{{count}} conflictes"
+      "conflictCount_other": "{{count}} conflictes",
+      "importingProgress": "S'està important {{done}} de {{total}}"
     },
     "toasts": {
       "noCustomizationsToExport": "No hi ha cap personalització per exportar",
@@ -1333,13 +1417,72 @@
     "emptyTitle": "Encara no hi ha trackers",
     "emptyDescription": "Els trackers apareixen aquí quan una instància té torrents.",
     "importButton": "Importa",
-    "exportButton": "Exporta",
     "selectionLabel": "Trackers seleccionats",
     "selectedCount_one": "{{count}} seleccionat",
     "selectedCount_other": "{{count}} seleccionats",
     "deleteDialog": {
       "title": "Vols eliminar la personalització?",
-      "description": "Els trackers de {{name}} tornaran a mostrar els seus propis dominis. No es pot desfer."
+      "description": "Els trackers de {{name}} tornaran a mostrar els seus propis dominis. No es pot desfer.",
+      "confirm": "Elimina la personalització"
+    },
+    "copyJsonButton": "Copia com a JSON",
+    "pickTrackersToMerge": "Tria els trackers per fusionar a {{name}}"
+  },
+  "mcp": {
+    "cardTitle": "MCP",
+    "cardDescription": "Permet que un client MCP, com ara Claude Code, llegeixi i canviï qui.",
+    "enabled": {
+      "label": "Punt d'accés MCP",
+      "onDescription": "Els clients MCP es poden connectar a l'adreça de sota.",
+      "offDescription": "Mentre està desactivat, cap client MCP no s'hi pot connectar."
+    },
+    "allowDeletes": {
+      "label": "Permet esborrar",
+      "onDescription": "Un client MCP pot esborrar torrents, els seus fitxers i altres dades desades, fins on li permet la seva clau API.",
+      "offDescription": "Un client MCP no pot esborrar res.",
+      "needsEndpoint": "Disponible quan el punt d'accés MCP estigui activat."
+    },
+    "address": {
+      "label": "Adreça"
+    },
+    "header": {
+      "label": "Capçalera de la clau API",
+      "hint": "Crea una clau a <keys>Claus API</keys>. Els seus permisos decideixen què pot fer el client MCP.",
+      "noKey": "No cal cap clau API, perquè l'autenticació està desactivada."
+    },
+    "clients": {
+      "title": "Connecta un client",
+      "description": "Tria el teu client MCP i copia'n la configuració.",
+      "descriptionOff": "Primer activa el punt d'accés MCP; després tria el teu client MCP i copia'n la configuració.",
+      "pick": "Client MCP",
+      "run": "Executa això en un terminal.",
+      "runWithKey": "Executa això en un terminal, amb una clau API en lloc de <mono>{{placeholder}}</mono>.",
+      "addToFile": "Afegeix això a <mono>{{file}}</mono>.",
+      "addToFileWithKey": "Afegeix això a <mono>{{file}}</mono>, amb una clau API en lloc de <mono>{{placeholder}}</mono>.",
+      "addToFileWithVariable": "Afegeix això a <mono>{{file}}</mono> i defineix <mono>{{variable}}</mono> amb una clau API a l'entorn on s'executa {{client}}.",
+      "needsVersion": "Cal {{client}} {{version}} o posterior.",
+      "claudeCode": {
+        "name": "Claude Code"
+      },
+      "codex": {
+        "name": "Codex"
+      },
+      "grokBuild": {
+        "name": "Grok Build"
+      },
+      "vsCode": {
+        "name": "VS Code"
+      },
+      "t3Code": {
+        "name": "T3 Code"
+      },
+      "other": {
+        "value": "Per a un altre client, fes servir Streamable HTTP amb l'adreça i la capçalera de dalt.",
+        "valueNoKey": "Per a un altre client, fes servir Streamable HTTP amb l'adreça de dalt."
+      }
+    },
+    "toasts": {
+      "saveFailed": "No s'han pogut desar els paràmetres MCP"
     }
   }
 }

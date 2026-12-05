@@ -17,6 +17,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type runPlan struct {
@@ -86,18 +87,20 @@ func ruleSkipOf(rule *models.Automation, supports func(qbittorrent.Capability) b
 	return RuleSkip{}, false
 }
 
-func (s *Service) skipRulesWithUnknownFields(ctx context.Context, instanceID int, rules []*models.Automation, now time.Time) ([]*models.Automation, []skippedRule) {
+func (s *Service) skipRulesThatCannotRun(ctx context.Context, instanceID int, rules []*models.Automation, now time.Time) ([]*models.Automation, []skippedRule) {
 	supports := s.instanceSupports(ctx, instanceID)
+	var instance *models.Instance
+	if slices.ContainsFunc(rules, func(rule *models.Automation) bool { return rule.Owner.Global() }) {
+		instance = s.instanceOf(ctx, instanceID)
+	}
 	runnable := make([]*models.Automation, 0, len(rules))
 	var skipped []skippedRule
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, rule := range rules {
 		key := ruleKey{instanceID, rule.ID}
-		skip, ok := ruleSkipOf(rule, supports)
+		skip, ok := ruleSkipOn(rule, instance, supports)
 		if !ok {
-			delete(s.reportedSkips, reportedSkipKey{ruleKey: key})
-			delete(s.reportedSkips, reportedSkipKey{ruleKey: key, dryRun: true})
 			runnable = append(runnable, rule)
 			continue
 		}
@@ -105,6 +108,16 @@ func (s *Service) skipRulesWithUnknownFields(ctx context.Context, instanceID int
 		skipped = append(skipped, skippedRule{RuleSkip: skip, rule: ruleRef{id: rule.ID, name: rule.Name}})
 	}
 	return runnable, skipped
+}
+
+func (s *Service) forgetSkips(instanceID int, rules []*models.Automation) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, rule := range rules {
+		key := ruleKey{instanceID, rule.ID}
+		delete(s.reportedSkips, reportedSkipKey{ruleKey: key})
+		delete(s.reportedSkips, reportedSkipKey{ruleKey: key, dryRun: true})
+	}
 }
 
 func (s *Service) recordRuleSkips(ctx context.Context, instanceID int, rules []skippedRule, force, dryRun bool) []*models.AutomationActivity {
@@ -134,12 +147,10 @@ func (s *Service) recordRuleSkips(ctx context.Context, instanceID int, rules []s
 			Details:    details,
 			CreatedAt:  time.Now().UTC(),
 		}
-		id, err := s.activityStore.CreateWithID(ctx, activity)
-		if err != nil {
+		if err := s.activityStore.Create(ctx, activity, nil); err != nil {
 			log.Warn().Err(err).Int("instanceID", instanceID).Int("ruleID", skipped.rule.id).Msg("automations: failed to record a skipped rule")
 			continue
 		}
-		activity.ID = id
 		activities = append(activities, activity)
 		s.mu.Lock()
 		s.reportedSkips[key] = skipped.RuleSkip
@@ -150,7 +161,7 @@ func (s *Service) recordRuleSkips(ctx context.Context, instanceID int, rules []s
 }
 
 type targetLookup interface {
-	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []string) (*qbt.Torrent, bool, error)
+	HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error)
 }
 
 type exportMark int
@@ -203,7 +214,7 @@ type runPlanInput struct {
 	deletions     *deletionSelection
 	torrents      []*qbt.Torrent
 	torrentByHash map[string]*qbt.Torrent
-	ruleByID      map[int]*models.Automation
+	rules         runOrder
 	crossSeeds    *crossSeedGroups
 	evalCtx       *EvalContext
 	scope         *ruleScope
@@ -228,7 +239,8 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 			state.tagExpandByTag = nil
 		}
 	}
-	expandTagStatesForCrossSeeds(states, in.ruleByID, in.crossSeeds)
+	expandTagStatesForCrossSeeds(states, in.rules, in.crossSeeds)
+	applyInstanceCategoryToCrossSeeds(in)
 	failedTransferTargets := map[int]bool{}
 	for hash, state := range states {
 		if deletions.isClaimed(hash) {
@@ -282,9 +294,9 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 	var waitingExports []pendingExportToInstance
 	plan.exports, waitingExports = exportsAfterMoves(plan.exports, plan.move.rules)
 	if len(plan.transfers) > 1 {
-		pos := rulePositions(in.ruleByID)
+		pos := in.rules.pos
 		slices.SortFunc(plan.transfers, func(a, b pendingTransfer) int {
-			return cmp.Or(cmp.Compare(pos[b.rule.id], pos[a.rule.id]), strings.Compare(a.hash, b.hash))
+			return cmp.Or(cmp.Compare(pos[b.rule.id], pos[a.rule.id]), strings.Compare(a.hash.String(), b.hash.String()))
 		})
 	}
 	if len(waitingExports) > 0 {
@@ -341,7 +353,7 @@ func (s *Service) planExport(ctx context.Context, hash string, torrent qbt.Torre
 	}
 
 	checkCtx, checkCancel := context.WithTimeout(ctx, 10*time.Second)
-	_, exists, err := s.targetLookup.HasTorrentByAnyHash(checkCtx, action.TargetInstanceID, []string{hash})
+	_, exists, err := s.targetLookup.HasTorrentByAnyHash(checkCtx, action.TargetInstanceID, infohash.ParseAll([]string{hash}))
 	checkCancel()
 	if err != nil {
 		log.Warn().Err(err).
@@ -516,7 +528,7 @@ func (s *Service) planCategoryTrigger(ctx context.Context, in runPlanInput, grou
 	if state.categoryGroupID == "" || state.categoryRuleID <= 0 {
 		return true
 	}
-	rule := in.ruleByID[state.categoryRuleID]
+	rule := in.rules.byID[state.categoryRuleID]
 	if rule == nil {
 		return state.categoryIncludeCrossSeeds
 	}
@@ -653,6 +665,9 @@ func (s *Service) expandMoves(ctx context.Context, m *moveExpansion, triggers pl
 				expandedHashes = append(expandedHashes, s.planMoveGroup(ctx, m, state, hash, normalizedDest)...)
 				continue
 			}
+			if state != nil && state.moveGlobal && m.instanceHoldsCrossSeed(hash) {
+				continue
+			}
 
 			expandedHashes = append(expandedHashes, hash)
 			m.moved[hash] = struct{}{}
@@ -674,7 +689,7 @@ func (s *Service) planMoveGroup(ctx context.Context, m *moveExpansion, state *to
 	in := m.in
 	var rule *models.Automation
 	if state.moveRuleID > 0 {
-		rule = in.ruleByID[state.moveRuleID]
+		rule = in.rules.byID[state.moveRuleID]
 	}
 
 	if rule == nil {
@@ -698,6 +713,9 @@ func (s *Service) planMoveGroup(ctx context.Context, m *moveExpansion, state *to
 		if found := idx.MembersForHash(hash); len(found) > 0 {
 			members = found
 		}
+	}
+	if state.moveGlobal && m.instanceHolds(members) {
+		return nil
 	}
 	expand, verifyOverlap, minPercent := s.moveGroupChecks(in, rule, state.moveGroupID, idx, hash, members)
 	if !expand {
@@ -807,7 +825,7 @@ func (s *Service) planPreview(ctx context.Context, instanceID int, rule *models.
 		deletions:     &deletionSelection{},
 		torrents:      torrents,
 		torrentByHash: torrentByHash,
-		ruleByID:      map[int]*models.Automation{rule.ID: rule},
+		rules:         orderRun([]*models.Automation{rule}),
 		crossSeeds:    crossSeeds,
 		evalCtx:       evalCtx,
 		scope:         scope,

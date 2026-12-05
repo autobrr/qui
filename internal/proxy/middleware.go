@@ -15,6 +15,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/pkg/debounce"
+	"github.com/autobrr/qui/pkg/httphelpers"
 )
 
 type contextKey string
@@ -40,7 +41,7 @@ var (
 )
 
 func userAgentOrUnknown(r *http.Request) string {
-	if ua := r.UserAgent(); ua != "" {
+	if ua := httphelpers.LoggedUserAgent(r); ua != "" {
 		return ua
 	}
 	return "unknown"
@@ -157,4 +158,24 @@ func GetInstanceIDFromContext(ctx context.Context) int {
 		return id
 	}
 	return 0
+}
+
+func (h *Handler) routeByForwardedPath(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		chi.RouteContext(r.Context()).RoutePath = h.stripProxyPrefix(r.URL.Path, chi.URLParam(r, "api-key"))
+		next.ServeHTTP(w, r)
+	})
+}
+
+func postOnly(writes map[string]http.HandlerFunc) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, write := writes[chi.RouteContext(r.Context()).RoutePath]; write && r.Method != http.MethodPost {
+				w.Header().Set("Allow", http.MethodPost)
+				http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }

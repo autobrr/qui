@@ -30,6 +30,7 @@ it("opens update guidance from a menu link when application-info fails", async (
     http.get("*/api/application/info", () => HttpResponse.json({ error: "Application info unavailable" }, { status: 500 })),
     http.get("*/api/auth/me", () => HttpResponse.json({ username: "demo", auth_method: "builtin" })),
     http.get("*/api/version/latest", () => HttpResponse.json({ tag_name: "v1.31.1", html_url: "https://example.invalid/releases/v1.31.1" })),
+    http.get("*/api/version/whats-new", () => new HttpResponse(null, { status: 204 })),
     http.get("*/api/version", () => HttpResponse.json({ version: "1.30.0", selfUpdate: false, selfUpdateUnavailableReason: "disabled", restart: true })),
     http.post("*/api/system/update", () => {
       updateRequest()
@@ -37,7 +38,7 @@ it("opens update guidance from a menu link when application-info fails", async (
     })
   )
   function Page() {
-    const [search, setSearch] = useState<SettingsSearch>({ tab: "application", modal: "install-update" })
+    const [search, setSearch] = useState<SettingsSearch>({ tab: "application", modal: "whats-new" })
     return <Settings search={search} onSearchChange={(next) => { consumeRequest(next); setSearch(next) }} />
   }
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -49,6 +50,7 @@ it("opens update guidance from a menu link when application-info fails", async (
   )
 
   expect(await screen.findByText("Application info unavailable")).toBeTruthy()
+  fireEvent.click(await screen.findByRole("button", { name: "How to update…" }))
   expect(await screen.findByText("Self-update is disabled in the qui configuration.")).toBeTruthy()
   expect(screen.getByRole("alertdialog")).toBeTruthy()
   expect(consumeRequest).toHaveBeenCalledWith({ tab: "application", modal: undefined })

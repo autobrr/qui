@@ -31,6 +31,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 type Config struct {
@@ -99,7 +100,7 @@ type Service struct {
 
 type syncManagerTorrentChecker struct{ sm *qbittorrent.SyncManager }
 
-func (c *syncManagerTorrentChecker) HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []string) (*qbt.Torrent, bool, error) {
+func (c *syncManagerTorrentChecker) HasTorrentByAnyHash(ctx context.Context, instanceID int, hashes []infohash.Hash) (*qbt.Torrent, bool, error) {
 	if c == nil || c.sm == nil {
 		return nil, false, nil
 	}
@@ -856,9 +857,8 @@ func (s *Service) validateDirectory(ctx context.Context, directoryID int, runID 
 	}
 
 	if err != nil {
-		errMsg := "target instance does not have local filesystem access"
-		l.Error().Msg("dirscan: " + errMsg)
-		s.markRunFailed(ctx, runID, errMsg, dir.TargetInstanceID, l)
+		l.Error().Msg("dirscan: target instance has no filesystem access")
+		s.markRunFailed(ctx, runID, NoFilesystemAccessMessage, dir.TargetInstanceID, l)
 		return nil, nil, false
 	}
 
@@ -1894,7 +1894,7 @@ func (s *Service) tryMatchAndInject(
 		return candidateReport{event: candidateRejected}
 	}
 
-	check, refusal := s.adder.Check(ctx, dir.TargetInstanceID, crossseed.AddFacts{}, parsed.InfoHash, parsed.InfoHashV2)
+	check, refusal := s.adder.Check(ctx, dir.TargetInstanceID, crossseed.AddFacts{}, infohash.ParseAll([]string{parsed.InfoHash, parsed.InfoHashV2})...)
 	if refusal != nil {
 		candidate := matchedCandidate(candidateRefused, refusal.Class(), parsed, matchResult, result)
 		switch candidate.class {
