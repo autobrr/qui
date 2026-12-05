@@ -668,14 +668,17 @@
       "yearly": "{{price}} all'anno",
       "yearlyNote": "{{price}} al mese, pagati annualmente",
       "yearlyNoteWithLicense": "{{price}} al mese, pagati annualmente. Include la licenza dei temi.",
+      "once": "{{price}} una tantum",
+      "lifetimeNote": "Sostenitore a vita",
+      "lifetimeNoteWithLicense": "Sostenitore a vita. Include la licenza dei temi.",
       "license": "Licenza dei temi, da {{price}}",
-      "licenseNote": "Tutti i temi premium attuali e futuri, a vita",
-      "onePayment": "pagamento unico"
+      "licenseNote": "Tutti i temi premium attuali e futuri, a vita"
     },
     "checkout": "Procedi al pagamento",
     "fromPrice": "da {{price}}",
     "terms": {
       "yearly": "Paghi {{price}} oggi, poi {{price}} ogni anno finché non annulli.",
+      "once": "Paghi {{price}} oggi, una sola volta. Nessun rinnovo. Per dare di più, <amount>scegli tu l'importo</amount>.",
       "license": "Un pagamento unico di {{price}} o più, importo scelto al pagamento. Nessun abbonamento."
     },
     "perks": {

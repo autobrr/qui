@@ -29,6 +29,8 @@ var supporterProductIDs = []string{
 	"pdt_0NsEXpSFgcjPNVB6CI98V",
 	"pdt_0NsEI8EDAVegKwxDz8SVP",
 	"pdt_0NsEI8I0tAjVO2lZ7cVv2",
+	"pdt_0NtRlKlNr6QWNKJNBT1Pt",
+	"pdt_0NtRjtt8agkgLhWJY4q0t",
 }
 
 var (

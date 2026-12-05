@@ -691,14 +691,17 @@
       "yearly": "{{price}} ročně",
       "yearlyNote": "{{price}} měsíčně, placeno ročně",
       "yearlyNoteWithLicense": "{{price}} měsíčně, placeno ročně. Včetně licence k motivům.",
+      "once": "{{price}} jednorázově",
+      "lifetimeNote": "Doživotní podporovatel",
+      "lifetimeNoteWithLicense": "Doživotní podporovatel. Včetně licence k motivům.",
       "license": "Licence k motivům, od {{price}}",
-      "licenseNote": "Všechny současné i budoucí prémiové motivy, doživotně",
-      "onePayment": "jedna platba"
+      "licenseNote": "Všechny současné i budoucí prémiové motivy, doživotně"
     },
     "checkout": "Pokračovat k platbě",
     "fromPrice": "od {{price}}",
     "terms": {
       "yearly": "Dnes zaplatíte {{price}}, pak {{price}} každý rok, dokud podporu nezrušíte.",
+      "once": "Dnes zaplatíte {{price}} jednorázově. Nic se neobnovuje. Pokud chcete přispět více, <amount>zvolte vlastní částku</amount>.",
       "license": "Jedna platba ve výši {{price}} nebo více, částku zvolíte při platbě. Bez předplatného."
     },
     "perks": {
