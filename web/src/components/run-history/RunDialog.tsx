@@ -52,7 +52,7 @@ export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) 
     ? { kind: "unfolded", search: query }
     : { kind: "class", resultClass: filter.value, reason, search: query }
   const unfoldedHint = unfoldedCount(facts.counts, facts.reasonCounts)
-  const results = useInfiniteQuery({ ...runResultsQuery({ runId: facts.id, view, unfoldedHint }), enabled: facts.resultsKept })
+  const results = useInfiniteQuery({ ...runResultsQuery({ runId: facts.id, view, unfoldedHint }), enabled: open && facts.resultsKept })
 
   const latest = results.data?.pages[0]
   const [counts, setCounts] = useState<Counts>({ classes: facts.counts, reasons: facts.reasonCounts })

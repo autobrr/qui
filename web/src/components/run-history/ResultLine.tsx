@@ -58,7 +58,7 @@ export function ResultLine({ result }: { result: CrossSeedRunResult }) {
             {indexer && <>{indexer}<span aria-hidden="true"> · </span></>}
             <span className={REASON_TONE[result.class]}>{reason}</span>
           </span>
-          <span className="min-w-0 flex-1 truncate max-sm:hidden">{matches}</span>
+          <span className={cn("min-w-0 flex-1 max-sm:hidden", open ? "[overflow-wrap:anywhere]" : "truncate")}>{matches}</span>
           {place && <span className="max-w-64 shrink-0 truncate max-sm:hidden">{place}</span>}
         </span>
       </button>

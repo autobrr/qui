@@ -376,10 +376,6 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 		page.SkippedKept = kept
 	}
 
-	if upTo == 0 {
-		return page, nil
-	}
-
 	if query.Search != "" {
 		matching, err := h.store.MatchCounts(ctx, kind.store(), runID, runresultstore.Filter{Query: query.Search, UpToSeq: upTo})
 		if err != nil {
@@ -388,6 +384,10 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 		var searched RunCounts
 		searched.add(matching)
 		page.ClassCounts, page.ReasonCounts = searched.Classes, searched.Reasons
+	}
+
+	if upTo == 0 {
+		return page, nil
 	}
 
 	filter := runresultstore.Filter{Class: string(query.Class), Reason: query.Reason, Query: query.Search, UpToSeq: upTo}

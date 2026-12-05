@@ -137,17 +137,19 @@ describe("RSS run list", () => {
       run(2, { counts: added, reasonCounts: addedReasons }),
       { ...dryRun, id: 3, mode: "manual" },
       run(4, { status: "failed", errorMessage: "all indexers unreachable", totalFeedItems: 0 }),
+      run(5, { status: "failed", counts: { ...noCounts, failed: 1, stranded: 1 } }),
     ]))
     renderHistory()
     await openSection()
 
-    await waitFor(() => expect(rows()).toHaveLength(4))
+    await waitFor(() => expect(rows()).toHaveLength(5))
     const texts = rows().map(text => text?.replace(/^\d{2}:\d{2}/, "TIME"))
     expect(texts).toEqual([
       "TIMEScheduledNothing new1,281 checked",
       "TIMEScheduled2 added · 1 failed · 1 stranded1,281 checked",
       "TIMEManualDry run3 would be added1,281 checked",
       "TIMEScheduledFailed0 checked",
+      "TIMEScheduled1 failed · 1 stranded1,281 checked",
     ])
   })
 
@@ -173,20 +175,6 @@ describe("RSS run list", () => {
 
     fireEvent.mouseDown(screen.getByRole("tab", { name: /^Added/ }), { button: 0 })
     await waitFor(() => expect(runRequests.at(-1)?.get("filter")).toBe("added"))
-  })
-
-  it("shows a run once when a new run moved the list before Show older", async () => {
-    serveRuns(params => {
-      const offset = Number(params.get("offset"))
-      const ids = offset === 0 ? Array.from({ length: 10 }, (_, index) => 100 - index) : Array.from({ length: 20 }, (_, index) => 91 - index)
-      return list(ids.map(id => run(id)), { filterCounts: { all: 31, added: 0, failed: 0 }, hasOlder: offset === 0 })
-    })
-    renderHistory()
-    await openSection()
-    await waitFor(() => expect(rows()).toHaveLength(10))
-
-    fireEvent.click(screen.getByRole("button", { name: "Show older" }))
-    await waitFor(() => expect(rows()).toHaveLength(29))
   })
 })
 

@@ -66,7 +66,7 @@ export function runOutcome(facts: RunFacts): RunOutcome {
     case "running":
       return { kind: "running", parts }
     case "failed":
-      return { kind: "failed" }
+      return parts.length > 0 ? { kind: "counts", parts } : { kind: "failed" }
     case "success":
     case "partial":
       return parts.length > 0 ? { kind: "counts", parts } : { kind: "quiet" }

@@ -5,6 +5,7 @@
 
 import { Disclosure } from "@/components/cross-seed/Disclosure"
 import { ListFilter } from "@/components/kit/ListFilter"
+import { ListPlaceholder } from "@/components/kit/Placeholder"
 import { useListFilter } from "@/components/kit/use-list-filter"
 import { Button } from "@/components/ui/button"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
@@ -62,13 +63,15 @@ export function RssRunHistory() {
     if (open && touch && lastRun) preload(lastRun)
   }
 
-  const summary = lastRun
-    ? [t("runHistory.lastRun", { time: formatClockTime(new Date(lastRun.startedAt)), outcome: text.outcome(lastRun) }), t("runHistory.addedInWeek", { count: first?.summary.added7Days ?? 0 })].join(" · ")
-    : t("runHistory.noRuns")
+  const summary = () => {
+    if (lastRun) return [t("runHistory.lastRun", { time: formatClockTime(new Date(lastRun.startedAt)), outcome: text.outcome(lastRun) }), t("runHistory.addedInWeek", { count: first?.summary.added7Days ?? 0 })].join(" · ")
+    if (first) return t("runHistory.noRuns")
+    return runs.isError ? t("runHistory.loadFailed") : undefined
+  }
 
   return (
     <>
-      <Disclosure title={t("runHistory.title")} summary={summary} onOpenChange={preloadOnTouch}>
+      <Disclosure title={t("runHistory.title")} summary={summary()} onOpenChange={preloadOnTouch}>
         {first && first.filterCounts.all > 0 && (
           <ListFilter
             filter={filter}
@@ -94,6 +97,8 @@ export function RssRunHistory() {
               />
             ))}
           </ul>
+        ) : runs.isPending ? (
+          <ListPlaceholder />
         ) : first && (
           <p className="py-2 text-center text-xs text-muted-foreground">
             {first.filterCounts.all > 0 ? t("runHistory.noRunsInFilter") : t("runHistory.noRuns")}
