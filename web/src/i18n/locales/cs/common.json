@@ -796,5 +796,9 @@
     "description": "Načtěte stránku znovu. Pokud se chyba vrátí, nahlaste ji, aby ji správci mohli opravit.",
     "reload": "Načíst stránku znovu",
     "report": "Nahlásit problém…"
+  },
+  "incognito": {
+    "turnOn": "Zapnout anonymní režim",
+    "turnOff": "Vypnout anonymní režim"
   }
 }

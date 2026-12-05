@@ -1,10 +1,6 @@
 {
   "title": "Domů",
   "description": "Přehled všech vašich qBittorrent instancí",
-  "incognito": {
-    "turnOn": "Zapnout anonymní režim",
-    "turnOff": "Vypnout anonymní režim"
-  },
   "stream": {
     "day": "24 h",
     "live": "Živě",

@@ -12,6 +12,7 @@ import { ReannounceOverview } from "@/components/instances/preferences/Reannounc
 import { reannounceActivityQueryOptions } from "@/lib/reannounce-activity"
 import { ReannounceSettingsDialog } from "@/components/instances/preferences/ReannounceSettingsDialog"
 import { WorkflowsOverview } from "@/components/instances/preferences/WorkflowsOverview"
+import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { SectionedPage, type SectionNavGroup } from "@/components/layout/SectionedPage"
 import { useInstances } from "@/hooks/useInstances"
 import { prefetchWorkflows } from "@/lib/workflow-scope"
@@ -52,6 +53,7 @@ export function Automations({ activeTab, onTabChange }: AutomationsProps) {
       <SectionedPage
         title={t("page.title")}
         description={t("page.description")}
+        controls={<IncognitoToggle />}
         notice={instances && instances.length === 0 && (
           <p className="text-sm text-muted-foreground">
             {t("page.noInstances")}

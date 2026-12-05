@@ -57,7 +57,7 @@ interface AutoResumeSwitchProps {
 export function AutoResumeSwitch({ id, skip, onSkipChange, help }: AutoResumeSwitchProps) {
   const { t } = useTranslation("crossseed")
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex min-h-10 items-center justify-between gap-3 md:self-end">
       <div className="flex items-center gap-1.5">
         <Label htmlFor={id}>{t("sourceCard.autoResume")}</Label>
         <FieldHelp>{t("sourceCard.autoResumeHelp")}{help ? ` ${help}` : ""}</FieldHelp>

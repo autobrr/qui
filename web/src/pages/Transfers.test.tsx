@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const translation = vi.hoisted(() => ({ t: (key: string) => key }))
@@ -17,6 +17,8 @@ vi.mock("@/components/transfers/TransfersTab", () => ({ TransfersTab: () => <div
 vi.mock("@/components/shares/SharesTab", () => ({ SharesTab: () => <div data-testid="section-shares" /> }))
 vi.mock("@/hooks/useTransferQueue", () => ({ useRunningTransfers: () => 2, useRunningShares: () => 0 }))
 
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { readRaw } from "@/lib/client-settings"
 import { TRANSFERS_TABS } from "@/components/transfers/tabs"
 import { TransfersPage } from "./Transfers"
 
@@ -26,7 +28,9 @@ describe("Transfers sections", () => {
   it.each(TRANSFERS_TABS)("renders only the %s section when it is active", (tab) => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <TransfersPage activeTab={tab} onTabChange={() => {}} />
+        <TooltipProvider>
+          <TransfersPage activeTab={tab} onTabChange={() => {}} />
+        </TooltipProvider>
       </QueryClientProvider>
     )
 
@@ -35,5 +39,22 @@ describe("Transfers sections", () => {
       if (other !== tab) expect(screen.queryByTestId(`section-${other}`)).toBeNull()
     }
     expect(screen.getAllByText("tabs.running").length).toBeGreaterThan(0)
+  })
+})
+
+describe("Transfers header", () => {
+  it("turns incognito mode on from the page header", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TooltipProvider>
+          <TransfersPage activeTab="transfers" onTabChange={() => {}} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "incognito.turnOn" }))
+    expect(readRaw("qui-incognito-mode")).toBe("true")
+    expect(screen.getByRole("button", { name: "incognito.turnOff" }).getAttribute("aria-pressed")).toBe("true")
+    fireEvent.click(screen.getByRole("button", { name: "incognito.turnOff" }))
   })
 })

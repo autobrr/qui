@@ -771,5 +771,9 @@
     "description": "Ricarica la pagina. Se l'errore si ripresenta, segnalalo così i manutentori possono correggerlo.",
     "reload": "Ricarica la pagina",
     "report": "Segnala un problema…"
+  },
+  "incognito": {
+    "turnOn": "Attiva la modalità incognito",
+    "turnOff": "Disattiva la modalità incognito"
   }
 }

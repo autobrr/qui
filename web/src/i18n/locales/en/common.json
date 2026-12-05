@@ -771,5 +771,9 @@
     "description": "Reload the page. If the error comes back, report it so the maintainers can fix it.",
     "reload": "Reload page",
     "report": "Report a problem…"
+  },
+  "incognito": {
+    "turnOn": "Turn on incognito mode",
+    "turnOff": "Turn off incognito mode"
   }
 }

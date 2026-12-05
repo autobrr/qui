@@ -7,6 +7,7 @@ import { DashboardOverview } from "@/components/dashboard/DashboardOverview"
 import { DashboardPlaceholder } from "@/components/dashboard/DashboardPlaceholder"
 import { MigrationHint } from "@/components/instances/MigrationHint"
 import { PasswordIssuesBanner } from "@/components/instances/PasswordIssuesBanner"
+import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { Page } from "@/components/layout/Page"
 import { MagnetHandlerBanner } from "@/components/MagnetHandlerBanner"
 import { Button } from "@/components/ui/button"
@@ -40,7 +41,6 @@ import {
   resolveDashboardTorrentCounts,
   shouldUseDashboardStatsFallback
 } from "@/lib/dashboard-stream"
-import { useIncognitoMode } from "@/lib/incognito"
 import { isStreamUsable, streamFallbackPollInterval } from "@/lib/sync-stream-state"
 import { themeArea } from "@/lib/theme-areas"
 import type {
@@ -56,7 +56,7 @@ import type {
 } from "@/types"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { ChevronDown, Eye, EyeOff, HardDrive, Plus } from "lucide-react"
+import { ChevronDown, HardDrive, Plus } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -666,7 +666,6 @@ export function Dashboard() {
   const { isHiddenDelayed } = useDelayedVisibility(3000)
   const phone = useIsPhone()
   const [titleBarSpeedsEnabled] = usePersistedTitleBarSpeeds(false)
-  const [incognitoMode, setIncognitoMode] = useIncognitoMode()
 
   const statsData = useAllInstanceStats(activeInstances, { enabled: !isHiddenDelayed })
   const transferInfoQueries = useQueries({
@@ -703,24 +702,6 @@ export function Dashboard() {
     backgroundSpeeds: isHiddenDelayed && hasActiveInstances ? backgroundSpeeds : undefined,
   })
   usePageTitle({ speeds: titleBarSpeeds })
-
-  const incognitoLabel = incognitoMode ? t("incognito.turnOff") : t("incognito.turnOn")
-  const incognitoToggle = (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={incognitoLabel}
-          aria-pressed={incognitoMode}
-          onClick={() => setIncognitoMode(!incognitoMode)}
-        >
-          {incognitoMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{incognitoLabel}</TooltipContent>
-    </Tooltip>
-  )
 
   if (isLoading) {
     return (
@@ -759,7 +740,7 @@ export function Dashboard() {
               </Button>
             </Link>
           )}
-          {incognitoToggle}
+          <IncognitoToggle />
         </>
       )}
     >

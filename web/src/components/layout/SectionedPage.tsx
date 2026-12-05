@@ -58,6 +58,7 @@ interface SectionedPageProps<S extends string> {
   title: string
   description?: ReactNode
   badge?: ReactNode
+  controls?: ReactNode
   notice?: ReactNode
   groups: readonly SectionNavGroup<S>[]
   section: S | undefined
@@ -69,7 +70,7 @@ interface SectionedPageProps<S extends string> {
   children: (section: S) => ReactNode
 }
 
-export function SectionedPage<S extends string>({ title, description, badge, notice, groups, section, defaultSection, onSectionChange, onSectionIntent, sectionHref, confirmLeave, children }: SectionedPageProps<S>) {
+export function SectionedPage<S extends string>({ title, description, badge, controls, notice, groups, section, defaultSection, onSectionChange, onSectionIntent, sectionHref, confirmLeave, children }: SectionedPageProps<S>) {
   const rootRef = useRef<HTMLDivElement>(null)
   const sideways = useMediaQuery(SIDEWAYS_PHONE_QUERY)
   const phone = useIsMobile() || sideways
@@ -114,7 +115,7 @@ export function SectionedPage<S extends string>({ title, description, badge, not
 
   if (showMenu) {
     return (
-      <Page title={title} description={description} badge={badge}>
+      <Page title={title} description={description} badge={badge} controls={controls}>
         <div ref={rootRef} className="space-y-6">
           {notice}
           <PhoneMenu label={title} groups={groups} onSelect={(next) => openSection(next, true)} onIntent={onSectionIntent} sectionHref={sectionHref} />
@@ -128,7 +129,7 @@ export function SectionedPage<S extends string>({ title, description, badge, not
   const header = phone ? { title: sectionLabel, back: { label: title, onClick: backToMenu } } : { title, description, badge }
 
   return (
-    <Page {...header}>
+    <Page {...header} controls={controls}>
       {notice}
       <div ref={rootRef} className={cn(!phone && "flex items-start gap-6")}>
         {!phone && (

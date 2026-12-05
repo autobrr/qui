@@ -1,10 +1,6 @@
 {
   "title": "대시보드",
   "description": "모든 qBittorrent 인스턴스 개요",
-  "incognito": {
-    "turnOn": "시크릿 모드 켜기",
-    "turnOff": "시크릿 모드 끄기"
-  },
   "stream": {
     "day": "24시간",
     "live": "실시간",

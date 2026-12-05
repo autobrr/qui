@@ -771,5 +771,9 @@
     "description": "Lade die Seite neu. Wenn der Fehler wiederkommt, melde ihn, damit die Maintainer ihn beheben können.",
     "reload": "Seite neu laden",
     "report": "Problem melden…"
+  },
+  "incognito": {
+    "turnOn": "Incognito-Modus einschalten",
+    "turnOff": "Incognito-Modus ausschalten"
   }
 }

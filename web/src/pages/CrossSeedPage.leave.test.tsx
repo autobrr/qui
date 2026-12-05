@@ -42,6 +42,7 @@ vi.mock("@/components/cross-seed/CategoriesTab", () => ({ CategoriesTab: () => n
 vi.mock("@/components/cross-seed/AfterInjectionTab", () => ({ AfterInjectionTab: () => null }))
 vi.mock("@/components/cross-seed/BlocklistTab", () => ({ BlocklistTab: () => null }))
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { crossSeedSearchSchema } from "@/components/cross-seed/tabs"
 import { MOBILE_QUERY } from "@/hooks/useMediaQuery"
 import { CrossSeedPage } from "./CrossSeedPage"
@@ -66,7 +67,9 @@ function renderWith(history: RouterHistory) {
   })
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RouterProvider router={router} />
+      <TooltipProvider>
+        <RouterProvider router={router} />
+      </TooltipProvider>
     </QueryClientProvider>
   )
   return router
