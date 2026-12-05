@@ -12,7 +12,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import "@/i18n"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { StreamState } from "@/contexts/SyncStreamContext"
-import { saveCachedDashboardStats } from "@/lib/boot-cache"
+import { readCachedDashboardStats, saveCachedDashboardStats } from "@/lib/boot-cache"
+import { setSignedInHint } from "@/lib/boot-prefetch"
 import { _resetClientSettingsForTests, readRaw, seedAndMarkReady } from "@/lib/client-settings"
 import { stubPhone } from "@/test/stubPhone"
 import { createDashboardStatsFallbackQueryKey } from "@/lib/dashboard-stream"
@@ -196,7 +197,9 @@ describe("Dashboard boot-cache hydration", () => {
       uniqueSize: 1024,
       uniqueSeedingSize: 1024,
     }
+    setSignedInHint(true)
     saveCachedDashboardStats({ 1: { stats: cachedStats } })
+    expect(readCachedDashboardStats()?.[1]?.stats?.total).toBe(5)
 
     let resolveFallback!: (value: TorrentResponse) => void
     mocks.getTorrents.mockImplementation(
@@ -217,6 +220,8 @@ describe("Dashboard boot-cache hydration", () => {
       </RouterContextProvider>
     )
 
+    expect(screen.getByText("Example")).toBeTruthy()
+    expect(screen.queryByText("Loading")).toBeNull()
     expect(screen.queryByRole("img", { name: "Refreshing dashboard stats" })).toBeNull()
 
     await act(async () => {

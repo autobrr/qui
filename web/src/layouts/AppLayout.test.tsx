@@ -28,8 +28,8 @@ vi.mock("react-i18next", async (importOriginal) => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
-vi.mock("@/hooks/useMediaQuery", () => ({
-  BELOW_LG_QUERY: "(width < 64rem)",
+vi.mock("@/hooks/useMediaQuery", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/hooks/useMediaQuery")>(),
   useIsMobile: () => layoutState.isMobile,
   useMediaQuery: () => layoutState.belowLg,
 }))
