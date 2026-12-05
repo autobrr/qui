@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-const modalMessage = 'Open a modal through ResponsiveDialog from @/components/kit/ResponsiveDialog, with kind="quick" for an action, a picker, or a single field and kind="form" for a form, and ask a question before a step with ConfirmDialog from @/components/kit/ConfirmDialog. Read src/components/kit/AGENTS.md and docs/adr/0116-every-modal-goes-through-the-responsive-dialog-seam.md. A side panel takes SheetContent with side="left" or side="right".'
+const modalMessage = 'Open a modal through ResponsiveDialog from @/components/kit/ResponsiveDialog, with kind="quick" for an action, a picker, or a single field and kind="form" for a form, and ask a question before a step with ConfirmDialog from @/components/kit/ConfirmDialog. Read src/components/kit/AGENTS.md and docs/adr/0117-every-modal-goes-through-the-responsive-dialog-seam.md. A side panel takes SheetContent with side="left" or side="right".'
 
 const dialogImportPatterns = [{
   regex: '(^|/)ui/(dialog|alert-dialog)$',

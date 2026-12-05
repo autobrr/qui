@@ -79,23 +79,13 @@
     "excludeTags": "排除標籤",
     "noTagsExcluded": "未排除任何標籤。",
     "tagsSkipped": "將跳過 {{count}} 個標籤。",
-    "recentRssRuns": "最近的 RSS 執行",
-    "noRunsYet": "尚無執行記錄",
-    "noRunsRecorded": "尚無 RSS 自動化執行記錄。",
-    "scheduled": "排程",
-    "manual": "手動",
-    "other": "其他",
     "dryRun": "模擬執行",
     "stopping": "正在停止...",
     "cancel": "取消",
     "runNow": "立即執行",
     "saveSettings": "儲存 RSS 自動化設定",
     "requiresTorznabIndexer": "RSS 自動化執行需要至少一個 Torznab 索引器。",
-    "items": "{{count}} 個項目",
-    "failedCount": "{{count}} 個失敗",
     "runError": "錯誤：{{message}}",
-    "runSummary_other": "{{count}} 次執行 - +{{added}}",
-    "runSummaryWithFailures_other": "{{count}} 次執行 - +{{added}} - {{failed}} 次失敗",
     "runDisabledCooldown": "手動執行的間隔限制為 {{minutes}} 分鐘。請在 {{remaining}} 後重試。"
   },
   "webhook": {
@@ -797,14 +787,10 @@
       "requestFailed": "新增請求失敗",
       "canceled": "已取消"
     },
-    "indexerLabel": "索引器",
-    "instanceLabel": "實例",
     "matches": "相符 {{name}}",
-    "loading": "正在載入結果",
     "loadFailed": "無法載入結果",
     "retry": "重試",
     "showMore": "顯示更多",
-    "showing": "顯示 {{shown}}/{{total}}",
     "notKept": "升級前的結果未保留",
     "skippedNotKept": "僅保留最近 10 次執行的已略過結果"
   },
@@ -852,5 +838,50 @@
     "noneSet": "所有分類和標籤，未排除任何項目",
     "someSet_one": "已設定 {{count}} 個篩選",
     "someSet_other": "已設定 {{count}} 個篩選"
+  },
+  "runHistory": {
+    "title": "最近的 RSS 執行",
+    "lastRun": "上次執行 {{time}} · {{outcome}}",
+    "addedInWeek_other": "7 天內新增 {{count, number}} 個",
+    "noRuns": "尚無執行紀錄",
+    "noRunsInFilter": "沒有符合此篩選條件的執行",
+    "filterLabel": "執行",
+    "filters": {
+      "added": "已新增",
+      "failed": "失敗"
+    },
+    "showOlder": "顯示較早的執行",
+    "loadFailed": "無法載入執行紀錄",
+    "trigger": {
+      "scheduled": "排程",
+      "manual": "手動"
+    },
+    "dryRun": "試執行",
+    "outcome": {
+      "nothingNew": "沒有新內容",
+      "failed": "失敗",
+      "running": "執行中",
+      "added_other": "已新增 {{count, number}} 個",
+      "wouldAdd_other": "將新增 {{count, number}} 個",
+      "failedCount_other": "{{count, number}} 個失敗",
+      "stranded_other": "{{count, number}} 個滯留"
+    },
+    "checked_other": "已檢查 {{count, number}} 個",
+    "dialog": {
+      "title": "RSS 執行 {{time}}",
+      "filterLabel": "結果",
+      "search": "搜尋發布與種子",
+      "skipped_other": "已略過 {{count, number}} 個",
+      "showAllSkipped": "顯示所有略過原因",
+      "empty": "沒有結果",
+      "noMatches": "沒有符合搜尋的結果",
+      "showing": "顯示 {{shown, number}} / {{total, number}}"
+    },
+    "detail": {
+      "error": "錯誤",
+      "instance": "執行個體",
+      "route": "路由",
+      "matches": "符合"
+    }
   }
 }

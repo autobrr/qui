@@ -1,0 +1,106 @@
+/*
+ * Copyright (c) 2026, s0up and the autobrr contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+import { CROSS_SEED_RUNS_KEY } from "@/hooks/useCrossSeedSettings"
+import { api } from "@/lib/api"
+import type { CrossSeedResultClass, CrossSeedRunFilter, CrossSeedRunList, CrossSeedRunResultsPage } from "@/types"
+import { readListFilter } from "@/components/kit/use-list-filter"
+import { infiniteQueryOptions, keepPreviousData, type QueryClient } from "@tanstack/react-query"
+
+import { isFolded, unfoldedCount } from "./run-facts"
+
+export const FIRST_RUNS = 10
+export const OLDER_RUNS = 20
+export const RESULTS_PAGE = 100
+
+export const RSS_RUN_FILTER_ID = "cross-seed-rss-runs"
+export const RSS_RUN_FILTERS = ["added", "failed"] as const satisfies readonly CrossSeedRunFilter[]
+
+export function invalidateRssRunList(client: QueryClient) {
+  return client.invalidateQueries({ queryKey: [...CROSS_SEED_RUNS_KEY, "list"] })
+}
+
+export function prefetchRssRunList(client: QueryClient) {
+  return client.prefetchInfiniteQuery(rssRunListQuery(readListFilter(RSS_RUN_FILTER_ID, RSS_RUN_FILTERS)))
+}
+
+export function rssRunListQuery(filter: CrossSeedRunFilter) {
+  return infiniteQueryOptions({
+    queryKey: [...CROSS_SEED_RUNS_KEY, "list", filter] as const,
+    queryFn: ({ pageParam }) => api.listCrossSeedRuns({ limit: pageParam === 0 ? FIRST_RUNS : OLDER_RUNS, offset: pageParam, filter }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage: CrossSeedRunList, pages: CrossSeedRunList[]) => {
+      if (!lastPage.hasOlder) return undefined
+      return pages.reduce((sum, page) => sum + page.runs.length, 0)
+    },
+    placeholderData: keepPreviousData,
+  })
+}
+
+export type ResultView =
+  | { kind: "unfolded"; search: string }
+  | { kind: "class"; resultClass: CrossSeedResultClass; reason?: string; search: string }
+
+export interface RunResultsRequest {
+  runId: number
+  view: ResultView
+  unfoldedHint: number
+}
+
+interface Cursor {
+  offset: number
+  limit: number
+  upTo?: number
+}
+
+function firstLimit({ view, unfoldedHint }: RunResultsRequest): number {
+  return view.kind === "unfolded" ? Math.min(RESULTS_PAGE, Math.max(1, unfoldedHint)) : RESULTS_PAGE
+}
+
+function viewKey(view: ResultView) {
+  return view.kind === "unfolded" ? ["unfolded", view.search] as const : [view.resultClass, view.reason ?? "", view.search] as const
+}
+
+export function shownResults(view: ResultView, pages: readonly CrossSeedRunResultsPage[]) {
+  const loaded = pages.flatMap(page => page.results)
+  if (view.kind === "class") return loaded
+  const end = loaded.findIndex(isFolded)
+  return end === -1 ? loaded : loaded.slice(0, end)
+}
+
+function hasMore(view: ResultView, pages: readonly CrossSeedRunResultsPage[], lastPage: CrossSeedRunResultsPage, limit: number): boolean {
+  const loaded = pages.reduce((sum, page) => sum + page.results.length, 0)
+  if (lastPage.results.length < limit || loaded >= lastPage.total) return false
+  if (view.kind === "class") return true
+  if (lastPage.results.some(isFolded)) return false
+  return loaded < unfoldedCount(pages[0].classCounts, pages[0].reasonCounts)
+}
+
+function sameFilter(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.slice(0, -1).every((part, index) => part === b[index])
+}
+
+export function runResultsQuery(request: RunResultsRequest) {
+  const { runId, view } = request
+  const first: Cursor = { offset: 0, limit: firstLimit(request) }
+  const queryKey = [...CROSS_SEED_RUNS_KEY, runId, "results", ...viewKey(view)] as const
+  return infiniteQueryOptions({
+    queryKey,
+    queryFn: ({ pageParam }) => api.listCrossSeedRunResults(runId, {
+      limit: pageParam.limit,
+      offset: pageParam.offset,
+      upTo: pageParam.upTo,
+      class: view.kind === "class" ? view.resultClass : undefined,
+      reason: view.kind === "class" ? view.reason : undefined,
+      q: view.search || undefined,
+    }),
+    initialPageParam: first,
+    getNextPageParam: (lastPage, pages, lastParam): Cursor | undefined => {
+      if (!hasMore(view, pages, lastPage, lastParam.limit)) return undefined
+      return { offset: pages.reduce((sum, page) => sum + page.results.length, 0), limit: RESULTS_PAGE, upTo: pages[0].upTo }
+    },
+    placeholderData: (previous, previousQuery) => previousQuery && sameFilter(previousQuery.queryKey, queryKey) ? previous : undefined,
+  })
+}

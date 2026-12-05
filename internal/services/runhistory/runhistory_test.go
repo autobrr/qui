@@ -158,7 +158,7 @@ func TestPageCountsAndFilters(t *testing.T) {
 	page := rig.page(run, runhistory.Query{})
 	require.Equal(t, 5, page.Total)
 	require.Equal(t, runhistory.ClassCounts{Added: 1, Skipped: 3, Failed: 1}, page.ClassCounts)
-	require.Equal(t, map[string]int{"added": 1, "no_match": 2, "skipped_recheck": 1, "download_failed": 1}, page.ReasonCounts)
+	require.Equal(t, runhistory.ReasonCounts{"added": {"added": 1}, "skipped": {"no_match": 2, "skipped_recheck": 1}, "failed": {"download_failed": 1}}, page.ReasonCounts)
 	require.True(t, page.ResultsKept)
 	require.True(t, page.SkippedKept)
 	require.Equal(t, int64(5), page.UpTo)
@@ -318,6 +318,10 @@ func TestPostgresIntegrationSearchAndOrder(t *testing.T) {
 	require.Empty(t, titles(rig.page(run, runhistory.Query{Search: "Show%1080p"})))
 	require.Equal(t, []string{"Show.S01E58.1080p.WEB-DL-GRP"}, titles(rig.page(run, runhistory.Query{Search: "SHOW 1080p"})))
 	require.Empty(t, titles(rig.page(run, runhistory.Query{Search: "show 2160p"})))
+
+	searched := rig.page(run, runhistory.Query{Search: "release", Class: runresult.ClassFailed})
+	require.Equal(t, runhistory.ClassCounts{Exists: 1, Skipped: 2, Failed: 1}, searched.ClassCounts, "a search counts only its matches")
+	require.Equal(t, runhistory.ReasonCounts{"exists": {"exists": 1}, "skipped": {"no_match": 2}, "failed": {"download_failed": 1}}, searched.ReasonCounts)
 }
 
 func checkRetention(t *testing.T, rig *historyRig) {
@@ -351,7 +355,7 @@ func checkRetention(t *testing.T, rig *historyRig) {
 		page := rig.page(run, runhistory.Query{})
 		require.Equal(t, []string{"recent-added"}, titles(page), "outside the 10 newest, the skipped results go and the others stay")
 		require.Equal(t, runhistory.ClassCounts{Added: 1, Skipped: 1}, page.ClassCounts, "the counts stay after the prune")
-		require.Equal(t, map[string]int{"added": 1, "no_match": 1}, page.ReasonCounts)
+		require.Equal(t, runhistory.ReasonCounts{"added": {"added": 1}, "skipped": {"no_match": 1}}, page.ReasonCounts)
 		require.False(t, page.SkippedKept)
 	}
 	for _, run := range recent[2:] {

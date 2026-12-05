@@ -79,25 +79,13 @@
     "excludeTags": "Tags ausschließen",
     "noTagsExcluded": "Keine Tags ausgeschlossen.",
     "tagsSkipped": "{{count}} Tag(s) wird/werden übersprungen.",
-    "recentRssRuns": "Letzte RSS-Läufe",
-    "noRunsYet": "Noch keine Läufe",
-    "noRunsRecorded": "Noch keine RSS-Automatisierungsläufe aufgezeichnet.",
-    "scheduled": "Geplant",
-    "manual": "Manuell",
-    "other": "Andere",
     "dryRun": "Probelauf",
     "stopping": "Wird gestoppt...",
     "cancel": "Abbrechen",
     "runNow": "Jetzt ausführen",
     "saveSettings": "RSS-Automatisierungseinstellungen speichern",
     "requiresTorznabIndexer": "RSS-Automatisierungsläufe benötigen mindestens einen Torznab-Indexer.",
-    "items": "{{count}} Einträge",
-    "failedCount": "{{count}} fehlgeschlagen",
     "runError": "Fehler: {{message}}",
-    "runSummary_one": "{{count}} Lauf • +{{added}}",
-    "runSummary_other": "{{count}} Läufe • +{{added}}",
-    "runSummaryWithFailures_one": "{{count}} Lauf • +{{added}} • {{failed}} fehlgeschlagen",
-    "runSummaryWithFailures_other": "{{count}} Läufe • +{{added}} • {{failed}} fehlgeschlagen",
     "runDisabledCooldown": "Manuelle Läufe sind auf ein Intervall von {{minutes}} Minuten begrenzt. Versuche es in {{remaining}} erneut."
   },
   "webhook": {
@@ -809,14 +797,10 @@
       "requestFailed": "Anfrage zum Hinzufügen fehlgeschlagen",
       "canceled": "Abgebrochen"
     },
-    "indexerLabel": "Indexer",
-    "instanceLabel": "Instanz",
     "matches": "passt zu {{name}}",
-    "loading": "Ergebnisse werden geladen",
     "loadFailed": "Ergebnisse konnten nicht geladen werden",
     "retry": "Erneut versuchen",
     "showMore": "Mehr anzeigen",
-    "showing": "Zeige {{shown}} von {{total}}",
     "notKept": "Ergebnisse von vor dem Update wurden nicht behalten",
     "skippedNotKept": "Übersprungene Ergebnisse werden für die 10 neuesten Läufe behalten"
   },
@@ -864,5 +848,57 @@
     "noneSet": "Alle Kategorien und Tags, nichts ausgeschlossen",
     "someSet_one": "{{count}} Filter gesetzt",
     "someSet_other": "{{count}} Filter gesetzt"
+  },
+  "runHistory": {
+    "title": "Letzte RSS-Läufe",
+    "lastRun": "Letzter Lauf {{time}} · {{outcome}}",
+    "addedInWeek_one": "{{count, number}} in 7 Tagen hinzugefügt",
+    "addedInWeek_other": "{{count, number}} in 7 Tagen hinzugefügt",
+    "noRuns": "Noch keine Läufe",
+    "noRunsInFilter": "Keine Läufe passen zu diesem Filter",
+    "filterLabel": "Läufe",
+    "filters": {
+      "added": "Hinzugefügt",
+      "failed": "Fehlgeschlagen"
+    },
+    "showOlder": "Ältere anzeigen",
+    "loadFailed": "Läufe konnten nicht geladen werden",
+    "trigger": {
+      "scheduled": "Geplant",
+      "manual": "Manuell"
+    },
+    "dryRun": "Testlauf",
+    "outcome": {
+      "nothingNew": "Nichts Neues",
+      "failed": "Fehlgeschlagen",
+      "running": "Läuft",
+      "added_one": "{{count, number}} hinzugefügt",
+      "added_other": "{{count, number}} hinzugefügt",
+      "wouldAdd_one": "{{count, number}} würde hinzugefügt werden",
+      "wouldAdd_other": "{{count, number}} würden hinzugefügt werden",
+      "failedCount_one": "{{count, number}} fehlgeschlagen",
+      "failedCount_other": "{{count, number}} fehlgeschlagen",
+      "stranded_one": "{{count, number}} hängen geblieben",
+      "stranded_other": "{{count, number}} hängen geblieben"
+    },
+    "checked_one": "{{count, number}} geprüft",
+    "checked_other": "{{count, number}} geprüft",
+    "dialog": {
+      "title": "RSS-Lauf {{time}}",
+      "filterLabel": "Ergebnisse",
+      "search": "Releases und Torrents suchen",
+      "skipped_one": "{{count, number}} übersprungen",
+      "skipped_other": "{{count, number}} übersprungen",
+      "showAllSkipped": "Alle Gründe für übersprungene anzeigen",
+      "empty": "Keine Ergebnisse",
+      "noMatches": "Keine Ergebnisse passen zur Suche",
+      "showing": "{{shown, number}} von {{total, number}} angezeigt"
+    },
+    "detail": {
+      "error": "Fehler",
+      "instance": "Instanz",
+      "route": "Weg",
+      "matches": "Passt zu"
+    }
   }
 }

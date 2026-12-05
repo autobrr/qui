@@ -47,7 +47,7 @@ vi.mock("@/lib/api", () => ({
     getCrossSeedStatus: () => Promise.resolve({ settings: mocks.settings, running: false, lastRun: null }),
     getInstances: () => Promise.resolve([{ id: 1, name: "main", isActive: true }, { id: 2, name: "second", isActive: true }]),
     listTorznabIndexers: () => Promise.resolve([{ id: 7, name: "idx", enabled: true, indexer_id: "idx", base_url: "http://idx.test" }]),
-    listCrossSeedRuns: () => Promise.resolve([]),
+    listCrossSeedRuns: () => Promise.resolve({ runs: [], filterCounts: { all: 0, added: 0, failed: 0 }, summary: { lastRun: null, added7Days: 0, failed7Days: 0 }, hasOlder: false }),
     getCategories: () => Promise.resolve({}),
     getTags: () => Promise.resolve([]),
     patchCrossSeedSettings: mocks.patchSettings,

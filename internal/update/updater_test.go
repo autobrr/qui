@@ -21,11 +21,14 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/creativeprojects/go-selfupdate"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 )
 
 func TestNewSelfUpdater(t *testing.T) {
@@ -45,7 +48,7 @@ func TestReleaseValidatorValidatesSignedChecksums(t *testing.T) {
 	signature := signECDSA(t, privateKey, checksums)
 
 	require.Equal(t, releaseChecksumsAsset, validator.GetValidationAssetName(assetName))
-	require.Equal(t, releaseChecksumsAsset+".sig", validator.GetValidationAssetName(releaseChecksumsAsset))
+	require.Equal(t, releaseSignatureAsset, validator.GetValidationAssetName(releaseChecksumsAsset))
 	require.NoError(t, validator.Validate(assetName, asset, checksums))
 	require.NoError(t, validator.Validate(releaseChecksumsAsset, checksums, signature))
 }
@@ -68,10 +71,34 @@ func TestReleaseValidatorRejectsInvalidPublicKey(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestReleaseConfigSignsTheFileThatSelfUpdateReadsWithTheKeyOfTheEmbeddedCertificate(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", ".goreleaser.release.yml"))
+	require.NoError(t, err)
+	var config struct {
+		Checksum struct {
+			NameTemplate string `yaml:"name_template"`
+		} `yaml:"checksum"`
+		Signs []struct {
+			Signature string   `yaml:"signature"`
+			Args      []string `yaml:"args"`
+		} `yaml:"signs"`
+	}
+	require.NoError(t, yaml.Unmarshal(raw, &config))
+	require.Equal(t, releaseChecksumsAsset, config.Checksum.NameTemplate)
+
+	var signatures []string
+	for _, sign := range config.Signs {
+		if slices.Contains(sign.Args, "{{ .Env.RELEASE_SIGNING_KEY_FILE }}") {
+			signatures = append(signatures, strings.ReplaceAll(sign.Signature, "${artifact}", config.Checksum.NameTemplate))
+		}
+	}
+	require.Equal(t, []string{releaseSignatureAsset}, signatures)
+}
+
 func generateECDSACertificate(t *testing.T) ([]byte, *ecdsa.PrivateKey) {
 	t.Helper()
 
-	privateKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	privateKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	require.NoError(t, err)
 
 	template := &x509.Certificate{
@@ -189,7 +216,7 @@ func signedArchiveRelease(t *testing.T, key *ecdsa.PrivateKey, id int64, version
 	return fakeRelease{id: id, tag: "v" + version, assets: []fakeAsset{
 		{id: id*10 + 1, name: archiveName, data: archive.Bytes()},
 		{id: id*10 + 2, name: releaseChecksumsAsset, data: checksums},
-		{id: id*10 + 3, name: releaseChecksumsAsset + ".sig", data: signECDSA(t, key, checksums)},
+		{id: id*10 + 3, name: releaseSignatureAsset, data: signECDSA(t, key, checksums)},
 	}}
 }
 
@@ -409,7 +436,7 @@ func TestInstallReplacesSiblingBinaryFromSameRelease(t *testing.T) {
 	require.NoFileExists(t, olderTray)
 
 	archiveName := f.source.releases[1].assets[0].name
-	require.Equal(t, map[string]int{archiveName: 1, releaseChecksumsAsset: 1, releaseChecksumsAsset + ".sig": 1}, f.source.downloads)
+	require.Equal(t, map[string]int{archiveName: 1, releaseChecksumsAsset: 1, releaseSignatureAsset: 1}, f.source.downloads)
 }
 
 func TestInstallFromTrayReplacesQui(t *testing.T) {
@@ -490,7 +517,7 @@ func TestWindowsSelfUpdateTakesTheZipNotTheMSI(t *testing.T) {
 		{id: 11, name: "qui_1.31.0_windows_x86_64.msi"},
 		{id: 12, name: "qui_1.31.0_windows_x86_64.zip"},
 		{id: 13, name: releaseChecksumsAsset},
-		{id: 14, name: releaseChecksumsAsset + ".sig"},
+		{id: 14, name: releaseSignatureAsset},
 	}}}}
 	updater, err := selfupdate.NewUpdater(selfupdate.Config{Source: source, Validator: validator, OS: "windows", Arch: "amd64"})
 	require.NoError(t, err)

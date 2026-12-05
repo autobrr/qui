@@ -45,7 +45,7 @@ func modalAllowlistProblems(now, was map[string]string) []string {
 	var problems []string
 	for _, file := range slices.Sorted(maps.Keys(now)) {
 		if _, ok := was[file]; !ok {
-			problems = append(problems, fmt.Sprintf("%s: %s is new. This list only shrinks: open the modal with ResponsiveDialog or ConfirmDialog from web/src/components/kit, as docs/adr/0116-every-modal-goes-through-the-responsive-dialog-seam.md says, and delete the entry.", modalAllowlistPath, file))
+			problems = append(problems, fmt.Sprintf("%s: %s is new. This list only shrinks: open the modal with ResponsiveDialog or ConfirmDialog from web/src/components/kit, as docs/adr/0117-every-modal-goes-through-the-responsive-dialog-seam.md says, and delete the entry.", modalAllowlistPath, file))
 		}
 	}
 	return problems

@@ -89,7 +89,7 @@ func TestInstallReportsEachStageWhileItRuns(t *testing.T) {
 	require.Equal(t, Progress{Stage: StageChecking}, requested[archive.name])
 	require.Equal(t, Progress{Stage: StageDownloading, ReceivedBytes: total / 2, TotalBytes: total}, midway[archive.name])
 	require.Equal(t, Progress{Stage: StageInstalling}, requested[releaseChecksumsAsset])
-	require.Equal(t, Progress{Stage: StageInstalling}, midway[releaseChecksumsAsset+".sig"])
+	require.Equal(t, Progress{Stage: StageInstalling}, midway[releaseSignatureAsset])
 	require.Equal(t, Progress{Stage: StageIdle}, f.updater.Progress())
 }
 
