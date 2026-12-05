@@ -139,7 +139,7 @@ func TestIdentity_StatFieldsMatchOsLstat(t *testing.T) {
 
 	cases := []struct {
 		name  string
-		chmod fs.FileMode // zero keeps the mode the file was created with
+		chmod fs.FileMode
 	}{
 		{name: "file.mkv"},
 		{name: "dir"},
