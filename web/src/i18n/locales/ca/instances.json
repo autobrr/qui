@@ -1462,7 +1462,6 @@
       "off": "Desactivada",
       "metadataWarning": "No s'han pogut carregar les categories i les etiquetes de qBittorrent. Igualment hi pots escriure valors personalitzats.",
       "indexerWarning": "No s'han pogut carregar els indexadors de Torznab. Les cerques en completar faran servir tots els indexadors disponibles.",
-      "noIndexersWarning": "No s'ha trobat cap indexador de Torznab activat. Activa'n com a mínim un a Configuració → Indexadors.",
       "bypassTorznabCache": "Omet la memòria cau de Torznab",
       "bypassTorznabCacheDescription": "Quan està activat, les cerques en completar d'aquesta instància sempre consulten els indexadors (sense resultats de la memòria cau). Per defecte està desactivat.",
       "searchDelay": "Retard de la cerca (segons)",

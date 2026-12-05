@@ -173,7 +173,6 @@
     "indexers": {
       "placeholderAllEnabled": "Tous les indexeurs activés (laisser vide pour tous)",
       "placeholderNoTorznabConfigured": "Aucun indexeur Torznab configuré",
-      "helpNoTorznabConfigured": "Aucun indexeur Torznab configuré.",
       "helpAllEnabledNonOpsRedQueried": "Tous les indexeurs Torznab non-OPS/RED activés seront interrogés. Gazelle vérifiera également RED/OPS.",
       "helpAllEnabledTorznabQueried": "Tous les indexeurs Torznab activés seront interrogés.",
       "helpSelectedQueried_one": "Seul {{count}} indexeur sélectionné sera interrogé.",

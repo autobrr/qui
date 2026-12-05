@@ -4,6 +4,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -54,7 +55,7 @@ func TestApplicationHandler_GetInfo(t *testing.T) {
 	handler := NewApplicationHandler(appCfg, experimental.NewWithKnown(
 		[]experimental.Feature{"testAlpha", "testBravo"},
 		[]string{"testBravo", "nothing"},
-	), startedAt)
+	), reportsSwitch(false), startedAt)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/application/info", nil)
 	rec := httptest.NewRecorder()
@@ -81,14 +82,19 @@ func TestApplicationHandler_GetInfo(t *testing.T) {
 	require.Positive(t, resp.UptimeSeconds)
 	require.Equal(t, startedAt.Format(time.RFC3339), resp.StartedAt)
 	require.Equal(t, []string{"testBravo"}, resp.ExperimentalFeatures)
+	require.False(t, resp.ProblemReports)
 }
+
+type reportsSwitch bool
+
+func (s reportsSwitch) Enabled(context.Context) (bool, error) { return bool(s), nil }
 
 func TestApplicationHandler_GetInfoListsNoExperimentalFeatureAsEmptyList(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "config.toml")
 	require.NoError(t, config.WriteDefaultConfig(configPath))
 	appCfg, err := config.New(configPath, "test-version")
 	require.NoError(t, err)
-	handler := NewApplicationHandler(appCfg, experimental.NewWithKnown([]experimental.Feature{"testAlpha"}, nil), time.Now())
+	handler := NewApplicationHandler(appCfg, experimental.NewWithKnown([]experimental.Feature{"testAlpha"}, nil), reportsSwitch(true), time.Now())
 
 	rec := httptest.NewRecorder()
 	handler.GetInfo(rec, httptest.NewRequest(http.MethodGet, "/api/application/info", nil))

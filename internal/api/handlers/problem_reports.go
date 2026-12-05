@@ -18,8 +18,6 @@ import (
 	"github.com/autobrr/qui/internal/services/problemreport"
 )
 
-const ProblemReportsOff = "Problem reports are off in the qui config."
-
 const maxReportPart = 16 << 20
 
 type ProblemReportHandler struct {
@@ -30,16 +28,37 @@ func NewProblemReportHandler(service *problemreport.Service) *ProblemReportHandl
 	return &ProblemReportHandler{service: service}
 }
 
-func RequireProblemReports(enabled func() bool) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !enabled() {
-				RespondError(w, http.StatusForbidden, ProblemReportsOff)
-				return
-			}
+func (h *ProblemReportHandler) RequireReportsOn(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		enabled, err := h.service.Enabled(r.Context())
+		switch {
+		case err != nil:
+			log.Error().Err(err).Msg("Problem report route refused")
+			RespondError(w, http.StatusInternalServerError, err.Error())
+		case !enabled:
+			RespondError(w, http.StatusForbidden, problemreport.ReasonReportsOff)
+		default:
 			next.ServeHTTP(w, r)
-		})
+		}
+	})
+}
+
+type problemReportSwitch struct {
+	Enabled *bool `json:"enabled"`
+}
+
+func (h *ProblemReportHandler) SetEnabled(w http.ResponseWriter, r *http.Request) {
+	var body problemReportSwitch
+	if err := json.UnmarshalRead(http.MaxBytesReader(w, r.Body, 1<<10), &body); err != nil || body.Enabled == nil {
+		RespondError(w, http.StatusBadRequest, "the body must be JSON with enabled set to true or false")
+		return
 	}
+	if err := h.service.SetEnabled(r.Context(), *body.Enabled); err != nil {
+		log.Error().Err(err).Msg("Failed to switch Problem reports")
+		RespondError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	RespondJSON(w, r, http.StatusOK, body)
 }
 
 func (h *ProblemReportHandler) Facts(w http.ResponseWriter, r *http.Request) {
@@ -142,7 +161,11 @@ func (h *ProblemReportHandler) Send(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ProblemReportHandler) SentReports(w http.ResponseWriter, r *http.Request) {
-	reports, err := h.service.SentReports(r.Context())
+	list := h.service.SentReports
+	if r.URL.Query().Get("stored") == "true" {
+		list = h.service.StoredSentReports
+	}
+	reports, err := list(r.Context())
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to list Sent reports")
 		RespondError(w, http.StatusInternalServerError, "list the sent reports: "+err.Error())

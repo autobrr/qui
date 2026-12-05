@@ -1041,7 +1041,6 @@
       "off": "Off",
       "metadataWarning": "Impossibile caricare categorie e tag da qBittorrent. Puoi comunque inserire valori personalizzati.",
       "indexerWarning": "Impossibile caricare gli indexer Torznab. Le ricerche al completamento useranno tutti gli indexer disponibili.",
-      "noIndexersWarning": "Nessun indexer Torznab abilitato trovato. Abilitane almeno uno in Impostazioni → Indexer.",
       "bypassTorznabCache": "Ignora la cache Torznab",
       "bypassTorznabCacheDescription": "Se attivo, le ricerche al completamento per questa istanza interrogano sempre gli indexer (nessun risultato in cache). Predefinito: disattivato.",
       "searchDelay": "Ritardo di ricerca (secondi)",

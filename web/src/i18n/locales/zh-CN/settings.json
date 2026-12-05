@@ -1203,6 +1203,14 @@
         "notCheckedYet": "尚未检查"
       }
     },
+    "problemReports": {
+      "label": "问题报告",
+      "onDescription": "报告问题会将你的文字和 qui 添加的信息发送给 qui 维护者。",
+      "offDescription": "qui 不显示任何报告问题的入口，也不发送报告。",
+      "offDescriptionSignedIn": "qui 不显示任何报告问题的入口，也不发送报告。你仍以 {{name}} 的身份通过 {{provider}} 登录。",
+      "sentReports": "已发送的报告（{{count}}）",
+      "saveFailed": "无法保存问题报告开关：{{message}}"
+    },
     "channel": {
       "title": "更新",
       "description": "选择 qui 提供哪些版本作为更新。",

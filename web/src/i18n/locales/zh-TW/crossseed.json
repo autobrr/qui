@@ -168,7 +168,6 @@
     "indexers": {
       "placeholderAllEnabled": "所有已啟用的索引器（留空表示全部）",
       "placeholderNoTorznabConfigured": "未配置 Torznab 索引器",
-      "helpNoTorznabConfigured": "未配置 Torznab 索引器。",
       "helpAllEnabledNonOpsRedQueried": "將查詢所有已啟用的非 OPS/RED Torznab 索引器。Gazelle 也會檢查 RED/OPS。",
       "helpAllEnabledTorznabQueried": "將查詢所有已啟用的 Torznab 索引器以查詢匹配項。",
       "helpSelectedQueried_other": "將僅查詢 {{count}} 個選定的索引器。"

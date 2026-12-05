@@ -2587,8 +2587,8 @@ class ApiClient {
     return response.json()
   }
 
-  async getSentProblemReports(): Promise<SentProblemReportList> {
-    return this.request<SentProblemReportList>("/problem-reports")
+  async getSentProblemReports({ stored = false }: { stored?: boolean } = {}): Promise<SentProblemReportList> {
+    return this.request<SentProblemReportList>(stored ? "/problem-reports?stored=true" : "/problem-reports")
   }
 
   async deleteProblemReport(id: string): Promise<void> {
@@ -2609,6 +2609,10 @@ class ApiClient {
 
   async signOutOfProblemReports(): Promise<void> {
     await this.request<void>("/problem-reports/sign-in", { method: "DELETE" })
+  }
+
+  async setProblemReportsEnabled(enabled: boolean): Promise<{ enabled: boolean }> {
+    return this.request<{ enabled: boolean }>("/problem-reports/enabled", { method: "PUT", body: JSON.stringify({ enabled }) })
   }
 
   async getVersion(): Promise<VersionInfo> {

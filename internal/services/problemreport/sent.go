@@ -54,6 +54,10 @@ func (s *Service) SentReports(ctx context.Context) (*SentReportList, error) {
 	if err != nil {
 		return nil, err
 	}
+	enabled, err := s.store.Enabled(ctx)
+	if err != nil {
+		return nil, err
+	}
 	now := s.now().UTC()
 	var ids []string
 	for _, row := range rows {
@@ -61,17 +65,28 @@ func (s *Service) SentReports(ctx context.Context) (*SentReportList, error) {
 			ids = append(ids, row.BrrbinID)
 		}
 	}
-	if len(ids) > 0 {
+	if enabled && len(ids) > 0 {
 		if err := s.refreshStatuses(ctx, rows, ids); err != nil {
 			return nil, err
 		}
 	}
+	return s.sentReportList(rows), nil
+}
 
+func (s *Service) StoredSentReports(ctx context.Context) (*SentReportList, error) {
+	rows, err := s.store.SentReports(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.sentReportList(rows), nil
+}
+
+func (s *Service) sentReportList(rows []models.SentProblemReport) *SentReportList {
 	list := &SentReportList{BrrbinURL: s.brrbinURL, Reports: make([]ListedReport, len(rows))}
 	for i, row := range rows {
 		list.Reports[i] = listedReport(row)
 	}
-	return list, nil
+	return list
 }
 
 func (s *Service) refreshStatuses(ctx context.Context, rows []models.SentProblemReport, ids []string) error {
