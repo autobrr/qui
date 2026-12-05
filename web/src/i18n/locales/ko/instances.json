@@ -2325,10 +2325,12 @@
       "previewElsewhere": "그 외 모든 곳",
       "automatic": "자동",
       "letters": "글자",
+      "lettersOrEmoji": "글자 또는 이모지",
+      "emoji": "이모지",
       "color": "색상",
       "colorCurrent": "색상 · {{color}}",
       "reset": "기본값으로 초기화",
-      "description": "자동, 글자(접힌 사이드바 전용), 아이콘 중 하나를 선택하세요.",
+      "description": "자동, 글자(접힌 사이드바 전용), 이모지, 아이콘 중 하나를 선택하세요.",
       "iconHeading": "아이콘",
       "arrowHint": "화살표 키로 아이콘 사이를 이동하세요."
     },

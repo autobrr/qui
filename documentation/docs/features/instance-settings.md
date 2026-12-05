@@ -96,18 +96,19 @@ To change an icon:
 
 1. Open **Settings → Instances**.
 2. Under **Instance icons**, click **Unified** or an instance row to open the icon picker. You can also click **Change icon** on an instance in the instance list. On a phone, it is in the **More actions** menu of the instance.
-3. Click **Automatic**, type up to 2 characters in **Letters**, or click an icon in the list. Each of the three replaces the other two.
-4. Under **Color**, select one of 8 colors or no color. The color applies to the icon or the letters, and the theme sets the exact shade.
+3. Select **Automatic**, type in **Letters or emoji**, or select an icon in the list. You can type one emoji or up to 2 characters in that box. Each choice replaces the others.
+4. Under **Color**, select one of 8 colors or no color. The color applies to the icon or the letters, and the theme sets the exact shade. The color does not change an emoji. An emoji keeps its own colors.
 
 The preview at the top of the picker shows the icon in the collapsed sidebar and everywhere else. Each choice saves at once. Click **Reset to default** to return to **Automatic** with no color.
 
 | Choice | What qui shows |
 |--------|----------------|
 | **Automatic** (default) | The initials of the instance name in the collapsed sidebar, and a drive icon everywhere else. **Unified** shows the drive icon everywhere. |
-| **Letters** | Up to 2 characters in the collapsed sidebar, and the drive icon everywhere else. |
+| Letters in **Letters or emoji** | Up to 2 characters in the collapsed sidebar, and the drive icon everywhere else. An emoji next to a second character, such as a letter or another emoji, counts as letters. |
+| One emoji in **Letters or emoji** | The emoji everywhere, at the same size as an icon from the list. The box must hold only one emoji and nothing else. |
 | An icon from the list | The icon everywhere. The list has 56 icons in 7 groups (Servers, Hardware, Places, Media, Nature, Symbols, Objects). |
 
-If qui cannot connect to an instance, its icon turns red in the sidebar, in instance menus, in the command palette, on Dashboard rows, and in the instance list. The rows under **Instance icons** always show the color that you picked.
+If qui cannot connect to an instance, its icon turns red in the sidebar, in instance menus, in the command palette, on Dashboard rows, and in the instance list. An emoji does not turn red. Instead, qui shows a red dot at its top right corner in the same places. The rows under **Instance icons** always show the color that you picked.
 
 qui saves your icon choices on the qui server with your user settings, so each browser that you sign in from shows the same icons. The icons do not change qBittorrent.
 

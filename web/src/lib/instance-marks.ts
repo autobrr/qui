@@ -39,9 +39,18 @@ function instanceMarkKey(instanceId: number): string {
   return `${KEY_PREFIX}${instanceId}`
 }
 
+function graphemes(value: string): string[] {
+  return Array.from(new Intl.Segmenter().segment(value), (part) => part.segment)
+}
+
 export function normalizeInstanceMarkLetters(value: string): string {
-  const graphemes = Array.from(new Intl.Segmenter().segment(value.replace(/\s/gu, "").toLocaleUpperCase()), (part) => part.segment)
-  return graphemes.slice(0, INSTANCE_MARK_LETTERS_MAX).join("")
+  return graphemes(value.replace(/\s/gu, "").toLocaleUpperCase()).slice(0, INSTANCE_MARK_LETTERS_MAX).join("")
+}
+
+const EMOJI_PART = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u
+
+export function instanceMarkEmoji(mark: InstanceMark): string | null {
+  return EMOJI_PART.test(mark.letters) && graphemes(mark.letters).length === 1 ? mark.letters : null
 }
 
 export function parseInstanceMark(raw: string): InstanceMark {

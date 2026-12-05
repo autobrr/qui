@@ -2370,10 +2370,12 @@
       "previewElsewhere": "Partout ailleurs",
       "automatic": "Automatique",
       "letters": "Lettres",
+      "lettersOrEmoji": "Lettres ou emoji",
+      "emoji": "Emoji",
       "color": "Couleur",
       "colorCurrent": "Couleur · {{color}}",
       "reset": "Rétablir par défaut",
-      "description": "Un seul choix : Automatique, lettres (barre réduite uniquement) ou icône.",
+      "description": "Un seul choix : Automatique, lettres (barre réduite uniquement), emoji ou icône.",
       "iconHeading": "Icône",
       "arrowHint": "Utilisez les flèches du clavier pour passer d'une icône à l'autre."
     },

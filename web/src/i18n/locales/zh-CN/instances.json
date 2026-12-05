@@ -2325,10 +2325,12 @@
       "previewElsewhere": "其他位置",
       "automatic": "自动",
       "letters": "字母",
+      "lettersOrEmoji": "字母或表情符号",
+      "emoji": "表情符号",
       "color": "颜色",
       "colorCurrent": "颜色 · {{color}}",
       "reset": "恢复默认",
-      "description": "任选其一：自动、字母（仅折叠侧边栏显示）或图标。",
+      "description": "任选其一：自动、字母（仅折叠侧边栏显示）、表情符号或图标。",
       "iconHeading": "图标",
       "arrowHint": "使用方向键在图标之间移动。"
     },

@@ -21,16 +21,19 @@ afterEach(cleanup)
 
 describe("InstanceMarkIcon", () => {
   it.each([
-    { name: "the letters of the mark over the automatic letters", mark: { icon: null, letters: "XZ" }, autoLetters: "MA", letters: "XZ" },
-    { name: "the automatic letters when the mark has none", mark: { icon: null, letters: "" }, autoLetters: "MA", letters: "MA" },
-    { name: "the letters for an icon name that the list does not know", mark: { icon: "gone", letters: "" }, autoLetters: "MA", letters: "MA" },
-    { name: "an icon in place of letters without autoLetters", mark: { icon: null, letters: "XZ" }, autoLetters: undefined, letters: null },
-    { name: "the icon of the mark over its letters", mark: { icon: "cat", letters: "XZ" }, autoLetters: "MA", letters: null },
-  ])("shows $name", ({ mark, autoLetters, letters }) => {
+    { name: "the letters of the mark over the automatic letters", mark: { icon: null, letters: "XZ" }, autoLetters: "MA", shows: { text: "XZ", icon: false } },
+    { name: "the automatic letters when the mark has none", mark: { icon: null, letters: "" }, autoLetters: "MA", shows: { text: "MA", icon: false } },
+    { name: "the letters for an icon name that the list does not know", mark: { icon: "gone", letters: "" }, autoLetters: "MA", shows: { text: "MA", icon: false } },
+    { name: "an icon in place of letters without autoLetters", mark: { icon: null, letters: "XZ" }, autoLetters: undefined, shows: { text: "", icon: true } },
+    { name: "the icon of the mark over its letters", mark: { icon: "cat", letters: "XZ" }, autoLetters: "MA", shows: { text: "", icon: true } },
+    { name: "the emoji of the mark as an icon without autoLetters", mark: { icon: null, letters: "🥕" }, autoLetters: undefined, shows: { text: "🥕", icon: true } },
+    { name: "the emoji of the mark as an icon over the automatic letters", mark: { icon: null, letters: "🥕" }, autoLetters: "MA", shows: { text: "🥕", icon: true } },
+    { name: "the icon of the mark over its emoji", mark: { icon: "cat", letters: "🥕" }, autoLetters: "MA", shows: { text: "", icon: true } },
+  ])("shows $name", ({ mark, autoLetters, shows }) => {
     markState.value = [{ ...mark, color: null }, () => {}]
 
     const { container } = render(<InstanceMarkIcon instanceId={1} autoLetters={autoLetters} />)
 
-    expect({ text: container.textContent, icon: container.querySelector("svg") !== null }).toEqual({ text: letters ?? "", icon: letters === null })
+    expect({ text: container.textContent, icon: container.querySelector("svg") !== null }).toEqual(shows)
   })
 })
