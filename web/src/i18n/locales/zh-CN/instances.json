@@ -100,9 +100,6 @@
     "addDescription": "配置一个新的 qBittorrent 实例",
     "advancedConnection": "高级连接选项"
   },
-  "settingsButton": {
-    "tooltip": "实例设置"
-  },
   "passwordBanner": {
     "title": "检测到密码问题",
     "description": "部分实例无法解密其保存的密码，可能是配置变更所致。请重新输入每个受影响实例的密码。",
@@ -2046,9 +2043,6 @@
       "weekly": "每周",
       "monthly": "每月",
       "import": "导入"
-    },
-    "navigation": {
-      "backToTorrents": "返回种子"
     },
     "selection": {
       "checkingHeading": "正在检查实例兼容性",

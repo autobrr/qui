@@ -1945,9 +1945,6 @@
     },
     "qui/no-direct-effect": {
       "count": 4
-    },
-    "shadcn/no-restyle": {
-      "count": 2
     }
   },
   "src/pages/InstanceBackups.tsx": {
@@ -2000,7 +1997,7 @@
       "count": 2
     },
     "shadcn/no-restyle": {
-      "count": 3
+      "count": 1
     }
   },
   "src/pages/Torrents.tsx": {

@@ -100,9 +100,6 @@
     "addDescription": "Nastavte novou qBittorrent instanci",
     "advancedConnection": "Pokročilé možnosti připojení"
   },
-  "settingsButton": {
-    "tooltip": "Nastavení instance"
-  },
   "passwordBanner": {
     "title": "Detekovány problémy s heslem",
     "description": "Některé instance nemohou dešifrovat svá uložená hesla, pravděpodobně po změně konfigurace. Znovu zadejte heslo každé postižené instance.",
@@ -2154,9 +2151,6 @@
       "weekly": "Týdně",
       "monthly": "Měsíčně",
       "import": "Importovat"
-    },
-    "navigation": {
-      "backToTorrents": "Zpět k torrentům"
     },
     "selection": {
       "checkingHeading": "Kontrola kompatibility instance",

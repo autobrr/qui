@@ -39,7 +39,8 @@ vi.mock("@/lib/client-settings", async (importOriginal) => ({
   useClientSettingsSettled: () => true,
 }))
 
-vi.mock("@/hooks/useMediaQuery", () => ({
+vi.mock("@/hooks/useMediaQuery", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/hooks/useMediaQuery")>(),
   useIsPhone: () => false,
   useIsMobile: () => false,
   useMediaQuery: () => false,

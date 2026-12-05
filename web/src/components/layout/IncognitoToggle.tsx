@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 import { Eye, EyeOff } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-export function IncognitoToggle({ keepOnPhone = false }: { keepOnPhone?: boolean }) {
+export function IncognitoToggle({ keepOnPhone = false, variant = "outline" }: { keepOnPhone?: boolean; variant?: "outline" | "ghost" }) {
   const { t } = useTranslation()
   const [incognitoMode, setIncognitoMode] = useIncognitoMode()
   const settled = useClientSettingsSettled()
@@ -24,7 +24,7 @@ export function IncognitoToggle({ keepOnPhone = false }: { keepOnPhone?: boolean
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
-          variant={incognitoMode ? "secondary" : "outline"}
+          variant={incognitoMode ? "secondary" : variant}
           size="icon"
           className="shrink-0"
           aria-label={label}

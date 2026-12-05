@@ -11,6 +11,7 @@ import { MobileFooterNav } from "@/components/layout/MobileFooterNav"
 import { PageVersionBar } from "@/components/layout/PageVersionBar"
 import { RouteProgress } from "@/components/layout/RouteProgress"
 import { Header } from "@/components/layout/Header"
+import { PageHeaderSlotProvider } from "@/components/layout/PageHeaderSlotProvider"
 import { Sidebar } from "@/components/layout/Sidebar"
 import { ProblemReportDialogRoot } from "@/components/problem-reports/ProblemReportDialog"
 import { SupportDialogRoot } from "@/components/support/SupportDialog"
@@ -140,18 +141,20 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   useCustomThemes()
   return (
     <LayoutRouteProvider>
-      <TorrentSelectionProvider>
-        <BulkActionProvider>
-          <MobileScrollProvider>
-            <DatabaseShrinkProvider>
-              <div data-page-version-arrival className="flex h-[calc(100dvh-var(--app-inset-top))] flex-col bg-background">
-                <PageVersionBar />
-                <AppLayoutContent>{children}</AppLayoutContent>
-              </div>
-            </DatabaseShrinkProvider>
-          </MobileScrollProvider>
-        </BulkActionProvider>
-      </TorrentSelectionProvider>
+      <PageHeaderSlotProvider>
+        <TorrentSelectionProvider>
+          <BulkActionProvider>
+            <MobileScrollProvider>
+              <DatabaseShrinkProvider>
+                <div data-page-version-arrival className="flex h-[calc(100dvh-var(--app-inset-top))] flex-col bg-background">
+                  <PageVersionBar />
+                  <AppLayoutContent>{children}</AppLayoutContent>
+                </div>
+              </DatabaseShrinkProvider>
+            </MobileScrollProvider>
+          </BulkActionProvider>
+        </TorrentSelectionProvider>
+      </PageHeaderSlotProvider>
     </LayoutRouteProvider>
   )
 }

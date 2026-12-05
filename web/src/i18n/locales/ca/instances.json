@@ -100,9 +100,6 @@
     "addDescription": "Configura una instància nova de qBittorrent",
     "advancedConnection": "Opcions avançades de connexió"
   },
-  "settingsButton": {
-    "tooltip": "Configuració de la instància"
-  },
   "passwordBanner": {
     "title": "S'han detectat problemes amb les contrasenyes",
     "description": "Hi ha instàncies que no poden desxifrar les contrasenyes desades, probablement després d'un canvi de configuració. Torna a introduir la contrasenya de cada instància afectada.",
@@ -2089,9 +2086,6 @@
       "weekly": "Setmanal",
       "monthly": "Mensual",
       "import": "Importació"
-    },
-    "navigation": {
-      "backToTorrents": "Torna als torrents"
     },
     "selection": {
       "checkingHeading": "S'està comprovant la compatibilitat de la instància",

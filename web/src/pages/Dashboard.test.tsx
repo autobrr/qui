@@ -123,8 +123,8 @@ describe("useAllInstanceStats disk", () => {
 })
 
 describe("Dashboard header", () => {
-  it.each(["desktop", "upright"] as const)("turns incognito mode on and off, screen: %s", async (screenKind) => {
-    stubPhone(screenKind)
+  it("turns incognito mode on and off on a phone where the desktop top bar is hidden", async () => {
+    stubPhone("upright")
     _resetClientSettingsForTests()
     seedAndMarkReady({})
     mocks.state = healthy
@@ -142,12 +142,36 @@ describe("Dashboard header", () => {
       </RouterContextProvider>
     )
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Turn on incognito mode" })[0])
+    fireEvent.click(screen.getByRole("button", { name: "Turn on incognito mode" }))
     expect(readRaw("qui-incognito-mode")).toBe("true")
-    expect(screen.getAllByRole("button", { name: "Turn off incognito mode" }).map(button => button.getAttribute("aria-pressed"))).toEqual(["true"])
+    expect(screen.getByRole("button", { name: "Turn off incognito mode" }).getAttribute("aria-pressed")).toBe("true")
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Turn off incognito mode" })[0])
+    fireEvent.click(screen.getByRole("button", { name: "Turn off incognito mode" }))
     expect(readRaw("qui-incognito-mode")).toBe("false")
+    client.clear()
+    vi.unstubAllGlobals()
+  })
+
+  it("defers the desktop incognito toggle to the app header", () => {
+    stubPhone("desktop")
+    _resetClientSettingsForTests()
+    seedAndMarkReady({})
+    mocks.state = healthy
+    mocks.instances = instances
+    mocks.getTorrents.mockResolvedValue({ torrents: [], total: 0 })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+    render(
+      <RouterContextProvider router={router}>
+        <QueryClientProvider client={client}>
+          <TooltipProvider>
+            <Dashboard />
+          </TooltipProvider>
+        </QueryClientProvider>
+      </RouterContextProvider>
+    )
+
+    expect(screen.queryByRole("button", { name: /incognito mode/i })).toBeNull()
     client.clear()
     vi.unstubAllGlobals()
   })

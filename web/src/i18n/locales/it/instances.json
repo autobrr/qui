@@ -100,9 +100,6 @@
     "addDescription": "Configura una nuova istanza qBittorrent",
     "advancedConnection": "Opzioni di connessione avanzate"
   },
-  "settingsButton": {
-    "tooltip": "Impostazioni istanza"
-  },
   "passwordBanner": {
     "title": "Rilevati problemi con le password",
     "description": "Alcune istanze non riescono a decifrare le password salvate, probabilmente dopo una modifica della configurazione. Inserisci di nuovo la password di ogni istanza interessata.",
@@ -2082,9 +2079,6 @@
       "weekly": "Settimanale",
       "monthly": "Mensile",
       "import": "Importa"
-    },
-    "navigation": {
-      "backToTorrents": "Torna ai Torrent"
     },
     "selection": {
       "checkingHeading": "Verifica della compatibilità dell'istanza",

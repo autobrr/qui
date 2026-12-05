@@ -100,9 +100,6 @@
     "addDescription": "Configurar uma nova instância do qBittorrent",
     "advancedConnection": "Opções avançadas de conexão"
   },
-  "settingsButton": {
-    "tooltip": "Configurações da Instância"
-  },
   "passwordBanner": {
     "title": "Problemas de Senha Detectados",
     "description": "Algumas instâncias não conseguem descriptografar as senhas salvas, provavelmente após uma mudança de configuração. Digite novamente a senha de cada instância afetada.",
@@ -2089,9 +2086,6 @@
       "weekly": "Semanal",
       "monthly": "Mensal",
       "import": "Importação"
-    },
-    "navigation": {
-      "backToTorrents": "Voltar para Torrents"
     },
     "selection": {
       "checkingHeading": "Verificando compatibilidade da instância",

@@ -35,22 +35,12 @@ interface HeaderInstanceTitleProps {
   onToggleUnifiedScopeInstance: (instanceId: number) => void
 }
 
-export function HeaderInstanceTitle({
-  className,
-  instanceName,
-  activeInstances,
-  selectedInstanceId,
-  isAllInstancesRoute,
-  effectiveUnifiedInstanceIds,
-  onResetUnifiedScope,
-  onToggleUnifiedScopeInstance,
-}: HeaderInstanceTitleProps) {
-  const { t } = useTranslation("common")
+export function HeaderBrandLogo({ className }: { className?: string }) {
   const { theme } = useTheme()
-  const logo = (
+  return (
     <span
       data-testid="header-logo"
-      className="-m-1 touch-manipulation select-none p-1"
+      className={cn("-m-1 touch-manipulation select-none p-1", className)}
       onClick={(event) => {
         tapKonamiEgg(event.timeStamp)
       }}
@@ -64,6 +54,20 @@ export function HeaderInstanceTitle({
       )}
     </span>
   )
+}
+
+export function HeaderInstanceTitle({
+  className,
+  instanceName,
+  activeInstances,
+  selectedInstanceId,
+  isAllInstancesRoute,
+  effectiveUnifiedInstanceIds,
+  onResetUnifiedScope,
+  onToggleUnifiedScopeInstance,
+}: HeaderInstanceTitleProps) {
+  const { t } = useTranslation("common")
+  const logo = <HeaderBrandLogo />
 
   if (!instanceName || activeInstances.length < 2) {
     return (
