@@ -262,7 +262,7 @@ func (s *Service) processLinkMode(
 		LinkTree:            true,
 		PendingFiles:        hasExtras,
 		DiscMarker:          addPolicy.DiscMarker,
-		Verify:              verifyReason(candidate, matchedTorrent.Hash, req),
+		Verify:              verifyReason(candidate, matchedTorrent.Hash, req, s.matcher().crossesFixTag(candidate, req, fixTagSides{local: matchedTorrent, localFiles: candidateFiles, incoming: s.matcher().readName(torrentName).release, incomingFiles: sourceFiles})),
 		SizeOnlyAlbum:       isSizeOnlyGazelleAlbum(req),
 		RecoverMissingFiles: mode.recoverMissingFilesWithResume,
 		SkipRecheck:         req.SkipRecheck,

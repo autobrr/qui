@@ -981,6 +981,7 @@
       "noSavePath": "Немає шляху збереження",
       "invalidContentPath": "Недійсний шлях",
       "skippedRecheck": "Пропущено – потрібна повторна перевірка",
+      "skippedRecheckFixTag": "Пропущено – відрізняється тег виправлення, потрібна повторна перевірка",
       "skippedUnsafePieces": "Пропущено – небезпечні частини",
       "requiresHardlinkReflink": "Пропущено – потрібен режим жорсткого посилання/Reflink",
       "error": "Помилка",

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/rls"
 
 	"github.com/autobrr/qui/internal/models"
@@ -65,6 +66,7 @@ type searchCandidateDecision struct {
 	Score                 float64
 	MatchReason           string
 	SizeRejected          bool
+	FixTag                bool
 }
 
 type searchDecisionProvenance struct {
@@ -74,6 +76,7 @@ type searchDecisionProvenance struct {
 	SourceInstanceID      int
 	SourceHash            infohash.Hash
 	Relaxed               matchDifferences
+	FixTag                bool
 	GroupFallbackIdentity string
 	SourceTitles          []string
 	CandidateTitles       []string
@@ -85,6 +88,7 @@ func (decision searchCandidateDecision) provenance() searchDecisionProvenance {
 		Class:                 decision.Class,
 		SearchCandidateName:   decision.SearchCandidateName,
 		Relaxed:               decision.Relaxed,
+		FixTag:                decision.FixTag,
 		GroupFallbackIdentity: decision.GroupFallbackIdentity,
 		SourceTitles:          slices.Clone(decision.SourceTitles),
 		CandidateTitles:       slices.Clone(decision.CandidateTitles),
@@ -121,7 +125,7 @@ func searchDecisionRequiresVerification(decision searchDecisionProvenance) bool 
 		return false
 	}
 	return decision.Class == searchCandidateClassTitleRescue ||
-		decision.Relaxed.needsVerification()
+		decision.Relaxed.needsVerification() || decision.FixTag
 }
 
 const (
@@ -172,6 +176,7 @@ func (m matcher) classifySearchCandidate(input searchCandidateInput) searchCandi
 	source, candidate, _ := applyEpisodeMap(input.Source, input.Candidate, input.EpisodeMap)
 	decision.Accepted = true
 	decision.Class = verdict.Class
+	decision.FixTag = verdict.FixTag
 	decision.SourceTitles = slices.Clone(input.SourceTitles)
 	decision.CandidateTitles = slices.Clone(input.CandidateTitles)
 	decision.EpisodeMap = input.EpisodeMap
@@ -401,12 +406,30 @@ func candidateRequiresVerification(candidate CrossSeedCandidate, selectedHash st
 	if req != nil && req.ManualTargetHash != "" {
 		return true
 	}
+	return isSearchSource(candidate, selectedHash, req) && searchDecisionRequiresVerification(req.SearchDecision)
+}
+
+func isSearchSource(candidate CrossSeedCandidate, selectedHash string, req *CrossSeedRequest) bool {
 	if req == nil || candidate.InstanceID != req.SearchDecision.SourceInstanceID {
 		return false
 	}
 	sourceHash := req.SearchDecision.SourceHash
-	return !sourceHash.IsZero() && sourceHash.Is(selectedHash) &&
-		searchDecisionRequiresVerification(req.SearchDecision)
+	return !sourceHash.IsZero() && sourceHash.Is(selectedHash)
+}
+
+type fixTagSides struct {
+	local         *qbt.Torrent
+	localFiles    qbt.TorrentFiles
+	incoming      *rls.Release
+	incomingName  string
+	incomingFiles qbt.TorrentFiles
+}
+
+func (m matcher) crossesFixTag(candidate CrossSeedCandidate, req *CrossSeedRequest, sides fixTagSides) bool {
+	if isSearchSource(candidate, sides.local.Hash, req) && req.SearchDecision.FixTag {
+		return true
+	}
+	return m.filesCrossFixTag(sides.incomingFiles, sides.localFiles) || FixTagsOf(m.readName(sides.local.Name).release) != FixTagsOf(sides.incoming, m.parseReleaseName(sides.incomingName))
 }
 
 func (m matcher) crossFieldGroupSiteFallback(source, candidate namedRelease) bool {
@@ -659,12 +682,14 @@ func (m matcher) normalizedGroupSiteIdentity(release *rls.Release) string {
 	return normalizer.Normalize(release.Site)
 }
 
-func verifyReason(candidate CrossSeedCandidate, selectedHash string, req *CrossSeedRequest) VerifyReason {
+func verifyReason(candidate CrossSeedCandidate, selectedHash string, req *CrossSeedRequest, fixTag bool) VerifyReason {
 	switch {
 	case candidate.titleRescue:
 		return VerifyTitleRescue
 	case req != nil && req.ManualTargetHash != "":
 		return VerifyManual
+	case fixTag:
+		return VerifyFixTag
 	case candidateRequiresVerification(candidate, selectedHash, req):
 		return VerifyRelaxed
 	}

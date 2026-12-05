@@ -766,6 +766,7 @@
       "requiresLinkMode": "하드링크 또는 리플링크 모드 필요",
       "belowThreshold": "일치하는 파일이 너무 적음",
       "skippedRecheck": "재검사 필요",
+      "skippedRecheckFixTag": "재검사 필요: 수정 태그가 다름",
       "unsafePieces": "추가 파일이 조각을 공유함",
       "contentMismatch": "내용이 다름",
       "seasonPackCooldown": "시즌 팩 대기 시간 대기 중",

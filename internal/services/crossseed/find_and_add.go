@@ -665,7 +665,7 @@ func (s *Service) downloadTorrent(ctx context.Context, req jackett.TorrentDownlo
 
 func filterRecheckBlockedSource(candidate CrossSeedCandidate, req *CrossSeedRequest) (CrossSeedCandidate, bool) {
 	if req == nil || req.SearchDecision.catalog() || !req.SkipRecheck || candidate.InstanceID != req.SearchDecision.SourceInstanceID ||
-		!req.SearchDecision.Relaxed.needsVerification() {
+		!req.SearchDecision.Relaxed.needsVerification() && !req.SearchDecision.FixTag {
 		return candidate, false
 	}
 	boundHash := req.SearchDecision.SourceHash
@@ -760,7 +760,7 @@ func (s *Service) processCrossSeedCandidate(
 		blockedPlan, blockedReason := s.selectBestCandidateAddPlan(ctx, candidate, sourceRelease, sourceFiles, candidateFilesByHash, tolerancePercent, req)
 		if blockedPlan != nil {
 			blockedFacts := facts
-			blockedFacts.Verify = verifyReason(candidate, blockedPlan.torrent.Hash, req)
+			blockedFacts.Verify = verifyReason(candidate, blockedPlan.torrent.Hash, req, s.matcher().crossesFixTag(candidate, req, fixTagSides{local: &blockedPlan.torrent, localFiles: blockedPlan.files, incoming: sourceRelease, incomingName: torrentName, incomingFiles: sourceFiles}))
 			if refused(blockedFacts) {
 				return result
 			}
@@ -788,7 +788,7 @@ func (s *Service) processCrossSeedCandidate(
 	candidateFiles := addPlan.files
 	matchType := addPlan.matchType
 	manualUnvalidated := matchType == manualMatchType
-	facts.Verify = verifyReason(candidate, matchedTorrent.Hash, req)
+	facts.Verify = verifyReason(candidate, matchedTorrent.Hash, req, s.matcher().crossesFixTag(candidate, req, fixTagSides{local: matchedTorrent, localFiles: addPlan.files, incoming: sourceRelease, incomingName: torrentName, incomingFiles: sourceFiles}))
 	facts.ExactMatch = matchType == "exact"
 	facts.UnvalidatedManual = manualUnvalidated
 	if refused(facts) {
