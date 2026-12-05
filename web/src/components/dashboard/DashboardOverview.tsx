@@ -207,9 +207,9 @@ export function DashboardOverview({ statsData }: { statsData: DashboardInstanceS
               {range === "day" && dayData?.partialSince && (
                 <Tooltip>
                   <TooltipTrigger>
-                    <Badge variant="outline" className="border-warning/50 py-0 text-10 text-warning">{t("statistics:partial")}</Badge>
+                    <Badge variant="outline" className="border-warning/50 py-0 text-10 text-warning">{t("common:statistics.partial")}</Badge>
                   </TooltipTrigger>
-                  <TooltipContent className="max-w-xs">{t("statistics:partialHelp", { date: formatCalendarDay(dayData.partialSince, preferences) })}</TooltipContent>
+                  <TooltipContent className="max-w-xs">{t("common:statistics.partialHelp", { date: formatCalendarDay(dayData.partialSince, preferences) })}</TooltipContent>
                 </Tooltip>
               )}
               {controls}

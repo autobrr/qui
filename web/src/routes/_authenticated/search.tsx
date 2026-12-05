@@ -17,5 +17,5 @@ export const Route = createFileRoute("/_authenticated/search")({
     void client.prefetchQuery(torznabIndexersQuery)
     void client.prefetchQuery({ ...recentSearchesQuery, staleTime: WARM_STALE_MS })
   }),
-  component: lazyPage(() => import("@/pages/Search"), "Search", ["search"]),
+  component: lazyPage(() => import("@/pages/Search"), "Search", ["search", "torrents"]),
 })

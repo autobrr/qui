@@ -202,7 +202,7 @@ describe("DashboardOverview, 24 h", () => {
       `c.test${formatBytes(8 * GiB)}15%`,
       `d.test${formatBytes(7 * GiB)}13%`,
       `e.test${formatBytes(6 * GiB)}11%`,
-      `statistics:chart.otherCount groups=2${formatBytes(9 * GiB)}17%`,
+      `common:statistics.chart.otherCount groups=2${formatBytes(9 * GiB)}17%`,
     ])
     expect(within(section).getByText("trackers.statistics").closest("a")?.getAttribute("href")).toBe("/statistics?period=24h")
   })
@@ -221,8 +221,8 @@ describe("DashboardOverview, 24 h", () => {
     expect(row("a.test").querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,YQ==")
     expect(row("c.test").querySelector("img")).toBeNull()
     expect(row("c.test").querySelector("span[aria-hidden=true]")?.textContent).toBe("C")
-    expect(row("groups.public").querySelector("img, span[aria-hidden=true]")).toBeNull()
-    expect(row("statistics:chart.otherCount groups=2").querySelector("img, span[aria-hidden=true]")).toBeNull()
+    expect(row("statistics.groups.public").querySelector("img, span[aria-hidden=true]")).toBeNull()
+    expect(row("common:statistics.chart.otherCount groups=2").querySelector("img, span[aria-hidden=true]")).toBeNull()
   })
 
   it("reads the transfer route once for each instance at open and again each 5 minutes", async () => {
@@ -246,9 +246,9 @@ describe("DashboardOverview, 24 h", () => {
     answer = () => [hourRow("a.test", 4, GiB, 0, { gapSeconds: 1800 }), hourRow("a.test", 2, GiB, 0)]
     renderOverview([stats(1)])
 
-    await screen.findByText("statistics:partial")
+    await screen.findByText("common:statistics.partial")
     expect(screen.getAllByTestId("gap-mark")).toHaveLength(1)
-    expect(screen.getByText("chart.gapLabel duration=30m")).toBeTruthy()
+    expect(screen.getByText("statistics.chart.gapLabel duration=30m")).toBeTruthy()
   })
 
   it("labels the hours in the timezone of the date and time preferences", async () => {
@@ -276,7 +276,7 @@ describe("DashboardOverview, 24 h", () => {
     renderOverview([stats(1)])
 
     await screen.findByRole("region", { name: "trackers.title" })
-    expect(screen.queryByText("statistics:partial")).toBeNull()
+    expect(screen.queryByText("common:statistics.partial")).toBeNull()
     expect(screen.queryAllByTestId("gap-mark")).toHaveLength(0)
   })
 

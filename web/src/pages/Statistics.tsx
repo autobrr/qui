@@ -330,9 +330,9 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
   const partialBadge = partialSince && (
     <Tooltip>
       <TooltipTrigger className="inline-flex">
-        <Badge variant="outline" size="sm" className="text-muted-foreground">{t("partial")}</Badge>
+        <Badge variant="outline" size="sm" className="text-muted-foreground">{t("common:statistics.partial")}</Badge>
       </TooltipTrigger>
-      <TooltipContent className="max-w-xs">{t("partialHelp", { date: formatCalendarDay(partialSince, preferences) })}</TooltipContent>
+      <TooltipContent className="max-w-xs">{t("common:statistics.partialHelp", { date: formatCalendarDay(partialSince, preferences) })}</TooltipContent>
     </Tooltip>
   )
   const tilesLoading = totals === undefined && failedTotals.length === 0 && !chart.error

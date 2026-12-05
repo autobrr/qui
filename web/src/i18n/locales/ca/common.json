@@ -782,5 +782,17 @@
     "turnOff": "Desactiva el mode incògnit",
     "off": "Desactivat",
     "on": "Activat"
+  },
+  "statistics": {
+    "partial": "Període parcial",
+    "partialHelp": "L'historial és complet des del {{date}}, així que a aquest període li falten dades d'abans d'aquesta data.",
+    "chart": {
+      "gapLabel": "buit {{duration}}",
+      "otherCount": "Altres ({{groups}})"
+    },
+    "groups": {
+      "public": "Públic",
+      "noTracker": "Sense tracker"
+    }
   }
 }

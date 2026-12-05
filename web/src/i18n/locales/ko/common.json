@@ -763,5 +763,17 @@
     "turnOff": "시크릿 모드 끄기",
     "off": "꺼짐",
     "on": "켜짐"
+  },
+  "statistics": {
+    "partial": "일부 기간",
+    "partialHelp": "기록은 {{date}}부터 빠짐없이 남아 있으므로 이 기간에는 그 이전 데이터가 일부 없습니다.",
+    "chart": {
+      "gapLabel": "공백 {{duration}}",
+      "otherCount": "기타 ({{groups}})"
+    },
+    "groups": {
+      "public": "공개",
+      "noTracker": "트래커 없음"
+    }
   }
 }

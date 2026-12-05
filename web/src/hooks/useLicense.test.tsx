@@ -4,12 +4,14 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, renderHook } from "@testing-library/react"
+import { act, renderHook, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import type { ReactNode } from "react"
 import { beforeEach, expect, it, vi } from "vitest"
 
-import { useActivateLicense, useDeleteLicense } from "@/hooks/useLicense"
+import { useActivateLicense, useDeleteLicense, useHasPremiumAccess } from "@/hooks/useLicense"
+import { clearBootCache, readCachedSupporter, saveCachedSupporter } from "@/lib/boot-cache"
+import { setSignedInHint } from "@/lib/boot-prefetch"
 import { server } from "@/test/msw/server"
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -90,4 +92,18 @@ it("does not make an activation a supporter because of a key the server no longe
 
   expect(queryClient.getQueryData(["licenses"])).toEqual({ hasPremiumAccess: true, isSupporter: false })
   release()
+})
+
+it("answers supporter from the last visit while the license request is on its way, then from the server", async () => {
+  setSignedInHint(true)
+  saveCachedSupporter(true)
+  const { result } = renderHook(() => useHasPremiumAccess(), { wrapper })
+
+  expect(result.current).toMatchObject({ isSupporter: true, isLoading: true })
+
+  release()
+  await waitFor(() => expect(result.current).toMatchObject({ isSupporter: false, isLoading: false }))
+  expect(readCachedSupporter()).toBe(false)
+  clearBootCache()
+  setSignedInHint(false)
 })

@@ -763,5 +763,17 @@
     "turnOff": "关闭隐身模式",
     "off": "关闭",
     "on": "开启"
+  },
+  "statistics": {
+    "partial": "不完整的时段",
+    "partialHelp": "历史记录自 {{date}} 起才完整，因此此时段缺少该日期之前的数据。",
+    "chart": {
+      "gapLabel": "空缺 {{duration}}",
+      "otherCount": "其他（{{groups}}）"
+    },
+    "groups": {
+      "public": "公开",
+      "noTracker": "无 Tracker"
+    }
   }
 }

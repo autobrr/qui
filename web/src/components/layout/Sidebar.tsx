@@ -40,11 +40,11 @@ import { WhatsNewIcon } from "@/components/whats-new/WhatsNewIcon"
 import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useAuth } from "@/hooks/useAuth"
 import { useCrossSeedInstanceState } from "@/hooks/useCrossSeedInstanceState"
+import { instancesQuery } from "@/hooks/useInstances"
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
 import { useRunningRelease } from "@/hooks/useRunningRelease"
 import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedInstanceFilter"
 import { useTheme } from "@/hooks/useTheme"
-import { api } from "@/lib/api"
 import { useClientSettingsSettled } from "@/lib/client-settings"
 import { getVersionLabel } from "@/lib/build-info"
 import { tapKonamiEgg } from "@/lib/konami-egg"
@@ -151,10 +151,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
   const navStatuses = useNavStatuses()
   const settingsSettled = useClientSettingsSettled()
 
-  const { data: instances, isPending: instancesPending } = useQuery({
-    queryKey: ["instances"],
-    queryFn: () => api.getInstances(),
-  })
+  const { data: instances, isPending: instancesPending } = useQuery(instancesQuery)
   const activeInstances = useMemo(
     () => (instances ?? []).filter(instance => instance.isActive),
     [instances]

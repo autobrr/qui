@@ -782,5 +782,17 @@
     "turnOff": "Desligar o modo anônimo",
     "off": "Desligado",
     "on": "Ligado"
+  },
+  "statistics": {
+    "partial": "Período parcial",
+    "partialHelp": "O histórico está completo desde {{date}}, então faltam dados deste período antes dessa data.",
+    "chart": {
+      "gapLabel": "lacuna {{duration}}",
+      "otherCount": "Outros ({{groups}})"
+    },
+    "groups": {
+      "public": "Público",
+      "noTracker": "Sem tracker"
+    }
   }
 }

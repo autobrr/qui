@@ -2,7 +2,6 @@
   "title": "Statistiques",
   "recordingSince": "Enregistrement depuis le {{date}}",
   "notRecording": "qui n’a encore enregistré aucun transfert.",
-  "partial": "Période partielle",
   "periods": {
     "24h": "24 heures",
     "7d": "7 jours",
@@ -48,10 +47,8 @@
     "upload": "Envoi",
     "download": "Réception",
     "other": "Autres",
-    "otherCount": "Autres ({{groups}})",
     "total": "Total",
     "gap": "Inclut une interruption d’enregistrement de {{duration}}",
-    "gapLabel": "interruption {{duration}}",
     "foldedDay": "(journée entière, UTC)",
     "weekOf": "Semaine du {{date}}",
     "empty": "Aucun transfert sur cette période."
@@ -70,10 +67,6 @@
     "weekends": "Week-ends",
     "weekendsDetail": "de l'envoi a eu lieu un samedi ou un dimanche",
     "months": "Envoi par mois, par tracker"
-  },
-  "groups": {
-    "public": "Public",
-    "noTracker": "Aucun tracker"
   },
   "errors": {
     "load": "Impossible de charger les statistiques : {{message}}"
@@ -196,6 +189,5 @@
     "noValue": "Aucune valeur",
     "empty": "qui n'a enregistré aucune taille de bibliothèque sur cette période.",
     "gapNote": "Un trou dans la ligne de la taille unique est un jour sans calcul terminé des groupes de copies."
-  },
-  "partialHelp": "L’historique est complet depuis le {{date}} : il manque donc à cette période les données antérieures."
+  }
 }

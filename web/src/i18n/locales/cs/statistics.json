@@ -2,7 +2,6 @@
   "title": "Statistiky",
   "recordingSince": "Záznam od {{date}}",
   "notRecording": "qui zatím nezaznamenal žádný přenos.",
-  "partial": "Neúplné období",
   "periods": {
     "24h": "24 hodin",
     "7d": "7 dní",
@@ -49,10 +48,8 @@
     "upload": "Odesílání",
     "download": "Stahování",
     "other": "Ostatní",
-    "otherCount": "Ostatní ({{groups}})",
     "total": "Celkem",
     "gap": "Obsahuje mezeru v záznamu {{duration}}",
-    "gapLabel": "mezera {{duration}}",
     "foldedDay": "(celý den, UTC)",
     "weekOf": "Týden od {{date}}",
     "empty": "V tomto období žádný přenos."
@@ -71,10 +68,6 @@
     "weekends": "Víkendy",
     "weekendsDetail": "odesílání proběhlo v sobotu nebo v neděli",
     "months": "Odesílání po měsících, podle trackeru"
-  },
-  "groups": {
-    "public": "Veřejné",
-    "noTracker": "Bez trackeru"
   },
   "errors": {
     "load": "Statistiky se nepodařilo načíst: {{message}}"
@@ -197,6 +190,5 @@
     "noValue": "Bez hodnoty",
     "empty": "qui v tomto období neuložil žádnou velikost knihovny.",
     "gapNote": "Mezera v čáře jedinečné velikosti je den bez dokončeného výpočtu skupin kopií."
-  },
-  "partialHelp": "Historie je úplná od {{date}}, takže tomuto období chybí data z doby před tímto datem."
+  }
 }
