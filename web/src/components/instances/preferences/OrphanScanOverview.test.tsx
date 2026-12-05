@@ -112,7 +112,7 @@ describe("OrphanScanOverview instance card", () => {
     expect(JSON.parse(getByTestId("settings-summary").textContent!)).toEqual([
       "preferences.orphanScanOverview.summaryGrace(10)",
       "preferences.orphanScanOverview.summaryInterval(24)",
-      "preferences.orphanScanOverview.summaryMax(1000)",
+      "preferences.orphanScanOverview.summaryMax(1,000)",
     ])
   })
 

@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { useIsMobile } from "@/hooks/useMediaQuery"
+import { formatCount } from "@/lib/utils"
 import { memo, useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { LimitSheet } from "./LimitSheet"
@@ -74,11 +75,11 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
       <LimitSheet
         open={open}
         onOpenChange={onOpenChange}
-        title={t("dialogs.speedLimits.title", { count: hashCount })}
+        title={t("dialogs.speedLimits.title", { count: hashCount, total: formatCount(hashCount) })}
         description={t("dialogs.speedLimits.description")}
         unresolvedMessage={hasUnresolvedMixed ? t("dialogs.speedLimits.unresolvedMixed") : undefined}
         cancelLabel={t("dialogs.speedLimits.cancel")}
-        confirmLabel={t("dialogs.applyCount", { count: hashCount })}
+        confirmLabel={t("dialogs.applyCount", { count: hashCount, total: formatCount(hashCount) })}
         confirmDisabled={hasUnresolvedMixed}
         onConfirm={handleConfirm}
       >
@@ -124,7 +125,7 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("dialogs.speedLimits.title", { count: hashCount })}</DialogTitle>
+          <DialogTitle>{t("dialogs.speedLimits.title", { count: hashCount, total: formatCount(hashCount) })}</DialogTitle>
           <DialogDescription>
             {t("dialogs.speedLimits.description")}
           </DialogDescription>
@@ -195,7 +196,7 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
               {t("dialogs.speedLimits.cancel")}
             </Button>
             <Button onClick={handleConfirm} disabled={hasUnresolvedMixed}>
-              {t("dialogs.applyCount", { count: hashCount })}
+              {t("dialogs.applyCount", { count: hashCount, total: formatCount(hashCount) })}
             </Button>
           </div>
         </DialogFooter>

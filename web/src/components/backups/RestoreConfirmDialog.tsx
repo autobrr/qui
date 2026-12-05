@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { formatCount } from "@/lib/utils"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -45,7 +46,7 @@ export function RestoreConfirmDialog({ open, onOpenChange, mode, torrents, onCon
         <AlertDialogFooter>
           <AlertDialogCancel>{t("backups.history.cancel")}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={onConfirm}>
-            {t("backups.restore.confirm.action", { add: torrents.added, update: torrents.updated, delete: torrents.deleted })}
+            {t("backups.restore.confirm.action", { add: formatCount(torrents.added), update: formatCount(torrents.updated), delete: formatCount(torrents.deleted) })}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

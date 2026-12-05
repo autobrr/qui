@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
 import { getTrackerStatusBadge, isValidTrackerUrl } from "@/lib/tracker-utils"
-import { breakableName, cn, copyTextToClipboard } from "@/lib/utils"
+import { breakableName, cn, copyTextToClipboard, formatCount, formatDecimal, formatPercent } from "@/lib/utils"
 import type { TorrentTracker } from "@/types"
 import { ChevronLeft, Copy, Edit } from "lucide-react"
 import type { ReactNode } from "react"
@@ -95,7 +95,7 @@ export function MobileDetailsHeader({ name, status, progress, size, ratio, onBac
         <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
           <Badge variant={status.variant} className={cn("h-5 shrink-0 px-1.5", status.className)}>{status.label}</Badge>
           <span className="truncate">
-            {percent}% · {size} · {t("generalTab.ratio")} {ratio < 0 ? "∞" : ratio.toFixed(2)}
+            {formatPercent(percent, percent % 1 === 0 ? 0 : 1)} · {size} · {t("generalTab.ratio")} {ratio < 0 ? "∞" : formatDecimal(ratio, 2)}
           </span>
         </div>
       </div>
@@ -147,10 +147,10 @@ export function MobileTrackerList({ trackers, onEditTracker, supportsTrackerEdit
                 </div>
                 <p className="break-all font-mono text-xs text-muted-foreground">{url}</p>
                 <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums">
-                  <span>{t("trackersTable.seeds")} <span className="text-foreground">{tracker.num_seeds}</span></span>
-                  <span>{t("detailsPanel.labels.leechers")} <span className="text-foreground">{tracker.num_leeches}</span></span>
-                  <span>{t("generalTab.peers")} <span className="text-foreground">{tracker.num_peers}</span></span>
-                  <span>{t("trackersTable.downloaded")} <span className="text-foreground">{tracker.num_downloaded}</span></span>
+                  <span>{t("trackersTable.seeds")} <span className="text-foreground">{formatCount(tracker.num_seeds)}</span></span>
+                  <span>{t("detailsPanel.labels.leechers")} <span className="text-foreground">{formatCount(tracker.num_leeches)}</span></span>
+                  <span>{t("generalTab.peers")} <span className="text-foreground">{formatCount(tracker.num_peers)}</span></span>
+                  <span>{t("trackersTable.downloaded")} <span className="text-foreground">{formatCount(tracker.num_downloaded)}</span></span>
                 </div>
                 {msg && <p className={cn("break-words text-xs", tracker.status >= 4 ? "text-destructive" : "text-muted-foreground")}>{renderTextWithLinks(msg)}</p>}
               </div>
@@ -229,7 +229,7 @@ export function MobilePeerRow({ address, countryCode, country, client, clientIco
         <div className="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-muted">
           <div className={cn("h-full", isSeeder ? "bg-success" : "bg-foreground/60")} style={{ width: `${progressPercent}%` }} />
         </div>
-        <span className={cn("w-11 shrink-0 text-right tabular-nums", isSeeder && "text-success")}>{progressPercent}%</span>
+        <span className={cn("w-11 shrink-0 text-right tabular-nums", isSeeder && "text-success")}>{formatPercent(progressPercent, progressPercent % 1 === 0 ? 0 : 1)}</span>
       </div>
     </div>
   )

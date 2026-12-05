@@ -10,6 +10,7 @@ import { FieldHelp } from "@/components/ui/field-help"
 import { useFormatDateValue } from "@/hooks/useCrossSeedSettings"
 import type { SearchRunEta } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
+import { formatCount } from "@/lib/utils"
 import type { CrossSeedSearchRun, CrossSeedSearchStatus } from "@/types"
 
 interface LibraryRunStatusProps {
@@ -42,17 +43,17 @@ export function LibraryRunStatus({ run, status, running, eta }: LibraryRunStatus
             {t("scan.progress")}
             <FieldHelp>{t("scan.dueCandidatesHelp")}</FieldHelp>
           </span>
-          <span className="font-medium">{t("scan.torrentsProgress", { processed: run.processed, total: run.totalTorrents || "?" })}</span>
+          <span className="font-medium">{t("scan.torrentsProgress", { count: run.totalTorrents || 0, processed: formatCount(run.processed), total: run.totalTorrents ? formatCount(run.totalTorrents) : "?" })}</span>
         </div>
         <div className="flex items-center gap-4">
           <span className="text-muted-foreground">{t("scan.results")}</span>
           <span className="font-medium">
-            {t("scan.resultsDetail", { added: run.torrentsWithCrossSeeds, skipped: run.torrentsSkipped, failed: run.torrentsFailed })}
+            {t("scan.resultsDetail", { added: formatCount(run.torrentsWithCrossSeeds), skipped: formatCount(run.torrentsSkipped), failed: formatCount(run.torrentsFailed) })}
           </span>
         </div>
         <div className="flex items-center gap-4">
           <span className="text-muted-foreground">{t("scan.crossSeedsAdded")}</span>
-          <span className="font-medium">{run.crossSeedsAdded}</span>
+          <span className="font-medium">{formatCount(run.crossSeedsAdded)}</span>
         </div>
         <div className="flex items-center gap-4">
           <span className="text-muted-foreground">{t("scan.started")}</span>
@@ -65,8 +66,8 @@ export function LibraryRunStatus({ run, status, running, eta }: LibraryRunStatus
               {formatDateValue(eta.eta)}
               <span className="text-xs text-muted-foreground font-normal ml-2">
                 {eta.paced
-                  ? t("scan.etaPace", { remaining: eta.remaining, seconds: eta.seconds })
-                  : t("scan.etaDetail", { remaining: eta.remaining, interval: eta.seconds })}
+                  ? t("scan.etaPace", { count: eta.remaining, remaining: formatCount(eta.remaining), seconds: formatCount(eta.seconds) })
+                  : t("scan.etaDetail", { count: eta.remaining, remaining: formatCount(eta.remaining), interval: formatCount(eta.seconds) })}
               </span>
             </span>
           </div>

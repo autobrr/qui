@@ -29,7 +29,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input"
 import { api } from "@/lib/api"
 import { patchCache } from "@/lib/optimistic"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { NotificationEventDefinition, NotificationTarget, NotificationTargetRequest } from "@/types"
 
 const TARGETS_KEY = ["notificationTargets"]
@@ -105,7 +105,7 @@ export function NotificationsManager() {
   const eventSummary = ({ eventTypes }: NotificationTarget) => {
     if (!eventTypes?.length) return t("notifications.allEvents")
     const selected = eventTypes.filter((type) => knownTypes.has(type)).length
-    return selected === knownTypes.size ? t("notifications.form.allEvents") : t("notifications.eventSummary", { selected, total: knownTypes.size })
+    return selected === knownTypes.size ? t("notifications.form.allEvents") : t("notifications.eventSummary", { count: knownTypes.size, selected: formatCount(selected), total: formatCount(knownTypes.size) })
   }
 
   return (
@@ -367,7 +367,7 @@ function EventGroupRows({ group, selected, onSet }: { group: NotificationEventGr
         />
         <CollapsibleTrigger className="group flex min-h-10 flex-1 items-center gap-2 rounded-md px-2 text-left text-sm outline-none transition-colors hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50">
           <span className="flex-1">{label}</span>
-          <span className="text-xs tabular-nums text-muted-foreground">{count}/{types.length}</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{formatCount(count)}/{formatCount(types.length)}</span>
           <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
         </CollapsibleTrigger>
       </div>

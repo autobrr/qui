@@ -8,10 +8,10 @@
     "workflows": "工作流",
     "reannounce": "重新通報",
     "orphanScan": "孤立項目掃描",
-    "activeWorkflows_one": "已開啟 {{count}} 個",
-    "activeWorkflows_other": "已開啟 {{count}} 個",
-    "instancesOn_one": "已開啟 {{count}} 個",
-    "instancesOn_other": "已開啟 {{count}} 個",
+    "activeWorkflows_one": "已開啟 {{count, number}} 個",
+    "activeWorkflows_other": "已開啟 {{count, number}} 個",
+    "instancesOn_one": "已開啟 {{count, number}} 個",
+    "instancesOn_other": "已開啟 {{count, number}} 個",
     "scanRunning": "執行中"
   },
   "queryBuilder": {

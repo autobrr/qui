@@ -27,6 +27,7 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { api } from "@/lib/api"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { patchCache } from "@/lib/optimistic"
+import { formatCount } from "@/lib/utils"
 import type { TorznabIndexer } from "@/types"
 
 const TOGGLE_KEY = ["torznab-indexers", "toggle"]
@@ -119,7 +120,7 @@ function IndexersSection({ query }: { query: UseQueryResult<TorznabIndexer[]> })
       toast.info(t("indexers.toast.noIndexersToTest"))
       return
     }
-    const toastId = toast.loading(t("indexers.toast.testing", { count: shown.length }))
+    const toastId = toast.loading(t("indexers.toast.testing", { count: shown.length, total: formatCount(shown.length) }))
     let done = 0
     const settle = (name: string, ok: boolean) => {
       done++
@@ -131,9 +132,9 @@ function IndexersSection({ query }: { query: UseQueryResult<TorznabIndexer[]> })
     ))
     const failed = results.filter((result) => !result.ok).map((result) => result.name)
     if (failed.length === 0) {
-      toast.success(t("indexers.toast.testAllSuccess", { count: results.length }), { id: toastId })
+      toast.success(t("indexers.toast.testAllSuccess", { count: results.length, total: formatCount(results.length) }), { id: toastId })
     } else {
-      toast.warning(t("indexers.toast.testAllPartial", { success: results.length - failed.length, failed: failed.length }), { id: toastId })
+      toast.warning(t("indexers.toast.testAllPartial", { success: formatCount(results.length - failed.length), failed: formatCount(failed.length) }), { id: toastId })
       toast.error(t("indexers.toast.failedIndexers", { names: failed.join(", ") }))
     }
   }
@@ -167,9 +168,9 @@ function IndexersSection({ query }: { query: UseQueryResult<TorznabIndexer[]> })
     await queryClient.cancelQueries({ queryKey: INDEXERS_KEY })
     queryClient.setQueryData<TorznabIndexer[]>(INDEXERS_KEY, (old) => old?.filter((indexer) => !deleted.has(indexer.id)))
     if (failed.length === 0) {
-      toast.success(t("indexers.toast.deleteAllSuccess", { count: all.length }))
+      toast.success(t("indexers.toast.deleteAllSuccess", { count: all.length, total: formatCount(all.length) }))
     } else {
-      toast.warning(t("indexers.toast.deleteAllPartial", { success: all.length - failed.length, failed: failed.length, names: failed.join(", ") }))
+      toast.warning(t("indexers.toast.deleteAllPartial", { count: all.length - failed.length, success: formatCount(all.length - failed.length), failed: formatCount(failed.length), names: failed.join(", ") }))
     }
     await invalidate()
   }
@@ -190,10 +191,10 @@ function IndexersSection({ query }: { query: UseQueryResult<TorznabIndexer[]> })
   }
 
   const summary = filtered
-    ? t("indexers.table.showingCount", { shown: shown.length, total: indexers.length })
+    ? t("indexers.table.showingCount", { count: indexers.length, shown: formatCount(shown.length), total: formatCount(indexers.length) })
     : t("indexers.page.summary", {
-      enabled: indexers.filter((indexer) => indexer.enabled).length,
-      capabilities: indexers.filter((indexer) => indexer.capabilities?.length).length,
+      enabled: formatCount(indexers.filter((indexer) => indexer.enabled).length),
+      capabilities: formatCount(indexers.filter((indexer) => indexer.capabilities?.length).length),
     })
 
   return (
@@ -306,7 +307,7 @@ function IndexersSection({ query }: { query: UseQueryResult<TorznabIndexer[]> })
         open={deleteAllOpen}
         onOpenChange={setDeleteAllOpen}
         title={t("indexers.deleteAllIndexers")}
-        description={t("indexers.deleteAllDescription", { count: indexers.length })}
+        description={t("indexers.deleteAllDescription", { count: indexers.length, total: formatCount(indexers.length) })}
         confirmLabel={t("indexers.deleteAllIndexers")}
         onConfirm={deleteAll}
       />

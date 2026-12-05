@@ -100,7 +100,7 @@ import {
 } from "@/lib/backup-restore"
 import { formatErrorMessage } from "@/lib/format-error-message"
 import { useIncognito } from "@/lib/incognito"
-import { cn, formatBytes } from "@/lib/utils"
+import { cn, formatBytes, formatCount, formatDecimal } from "@/lib/utils"
 import type {
   BackupRun,
   BackupRunKind,
@@ -629,8 +629,9 @@ export function InstanceBackups() {
       toast.success(t("backups.toasts.settingsAppliedAll"))
     } else {
       toast.error(t("backups.toasts.settingsAppliedPartial", {
-        applied: results.length - failed.length,
-        total: results.length,
+        count: results.length,
+        applied: formatCount(results.length - failed.length),
+        total: formatCount(results.length),
       }))
     }
     setSavingAll(false)
@@ -1097,7 +1098,7 @@ export function InstanceBackups() {
               >
                 {executeRestore.isPending
                   ? !restoreDryRun && restorePlanCounts && !restoreProgress
-                    ? t("backups.restore.applying", { add: restorePlanCounts.torrents.added, update: restorePlanCounts.torrents.updated, delete: restorePlanCounts.torrents.deleted })
+                    ? t("backups.restore.applying", { add: formatCount(restorePlanCounts.torrents.added), update: formatCount(restorePlanCounts.torrents.updated), delete: formatCount(restorePlanCounts.torrents.deleted) })
                     : t("backups.restore.executing")
                   : restoreDryRun ? t("backups.restore.runDryRun") : t("backups.restore.execute")}
               </Button>
@@ -1152,19 +1153,19 @@ export function InstanceBackups() {
                 <div>
                   <p className="font-medium">{t("backups.restore.categories")}</p>
                   <p className="text-xs text-muted-foreground">
-                    +{restoreCounts.categories.created} / Δ{restoreCounts.categories.updated} / −{restoreCounts.categories.deleted}
+                    +{formatCount(restoreCounts.categories.created)} / Δ{formatCount(restoreCounts.categories.updated)} / −{formatCount(restoreCounts.categories.deleted)}
                   </p>
                 </div>
                 <div>
                   <p className="font-medium">{t("backups.restore.tags")}</p>
                   <p className="text-xs text-muted-foreground">
-                    +{restoreCounts.tags.created} / −{restoreCounts.tags.deleted}
+                    +{formatCount(restoreCounts.tags.created)} / −{formatCount(restoreCounts.tags.deleted)}
                   </p>
                 </div>
                 <div>
                   <p className="font-medium">{t("backups.restore.torrents")}</p>
                   <p className="text-xs text-muted-foreground">
-                    +{restoreCounts.torrents.added} / Δ{restoreCounts.torrents.updated} / −{restoreCounts.torrents.deleted}
+                    +{formatCount(restoreCounts.torrents.added)} / Δ{formatCount(restoreCounts.torrents.updated)} / −{formatCount(restoreCounts.torrents.deleted)}
                   </p>
                 </div>
               </div>
@@ -1224,7 +1225,7 @@ export function InstanceBackups() {
 
                 {restorePlanCounts && restorePlanHasActions ? (
                   <p className="text-sm text-muted-foreground">
-                    {t("backups.restore.planSummary", { add: restorePlanCounts.torrents.added, update: restorePlanCounts.torrents.updated, delete: restorePlanCounts.torrents.deleted })}
+                    {t("backups.restore.planSummary", { add: formatCount(restorePlanCounts.torrents.added), update: formatCount(restorePlanCounts.torrents.updated), delete: formatCount(restorePlanCounts.torrents.deleted) })}
                   </p>
                 ) : null}
 
@@ -1549,7 +1550,7 @@ export function InstanceBackups() {
               />
               {importFile && (
                 <p className="text-sm text-muted-foreground">
-                  {t("backups.import.selectedFile", { name: importFile.name, size: (importFile.size / 1024).toFixed(1) })}
+                  {t("backups.import.selectedFile", { name: importFile.name, size: formatBytes(importFile.size) })}
                 </p>
               )}
             </div>
@@ -1661,9 +1662,10 @@ export function InstanceBackups() {
                               <Progress value={run.progressPercentage ?? 0} indeterminate={run.progressPercentage == null} className="h-2" />
                               <p className="text-xs text-muted-foreground">
                                 {t("backups.summary.progress", {
-                                  current: run.progressCurrent ?? 0,
-                                  total: run.progressTotal,
-                                  percentage: (run.progressPercentage ?? 0).toFixed(1),
+                                  count: run.progressTotal,
+                                  current: formatCount(run.progressCurrent ?? 0),
+                                  total: formatCount(run.progressTotal),
+                                  percentage: formatDecimal(run.progressPercentage ?? 0, 1),
                                 })}
                               </p>
                             </div>
@@ -1673,7 +1675,7 @@ export function InstanceBackups() {
                         </TableCell>
                         <TableCell>{formatDateSafe(run.requestedAt, formatDate)}</TableCell>
                         <TableCell>{formatDateSafe(run.completedAt, formatDate)}</TableCell>
-                        <TableCell className="text-right">{run.torrentCount}</TableCell>
+                        <TableCell className="text-right">{formatCount(run.torrentCount)}</TableCell>
                         <TableCell className="text-right">{formatBytes(run.totalBytes)}</TableCell>
                         <TableCell pinEnd>
                           <div className="flex justify-end gap-2">

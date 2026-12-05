@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { firstInstanceWhereItRuns, globalEditorInstanceIds, globalRulesQueryOptions } from "@/lib/workflow-scope"
 import { inCardOrder } from "@/lib/workflow-utils"
+import { formatCount } from "@/lib/utils"
 import type { AutomationActivity, GlobalAutomation, InstanceResponse } from "@/types"
 import { useQuery } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
@@ -82,7 +83,7 @@ export function GlobalWorkflowsItem({
           <span className="font-medium truncate">{t("preferences.workflowsOverview.global.title")}</span>
           {rules.length > 0 && (
             <Badge variant={enabledCount > 0 ? "success" : "outline"}>
-              {t("preferences.workflowsOverview.activeCount", { enabled: enabledCount, total: rules.length })}
+              {t("preferences.workflowsOverview.activeCount", { enabled: formatCount(enabledCount), total: formatCount(rules.length) })}
             </Badge>
           )}
         </div>

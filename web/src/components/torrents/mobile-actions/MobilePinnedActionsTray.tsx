@@ -5,7 +5,7 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { Pin, X } from "lucide-react"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
@@ -80,7 +80,7 @@ export function MobilePinnedActionsTray({
           <Pin className="h-3 w-3" aria-hidden="true" />
           {t("mobileCards.actionsSheet.pinned.title", {
             count: pinnedActions.length,
-            max: MAX_PINNED_MOBILE_ACTIONS,
+            max: formatCount(MAX_PINNED_MOBILE_ACTIONS),
           })}
         </span>
         <button

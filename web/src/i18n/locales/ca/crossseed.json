@@ -37,8 +37,8 @@
       "on": "Activat",
       "off": "Desactivat"
     },
-    "blocked_one": "{{count}} blocat",
-    "blocked_other": "{{count}} blocats"
+    "blocked_one": "{{count, number}} blocat",
+    "blocked_other": "{{count, number}} blocats"
   },
   "automation": {
     "title": "Automatització d'RSS",
@@ -53,32 +53,32 @@
     "noActiveInstances": "No hi ha cap instància activa disponible",
     "noInstancesAvailable": "No hi ha cap instància disponible.",
     "pickInstance": "Tria com a mínim una instància on cercar.",
-    "instancesSelected": "{{count}} instància/es seleccionada/es.",
+    "instancesSelected": "{{count, number}} instància/es seleccionada/es.",
     "targetIndexers": "Indexadors de destinació",
     "allEnabledIndexers": "Tots els indexadors activats (deixa-ho buit per a tots)",
     "noIndexersConfigured": "No hi ha cap indexador de Torznab configurat",
     "noIndexersConfiguredDot": "No hi ha cap indexador de Torznab configurat.",
     "allIndexersEligible": "Tots els indexadors de Torznab activats poden participar en l'automatització d'RSS.",
-    "selectedIndexersPolled": "Només es consultaran {{count}} indexador/s seleccionat/s.",
+    "selectedIndexersPolled": "Només es consultaran {{count, number}} indexador/s seleccionat/s.",
     "includeCategories": "Inclou aquestes categories",
     "allCategories": "Totes les categories (deixa-ho buit per a totes)",
     "typeToAddCategories": "Escriu per afegir categories",
     "selectInstancesToLoadCategories": "Selecciona les instàncies on cercar per carregar les categories",
     "allCategoriesIncluded": "S'hi inclouran totes les categories.",
-    "selectedCategoriesMatched": "Només es tindran en compte {{count}} categoria/es seleccionada/es.",
+    "selectedCategoriesMatched": "Només es tindran en compte {{count, number}} categoria/es seleccionada/es.",
     "includeTags": "Inclou aquestes etiquetes",
     "allTags": "Totes les etiquetes (deixa-ho buit per a totes)",
     "typeToAddTags": "Escriu per afegir etiquetes",
     "selectInstancesToLoadTags": "Selecciona les instàncies on cercar per carregar les etiquetes",
     "allTagsIncluded": "S'hi inclouran totes les etiquetes.",
-    "selectedTagsMatched": "Només es tindran en compte {{count}} etiqueta/es seleccionada/es.",
+    "selectedTagsMatched": "Només es tindran en compte {{count, number}} etiqueta/es seleccionada/es.",
     "excludeCategories": "Exclou aquestes categories",
     "none": "Cap",
     "noCategoriesExcluded": "No s'exclou cap categoria.",
-    "categoriesSkipped": "S'ometran {{count}} categoria/es.",
+    "categoriesSkipped": "S'ometran {{count, number}} categoria/es.",
     "excludeTags": "Exclou aquestes etiquetes",
     "noTagsExcluded": "No s'exclou cap etiqueta.",
-    "tagsSkipped": "S'ometran {{count}} etiqueta/es.",
+    "tagsSkipped": "S'ometran {{count, number}} etiqueta/es.",
     "recentRssRuns": "Execucions d'RSS recents",
     "noRunsYet": "Encara no hi ha cap execució",
     "noRunsRecorded": "Encara no s'ha registrat cap execució de l'automatització d'RSS.",
@@ -91,13 +91,13 @@
     "runNow": "Executa ara",
     "saveSettings": "Desa la configuració de l'automatització d'RSS",
     "requiresTorznabIndexer": "Les execucions de l'automatització d'RSS necessiten com a mínim un indexador de Torznab.",
-    "items": "{{count}} elements",
-    "failedCount": "{{count}} fallits",
+    "items": "{{count, number}} elements",
+    "failedCount": "{{count, number}} fallits",
     "runError": "Error: {{message}}",
-    "runSummary_one": "{{count}} execució • +{{added}}",
-    "runSummary_other": "{{count}} execucions • +{{added}}",
-    "runSummaryWithFailures_one": "{{count}} execució • +{{added}} • {{failed}} fallits",
-    "runSummaryWithFailures_other": "{{count}} execucions • +{{added}} • {{failed}} fallits",
+    "runSummary_one": "{{count, number}} execució • +{{added}}",
+    "runSummary_other": "{{count, number}} execucions • +{{added}}",
+    "runSummaryWithFailures_one": "{{count, number}} execució • +{{added}} • {{failed}} fallits",
+    "runSummaryWithFailures_other": "{{count, number}} execucions • +{{added}} • {{failed}} fallits",
     "runDisabledCooldown": "Les execucions manuals estan limitades a un interval de {{minutes}} minuts. Torna-ho a provar d'aquí a {{remaining}}."
   },
   "webhook": {
@@ -146,8 +146,8 @@
     "results": "Resultats:",
     "resultsDetail": "{{added}} amb cross-seed / {{skipped}} omesos / {{failed}} fallits",
     "crossSeedsAdded": "Cross-seed afegits:",
-    "crossSeedsAddedBadge_one": "+{{count}} cross-seed",
-    "crossSeedsAddedBadge_other": "+{{count}} cross-seed",
+    "crossSeedsAddedBadge_one": "+{{count, number}} cross-seed",
+    "crossSeedsAddedBadge_other": "+{{count, number}} cross-seed",
     "dueCandidatesHelp": "Un candidat pendent és un torrent, o un grup de temporada, que encara necessita una cerca. El temps d'espera i l'historial de cerques de cada indexador van retirant candidats, de manera que els mateixos filtres donen un total més petit a cada execució posterior.",
     "started": "Iniciada:",
     "estCompletion": "Fi previst:",
@@ -162,13 +162,13 @@
     "startRun": "Inicia l'execució",
     "runningUpper": "EN EXECUCIÓ",
     "idleUpper": "INACTIVA",
-    "runSummary_one": "{{count}} execució • +{{added}} cross-seed",
-    "runSummary_other": "{{count}} execucions • +{{added}} cross-seed",
-    "runSummaryWithFailures_one": "{{count}} execució • +{{added}} cross-seed • {{failed}} fallits",
-    "runSummaryWithFailures_other": "{{count}} execucions • +{{added}} cross-seed • {{failed}} fallits",
+    "runSummary_one": "{{count, number}} execució • +{{added}} cross-seed",
+    "runSummary_other": "{{count, number}} execucions • +{{added}} cross-seed",
+    "runSummaryWithFailures_one": "{{count, number}} execució • +{{added}} cross-seed • {{failed}} fallits",
+    "runSummaryWithFailures_other": "{{count, number}} execucions • +{{added}} cross-seed • {{failed}} fallits",
     "searchNeedsTorznabUnlessGazelle": "La cerca de torrents sembrats necessita indexadors de Torznab (llevat que només exploris OPS/RED mitjançant Gazelle).",
-    "torrentsCount": "{{count}} candidats",
-    "failedCount": "{{count}} fallits",
+    "torrentsCount": "{{count, number}} candidats",
+    "failedCount": "{{count, number}} fallits",
     "runError": "Error: {{message}}",
     "indexers": {
       "placeholderAllEnabled": "Tots els indexadors activats (deixa-ho buit per a tots)",
@@ -176,8 +176,8 @@
       "helpNoTorznabConfigured": "No hi ha cap indexador de Torznab configurat.",
       "helpAllEnabledNonOpsRedQueried": "Es consultaran tots els indexadors de Torznab activats que no siguin d'OPS/RED. Gazelle també comprova RED/OPS.",
       "helpAllEnabledTorznabQueried": "Es consultaran tots els indexadors de Torznab activats per buscar coincidències.",
-      "helpSelectedQueried_one": "Només es consultarà {{count}} indexador seleccionat.",
-      "helpSelectedQueried_other": "Només es consultaran {{count}} indexadors seleccionats."
+      "helpSelectedQueried_one": "Només es consultarà {{count, number}} indexador seleccionat.",
+      "helpSelectedQueried_other": "Només es consultaran {{count, number}} indexadors seleccionats."
     },
     "gazelleStatus": {
       "disabled": "Gazelle: desactivat",
@@ -195,7 +195,7 @@
       "line": "RED/OPS: {{sites}}",
       "site": "{{name}}: {{asked}} consultats, {{matched}} coincidències, {{failed}} errors",
       "siteWithNotAsked": "{{counts}}, {{notAsked}} no consultats ({{reasons}})",
-      "reasonCount": "{{count}} {{reason}}",
+      "reasonCount": "{{count, number}} {{reason}}",
       "reasons": {
         "cooldown": "cercat fa poc",
         "sourceSite": "del lloc",
@@ -227,8 +227,8 @@
       "scheduled": "Programada",
       "manual": "Manual"
     },
-    "stoppedAtLimit_one": "Aturada al límit de {{limit}} cerques. {{count}} torrent espera la propera execució.",
-    "stoppedAtLimit_other": "Aturada al límit de {{limit}} cerques. {{count}} torrents esperen la propera execució.",
+    "stoppedAtLimit_one": "Aturada al límit de {{limit}} cerques. {{count, number}} torrent espera la propera execució.",
+    "stoppedAtLimit_other": "Aturada al límit de {{limit}} cerques. {{count, number}} torrents esperen la propera execució.",
     "runFilters": {
       "include": "Inclou: {{filters}}",
       "exclude": "Exclou: {{filters}}",
@@ -309,8 +309,8 @@
       },
       "offHint": "Activa un interruptor de dalt per configurar la coincidència de packs de temporada.",
       "tolerancesNone": "Tots els detalls han de coincidir",
-      "tolerancesRelaxed_one": "{{count}} comparació relaxada",
-      "tolerancesRelaxed_other": "{{count}} comparacions relaxades"
+      "tolerancesRelaxed_one": "{{count, number}} comparació relaxada",
+      "tolerancesRelaxed_other": "{{count, number}} comparacions relaxades"
     },
     "matching": {
       "title": "Episodis",
@@ -403,7 +403,7 @@
       "cacheDisabled": "Memòria cau desactivada",
       "manageCacheSettings": "Gestiona la configuració de la memòria cau",
       "ttlMinutes": "TTL {{ttl}} min",
-      "cachedSearches": "{{count}} cerques a la memòria cau",
+      "cachedSearches": "{{count, number}} cerques a la memòria cau",
       "lastUsed": "Últim ús: {{timestamp}}"
     },
     "tabDescriptions": {
@@ -445,8 +445,8 @@
       "apply": "Aplicació",
       "resume": "Represa"
     },
-    "summary_one": "{{count}} execució · {{applied}} aplicades · {{failed}} fallides",
-    "summary_other": "{{count}} execucions · {{applied}} aplicades · {{failed}} fallides"
+    "summary_one": "{{count, number}} execució · {{applied}} aplicades · {{failed}} fallides",
+    "summary_other": "{{count, number}} execucions · {{applied}} aplicades · {{failed}} fallides"
   },
   "cancelDialog": {
     "title": "Vols cancel·lar l'execució de l'automatització d'RSS?",
@@ -482,8 +482,8 @@
     "blocklist": {
       "selectionUnavailable": "No es poden bloquejar els torrents de cross-seed d'aquesta selecció",
       "blockFailed": "No s'han pogut bloquejar {{failed}} de {{total}} torrents de cross-seed",
-      "blocked_one": "S'ha bloquejat {{count}} torrent de cross-seed",
-      "blocked_other": "S'han bloquejat {{count}} torrents de cross-seed"
+      "blocked_one": "S'ha bloquejat {{count, number}} torrent de cross-seed",
+      "blocked_other": "S'han bloquejat {{count, number}} torrents de cross-seed"
     },
     "filter": {
       "unavailable": "El filtratge no està disponible en aquesta vista",
@@ -504,17 +504,17 @@
       "refreshReadyIn": "A punt d'aquí a {{seconds}} s",
       "rateLimitSearch": "Límit de freqüència actiu: {{message}}. Això protegeix contra els bloquejos dels trackers. Alguns indexadors no estan disponibles temporalment.",
       "rateLimitAnalyze": "S'ha arribat al límit de freqüència durant l'anàlisi: {{message}}. Pot ser que alguns indexadors no estiguin disponibles temporalment. És normal i protegeix contra els bloquejos. Torna-ho a provar d'aquí a 30-60 minuts.",
-      "applySuccess_one": "S'ha afegit {{count}} cross-seed",
-      "applySuccess_other": "S'han afegit {{count}} cross-seed",
-      "applySuccessWithCompleted_one": "S'ha afegit {{count}} cross-seed (+{{completed}} completats)",
-      "applySuccessWithCompleted_other": "S'han afegit {{count}} cross-seed (+{{completed}} completats)",
+      "applySuccess_one": "S'ha afegit {{count, number}} cross-seed",
+      "applySuccess_other": "S'han afegit {{count, number}} cross-seed",
+      "applySuccessWithCompleted_one": "S'ha afegit {{count, number}} cross-seed (+{{completed}} completats)",
+      "applySuccessWithCompleted_other": "S'han afegit {{count, number}} cross-seed (+{{completed}} completats)",
       "applyPartial": "Se n'han afegit {{added}} i {{failed}} han fallat{{completedPart}}: mira'n els resultats per als detalls",
       "applyFailed": "{{completedPrefix}}{{failed}} han fallat: mira'n els resultats per als detalls",
       "applyCompletedUnavailable": "La sol·licitud de cross-seed s'ha completat (detalls no disponibles)",
       "applyNoChanges": "No s'ha afegit cap cross-seed",
       "applyAlreadyInClient": "Ja és al client",
-      "applyCompletedPart": ", {{count}} completats",
-      "applyCompletedPrefix": "{{count}} completats, "
+      "applyCompletedPart": ", {{count, number}} completats",
+      "applyCompletedPrefix": "{{count, number}} completats, "
     }
   },
   "validation": {
@@ -562,8 +562,8 @@
   "routeConfirm": {
     "title": "Deixar de protegir els fitxers encaminats?",
     "counting": "S'estan comptant els torrents encaminats…",
-    "count_one": "{{count}} torrent encaminat a {{crossSeed}} fa servir fitxers de les carpetes base afectades de {{source}}.",
-    "count_other": "{{count}} torrents encaminats a {{crossSeed}} fan servir fitxers de les carpetes base afectades de {{source}}.",
+    "count_one": "{{count, number}} torrent encaminat a {{crossSeed}} fa servir fitxers de les carpetes base afectades de {{source}}.",
+    "count_other": "{{count, number}} torrents encaminats a {{crossSeed}} fan servir fitxers de les carpetes base afectades de {{source}}.",
     "countUnknown": "{{crossSeed}} no està disponible, per tant el nombre de torrents encaminats a les carpetes base afectades de {{source}} és desconegut.",
     "orphanScan": "L'escaneig d'orfes de {{source}} deixa de protegir els fitxers d'aquests torrents.",
     "clear": "{{crossSeed}} conserva els torrents encaminats, i els seus fitxers es queden a les carpetes base de {{source}}. Moveu o suprimiu aquests torrents abans d'esborrar la ruta.",
@@ -589,11 +589,11 @@
     "interval": "Interval: {{minutes}} min",
     "category": "Categoria: {{category}}",
     "lastScan": "Última exploració: {{time}}",
-    "eligible": "{{count}} aptes",
-    "skipped": "{{count}} omesos",
-    "discovered": "{{count}} descoberts, {{skipped}} omesos",
-    "matches": "{{count}} coincidències",
-    "added": "{{count}} afegits",
+    "eligible": "{{count, number}} aptes",
+    "skipped": "{{count, number}} omesos",
+    "discovered": "{{count, number}} descoberts, {{skipped}} omesos",
+    "matches": "{{count, number}} coincidències",
+    "added": "{{count, number}} afegits",
     "noTorrentsAddedOrFailed": "En aquesta execució no s'ha afegit ni ha fallat cap torrent.",
     "addedOrFailed": "Afegits / fallits",
     "recentScanRunsDescription": "D'aquest directori se'n conserven les últimes 10 execucions.",
@@ -609,8 +609,8 @@
     "resetFilesSuccess": "S'han restablert els fitxers. La propera exploració els tornarà a avaluar.",
     "requeueNoMatch": "Reintenta els no coincidents",
     "requeueNoMatchTooltip": "Marca els fitxers sense coincidència perquè la propera exploració els torni a cercar. Els fitxers coincidents no es toquen. Fes-ho servir després d'afegir un indexador, o quan sigui possible que un tracker ja tingui el contingut.",
-    "requeueNoMatchSuccess_one": "La propera exploració reintentarà {{count}} fitxer sense coincidència.",
-    "requeueNoMatchSuccess_other": "La propera exploració reintentarà {{count}} fitxers sense coincidència.",
+    "requeueNoMatchSuccess_one": "La propera exploració reintentarà {{count, number}} fitxer sense coincidència.",
+    "requeueNoMatchSuccess_other": "La propera exploració reintentarà {{count, number}} fitxers sense coincidència.",
     "toast": {
       "failedToUpdateSettings": "No s'ha pogut actualitzar la configuració: {{error}}",
       "scanStarted": "S'ha iniciat l'exploració",
@@ -812,7 +812,7 @@
   "sourceFilters": {
     "title": "Filtres d'origen",
     "noneSet": "Totes les categories i etiquetes, cap d'exclosa",
-    "someSet_one": "{{count}} filtre definit",
-    "someSet_other": "{{count}} filtres definits"
+    "someSet_one": "{{count, number}} filtre definit",
+    "someSet_other": "{{count, number}} filtres definits"
   }
 }

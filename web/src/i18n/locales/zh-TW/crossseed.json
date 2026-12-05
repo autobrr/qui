@@ -37,8 +37,8 @@
       "on": "開啟",
       "off": "關閉"
     },
-    "blocked_one": "已封鎖 {{count}} 個",
-    "blocked_other": "已封鎖 {{count}} 個"
+    "blocked_one": "已封鎖 {{count, number}} 個",
+    "blocked_other": "已封鎖 {{count, number}} 個"
   },
   "automation": {
     "title": "RSS 自動化",
@@ -53,32 +53,32 @@
     "noActiveInstances": "沒有可用的活躍實例",
     "noInstancesAvailable": "沒有可用的實例。",
     "pickInstance": "請選擇至少一個要搜尋的實例。",
-    "instancesSelected": "已選擇 {{count}} 個實例。",
+    "instancesSelected": "已選擇 {{count, number}} 個實例。",
     "targetIndexers": "目標索引器",
     "allEnabledIndexers": "所有已啟用的索引器（留空表示全部）",
     "noIndexersConfigured": "未配置 Torznab 索引器",
     "noIndexersConfiguredDot": "未配置 Torznab 索引器。",
     "allIndexersEligible": "所有已啟用的 Torznab 索引器均可用於 RSS 自動化。",
-    "selectedIndexersPolled": "僅輪詢已選擇的 {{count}} 個索引器。",
+    "selectedIndexersPolled": "僅輪詢已選擇的 {{count, number}} 個索引器。",
     "includeCategories": "包含分類",
     "allCategories": "所有分類（留空表示全部）",
     "typeToAddCategories": "輸入以新增分類",
     "selectInstancesToLoadCategories": "選擇要搜尋的實例以載入分類",
     "allCategoriesIncluded": "將包含所有分類。",
-    "selectedCategoriesMatched": "僅匹配已選擇的 {{count}} 個分類。",
+    "selectedCategoriesMatched": "僅匹配已選擇的 {{count, number}} 個分類。",
     "includeTags": "包含標籤",
     "allTags": "所有標籤（留空表示全部）",
     "typeToAddTags": "輸入以新增標籤",
     "selectInstancesToLoadTags": "選擇要搜尋的實例以載入標籤",
     "allTagsIncluded": "將包含所有標籤。",
-    "selectedTagsMatched": "僅匹配已選擇的 {{count}} 個標籤。",
+    "selectedTagsMatched": "僅匹配已選擇的 {{count, number}} 個標籤。",
     "excludeCategories": "排除分類",
     "none": "無",
     "noCategoriesExcluded": "未排除任何分類。",
-    "categoriesSkipped": "將跳過 {{count}} 個分類。",
+    "categoriesSkipped": "將跳過 {{count, number}} 個分類。",
     "excludeTags": "排除標籤",
     "noTagsExcluded": "未排除任何標籤。",
-    "tagsSkipped": "將跳過 {{count}} 個標籤。",
+    "tagsSkipped": "將跳過 {{count, number}} 個標籤。",
     "recentRssRuns": "最近的 RSS 執行",
     "noRunsYet": "尚無執行記錄",
     "noRunsRecorded": "尚無 RSS 自動化執行記錄。",
@@ -91,11 +91,11 @@
     "runNow": "立即執行",
     "saveSettings": "儲存 RSS 自動化設定",
     "requiresTorznabIndexer": "RSS 自動化執行需要至少一個 Torznab 索引器。",
-    "items": "{{count}} 個項目",
-    "failedCount": "{{count}} 個失敗",
+    "items": "{{count, number}} 個項目",
+    "failedCount": "{{count, number}} 個失敗",
     "runError": "錯誤：{{message}}",
-    "runSummary_other": "{{count}} 次執行 - +{{added}}",
-    "runSummaryWithFailures_other": "{{count}} 次執行 - +{{added}} - {{failed}} 次失敗",
+    "runSummary_other": "{{count, number}} 次執行 - +{{added}}",
+    "runSummaryWithFailures_other": "{{count, number}} 次執行 - +{{added}} - {{failed}} 次失敗",
     "runDisabledCooldown": "手動執行的間隔限制為 {{minutes}} 分鐘。請在 {{remaining}} 後重試。"
   },
   "webhook": {
@@ -144,7 +144,7 @@
     "results": "結果：",
     "resultsDetail": "{{added}} 有交叉做種；{{skipped}} 已跳過；{{failed}} 失敗",
     "crossSeedsAdded": "已新增的交叉做種：",
-    "crossSeedsAddedBadge_other": "+{{count}} 個交叉做種",
+    "crossSeedsAddedBadge_other": "+{{count, number}} 個交叉做種",
     "dueCandidatesHelp": "待處理候選是仍需搜尋的種子或季組。冷卻時間和依索引器的搜尋歷史會移除候選，因此相同篩選條件在之後的每次執行中總數都會變小。",
     "started": "開始時間：",
     "estCompletion": "預計完成：",
@@ -159,11 +159,11 @@
     "startRun": "開始執行",
     "runningUpper": "執行中",
     "idleUpper": "空閒",
-    "runSummary_other": "{{count}} 次執行 • +{{added}} 個交叉做種",
-    "runSummaryWithFailures_other": "{{count}} 次執行 • +{{added}} 個交叉做種 • {{failed}} 失敗",
+    "runSummary_other": "{{count, number}} 次執行 • +{{added}} 個交叉做種",
+    "runSummaryWithFailures_other": "{{count, number}} 次執行 • +{{added}} 個交叉做種 • {{failed}} 失敗",
     "searchNeedsTorznabUnlessGazelle": "做種搜尋需要 Torznab 索引器（除非您僅透過 Gazelle 掃描 OPS/RED）。",
-    "torrentsCount": "{{count}} 個候選",
-    "failedCount": "{{count}} 個失敗",
+    "torrentsCount": "{{count, number}} 個候選",
+    "failedCount": "{{count, number}} 個失敗",
     "runError": "錯誤：{{message}}",
     "indexers": {
       "placeholderAllEnabled": "所有已啟用的索引器（留空表示全部）",
@@ -171,7 +171,7 @@
       "helpNoTorznabConfigured": "未配置 Torznab 索引器。",
       "helpAllEnabledNonOpsRedQueried": "將查詢所有已啟用的非 OPS/RED Torznab 索引器。Gazelle 也會檢查 RED/OPS。",
       "helpAllEnabledTorznabQueried": "將查詢所有已啟用的 Torznab 索引器以查詢匹配項。",
-      "helpSelectedQueried_other": "將僅查詢 {{count}} 個選定的索引器。"
+      "helpSelectedQueried_other": "將僅查詢 {{count, number}} 個選定的索引器。"
     },
     "gazelleStatus": {
       "disabled": "Gazelle：已停用",
@@ -189,7 +189,7 @@
       "line": "RED/OPS：{{sites}}",
       "site": "{{name}}：已查詢 {{asked}}，相符 {{matched}}，失敗 {{failed}}",
       "siteWithNotAsked": "{{counts}}，未查詢 {{notAsked}}（{{reasons}}）",
-      "reasonCount": "{{count}} {{reason}}",
+      "reasonCount": "{{count, number}} {{reason}}",
       "reasons": {
         "cooldown": "最近已搜尋",
         "sourceSite": "來自該網站",
@@ -221,7 +221,7 @@
       "scheduled": "排程",
       "manual": "手動"
     },
-    "stoppedAtLimit_other": "已在 {{limit}} 次搜尋的上限處停止。{{count}} 個種子等待下一次執行。",
+    "stoppedAtLimit_other": "已在 {{limit}} 次搜尋的上限處停止。{{count, number}} 個種子等待下一次執行。",
     "runFilters": {
       "include": "包含：{{filters}}",
       "exclude": "排除：{{filters}}",
@@ -302,8 +302,8 @@
       },
       "offHint": "開啟上方的開關以設定季度包匹配。",
       "tolerancesNone": "所有細節必須一致",
-      "tolerancesRelaxed_one": "已放寬 {{count}} 項比較",
-      "tolerancesRelaxed_other": "已放寬 {{count}} 項比較"
+      "tolerancesRelaxed_one": "已放寬 {{count, number}} 項比較",
+      "tolerancesRelaxed_other": "已放寬 {{count, number}} 項比較"
     },
     "matching": {
       "title": "單集",
@@ -396,7 +396,7 @@
       "cacheDisabled": "快取已停用",
       "manageCacheSettings": "管理快取設定",
       "ttlMinutes": "TTL {{ttl}} 分鐘",
-      "cachedSearches": "{{count}} 次快取搜尋",
+      "cachedSearches": "{{count, number}} 次快取搜尋",
       "lastUsed": "上次使用 {{timestamp}}"
     },
     "tabDescriptions": {
@@ -438,8 +438,8 @@
       "apply": "應用",
       "resume": "恢復"
     },
-    "summary_one": "{{count}} 次執行 · 已套用 {{applied}} · 失敗 {{failed}}",
-    "summary_other": "{{count}} 次執行 · 已套用 {{applied}} · 失敗 {{failed}}"
+    "summary_one": "{{count, number}} 次執行 · 已套用 {{applied}} · 失敗 {{failed}}",
+    "summary_other": "{{count, number}} 次執行 · 已套用 {{applied}} · 失敗 {{failed}}"
   },
   "cancelDialog": {
     "title": "取消 RSS 自動化執行？",
@@ -475,7 +475,7 @@
     "blocklist": {
       "selectionUnavailable": "無法為此選擇封鎖輔種",
       "blockFailed": "{{total}} 個輔種中有 {{failed}} 個封鎖失敗",
-      "blocked_other": "已封鎖 {{count}} 個輔種"
+      "blocked_other": "已封鎖 {{count, number}} 個輔種"
     },
     "filter": {
       "unavailable": "此檢視中不可用篩選功能",
@@ -496,15 +496,15 @@
       "refreshReadyIn": "{{seconds}} 秒後就緒",
       "rateLimitSearch": "限速生效中：{{message}}。這是為了防止 Tracker 封鎖。部分索引器暫時不可用。",
       "rateLimitAnalyze": "分析過程中遇到限速：{{message}}。部分索引器可能暫時不可用。這是正常現象，用於防止被封鎖。請在 30-60 分鐘後重試。",
-      "applySuccess_other": "已新增 {{count}} 個輔種",
-      "applySuccessWithCompleted_other": "已新增 {{count}} 個輔種（+{{completed}} 已完成）",
+      "applySuccess_other": "已新增 {{count, number}} 個輔種",
+      "applySuccessWithCompleted_other": "已新增 {{count, number}} 個輔種（+{{completed}} 已完成）",
       "applyPartial": "已新增 {{added}} 個，{{failed}} 個失敗{{completedPart}} - 請檢視結果瞭解詳情",
       "applyFailed": "{{completedPrefix}}{{failed}} 個失敗 - 請檢視結果瞭解詳情",
       "applyCompletedUnavailable": "輔種請求已完成（詳情不可用）",
       "applyNoChanges": "未新增任何輔種",
       "applyAlreadyInClient": "已在用戶端中",
-      "applyCompletedPart": "，{{count}} 個已完成",
-      "applyCompletedPrefix": "{{count}} 個已完成，"
+      "applyCompletedPart": "，{{count, number}} 個已完成",
+      "applyCompletedPrefix": "{{count, number}} 個已完成，"
     }
   },
   "validation": {
@@ -552,7 +552,7 @@
   "routeConfirm": {
     "title": "停止保護已路由的檔案？",
     "counting": "正在統計已路由的種子…",
-    "count_other": "{{crossSeed}} 上有 {{count}} 個已路由的種子使用 {{source}} 受影響基礎資料夾中的檔案。",
+    "count_other": "{{crossSeed}} 上有 {{count, number}} 個已路由的種子使用 {{source}} 受影響基礎資料夾中的檔案。",
     "countUnknown": "{{crossSeed}} 無法使用，因此 {{source}} 受影響基礎資料夾中已路由種子的數量未知。",
     "orphanScan": "{{source}} 的孤立檔案掃描將不再保護這些種子的檔案。",
     "clear": "{{crossSeed}} 會保留已路由的種子，其檔案仍留在 {{source}} 的基礎資料夾中。清除路由前，請先移動或刪除這些種子。",
@@ -578,11 +578,11 @@
     "interval": "間隔：{{minutes}} 分鐘",
     "category": "分類：{{category}}",
     "lastScan": "上次掃描：{{time}}",
-    "eligible": "{{count}} 個合格",
-    "skipped": "{{count}} 個已跳過",
-    "discovered": "發現 {{count}} 個，跳過 {{skipped}} 個",
-    "matches": "{{count}} 個匹配",
-    "added": "已新增 {{count}} 個",
+    "eligible": "{{count, number}} 個合格",
+    "skipped": "{{count, number}} 個已跳過",
+    "discovered": "發現 {{count, number}} 個，跳過 {{skipped}} 個",
+    "matches": "{{count, number}} 個匹配",
+    "added": "已新增 {{count, number}} 個",
     "noTorrentsAddedOrFailed": "此次執行中沒有種子被新增或失敗。",
     "addedOrFailed": "已新增 / 失敗",
     "recentScanRunsDescription": "此目錄保留最近 10 次執行記錄。",
@@ -598,7 +598,7 @@
     "resetFilesSuccess": "檔案已重置。下次掃描將重新評估。",
     "requeueNoMatch": "重試未匹配",
     "requeueNoMatchTooltip": "標記未匹配的檔案，以便下次掃描重新搜尋它們。已匹配的檔案不受影響。在新增索引器後使用，或當 tracker 現在可能有該內容時使用。",
-    "requeueNoMatchSuccess_other": "下次掃描將重試 {{count}} 個未匹配的檔案。",
+    "requeueNoMatchSuccess_other": "下次掃描將重試 {{count, number}} 個未匹配的檔案。",
     "toast": {
       "failedToUpdateSettings": "更新設定失敗：{{error}}",
       "scanStarted": "掃描已開始",
@@ -800,7 +800,7 @@
   "sourceFilters": {
     "title": "來源篩選",
     "noneSet": "所有分類和標籤，未排除任何項目",
-    "someSet_one": "已設定 {{count}} 個篩選",
-    "someSet_other": "已設定 {{count}} 個篩選"
+    "someSet_one": "已設定 {{count, number}} 個篩選",
+    "someSet_other": "已設定 {{count, number}} 個篩選"
   }
 }

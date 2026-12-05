@@ -40,7 +40,7 @@ import {
   type TagEditorItem,
   type TagUpdatePlan
 } from "@/lib/tag-editor"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { usePathAutocomplete } from "@/hooks/usePathAutocomplete"
 import type { Category, InstanceCapabilities, Torrent } from "@/types"
 import { skipToken, useQuery } from "@tanstack/react-query"
@@ -267,7 +267,7 @@ export const TagEditorDialog = memo(function TagEditorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("dialogs.tagEditor.title", { count: hashCount })}</DialogTitle>
+          <DialogTitle>{t("dialogs.tagEditor.title", { count: hashCount, total: formatCount(hashCount) })}</DialogTitle>
           <DialogDescription>
             {t("dialogs.tagEditor.description")}
           </DialogDescription>
@@ -391,7 +391,7 @@ export const TagEditorDialog = memo(function TagEditorDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={handleCancel}>{t("dialogs.tagEditor.cancel")}</Button>
-          <Button onClick={handleConfirm} disabled={!hasChanges || isLoadingState || Boolean(selectionBaselineError)}>{t("dialogs.applyCount", { count: hashCount })}</Button>
+          <Button onClick={handleConfirm} disabled={!hasChanges || isLoadingState || Boolean(selectionBaselineError)}>{t("dialogs.applyCount", { count: hashCount, total: formatCount(hashCount) })}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -495,9 +495,9 @@ export const SetLocationDialog = memo(function SetLocationDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("dialogs.setLocation.title", { count: hashCount })}</DialogTitle>
+          <DialogTitle>{t("dialogs.setLocation.title", { count: hashCount, total: formatCount(hashCount) })}</DialogTitle>
           <DialogDescription>
-            {t("dialogs.setLocation.description")}
+            {t("dialogs.setLocation.description", { count: hashCount })}
           </DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
@@ -555,7 +555,7 @@ export const SetLocationDialog = memo(function SetLocationDialog({
             {t("dialogs.setLocation.cancel")}
           </Button>
           <Button onClick={handleConfirm} disabled={!location.trim()} pending={isPending}>
-            {t("dialogs.setLocation.confirmCount", { count: hashCount })}
+            {t("dialogs.setLocation.confirmCount", { count: hashCount, total: formatCount(hashCount) })}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -616,7 +616,7 @@ export const SetCommentDialog = memo(function SetCommentDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>{t("commentDialog.title")}{hashCount > 1 ? ` (${hashCount})` : ""}</DialogTitle>
+          <DialogTitle>{t("commentDialog.title")}{hashCount > 1 ? ` (${formatCount(hashCount)})` : ""}</DialogTitle>
           <DialogDescription>
             {hashCount > 1? t("commentDialog.descriptionMultiple"): t("commentDialog.descriptionSingle")}
           </DialogDescription>
@@ -1105,7 +1105,7 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("dialogs.setCategory.title", { count: hashCount })}</DialogTitle>
+          <DialogTitle>{t("dialogs.setCategory.title", { count: hashCount, total: formatCount(hashCount) })}</DialogTitle>
           <DialogDescription>
             {t("dialogs.setCategory.description")}
           </DialogDescription>
@@ -1202,7 +1202,7 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
         <DialogFooter>
           <Button variant="outline" onClick={handleCancel}>{t("dialogs.tagEditor.cancel")}</Button>
           <Button onClick={handleConfirm}>
-            {t("dialogs.setCategory.confirmCount", { count: hashCount })}
+            {t("dialogs.setCategory.confirmCount", { count: hashCount, total: formatCount(hashCount) })}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1254,7 +1254,7 @@ export const CreateAndAssignCategoryDialog = memo(function CreateAndAssignCatego
         <DialogHeader>
           <DialogTitle>{t("dialogs.createAndAssignCategory.title")}</DialogTitle>
           <DialogDescription>
-            {t("dialogs.createAndAssignCategory.description", { count: hashCount })}
+            {t("dialogs.createAndAssignCategory.description", { count: hashCount, total: formatCount(hashCount) })}
           </DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-2">
@@ -1412,7 +1412,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
             {loadingURLs ? (
               <div className="flex items-center justify-center py-3 text-sm text-muted-foreground">
                 <span className="animate-pulse">
-                  {scanProgress ? t("dialogs.editTracker.scanningProgress", { done: scanProgress.done, total: scanProgress.total }) : t("dialogs.editTracker.loadingUrls")}
+                  {scanProgress ? t("dialogs.editTracker.scanningProgress", { done: formatCount(scanProgress.done), total: formatCount(scanProgress.total) }) : t("dialogs.editTracker.loadingUrls")}
                 </span>
               </div>
             ) : trackerURLs && trackerURLs.length > 1 ? (
@@ -1486,7 +1486,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
                 disabled={isConverting || loadingURLs || isPending}
                 className="w-full"
               >
-                {!isConverting ? t("dialogs.editTracker.convertHttpToHttps") : convertProgress ? t("dialogs.editTracker.convertingProgress", { done: convertProgress.done, total: convertProgress.total }) : t("dialogs.editTracker.converting")}
+                {!isConverting ? t("dialogs.editTracker.convertHttpToHttps") : convertProgress ? t("dialogs.editTracker.convertingProgress", { done: formatCount(convertProgress.done), total: formatCount(convertProgress.total) }) : t("dialogs.editTracker.converting")}
               </Button>
               <p className="text-xs text-muted-foreground mt-1">
                 {t("dialogs.editTracker.convertHttpToHttpsHelp")}
@@ -1501,7 +1501,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
             pending={isPending}
             disabled={!oldURL.trim() || !newURL.trim() || oldURL === newURL || loadingURLs || isConverting}
           >
-            {confirmCount ? t("dialogs.editTracker.confirmCount", { count: confirmCount }) : t("dialogs.editTracker.confirm")}
+            {confirmCount ? t("dialogs.editTracker.confirmCount", { count: confirmCount, total: formatCount(confirmCount) }) : t("dialogs.editTracker.confirm")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -1531,10 +1531,10 @@ export const TmmConfirmDialog = memo(function TmmConfirmDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-warning" />
-            {enable ? t("dialogs.tmm.enableTitle", { count }) : t("dialogs.tmm.disableTitle", { count })}
+            {enable ? t("dialogs.tmm.enableTitle", { count, total: formatCount(count) }) : t("dialogs.tmm.disableTitle", { count, total: formatCount(count) })}
           </DialogTitle>
           <DialogDescription>
-            {enable ? t("dialogs.tmm.enableDescription") : t("dialogs.tmm.disableDescription")}
+            {enable ? t("dialogs.tmm.enableDescription", { count }) : t("dialogs.tmm.disableDescription", { count })}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -1542,7 +1542,7 @@ export const TmmConfirmDialog = memo(function TmmConfirmDialog({
             {t("dialogs.tmm.cancel")}
           </Button>
           <Button variant="destructive" onClick={onConfirm}>
-            {enable ? t("dialogs.tmm.enableCount", { count }) : t("dialogs.tmm.disableCount", { count })}
+            {enable ? t("dialogs.tmm.enableCount", { count, total: formatCount(count) }) : t("dialogs.tmm.disableCount", { count, total: formatCount(count) })}
           </Button>
         </DialogFooter>
       </DialogContent>

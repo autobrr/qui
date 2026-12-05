@@ -26,7 +26,7 @@ import { useRef, type MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { Torrent, UnregisteredDeleteWarning } from "@/types"
 import { AlertTriangle } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { useIncognito } from "@/lib/incognito"
 
 const LARGE_DELETE = 10
@@ -86,10 +86,10 @@ export function DeleteTorrentDialog({
   const isMobile = useIsMobile()
   const cancelRef = useRef<HTMLButtonElement>(null)
 
-  const title = isAllSelected ? t("deleteDialog.titleSelectAll", { count }) : t("deleteDialog.title", { count: displayCount })
+  const title = isAllSelected ? t("deleteDialog.titleSelectAll", { count, total: formatCount(count) }) : t("deleteDialog.title", { count: displayCount, total: formatCount(displayCount) })
   const description = (
     <>
-      {t("deleteDialog.description")}
+      {t("deleteDialog.description", { count: displayCount })}
       {totalSize > 0 && (
         <span className="block mt-2 text-xs text-muted-foreground">
           {t("deleteDialog.totalSize", { size: formattedSize })}
@@ -98,8 +98,8 @@ export function DeleteTorrentDialog({
     </>
   )
   const confirmLabel = deleteFiles
-    ? t("deleteDialog.deleteCountWithFiles", { count: displayCount })
-    : t("deleteDialog.deleteCount", { count: displayCount })
+    ? t("deleteDialog.deleteCountWithFiles", { count: displayCount, total: formatCount(displayCount) })
+    : t("deleteDialog.deleteCount", { count: displayCount, total: formatCount(displayCount) })
   const body = (
     <>
       {isUnregisteredWarningLoading ? (
@@ -113,13 +113,13 @@ export function DeleteTorrentDialog({
           <div className="min-w-0">
             {isAllSelected && (
               <p className="font-medium text-destructive">
-                {t("deleteDialog.selectAllNotice")}
-                {notLoaded > 0 && ` ${t("deleteDialog.notLoaded", { count: notLoaded })}`}
+                {t("deleteDialog.selectAllNotice", { count })}
+                {notLoaded > 0 && ` ${t("deleteDialog.notLoaded", { count: notLoaded, total: formatCount(notLoaded) })}`}
               </p>
             )}
             <ul className={cn("space-y-0.5 text-xs text-muted-foreground", isAllSelected && "mt-2")}>
               {shown.map(torrent => <li key={torrent.hash} className="truncate">{incognito.torrentName(torrent)}</li>)}
-              {displayCount > shown.length && <li>{t("deleteDialog.andMore", { more: displayCount - shown.length })}</li>}
+              {displayCount > shown.length && <li>{t("deleteDialog.andMore", { more: formatCount(displayCount - shown.length) })}</li>}
             </ul>
           </div>
         </div>

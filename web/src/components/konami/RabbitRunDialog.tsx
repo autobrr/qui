@@ -6,6 +6,7 @@
 import { Snail, Turtle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { formatCount } from "@/lib/utils"
 import { poseOf } from "./rabbit-pose"
 import { FIELD_HEIGHT, FIELD_WIDTH, OBSTACLE, RABBIT_SIZE, RABBIT_X, scoreOf, type ObstacleKind } from "./rabbit-run"
 import { jumpRabbit, useBestScore, useRabbitRun } from "./rabbit-run-store"
@@ -36,8 +37,8 @@ function RabbitRunField() {
   return (
     <>
       <div className="flex justify-between font-mono text-sm tabular-nums">
-        <span>{t("konami.score", { score: scoreOf(game) })}</span>
-        <span>{t("konami.best", { score: best })}</span>
+        <span>{t("konami.score", { score: formatCount(scoreOf(game)) })}</span>
+        <span>{t("konami.best", { score: formatCount(best) })}</span>
       </div>
       <button
         type="button"

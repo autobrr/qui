@@ -48,7 +48,7 @@
   },
   "dialog": {
     "title": "与他人分享",
-    "description_other": "把 {{count}} 个种子的文件交给客户端不由 qui 管理的人。每个种子都有自己的分享。",
+    "description_other": "把 {{count, number}} 个种子的文件交给客户端不由 qui 管理的人。每个种子都有自己的分享。",
     "cancel": "取消",
     "done": "完成",
     "warning": "你的朋友会看到你客户端的 IP 地址。在分享结束前，任何拥有该 .torrent 的人都可以下载。",
@@ -68,7 +68,7 @@
       "copyFailed": "复制消息失败"
     },
     "create_one": "创建分享",
-    "create_other": "创建 {{count}} 个分享"
+    "create_other": "创建 {{count, number}} 个分享"
   },
   "message": {
     "intro": "我正在和你分享“{{name}}”（{{size}}）。用 BitTorrent 客户端（例如 qBittorrent、Transmission 或 Deluge）打开附带的 .torrent 文件，就能直接从我这里下载。它将在 {{date}} 失效。",

@@ -6,8 +6,8 @@
   "tabs": {
     "transfers": "Transfers",
     "shares": "Freigaben",
-    "running_one": "{{count}} läuft",
-    "running_other": "{{count}} laufen"
+    "running_one": "{{count, number}} läuft",
+    "running_other": "{{count, number}} laufen"
   },
   "chips": {
     "label": "Anzeigen",
@@ -25,8 +25,8 @@
     "actions": "Aktionen"
   },
   "row": {
-    "crossSeeds_one": "+{{count}} Cross-Seed",
-    "crossSeeds_other": "+{{count}} Cross-Seeds",
+    "crossSeeds_one": "+{{count, number}} Cross-Seed",
+    "crossSeeds_other": "+{{count, number}} Cross-Seeds",
     "export": "Export",
     "route": "{{source}} → {{target}}",
     "byUser": "Von dir",
@@ -91,38 +91,38 @@
   "bulk": {
     "label": "Ausgewählte Zeilen",
     "pickPage": "Die Zeilen dieser Seite auswählen",
-    "picked_one": "{{count}} ausgewählt",
-    "picked_other": "{{count}} ausgewählt",
-    "wholeChip_one": "Alle {{count}} ausgewählt",
-    "wholeChip_other": "Alle {{count}} ausgewählt",
-    "pickAll_one": "Alle {{count}} auswählen",
-    "pickAll_other": "Alle {{count}} auswählen",
+    "picked_one": "{{count, number}} ausgewählt",
+    "picked_other": "{{count, number}} ausgewählt",
+    "wholeChip_one": "Alle {{count, number}} ausgewählt",
+    "wholeChip_other": "Alle {{count, number}} ausgewählt",
+    "pickAll_one": "Alle {{count, number}} auswählen",
+    "pickAll_other": "Alle {{count, number}} auswählen",
     "done": {
-      "retry_one": "{{count}} Zeile läuft erneut.",
-      "retry_other": "{{count}} Zeilen laufen erneut.",
-      "cancel_one": "qui bricht {{count}} Zeile ab.",
-      "cancel_other": "qui bricht {{count}} Zeilen ab.",
-      "remove_one": "{{count}} Zeile wurde entfernt.",
-      "remove_other": "{{count}} Zeilen wurden entfernt."
+      "retry_one": "{{count, number}} Zeile läuft erneut.",
+      "retry_other": "{{count, number}} Zeilen laufen erneut.",
+      "cancel_one": "qui bricht {{count, number}} Zeile ab.",
+      "cancel_other": "qui bricht {{count, number}} Zeilen ab.",
+      "remove_one": "{{count, number}} Zeile wurde entfernt.",
+      "remove_other": "{{count, number}} Zeilen wurden entfernt."
     },
-    "skipped_one": "{{count}} Zeile bleibt unverändert: Die Aktion gilt nicht für sie.",
-    "skipped_other": "{{count}} Zeilen bleiben unverändert: Die Aktion gilt nicht für sie.",
-    "failed_one": "{{count}} Zeile ist fehlgeschlagen. Das Log von qui nennt den Grund.",
-    "failed_other": "{{count}} Zeilen sind fehlgeschlagen. Das Log von qui nennt den Grund.",
-    "failedBecause_one": "{{count}} Zeile ist fehlgeschlagen. {{reasons}}",
-    "failedBecause_other": "{{count}} Zeilen sind fehlgeschlagen. {{reasons}}",
+    "skipped_one": "{{count, number}} Zeile bleibt unverändert: Die Aktion gilt nicht für sie.",
+    "skipped_other": "{{count, number}} Zeilen bleiben unverändert: Die Aktion gilt nicht für sie.",
+    "failed_one": "{{count, number}} Zeile ist fehlgeschlagen. Das Log von qui nennt den Grund.",
+    "failed_other": "{{count, number}} Zeilen sind fehlgeschlagen. Das Log von qui nennt den Grund.",
+    "failedBecause_one": "{{count, number}} Zeile ist fehlgeschlagen. {{reasons}}",
+    "failedBecause_other": "{{count, number}} Zeilen sind fehlgeschlagen. {{reasons}}",
     "nothing": "Die Aktion gilt für keine ausgewählte Zeile.",
     "cancelDialog": {
       "title": "Ausgewählte Zeilen abbrechen?",
-      "description_one": "{{count}} Zeile ist ausgewählt. Wenn sie nicht beendet ist, bricht qui sie ab und macht rückgängig, was es getan hat: Es entfernt die Dateien und Torrents, die es auf dem Ziel hinzugefügt hat, und startet den Torrent auf der Quelle wieder.",
-      "description_other": "{{count}} Zeilen sind ausgewählt. qui bricht jede ab, die nicht beendet ist, und macht rückgängig, was es getan hat: Es entfernt die Dateien und Torrents, die es auf dem Ziel hinzugefügt hat, und startet den Torrent auf der Quelle wieder.",
+      "description_one": "{{count, number}} Zeile ist ausgewählt. Wenn sie nicht beendet ist, bricht qui sie ab und macht rückgängig, was es getan hat: Es entfernt die Dateien und Torrents, die es auf dem Ziel hinzugefügt hat, und startet den Torrent auf der Quelle wieder.",
+      "description_other": "{{count, number}} Zeilen sind ausgewählt. qui bricht jede ab, die nicht beendet ist, und macht rückgängig, was es getan hat: Es entfernt die Dateien und Torrents, die es auf dem Ziel hinzugefügt hat, und startet den Torrent auf der Quelle wieder.",
       "confirm": "Zeilen abbrechen",
       "keep": "Weiterlaufen lassen"
     },
     "removeDialog": {
       "title": "Ausgewählte Zeilen entfernen?",
-      "description_one": "{{count}} Zeile ist ausgewählt. Wenn sie beendet ist, entfernt qui sie aus der Liste. Die Torrents und ihre Dateien bleiben, wo sie sind.",
-      "description_other": "{{count}} Zeilen sind ausgewählt. qui entfernt jede beendete Zeile aus der Liste. Die Torrents und ihre Dateien bleiben, wo sie sind.",
+      "description_one": "{{count, number}} Zeile ist ausgewählt. Wenn sie beendet ist, entfernt qui sie aus der Liste. Die Torrents und ihre Dateien bleiben, wo sie sind.",
+      "description_other": "{{count, number}} Zeilen sind ausgewählt. qui entfernt jede beendete Zeile aus der Liste. Die Torrents und ihre Dateien bleiben, wo sie sind.",
       "confirm": "Zeilen entfernen",
       "keep": "Zeilen behalten"
     }
@@ -197,8 +197,8 @@
     "categoryNeedsTarget": "Wähle zuerst eine Zielinstanz.",
     "moreOptions": "Weitere Optionen",
     "moreOptionsHint": "Speicherpfad, Kategorie, Tags, Methode, gestoppt lassen",
-    "changedCount_one": "{{count}} geändert",
-    "changedCount_other": "{{count}} geändert"
+    "changedCount_one": "{{count, number}} geändert",
+    "changedCount_other": "{{count, number}} geändert"
   },
   "dialog": {
     "title": "Auf eine andere Instanz übertragen",
@@ -224,10 +224,10 @@
     "freeUnknown": "Freier Speicher unbekannt: Vor qBittorrent 5.3 meldet qBittorrent ihn nur für seinen Standard-Speicherpfad.",
     "notEnoughSpace": "Das Ziel hat weniger freien Speicher, als der Transfer braucht.",
     "noFileAccess": "qui sieht die Dateien auf {{instance}} nicht, daher kann eine Datei mit anderem Inhalt am selben Pfad ersetzt werden.",
-    "crossSeedsStay_one": "{{count}} Cross-Seed bleibt auf {{source}}. Er liest diese Dateien über Hardlinks, und qui kann auf {{target}} ohne Dateizugriff keine Hardlinks anlegen. Um ihn mit zu übertragen, gib qui Dateizugriff auf {{target}}, auf dem eigenen Datenträger von qui oder über SSH, oder führe Cross-Seed auf {{target}} erneut aus.",
-    "crossSeedsStay_other": "{{count}} Cross-Seeds bleiben auf {{source}}. Sie lesen diese Dateien über Hardlinks, und qui kann auf {{target}} ohne Dateizugriff keine Hardlinks anlegen. Um sie mit zu übertragen, gib qui Dateizugriff auf {{target}}, auf dem eigenen Datenträger von qui oder über SSH, oder führe Cross-Seed auf {{target}} erneut aus.",
-    "crossSeedsStayForced_one": "{{count}} Cross-Seed bleibt auf {{source}}. Er liest diese Dateien über Hardlinks, und ein Transfer-Torrent kann keine Hardlinks anlegen. Um ihn mit zu übertragen, wähle die Methode „Auto“ oder „Über qui kopieren“.",
-    "crossSeedsStayForced_other": "{{count}} Cross-Seeds bleiben auf {{source}}. Sie lesen diese Dateien über Hardlinks, und ein Transfer-Torrent kann keine Hardlinks anlegen. Um sie mit zu übertragen, wähle die Methode „Auto“ oder „Über qui kopieren“.",
+    "crossSeedsStay_one": "{{count, number}} Cross-Seed bleibt auf {{source}}. Er liest diese Dateien über Hardlinks, und qui kann auf {{target}} ohne Dateizugriff keine Hardlinks anlegen. Um ihn mit zu übertragen, gib qui Dateizugriff auf {{target}}, auf dem eigenen Datenträger von qui oder über SSH, oder führe Cross-Seed auf {{target}} erneut aus.",
+    "crossSeedsStay_other": "{{count, number}} Cross-Seeds bleiben auf {{source}}. Sie lesen diese Dateien über Hardlinks, und qui kann auf {{target}} ohne Dateizugriff keine Hardlinks anlegen. Um sie mit zu übertragen, gib qui Dateizugriff auf {{target}}, auf dem eigenen Datenträger von qui oder über SSH, oder führe Cross-Seed auf {{target}} erneut aus.",
+    "crossSeedsStayForced_one": "{{count, number}} Cross-Seed bleibt auf {{source}}. Er liest diese Dateien über Hardlinks, und ein Transfer-Torrent kann keine Hardlinks anlegen. Um ihn mit zu übertragen, wähle die Methode „Auto“ oder „Über qui kopieren“.",
+    "crossSeedsStayForced_other": "{{count, number}} Cross-Seeds bleiben auf {{source}}. Sie lesen diese Dateien über Hardlinks, und ein Transfer-Torrent kann keine Hardlinks anlegen. Um sie mit zu übertragen, wähle die Methode „Auto“ oder „Über qui kopieren“.",
     "crossSeed": "Cross-Seed",
     "crossSeedInstance": "Auf {{instance}}"
   },

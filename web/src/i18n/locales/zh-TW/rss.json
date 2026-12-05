@@ -23,7 +23,7 @@
     "title": "訂閱源",
     "refreshAll": "全部重新整理",
     "articles": "文章",
-    "unread": "{{count}} 條未讀",
+    "unread": "{{count, number}} 條未讀",
     "markAllAsRead": "全部標記為已讀",
     "selectFeed": "選擇一個訂閱源以檢視文章",
     "noArticles": "此訂閱源中沒有文章",
@@ -43,8 +43,8 @@
     "toggleDetails": "切換詳情",
     "refreshing": "正在重新整理",
     "fetchFailed": "qBittorrent 無法取得此訂閱源。請檢查 URL，然後重新整理。",
-    "feedCount_one": "{{count}} 個訂閱源",
-    "feedCount_other": "{{count}} 個訂閱源",
+    "feedCount_one": "{{count, number}} 個訂閱源",
+    "feedCount_other": "{{count, number}} 個訂閱源",
     "addTorrent": "新增種子…",
     "showArticles": "顯示",
     "unreadFilter": "未讀",
@@ -71,10 +71,10 @@
     "regexBadge": "正規",
     "noFeeds": "無訂閱源：永不符合",
     "summary": {
-      "match_one": "{{count}} 個符合詞",
-      "match_other": "{{count}} 個符合詞",
-      "exclude_one": "{{count}} 個排除詞",
-      "exclude_other": "{{count}} 個排除詞",
+      "match_one": "{{count, number}} 個符合詞",
+      "match_other": "{{count, number}} 個符合詞",
+      "exclude_one": "{{count, number}} 個排除詞",
+      "exclude_other": "{{count, number}} 個排除詞",
       "episodes": "劇集 {{filter}}"
     },
     "removeDialog": {
@@ -87,8 +87,8 @@
     "title": "匹配的文章",
     "description": "與規則「{{ruleName}}」匹配的文章",
     "noMatching": "未找到匹配的文章",
-    "matches_one": "{{count}} 個符合",
-    "matches_other": "{{count}} 個符合",
+    "matches_one": "{{count, number}} 個符合",
+    "matches_other": "{{count, number}} 個符合",
     "draftDescription": "儲存前，與表單中規則匹配的文章",
     "failed": "無法載入匹配的文章"
   },
@@ -217,8 +217,8 @@
     "feedTitle": "移除訂閱源 {{name}}？",
     "feedDescription": "qBittorrent 會移除此訂閱源及其文章和已讀狀態。它新增的種子會保留。",
     "confirmFeed": "移除訂閱源",
-    "folderTitle_one": "移除 {{name}} 及其 {{count}} 個訂閱源？",
-    "folderTitle_other": "移除 {{name}} 及其 {{count}} 個訂閱源？",
+    "folderTitle_one": "移除 {{name}} 及其 {{count, number}} 個訂閱源？",
+    "folderTitle_other": "移除 {{name}} 及其 {{count, number}} 個訂閱源？",
     "folderDescription": "qBittorrent 會移除此資料夾、其中的每個訂閱源及其文章。它們新增的種子會保留。",
     "confirmFolder": "移除資料夾"
   }

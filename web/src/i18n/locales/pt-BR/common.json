@@ -6,8 +6,8 @@
     "crossSeed": "Cross-Seed",
     "automations": "Automações",
     "transfers": "Transferências",
-    "transfersQueued_one": "{{count}} item em andamento ou aguardando",
-    "transfersQueued_other": "{{count}} itens em andamento ou aguardando",
+    "transfersQueued_one": "{{count, number}} item em andamento ou aguardando",
+    "transfersQueued_other": "{{count, number}} itens em andamento ou aguardando",
     "backups": "Backups",
     "rss": "RSS",
     "settings": "Configurações",
@@ -18,14 +18,14 @@
     "appearance": "Aparência",
     "backToSite": "Voltar para getqui.com",
     "docs": "Documentação",
-    "searchIndexersFailing_one": "{{count}} indexador falhou no último teste",
-    "searchIndexersFailing_other": "{{count}} indexadores falharam no último teste",
-    "backupsFailing_one": "{{count}} instância com backup com falha",
-    "backupsFailing_other": "{{count}} instâncias com backup com falha",
-    "automationsFailing_one": "{{count}} ação com falha nas últimas 24 horas",
-    "automationsFailing_other": "{{count}} ações com falha nas últimas 24 horas",
-    "rssFeedsFailing_one": "{{count}} feed não foi atualizado",
-    "rssFeedsFailing_other": "{{count}} feeds não foram atualizados"
+    "searchIndexersFailing_one": "{{count, number}} indexador falhou no último teste",
+    "searchIndexersFailing_other": "{{count, number}} indexadores falharam no último teste",
+    "backupsFailing_one": "{{count, number}} instância com backup com falha",
+    "backupsFailing_other": "{{count, number}} instâncias com backup com falha",
+    "automationsFailing_one": "{{count, number}} ação com falha nas últimas 24 horas",
+    "automationsFailing_other": "{{count, number}} ações com falha nas últimas 24 horas",
+    "rssFeedsFailing_one": "{{count, number}} feed não foi atualizado",
+    "rssFeedsFailing_other": "{{count, number}} feeds não foram atualizados"
   },
   "sidebar": {
     "instances": "Instâncias",
@@ -84,8 +84,8 @@
       "search": "Qual correspondência você esperava e em qual indexador?"
     },
     "sentWithIt": "Incluído no seu relato",
-    "summary_one": "qui {{version}} e {{count}} instância",
-    "summary_other": "qui {{version}} e {{count}} instâncias",
+    "summary_one": "qui {{version}} e {{count, number}} instância",
+    "summary_other": "qui {{version}} e {{count, number}} instâncias",
     "details": "Detalhes",
     "view": "Ver",
     "whatGetsSent": "O que é enviado",
@@ -107,11 +107,11 @@
         "offline": "Offline",
         "disabled": "Desativado"
       },
-      "torrentCount_one": "{{count}} torrent",
-      "torrentCount_other": "{{count}} torrents",
+      "torrentCount_one": "{{count, number}} torrent",
+      "torrentCount_other": "{{count, number}} torrents",
       "notices": "Avisos do sistema",
-      "openCount_one": "{{count}} aberto",
-      "openCount_other": "{{count}} abertos",
+      "openCount_one": "{{count, number}} aberto",
+      "openCount_other": "{{count, number}} abertos",
       "matchPolicy": "Regras de correspondência",
       "sizeTolerance": "Tolerância de tamanho {{percent}}%",
       "searchScope": "Escopo da busca",
@@ -133,8 +133,8 @@
       "browser": "Navegador",
       "screen": "{{width}} × {{height}}, proporção de pixels {{ratio}}",
       "failedRequests": "Requisições com falha",
-      "failedCount_one": "{{count}} nesta sessão",
-      "failedCount_other": "{{count}} nesta sessão",
+      "failedCount_one": "{{count, number}} nesta sessão",
+      "failedCount_other": "{{count, number}} nesta sessão",
       "noAnswer": "sem resposta",
       "none": "Nenhum"
     },
@@ -147,10 +147,10 @@
         "none": "Deixar de fora"
       },
       "notes": {
-        "warnings_one": "{{count}} aviso ou erro recente. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
-        "warnings_other": "{{count}} avisos e erros recentes. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
-        "all_one": "{{count}} linha recente no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
-        "all_other": "{{count}} linhas recentes no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
+        "warnings_one": "{{count, number}} aviso ou erro recente. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
+        "warnings_other": "{{count, number}} avisos e erros recentes. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
+        "all_one": "{{count, number}} linha recente no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
+        "all_other": "{{count, number}} linhas recentes no nível de log {{level}}. O qui remove as senhas, chaves e endereços que armazena, e o texto que parece uma chave.",
         "none": "Nenhuma linha de log vai com o seu relato."
       },
       "empty": "Nenhuma linha de log.",
@@ -206,8 +206,8 @@
     "sentReports": {
       "title": "Relatos enviados",
       "subtitle": "O qui verifica o status dos relatos toda vez que você abre esta lista.",
-      "changed_one": "{{count}} status alterado",
-      "changed_other": "{{count}} status alterados",
+      "changed_one": "{{count, number}} status alterado",
+      "changed_other": "{{count, number}} status alterados",
       "status": {
         "received": "Recebido",
         "issue": "Virou a issue #{{number}}",
@@ -269,7 +269,7 @@
     "unified": "Unificado",
     "collapseScope": "Recolher escopo unificado",
     "expandScope": "Expandir escopo unificado",
-    "allActive": "Todos ativos ({{count}})"
+    "allActive": "Todos ativos ({{count, number}})"
   },
   "commandPalette": {
     "title": "Paleta de comandos",
@@ -282,8 +282,8 @@
     "current": "Atual",
     "statisticsNote": "Histórico de upload e download das suas instâncias",
     "searchTorrentsFor": "Buscar \"{{query}}\" nos torrents",
-    "torrentMatches_one": "{{count}} torrent corresponde",
-    "torrentMatches_other": "{{count}} torrents correspondem",
+    "torrentMatches_one": "{{count, number}} torrent corresponde",
+    "torrentMatches_other": "{{count, number}} torrents correspondem",
     "noTorrentMatches": "Nenhum torrent corresponde",
     "searching": "Buscando...",
     "searchFailed": "A busca de torrents falhou",
@@ -320,8 +320,8 @@
     "find": "Encontrar",
     "groupPages": "Páginas",
     "groupApp": "App",
-    "disconnectedCount_one": "{{count}} instância desconectada",
-    "disconnectedCount_other": "{{count}} instâncias desconectadas"
+    "disconnectedCount_one": "{{count, number}} instância desconectada",
+    "disconnectedCount_other": "{{count, number}} instâncias desconectadas"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -640,8 +640,8 @@
     "heading": "Ajude a manter o qui",
     "intro": "O qui é gratuito e funciona igual, pagando ou não. O apoio paga o tempo e as ferramentas dedicados ao qui.",
     "licensed": "Obrigado pela sua licença dos temas.",
-    "releases_one": "O qui teve {{count}} versão nos últimos 12 meses.",
-    "releases_other": "O qui teve {{count}} versões nos últimos 12 meses.",
+    "releases_one": "O qui teve {{count, number}} versão nos últimos 12 meses.",
+    "releases_other": "O qui teve {{count, number}} versões nos últimos 12 meses.",
     "releaseMap": "As últimas 52 semanas, um quadrado para cada dia. Um quadrado claro é um dia com uma nova versão.",
     "releaseDay": "Um dia com uma nova versão",
     "plans": {
@@ -681,13 +681,13 @@
       "manage": "Gerenciar ou cancelar o apoio"
     },
     "reminder": {
-      "title_one": "{{count}} dia de qui neste servidor",
-      "title_other": "{{count}} dias de qui neste servidor",
+      "title_one": "{{count, number}} dia de qui neste servidor",
+      "title_other": "{{count, number}} dias de qui neste servidor",
       "tooltip": "Contado neste servidor e nunca enviado. O qui pergunta uma vez por ano.",
       "subtitle": "Apoiar o qui. O qui pergunta uma vez por ano.",
       "notNow": "Agora não",
-      "serverDays_one": "Este servidor roda o qui há {{count}} dia. O qui conta isso neste servidor e nunca envia.",
-      "serverDays_other": "Este servidor roda o qui há {{count}} dias. O qui conta isso neste servidor e nunca envia.",
+      "serverDays_one": "Este servidor roda o qui há {{count, number}} dia. O qui conta isso neste servidor e nunca envia.",
+      "serverDays_other": "Este servidor roda o qui há {{count, number}} dias. O qui conta isso neste servidor e nunca envia.",
       "notNowToast": "O qui pergunta de novo em um ano",
       "dontAskAgain": "Não perguntar de novo",
       "offToast": "O qui não vai perguntar de novo",

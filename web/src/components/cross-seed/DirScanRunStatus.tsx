@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import i18n from "@/i18n"
+import { formatCount } from "@/lib/utils"
 import type { DirScanRun, DirScanRunStatus } from "@/types"
 
 function getRunDiscoveredFiles(run: DirScanRun): number {
@@ -16,7 +17,7 @@ function getRunDiscoveredFiles(run: DirScanRun): number {
 }
 
 function getRunFilesLabel(run: DirScanRun): string {
-  return i18n.t("dirScan.eligible", { ns: "crossseed", count: run.filesFound })
+  return i18n.t("dirScan.eligible", { ns: "crossseed", count: run.filesFound, total: formatCount(run.filesFound) })
 }
 
 export function RunFilesBadge({ run }: { run: DirScanRun }) {
@@ -34,7 +35,7 @@ export function RunFilesBadge({ run }: { run: DirScanRun }) {
         {getRunFilesLabel(run)}
       </TooltipTrigger>
       <TooltipContent>
-        {t("dirScan.discovered", { count: discovered, skipped: run.filesSkipped })}
+        {t("dirScan.discovered", { count: discovered, total: formatCount(discovered), skipped: formatCount(run.filesSkipped) })}
       </TooltipContent>
     </Tooltip>
   )
@@ -67,7 +68,7 @@ export function DirectoryStatusBadge({ run }: { run: DirScanRun }) {
           <RunFilesBadge run={run} />
           <span className="text-muted-foreground">
             {run.filesSkipped > 0 ? `, ${t("dirScan.skipped", { count: run.filesSkipped })}` : ""}
-            , {t("dirScan.matches", { count: run.matchesFound })}, {t("dirScan.added", { count: run.torrentsAdded })})
+            , {t("dirScan.matches", { count: run.matchesFound, total: formatCount(run.matchesFound) })}, {t("dirScan.added", { count: run.torrentsAdded })})
           </span>
         </span>
       )}

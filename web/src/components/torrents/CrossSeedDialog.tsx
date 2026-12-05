@@ -31,7 +31,7 @@ import { indexerWaitText } from "@/lib/indexer-wait"
 import { useIncognito } from "@/lib/incognito"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { queryClient } from "@/lib/query-client"
-import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
+import { cn, copyTextToClipboard, formatBytes, formatCount } from "@/lib/utils"
 import { CrossSeedSearchProgress } from "@/components/torrents/CrossSeedSearchProgress"
 import { SearchScopeEntries, type ScopeEntry } from "@/components/torrents/SearchScopeEntries"
 import { Link } from "@tanstack/react-router"
@@ -479,7 +479,7 @@ const CrossSeedDialogComponent = ({
             <div className="flex min-w-0 items-baseline gap-2">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("crossSeedDialog.scope.heading")}</h3>
               {!analyzing && canSearch && (
-                <span className="truncate text-xs text-muted-foreground">{t("crossSeedDialog.selectedOfTotal", { selected: pickedCount, total: selectableCount })}</span>
+                <span className="truncate text-xs text-muted-foreground">{t("crossSeedDialog.selectedOfTotal", { selected: formatCount(pickedCount), total: formatCount(selectableCount) })}</span>
               )}
             </div>
             {!analyzing && canSearch && !isLoading && !isSubmitting && (
@@ -585,7 +585,7 @@ const CrossSeedDialogComponent = ({
                     onCheckedChange={() => (allSelected ? onClearSelection() : onSelectAll())}
                     aria-label={t("crossSeedDialog.selectAll")}
                   />
-                  <span className="whitespace-nowrap font-medium">{t("crossSeedDialog.resultsSelectedOfTotal", { selected: selectionCount, total: results.length })}</span>
+                  <span className="whitespace-nowrap font-medium">{t("crossSeedDialog.resultsSelectedOfTotal", { count: results.length, selected: formatCount(selectionCount), total: formatCount(results.length) })}</span>
                 </label>
               ) : (
                 <p className="text-sm text-muted-foreground">{t("crossSeedDialog.noMatchesFound")}</p>
@@ -653,7 +653,7 @@ const CrossSeedDialogComponent = ({
                         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
                           <span className="shrink-0 font-medium text-foreground/80">{incognito.tracker(result.indexer)}</span>
                           <span className="shrink-0">{formatBytes(result.size)}</span>
-                          <span className="shrink-0">{t("crossSeedDialog.seeders", { count: result.seeders })}</span>
+                          <span className="shrink-0">{t("crossSeedDialog.seeders", { count: result.seeders, total: formatCount(result.seeders) })}</span>
                           <span className="shrink-0">{formatISOTimestamp(result.publishDate)}</span>
                           {result.matchReason && <span className="min-w-0 break-words">{t("crossSeedDialog.match", { reason: incognito.reason(result.matchReason) })}</span>}
                         </div>
@@ -1004,7 +1004,7 @@ function RefreshCountdown({ until }: { until: number }) {
     const id = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(id)
   }, [])
-  return t("crossseed:hooks.search.refreshReadyIn", { seconds: Math.max(1, Math.ceil((until - now) / 1000)) })
+  return t("crossseed:hooks.search.refreshReadyIn", { seconds: formatCount(Math.max(1, Math.ceil((until - now) / 1000))) })
 }
 
 function Warning({ children }: { children: string }) {

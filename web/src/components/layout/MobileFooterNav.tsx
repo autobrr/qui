@@ -63,7 +63,7 @@ import { tapKonamiEgg } from "@/lib/konami-egg"
 import { systemNoticeDotColor, topSystemNoticeSeverity } from "@/lib/system-notice"
 import { themeArea } from "@/lib/theme-areas"
 import { hasSelection } from "@/lib/torrent-selection"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { languageNames } from "@/i18n"
 import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useQuery } from "@tanstack/react-query"
@@ -205,7 +205,7 @@ export function MobileFooterNav() {
                 )}
                 {moreStatus && moreStatus.kind !== "problem" && (
                   <span className="absolute -right-2 -bottom-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-10 text-primary-foreground tabular-nums">
-                    {moreStatus.kind === "count" ? <span aria-hidden="true">{moreStatus.count}</span> : <Loader2 aria-hidden="true" className="size-2.5 animate-spin" />}
+                    {moreStatus.kind === "count" ? <span aria-hidden="true">{formatCount(moreStatus.count)}</span> : <Loader2 aria-hidden="true" className="size-2.5 animate-spin" />}
                     <span className="sr-only">{moreStatus.label}</span>
                   </span>
                 )}

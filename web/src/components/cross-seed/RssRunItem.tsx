@@ -8,6 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { crossSeedRouteStatusKeys, crossSeedRouteText } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
+import { formatCount } from "@/lib/utils"
 import type { CrossSeedRun, CrossSeedRunResult } from "@/types"
 import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Loader2, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -36,7 +37,7 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
             {run.status === "failed" && <XCircle className="h-3 w-3 text-destructive shrink-0" />}
             {run.status === "partial" && <AlertTriangle className="h-3 w-3 text-warning shrink-0" />}
             {run.status === "pending" && <Clock className="h-3 w-3 text-muted-foreground shrink-0" />}
-            <span className="text-xs text-muted-foreground">{t("automation.items", { count: run.totalFeedItems })}</span>
+            <span className="text-xs text-muted-foreground">{t("automation.items", { count: run.totalFeedItems, total: formatCount(run.totalFeedItems) })}</span>
             {run.errorMessage && (
               <TruncatedText className="min-w-0 text-xs text-muted-foreground">
                 {t("automation.runError", { message: incognito.reason(run.errorMessage) })}

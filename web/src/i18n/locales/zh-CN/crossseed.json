@@ -37,8 +37,8 @@
       "on": "开启",
       "off": "关闭"
     },
-    "blocked_one": "已屏蔽 {{count}} 个",
-    "blocked_other": "已屏蔽 {{count}} 个"
+    "blocked_one": "已屏蔽 {{count, number}} 个",
+    "blocked_other": "已屏蔽 {{count, number}} 个"
   },
   "automation": {
     "title": "RSS 自动化",
@@ -53,32 +53,32 @@
     "noActiveInstances": "没有可用的活跃实例",
     "noInstancesAvailable": "没有可用的实例。",
     "pickInstance": "请选择至少一个要搜索的实例。",
-    "instancesSelected": "已选择 {{count}} 个实例。",
+    "instancesSelected": "已选择 {{count, number}} 个实例。",
     "targetIndexers": "目标索引器",
     "allEnabledIndexers": "所有已启用的索引器（留空表示全部）",
     "noIndexersConfigured": "未配置 Torznab 索引器",
     "noIndexersConfiguredDot": "未配置 Torznab 索引器。",
     "allIndexersEligible": "所有已启用的 Torznab 索引器均可用于 RSS 自动化。",
-    "selectedIndexersPolled": "仅轮询已选择的 {{count}} 个索引器。",
+    "selectedIndexersPolled": "仅轮询已选择的 {{count, number}} 个索引器。",
     "includeCategories": "包含分类",
     "allCategories": "所有分类（留空表示全部）",
     "typeToAddCategories": "输入以添加分类",
     "selectInstancesToLoadCategories": "选择要搜索的实例以加载分类",
     "allCategoriesIncluded": "将包含所有分类。",
-    "selectedCategoriesMatched": "仅匹配已选择的 {{count}} 个分类。",
+    "selectedCategoriesMatched": "仅匹配已选择的 {{count, number}} 个分类。",
     "includeTags": "包含标签",
     "allTags": "所有标签（留空表示全部）",
     "typeToAddTags": "输入以添加标签",
     "selectInstancesToLoadTags": "选择要搜索的实例以加载标签",
     "allTagsIncluded": "将包含所有标签。",
-    "selectedTagsMatched": "仅匹配已选择的 {{count}} 个标签。",
+    "selectedTagsMatched": "仅匹配已选择的 {{count, number}} 个标签。",
     "excludeCategories": "排除分类",
     "none": "无",
     "noCategoriesExcluded": "未排除任何分类。",
-    "categoriesSkipped": "将跳过 {{count}} 个分类。",
+    "categoriesSkipped": "将跳过 {{count, number}} 个分类。",
     "excludeTags": "排除标签",
     "noTagsExcluded": "未排除任何标签。",
-    "tagsSkipped": "将跳过 {{count}} 个标签。",
+    "tagsSkipped": "将跳过 {{count, number}} 个标签。",
     "recentRssRuns": "最近的 RSS 运行",
     "noRunsYet": "尚无运行记录",
     "noRunsRecorded": "尚无 RSS 自动化运行记录。",
@@ -91,11 +91,11 @@
     "runNow": "立即运行",
     "saveSettings": "保存 RSS 自动化设置",
     "requiresTorznabIndexer": "RSS 自动化运行需要至少一个 Torznab 索引器。",
-    "items": "{{count}} 个项目",
-    "failedCount": "{{count}} 个失败",
+    "items": "{{count, number}} 个项目",
+    "failedCount": "{{count, number}} 个失败",
     "runError": "错误：{{message}}",
-    "runSummary_other": "{{count}} 次运行 - +{{added}}",
-    "runSummaryWithFailures_other": "{{count}} 次运行 - +{{added}} - {{failed}} 次失败",
+    "runSummary_other": "{{count, number}} 次运行 - +{{added}}",
+    "runSummaryWithFailures_other": "{{count, number}} 次运行 - +{{added}} - {{failed}} 次失败",
     "runDisabledCooldown": "手动运行的间隔限制为 {{minutes}} 分钟。请在 {{remaining}} 后重试。"
   },
   "webhook": {
@@ -144,7 +144,7 @@
     "results": "结果：",
     "resultsDetail": "{{added}} 有交叉做种；{{skipped}} 已跳过；{{failed}} 失败",
     "crossSeedsAdded": "已添加的交叉做种：",
-    "crossSeedsAddedBadge_other": "+{{count}} 个交叉做种",
+    "crossSeedsAddedBadge_other": "+{{count, number}} 个交叉做种",
     "dueCandidatesHelp": "待处理候选是仍需搜索的种子或季组。冷却时间和按索引器的搜索历史会移除候选，因此相同筛选条件在之后的每次运行中总数都会变小。",
     "started": "开始时间：",
     "estCompletion": "预计完成：",
@@ -159,11 +159,11 @@
     "startRun": "开始运行",
     "runningUpper": "运行中",
     "idleUpper": "空闲",
-    "runSummary_other": "{{count}} 次运行 • +{{added}} 个交叉做种",
-    "runSummaryWithFailures_other": "{{count}} 次运行 • +{{added}} 个交叉做种 • {{failed}} 失败",
+    "runSummary_other": "{{count, number}} 次运行 • +{{added}} 个交叉做种",
+    "runSummaryWithFailures_other": "{{count, number}} 次运行 • +{{added}} 个交叉做种 • {{failed}} 失败",
     "searchNeedsTorznabUnlessGazelle": "做种搜索需要 Torznab 索引器（除非你仅通过 Gazelle 扫描 OPS/RED）。",
-    "torrentsCount": "{{count}} 个候选",
-    "failedCount": "{{count}} 个失败",
+    "torrentsCount": "{{count, number}} 个候选",
+    "failedCount": "{{count, number}} 个失败",
     "runError": "错误：{{message}}",
     "indexers": {
       "placeholderAllEnabled": "所有已启用的索引器（留空表示全部）",
@@ -171,7 +171,7 @@
       "helpNoTorznabConfigured": "未配置 Torznab 索引器。",
       "helpAllEnabledNonOpsRedQueried": "将查询所有已启用的非 OPS/RED Torznab 索引器。Gazelle 也会检查 RED/OPS。",
       "helpAllEnabledTorznabQueried": "将查询所有已启用的 Torznab 索引器以查找匹配项。",
-      "helpSelectedQueried_other": "将仅查询 {{count}} 个选定的索引器。"
+      "helpSelectedQueried_other": "将仅查询 {{count, number}} 个选定的索引器。"
     },
     "gazelleStatus": {
       "disabled": "Gazelle：已禁用",
@@ -189,7 +189,7 @@
       "line": "RED/OPS：{{sites}}",
       "site": "{{name}}：已查询 {{asked}}，匹配 {{matched}}，失败 {{failed}}",
       "siteWithNotAsked": "{{counts}}，未查询 {{notAsked}}（{{reasons}}）",
-      "reasonCount": "{{count}} {{reason}}",
+      "reasonCount": "{{count, number}} {{reason}}",
       "reasons": {
         "cooldown": "最近已搜索",
         "sourceSite": "来自该站点",
@@ -221,7 +221,7 @@
       "scheduled": "计划",
       "manual": "手动"
     },
-    "stoppedAtLimit_other": "已在 {{limit}} 次搜索的上限处停止。{{count}} 个种子等待下一次运行。",
+    "stoppedAtLimit_other": "已在 {{limit}} 次搜索的上限处停止。{{count, number}} 个种子等待下一次运行。",
     "runFilters": {
       "include": "包含：{{filters}}",
       "exclude": "排除：{{filters}}",
@@ -302,8 +302,8 @@
       },
       "offHint": "开启上方的开关以设置季度包匹配。",
       "tolerancesNone": "所有细节必须一致",
-      "tolerancesRelaxed_one": "已放宽 {{count}} 项比较",
-      "tolerancesRelaxed_other": "已放宽 {{count}} 项比较"
+      "tolerancesRelaxed_one": "已放宽 {{count, number}} 项比较",
+      "tolerancesRelaxed_other": "已放宽 {{count, number}} 项比较"
     },
     "matching": {
       "title": "单集",
@@ -396,7 +396,7 @@
       "cacheDisabled": "缓存已禁用",
       "manageCacheSettings": "管理缓存设置",
       "ttlMinutes": "TTL {{ttl}} 分钟",
-      "cachedSearches": "{{count}} 次缓存搜索",
+      "cachedSearches": "{{count, number}} 次缓存搜索",
       "lastUsed": "上次使用 {{timestamp}}"
     },
     "tabDescriptions": {
@@ -438,8 +438,8 @@
       "apply": "应用",
       "resume": "恢复"
     },
-    "summary_one": "{{count}} 次运行 · 已应用 {{applied}} · 失败 {{failed}}",
-    "summary_other": "{{count}} 次运行 · 已应用 {{applied}} · 失败 {{failed}}"
+    "summary_one": "{{count, number}} 次运行 · 已应用 {{applied}} · 失败 {{failed}}",
+    "summary_other": "{{count, number}} 次运行 · 已应用 {{applied}} · 失败 {{failed}}"
   },
   "cancelDialog": {
     "title": "取消 RSS 自动化运行？",
@@ -475,7 +475,7 @@
     "blocklist": {
       "selectionUnavailable": "无法为此选择屏蔽辅种",
       "blockFailed": "{{total}} 个辅种中有 {{failed}} 个屏蔽失败",
-      "blocked_other": "已屏蔽 {{count}} 个辅种"
+      "blocked_other": "已屏蔽 {{count, number}} 个辅种"
     },
     "filter": {
       "unavailable": "此视图中不可用筛选功能",
@@ -496,15 +496,15 @@
       "refreshReadyIn": "{{seconds}} 秒后就绪",
       "rateLimitSearch": "限速生效中：{{message}}。这是为了防止 Tracker 封禁。部分索引器暂时不可用。",
       "rateLimitAnalyze": "分析过程中遇到限速：{{message}}。部分索引器可能暂时不可用。这是正常现象，用于防止被封禁。请在 30-60 分钟后重试。",
-      "applySuccess_other": "已添加 {{count}} 个辅种",
-      "applySuccessWithCompleted_other": "已添加 {{count}} 个辅种（+{{completed}} 已完成）",
+      "applySuccess_other": "已添加 {{count, number}} 个辅种",
+      "applySuccessWithCompleted_other": "已添加 {{count, number}} 个辅种（+{{completed}} 已完成）",
       "applyPartial": "已添加 {{added}} 个，{{failed}} 个失败{{completedPart}} - 请查看结果了解详情",
       "applyFailed": "{{completedPrefix}}{{failed}} 个失败 - 请查看结果了解详情",
       "applyCompletedUnavailable": "辅种请求已完成（详情不可用）",
       "applyNoChanges": "未添加任何辅种",
       "applyAlreadyInClient": "已在客户端中",
-      "applyCompletedPart": "，{{count}} 个已完成",
-      "applyCompletedPrefix": "{{count}} 个已完成，"
+      "applyCompletedPart": "，{{count, number}} 个已完成",
+      "applyCompletedPrefix": "{{count, number}} 个已完成，"
     }
   },
   "validation": {
@@ -552,7 +552,7 @@
   "routeConfirm": {
     "title": "停止保护已路由的文件？",
     "counting": "正在统计已路由的种子…",
-    "count_other": "{{crossSeed}} 上有 {{count}} 个已路由的种子使用 {{source}} 受影响基础文件夹中的文件。",
+    "count_other": "{{crossSeed}} 上有 {{count, number}} 个已路由的种子使用 {{source}} 受影响基础文件夹中的文件。",
     "countUnknown": "{{crossSeed}} 不可用，因此 {{source}} 受影响基础文件夹中已路由种子的数量未知。",
     "orphanScan": "{{source}} 的孤立文件扫描将不再保护这些种子的文件。",
     "clear": "{{crossSeed}} 会保留已路由的种子，其文件仍留在 {{source}} 的基础文件夹中。清除路由前，请先移动或删除这些种子。",
@@ -578,11 +578,11 @@
     "interval": "间隔：{{minutes}} 分钟",
     "category": "分类：{{category}}",
     "lastScan": "上次扫描：{{time}}",
-    "eligible": "{{count}} 个合格",
-    "skipped": "{{count}} 个已跳过",
-    "discovered": "发现 {{count}} 个，跳过 {{skipped}} 个",
-    "matches": "{{count}} 个匹配",
-    "added": "已添加 {{count}} 个",
+    "eligible": "{{count, number}} 个合格",
+    "skipped": "{{count, number}} 个已跳过",
+    "discovered": "发现 {{count, number}} 个，跳过 {{skipped}} 个",
+    "matches": "{{count, number}} 个匹配",
+    "added": "已添加 {{count, number}} 个",
     "noTorrentsAddedOrFailed": "此次运行中没有种子被添加或失败。",
     "addedOrFailed": "已添加 / 失败",
     "recentScanRunsDescription": "此目录保留最近 10 次运行记录。",
@@ -598,7 +598,7 @@
     "resetFilesSuccess": "文件已重置。下次扫描将重新评估。",
     "requeueNoMatch": "重试未匹配",
     "requeueNoMatchTooltip": "标记未匹配的文件，以便下次扫描重新搜索它们。已匹配的文件不受影响。在添加索引器后使用，或当 tracker 现在可能有该内容时使用。",
-    "requeueNoMatchSuccess_other": "下次扫描将重试 {{count}} 个未匹配的文件。",
+    "requeueNoMatchSuccess_other": "下次扫描将重试 {{count, number}} 个未匹配的文件。",
     "toast": {
       "failedToUpdateSettings": "更新设置失败：{{error}}",
       "scanStarted": "扫描已开始",
@@ -800,7 +800,7 @@
   "sourceFilters": {
     "title": "来源筛选",
     "noneSet": "所有分类和标签，未排除任何项",
-    "someSet_one": "已设置 {{count}} 个筛选",
-    "someSet_other": "已设置 {{count}} 个筛选"
+    "someSet_one": "已设置 {{count, number}} 个筛选",
+    "someSet_other": "已设置 {{count, number}} 个筛选"
   }
 }

@@ -22,7 +22,7 @@ import {
 } from "@/lib/tracker-customizations"
 import { getStatusBadgeProps, SELECT_COLUMN_WIDTH, TRACKER_HEALTH_DISPLAY, type TrackerHealth } from "@/lib/torrent-table/row-display"
 import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
-import { cn, formatBytes, getRatioColor } from "@/lib/utils"
+import { cn, formatBytes, formatCount, formatDecimal, formatPercent, getRatioColor } from "@/lib/utils"
 import type { CrossInstanceTorrent, Torrent } from "@/types"
 import type { CellContext } from "@tanstack/react-table"
 import type { TorrentTableColumnDef, TorrentTableFeatures } from "./tanstackTableFeatures"
@@ -430,10 +430,10 @@ export const createColumns = ({
           <Progress value={row.original.progress * 100} className="w-20" />
           <span className="text-xs text-muted-foreground">
             {row.original.progress >= 0.99 && row.original.progress < 1 ? (
-              (Math.floor(row.original.progress * 1000) / 10).toFixed(1)
+              formatPercent(Math.floor(row.original.progress * 1000) / 10, 1)
             ) : (
-              Math.round(row.original.progress * 100)
-            )}%
+              formatPercent(Math.round(row.original.progress * 100), 0)
+            )}
           </span>
         </div>
       ),
@@ -516,7 +516,7 @@ export const createColumns = ({
         if (total < 0 && connected < 0) return <span className="text-sm overflow-hidden whitespace-nowrap">-</span>
         return (
           <span className="text-sm overflow-hidden whitespace-nowrap">
-            {connected} ({total})
+            {formatCount(connected)} ({formatCount(total)})
           </span>
         )
       },
@@ -531,7 +531,7 @@ export const createColumns = ({
         if (total < 0 && connected < 0) return <span className="text-sm overflow-hidden whitespace-nowrap">-</span>
         return (
           <span className="text-sm overflow-hidden whitespace-nowrap">
-            {connected} ({total})
+            {formatCount(connected)} ({formatCount(total)})
           </span>
         )
       },
@@ -566,7 +566,7 @@ export const createColumns = ({
       header: t("tableColumns.ratio"),
       cell: ({ row }) => {
         const ratio = incognito.ratio(row.original)
-        const displayRatio = ratio === -1 ? "∞" : ratio.toFixed(2)
+        const displayRatio = ratio === -1 ? "∞" : formatDecimal(ratio, 2)
         const colorVar = getRatioColor(ratio)
 
         return (
@@ -596,7 +596,7 @@ export const createColumns = ({
       cell: ({ row }) => {
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">
-            {row.original.popularity?.toFixed(2) ?? "—"}
+            {row.original.popularity !== undefined ? formatDecimal(row.original.popularity, 2) : "—"}
           </div>
         )
       },
@@ -860,7 +860,7 @@ export const createColumns = ({
       header: t("tableColumns.ratioLimit"),
       cell: ({ row }) => {
         const ratioLimit = row.original.ratio_limit
-        const displayRatioLimit = ratioLimit === -2 ? (instanceMaxRatio === -1 ? "∞" : instanceMaxRatio?.toFixed(2) || "∞") :ratioLimit === -1 ? "∞" :ratioLimit.toFixed(2)
+        const displayRatioLimit = ratioLimit === -2 ? (instanceMaxRatio === -1 ? "∞" : instanceMaxRatio !== undefined ? formatDecimal(instanceMaxRatio, 2) : "∞") : ratioLimit === -1 ? "∞" : formatDecimal(ratioLimit, 2)
 
         return (
           <span
@@ -907,7 +907,7 @@ export const createColumns = ({
       header: t("tableColumns.availability"),
       cell: ({ row }) => {
         const availability = row.original.availability
-        return <span className="text-sm overflow-hidden whitespace-nowrap">{availability.toFixed(3)}</span>
+        return <span className="text-sm overflow-hidden whitespace-nowrap">{formatDecimal(availability, 3)}</span>
       },
       size: calculateMinWidth("Availability"),
     },

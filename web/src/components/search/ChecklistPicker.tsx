@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { SearchInput } from "@/components/ui/SearchInput"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useIsMobile } from "@/hooks/useMediaQuery"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { useId, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -131,7 +131,7 @@ function OptionList({ options, selected, onChange, filter, touch }: OptionListPr
               <TruncatedText className="min-w-0 flex-1" openOnTap={false}>{option.label}</TruncatedText>
               {option.note && <span className={cn("shrink-0 text-xs", option.note.tone === "destructive" ? "text-destructive" : "text-warning")}>{option.note.text}</span>}
               {option.detail && <span className="shrink-0 text-xs text-muted-foreground">{option.detail}</span>}
-              {option.count !== undefined && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{option.count}</span>}
+              {option.count !== undefined && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatCount(option.count)}</span>}
             </label>
           </li>
         )

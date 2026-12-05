@@ -5,7 +5,7 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { Torrent } from "@/types"
 import { useTranslation } from "react-i18next"
 
@@ -19,7 +19,7 @@ const HEALTH_KEYS = {
 
 export function TabCount({ count, className }: { count: number | undefined; className?: string }) {
   if (!count) return null
-  return <Badge variant="secondary" size="sm" className={className}>{count}</Badge>
+  return <Badge variant="secondary" size="sm" className={className}>{formatCount(count)}</Badge>
 }
 
 export function TrackerHealthMark({ health, className }: { health: TrackerHealth | undefined; className?: string }) {

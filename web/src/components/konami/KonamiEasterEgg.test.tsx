@@ -230,7 +230,7 @@ describe("KonamiEasterEgg", () => {
 
     enterKonamiCode()
 
-    expect(screen.getByText("konami.best 9000")).toBeTruthy()
+    expect(screen.getByText("konami.best 9,000")).toBeTruthy()
   })
 
   it("puts the rabbit back at the start when the game closes during a run", () => {

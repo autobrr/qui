@@ -13,7 +13,7 @@ import { useFileRangeSelection } from "@/hooks/useFileRangeSelection"
 import { buildFileTree, discPathOf, sortFileTree, toggleFileSort, type FileSort, type FileSortColumn, type FileTreeNode } from "@/lib/file-tree"
 import { reconcileExpandedFolders } from "@/lib/file-tree-expansion"
 import { useIncognito } from "@/lib/incognito"
-import { cn, copyTextToClipboard, formatBytes, joinPath } from "@/lib/utils"
+import { cn, copyTextToClipboard, formatBytes, formatPercent, joinPath } from "@/lib/utils"
 import type { DiscScanRun, TorrentFile } from "@/types"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ChevronRight, Copy, Download, FilePen, FolderPen, Info, type LucideIcon } from "lucide-react"
@@ -301,7 +301,7 @@ export const TorrentFileTree = memo(function TorrentFileTree({
                     </div>
                     <div className="flex items-center gap-2" style={{ paddingLeft: supportsFilePriority ? "24px" : "0" }}>
                       <span className="text-10 text-muted-foreground tabular-nums whitespace-nowrap">
-                        <span className={isComplete ? "text-success" : ""}>{Math.round(progressPercent)}%</span>
+                        <span className={isComplete ? "text-success" : ""}>{formatPercent(Math.round(progressPercent), 0)}</span>
                         <span className="mx-1">·</span>
                         {formatBytes(file.size)}
                       </span>
@@ -416,7 +416,7 @@ export const TorrentFileTree = memo(function TorrentFileTree({
                   </div>
                   <div className="flex items-center gap-2" style={{ paddingLeft: supportsFilePriority ? "40px" : "24px" }}>
                     <span className="text-10 text-muted-foreground tabular-nums whitespace-nowrap">
-                      <span className={isFolderComplete ? "text-success" : ""}>{Math.round(progressPercent)}%</span>
+                      <span className={isFolderComplete ? "text-success" : ""}>{formatPercent(Math.round(progressPercent), 0)}</span>
                       <span className="mx-1">·</span>
                       {formatBytes(node.totalSize)}
                     </span>

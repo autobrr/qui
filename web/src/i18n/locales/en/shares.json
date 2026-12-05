@@ -49,7 +49,7 @@
   "dialog": {
     "title": "Share with someone",
     "description_one": "Give the files of {{name}} to someone whose client qui does not manage.",
-    "description_other": "Give the files of {{count}} torrents to someone whose client qui does not manage. Each torrent gets its own Share.",
+    "description_other": "Give the files of {{count, number}} torrents to someone whose client qui does not manage. Each torrent gets its own Share.",
     "cancel": "Cancel",
     "done": "Done",
     "warning": "Your friend sees the IP address of your client. Anyone who has the .torrent can download until the Share ends.",
@@ -70,7 +70,7 @@
       "copyFailed": "Failed to copy the message"
     },
     "create_one": "Create Share",
-    "create_other": "Create {{count}} Shares"
+    "create_other": "Create {{count, number}} Shares"
   },
   "message": {
     "intro": "I am sharing \"{{name}}\" ({{size}}) with you. Open the attached .torrent file in a BitTorrent client, such as qBittorrent, Transmission, or Deluge, to download it from me. It stops working on {{date}}.",

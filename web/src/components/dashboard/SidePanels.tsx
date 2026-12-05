@@ -24,7 +24,7 @@ import {
 import { resolveDashboardSizes } from "@/lib/dashboard-stream"
 import { formatRatio } from "@/lib/statistics"
 import { themeArea } from "@/lib/theme-areas"
-import { cn, formatBytes } from "@/lib/utils"
+import { cn, formatBytes, formatCount } from "@/lib/utils"
 import { Link } from "@tanstack/react-router"
 import { HardDrive, ShieldAlert, Unplug } from "lucide-react"
 import type { ReactNode } from "react"
@@ -144,7 +144,7 @@ export function Library({ statsData, className }: { statsData: DashboardInstance
   const waiting = statsData.every(d => instanceHealth(d) === "loading")
   const values: Array<{ key: string; label: string; value: string; calculating?: boolean }> = [
     { key: "torrents", label: t("library.torrents"), value: torrents.toLocaleString(i18n.resolvedLanguage ?? i18n.language) },
-    { key: "instances", label: t("library.instances"), value: `${connected}/${statsData.length}` },
+    { key: "instances", label: t("library.instances"), value: `${formatCount(connected)}/${formatCount(statsData.length)}` },
     { key: "total", label: t("library.totalSize"), value: formatBytes(sizes.totalSize), calculating: sizes.calculating },
     { key: "seeding", label: t("library.seedingSize"), value: formatBytes(sizes.seedingSize), calculating: sizes.calculating },
   ]

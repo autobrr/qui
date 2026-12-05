@@ -6,8 +6,8 @@
     "crossSeed": "Cross-Seed",
     "automations": "Automatitzacions",
     "transfers": "Transferències",
-    "transfersQueued_one": "{{count}} element en curs o en espera",
-    "transfersQueued_other": "{{count}} elements en curs o en espera",
+    "transfersQueued_one": "{{count, number}} element en curs o en espera",
+    "transfersQueued_other": "{{count, number}} elements en curs o en espera",
     "backups": "Còpies de seguretat",
     "rss": "RSS",
     "settings": "Configuració",
@@ -18,14 +18,14 @@
     "appearance": "Aspecte",
     "backToSite": "Torna a getqui.com",
     "docs": "Documentació",
-    "searchIndexersFailing_one": "{{count}} indexador ha fallat l'última prova",
-    "searchIndexersFailing_other": "{{count}} indexadors han fallat l'última prova",
-    "backupsFailing_one": "{{count}} instància amb una còpia de seguretat fallida",
-    "backupsFailing_other": "{{count}} instàncies amb una còpia de seguretat fallida",
-    "automationsFailing_one": "{{count}} acció fallida en les últimes 24 hores",
-    "automationsFailing_other": "{{count}} accions fallides en les últimes 24 hores",
-    "rssFeedsFailing_one": "{{count}} canal no s'ha pogut actualitzar",
-    "rssFeedsFailing_other": "{{count}} canals no s'han pogut actualitzar"
+    "searchIndexersFailing_one": "{{count, number}} indexador ha fallat l'última prova",
+    "searchIndexersFailing_other": "{{count, number}} indexadors han fallat l'última prova",
+    "backupsFailing_one": "{{count, number}} instància amb una còpia de seguretat fallida",
+    "backupsFailing_other": "{{count, number}} instàncies amb una còpia de seguretat fallida",
+    "automationsFailing_one": "{{count, number}} acció fallida en les últimes 24 hores",
+    "automationsFailing_other": "{{count, number}} accions fallides en les últimes 24 hores",
+    "rssFeedsFailing_one": "{{count, number}} canal no s'ha pogut actualitzar",
+    "rssFeedsFailing_other": "{{count, number}} canals no s'han pogut actualitzar"
   },
   "sidebar": {
     "instances": "Instàncies",
@@ -84,8 +84,8 @@
       "search": "Quina coincidència esperaves i en quin indexador?"
     },
     "sentWithIt": "Inclòs amb l'informe",
-    "summary_one": "qui {{version}} i {{count}} instància",
-    "summary_other": "qui {{version}} i {{count}} instàncies",
+    "summary_one": "qui {{version}} i {{count, number}} instància",
+    "summary_other": "qui {{version}} i {{count, number}} instàncies",
     "details": "Detalls",
     "view": "Mostra",
     "whatGetsSent": "Què s'envia",
@@ -107,11 +107,11 @@
         "offline": "Fora de línia",
         "disabled": "Desactivat"
       },
-      "torrentCount_one": "{{count}} torrent",
-      "torrentCount_other": "{{count}} torrents",
+      "torrentCount_one": "{{count, number}} torrent",
+      "torrentCount_other": "{{count, number}} torrents",
       "notices": "Avisos del sistema",
-      "openCount_one": "{{count}} obert",
-      "openCount_other": "{{count}} oberts",
+      "openCount_one": "{{count, number}} obert",
+      "openCount_other": "{{count, number}} oberts",
       "matchPolicy": "Política de coincidència",
       "sizeTolerance": "Tolerància de mida {{percent}}%",
       "searchScope": "Abast de la cerca",
@@ -133,8 +133,8 @@
       "browser": "Navegador",
       "screen": "{{width}} × {{height}}, relació de píxels {{ratio}}",
       "failedRequests": "Peticions fallides",
-      "failedCount_one": "{{count}} en aquesta sessió",
-      "failedCount_other": "{{count}} en aquesta sessió",
+      "failedCount_one": "{{count, number}} en aquesta sessió",
+      "failedCount_other": "{{count, number}} en aquesta sessió",
       "noAnswer": "sense resposta",
       "none": "Cap"
     },
@@ -147,10 +147,10 @@
         "none": "Omet"
       },
       "notes": {
-        "warnings_one": "{{count}} avís o error recent. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
-        "warnings_other": "{{count}} avisos i errors recents. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
-        "all_one": "{{count}} línia recent al nivell de registre {{level}}. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
-        "all_other": "{{count}} línies recents al nivell de registre {{level}}. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
+        "warnings_one": "{{count, number}} avís o error recent. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
+        "warnings_other": "{{count, number}} avisos i errors recents. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
+        "all_one": "{{count, number}} línia recent al nivell de registre {{level}}. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
+        "all_other": "{{count, number}} línies recents al nivell de registre {{level}}. qui elimina les contrasenyes, les claus i les adreces que desa, i el text que sembla una clau.",
         "none": "No s'inclou cap línia de registre a l'informe."
       },
       "empty": "No hi ha línies de registre.",
@@ -206,8 +206,8 @@
     "sentReports": {
       "title": "Informes enviats",
       "subtitle": "qui comprova l'estat dels informes cada vegada que obres aquesta llista.",
-      "changed_one": "{{count}} estat ha canviat",
-      "changed_other": "{{count}} estats han canviat",
+      "changed_one": "{{count, number}} estat ha canviat",
+      "changed_other": "{{count, number}} estats han canviat",
       "status": {
         "received": "Rebut",
         "issue": "Convertit en incidència #{{number}}",
@@ -269,7 +269,7 @@
     "unified": "Unificat",
     "collapseScope": "Redueix l'àmbit unificat",
     "expandScope": "Amplia l'àmbit unificat",
-    "allActive": "Totes les actives ({{count}})"
+    "allActive": "Totes les actives ({{count, number}})"
   },
   "commandPalette": {
     "title": "Paleta d'ordres",
@@ -282,8 +282,8 @@
     "current": "Actual",
     "statisticsNote": "Historial de pujada i baixada de les teves instàncies",
     "searchTorrentsFor": "Cerca \"{{query}}\" als torrents",
-    "torrentMatches_one": "{{count}} torrent coincideix",
-    "torrentMatches_other": "{{count}} torrents coincideixen",
+    "torrentMatches_one": "{{count, number}} torrent coincideix",
+    "torrentMatches_other": "{{count, number}} torrents coincideixen",
     "noTorrentMatches": "Cap torrent coincideix",
     "searching": "S'està cercant...",
     "searchFailed": "La cerca de torrents ha fallat",
@@ -320,8 +320,8 @@
     "find": "Troba",
     "groupPages": "Pàgines",
     "groupApp": "Aplicació",
-    "disconnectedCount_one": "{{count}} instància desconnectada",
-    "disconnectedCount_other": "{{count}} instàncies desconnectades"
+    "disconnectedCount_one": "{{count, number}} instància desconnectada",
+    "disconnectedCount_other": "{{count, number}} instàncies desconnectades"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -640,8 +640,8 @@
     "heading": "Ajuda a mantenir qui",
     "intro": "qui és gratuït i funciona igual tant si pagues com si no. El suport paga el temps i les eines que s'hi dediquen.",
     "licensed": "Gràcies per la teva llicència dels temes.",
-    "releases_one": "qui ha publicat {{count}} versió en els darrers 12 mesos.",
-    "releases_other": "qui ha publicat {{count}} versions en els darrers 12 mesos.",
+    "releases_one": "qui ha publicat {{count, number}} versió en els darrers 12 mesos.",
+    "releases_other": "qui ha publicat {{count, number}} versions en els darrers 12 mesos.",
     "releaseMap": "Les darreres 52 setmanes, un quadrat per a cada dia. Un quadrat brillant és un dia amb una versió nova.",
     "releaseDay": "Un dia amb una versió nova",
     "plans": {
@@ -681,13 +681,13 @@
       "manage": "Gestiona o cancel·la el suport"
     },
     "reminder": {
-      "title_one": "{{count}} dia de qui en aquest servidor",
-      "title_other": "{{count}} dies de qui en aquest servidor",
+      "title_one": "{{count, number}} dia de qui en aquest servidor",
+      "title_other": "{{count, number}} dies de qui en aquest servidor",
       "tooltip": "Comptat en aquest servidor i mai enviat. qui ho demana un cop l'any.",
       "subtitle": "Fes costat a qui. qui ho demana un cop l'any.",
       "notNow": "Ara no",
-      "serverDays_one": "Aquest servidor fa {{count}} dia que executa qui. qui ho compta en aquest servidor i no ho envia mai.",
-      "serverDays_other": "Aquest servidor fa {{count}} dies que executa qui. qui ho compta en aquest servidor i no ho envia mai.",
+      "serverDays_one": "Aquest servidor fa {{count, number}} dia que executa qui. qui ho compta en aquest servidor i no ho envia mai.",
+      "serverDays_other": "Aquest servidor fa {{count, number}} dies que executa qui. qui ho compta en aquest servidor i no ho envia mai.",
       "notNowToast": "qui ho tornarà a demanar d'aquí a un any",
       "dontAskAgain": "No ho tornis a demanar",
       "offToast": "qui no ho tornarà a demanar",

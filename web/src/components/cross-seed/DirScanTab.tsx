@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { formatCount, formatDecimal } from "@/lib/utils"
 import {
   AlertTriangle,
   CheckCircle2,
@@ -941,7 +942,10 @@ function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDia
 
           <Disclosure
             title={t("dirScan.settingsDialog.advanced")}
-            summary={t("dirScan.settingsDialog.advancedSummary", { tolerance: form.sizeTolerancePercent, max: form.maxSearcheesPerRun })}
+            summary={t("dirScan.settingsDialog.advancedSummary", {
+              tolerance: Number.isFinite(Number(form.sizeTolerancePercent)) ? formatDecimal(Number(form.sizeTolerancePercent), Number(form.sizeTolerancePercent) % 1 === 0 ? 0 : 1) : form.sizeTolerancePercent,
+              max: Number.isFinite(Number(form.maxSearcheesPerRun)) ? formatCount(Number(form.maxSearcheesPerRun)) : form.maxSearcheesPerRun,
+            })}
           >
             <div className="space-y-2">
               <Label htmlFor="size-tolerance" className="flex items-center gap-1">

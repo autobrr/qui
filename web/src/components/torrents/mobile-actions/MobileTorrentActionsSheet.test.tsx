@@ -261,7 +261,7 @@ describe("MobileTorrentActionsSheet", () => {
     })
     const sheet = dialog()
 
-    expect(sheet.getByText(/mobileCards\.actionsSheet\.pinned\.title.*"count":3.*"max":3/)).toBeTruthy()
+    expect(sheet.getByText(/mobileCards\.actionsSheet\.pinned\.title.*"count":3.*"max":"3"/)).toBeTruthy()
     expect(sheet.queryByRole("button", { name: "contextMenu.transferToInstance" })).toBeNull()
 
     fireEvent.click(sheet.getByRole("button", { name: "mobileCards.actionsSheet.pinned.edit" }))
@@ -282,7 +282,7 @@ describe("MobileTorrentActionsSheet", () => {
     ])
 
     fireEvent.click(sheet.getByRole("button", { name: "mobileCards.actionsSheet.back" }))
-    expect(sheet.getByText(/mobileCards\.actionsSheet\.pinned\.title.*"count":3.*"max":3/)).toBeTruthy()
+    expect(sheet.getByText(/mobileCards\.actionsSheet\.pinned\.title.*"count":3.*"max":"3"/)).toBeTruthy()
     expect(sheet.getByRole("button", { name: "managementBar.forceRecheck" })).toBeTruthy()
     expect(sheet.queryByRole("button", { name: "contextMenu.shareWithSomeone" })).toBeNull()
 

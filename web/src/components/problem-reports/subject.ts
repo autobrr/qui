@@ -6,6 +6,7 @@
 import type { TFunction } from "i18next"
 
 import { gazelleLookupTextKey } from "@/lib/gazelle-lookup"
+import { formatCount, formatDecimal } from "@/lib/utils"
 import type { ProblemReportFacts, ProblemReportMatchPolicy, ProblemReportNoticeFacts, ProblemReportPayload, ProblemReportSearchScope, ProblemReportSubject, SystemNotice } from "@/types"
 
 // i18n-namespace: common
@@ -79,14 +80,14 @@ export function searchFactRows(facts: ProblemReportFacts, t: TFunction<"common">
   if (matchPolicy) {
     rows.push({
       label: t("problemReports.facts.matchPolicy"),
-      value: t("problemReports.facts.sizeTolerance", { percent: matchPolicy.sizeTolerancePercent }),
+      value: t("problemReports.facts.sizeTolerance", { percent: formatDecimal(matchPolicy.sizeTolerancePercent, matchPolicy.sizeTolerancePercent % 1 === 0 ? 0 : 1) }),
       lines: policyKeys(matchPolicy).map((key) => t(key)),
     })
   }
   if (searchScope) {
     rows.push({
       label: t("problemReports.facts.searchScope"),
-      value: t("problemReports.facts.scopeCounts", { indexers: searchScope.torznabIndexers.length, sites: searchScope.gazelleSites.length }),
+      value: t("problemReports.facts.scopeCounts", { indexers: formatCount(searchScope.torznabIndexers.length), sites: formatCount(searchScope.gazelleSites.length) }),
       lines: [
         ...searchScope.torznabIndexers.map((indexer) => indexer.name),
         ...searchScope.torznabSkipped.map((indexer) => [indexer.name, t("problemReports.facts.skipped"), indexer.reason ?? searchScope.torznabSkipReason].filter(Boolean).join(" · ")),

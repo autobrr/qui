@@ -27,8 +27,8 @@
     "access": "Accès",
     "marks": {
       "update": "Mise à jour",
-      "disconnected_one": "{{count}} déconnectée",
-      "disconnected_other": "{{count}} déconnectées",
+      "disconnected_one": "{{count, number}} déconnectée",
+      "disconnected_other": "{{count, number}} déconnectées",
       "license": "Vérifier la licence"
     },
     "hints": {
@@ -328,8 +328,8 @@
     "save": "Enregistrer",
     "emptyTitle": "Aucun programme externe",
     "emptyDescription": "Ajoutez un programme ou un script pour le lancer depuis le menu contextuel du torrent.",
-    "pathMappingsCount_one": "{{count}} mappage de chemin",
-    "pathMappingsCount_other": "{{count}} mappages de chemins",
+    "pathMappingsCount_one": "{{count, number}} mappage de chemin",
+    "pathMappingsCount_other": "{{count, number}} mappages de chemins",
     "deleteConfirm": "Supprimer le programme"
   },
   "notifications": {
@@ -499,10 +499,10 @@
       "allLevels": "Tous les niveaux",
       "all": "Tous",
       "none": "Aucun",
-      "levelCount_one": "{{count}} niveau",
-      "levelCount_other": "{{count}} niveaux",
-      "mutedCount_one": "{{count}} masqué",
-      "mutedCount_other": "{{count}} masqués",
+      "levelCount_one": "{{count, number}} niveau",
+      "levelCount_other": "{{count, number}} niveaux",
+      "mutedCount_one": "{{count, number}} masqué",
+      "mutedCount_other": "{{count, number}} masqués",
       "mutedMessages": "Messages masqués",
       "clearAll": "Tout effacer",
       "clear": "Vider l'affichage",
@@ -565,13 +565,13 @@
       "filterLabel": "Filtrer les thèmes",
       "noMatch": "Aucun thème ne correspond à « {{query}} ».",
       "needsLicense": "Nécessite une licence",
-      "lockedCount_one": "{{count}} thème nécessite une licence.",
-      "lockedCount_other": "{{count}} thèmes nécessitent une licence.",
-      "showAll_one": "Afficher {{count}} thème",
-      "showAll_other": "Afficher les {{count}} thèmes",
+      "lockedCount_one": "{{count, number}} thème nécessite une licence.",
+      "lockedCount_other": "{{count, number}} thèmes nécessitent une licence.",
+      "showAll_one": "Afficher {{count, number}} thème",
+      "showAll_other": "Afficher les {{count, number}} thèmes",
       "showFewer": "Afficher moins de thèmes",
-      "variationCount_one": "{{count}} variante de couleur",
-      "variationCount_other": "{{count}} variantes de couleur"
+      "variationCount_one": "{{count, number}} variante de couleur",
+      "variationCount_other": "{{count, number}} variantes de couleur"
     },
     "current": {
       "label": "Actif",
@@ -740,8 +740,8 @@
       "lockedDescription": "Obtenez une licence pour ajouter vos propres thèmes : écrivez ou collez un thème dans l'éditeur de thèmes, ou placez des fichiers CSS de thème dans le dossier des thèmes sur le serveur.",
       "unlockCta": "Obtenir une licence",
       "refresh": "Actualiser",
-      "themeCount_one": "{{count}} thème",
-      "themeCount_other": "{{count}} thèmes",
+      "themeCount_one": "{{count, number}} thème",
+      "themeCount_other": "{{count, number}} thèmes",
       "folderLabel": "Dossier des thèmes",
       "actionsFor": "Actions pour {{theme}}",
       "parseErrorsTitle": "Thèmes non valides :",
@@ -885,22 +885,22 @@
     "deleteIndexer": "Supprimer l'indexeur",
     "deleteIndexerDescription": "Êtes-vous sûr de vouloir supprimer \"{{name}}\" ? Cette action est irréversible.",
     "deleteAllIndexers": "Supprimer tous les indexeurs",
-    "deleteAllDescription": "Voulez-vous vraiment supprimer l'intégralité des {{count}} indexeurs ? Cette action est irréversible.",
+    "deleteAllDescription": "Voulez-vous vraiment supprimer l'intégralité des {{count, number}} indexeurs ? Cette action est irréversible.",
     "toast": {
       "deleteFailed": "Échec de la suppression de l'indexeur",
-      "deleteAllSuccess": "Les {{count}} indexeurs ont été supprimés",
+      "deleteAllSuccess": "Les {{count, number}} indexeurs ont été supprimés",
       "deleteAllPartial": "{{success}} indexeurs supprimés, {{failed}} échecs : {{names}}",
       "testSuccess": "Test de connexion réussi",
       "noIndexersToTest": "Aucun indexeur à tester",
-      "testing": "Test de {{count}} indexeurs...",
-      "testAllSuccess": "Test réussi pour les {{count}} indexeurs",
+      "testing": "Test de {{count, number}} indexeurs...",
+      "testAllSuccess": "Test réussi pour les {{count, number}} indexeurs",
       "testAllPartial": "{{success}} réussis, {{failed}} échecs",
       "failedIndexers": "Indexeurs en échec : {{names}}",
       "capsSynced": "Capacités synchronisées depuis le backend",
       "failedToSyncCaps": "Échec de la synchronisation des caps",
       "testFailed": "Échec du test de connexion",
-      "testingProgress_one": "{{done}} indexeur testé sur {{count}}...",
-      "testingProgress_other": "{{done}} indexeurs testés sur {{count}}..."
+      "testingProgress_one": "{{done}} indexeur testé sur {{count, number}}...",
+      "testingProgress_other": "{{done}} indexeurs testés sur {{count, number}}..."
     },
     "priorityLabels": {
       "interactive": "Interactive",
@@ -1021,13 +1021,13 @@
       "buttons": {
         "discover": "Découvrir",
         "back": "Retour",
-        "import": "Importer {{count}} indexeur",
-        "importPlural": "Importer {{count}} indexeurs",
+        "import": "Importer {{count, number}} indexeur",
+        "importPlural": "Importer {{count, number}} indexeurs",
         "selectAll": "Tout sélectionner",
         "deselectAll": "Tout désélectionner",
         "importing": "Importation {{done}} sur {{total}}",
-        "retry_one": "Réessayer {{count}} indexeur",
-        "retry_other": "Réessayer {{count}} indexeurs"
+        "retry_one": "Réessayer {{count, number}} indexeur",
+        "retry_other": "Réessayer {{count, number}} indexeurs"
       },
       "selectionCount": "{{selected}} sur {{total}} sélectionnés",
       "noIndexersFound": "Aucun indexeur trouvé",
@@ -1039,22 +1039,22 @@
         "urlRequired": "L'URL de l'indexeur est requise",
         "basicAuthRequired": "L'authentification basique nécessite un nom d'utilisateur et un mot de passe",
         "discoveredWithExisting": "{{total}} indexeurs trouvés ({{existing}} existent déjà)",
-        "discovered": "{{count}} indexeurs trouvés",
+        "discovered": "{{count, number}} indexeurs trouvés",
         "discoverFailed": "Échec de la découverte des indexeurs : {{error}}",
         "importSuccess": "Succès : {{details}}",
         "importWithWarnings": "{{details}} ({{warningCount}} avec avertissements)",
-        "moreWarnings": "...et {{count}} avertissements supplémentaires",
-        "created": "{{count}} créés",
-        "updated": "{{count}} mis à jour",
-        "failed": "{{count}} échoués"
+        "moreWarnings": "...et {{count, number}} avertissements supplémentaires",
+        "created": "{{count, number}} créés",
+        "updated": "{{count, number}} mis à jour",
+        "failed": "{{count, number}} échoués"
       },
       "savedConnections": {
         "title": "Connexions enregistrées",
         "description": "Utilisez un serveur déjà importé. La clé API reste sur le serveur.",
         "manual": "Saisie manuelle",
         "storedKey": "La clé API enregistrée pour ce serveur est utilisée.",
-        "indexerCount_one": "{{count}} indexeur",
-        "indexerCount_other": "{{count}} indexeurs"
+        "indexerCount_one": "{{count, number}} indexeur",
+        "indexerCount_other": "{{count, number}} indexeurs"
       },
       "imported": "Importé"
     },
@@ -1087,10 +1087,10 @@
       "order": "Ordre",
       "filterEnabled": "Activés",
       "filterDisabled": "Désactivés",
-      "testAllCount_one": "Tester {{count}} indexeur",
-      "testAllCount_other": "Tester les {{count}}",
-      "testShown_one": "Tester {{count}} affiché",
-      "testShown_other": "Tester les {{count}} affichés"
+      "testAllCount_one": "Tester {{count, number}} indexeur",
+      "testAllCount_other": "Tester les {{count, number}}",
+      "testShown_one": "Tester {{count, number}} affiché",
+      "testShown_other": "Tester les {{count, number}} affichés"
     },
     "activity": {
       "title": "Activité du planificateur",
@@ -1103,22 +1103,22 @@
       "left": "{{time}} restant",
       "description": "Recherches en cours, en file d'attente ou en attente de la fin d'une limite de débit.",
       "jobTitle": "Recherche ({{priority}}), lancée à {{time}}",
-      "indexersDone_one": "{{completed}} sur {{count}} indexeur terminé",
-      "indexersDone_other": "{{completed}} sur {{count}} indexeurs terminés"
+      "indexersDone_one": "{{completed}} sur {{count, number}} indexeur terminé",
+      "indexersDone_other": "{{completed}} sur {{count, number}} indexeurs terminés"
     },
     "searchHistory": {
       "title": "Historique de recherche",
-      "searches": "{{count}} recherches",
+      "searches": "{{count, number}} recherches",
       "noSearchesYet": "Aucune recherche",
       "source": "Source : {{source}}",
-      "results": "{{count}} résultats",
+      "results": "{{count, number}} résultats",
       "detail": {
         "release": "Release",
         "results": "Résultats",
         "duration": "Durée",
         "priority": "Priorité",
         "crossSeed": "Cross-seed",
-        "added": "Ajouté {{count}}",
+        "added": "Ajouté {{count, number}}",
         "error": "Erreur",
         "searchParameters": "Paramètres de recherche",
         "mode": "Mode",
@@ -1134,10 +1134,10 @@
         "finished": "Terminée"
       },
       "description": "Les dernières recherches que qui a envoyées à vos indexeurs.",
-      "showAll": "Tout afficher ({{count}})",
+      "showAll": "Tout afficher ({{count, number}})",
       "showFewer": "Afficher moins",
       "lastN_one": "{{successful}} réussies, {{failed}} en échec sur la dernière recherche",
-      "lastN_other": "{{successful}} réussies, {{failed}} en échec sur les {{count}} dernières",
+      "lastN_other": "{{successful}} réussies, {{failed}} en échec sur les {{count, number}} dernières",
       "noMatch": "Aucune recherche ne correspond au filtre"
     },
     "list": {
@@ -1145,8 +1145,8 @@
       "priority": "Priorité {{priority}}",
       "emptyTitle": "Aucun indexeur pour l'instant",
       "emptyDescription": "Découvrez-les dans Jackett ou Prowlarr, ou ajoutez-en un à la main.",
-      "capabilities_one": "{{count}} capacité",
-      "capabilities_other": "{{count}} capacités",
+      "capabilities_one": "{{count, number}} capacité",
+      "capabilities_other": "{{count, number}} capacités",
       "testedAgo": "{{status}}, testé {{age}}"
     }
   },
@@ -1381,10 +1381,10 @@
       "missingDisplayName": "Entrée invalide : displayName manquant",
       "invalidDomains": "Entrée invalide : domains doit être un tableau non vide",
       "invalidJson": "JSON Invalide",
-      "newCount": "{{count}} nouveau(x)",
-      "conflictCount_one": "{{count}} conflit",
-      "conflictCount_other": "{{count}} conflits",
-      "unchangedCount": "{{count}} inchangé(s)",
+      "newCount": "{{count, number}} nouveau(x)",
+      "conflictCount_one": "{{count, number}} conflit",
+      "conflictCount_other": "{{count, number}} conflits",
+      "unchangedCount": "{{count, number}} inchangé(s)",
       "resolveConflicts": "Résoudre les conflits",
       "conflictsWith": "En conflit avec : {{name}}",
       "skip": "Ignorer",
@@ -1401,8 +1401,8 @@
       "deleteFailed": "Échec de la suppression de la personnalisation du tracker",
       "failedToImport": "Échec de l'importation : {{names}}",
       "importedAndSkipped": "Importés {{imported}}, ignorés {{skipped}}",
-      "importedCount_one": "{{count}} personnalisation importée",
-      "importedCount_other": "{{count}} personnalisations importées",
+      "importedCount_one": "{{count, number}} personnalisation importée",
+      "importedCount_other": "{{count, number}} personnalisations importées",
       "noCustomizationsImported": "Aucune personnalisation importée"
     },
     "cardHelp": "qui affiche le nom d'affichage partout où il affiche le tracker.",
@@ -1410,8 +1410,8 @@
     "emptyDescription": "Les trackers apparaissent ici lorsqu'une instance a des torrents.",
     "importButton": "Importer",
     "selectionLabel": "Trackers sélectionnés",
-    "selectedCount_one": "{{count}} sélectionné",
-    "selectedCount_other": "{{count}} sélectionnés",
+    "selectedCount_one": "{{count, number}} sélectionné",
+    "selectedCount_other": "{{count, number}} sélectionnés",
     "deleteDialog": {
       "title": "Supprimer la personnalisation ?",
       "description": "Les trackers de {{name}} afficheront à nouveau leurs propres domaines. Cette action est irréversible.",

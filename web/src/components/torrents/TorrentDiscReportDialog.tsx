@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { DiscScans } from "@/hooks/useDiscScans"
 import { useIsMobile } from "@/hooks/useMediaQuery"
-import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
+import { cn, copyTextToClipboard, formatBytes, formatPercent } from "@/lib/utils"
 import type { DiscScanRun, DiscScanStatus } from "@/types"
 import { Copy, Disc3, Loader2, RotateCw, X } from "lucide-react"
 import { useState } from "react"
@@ -176,7 +176,7 @@ function ActiveBlock({ run, canceling, onCancel }: { run: DiscScanRun; canceling
           </p>
           <div className="flex items-center gap-3">
             <Progress value={percent} className="h-2 flex-1" />
-            <span className="text-xs tabular-nums text-muted-foreground w-10 text-right">{Math.floor(percent)}%</span>
+            <span className="text-xs tabular-nums text-muted-foreground w-10 text-right">{formatPercent(Math.floor(percent), 0)}</span>
           </div>
         </>
       )}

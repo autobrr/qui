@@ -10,7 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { getOrphanScanStatusBadge } from "@/components/instances/preferences/orphan-scan-status"
 import { useOrphanScanRunPaths } from "@/hooks/useOrphanScan"
 import { useIncognito } from "@/lib/incognito"
-import { cn, formatBytes } from "@/lib/utils"
+import { cn, formatBytes, formatCount } from "@/lib/utils"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import type { OrphanScanProgress, OrphanScanRun } from "@/types"
 import { AlertTriangle, ChevronDown as ChevronDownIcon } from "lucide-react"
@@ -18,17 +18,16 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 function ScanStage({ progress }: { progress: OrphanScanProgress }) {
-  const { t, i18n } = useTranslation("instances")
-  const formatCount = new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language)
+  const { t } = useTranslation("instances")
   switch (progress.stage) {
     case "torrents":
       return <span>{t("preferences.orphanScanOverview.progressTorrents")}</span>
     case "walking":
       return (
         <>
-          <span>{t("preferences.orphanScanOverview.progressWalking", { current: Math.min(progress.rootsDone + 1, progress.rootsTotal), total: progress.rootsTotal })}</span>
-          <span>{t("preferences.orphanScanOverview.progressFilesSeen", { count: progress.filesSeen, files: formatCount.format(progress.filesSeen) })}</span>
-          <span>{t("preferences.orphanScanOverview.progressOrphans", { count: progress.orphansFound, orphans: formatCount.format(progress.orphansFound) })}</span>
+          <span>{t("preferences.orphanScanOverview.progressWalking", { current: formatCount(Math.min(progress.rootsDone + 1, progress.rootsTotal)), total: formatCount(progress.rootsTotal) })}</span>
+          <span>{t("preferences.orphanScanOverview.progressFilesSeen", { count: progress.filesSeen, files: formatCount(progress.filesSeen) })}</span>
+          <span>{t("preferences.orphanScanOverview.progressOrphans", { count: progress.orphansFound, orphans: formatCount(progress.orphansFound) })}</span>
         </>
       )
     case "checking":
@@ -47,7 +46,7 @@ function RunProgress({ run }: { run: OrphanScanRun }) {
     return <span>{t("preferences.orphanScanOverview.scanningPaths", { count: run.scanPathCount })}</span>
   }
   if (run.status === "deleting") {
-    return <span>{t("preferences.orphanScanOverview.deletingItems", { count: run.filesFound })}</span>
+    return <span>{t("preferences.orphanScanOverview.deletingItems", { count: run.filesFound, items: formatCount(run.filesFound) })}</span>
   }
   return null
 }
@@ -95,8 +94,8 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
               <span>
                 {t("preferences.orphanScanOverview.deletedStats", {
                   deleted: [
-                    ...run.filesDeleted > 0 || run.foldersDeleted === 0 ? [t("preferences.orphanScanOverview.deletedFiles", { count: run.filesDeleted })] : [],
-                    ...run.foldersDeleted > 0 ? [t("preferences.orphanScanOverview.deletedDirs", { count: run.foldersDeleted })] : [],
+                    ...run.filesDeleted > 0 || run.foldersDeleted === 0 ? [t("preferences.orphanScanOverview.deletedFiles", { count: run.filesDeleted, files: formatCount(run.filesDeleted) })] : [],
+                    ...run.foldersDeleted > 0 ? [t("preferences.orphanScanOverview.deletedDirs", { count: run.foldersDeleted, dirs: formatCount(run.foldersDeleted) })] : [],
                   ].join(t("preferences.orphanScanOverview.deletedSeparator")),
                   size: formatBytes(run.bytesReclaimed).replace(" ", "\u00a0"),
                 })}
@@ -143,7 +142,7 @@ export function OrphanScanRunItem({ run }: { run: OrphanScanRun }) {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-medium text-muted-foreground">
-                  {t("preferences.orphanScanOverview.scannedPaths", { total: run.scanPathCount })}
+                  {t("preferences.orphanScanOverview.scannedPaths", { total: formatCount(run.scanPathCount) })}
                 </p>
                 {pathsQuery.data && (
                   <CopyButton value={pathsQuery.data.join("\n")} label={t("preferences.orphanScanOverview.scanPaths")} className="h-7 w-7 opacity-60 hover:opacity-100" />

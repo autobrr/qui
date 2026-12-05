@@ -10,6 +10,7 @@ import { toast } from "sonner"
 
 import { api } from "@/lib/api"
 import type { TorrentActionTarget } from "@/lib/torrent-action-targets"
+import { formatCount } from "@/lib/utils"
 
 function uniqueInfoHashes(hashes: string[]): string[] {
   const seen = new Set<string>()
@@ -98,7 +99,7 @@ export function useCrossSeedBlocklistActions(instanceId: number) {
 
     const failed = results.filter((result) => result.status === "rejected").length
     if (failed > 0) {
-      toast.error(t("hooks.blocklist.blockFailed", { failed, total: resolvedTargets.length }))
+      toast.error(t("hooks.blocklist.blockFailed", { count: resolvedTargets.length, failed: formatCount(failed), total: formatCount(resolvedTargets.length) }))
       return
     }
 

@@ -8,6 +8,7 @@ import { patchCache } from "@/lib/optimistic"
 import { keepRecentActivity } from "@/lib/workflow-activity"
 import { createScopedRule, deleteScopedRule, invalidateRules, rulesQueryKey, updateScopedRule, type WorkflowScope } from "@/lib/workflow-scope"
 import { toRuleInput } from "@/lib/workflow-utils"
+import { formatCount } from "@/lib/utils"
 import type { AutomationActivity, AutomationInput, AutomationRule } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRef } from "react"
@@ -82,7 +83,7 @@ export function useWorkflowRuleMutations() {
     onMutate: ({ instanceId, keepDays }) =>
       patchCache<AutomationActivity[]>(queryClient, ["automation-activity", instanceId], events => keepRecentActivity(events, keepDays, Date.now())),
     onSuccess: (result) => {
-      toast.success(t("preferences.workflowsOverview.toast.deletedActivityEntries", { count: result.deleted }))
+      toast.success(t("preferences.workflowsOverview.toast.deletedActivityEntries", { count: result.deleted, total: formatCount(result.deleted) }))
     },
     onError: (error, _variables, rollback) => {
       rollback?.()

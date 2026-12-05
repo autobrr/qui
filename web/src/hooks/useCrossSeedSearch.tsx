@@ -14,6 +14,7 @@ import { useIsPhone } from "@/hooks/useMediaQuery"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { api } from "@/lib/api"
 import { sitePickFromIds, sitePickOptions, useSitePickSources } from "@/lib/site-pick"
+import { formatCount } from "@/lib/utils"
 import type {
   CrossSeedApplyResponse,
   CrossSeedGazelleLookup,
@@ -505,14 +506,14 @@ export function useCrossSeedSearch(instanceId: number) {
       if (hasAdded && !hasFailed) {
         summary = {
           level: "success",
-          message: hasCompleted ? t("hooks.search.applySuccessWithCompleted", { count: addedCount, completed: completedWithoutDetails }) : t("hooks.search.applySuccess", { count: addedCount }),
+          message: hasCompleted ? t("hooks.search.applySuccessWithCompleted", { count: addedCount, completed: formatCount(completedWithoutDetails) }) : t("hooks.search.applySuccess", { count: addedCount }),
         }
       } else if (hasAdded && hasFailed) {
         const completedPart = hasCompleted ? t("hooks.search.applyCompletedPart", { count: completedWithoutDetails }) : ""
-        summary = { level: "warning", message: t("hooks.search.applyPartial", { added: addedCount, failed: failedCount, completedPart }) }
+        summary = { level: "warning", message: t("hooks.search.applyPartial", { added: formatCount(addedCount), failed: formatCount(failedCount), completedPart }) }
       } else if (hasFailed) {
         const completedPrefix = hasCompleted ? t("hooks.search.applyCompletedPrefix", { count: completedWithoutDetails }) : ""
-        summary = { level: "error", message: t("hooks.search.applyFailed", { completedPrefix, failed: failedCount }) }
+        summary = { level: "error", message: t("hooks.search.applyFailed", { completedPrefix, failed: formatCount(failedCount) }) }
       } else if (hasCompleted) {
         summary = { level: "success", message: t("hooks.search.applyCompletedUnavailable") }
       } else if (existsCount > 0 && skippedCount === 0) {

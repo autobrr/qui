@@ -80,7 +80,7 @@ import { previewActionOf } from "@/lib/workflow-preview"
 import { advancedChanges, type AdvancedChange } from "@/lib/workflow-advanced"
 import { customGroupError } from "@/lib/workflow-custom-group"
 import { ACTION_LABEL_KEYS, ACTION_RUN_ORDER, ALLOWANCE_DECIMAL_UNITS, allowanceInputOf, firstActionCondition, freeSpaceSourceOf, getSwitchedOffActions, getTrackerMatchMode, getTrackerTokens, hasMixedActionConditions, type ActionType, type SwitchedOffActions, type TrackerMatchMode } from "@/lib/workflow-utils"
-import { cn, formatBytes, normalizeTrackerDomains } from "@/lib/utils"
+import { cn, formatBytes, formatCount, normalizeTrackerDomains } from "@/lib/utils"
 import { BYTES_PER_UNIT, unitLabel } from "@/lib/unit-format"
 import type {
   ActionConditions,
@@ -1680,7 +1680,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
 
   const intervalLabel = formState.intervalSeconds === null
     ? ""
-    : intervalOptions.find(option => option.value === String(formState.intervalSeconds))?.label ?? t("preferences.workflowDialog.interval.custom", { seconds: formState.intervalSeconds })
+    : intervalOptions.find(option => option.value === String(formState.intervalSeconds))?.label ?? t("preferences.workflowDialog.interval.custom", { seconds: formatCount(formState.intervalSeconds) })
   const advancedLabels: Record<AdvancedChange, string> = {
     priority: formState.sortingType === "simple" ? t("preferences.workflowDialog.priority.types.simple") : t("preferences.workflowDialog.priority.types.score"),
     interval: t("preferences.workflowDialog.advanced.everyInterval", { interval: intervalLabel }),
@@ -2045,7 +2045,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
 
     setIsExporting(true)
     const total = previewRowCount(previewResult)
-    const toastId = toast.loading(t("preferences.workflowsOverview.toast.exportProgress", { done: 0, total }))
+    const toastId = toast.loading(t("preferences.workflowsOverview.toast.exportProgress", { count: total, done: formatCount(0), total: formatCount(total) }))
     try {
       const pageSize = 500
       const allItems: AutomationPreviewTorrent[] = []
@@ -2061,14 +2061,14 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
         const result = await previewScopedRule(scope, instanceId, payload)
         allItems.push(...result.examples)
         offset += pageSize
-        toast.loading(t("preferences.workflowsOverview.toast.exportProgress", { done: allItems.length, total }), { id: toastId })
+        toast.loading(t("preferences.workflowsOverview.toast.exportProgress", { count: total, done: formatCount(allItems.length), total: formatCount(total) }), { id: toastId })
         if (result.examples.length === 0) break
       }
 
       const csv = toCsv(allItems, csvColumns)
       const ruleName = (formState.name || t("preferences.workflowDialog.automationFallbackName")).replace(/[^a-zA-Z0-9-_]/g, "_")
       downloadBlob(csv, `${ruleName}_preview.csv`)
-      toast.success(t("preferences.workflowDialog.toast.exportedTorrents", { count: allItems.length }), { id: toastId })
+      toast.success(t("preferences.workflowDialog.toast.exportedTorrents", { count: allItems.length, total: formatCount(allItems.length) }), { id: toastId })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("preferences.workflowDialog.toast.exportFailed"), { id: toastId })
     } finally {
@@ -3931,7 +3931,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                     ) : (
                       <>
                         <p className="text-xs text-muted-foreground">
-                          {(isCategoryRule || isTagRule) ? t("preferences.workflowDialog.torrentsImpactedWithCrossSeeds", { total: livePreviewResult.totalMatches, direct: (livePreviewResult.totalMatches) - (livePreviewResult.crossSeedCount ?? 0), crossSeeds: livePreviewResult.crossSeedCount ?? 0 }) : t("preferences.workflowDialog.torrentsImpacted", { total: livePreviewResult.totalMatches })}
+                          {(isCategoryRule || isTagRule) ? t("preferences.workflowDialog.torrentsImpactedWithCrossSeeds", { count: livePreviewResult.totalMatches, total: formatCount(livePreviewResult.totalMatches), direct: formatCount(livePreviewResult.totalMatches - (livePreviewResult.crossSeedCount ?? 0)), crossSeeds: formatCount(livePreviewResult.crossSeedCount ?? 0) }) : t("preferences.workflowDialog.torrentsImpacted", { count: livePreviewResult.totalMatches, total: formatCount(livePreviewResult.totalMatches) })}
                         </p>
                         {livePreviewResult.examples.some(example => example.waitsUntil === undefined) ? (
                           <div className="space-y-1">
@@ -4231,7 +4231,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                             {formState.intervalSeconds !== null &&
                               ![60, 300, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400].includes(formState.intervalSeconds) && (
                               <SelectItem value={String(formState.intervalSeconds)}>
-                                {t("preferences.workflowDialog.interval.custom", { seconds: formState.intervalSeconds })}
+                                {t("preferences.workflowDialog.interval.custom", { seconds: formatCount(formState.intervalSeconds) })}
                               </SelectItem>
                             )}
                           </SelectContent>
@@ -4297,8 +4297,8 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                   <>
                     <p className="text-xs text-muted-foreground">
                       {t("preferences.workflowDialog.dryRun.summaryLine", {
-                        summaries: latestDryRunEvents.length,
-                        operations: latestDryRunOperationCount,
+                        summaries: formatCount(latestDryRunEvents.length),
+                        operations: formatCount(latestDryRunOperationCount),
                       })}
                     </p>
                     <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
@@ -4404,9 +4404,9 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
               <>
                 <p>
                   {t("preferences.workflowDialog.preview.categoryPrefix")}{" "}
-                  <strong>{(previewResult.totalMatches) - (previewResult.crossSeedCount ?? 0)}</strong> {t("preferences.workflowDialog.preview.torrents", { count: (previewResult.totalMatches) - (previewResult.crossSeedCount ?? 0) })}
+                  <strong>{formatCount((previewResult.totalMatches) - (previewResult.crossSeedCount ?? 0))}</strong> {t("preferences.workflowDialog.preview.torrents", { count: (previewResult.totalMatches) - (previewResult.crossSeedCount ?? 0) })}
                   {previewResult.crossSeedCount ? (
-                    <> {t("preferences.workflowDialog.preview.and")} <strong>{previewResult.crossSeedCount}</strong> {t("preferences.workflowDialog.preview.crossSeeds", { count: previewResult.crossSeedCount })}</>
+                    <> {t("preferences.workflowDialog.preview.and")} <strong>{formatCount(previewResult.crossSeedCount)}</strong> {t("preferences.workflowDialog.preview.crossSeeds", { count: previewResult.crossSeedCount })}</>
                   ) : null}
                   {" "}{t("preferences.workflowDialog.preview.toCategory")} <strong>"{previewCategory}"</strong>.
                 </p>
@@ -4416,9 +4416,9 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
               <>
                 <p>
                   {t("preferences.workflowDialog.preview.tagPrefix")}{" "}
-                  <strong>{(previewResult.totalMatches) - (previewResult.crossSeedCount ?? 0)}</strong> {t("preferences.workflowDialog.preview.torrents", { count: (previewResult.totalMatches) - (previewResult.crossSeedCount ?? 0) })}
+                  <strong>{formatCount((previewResult.totalMatches) - (previewResult.crossSeedCount ?? 0))}</strong> {t("preferences.workflowDialog.preview.torrents", { count: (previewResult.totalMatches) - (previewResult.crossSeedCount ?? 0) })}
                   {previewResult.crossSeedCount ? (
-                    <> {t("preferences.workflowDialog.preview.and")} <strong>{previewResult.crossSeedCount}</strong> {t("preferences.workflowDialog.preview.crossSeeds", { count: previewResult.crossSeedCount })}</>
+                    <> {t("preferences.workflowDialog.preview.and")} <strong>{formatCount(previewResult.crossSeedCount)}</strong> {t("preferences.workflowDialog.preview.crossSeeds", { count: previewResult.crossSeedCount })}</>
                   ) : null}.
                 </p>
                 <p className="text-muted-foreground text-sm">{t("preferences.workflowDialog.confirmSaveAndEnable")}</p>

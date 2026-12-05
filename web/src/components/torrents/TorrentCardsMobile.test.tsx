@@ -578,13 +578,13 @@ describe("TorrentCardsMobile count bar", () => {
   it("counts the torrents in memory on a grouped list, not the cards", () => {
     const { container } = renderGroups()
 
-    expect(container.textContent).toContain("statusBar.torrentsLoaded {\"loaded\":4,\"total\":500}")
+    expect(container.textContent).toContain("statusBar.torrentsLoaded {\"count\":500,\"loaded\":\"4\",\"total\":\"500\"}")
   })
 
   it("counts the torrents in memory on a flat list, not the load-more window", () => {
     const { container } = renderCards(flatRows(150))
 
-    expect(container.textContent).toContain("statusBar.torrentsLoaded {\"loaded\":150,\"total\":500}")
+    expect(container.textContent).toContain("statusBar.torrentsLoaded {\"count\":500,\"loaded\":\"150\",\"total\":\"500\"}")
   })
 
   it("shows the Grouping hint in place of the count while the ready field is false", () => {
@@ -601,7 +601,7 @@ describe("TorrentCardsMobile count bar", () => {
     const { container } = renderCards(flatRows(3))
 
     expect(container.textContent).not.toContain("copyGroups.grouping")
-    expect(container.textContent).toContain("statusBar.torrentsLoaded {\"loaded\":3,\"total\":500}")
+    expect(container.textContent).toContain("statusBar.torrentsLoaded {\"count\":500,\"loaded\":\"3\",\"total\":\"500\"}")
   })
 })
 

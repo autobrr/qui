@@ -20,7 +20,7 @@ import { api } from "@/lib/api"
 import { HISTORY_WRITE_MS } from "@/lib/statistics"
 import { useIncognito } from "@/lib/incognito"
 import { formatDuration } from "@/lib/dateTimeUtils"
-import { cn, formatBytes } from "@/lib/utils"
+import { cn, formatBytes, formatDecimal } from "@/lib/utils"
 import type { TransferHistoryCauseFilter, TransferHistoryCauseKind, TransferHistoryDeleteEvent, TransferHistoryDeletesAnswer, TransferHistoryInstance } from "@/types"
 import { useQueries, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { ArchiveRestore, ChevronDown, ChevronRight, KeyRound, Loader2, Unplug, User, Zap } from "lucide-react"
@@ -272,7 +272,7 @@ export function DeletedTorrents({ scope, instances, period, displayGroup }: Dele
                     const key = `${event.instanceId}:${event.hash}:${event.time}`
                     const full = fullNames.has(key)
                     const cause = <Cause kind={event.cause.kind} name={event.cause.name} wrap={full} openOnTap={!narrow} />
-                    const ratio = event.ratio === undefined ? "–" : event.ratio.toFixed(2)
+                    const ratio = event.ratio === undefined ? "–" : formatDecimal(event.ratio, 2)
                     const seeded = event.seedingSeconds === undefined ? "–" : formatDuration(event.seedingSeconds)
                     const time = formatISOTimestamp(event.time)
                     const tracker = `${displayGroup(event.trackerGroup)}${instanceNames ? ` · ${instanceNames.get(event.instanceId)}` : ""}`

@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { api } from "@/lib/api"
-import { cn, formatBytes } from "@/lib/utils"
+import { cn, formatBytes, formatCount } from "@/lib/utils"
 import type { TorznabSearchCacheStats } from "@/types"
 
 const TORZNAB_CACHE_MIN_TTL_MINUTES = 1440
@@ -50,8 +50,8 @@ export function TorznabSearchCachePanel() {
           <Facts
             items={[
               { label: t("searchCache.status"), value: stats.enabled ? t("searchCache.enabled") : t("searchCache.disabled") },
-              { label: t("searchCache.entries"), value: stats.entries.toLocaleString() },
-              { label: t("searchCache.hitCount"), value: stats.totalHits.toLocaleString() },
+              { label: t("searchCache.entries"), value: formatCount(stats.entries) },
+              { label: t("searchCache.hitCount"), value: formatCount(stats.totalHits) },
               { label: t("searchCache.approxSize"), value: stats.approxSizeBytes > 0 ? formatBytes(stats.approxSizeBytes) : "—" },
               { label: t("searchCache.newestEntry"), value: formatCacheTimestamp(stats.newestCachedAt) },
               { label: t("searchCache.lastUsed"), value: formatCacheTimestamp(stats.lastUsedAt) },
@@ -78,7 +78,7 @@ function CacheTTLSection({ query }: { query: UseQueryResult<TorznabSearchCacheSt
   const mutation = useMutation({
     mutationFn: (minutes: number) => api.updateTorznabSearchCacheSettings(minutes),
     onSuccess: (updated) => {
-      toast.success(t("searchCache.toasts.ttlUpdated", { minutes: updated.ttlMinutes }))
+      toast.success(t("searchCache.toasts.ttlUpdated", { minutes: formatCount(updated.ttlMinutes) }))
       queryClient.setQueryData(searchCacheStatsQuery.queryKey, updated)
       void queryClient.invalidateQueries({ queryKey: ["torznab", "search-cache"] })
     },
@@ -100,7 +100,7 @@ function CacheTTLSection({ query }: { query: UseQueryResult<TorznabSearchCacheSt
     }
     const minutes = Math.floor(parsed)
     if (minutes < TORZNAB_CACHE_MIN_TTL_MINUTES) {
-      reject(t("searchCache.validation.ttlMinimum", { min: TORZNAB_CACHE_MIN_TTL_MINUTES }))
+      reject(t("searchCache.validation.ttlMinimum", { min: formatCount(TORZNAB_CACHE_MIN_TTL_MINUTES) }))
       return
     }
     const typed = draft
@@ -117,7 +117,7 @@ function CacheTTLSection({ query }: { query: UseQueryResult<TorznabSearchCacheSt
     >
       <Field
         label={t("searchCache.cacheTTL")}
-        description={t("searchCache.ttlHelper", { min: TORZNAB_CACHE_MIN_TTL_MINUTES })}
+        description={t("searchCache.ttlHelper", { min: formatCount(TORZNAB_CACHE_MIN_TTL_MINUTES) })}
         error={error}
       >
         <Input

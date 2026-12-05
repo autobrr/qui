@@ -27,8 +27,8 @@
     "access": "Access",
     "marks": {
       "update": "Update",
-      "disconnected_one": "{{count}} disconnected",
-      "disconnected_other": "{{count}} disconnected",
+      "disconnected_one": "{{count, number}} disconnected",
+      "disconnected_other": "{{count, number}} disconnected",
       "license": "Check license"
     },
     "hints": {
@@ -328,8 +328,8 @@
     "save": "Save",
     "emptyTitle": "No external programs",
     "emptyDescription": "Add a program or script to run it from the torrent context menu.",
-    "pathMappingsCount_one": "{{count}} path mapping",
-    "pathMappingsCount_other": "{{count}} path mappings",
+    "pathMappingsCount_one": "{{count, number}} path mapping",
+    "pathMappingsCount_other": "{{count, number}} path mappings",
     "deleteConfirm": "Delete program"
   },
   "notifications": {
@@ -499,10 +499,10 @@
       "allLevels": "All levels",
       "all": "All",
       "none": "None",
-      "levelCount_one": "{{count}} level",
-      "levelCount_other": "{{count}} levels",
-      "mutedCount_one": "{{count}} muted",
-      "mutedCount_other": "{{count}} muted",
+      "levelCount_one": "{{count, number}} level",
+      "levelCount_other": "{{count, number}} levels",
+      "mutedCount_one": "{{count, number}} muted",
+      "mutedCount_other": "{{count, number}} muted",
       "mutedMessages": "Muted messages",
       "clearAll": "Clear all",
       "clear": "Clear view",
@@ -565,13 +565,13 @@
       "filterLabel": "Filter themes",
       "noMatch": "No theme matches “{{query}}”.",
       "needsLicense": "Needs a license",
-      "lockedCount_one": "{{count}} theme needs a license.",
-      "lockedCount_other": "{{count}} themes need a license.",
-      "showAll_one": "Show {{count}} theme",
-      "showAll_other": "Show all {{count}} themes",
+      "lockedCount_one": "{{count, number}} theme needs a license.",
+      "lockedCount_other": "{{count, number}} themes need a license.",
+      "showAll_one": "Show {{count, number}} theme",
+      "showAll_other": "Show all {{count, number}} themes",
       "showFewer": "Show fewer themes",
-      "variationCount_one": "{{count}} color variation",
-      "variationCount_other": "{{count}} color variations"
+      "variationCount_one": "{{count, number}} color variation",
+      "variationCount_other": "{{count, number}} color variations"
     },
     "current": {
       "label": "In use",
@@ -740,8 +740,8 @@
       "lockedDescription": "Get a license to add your own themes: write or paste a theme in the theme editor, or put theme CSS files into the theme folder on the server.",
       "unlockCta": "Get a license",
       "refresh": "Refresh",
-      "themeCount_one": "{{count}} theme",
-      "themeCount_other": "{{count}} themes",
+      "themeCount_one": "{{count, number}} theme",
+      "themeCount_other": "{{count, number}} themes",
       "folderLabel": "Theme folder",
       "actionsFor": "Actions for {{theme}}",
       "parseErrorsTitle": "Not valid themes:",
@@ -885,22 +885,22 @@
     "deleteIndexer": "Delete indexer",
     "deleteIndexerDescription": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone.",
     "deleteAllIndexers": "Delete all indexers",
-    "deleteAllDescription": "Are you sure you want to delete all {{count}} indexers? This action cannot be undone.",
+    "deleteAllDescription": "Are you sure you want to delete all {{count, number}} indexers? This action cannot be undone.",
     "toast": {
       "deleteFailed": "Failed to delete indexer",
-      "deleteAllSuccess": "Deleted all {{count}} indexers",
+      "deleteAllSuccess": "Deleted all {{count, number}} indexers",
       "deleteAllPartial": "Deleted {{success}} indexers, {{failed}} failed: {{names}}",
       "testSuccess": "Connection test successful",
       "noIndexersToTest": "No indexers to test",
-      "testing": "Testing {{count}} indexers...",
-      "testAllSuccess": "All {{count}} indexers tested successfully",
+      "testing": "Testing {{count, number}} indexers...",
+      "testAllSuccess": "All {{count, number}} indexers tested successfully",
       "testAllPartial": "{{success}} passed, {{failed}} failed",
       "failedIndexers": "Failed indexers: {{names}}",
       "capsSynced": "Capabilities synced from backend",
       "failedToSyncCaps": "Failed to sync caps",
       "testFailed": "Connection test failed",
-      "testingProgress_one": "Tested {{done}} of {{count}} indexer...",
-      "testingProgress_other": "Tested {{done}} of {{count}} indexers..."
+      "testingProgress_one": "Tested {{done}} of {{count, number}} indexer...",
+      "testingProgress_other": "Tested {{done}} of {{count, number}} indexers..."
     },
     "priorityLabels": {
       "interactive": "Interactive",
@@ -1021,13 +1021,13 @@
       "buttons": {
         "discover": "Discover",
         "back": "Back",
-        "import": "Import {{count}} indexer",
-        "importPlural": "Import {{count}} indexers",
+        "import": "Import {{count, number}} indexer",
+        "importPlural": "Import {{count, number}} indexers",
         "selectAll": "Select all",
         "deselectAll": "Deselect all",
         "importing": "Importing {{done}} of {{total}}",
-        "retry_one": "Retry {{count}} indexer",
-        "retry_other": "Retry {{count}} indexers"
+        "retry_one": "Retry {{count, number}} indexer",
+        "retry_other": "Retry {{count, number}} indexers"
       },
       "selectionCount": "{{selected}} of {{total}} selected",
       "noIndexersFound": "No indexers found",
@@ -1039,22 +1039,22 @@
         "urlRequired": "Indexer URL is required",
         "basicAuthRequired": "Basic auth requires username and password",
         "discoveredWithExisting": "Found {{total}} indexers ({{existing}} already exist)",
-        "discovered": "Found {{count}} indexers",
+        "discovered": "Found {{count, number}} indexers",
         "discoverFailed": "Failed to discover indexers: {{error}}",
         "importSuccess": "Success: {{details}}",
         "importWithWarnings": "{{details}} ({{warningCount}} with warnings)",
-        "moreWarnings": "...and {{count}} more warnings",
-        "created": "{{count}} created",
-        "updated": "{{count}} updated",
-        "failed": "{{count}} failed"
+        "moreWarnings": "...and {{count, number}} more warnings",
+        "created": "{{count, number}} created",
+        "updated": "{{count, number}} updated",
+        "failed": "{{count, number}} failed"
       },
       "savedConnections": {
         "title": "Saved connections",
         "description": "Use a server you imported from before. The API key stays on the server.",
         "manual": "Enter manually",
         "storedKey": "The stored API key for this server is used.",
-        "indexerCount_one": "{{count}} indexer",
-        "indexerCount_other": "{{count}} indexers"
+        "indexerCount_one": "{{count, number}} indexer",
+        "indexerCount_other": "{{count, number}} indexers"
       },
       "imported": "Imported"
     },
@@ -1087,10 +1087,10 @@
       "order": "Order",
       "filterEnabled": "Enabled",
       "filterDisabled": "Disabled",
-      "testAllCount_one": "Test {{count}} indexer",
-      "testAllCount_other": "Test all {{count}}",
-      "testShown_one": "Test {{count}} shown",
-      "testShown_other": "Test {{count}} shown"
+      "testAllCount_one": "Test {{count, number}} indexer",
+      "testAllCount_other": "Test all {{count, number}}",
+      "testShown_one": "Test {{count, number}} shown",
+      "testShown_other": "Test {{count, number}} shown"
     },
     "activity": {
       "title": "Scheduler activity",
@@ -1103,22 +1103,22 @@
       "left": "{{time}} left",
       "description": "Searches that run now, wait in the queue, or wait out a rate limit.",
       "jobTitle": "{{priority}} search, started {{time}}",
-      "indexersDone_one": "{{completed}} of {{count}} indexer done",
-      "indexersDone_other": "{{completed}} of {{count}} indexers done"
+      "indexersDone_one": "{{completed}} of {{count, number}} indexer done",
+      "indexersDone_other": "{{completed}} of {{count, number}} indexers done"
     },
     "searchHistory": {
       "title": "Search history",
-      "searches": "{{count}} searches",
+      "searches": "{{count, number}} searches",
       "noSearchesYet": "No searches yet",
       "source": "Source: {{source}}",
-      "results": "{{count}} results",
+      "results": "{{count, number}} results",
       "detail": {
         "release": "Release",
         "results": "Results",
         "duration": "Duration",
         "priority": "Priority",
         "crossSeed": "Cross-seed",
-        "added": "Added {{count}}",
+        "added": "Added {{count, number}}",
         "error": "Error",
         "searchParameters": "Search parameters",
         "mode": "Mode",
@@ -1134,10 +1134,10 @@
         "finished": "Finished"
       },
       "description": "The latest searches that qui sent to your indexers.",
-      "showAll": "Show all {{count}}",
+      "showAll": "Show all {{count, number}}",
       "showFewer": "Show fewer",
       "lastN_one": "{{successful}} successful, {{failed}} failed in the last search",
-      "lastN_other": "{{successful}} successful, {{failed}} failed in the last {{count}}",
+      "lastN_other": "{{successful}} successful, {{failed}} failed in the last {{count, number}}",
       "noMatch": "No search matches the filter"
     },
     "list": {
@@ -1145,8 +1145,8 @@
       "priority": "Priority {{priority}}",
       "emptyTitle": "No indexers yet",
       "emptyDescription": "Discover them in Jackett or Prowlarr, or add one by hand.",
-      "capabilities_one": "{{count}} capability",
-      "capabilities_other": "{{count}} capabilities",
+      "capabilities_one": "{{count, number}} capability",
+      "capabilities_other": "{{count, number}} capabilities",
       "testedAgo": "{{status}}, tested {{age}}"
     }
   },
@@ -1381,10 +1381,10 @@
       "missingDisplayName": "Invalid entry: missing displayName",
       "invalidDomains": "Invalid entry: domains must be a non-empty array",
       "invalidJson": "Invalid JSON",
-      "newCount": "{{count}} new",
-      "conflictCount_one": "{{count}} conflict",
-      "conflictCount_other": "{{count}} conflicts",
-      "unchangedCount": "{{count}} unchanged",
+      "newCount": "{{count, number}} new",
+      "conflictCount_one": "{{count, number}} conflict",
+      "conflictCount_other": "{{count, number}} conflicts",
+      "unchangedCount": "{{count, number}} unchanged",
       "resolveConflicts": "Resolve conflicts",
       "conflictsWith": "Conflicts with: {{name}}",
       "skip": "Skip",
@@ -1401,8 +1401,8 @@
       "deleteFailed": "Failed to delete tracker customization",
       "failedToImport": "Failed to import: {{names}}",
       "importedAndSkipped": "Imported {{imported}}, skipped {{skipped}}",
-      "importedCount_one": "Imported {{count}} customization",
-      "importedCount_other": "Imported {{count}} customizations",
+      "importedCount_one": "Imported {{count, number}} customization",
+      "importedCount_other": "Imported {{count, number}} customizations",
       "noCustomizationsImported": "No customizations imported"
     },
     "cardHelp": "qui shows the display name everywhere it shows the tracker.",
@@ -1410,8 +1410,8 @@
     "emptyDescription": "Trackers show here when an instance has torrents.",
     "importButton": "Import",
     "selectionLabel": "Selected trackers",
-    "selectedCount_one": "{{count}} selected",
-    "selectedCount_other": "{{count}} selected",
+    "selectedCount_one": "{{count, number}} selected",
+    "selectedCount_other": "{{count, number}} selected",
     "deleteDialog": {
       "title": "Delete customization?",
       "description": "The trackers of {{name}} show their own domains again. You cannot undo this.",

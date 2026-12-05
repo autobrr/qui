@@ -7,6 +7,7 @@ import type { AutomationRule } from "@/types"
 import { getTrackerTokens } from "@/lib/workflow-utils"
 import { BYTE_LADDER, formatValueWithUnit, scaleToUnit } from "@/lib/unit-format"
 import { type ClassValue, clsx } from "clsx"
+import i18next from "i18next"
 import { extendTailwindMerge } from "tailwind-merge"
 
 const twMerge = extendTailwindMerge({
@@ -25,6 +26,53 @@ export function collapseRowClassName(collapsed: boolean) {
     "grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
     collapsed ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"
   )
+}
+
+const countFormatters = new Map<string, Intl.NumberFormat>()
+const decimalFormatters = new Map<string, Intl.NumberFormat>()
+const percentFormatters = new Map<string, Intl.NumberFormat>()
+
+function activeLocale(locale?: string): string {
+  return locale || i18next.resolvedLanguage || i18next.language || "en"
+}
+
+export function formatCount(value: number, locale?: string): string {
+  const key = activeLocale(locale)
+  let formatter = countFormatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(key)
+    countFormatters.set(key, formatter)
+  }
+  return formatter.format(value)
+}
+
+export function formatDecimal(value: number, fractionDigits: number, locale?: string): string {
+  const lang = activeLocale(locale)
+  const key = `${lang}|${fractionDigits}`
+  let formatter = decimalFormatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(lang, {
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    })
+    decimalFormatters.set(key, formatter)
+  }
+  return formatter.format(value)
+}
+
+export function formatPercent(percent: number, fractionDigits = 1, locale?: string): string {
+  const lang = activeLocale(locale)
+  const key = `${lang}|${fractionDigits}`
+  let formatter = percentFormatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(lang, {
+      style: "percent",
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    })
+    percentFormatters.set(key, formatter)
+  }
+  return formatter.format(percent / 100)
 }
 
 export function formatBytes(bytes: number): string {

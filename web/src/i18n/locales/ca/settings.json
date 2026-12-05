@@ -27,8 +27,8 @@
     "access": "Accés",
     "marks": {
       "update": "Actualització",
-      "disconnected_one": "{{count}} desconnectada",
-      "disconnected_other": "{{count}} desconnectades",
+      "disconnected_one": "{{count, number}} desconnectada",
+      "disconnected_other": "{{count, number}} desconnectades",
       "license": "Revisa la llicència"
     },
     "hints": {
@@ -328,8 +328,8 @@
     "save": "Desa",
     "emptyTitle": "Cap programa extern",
     "emptyDescription": "Afegeix un programa o un script per executar-lo des del menú contextual del torrent.",
-    "pathMappingsCount_one": "{{count}} assignació de camí",
-    "pathMappingsCount_other": "{{count}} assignacions de camins",
+    "pathMappingsCount_one": "{{count, number}} assignació de camí",
+    "pathMappingsCount_other": "{{count, number}} assignacions de camins",
     "deleteConfirm": "Elimina el programa"
   },
   "notifications": {
@@ -499,10 +499,10 @@
       "allLevels": "Tots els nivells",
       "all": "Tots",
       "none": "Cap",
-      "levelCount_one": "{{count}} nivell",
-      "levelCount_other": "{{count}} nivells",
-      "mutedCount_one": "{{count}} silenciat",
-      "mutedCount_other": "{{count}} silenciats",
+      "levelCount_one": "{{count, number}} nivell",
+      "levelCount_other": "{{count, number}} nivells",
+      "mutedCount_one": "{{count, number}} silenciat",
+      "mutedCount_other": "{{count, number}} silenciats",
       "mutedMessages": "Missatges silenciats",
       "clearAll": "Neteja-ho tot",
       "clear": "Buida la vista",
@@ -565,13 +565,13 @@
       "filterLabel": "Filtra els temes",
       "noMatch": "Cap tema coincideix amb «{{query}}».",
       "needsLicense": "Cal una llicència",
-      "lockedCount_one": "{{count}} tema necessita una llicència.",
-      "lockedCount_other": "{{count}} temes necessiten una llicència.",
-      "showAll_one": "Mostra {{count}} tema",
-      "showAll_other": "Mostra els {{count}} temes",
+      "lockedCount_one": "{{count, number}} tema necessita una llicència.",
+      "lockedCount_other": "{{count, number}} temes necessiten una llicència.",
+      "showAll_one": "Mostra {{count, number}} tema",
+      "showAll_other": "Mostra els {{count, number}} temes",
       "showFewer": "Mostra menys temes",
-      "variationCount_one": "{{count}} variació de color",
-      "variationCount_other": "{{count}} variacions de color"
+      "variationCount_one": "{{count, number}} variació de color",
+      "variationCount_other": "{{count, number}} variacions de color"
     },
     "current": {
       "label": "En ús",
@@ -740,8 +740,8 @@
       "lockedDescription": "Aconsegueix una llicència per afegir els teus propis temes: escriu o enganxa un tema a l'editor de temes, o posa fitxers CSS de tema a la carpeta de temes del servidor.",
       "unlockCta": "Aconsegueix una llicència",
       "refresh": "Actualitza",
-      "themeCount_one": "{{count}} tema",
-      "themeCount_other": "{{count}} temes",
+      "themeCount_one": "{{count, number}} tema",
+      "themeCount_other": "{{count, number}} temes",
       "folderLabel": "Carpeta de temes",
       "actionsFor": "Accions per a {{theme}}",
       "parseErrorsTitle": "Temes no vàlids:",
@@ -885,22 +885,22 @@
     "deleteIndexer": "Elimina l'indexador",
     "deleteIndexerDescription": "Segur que vols eliminar \"{{name}}\"? Aquesta acció no es pot desfer.",
     "deleteAllIndexers": "Elimina tots els indexadors",
-    "deleteAllDescription": "Segur que vols eliminar els {{count}} indexadors? Aquesta acció no es pot desfer.",
+    "deleteAllDescription": "Segur que vols eliminar els {{count, number}} indexadors? Aquesta acció no es pot desfer.",
     "toast": {
       "deleteFailed": "No s'ha pogut eliminar l'indexador",
-      "deleteAllSuccess": "S'han eliminat els {{count}} indexadors",
+      "deleteAllSuccess": "S'han eliminat els {{count, number}} indexadors",
       "deleteAllPartial": "S'han eliminat {{success}} indexadors; {{failed}} han fallat: {{names}}",
       "testSuccess": "La prova de connexió ha anat bé",
       "noIndexersToTest": "No hi ha cap indexador per provar",
-      "testing": "S'estan provant {{count}} indexadors...",
-      "testAllSuccess": "S'han provat correctament els {{count}} indexadors",
+      "testing": "S'estan provant {{count, number}} indexadors...",
+      "testAllSuccess": "S'han provat correctament els {{count, number}} indexadors",
       "testAllPartial": "{{success}} correctes, {{failed}} fallits",
       "failedIndexers": "Indexadors fallits: {{names}}",
       "capsSynced": "S'han sincronitzat les capacitats des del backend",
       "failedToSyncCaps": "No s'han pogut sincronitzar les capacitats",
       "testFailed": "La prova de connexió ha fallat",
-      "testingProgress_one": "S'han provat {{done}} de {{count}} indexador...",
-      "testingProgress_other": "S'han provat {{done}} de {{count}} indexadors..."
+      "testingProgress_one": "S'han provat {{done}} de {{count, number}} indexador...",
+      "testingProgress_other": "S'han provat {{done}} de {{count, number}} indexadors..."
     },
     "priorityLabels": {
       "interactive": "Interactiu",
@@ -1021,13 +1021,13 @@
       "buttons": {
         "discover": "Descobreix",
         "back": "Enrere",
-        "import": "Importa {{count}} indexador",
-        "importPlural": "Importa {{count}} indexadors",
+        "import": "Importa {{count, number}} indexador",
+        "importPlural": "Importa {{count, number}} indexadors",
         "selectAll": "Selecciona'ls tots",
         "deselectAll": "Desselecciona'ls tots",
         "importing": "S'estan important {{done}} de {{total}}",
-        "retry_one": "Torna a provar {{count}} indexador",
-        "retry_other": "Torna a provar {{count}} indexadors"
+        "retry_one": "Torna a provar {{count, number}} indexador",
+        "retry_other": "Torna a provar {{count, number}} indexadors"
       },
       "selectionCount": "{{selected}} de {{total}} seleccionats",
       "noIndexersFound": "No s'ha trobat cap indexador",
@@ -1039,22 +1039,22 @@
         "urlRequired": "L'URL de l'indexador és obligatori",
         "basicAuthRequired": "L'autenticació bàsica necessita un nom d'usuari i una contrasenya",
         "discoveredWithExisting": "S'han trobat {{total}} indexadors ({{existing}} ja existeixen)",
-        "discovered": "S'han trobat {{count}} indexadors",
+        "discovered": "S'han trobat {{count, number}} indexadors",
         "discoverFailed": "No s'han pogut descobrir els indexadors: {{error}}",
         "importSuccess": "Correcte: {{details}}",
         "importWithWarnings": "{{details}} ({{warningCount}} amb avisos)",
-        "moreWarnings": "...i {{count}} avisos més",
-        "created": "{{count}} creats",
-        "updated": "{{count}} actualitzats",
-        "failed": "{{count}} fallits"
+        "moreWarnings": "...i {{count, number}} avisos més",
+        "created": "{{count, number}} creats",
+        "updated": "{{count, number}} actualitzats",
+        "failed": "{{count, number}} fallits"
       },
       "savedConnections": {
         "title": "Connexions desades",
         "description": "Fes servir un servidor del qual ja hagis importat abans. La clau API es queda al servidor.",
         "manual": "Introdueix-ho manualment",
         "storedKey": "Es fa servir la clau API desada d'aquest servidor.",
-        "indexerCount_one": "{{count}} indexador",
-        "indexerCount_other": "{{count}} indexadors"
+        "indexerCount_one": "{{count, number}} indexador",
+        "indexerCount_other": "{{count, number}} indexadors"
       },
       "imported": "Importat"
     },
@@ -1087,10 +1087,10 @@
       "order": "Ordre",
       "filterEnabled": "Activats",
       "filterDisabled": "Desactivats",
-      "testAllCount_one": "Prova {{count}} indexador",
-      "testAllCount_other": "Prova'ls tots ({{count}})",
-      "testShown_one": "Prova el {{count}} mostrat",
-      "testShown_other": "Prova els {{count}} mostrats"
+      "testAllCount_one": "Prova {{count, number}} indexador",
+      "testAllCount_other": "Prova'ls tots ({{count, number}})",
+      "testShown_one": "Prova el {{count, number}} mostrat",
+      "testShown_other": "Prova els {{count, number}} mostrats"
     },
     "activity": {
       "title": "Activitat del planificador",
@@ -1103,22 +1103,22 @@
       "left": "en queden {{time}}",
       "description": "Cerques que s'executen ara, esperen a la cua o esperen que passi un límit de freqüència.",
       "jobTitle": "Cerca ({{priority}}), iniciada a les {{time}}",
-      "indexersDone_one": "{{completed}} de {{count}} indexador fet",
-      "indexersDone_other": "{{completed}} de {{count}} indexadors fets"
+      "indexersDone_one": "{{completed}} de {{count, number}} indexador fet",
+      "indexersDone_other": "{{completed}} de {{count, number}} indexadors fets"
     },
     "searchHistory": {
       "title": "Historial de cerques",
-      "searches": "{{count}} cerques",
+      "searches": "{{count, number}} cerques",
       "noSearchesYet": "Encara no hi ha cap cerca",
       "source": "Origen: {{source}}",
-      "results": "{{count}} resultats",
+      "results": "{{count, number}} resultats",
       "detail": {
         "release": "Release",
         "results": "Resultats",
         "duration": "Durada",
         "priority": "Prioritat",
         "crossSeed": "Cross-seed",
-        "added": "Afegits: {{count}}",
+        "added": "Afegits: {{count, number}}",
         "error": "Error",
         "searchParameters": "Paràmetres de cerca",
         "mode": "Mode",
@@ -1134,10 +1134,10 @@
         "finished": "Acabada"
       },
       "description": "Les últimes cerques que qui ha enviat als teus indexadors.",
-      "showAll": "Mostra'ls tots ({{count}})",
+      "showAll": "Mostra'ls tots ({{count, number}})",
       "showFewer": "Mostra'n menys",
       "lastN_one": "{{successful}} correctes, {{failed}} fallides en l'última cerca",
-      "lastN_other": "{{successful}} correctes, {{failed}} fallides de les últimes {{count}}",
+      "lastN_other": "{{successful}} correctes, {{failed}} fallides de les últimes {{count, number}}",
       "noMatch": "Cap cerca coincideix amb el filtre"
     },
     "list": {
@@ -1145,8 +1145,8 @@
       "priority": "Prioritat {{priority}}",
       "emptyTitle": "Encara no hi ha indexadors",
       "emptyDescription": "Descobreix-los a Jackett o Prowlarr, o afegeix-ne un a mà.",
-      "capabilities_one": "{{count}} capacitat",
-      "capabilities_other": "{{count}} capacitats",
+      "capabilities_one": "{{count, number}} capacitat",
+      "capabilities_other": "{{count, number}} capacitats",
       "testedAgo": "{{status}}, provat {{age}}"
     }
   },
@@ -1381,15 +1381,15 @@
       "missingDisplayName": "Entrada no vàlida: falta displayName",
       "invalidDomains": "Entrada no vàlida: domains ha de ser una matriu no buida",
       "invalidJson": "JSON no vàlid",
-      "newCount": "Nous: {{count}}",
-      "unchangedCount": "Sense canvis: {{count}}",
+      "newCount": "Nous: {{count, number}}",
+      "unchangedCount": "Sense canvis: {{count, number}}",
       "resolveConflicts": "Resol els conflictes",
       "conflictsWith": "En conflicte amb: {{name}}",
       "skip": "Omet",
       "overwrite": "Sobreescriu",
       "import": "Importa",
-      "conflictCount_one": "{{count}} conflicte",
-      "conflictCount_other": "{{count}} conflictes",
+      "conflictCount_one": "{{count, number}} conflicte",
+      "conflictCount_other": "{{count, number}} conflictes",
       "importingProgress": "S'està important {{done}} de {{total}}"
     },
     "toasts": {
@@ -1402,16 +1402,16 @@
       "failedToImport": "No s'han pogut importar: {{names}}",
       "importedAndSkipped": "Se n'han importat {{imported}} i se n'han omès {{skipped}}",
       "noCustomizationsImported": "No s'ha importat cap personalització",
-      "importedCount_one": "S'ha importat {{count}} personalització",
-      "importedCount_other": "S'han importat {{count}} personalitzacions"
+      "importedCount_one": "S'ha importat {{count, number}} personalització",
+      "importedCount_other": "S'han importat {{count, number}} personalitzacions"
     },
     "cardHelp": "qui mostra el nom visible a tot arreu on mostra el tracker.",
     "emptyTitle": "Encara no hi ha trackers",
     "emptyDescription": "Els trackers apareixen aquí quan una instància té torrents.",
     "importButton": "Importa",
     "selectionLabel": "Trackers seleccionats",
-    "selectedCount_one": "{{count}} seleccionat",
-    "selectedCount_other": "{{count}} seleccionats",
+    "selectedCount_one": "{{count, number}} seleccionat",
+    "selectedCount_other": "{{count, number}} seleccionats",
     "deleteDialog": {
       "title": "Vols eliminar la personalització?",
       "description": "Els trackers de {{name}} tornaran a mostrar els seus propis dominis. No es pot desfer.",

@@ -6,8 +6,8 @@
     "crossSeed": "Cross-Seed",
     "automations": "Automatisierungen",
     "transfers": "Transfers",
-    "transfersQueued_one": "{{count}} Eintrag läuft oder wartet",
-    "transfersQueued_other": "{{count}} Einträge laufen oder warten",
+    "transfersQueued_one": "{{count, number}} Eintrag läuft oder wartet",
+    "transfersQueued_other": "{{count, number}} Einträge laufen oder warten",
     "backups": "Backups",
     "rss": "RSS",
     "settings": "Einstellungen",
@@ -18,14 +18,14 @@
     "appearance": "Darstellung",
     "backToSite": "Zurück zu getqui.com",
     "docs": "Doku",
-    "searchIndexersFailing_one": "{{count}} Indexer hat den letzten Test nicht bestanden",
-    "searchIndexersFailing_other": "{{count}} Indexer haben den letzten Test nicht bestanden",
-    "backupsFailing_one": "{{count}} Instanz mit fehlgeschlagenem Backup",
-    "backupsFailing_other": "{{count}} Instanzen mit fehlgeschlagenem Backup",
-    "automationsFailing_one": "{{count}} fehlgeschlagene Aktion in den letzten 24 Stunden",
-    "automationsFailing_other": "{{count}} fehlgeschlagene Aktionen in den letzten 24 Stunden",
-    "rssFeedsFailing_one": "{{count}} Feed konnte nicht aktualisiert werden",
-    "rssFeedsFailing_other": "{{count}} Feeds konnten nicht aktualisiert werden"
+    "searchIndexersFailing_one": "{{count, number}} Indexer hat den letzten Test nicht bestanden",
+    "searchIndexersFailing_other": "{{count, number}} Indexer haben den letzten Test nicht bestanden",
+    "backupsFailing_one": "{{count, number}} Instanz mit fehlgeschlagenem Backup",
+    "backupsFailing_other": "{{count, number}} Instanzen mit fehlgeschlagenem Backup",
+    "automationsFailing_one": "{{count, number}} fehlgeschlagene Aktion in den letzten 24 Stunden",
+    "automationsFailing_other": "{{count, number}} fehlgeschlagene Aktionen in den letzten 24 Stunden",
+    "rssFeedsFailing_one": "{{count, number}} Feed konnte nicht aktualisiert werden",
+    "rssFeedsFailing_other": "{{count, number}} Feeds konnten nicht aktualisiert werden"
   },
   "sidebar": {
     "instances": "Instanzen",
@@ -84,8 +84,8 @@
       "search": "Welchen Treffer hast du erwartet und auf welchem Indexer?"
     },
     "sentWithIt": "Wird mitgesendet",
-    "summary_one": "qui {{version}} und {{count}} Instanz",
-    "summary_other": "qui {{version}} und {{count}} Instanzen",
+    "summary_one": "qui {{version}} und {{count, number}} Instanz",
+    "summary_other": "qui {{version}} und {{count, number}} Instanzen",
     "details": "Details",
     "view": "Anzeigen",
     "whatGetsSent": "Was gesendet wird",
@@ -107,11 +107,11 @@
         "offline": "Offline",
         "disabled": "Deaktiviert"
       },
-      "torrentCount_one": "{{count}} Torrent",
-      "torrentCount_other": "{{count}} Torrents",
+      "torrentCount_one": "{{count, number}} Torrent",
+      "torrentCount_other": "{{count, number}} Torrents",
       "notices": "Systemhinweise",
-      "openCount_one": "{{count}} offen",
-      "openCount_other": "{{count}} offen",
+      "openCount_one": "{{count, number}} offen",
+      "openCount_other": "{{count, number}} offen",
       "matchPolicy": "Abgleichregeln",
       "sizeTolerance": "Größentoleranz {{percent}} %",
       "searchScope": "Suchumfang",
@@ -133,8 +133,8 @@
       "browser": "Browser",
       "screen": "{{width}} × {{height}}, Pixelverhältnis {{ratio}}",
       "failedRequests": "Fehlgeschlagene Anfragen",
-      "failedCount_one": "{{count}} in dieser Sitzung",
-      "failedCount_other": "{{count}} in dieser Sitzung",
+      "failedCount_one": "{{count, number}} in dieser Sitzung",
+      "failedCount_other": "{{count, number}} in dieser Sitzung",
       "noAnswer": "keine Antwort",
       "none": "Keine"
     },
@@ -147,10 +147,10 @@
         "none": "Weglassen"
       },
       "notes": {
-        "warnings_one": "{{count}} aktuelle Warnung oder Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
-        "warnings_other": "{{count}} aktuelle Warnungen und Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
-        "all_one": "{{count}} aktuelle Zeile auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
-        "all_other": "{{count}} aktuelle Zeilen auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "warnings_one": "{{count, number}} aktuelle Warnung oder Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "warnings_other": "{{count, number}} aktuelle Warnungen und Fehler. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "all_one": "{{count, number}} aktuelle Zeile auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
+        "all_other": "{{count, number}} aktuelle Zeilen auf Log-Level {{level}}. qui entfernt die Passwörter, Schlüssel und Adressen, die es speichert, und Text, der wie ein Schlüssel aussieht.",
         "none": "Es werden keine Logzeilen mit deiner Meldung gesendet."
       },
       "empty": "Keine Logzeilen.",
@@ -206,8 +206,8 @@
     "sentReports": {
       "title": "Gesendete Meldungen",
       "subtitle": "qui prüft den Status der Meldungen jedes Mal, wenn du diese Liste öffnest.",
-      "changed_one": "{{count}} Status geändert",
-      "changed_other": "{{count}} Status geändert",
+      "changed_one": "{{count, number}} Status geändert",
+      "changed_other": "{{count, number}} Status geändert",
       "status": {
         "received": "Eingegangen",
         "issue": "Wurde zu Issue #{{number}}",
@@ -269,7 +269,7 @@
     "unified": "Vereinheitlicht",
     "collapseScope": "Vereinheitlichten Bereich einklappen",
     "expandScope": "Vereinheitlichten Bereich ausklappen",
-    "allActive": "Alle aktiv ({{count}})"
+    "allActive": "Alle aktiv ({{count, number}})"
   },
   "commandPalette": {
     "title": "Befehlspalette",
@@ -282,8 +282,8 @@
     "current": "Aktuell",
     "statisticsNote": "Upload- und Download-Verlauf deiner Instanzen",
     "searchTorrentsFor": "Torrents nach \"{{query}}\" durchsuchen",
-    "torrentMatches_one": "{{count}} Torrent passt",
-    "torrentMatches_other": "{{count}} Torrents passen",
+    "torrentMatches_one": "{{count, number}} Torrent passt",
+    "torrentMatches_other": "{{count, number}} Torrents passen",
     "noTorrentMatches": "Kein Torrent passt",
     "searching": "Suche läuft...",
     "searchFailed": "Die Torrent-Suche ist fehlgeschlagen",
@@ -320,8 +320,8 @@
     "find": "Finden",
     "groupPages": "Seiten",
     "groupApp": "App",
-    "disconnectedCount_one": "{{count}} Instanz getrennt",
-    "disconnectedCount_other": "{{count}} Instanzen getrennt"
+    "disconnectedCount_one": "{{count, number}} Instanz getrennt",
+    "disconnectedCount_other": "{{count, number}} Instanzen getrennt"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -640,8 +640,8 @@
     "heading": "Hilf mit, qui zu pflegen",
     "intro": "qui ist kostenlos und funktioniert gleich, ob du zahlst oder nicht. Die Unterstützung bezahlt die Zeit und die Werkzeuge, die in qui stecken.",
     "licensed": "Danke für deine Design-Lizenz.",
-    "releases_one": "qui hat in den letzten 12 Monaten {{count}} Version veröffentlicht.",
-    "releases_other": "qui hat in den letzten 12 Monaten {{count}} Versionen veröffentlicht.",
+    "releases_one": "qui hat in den letzten 12 Monaten {{count, number}} Version veröffentlicht.",
+    "releases_other": "qui hat in den letzten 12 Monaten {{count, number}} Versionen veröffentlicht.",
     "releaseMap": "Die letzten 52 Wochen, ein Quadrat pro Tag. Ein helles Quadrat ist ein Tag mit einer neuen Version.",
     "releaseDay": "Ein Tag mit einer neuen Version",
     "plans": {
@@ -681,13 +681,13 @@
       "manage": "Unterstützung verwalten oder kündigen"
     },
     "reminder": {
-      "title_one": "{{count}} Tag qui auf diesem Server",
-      "title_other": "{{count}} Tage qui auf diesem Server",
+      "title_one": "{{count, number}} Tag qui auf diesem Server",
+      "title_other": "{{count, number}} Tage qui auf diesem Server",
       "tooltip": "Auf diesem Server gezählt und nie gesendet. qui fragt einmal im Jahr.",
       "subtitle": "qui unterstützen. qui fragt einmal im Jahr.",
       "notNow": "Nicht jetzt",
-      "serverDays_one": "Dieser Server nutzt qui seit {{count}} Tag. qui zählt das auf diesem Server und sendet es nie.",
-      "serverDays_other": "Dieser Server nutzt qui seit {{count}} Tagen. qui zählt das auf diesem Server und sendet es nie.",
+      "serverDays_one": "Dieser Server nutzt qui seit {{count, number}} Tag. qui zählt das auf diesem Server und sendet es nie.",
+      "serverDays_other": "Dieser Server nutzt qui seit {{count, number}} Tagen. qui zählt das auf diesem Server und sendet es nie.",
       "notNowToast": "qui fragt in einem Jahr wieder",
       "dontAskAgain": "Nicht mehr fragen",
       "offToast": "qui fragt nicht mehr",

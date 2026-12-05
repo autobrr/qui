@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next"
 import { EmptyTile } from "@/components/kit/EmptyTile"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { JackettIndexer, TorznabIndexer } from "@/types"
 
 export type DiscoveredIndexer = JackettIndexer & { rowKey: string; existing?: TorznabIndexer }
@@ -56,7 +56,7 @@ export function DiscoveredList({ rows, selected, outcomes, locked, onSelect }: D
           {t(allSelected ? "indexers.autodiscovery.buttons.deselectAll" : "indexers.autodiscovery.buttons.selectAll")}
         </Button>
         <span className="ml-auto text-sm tabular-nums text-muted-foreground">
-          {t("indexers.autodiscovery.selectionCount", { selected: selected.size, total: rows.length })}
+          {t("indexers.autodiscovery.selectionCount", { selected: formatCount(selected.size), total: formatCount(rows.length) })}
         </span>
       </div>
       <ul className="divide-y rounded-lg border">

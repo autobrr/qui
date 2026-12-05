@@ -23,7 +23,7 @@
     "title": "Feeds",
     "refreshAll": "Refresh All",
     "articles": "Articles",
-    "unread": "{{count}} unread",
+    "unread": "{{count, number}} unread",
     "markAllAsRead": "Mark all as read",
     "selectFeed": "Select a feed to view articles",
     "noArticles": "No articles in this feed",
@@ -43,8 +43,8 @@
     "toggleDetails": "Toggle details",
     "refreshing": "Refreshing",
     "fetchFailed": "qBittorrent could not fetch this feed. Check the URL, then refresh.",
-    "feedCount_one": "{{count}} feed",
-    "feedCount_other": "{{count}} feeds",
+    "feedCount_one": "{{count, number}} feed",
+    "feedCount_other": "{{count, number}} feeds",
     "addTorrent": "Add torrent…",
     "showArticles": "Show",
     "unreadFilter": "Unread",
@@ -71,10 +71,10 @@
     "regexBadge": "Regex",
     "noFeeds": "No feeds: never matches",
     "summary": {
-      "match_one": "{{count}} term to match",
-      "match_other": "{{count}} terms to match",
-      "exclude_one": "{{count}} term to exclude",
-      "exclude_other": "{{count}} terms to exclude",
+      "match_one": "{{count, number}} term to match",
+      "match_other": "{{count, number}} terms to match",
+      "exclude_one": "{{count, number}} term to exclude",
+      "exclude_other": "{{count, number}} terms to exclude",
       "episodes": "Episodes {{filter}}"
     },
     "removeDialog": {
@@ -87,8 +87,8 @@
     "title": "Matching Articles",
     "description": "Articles that match the rule \"{{ruleName}}\"",
     "noMatching": "No matching articles found",
-    "matches_one": "{{count}} match",
-    "matches_other": "{{count}} matches",
+    "matches_one": "{{count, number}} match",
+    "matches_other": "{{count, number}} matches",
     "draftDescription": "Articles that the rule in the form matches, before you save it",
     "failed": "Could not load the matching articles"
   },
@@ -217,8 +217,8 @@
     "feedTitle": "Remove the feed {{name}}?",
     "feedDescription": "qBittorrent removes the feed and its articles, with their read state. The torrents that it added stay.",
     "confirmFeed": "Remove feed",
-    "folderTitle_one": "Remove {{name}} and its {{count}} feed?",
-    "folderTitle_other": "Remove {{name}} and its {{count}} feeds?",
+    "folderTitle_one": "Remove {{name}} and its {{count, number}} feed?",
+    "folderTitle_other": "Remove {{name}} and its {{count, number}} feeds?",
     "folderDescription": "qBittorrent removes the folder, every feed in it, and their articles. The torrents that they added stay.",
     "confirmFolder": "Remove folder"
   }

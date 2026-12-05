@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { ActionTarget } from "@/lib/torrent-selection"
+import { formatCount } from "@/lib/utils"
 import {
   ArrowDown,
   ArrowUp,
@@ -68,7 +69,7 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
   const allTmmEnabled = tmmStates.length > 0 && tmmStates.every(state => state === true)
   const tmmMixed = tmmStates.length > 0 && !tmmStates.every(state => state === allTmmEnabled)
   const asksFirst = selectionCount > 1
-  const countSuffix = selectionCount > 1 ? ` (${selectionCount})` : ""
+  const countSuffix = selectionCount > 1 ? ` (${formatCount(selectionCount)})` : ""
 
   return (
     <div
@@ -78,10 +79,10 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
     >
       <div className="flex items-center gap-3 flex-shrink-0 min-w-0 lg:@max-[52rem]/header:hidden">
         <span className="text-xs text-muted-foreground whitespace-nowrap lg:@max-[70rem]/header:hidden">
-          {t("statusBar.selected", { count: selectionCount })}
+          {t("statusBar.selected", { selected: formatCount(selectionCount) })}
         </span>
         <span aria-hidden="true" className="hidden text-xs text-muted-foreground lg:@max-[70rem]/header:inline">
-          {selectionCount}
+          {formatCount(selectionCount)}
         </span>
       </div>
 

@@ -20,8 +20,8 @@
   },
   "instances": {
     "all": "Alle Instanzen",
-    "count_one": "{{count}} Instanz",
-    "count_other": "{{count}} Instanzen",
+    "count_one": "{{count, number}} Instanz",
+    "count_other": "{{count, number}} Instanzen",
     "removed": "entfernt"
   },
   "seriesColors": {

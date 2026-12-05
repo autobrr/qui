@@ -17,7 +17,7 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { isRunActive, useCancelDirScan, useDirScanStatus, useTriggerDirScan } from "@/hooks/useDirScan"
 import { useIncognito } from "@/lib/incognito"
 import { dirScanRunState } from "@/lib/run-state"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { DirScanDirectory, Instance } from "@/types"
 
 interface DirectoryCardProps {
@@ -93,7 +93,7 @@ export function DirectoryCard({ directory, instances, onEdit, onDelete, onSelect
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>{targetInstance?.name ? t("dirScan.target", { name: targetInstance.name }) : t("dirScan.targetUnknown")}</span>
-            <span>{t("dirScan.interval", { minutes: directory.scanIntervalMinutes })}</span>
+            <span>{t("dirScan.interval", { minutes: formatCount(directory.scanIntervalMinutes) })}</span>
             {directory.category && <span>{t("dirScan.category", { category: incognito.category(directory.category) })}</span>}
             {directory.lastScanAt && (
               <span>{t("dirScan.lastScan", { time: formatRelativeTime(directory.lastScanAt) })}</span>

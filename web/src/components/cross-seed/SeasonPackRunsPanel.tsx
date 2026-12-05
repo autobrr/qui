@@ -15,6 +15,7 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { useInstances } from "@/hooks/useInstances"
 import { crossSeedRouteStatusKeys, crossSeedRouteText } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
+import { formatCount, formatPercent } from "@/lib/utils"
 import type { SeasonPackRun } from "@/types"
 import { ChevronDown, History, RefreshCw, Search } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -65,7 +66,7 @@ function formatSeasonPackCoverage(run: SeasonPackRun) {
   if (run.totalEpisodes <= 0) {
     return "—"
   }
-  return `${Math.round(run.coverage * 100)}%`
+  return formatPercent(Math.round(run.coverage * 100), 0)
 }
 
 function formatSeasonPackReason(run: SeasonPackRun): string | null {
@@ -119,7 +120,7 @@ export function SeasonPackRunsPanel({
               <span className="text-xs text-muted-foreground">{t("seasonPackRuns.noRunsYet")}</span>
             ) : (
               <Badge variant={allCounts.failed > 0 ? "destructive" : "secondary"}>
-                {t("seasonPackRuns.summary", { count: runs.length, applied: allCounts.applied, failed: allCounts.failed })}
+                {t("seasonPackRuns.summary", { count: runs.length, applied: formatCount(allCounts.applied), failed: formatCount(allCounts.failed) })}
               </Badge>
             )}
           </div>
@@ -176,7 +177,7 @@ export function SeasonPackRunsPanel({
                       onClick={() => status.pick("all")}
                       className="text-foreground underline-offset-2 hover:underline"
                     >
-                      {t("seasonPackRuns.showAll", { total: searchedRuns.length })}
+                      {t("seasonPackRuns.showAll", { total: formatCount(searchedRuns.length) })}
                     </button>
                   </>
                 )}

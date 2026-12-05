@@ -6,8 +6,8 @@
   "tabs": {
     "transfers": "Transferències",
     "shares": "Comparticions",
-    "running_one": "{{count}} en curs",
-    "running_other": "{{count}} en curs"
+    "running_one": "{{count, number}} en curs",
+    "running_other": "{{count, number}} en curs"
   },
   "chips": {
     "label": "Mostra",
@@ -25,8 +25,8 @@
     "actions": "Accions"
   },
   "row": {
-    "crossSeeds_one": "+{{count}} cross-seed",
-    "crossSeeds_other": "+{{count}} cross-seeds",
+    "crossSeeds_one": "+{{count, number}} cross-seed",
+    "crossSeeds_other": "+{{count, number}} cross-seeds",
     "export": "Exportació",
     "route": "{{source}} → {{target}}",
     "byUser": "Per tu",
@@ -91,38 +91,38 @@
   "bulk": {
     "label": "Files seleccionades",
     "pickPage": "Selecciona les files d'aquesta pàgina",
-    "picked_one": "{{count}} seleccionada",
-    "picked_other": "{{count}} seleccionades",
-    "wholeChip_one": "{{count}} seleccionada a totes les pàgines",
-    "wholeChip_other": "{{count}} seleccionades a totes les pàgines",
-    "pickAll_one": "Selecciona-les totes ({{count}})",
-    "pickAll_other": "Selecciona-les totes ({{count}})",
+    "picked_one": "{{count, number}} seleccionada",
+    "picked_other": "{{count, number}} seleccionades",
+    "wholeChip_one": "{{count, number}} seleccionada a totes les pàgines",
+    "wholeChip_other": "{{count, number}} seleccionades a totes les pàgines",
+    "pickAll_one": "Selecciona-les totes ({{count, number}})",
+    "pickAll_other": "Selecciona-les totes ({{count, number}})",
     "done": {
-      "retry_one": "{{count}} fila torna a començar.",
-      "retry_other": "{{count}} files tornen a començar.",
-      "cancel_one": "qui cancel·la {{count}} fila.",
-      "cancel_other": "qui cancel·la {{count}} files.",
-      "remove_one": "S'ha eliminat {{count}} fila.",
-      "remove_other": "S'han eliminat {{count}} files."
+      "retry_one": "{{count, number}} fila torna a començar.",
+      "retry_other": "{{count, number}} files tornen a començar.",
+      "cancel_one": "qui cancel·la {{count, number}} fila.",
+      "cancel_other": "qui cancel·la {{count, number}} files.",
+      "remove_one": "S'ha eliminat {{count, number}} fila.",
+      "remove_other": "S'han eliminat {{count, number}} files."
     },
-    "skipped_one": "{{count}} fila es queda com estava: l'acció no s'hi aplica.",
-    "skipped_other": "{{count}} files es queden com estaven: l'acció no s'hi aplica.",
-    "failed_one": "{{count}} fila ha fallat. El registre de qui en dona el motiu.",
-    "failed_other": "{{count}} files han fallat. El registre de qui en dona el motiu.",
-    "failedBecause_one": "{{count}} fila ha fallat. {{reasons}}",
-    "failedBecause_other": "{{count}} files han fallat. {{reasons}}",
+    "skipped_one": "{{count, number}} fila es queda com estava: l'acció no s'hi aplica.",
+    "skipped_other": "{{count, number}} files es queden com estaven: l'acció no s'hi aplica.",
+    "failed_one": "{{count, number}} fila ha fallat. El registre de qui en dona el motiu.",
+    "failed_other": "{{count, number}} files han fallat. El registre de qui en dona el motiu.",
+    "failedBecause_one": "{{count, number}} fila ha fallat. {{reasons}}",
+    "failedBecause_other": "{{count, number}} files han fallat. {{reasons}}",
     "nothing": "L'acció no s'aplica a cap fila seleccionada.",
     "cancelDialog": {
       "title": "Vols cancel·lar les files seleccionades?",
-      "description_one": "Hi ha {{count}} fila seleccionada. Si no ha acabat, qui la cancel·la i desfà el que ha fet: elimina els fitxers i els torrents que ha afegit a la destinació, i torna a iniciar el torrent a l'origen.",
-      "description_other": "Hi ha {{count}} files seleccionades. qui cancel·la cada fila que no ha acabat i desfà el que ha fet: elimina els fitxers i els torrents que ha afegit a la destinació, i torna a iniciar el torrent a l'origen.",
+      "description_one": "Hi ha {{count, number}} fila seleccionada. Si no ha acabat, qui la cancel·la i desfà el que ha fet: elimina els fitxers i els torrents que ha afegit a la destinació, i torna a iniciar el torrent a l'origen.",
+      "description_other": "Hi ha {{count, number}} files seleccionades. qui cancel·la cada fila que no ha acabat i desfà el que ha fet: elimina els fitxers i els torrents que ha afegit a la destinació, i torna a iniciar el torrent a l'origen.",
       "confirm": "Cancel·la les files",
       "keep": "Continua"
     },
     "removeDialog": {
       "title": "Vols eliminar les files seleccionades?",
-      "description_one": "Hi ha {{count}} fila seleccionada. Si ha acabat, qui l'elimina de la llista. Els torrents i els seus fitxers es queden on són.",
-      "description_other": "Hi ha {{count}} files seleccionades. qui elimina de la llista cada fila que ha acabat. Els torrents i els seus fitxers es queden on són.",
+      "description_one": "Hi ha {{count, number}} fila seleccionada. Si ha acabat, qui l'elimina de la llista. Els torrents i els seus fitxers es queden on són.",
+      "description_other": "Hi ha {{count, number}} files seleccionades. qui elimina de la llista cada fila que ha acabat. Els torrents i els seus fitxers es queden on són.",
       "confirm": "Elimina les files",
       "keep": "Conserva les files"
     }
@@ -197,8 +197,8 @@
     "categoryNeedsTarget": "Primer seleccioneu una instància de destinació.",
     "moreOptions": "Més opcions",
     "moreOptionsHint": "Camí de desada, categoria, etiquetes, mètode, deixa aturat",
-    "changedCount_one": "{{count}} canviada",
-    "changedCount_other": "{{count}} canviades"
+    "changedCount_one": "{{count, number}} canviada",
+    "changedCount_other": "{{count, number}} canviades"
   },
   "dialog": {
     "title": "Transfereix a una altra instància",
@@ -224,10 +224,10 @@
     "freeUnknown": "Espai lliure desconegut: abans de qBittorrent 5.3, qBittorrent només l'informa al seu camí de desada predeterminat.",
     "notEnoughSpace": "La destinació té menys espai lliure del que necessita la transferència.",
     "noFileAccess": "qui no veu els fitxers a {{instance}}, de manera que un fitxer amb un altre contingut al mateix camí es pot substituir.",
-    "crossSeedsStay_one": "{{count}} cross-seed es queda a {{source}}. Llegeix aquests fitxers a través de hardlinks, i qui no pot crear hardlinks a {{target}} sense accés als fitxers. Per moure'l també, dona a qui accés als fitxers de {{target}}, al disc propi de qui o per SSH, o torna a fer cross-seed a {{target}}.",
-    "crossSeedsStay_other": "{{count}} cross-seeds es queden a {{source}}. Llegeixen aquests fitxers a través de hardlinks, i qui no pot crear hardlinks a {{target}} sense accés als fitxers. Per moure'ls també, dona a qui accés als fitxers de {{target}}, al disc propi de qui o per SSH, o torna a fer cross-seed a {{target}}.",
-    "crossSeedsStayForced_one": "{{count}} cross-seed es queda a {{source}}. Llegeix aquests fitxers a través de hardlinks, i un torrent de transferència no pot crear hardlinks. Per moure'l també, selecciona el mètode «Auto» o «Copia a través de qui».",
-    "crossSeedsStayForced_other": "{{count}} cross-seeds es queden a {{source}}. Llegeixen aquests fitxers a través de hardlinks, i un torrent de transferència no pot crear hardlinks. Per moure'ls també, selecciona el mètode «Auto» o «Copia a través de qui».",
+    "crossSeedsStay_one": "{{count, number}} cross-seed es queda a {{source}}. Llegeix aquests fitxers a través de hardlinks, i qui no pot crear hardlinks a {{target}} sense accés als fitxers. Per moure'l també, dona a qui accés als fitxers de {{target}}, al disc propi de qui o per SSH, o torna a fer cross-seed a {{target}}.",
+    "crossSeedsStay_other": "{{count, number}} cross-seeds es queden a {{source}}. Llegeixen aquests fitxers a través de hardlinks, i qui no pot crear hardlinks a {{target}} sense accés als fitxers. Per moure'ls també, dona a qui accés als fitxers de {{target}}, al disc propi de qui o per SSH, o torna a fer cross-seed a {{target}}.",
+    "crossSeedsStayForced_one": "{{count, number}} cross-seed es queda a {{source}}. Llegeix aquests fitxers a través de hardlinks, i un torrent de transferència no pot crear hardlinks. Per moure'l també, selecciona el mètode «Auto» o «Copia a través de qui».",
+    "crossSeedsStayForced_other": "{{count, number}} cross-seeds es queden a {{source}}. Llegeixen aquests fitxers a través de hardlinks, i un torrent de transferència no pot crear hardlinks. Per moure'ls també, selecciona el mètode «Auto» o «Copia a través de qui».",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "A {{instance}}"
   },

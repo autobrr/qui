@@ -4,7 +4,7 @@
  */
 
 import { formatDurationParts } from "@/lib/dateTimeUtils"
-import { formatBytes } from "@/lib/utils"
+import { formatBytes, formatDecimal } from "@/lib/utils"
 import type { LiveTrackerGroup, TableGrouping, TransferHistoryBytes, TransferHistoryInstance, TransferHistoryRow, TransferHistoryTorrent } from "@/types"
 
 export const BROWSER_TIME_ZONE = ((zone: string) => zone === "Etc/Unknown" ? undefined : zone)(Intl.DateTimeFormat().resolvedOptions().timeZone)
@@ -162,7 +162,7 @@ export type Metric = "uploaded" | "downloaded"
 
 export function formatRatio(bytes: Pick<TransferHistoryBytes, "uploaded" | "downloaded">): string | undefined {
   if (bytes.downloaded > 0) {
-    return (bytes.uploaded / bytes.downloaded).toFixed(2)
+    return formatDecimal(bytes.uploaded / bytes.downloaded, 2)
   }
   return bytes.uploaded > 0 ? "∞" : undefined
 }

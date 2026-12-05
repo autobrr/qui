@@ -91,7 +91,7 @@ import { formatSpeedWithUnit, useSpeedUnits, type SpeedUnit } from "@/lib/speedU
 import { unitLabel } from "@/lib/unit-format"
 import { getCopyGroupAccentClass, getStatusBadgeProps } from "@/lib/torrent-table/row-display"
 import { themeArea } from "@/lib/theme-areas"
-import { cn, formatBytes, getRatioColor } from "@/lib/utils"
+import { cn, formatBytes, formatCount, formatDecimal, formatPercent, getRatioColor } from "@/lib/utils"
 import type { Category, Torrent, TorrentCounts, TorrentFilters } from "@/types"
 import { CopyGroupMenuItems } from "./table/CopyGroupMenuItems"
 import { CopyGroupPill } from "./table/CopyGroupPill"
@@ -471,10 +471,10 @@ function SwipeableCard({
           {torrent.progress * 100 !== 100 && (
             <span className="text-10 text-muted-foreground flex-shrink-0">
               {torrent.progress >= 0.99 && torrent.progress < 1 ? (
-                (Math.floor(torrent.progress * 1000) / 10).toFixed(1)
+                formatPercent(Math.floor(torrent.progress * 1000) / 10, 1)
               ) : (
-                Math.round(torrent.progress * 100)
-              )}%
+                formatPercent(Math.round(torrent.progress * 100), 0)
+              )}
             </span>
           )}
         </div>
@@ -518,7 +518,7 @@ function SwipeableCard({
                   className="font-medium"
                   style={{ color: getRatioColor(displayRatio) }}
                 >
-                  {displayRatio === -1 ? "∞" : displayRatio.toFixed(2)}
+                  {displayRatio === -1 ? "∞" : formatDecimal(displayRatio, 2)}
                 </span>
               </span>
             </div>
@@ -552,10 +552,10 @@ function SwipeableCard({
                 )}
                 <span className="text-xs font-medium">
                   {torrent.progress >= 0.99 && torrent.progress < 1 ? (
-                    (Math.floor(torrent.progress * 1000) / 10).toFixed(1)
+                    formatPercent(Math.floor(torrent.progress * 1000) / 10, 1)
                   ) : (
-                    Math.round(torrent.progress * 100)
-                  )}%
+                    formatPercent(Math.round(torrent.progress * 100), 0)
+                  )}
                 </span>
               </div>
             </div>
@@ -570,7 +570,7 @@ function SwipeableCard({
                   className="font-medium"
                   style={{ color: getRatioColor(displayRatio) }}
                 >
-                  {displayRatio === -1 ? "∞" : displayRatio.toFixed(2)}
+                  {displayRatio === -1 ? "∞" : formatDecimal(displayRatio, 2)}
                 </span>
               </div>
 
@@ -627,10 +627,10 @@ function SwipeableCard({
               {!isComplete && (
                 <span className="text-muted-foreground">
                   {torrent.progress >= 0.99 && torrent.progress < 1 ? (
-                    (Math.floor(torrent.progress * 1000) / 10).toFixed(1)
+                    formatPercent(Math.floor(torrent.progress * 1000) / 10, 1)
                   ) : (
-                    Math.round(torrent.progress * 100)
-                  )}%
+                    formatPercent(Math.round(torrent.progress * 100), 0)
+                  )}
                 </span>
               )}
               {hasSpeeds && (
@@ -1127,7 +1127,7 @@ export function TorrentCardsMobile({
                 <TooltipContent>{t("mobileCards.clearSelection")}</TooltipContent>
               </Tooltip>
               <span className="text-sm font-medium flex items-center gap-2">
-                {isAllSelected? t("mobileCards.selection.allSelectedCount", { count: effectiveSelectionCount }): t("mobileCards.selection.selectedCount", { count: effectiveSelectionCount })}
+                {isAllSelected? t("mobileCards.selection.allSelectedCount", { selected: formatCount(effectiveSelectionCount) }): t("mobileCards.selection.selectedCount", { selected: formatCount(effectiveSelectionCount) })}
                 {selectedTotalSize > 0 && (
                   <span className="text-xs text-primary-foreground/80">
                     • {selectedFormattedSize}
@@ -1158,11 +1158,11 @@ export function TorrentCardsMobile({
               ) : (
                 <>
                   {hasLoadedAll ? (
-                    t("statusBar.torrentCount", { count: torrents.length })
+                    t("statusBar.torrentCount", { count: torrents.length, total: formatCount(torrents.length) })
                   ) : isLoadingMore ? (
                     t("statusBar.loadingMore")
                   ) : (
-                    t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })
+                    t("statusBar.torrentsLoaded", { count: totalCount, loaded: formatCount(torrents.length), total: formatCount(totalCount) })
                   )}
                   {showsPreviousScope && <BusyMark />}
                 </>
@@ -1478,7 +1478,7 @@ export function TorrentCardsMobile({
             >
               <Filter className="h-5 w-5" />
               {narrowing.sidebarCount > 0 && (
-                <Badge size="sm" className="absolute top-0.5 left-1/2 ml-1.5">{narrowing.sidebarCount}</Badge>
+                <Badge size="sm" className="absolute top-0.5 left-1/2 ml-1.5">{formatCount(narrowing.sidebarCount)}</Badge>
               )}
               <span className="truncate text-10">{t("filterSidebar.title")}</span>
             </button>
@@ -1519,7 +1519,7 @@ export function TorrentCardsMobile({
                 <ListTodo className="h-5 w-5" />
                 {activeTaskCount > 0 && (
                   <Badge variant="default" className="absolute top-0 right-1 h-4 min-w-4 flex items-center justify-center p-0 text-[9px]">
-                    {activeTaskCount}
+                    {formatCount(activeTaskCount)}
                   </Badge>
                 )}
                 <span className="truncate text-10">{t("mobileCards.tasks")}</span>

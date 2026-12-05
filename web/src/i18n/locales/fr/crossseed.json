@@ -37,8 +37,8 @@
       "on": "Activé",
       "off": "Désactivé"
     },
-    "blocked_one": "{{count}} bloqué",
-    "blocked_other": "{{count}} bloqués"
+    "blocked_one": "{{count, number}} bloqué",
+    "blocked_other": "{{count, number}} bloqués"
   },
   "automation": {
     "title": "Automatisation RSS",
@@ -53,32 +53,32 @@
     "noActiveInstances": "Aucune instance active disponible",
     "noInstancesAvailable": "Aucune instance disponible.",
     "pickInstance": "Choisissez au moins une instance à rechercher.",
-    "instancesSelected": "{{count}} instance(s) sélectionnée(s).",
+    "instancesSelected": "{{count, number}} instance(s) sélectionnée(s).",
     "targetIndexers": "Indexeurs cibles",
     "allEnabledIndexers": "Tous les indexeurs activés (laisser vide pour tous)",
     "noIndexersConfigured": "Aucun indexeur Torznab configuré",
     "noIndexersConfiguredDot": "Aucun indexeur Torznab configuré.",
     "allIndexersEligible": "Tous les indexeurs Torznab activés sont éligibles pour l'automatisation RSS.",
-    "selectedIndexersPolled": "Seul(s) {{count}} indexeur(s) sélectionné(s) sera/seront interrogé(s).",
+    "selectedIndexersPolled": "Seul(s) {{count, number}} indexeur(s) sélectionné(s) sera/seront interrogé(s).",
     "includeCategories": "Inclure les catégories",
     "allCategories": "Toutes les catégories (laisser vide pour toutes)",
     "typeToAddCategories": "Taper pour ajouter des catégories",
     "selectInstancesToLoadCategories": "Sélectionnez les instances à rechercher pour charger les catégories",
     "allCategoriesIncluded": "Toutes les catégories seront incluses.",
-    "selectedCategoriesMatched": "Seule(s) {{count}} catégorie(s) sélectionnée(s) sera/seront prise(s) en compte.",
+    "selectedCategoriesMatched": "Seule(s) {{count, number}} catégorie(s) sélectionnée(s) sera/seront prise(s) en compte.",
     "includeTags": "Inclure les tags",
     "allTags": "Tous les tags (laisser vide pour tous)",
     "typeToAddTags": "Taper pour ajouter des tags",
     "selectInstancesToLoadTags": "Sélectionnez les instances à rechercher pour charger les tags",
     "allTagsIncluded": "Tous les tags seront inclus.",
-    "selectedTagsMatched": "Seul(s) {{count}} tag(s) sélectionné(s) sera/seront pris en compte.",
+    "selectedTagsMatched": "Seul(s) {{count, number}} tag(s) sélectionné(s) sera/seront pris en compte.",
     "excludeCategories": "Exclure les catégories",
     "none": "Aucun",
     "noCategoriesExcluded": "Aucune catégorie exclue.",
-    "categoriesSkipped": "{{count}} catégorie(s) sera/seront ignorée(s).",
+    "categoriesSkipped": "{{count, number}} catégorie(s) sera/seront ignorée(s).",
     "excludeTags": "Exclure les tags",
     "noTagsExcluded": "Aucun tag exclu.",
-    "tagsSkipped": "{{count}} tag(s) sera/seront ignoré(s).",
+    "tagsSkipped": "{{count, number}} tag(s) sera/seront ignoré(s).",
     "recentRssRuns": "Exécutions RSS récentes",
     "noRunsYet": "Aucune exécution",
     "noRunsRecorded": "Aucune exécution d'automatisation RSS enregistrée.",
@@ -91,13 +91,13 @@
     "runNow": "Exécuter maintenant",
     "saveSettings": "Sauvegarder les paramètres d'automatisation RSS",
     "requiresTorznabIndexer": "L'automatisation RSS nécessite au moins un indexeur Torznab.",
-    "items": "{{count}} éléments",
-    "failedCount": "{{count}} échec(s)",
+    "items": "{{count, number}} éléments",
+    "failedCount": "{{count, number}} échec(s)",
     "runError": "Erreur : {{message}}",
-    "runSummary_one": "{{count}} exécution • +{{added}}",
-    "runSummary_other": "{{count}} exécutions • +{{added}}",
-    "runSummaryWithFailures_one": "{{count}} exécution • +{{added}} • {{failed}} échec(s)",
-    "runSummaryWithFailures_other": "{{count}} exécutions • +{{added}} • {{failed}} échec(s)",
+    "runSummary_one": "{{count, number}} exécution • +{{added}}",
+    "runSummary_other": "{{count, number}} exécutions • +{{added}}",
+    "runSummaryWithFailures_one": "{{count, number}} exécution • +{{added}} • {{failed}} échec(s)",
+    "runSummaryWithFailures_other": "{{count, number}} exécutions • +{{added}} • {{failed}} échec(s)",
     "runDisabledCooldown": "Les exécutions manuelles sont limitées à un intervalle de {{minutes}} minutes. Réessayez dans {{remaining}}."
   },
   "webhook": {
@@ -146,8 +146,8 @@
     "results": "Résultats :",
     "resultsDetail": "{{added}} avec cross-seeds / {{skipped}} ignoré(s) / {{failed}} échec(s)",
     "crossSeedsAdded": "Cross-seeds ajoutés :",
-    "crossSeedsAddedBadge_one": "+{{count}} cross-seed",
-    "crossSeedsAddedBadge_other": "+{{count}} cross-seeds",
+    "crossSeedsAddedBadge_one": "+{{count, number}} cross-seed",
+    "crossSeedsAddedBadge_other": "+{{count, number}} cross-seeds",
     "dueCandidatesHelp": "Un candidat à traiter est un torrent, ou un groupe de saison, qui a encore besoin d'une recherche. Le délai de répétition et l'historique de recherche par indexeur retirent des candidats, donc les mêmes filtres donnent un total plus petit à chaque exécution suivante.",
     "started": "Démarré :",
     "estCompletion": "Fin estimée :",
@@ -162,13 +162,13 @@
     "startRun": "Démarrer l'exécution",
     "runningUpper": "EN COURS",
     "idleUpper": "INACTIF",
-    "runSummary_one": "{{count}} exécution • +{{added}} cross-seeds",
-    "runSummary_other": "{{count}} exécutions • +{{added}} cross-seeds",
-    "runSummaryWithFailures_one": "{{count}} exécution • +{{added}} cross-seeds • {{failed}} échec(s)",
-    "runSummaryWithFailures_other": "{{count}} exécutions • +{{added}} cross-seeds • {{failed}} échec(s)",
+    "runSummary_one": "{{count, number}} exécution • +{{added}} cross-seeds",
+    "runSummary_other": "{{count, number}} exécutions • +{{added}} cross-seeds",
+    "runSummaryWithFailures_one": "{{count, number}} exécution • +{{added}} cross-seeds • {{failed}} échec(s)",
+    "runSummaryWithFailures_other": "{{count, number}} exécutions • +{{added}} cross-seeds • {{failed}} échec(s)",
     "searchNeedsTorznabUnlessGazelle": "La recherche de torrents en seed nécessite des indexeurs Torznab (sauf si vous analysez uniquement OPS/RED via Gazelle).",
-    "torrentsCount": "{{count}} candidats",
-    "failedCount": "{{count}} échec(s)",
+    "torrentsCount": "{{count, number}} candidats",
+    "failedCount": "{{count, number}} échec(s)",
     "runError": "Erreur : {{message}}",
     "indexers": {
       "placeholderAllEnabled": "Tous les indexeurs activés (laisser vide pour tous)",
@@ -176,8 +176,8 @@
       "helpNoTorznabConfigured": "Aucun indexeur Torznab configuré.",
       "helpAllEnabledNonOpsRedQueried": "Tous les indexeurs Torznab non-OPS/RED activés seront interrogés. Gazelle vérifiera également RED/OPS.",
       "helpAllEnabledTorznabQueried": "Tous les indexeurs Torznab activés seront interrogés.",
-      "helpSelectedQueried_one": "Seul {{count}} indexeur sélectionné sera interrogé.",
-      "helpSelectedQueried_other": "Seuls {{count}} indexeurs sélectionnés seront interrogés."
+      "helpSelectedQueried_one": "Seul {{count, number}} indexeur sélectionné sera interrogé.",
+      "helpSelectedQueried_other": "Seuls {{count, number}} indexeurs sélectionnés seront interrogés."
     },
     "gazelleStatus": {
       "disabled": "Gazelle : désactivé",
@@ -195,7 +195,7 @@
       "line": "RED/OPS : {{sites}}",
       "site": "{{name}} : {{asked}} interrogés, {{matched}} correspondances, {{failed}} échecs",
       "siteWithNotAsked": "{{counts}}, {{notAsked}} non interrogés ({{reasons}})",
-      "reasonCount": "{{count}} {{reason}}",
+      "reasonCount": "{{count, number}} {{reason}}",
       "reasons": {
         "cooldown": "recherché récemment",
         "sourceSite": "provient du site",
@@ -227,8 +227,8 @@
       "scheduled": "Planifiée",
       "manual": "Manuelle"
     },
-    "stoppedAtLimit_one": "Arrêtée à la limite de {{limit}} recherches. {{count}} torrent attend la prochaine exécution.",
-    "stoppedAtLimit_other": "Arrêtée à la limite de {{limit}} recherches. {{count}} torrents attendent la prochaine exécution.",
+    "stoppedAtLimit_one": "Arrêtée à la limite de {{limit}} recherches. {{count, number}} torrent attend la prochaine exécution.",
+    "stoppedAtLimit_other": "Arrêtée à la limite de {{limit}} recherches. {{count, number}} torrents attendent la prochaine exécution.",
     "runFilters": {
       "include": "Inclure : {{filters}}",
       "exclude": "Exclure : {{filters}}",
@@ -309,8 +309,8 @@
       },
       "offHint": "Activez un interrupteur ci-dessus pour configurer la correspondance des packs de saison.",
       "tolerancesNone": "Chaque détail doit correspondre",
-      "tolerancesRelaxed_one": "{{count}} comparaison assouplie",
-      "tolerancesRelaxed_other": "{{count}} comparaisons assouplies"
+      "tolerancesRelaxed_one": "{{count, number}} comparaison assouplie",
+      "tolerancesRelaxed_other": "{{count, number}} comparaisons assouplies"
     },
     "matching": {
       "title": "Épisodes",
@@ -403,7 +403,7 @@
       "cacheDisabled": "Cache désactivé",
       "manageCacheSettings": "Gérer les paramètres du cache",
       "ttlMinutes": "TTL {{ttl}} min",
-      "cachedSearches": "{{count}} recherches en cache",
+      "cachedSearches": "{{count, number}} recherches en cache",
       "lastUsed": "Dernière utilisation {{timestamp}}"
     },
     "tabDescriptions": {
@@ -445,8 +445,8 @@
       "apply": "Application",
       "resume": "Reprise"
     },
-    "summary_one": "{{count}} exécution · {{applied}} appliquées · {{failed}} échouées",
-    "summary_other": "{{count}} exécutions · {{applied}} appliquées · {{failed}} échouées"
+    "summary_one": "{{count, number}} exécution · {{applied}} appliquées · {{failed}} échouées",
+    "summary_other": "{{count, number}} exécutions · {{applied}} appliquées · {{failed}} échouées"
   },
   "cancelDialog": {
     "title": "Annuler l'exécution RSS ?",
@@ -482,8 +482,8 @@
     "blocklist": {
       "selectionUnavailable": "Impossible de bloquer les torrents cross-seed pour cette sélection",
       "blockFailed": "Échec du blocage de {{failed}} sur {{total}} torrents",
-      "blocked_one": "A bloqué {{count}} torrent cross-seed",
-      "blocked_other": "A bloqué {{count}} torrents cross-seed"
+      "blocked_one": "A bloqué {{count, number}} torrent cross-seed",
+      "blocked_other": "A bloqué {{count, number}} torrents cross-seed"
     },
     "filter": {
       "unavailable": "Le filtrage est indisponible dans cette vue",
@@ -504,17 +504,17 @@
       "refreshReadyIn": "Prêt dans {{seconds}}s",
       "rateLimitSearch": "Limite de taux active : {{message}}. Ceci protège contre les bannissements. Certains indexeurs sont temporairement indisponibles.",
       "rateLimitAnalyze": "Limite de taux rencontrée : {{message}}. Certains indexeurs peuvent être temporairement indisponibles. Réessayez dans 30-60 minutes.",
-      "applySuccess_one": "Ajouté {{count}} cross-seed",
-      "applySuccess_other": "Ajouté {{count}} cross-seeds",
-      "applySuccessWithCompleted_one": "Ajouté {{count}} cross-seed (+{{completed}} terminé)",
-      "applySuccessWithCompleted_other": "Ajouté {{count}} cross-seeds (+{{completed}} terminés)",
+      "applySuccess_one": "Ajouté {{count, number}} cross-seed",
+      "applySuccess_other": "Ajouté {{count, number}} cross-seeds",
+      "applySuccessWithCompleted_one": "Ajouté {{count, number}} cross-seed (+{{completed}} terminé)",
+      "applySuccessWithCompleted_other": "Ajouté {{count, number}} cross-seeds (+{{completed}} terminés)",
       "applyPartial": "Ajouté {{added}}, {{failed}} échoué(s){{completedPart}} - vérifiez les résultats",
       "applyFailed": "{{completedPrefix}}{{failed}} échoué(s) - vérifiez les résultats",
       "applyCompletedUnavailable": "Requête de cross-seed terminée (détails indisponibles)",
       "applyNoChanges": "Aucun cross-seed n'a été ajouté",
       "applyAlreadyInClient": "Déjà dans le client",
-      "applyCompletedPart": ", {{count}} terminé(s)",
-      "applyCompletedPrefix": "{{count}} terminé(s), "
+      "applyCompletedPart": ", {{count, number}} terminé(s)",
+      "applyCompletedPrefix": "{{count, number}} terminé(s), "
     }
   },
   "validation": {
@@ -562,8 +562,8 @@
   "routeConfirm": {
     "title": "Ne plus protéger les fichiers routés ?",
     "counting": "Comptage des torrents routés…",
-    "count_one": "{{count}} torrent routé sur {{crossSeed}} utilise des fichiers dans les dossiers de base concernés de {{source}}.",
-    "count_other": "{{count}} torrents routés sur {{crossSeed}} utilisent des fichiers dans les dossiers de base concernés de {{source}}.",
+    "count_one": "{{count, number}} torrent routé sur {{crossSeed}} utilise des fichiers dans les dossiers de base concernés de {{source}}.",
+    "count_other": "{{count, number}} torrents routés sur {{crossSeed}} utilisent des fichiers dans les dossiers de base concernés de {{source}}.",
     "countUnknown": "{{crossSeed}} est indisponible, le nombre de torrents routés dans les dossiers de base concernés de {{source}} est donc inconnu.",
     "orphanScan": "L'analyse des orphelins de {{source}} ne protège plus les fichiers de ces torrents.",
     "clear": "{{crossSeed}} garde les torrents routés, et leurs fichiers restent dans les dossiers de base de {{source}}. Déplacez ou supprimez ces torrents avant de supprimer la route.",
@@ -589,11 +589,11 @@
     "interval": "Intervalle : {{minutes}}m",
     "category": "Catégorie : {{category}}",
     "lastScan": "Dernière analyse : {{time}}",
-    "eligible": "{{count}} éligible(s)",
-    "skipped": "{{count}} ignoré(s)",
-    "discovered": "{{count}} découvert(s), {{skipped}} ignoré(s)",
-    "matches": "{{count}} correspondance(s)",
-    "added": "{{count}} ajouté(s)",
+    "eligible": "{{count, number}} éligible(s)",
+    "skipped": "{{count, number}} ignoré(s)",
+    "discovered": "{{count, number}} découvert(s), {{skipped}} ignoré(s)",
+    "matches": "{{count, number}} correspondance(s)",
+    "added": "{{count, number}} ajouté(s)",
     "noTorrentsAddedOrFailed": "Aucun torrent ajouté ou en échec lors de cette exécution.",
     "addedOrFailed": "Ajoutés / En échec",
     "recentScanRunsDescription": "Les 10 dernières exécutions sont conservées pour ce répertoire.",
@@ -609,8 +609,8 @@
     "resetFilesSuccess": "Fichiers réinitialisés.",
     "requeueNoMatch": "Réessayer sans correspondance",
     "requeueNoMatchTooltip": "Marque les fichiers sans correspondance pour que la prochaine analyse les recherche à nouveau. Les fichiers correspondus ne sont pas touchés. Utilisez ceci après avoir ajouté un indexeur, ou quand un tracker peut maintenant avoir le contenu.",
-    "requeueNoMatchSuccess_one": "La prochaine analyse réessaiera {{count}} fichier sans correspondance.",
-    "requeueNoMatchSuccess_other": "La prochaine analyse réessaiera {{count}} fichiers sans correspondance.",
+    "requeueNoMatchSuccess_one": "La prochaine analyse réessaiera {{count, number}} fichier sans correspondance.",
+    "requeueNoMatchSuccess_other": "La prochaine analyse réessaiera {{count, number}} fichiers sans correspondance.",
     "toast": {
       "failedToUpdateSettings": "Échec de la mise à jour : {{error}}",
       "scanStarted": "Analyse démarrée",
@@ -812,7 +812,7 @@
   "sourceFilters": {
     "title": "Filtres de source",
     "noneSet": "Toutes les catégories et étiquettes, aucune exclue",
-    "someSet_one": "{{count}} filtre défini",
-    "someSet_other": "{{count}} filtres définis"
+    "someSet_one": "{{count, number}} filtre défini",
+    "someSet_other": "{{count, number}} filtres définis"
   }
 }

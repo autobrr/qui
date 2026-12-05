@@ -27,8 +27,8 @@
     "access": "存取",
     "marks": {
       "update": "有更新",
-      "disconnected_one": "{{count}} 個已中斷",
-      "disconnected_other": "{{count}} 個已中斷",
+      "disconnected_one": "{{count, number}} 個已中斷",
+      "disconnected_other": "{{count, number}} 個已中斷",
       "license": "檢查授權"
     },
     "hints": {
@@ -328,7 +328,7 @@
     "save": "儲存",
     "emptyTitle": "沒有外部程式",
     "emptyDescription": "新增程式或指令碼，即可從種子的右鍵選單中執行。",
-    "pathMappingsCount_other": "{{count}} 條路徑對應",
+    "pathMappingsCount_other": "{{count, number}} 條路徑對應",
     "deleteConfirm": "刪除程式"
   },
   "notifications": {
@@ -498,8 +498,8 @@
       "allLevels": "所有級別",
       "all": "全部",
       "none": "無",
-      "levelCount_other": "{{count}} 個級別",
-      "mutedCount_other": "{{count}} 個已靜音",
+      "levelCount_other": "{{count, number}} 個級別",
+      "mutedCount_other": "{{count, number}} 個已靜音",
       "mutedMessages": "已靜音訊息",
       "clearAll": "清除全部",
       "clear": "清空檢視",
@@ -562,10 +562,10 @@
       "filterLabel": "篩選主題",
       "noMatch": "沒有符合「{{query}}」的主題。",
       "needsLicense": "需要授權",
-      "lockedCount_other": "{{count}} 個主題需要授權。",
-      "showAll_other": "顯示全部 {{count}} 個主題",
+      "lockedCount_other": "{{count, number}} 個主題需要授權。",
+      "showAll_other": "顯示全部 {{count, number}} 個主題",
       "showFewer": "顯示較少主題",
-      "variationCount_other": "{{count}} 種色彩變化"
+      "variationCount_other": "{{count, number}} 種色彩變化"
     },
     "current": {
       "label": "使用中",
@@ -734,7 +734,7 @@
       "lockedDescription": "取得授權即可新增您自己的主題：在主題編輯器中撰寫或貼上主題，或將主題 CSS 檔案放入伺服器上的主題資料夾。",
       "unlockCta": "取得授權",
       "refresh": "重新整理",
-      "themeCount_other": "{{count}} 個主題",
+      "themeCount_other": "{{count, number}} 個主題",
       "folderLabel": "主題資料夾",
       "actionsFor": "{{theme}} 的操作",
       "parseErrorsTitle": "無效的主題：",
@@ -878,22 +878,22 @@
     "deleteIndexer": "刪除索引器",
     "deleteIndexerDescription": "確定要刪除「{{name}}」嗎？此操作無法復原。",
     "deleteAllIndexers": "刪除所有索引器",
-    "deleteAllDescription": "確定要刪除全部 {{count}} 個索引器嗎？此操作無法復原。",
+    "deleteAllDescription": "確定要刪除全部 {{count, number}} 個索引器嗎？此操作無法復原。",
     "toast": {
       "deleteFailed": "刪除索引器失敗",
-      "deleteAllSuccess": "已刪除全部 {{count}} 個索引器",
+      "deleteAllSuccess": "已刪除全部 {{count, number}} 個索引器",
       "deleteAllPartial": "已刪除 {{success}} 個索引器，{{failed}} 個失敗：{{names}}",
       "testSuccess": "連線測試成功",
       "noIndexersToTest": "沒有可測試的索引器",
-      "testing": "正在測試 {{count}} 個索引器...",
-      "testAllSuccess": "全部 {{count}} 個索引器測試成功",
+      "testing": "正在測試 {{count, number}} 個索引器...",
+      "testAllSuccess": "全部 {{count, number}} 個索引器測試成功",
       "testAllPartial": "{{success}} 個透過，{{failed}} 個失敗",
       "failedIndexers": "失敗的索引器：{{names}}",
       "capsSynced": "已從後端同步功能資訊",
       "failedToSyncCaps": "同步功能資訊失敗",
       "testFailed": "連線測試失敗",
-      "testingProgress_one": "已測試 {{done}}/{{count}} 個索引器...",
-      "testingProgress_other": "已測試 {{done}}/{{count}} 個索引器..."
+      "testingProgress_one": "已測試 {{done}}/{{count, number}} 個索引器...",
+      "testingProgress_other": "已測試 {{done}}/{{count, number}} 個索引器..."
     },
     "priorityLabels": {
       "interactive": "互動式",
@@ -1014,13 +1014,13 @@
       "buttons": {
         "discover": "發現",
         "back": "返回",
-        "import": "匯入 {{count}} 個索引器",
-        "importPlural": "匯入 {{count}} 個索引器",
+        "import": "匯入 {{count, number}} 個索引器",
+        "importPlural": "匯入 {{count, number}} 個索引器",
         "selectAll": "全選",
         "deselectAll": "取消全選",
         "importing": "正在匯入 {{done}}/{{total}}",
-        "retry_one": "重試 {{count}} 個索引器",
-        "retry_other": "重試 {{count}} 個索引器"
+        "retry_one": "重試 {{count, number}} 個索引器",
+        "retry_other": "重試 {{count, number}} 個索引器"
       },
       "selectionCount": "已選擇 {{selected}} / {{total}}",
       "noIndexersFound": "未找到索引器",
@@ -1032,21 +1032,21 @@
         "urlRequired": "索引器 URL 為必填項",
         "basicAuthRequired": "基本認證需要使用者名稱和密碼",
         "discoveredWithExisting": "找到 {{total}} 個索引器（{{existing}} 個已存在）",
-        "discovered": "找到 {{count}} 個索引器",
+        "discovered": "找到 {{count, number}} 個索引器",
         "discoverFailed": "發現索引器失敗：{{error}}",
         "importSuccess": "成功：{{details}}",
         "importWithWarnings": "{{details}}（{{warningCount}} 個有警告）",
-        "moreWarnings": "...還有 {{count}} 個警告",
-        "created": "{{count}} 個已建立",
-        "updated": "{{count}} 個已更新",
-        "failed": "{{count}} 個失敗"
+        "moreWarnings": "...還有 {{count, number}} 個警告",
+        "created": "{{count, number}} 個已建立",
+        "updated": "{{count, number}} 個已更新",
+        "failed": "{{count, number}} 個失敗"
       },
       "savedConnections": {
         "title": "已儲存的連線",
         "description": "使用您之前匯入過的伺服器。API 金鑰儲存在伺服器上。",
         "manual": "手動輸入",
         "storedKey": "將使用該伺服器已儲存的 API 金鑰。",
-        "indexerCount_other": "{{count}} 個索引器"
+        "indexerCount_other": "{{count, number}} 個索引器"
       },
       "imported": "已匯入"
     },
@@ -1079,10 +1079,10 @@
       "order": "順序",
       "filterEnabled": "已啟用",
       "filterDisabled": "已停用",
-      "testAllCount_one": "測試 {{count}} 個索引器",
-      "testAllCount_other": "測試全部 {{count}} 個",
-      "testShown_one": "測試顯示的 {{count}} 個",
-      "testShown_other": "測試顯示的 {{count}} 個"
+      "testAllCount_one": "測試 {{count, number}} 個索引器",
+      "testAllCount_other": "測試全部 {{count, number}} 個",
+      "testShown_one": "測試顯示的 {{count, number}} 個",
+      "testShown_other": "測試顯示的 {{count, number}} 個"
     },
     "activity": {
       "title": "排程器活動",
@@ -1095,22 +1095,22 @@
       "left": "剩餘 {{time}}",
       "description": "正在執行、在佇列中等待或等待速率限制結束的搜尋。",
       "jobTitle": "{{priority}}搜尋，開始於 {{time}}",
-      "indexersDone_one": "已完成 {{completed}}/{{count}} 個索引器",
-      "indexersDone_other": "已完成 {{completed}}/{{count}} 個索引器"
+      "indexersDone_one": "已完成 {{completed}}/{{count, number}} 個索引器",
+      "indexersDone_other": "已完成 {{completed}}/{{count, number}} 個索引器"
     },
     "searchHistory": {
       "title": "搜尋歷史",
-      "searches": "{{count}} 次搜尋",
+      "searches": "{{count, number}} 次搜尋",
       "noSearchesYet": "暫無搜尋記錄",
       "source": "來源：{{source}}",
-      "results": "{{count}} 個結果",
+      "results": "{{count, number}} 個結果",
       "detail": {
         "release": "釋出",
         "results": "結果",
         "duration": "耗時",
         "priority": "優先順序",
         "crossSeed": "輔種",
-        "added": "已新增 {{count}} 個",
+        "added": "已新增 {{count, number}} 個",
         "error": "錯誤",
         "searchParameters": "搜尋參數",
         "mode": "模式",
@@ -1126,10 +1126,10 @@
         "finished": "完成時間"
       },
       "description": "qui 最近傳送到索引器的搜尋。",
-      "showAll": "顯示全部（{{count}}）",
+      "showAll": "顯示全部（{{count, number}}）",
       "showFewer": "收合",
       "lastN_one": "最近 1 次搜尋中 {{successful}} 次成功，{{failed}} 次失敗",
-      "lastN_other": "最近 {{count}} 次中 {{successful}} 次成功，{{failed}} 次失敗",
+      "lastN_other": "最近 {{count, number}} 次中 {{successful}} 次成功，{{failed}} 次失敗",
       "noMatch": "沒有符合篩選條件的搜尋"
     },
     "list": {
@@ -1137,7 +1137,7 @@
       "priority": "優先順序 {{priority}}",
       "emptyTitle": "還沒有索引器",
       "emptyDescription": "從 Jackett 或 Prowlarr 中探索，或手動新增一個。",
-      "capabilities_other": "{{count}} 項功能",
+      "capabilities_other": "{{count, number}} 項功能",
       "testedAgo": "{{status}}，{{age}}測試"
     }
   },
@@ -1372,9 +1372,9 @@
       "missingDisplayName": "條目無效：缺少 displayName",
       "invalidDomains": "條目無效：domains 必須是非空陣列",
       "invalidJson": "JSON 格式無效",
-      "newCount": "{{count}} 個新增",
-      "conflictCount_other": "{{count}} 個衝突",
-      "unchangedCount": "{{count}} 個未變更",
+      "newCount": "{{count, number}} 個新增",
+      "conflictCount_other": "{{count, number}} 個衝突",
+      "unchangedCount": "{{count, number}} 個未變更",
       "resolveConflicts": "解決衝突",
       "conflictsWith": "與以下條目衝突：{{name}}",
       "skip": "跳過",
@@ -1391,7 +1391,7 @@
       "deleteFailed": "刪除 Tracker 自訂配置失敗",
       "failedToImport": "匯入失敗：{{names}}",
       "importedAndSkipped": "已匯入 {{imported}} 項，跳過 {{skipped}} 項",
-      "importedCount_other": "已匯入 {{count}} 項自訂配置",
+      "importedCount_other": "已匯入 {{count, number}} 項自訂配置",
       "noCustomizationsImported": "未匯入任何自訂配置"
     },
     "cardHelp": "qui 會在所有顯示該 Tracker 的地方使用顯示名稱。",
@@ -1399,7 +1399,7 @@
     "emptyDescription": "實例中有種子後，Tracker 會顯示在這裡。",
     "importButton": "匯入",
     "selectionLabel": "已選擇的 Tracker",
-    "selectedCount_other": "已選擇 {{count}} 個",
+    "selectedCount_other": "已選擇 {{count, number}} 個",
     "deleteDialog": {
       "title": "刪除自訂？",
       "description": "{{name}} 的 Tracker 將重新顯示其原始網域。此操作無法復原。",

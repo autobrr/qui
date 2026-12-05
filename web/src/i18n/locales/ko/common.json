@@ -6,7 +6,7 @@
     "crossSeed": "Cross-Seed",
     "automations": "자동화",
     "transfers": "전송",
-    "transfersQueued_other": "실행 중이거나 대기 중인 항목 {{count}}개",
+    "transfersQueued_other": "실행 중이거나 대기 중인 항목 {{count, number}}개",
     "backups": "백업",
     "rss": "RSS",
     "settings": "설정",
@@ -17,14 +17,14 @@
     "appearance": "테마",
     "backToSite": "getqui.com으로 돌아가기",
     "docs": "문서",
-    "searchIndexersFailing_one": "인덱서 {{count}}개가 마지막 테스트에 실패했습니다",
-    "searchIndexersFailing_other": "인덱서 {{count}}개가 마지막 테스트에 실패했습니다",
-    "backupsFailing_one": "백업에 실패한 인스턴스 {{count}}개",
-    "backupsFailing_other": "백업에 실패한 인스턴스 {{count}}개",
-    "automationsFailing_one": "최근 24시간 동안 실패한 작업 {{count}}개",
-    "automationsFailing_other": "최근 24시간 동안 실패한 작업 {{count}}개",
-    "rssFeedsFailing_one": "피드 {{count}}개를 업데이트하지 못했습니다",
-    "rssFeedsFailing_other": "피드 {{count}}개를 업데이트하지 못했습니다"
+    "searchIndexersFailing_one": "인덱서 {{count, number}}개가 마지막 테스트에 실패했습니다",
+    "searchIndexersFailing_other": "인덱서 {{count, number}}개가 마지막 테스트에 실패했습니다",
+    "backupsFailing_one": "백업에 실패한 인스턴스 {{count, number}}개",
+    "backupsFailing_other": "백업에 실패한 인스턴스 {{count, number}}개",
+    "automationsFailing_one": "최근 24시간 동안 실패한 작업 {{count, number}}개",
+    "automationsFailing_other": "최근 24시간 동안 실패한 작업 {{count, number}}개",
+    "rssFeedsFailing_one": "피드 {{count, number}}개를 업데이트하지 못했습니다",
+    "rssFeedsFailing_other": "피드 {{count, number}}개를 업데이트하지 못했습니다"
   },
   "sidebar": {
     "instances": "인스턴스",
@@ -83,7 +83,7 @@
       "search": "어떤 인덱서에서 어떤 일치를 기대했나요?"
     },
     "sentWithIt": "함께 전송되는 정보",
-    "summary_other": "qui {{version}} 및 인스턴스 {{count}}개",
+    "summary_other": "qui {{version}} 및 인스턴스 {{count, number}}개",
     "details": "세부 정보",
     "view": "보기",
     "whatGetsSent": "전송되는 내용",
@@ -105,9 +105,9 @@
         "offline": "오프라인",
         "disabled": "비활성화됨"
       },
-      "torrentCount_other": "토렌트 {{count}}개",
+      "torrentCount_other": "토렌트 {{count, number}}개",
       "notices": "시스템 알림",
-      "openCount_other": "{{count}}개 열림",
+      "openCount_other": "{{count, number}}개 열림",
       "matchPolicy": "일치 규칙",
       "sizeTolerance": "크기 허용 오차 {{percent}}%",
       "searchScope": "검색 범위",
@@ -129,7 +129,7 @@
       "browser": "브라우저",
       "screen": "{{width}} × {{height}}, 픽셀 비율 {{ratio}}",
       "failedRequests": "실패한 요청",
-      "failedCount_other": "이 세션에서 {{count}}건",
+      "failedCount_other": "이 세션에서 {{count, number}}건",
       "noAnswer": "응답 없음",
       "none": "없음"
     },
@@ -142,8 +142,8 @@
         "none": "제외"
       },
       "notes": {
-        "warnings_other": "최근 경고 및 오류 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
-        "all_other": "로그 수준 {{level}}의 최근 {{count}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
+        "warnings_other": "최근 경고 및 오류 {{count, number}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
+        "all_other": "로그 수준 {{level}}의 최근 {{count, number}}줄. qui가 저장한 비밀번호, 키, 주소와 키처럼 보이는 텍스트를 제거합니다.",
         "none": "신고에 로그 줄을 포함하지 않습니다."
       },
       "empty": "로그 줄이 없습니다.",
@@ -199,7 +199,7 @@
     "sentReports": {
       "title": "보낸 신고",
       "subtitle": "이 목록을 열 때마다 qui가 신고 상태를 확인합니다.",
-      "changed_other": "상태 {{count}}건 변경됨",
+      "changed_other": "상태 {{count, number}}건 변경됨",
       "status": {
         "received": "접수됨",
         "issue": "이슈 #{{number}} 등록됨",
@@ -261,7 +261,7 @@
     "unified": "통합",
     "collapseScope": "통합 범위 접기",
     "expandScope": "통합 범위 펼치기",
-    "allActive": "모두 활성 ({{count}})"
+    "allActive": "모두 활성 ({{count, number}})"
   },
   "commandPalette": {
     "title": "명령 팔레트",
@@ -274,7 +274,7 @@
     "current": "현재",
     "statisticsNote": "인스턴스의 업로드 및 다운로드 기록",
     "searchTorrentsFor": "\"{{query}}\" 토렌트 검색",
-    "torrentMatches_other": "일치하는 토렌트 {{count}}개",
+    "torrentMatches_other": "일치하는 토렌트 {{count, number}}개",
     "noTorrentMatches": "일치하는 토렌트 없음",
     "searching": "검색 중...",
     "searchFailed": "토렌트 검색에 실패했습니다",
@@ -311,8 +311,8 @@
     "find": "찾기",
     "groupPages": "페이지",
     "groupApp": "앱",
-    "disconnectedCount_one": "{{count}}개 인스턴스 연결 끊김",
-    "disconnectedCount_other": "{{count}}개 인스턴스 연결 끊김"
+    "disconnectedCount_one": "{{count, number}}개 인스턴스 연결 끊김",
+    "disconnectedCount_other": "{{count, number}}개 인스턴스 연결 끊김"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -631,7 +631,7 @@
     "heading": "qui의 유지 관리를 도와주세요",
     "intro": "qui는 무료이며, 결제 여부와 관계없이 똑같이 작동합니다. 후원금은 qui에 들어가는 시간과 도구 비용으로 쓰입니다.",
     "licensed": "테마 라이선스를 구매해 주셔서 감사합니다.",
-    "releases_other": "qui는 지난 12개월 동안 {{count}}번 릴리스되었습니다.",
+    "releases_other": "qui는 지난 12개월 동안 {{count, number}}번 릴리스되었습니다.",
     "releaseMap": "지난 52주를 하루에 한 칸씩 보여 줍니다. 밝은 칸은 릴리스가 있었던 날입니다.",
     "releaseDay": "릴리스가 있었던 날",
     "plans": {
@@ -671,11 +671,11 @@
       "manage": "후원 관리 또는 취소"
     },
     "reminder": {
-      "title_other": "이 서버에서 qui를 사용한 지 {{count}}일",
+      "title_other": "이 서버에서 qui를 사용한 지 {{count, number}}일",
       "tooltip": "이 서버에서만 계산하며 외부로 보내지 않습니다. qui는 1년에 한 번 묻습니다.",
       "subtitle": "qui 후원하기. qui는 1년에 한 번 묻습니다.",
       "notNow": "나중에",
-      "serverDays_other": "이 서버는 {{count}}일 동안 qui를 실행했습니다. qui는 이 값을 이 서버에서 계산하며 외부로 보내지 않습니다.",
+      "serverDays_other": "이 서버는 {{count, number}}일 동안 qui를 실행했습니다. qui는 이 값을 이 서버에서 계산하며 외부로 보내지 않습니다.",
       "notNowToast": "qui가 1년 뒤에 다시 묻습니다",
       "dontAskAgain": "다시 묻지 않기",
       "offToast": "qui가 더 이상 묻지 않습니다",

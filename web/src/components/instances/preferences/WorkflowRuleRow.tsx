@@ -19,7 +19,7 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
-import { cn, parseTrackerDomains } from "@/lib/utils"
+import { cn, formatCount, formatDecimal, parseTrackerDomains } from "@/lib/utils"
 import { getRuleTagActions } from "@/lib/workflow-utils"
 import type { AutomationRule, GlobalRuleSkip, InstanceResponse } from "@/types"
 import type { DragEndEvent } from "@dnd-kit/core"
@@ -48,12 +48,12 @@ function formatShareLimit(value: number | undefined, isRatio: boolean): string |
   if (value === undefined) return null
   if (value === -2) return i18n.t("preferences.workflowsOverview.shareLimit.global", { ns: "instances" })
   if (value === -1) return i18n.t("preferences.workflowsOverview.shareLimit.unlimited", { ns: "instances" })
-  return isRatio ? value.toFixed(2) : String(value)
+  return isRatio ? formatDecimal(value, 2) : formatCount(value)
 }
 
 function formatSpeedLimitCompact(kiB: number): string {
   if (kiB === 0) return "∞"
-  return String(kiB)
+  return formatCount(kiB)
 }
 
 interface RulePreviewProps {

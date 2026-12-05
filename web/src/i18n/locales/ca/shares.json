@@ -49,7 +49,7 @@
   "dialog": {
     "title": "Comparteix amb algú",
     "description_one": "Dona els fitxers de {{name}} a algú el client del qual qui no gestiona.",
-    "description_other": "Dona els fitxers de {{count}} torrents a algú el client del qual qui no gestiona. Cada torrent té la seva pròpia Compartició.",
+    "description_other": "Dona els fitxers de {{count, number}} torrents a algú el client del qual qui no gestiona. Cada torrent té la seva pròpia Compartició.",
     "cancel": "Cancel·la",
     "done": "Fet",
     "warning": "El teu amic veu l'adreça IP del teu client. Qualsevol persona que tingui el .torrent pot baixar fins que acabi la Compartició.",
@@ -70,7 +70,7 @@
       "copyFailed": "No s'ha pogut copiar el missatge"
     },
     "create_one": "Crea la Compartició",
-    "create_other": "Crea {{count}} Comparticions"
+    "create_other": "Crea {{count, number}} Comparticions"
   },
   "message": {
     "intro": "Comparteixo «{{name}}» ({{size}}) amb tu. Obre el fitxer .torrent adjunt en un client BitTorrent, com ara qBittorrent, Transmission o Deluge, per baixar-lo directament de mi. Deixa de funcionar el {{date}}.",

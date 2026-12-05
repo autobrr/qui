@@ -23,7 +23,7 @@ import { api } from "@/lib/api"
 import { crossSeedRouteStatusKeys } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
 import { fileToBase64, overlapPercent } from "@/lib/manual-cross-seed"
-import { formatBytes } from "@/lib/utils"
+import { formatBytes, formatCount } from "@/lib/utils"
 import type { ManualCrossSeedProposal } from "@/types"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
@@ -355,7 +355,7 @@ export function ManualCrossSeedDialog({
                 <p className="text-sm text-muted-foreground">{assemblyReason(assemblyUnavailable)}</p>
               )}
               {packMode && source.proposalsTruncated && (
-                <p className="text-sm text-muted-foreground">{t("manualCrossSeed.pack.proposalLimit", { count: source.packEpisodeCount, limit: source.proposalLimit })}</p>
+                <p className="text-sm text-muted-foreground">{t("manualCrossSeed.pack.proposalLimit", { count: source.packEpisodeCount, limit: formatCount(source.proposalLimit) })}</p>
               )}
               {packMode && suggestQuery.isFetching && (
                 <p className="text-sm text-muted-foreground">{t("manualCrossSeed.pack.checking")}</p>
@@ -393,7 +393,7 @@ export function ManualCrossSeedDialog({
                         >
                           <span className="block break-words">{incognito.torrentName(proposal)}</span>
                           {proposal.size > 0 && <span className="block text-xs text-muted-foreground">
-                            {formatBytes(proposal.size)} · {t("manualCrossSeed.overlap", { percent: overlapPercent(proposal.overlapFraction) })}
+                            {formatBytes(proposal.size)} · {t("manualCrossSeed.overlap", { percent: formatCount(overlapPercent(proposal.overlapFraction)) })}
                           </span>}
                         </button>
                       </div>
@@ -451,7 +451,7 @@ export function ManualCrossSeedDialog({
               {checkQuery.isError && <p className="text-destructive">{t("manualCrossSeed.pack.checkFailed")}</p>}
               {preview && !checkQuery.isFetching && (
                 <>
-                  <p>{t("manualCrossSeed.pack.coverage", { matched: preview.matchedEpisodes, total: preview.totalEpisodes, percent: overlapPercent(preview.coverage) })}</p>
+                  <p>{t("manualCrossSeed.pack.coverage", { count: preview.totalEpisodes, matched: formatCount(preview.matchedEpisodes), total: formatCount(preview.totalEpisodes), percent: formatCount(overlapPercent(preview.coverage)) })}</p>
                   <p>{t("manualCrossSeed.pack.missing", { size: formatBytes(preview.missingBytes) })}</p>
                   <p className="text-muted-foreground">{t("manualCrossSeed.pack.recheck")}</p>
                   {preview.reason && <p className="text-destructive">{assemblyReason(preview.reason)}</p>}

@@ -20,9 +20,9 @@
   },
   "instances": {
     "all": "Všechny instance",
-    "count_one": "{{count}} instance",
-    "count_few": "{{count}} instance",
-    "count_other": "{{count}} instancí",
+    "count_one": "{{count, number}} instance",
+    "count_few": "{{count, number}} instance",
+    "count_other": "{{count, number}} instancí",
     "removed": "odebraná"
   },
   "seriesColors": {

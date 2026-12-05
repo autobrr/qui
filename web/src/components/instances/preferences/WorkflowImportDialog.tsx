@@ -15,6 +15,7 @@ import {
 import { JsonEditor } from "@/components/ui/json-editor"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { formatCount } from "@/lib/utils"
 import {
   defaultPartTarget,
   planWorkflowImport,
@@ -249,7 +250,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
               <Button onClick={startImport} disabled={(inputs.needsPlainTarget && !target) || !hasInput || readingFiles} pending={runImport.isPending}>
                 <Upload className="h-4 w-4 mr-2" />
                 {runImport.isPending && progress.total > 0
-                  ? t("preferences.workflowsOverview.workflowImport.importingCount", { done: progress.done, total: progress.total })
+                  ? t("preferences.workflowsOverview.workflowImport.importingCount", { done: formatCount(progress.done), total: formatCount(progress.total) })
                   : t(runImport.isPending ? "preferences.workflowsOverview.workflowImport.importing" : "preferences.workflowsOverview.workflowImport.import")}
               </Button>
             </>

@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input"
 import type { Theme } from "@/config/themes"
 import { THEME_GROUPS, isThemeShown, themeGroup, themeMatchesSearch, type ThemeGroup, type ThemeVisibility } from "@/lib/theme-catalog"
 import type { ThemeThumbnailPalette } from "@/lib/theme-thumbnail"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 
 interface ThemeMenuDialogProps {
   trigger: ReactNode
@@ -135,7 +135,7 @@ export function ThemeMenuDialog({ trigger, catalog, currentThemeId, visibility, 
                   <label id={groupId} htmlFor={`${groupId}-all`} className="flex min-h-10 flex-1 cursor-pointer items-center justify-between gap-2 py-2 text-sm font-medium max-sm:min-h-11">
                     {groupLabels[group]}{" "}
                     <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                      {t("themes.menu.groupCount", { shown, total: groupThemes.length })}
+                      {t("themes.menu.groupCount", { shown: formatCount(shown), total: formatCount(groupThemes.length) })}
                     </span>
                   </label>
                 </div>
@@ -175,7 +175,7 @@ export function ThemeMenuDialog({ trigger, catalog, currentThemeId, visibility, 
 
         <DialogFooter className="flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p role="status" className="text-xs text-muted-foreground tabular-nums">
-            {t("themes.menu.summary", { shown: shownCount, total: catalog.length })}
+            {t("themes.menu.summary", { count: catalog.length, shown: formatCount(shownCount), total: formatCount(catalog.length) })}
           </p>
           <div className="flex w-full gap-2 sm:w-auto">
             <Button variant="ghost" className="flex-1 sm:flex-none" disabled={!beforeReset && !hasChoices} onClick={resetOrUndo}>

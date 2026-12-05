@@ -51,14 +51,14 @@
     "hidden": "Hors ligne. Le mode incognito masque la cause."
   },
   "issues": {
-    "unregistered_one": "{{count}} non enregistré",
-    "unregistered_other": "{{count}} non enregistrés",
-    "tracker_down_one": "{{count}} avec tracker hors ligne",
-    "tracker_down_other": "{{count}} avec tracker hors ligne",
-    "tracker_error_one": "{{count}} erreur de tracker",
-    "tracker_error_other": "{{count}} erreurs de tracker",
-    "errored_one": "{{count}} erreur",
-    "errored_other": "{{count}} erreurs",
+    "unregistered_one": "{{count, number}} non enregistré",
+    "unregistered_other": "{{count, number}} non enregistrés",
+    "tracker_down_one": "{{count, number}} avec tracker hors ligne",
+    "tracker_down_other": "{{count, number}} avec tracker hors ligne",
+    "tracker_error_one": "{{count, number}} erreur de tracker",
+    "tracker_error_other": "{{count, number}} erreurs de tracker",
+    "errored_one": "{{count, number}} erreur",
+    "errored_other": "{{count, number}} erreurs",
     "opensList": "Ouvre la liste des torrents filtrée sur ces torrents"
   },
   "details": {

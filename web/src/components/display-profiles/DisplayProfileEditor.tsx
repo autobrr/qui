@@ -16,7 +16,7 @@ import { VIEW_MODE_SETTINGS } from "@/hooks/usePersistedCompactViewState"
 import { useInstances } from "@/hooks/useInstances"
 import { FILTER_SIDEBAR_COLLAPSED_KEY, parseJsonBoolean, useDisplayProfileSetting } from "@/lib/client-settings"
 import { DISPLAY_PROFILE_NAME_MAX_LENGTH, type DisplayProfile } from "@/lib/display-profiles"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 
 import { findDisplayProfileIcon } from "./display-profile-icons"
 import { useDisplayProfileNameCheck, useNamedDisplayProfiles } from "./display-profile-names"
@@ -212,7 +212,7 @@ function NameField({ profile, titleId, lookLine }: NameFieldProps) {
           {shownError ? check.errorTexts[shownError] : lookLine}
         </StableText>
         <StableText
-          reserve={[t("displayProfiles.newDialog.nameCount", { length: DISPLAY_PROFILE_NAME_MAX_LENGTH, max: DISPLAY_PROFILE_NAME_MAX_LENGTH })]}
+          reserve={[t("displayProfiles.newDialog.nameCount", { length: formatCount(DISPLAY_PROFILE_NAME_MAX_LENGTH), max: formatCount(DISPLAY_PROFILE_NAME_MAX_LENGTH) })]}
           className={cn("shrink-0 tabular-nums", renaming && check.error === "tooLong" ? "text-destructive" : "text-muted-foreground")}
         >
           {renaming && check.count}

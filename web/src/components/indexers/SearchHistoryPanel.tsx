@@ -19,7 +19,7 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useSearchHistory } from "@/hooks/useSearchHistory"
 import { formatDurationMs, formatRelativeTime } from "@/lib/dateTimeUtils"
 import { indexerWaitText } from "@/lib/indexer-wait"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { SearchHistoryEntry } from "@/types"
 
 const CATEGORY_MAP: Record<string, string> = {
@@ -185,8 +185,8 @@ export function SearchHistoryPanel() {
   const successCount = statusCounts.success
   const errorCount = statusCounts.error + statusCounts.rate_limited
   const summary = [
-    t("indexers.searchHistory.searches", { count: query.data?.total ?? 0 }),
-    t("indexers.searchHistory.lastN", { count: entries.length, successful: successCount, failed: errorCount }),
+    t("indexers.searchHistory.searches", { count: query.data?.total ?? 0, total: formatCount(query.data?.total ?? 0) }),
+    t("indexers.searchHistory.lastN", { count: entries.length, successful: formatCount(successCount), failed: formatCount(errorCount) }),
     query.data?.source && t("indexers.searchHistory.source", { source: query.data.source }),
   ].filter(Boolean).join(" · ")
 
@@ -206,7 +206,7 @@ export function SearchHistoryPanel() {
       icon: <status.icon className={cn("size-4", status.className)} />,
       meta: [
         entry.query && `"${entry.query}"`,
-        entry.status === "success" ? t("indexers.searchHistory.results", { count: entry.resultCount }) : labels.status,
+        entry.status === "success" ? t("indexers.searchHistory.results", { count: entry.resultCount, total: formatCount(entry.resultCount) }) : labels.status,
         labels.added > 0 && <span className="font-medium text-primary">{t("indexers.searchHistory.detail.added", { count: labels.added })}</span>,
         formatRelativeTime(new Date(entry.completedAt)),
       ].filter(Boolean),
@@ -257,7 +257,7 @@ function HistoryDetail({ entry, labels, formatTimeOnly }: { entry: SearchHistory
     { label: t("indexers.table.status"), value: labels.status },
     entry.query ? { label: t("indexers.searchHistory.detail.query"), value: entry.query } : undefined,
     entry.releaseName ? { label: t("indexers.searchHistory.detail.release"), value: entry.releaseName, mono: true, copy: entry.releaseName } : undefined,
-    { label: t("indexers.searchHistory.detail.results"), value: entry.resultCount },
+    { label: t("indexers.searchHistory.detail.results"), value: formatCount(entry.resultCount) },
     labels.added > 0 && { label: t("indexers.searchHistory.detail.crossSeed"), value: t("indexers.searchHistory.detail.added", { count: labels.added }) },
     entry.errorMessage ? { label: t("indexers.searchHistory.detail.error"), value: <span className="text-destructive">{entry.errorMessage}</span> } : undefined,
     params.length > 0 && {
