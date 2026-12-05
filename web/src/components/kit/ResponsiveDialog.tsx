@@ -130,12 +130,12 @@ export function ResponsiveDialog({ size = "default", closeButton, ...props }: Re
   const phone = useIsPhone()
   if (phone) return <BottomSheet closeButton={closeButton} {...props} />
 
-  const { open, onOpenChange, trigger, dismissible = true, fullHeight = false, onOpenAutoFocus, onCloseAutoFocus, ...slots } = props
+  const { open, onOpenChange, trigger, dismissible = true, fullHeight: _phoneOnly, onOpenAutoFocus, onCloseAutoFocus, ...slots } = props
   return (
     <Dialog open={open} onOpenChange={guardClose(dismissible, onOpenChange)}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
-        className={cn("flex max-h-[85dvh] flex-col gap-0 p-0", fullHeight && "h-[85dvh]", size === "wide" ? "sm:max-w-3xl" : "sm:max-w-xl")}
+        className={cn("flex max-h-[85dvh] flex-col gap-0 p-0", size === "wide" ? "sm:max-w-3xl" : "sm:max-w-xl")}
         {...(slots.description ? {} : { "aria-describedby": undefined })}
         onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={onCloseAutoFocus}

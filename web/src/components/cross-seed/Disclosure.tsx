@@ -14,15 +14,19 @@ interface DisclosureProps {
   summary?: ReactNode
   defaultOpen?: boolean
   forceOpen?: boolean
+  onOpenChange?: (open: boolean) => void
   children: ReactNode
 }
 
-export function Disclosure({ title, summary, defaultOpen = false, forceOpen = false, children }: DisclosureProps) {
+export function Disclosure({ title, summary, defaultOpen = false, forceOpen = false, onOpenChange, children }: DisclosureProps) {
   const [userOpen, setUserOpen] = useState(defaultOpen)
   const open = userOpen || forceOpen
 
   return (
-    <Collapsible open={open} onOpenChange={setUserOpen} className="rounded-lg border border-border/70">
+    <Collapsible open={open} onOpenChange={value => {
+      setUserOpen(value)
+      onOpenChange?.(value)
+    }} className="rounded-lg border border-border/70">
       <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted/50 md:min-h-10">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{title}</span>

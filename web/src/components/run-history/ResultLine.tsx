@@ -85,7 +85,7 @@ function DetailRow({ label, value, phoneOnly = false }: { label: string; value: 
 
 export function ResultPlaceholder({ lines }: { lines: number }) {
   return (
-    <div aria-busy="true" className="animate-appear">
+    <div aria-busy="true" className="-mx-2 animate-appear">
       {Array.from({ length: lines }, (_, line) => (
         <div key={line} className="flex flex-col gap-1.5 px-2 py-2.5 max-sm:min-h-11">
           <Skeleton className={cn("h-3.5", line % 2 === 0 ? "w-3/4" : "w-2/3")} />

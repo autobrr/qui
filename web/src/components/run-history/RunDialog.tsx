@@ -170,7 +170,7 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
     }
     return (
       <>
-        <ul className="divide-y divide-border/40">
+        <ul className="-mx-2 divide-y divide-border/40">
           {shown.map(result => <ResultLine key={result.seq} result={result} />)}
         </ul>
         {results.hasNextPage && (
@@ -198,16 +198,17 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
 function FoldedLine({ count, reasons, onShow }: { count: number; reasons: CrossSeedResultReasonCounts; onShow: (reason?: string) => void }) {
   const { t } = useTranslation("crossseed")
   const format = useCountFormat()
+  const shownReasons = foldedReasons(reasons)
   return (
     <div className="flex flex-wrap items-center gap-1 rounded-md border border-dashed p-1">
       <Button variant="ghost" size="sm" className="max-sm:min-h-11" onClick={() => onShow()}>
         <ChevronRight />
         <span className="tabular-nums">{t("runHistory.dialog.skipped", { count })}</span>
       </Button>
-      {foldedReasons(reasons).map(({ reason, count: reasonCount }) => (
+      {shownReasons.map(({ reason, count: reasonCount }) => (
         <Button key={reason} variant="ghost" size="sm" className="max-sm:min-h-11" onClick={() => onShow(reason)}>
           <span className="text-muted-foreground">{t(runResultReasonKey({ class: "skipped", reason }))}</span>
-          <span className="tabular-nums">{format.format(reasonCount)}</span>
+          {shownReasons.length > 1 && <span className="tabular-nums">{format.format(reasonCount)}</span>}
         </Button>
       ))}
     </div>
