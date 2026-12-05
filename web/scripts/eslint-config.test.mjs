@@ -1,0 +1,290 @@
+import assert from "node:assert/strict"
+import path from "node:path"
+import { describe, it } from "node:test"
+import { ESLint } from "eslint"
+
+import config from "../eslint.config.js"
+import { bottomBarAllowlist, bottomBarSelectors } from "./bottom-bar-guard.mjs"
+import { listFilterAllowlist, listFilterSelectors } from "./list-filter-guard.mjs"
+import { headerBrandGuardedFiles, pageHeaderInternalImportPattern, pageHeaderOwnerFiles } from "./page-shell-guard.mjs"
+import { bottomSheetSelector, drawerImportPatterns, phonePanelAllowlist } from "./phone-panel-guard.mjs"
+
+const webRoot = path.resolve(import.meta.dirname, "..")
+
+function importPatternKey(pattern) {
+  const names = pattern.importNames ? `:${[...pattern.importNames].sort().join(",")}` : ""
+  return `${pattern.regex}${names}`
+}
+
+function propertyKey(entry) {
+  return `${entry.object}.${entry.property}`
+}
+
+function baseBlock(ruleName) {
+  return config.find(
+    block =>
+      Array.isArray(block.files) &&
+      block.files.length === 1 &&
+      block.files[0] === "**/*.{ts,tsx}" &&
+      block.rules?.[ruleName]
+  )
+}
+
+function lintWithoutTypeInfo() {
+  const fastConfig = config.filter(block => !block.languageOptions?.parserOptions?.projectService)
+  return new ESLint({
+    cwd: webRoot,
+    overrideConfigFile: true,
+    overrideConfig: fastConfig,
+  })
+}
+
+async function ruleIds(eslint, code, filePath) {
+  const [result] = await eslint.lintText(code, { filePath: path.join(webRoot, filePath) })
+  return result.messages.map(message => message.ruleId)
+}
+
+describe("eslint.config.js override inheritance", () => {
+  it("keeps every shared no-restricted-imports pattern unless explicitly exempted", () => {
+    const base = baseBlock("no-restricted-imports")
+    assert.ok(base, "expected base no-restricted-imports block")
+    const baseKeys = base.rules["no-restricted-imports"][1].patterns.map(importPatternKey)
+
+    const phoneFiles = new Set(Object.keys(phonePanelAllowlist))
+    const pageHeaderFiles = new Set([...pageHeaderOwnerFiles, ...headerBrandGuardedFiles])
+    const drawerKeys = drawerImportPatterns.map(importPatternKey)
+    const pageHeaderKey = importPatternKey(pageHeaderInternalImportPattern)
+
+    const allowedForBlock = (block) => {
+      const files = block.files ?? []
+      if (files.length === 0) return undefined
+      if (files.every(file => phoneFiles.has(file))) return drawerKeys
+      if (files.every(file => pageHeaderFiles.has(file))) return [pageHeaderKey]
+      if (files.includes("src/pages/Settings.tsx")) {
+        const blockPatterns = block.rules["no-restricted-imports"][1].patterns
+        const coversDrawer = blockPatterns.some(pattern => new RegExp(pattern.regex).test("@/components/ui/drawer"))
+        assert.ok(coversDrawer, "settings override must still restrict ui/drawer")
+        return ["(^|/)ui/drawer$"]
+      }
+
+      const key = JSON.stringify(files)
+      const byFiles = new Map([
+        [
+          JSON.stringify([
+            "src/hooks/useTorrentListController.ts",
+            "src/hooks/useTorrentListController.test.tsx",
+            "src/hooks/useTorrentsList.test.tsx",
+          ]),
+          [
+            "(^|/)useTorrentsList$",
+            "(^|/)torrent-table/(useBulkActionWrappers|useCrossSeedOrchestration|useFilterLifecycle)$",
+            "(^|/)copy-groups$:countTickedCopies,summarizeCopyGroups",
+          ],
+        ],
+        [
+          JSON.stringify([
+            "src/components/torrents/bulk-actions/**",
+            "src/components/torrents/{TorrentDialogs,DeleteTorrentDialog}.test.tsx",
+          ]),
+          [
+            "(^|/)(TorrentDialogs|DeleteTorrentDialog)$:CreateAndAssignCategoryDialog,DeleteTorrentDialog,LocationWarningDialog,RenameTorrentDialog,SetCategoryDialog,SetCommentDialog,SetLocationDialog,ShareLimitDialog,SpeedLimitsDialog,TagEditorDialog,TmmConfirmDialog",
+          ],
+        ],
+        [
+          JSON.stringify(["src/hooks/useCopyGroupRows.ts"]),
+          ["(^|/)copy-groups$:countTickedCopies,summarizeCopyGroups"],
+        ],
+        [
+          JSON.stringify(["src/components/ui/{dialog,alert-dialog,sheet}.tsx"]),
+          ["^@radix-ui/react-(alert-)?dialog$"],
+        ],
+        [
+          JSON.stringify(["src/components/ui/sonner.tsx"]),
+          ["^sonner$:Toaster"],
+        ],
+        [
+          JSON.stringify(["src/lib/incognito/**"]),
+          ["(^|/)incognito/fake-values$"],
+        ],
+      ])
+      return byFiles.get(key)
+    }
+
+    let overrideCount = 0
+    for (const block of config) {
+      if (block === base || !block.rules?.["no-restricted-imports"]) continue
+      overrideCount += 1
+      const patterns = new Set(block.rules["no-restricted-imports"][1].patterns.map(importPatternKey))
+      const dropped = baseKeys.filter(pattern => !patterns.has(pattern)).sort()
+      const allowed = allowedForBlock(block)
+      assert.ok(
+        allowed !== undefined,
+        `unexpected no-restricted-imports override for ${JSON.stringify(block.files)}`
+      )
+      assert.deepEqual(
+        dropped,
+        [...allowed].sort(),
+        `override ${JSON.stringify(block.files)} dropped unexpected no-restricted-imports patterns`
+      )
+    }
+    assert.ok(overrideCount > 0, "expected at least one no-restricted-imports override")
+  })
+
+  it("keeps every shared no-restricted-properties rule unless explicitly exempted", () => {
+    const base = baseBlock("no-restricted-properties")
+    assert.ok(base, "expected base no-restricted-properties block")
+    const baseKeys = base.rules["no-restricted-properties"].slice(1).map(propertyKey)
+
+    const allowedForBlock = (block) => {
+      const files = block.files ?? []
+      if (files.length === 0) return undefined
+      if (files.includes("src/components/torrents/bulk-actions/**")) return ["api.bulkAction"]
+      if (files.includes("src/lib/site-pick.ts")) return ["api.getCrossSeedGazelleSites", "api.listTorznabIndexers"]
+      if (files.includes("src/hooks/useTabTitle.ts")) return ["document.title"]
+      return undefined
+    }
+
+    let overrideCount = 0
+    for (const block of config) {
+      if (block === base || !block.rules?.["no-restricted-properties"]) continue
+      overrideCount += 1
+      const entries = new Set(block.rules["no-restricted-properties"].slice(1).map(propertyKey))
+      const dropped = baseKeys.filter(entry => !entries.has(entry)).sort()
+      const allowed = allowedForBlock(block)
+      assert.ok(
+        allowed !== undefined,
+        `unexpected no-restricted-properties override for ${JSON.stringify(block.files)}`
+      )
+      assert.deepEqual(
+        dropped,
+        [...allowed].sort(),
+        `override ${JSON.stringify(block.files)} dropped unexpected no-restricted-properties entries`
+      )
+    }
+    assert.ok(overrideCount > 0, "expected at least one no-restricted-properties override")
+  })
+
+  it("keeps every shared no-restricted-syntax selector unless explicitly exempted", () => {
+    const base = baseBlock("no-restricted-syntax")
+    assert.ok(base, "expected base no-restricted-syntax block")
+    const baseSelectors = base.rules["no-restricted-syntax"].slice(1).map(entry => entry.selector)
+
+    const rawText = baseSelectors.filter(selector => selector.includes("passwordManagerAttributes"))
+    const bottomBar = bottomBarSelectors.map(entry => entry.selector)
+    const listFilter = listFilterSelectors.map(entry => entry.selector)
+    const tooltipDelay = baseSelectors.filter(selector => selector.includes("delayDuration"))
+    const tooltipProvider = baseSelectors.filter(selector => selector.includes("TooltipProvider"))
+    const bottomSheet = [bottomSheetSelector.selector]
+    const uiExempt = [...rawText, ...bottomBar, ...listFilter, ...bottomSheet]
+
+    const phoneFiles = new Set(Object.keys(phonePanelAllowlist))
+    const bottomBarFiles = new Set(Object.keys(bottomBarAllowlist))
+    const listFilterFiles = new Set(Object.keys(listFilterAllowlist))
+
+    const allowedForBlock = (block) => {
+      const files = block.files ?? []
+      if (files.length === 0) return undefined
+      if (files.length === 1 && files[0] === "src/components/ui/**") return uiExempt
+      if (files.length === 1 && files[0] === "src/components/ui/tooltip.tsx") {
+        return [...uiExempt, ...tooltipDelay, ...tooltipProvider]
+      }
+      if (files.length === 1 && files[0] === "src/App.tsx") return tooltipProvider
+      if (files.length === 1 && files[0] === "src/components/layout/Sidebar.tsx") return tooltipDelay
+      if (files.length === 1 && files[0] === "src/components/ui/SystemNoticeList.tsx") {
+        return [...uiExempt, ...tooltipDelay]
+      }
+      if (files.length === 1 && files[0] === "src/pages/*.tsx") return []
+      if (files.every(file => phoneFiles.has(file))) return bottomSheet
+      if (files.every(file => listFilterFiles.has(file))) {
+        return files.every(file => bottomBarFiles.has(file)) ? [...bottomBar, ...listFilter] : listFilter
+      }
+      if (files.every(file => bottomBarFiles.has(file))) return bottomBar
+      return undefined
+    }
+
+    let overrideCount = 0
+    for (const block of config) {
+      if (block === base || !block.rules?.["no-restricted-syntax"]) continue
+      overrideCount += 1
+      const selectors = new Set(block.rules["no-restricted-syntax"].slice(1).map(entry => entry.selector))
+      const dropped = baseSelectors.filter(selector => !selectors.has(selector)).sort()
+      const allowed = allowedForBlock(block)
+      assert.ok(
+        allowed !== undefined,
+        `unexpected no-restricted-syntax override for ${JSON.stringify(block.files)}`
+      )
+      assert.deepEqual(
+        dropped,
+        [...allowed].sort(),
+        `override ${JSON.stringify(block.files)} dropped unexpected no-restricted-syntax selectors`
+      )
+    }
+    assert.ok(overrideCount > 0, "expected at least one no-restricted-syntax override")
+  })
+
+  it("enforces shared import bans through overrides on both aliased and relative paths", async () => {
+    const eslint = lintWithoutTypeInfo()
+
+    for (const specifier of [
+      "@/components/layout/IncognitoToggle",
+      "../components/layout/IncognitoToggle",
+      "vaul",
+      "@/hooks/useTorrentsList",
+    ]) {
+      const ids = await ruleIds(
+        eslint,
+        `import { x } from "${specifier}"\nexport const y = x\n`,
+        "src/pages/Settings.tsx"
+      )
+      assert.ok(
+        ids.includes("no-restricted-imports"),
+        `expected src/pages/Settings.tsx to reject ${specifier}, got ${JSON.stringify(ids)}`
+      )
+    }
+
+    for (const filePath of [
+      "src/hooks/useCopyGroupRows.ts",
+      "src/hooks/useTorrentListController.ts",
+      "src/components/ui/sonner.tsx",
+      "src/lib/incognito/index.ts",
+    ]) {
+      const ids = await ruleIds(
+        eslint,
+        "import { Drawer } from \"vaul\"\nexport const x = Drawer\n",
+        filePath
+      )
+      assert.ok(
+        ids.includes("no-restricted-imports"),
+        `expected ${filePath} to reject vaul, got ${JSON.stringify(ids)}`
+      )
+    }
+
+    const headerLogo = await ruleIds(
+      eslint,
+      "import { Logo } from \"@/components/ui/Logo\"\nexport const x = Logo\n",
+      "src/components/layout/Header.tsx"
+    )
+    assert.ok(headerLogo.includes("no-restricted-imports"))
+
+    const headerOwn = await ruleIds(
+      eslint,
+      "import { IncognitoToggle } from \"./IncognitoToggle\"\nexport const x = IncognitoToggle\n",
+      "src/components/layout/Header.tsx"
+    )
+    assert.ok(!headerOwn.includes("no-restricted-imports"))
+  })
+
+  it("enforces shared syntax bans through syntax overrides", async () => {
+    const eslint = lintWithoutTypeInfo()
+
+    for (const filePath of ["src/App.tsx", "src/components/layout/Sidebar.tsx"]) {
+      const ids = await ruleIds(
+        eslint,
+        "export function Demo() { return <input type=\"text\" aria-pressed=\"true\" /> }\n",
+        filePath
+      )
+      const syntaxHits = ids.filter(id => id === "no-restricted-syntax")
+      assert.equal(syntaxHits.length, 2, `expected 2 syntax errors in ${filePath}, got ${JSON.stringify(ids)}`)
+    }
+  })
+})
