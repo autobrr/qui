@@ -51,7 +51,7 @@ import { tapKonamiEgg } from "@/lib/konami-egg"
 import { demoLinks, isDemo } from "@/lib/demo"
 import { instanceMarkEmoji, useInstanceMark } from "@/lib/instance-marks"
 import { ALL_INSTANCES_ID, instanceInitials, normalizeUnifiedInstanceIds } from "@/lib/instances"
-import { cn, collapseRowClassName } from "@/lib/utils"
+import { cn, collapseRowClassName, formatCount } from "@/lib/utils"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router"
 import { navigateWithSearch } from "@/lib/router-search"
@@ -347,7 +347,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
                     <>
                       {t("unifiedScope.unified")}
                       {effectiveUnifiedInstanceIds.length !== activeInstances.length && (
-                        <span className="block tabular-nums opacity-70">{effectiveUnifiedInstanceIds.length}/{activeInstances.length}</span>
+                        <span className="block tabular-nums opacity-70">{formatCount(effectiveUnifiedInstanceIds.length)}/{formatCount(activeInstances.length)}</span>
                       )}
                     </>
                   )}

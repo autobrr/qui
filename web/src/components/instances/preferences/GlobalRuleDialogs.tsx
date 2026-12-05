@@ -16,6 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
+import { formatCount } from "@/lib/utils"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -219,7 +220,7 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose, onShowResult }: RunG
           </AlertDialogTitle>
           <AlertDialogDescription>
             {runNow.data
-              ? t("preferences.workflowsOverview.global.runSummary", { ran: runNow.data.instances.filter(line => outcomeOf(line) === "ran").length, total: runNow.data.instances.length })
+              ? t("preferences.workflowsOverview.global.runSummary", { count: runNow.data.instances.length, ran: formatCount(runNow.data.instances.filter(line => outcomeOf(line) === "ran").length), total: formatCount(runNow.data.instances.length) })
               : rule.dryRun ? t("preferences.runWorkflowNow.dryRunDescription") : t("preferences.workflowsOverview.global.runNowDescription")}
           </AlertDialogDescription>
         </AlertDialogHeader>

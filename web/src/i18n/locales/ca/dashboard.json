@@ -47,14 +47,14 @@
     "hidden": "Fora de línia. El mode incògnit n’amaga la causa."
   },
   "issues": {
-    "unregistered_one": "{{count}} no registrat",
-    "unregistered_other": "{{count}} no registrats",
-    "tracker_down_one": "{{count}} amb el tracker caigut",
-    "tracker_down_other": "{{count}} amb el tracker caigut",
-    "tracker_error_one": "{{count}} error del tracker",
-    "tracker_error_other": "{{count}} errors del tracker",
-    "errored_one": "{{count}} error",
-    "errored_other": "{{count}} errors",
+    "unregistered_one": "{{count, number}} no registrat",
+    "unregistered_other": "{{count, number}} no registrats",
+    "tracker_down_one": "{{count, number}} amb el tracker caigut",
+    "tracker_down_other": "{{count, number}} amb el tracker caigut",
+    "tracker_error_one": "{{count, number}} error del tracker",
+    "tracker_error_other": "{{count, number}} errors del tracker",
+    "errored_one": "{{count, number}} error",
+    "errored_other": "{{count, number}} errors",
     "opensList": "Obre la llista de torrents filtrada per aquests torrents"
   },
   "details": {

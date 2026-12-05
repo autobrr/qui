@@ -6,8 +6,8 @@
   "tabs": {
     "transfers": "傳輸",
     "shares": "共享",
-    "running_one": "{{count}} 個進行中",
-    "running_other": "{{count}} 個進行中"
+    "running_one": "{{count, number}} 個進行中",
+    "running_other": "{{count, number}} 個進行中"
   },
   "chips": {
     "label": "顯示",
@@ -25,7 +25,7 @@
     "actions": "操作"
   },
   "row": {
-    "crossSeeds_other": "+{{count}} 個輔種",
+    "crossSeeds_other": "+{{count, number}} 個輔種",
     "export": "匯出",
     "route": "{{source}} → {{target}}",
     "byUser": "由你啟動",
@@ -90,27 +90,27 @@
   "bulk": {
     "label": "已選列",
     "pickPage": "選取此頁的列",
-    "picked_other": "已選取 {{count}} 項",
-    "wholeChip_other": "已選取全部 {{count}} 項",
-    "pickAll_other": "全選 {{count}} 項",
+    "picked_other": "已選取 {{count, number}} 項",
+    "wholeChip_other": "已選取全部 {{count, number}} 項",
+    "pickAll_other": "全選 {{count, number}} 項",
     "done": {
-      "retry_other": "{{count}} 列將重新執行。",
-      "cancel_other": "qui 將取消 {{count}} 列。",
-      "remove_other": "已移除 {{count}} 列。"
+      "retry_other": "{{count, number}} 列將重新執行。",
+      "cancel_other": "qui 將取消 {{count, number}} 列。",
+      "remove_other": "已移除 {{count, number}} 列。"
     },
-    "skipped_other": "{{count}} 列不適用此操作，保持不變。",
-    "failed_other": "{{count}} 列失敗。qui 日誌中有原因。",
-    "failedBecause_other": "{{count}} 列失敗。{{reasons}}",
+    "skipped_other": "{{count, number}} 列不適用此操作，保持不變。",
+    "failed_other": "{{count, number}} 列失敗。qui 日誌中有原因。",
+    "failedBecause_other": "{{count, number}} 列失敗。{{reasons}}",
     "nothing": "沒有已選列適用此操作。",
     "cancelDialog": {
       "title": "取消已選列？",
-      "description_other": "已選取 {{count}} 列。qui 將取消每個尚未結束的列並復原已完成的操作：移除它在目標上新增的檔案和種子，並在來源上重新啟動該種子。",
+      "description_other": "已選取 {{count, number}} 列。qui 將取消每個尚未結束的列並復原已完成的操作：移除它在目標上新增的檔案和種子，並在來源上重新啟動該種子。",
       "confirm": "取消這些列",
       "keep": "繼續執行"
     },
     "removeDialog": {
       "title": "移除已選列？",
-      "description_other": "已選取 {{count}} 列。qui 將從清單中移除每個已結束的列。種子及其檔案保持原位。",
+      "description_other": "已選取 {{count, number}} 列。qui 將從清單中移除每個已結束的列。種子及其檔案保持原位。",
       "confirm": "移除這些列",
       "keep": "保留這些列"
     }
@@ -185,8 +185,8 @@
     "categoryNeedsTarget": "請先選擇目標實例。",
     "moreOptions": "更多選項",
     "moreOptionsHint": "儲存路徑、分類、標籤、方式、保持停止",
-    "changedCount_one": "已變更 {{count}} 項",
-    "changedCount_other": "已變更 {{count}} 項"
+    "changedCount_one": "已變更 {{count, number}} 項",
+    "changedCount_other": "已變更 {{count, number}} 項"
   },
   "dialog": {
     "title": "傳輸到另一個實例",
@@ -212,8 +212,8 @@
     "freeUnknown": "可用空間未知：在 qBittorrent 5.3 之前，qBittorrent 僅回報其預設儲存路徑的可用空間。",
     "notEnoughSpace": "目標的可用空間少於此傳輸所需的空間。",
     "noFileAccess": "qui 無法檢視 {{instance}} 上的檔案，因此同一路徑下內容不同的檔案可能會被取代。",
-    "crossSeedsStay_other": "{{count}} 個輔種會留在 {{source}}。它們透過硬連結讀取這些檔案，而 qui 在沒有檔案存取權限時無法在 {{target}} 上建立硬連結。若要一併傳輸，請為 qui 提供 {{target}} 的檔案存取權限（qui 自己的磁碟或 SSH），或在 {{target}} 上重新輔種。",
-    "crossSeedsStayForced_other": "{{count}} 個輔種會留在 {{source}}。它們透過硬連結讀取這些檔案，而傳輸種子無法建立硬連結。若要一併傳輸，請選擇方式「自動」或「透過 qui 複製」。",
+    "crossSeedsStay_other": "{{count, number}} 個輔種會留在 {{source}}。它們透過硬連結讀取這些檔案，而 qui 在沒有檔案存取權限時無法在 {{target}} 上建立硬連結。若要一併傳輸，請為 qui 提供 {{target}} 的檔案存取權限（qui 自己的磁碟或 SSH），或在 {{target}} 上重新輔種。",
+    "crossSeedsStayForced_other": "{{count, number}} 個輔種會留在 {{source}}。它們透過硬連結讀取這些檔案，而傳輸種子無法建立硬連結。若要一併傳輸，請選擇方式「自動」或「透過 qui 複製」。",
     "crossSeed": "輔種",
     "crossSeedInstance": "新增到 {{instance}}"
   },

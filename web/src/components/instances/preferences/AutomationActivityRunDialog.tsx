@@ -18,7 +18,7 @@ import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { useIncognito } from "@/lib/incognito"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
-import { formatBytes } from "@/lib/utils"
+import { formatBytes, formatCount, formatDecimal } from "@/lib/utils"
 import { activityRunQueryOptions, isRunNotAvailable, uniqueRunItems } from "@/lib/workflow-activity"
 import type { AutomationActivity } from "@/types"
 import { useInfiniteQuery } from "@tanstack/react-query"
@@ -209,7 +209,7 @@ export function AutomationActivityRunDialog({
                     {typeof item.size === "number" ? formatBytes(item.size) : "-"}
                   </TableCell>
                   <TableCell className="text-right text-xs text-muted-foreground">
-                    {typeof item.ratio === "number" ? item.ratio.toFixed(2) : "-"}
+                    {typeof item.ratio === "number" ? formatDecimal(item.ratio, 2) : "-"}
                   </TableCell>
                   <TableCell className="text-right text-xs text-muted-foreground">
                     {typeof item.addedOn === "number" && item.addedOn > 0 ? formatTimestamp(item.addedOn) : "-"}
@@ -253,7 +253,7 @@ export function AutomationActivityRunDialog({
 
           {hasMore && (
             <div className="flex items-center justify-between gap-3 p-2 text-xs text-muted-foreground border-t bg-muted/30">
-              <span>{t("preferences.activityRunDialog.showing", { shown: items.length, total })}</span>
+              <span>{t("preferences.activityRunDialog.showing", { shown: formatCount(items.length), total: formatCount(total) })}</span>
               <Button
                 size="sm"
                 variant="secondary"

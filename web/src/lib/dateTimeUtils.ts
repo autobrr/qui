@@ -61,8 +61,27 @@ function getNotAvailable(): string {
   return translateCommon("dateTime.na")
 }
 
-function getRelativeUnitLabel(value: number, unit: RelativeUnit): string {
-  return translateCommon(`dateTime.units.${unit}`, { count: value })
+const relativeTimeFormatters = new Map<string, Intl.RelativeTimeFormat>()
+const longUnitFormatters = new Map<string, Intl.NumberFormat>()
+
+function getRelativeTimeFormatter(locales: string[]): Intl.RelativeTimeFormat {
+  const key = locales.join(",")
+  let formatter = relativeTimeFormatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.RelativeTimeFormat(locales, { numeric: "always" })
+    relativeTimeFormatters.set(key, formatter)
+  }
+  return formatter
+}
+
+function formatLongUnit(value: number, unit: RelativeUnit, locales: string[]): string {
+  const key = `${locales.join(",")}|${unit}`
+  let formatter = longUnitFormatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locales, { style: "unit", unit, unitDisplay: "long" })
+    longUnitFormatters.set(key, formatter)
+  }
+  return formatter.format(value)
 }
 
 function formatRelativeUnit(value: number, unit: RelativeUnit, addSuffix: boolean, isFuture: boolean): string {
@@ -70,12 +89,12 @@ function formatRelativeUnit(value: number, unit: RelativeUnit, addSuffix: boolea
     return translateCommon("dateTime.justNow")
   }
 
-  const label = getRelativeUnitLabel(value, unit)
+  const locales = getDisplayLocales()
   if (!addSuffix) {
-    return label
+    return formatLongUnit(value, unit, locales)
   }
 
-  return translateCommon(isFuture ? "dateTime.future" : "dateTime.past", { value: label })
+  return getRelativeTimeFormatter(locales).format(isFuture ? value : -value, unit)
 }
 
 function getRelativeParts(absDiffMs: number): { value: number; unit: RelativeUnit } {
@@ -278,19 +297,138 @@ export function formatTimeOnly(timestamp: number, preferences?: DateTimePreferen
   }
 }
 
-const narrowAgeFormatters = new Map<string, Intl.NumberFormat>()
+const narrowUnitFormatters = new Map<string, Intl.NumberFormat>()
+
+function formatNarrowUnit(value: number, unit: "day" | "hour" | "minute" | "second", locales: string[] = getDisplayLocales()): string {
+  const key = `${locales.join(",")}|${unit}`
+  let formatter = narrowUnitFormatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locales, { style: "unit", unit, unitDisplay: "narrow" })
+    narrowUnitFormatters.set(key, formatter)
+  }
+  return formatter.format(value)
+}
 
 export function formatNarrowAge(ageMs: number): string {
   const minutes = Math.max(1, Math.floor(ageMs / 60000))
-  const [value, unit] = minutes < 60 ? [minutes, "minute"] : minutes < 24 * 60 ? [Math.floor(minutes / 60), "hour"] : [Math.floor(minutes / (24 * 60)), "day"]
-  const locales = getDisplayLocales()
-  const key = `${locales.join(",")}|${unit}`
-  let formatter = narrowAgeFormatters.get(key)
+  const [value, unit]: [number, "minute" | "hour" | "day"] = minutes < 60
+    ? [minutes, "minute"]
+    : minutes < 24 * 60
+      ? [Math.floor(minutes / 60), "hour"]
+      : [Math.floor(minutes / (24 * 60)), "day"]
+  return formatNarrowUnit(value, unit)
+}
+
+interface DurationFormatLike {
+  format(duration: { days?: number; hours?: number; minutes?: number; seconds?: number }): string
+}
+
+type DurationFormatConstructor = new (locales?: string | string[], options?: { style?: "long" | "short" | "narrow" | "digital" }) => DurationFormatLike
+
+function hasDurationFormat(intl: typeof Intl): intl is typeof Intl & { DurationFormat: DurationFormatConstructor } {
+  return "DurationFormat" in intl && typeof intl.DurationFormat === "function"
+}
+
+const durationFormatters = new Map<string, DurationFormatLike>()
+const unitListFormatters = new Map<string, Intl.ListFormat>()
+
+function getDurationFormatter(locales: string[]): DurationFormatLike | null {
+  const intl: typeof Intl = Intl
+  if (!hasDurationFormat(intl)) return null
+  const key = locales.join(",")
+  let formatter = durationFormatters.get(key)
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locales, { style: "unit", unit, unitDisplay: "narrow" })
-    narrowAgeFormatters.set(key, formatter)
+    formatter = new intl.DurationFormat(locales, { style: "narrow" })
+    durationFormatters.set(key, formatter)
   }
-  return formatter.format(value)
+  return formatter
+}
+
+function getUnitListFormatter(locales: string[]): Intl.ListFormat {
+  const key = locales.join(",")
+  let formatter = unitListFormatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.ListFormat(locales, { style: "narrow", type: "unit" })
+    unitListFormatters.set(key, formatter)
+  }
+  return formatter
+}
+
+function clampDurationPart(value: number | undefined): number | undefined {
+  if (value === undefined) return undefined
+  return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0
+}
+
+export function formatDurationParts(
+  duration: { days?: number; hours?: number; minutes?: number; seconds?: number },
+  locales: string[] = getDisplayLocales()
+): string {
+  const days = clampDurationPart(duration.days)
+  const hours = clampDurationPart(duration.hours)
+  const minutes = clampDurationPart(duration.minutes)
+  const seconds = clampDurationPart(duration.seconds)
+
+  const hasNonZero = Boolean(days || hours || minutes || seconds)
+  if (!hasNonZero) {
+    if (seconds !== undefined) return formatNarrowUnit(0, "second", locales)
+    if (minutes !== undefined) return formatNarrowUnit(0, "minute", locales)
+    if (hours !== undefined) return formatNarrowUnit(0, "hour", locales)
+    if (days !== undefined) return formatNarrowUnit(0, "day", locales)
+    return formatNarrowUnit(0, "second", locales)
+  }
+
+  const durationFormatter = getDurationFormatter(locales)
+  if (durationFormatter) {
+    return durationFormatter.format({ days, hours, minutes, seconds })
+  }
+
+  const parts: string[] = []
+  if (days) parts.push(formatNarrowUnit(days, "day", locales))
+  if (hours) parts.push(formatNarrowUnit(hours, "hour", locales))
+  if (minutes) parts.push(formatNarrowUnit(minutes, "minute", locales))
+  if (seconds) parts.push(formatNarrowUnit(seconds, "second", locales))
+
+  return getUnitListFormatter(locales).format(parts)
+}
+
+export function formatCompactDuration(seconds: number): string {
+  const total = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0
+  if (total < 60) return formatDurationParts({ seconds: total })
+  if (total < 3600) return formatDurationParts({ minutes: Math.floor(total / 60) })
+  if (total < 86400) return formatDurationParts({ hours: Math.floor(total / 3600) })
+  return formatDurationParts({ days: Math.floor(total / 86400) })
+}
+
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds))
+  if (total === 0) return formatNarrowUnit(0, "second")
+  const days = Math.floor(total / 86400)
+  const hours = Math.floor((total % 86400) / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  return formatDurationParts({ days, hours, minutes, seconds: secs })
+}
+
+const durationMsFormatters = new Map<string, Intl.NumberFormat>()
+
+export function formatDurationMs(ms: number, fractionDigits = 2): string {
+  const locales = getDisplayLocales()
+  const isMs = ms < 1000
+  const unit = isMs ? "millisecond" : "second"
+  const digits = isMs ? 0 : fractionDigits
+  const key = `${locales.join(",")}|${unit}|${digits}`
+  let formatter = durationMsFormatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locales, {
+      style: "unit",
+      unit,
+      unitDisplay: "narrow",
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    })
+    durationMsFormatters.set(key, formatter)
+  }
+  return formatter.format(isMs ? ms : ms / 1000)
 }
 
 export function formatClockTime(date: Date, preferences?: DateTimePreferences, now = new Date()): string {
@@ -360,13 +498,6 @@ export function formatRelativeTime(value?: string | number | Date | null, addSuf
   }
 
   return formatRelativeToNow(date, addSuffix)
-}
-
-export function formatTimeHMS(date: Date): string {
-  const hours = date.getHours().toString().padStart(2, "0")
-  const minutes = date.getMinutes().toString().padStart(2, "0")
-  const seconds = date.getSeconds().toString().padStart(2, "0")
-  return `${hours}:${minutes}:${seconds}`
 }
 
 export function isNeverCompletedTimestamp(ts: number | undefined | null): boolean {

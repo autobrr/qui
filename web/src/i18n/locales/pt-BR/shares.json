@@ -49,7 +49,7 @@
   "dialog": {
     "title": "Compartilhar com alguém",
     "description_one": "Entregue os arquivos de {{name}} a alguém cujo cliente o qui não gerencia.",
-    "description_other": "Entregue os arquivos de {{count}} torrents a alguém cujo cliente o qui não gerencia. Cada torrent ganha seu próprio Compartilhamento.",
+    "description_other": "Entregue os arquivos de {{count, number}} torrents a alguém cujo cliente o qui não gerencia. Cada torrent ganha seu próprio Compartilhamento.",
     "cancel": "Cancelar",
     "done": "Concluído",
     "warning": "Seu amigo vê o endereço IP do seu cliente. Qualquer pessoa com o .torrent pode baixar até o Compartilhamento terminar.",
@@ -70,7 +70,7 @@
       "copyFailed": "Falha ao copiar a mensagem"
     },
     "create_one": "Criar Compartilhamento",
-    "create_other": "Criar {{count}} Compartilhamentos"
+    "create_other": "Criar {{count, number}} Compartilhamentos"
   },
   "message": {
     "intro": "Estou compartilhando \"{{name}}\" ({{size}}) com você. Abra o arquivo .torrent anexo em um cliente BitTorrent, como qBittorrent, Transmission ou Deluge, para baixar direto de mim. Ele para de funcionar em {{date}}.",

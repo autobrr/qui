@@ -47,14 +47,14 @@
     "hidden": "Offline. O modo anônimo oculta a causa."
   },
   "issues": {
-    "unregistered_one": "{{count}} não registrado",
-    "unregistered_other": "{{count}} não registrados",
-    "tracker_down_one": "{{count}} com tracker offline",
-    "tracker_down_other": "{{count}} com tracker offline",
-    "tracker_error_one": "{{count}} erro de tracker",
-    "tracker_error_other": "{{count}} erros de tracker",
-    "errored_one": "{{count}} erro",
-    "errored_other": "{{count}} erros",
+    "unregistered_one": "{{count, number}} não registrado",
+    "unregistered_other": "{{count, number}} não registrados",
+    "tracker_down_one": "{{count, number}} com tracker offline",
+    "tracker_down_other": "{{count, number}} com tracker offline",
+    "tracker_error_one": "{{count, number}} erro de tracker",
+    "tracker_error_other": "{{count, number}} erros de tracker",
+    "errored_one": "{{count, number}} erro",
+    "errored_other": "{{count, number}} erros",
     "opensList": "Abre a lista de torrents filtrada para estes torrents"
   },
   "details": {

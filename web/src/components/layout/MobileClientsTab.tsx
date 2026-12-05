@@ -21,7 +21,7 @@ import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedIn
 import { api } from "@/lib/api"
 import { normalizeUnifiedInstanceIds } from "@/lib/instances"
 import { navigateWithSearch } from "@/lib/router-search"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router"
 import { HardDrive, Loader2, Rss, SearchCode } from "lucide-react"
@@ -128,7 +128,7 @@ export function MobileClientsTab() {
           className="absolute -top-1 -right-2 h-4 w-4 p-0 flex items-center justify-center text-[9px]"
           variant={disconnectedCount > 0 ? "destructive" : "default"}
         >
-          <span aria-hidden="true">{activeInstances.length}</span>
+          <span aria-hidden="true">{formatCount(activeInstances.length)}</span>
           {disconnectedCount > 0 && <span className="sr-only">{t("mobileNav.disconnectedCount", { count: disconnectedCount })}</span>}
         </Badge>
       </div>

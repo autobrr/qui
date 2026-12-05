@@ -7,6 +7,7 @@ import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useDisplayProfiles, type DisplayProfilesApi } from "@/lib/client-settings"
+import { formatCount } from "@/lib/utils"
 import {
   DISPLAY_PROFILE_NAME_MAX_LENGTH,
   displayProfileName,
@@ -41,9 +42,9 @@ export function useDisplayProfileNameCheck(name: string, submitted: boolean, ign
     shownError: name.trim() !== "" || submitted ? error : null,
     errorTexts: {
       empty: t("displayProfiles.nameErrors.empty"),
-      tooLong: t("displayProfiles.nameErrors.tooLong", { max: DISPLAY_PROFILE_NAME_MAX_LENGTH }),
+      tooLong: t("displayProfiles.nameErrors.tooLong", { max: formatCount(DISPLAY_PROFILE_NAME_MAX_LENGTH) }),
       duplicate: t("displayProfiles.nameErrors.duplicate"),
     },
-    count: t("displayProfiles.newDialog.nameCount", { length: [...name.trim()].length, max: DISPLAY_PROFILE_NAME_MAX_LENGTH }),
+    count: t("displayProfiles.newDialog.nameCount", { length: formatCount([...name.trim()].length), max: formatCount(DISPLAY_PROFILE_NAME_MAX_LENGTH) }),
   }
 }

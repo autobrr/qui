@@ -11,7 +11,7 @@ import { useIncognito } from "@/lib/incognito"
 import { canBanPeer } from "@/lib/torrent-peer-address"
 import { matchPeerClient } from "@/lib/peer-client-icons"
 import { getPeerFlagDetails } from "@/lib/torrent-peer-flags"
-import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
+import { cn, copyTextToClipboard, formatBytes, formatPercent } from "@/lib/utils"
 import { formatSpeedWithUnit, type SpeedUnit } from "@/lib/speedUnits"
 import type { SortedPeer } from "@/types"
 import {
@@ -131,7 +131,7 @@ export const PeersTable = memo(function PeersTable({
           <div className="flex items-center gap-2">
             <Progress value={progress} className="h-1.5 w-16" />
             <span className="tabular-nums text-10 w-10">
-              {progress.toFixed(1)}%
+              {formatPercent(progress, 1)}
             </span>
           </div>
         )

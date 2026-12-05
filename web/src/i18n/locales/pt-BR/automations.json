@@ -8,10 +8,10 @@
     "workflows": "Workflows",
     "reannounce": "Reanúncio Automático",
     "orphanScan": "Varredura de Órfãos",
-    "activeWorkflows_one": "{{count}} ativo",
-    "activeWorkflows_other": "{{count}} ativos",
-    "instancesOn_one": "{{count}} ativa",
-    "instancesOn_other": "{{count}} ativas",
+    "activeWorkflows_one": "{{count, number}} ativo",
+    "activeWorkflows_other": "{{count, number}} ativos",
+    "instancesOn_one": "{{count, number}} ativa",
+    "instancesOn_other": "{{count, number}} ativas",
     "scanRunning": "Executando"
   },
   "queryBuilder": {

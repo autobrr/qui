@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { api } from "@/lib/api"
 import { patchCache } from "@/lib/optimistic"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { ArrInstance, ArrInstanceFormData, ArrInstanceType, ArrInstanceUpdateData, ArrTestResponse } from "@/types/arr"
 
 const INSTANCES_KEY = ["arrInstances"]
@@ -340,7 +340,7 @@ function ArrInstanceEditor({ open, onOpenChange, instance, pending, error, onSav
       secondaryActions={
         <Button type="button" variant="outline" pending={testMutation.isPending} onClick={test}>
           <Zap />
-          {testMutation.isPending ? t("arrInstances.actions.testing", { seconds: timeoutSeconds }) : t("arrInstances.actions.testConnection")}
+          {testMutation.isPending ? t("arrInstances.actions.testing", { seconds: formatCount(timeoutSeconds) }) : t("arrInstances.actions.testConnection")}
         </Button>
       }
     >

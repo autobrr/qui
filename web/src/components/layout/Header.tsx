@@ -62,7 +62,7 @@ import {
 import { modShortcut } from "@/lib/keyboard"
 import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
 import { hasSelection } from "@/lib/torrent-selection"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { InstanceCapabilities } from "@/types"
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
@@ -450,7 +450,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                         <ListTodo className="h-4 w-4" />
                         {activeTaskCount > 0 && (
                           <Badge variant="default" className="absolute -top-1 -right-1 h-5 min-w-5 flex items-center justify-center p-0">
-                            {activeTaskCount}
+                            {formatCount(activeTaskCount)}
                           </Badge>
                         )}
                       </Button>

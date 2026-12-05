@@ -8,6 +8,7 @@ import { useState, useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SearchScopeEntries, type ScopeEntry } from "@/components/torrents/SearchScopeEntries"
+import { formatCount } from "@/lib/utils"
 
 function subscribeToSeconds(onTick: () => void) {
   const timer = window.setInterval(onTick, 1000)
@@ -28,7 +29,7 @@ export function CrossSeedSearchProgress({ entries }: { entries: ScopeEntry[] }) 
     <div role="status" className="space-y-3 border-t pt-4">
       <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-        <span>{asked.length > 0 ? t("crossSeedDialog.searchingCount", { count: asked.length, seconds }) : t("crossSeedDialog.searchingIndexers")}</span>
+        <span>{asked.length > 0 ? t("crossSeedDialog.searchingCount", { count: asked.length, seconds: formatCount(seconds) }) : t("crossSeedDialog.searchingIndexers")}</span>
       </div>
       {asked.length > 0 && <SearchScopeEntries entries={asked} disabled />}
     </div>

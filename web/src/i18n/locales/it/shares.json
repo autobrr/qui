@@ -49,7 +49,7 @@
   "dialog": {
     "title": "Condividi con qualcuno",
     "description_one": "Dai i file di {{name}} a qualcuno il cui client non è gestito da qui.",
-    "description_other": "Dai i file di {{count}} torrent a qualcuno il cui client non è gestito da qui. Ogni torrent riceve la propria Condivisione.",
+    "description_other": "Dai i file di {{count, number}} torrent a qualcuno il cui client non è gestito da qui. Ogni torrent riceve la propria Condivisione.",
     "cancel": "Annulla",
     "done": "Fatto",
     "warning": "Il tuo amico vede l'indirizzo IP del tuo client. Chiunque abbia il .torrent può scaricare finché la Condivisione non termina.",
@@ -70,7 +70,7 @@
       "copyFailed": "Impossibile copiare il messaggio"
     },
     "create_one": "Crea la Condivisione",
-    "create_other": "Crea {{count}} Condivisioni"
+    "create_other": "Crea {{count, number}} Condivisioni"
   },
   "message": {
     "intro": "Condivido con te «{{name}}» ({{size}}). Apri il file .torrent allegato in un client BitTorrent, come qBittorrent, Transmission o Deluge, per scaricarlo direttamente da me. Smette di funzionare il {{date}}.",

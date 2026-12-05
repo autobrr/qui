@@ -20,8 +20,8 @@
   },
   "instances": {
     "all": "Tutte le istanze",
-    "count_one": "{{count}} istanza",
-    "count_other": "{{count}} istanze",
+    "count_one": "{{count, number}} istanza",
+    "count_other": "{{count, number}} istanze",
     "removed": "rimossa"
   },
   "seriesColors": {

@@ -20,7 +20,7 @@
   },
   "instances": {
     "all": "所有实例",
-    "count_other": "{{count}} 个实例",
+    "count_other": "{{count, number}} 个实例",
     "removed": "已移除"
   },
   "seriesColors": {

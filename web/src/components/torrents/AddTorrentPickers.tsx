@@ -16,7 +16,7 @@ import {
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { parseTypedTags } from "@/lib/add-torrent-tags"
 import { useIncognito } from "@/lib/incognito"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { Category } from "@/types"
 import { Check, ChevronsUpDown, Plus, Tag, X } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -204,7 +204,7 @@ export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps
       <ResponsiveCommandPopover
         open={open}
         onOpenChange={handleOpenChange}
-        title={value.length > 0 ? t("addTorrentDialog.options.tagsWithCount", { n: value.length }) : t("addTorrentDialog.options.tags")}
+        title={value.length > 0 ? t("addTorrentDialog.options.tagsWithCount", { n: formatCount(value.length) }) : t("addTorrentDialog.options.tags")}
         popoverWidth={POPOVER_WIDTH}
         trigger={
           <Button
@@ -220,7 +220,7 @@ export function TagPicker({ id, availableTags, value, onChange }: TagPickerProps
             </span>
             <span className="flex items-center gap-2">
               {value.length > 0 && (
-                <span className="rounded-full bg-secondary px-2 text-xs text-secondary-foreground">{value.length}</span>
+                <span className="rounded-full bg-secondary px-2 text-xs text-secondary-foreground">{formatCount(value.length)}</span>
               )}
               <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
             </span>

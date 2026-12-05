@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { api } from "@/lib/api"
+import { formatCount } from "@/lib/utils"
 import type { Torrent, TorrentFilters } from "@/types"
 
 interface UseCrossSeedFilterOptions {
@@ -65,7 +66,7 @@ export function useCrossSeedFilter({ instanceId, onFilterChange }: UseCrossSeedF
       }
 
       onFilterChange(newFilters)
-      toast.success(t("hooks.filter.found", { matches: matches.length, total: uniqueConditions.length }))
+      toast.success(t("hooks.filter.found", { count: matches.length, matches: formatCount(matches.length), total: formatCount(uniqueConditions.length) }))
     } catch (error) {
       console.error("Failed to identify cross-seeded torrents:", error)
       toast.error(t("hooks.filter.failed"))

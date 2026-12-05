@@ -13,7 +13,7 @@ import { SystemNoticeDot } from "@/components/ui/SystemNotice"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useSystemNoticeDescription } from "@/hooks/useSystemNoticeDescription"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { ProblemReportFacts, ProblemReportSearchSubject, ProblemReportSubject, SystemNotice } from "@/types"
 
 export function CauseBox({ value, copyLabel, scroll }: { value: string; copyLabel: string; scroll?: boolean }) {
@@ -83,8 +83,8 @@ function SearchSubject({ search }: { search: ProblemReportSearchSubject }) {
       <p className="break-words text-13 font-medium leading-snug">{t("problemReports.subject.search", { name: torrentName })}</p>
       <p className="text-xs text-muted-foreground">
         {trace
-          ? t("problemReports.subject.searchSummary", { results: trace.totalResults, matches: trace.finalMatches })
-          : t("problemReports.subject.lookupSummary", { lookups: gazelleLookups.length })}
+          ? t("problemReports.subject.searchSummary", { results: formatCount(trace.totalResults), matches: formatCount(trace.finalMatches) })
+          : t("problemReports.subject.lookupSummary", { lookups: formatCount(gazelleLookups.length) })}
       </p>
     </div>
   )

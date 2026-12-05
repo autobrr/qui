@@ -23,7 +23,7 @@
     "title": "订阅源",
     "refreshAll": "全部刷新",
     "articles": "文章",
-    "unread": "{{count}} 条未读",
+    "unread": "{{count, number}} 条未读",
     "markAllAsRead": "全部标记为已读",
     "selectFeed": "选择一个订阅源以查看文章",
     "noArticles": "此订阅源中没有文章",
@@ -43,8 +43,8 @@
     "toggleDetails": "切换详情",
     "refreshing": "正在刷新",
     "fetchFailed": "qBittorrent 无法获取此订阅源。请检查 URL，然后刷新。",
-    "feedCount_one": "{{count}} 个订阅源",
-    "feedCount_other": "{{count}} 个订阅源",
+    "feedCount_one": "{{count, number}} 个订阅源",
+    "feedCount_other": "{{count, number}} 个订阅源",
     "addTorrent": "添加种子…",
     "showArticles": "显示",
     "unreadFilter": "未读",
@@ -71,10 +71,10 @@
     "regexBadge": "正则",
     "noFeeds": "无订阅源：永不匹配",
     "summary": {
-      "match_one": "{{count}} 个匹配词",
-      "match_other": "{{count}} 个匹配词",
-      "exclude_one": "{{count}} 个排除词",
-      "exclude_other": "{{count}} 个排除词",
+      "match_one": "{{count, number}} 个匹配词",
+      "match_other": "{{count, number}} 个匹配词",
+      "exclude_one": "{{count, number}} 个排除词",
+      "exclude_other": "{{count, number}} 个排除词",
       "episodes": "剧集 {{filter}}"
     },
     "removeDialog": {
@@ -87,8 +87,8 @@
     "title": "匹配的文章",
     "description": "与规则「{{ruleName}}」匹配的文章",
     "noMatching": "未找到匹配的文章",
-    "matches_one": "{{count}} 个匹配",
-    "matches_other": "{{count}} 个匹配",
+    "matches_one": "{{count, number}} 个匹配",
+    "matches_other": "{{count, number}} 个匹配",
     "draftDescription": "保存前，与表单中规则匹配的文章",
     "failed": "无法加载匹配的文章"
   },
@@ -217,8 +217,8 @@
     "feedTitle": "移除订阅源 {{name}}？",
     "feedDescription": "qBittorrent 会移除此订阅源及其文章和已读状态。它添加的种子会保留。",
     "confirmFeed": "移除订阅源",
-    "folderTitle_one": "移除 {{name}} 及其 {{count}} 个订阅源？",
-    "folderTitle_other": "移除 {{name}} 及其 {{count}} 个订阅源？",
+    "folderTitle_one": "移除 {{name}} 及其 {{count, number}} 个订阅源？",
+    "folderTitle_other": "移除 {{name}} 及其 {{count, number}} 个订阅源？",
     "folderDescription": "qBittorrent 会移除此文件夹、其中的每个订阅源及其文章。它们添加的种子会保留。",
     "confirmFolder": "移除文件夹"
   }

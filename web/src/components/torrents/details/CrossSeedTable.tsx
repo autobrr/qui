@@ -19,7 +19,7 @@ import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { getMatchTypeLabel, isHardlinkManaged, type CrossSeedTorrent } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
 import { getStatusBadgeProps } from "@/lib/torrent-table/row-display"
-import { cn, formatBytes } from "@/lib/utils"
+import { cn, formatBytes, formatCount, formatPercent } from "@/lib/utils"
 import type { Instance } from "@/types"
 import {
   createColumnHelper,
@@ -204,7 +204,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
           <div className="flex items-center gap-1.5">
             <Progress value={progress} className="h-1.5 w-14" />
             <span className={cn("tabular-nums text-10", isComplete ? "text-success" : "text-muted-foreground")}>
-              {progress.toFixed(0)}%
+              {formatPercent(Math.round(progress), 0)}
             </span>
           </div>
         )
@@ -368,7 +368,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
       {selectedTorrents.size > 0 && (
         <SelectionBar
           label={t("crossSeedTable.selectionLabel")}
-          summary={t("crossSeedTable.selectedCount", { selected: selectedTorrents.size, total: matches.length })}
+          summary={t("crossSeedTable.selectedCount", { selected: formatCount(selectedTorrents.size), total: formatCount(matches.length) })}
           onClear={onDeselectAll}
         >
           <Button variant="destructive" size="sm" onClick={onDeleteMatches}>

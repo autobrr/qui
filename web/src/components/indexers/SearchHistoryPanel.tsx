@@ -17,9 +17,9 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useSearchHistory } from "@/hooks/useSearchHistory"
-import { formatRelativeTime, formatTimeHMS } from "@/lib/dateTimeUtils"
+import { formatDurationMs, formatRelativeTime } from "@/lib/dateTimeUtils"
 import { indexerWaitText } from "@/lib/indexer-wait"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { SearchHistoryEntry } from "@/types"
 
 const CATEGORY_MAP: Record<string, string> = {
@@ -163,8 +163,6 @@ const STATUS_LABEL_KEY: Record<SearchHistoryEntry["status"], string> = {
   skipped: "indexers.searchHistory.detail.statusSkipped",
 }
 
-const formatDuration = (ms: number, digits: number) => ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(digits)}s`
-
 interface EntryLabels {
   status: string
   priority: string
@@ -174,7 +172,7 @@ interface EntryLabels {
 
 export function SearchHistoryPanel() {
   const { t } = useTranslation("settings")
-  const { formatISOTimestamp } = useDateTimeFormatters()
+  const { formatISOTimestamp, formatTimeOnly } = useDateTimeFormatters()
   useActivityStream(true)
   const query = useSearchHistory({ limit: 50, enabled: true, refetchInterval: false })
   const [showAll, setShowAll] = useState(false)
@@ -187,8 +185,8 @@ export function SearchHistoryPanel() {
   const successCount = statusCounts.success
   const errorCount = statusCounts.error + statusCounts.rate_limited
   const summary = [
-    t("indexers.searchHistory.searches", { count: query.data?.total ?? 0 }),
-    t("indexers.searchHistory.lastN", { count: entries.length, successful: successCount, failed: errorCount }),
+    t("indexers.searchHistory.searches", { count: query.data?.total ?? 0, total: formatCount(query.data?.total ?? 0) }),
+    t("indexers.searchHistory.lastN", { count: entries.length, successful: formatCount(successCount), failed: formatCount(errorCount) }),
     query.data?.source && t("indexers.searchHistory.source", { source: query.data.source }),
   ].filter(Boolean).join(" · ")
 
@@ -208,14 +206,14 @@ export function SearchHistoryPanel() {
       icon: <status.icon className={cn("size-4", status.className)} />,
       meta: [
         entry.query && `"${entry.query}"`,
-        entry.status === "success" ? t("indexers.searchHistory.results", { count: entry.resultCount }) : labels.status,
+        entry.status === "success" ? t("indexers.searchHistory.results", { count: entry.resultCount, total: formatCount(entry.resultCount) }) : labels.status,
         labels.added > 0 && <span className="font-medium text-primary">{t("indexers.searchHistory.detail.added", { count: labels.added })}</span>,
         formatRelativeTime(new Date(entry.completedAt)),
       ].filter(Boolean),
       detail: entry.status !== "success" && !waitText && entry.errorMessage
         ? <TruncatedText wrap className="line-clamp-2 text-xs text-destructive [overflow-wrap:anywhere]">{entry.errorMessage}</TruncatedText>
         : undefined,
-      expand: <HistoryDetail entry={entry} labels={labels} />,
+      expand: <HistoryDetail entry={entry} labels={labels} formatTimeOnly={formatTimeOnly} />,
     }
   }
 
@@ -252,14 +250,14 @@ export function SearchHistoryPanel() {
   )
 }
 
-function HistoryDetail({ entry, labels }: { entry: SearchHistoryEntry; labels: EntryLabels }) {
+function HistoryDetail({ entry, labels, formatTimeOnly }: { entry: SearchHistoryEntry; labels: EntryLabels; formatTimeOnly: (timestamp: number, includeSeconds?: boolean) => string }) {
   const { t } = useTranslation("settings")
   const params = entry.params ? transformParams(entry.params, t) : []
   const facts: (Fact | false | undefined)[] = [
     { label: t("indexers.table.status"), value: labels.status },
     entry.query ? { label: t("indexers.searchHistory.detail.query"), value: entry.query } : undefined,
     entry.releaseName ? { label: t("indexers.searchHistory.detail.release"), value: entry.releaseName, mono: true, copy: entry.releaseName } : undefined,
-    { label: t("indexers.searchHistory.detail.results"), value: entry.resultCount },
+    { label: t("indexers.searchHistory.detail.results"), value: formatCount(entry.resultCount) },
     labels.added > 0 && { label: t("indexers.searchHistory.detail.crossSeed"), value: t("indexers.searchHistory.detail.added", { count: labels.added }) },
     entry.errorMessage ? { label: t("indexers.searchHistory.detail.error"), value: <span className="text-destructive">{entry.errorMessage}</span> } : undefined,
     params.length > 0 && {
@@ -269,10 +267,10 @@ function HistoryDetail({ entry, labels }: { entry: SearchHistoryEntry; labels: E
     entry.searchMode ? { label: t("indexers.searchHistory.detail.mode"), value: entry.searchMode, mono: true } : undefined,
     labels.contentType ? { label: t("indexers.searchHistory.detail.type"), value: labels.contentType } : undefined,
     { label: t("indexers.searchHistory.detail.priority"), value: labels.priority },
-    { label: t("indexers.searchHistory.detail.duration"), value: formatDuration(entry.durationMs, 2) },
+    { label: t("indexers.searchHistory.detail.duration"), value: formatDurationMs(entry.durationMs, 2) },
     {
       label: t("indexers.searchHistory.detail.finished"),
-      value: formatTimeHMS(new Date(entry.completedAt)),
+      value: formatTimeOnly(Math.floor(Date.parse(entry.completedAt) / 1000), true),
       hint: t("indexers.searchHistory.detail.job", { id: entry.jobId }),
     },
   ]

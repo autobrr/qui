@@ -72,7 +72,7 @@ it("picks the configured new rows, keeps the dialog open on a failed import, and
 
   const boxes = await screen.findAllByRole("checkbox")
   expect(boxes.map(box => box.getAttribute("aria-checked"))).toEqual(["true", "true", "false"])
-  fireEvent.click(screen.getByText("indexers.autodiscovery.buttons.importPlural"))
+  fireEvent.click(screen.getByText("indexers.autodiscovery.buttons.import"))
 
   expect(await screen.findByText("bad api key")).toBeTruthy()
   expect(onClose).not.toHaveBeenCalled()

@@ -49,9 +49,9 @@
   "dialog": {
     "title": "Sdílet s někým",
     "description_one": "Předejte soubory torrentu {{name}} někomu, jehož klienta qui nespravuje.",
-    "description_few": "Předejte soubory {{count}} torrentů někomu, jehož klienta qui nespravuje. Každý torrent dostane vlastní Sdílení.",
-    "description_many": "Předejte soubory {{count}} torrentu někomu, jehož klienta qui nespravuje. Každý torrent dostane vlastní Sdílení.",
-    "description_other": "Předejte soubory {{count}} torrentů někomu, jehož klienta qui nespravuje. Každý torrent dostane vlastní Sdílení.",
+    "description_few": "Předejte soubory {{count, number}} torrentů někomu, jehož klienta qui nespravuje. Každý torrent dostane vlastní Sdílení.",
+    "description_many": "Předejte soubory {{count, number}} torrentu někomu, jehož klienta qui nespravuje. Každý torrent dostane vlastní Sdílení.",
+    "description_other": "Předejte soubory {{count, number}} torrentů někomu, jehož klienta qui nespravuje. Každý torrent dostane vlastní Sdílení.",
     "cancel": "Zrušit",
     "done": "Hotovo",
     "warning": "Váš přítel uvidí IP adresu vašeho klienta. Kdokoli, kdo má .torrent, může stahovat, dokud Sdílení neskončí.",
@@ -74,9 +74,9 @@
       "copyFailed": "Zprávu se nepodařilo zkopírovat"
     },
     "create_one": "Vytvořit Sdílení",
-    "create_few": "Vytvořit {{count}} Sdílení",
-    "create_many": "Vytvořit {{count}} Sdílení",
-    "create_other": "Vytvořit {{count}} Sdílení"
+    "create_few": "Vytvořit {{count, number}} Sdílení",
+    "create_many": "Vytvořit {{count, number}} Sdílení",
+    "create_other": "Vytvořit {{count, number}} Sdílení"
   },
   "message": {
     "intro": "Sdílím s tebou „{{name}}“ ({{size}}). Otevři přiložený soubor .torrent v BitTorrent klientovi, například qBittorrent, Transmission nebo Deluge, a stáhni si to přímo ode mě. Přestane fungovat {{date}}.",

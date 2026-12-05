@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { useIncognito } from "@/lib/incognito"
+import { formatCount } from "@/lib/utils"
 import type { UnregisteredDeleteWarning } from "@/types"
 
 const SHOWN_TRACKERS = 3
@@ -27,10 +28,10 @@ export function RecentlyUnregisteredWarning({ warning, total }: RecentlyUnregist
   const summary = warning.count >= total
     ? total === 1
       ? t("unregisteredWarning.single", { since })
-      : t("unregisteredWarning.all", { count: total, since })
+      : t("unregisteredWarning.all", { count: total, total: formatCount(total), since })
     : warning.count === 1
-      ? t("unregisteredWarning.someOne", { count: total, since })
-      : t("unregisteredWarning.some", { count: total, matched: warning.count, since })
+      ? t("unregisteredWarning.someOne", { count: total, total: formatCount(total), since })
+      : t("unregisteredWarning.some", { count: total, total: formatCount(total), matched: formatCount(warning.count), since })
 
   return (
     <Alert variant="warning">
@@ -41,7 +42,7 @@ export function RecentlyUnregisteredWarning({ warning, total }: RecentlyUnregist
         <ul className="list-disc pl-4">
           {warning.trackers.slice(0, SHOWN_TRACKERS).map(tracker => (
             <li key={tracker.host}>
-              {t("unregisteredWarning.tracker", { host: incognito.tracker(tracker.host), count: tracker.count })}
+              {t("unregisteredWarning.tracker", { host: incognito.tracker(tracker.host), count: tracker.count, total: formatCount(tracker.count) })}
             </li>
           ))}
           {warning.trackers.length > SHOWN_TRACKERS && (

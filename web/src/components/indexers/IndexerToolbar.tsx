@@ -23,6 +23,7 @@ import type { ListFilterState } from "@/components/kit/use-list-filter"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { formatCount } from "@/lib/utils"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useIsPhone } from "@/hooks/useMediaQuery"
 
@@ -74,7 +75,7 @@ export function IndexerToolbar({ summary, filters, counts, sort, onSortChange, t
       <span className="max-sm:sr-only">{t("indexers.table.sortAndFilter")}</span>
       {filterCount > 0 && (
         <span className="grid min-w-5 place-items-center rounded-full bg-primary px-1 text-xs tabular-nums text-primary-foreground max-sm:absolute max-sm:-top-1.5 max-sm:-right-1.5">
-          {filterCount}
+          {formatCount(filterCount)}
         </span>
       )}
     </Button>

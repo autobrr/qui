@@ -6,8 +6,8 @@
   "tabs": {
     "transfers": "Transferências",
     "shares": "Compartilhamentos",
-    "running_one": "{{count}} em andamento",
-    "running_other": "{{count}} em andamento"
+    "running_one": "{{count, number}} em andamento",
+    "running_other": "{{count, number}} em andamento"
   },
   "chips": {
     "label": "Mostrar",
@@ -25,8 +25,8 @@
     "actions": "Ações"
   },
   "row": {
-    "crossSeeds_one": "+{{count}} cross-seed",
-    "crossSeeds_other": "+{{count}} cross-seeds",
+    "crossSeeds_one": "+{{count, number}} cross-seed",
+    "crossSeeds_other": "+{{count, number}} cross-seeds",
     "export": "Exportação",
     "route": "{{source}} → {{target}}",
     "byUser": "Por você",
@@ -91,38 +91,38 @@
   "bulk": {
     "label": "Linhas selecionadas",
     "pickPage": "Selecionar as linhas desta página",
-    "picked_one": "{{count}} selecionada",
-    "picked_other": "{{count}} selecionadas",
-    "wholeChip_one": "{{count}} selecionada em todas as páginas",
-    "wholeChip_other": "{{count}} selecionadas em todas as páginas",
-    "pickAll_one": "Selecionar todas ({{count}})",
-    "pickAll_other": "Selecionar todas ({{count}})",
+    "picked_one": "{{count, number}} selecionada",
+    "picked_other": "{{count, number}} selecionadas",
+    "wholeChip_one": "{{count, number}} selecionada em todas as páginas",
+    "wholeChip_other": "{{count, number}} selecionadas em todas as páginas",
+    "pickAll_one": "Selecionar todas ({{count, number}})",
+    "pickAll_other": "Selecionar todas ({{count, number}})",
     "done": {
-      "retry_one": "{{count}} linha roda de novo.",
-      "retry_other": "{{count}} linhas rodam de novo.",
-      "cancel_one": "O qui cancela {{count}} linha.",
-      "cancel_other": "O qui cancela {{count}} linhas.",
-      "remove_one": "{{count}} linha foi removida.",
-      "remove_other": "{{count}} linhas foram removidas."
+      "retry_one": "{{count, number}} linha roda de novo.",
+      "retry_other": "{{count, number}} linhas rodam de novo.",
+      "cancel_one": "O qui cancela {{count, number}} linha.",
+      "cancel_other": "O qui cancela {{count, number}} linhas.",
+      "remove_one": "{{count, number}} linha foi removida.",
+      "remove_other": "{{count, number}} linhas foram removidas."
     },
-    "skipped_one": "{{count}} linha não se aplica a esta ação e fica como estava.",
-    "skipped_other": "{{count}} linhas não se aplicam a esta ação e ficam como estavam.",
-    "failed_one": "{{count}} linha falhou. O log do qui mostra o motivo.",
-    "failed_other": "{{count}} linhas falharam. O log do qui mostra o motivo.",
-    "failedBecause_one": "{{count}} linha falhou. {{reasons}}",
-    "failedBecause_other": "{{count}} linhas falharam. {{reasons}}",
+    "skipped_one": "{{count, number}} linha não se aplica a esta ação e fica como estava.",
+    "skipped_other": "{{count, number}} linhas não se aplicam a esta ação e ficam como estavam.",
+    "failed_one": "{{count, number}} linha falhou. O log do qui mostra o motivo.",
+    "failed_other": "{{count, number}} linhas falharam. O log do qui mostra o motivo.",
+    "failedBecause_one": "{{count, number}} linha falhou. {{reasons}}",
+    "failedBecause_other": "{{count, number}} linhas falharam. {{reasons}}",
     "nothing": "Nenhuma linha selecionada se aplica a esta ação.",
     "cancelDialog": {
       "title": "Cancelar as linhas selecionadas?",
-      "description_one": "{{count}} linha está selecionada. Se ela não terminou, o qui a cancela e desfaz o que fez: remove os arquivos e os torrents que adicionou no destino e inicia de novo o torrent na origem.",
-      "description_other": "{{count}} linhas estão selecionadas. O qui cancela cada linha que não terminou e desfaz o que fez: remove os arquivos e os torrents que adicionou no destino e inicia de novo o torrent na origem.",
+      "description_one": "{{count, number}} linha está selecionada. Se ela não terminou, o qui a cancela e desfaz o que fez: remove os arquivos e os torrents que adicionou no destino e inicia de novo o torrent na origem.",
+      "description_other": "{{count, number}} linhas estão selecionadas. O qui cancela cada linha que não terminou e desfaz o que fez: remove os arquivos e os torrents que adicionou no destino e inicia de novo o torrent na origem.",
       "confirm": "Cancelar as linhas",
       "keep": "Continuar"
     },
     "removeDialog": {
       "title": "Remover as linhas selecionadas?",
-      "description_one": "{{count}} linha está selecionada. Se ela terminou, o qui a remove da lista. Os torrents e seus arquivos ficam onde estão.",
-      "description_other": "{{count}} linhas estão selecionadas. O qui remove da lista cada linha que terminou. Os torrents e seus arquivos ficam onde estão.",
+      "description_one": "{{count, number}} linha está selecionada. Se ela terminou, o qui a remove da lista. Os torrents e seus arquivos ficam onde estão.",
+      "description_other": "{{count, number}} linhas estão selecionadas. O qui remove da lista cada linha que terminou. Os torrents e seus arquivos ficam onde estão.",
       "confirm": "Remover as linhas",
       "keep": "Manter as linhas"
     }
@@ -197,8 +197,8 @@
     "categoryNeedsTarget": "Selecione primeiro uma instância de destino.",
     "moreOptions": "Mais opções",
     "moreOptionsHint": "Caminho de salvamento, categoria, tags, modo, deixar parado",
-    "changedCount_one": "{{count}} alterada",
-    "changedCount_other": "{{count}} alteradas"
+    "changedCount_one": "{{count, number}} alterada",
+    "changedCount_other": "{{count, number}} alteradas"
   },
   "dialog": {
     "title": "Transferir para outra instância",
@@ -224,10 +224,10 @@
     "freeUnknown": "Espaço livre desconhecido: antes da versão 5.3, o qBittorrent só o informa no seu caminho de salvamento padrão.",
     "notEnoughSpace": "O destino tem menos espaço livre do que a transferência precisa.",
     "noFileAccess": "O qui não vê os arquivos em {{instance}}, então um arquivo com outro conteúdo no mesmo caminho pode ser substituído.",
-    "crossSeedsStay_one": "{{count}} cross-seed fica em {{source}}. Ele lê estes arquivos por hardlinks, e o qui não consegue criar hardlinks em {{target}} sem acesso aos arquivos. Para movê-lo também, dê ao qui acesso aos arquivos de {{target}}, no próprio disco do qui ou por SSH, ou faça o cross-seed novamente em {{target}}.",
-    "crossSeedsStay_other": "{{count}} cross-seeds ficam em {{source}}. Eles leem estes arquivos por hardlinks, e o qui não consegue criar hardlinks em {{target}} sem acesso aos arquivos. Para movê-los também, dê ao qui acesso aos arquivos de {{target}}, no próprio disco do qui ou por SSH, ou faça o cross-seed novamente em {{target}}.",
-    "crossSeedsStayForced_one": "{{count}} cross-seed fica em {{source}}. Ele lê estes arquivos por hardlinks, e um torrent de transferência não consegue criar hardlinks. Para movê-lo também, selecione o modo \"Automático\" ou \"Copiar pelo qui\".",
-    "crossSeedsStayForced_other": "{{count}} cross-seeds ficam em {{source}}. Eles leem estes arquivos por hardlinks, e um torrent de transferência não consegue criar hardlinks. Para movê-los também, selecione o modo \"Automático\" ou \"Copiar pelo qui\".",
+    "crossSeedsStay_one": "{{count, number}} cross-seed fica em {{source}}. Ele lê estes arquivos por hardlinks, e o qui não consegue criar hardlinks em {{target}} sem acesso aos arquivos. Para movê-lo também, dê ao qui acesso aos arquivos de {{target}}, no próprio disco do qui ou por SSH, ou faça o cross-seed novamente em {{target}}.",
+    "crossSeedsStay_other": "{{count, number}} cross-seeds ficam em {{source}}. Eles leem estes arquivos por hardlinks, e o qui não consegue criar hardlinks em {{target}} sem acesso aos arquivos. Para movê-los também, dê ao qui acesso aos arquivos de {{target}}, no próprio disco do qui ou por SSH, ou faça o cross-seed novamente em {{target}}.",
+    "crossSeedsStayForced_one": "{{count, number}} cross-seed fica em {{source}}. Ele lê estes arquivos por hardlinks, e um torrent de transferência não consegue criar hardlinks. Para movê-lo também, selecione o modo \"Automático\" ou \"Copiar pelo qui\".",
+    "crossSeedsStayForced_other": "{{count, number}} cross-seeds ficam em {{source}}. Eles leem estes arquivos por hardlinks, e um torrent de transferência não consegue criar hardlinks. Para movê-los também, selecione o modo \"Automático\" ou \"Copiar pelo qui\".",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Em {{instance}}"
   },

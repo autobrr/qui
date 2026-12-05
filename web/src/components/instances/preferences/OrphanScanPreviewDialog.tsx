@@ -13,7 +13,7 @@ import { ORPHAN_SCAN_PREVIEW_PAGE_SIZE, useConfirmOrphanScanDeletion, useOrphanS
 import { api } from "@/lib/api"
 import { type CsvColumn, downloadBlob, toCsv } from "@/lib/csv-export"
 import { useIncognito } from "@/lib/incognito"
-import { formatBytes } from "@/lib/utils"
+import { formatBytes, formatCount } from "@/lib/utils"
 import type { OrphanScanFile, OrphanScanRun } from "@/types"
 import { Download, Folder, Trash2 } from "lucide-react"
 import { useState } from "react"
@@ -141,7 +141,7 @@ export function OrphanScanPreviewDialog({
         </DialogHeader>
 
         <div className="text-sm text-muted-foreground">
-          {t("preferences.orphanScanPreview.itemsCount", { count: run.filesFound, size: formatBytes(totalSize) })}
+          {t("preferences.orphanScanPreview.itemsCount", { count: run.filesFound, items: formatCount(run.filesFound), size: formatBytes(totalSize) })}
           {run.truncated && t("preferences.orphanScanPreview.truncated")}
         </div>
 
@@ -212,7 +212,7 @@ export function OrphanScanPreviewDialog({
           </Table>
           {hasMore && (
             <div className="flex items-center justify-between gap-3 p-2 text-xs text-muted-foreground border-t bg-muted/30">
-              <span>{t("preferences.orphanScanPreview.showing", { shown: files.length, total: totalItems })}</span>
+              <span>{t("preferences.orphanScanPreview.showing", { shown: formatCount(files.length), total: formatCount(totalItems) })}</span>
               <Button
                 size="sm"
                 variant="secondary"
@@ -245,7 +245,7 @@ export function OrphanScanPreviewDialog({
               >
                 <Download />
                 {exportState.phase === "exporting"
-                  ? t("preferences.orphanScanPreview.exporting", { done: exportState.done, total: totalItems })
+                  ? t("preferences.orphanScanPreview.exporting", { done: formatCount(exportState.done), total: formatCount(totalItems) })
                   : t("preferences.orphanScanPreview.exportCSV")}
               </Button>
             )}
@@ -261,7 +261,7 @@ export function OrphanScanPreviewDialog({
               disabled={!loadedRun || loadedRun.status !== "preview_ready" || deleteUnavailable}
             >
               <Trash2 />
-              {t("preferences.orphanScanPreview.deleteItems", { count: run.filesFound, size: formatBytes(totalSize) })}
+              {t("preferences.orphanScanPreview.deleteItems", { count: run.filesFound, items: formatCount(run.filesFound), size: formatBytes(totalSize) })}
             </Button>
           </div>
         </DialogFooter>

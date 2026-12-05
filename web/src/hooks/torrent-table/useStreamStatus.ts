@@ -6,6 +6,7 @@
 import { useDebounce } from "@/hooks/useDebounce"
 import { TORRENT_STREAM_POLL_INTERVAL_SECONDS } from "@/hooks/useTorrentListController"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
+import { formatCount } from "@/lib/utils"
 import { resolveStreamFallbackStatus } from "@/lib/stream-status"
 import { isClientConnectionErrorCode } from "@/lib/sync-stream-state"
 import type { TorrentStreamMeta } from "@/types"
@@ -76,7 +77,7 @@ export function useStreamStatus({
       return {
         label: t("statusBar.streamStatus.crossInstance.label"),
         message: t("statusBar.streamStatus.crossInstance.message"),
-        secondary: t("statusBar.streamStatus.crossInstance.secondary", { seconds: 10 }),
+        secondary: t("statusBar.streamStatus.crossInstance.secondary", { seconds: formatCount(10) }),
         dataAge: null,
         tone: "muted",
         animate: false,
@@ -106,13 +107,13 @@ export function useStreamStatus({
           hasData: hasRows,
           hasLastSuccessfulSync: Boolean(streamMeta?.lastSuccessfulSync),
         })
-        const retrySecondary = serverRetrySeconds && serverRetrySeconds > 0 ? t("statusBar.streamStatus.fallback.serverRetry", { seconds: serverRetrySeconds }) : t("statusBar.streamStatus.fallback.retrying")
+        const retrySecondary = serverRetrySeconds && serverRetrySeconds > 0 ? t("statusBar.streamStatus.fallback.serverRetry", { seconds: formatCount(serverRetrySeconds) }) : t("statusBar.streamStatus.fallback.retrying")
 
         if (plan.variant === "degraded") {
           const staleAge = plan.showStaleAge ? formatRelativeTime(streamMeta?.lastSuccessfulSync) : null
           let degradedSecondary = retrySecondary
           if (staleAge) {
-            degradedSecondary = serverRetrySeconds && serverRetrySeconds > 0 ? t("statusBar.streamStatus.fallback.degraded.dataAgeRetry", { age: staleAge, seconds: serverRetrySeconds }) : t("statusBar.streamStatus.fallback.degraded.dataAge", { age: staleAge })
+            degradedSecondary = serverRetrySeconds && serverRetrySeconds > 0 ? t("statusBar.streamStatus.fallback.degraded.dataAgeRetry", { age: staleAge, seconds: formatCount(serverRetrySeconds) }) : t("statusBar.streamStatus.fallback.degraded.dataAge", { age: staleAge })
           }
           return {
             label: t("statusBar.streamStatus.fallback.degraded.label"),
@@ -145,8 +146,8 @@ export function useStreamStatus({
       default:
         return {
           label: t("statusBar.streamStatus.connecting.label"),
-          message: t("statusBar.streamStatus.connecting.message", { seconds: TORRENT_STREAM_POLL_INTERVAL_SECONDS }),
-          secondary: t("statusBar.streamStatus.connecting.secondary", { seconds: TORRENT_STREAM_POLL_INTERVAL_SECONDS }),
+          message: t("statusBar.streamStatus.connecting.message", { seconds: formatCount(TORRENT_STREAM_POLL_INTERVAL_SECONDS) }),
+          secondary: t("statusBar.streamStatus.connecting.secondary", { seconds: formatCount(TORRENT_STREAM_POLL_INTERVAL_SECONDS) }),
           dataAge: null,
           tone: streamConnected ? "warning" : "muted",
           animate: !streamConnected,

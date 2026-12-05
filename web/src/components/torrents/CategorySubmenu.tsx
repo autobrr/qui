@@ -20,7 +20,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useIncognito } from "@/lib/incognito"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { Category } from "@/types"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { Folder, Search, X } from "lucide-react"
@@ -103,7 +103,7 @@ export const CategorySubmenu = memo(function CategorySubmenu({
       </TruncatedText>
       {hashCount > 1 && (
         <span className="text-xs text-muted-foreground">
-          ({hashCount})
+          ({formatCount(hashCount)})
         </span>
       )}
     </MenuItem>

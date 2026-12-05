@@ -27,7 +27,7 @@ import { usePersistedLogExclusions } from "@/hooks/usePersistedLogExclusions"
 import { ALL_LEVELS_SET, ALL_LOG_LEVELS, usePersistedLogLevels, type LogLevel } from "@/hooks/usePersistedLogLevels"
 import { api } from "@/lib/api"
 import { useClientSettingsSettled } from "@/lib/client-settings"
-import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
+import { cn, copyTextToClipboard, formatBytes, formatCount } from "@/lib/utils"
 import type { LogSettings, LogSettingsUpdate } from "@/types"
 
 export function LogSettingsPanel() {
@@ -630,9 +630,10 @@ function LiveLogSection() {
           </span>
           <span>
             {t("logs.viewer.showing", {
-              shown: filteredEntries.length,
-              total: lines.length,
-              max: autoScroll ? LOG_SOFT_CAP.toLocaleString() : LOG_HARD_CAP.toLocaleString(),
+              count: lines.length,
+              shown: formatCount(filteredEntries.length),
+              total: formatCount(lines.length),
+              max: formatCount(autoScroll ? LOG_SOFT_CAP : LOG_HARD_CAP),
               mode: autoScroll ? t("logs.viewer.maxLive") : t("logs.viewer.maxPaused"),
             })}
           </span>

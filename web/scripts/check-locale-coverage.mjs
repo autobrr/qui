@@ -62,7 +62,7 @@ function flattenKeys(obj, prefix = "") {
 
 function extractInterpolationVars(str) {
   const vars = new Set()
-  for (const match of str.matchAll(/\{\{(\w+)\}\}/g)) {
+  for (const match of str.matchAll(/\{\{(\w+)(?:,\s*[\w-]+)?\}\}/g)) {
     vars.add(match[1])
   }
   return vars

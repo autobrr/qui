@@ -20,7 +20,7 @@
   },
   "instances": {
     "all": "모든 인스턴스",
-    "count_other": "인스턴스 {{count}}개",
+    "count_other": "인스턴스 {{count, number}}개",
     "removed": "제거됨"
   },
   "seriesColors": {

@@ -6,8 +6,8 @@
   "tabs": {
     "transfers": "传输",
     "shares": "共享",
-    "running_one": "{{count}} 个进行中",
-    "running_other": "{{count}} 个进行中"
+    "running_one": "{{count, number}} 个进行中",
+    "running_other": "{{count, number}} 个进行中"
   },
   "chips": {
     "label": "显示",
@@ -25,7 +25,7 @@
     "actions": "操作"
   },
   "row": {
-    "crossSeeds_other": "+{{count}} 个辅种",
+    "crossSeeds_other": "+{{count, number}} 个辅种",
     "export": "导出",
     "route": "{{source}} → {{target}}",
     "byUser": "由你启动",
@@ -90,27 +90,27 @@
   "bulk": {
     "label": "已选行",
     "pickPage": "选择此页的行",
-    "picked_other": "已选 {{count}} 项",
-    "wholeChip_other": "已选全部 {{count}} 项",
-    "pickAll_other": "全选 {{count}} 项",
+    "picked_other": "已选 {{count, number}} 项",
+    "wholeChip_other": "已选全部 {{count, number}} 项",
+    "pickAll_other": "全选 {{count, number}} 项",
     "done": {
-      "retry_other": "{{count}} 行将重新运行。",
-      "cancel_other": "qui 将取消 {{count}} 行。",
-      "remove_other": "已移除 {{count}} 行。"
+      "retry_other": "{{count, number}} 行将重新运行。",
+      "cancel_other": "qui 将取消 {{count, number}} 行。",
+      "remove_other": "已移除 {{count, number}} 行。"
     },
-    "skipped_other": "{{count}} 行不适用此操作，保持不变。",
-    "failed_other": "{{count}} 行失败。qui 日志中有原因。",
-    "failedBecause_other": "{{count}} 行失败。{{reasons}}",
+    "skipped_other": "{{count, number}} 行不适用此操作，保持不变。",
+    "failed_other": "{{count, number}} 行失败。qui 日志中有原因。",
+    "failedBecause_other": "{{count, number}} 行失败。{{reasons}}",
     "nothing": "没有已选行适用此操作。",
     "cancelDialog": {
       "title": "取消已选行？",
-      "description_other": "已选 {{count}} 行。qui 将取消每个尚未结束的行并撤销已完成的操作：移除它在目标上添加的文件和种子，并在来源上重新启动该种子。",
+      "description_other": "已选 {{count, number}} 行。qui 将取消每个尚未结束的行并撤销已完成的操作：移除它在目标上添加的文件和种子，并在来源上重新启动该种子。",
       "confirm": "取消这些行",
       "keep": "继续运行"
     },
     "removeDialog": {
       "title": "移除已选行？",
-      "description_other": "已选 {{count}} 行。qui 将从列表中移除每个已结束的行。种子及其文件保持原位。",
+      "description_other": "已选 {{count, number}} 行。qui 将从列表中移除每个已结束的行。种子及其文件保持原位。",
       "confirm": "移除这些行",
       "keep": "保留这些行"
     }
@@ -185,8 +185,8 @@
     "categoryNeedsTarget": "请先选择目标实例。",
     "moreOptions": "更多选项",
     "moreOptionsHint": "保存路径、分类、标签、方式、保持停止",
-    "changedCount_one": "已更改 {{count}} 项",
-    "changedCount_other": "已更改 {{count}} 项"
+    "changedCount_one": "已更改 {{count, number}} 项",
+    "changedCount_other": "已更改 {{count, number}} 项"
   },
   "dialog": {
     "title": "传输到另一个实例",
@@ -212,8 +212,8 @@
     "freeUnknown": "可用空间未知：在 qBittorrent 5.3 之前，qBittorrent 仅报告其默认保存路径的可用空间。",
     "notEnoughSpace": "目标的可用空间少于此传输所需的空间。",
     "noFileAccess": "qui 无法查看 {{instance}} 上的文件，因此同一路径下内容不同的文件可能会被替换。",
-    "crossSeedsStay_other": "{{count}} 个辅种会留在 {{source}}。它们通过硬链接读取这些文件，而 qui 在没有文件访问权限时无法在 {{target}} 上创建硬链接。若要一并传输，请为 qui 提供 {{target}} 的文件访问权限（qui 自己的磁盘或 SSH），或在 {{target}} 上重新辅种。",
-    "crossSeedsStayForced_other": "{{count}} 个辅种会留在 {{source}}。它们通过硬链接读取这些文件，而传输种子无法创建硬链接。若要一并传输，请选择方式“自动”或“通过 qui 复制”。",
+    "crossSeedsStay_other": "{{count, number}} 个辅种会留在 {{source}}。它们通过硬链接读取这些文件，而 qui 在没有文件访问权限时无法在 {{target}} 上创建硬链接。若要一并传输，请为 qui 提供 {{target}} 的文件访问权限（qui 自己的磁盘或 SSH），或在 {{target}} 上重新辅种。",
+    "crossSeedsStayForced_other": "{{count, number}} 个辅种会留在 {{source}}。它们通过硬链接读取这些文件，而传输种子无法创建硬链接。若要一并传输，请选择方式“自动”或“通过 qui 复制”。",
     "crossSeed": "辅种",
     "crossSeedInstance": "添加到 {{instance}}"
   },

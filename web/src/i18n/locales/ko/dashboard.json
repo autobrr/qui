@@ -47,10 +47,10 @@
     "hidden": "오프라인. 시크릿 모드에서는 원인이 숨겨집니다."
   },
   "issues": {
-    "unregistered_other": "{{count}}개 등록되지 않음",
-    "tracker_down_other": "{{count}}개 트래커 다운",
-    "tracker_error_other": "{{count}}개 트래커 오류",
-    "errored_other": "{{count}}개 오류",
+    "unregistered_other": "{{count, number}}개 등록되지 않음",
+    "tracker_down_other": "{{count, number}}개 트래커 다운",
+    "tracker_error_other": "{{count, number}}개 트래커 오류",
+    "errored_other": "{{count, number}}개 오류",
     "opensList": "이 토렌트로 필터링된 토렌트 목록을 엽니다"
   },
   "details": {

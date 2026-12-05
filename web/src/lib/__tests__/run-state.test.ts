@@ -28,7 +28,7 @@ describe("rssRunState", () => {
     [{ hasEnabledIndexers: false }, "automation.requiresTorznabIndexer"],
     [{ hasTargets: false }, "toast.selectAtLeastOneInstance"],
     [{ targetsSaved: false }, "toast.saveSettingsFirst"],
-    [{ cooldown: { active: true, minutes: 120, remaining: "5m" } }, "automation.runDisabledCooldown {\"minutes\":120,\"remaining\":\"5m\"}"],
+    [{ cooldown: { active: true, minutes: 120, remaining: "5m" } }, "automation.runDisabledCooldown {\"minutes\":\"120\",\"remaining\":\"5m\"}"],
     [{ startPending: true }, "run.starting"],
   ] satisfies [Partial<RssRunInput>, string][])("blocks with a reason for %j", (change, reason) => {
     expect(rssRunState({ ...readyRss, ...change }, t)).toEqual({ kind: "blocked", reason })
@@ -53,8 +53,8 @@ describe("rssRunState", () => {
   })
 
   it("names the start time and the counts of a run that has read its feed", () => {
-    const progress = { since: "14:02", feedItems: 120, added: 3 }
-    expect(rssRunState({ ...readyRss, running: true, progress }, t)).toEqual({ kind: "running", note: "run.rssProgress {\"time\":\"14:02\",\"items\":120,\"added\":3}" })
+    const progress = { since: "14:02", feedItems: 1200, added: 3 }
+    expect(rssRunState({ ...readyRss, running: true, progress }, t)).toEqual({ kind: "running", note: "run.rssProgress {\"time\":\"14:02\",\"count\":1200,\"items\":\"1,200\",\"added\":\"3\"}" })
   })
 })
 
@@ -104,8 +104,8 @@ describe("libraryRunState progress", () => {
   const running: LibraryRunInput = { ...readyLibrary, running: true }
 
   it("adds the estimated end of a run", () => {
-    const state = libraryRunState({ ...running, progress: { processed: 4, total: 0, eta: "15:00" } }, t)
-    expect(state).toEqual({ kind: "running", note: "run.progressWithEta {\"progress\":\"scan.torrentsProgress {\\\"processed\\\":4,\\\"total\\\":\\\"?\\\"}\",\"eta\":\"15:00\"}" })
+    const state = libraryRunState({ ...running, progress: { processed: 1200, total: 0, eta: "15:00" } }, t)
+    expect(state).toEqual({ kind: "running", note: "run.progressWithEta {\"progress\":\"scan.torrentsProgress {\\\"count\\\":1200,\\\"processed\\\":\\\"1,200\\\",\\\"total\\\":\\\"?\\\"}\",\"eta\":\"15:00\"}" })
   })
 
   it("keeps the scheduled run note beside the progress", () => {

@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useInstancesSupport } from "@/hooks/useInstanceCapabilities"
 import { useIsMobile } from "@/hooks/useMediaQuery"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { ChevronRight } from "lucide-react"
 import type { ReactNode } from "react"
 import { memo, useCallback, useState } from "react"
@@ -164,15 +164,15 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
     </Collapsible>
   )
 
-  const confirmLabel = t("dialogs.applyCount", { count: hashCount })
+  const confirmLabel = t("dialogs.applyCount", { count: hashCount, total: formatCount(hashCount) })
 
   if (isMobile) {
     return (
       <LimitSheet
         open={open}
         onOpenChange={onOpenChange}
-        title={t("dialogs.shareLimit.title", { count: hashCount })}
-        description={t("dialogs.shareLimit.description")}
+        title={t("dialogs.shareLimit.title", { count: hashCount, total: formatCount(hashCount) })}
+        description={t("dialogs.shareLimit.description", { count: hashCount })}
         headerAction={
           <Button variant="outline" size="sm" className="shrink-0" onClick={setAllGlobal}>
             {t("dialogs.shareLimit.setAllGlobal")}
@@ -236,9 +236,9 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("dialogs.shareLimit.title", { count: hashCount })}</DialogTitle>
+          <DialogTitle>{t("dialogs.shareLimit.title", { count: hashCount, total: formatCount(hashCount) })}</DialogTitle>
           <DialogDescription>
-            {t("dialogs.shareLimit.description")}
+            {t("dialogs.shareLimit.description", { count: hashCount })}
           </DialogDescription>
         </DialogHeader>
         <div className="py-2 space-y-4">

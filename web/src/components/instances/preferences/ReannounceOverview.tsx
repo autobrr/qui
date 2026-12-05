@@ -23,7 +23,7 @@ import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useInstances } from "@/hooks/useInstances"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
-import { cn, formatErrorReason } from "@/lib/utils"
+import { cn, formatCount, formatErrorReason } from "@/lib/utils"
 import type { Instance, InstanceReannounceActivity, InstanceReannounceSettings } from "@/types"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, Info, Loader2, Power, RefreshCcw, Search, Settings2 } from "lucide-react"
@@ -157,8 +157,8 @@ export function ReannounceOverview({
 
   const getSettingsSummaryParts = (settings: InstanceReannounceSettings): string[] => {
     const parts: string[] = []
-    parts.push(t("preferences.reannounceOverview.summaryWait", { seconds: settings.initialWaitSeconds }))
-    parts.push(t("preferences.reannounceOverview.summaryRetry", { seconds: settings.reannounceIntervalSeconds }))
+    parts.push(t("preferences.reannounceOverview.summaryWait", { seconds: formatCount(settings.initialWaitSeconds) }))
+    parts.push(t("preferences.reannounceOverview.summaryRetry", { seconds: formatCount(settings.reannounceIntervalSeconds) }))
     parts.push(t("preferences.reannounceOverview.summaryMax", { count: settings.maxRetries }))
     if (settings.aggressive) parts.push(t("preferences.reannounceOverview.summaryQuick"))
     return parts
@@ -459,7 +459,7 @@ export function ReannounceOverview({
                                       [instance.id]: displayLimit + ACTIVITY_PAGE_SIZE,
                                     }))}
                                   >
-                                    {t("preferences.reannounceOverview.loadMore", { remaining: matchingEvents.length - displayLimit })}
+                                    {t("preferences.reannounceOverview.loadMore", { remaining: formatCount(matchingEvents.length - displayLimit) })}
                                   </Button>
                                 </div>
                               )}

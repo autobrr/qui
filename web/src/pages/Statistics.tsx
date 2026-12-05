@@ -57,7 +57,7 @@ import {
 import { buildEventDays } from "@/lib/statistics-events"
 import { allTimeQuery, chartQuery, heldPresetPeriod } from "@/lib/statistics-queries"
 import { buildLibraryPoints, newestUniqueSize } from "@/lib/statistics-library"
-import { cn, formatBytes } from "@/lib/utils"
+import { cn, formatBytes, formatCount } from "@/lib/utils"
 import type { LiveTrackerGroup, TableGrouping, TransferHistoryBytes, TransferHistoryGrouping, TransferHistoryInstance, TransferHistoryLibraryRow, TransferHistoryRow } from "@/types"
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { getRouteApi } from "@tanstack/react-router"
@@ -365,7 +365,7 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
           <Tile
             label={t("tiles.crossSeed")}
             value={totals && formatBytes(totals.statisticsCrossSeedUploaded)}
-            hint={totals && totals.uploaded > 0 ? t("tiles.crossSeedShare", { percent: Math.round((totals.statisticsCrossSeedUploaded / totals.uploaded) * 100) }) : undefined}
+            hint={totals && totals.uploaded > 0 ? t("tiles.crossSeedShare", { percent: formatCount(Math.round((totals.statisticsCrossSeedUploaded / totals.uploaded) * 100)) }) : undefined}
             loading={tilesLoading}
             wide
           />

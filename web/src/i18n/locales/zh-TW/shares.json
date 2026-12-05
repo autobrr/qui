@@ -48,7 +48,7 @@
   },
   "dialog": {
     "title": "與他人分享",
-    "description_other": "把 {{count}} 個種子的檔案交給用戶端不由 qui 管理的人。每個種子都有自己的分享。",
+    "description_other": "把 {{count, number}} 個種子的檔案交給用戶端不由 qui 管理的人。每個種子都有自己的分享。",
     "cancel": "取消",
     "done": "完成",
     "warning": "您的朋友會看到您用戶端的 IP 位址。在分享結束前，任何擁有該 .torrent 的人都能下載。",
@@ -68,7 +68,7 @@
       "copyFailed": "複製訊息失敗"
     },
     "create_one": "建立分享",
-    "create_other": "建立 {{count}} 個分享"
+    "create_other": "建立 {{count, number}} 個分享"
   },
   "message": {
     "intro": "我正在和你分享「{{name}}」（{{size}}）。用 BitTorrent 用戶端（例如 qBittorrent、Transmission 或 Deluge）開啟附加的 .torrent 檔案，就能直接從我這裡下載。它會在 {{date}} 失效。",

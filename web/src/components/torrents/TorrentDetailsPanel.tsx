@@ -30,7 +30,7 @@ import { getStatusBadgeProps } from "@/lib/torrent-table/row-display"
 import { themeArea } from "@/lib/theme-areas"
 import { resolveTorrentHashes } from "@/lib/torrent-utils"
 import { formatReannounceIn } from "@/lib/torrent-state-utils"
-import { breakableName, cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
+import { breakableName, cn, copyTextToClipboard, formatBytes, formatCount, formatPercent } from "@/lib/utils"
 import type { SortedPeer, Torrent, TorrentFile, TorrentTracker } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Ban, ChevronRight, Copy, FolderTree, Info, Link2, Loader2, RadioTower, Trash2, UserPlus, Users, X } from "lucide-react"
@@ -679,7 +679,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
       <Dialog open={showDeleteCrossSeedDialog} onOpenChange={setShowDeleteCrossSeedDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("detailsPanel.deleteSelected.title")}</DialogTitle>
+            <DialogTitle>{t("detailsPanel.deleteSelected.title", { count: selectedCrossSeedTorrents.size })}</DialogTitle>
             <DialogDescription>
               {t("detailsPanel.deleteSelected.description", { count: selectedCrossSeedTorrents.size })}
             </DialogDescription>
@@ -702,7 +702,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
               {deleteCrossSeedFiles ? (
                 <p className="text-destructive">{t("detailsPanel.deleteWarnings.deleteFiles")}</p>
               ) : (
-                <p>{t("detailsPanel.deleteWarnings.keepFilesPlural")}</p>
+                <p>{t("detailsPanel.deleteWarnings.keepFiles", { count: selectedCrossSeedTorrents.size })}</p>
               )}
             </div>
           </div>
@@ -954,7 +954,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                 <div className="flex shrink-0 items-start justify-between gap-3 border-b px-4 py-3">
                   <MobileSectionTitle
                     title={t("detailsPanel.sections.fileContents")}
-                    summary={supportsFilePriority ? t("detailsPanel.counts.selectedFiles", { selected: selectedFileCount, total: totalFiles }) : t("detailsPanel.counts.files", { count: files.length })}
+                    summary={supportsFilePriority ? t("detailsPanel.counts.selectedFiles", { selected: formatCount(selectedFileCount), total: formatCount(totalFiles) }) : t("detailsPanel.counts.files", { count: files.length, files: formatCount(files.length) })}
                   />
                   {supportsFilePriority && (
                     <div className="flex items-center gap-1">
@@ -999,7 +999,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                 <div className="flex items-center gap-2">
                   <MobileSectionTitle
                     title={t("detailsPanel.crossSeed.title")}
-                    summary={selectedCrossSeedTorrents.size > 0 ? t("detailsPanel.crossSeed.selectedSummary", { selected: selectedCrossSeedTorrents.size, total: matchingTorrents.length }) : isLoadingMatches ? t("detailsPanel.crossSeed.loadingSummary", { count: matchingTorrents.length }) : t("detailsPanel.crossSeed.loadedSummary", { count: matchingTorrents.length })}
+                    summary={selectedCrossSeedTorrents.size > 0 ? t("detailsPanel.crossSeed.selectedSummary", { selected: formatCount(selectedCrossSeedTorrents.size), total: formatCount(matchingTorrents.length) }) : isLoadingMatches ? t("detailsPanel.crossSeed.loadingSummary", { count: matchingTorrents.length }) : t("detailsPanel.crossSeed.loadedSummary", { count: matchingTorrents.length })}
                   />
                   {isLoadingMatches && <Loader2 className="size-3 animate-spin text-muted-foreground" />}
                 </div>
@@ -1033,6 +1033,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                       } catch {
                         trackerHostname = match.tracker
                       }
+                      const shownProgress = Math.floor(progressPercent * 10) / 10
                       return (
                         <div
                           key={torrentKey}
@@ -1056,7 +1057,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                               {[match.instanceName, getMatchTypeLabel(match.matchType, t).label, incognito.tracker(trackerHostname)].filter(Boolean).join(" · ")}
                             </p>
                             <p className={cn("text-xs tabular-nums", progressPercent === 100 ? "text-success" : "text-muted-foreground")}>
-                              {Math.floor(progressPercent * 10) / 10}% · {formatBytes(match.size)}
+                              {formatPercent(shownProgress, shownProgress % 1 === 0 ? 0 : 1)} · {formatBytes(match.size)}
                             </p>
                           </div>
                           {onNavigateToTorrent && (

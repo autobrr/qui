@@ -13,7 +13,7 @@ import { useInstances } from "@/hooks/useInstances"
 import { BELOW_LG_QUERY, NARROW_PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { useIncognito } from "@/lib/incognito"
 import { transfersApi, type TransferRequest, type TransferSummary } from "@/lib/transfers-api"
-import { cn, formatBytes } from "@/lib/utils"
+import { cn, formatBytes, formatCount } from "@/lib/utils"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { AlertTriangle, ChevronDown, Info, Loader2, ShieldCheck } from "lucide-react"
@@ -161,7 +161,7 @@ function useFigures(state: SummaryState): FigureItem[] {
   const shown = state.kind === "summary" ? state.summary : null
   const notEnoughSpace = shown !== null && shown.freeKnown && shown.free < shown.bytes
   return [
-    { label: t("summary.torrents"), text: shown ? String(shown.members.length) : undefined },
+    { label: t("summary.torrents"), text: shown ? formatCount(shown.members.length) : undefined },
     { label: t("summary.way"), text: shown ? t([`ways.${shown.way}`, "ways.fallback"]) : undefined },
     { label: t("summary.size"), text: shown ? formatBytes(shown.bytes) : undefined },
     {

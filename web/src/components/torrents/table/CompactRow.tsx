@@ -11,7 +11,7 @@ import { getRowBackgroundClass, getStatusBadgeProps } from "@/lib/torrent-table/
 import { themeArea } from "@/lib/theme-areas"
 import { resolveShownTracker, type TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
-import { cn, formatBytes, getRatioColor } from "@/lib/utils"
+import { cn, formatBytes, formatDecimal, formatPercent, getRatioColor } from "@/lib/utils"
 import type { Torrent } from "@/types"
 import { Folder, Tag } from "lucide-react"
 import { useMemo, type ReactNode } from "react"
@@ -158,7 +158,7 @@ export function CompactRow({
             className="font-medium"
             style={{ color: getRatioColor(displayRatio) }}
           >
-            {displayRatio === -1 ? "∞" : displayRatio.toFixed(2)}
+            {displayRatio === -1 ? "∞" : formatDecimal(displayRatio, 2)}
           </span>
         </div>
       </div>
@@ -184,10 +184,10 @@ export function CompactRow({
         <div className="flex items-center gap-2 flex-shrink-0">
           <span className="text-muted-foreground">
             {torrent.progress >= 0.99 && torrent.progress < 1 ? (
-              (Math.floor(torrent.progress * 1000) / 10).toFixed(1)
+              formatPercent(Math.floor(torrent.progress * 1000) / 10, 1)
             ) : (
-              Math.round(torrent.progress * 100)
-            )}%
+              formatPercent(Math.round(torrent.progress * 100), 0)
+            )}
           </span>
           {(torrent.dlspeed > 0 || torrent.upspeed > 0) && (
             <div className="flex items-center gap-1">

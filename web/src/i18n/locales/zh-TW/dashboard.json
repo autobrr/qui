@@ -47,10 +47,10 @@
     "hidden": "離線。隱身模式隱藏了原因。"
   },
   "issues": {
-    "unregistered_other": "{{count}} 個未註冊",
-    "tracker_down_other": "{{count}} 個 Tracker 離線",
-    "tracker_error_other": "{{count}} 個 Tracker 錯誤",
-    "errored_other": "{{count}} 個錯誤",
+    "unregistered_other": "{{count, number}} 個未註冊",
+    "tracker_down_other": "{{count, number}} 個 Tracker 離線",
+    "tracker_error_other": "{{count, number}} 個 Tracker 錯誤",
+    "errored_other": "{{count, number}} 個錯誤",
     "opensList": "開啟依這些種子篩選的種子列表"
   },
   "details": {

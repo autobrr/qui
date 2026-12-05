@@ -28,6 +28,7 @@ import { buildTorrentActionTargets, getTorrentTargetInstanceId, type TorrentActi
 import { predictRowEdit, tagsPatch } from "@/lib/torrent-edit-predictions"
 import { actionTargetInstanceIds, actionTargetRequest, EMPTY_ACTION_TARGET, type ActionTarget } from "@/lib/torrent-selection"
 import { anyTorrentHasTag, getCommonCategory, getCommonSavePath, getTorrentHashesWithTag } from "@/lib/torrent-utils"
+import { formatCount } from "@/lib/utils"
 import { formatBytes } from "@/lib/utils"
 import type { CrossInstanceTorrent } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -317,9 +318,9 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
       <Dialog open={dialog.name === "recheck"} onOpenChange={close}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("recheckDialog.title", { count })}</DialogTitle>
+            <DialogTitle>{t("recheckDialog.title", { count, total: formatCount(count) })}</DialogTitle>
             <DialogDescription>
-              {t("recheckDialog.description")}
+              {t("recheckDialog.description", { count })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -336,9 +337,9 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
       <Dialog open={dialog.name === "reannounce"} onOpenChange={close}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("reannounceDialog.title", { count })}</DialogTitle>
+            <DialogTitle>{t("reannounceDialog.title", { count, total: formatCount(count) })}</DialogTitle>
             <DialogDescription>
-              {t("reannounceDialog.description")}
+              {t("reannounceDialog.description", { count })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

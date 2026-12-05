@@ -9,7 +9,8 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useIncognito } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
 import { formatSpeedWithUnit, type SpeedUnit } from "@/lib/speedUnits"
-import { formatBytes, formatDuration } from "@/lib/utils"
+import { formatDuration } from "@/lib/dateTimeUtils"
+import { formatBytes, formatCount, formatDecimal } from "@/lib/utils"
 import type { Torrent, TorrentProperties } from "@/types"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -95,9 +96,9 @@ export function MobileGeneralTab({ torrent, properties, pending, commentPending,
         <MobileInfoRow label={t("detailsPanel.labels.totalSize")}>{formatBytes(properties.total_size || torrent.size)}</MobileInfoRow>
         <MobileInfoRow label={t("generalTab.downloaded")}>{formatBytes(properties.total_downloaded || 0)}</MobileInfoRow>
         <MobileInfoRow label={t("generalTab.uploaded")}>{formatBytes(properties.total_uploaded || 0)}</MobileInfoRow>
-        <MobileInfoRow label={t("detailsPanel.labels.shareRatio")}>{(properties.share_ratio || 0).toFixed(2)}</MobileInfoRow>
+        <MobileInfoRow label={t("detailsPanel.labels.shareRatio")}>{formatDecimal(properties.share_ratio || 0, 2)}</MobileInfoRow>
         <MobileInfoRow label={t("generalTab.pieces")} sub={pending ? undefined : t("detailsPanel.labels.pieceSizeEach", { size: formatBytes(properties.piece_size || 0) })}>
-          {properties.pieces_have || 0} / {properties.pieces_num || 0}
+          {formatCount(properties.pieces_have || 0)} / {formatCount(properties.pieces_num || 0)}
         </MobileInfoRow>
         <MobileInfoRow label={t("generalTab.wasted")}>{later(formatBytes(properties.total_wasted || 0))}</MobileInfoRow>
       </MobileInfoGroup>
@@ -109,8 +110,8 @@ export function MobileGeneralTab({ torrent, properties, pending, commentPending,
         <MobileInfoRow label={t("detailsPanel.labels.uploadSpeed")} valueClassName="text-chart-text-3" sub={speedSub(properties.up_speed_avg, properties.up_limit)}>
           {formatSpeedWithUnit(properties.up_speed || 0, speedUnit)}
         </MobileInfoRow>
-        <MobileInfoRow label={t("generalTab.seeds")}>{properties.seeds || 0} <span className="text-muted-foreground">/ {properties.seeds_total || 0}</span></MobileInfoRow>
-        <MobileInfoRow label={t("generalTab.peers")}>{properties.peers || 0} <span className="text-muted-foreground">/ {properties.peers_total || 0}</span></MobileInfoRow>
+        <MobileInfoRow label={t("generalTab.seeds")}>{formatCount(properties.seeds || 0)} <span className="text-muted-foreground">/ {formatCount(properties.seeds_total || 0)}</span></MobileInfoRow>
+        <MobileInfoRow label={t("generalTab.peers")}>{formatCount(properties.peers || 0)} <span className="text-muted-foreground">/ {formatCount(properties.peers_total || 0)}</span></MobileInfoRow>
       </MobileInfoGroup>
 
       {queueLimits.enabled && (

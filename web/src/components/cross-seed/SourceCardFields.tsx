@@ -9,6 +9,7 @@ import { SwitchRow } from "@/components/kit/SwitchRow"
 import { MultiSelect } from "@/components/ui/multi-select"
 import { buildCategorySelectOptions, buildTagSelectOptions } from "@/lib/category-utils"
 import { normalizeStringList } from "@/lib/cross-seed-utils"
+import { formatCount } from "@/lib/utils"
 import type { Category } from "@/types"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -110,7 +111,7 @@ export function SourceFilterFields({ filters, onChange, metadata, disabled = fal
           selected={filters.categories}
           onChange={categories => onChange({ ...filters, categories })}
           placeholder={categoryPlaceholder(t("automation.allCategories"))}
-          summary={filters.categories.length === 0 ? t("automation.allCategoriesIncluded") : t("automation.selectedCategoriesMatched", { count: filters.categories.length })}
+          summary={filters.categories.length === 0 ? t("automation.allCategoriesIncluded") : t("automation.selectedCategoriesMatched", { count: filters.categories.length, total: formatCount(filters.categories.length) })}
           disabled={disabled}
         />
         <FilterPicker
@@ -119,7 +120,7 @@ export function SourceFilterFields({ filters, onChange, metadata, disabled = fal
           selected={filters.tags}
           onChange={tags => onChange({ ...filters, tags })}
           placeholder={tagPlaceholder(t("automation.allTags"))}
-          summary={filters.tags.length === 0 ? t("automation.allTagsIncluded") : t("automation.selectedTagsMatched", { count: filters.tags.length })}
+          summary={filters.tags.length === 0 ? t("automation.allTagsIncluded") : t("automation.selectedTagsMatched", { count: filters.tags.length, total: formatCount(filters.tags.length) })}
           disabled={disabled}
         />
       </div>
@@ -131,7 +132,7 @@ export function SourceFilterFields({ filters, onChange, metadata, disabled = fal
           selected={filters.excludeCategories}
           onChange={excludeCategories => onChange({ ...filters, excludeCategories })}
           placeholder={categoryPlaceholder(t("automation.none"))}
-          summary={filters.excludeCategories.length === 0 ? t("automation.noCategoriesExcluded") : t("automation.categoriesSkipped", { count: filters.excludeCategories.length })}
+          summary={filters.excludeCategories.length === 0 ? t("automation.noCategoriesExcluded") : t("automation.categoriesSkipped", { count: filters.excludeCategories.length, total: formatCount(filters.excludeCategories.length) })}
           disabled={disabled}
         />
         <FilterPicker
@@ -140,7 +141,7 @@ export function SourceFilterFields({ filters, onChange, metadata, disabled = fal
           selected={filters.excludeTags}
           onChange={excludeTags => onChange({ ...filters, excludeTags })}
           placeholder={tagPlaceholder(t("automation.none"))}
-          summary={filters.excludeTags.length === 0 ? t("automation.noTagsExcluded") : t("automation.tagsSkipped", { count: filters.excludeTags.length })}
+          summary={filters.excludeTags.length === 0 ? t("automation.noTagsExcluded") : t("automation.tagsSkipped", { count: filters.excludeTags.length, total: formatCount(filters.excludeTags.length) })}
           disabled={disabled}
         />
       </div>

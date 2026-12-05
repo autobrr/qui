@@ -6,7 +6,7 @@
     "crossSeed": "辅种",
     "automations": "自动化",
     "transfers": "传输",
-    "transfersQueued_other": "{{count}} 项正在运行或等待",
+    "transfersQueued_other": "{{count, number}} 项正在运行或等待",
     "backups": "备份",
     "rss": "RSS",
     "settings": "设置",
@@ -17,14 +17,14 @@
     "appearance": "外观",
     "backToSite": "返回 getqui.com",
     "docs": "文档",
-    "searchIndexersFailing_one": "{{count}} 个索引器上次测试失败",
-    "searchIndexersFailing_other": "{{count}} 个索引器上次测试失败",
-    "backupsFailing_one": "{{count}} 个实例备份失败",
-    "backupsFailing_other": "{{count}} 个实例备份失败",
-    "automationsFailing_one": "过去 24 小时内有 {{count}} 个操作失败",
-    "automationsFailing_other": "过去 24 小时内有 {{count}} 个操作失败",
-    "rssFeedsFailing_one": "{{count}} 个订阅源更新失败",
-    "rssFeedsFailing_other": "{{count}} 个订阅源更新失败"
+    "searchIndexersFailing_one": "{{count, number}} 个索引器上次测试失败",
+    "searchIndexersFailing_other": "{{count, number}} 个索引器上次测试失败",
+    "backupsFailing_one": "{{count, number}} 个实例备份失败",
+    "backupsFailing_other": "{{count, number}} 个实例备份失败",
+    "automationsFailing_one": "过去 24 小时内有 {{count, number}} 个操作失败",
+    "automationsFailing_other": "过去 24 小时内有 {{count, number}} 个操作失败",
+    "rssFeedsFailing_one": "{{count, number}} 个订阅源更新失败",
+    "rssFeedsFailing_other": "{{count, number}} 个订阅源更新失败"
   },
   "sidebar": {
     "instances": "实例",
@@ -83,7 +83,7 @@
       "search": "你预期匹配哪条结果，以及在哪个索引器上？"
     },
     "sentWithIt": "随报告附带的信息",
-    "summary_other": "qui {{version}} 和 {{count}} 个实例",
+    "summary_other": "qui {{version}} 和 {{count, number}} 个实例",
     "details": "详情",
     "view": "查看",
     "whatGetsSent": "将发送的内容",
@@ -105,9 +105,9 @@
         "offline": "离线",
         "disabled": "已禁用"
       },
-      "torrentCount_other": "{{count}} 个种子",
+      "torrentCount_other": "{{count, number}} 个种子",
       "notices": "系统通知",
-      "openCount_other": "{{count}} 条未关闭",
+      "openCount_other": "{{count, number}} 条未关闭",
       "matchPolicy": "匹配规则",
       "sizeTolerance": "大小容差 {{percent}}%",
       "searchScope": "搜索范围",
@@ -129,7 +129,7 @@
       "browser": "浏览器",
       "screen": "{{width}} × {{height}}，像素比 {{ratio}}",
       "failedRequests": "失败的请求",
-      "failedCount_other": "本次会话 {{count}} 次",
+      "failedCount_other": "本次会话 {{count, number}} 次",
       "noAnswer": "无响应",
       "none": "无"
     },
@@ -142,8 +142,8 @@
         "none": "不包含"
       },
       "notes": {
-        "warnings_other": "最近 {{count}} 条警告和错误。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
-        "all_other": "日志级别 {{level}} 下最近的 {{count}} 行。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
+        "warnings_other": "最近 {{count, number}} 条警告和错误。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
+        "all_other": "日志级别 {{level}} 下最近的 {{count, number}} 行。qui 会移除它存储的密码、密钥和地址，以及看起来像密钥的文本。",
         "none": "报告中不包含日志行。"
       },
       "empty": "没有日志行。",
@@ -201,7 +201,7 @@
       "title": "已发送的报告",
       "subtitle": "每次打开此列表时，qui 都会检查报告状态。",
       "subtitleOff": "问题报告已关闭，因此 qui 显示上次保存的状态。",
-      "changed_other": "{{count}} 条状态已变更",
+      "changed_other": "{{count, number}} 条状态已变更",
       "status": {
         "received": "已收到",
         "issue": "已转为 Issue #{{number}}",
@@ -263,7 +263,7 @@
     "unified": "统一视图",
     "collapseScope": "折叠统一视图",
     "expandScope": "展开统一视图",
-    "allActive": "全部活动 ({{count}})"
+    "allActive": "全部活动 ({{count, number}})"
   },
   "commandPalette": {
     "title": "命令面板",
@@ -276,7 +276,7 @@
     "current": "当前",
     "statisticsNote": "实例的上传和下载历史",
     "searchTorrentsFor": "搜索种子「{{query}}」",
-    "torrentMatches_other": "{{count}} 个种子匹配",
+    "torrentMatches_other": "{{count, number}} 个种子匹配",
     "noTorrentMatches": "没有匹配的种子",
     "searching": "正在搜索...",
     "searchFailed": "种子搜索失败",
@@ -313,8 +313,8 @@
     "find": "查找",
     "groupPages": "页面",
     "groupApp": "应用",
-    "disconnectedCount_one": "{{count}} 个实例已断开",
-    "disconnectedCount_other": "{{count}} 个实例已断开"
+    "disconnectedCount_one": "{{count, number}} 个实例已断开",
+    "disconnectedCount_other": "{{count, number}} 个实例已断开"
   },
   "footer": {
     "copyright": "© {{years}} autobrr - GPL-2.0-or-later"
@@ -606,18 +606,7 @@
     "na": "N/A",
     "justNow": "刚刚",
     "today": "今天",
-    "yesterday": "昨天",
-    "past": "{{value}}前",
-    "future": "{{value}}后",
-    "units": {
-      "second_other": "{{count}} 秒",
-      "minute_other": "{{count}} 分钟",
-      "hour_other": "{{count}} 小时",
-      "day_other": "{{count}} 天",
-      "week_other": "{{count}} 周",
-      "month_other": "{{count}} 个月",
-      "year_other": "{{count}} 年"
-    }
+    "yesterday": "昨天"
   },
   "dataUnits": {
     "byte": {
@@ -644,7 +633,7 @@
     "heading": "帮助 qui 持续维护",
     "intro": "qui 是免费的，无论您是否付费，功能都完全相同。支持款项用于支付投入 qui 的时间和工具。",
     "licensed": "感谢您购买主题许可证。",
-    "releases_other": "qui 在过去 12 个月发布了 {{count}} 个版本。",
+    "releases_other": "qui 在过去 12 个月发布了 {{count, number}} 个版本。",
     "releaseMap": "过去 52 周，每天一个方块。亮色方块表示当天有新版本发布。",
     "releaseDay": "有新版本发布的日子",
     "plans": {
@@ -684,11 +673,11 @@
       "manage": "管理或取消支持"
     },
     "reminder": {
-      "title_other": "qui 已在此服务器上运行 {{count}} 天",
+      "title_other": "qui 已在此服务器上运行 {{count, number}} 天",
       "tooltip": "仅在此服务器上计算，从不发送。qui 每年只询问一次。",
       "subtitle": "支持 qui。qui 每年只询问一次。",
       "notNow": "以后再说",
-      "serverDays_other": "此服务器已运行 qui {{count}} 天。qui 只在此服务器上计算这个数字，从不发送。",
+      "serverDays_other": "此服务器已运行 qui {{count, number}} 天。qui 只在此服务器上计算这个数字，从不发送。",
       "notNowToast": "qui 将在一年后再次询问",
       "dontAskAgain": "不再询问",
       "offToast": "qui 不会再询问",

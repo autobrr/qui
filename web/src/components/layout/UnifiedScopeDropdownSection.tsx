@@ -7,7 +7,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { InstanceMarkIcon } from "@/components/instances/marks/InstanceMarkIcon"
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { InstanceResponse } from "@/types"
 import { Link } from "@tanstack/react-router"
 import { Check, ChevronRight } from "lucide-react"
@@ -36,7 +36,7 @@ export function UnifiedScopeDropdownSection({
   const { t } = useTranslation("common")
   const [isExpanded, setIsExpanded] = useState(false)
   const hasCustomUnifiedScope = effectiveUnifiedInstanceIds.length !== activeInstances.length
-  const scopeSummary = hasCustomUnifiedScope ? `${effectiveUnifiedInstanceIds.length}/${activeInstances.length}` : t("header.allScope")
+  const scopeSummary = hasCustomUnifiedScope ? `${formatCount(effectiveUnifiedInstanceIds.length)}/${formatCount(activeInstances.length)}` : t("header.allScope")
   const isSidebar = variant === "sidebar"
 
   const rowContainerClassName = isSidebar ? cn(

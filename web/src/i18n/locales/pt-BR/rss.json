@@ -23,7 +23,7 @@
     "title": "Feeds",
     "refreshAll": "Atualizar Todos",
     "articles": "Artigos",
-    "unread": "{{count}} não lidos",
+    "unread": "{{count, number}} não lidos",
     "markAllAsRead": "Marcar todos como lidos",
     "selectFeed": "Selecione um feed para ver artigos",
     "noArticles": "Nenhum artigo neste feed",
@@ -43,8 +43,8 @@
     "toggleDetails": "Alternar detalhes",
     "refreshing": "Atualizando",
     "fetchFailed": "O qBittorrent não conseguiu buscar este feed. Confira a URL e atualize.",
-    "feedCount_one": "{{count}} feed",
-    "feedCount_other": "{{count}} feeds",
+    "feedCount_one": "{{count, number}} feed",
+    "feedCount_other": "{{count, number}} feeds",
     "addTorrent": "Adicionar torrent…",
     "showArticles": "Mostrar",
     "unreadFilter": "Não lidos",
@@ -71,10 +71,10 @@
     "regexBadge": "Regex",
     "noFeeds": "Sem feeds: nunca combina",
     "summary": {
-      "match_one": "{{count}} termo para combinar",
-      "match_other": "{{count}} termos para combinar",
-      "exclude_one": "{{count}} termo para excluir",
-      "exclude_other": "{{count}} termos para excluir",
+      "match_one": "{{count, number}} termo para combinar",
+      "match_other": "{{count, number}} termos para combinar",
+      "exclude_one": "{{count, number}} termo para excluir",
+      "exclude_other": "{{count, number}} termos para excluir",
       "episodes": "Episódios {{filter}}"
     },
     "removeDialog": {
@@ -87,8 +87,8 @@
     "title": "Artigos Correspondentes",
     "description": "Artigos que correspondem à regra \"{{ruleName}}\"",
     "noMatching": "Nenhum artigo correspondente encontrado",
-    "matches_one": "{{count}} correspondência",
-    "matches_other": "{{count}} correspondências",
+    "matches_one": "{{count, number}} correspondência",
+    "matches_other": "{{count, number}} correspondências",
     "draftDescription": "Artigos que correspondem à regra do formulário, antes de salvá-la",
     "failed": "Não foi possível carregar os artigos correspondentes"
   },
@@ -217,8 +217,8 @@
     "feedTitle": "Remover o feed {{name}}?",
     "feedDescription": "O qBittorrent remove o feed e seus artigos, com o estado de leitura. Os torrents que ele adicionou ficam.",
     "confirmFeed": "Remover feed",
-    "folderTitle_one": "Remover {{name}} e seu {{count}} feed?",
-    "folderTitle_other": "Remover {{name}} e seus {{count}} feeds?",
+    "folderTitle_one": "Remover {{name}} e seu {{count, number}} feed?",
+    "folderTitle_other": "Remover {{name}} e seus {{count, number}} feeds?",
     "folderDescription": "O qBittorrent remove a pasta, todos os feeds dentro dela e seus artigos. Os torrents que eles adicionaram ficam.",
     "confirmFolder": "Remover pasta"
   }

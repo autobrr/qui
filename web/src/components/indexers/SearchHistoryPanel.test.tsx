@@ -7,7 +7,7 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
-import { formatISOTimestamp } from "@/lib/dateTimeUtils"
+import { formatISOTimestamp, formatTimeOnly } from "@/lib/dateTimeUtils"
 import type { IndexerWait, SearchHistoryEntry } from "@/types"
 
 const until = "2026-12-01T12:00:00.000Z"
@@ -21,7 +21,10 @@ function entry(id: number, indexerName: string, wait: IndexerWait): SearchHistor
 
 const mocks = vi.hoisted(() => ({
   query: { data: undefined as { entries: SearchHistoryEntry[]; total: number; source: string } | undefined, isLoading: false, isError: false, error: null, isFetching: false, status: "success" },
-  formatters: { formatISOTimestamp: (iso: string) => formatISOTimestamp(iso, { timezone: "UTC", timeFormat: "24h", dateFormat: "iso" }) },
+  formatters: {
+    formatISOTimestamp: (iso: string) => formatISOTimestamp(iso, { timezone: "UTC", timeFormat: "24h", dateFormat: "iso" }),
+    formatTimeOnly: (ts: number, includeSeconds?: boolean) => formatTimeOnly(ts, { timezone: "UTC", timeFormat: "24h", dateFormat: "iso" }, includeSeconds),
+  },
 }))
 
 vi.mock("@/hooks/useSearchHistory", () => ({ useSearchHistory: () => mocks.query }))

@@ -6,6 +6,7 @@
 import { useTranslation } from "react-i18next"
 
 import { Progress } from "@/components/ui/progress"
+import { formatCount } from "@/lib/utils"
 import type { RestoreProgress } from "@/types"
 
 export function RestoreProgressStatus({ progress }: { progress: RestoreProgress }) {
@@ -15,7 +16,7 @@ export function RestoreProgressStatus({ progress }: { progress: RestoreProgress 
     planning: t("backups.restore.progress.planning"),
     categories: t("backups.restore.progress.categories"),
     tags: t("backups.restore.progress.tags"),
-    torrents: t("backups.restore.progress.torrents", { done: progress.done, total: progress.total }),
+    torrents: t("backups.restore.progress.torrents", { done: formatCount(progress.done), total: formatCount(progress.total) }),
   }[progress.stage]
 
   return (

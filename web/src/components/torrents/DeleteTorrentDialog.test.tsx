@@ -58,7 +58,7 @@ describe("DeleteTorrentDialog", () => {
   it("keeps the short dialog for a small delete", () => {
     renderDialog({ count: 2, previewTorrents: torrents.slice(0, 2) })
 
-    expect(screen.getByRole("heading").textContent).toBe("Delete 2 torrent(s)?")
+    expect(screen.getByRole("heading").textContent).toBe("Delete 2 torrents?")
     expect(screen.queryByText("Alpha")).toBeNull()
     expect(screen.getByRole("button", { name: "Delete 2 torrents" })).not.toBeNull()
   })
@@ -83,10 +83,10 @@ describe("DeleteTorrentDialog", () => {
   it("says that select all reaches torrents that are not loaded", () => {
     renderDialog({ count: 7500, isAllSelected: true, previewTorrents: torrents })
 
-    expect(screen.getByRole("heading").textContent).toBe("Delete 7500 torrents that match the filter?")
-    expect(screen.getByText(/Select all is on\. .* 7496 of them are not loaded in the table\./)).not.toBeNull()
-    expect(screen.getByText("and 7497 more")).not.toBeNull()
-    expect(screen.getByRole("button", { name: "Delete 7500 torrents" })).not.toBeNull()
+    expect(screen.getByRole("heading").textContent).toBe("Delete 7,500 torrents that match the filter?")
+    expect(screen.getByText(/Select all is on\. .* 7,496 of them are not loaded in the table\./)).not.toBeNull()
+    expect(screen.getByText("and 7,497 more")).not.toBeNull()
+    expect(screen.getByRole("button", { name: "Delete 7,500 torrents" })).not.toBeNull()
   })
 
   it("shows the select all scope also below the large delete limit", () => {

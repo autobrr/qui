@@ -19,7 +19,7 @@ import { api } from "@/lib/api"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { useIncognito } from "@/lib/incognito"
 import { indexerWaitText } from "@/lib/indexer-wait"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { IndexerCooldownStatus } from "@/types"
 
 const QUEUE_SHOWN = 10
@@ -75,7 +75,7 @@ export function IndexerActivityPanel() {
         : { tone: "off", label: t("indexers.activity.queued") },
       meta: [
         ...(searched ? [jobTitle] : []),
-        ...(job.progress ? [t("indexers.activity.indexersDone", { completed: job.progress.completed, count: job.progress.total })] : []),
+        ...(job.progress ? [t("indexers.activity.indexersDone", { completed: formatCount(job.progress.completed), count: job.progress.total })] : []),
         ...(job.isRss && job.priority !== "rss" ? [t("indexers.priorityLabels.rss")] : []),
       ],
       expand: (
@@ -93,7 +93,7 @@ export function IndexerActivityPanel() {
     <Section
       title={t("indexers.activity.title")}
       description={t("indexers.activity.description")}
-      footer={scheduler && t("indexers.activity.workersStatus", { used: scheduler.workersInUse, total: scheduler.workerCount })}
+      footer={scheduler && t("indexers.activity.workersStatus", { count: scheduler.workerCount, used: formatCount(scheduler.workersInUse), total: formatCount(scheduler.workerCount) })}
       queries={[query]}
     >
       <div className="space-y-2">

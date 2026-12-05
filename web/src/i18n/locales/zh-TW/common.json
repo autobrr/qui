@@ -6,7 +6,7 @@
     "crossSeed": "輔種",
     "automations": "自動化",
     "transfers": "傳輸",
-    "transfersQueued_other": "{{count}} 項正在執行或等待",
+    "transfersQueued_other": "{{count, number}} 項正在執行或等待",
     "backups": "備份",
     "rss": "RSS",
     "settings": "設定",
@@ -17,14 +17,14 @@
     "appearance": "外觀",
     "backToSite": "返回 getqui.com",
     "docs": "文件",
-    "searchIndexersFailing_one": "{{count}} 個索引器上次測試失敗",
-    "searchIndexersFailing_other": "{{count}} 個索引器上次測試失敗",
-    "backupsFailing_one": "{{count}} 個實例備份失敗",
-    "backupsFailing_other": "{{count}} 個實例備份失敗",
-    "automationsFailing_one": "過去 24 小時內有 {{count}} 個操作失敗",
-    "automationsFailing_other": "過去 24 小時內有 {{count}} 個操作失敗",
-    "rssFeedsFailing_one": "{{count}} 個訂閱源更新失敗",
-    "rssFeedsFailing_other": "{{count}} 個訂閱源更新失敗"
+    "searchIndexersFailing_one": "{{count, number}} 個索引器上次測試失敗",
+    "searchIndexersFailing_other": "{{count, number}} 個索引器上次測試失敗",
+    "backupsFailing_one": "{{count, number}} 個實例備份失敗",
+    "backupsFailing_other": "{{count, number}} 個實例備份失敗",
+    "automationsFailing_one": "過去 24 小時內有 {{count, number}} 個操作失敗",
+    "automationsFailing_other": "過去 24 小時內有 {{count, number}} 個操作失敗",
+    "rssFeedsFailing_one": "{{count, number}} 個訂閱源更新失敗",
+    "rssFeedsFailing_other": "{{count, number}} 個訂閱源更新失敗"
   },
   "sidebar": {
     "instances": "實例",
@@ -83,7 +83,7 @@
       "search": "你預期符合哪一筆結果，以及在哪個索引器上？"
     },
     "sentWithIt": "隨回報附帶的資訊",
-    "summary_other": "qui {{version}} 和 {{count}} 個實例",
+    "summary_other": "qui {{version}} 和 {{count, number}} 個實例",
     "details": "詳細資料",
     "view": "檢視",
     "whatGetsSent": "將傳送的內容",
@@ -105,9 +105,9 @@
         "offline": "離線",
         "disabled": "已停用"
       },
-      "torrentCount_other": "{{count}} 個種子",
+      "torrentCount_other": "{{count, number}} 個種子",
       "notices": "系統通知",
-      "openCount_other": "{{count}} 則未關閉",
+      "openCount_other": "{{count, number}} 則未關閉",
       "matchPolicy": "比對規則",
       "sizeTolerance": "大小容差 {{percent}}%",
       "searchScope": "搜尋範圍",
@@ -129,7 +129,7 @@
       "browser": "瀏覽器",
       "screen": "{{width}} × {{height}}，像素比 {{ratio}}",
       "failedRequests": "失敗的請求",
-      "failedCount_other": "本次工作階段 {{count}} 次",
+      "failedCount_other": "本次工作階段 {{count, number}} 次",
       "noAnswer": "無回應",
       "none": "無"
     },
@@ -142,8 +142,8 @@
         "none": "不包含"
       },
       "notes": {
-        "warnings_other": "最近 {{count}} 則警告和錯誤。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
-        "all_other": "日誌級別 {{level}} 下最近的 {{count}} 行。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
+        "warnings_other": "最近 {{count, number}} 則警告和錯誤。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
+        "all_other": "日誌級別 {{level}} 下最近的 {{count, number}} 行。qui 會移除它儲存的密碼、金鑰和位址，以及看起來像金鑰的文字。",
         "none": "回報中不包含日誌行。"
       },
       "empty": "沒有日誌行。",
@@ -201,7 +201,7 @@
       "title": "已傳送的回報",
       "subtitle": "每次開啟此清單時，qui 都會檢查回報狀態。",
       "subtitleOff": "問題回報已關閉，因此 qui 顯示上次儲存的狀態。",
-      "changed_other": "{{count}} 則狀態已變更",
+      "changed_other": "{{count, number}} 則狀態已變更",
       "status": {
         "received": "已收到",
         "issue": "已轉為 Issue #{{number}}",
@@ -263,7 +263,7 @@
     "unified": "統一檢視",
     "collapseScope": "摺疊統一檢視",
     "expandScope": "展開統一檢視",
-    "allActive": "全部活動 ({{count}})"
+    "allActive": "全部活動 ({{count, number}})"
   },
   "commandPalette": {
     "title": "指令面板",
@@ -276,7 +276,7 @@
     "current": "目前",
     "statisticsNote": "實例的上傳與下載歷史",
     "searchTorrentsFor": "搜尋種子「{{query}}」",
-    "torrentMatches_other": "{{count}} 個種子符合",
+    "torrentMatches_other": "{{count, number}} 個種子符合",
     "noTorrentMatches": "沒有符合的種子",
     "searching": "正在搜尋...",
     "searchFailed": "種子搜尋失敗",
@@ -313,8 +313,8 @@
     "find": "尋找",
     "groupPages": "頁面",
     "groupApp": "應用程式",
-    "disconnectedCount_one": "{{count}} 個實例已中斷",
-    "disconnectedCount_other": "{{count}} 個實例已中斷"
+    "disconnectedCount_one": "{{count, number}} 個實例已中斷",
+    "disconnectedCount_other": "{{count, number}} 個實例已中斷"
   },
   "footer": {
     "copyright": "© {{years}} autobrr - GPL-2.0-or-later"
@@ -606,18 +606,7 @@
     "na": "N/A",
     "justNow": "剛剛",
     "today": "今天",
-    "yesterday": "昨天",
-    "past": "{{value}}前",
-    "future": "{{value}}後",
-    "units": {
-      "second_other": "{{count}} 秒",
-      "minute_other": "{{count}} 分鐘",
-      "hour_other": "{{count}} 小時",
-      "day_other": "{{count}} 天",
-      "week_other": "{{count}} 週",
-      "month_other": "{{count}} 個月",
-      "year_other": "{{count}} 年"
-    }
+    "yesterday": "昨天"
   },
   "dataUnits": {
     "byte": {
@@ -644,7 +633,7 @@
     "heading": "協助 qui 持續維護",
     "intro": "qui 是免費的，無論您是否付費，功能都完全相同。支援款項用於支付投入 qui 的時間與工具。",
     "licensed": "感謝您購買主題授權。",
-    "releases_other": "qui 在過去 12 個月發布了 {{count}} 個版本。",
+    "releases_other": "qui 在過去 12 個月發布了 {{count, number}} 個版本。",
     "releaseMap": "過去 52 週，每天一個方塊。亮色方塊代表當天有新版本發布。",
     "releaseDay": "有新版本發布的日子",
     "plans": {
@@ -684,11 +673,11 @@
       "manage": "管理或取消支援"
     },
     "reminder": {
-      "title_other": "qui 已在此伺服器上執行 {{count}} 天",
+      "title_other": "qui 已在此伺服器上執行 {{count, number}} 天",
       "tooltip": "僅在此伺服器上計算，從不傳送。qui 每年只詢問一次。",
       "subtitle": "支援 qui。qui 每年只詢問一次。",
       "notNow": "以後再說",
-      "serverDays_other": "此伺服器已執行 qui {{count}} 天。qui 只在此伺服器上計算這個數字，從不傳送。",
+      "serverDays_other": "此伺服器已執行 qui {{count, number}} 天。qui 只在此伺服器上計算這個數字，從不傳送。",
       "notNowToast": "qui 將在一年後再次詢問",
       "dontAskAgain": "不再詢問",
       "offToast": "qui 不會再詢問",

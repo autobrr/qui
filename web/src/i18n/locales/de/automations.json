@@ -8,10 +8,10 @@
     "workflows": "Workflows",
     "reannounce": "Reannounce",
     "orphanScan": "Orphan-Scan",
-    "activeWorkflows_one": "{{count}} an",
-    "activeWorkflows_other": "{{count}} an",
-    "instancesOn_one": "{{count}} an",
-    "instancesOn_other": "{{count}} an",
+    "activeWorkflows_one": "{{count, number}} an",
+    "activeWorkflows_other": "{{count, number}} an",
+    "instancesOn_one": "{{count, number}} an",
+    "instancesOn_other": "{{count, number}} an",
     "scanRunning": "Läuft"
   },
   "queryBuilder": {

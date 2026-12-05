@@ -26,7 +26,8 @@ import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { previewRowCount } from "@/lib/delete-wait"
 import { useIncognito } from "@/lib/incognito"
 import { getStateLabel } from "@/lib/torrent-state-utils"
-import { cn, formatBytes, formatDurationCompact, getRatioColor } from "@/lib/utils"
+import { formatCompactDuration } from "@/lib/dateTimeUtils"
+import { cn, formatBytes, formatCount, formatDecimal, formatPercent, getRatioColor } from "@/lib/utils"
 import type { AutomationPreviewResult, AutomationPreviewTorrent, PreviewView, RuleCondition } from "@/types"
 import { Download, Loader2 } from "lucide-react"
 import { useId, useMemo } from "react"
@@ -140,7 +141,7 @@ function createDynamicColumns(
       triggerFields: ["PROGRESS"],
       render: (torrent) => (
         <span className="font-mono text-muted-foreground">
-          {(torrent.progress * 100).toFixed(1)}%
+          {formatPercent(torrent.progress * 100, 1)}
         </span>
       ),
     },
@@ -151,7 +152,7 @@ function createDynamicColumns(
       triggerFields: ["AVAILABILITY"],
       render: (torrent) => (
         <span className="font-mono text-muted-foreground">
-          {torrent.availability.toFixed(2)}
+          {formatDecimal(torrent.availability, 2)}
         </span>
       ),
     },
@@ -162,7 +163,7 @@ function createDynamicColumns(
       triggerFields: ["ADDED_ON", "ADDED_ON_AGE"],
       render: (torrent) => (
         <span className="font-mono text-muted-foreground whitespace-nowrap">
-          {formatDurationCompact(Math.floor(Date.now() / 1000) - torrent.addedOn)}
+          {formatCompactDuration(Math.floor(Date.now() / 1000) - torrent.addedOn)}
         </span>
       ),
     },
@@ -173,7 +174,7 @@ function createDynamicColumns(
       triggerFields: ["COMPLETION_ON", "COMPLETION_ON_AGE"],
       render: (torrent) => (
         <span className="font-mono text-muted-foreground whitespace-nowrap">
-          {torrent.completionOn > 0 ? formatDurationCompact(Math.floor(Date.now() / 1000) - torrent.completionOn) : "-"}
+          {torrent.completionOn > 0 ? formatCompactDuration(Math.floor(Date.now() / 1000) - torrent.completionOn) : "-"}
         </span>
       ),
     },
@@ -184,7 +185,7 @@ function createDynamicColumns(
       triggerFields: ["LAST_ACTIVITY", "LAST_ACTIVITY_AGE"],
       render: (torrent) => (
         <span className="font-mono text-muted-foreground whitespace-nowrap">
-          {torrent.lastActivity > 0 ? formatDurationCompact(Math.floor(Date.now() / 1000) - torrent.lastActivity) : "-"}
+          {torrent.lastActivity > 0 ? formatCompactDuration(Math.floor(Date.now() / 1000) - torrent.lastActivity) : "-"}
         </span>
       ),
     },
@@ -195,7 +196,7 @@ function createDynamicColumns(
       triggerFields: ["TIME_ACTIVE"],
       render: (torrent) => (
         <span className="font-mono text-muted-foreground whitespace-nowrap">
-          {formatDurationCompact(torrent.timeActive)}
+          {formatCompactDuration(torrent.timeActive)}
         </span>
       ),
     },
@@ -430,15 +431,15 @@ export function WorkflowPreviewDialog({
                         className="text-right font-mono font-medium"
                         style={{ color: getRatioColor(torrent.ratio) }}
                       >
-                        {torrent.ratio === -1 ? "∞" : torrent.ratio.toFixed(2)}
+                        {torrent.ratio === -1 ? "∞" : formatDecimal(torrent.ratio, 2)}
                       </TableCell>
                       <TableCell className="text-right font-mono text-muted-foreground">
-                        {formatDurationCompact(torrent.seedingTime)}
+                        {formatCompactDuration(torrent.seedingTime)}
                       </TableCell>
                       {showDeleteWhen && <TableCell><DeleteWhenCell waitsUntil={torrent.waitsUntil} /></TableCell>}
                       {showScoreColumn && (
                         <TableCell className="text-right font-mono text-muted-foreground">
-                          {torrent.score !== undefined && torrent.score !== null ? torrent.score.toFixed(2) : "-"}
+                          {torrent.score !== undefined && torrent.score !== null ? formatDecimal(torrent.score, 2) : "-"}
                         </TableCell>
                       )}
                       {visibleDynamicColumns.map(col => (
@@ -464,7 +465,7 @@ export function WorkflowPreviewDialog({
             </Table>
             {hasMore && (
               <div className="flex items-center justify-between gap-3 p-2 text-xs text-muted-foreground border-t bg-muted/30">
-                <span>{t("preferences.workflowPreview.andMoreTorrents", { count: rowCount - preview.examples.length })}</span>
+                <span>{t("preferences.workflowPreview.andMoreTorrents", { count: rowCount - preview.examples.length, total: formatCount(rowCount - preview.examples.length) })}</span>
                 {onLoadMore && (
                   <Button
                     size="sm"

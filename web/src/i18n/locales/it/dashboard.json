@@ -47,14 +47,14 @@
     "hidden": "Offline. La modalità incognito nasconde la causa."
   },
   "issues": {
-    "unregistered_one": "{{count}} non registrato",
-    "unregistered_other": "{{count}} non registrati",
-    "tracker_down_one": "{{count}} con tracker offline",
-    "tracker_down_other": "{{count}} con tracker offline",
-    "tracker_error_one": "{{count}} errore del tracker",
-    "tracker_error_other": "{{count}} errori del tracker",
-    "errored_one": "{{count}} errore",
-    "errored_other": "{{count}} errori",
+    "unregistered_one": "{{count, number}} non registrato",
+    "unregistered_other": "{{count, number}} non registrati",
+    "tracker_down_one": "{{count, number}} con tracker offline",
+    "tracker_down_other": "{{count, number}} con tracker offline",
+    "tracker_error_one": "{{count, number}} errore del tracker",
+    "tracker_error_other": "{{count, number}} errori del tracker",
+    "errored_one": "{{count, number}} errore",
+    "errored_other": "{{count, number}} errori",
     "opensList": "Apre l'elenco dei torrent filtrato su questi torrent"
   },
   "details": {

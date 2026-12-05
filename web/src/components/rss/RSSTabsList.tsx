@@ -7,6 +7,7 @@ import { FileText, Rss } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { formatCount } from "@/lib/utils"
 
 interface RSSTabsListProps {
   unread: number
@@ -24,7 +25,7 @@ export function RSSTabsList({ unread, rulesOn, rulesTotal }: RSSTabsListProps) {
         {t("tabs.feeds")}
         {unread > 0 && (
           <span className="tabular-nums text-muted-foreground">
-            <span aria-hidden="true">{unread}</span>
+            <span aria-hidden="true">{formatCount(unread)}</span>
             <span className="sr-only">{t("feeds.unread", { count: unread })}</span>
           </span>
         )}
@@ -33,7 +34,7 @@ export function RSSTabsList({ unread, rulesOn, rulesTotal }: RSSTabsListProps) {
         <FileText className="size-4" />
         {t("tabs.rules")}
         {rulesTotal > 0 && (
-          <span className="tabular-nums text-muted-foreground">{t("tabs.rulesOn", { on: rulesOn, total: rulesTotal })}</span>
+          <span className="tabular-nums text-muted-foreground">{t("tabs.rulesOn", { on: formatCount(rulesOn), total: formatCount(rulesTotal) })}</span>
         )}
       </TabsTrigger>
     </TabsList>

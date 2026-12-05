@@ -10,7 +10,7 @@ import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { useIncognito } from "@/lib/incognito"
 import { containsLinks, renderTextWithLinks } from "@/lib/linkUtils"
 import { getTrackerStatusBadge } from "@/lib/tracker-utils"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { TorrentTracker } from "@/types"
 import {
   createColumnHelper,
@@ -124,22 +124,22 @@ export const TrackersTable = memo(function TrackersTable({
     }),
     columnHelper.accessor("num_seeds", {
       header: t("trackersTable.seeds"),
-      cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
+      cell: (info) => <span className="tabular-nums">{formatCount(info.getValue())}</span>,
       size: 70,
     }),
     columnHelper.accessor("num_peers", {
       header: t("trackersTable.peers"),
-      cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
+      cell: (info) => <span className="tabular-nums">{formatCount(info.getValue())}</span>,
       size: 70,
     }),
     columnHelper.accessor("num_leeches", {
       header: t("trackersTable.leeches"),
-      cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
+      cell: (info) => <span className="tabular-nums">{formatCount(info.getValue())}</span>,
       size: 80,
     }),
     columnHelper.accessor("num_downloaded", {
       header: t("trackersTable.downloaded"),
-      cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
+      cell: (info) => <span className="tabular-nums">{formatCount(info.getValue())}</span>,
       size: 60,
     }),
     ...(onEditTracker ? [columnHelper.display({

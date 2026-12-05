@@ -47,14 +47,14 @@
     "hidden": "Offline. Incognito mode hides the cause."
   },
   "issues": {
-    "unregistered_one": "{{count}} unregistered",
-    "unregistered_other": "{{count}} unregistered",
-    "tracker_down_one": "{{count}} tracker down",
-    "tracker_down_other": "{{count}} tracker down",
-    "tracker_error_one": "{{count}} tracker error",
-    "tracker_error_other": "{{count}} tracker errors",
-    "errored_one": "{{count}} error",
-    "errored_other": "{{count}} errors",
+    "unregistered_one": "{{count, number}} unregistered",
+    "unregistered_other": "{{count, number}} unregistered",
+    "tracker_down_one": "{{count, number}} tracker down",
+    "tracker_down_other": "{{count, number}} tracker down",
+    "tracker_error_one": "{{count, number}} tracker error",
+    "tracker_error_other": "{{count, number}} tracker errors",
+    "errored_one": "{{count, number}} error",
+    "errored_other": "{{count, number}} errors",
     "opensList": "Opens the torrent list filtered to these torrents"
   },
   "details": {

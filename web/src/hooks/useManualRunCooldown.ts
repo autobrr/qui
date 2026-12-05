@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { formatDuration } from "@/lib/dateTimeUtils"
 import { useEffect, useMemo, useState } from "react"
 
 export const MIN_RSS_INTERVAL_MINUTES = 30
@@ -10,16 +11,7 @@ export const DEFAULT_RSS_INTERVAL_MINUTES = 120
 
 function formatDurationShort(ms: number): string {
   const totalSeconds = Math.ceil(Math.max(ms, 0) / 1000)
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
-  const parts: string[] = []
-  if (hours > 0) {
-    parts.push(`${hours}h`)
-  }
-  parts.push(`${String(minutes).padStart(2, "0")}m`)
-  parts.push(`${String(seconds).padStart(2, "0")}s`)
-  return parts.join(" ")
+  return formatDuration(totalSeconds)
 }
 
 export function useManualRunCooldown(runIntervalMinutes: number, lastRunStartedAt?: string) {

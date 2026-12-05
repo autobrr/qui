@@ -10,6 +10,7 @@ import {
   ContextMenuSubTrigger
 } from "@/components/ui/context-menu"
 import { api } from "@/lib/api"
+import { formatCount } from "@/lib/utils"
 import type { ExternalProgram } from "@/types"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { Terminal } from "lucide-react"
@@ -47,11 +48,11 @@ export function ExternalProgramsSubmenu({ instanceId, hashes }: ExternalPrograms
       const failureCount = response.results.length - successCount
 
       if (failureCount === 0) {
-        toast.success(t("contextMenu.toast.externalProgramSuccess", { count: successCount }), { id: toastId })
+        toast.success(t("contextMenu.toast.externalProgramSuccess", { count: successCount, total: formatCount(successCount) }), { id: toastId })
       } else if (successCount === 0) {
-        toast.error(t("contextMenu.toast.externalProgramAllFailed", { count: failureCount }), { id: toastId })
+        toast.error(t("contextMenu.toast.externalProgramAllFailed", { count: failureCount, total: formatCount(failureCount) }), { id: toastId })
       } else {
-        toast.warning(t("contextMenu.toast.externalProgramPartial", { success: successCount, failure: failureCount }), { id: toastId })
+        toast.warning(t("contextMenu.toast.externalProgramPartial", { count: successCount, success: formatCount(successCount), failure: formatCount(failureCount) }), { id: toastId })
       }
 
       if (import.meta.env.DEV) {

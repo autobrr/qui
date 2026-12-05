@@ -33,7 +33,7 @@ import { torrentEditKey } from "@/lib/pending-torrent-edits"
 import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import { GROUPED_SELECT_COLUMN_WIDTH } from "@/lib/torrent-table/row-display"
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
-import { formatBytes, formatBytesOrFallback } from "@/lib/utils"
+import { formatBytes, formatBytesOrFallback, formatCount } from "@/lib/utils"
 import { useTable } from "@tanstack/react-table"
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
@@ -1161,7 +1161,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                     {effectiveSelectionCount > 0 ? (
                       <>
                         <span>
-                          {isAllSelected && excludedFromSelectAll.size === 0 ? t("statusBar.allSelected") : t("statusBar.selected", { count: effectiveSelectionCount })}
+                          {isAllSelected && excludedFromSelectAll.size === 0 ? t("statusBar.allSelected") : t("statusBar.selected", { selected: formatCount(effectiveSelectionCount) })}
                           {selectedTotalSize > 0 && <> • {selectedFormattedSize}</>}
                         </span>
                         <Tooltip>
@@ -1190,11 +1190,11 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                         ) : (
                           <>
                             {hasLoadedAll ? (
-                              t("statusBar.torrentCount", { count: torrents.length })
+                              t("statusBar.torrentCount", { count: torrents.length, total: formatCount(torrents.length) })
                             ) : isLoadingMore ? (
                               t("statusBar.loadingMore")
                             ) : (
-                              t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })
+                              t("statusBar.torrentsLoaded", { count: totalCount, loaded: formatCount(torrents.length), total: formatCount(totalCount) })
                             )}
                             {hasLoadedAll && safeLoadedRows < rows.length && ` ${t("statusBar.scrollForMore")}`}
                             {showsPreviousScope && <BusyMark className="ml-1.5 align-middle" />}

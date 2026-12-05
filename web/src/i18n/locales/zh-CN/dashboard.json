@@ -47,10 +47,10 @@
     "hidden": "离线。隐身模式隐藏了原因。"
   },
   "issues": {
-    "unregistered_other": "{{count}} 个未注册",
-    "tracker_down_other": "{{count}} 个 Tracker 离线",
-    "tracker_error_other": "{{count}} 个 Tracker 错误",
-    "errored_other": "{{count}} 个错误",
+    "unregistered_other": "{{count, number}} 个未注册",
+    "tracker_down_other": "{{count, number}} 个 Tracker 离线",
+    "tracker_error_other": "{{count, number}} 个 Tracker 错误",
+    "errored_other": "{{count, number}} 个错误",
     "opensList": "打开按这些种子筛选的种子列表"
   },
   "details": {

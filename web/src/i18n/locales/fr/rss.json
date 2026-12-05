@@ -23,7 +23,7 @@
     "title": "Flux",
     "refreshAll": "Tout rafraîchir",
     "articles": "Articles",
-    "unread": "{{count}} non lu(s)",
+    "unread": "{{count, number}} non lu(s)",
     "markAllAsRead": "Tout marquer comme lu",
     "selectFeed": "Sélectionnez un flux pour voir les articles",
     "noArticles": "Aucun article dans ce flux",
@@ -43,8 +43,8 @@
     "toggleDetails": "Basculer les détails",
     "refreshing": "Actualisation",
     "fetchFailed": "qBittorrent n'a pas pu récupérer ce flux. Vérifiez l'URL, puis actualisez.",
-    "feedCount_one": "{{count}} flux",
-    "feedCount_other": "{{count}} flux",
+    "feedCount_one": "{{count, number}} flux",
+    "feedCount_other": "{{count, number}} flux",
     "addTorrent": "Ajouter le torrent…",
     "showArticles": "Afficher",
     "unreadFilter": "Non lus",
@@ -71,10 +71,10 @@
     "regexBadge": "Regex",
     "noFeeds": "Aucun flux : ne correspond jamais",
     "summary": {
-      "match_one": "{{count}} terme à trouver",
-      "match_other": "{{count}} termes à trouver",
-      "exclude_one": "{{count}} terme à exclure",
-      "exclude_other": "{{count}} termes à exclure",
+      "match_one": "{{count, number}} terme à trouver",
+      "match_other": "{{count, number}} termes à trouver",
+      "exclude_one": "{{count, number}} terme à exclure",
+      "exclude_other": "{{count, number}} termes à exclure",
       "episodes": "Épisodes {{filter}}"
     },
     "removeDialog": {
@@ -87,8 +87,8 @@
     "title": "Articles correspondants",
     "description": "Articles qui correspondent à la règle \"{{ruleName}}\"",
     "noMatching": "Aucun article correspondant trouvé",
-    "matches_one": "{{count}} correspondance",
-    "matches_other": "{{count}} correspondances",
+    "matches_one": "{{count, number}} correspondance",
+    "matches_other": "{{count, number}} correspondances",
     "draftDescription": "Articles qui correspondent à la règle du formulaire, avant de l'enregistrer",
     "failed": "Impossible de charger les articles correspondants"
   },
@@ -217,8 +217,8 @@
     "feedTitle": "Supprimer le flux {{name}} ?",
     "feedDescription": "qBittorrent supprime le flux et ses articles, avec leur état de lecture. Les torrents qu'il a ajoutés restent.",
     "confirmFeed": "Supprimer le flux",
-    "folderTitle_one": "Supprimer {{name}} et son {{count}} flux ?",
-    "folderTitle_other": "Supprimer {{name}} et ses {{count}} flux ?",
+    "folderTitle_one": "Supprimer {{name}} et son {{count, number}} flux ?",
+    "folderTitle_other": "Supprimer {{name}} et ses {{count, number}} flux ?",
     "folderDescription": "qBittorrent supprime le dossier, chaque flux qu'il contient et leurs articles. Les torrents qu'ils ont ajoutés restent.",
     "confirmFolder": "Supprimer le dossier"
   }

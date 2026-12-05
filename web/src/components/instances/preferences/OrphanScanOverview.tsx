@@ -28,7 +28,7 @@ import {
   useToggleOrphanScan,
   useTriggerOrphanScan
 } from "@/hooks/useOrphanScan"
-import { cn, formatBytes } from "@/lib/utils"
+import { cn, formatBytes, formatCount } from "@/lib/utils"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import type { Instance } from "@/types"
 import { AlertTriangle, ChevronDown as ChevronDownIcon, Eye, Files, Loader2, Play, Settings2, X } from "lucide-react"
@@ -175,6 +175,7 @@ function InstanceOrphanScanItem({
                 <Badge variant="outline">
                   {t("preferences.orphanScanOverview.itemsSummary", {
                     count: latestRun.filesFound,
+                    items: formatCount(latestRun.filesFound),
                     size: formatBytes(latestRun.bytesReclaimed || 0),
                   })}
                 </Badge>
@@ -239,14 +240,14 @@ function InstanceOrphanScanItem({
                   <p className="text-sm text-muted-foreground">
                     <SettingsSummary
                       parts={[
-                        t("preferences.orphanScanOverview.summaryGrace", { grace: settings.gracePeriodMinutes }),
-                        t("preferences.orphanScanOverview.summaryInterval", { interval: settings.scanIntervalHours }),
-                        t("preferences.orphanScanOverview.summaryMax", { max: settings.maxFilesPerRun }),
+                        t("preferences.orphanScanOverview.summaryGrace", { grace: formatCount(settings.gracePeriodMinutes) }),
+                        t("preferences.orphanScanOverview.summaryInterval", { interval: formatCount(settings.scanIntervalHours) }),
+                        t("preferences.orphanScanOverview.summaryMax", { max: formatCount(settings.maxFilesPerRun) }),
                       ]}
                     />
                   </p>
                   <p className="text-xs text-muted-foreground/70">
-                    {instance.filesystemMode === "remote" && !instance.capabilities.identity ? t("preferences.orphanScanOverview.autoCleanupRemote") : settings.autoCleanupEnabled ? t("preferences.orphanScanOverview.autoCleanupEnabled", { max: settings.autoCleanupMaxFiles }) : t("preferences.orphanScanOverview.autoCleanupDisabled")}
+                    {instance.filesystemMode === "remote" && !instance.capabilities.identity ? t("preferences.orphanScanOverview.autoCleanupRemote") : settings.autoCleanupEnabled ? t("preferences.orphanScanOverview.autoCleanupEnabled", { max: formatCount(settings.autoCleanupMaxFiles) }) : t("preferences.orphanScanOverview.autoCleanupDisabled")}
                     {settings.ignorePaths && settings.ignorePaths.length > 0 && (
                       <>{t("preferences.orphanScanOverview.pathsIgnored", { count: settings.ignorePaths.length })}</>
                     )}
@@ -302,7 +303,7 @@ function InstanceOrphanScanItem({
                 <Files className="h-5 w-5 text-warning shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-sm">
-                    {t("preferences.orphanScanOverview.orphanItemsFound", { count: latestRun.filesFound })}
+                    {t("preferences.orphanScanOverview.orphanItemsFound", { count: latestRun.filesFound, items: formatCount(latestRun.filesFound) })}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {t("preferences.orphanScanOverview.totalSize", { size: formatBytes(latestRun.bytesReclaimed || 0) })}

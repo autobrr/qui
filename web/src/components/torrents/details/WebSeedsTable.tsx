@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useIncognitoMode } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
-import { copyTextToClipboard } from "@/lib/utils"
+import { copyTextToClipboard, formatCount } from "@/lib/utils"
 import type { WebSeed } from "@/types"
 import {
   createColumnHelper,
@@ -129,7 +129,7 @@ export const WebSeedsTable = memo(function WebSeedsTable({
           )}
         </div>
         <span className="ml-auto text-muted-foreground">
-          {searchQuery? t("webSeedsTable.filteredCount", { filtered: filteredData.length, total: webseeds.length }): t("webSeedsTable.httpSources", { count: webseeds.length })}
+          {searchQuery? t("webSeedsTable.filteredCount", { filtered: formatCount(filteredData.length), total: formatCount(webseeds.length) }): t("webSeedsTable.httpSources", { count: webseeds.length })}
         </span>
       </div>
 

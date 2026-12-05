@@ -6,8 +6,8 @@
     "crossSeed": "Cross-Seed",
     "automations": "Automazioni",
     "transfers": "Trasferimenti",
-    "transfersQueued_one": "{{count}} elemento in corso o in attesa",
-    "transfersQueued_other": "{{count}} elementi in corso o in attesa",
+    "transfersQueued_one": "{{count, number}} elemento in corso o in attesa",
+    "transfersQueued_other": "{{count, number}} elementi in corso o in attesa",
     "backups": "Backup",
     "rss": "RSS",
     "settings": "Impostazioni",
@@ -18,14 +18,14 @@
     "appearance": "Aspetto",
     "backToSite": "Torna a getqui.com",
     "docs": "Documentazione",
-    "searchIndexersFailing_one": "{{count}} indexer non ha superato l'ultimo test",
-    "searchIndexersFailing_other": "{{count}} indexer non hanno superato l'ultimo test",
-    "backupsFailing_one": "{{count}} istanza con un backup non riuscito",
-    "backupsFailing_other": "{{count}} istanze con un backup non riuscito",
-    "automationsFailing_one": "{{count}} azione non riuscita nelle ultime 24 ore",
-    "automationsFailing_other": "{{count}} azioni non riuscite nelle ultime 24 ore",
-    "rssFeedsFailing_one": "{{count}} feed non si è aggiornato",
-    "rssFeedsFailing_other": "{{count}} feed non si sono aggiornati"
+    "searchIndexersFailing_one": "{{count, number}} indexer non ha superato l'ultimo test",
+    "searchIndexersFailing_other": "{{count, number}} indexer non hanno superato l'ultimo test",
+    "backupsFailing_one": "{{count, number}} istanza con un backup non riuscito",
+    "backupsFailing_other": "{{count, number}} istanze con un backup non riuscito",
+    "automationsFailing_one": "{{count, number}} azione non riuscita nelle ultime 24 ore",
+    "automationsFailing_other": "{{count, number}} azioni non riuscite nelle ultime 24 ore",
+    "rssFeedsFailing_one": "{{count, number}} feed non si è aggiornato",
+    "rssFeedsFailing_other": "{{count, number}} feed non si sono aggiornati"
   },
   "sidebar": {
     "instances": "Istanze",
@@ -84,8 +84,8 @@
       "search": "Quale corrispondenza ti aspettavi e su quale indexer?"
     },
     "sentWithIt": "Incluso nella segnalazione",
-    "summary_one": "qui {{version}} e {{count}} istanza",
-    "summary_other": "qui {{version}} e {{count}} istanze",
+    "summary_one": "qui {{version}} e {{count, number}} istanza",
+    "summary_other": "qui {{version}} e {{count, number}} istanze",
     "details": "Dettagli",
     "view": "Visualizza",
     "whatGetsSent": "Cosa viene inviato",
@@ -107,11 +107,11 @@
         "offline": "Offline",
         "disabled": "Disabilitato"
       },
-      "torrentCount_one": "{{count}} torrent",
-      "torrentCount_other": "{{count}} torrent",
+      "torrentCount_one": "{{count, number}} torrent",
+      "torrentCount_other": "{{count, number}} torrent",
       "notices": "Avvisi di sistema",
-      "openCount_one": "{{count}} aperto",
-      "openCount_other": "{{count}} aperti",
+      "openCount_one": "{{count, number}} aperto",
+      "openCount_other": "{{count, number}} aperti",
       "matchPolicy": "Regole di corrispondenza",
       "sizeTolerance": "Tolleranza dimensione {{percent}}%",
       "searchScope": "Ambito della ricerca",
@@ -133,8 +133,8 @@
       "browser": "Browser",
       "screen": "{{width}} × {{height}}, rapporto pixel {{ratio}}",
       "failedRequests": "Richieste non riuscite",
-      "failedCount_one": "{{count}} in questa sessione",
-      "failedCount_other": "{{count}} in questa sessione",
+      "failedCount_one": "{{count, number}} in questa sessione",
+      "failedCount_other": "{{count, number}} in questa sessione",
       "noAnswer": "nessuna risposta",
       "none": "Nessuno"
     },
@@ -147,10 +147,10 @@
         "none": "Escludi"
       },
       "notes": {
-        "warnings_one": "{{count}} avviso o errore recente. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
-        "warnings_other": "{{count}} avvisi ed errori recenti. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
-        "all_one": "{{count}} riga recente al livello di log {{level}}. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
-        "all_other": "{{count}} righe recenti al livello di log {{level}}. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "warnings_one": "{{count, number}} avviso o errore recente. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "warnings_other": "{{count, number}} avvisi ed errori recenti. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "all_one": "{{count, number}} riga recente al livello di log {{level}}. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
+        "all_other": "{{count, number}} righe recenti al livello di log {{level}}. qui rimuove le password, le chiavi e gli indirizzi che salva, e il testo che sembra una chiave.",
         "none": "Nessuna riga di log accompagna la tua segnalazione."
       },
       "empty": "Nessuna riga di log.",
@@ -208,8 +208,8 @@
       "title": "Segnalazioni inviate",
       "subtitle": "qui controlla lo stato delle segnalazioni ogni volta che apri questo elenco.",
       "subtitleOff": "Le segnalazioni di problemi sono disattivate, quindi qui mostra gli ultimi stati salvati.",
-      "changed_one": "{{count}} stato cambiato",
-      "changed_other": "{{count}} stati cambiati",
+      "changed_one": "{{count, number}} stato cambiato",
+      "changed_other": "{{count, number}} stati cambiati",
       "status": {
         "received": "Ricevuta",
         "issue": "Diventata issue #{{number}}",
@@ -271,7 +271,7 @@
     "unified": "Unificato",
     "collapseScope": "Comprimi ambito unificato",
     "expandScope": "Espandi ambito unificato",
-    "allActive": "Tutti gli attivi ({{count}})"
+    "allActive": "Tutti gli attivi ({{count, number}})"
   },
   "commandPalette": {
     "title": "Tavolozza dei comandi",
@@ -284,8 +284,8 @@
     "current": "Attuale",
     "statisticsNote": "Cronologia di upload e download delle tue istanze",
     "searchTorrentsFor": "Cerca \"{{query}}\" nei torrent",
-    "torrentMatches_one": "{{count}} torrent corrisponde",
-    "torrentMatches_other": "{{count}} torrent corrispondono",
+    "torrentMatches_one": "{{count, number}} torrent corrisponde",
+    "torrentMatches_other": "{{count, number}} torrent corrispondono",
     "noTorrentMatches": "Nessun torrent corrisponde",
     "searching": "Ricerca in corso...",
     "searchFailed": "La ricerca dei torrent non è riuscita",
@@ -322,8 +322,8 @@
     "find": "Trova",
     "groupPages": "Pagine",
     "groupApp": "App",
-    "disconnectedCount_one": "{{count}} istanza disconnessa",
-    "disconnectedCount_other": "{{count}} istanze disconnesse"
+    "disconnectedCount_one": "{{count, number}} istanza disconnessa",
+    "disconnectedCount_other": "{{count, number}} istanze disconnesse"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -615,25 +615,7 @@
     "na": "N/D",
     "justNow": "Proprio ora",
     "today": "Oggi",
-    "yesterday": "Ieri",
-    "past": "{{value}} fa",
-    "future": "tra {{value}}",
-    "units": {
-      "second_one": "{{count}} secondo",
-      "second_other": "{{count}} secondi",
-      "minute_one": "{{count}} minuto",
-      "minute_other": "{{count}} minuti",
-      "hour_one": "{{count}} ora",
-      "hour_other": "{{count}} ore",
-      "day_one": "{{count}} giorno",
-      "day_other": "{{count}} giorni",
-      "week_one": "{{count}} settimana",
-      "week_other": "{{count}} settimane",
-      "month_one": "{{count}} mese",
-      "month_other": "{{count}} mesi",
-      "year_one": "{{count}} anno",
-      "year_other": "{{count}} anni"
-    }
+    "yesterday": "Ieri"
   },
   "dataUnits": {
     "byte": {
@@ -660,8 +642,8 @@
     "heading": "Aiuta a mantenere qui",
     "intro": "qui è gratuito e funziona allo stesso modo, che tu paghi o no. Il sostegno paga il tempo e gli strumenti che servono a qui.",
     "licensed": "Grazie per la tua licenza dei temi.",
-    "releases_one": "qui ha pubblicato {{count}} versione negli ultimi 12 mesi.",
-    "releases_other": "qui ha pubblicato {{count}} versioni negli ultimi 12 mesi.",
+    "releases_one": "qui ha pubblicato {{count, number}} versione negli ultimi 12 mesi.",
+    "releases_other": "qui ha pubblicato {{count, number}} versioni negli ultimi 12 mesi.",
     "releaseMap": "Le ultime 52 settimane, un quadrato per ogni giorno. Un quadrato luminoso è un giorno con una nuova versione.",
     "releaseDay": "Un giorno con una nuova versione",
     "plans": {
@@ -701,13 +683,13 @@
       "manage": "Gestisci o annulla il sostegno"
     },
     "reminder": {
-      "title_one": "{{count}} giorno di qui su questo server",
-      "title_other": "{{count}} giorni di qui su questo server",
+      "title_one": "{{count, number}} giorno di qui su questo server",
+      "title_other": "{{count, number}} giorni di qui su questo server",
       "tooltip": "Contati su questo server e mai inviati. qui lo chiede una volta all'anno.",
       "subtitle": "Sostieni qui. qui lo chiede una volta all'anno.",
       "notNow": "Non ora",
-      "serverDays_one": "Questo server usa qui da {{count}} giorno. qui lo conta su questo server e non lo invia mai.",
-      "serverDays_other": "Questo server usa qui da {{count}} giorni. qui lo conta su questo server e non lo invia mai.",
+      "serverDays_one": "Questo server usa qui da {{count, number}} giorno. qui lo conta su questo server e non lo invia mai.",
+      "serverDays_other": "Questo server usa qui da {{count, number}} giorni. qui lo conta su questo server e non lo invia mai.",
       "notNowToast": "qui lo chiederà di nuovo tra un anno",
       "dontAskAgain": "Non chiedere più",
       "offToast": "qui non lo chiederà più",

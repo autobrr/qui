@@ -533,7 +533,7 @@ describe("TorrentTableOptimized Copy groups", () => {
       expect(others).toEqual([])
       expect(pill.getAttribute("aria-expanded")).toBe("false")
       expect(pill.getAttribute("aria-label")).toBe("copyGroups.copies {\"count\":2,\"name\":\"Delta Release\"}")
-      expect(pill.textContent).toContain("copyGroups.badge {\"hidden\":2}")
+      expect(pill.textContent).toContain("copyGroups.badge {\"hidden\":\"2\"}")
       expect(rowOf(container, "Delta Release").contains(pill)).toBe(true)
     })
 
@@ -735,11 +735,11 @@ describe("TorrentTableOptimized Copy groups", () => {
       const { container, findByRole } = renderGroups(copyGroupRows())
       fireEvent.click(pills(container)[0])
       fireEvent.click(within(container).getByText("Delta Release copy C"), { ctrlKey: true })
-      expect(pillText(container)).toContain("copyGroups.badge {\"hidden\":2}")
+      expect(pillText(container)).toContain("copyGroups.badge {\"hidden\":\"2\"}")
 
       fireEvent.click(pills(container)[0])
 
-      expect(pillText(container)).toContain("copyGroups.badgeTicked {\"hidden\":2,\"count\":1}")
+      expect(pillText(container)).toContain("copyGroups.badgeTicked {\"hidden\":\"2\",\"count\":1}")
       expect(pills(container)[0].getAttribute("aria-label")).toContain("copyGroups.hiddenTicked")
       fireEvent.click(within(container).getByText("Echo Release"), { ctrlKey: true })
       expect(await pauseFromMenu(container, "Echo Release", findByRole)).toEqual(["hash-third", "hash-plain"])
@@ -753,14 +753,14 @@ describe("TorrentTableOptimized Copy groups", () => {
 
       view.showRows(rows)
 
-      expect(pillText(view.container)).toContain("copyGroups.badgeTicked {\"hidden\":2,\"count\":1}")
+      expect(pillText(view.container)).toContain("copyGroups.badgeTicked {\"hidden\":\"2\",\"count\":1}")
     })
 
     it("shows no ticks on the badge in Select all mode, and the preview holds the hidden copies", async () => {
       const { container, findByRole } = renderGroups(copyGroupRows())
       fireEvent.click(headerCheckbox(container))
 
-      expect(pillText(container)).toContain("copyGroups.badge {\"hidden\":2}")
+      expect(pillText(container)).toContain("copyGroups.badge {\"hidden\":\"2\"}")
       expect(pills(container)[0].getAttribute("aria-label")).not.toContain("hiddenTicked")
       expect(await pauseFromMenu(container, "Echo Release", findByRole)).toBeUndefined()
       expect(actionTargetOf().previewTorrents.map(torrent => torrent.hash)).toEqual(["hash-top", "hash-sorted", "hash-third", "hash-plain"])

@@ -23,7 +23,7 @@
     "title": "피드",
     "refreshAll": "모두 새로 고침",
     "articles": "기사",
-    "unread": "읽지 않음 {{count}}개",
+    "unread": "읽지 않음 {{count, number}}개",
     "markAllAsRead": "모두 읽음으로 표시",
     "selectFeed": "기사를 보려면 피드를 선택하세요",
     "noArticles": "이 피드에 기사가 없습니다",
@@ -43,8 +43,8 @@
     "toggleDetails": "세부 정보 전환",
     "refreshing": "새로 고치는 중",
     "fetchFailed": "qBittorrent가 이 피드를 가져오지 못했습니다. URL을 확인한 다음 새로 고치세요.",
-    "feedCount_one": "피드 {{count}}개",
-    "feedCount_other": "피드 {{count}}개",
+    "feedCount_one": "피드 {{count, number}}개",
+    "feedCount_other": "피드 {{count, number}}개",
     "addTorrent": "토렌트 추가…",
     "showArticles": "표시",
     "unreadFilter": "읽지 않음",
@@ -71,10 +71,10 @@
     "regexBadge": "정규식",
     "noFeeds": "피드 없음: 일치하지 않음",
     "summary": {
-      "match_one": "일치할 용어 {{count}}개",
-      "match_other": "일치할 용어 {{count}}개",
-      "exclude_one": "제외할 용어 {{count}}개",
-      "exclude_other": "제외할 용어 {{count}}개",
+      "match_one": "일치할 용어 {{count, number}}개",
+      "match_other": "일치할 용어 {{count, number}}개",
+      "exclude_one": "제외할 용어 {{count, number}}개",
+      "exclude_other": "제외할 용어 {{count, number}}개",
       "episodes": "에피소드 {{filter}}"
     },
     "removeDialog": {
@@ -87,8 +87,8 @@
     "title": "일치하는 기사",
     "description": "\"{{ruleName}}\" 규칙과 일치하는 기사",
     "noMatching": "일치하는 기사를 찾을 수 없습니다",
-    "matches_one": "일치 {{count}}개",
-    "matches_other": "일치 {{count}}개",
+    "matches_one": "일치 {{count, number}}개",
+    "matches_other": "일치 {{count, number}}개",
     "draftDescription": "저장하기 전에 양식의 규칙과 일치하는 기사",
     "failed": "일치하는 기사를 불러오지 못했습니다"
   },
@@ -217,8 +217,8 @@
     "feedTitle": "{{name}} 피드를 제거할까요?",
     "feedDescription": "qBittorrent가 피드와 기사, 읽음 상태를 제거합니다. 피드가 추가한 토렌트는 그대로 남습니다.",
     "confirmFeed": "피드 제거",
-    "folderTitle_one": "{{name}} 폴더와 피드 {{count}}개를 제거할까요?",
-    "folderTitle_other": "{{name}} 폴더와 피드 {{count}}개를 제거할까요?",
+    "folderTitle_one": "{{name}} 폴더와 피드 {{count, number}}개를 제거할까요?",
+    "folderTitle_other": "{{name}} 폴더와 피드 {{count, number}}개를 제거할까요?",
     "folderDescription": "qBittorrent가 폴더와 그 안의 모든 피드, 기사를 제거합니다. 피드가 추가한 토렌트는 그대로 남습니다.",
     "confirmFolder": "폴더 제거"
   }

@@ -49,7 +49,7 @@
   "dialog": {
     "title": "Partager avec quelqu'un",
     "description_one": "Donnez les fichiers de {{name}} à quelqu'un dont qui ne gère pas le client.",
-    "description_other": "Donnez les fichiers de {{count}} torrents à quelqu'un dont qui ne gère pas le client. Chaque torrent reçoit son propre Partage.",
+    "description_other": "Donnez les fichiers de {{count, number}} torrents à quelqu'un dont qui ne gère pas le client. Chaque torrent reçoit son propre Partage.",
     "cancel": "Annuler",
     "done": "Terminé",
     "warning": "Votre ami voit l'adresse IP de votre client. Toute personne qui possède le .torrent peut télécharger jusqu'à la fin du Partage.",
@@ -70,7 +70,7 @@
       "copyFailed": "Échec de la copie du message"
     },
     "create_one": "Créer le Partage",
-    "create_other": "Créer {{count}} Partages"
+    "create_other": "Créer {{count, number}} Partages"
   },
   "message": {
     "intro": "Je partage « {{name}} » ({{size}}) avec toi. Ouvre le fichier .torrent joint dans un client BitTorrent, comme qBittorrent, Transmission ou Deluge, pour le télécharger directement depuis chez moi. Il ne fonctionnera plus à partir du {{date}}.",

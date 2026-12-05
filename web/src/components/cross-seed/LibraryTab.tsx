@@ -39,7 +39,7 @@ import {
 import { APIError, api } from "@/lib/api"
 import { crossSeedRouteText, normalizeStringList, parseNonNegativeInt, searchRunEta } from "@/lib/cross-seed-utils"
 import { patchCache } from "@/lib/optimistic"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { useIncognito } from "@/lib/incognito"
 import { libraryRunState } from "@/lib/run-state"
 import { redOpsOnlyPick, redOpsPickWithoutKey, sitePickChange, sitePickForSave, sitePickSelected, useSitePickOptions } from "@/lib/site-pick"
@@ -81,8 +81,8 @@ function GazelleRunSummary({ summary }: { summary: CrossSeedGazelleSiteSummary[]
     const reasons = notAsked
       .map(([reason, count]) => t("scan.gazelleSummary.reasonCount", { count, reason: t(gazelleReasonKeys[reason] ?? "scan.gazelleSummary.reasons.other") }))
       .join(", ")
-    const counts = t("scan.gazelleSummary.site", { name: incognito.tracker(site.name), asked: site.asked, matched: site.matched, failed: site.failed })
-    return notAskedTotal > 0 ? t("scan.gazelleSummary.siteWithNotAsked", { counts, notAsked: notAskedTotal, reasons }) : counts
+    const counts = t("scan.gazelleSummary.site", { name: incognito.tracker(site.name), asked: formatCount(site.asked), matched: formatCount(site.matched), failed: formatCount(site.failed) })
+    return notAskedTotal > 0 ? t("scan.gazelleSummary.siteWithNotAsked", { counts, notAsked: formatCount(notAskedTotal), reasons }) : counts
   })
   return <p className="px-2 pt-0.5 text-[11px] text-muted-foreground">{t("scan.gazelleSummary.line", { sites: sites.join("; ") })}</p>
 }
@@ -339,15 +339,15 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
   const validate = (withSchedule: boolean): boolean => {
     const errors: Record<string, string> = {}
     if (!seededSearchRedOpsOnly && searchIntervalSeconds < MIN_SEEDED_SEARCH_INTERVAL_SECONDS) {
-      errors.searchIntervalSeconds = t("validation.minIntervalSeconds", { min: MIN_SEEDED_SEARCH_INTERVAL_SECONDS })
+      errors.searchIntervalSeconds = t("validation.minIntervalSeconds", { min: formatCount(MIN_SEEDED_SEARCH_INTERVAL_SECONDS) })
     }
     if (searchCooldownMinutes < MIN_SEEDED_SEARCH_COOLDOWN_MINUTES) {
-      errors.searchCooldownMinutes = t("validation.minCooldown", { min: MIN_SEEDED_SEARCH_COOLDOWN_MINUTES })
+      errors.searchCooldownMinutes = t("validation.minCooldown", { min: formatCount(MIN_SEEDED_SEARCH_COOLDOWN_MINUTES) })
     }
     if (withSchedule) {
       const scheduleFields = { scheduleIntervalHours, scheduleMaxSearches, scheduleMaxAgeDays }
       for (const [field, value] of Object.entries(scheduleFields)) {
-        if (value < MIN_SCHEDULE_VALUE) errors[field] = t("validation.atLeast", { min: MIN_SCHEDULE_VALUE })
+        if (value < MIN_SCHEDULE_VALUE) errors[field] = t("validation.atLeast", { min: formatCount(MIN_SCHEDULE_VALUE) })
       }
     }
     setValidationErrors(errors)
@@ -502,7 +502,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
         <Disclosure
           title={t("scan.advanced")}
-          summary={seededSearchRedOpsOnly ? t("scan.advancedSummaryNoInterval", { cooldown: searchCooldownMinutes }) : t("scan.advancedSummary", { interval: searchIntervalSeconds, cooldown: searchCooldownMinutes })}
+          summary={seededSearchRedOpsOnly ? t("scan.advancedSummaryNoInterval", { cooldown: formatCount(searchCooldownMinutes) }) : t("scan.advancedSummary", { interval: formatCount(searchIntervalSeconds), cooldown: formatCount(searchCooldownMinutes) })}
           forceOpen={Boolean(validationErrors.searchIntervalSeconds || validationErrors.searchCooldownMinutes)}
         >
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -510,7 +510,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
               <div className="space-y-2">
                 <Field
                   label={t("scan.intervalLabel")}
-                  help={t("scan.waitTimeDescription", { min: MIN_SEEDED_SEARCH_INTERVAL_SECONDS })}
+                  help={t("scan.waitTimeDescription", { min: formatCount(MIN_SEEDED_SEARCH_INTERVAL_SECONDS) })}
                   error={validationErrors.searchIntervalSeconds || undefined}
                 >
                   {control => (
@@ -545,7 +545,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
             )}
             <Field
               label={t("scan.cooldownLabel")}
-              help={t("scan.cooldownDescription", { min: MIN_SEEDED_SEARCH_COOLDOWN_MINUTES })}
+              help={t("scan.cooldownDescription", { min: formatCount(MIN_SEEDED_SEARCH_COOLDOWN_MINUTES) })}
               error={validationErrors.searchCooldownMinutes || undefined}
             >
               {control => (
@@ -635,7 +635,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
                   <Skeleton className="h-4 w-24" />
                 ) : searchRunStats.totalRuns > 0 ? (
                   <Badge variant="secondary">
-                    {searchRunStats.totalFailed > 0? t("scan.runSummaryWithFailures", { count: searchRunStats.totalRuns, added: searchRunStats.totalAdded, failed: searchRunStats.totalFailed }): t("scan.runSummary", { count: searchRunStats.totalRuns, added: searchRunStats.totalAdded })}
+                    {searchRunStats.totalFailed > 0? t("scan.runSummaryWithFailures", { count: searchRunStats.totalRuns, added: formatCount(searchRunStats.totalAdded), failed: formatCount(searchRunStats.totalFailed) }): t("scan.runSummary", { count: searchRunStats.totalRuns, added: formatCount(searchRunStats.totalAdded) })}
                   </Badge>
                 ) : (
                   <span className="text-xs text-muted-foreground">{t("scan.noRunsYet")}</span>
@@ -674,7 +674,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
                                   {run.kind === "scheduled" ? t("scan.runKind.scheduled") : t("scan.runKind.manual")}
                                 </Badge>
                                 <span className="text-xs text-muted-foreground">
-                                  {t("scan.torrentsCount", { count: run.status === "running" ? `${run.processed}/${run.totalTorrents}` : run.totalTorrents })}
+                                  {t("scan.torrentsCount", { count: run.totalTorrents, total: run.status === "running" ? `${formatCount(run.processed)}/${formatCount(run.totalTorrents)}` : formatCount(run.totalTorrents) })}
                                 </span>
                                 {run.errorMessage && (
                                   <TruncatedText className="min-w-0 text-xs text-muted-foreground">
@@ -694,7 +694,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
                           </CollapsibleTrigger>
                           {(run.waitingTorrents ?? 0) > 0 && (
                             <p className="px-2 pt-0.5 text-[11px] text-muted-foreground">
-                              {t("scan.stoppedAtLimit", { limit: run.searchLimit, count: run.waitingTorrents })}
+                              {t("scan.stoppedAtLimit", { limit: formatCount(run.searchLimit ?? 0), count: run.waitingTorrents, waiting: formatCount(run.waitingTorrents ?? 0) })}
                             </p>
                           )}
                           <RunFiltersLine filters={run.filters} />

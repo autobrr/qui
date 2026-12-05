@@ -5,7 +5,7 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { Pin } from "lucide-react"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
@@ -194,7 +194,7 @@ export function MobileActionGroupList({
       <p className="px-0.5 text-xs text-muted-foreground">
         {groupId === "crossseed" && effectiveSelectionCount !== 1
           ? t("mobileCards.actionsSheet.pinned.singleOnlyHint")
-          : t("mobileCards.actionsSheet.pinned.hint", { max: MAX_PINNED_MOBILE_ACTIONS })}
+          : t("mobileCards.actionsSheet.pinned.hint", { max: formatCount(MAX_PINNED_MOBILE_ACTIONS) })}
       </p>
     </div>
   )

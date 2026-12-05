@@ -33,7 +33,7 @@ import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
 import { DEFAULT_REANNOUNCE_SETTINGS } from "@/lib/instance-validation"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
-import { cn, formatErrorReason, normalizeTrackerDomains } from "@/lib/utils"
+import { cn, formatCount, formatErrorReason, normalizeTrackerDomains } from "@/lib/utils"
 import { REANNOUNCE_CONSTRAINTS, type InstanceReannounceActivity, type InstanceReannounceSettings } from "@/types"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronDown, HardDrive, Info, RefreshCcw } from "lucide-react"
@@ -341,7 +341,7 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
                 components={{ strong: <strong /> }}
               />
               {" "}
-              {t("preferences.reannounceOverview.form.backgroundScanRunsEvery", { seconds: GLOBAL_SCAN_INTERVAL_SECONDS })}
+              {t("preferences.reannounceOverview.form.backgroundScanRunsEvery", { seconds: formatCount(GLOBAL_SCAN_INTERVAL_SECONDS) })}
             </p>
           )}
         </div>

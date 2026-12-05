@@ -31,7 +31,7 @@ import {
 } from "@/hooks/useCrossSeedSettings"
 import { MIN_RSS_INTERVAL_MINUTES, useManualRunCooldown } from "@/hooks/useManualRunCooldown"
 import { api } from "@/lib/api"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { normalizeNumberList } from "@/lib/cross-seed-utils"
 import { rssRunState } from "@/lib/run-state"
 import { useSitePickOptions } from "@/lib/site-pick"
@@ -133,7 +133,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
     }
 
     if (form.runIntervalMinutes < MIN_RSS_INTERVAL_MINUTES) {
-      setValidationErrors(prev => ({ ...prev, runIntervalMinutes: t("validation.minInterval", { min: MIN_RSS_INTERVAL_MINUTES }) }))
+      setValidationErrors(prev => ({ ...prev, runIntervalMinutes: t("validation.minInterval", { min: formatCount(MIN_RSS_INTERVAL_MINUTES) }) }))
       return
     }
 
@@ -256,7 +256,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
         <div className="grid gap-4">
           <Field
             label={t("automation.intervalLabel")}
-            help={t("automation.intervalTooltip", { min: MIN_RSS_INTERVAL_MINUTES })}
+            help={t("automation.intervalTooltip", { min: formatCount(MIN_RSS_INTERVAL_MINUTES) })}
             error={validationErrors.runIntervalMinutes || undefined}
           >
             {control => (
@@ -280,7 +280,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
           <Field
             label={t("automation.instancesToSearch")}
             help={t("automation.instancesToSearchHelp")}
-            description={instanceOptions.length === 0? t("automation.noInstancesAvailable"): form.targetInstanceIds.length === 0? t("automation.pickInstance"): t("automation.instancesSelected", { count: form.targetInstanceIds.length })}
+            description={instanceOptions.length === 0? t("automation.noInstancesAvailable"): form.targetInstanceIds.length === 0? t("automation.pickInstance"): t("automation.instancesSelected", { count: form.targetInstanceIds.length, total: formatCount(form.targetInstanceIds.length) })}
             error={validationErrors.targetInstanceIds || undefined}
           >
             {control => (
@@ -303,7 +303,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
 
           <Field
             label={t("automation.targetIndexers")}
-            description={indexerOptions.length === 0? (form.targetIndexerIds.length > 0? t("automation.noIndexersConfiguredDot"): undefined): form.targetIndexerIds.length === 0? t("automation.allIndexersEligible"): t("automation.selectedIndexersPolled", { count: form.targetIndexerIds.length })}
+            description={indexerOptions.length === 0? (form.targetIndexerIds.length > 0? t("automation.noIndexersConfiguredDot"): undefined): form.targetIndexerIds.length === 0? t("automation.allIndexersEligible"): t("automation.selectedIndexersPolled", { count: form.targetIndexerIds.length, total: formatCount(form.targetIndexerIds.length) })}
           >
             {control => (
               <MultiSelect
@@ -360,7 +360,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
                 <span className="text-sm font-medium">{t("automation.recentRssRuns")}</span>
                 {runs && runs.length > 0 ? (
                   <Badge variant="secondary">
-                    {runSummaryStats.totalFailed > 0? t("automation.runSummaryWithFailures", { count: runSummaryStats.totalRuns, added: runSummaryStats.totalAdded, failed: runSummaryStats.totalFailed }): t("automation.runSummary", { count: runSummaryStats.totalRuns, added: runSummaryStats.totalAdded })}
+                    {runSummaryStats.totalFailed > 0? t("automation.runSummaryWithFailures", { count: runSummaryStats.totalRuns, added: formatCount(runSummaryStats.totalAdded), failed: formatCount(runSummaryStats.totalFailed) }): t("automation.runSummary", { count: runSummaryStats.totalRuns, added: formatCount(runSummaryStats.totalAdded) })}
                   </Badge>
                 ) : (
                   <span className="text-xs text-muted-foreground">{t("automation.noRunsYet")}</span>
@@ -377,7 +377,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-medium">
                           <Clock className="h-4 w-4 text-chart-2" />
-                          {t("automation.scheduled")} ({groupedRuns.scheduled.length})
+                          {t("automation.scheduled")} ({formatCount(groupedRuns.scheduled.length)})
                         </div>
                         <div className="space-y-1">
                           {groupedRuns.scheduled.map(run => (
@@ -391,7 +391,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-medium">
                           <Zap className="h-4 w-4 text-chart-4" />
-                          {t("automation.manual")} ({groupedRuns.manual.length})
+                          {t("automation.manual")} ({formatCount(groupedRuns.manual.length)})
                         </div>
                         <div className="space-y-1">
                           {groupedRuns.manual.map(run => (
@@ -405,7 +405,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-sm font-medium">
                           <History className="h-4 w-4 text-muted-foreground" />
-                          {t("automation.other")} ({groupedRuns.other.length})
+                          {t("automation.other")} ({formatCount(groupedRuns.other.length)})
                         </div>
                         <div className="space-y-1">
                           {groupedRuns.other.map(run => (

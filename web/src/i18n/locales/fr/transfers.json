@@ -6,8 +6,8 @@
   "tabs": {
     "transfers": "Transferts",
     "shares": "Partages",
-    "running_one": "{{count}} en cours",
-    "running_other": "{{count}} en cours"
+    "running_one": "{{count, number}} en cours",
+    "running_other": "{{count, number}} en cours"
   },
   "chips": {
     "label": "Afficher",
@@ -25,8 +25,8 @@
     "actions": "Actions"
   },
   "row": {
-    "crossSeeds_one": "+{{count}} cross-seed",
-    "crossSeeds_other": "+{{count}} cross-seeds",
+    "crossSeeds_one": "+{{count, number}} cross-seed",
+    "crossSeeds_other": "+{{count, number}} cross-seeds",
     "export": "Export",
     "route": "{{source}} → {{target}}",
     "byUser": "Par vous",
@@ -91,38 +91,38 @@
   "bulk": {
     "label": "Lignes sélectionnées",
     "pickPage": "Sélectionner les lignes de cette page",
-    "picked_one": "{{count}} sélectionnée",
-    "picked_other": "{{count}} sélectionnées",
-    "wholeChip_one": "{{count}} sélectionnée sur toutes les pages",
-    "wholeChip_other": "{{count}} sélectionnées sur toutes les pages",
-    "pickAll_one": "Tout sélectionner ({{count}})",
-    "pickAll_other": "Tout sélectionner ({{count}})",
+    "picked_one": "{{count, number}} sélectionnée",
+    "picked_other": "{{count, number}} sélectionnées",
+    "wholeChip_one": "{{count, number}} sélectionnée sur toutes les pages",
+    "wholeChip_other": "{{count, number}} sélectionnées sur toutes les pages",
+    "pickAll_one": "Tout sélectionner ({{count, number}})",
+    "pickAll_other": "Tout sélectionner ({{count, number}})",
     "done": {
-      "retry_one": "{{count}} ligne reprend.",
-      "retry_other": "{{count}} lignes reprennent.",
-      "cancel_one": "qui annule {{count}} ligne.",
-      "cancel_other": "qui annule {{count}} lignes.",
-      "remove_one": "{{count}} ligne est retirée.",
-      "remove_other": "{{count}} lignes sont retirées."
+      "retry_one": "{{count, number}} ligne reprend.",
+      "retry_other": "{{count, number}} lignes reprennent.",
+      "cancel_one": "qui annule {{count, number}} ligne.",
+      "cancel_other": "qui annule {{count, number}} lignes.",
+      "remove_one": "{{count, number}} ligne est retirée.",
+      "remove_other": "{{count, number}} lignes sont retirées."
     },
-    "skipped_one": "{{count}} ligne ne convient pas à cette action et reste inchangée.",
-    "skipped_other": "{{count}} lignes ne conviennent pas à cette action et restent inchangées.",
-    "failed_one": "{{count}} ligne a échoué. Le journal de qui en donne la raison.",
-    "failed_other": "{{count}} lignes ont échoué. Le journal de qui en donne la raison.",
-    "failedBecause_one": "{{count}} ligne a échoué. {{reasons}}",
-    "failedBecause_other": "{{count}} lignes ont échoué. {{reasons}}",
+    "skipped_one": "{{count, number}} ligne ne convient pas à cette action et reste inchangée.",
+    "skipped_other": "{{count, number}} lignes ne conviennent pas à cette action et restent inchangées.",
+    "failed_one": "{{count, number}} ligne a échoué. Le journal de qui en donne la raison.",
+    "failed_other": "{{count, number}} lignes ont échoué. Le journal de qui en donne la raison.",
+    "failedBecause_one": "{{count, number}} ligne a échoué. {{reasons}}",
+    "failedBecause_other": "{{count, number}} lignes ont échoué. {{reasons}}",
     "nothing": "Aucune ligne sélectionnée ne convient à cette action.",
     "cancelDialog": {
       "title": "Annuler les lignes sélectionnées ?",
-      "description_one": "{{count}} ligne est sélectionnée. Si elle n'est pas terminée, qui l'annule et défait ce qu'il a fait : il supprime les fichiers et les torrents qu'il a ajoutés sur la cible, puis redémarre le torrent sur la source.",
-      "description_other": "{{count}} lignes sont sélectionnées. qui annule chaque ligne non terminée et défait ce qu'il a fait : il supprime les fichiers et les torrents qu'il a ajoutés sur la cible, puis redémarre le torrent sur la source.",
+      "description_one": "{{count, number}} ligne est sélectionnée. Si elle n'est pas terminée, qui l'annule et défait ce qu'il a fait : il supprime les fichiers et les torrents qu'il a ajoutés sur la cible, puis redémarre le torrent sur la source.",
+      "description_other": "{{count, number}} lignes sont sélectionnées. qui annule chaque ligne non terminée et défait ce qu'il a fait : il supprime les fichiers et les torrents qu'il a ajoutés sur la cible, puis redémarre le torrent sur la source.",
       "confirm": "Annuler les lignes",
       "keep": "Continuer"
     },
     "removeDialog": {
       "title": "Retirer les lignes sélectionnées ?",
-      "description_one": "{{count}} ligne est sélectionnée. Si elle est terminée, qui la retire de la liste. Les torrents et leurs fichiers restent où ils sont.",
-      "description_other": "{{count}} lignes sont sélectionnées. qui retire de la liste chaque ligne terminée. Les torrents et leurs fichiers restent où ils sont.",
+      "description_one": "{{count, number}} ligne est sélectionnée. Si elle est terminée, qui la retire de la liste. Les torrents et leurs fichiers restent où ils sont.",
+      "description_other": "{{count, number}} lignes sont sélectionnées. qui retire de la liste chaque ligne terminée. Les torrents et leurs fichiers restent où ils sont.",
       "confirm": "Retirer les lignes",
       "keep": "Garder les lignes"
     }
@@ -197,8 +197,8 @@
     "categoryNeedsTarget": "Sélectionnez d'abord une instance cible.",
     "moreOptions": "Plus d’options",
     "moreOptionsHint": "Chemin de sauvegarde, catégorie, étiquettes, méthode, laisser arrêté",
-    "changedCount_one": "{{count}} modifiée",
-    "changedCount_other": "{{count}} modifiées"
+    "changedCount_one": "{{count, number}} modifiée",
+    "changedCount_other": "{{count, number}} modifiées"
   },
   "dialog": {
     "title": "Transférer vers une autre instance",
@@ -224,10 +224,10 @@
     "freeUnknown": "Espace libre inconnu : avant qBittorrent 5.3, qBittorrent ne l'indique que pour son chemin de sauvegarde par défaut.",
     "notEnoughSpace": "La cible a moins d'espace libre que le transfert n'en demande.",
     "noFileAccess": "qui ne voit pas les fichiers sur {{instance}}, donc un fichier au contenu différent au même chemin peut être remplacé.",
-    "crossSeedsStay_one": "{{count}} cross-seed reste sur {{source}}. Il lit ces fichiers via des liens physiques, et qui ne peut pas créer de liens physiques sur {{target}} sans accès aux fichiers. Pour le déplacer aussi, donnez à qui l'accès aux fichiers de {{target}}, sur le disque de qui ou via SSH, ou relancez le cross-seed sur {{target}}.",
-    "crossSeedsStay_other": "{{count}} cross-seeds restent sur {{source}}. Ils lisent ces fichiers via des liens physiques, et qui ne peut pas créer de liens physiques sur {{target}} sans accès aux fichiers. Pour les déplacer aussi, donnez à qui l'accès aux fichiers de {{target}}, sur le disque de qui ou via SSH, ou relancez le cross-seed sur {{target}}.",
-    "crossSeedsStayForced_one": "{{count}} cross-seed reste sur {{source}}. Il lit ces fichiers via des liens physiques, et un torrent de transfert ne peut pas créer de liens physiques. Pour le déplacer aussi, sélectionnez la méthode « Auto » ou « Copier via qui ».",
-    "crossSeedsStayForced_other": "{{count}} cross-seeds restent sur {{source}}. Ils lisent ces fichiers via des liens physiques, et un torrent de transfert ne peut pas créer de liens physiques. Pour les déplacer aussi, sélectionnez la méthode « Auto » ou « Copier via qui ».",
+    "crossSeedsStay_one": "{{count, number}} cross-seed reste sur {{source}}. Il lit ces fichiers via des liens physiques, et qui ne peut pas créer de liens physiques sur {{target}} sans accès aux fichiers. Pour le déplacer aussi, donnez à qui l'accès aux fichiers de {{target}}, sur le disque de qui ou via SSH, ou relancez le cross-seed sur {{target}}.",
+    "crossSeedsStay_other": "{{count, number}} cross-seeds restent sur {{source}}. Ils lisent ces fichiers via des liens physiques, et qui ne peut pas créer de liens physiques sur {{target}} sans accès aux fichiers. Pour les déplacer aussi, donnez à qui l'accès aux fichiers de {{target}}, sur le disque de qui ou via SSH, ou relancez le cross-seed sur {{target}}.",
+    "crossSeedsStayForced_one": "{{count, number}} cross-seed reste sur {{source}}. Il lit ces fichiers via des liens physiques, et un torrent de transfert ne peut pas créer de liens physiques. Pour le déplacer aussi, sélectionnez la méthode « Auto » ou « Copier via qui ».",
+    "crossSeedsStayForced_other": "{{count, number}} cross-seeds restent sur {{source}}. Ils lisent ces fichiers via des liens physiques, et un torrent de transfert ne peut pas créer de liens physiques. Pour les déplacer aussi, sélectionnez la méthode « Auto » ou « Copier via qui ».",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Sur {{instance}}"
   },

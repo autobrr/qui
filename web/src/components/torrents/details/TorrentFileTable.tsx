@@ -17,7 +17,7 @@ import type { FilePriorityValue } from "@/lib/file-priority"
 import { buildFileTree, DEFAULT_FILE_SORT, discPathOf, sortFileTree, toggleFileSort, type FileSortColumn, type FileTreeNode } from "@/lib/file-tree"
 import { reconcileExpandedFolders } from "@/lib/file-tree-expansion"
 import { useIncognito } from "@/lib/incognito"
-import { cn, formatBytes } from "@/lib/utils"
+import { cn, formatBytes, formatCount, formatPercent } from "@/lib/utils"
 import type { DiscScanRun, TorrentFile } from "@/types"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ChevronDown, ChevronRight, File, Folder, Search, X } from "lucide-react"
@@ -263,7 +263,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
           )}
         </div>
         <span className="ml-auto text-muted-foreground">
-          {searchQuery ? t("fileTable.filteredCount", { filtered: filteredRows.length, total: files.length }) : t("fileTable.fileCount", { count: files.length })}
+          {searchQuery ? t("fileTable.filteredCount", { filtered: formatCount(filteredRows.length), total: formatCount(files.length) }) : t("fileTable.fileCount", { count: files.length, files: formatCount(files.length) })}
         </span>
       </div>
 
@@ -358,7 +358,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
                       </TruncatedText>
                       {!isFile && (
                         <span className="text-muted-foreground ml-1 shrink-0">
-                          ({node.totalCount})
+                          ({formatCount(node.totalCount)})
                         </span>
                       )}
                       {onShowDiscReport && discPath !== null && (
@@ -375,7 +375,7 @@ export const TorrentFileTable = memo(function TorrentFileTable({
                     <div className="flex items-center gap-2">
                       <Progress value={progress} className="h-1.5 w-16" />
                       <span className="tabular-nums text-10 text-muted-foreground w-10">
-                        {(Math.floor(progress * 10) / 10).toFixed(1)}%
+                        {formatPercent(Math.floor(progress * 10) / 10, 1)}
                       </span>
                     </div>
                   </div>

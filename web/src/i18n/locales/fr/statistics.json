@@ -20,8 +20,8 @@
   },
   "instances": {
     "all": "Toutes les instances",
-    "count_one": "{{count}} instance",
-    "count_other": "{{count}} instances",
+    "count_one": "{{count, number}} instance",
+    "count_other": "{{count, number}} instances",
     "removed": "supprimée"
   },
   "seriesColors": {

@@ -12,6 +12,7 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { useIncognito } from "@/lib/incognito"
+import { formatCount } from "@/lib/utils"
 import type { PendingDeleteTorrent } from "@/types"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -114,7 +115,7 @@ export function PendingDeletesDialog({ open, onOpenChange, ruleName, torrents }:
             </Table>
             {torrents.length > shown.length && (
               <div className="flex items-center justify-between gap-3 p-2 text-xs text-muted-foreground border-t bg-muted/30">
-                <span>{t("preferences.workflowPreview.andMoreTorrents", { count: torrents.length - shown.length })}</span>
+                <span>{t("preferences.workflowPreview.andMoreTorrents", { count: torrents.length - shown.length, total: formatCount(torrents.length - shown.length) })}</span>
                 <Button size="sm" variant="secondary" onClick={() => setLimit(limit + PAGE_SIZE)}>
                   {t("preferences.workflowPreview.loadMore")}
                 </Button>

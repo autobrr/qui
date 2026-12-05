@@ -11,7 +11,7 @@ import { groupRunResults, runHasResults, runResultClassKey, runResultReasonKey, 
 import { crossSeedRunResultsQuery } from "@/hooks/useCrossSeedSettings"
 import { crossSeedRouteText } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { CrossSeedResultClass, CrossSeedRunListItem, CrossSeedRunResult } from "@/types"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Loader2, XCircle } from "lucide-react"
@@ -63,7 +63,7 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
             {run.status === "failed" && <XCircle className="h-3 w-3 text-destructive shrink-0" />}
             {run.status === "partial" && <AlertTriangle className="h-3 w-3 text-warning shrink-0" />}
             {run.status === "pending" && <Clock className="h-3 w-3 text-muted-foreground shrink-0" />}
-            <span className="text-xs text-muted-foreground">{t("automation.items", { count: run.totalFeedItems })}</span>
+            <span className="text-xs text-muted-foreground">{t("automation.items", { count: run.totalFeedItems, total: formatCount(run.totalFeedItems) })}</span>
             {run.errorMessage && (
               <TruncatedText className="min-w-0 text-xs text-muted-foreground">
                 {t("automation.runError", { message: incognito.reason(run.errorMessage) })}
@@ -137,7 +137,7 @@ function RunResultList({ runId }: { runId: number }) {
       )}
       {results.hasNextPage && (
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>{t("runResult.showing", { shown: loaded.length, total: pages[0].total })}</span>
+          <span>{t("runResult.showing", { shown: formatCount(loaded.length), total: formatCount(pages[0].total) })}</span>
           <Button
             variant="secondary"
             size="xs"

@@ -9,7 +9,7 @@ import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useIsPhone } from "@/hooks/useMediaQuery"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { LatestRelease } from "@/types"
 import { AlertTriangle, ExternalLink } from "lucide-react"
 import { useMemo, type AnimationEvent, type ReactNode } from "react"
@@ -161,7 +161,7 @@ function ChangeGroupItem({ group }: { group: ChangeGroup }) {
       <AccordionTrigger className="py-3 hover:no-underline">
         <span className="flex items-center gap-2">
           {t(`whatsNew.groups.${group.kind}`)}
-          <span className="tabular-nums text-muted-foreground">{group.changes.length}</span>
+          <span className="tabular-nums text-muted-foreground">{formatCount(group.changes.length)}</span>
         </span>
       </AccordionTrigger>
       <AccordionContent className="flex flex-col gap-4" onAnimationEnd={revealOpenedGroup}>

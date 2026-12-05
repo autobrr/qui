@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { Loader2 } from "lucide-react"
 import type { NavStatus } from "./nav-status"
 
@@ -11,7 +11,7 @@ export function NavStatusMark({ status, className }: { status: NavStatus; classN
   if (status.kind === "count") {
     return (
       <span className={cn("ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-xs text-primary-foreground tabular-nums", className)}>
-        <span aria-hidden="true">{status.count}</span>
+        <span aria-hidden="true">{formatCount(status.count)}</span>
         <span className="sr-only">{status.label}</span>
       </span>
     )

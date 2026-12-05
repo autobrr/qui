@@ -10,7 +10,6 @@ import {
   formatDateOnly,
   formatISOTimestamp,
   formatRelativeTime,
-  formatTimeHMS,
   formatTimeOnly,
   formatTimestamp,
   isNeverCompletedTimestamp
@@ -247,15 +246,6 @@ describe("formatRelativeTime", () => {
 
   it("accepts ISO string", () => {
     expect(formatRelativeTime("2024-06-15T10:00:00Z")).toBe("2 hours ago")
-  })
-})
-
-describe("formatTimeHMS", () => {
-  it("zero-pads hours, minutes, seconds", () => {
-    expect(formatTimeHMS(new Date(2024, 0, 15, 4, 5, 9))).toBe("04:05:09")
-    expect(formatTimeHMS(new Date(2024, 0, 15, 14, 30, 45))).toBe("14:30:45")
-    expect(formatTimeHMS(new Date(2024, 0, 15, 0, 0, 0))).toBe("00:00:00")
-    expect(formatTimeHMS(new Date(2024, 0, 15, 23, 59, 59))).toBe("23:59:59")
   })
 })
 

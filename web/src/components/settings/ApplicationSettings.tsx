@@ -26,8 +26,8 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useRunningRelease } from "@/hooks/useRunningRelease"
 import { useSelfUpdate } from "@/hooks/useSelfUpdate"
 import { APIError, api } from "@/lib/api"
-import { formatRelativeTime } from "@/lib/dateTimeUtils"
-import { cn, formatDuration } from "@/lib/utils"
+import { formatDuration, formatRelativeTime } from "@/lib/dateTimeUtils"
+import { cn } from "@/lib/utils"
 import type { User } from "@/types"
 
 function isDevVersion(version?: string): boolean {

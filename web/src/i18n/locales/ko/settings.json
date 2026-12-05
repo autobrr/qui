@@ -27,8 +27,8 @@
     "access": "접근",
     "marks": {
       "update": "업데이트",
-      "disconnected_one": "{{count}}개 연결 끊김",
-      "disconnected_other": "{{count}}개 연결 끊김",
+      "disconnected_one": "{{count, number}}개 연결 끊김",
+      "disconnected_other": "{{count, number}}개 연결 끊김",
       "license": "라이선스 확인"
     },
     "hints": {
@@ -281,8 +281,8 @@
     "editTitle": "외부 프로그램 편집",
     "deleteTitle": "외부 프로그램 삭제",
     "delete": "삭제",
-    "deleteConflictIntro": "이 프로그램은 다음 자동화 규칙에서 사용됩니다:",
-    "deleteConflictDescription": "계속 진행하면 이 자동화 규칙에서 외부 프로그램 작업이 제거됩니다.",
+    "deleteConflictIntro_other": "이 프로그램은 다음 자동화 규칙에서 사용됩니다:",
+    "deleteConflictDescription_other": "계속 진행하면 이 자동화 규칙에서 외부 프로그램 작업이 제거됩니다.",
     "deleteDescription": "\"{{name}}\"을(를) 삭제하시겠습니까? 이 작업은 취소할 수 없습니다.",
     "deleteAnyway": "그래도 삭제",
     "nameLabel": "이름",
@@ -328,7 +328,7 @@
     "save": "저장",
     "emptyTitle": "외부 프로그램 없음",
     "emptyDescription": "프로그램이나 스크립트를 추가하면 토렌트 컨텍스트 메뉴에서 실행할 수 있습니다.",
-    "pathMappingsCount_other": "경로 매핑 {{count}}개",
+    "pathMappingsCount_other": "경로 매핑 {{count, number}}개",
     "deleteConfirm": "프로그램 삭제"
   },
   "notifications": {
@@ -385,7 +385,7 @@
     },
     "emptyTitle": "아직 알림 대상이 없습니다",
     "emptyDescription": "대상을 추가하면 Discord, Telegram, Notifiarr 또는 다른 Shoutrrr 서비스로 알림을 받습니다.",
-    "eventSummary": "이벤트 {{total}}개 중 {{selected}}개",
+    "eventSummary_other": "이벤트 {{total}}개 중 {{selected}}개",
     "actions": {
       "sendTest": "테스트 보내기"
     }
@@ -498,14 +498,14 @@
       "allLevels": "모든 수준",
       "all": "전체",
       "none": "없음",
-      "levelCount_other": "{{count}}개 수준",
-      "mutedCount_other": "{{count}}개 음소거됨",
+      "levelCount_other": "{{count, number}}개 수준",
+      "mutedCount_other": "{{count, number}}개 음소거됨",
       "mutedMessages": "음소거된 메시지",
       "clearAll": "모두 지우기",
       "clear": "화면 지우기",
       "noEntriesMatch": "현재 필터와 일치하는 항목이 없습니다",
       "waiting": "로그 항목을 기다리는 중...",
-      "showing": "{{total}}개 항목 중 {{shown}}개 표시 ({{max}} {{mode}})",
+      "showing_other": "{{total}}개 항목 중 {{shown}}개 표시 ({{max}} {{mode}})",
       "maxLive": "최대",
       "maxPaused": "일시 정지 중 최대",
       "oldestEntriesDropped": "• 가장 오래된 항목이 삭제됨",
@@ -562,10 +562,10 @@
       "filterLabel": "테마 필터",
       "noMatch": "“{{query}}”와(과) 일치하는 테마가 없습니다.",
       "needsLicense": "라이선스 필요",
-      "lockedCount_other": "테마 {{count}}개는 라이선스가 필요합니다.",
-      "showAll_other": "테마 {{count}}개 모두 보기",
+      "lockedCount_other": "테마 {{count, number}}개는 라이선스가 필요합니다.",
+      "showAll_other": "테마 {{count, number}}개 모두 보기",
       "showFewer": "테마 적게 보기",
-      "variationCount_other": "색상 변형 {{count}}개"
+      "variationCount_other": "색상 변형 {{count, number}}개"
     },
     "current": {
       "label": "사용 중",
@@ -583,7 +583,7 @@
       "groupCount": "{{total}}개 중 {{shown}}개",
       "groupsLocked": "그룹 체크박스를 사용하려면 검색어를 지우세요.",
       "inUse": "사용 중",
-      "summary": "메뉴에 테마 {{total}}개 중 {{shown}}개",
+      "summary_other": "메뉴에 테마 {{total}}개 중 {{shown}}개",
       "reset": "기본값으로 재설정",
       "undo": "재설정 실행 취소",
       "done": "완료"
@@ -734,7 +734,7 @@
       "lockedDescription": "라이선스를 받으면 직접 만든 테마를 추가할 수 있습니다. 테마 편집기에서 테마를 작성하거나 붙여넣거나, 서버의 테마 폴더에 테마 CSS 파일을 넣으세요.",
       "unlockCta": "라이선스 받기",
       "refresh": "새로 고침",
-      "themeCount_other": "테마 {{count}}개",
+      "themeCount_other": "테마 {{count, number}}개",
       "folderLabel": "테마 폴더",
       "actionsFor": "{{theme}} 작업",
       "parseErrorsTitle": "올바르지 않은 테마:",
@@ -878,22 +878,22 @@
     "deleteIndexer": "인덱서 삭제",
     "deleteIndexerDescription": "\"{{name}}\"을(를) 삭제하시겠습니까? 이 작업은 취소할 수 없습니다.",
     "deleteAllIndexers": "모든 인덱서 삭제",
-    "deleteAllDescription": "인덱서 {{count}}개를 모두 삭제하시겠습니까? 이 작업은 취소할 수 없습니다.",
+    "deleteAllDescription_other": "인덱서 {{total}}개를 모두 삭제하시겠습니까? 이 작업은 취소할 수 없습니다.",
     "toast": {
       "deleteFailed": "인덱서를 삭제하지 못했습니다",
-      "deleteAllSuccess": "인덱서 {{count}}개를 모두 삭제했습니다",
-      "deleteAllPartial": "인덱서 {{success}}개 삭제, {{failed}}개 실패: {{names}}",
+      "deleteAllSuccess_other": "인덱서 {{total}}개를 모두 삭제했습니다",
+      "deleteAllPartial_other": "인덱서 {{success}}개 삭제, {{failed}}개 실패: {{names}}",
       "testSuccess": "연결 테스트에 성공했습니다",
       "noIndexersToTest": "테스트할 인덱서가 없습니다",
-      "testing": "인덱서 {{count}}개 테스트 중...",
-      "testAllSuccess": "인덱서 {{count}}개 모두 테스트에 성공했습니다",
+      "testing_other": "인덱서 {{total}}개 테스트 중...",
+      "testAllSuccess_other": "인덱서 {{total}}개 모두 테스트에 성공했습니다",
       "testAllPartial": "{{success}}개 통과, {{failed}}개 실패",
       "failedIndexers": "실패한 인덱서: {{names}}",
       "capsSynced": "백엔드에서 기능이 동기화되었습니다",
       "failedToSyncCaps": "기능을 동기화하지 못했습니다",
       "testFailed": "연결 테스트에 실패했습니다",
-      "testingProgress_one": "인덱서 {{count}}개 중 {{done}}개 테스트 완료...",
-      "testingProgress_other": "인덱서 {{count}}개 중 {{done}}개 테스트 완료..."
+      "testingProgress_one": "인덱서 {{count, number}}개 중 {{done}}개 테스트 완료...",
+      "testingProgress_other": "인덱서 {{count, number}}개 중 {{done}}개 테스트 완료..."
     },
     "priorityLabels": {
       "interactive": "대화형",
@@ -1014,13 +1014,12 @@
       "buttons": {
         "discover": "검색",
         "back": "뒤로",
-        "import": "인덱서 {{count}}개 가져오기",
-        "importPlural": "인덱서 {{count}}개 가져오기",
+        "import_other": "인덱서 {{total}}개 가져오기",
         "selectAll": "모두 선택",
         "deselectAll": "모두 선택 해제",
         "importing": "{{total}}개 중 {{done}}개 가져오는 중",
-        "retry_one": "인덱서 {{count}}개 다시 시도",
-        "retry_other": "인덱서 {{count}}개 다시 시도"
+        "retry_one": "인덱서 {{count, number}}개 다시 시도",
+        "retry_other": "인덱서 {{count, number}}개 다시 시도"
       },
       "selectionCount": "{{total}}개 중 {{selected}}개 선택됨",
       "noIndexersFound": "인덱서를 찾을 수 없습니다",
@@ -1031,22 +1030,22 @@
       "toast": {
         "urlRequired": "인덱서 URL은 필수입니다",
         "basicAuthRequired": "기본 인증에는 사용자 이름과 비밀번호가 필요합니다",
-        "discoveredWithExisting": "인덱서 {{total}}개를 찾았습니다({{existing}}개는 이미 존재함)",
-        "discovered": "인덱서 {{count}}개를 찾았습니다",
+        "discoveredWithExisting_other": "인덱서 {{total}}개를 찾았습니다({{existing}}개는 이미 존재함)",
+        "discovered_other": "인덱서 {{total}}개를 찾았습니다",
         "discoverFailed": "인덱서를 검색하지 못했습니다: {{error}}",
         "importSuccess": "성공: {{details}}",
-        "importWithWarnings": "{{details}} (경고 {{warningCount}}개)",
-        "moreWarnings": "...그리고 경고 {{count}}개 더",
-        "created": "{{count}}개 생성됨",
-        "updated": "{{count}}개 업데이트됨",
-        "failed": "{{count}}개 실패"
+        "importWithWarnings_other": "{{details}} (경고 {{warningCount}}개)",
+        "moreWarnings_other": "...그리고 경고 {{total}}개 더",
+        "created": "{{count, number}}개 생성됨",
+        "updated": "{{count, number}}개 업데이트됨",
+        "failed": "{{count, number}}개 실패"
       },
       "savedConnections": {
         "title": "저장된 연결",
         "description": "이전에 가져온 서버를 사용하세요. API 키는 서버에 보관됩니다.",
         "manual": "직접 입력",
         "storedKey": "이 서버에 저장된 API 키를 사용합니다.",
-        "indexerCount_other": "인덱서 {{count}}개"
+        "indexerCount_other": "인덱서 {{count, number}}개"
       },
       "imported": "가져옴"
     },
@@ -1060,7 +1059,7 @@
       "failed": "실패",
       "untested": "테스트 안 됨",
       "clearFilters": "필터 지우기",
-      "showingCount": "인덱서 {{total}}개 중 {{shown}}개 표시",
+      "showingCount_other": "인덱서 {{total}}개 중 {{shown}}개 표시",
       "noMatch": "현재 필터와 일치하는 인덱서가 없습니다",
       "noCapabilities": "기능 없음",
       "filterStatus": "상태",
@@ -1079,10 +1078,10 @@
       "order": "순서",
       "filterEnabled": "활성화됨",
       "filterDisabled": "비활성화됨",
-      "testAllCount_one": "인덱서 {{count}}개 테스트",
-      "testAllCount_other": "{{count}}개 모두 테스트",
-      "testShown_one": "표시된 {{count}}개 테스트",
-      "testShown_other": "표시된 {{count}}개 테스트"
+      "testAllCount_one": "인덱서 {{count, number}}개 테스트",
+      "testAllCount_other": "{{count, number}}개 모두 테스트",
+      "testShown_one": "표시된 {{count, number}}개 테스트",
+      "testShown_other": "표시된 {{count, number}}개 테스트"
     },
     "activity": {
       "title": "스케줄러 활동",
@@ -1090,27 +1089,27 @@
       "queued": "대기 중",
       "rateLimited": "속도 제한됨",
       "noActiveTasks": "활성 작업 또는 속도 제한 없음",
-      "workersStatus": "워커 {{used}}/{{total}}",
+      "workersStatus_other": "워커 {{used}}/{{total}}",
       "ready": "준비됨",
       "left": "{{time}} 남음",
       "description": "지금 실행 중이거나, 대기열에 있거나, 속도 제한이 끝나기를 기다리는 검색입니다.",
       "jobTitle": "{{priority}} 검색, {{time}} 시작",
-      "indexersDone_one": "인덱서 {{count}}개 중 {{completed}}개 완료",
-      "indexersDone_other": "인덱서 {{count}}개 중 {{completed}}개 완료"
+      "indexersDone_one": "인덱서 {{count, number}}개 중 {{completed}}개 완료",
+      "indexersDone_other": "인덱서 {{count, number}}개 중 {{completed}}개 완료"
     },
     "searchHistory": {
       "title": "검색 기록",
-      "searches": "검색 {{count}}회",
+      "searches_other": "검색 {{total}}회",
       "noSearchesYet": "아직 검색 없음",
       "source": "소스: {{source}}",
-      "results": "결과 {{count}}개",
+      "results_other": "결과 {{total}}개",
       "detail": {
         "release": "릴리스",
         "results": "결과",
         "duration": "소요 시간",
         "priority": "우선순위",
         "crossSeed": "Cross-seed",
-        "added": "추가됨 {{count}}",
+        "added": "추가됨 {{count, number}}",
         "error": "오류",
         "searchParameters": "검색 매개변수",
         "mode": "모드",
@@ -1126,10 +1125,10 @@
         "finished": "완료"
       },
       "description": "qui가 인덱서에 보낸 최근 검색입니다.",
-      "showAll": "모두 표시 ({{count}})",
+      "showAll": "모두 표시 ({{count, number}})",
       "showFewer": "간단히 표시",
       "lastN_one": "최근 검색 1개 중 {{successful}}개 성공, {{failed}}개 실패",
-      "lastN_other": "최근 {{count}}개 중 {{successful}}개 성공, {{failed}}개 실패",
+      "lastN_other": "최근 {{count, number}}개 중 {{successful}}개 성공, {{failed}}개 실패",
       "noMatch": "필터와 일치하는 검색이 없습니다"
     },
     "list": {
@@ -1137,7 +1136,7 @@
       "priority": "우선순위 {{priority}}",
       "emptyTitle": "아직 인덱서가 없습니다",
       "emptyDescription": "Jackett 또는 Prowlarr에서 찾거나 직접 추가하세요.",
-      "capabilities_other": "기능 {{count}}개",
+      "capabilities_other": "기능 {{count, number}}개",
       "testedAgo": "{{status}}, {{age}} 테스트함"
     }
   },
@@ -1208,7 +1207,7 @@
       "onDescription": "문제 신고는 작성한 글과 qui가 덧붙인 정보를 qui 관리자에게 보냅니다.",
       "offDescription": "qui는 문제를 신고하는 방법을 보여 주지 않으며 신고를 보내지 않습니다.",
       "offDescriptionSignedIn": "qui는 문제를 신고하는 방법을 보여 주지 않으며 신고를 보내지 않습니다. 아직 {{provider}}의 {{name}}(으)로 로그인되어 있습니다.",
-      "sentReports": "보낸 신고 ({{count}})",
+      "sentReports": "보낸 신고 ({{count, number}})",
       "saveFailed": "문제 신고 스위치를 저장하지 못했습니다: {{message}}"
     },
     "channel": {
@@ -1380,9 +1379,9 @@
       "missingDisplayName": "잘못된 항목: displayName 누락",
       "invalidDomains": "잘못된 항목: domains는 비어 있지 않은 배열이어야 합니다",
       "invalidJson": "잘못된 JSON",
-      "newCount": "신규 {{count}}개",
-      "conflictCount_other": "충돌 {{count}}개",
-      "unchangedCount": "변경 없음 {{count}}개",
+      "newCount": "신규 {{count, number}}개",
+      "conflictCount_other": "충돌 {{count, number}}개",
+      "unchangedCount": "변경 없음 {{count, number}}개",
       "resolveConflicts": "충돌 해결",
       "conflictsWith": "충돌 대상: {{name}}",
       "skip": "건너뛰기",
@@ -1399,7 +1398,7 @@
       "deleteFailed": "트래커 사용자 지정을 삭제하지 못했습니다",
       "failedToImport": "가져오지 못했습니다: {{names}}",
       "importedAndSkipped": "{{imported}}개 가져옴, {{skipped}}개 건너뜀",
-      "importedCount_other": "사용자 지정 {{count}}개 가져옴",
+      "importedCount_other": "사용자 지정 {{count, number}}개 가져옴",
       "noCustomizationsImported": "가져온 사용자 지정이 없습니다"
     },
     "cardHelp": "qui는 트래커를 표시하는 모든 곳에 표시 이름을 보여 줍니다.",
@@ -1407,7 +1406,7 @@
     "emptyDescription": "인스턴스에 토렌트가 있으면 트래커가 여기에 표시됩니다.",
     "importButton": "가져오기",
     "selectionLabel": "선택한 트래커",
-    "selectedCount_other": "{{count}}개 선택됨",
+    "selectedCount_other": "{{count, number}}개 선택됨",
     "deleteDialog": {
       "title": "사용자 지정을 삭제하시겠습니까?",
       "description": "{{name}}의 트래커가 다시 원래 도메인으로 표시됩니다. 이 작업은 취소할 수 없습니다.",

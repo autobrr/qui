@@ -23,7 +23,7 @@
     "title": "Canals",
     "refreshAll": "Actualitza'ls tots",
     "articles": "Articles",
-    "unread": "{{count}} sense llegir",
+    "unread": "{{count, number}} sense llegir",
     "markAllAsRead": "Marca'ls tots com a llegits",
     "selectFeed": "Selecciona un canal per veure'n els articles",
     "noArticles": "No hi ha cap article en aquest canal",
@@ -43,8 +43,8 @@
     "toggleDetails": "Mostra o amaga els detalls",
     "refreshing": "S'està actualitzant",
     "fetchFailed": "qBittorrent no ha pogut obtenir aquest canal. Comproveu l'URL i després actualitzeu.",
-    "feedCount_one": "{{count}} canal",
-    "feedCount_other": "{{count}} canals",
+    "feedCount_one": "{{count, number}} canal",
+    "feedCount_other": "{{count, number}} canals",
     "addTorrent": "Afegeix el torrent…",
     "showArticles": "Mostra",
     "unreadFilter": "Sense llegir",
@@ -71,10 +71,10 @@
     "regexBadge": "Regex",
     "noFeeds": "Sense canals: mai coincideix",
     "summary": {
-      "match_one": "{{count}} terme per coincidir",
-      "match_other": "{{count}} termes per coincidir",
-      "exclude_one": "{{count}} terme per excloure",
-      "exclude_other": "{{count}} termes per excloure",
+      "match_one": "{{count, number}} terme per coincidir",
+      "match_other": "{{count, number}} termes per coincidir",
+      "exclude_one": "{{count, number}} terme per excloure",
+      "exclude_other": "{{count, number}} termes per excloure",
       "episodes": "Episodis {{filter}}"
     },
     "removeDialog": {
@@ -87,8 +87,8 @@
     "title": "Articles coincidents",
     "description": "Articles que coincideixen amb la regla \"{{ruleName}}\"",
     "noMatching": "No s'ha trobat cap article coincident",
-    "matches_one": "{{count}} coincidència",
-    "matches_other": "{{count}} coincidències",
+    "matches_one": "{{count, number}} coincidència",
+    "matches_other": "{{count, number}} coincidències",
     "draftDescription": "Articles que coincideixen amb la regla del formulari, abans de desar-la",
     "failed": "No s'han pogut carregar els articles coincidents"
   },
@@ -217,8 +217,8 @@
     "feedTitle": "Voleu suprimir el canal {{name}}?",
     "feedDescription": "qBittorrent suprimeix el canal i els seus articles, amb el seu estat de lectura. Els torrents que ha afegit es queden.",
     "confirmFeed": "Suprimeix el canal",
-    "folderTitle_one": "Voleu suprimir {{name}} i el seu {{count}} canal?",
-    "folderTitle_other": "Voleu suprimir {{name}} i els seus {{count}} canals?",
+    "folderTitle_one": "Voleu suprimir {{name}} i el seu {{count, number}} canal?",
+    "folderTitle_other": "Voleu suprimir {{name}} i els seus {{count, number}} canals?",
     "folderDescription": "qBittorrent suprimeix la carpeta, tots els canals que conté i els seus articles. Els torrents que han afegit es queden.",
     "confirmFolder": "Suprimeix la carpeta"
   }

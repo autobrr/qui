@@ -49,7 +49,7 @@
   "dialog": {
     "title": "Mit jemandem teilen",
     "description_one": "Gib die Dateien von {{name}} an jemanden, dessen Client qui nicht verwaltet.",
-    "description_other": "Gib die Dateien von {{count}} Torrents an jemanden, dessen Client qui nicht verwaltet. Jeder Torrent bekommt eine eigene Freigabe.",
+    "description_other": "Gib die Dateien von {{count, number}} Torrents an jemanden, dessen Client qui nicht verwaltet. Jeder Torrent bekommt eine eigene Freigabe.",
     "cancel": "Abbrechen",
     "done": "Fertig",
     "warning": "Dein Freund sieht die IP-Adresse deines Clients. Jeder, der die .torrent hat, kann herunterladen, bis die Freigabe endet.",
@@ -70,7 +70,7 @@
       "copyFailed": "Die Nachricht konnte nicht kopiert werden"
     },
     "create_one": "Freigabe erstellen",
-    "create_other": "{{count}} Freigaben erstellen"
+    "create_other": "{{count, number}} Freigaben erstellen"
   },
   "message": {
     "intro": "Ich teile „{{name}}“ ({{size}}) mit dir. Öffne die angehängte .torrent-Datei in einem BitTorrent-Client wie qBittorrent, Transmission oder Deluge, um es direkt von mir herunterzuladen. Ab {{date}} funktioniert sie nicht mehr.",

@@ -34,7 +34,7 @@ import {
   type ImportError,
   type TrackerRow
 } from "@/lib/tracker-customizations-manage"
-import { cn, copyTextToClipboard } from "@/lib/utils"
+import { cn, copyTextToClipboard, formatCount } from "@/lib/utils"
 import type { TrackerCustomization } from "@/types"
 
 type CustomizeMode = "edit" | "rename" | "merge"
@@ -509,7 +509,7 @@ function ImportEditor({ open, onOpenChange, customizations, createCustomization,
       title={t("trackerCustomizations.importDialog.title")}
       description={t("trackerCustomizations.importDialog.description")}
       submitLabel={progress.phase === "running"
-        ? t("trackerCustomizations.importDialog.importingProgress", { done: progress.done, total: progress.total })
+        ? t("trackerCustomizations.importDialog.importingProgress", { done: formatCount(progress.done), total: formatCount(progress.total) })
         : t("trackerCustomizations.importDialog.import")}
       onSubmit={() => void handleImport()}
       pending={importing}

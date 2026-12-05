@@ -21,6 +21,7 @@ import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { EmptyTile } from "@/components/kit/EmptyTile"
 import { ListPlaceholder } from "@/components/kit/Placeholder"
 import { patchCache, type Rollback } from "@/lib/optimistic"
+import { formatPercent } from "@/lib/utils"
 import type { TorrentCreationStatus, TorrentCreationTask } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CheckCircle2, Clock, Download, Loader2, Trash2, XCircle } from "lucide-react"
@@ -191,7 +192,7 @@ export function TorrentCreationTasks({ instanceId, onCreateTorrent }: TorrentCre
               <div className="space-y-1.5">
                 <Progress value={task.progress} className="h-2" />
                 <div className="text-xs text-muted-foreground">
-                  {Math.round(task.progress)}%
+                  {formatPercent(Math.round(task.progress), 0)}
                 </div>
               </div>
             )}
@@ -254,7 +255,7 @@ export function TorrentCreationTasks({ instanceId, onCreateTorrent }: TorrentCre
                     <div className="space-y-1">
                       <Progress value={task.progress} className="w-32" />
                       <div className="text-xs text-muted-foreground">
-                        {Math.round(task.progress)}%
+                        {formatPercent(Math.round(task.progress), 0)}
                       </div>
                     </div>
                   ) : (

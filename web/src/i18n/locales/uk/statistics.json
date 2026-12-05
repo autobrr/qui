@@ -20,10 +20,10 @@
   },
   "instances": {
     "all": "Усі екземпляри",
-    "count_one": "{{count}} екземпляр",
-    "count_few": "{{count}} екземпляри",
-    "count_many": "{{count}} екземплярів",
-    "count_other": "{{count}} екземпляра",
+    "count_one": "{{count, number}} екземпляр",
+    "count_few": "{{count, number}} екземпляри",
+    "count_many": "{{count, number}} екземплярів",
+    "count_other": "{{count, number}} екземпляра",
     "removed": "видалено"
   },
   "seriesColors": {

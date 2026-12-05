@@ -44,7 +44,7 @@ import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { api, APIError } from "@/lib/api"
 import { withV } from "@/lib/build-info"
 import { failedRequests, type FailedRequest } from "@/lib/failed-requests"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type {
   ListedProblemReport,
   ProblemReportBrowserFacts,
@@ -297,7 +297,7 @@ function ActionBar({ canSend, sending, withImage, uploaded, newerRelease, onSend
   sentReports: ListedProblemReport[] | undefined
 }) {
   const { t } = useTranslation("common")
-  const sendingLabel = !withImage ? t("problemReports.sending") : uploaded < 1 ? t("problemReports.sendingPercent", { percent: Math.floor(uploaded * 100) }) : t("problemReports.sendingWithImage")
+  const sendingLabel = !withImage ? t("problemReports.sending") : uploaded < 1 ? t("problemReports.sendingPercent", { percent: formatCount(Math.floor(uploaded * 100)) }) : t("problemReports.sendingWithImage")
   return (
     <div className="flex shrink-0 items-center gap-2 border-t px-4 py-2.5 pl-11">
       <Button size="sm" className="h-7 px-2.5 text-xs" disabled={!canSend} onClick={onSend}>

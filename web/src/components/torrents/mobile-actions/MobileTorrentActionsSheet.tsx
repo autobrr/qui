@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
 import { getToggleSelectionState } from "@/lib/torrent-utils"
+import { formatCount } from "@/lib/utils"
 import type { Torrent } from "@/types"
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
 import { useReducer } from "react"
@@ -266,7 +267,7 @@ export function MobileTorrentActionsSheet({
     if (!settingsSettled) return
     const result = togglePinnedMobileAction(pinnedActions, id)
     if (result.changed === "full") {
-      toast.info(t("mobileCards.actionsSheet.pinned.maxReached", { max: MAX_PINNED_MOBILE_ACTIONS }))
+      toast.info(t("mobileCards.actionsSheet.pinned.maxReached", { max: formatCount(MAX_PINNED_MOBILE_ACTIONS) }))
       return
     }
     setPinnedActions(result.next)
@@ -359,8 +360,8 @@ export function MobileTorrentActionsSheet({
       title={activeGroup
         ? groupTitle(activeGroup.id, t)
         : isAllSelected
-          ? t("mobileCards.actionsForAll", { count: effectiveSelectionCount })
-          : t("mobileCards.actionsForCount", { count: effectiveSelectionCount })}
+          ? t("mobileCards.actionsForAll", { count: effectiveSelectionCount, total: formatCount(effectiveSelectionCount) })
+          : t("mobileCards.actionsForCount", { count: effectiveSelectionCount, total: formatCount(effectiveSelectionCount) })}
       headerStart={activeGroup && (
         <Button
           type="button"

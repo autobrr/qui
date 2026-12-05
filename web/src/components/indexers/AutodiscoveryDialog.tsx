@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { api } from "@/lib/api"
 import { deriveSavedConnections, type SavedDiscoveryConnection } from "@/lib/discovery-connections"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import type { JackettIndexer, TorznabIndexer, TorznabIndexerFormData, TorznabIndexerUpdate } from "@/types"
 
 const DEFAULT_URL = "http://localhost:9696"
@@ -152,9 +152,9 @@ export function AutodiscoveryDialog({ open, onClose, indexers }: AutodiscoveryDi
 
       const existingCount = rows.filter((row) => row.existing).length
       if (existingCount > 0) {
-        toast.success(t("indexers.autodiscovery.toast.discoveredWithExisting", { total: rows.length, existing: existingCount }))
+        toast.success(t("indexers.autodiscovery.toast.discoveredWithExisting", { count: rows.length, total: formatCount(rows.length), existing: formatCount(existingCount) }))
       } else {
-        toast.success(t("indexers.autodiscovery.toast.discovered", { count: rows.length }))
+        toast.success(t("indexers.autodiscovery.toast.discovered", { count: rows.length, total: formatCount(rows.length) }))
       }
       for (const warning of response.warnings ?? []) {
         toast.warning(warning)
@@ -238,9 +238,9 @@ export function AutodiscoveryDialog({ open, onClose, indexers }: AutodiscoveryDi
     ].filter((message): message is string => Boolean(message))
 
     if (warningDetails.length > 0) {
-      toast.warning(t("indexers.autodiscovery.toast.importWithWarnings", { details: counts.join(", "), warningCount: warningDetails.length }))
+      toast.warning(t("indexers.autodiscovery.toast.importWithWarnings", { details: counts.join(", "), count: warningDetails.length, warningCount: formatCount(warningDetails.length) }))
       for (const detail of warningDetails.slice(0, 3)) toast.warning(detail)
-      if (warningDetails.length > 3) toast.warning(t("indexers.autodiscovery.toast.moreWarnings", { count: warningDetails.length - 3 }))
+      if (warningDetails.length > 3) toast.warning(t("indexers.autodiscovery.toast.moreWarnings", { count: warningDetails.length - 3, total: formatCount(warningDetails.length - 3) }))
     } else if (failed.length === 0) {
       toast.success(t("indexers.autodiscovery.toast.importSuccess", { details: counts.join(", ") }))
     }
@@ -307,10 +307,10 @@ export function AutodiscoveryDialog({ open, onClose, indexers }: AutodiscoveryDi
     const count = discovery.selected.size
     const retrying = Array.from(discovery.selected).some((rowKey) => discovery.outcomes.get(rowKey)?.ok === false)
     const submitLabel = busy !== null && typeof busy === "object"
-      ? t("indexers.autodiscovery.buttons.importing", { done: busy.done, total: busy.total })
+      ? t("indexers.autodiscovery.buttons.importing", { done: formatCount(busy.done), total: formatCount(busy.total) })
       : retrying
         ? t("indexers.autodiscovery.buttons.retry", { count })
-        : count !== 1 ? t("indexers.autodiscovery.buttons.importPlural", { count }) : t("indexers.autodiscovery.buttons.import", { count })
+        : t("indexers.autodiscovery.buttons.import", { count, total: formatCount(count) })
     return (
       <Editor
         {...shared}

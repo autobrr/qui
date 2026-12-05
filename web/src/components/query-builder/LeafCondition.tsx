@@ -17,7 +17,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
+import { cn, formatCount } from "@/lib/utils";
 import type { ConditionField, ConditionOperator, RuleCondition } from "@/types";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -645,7 +645,7 @@ export function LeafCondition({
             </div>
             {wrapsBetween && (
               <span className="text-xs text-muted-foreground">
-                {t("queryBuilder.wrappingRangeHint", { min: condition.minValue, max: condition.maxValue })}
+                {t("queryBuilder.wrappingRangeHint", { min: condition.minValue !== undefined ? formatCount(condition.minValue) : "", max: condition.maxValue !== undefined ? formatCount(condition.maxValue) : "" })}
               </span>
             )}
           </div>

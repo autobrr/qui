@@ -13,7 +13,8 @@ import { useTorrentDetailTab } from "@/hooks/useTorrentDetailTab"
 import { useIncognito } from "@/lib/incognito"
 import { renderTextWithLinks } from "@/lib/linkUtils"
 import { formatSpeedWithUnit, type SpeedUnit } from "@/lib/speedUnits"
-import { formatBytes, formatDuration, getRatioColor } from "@/lib/utils"
+import { formatDuration } from "@/lib/dateTimeUtils"
+import { formatBytes, formatCount, formatDecimal, formatPercent, getRatioColor } from "@/lib/utils"
 import type { Torrent, TorrentProperties } from "@/types"
 import { memo, useMemo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -233,7 +234,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
             <StatRow label={t("generalTab.uploaded")} value={formatBytes(properties.total_uploaded || 0)} />
             <StatRow
               label={t("generalTab.ratio")}
-              value={(properties.share_ratio || 0).toFixed(2)}
+              value={formatDecimal(properties.share_ratio || 0, 2)}
               valueStyle={{ color: getRatioColor(properties.share_ratio || 0) }}
             />
             <StatRow label={t("generalTab.wasted")} value={later(formatBytes(properties.total_wasted || 0))} />
@@ -254,15 +255,15 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
             />
             <StatRow
               label={t("generalTab.seeds")}
-              value={`${properties.seeds || 0} / ${properties.seeds_total || 0}`}
+              value={`${formatCount(properties.seeds || 0)} / ${formatCount(properties.seeds_total || 0)}`}
             />
             <StatRow
               label={t("generalTab.peers")}
-              value={`${properties.peers || 0} / ${properties.peers_total || 0}`}
+              value={`${formatCount(properties.peers || 0)} / ${formatCount(properties.peers_total || 0)}`}
             />
             <StatRow
               label={t("generalTab.pieces")}
-              value={piecesStats.total > 0 ? `${piecesStats.have} / ${piecesStats.total}` : "—"}
+              value={piecesStats.total > 0 ? `${formatCount(piecesStats.have)} / ${formatCount(piecesStats.total)}` : "—"}
             />
             <StatRow label={t("generalTab.pieceSize")} value={pieceSizeLabel} />
             {queueingEnabled && (
@@ -289,7 +290,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
 
           <div className="space-y-1">
             <h4 className="text-10 font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">{t("generalTab.limits")}</h4>
-            <StatRow label={t("generalTab.ratioLimit")} value={torrent.max_ratio > 0 ? torrent.max_ratio.toFixed(2) : "∞"} />
+            <StatRow label={t("generalTab.ratioLimit")} value={torrent.max_ratio > 0 ? formatDecimal(torrent.max_ratio, 2) : "∞"} />
             <StatRow label={t("generalTab.downLimit")} value={downloadLimitLabel} />
             <StatRow label={t("generalTab.upLimit")} value={uploadLimitLabel} />
             <StatRow
@@ -312,7 +313,7 @@ export const GeneralTabHorizontal = memo(function GeneralTabHorizontal({
               {t("generalTab.pieces")}
             </h4>
             <span className="text-xs text-muted-foreground tabular-nums">
-              {piecesStats.total > 0? `${piecesStats.have} / ${piecesStats.total} (${piecesStats.progress.toFixed(1)}%)`: "—"}
+              {piecesStats.total > 0? `${formatCount(piecesStats.have)} / ${formatCount(piecesStats.total)} (${formatPercent(piecesStats.progress, 1)})`: "—"}
             </span>
           </div>
           <PieceBar

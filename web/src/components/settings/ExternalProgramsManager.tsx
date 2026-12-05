@@ -187,7 +187,7 @@ export function ExternalProgramsManager() {
           onOpenChange={(open) => !open && setDeleting((current) => current && { ...current, open: false })}
           title={t("externalPrograms.deleteTitle")}
           description={deleting.conflict
-            ? t("externalPrograms.deleteConflictIntro")
+            ? t("externalPrograms.deleteConflictIntro", { count: deleting.conflict.length })
             : t("externalPrograms.deleteDescription", { name: deleting.program.name })}
           confirmLabel={t(deleting.conflict ? "externalPrograms.deleteAnyway" : "externalPrograms.deleteConfirm")}
           closeAtOnce
@@ -200,7 +200,7 @@ export function ExternalProgramsManager() {
                   <li key={automation.id} className="px-3 py-2 [overflow-wrap:anywhere]">{automation.name}</li>
                 ))}
               </ul>
-              <p className="text-muted-foreground">{t("externalPrograms.deleteConflictDescription")}</p>
+              <p className="text-muted-foreground">{t("externalPrograms.deleteConflictDescription", { count: deleting.conflict.length })}</p>
             </div>
           )}
         </ConfirmDialog>

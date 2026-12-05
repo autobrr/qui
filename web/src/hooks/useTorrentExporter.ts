@@ -8,6 +8,7 @@ import { api } from "@/lib/api"
 import { isAllInstancesScope } from "@/lib/instances"
 import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import type { ActionTarget } from "@/lib/torrent-selection"
+import { formatCount } from "@/lib/utils"
 import type { Torrent, TorrentFilters } from "@/types"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -75,7 +76,7 @@ export function useTorrentExporter({ instanceId }: UseTorrentExporterOptions) {
           hash: torrent.hash,
           category: torrent.category,
         })), done => {
-          toast.loading(t("contextMenu.toast.exportingProgress", { done: Math.min(done, targets.length), total: targets.length }), { id: toastId })
+          toast.loading(t("contextMenu.toast.exportingProgress", { count: targets.length, done: formatCount(Math.min(done, targets.length)), total: formatCount(targets.length) }), { id: toastId })
         })
         triggerBrowserDownload(blob, filename || "qui-torrents.zip")
         toast.success(t("creationTasks.toast.downloadStarted"), { id: archiveToastId })
@@ -85,7 +86,7 @@ export function useTorrentExporter({ instanceId }: UseTorrentExporterOptions) {
       const filenameCounts = new Map<string, number>()
       let exportedCount = 0
       if (targets.length > 1) {
-        archiveToastId = toast.loading(t("contextMenu.toast.exportingProgress", { done: 0, total: targets.length }))
+        archiveToastId = toast.loading(t("contextMenu.toast.exportingProgress", { count: targets.length, done: formatCount(0), total: formatCount(targets.length) }))
       }
 
       for (const torrent of targets) {
@@ -98,7 +99,7 @@ export function useTorrentExporter({ instanceId }: UseTorrentExporterOptions) {
         triggerBrowserDownload(blob, uniqueName)
         exportedCount += 1
         if (archiveToastId !== undefined) {
-          toast.loading(t("contextMenu.toast.exportingProgress", { done: exportedCount, total: targets.length }), { id: archiveToastId })
+          toast.loading(t("contextMenu.toast.exportingProgress", { count: targets.length, done: formatCount(exportedCount), total: formatCount(targets.length) }), { id: archiveToastId })
         }
       }
 
@@ -106,7 +107,7 @@ export function useTorrentExporter({ instanceId }: UseTorrentExporterOptions) {
       if (exportedCount === 0) {
         toast.info(t("contextMenu.toast.noTorrentsExported"), ...progressToast)
       } else {
-        toast.success(exportedCount === 1? t("contextMenu.toast.torrentExported"): t("contextMenu.toast.torrentsExported", { count: exportedCount }), ...progressToast)
+        toast.success(exportedCount === 1 ? t("contextMenu.toast.torrentExported") : t("contextMenu.toast.torrentsExported", { count: exportedCount, total: formatCount(exportedCount) }), ...progressToast)
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : t("contextMenu.toast.exportFailed")
