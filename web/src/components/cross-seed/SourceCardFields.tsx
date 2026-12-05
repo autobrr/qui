@@ -51,7 +51,7 @@ interface AutoResumeSwitchProps {
 export function AutoResumeSwitch({ skip, onSkipChange, help }: AutoResumeSwitchProps) {
   const { t } = useTranslation("crossseed")
   return (
-    <div className="flex min-h-10 items-center md:self-end">
+    <div className="flex items-center md:min-h-10 md:self-end">
       <div className="flex-1">
         <SwitchRow
           label={t("sourceCard.autoResume")}
