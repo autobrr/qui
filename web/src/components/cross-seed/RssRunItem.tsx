@@ -6,9 +6,11 @@
 import { Badge } from "@/components/ui/badge"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { TruncatedText } from "@/components/ui/truncated-text"
-import { crossSeedRouteStatusKeys, crossSeedRouteText } from "@/lib/cross-seed-utils"
+import { groupRunResults, runResultClassKey, runResultReasonKey, runResultShowsDetail, runResultShowsInstance } from "@/components/cross-seed/run-result"
+import { crossSeedRouteText } from "@/lib/cross-seed-utils"
 import { useIncognito } from "@/lib/incognito"
-import type { CrossSeedRun, CrossSeedRunResult } from "@/types"
+import { cn } from "@/lib/utils"
+import type { CrossSeedResultClass, CrossSeedRun, CrossSeedRunResult } from "@/types"
 import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Loader2, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -17,14 +19,35 @@ interface RSSRunItemProps {
   formatDateValue: (date: string | undefined) => string
 }
 
+const CLASS_DOT: Record<CrossSeedResultClass, string> = {
+  failed: "bg-destructive",
+  stranded: "bg-warning",
+  added: "bg-success",
+  exists: "bg-muted-foreground/60",
+  skipped: "bg-muted-foreground/45",
+}
+
+const CLASS_HEADING: Record<CrossSeedResultClass, string> = {
+  failed: "text-foreground",
+  stranded: "text-foreground",
+  added: "text-foreground",
+  exists: "text-muted-foreground",
+  skipped: "text-muted-foreground",
+}
+
+const REASON_TONE: Record<CrossSeedResultClass, string> = {
+  failed: "font-medium text-destructive",
+  stranded: "font-medium text-warning",
+  added: "font-medium text-success",
+  exists: "text-muted-foreground",
+  skipped: "text-muted-foreground",
+}
+
 export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
-  const instanceLabel = (result: CrossSeedRunResult) => result.crossSeedInstanceName ? crossSeedRouteText(t, result.instanceName, result.crossSeedInstanceName, result.success) : result.instanceName
-  const instanceBadgeSize = (result: CrossSeedRunResult) => result.crossSeedInstanceName ? "shrink min-w-0 max-w-64" : "shrink-0 w-20"
-  const hasResults = run.results && run.results.length > 0
-  const successResults = run.results?.filter(r => r.success) ?? []
-  const failedResults = run.results?.filter(r => !r.success && r.message) ?? []
+  const groups = groupRunResults(run.results ?? [])
+  const hasResults = groups.length > 0
 
   return (
     <Collapsible>
@@ -55,46 +78,95 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
       </CollapsibleTrigger>
       {hasResults && (
         <CollapsibleContent>
-          <div className="pl-5 pr-2 py-2 space-y-1 border-l-2 border-muted ml-1.5 mt-1 max-h-48 overflow-y-auto">
-            {successResults.map((result, i) => (
-              <div key={`${result.instanceId}-${i}`} className="flex items-center gap-2 text-xs">
-                {instanceLabel(result) && (
-                  <Badge variant="default" size="sm" className={`${instanceBadgeSize(result)} justify-center`}><TruncatedText>{instanceLabel(result)}</TruncatedText></Badge>
-                )}
-                {result.indexerName && (
-                  <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{incognito.tracker(result.indexerName)}</TruncatedText></Badge>
-                )}
-                <TruncatedText className="min-w-0 text-muted-foreground">{result.matchedTorrentName && incognito.torrentName({ hash: result.matchedTorrentHash ?? "", name: result.matchedTorrentName })}</TruncatedText>
-              </div>
+          <div className="@container ml-0.5 mt-1.5 max-h-80 space-y-3 overflow-y-auto border-l-2 border-border/60 py-1 pl-2.5 pr-0 sm:ml-1.5 sm:pl-4 sm:pr-1">
+            {groups.map(group => (
+              <section key={group.resultClass} className="space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CLASS_DOT[group.resultClass])} />
+                  <h4 className={cn("text-xs font-medium", CLASS_HEADING[group.resultClass])}>
+                    {t(runResultClassKey(group.resultClass))}
+                  </h4>
+                </div>
+                <ul className="divide-y divide-border/40">
+                  {group.results.map((result, i) => (
+                    <RunResultRow
+                      key={`${group.resultClass}-${result.instanceId}-${i}`}
+                      result={result}
+                    />
+                  ))}
+                </ul>
+              </section>
             ))}
-            {successResults.length === 0 && failedResults.length === 0 && run.results && run.results.length > 0 && (
-              <span className="text-xs text-muted-foreground">{t("scan.noResultsWithDetails")}</span>
-            )}
-            {failedResults.length > 0 && (
-              <div className="mt-2 pt-2 border-t border-border/50 space-y-1">
-                <span className="text-10 text-muted-foreground font-medium">{t("scan.failed")}</span>
-                {failedResults.map((result, i) => {
-                  const routeStatusKey = crossSeedRouteStatusKeys[result.status]
-                  return (
-                    <div key={`failed-${result.instanceId}-${i}`} className="flex flex-col gap-0.5 text-xs">
-                      <div className="flex items-center gap-2">
-                        {instanceLabel(result) && (
-                          <Badge variant="destructive" size="sm" className={`${instanceBadgeSize(result)} justify-center`}><TruncatedText>{instanceLabel(result)}</TruncatedText></Badge>
-                        )}
-                        {result.indexerName && (
-                          <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{incognito.tracker(result.indexerName)}</TruncatedText></Badge>
-                        )}
-                      </div>
-                      {routeStatusKey && <span className="font-medium pl-1">{t(routeStatusKey)}</span>}
-                      <span className="text-muted-foreground pl-1">{result.message && incognito.reason(result.message)}</span>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
           </div>
         </CollapsibleContent>
       )}
     </Collapsible>
+  )
+}
+
+function RunResultRow({ result }: { result: CrossSeedRunResult }) {
+  const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
+  const releaseTitle = result.title ? incognito.torrentName({ hash: "", name: result.title }) : ""
+  const matchedTorrent = result.matchedTorrentName
+    ? incognito.torrentName({ hash: result.matchedTorrentHash ?? "", name: result.matchedTorrentName })
+    : ""
+  const leadTitle = releaseTitle || matchedTorrent
+  const showMatchLine = Boolean(releaseTitle && matchedTorrent)
+  const indexerName = result.indexerName ? incognito.tracker(result.indexerName) : ""
+  const showInstance = runResultShowsInstance(result.class)
+  const routeText = showInstance && result.crossSeedInstanceName
+    ? crossSeedRouteText(t, result.instanceName, result.crossSeedInstanceName, result.class === "added")
+    : ""
+  const instanceName = showInstance && !routeText ? result.instanceName : ""
+  const detailText = result.message && runResultShowsDetail(result.class)
+    ? incognito.reason(result.message)
+    : ""
+  const hasSecondaryLine = showMatchLine || Boolean(routeText || instanceName)
+
+  return (
+    <li className="space-y-1 py-2 first:pt-1 last:pb-1">
+      <p className="text-xs leading-relaxed [overflow-wrap:anywhere]">
+        {leadTitle && (
+          <span className="mr-2 font-medium text-foreground">
+            {leadTitle}
+          </span>
+        )}
+        {indexerName && (
+          <span className="mr-2 inline-flex max-w-full items-baseline gap-1 rounded bg-muted/60 px-1.5 py-px align-baseline text-xs leading-snug text-muted-foreground">
+            <span className="shrink-0 text-muted-foreground/75">{t("runResult.indexerLabel")}</span>
+            <span className="font-medium text-foreground/85">{indexerName}</span>
+          </span>
+        )}
+        <span className={cn("text-xs", REASON_TONE[result.class])}>
+          {t(runResultReasonKey(result))}
+        </span>
+      </p>
+      {hasSecondaryLine && (
+        <div className="text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere] @xs:flex @xs:items-baseline @xs:gap-2">
+          {showMatchLine && (
+            <TruncatedText wrap className={cn("min-w-0 @xs:truncate", Boolean(routeText || instanceName) && "mr-2 @xs:mr-0")}>
+              {t("runResult.matches", { name: matchedTorrent })}
+            </TruncatedText>
+          )}
+          {routeText && (
+            <span className="inline-flex max-w-full shrink-0 items-baseline rounded border border-border/70 px-1.5 py-px align-baseline text-xs leading-snug text-foreground/85">
+              {routeText}
+            </span>
+          )}
+          {instanceName && (
+            <span className="inline-flex max-w-full shrink-0 items-baseline gap-1 rounded border border-border/70 px-1.5 py-px align-baseline text-xs leading-snug text-muted-foreground">
+              <span className="shrink-0 text-muted-foreground/75">{t("runResult.instanceLabel")}</span>
+              <span className="font-medium text-foreground/85">{instanceName}</span>
+            </span>
+          )}
+        </div>
+      )}
+      {detailText && (
+        <p className="text-xs leading-snug text-muted-foreground/75 [overflow-wrap:anywhere]">
+          {detailText}
+        </p>
+      )}
+    </li>
   )
 }

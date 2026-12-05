@@ -9,6 +9,8 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
+
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 )
 
 func TestPartialMusicSearchToApplyLinkModes(t *testing.T) {
@@ -34,7 +36,7 @@ func TestPartialMusicSearchToApplyLinkModes(t *testing.T) {
 		})
 		require.NoError(t, res.applyErr)
 		require.True(t, res.resp.Success, "%+v", res.resp.Results)
-		require.Equal(t, "added_hardlink", res.resp.Results[0].Status)
+		require.Equal(t, runresult.AddedHardlink, res.resp.Results[0].Status)
 		require.NotNil(t, res.backend.plan)
 		require.Len(t, res.backend.plan.Files, 3)
 		require.Len(t, res.svc.settler.queue, 1)
@@ -67,7 +69,7 @@ func TestPartialMusicSearchToApplyLinkModes(t *testing.T) {
 		})
 		require.NoError(t, hl.applyErr)
 		require.False(t, hl.resp.Success)
-		require.Equal(t, "skipped_unsafe_pieces", hl.resp.Results[0].Status)
+		require.Equal(t, runresult.UnsafePieces, hl.resp.Results[0].Status)
 		require.False(t, hl.sync.added)
 
 		rl := runPartialMusicSearchToApply(t, partialMusicReplayConfig{
@@ -80,7 +82,7 @@ func TestPartialMusicSearchToApplyLinkModes(t *testing.T) {
 		})
 		require.NoError(t, rl.applyErr)
 		require.True(t, rl.resp.Success, "%+v", rl.resp.Results)
-		require.Equal(t, "added_reflink", rl.resp.Results[0].Status)
+		require.Equal(t, runresult.AddedReflink, rl.resp.Results[0].Status)
 		require.Len(t, rl.backend.plan.Files, 1)
 	})
 }
@@ -103,7 +105,7 @@ func TestPartialMusicSearchToApplyRegularMode(t *testing.T) {
 		})
 		require.NoError(t, res.applyErr)
 		require.False(t, res.resp.Success)
-		require.Equal(t, "requires_hardlink_reflink", res.resp.Results[0].Status)
+		require.Equal(t, runresult.RequiresLinkMode, res.resp.Results[0].Status)
 		require.Contains(t, res.resp.Results[0].Message, "hardlink or reflink mode")
 		require.False(t, res.sync.added)
 	})
@@ -258,11 +260,11 @@ func TestPartialMusicSearchToApplyRegularMode(t *testing.T) {
 				require.NoError(t, res.applyErr)
 				if tc.wantSuccess {
 					require.True(t, res.resp.Success, "%+v", res.resp.Results)
-					require.Equal(t, "added", res.resp.Results[0].Status)
+					require.Equal(t, runresult.Added, res.resp.Results[0].Status)
 					return
 				}
 				require.False(t, res.resp.Success)
-				require.Equal(t, "requires_hardlink_reflink", res.resp.Results[0].Status)
+				require.Equal(t, runresult.RequiresLinkMode, res.resp.Results[0].Status)
 				require.False(t, res.sync.added)
 			})
 		}

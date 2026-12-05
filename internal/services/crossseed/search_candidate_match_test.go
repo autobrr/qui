@@ -22,6 +22,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/arr"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/stringutils"
@@ -2023,7 +2024,7 @@ func TestTitleRescueSkipRecheckStopsBeforeFileLoading(t *testing.T) {
 		nil, nil,
 	)
 
-	require.Equal(t, "skipped_recheck", result.Status)
+	require.Equal(t, runresult.SkippedRecheck, result.Status)
 	require.Equal(t, skippedRecheckMessage, result.Message)
 }
 
@@ -2248,11 +2249,11 @@ func TestCrossSeedRevalidatesARRSourceTitles(t *testing.T) {
 		return response
 	}
 
-	require.Equal(t, "no_match", apply(nil).Results[0].Status)
-	require.Equal(t, "no_match", apply([]string{"Unrelated Show"}).Results[0].Status)
+	require.Equal(t, runresult.NoMatch, apply(nil).Results[0].Status)
+	require.Equal(t, runresult.NoMatch, apply([]string{"Unrelated Show"}).Results[0].Status)
 
 	aliased := apply([]string{"Money Heist"})
-	require.NotEqual(t, "no_match", aliased.Results[0].Status)
+	require.NotEqual(t, runresult.NoMatch, aliased.Results[0].Status)
 	require.Contains(t, aliased.Results[0].Message, "torrent properties")
 }
 
@@ -2300,12 +2301,12 @@ func TestCrossSeedRevalidatesARRCandidateTitles(t *testing.T) {
 		return response
 	}
 
-	require.Equal(t, "no_match", apply(nil, existingHash).Results[0].Status)
-	require.Equal(t, "no_match", apply([]string{"Unrelated Show"}, existingHash).Results[0].Status)
-	require.Equal(t, "no_match", apply([]string{"La Casa de Papel"}, "c0de000000000000000000000000000000000017").Results[0].Status)
+	require.Equal(t, runresult.NoMatch, apply(nil, existingHash).Results[0].Status)
+	require.Equal(t, runresult.NoMatch, apply([]string{"Unrelated Show"}, existingHash).Results[0].Status)
+	require.Equal(t, runresult.NoMatch, apply([]string{"La Casa de Papel"}, "c0de000000000000000000000000000000000017").Results[0].Status)
 
 	aliased := apply([]string{"Money Heist", "La Casa de Papel"}, existingHash)
-	require.NotEqual(t, "no_match", aliased.Results[0].Status)
+	require.NotEqual(t, runresult.NoMatch, aliased.Results[0].Status)
 	require.Contains(t, aliased.Results[0].Message, "torrent properties")
 }
 
@@ -2426,7 +2427,7 @@ func TestARRAliasSurvivesSearchToManualAndAutomatedApply(t *testing.T) {
 		require.Len(t, applyResponse.Results, 1)
 		require.Len(t, applyResponse.Results[0].InstanceResults, 1)
 		instanceResult := applyResponse.Results[0].InstanceResults[0]
-		require.NotEqual(t, "no_match", instanceResult.Status)
+		require.NotEqual(t, runresult.NoMatch, instanceResult.Status)
 		require.Contains(t, instanceResult.Message, "torrent properties")
 	})
 

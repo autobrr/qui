@@ -21,6 +21,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
@@ -154,7 +155,7 @@ func TestRoutedSeasonPackStopsWhenTheCrossSeedInstanceCannotSeeTheData(t *testin
 	resp := r.apply()
 
 	assert.False(t, resp.Applied)
-	assert.Equal(t, crossSeedCannotSeeStatus, resp.Reason)
+	assert.Equal(t, runresult.CrossSeedCannotSee.String(), resp.Reason)
 	assert.Equal(t, "Cross-seed instance cannot see the data at /elsewhere/"+seasonPackFixtureName, resp.Message)
 	assert.Empty(t, r.sync.adds[r.crossSeed.ID])
 	assert.Empty(t, r.sync.adds[r.source.ID])
@@ -247,7 +248,7 @@ func TestRoutedSeasonPackStopsWhenTheCrossSeedInstanceIsUnavailable(t *testing.T
 			resp := r.apply(instanceIDs...)
 
 			assert.False(t, resp.Applied)
-			assert.Equal(t, crossSeedUnavailableStatus, resp.Reason)
+			assert.Equal(t, runresult.CrossSeedUnavailable.String(), resp.Reason)
 			assert.Contains(t, resp.Message, tt.wantMsg)
 			for id, adds := range r.sync.adds {
 				assert.Empty(t, adds, "instance %d got an add", id)
@@ -333,7 +334,7 @@ func TestRoutedManualAssemblyStopsWhenTheCrossSeedInstanceIsUnavailable(t *testi
 
 	require.NoError(t, err)
 	assert.False(t, resp.Applied)
-	assert.Equal(t, crossSeedUnavailableStatus, resp.Reason)
+	assert.Equal(t, runresult.CrossSeedUnavailable.String(), resp.Reason)
 	assert.Contains(t, resp.Message, "Cross-seed instance unavailable: seeds: ")
 	assert.Empty(t, r.sync.adds[r.source.ID])
 	r.requireNoLinkTree()

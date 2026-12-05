@@ -97,11 +97,6 @@
       "count": 2
     }
   },
-  "src/components/cross-seed/RssRunItem.tsx": {
-    "shadcn/require-static-classes": {
-      "count": 2
-    }
-  },
   "src/components/cross-seed/RssTab.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 3

@@ -25,6 +25,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 )
 
 type partialMusicFileSpec struct {
@@ -103,7 +104,7 @@ func TestPartialMusicCatalogPairingAndValidation(t *testing.T) {
 			name        string
 			targetSpecs []partialMusicFileSpec
 			wantErr     bool
-			wantStatus  string
+			wantStatus  runresult.Reason
 		}{
 			{
 				name: "downloaded torrent adds bonus audio track",
@@ -112,7 +113,7 @@ func TestPartialMusicCatalogPairingAndValidation(t *testing.T) {
 					{Path: []string{"02 - Two.flac"}, Size: 100_000},
 					{Path: []string{"03 - Bonus.flac"}, Size: 50_000},
 				},
-				wantStatus: "no_match",
+				wantStatus: runresult.NoMatch,
 			},
 			{
 				name: "downloaded torrent introduces video extra",

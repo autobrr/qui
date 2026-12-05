@@ -21,6 +21,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -88,7 +89,7 @@ func (s *Service) invokeBoundAnnouncementMatches(ctx context.Context, matches []
 			merged.Results = append(merged.Results, InstanceCrossSeedResult{
 				InstanceID:   match.instanceID,
 				InstanceName: match.instanceName,
-				Status:       "error",
+				Status:       runresult.Error,
 				Message:      instanceErr.Error(),
 			})
 			remainingErrors = append(remainingErrors, instanceErr)
@@ -547,7 +548,7 @@ func (s *Service) CrossSeed(ctx context.Context, req *CrossSeedRequest) (*CrossS
 				InstanceID:   instanceID,
 				InstanceName: instance.Name,
 				Success:      false,
-				Status:       "no_match",
+				Status:       runresult.NoMatch,
 				Message:      "No matching torrents found with required files",
 			})
 		}
@@ -625,7 +626,7 @@ func (s *Service) seasonPackAddedResult(ctx context.Context, torrentName string,
 	added := InstanceCrossSeedResult{
 		InstanceID:     result.instanceID,
 		Success:        true,
-		Status:         "added",
+		Status:         runresult.Added,
 		Message:        fmt.Sprintf("Season pack assembled from local episodes (%d/%d matched)", result.matched, result.total),
 		MatchedTorrent: &MatchedTorrent{Name: torrentName},
 	}
@@ -694,7 +695,7 @@ func (s *Service) processCrossSeedCandidate(
 ) InstanceCrossSeedResult {
 	route, routeErr := s.routeOf(ctx, candidate.InstanceID)
 	candidate.route = route
-	result := candidate.newResult("error", "")
+	result := candidate.newResult(runresult.Error, "")
 	if routeErr != nil {
 		result.Status, result.Message = routeFailure(routeErr)
 		return result
@@ -702,7 +703,7 @@ func (s *Service) processCrossSeedCandidate(
 
 	receiverID, receiverName := candidate.receiver()
 	if _, added := addedTo[receiverID]; added {
-		result.Status = "exists"
+		result.Status = runresult.Exists
 		result.Message = "Torrent already added to " + receiverName + " in this run"
 		return result
 	}
@@ -768,7 +769,7 @@ func (s *Service) processCrossSeedCandidate(
 		}
 	}
 	if addPlan == nil {
-		result.Status = "no_match"
+		result.Status = runresult.NoMatch
 		result.Message = rejectReason
 
 		log.Debug().
@@ -841,7 +842,7 @@ func (s *Service) processCrossSeedCandidate(
 			result.Message = "A routed cross-seed needs hardlink or reflink mode, and an unvalidated Manual match cannot use it"
 			return result
 		}
-		if status, message := s.loadSource(ctx, candidate.route, candidate.InstanceID); status != "" {
+		if status, message, refused := s.loadSource(ctx, candidate.route, candidate.InstanceID); refused {
 			return candidate.newResult(status, message)
 		}
 		instance = candidate.route.source
@@ -867,7 +868,7 @@ func (s *Service) processCrossSeedCandidate(
 
 	logSafetyRefusal := func() {
 		switch result.Status {
-		case "rejected":
+		case runresult.Rejected:
 			log.WithLevel(s.sizeMismatchLogLevel(torrentHash.String(), matchedTorrent.Hash)).
 				Int("instanceID", candidate.InstanceID).
 				Str("instanceName", candidate.InstanceName).
@@ -877,7 +878,7 @@ func (s *Service) processCrossSeedCandidate(
 				Strs("mismatchedFiles", contentFileSizeMismatchSourceFiles(fileSizeMismatches)).
 				Interface("fileSizeMismatches", fileSizeMismatches).
 				Msg("Cross-seed rejected: content file size mismatch - refusing to proceed to avoid potential data corruption")
-		case "skipped_unsafe_pieces":
+		case runresult.UnsafePieces:
 			log.Warn().
 				Int("instanceID", candidate.InstanceID).
 				Stringer("torrentHash", torrentHash).
@@ -908,7 +909,7 @@ func (s *Service) processCrossSeedCandidate(
 	}
 
 	if refused(facts) {
-		if result.Status == "skipped_recheck" {
+		if result.Status == runresult.SkippedRecheck {
 			log.Info().
 				Int("instanceID", candidate.InstanceID).
 				Stringer("torrentHash", torrentHash).
@@ -1054,12 +1055,12 @@ func (s *Service) processCrossSeedCandidate(
 
 	if refused(facts) {
 		switch result.Status {
-		case "skipped_recheck":
+		case runresult.SkippedRecheck:
 			log.Info().
 				Int("instanceID", candidate.InstanceID).
 				Stringer("torrentHash", torrentHash).
 				Msg("[CROSSSEED] Link-mode filesystem fallback requires recheck and skip recheck is enabled")
-		case "requires_hardlink_reflink":
+		case runresult.RequiresLinkMode:
 			msg := "[CROSSSEED] Skipped folder->rootless regular add: NoSubfolder would scatter extra files in base directory. Enable hardlink or reflink mode."
 			if facts.PendingFileCollision {
 				msg = "[CROSSSEED] Skipped regular add: a pending file collides with an existing torrent file. Enable hardlink or reflink mode."
@@ -1109,7 +1110,7 @@ func (s *Service) processCrossSeedCandidate(
 	}
 
 	if isEpisodeInPack && matchedTorrent.ContentPath == "" {
-		result.Status = "invalid_content_path"
+		result.Status = runresult.InvalidContentPath
 		result.Message = fmt.Sprintf("Episode-in-pack match but matched torrent has no ContentPath (matchedHash=%s). This may indicate the matched torrent is incomplete or was added without proper metadata.", matchedTorrent.Hash)
 		log.Error().
 			Int("instanceID", candidate.InstanceID).
@@ -1185,7 +1186,7 @@ func (s *Service) processCrossSeedCandidate(
 	}
 
 	if !hasValidSavePath {
-		result.Status = "no_save_path"
+		result.Status = runresult.NoSavePath
 		result.Message = fmt.Sprintf("No valid save path available. Ensure the matched torrent has a SavePath or the category has an explicit SavePath configured. (matchedSavePath=%q, categorySavePath=%q)", props.SavePath, categorySavePath)
 		log.Warn().
 			Int("instanceID", candidate.InstanceID).
@@ -1255,11 +1256,11 @@ func (s *Service) processCrossSeedCandidate(
 				Stringer("torrentHash", torrentHash).
 				Msg("Failed to pause misaligned cross-seed torrent")
 			result.Message += fmt.Sprintf(" - alignment failed and failed to pause torrent: %v", added.PauseErr)
-			result.Status = "pause_failed"
+			result.Status = runresult.PauseFailed
 			return result
 		}
 		result.Message += " - alignment failed, left paused"
-		result.Status = "alignment_failed"
+		result.Status = runresult.AlignmentFailed
 		log.Warn().
 			Int("instanceID", candidate.InstanceID).
 			Stringer("torrentHash", torrentHash).
@@ -1268,7 +1269,7 @@ func (s *Service) processCrossSeedCandidate(
 	}
 
 	result.Success = true
-	result.Status = "added"
+	result.Status = runresult.Added
 	log.Info().
 		Int("instanceID", candidate.InstanceID).
 		Str("instanceName", candidate.InstanceName).

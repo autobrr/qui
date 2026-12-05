@@ -24,6 +24,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/hardlinktree"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -247,7 +248,7 @@ func TestLinkModePartialPoolAdmissionLeavesInitialRecheckToCoordinator(t *testin
 
 			require.True(t, result.Success, result.Message)
 			require.True(t, result.partialPoolPending)
-			require.Equal(t, "added_"+mode, result.Status)
+			require.Equal(t, "added_"+mode, result.Status.String())
 			require.Contains(t, result.Message, "pooled completion pending")
 			require.Equal(t, []string{responseID}, sync.fetchedHashes)
 			require.Empty(t, adds.actions, "admission must leave the initial recheck to the coordinator")
@@ -474,7 +475,7 @@ func TestLinkModesReportTerminalPartialPoolRegistrationFailure(t *testing.T) {
 
 			require.False(t, result.Success)
 			require.False(t, result.partialPoolPending)
-			require.Equal(t, "partial_pool_registration_error", result.Status)
+			require.Equal(t, runresult.PartialPoolRegistrationError, result.Status)
 			require.Contains(t, result.Message, "qBittorrent added torrent")
 			require.Contains(t, result.Message, "pooled registration failed")
 			require.Contains(t, result.Message, "remains stopped for manual intervention")
@@ -527,9 +528,14 @@ func TestExecuteCrossSeedSearchAttemptPreservesPooledSuccessfulDetail(t *testing
 func TestExtractSuccessMessageFallbackAndFailureClassification(t *testing.T) {
 	require.Equal(t, "added via Indexer", extractSuccessMessage([]InstanceCrossSeedResult{{Success: true, Message: "ordinary add detail"}}, "Indexer"))
 	manual := "qBittorrent added torrent, but pooled registration failed; torrent remains stopped for manual intervention"
-	results := []InstanceCrossSeedResult{{Success: false, Status: "partial_pool_registration_error", Message: manual}}
+	results := []InstanceCrossSeedResult{{Success: false, Status: runresult.PartialPoolRegistrationError, Message: manual}}
 	require.Equal(t, models.CrossSeedSearchResultStatusFailed, classifyFailedCrossSeedSearchResult(results))
 	require.Equal(t, manual, extractFailureMessage(results, "Indexer"))
+}
+
+func TestExtractFailureMessageUsesTheStatusWhenNoMessageExplainsIt(t *testing.T) {
+	require.Equal(t, "no_save_path", extractFailureMessage([]InstanceCrossSeedResult{{Status: runresult.NoSavePath}}, "Indexer"))
+	require.Equal(t, "no instances accepted torrent via Indexer", extractFailureMessage([]InstanceCrossSeedResult{{}}, "Indexer"))
 }
 
 func TestBoundAnnouncementStopsAfterPartialPoolRegistrationFailure(t *testing.T) {
@@ -541,13 +547,13 @@ func TestBoundAnnouncementStopsAfterPartialPoolRegistrationFailure(t *testing.T)
 		if calls == 1 {
 			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{
 				InstanceID: 1,
-				Status:     "partial_pool_registration_error",
+				Status:     runresult.PartialPoolRegistrationError,
 				Message:    manual,
 			}}}, nil
 		}
 		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{
 			InstanceID: 1,
-			Status:     "exists",
+			Status:     runresult.Exists,
 			Message:    "torrent already exists",
 		}}}, nil
 	})
@@ -563,7 +569,7 @@ func TestBoundAnnouncementStopsAfterPartialPoolRegistrationFailure(t *testing.T)
 	require.Equal(t, 1, calls)
 	require.False(t, response.Success)
 	require.Len(t, response.Results, 1)
-	require.Equal(t, "partial_pool_registration_error", response.Results[0].Status)
+	require.Equal(t, runresult.PartialPoolRegistrationError, response.Results[0].Status)
 	require.Equal(t, manual, response.Results[0].Message)
 }
 

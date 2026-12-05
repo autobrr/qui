@@ -38,7 +38,10 @@ type DownloadError struct {
 }
 
 func (e *DownloadError) Error() string {
-	return fmt.Sprintf("torrent download from %s returned status %d", e.URL, e.StatusCode)
+	if host := redact.URLHost(e.URL); host != "" {
+		return fmt.Sprintf("HTTP %d from %s", e.StatusCode, host)
+	}
+	return fmt.Sprintf("HTTP %d", e.StatusCode)
 }
 
 func (e *DownloadError) HTTPStatusCode() int {
@@ -417,7 +420,10 @@ func (c *Client) Download(ctx context.Context, downloadURL string) ([]byte, erro
 
 	resp, err := redirectClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("torrent download failed: %w", redact.URLError(err))
+		if urlErr, ok := errors.AsType[*url.Error](err); ok {
+			return nil, &url.Error{Op: urlErr.Op, URL: redact.URLHost(urlErr.URL), Err: urlErr.Err}
+		}
+		return nil, err
 	}
 	defer resp.Body.Close()
 
@@ -426,11 +432,11 @@ func (c *Client) Download(ctx context.Context, downloadURL string) ([]byte, erro
 		if strings.HasPrefix(strings.ToLower(location), "magnet:") {
 			return nil, &MagnetDownloadError{MagnetURL: location}
 		}
-		return nil, &DownloadError{StatusCode: resp.StatusCode, URL: redact.URLString(downloadURL), RetryAfter: resp.Header.Get("Retry-After")}
+		return nil, &DownloadError{StatusCode: resp.StatusCode, URL: redact.URLHost(downloadURL), RetryAfter: resp.Header.Get("Retry-After")}
 	}
 
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return nil, &DownloadError{StatusCode: resp.StatusCode, URL: redact.URLString(downloadURL), RetryAfter: resp.Header.Get("Retry-After")}
+		return nil, &DownloadError{StatusCode: resp.StatusCode, URL: redact.URLHost(downloadURL), RetryAfter: resp.Header.Get("Retry-After")}
 	}
 
 	limitedReader := io.LimitReader(resp.Body, maxTorrentDownloadBytes+1)

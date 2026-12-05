@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -94,7 +95,7 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 	t.Run("relaxed season forces a paused add and a recheck", func(t *testing.T) {
 		result, sync := run(t, newRequest())
 
-		require.Equal(t, "added", result.Status, "message: %s", result.Message)
+		require.Equal(t, runresult.Added, result.Status, "message: %s", result.Message)
 		require.Contains(t, sync.bulkActions, "recheck:"+newHash)
 	})
 
@@ -106,7 +107,7 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 		result, sync := run(t, req)
 
 		require.False(t, result.Success)
-		require.Equal(t, "skipped_recheck", result.Status)
+		require.Equal(t, runresult.SkippedRecheck, result.Status)
 		require.Empty(t, sync.addTorrentOpts, "the torrent must never be added")
 	})
 
@@ -116,7 +117,7 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 
 		result, sync := run(t, req)
 
-		require.Equal(t, "added", result.Status, "message: %s", result.Message)
+		require.Equal(t, runresult.Added, result.Status, "message: %s", result.Message)
 		require.Contains(t, sync.bulkActions, "recheck:"+newHash)
 	})
 
@@ -128,7 +129,7 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 		result, sync := run(t, req)
 
 		require.False(t, result.Success)
-		require.Equal(t, "skipped_recheck", result.Status)
+		require.Equal(t, runresult.SkippedRecheck, result.Status)
 		require.Empty(t, sync.addTorrentOpts, "the torrent must never be added")
 	})
 
@@ -141,7 +142,7 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 
 			result, sync := run(t, req)
 
-			require.Equal(t, "added", result.Status, "skipRecheck=%v message: %s", skipRecheck, result.Message)
+			require.Equal(t, runresult.Added, result.Status, "skipRecheck=%v message: %s", skipRecheck, result.Message)
 			for _, action := range sync.bulkActions {
 				require.NotContains(t, action, "recheck:")
 			}
@@ -154,7 +155,7 @@ func TestProcessCrossSeedCandidateVerifiesRelaxedMatches(t *testing.T) {
 
 		result, sync := run(t, req)
 
-		require.Equal(t, "added", result.Status, "message: %s", result.Message)
+		require.Equal(t, runresult.Added, result.Status, "message: %s", result.Message)
 		for _, action := range sync.bulkActions {
 			require.NotContains(t, action, "recheck:")
 		}
@@ -227,7 +228,7 @@ func TestProcessCrossSeedCandidate_StrictAlternativeDoesNotSpendBoundRelaxation(
 			)
 
 			require.True(t, result.Success, "message: %s", result.Message)
-			require.Equal(t, "added", result.Status)
+			require.Equal(t, runresult.Added, result.Status)
 			require.NotNil(t, result.MatchedTorrent)
 			require.Equal(t, strictHash, result.MatchedTorrent.Hash)
 			for _, action := range sync.bulkActions {

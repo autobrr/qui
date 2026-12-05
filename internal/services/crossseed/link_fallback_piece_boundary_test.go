@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 )
 
 func buildLinkFallbackBoundaryTorrent(t *testing.T, mainSize int) ([]byte, TorrentMetadata) {
@@ -89,7 +90,7 @@ func TestLinkModeFallbackPieceBoundarySkipsUnsafeDespiteRegularToggle(t *testing
 	}, torrentBytes, mustParseHash(t, newHash), meta.HashV2, meta.Name, req, service.releaseCache.Parse(meta.Name), meta.Files, meta.Info, nil)
 
 	require.False(t, result.Success)
-	require.Equal(t, "skipped_unsafe_pieces", result.Status)
+	require.Equal(t, runresult.UnsafePieces, result.Status)
 	require.Contains(t, result.Message, "link-mode fallback")
 	require.Nil(t, sync.addedOptions, "unsafe link-mode fallback must skip before AddTorrent")
 	require.Empty(t, sync.bulkActions)
@@ -127,7 +128,7 @@ func TestRegularAddPieceBoundaryCheckRefusesUnsafePieces(t *testing.T) {
 		Torrents:     []*qbt.Torrent{&matchedTorrent},
 	}, torrentBytes, mustParseHash(t, "feedfacefeedfacefeedfacefeedfacefeedface"), meta.HashV2, meta.Name, &CrossSeedRequest{}, service.releaseCache.Parse(meta.Name), meta.Files, meta.Info, nil)
 
-	require.Equal(t, "skipped_unsafe_pieces", result.Status)
+	require.Equal(t, runresult.UnsafePieces, result.Status)
 	require.Equal(t, unsafePiecesMessage, result.Message)
 	require.Nil(t, sync.addedOptions)
 }
@@ -184,7 +185,7 @@ func TestLinkModeFallbackPieceBoundaryAllowsSafeFullRecheck(t *testing.T) {
 		}, torrentBytes, mustParseHash(t, newHash), meta.HashV2, meta.Name, req, service.releaseCache.Parse(meta.Name), meta.Files, meta.Info, nil)
 
 		require.True(t, result.Success, result.Message)
-		require.Equal(t, "added", result.Status)
+		require.Equal(t, runresult.Added, result.Status)
 		require.NotNil(t, sync.addedOptions)
 		require.Contains(t, sync.bulkActions, "recheck:"+newHash)
 

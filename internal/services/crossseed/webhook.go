@@ -85,7 +85,7 @@ func (s *Service) AutobrrApply(ctx context.Context, req *AutobrrApplyRequest) (*
 			Int("instanceID", r.InstanceID).
 			Str("instanceName", r.InstanceName).
 			Bool("success", r.Success).
-			Str("status", r.Status).
+			Stringer("status", r.Status).
 			Str("message", r.Message).
 			Msg("AutobrrApply instance result")
 	}

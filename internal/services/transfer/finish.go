@@ -424,8 +424,8 @@ func (j *job) addCrossSeed(ctx context.Context, p, representative *part) error {
 		if r.Success && landed {
 			return j.stepWith(ctx, StateFinishing, stepAdded, p.Hash.String())
 		}
-		stranded = stranded || landed && crossseed.ClassOf(r.Status) == crossseed.ClassStranded
-		why = r.Status
+		stranded = stranded || landed && r.Status.Class() == crossseed.ClassStranded
+		why = r.Status.String()
 		if r.Message != "" {
 			why += ": " + r.Message
 		}
