@@ -285,6 +285,7 @@ func TestRSSRunListHoldsCountsAndNoResults(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list.Runs, 1)
 	require.Equal(t, runhistory.ClassCounts{Skipped: 1, Failed: 1}, list.Runs[0].Counts)
+	require.Equal(t, runhistory.ReasonCounts{"skipped": {"no_match": 1}, "failed": {"download_failed": 1}}, list.Runs[0].ReasonCounts)
 	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1, Failed: 1}, list.FilterCounts)
 	require.Equal(t, run.ID, list.Summary.LastRun.ID)
 	require.Equal(t, 1, list.Summary.Failed7Days)

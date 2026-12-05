@@ -65,8 +65,9 @@ func TestCrossSeedRunListReturnsRunRowsOnly(t *testing.T) {
 
 	var list struct {
 		Runs []struct {
-			ID     int64                  `json:"id"`
-			Counts runhistory.ClassCounts `json:"counts"`
+			ID           int64                  `json:"id"`
+			Counts       runhistory.ClassCounts `json:"counts"`
+			ReasonCounts runhistory.ReasonCounts `json:"reasonCounts"`
 		} `json:"runs"`
 		FilterCounts models.CrossSeedRunFilterCounts `json:"filterCounts"`
 		Summary      struct {
@@ -82,6 +83,7 @@ func TestCrossSeedRunListReturnsRunRowsOnly(t *testing.T) {
 	require.Len(t, list.Runs, 1)
 	require.Equal(t, rig.runID, list.Runs[0].ID)
 	require.Equal(t, runhistory.ClassCounts{Added: 1, Skipped: 128, Failed: 1}, list.Runs[0].Counts)
+	require.Equal(t, runhistory.ReasonCounts{"skipped": {"no_match": 128}, "added": {"added": 1}, "failed": {"download_failed": 1}}, list.Runs[0].ReasonCounts)
 	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1, Added: 1, Failed: 1}, list.FilterCounts)
 	require.Equal(t, rig.runID, list.Summary.LastRun.ID)
 	require.Equal(t, 1, list.Summary.Added7Days)
@@ -118,7 +120,7 @@ func TestCrossSeedRunResultsRoute(t *testing.T) {
 	require.Equal(t, "added", first.Results[1].Reason)
 	require.Equal(t, 130, first.Total)
 	require.Equal(t, runhistory.ClassCounts{Added: 1, Skipped: 128, Failed: 1}, first.ClassCounts)
-	require.Equal(t, map[string]int{"no_match": 128, "added": 1, "download_failed": 1}, first.ReasonCounts)
+	require.Equal(t, runhistory.ReasonCounts{"skipped": {"no_match": 128}, "added": {"added": 1}, "failed": {"download_failed": 1}}, first.ReasonCounts)
 	require.True(t, first.ResultsKept)
 	require.True(t, first.SkippedKept)
 	require.Equal(t, int64(130), first.UpTo)

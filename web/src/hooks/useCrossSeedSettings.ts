@@ -14,7 +14,7 @@ import type {
   CrossSeedAutomationStatus,
   CrossSeedSearchStatus
 } from "@/types"
-import { infiniteQueryOptions, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -51,35 +51,6 @@ export const crossSeedStatusQuery = queryOptions({
 
 export function useCrossSeedStatus() {
   return useQuery(crossSeedStatusQuery)
-}
-
-export const crossSeedRunsQuery = queryOptions({
-  queryKey: CROSS_SEED_RUNS_KEY,
-  queryFn: () => api.listCrossSeedRuns({ limit: 10 }),
-})
-
-export const RUN_RESULTS_PAGE_SIZE = 100
-
-interface RunResultsCursor {
-  offset: number
-  upTo?: number
-}
-
-const firstRunResultsPage: RunResultsCursor = { offset: 0 }
-
-export function crossSeedRunResultsQuery(runId: number) {
-  return infiniteQueryOptions({
-    queryKey: [...CROSS_SEED_RUNS_KEY, runId, "results"] as const,
-    queryFn: ({ pageParam }) => api.listCrossSeedRunResults(runId, { limit: RUN_RESULTS_PAGE_SIZE, offset: pageParam.offset, upTo: pageParam.upTo }),
-    initialPageParam: firstRunResultsPage,
-    getNextPageParam: (lastPage, pages): RunResultsCursor | undefined => {
-      const loaded = pages.reduce((sum, page) => sum + page.results.length, 0)
-      if (lastPage.results.length === 0 || loaded >= lastPage.total) {
-        return undefined
-      }
-      return { offset: loaded, upTo: pages[0].upTo }
-    },
-  })
 }
 
 export const crossSeedSearchSettingsQuery = queryOptions({

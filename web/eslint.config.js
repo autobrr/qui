@@ -77,6 +77,23 @@ const bulkActionDialogImportPattern = {
   message: bulkActionModuleMessage,
 }
 
+const runHistoryMessage = 'The run history in @/components/run-history owns the run list, the run row, the run dialog, and the Run results requests, which page, search, and filter the results on the server. Show the runs of a run kind with its run history component, for example RssRunHistory from "@/components/run-history/RssRunHistory".'
+const runHistoryFiles = ['src/components/run-history/**']
+const runHistoryImportPattern = {
+  regex: '(^|/)run-history/(RunRow|RunDialog)$',
+  message: runHistoryMessage,
+}
+const runResultsQueryImportPattern = {
+  regex: '(^|/)run-history/queries$',
+  importNames: ['runResultsQuery'],
+  message: runHistoryMessage,
+}
+const runResultsRestriction = {
+  object: 'api',
+  property: 'listCrossSeedRunResults',
+  message: runHistoryMessage,
+}
+
 const bulkActionModuleFiles = ['src/components/torrents/bulk-actions/**']
 const bulkActionCallerFiles = [
   ...bulkActionModuleFiles,
@@ -164,7 +181,7 @@ const tooltipProviderSelector = {
   message: 'App renders the one TooltipProvider. Leave out this provider, so that its tooltips open after the app-wide delay.',
 }
 
-const importPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern]
+const importPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern, runHistoryImportPattern, runResultsQueryImportPattern]
 const syntaxSelectors = [...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors, tooltipDelaySelector, tooltipProviderSelector]
 const bottomBarExemptSelectors = [...gazelleSiteSelectors, ...rawTextFieldSelectors, ...listFilterSelectors, tooltipDelaySelector, tooltipProviderSelector, bottomSheetSelector]
 const pageSelectors = [
@@ -258,27 +275,41 @@ export default tseslint.config([
   {
     files: ['**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-properties': ['error', tabTitleRestriction, ...sitePickRestrictions],
+      'no-restricted-properties': ['error', tabTitleRestriction, runResultsRestriction, ...sitePickRestrictions],
     },
   },
   {
     files: ['**/*.{ts,tsx}'],
     ignores: bulkActionCallerFiles,
     rules: {
-      'no-restricted-properties': ['error', bulkActionRestriction, tabTitleRestriction, ...sitePickRestrictions],
+      'no-restricted-properties': ['error', bulkActionRestriction, tabTitleRestriction, runResultsRestriction, ...sitePickRestrictions],
     },
   },
   {
     files: sitePickOwnerFiles,
     ignores: bulkActionCallerFiles,
     rules: {
-      'no-restricted-properties': ['error', bulkActionRestriction, tabTitleRestriction],
+      'no-restricted-properties': ['error', bulkActionRestriction, tabTitleRestriction, runResultsRestriction],
     },
   },
   {
     files: tabTitleModuleFiles,
     rules: {
-      'no-restricted-properties': ['error', bulkActionRestriction, ...sitePickRestrictions],
+      'no-restricted-properties': ['error', bulkActionRestriction, runResultsRestriction, ...sitePickRestrictions],
+    },
+  },
+  {
+    files: runHistoryFiles,
+    rules: {
+      'no-restricted-properties': ['error', bulkActionRestriction, tabTitleRestriction, ...sitePickRestrictions],
+    },
+  },
+  {
+    files: runHistoryFiles,
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [...importPatterns.filter(pattern => pattern !== runHistoryImportPattern && pattern !== runResultsQueryImportPattern), ...drawerImportPatterns],
+      }],
     },
   },
   {
@@ -361,7 +392,7 @@ export default tseslint.config([
     ignores: settingsKitAllowlist,
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, ...settingsKitImportPatterns, toasterImportPattern, pageHeaderInternalImportPattern],
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, ...settingsKitImportPatterns, toasterImportPattern, pageHeaderInternalImportPattern, runHistoryImportPattern, runResultsQueryImportPattern],
       }],
     },
   },

@@ -257,18 +257,34 @@ func (c *ClassCounts) add(class runresult.Class, n int) {
 	}
 }
 
-func (h *History) ClassCounts(ctx context.Context, kind Kind, runIDs []int64) (map[int64]ClassCounts, error) {
+type ReasonCounts map[runresult.Class]map[string]int
+
+type RunCounts struct {
+	Classes ClassCounts
+	Reasons ReasonCounts
+}
+
+func (c *RunCounts) add(counts []runresultstore.ReasonCount) {
+	for _, reason := range counts {
+		class := storedClass(reason.Class)
+		c.Classes.add(class, reason.Count)
+		if c.Reasons[class] == nil {
+			c.Reasons[class] = map[string]int{}
+		}
+		c.Reasons[class][reason.Reason] += reason.Count
+	}
+}
+
+func (h *History) RunCounts(ctx context.Context, kind Kind, runIDs []int64) (map[int64]RunCounts, error) {
 	counts, err := h.store.Counts(ctx, kind.store(), runIDs)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[int64]ClassCounts, len(counts))
-	for runID, reasons := range counts {
-		var classes ClassCounts
-		for _, reason := range reasons {
-			classes.add(storedClass(reason.Class), reason.Count)
-		}
-		out[runID] = classes
+	out := make(map[int64]RunCounts, len(runIDs))
+	for _, runID := range runIDs {
+		run := RunCounts{Reasons: ReasonCounts{}}
+		run.add(counts[runID])
+		out[runID] = run
 	}
 	return out, nil
 }
@@ -315,18 +331,18 @@ type Line struct {
 }
 
 type Page struct {
-	Results      []Line         `json:"results"`
-	Total        int            `json:"total"`
-	ClassCounts  ClassCounts    `json:"classCounts"`
-	ReasonCounts map[string]int `json:"reasonCounts"`
-	ResultsKept  bool           `json:"resultsKept"`
-	SkippedKept  bool           `json:"skippedKept"`
-	UpTo         int64          `json:"upTo"`
-	NewResults   int            `json:"newResults"`
+	Results      []Line       `json:"results"`
+	Total        int          `json:"total"`
+	ClassCounts  ClassCounts  `json:"classCounts"`
+	ReasonCounts ReasonCounts `json:"reasonCounts"`
+	ResultsKept  bool         `json:"resultsKept"`
+	SkippedKept  bool         `json:"skippedKept"`
+	UpTo         int64        `json:"upTo"`
+	NewResults   int          `json:"newResults"`
 }
 
 func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKept bool, query Query) (*Page, error) {
-	page := &Page{Results: []Line{}, ReasonCounts: map[string]int{}, ResultsKept: resultsKept, SkippedKept: resultsKept}
+	page := &Page{Results: []Line{}, ReasonCounts: ReasonCounts{}, ResultsKept: resultsKept, SkippedKept: resultsKept}
 	if !resultsKept {
 		return page, nil
 	}
@@ -335,12 +351,11 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	if err != nil {
 		return nil, err
 	}
-	for _, reason := range counts[runID] {
-		page.ClassCounts.add(storedClass(reason.Class), reason.Count)
-		page.ReasonCounts[reason.Reason] += reason.Count
-	}
+	run := RunCounts{Reasons: page.ReasonCounts}
+	run.add(counts[runID])
+	page.ClassCounts = run.Classes
 
-	if page.ClassCounts.Skipped > 0 {
+	if run.Classes.Skipped > 0 {
 		kept, err := h.store.HasClass(ctx, kind.store(), runID, string(runresult.ClassSkipped))
 		if err != nil {
 			return nil, err
@@ -357,6 +372,16 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	page.UpTo = upTo
 	if upTo == 0 {
 		return page, nil
+	}
+
+	if query.Search != "" {
+		matching, err := h.store.MatchCounts(ctx, kind.store(), runID, runresultstore.Filter{Query: query.Search, UpToSeq: upTo})
+		if err != nil {
+			return nil, err
+		}
+		searched := RunCounts{Reasons: ReasonCounts{}}
+		searched.add(matching)
+		page.ClassCounts, page.ReasonCounts = searched.Classes, searched.Reasons
 	}
 
 	filter := runresultstore.Filter{Class: string(query.Class), Reason: query.Reason, Query: query.Search, UpToSeq: upTo}

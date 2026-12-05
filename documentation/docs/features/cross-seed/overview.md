@@ -53,6 +53,8 @@ qui polls tracker RSS feeds on a schedule. Configure this in the **RSS** tab on 
 
 qui keeps each RSS run for 7 days, and always keeps the 10 newest runs. Open a run to load its results, 100 at a time; skipped results stay only for the 10 newest runs.
 
+**Recent RSS runs** lists the runs newest first, and each row shows the trigger, what the run added or failed on, and how many feed items it checked. Open a run to filter its results by class, search them by release or torrent name, or click the skipped line to see why releases were skipped.
+
 - **Run interval**: How often qui polls the feeds (minimum 30 minutes)
 - **Instances to search**: The qBittorrent instances whose torrents qui searches for matches. qui adds each cross-seed to the instance that holds the match. If that instance has a Cross-seed instance, qui adds the cross-seed to the Cross-seed instance.
 - **Target indexers**: Limit to specific indexers, or use all enabled ones

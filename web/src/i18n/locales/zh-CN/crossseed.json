@@ -79,23 +79,13 @@
     "excludeTags": "排除标签",
     "noTagsExcluded": "未排除任何标签。",
     "tagsSkipped": "将跳过 {{count}} 个标签。",
-    "recentRssRuns": "最近的 RSS 运行",
-    "noRunsYet": "尚无运行记录",
-    "noRunsRecorded": "尚无 RSS 自动化运行记录。",
-    "scheduled": "定时",
-    "manual": "手动",
-    "other": "其他",
     "dryRun": "模拟运行",
     "stopping": "正在停止...",
     "cancel": "取消",
     "runNow": "立即运行",
     "saveSettings": "保存 RSS 自动化设置",
     "requiresTorznabIndexer": "RSS 自动化运行需要至少一个 Torznab 索引器。",
-    "items": "{{count}} 个项目",
-    "failedCount": "{{count}} 个失败",
     "runError": "错误：{{message}}",
-    "runSummary_other": "{{count}} 次运行 - +{{added}}",
-    "runSummaryWithFailures_other": "{{count}} 次运行 - +{{added}} - {{failed}} 次失败",
     "runDisabledCooldown": "手动运行的间隔限制为 {{minutes}} 分钟。请在 {{remaining}} 后重试。"
   },
   "webhook": {
@@ -797,14 +787,10 @@
       "requestFailed": "添加请求失败",
       "canceled": "已取消"
     },
-    "indexerLabel": "索引器",
-    "instanceLabel": "实例",
     "matches": "匹配 {{name}}",
-    "loading": "正在加载结果",
     "loadFailed": "无法加载结果",
     "retry": "重试",
     "showMore": "显示更多",
-    "showing": "显示 {{shown}}/{{total}}",
     "notKept": "升级前的结果未保留",
     "skippedNotKept": "仅保留最近 10 次运行的已跳过结果"
   },
@@ -852,5 +838,50 @@
     "noneSet": "所有分类和标签，未排除任何项",
     "someSet_one": "已设置 {{count}} 个筛选",
     "someSet_other": "已设置 {{count}} 个筛选"
+  },
+  "runHistory": {
+    "title": "最近的 RSS 运行",
+    "lastRun": "上次运行 {{time}} · {{outcome}}",
+    "addedInWeek_other": "7 天内添加 {{count, number}} 个",
+    "noRuns": "暂无运行记录",
+    "noRunsInFilter": "没有符合此筛选条件的运行",
+    "filterLabel": "运行",
+    "filters": {
+      "added": "已添加",
+      "failed": "失败"
+    },
+    "showOlder": "显示更早的运行",
+    "loadFailed": "无法加载运行记录",
+    "trigger": {
+      "scheduled": "定时",
+      "manual": "手动"
+    },
+    "dryRun": "试运行",
+    "outcome": {
+      "nothingNew": "无新内容",
+      "failed": "失败",
+      "running": "运行中",
+      "added_other": "已添加 {{count, number}} 个",
+      "wouldAdd_other": "将添加 {{count, number}} 个",
+      "failedCount_other": "{{count, number}} 个失败",
+      "stranded_other": "{{count, number}} 个滞留"
+    },
+    "checked_other": "已检查 {{count, number}} 个",
+    "dialog": {
+      "title": "RSS 运行 {{time}}",
+      "filterLabel": "结果",
+      "search": "搜索发布和种子",
+      "skipped_other": "已跳过 {{count, number}} 个",
+      "showAllSkipped": "显示所有跳过原因",
+      "empty": "没有结果",
+      "noMatches": "没有符合搜索的结果",
+      "showing": "显示 {{shown, number}} / {{total, number}}"
+    },
+    "detail": {
+      "error": "错误",
+      "instance": "实例",
+      "route": "路由",
+      "matches": "匹配"
+    }
   }
 }

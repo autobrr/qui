@@ -58,6 +58,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | Frontend source gets a narrower type from a type guard, a zod schema, or a type on the source of the value, with no new `as` cast and no new `!` (ADR 0089) | `pnpm lint` |
 | A page passes a UI primitive a static class value that lint can read (ADR 0090) | `pnpm lint` |
 | Only the run history (`internal/services/runhistory`) reads and writes Run results | depguard (`run-results-go-through-the-run-history`) |
+| Only the run history folder (`web/src/components/run-history`) calls the Run results requests and imports the run row and the run dialog | ESLint `no-restricted-properties` (`api.listCrossSeedRunResults`), `no-restricted-imports` (`RunRow`, `RunDialog`, `runResultsQuery`) |
 | UI text goes through i18n keys, with no dead keys | `pnpm check:i18n` |
 | Each new endpoint is in the OpenAPI spec | `TestAllEndpointsDocumented`, `make test-openapi` |
 | No response gives a stored credential, and only a backup download, which needs `Backups: write`, gives a tracker passkey to an API key without `Torrents: write` (ADR 0040) | `TestReadKeyGetsNoPlantedSecret` reads each route that a key with only read Permissions reaches (ADR 0087). A secret that its rig does not plant: judgment |

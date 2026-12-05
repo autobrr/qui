@@ -79,25 +79,13 @@
     "excludeTags": "Excluir tags",
     "noTagsExcluded": "Nenhuma tag excluída.",
     "tagsSkipped": "Tags ignoradas: {{count}}.",
-    "recentRssRuns": "Execuções RSS recentes",
-    "noRunsYet": "Nenhuma execução ainda",
-    "noRunsRecorded": "Nenhuma execução de automação RSS registrada ainda.",
-    "scheduled": "Agendado",
-    "manual": "Manual",
-    "other": "Outro",
     "dryRun": "Simulação (Dry run)",
     "stopping": "Parando...",
     "cancel": "Cancelar",
     "runNow": "Executar agora",
     "saveSettings": "Salvar configurações de automação RSS",
     "requiresTorznabIndexer": "As execuções de automação RSS exigem pelo menos um indexador Torznab.",
-    "items": "{{count}} itens",
-    "failedCount": "{{count}} falharam",
     "runError": "Erro: {{message}}",
-    "runSummary_one": "{{count}} execução • +{{added}}",
-    "runSummary_other": "{{count}} execuções • +{{added}}",
-    "runSummaryWithFailures_one": "{{count}} execução • +{{added}} • {{failed}} falharam",
-    "runSummaryWithFailures_other": "{{count}} execuções • +{{added}} • {{failed}} falharam",
     "runDisabledCooldown": "As execuções manuais são limitadas a um intervalo de {{minutes}} minutos. Tente novamente em {{remaining}}."
   },
   "webhook": {
@@ -809,14 +797,10 @@
       "requestFailed": "Falha no pedido de adição",
       "canceled": "Cancelado"
     },
-    "indexerLabel": "Indexador",
-    "instanceLabel": "Instância",
     "matches": "corresponde a {{name}}",
-    "loading": "Carregando resultados",
     "loadFailed": "Não foi possível carregar os resultados",
     "retry": "Tentar novamente",
     "showMore": "Mostrar mais",
-    "showing": "Mostrando {{shown}} de {{total}}",
     "notKept": "Os resultados de antes da atualização não foram mantidos",
     "skippedNotKept": "Os resultados ignorados são mantidos para as 10 execuções mais recentes"
   },
@@ -864,5 +848,57 @@
     "noneSet": "Todas as categorias e tags, nenhuma excluída",
     "someSet_one": "{{count}} filtro definido",
     "someSet_other": "{{count}} filtros definidos"
+  },
+  "runHistory": {
+    "title": "Execuções RSS recentes",
+    "lastRun": "Última execução {{time}} · {{outcome}}",
+    "addedInWeek_one": "{{count, number}} adicionado em 7 dias",
+    "addedInWeek_other": "{{count, number}} adicionados em 7 dias",
+    "noRuns": "Nenhuma execução ainda",
+    "noRunsInFilter": "Nenhuma execução corresponde a este filtro",
+    "filterLabel": "Execuções",
+    "filters": {
+      "added": "Adicionados",
+      "failed": "Com falha"
+    },
+    "showOlder": "Mostrar mais antigas",
+    "loadFailed": "Não foi possível carregar as execuções",
+    "trigger": {
+      "scheduled": "Agendada",
+      "manual": "Manual"
+    },
+    "dryRun": "Simulação",
+    "outcome": {
+      "nothingNew": "Nada novo",
+      "failed": "Falhou",
+      "running": "Em execução",
+      "added_one": "{{count, number}} adicionado",
+      "added_other": "{{count, number}} adicionados",
+      "wouldAdd_one": "{{count, number}} seria adicionado",
+      "wouldAdd_other": "{{count, number}} seriam adicionados",
+      "failedCount_one": "{{count, number}} com falha",
+      "failedCount_other": "{{count, number}} com falha",
+      "stranded_one": "{{count, number}} travado",
+      "stranded_other": "{{count, number}} travados"
+    },
+    "checked_one": "{{count, number}} verificado",
+    "checked_other": "{{count, number}} verificados",
+    "dialog": {
+      "title": "Execução RSS {{time}}",
+      "filterLabel": "Resultados",
+      "search": "Buscar releases e torrents",
+      "skipped_one": "{{count, number}} ignorado",
+      "skipped_other": "{{count, number}} ignorados",
+      "showAllSkipped": "Mostrar todos os motivos dos ignorados",
+      "empty": "Nenhum resultado",
+      "noMatches": "Nenhum resultado corresponde à busca",
+      "showing": "Mostrando {{shown, number}} de {{total, number}}"
+    },
+    "detail": {
+      "error": "Erro",
+      "instance": "Instância",
+      "route": "Rota",
+      "matches": "Corresponde a"
+    }
   }
 }

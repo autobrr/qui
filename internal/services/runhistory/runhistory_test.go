@@ -158,7 +158,7 @@ func TestPageCountsAndFilters(t *testing.T) {
 	page := rig.page(run, runhistory.Query{})
 	require.Equal(t, 5, page.Total)
 	require.Equal(t, runhistory.ClassCounts{Added: 1, Skipped: 3, Failed: 1}, page.ClassCounts)
-	require.Equal(t, map[string]int{"added": 1, "no_match": 2, "skipped_recheck": 1, "download_failed": 1}, page.ReasonCounts)
+	require.Equal(t, runhistory.ReasonCounts{"added": {"added": 1}, "skipped": {"no_match": 2, "skipped_recheck": 1}, "failed": {"download_failed": 1}}, page.ReasonCounts)
 	require.True(t, page.ResultsKept)
 	require.True(t, page.SkippedKept)
 	require.Equal(t, int64(5), page.UpTo)
@@ -351,7 +351,7 @@ func checkRetention(t *testing.T, rig *historyRig) {
 		page := rig.page(run, runhistory.Query{})
 		require.Equal(t, []string{"recent-added"}, titles(page), "outside the 10 newest, the skipped results go and the others stay")
 		require.Equal(t, runhistory.ClassCounts{Added: 1, Skipped: 1}, page.ClassCounts, "the counts stay after the prune")
-		require.Equal(t, map[string]int{"added": 1, "no_match": 1}, page.ReasonCounts)
+		require.Equal(t, runhistory.ReasonCounts{"added": {"added": 1}, "skipped": {"no_match": 1}}, page.ReasonCounts)
 		require.False(t, page.SkippedKept)
 	}
 	for _, run := range recent[2:] {
@@ -425,4 +425,45 @@ func TestARunWithNoSkippedResultsDoesNotSayItsSkippedResultsWereRemoved(t *testi
 	rig.record(runhistory.RSS, run, runhistory.Result{Reason: runresult.Added, ReleaseTitle: "Amber.Lantern.S01E05.1080p.WEB-DL-KIRI"})
 
 	require.True(t, rig.page(run, runhistory.Query{}).SkippedKept)
+}
+
+func TestASearchCountsOnlyTheResultsThatMatch(t *testing.T) {
+	t.Parallel()
+	rig := newSQLiteRig(t)
+	run := rig.rssRun(time.Now())
+	rig.record(runhistory.RSS, run,
+		result(runresult.Added, "Lantern.Coast.S01E01"),
+		result(runresult.NoMatch, "Lantern.Coast.S01E02"),
+		result(runresult.NoMatch, "Other.Show.S01E01"),
+		result(runresult.SkippedRecheck, "Lantern.Coast.S01E03"),
+		result(runresult.DownloadFailed, "Other.Show.S01E02"),
+	)
+
+	page := rig.page(run, runhistory.Query{Search: "lantern"})
+	require.Equal(t, runhistory.ClassCounts{Added: 1, Skipped: 2}, page.ClassCounts)
+	require.Equal(t, runhistory.ReasonCounts{"added": {"added": 1}, "skipped": {"no_match": 1, "skipped_recheck": 1}}, page.ReasonCounts)
+
+	skipped := rig.page(run, runhistory.Query{Search: "lantern", Class: runresult.ClassSkipped, Reason: "no_match"})
+	require.Equal(t, []string{"Lantern.Coast.S01E02"}, titles(skipped))
+	require.Equal(t, page.ClassCounts, skipped.ClassCounts, "a class or a reason does not narrow the counts of a search")
+	require.Equal(t, page.ReasonCounts, skipped.ReasonCounts)
+}
+
+func TestRunCountsHoldTheCountsOfEachClassAndReason(t *testing.T) {
+	t.Parallel()
+	rig := newSQLiteRig(t)
+	dry := rig.rssRun(time.Now())
+	other := rig.rssRun(time.Now())
+	rig.record(runhistory.RSS, dry,
+		result(runresult.WouldAdd, "would-add-1"),
+		result(runresult.WouldAdd, "would-add-2"),
+		result(runresult.NoMatch, "no-match"),
+		result(runresult.AlignmentFailed, "stranded"),
+	)
+
+	counts, err := rig.history.RunCounts(rig.ctx, runhistory.RSS, []int64{dry, other})
+	require.NoError(t, err)
+	require.Equal(t, runhistory.ClassCounts{Skipped: 3, Stranded: 1}, counts[dry].Classes)
+	require.Equal(t, runhistory.ReasonCounts{"skipped": {"would_add": 2, "no_match": 1}, "stranded": {"alignment_failed": 1}}, counts[dry].Reasons)
+	require.Equal(t, runhistory.RunCounts{Reasons: runhistory.ReasonCounts{}}, counts[other], "a run with no results has zero counts")
 }

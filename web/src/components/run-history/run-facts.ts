@@ -1,0 +1,118 @@
+/*
+ * Copyright (c) 2026, s0up and the autobrr contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+import type { CrossSeedResultClass, CrossSeedResultClassCounts, CrossSeedResultReasonCounts, CrossSeedRun, CrossSeedRunListItem, CrossSeedRunResult } from "@/types"
+
+export type RunTrigger = "scheduled" | "manual"
+
+export interface RunFacts {
+  id: number
+  startedAt: string
+  trigger: RunTrigger
+  dryRun: boolean
+  status: CrossSeedRun["status"]
+  counts: CrossSeedResultClassCounts
+  reasonCounts: CrossSeedResultReasonCounts
+  checked: number
+  error?: string
+  resultsKept: boolean
+}
+
+export function rssRunFacts(run: CrossSeedRunListItem): RunFacts {
+  return {
+    id: run.id,
+    startedAt: run.startedAt,
+    trigger: run.mode === "auto" ? "scheduled" : "manual",
+    dryRun: run.dryRun,
+    status: run.status,
+    counts: run.counts,
+    reasonCounts: run.reasonCounts,
+    checked: run.totalFeedItems,
+    error: run.errorMessage || undefined,
+    resultsKept: run.resultsKept,
+  }
+}
+
+export const WOULD_ADD = "would_add"
+
+export type OutcomePart = { kind: "added" | "wouldAdd" | "failed" | "stranded"; count: number }
+
+export type RunOutcome =
+  | { kind: "quiet" }
+  | { kind: "failed" }
+  | { kind: "running"; parts: OutcomePart[] }
+  | { kind: "counts"; parts: OutcomePart[] }
+
+export function wouldAddCount(reasonCounts: CrossSeedResultReasonCounts): number {
+  return reasonCounts.skipped?.[WOULD_ADD] ?? 0
+}
+
+function outcomeParts(facts: RunFacts): OutcomePart[] {
+  const parts: OutcomePart[] = [
+    { kind: "added", count: facts.counts.added },
+    { kind: "wouldAdd", count: facts.dryRun ? wouldAddCount(facts.reasonCounts) : 0 },
+    { kind: "failed", count: facts.counts.failed },
+    { kind: "stranded", count: facts.counts.stranded },
+  ]
+  return parts.filter(part => part.count > 0)
+}
+
+export function runOutcome(facts: RunFacts): RunOutcome {
+  const parts = outcomeParts(facts)
+  switch (facts.status) {
+    case "pending":
+    case "running":
+      return { kind: "running", parts }
+    case "failed":
+      return { kind: "failed" }
+    case "success":
+    case "partial":
+      return parts.length > 0 ? { kind: "counts", parts } : { kind: "quiet" }
+  }
+}
+
+export function isFolded(result: Pick<CrossSeedRunResult, "class" | "reason">): boolean {
+  return result.class === "skipped" && result.reason !== WOULD_ADD
+}
+
+export function foldedCount(counts: CrossSeedResultClassCounts, reasonCounts: CrossSeedResultReasonCounts): number {
+  return Math.max(0, counts.skipped - wouldAddCount(reasonCounts))
+}
+
+export function unfoldedCount(counts: CrossSeedResultClassCounts, reasonCounts: CrossSeedResultReasonCounts): number {
+  return totalCount(counts) - foldedCount(counts, reasonCounts)
+}
+
+export function totalCount(counts: CrossSeedResultClassCounts): number {
+  return counts.added + counts.exists + counts.skipped + counts.stranded + counts.failed
+}
+
+export interface FoldedReason {
+  reason: string
+  count: number
+}
+
+export function foldedReasons(reasonCounts: CrossSeedResultReasonCounts): FoldedReason[] {
+  return Object.entries(reasonCounts.skipped ?? {})
+    .filter(([reason, count]) => reason !== WOULD_ADD && count > 0)
+    .map(([reason, count]) => ({ reason, count }))
+    .sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason))
+}
+
+export const RESULT_CLASSES = ["added", "failed", "stranded", "exists", "skipped"] as const satisfies readonly CrossSeedResultClass[]
+
+export function shownResultClasses(counts: CrossSeedResultClassCounts): CrossSeedResultClass[] {
+  return RESULT_CLASSES.filter(resultClass => {
+    switch (resultClass) {
+      case "added":
+      case "failed":
+      case "skipped":
+        return true
+      case "stranded":
+      case "exists":
+        return counts[resultClass] > 0
+    }
+  })
+}

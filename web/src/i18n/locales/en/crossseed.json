@@ -79,25 +79,13 @@
     "excludeTags": "Exclude tags",
     "noTagsExcluded": "No tags excluded.",
     "tagsSkipped": "{{count}} tag(s) will be skipped.",
-    "recentRssRuns": "Recent RSS runs",
-    "noRunsYet": "No runs yet",
-    "noRunsRecorded": "No RSS automation runs recorded yet.",
-    "scheduled": "Scheduled",
-    "manual": "Manual",
-    "other": "Other",
     "dryRun": "Dry run",
     "stopping": "Stopping...",
     "cancel": "Cancel",
     "runNow": "Run now",
     "saveSettings": "Save RSS automation settings",
     "requiresTorznabIndexer": "RSS automation runs require at least one Torznab indexer.",
-    "items": "{{count}} items",
-    "failedCount": "{{count}} failed",
     "runError": "Error: {{message}}",
-    "runSummary_one": "{{count}} run • +{{added}}",
-    "runSummary_other": "{{count}} runs • +{{added}}",
-    "runSummaryWithFailures_one": "{{count}} run • +{{added}} • {{failed}} failed",
-    "runSummaryWithFailures_other": "{{count}} runs • +{{added}} • {{failed}} failed",
     "runDisabledCooldown": "Manual runs are limited to every {{minutes}}-minute interval. Try again in {{remaining}}."
   },
   "webhook": {
@@ -809,14 +797,10 @@
       "requestFailed": "Add request failed",
       "canceled": "Canceled"
     },
-    "indexerLabel": "Indexer",
-    "instanceLabel": "Instance",
     "matches": "matches {{name}}",
-    "loading": "Loading results",
     "loadFailed": "Could not load results",
     "retry": "Retry",
     "showMore": "Show more",
-    "showing": "Showing {{shown}} of {{total}}",
     "notKept": "Results from before the upgrade were not kept",
     "skippedNotKept": "Skipped results are kept for the 10 newest runs"
   },
@@ -864,5 +848,57 @@
     "noneSet": "All categories and tags, none excluded",
     "someSet_one": "{{count}} filter set",
     "someSet_other": "{{count}} filters set"
+  },
+  "runHistory": {
+    "title": "Recent RSS runs",
+    "lastRun": "Last run {{time}} · {{outcome}}",
+    "addedInWeek_one": "{{count, number}} added in 7 days",
+    "addedInWeek_other": "{{count, number}} added in 7 days",
+    "noRuns": "No runs yet",
+    "noRunsInFilter": "No runs match this filter",
+    "filterLabel": "Runs",
+    "filters": {
+      "added": "Added",
+      "failed": "Failed"
+    },
+    "showOlder": "Show older",
+    "loadFailed": "Could not load runs",
+    "trigger": {
+      "scheduled": "Scheduled",
+      "manual": "Manual"
+    },
+    "dryRun": "Dry run",
+    "outcome": {
+      "nothingNew": "Nothing new",
+      "failed": "Failed",
+      "running": "Running",
+      "added_one": "{{count, number}} added",
+      "added_other": "{{count, number}} added",
+      "wouldAdd_one": "{{count, number}} would be added",
+      "wouldAdd_other": "{{count, number}} would be added",
+      "failedCount_one": "{{count, number}} failed",
+      "failedCount_other": "{{count, number}} failed",
+      "stranded_one": "{{count, number}} stranded",
+      "stranded_other": "{{count, number}} stranded"
+    },
+    "checked_one": "{{count, number}} checked",
+    "checked_other": "{{count, number}} checked",
+    "dialog": {
+      "title": "RSS run {{time}}",
+      "filterLabel": "Results",
+      "search": "Search releases and torrents",
+      "skipped_one": "{{count, number}} skipped",
+      "skipped_other": "{{count, number}} skipped",
+      "showAllSkipped": "Show every skipped reason",
+      "empty": "No results",
+      "noMatches": "No results match the search",
+      "showing": "Showing {{shown, number}} of {{total, number}}"
+    },
+    "detail": {
+      "error": "Error",
+      "instance": "Instance",
+      "route": "Route",
+      "matches": "Matches"
+    }
   }
 }
