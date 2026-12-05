@@ -15,7 +15,7 @@ export const bottomSheetSelector = {
   message: phonePanelMessage,
 }
 
-const phonePanelAllowlist = {
+export const phonePanelAllowlist = {
   'src/components/kit/ResponsiveDialog.tsx': 'The module.',
   'src/components/ui/drawer.tsx': 'The primitive that the module wraps.',
   'src/components/ui/drawer.test.tsx': 'The test of the primitive.',
@@ -28,12 +28,12 @@ export function phonePanelExemptions(importPatterns, syntaxSelectors) {
   return [
     {
       files,
-      rules: { 'no-restricted-imports': ['error', { patterns: importPatterns }] },
+      rules: { 'no-restricted-imports': ['error', { patterns: importPatterns.filter(pattern => !drawerImportPatterns.includes(pattern)) }] },
     },
     {
       files,
       ignores: ['**/*.test.{ts,tsx}', 'src/components/ui/**'],
-      rules: { 'no-restricted-syntax': ['error', ...syntaxSelectors] },
+      rules: { 'no-restricted-syntax': ['error', ...syntaxSelectors.filter(selector => selector !== bottomSheetSelector)] },
     },
   ]
 }

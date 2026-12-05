@@ -32,6 +32,7 @@
     "check:feature-map": "node scripts/feature-map.mjs",
     "lint": "eslint --max-warnings 0 \"src/**/*.{ts,tsx,js,jsx}\" \"*.{js,ts}\" \"scripts/**/*.mjs\"",
     "format": "eslint --fix \"src/**/*.{ts,tsx,js,jsx}\" \"*.{js,ts}\" \"scripts/**/*.mjs\"",
+    "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
