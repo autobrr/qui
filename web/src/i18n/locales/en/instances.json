@@ -2370,10 +2370,12 @@
       "previewElsewhere": "Everywhere else",
       "automatic": "Automatic",
       "letters": "Letters",
+      "lettersOrEmoji": "Letters or emoji",
+      "emoji": "Emoji",
       "color": "Color",
       "colorCurrent": "Color · {{color}}",
       "reset": "Reset to default",
-      "description": "Pick one: Automatic, letters (collapsed sidebar only), or an icon.",
+      "description": "Pick one: Automatic, letters (collapsed sidebar only), an emoji, or an icon.",
       "iconHeading": "Icon",
       "arrowHint": "Use the arrow keys to move between icons."
     },

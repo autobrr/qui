@@ -2370,10 +2370,12 @@
       "previewElsewhere": "Ovunque altrove",
       "automatic": "Automatico",
       "letters": "Lettere",
+      "lettersOrEmoji": "Lettere o emoji",
+      "emoji": "Emoji",
       "color": "Colore",
       "colorCurrent": "Colore · {{color}}",
       "reset": "Ripristina predefinito",
-      "description": "Scegline uno: Automatico, lettere (solo barra compressa) o icona.",
+      "description": "Scegline uno: Automatico, lettere (solo barra compressa), emoji o icona.",
       "iconHeading": "Icona",
       "arrowHint": "Usa i tasti freccia per spostarti tra le icone."
     },
