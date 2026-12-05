@@ -129,6 +129,7 @@ func TestCrossSeedRunResultsRoute(t *testing.T) {
 	require.Len(t, read("?limit=200").Results, 130)
 	require.Equal(t, []string{"Harbor.Signal.2026.1080p.WEB-DL-LUMA"}, titlesOf(read("?class=failed").Results))
 	require.Equal(t, []string{"Amber.Lantern.S01E05.1080p.WEB-DL-KIRI"}, titlesOf(read("?q=h.264-kiri").Results), "q matches the name of the local torrent")
+	require.Equal(t, []string{"Amber.Lantern.S01E05.1080p.WEB-DL-KIRI"}, titlesOf(read("?q=amber+lantern").Results), "a search with a space finds a name with dots")
 	require.Equal(t, 128, read("?reason=no_match&limit=1").Total)
 
 	for _, query := range []string{"?limit=0", "?limit=201", "?offset=-1", "?class=pending", "?upTo=x"} {

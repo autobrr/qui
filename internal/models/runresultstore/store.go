@@ -301,13 +301,16 @@ func filterClause(kind Kind, runID int64, filter Filter) (string, []any) {
 		clauses = append(clauses, "seq <= ?")
 		args = append(args, filter.UpToSeq)
 	}
-	if query := strings.TrimSpace(filter.Query); query != "" {
-		pattern := "%" + escapeLike(strings.ToLower(query)) + "%"
+	words := strings.Fields(strings.ToLower(filter.Query))
+	for _, word := range words[:min(len(words), maxSearchWords)] {
+		pattern := "%" + escapeLike(word) + "%"
 		clauses = append(clauses, `(LOWER(release_title) LIKE ? ESCAPE '!' OR LOWER(torrent_name) LIKE ? ESCAPE '!' OR LOWER(detail) LIKE ? ESCAPE '!')`)
 		args = append(args, pattern, pattern, pattern)
 	}
 	return strings.Join(clauses, " AND "), args
 }
+
+const maxSearchWords = 10
 
 func escapeLike(value string) string {
 	return strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(value)

@@ -6746,7 +6746,7 @@ paths:
           in: query
           schema:
             type: string
-          description: Matches the release title, the name of the local torrent, and the detail, without regard to case.
+          description: Each word must match the release title, the name of the local torrent, or the detail, without regard to case. A search uses its first 10 words.
         - name: upTo
           in: query
           schema:

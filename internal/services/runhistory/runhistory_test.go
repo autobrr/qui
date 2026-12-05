@@ -187,6 +187,10 @@ func TestSearchMatchesTitleTorrentAndDetailWithoutCase(t *testing.T) {
 	require.Equal(t, []string{"Fourth_100%_Release"}, titles(rig.page(run, runhistory.Query{Search: "_100%"})), "% and _ match only themselves")
 	require.Empty(t, titles(rig.page(run, runhistory.Query{Search: "Show%1080p"})))
 	require.Equal(t, 1, rig.page(run, runhistory.Query{Search: "503"}).Total)
+
+	require.Equal(t, []string{"Show.S01E58.1080p.WEB-DL-GRP"}, titles(rig.page(run, runhistory.Query{Search: "show  1080p"})), "the words of a search match across the dots of a name")
+	require.Equal(t, []string{"Other.Release.2024"}, titles(rig.page(run, runhistory.Query{Search: "local show"})))
+	require.Empty(t, titles(rig.page(run, runhistory.Query{Search: "show 2160p"})), "each word must match")
 }
 
 func TestUpToReadsTheSameResultsWhileTheRunAddsMore(t *testing.T) {
@@ -309,6 +313,8 @@ func TestPostgresIntegrationSearchAndOrder(t *testing.T) {
 	require.Equal(t, []string{"Third.Release"}, titles(rig.page(run, runhistory.Query{Search: "TORRENT DOWNLOAD"})))
 	require.Equal(t, []string{"Fourth_100%_Release"}, titles(rig.page(run, runhistory.Query{Search: "_100%"})))
 	require.Empty(t, titles(rig.page(run, runhistory.Query{Search: "Show%1080p"})))
+	require.Equal(t, []string{"Show.S01E58.1080p.WEB-DL-GRP"}, titles(rig.page(run, runhistory.Query{Search: "SHOW 1080p"})))
+	require.Empty(t, titles(rig.page(run, runhistory.Query{Search: "show 2160p"})))
 }
 
 func checkRetention(t *testing.T, rig *historyRig) {
