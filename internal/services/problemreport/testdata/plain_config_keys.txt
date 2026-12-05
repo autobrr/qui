@@ -33,7 +33,6 @@ oidcEnabled
 port
 pprofAddr
 pprofEnabled
-problemReports
 problemReportsURL
 qbittorrentTimeout
 sessionCookieSecure

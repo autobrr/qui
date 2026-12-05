@@ -124,6 +124,27 @@ func (s *ProblemReportStore) newInstallKey() (key, encrypted string, err error) 
 	return key, encrypted, nil
 }
 
+func (s *ProblemReportStore) Enabled(ctx context.Context) (bool, error) {
+	var enabled bool
+	err := s.db.QueryRowContext(ctx, `SELECT enabled FROM problem_report_settings WHERE id = 1`).Scan(&enabled)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return true, nil
+	case err != nil:
+		return false, fmt.Errorf("read the Problem reports switch: %w", err)
+	}
+	return enabled, nil
+}
+
+func (s *ProblemReportStore) SetEnabled(ctx context.Context, enabled bool) error {
+	if _, err := s.db.ExecContext(ctx, `
+		INSERT INTO problem_report_settings (id, enabled) VALUES (1, ?)
+		ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled, updated_at = CURRENT_TIMESTAMP`, enabled); err != nil {
+		return fmt.Errorf("store the Problem reports switch: %w", err)
+	}
+	return nil
+}
+
 func (s *ProblemReportStore) SignIn(ctx context.Context) (*ProblemReportSignIn, error) {
 	var token, provider, name sql.NullString
 	err := s.db.QueryRowContext(ctx, `

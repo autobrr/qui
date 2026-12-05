@@ -547,6 +547,9 @@ orphan_scan_settings.updated_at
 problem_report_install.id
 problem_report_install.sign_in_name
 problem_report_install.sign_in_provider
+problem_report_settings.enabled
+problem_report_settings.id
+problem_report_settings.updated_at
 problem_reports.brrbin_id
 problem_reports.close_reason
 problem_reports.id

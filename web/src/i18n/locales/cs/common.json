@@ -212,11 +212,13 @@
       "tokenRejected": "Vaše přihlášení skončilo. Přihlaste se znovu a pak odešlete.",
       "unavailable": "brrbin teď nemůže přijímat hlášení. Zkuste to později.",
       "secretFound": "qui toto hlášení neodeslal, protože v něm po odstranění klíčů zůstal tajný údaj. Jde o chybu v qui.",
+      "reportsOff": "Hlášení problémů jsou vypnutá. Zapněte je v <settings>Nastavení → Aplikace</settings>.",
       "sendFailed": "Hlášení se nepodařilo odeslat: {{message}}"
     },
     "sentReports": {
       "title": "Odeslaná hlášení",
       "subtitle": "qui kontroluje stav hlášení pokaždé, když tento seznam otevřete.",
+      "subtitleOff": "Hlášení problémů jsou vypnutá, proto qui ukazuje poslední stavy, které uložilo.",
       "changed_one": "{{count}} stav se změnil",
       "changed_few": "{{count}} stavy se změnily",
       "changed_other": "{{count}} stavů se změnilo",

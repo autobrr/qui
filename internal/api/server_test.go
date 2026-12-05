@@ -45,6 +45,7 @@ import (
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/peeraddress"
 	"github.com/autobrr/qui/internal/services/peerclienticons"
+	"github.com/autobrr/qui/internal/services/problemreport"
 	"github.com/autobrr/qui/internal/services/share"
 	"github.com/autobrr/qui/internal/services/sharetracker"
 	"github.com/autobrr/qui/internal/services/systemnotice"
@@ -208,7 +209,11 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		nil,
 	)
 
+	problemReportStore, err := models.NewProblemReportStore(db, encryptionKey)
+	require.NoError(t, err)
+
 	return &Dependencies{
+		ProblemReports: problemreport.NewService("http://brrbin.invalid", &http.Client{Transport: testutil.NoNetwork{}}, problemReportStore, problemreport.Sources{}),
 		Config: &config.AppConfig{
 			Config: &domain.Config{
 				BaseURL: "/",

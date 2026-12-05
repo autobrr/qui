@@ -1212,6 +1212,14 @@
         "notCheckedYet": "Não verificado ainda"
       }
     },
+    "problemReports": {
+      "label": "Relatos de problemas",
+      "onDescription": "Relatar um problema envia seu texto, com os dados que o qui adiciona, aos mantenedores do qui.",
+      "offDescription": "O qui não mostra nenhuma forma de relatar um problema e não envia relatos.",
+      "offDescriptionSignedIn": "O qui não mostra nenhuma forma de relatar um problema e não envia relatos. Você continua conectado como {{name}} com {{provider}}.",
+      "sentReports": "Relatos enviados ({{count}})",
+      "saveFailed": "Não foi possível salvar a opção de relatos de problemas: {{message}}"
+    },
     "channel": {
       "title": "Atualizações",
       "description": "Escolha quais versões o qui oferece como atualizações.",

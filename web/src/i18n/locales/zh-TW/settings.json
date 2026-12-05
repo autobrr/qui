@@ -1203,6 +1203,14 @@
         "notCheckedYet": "尚未檢查"
       }
     },
+    "problemReports": {
+      "label": "問題回報",
+      "onDescription": "回報問題會將你的文字和 qui 加入的資訊傳送給 qui 維護者。",
+      "offDescription": "qui 不顯示任何回報問題的入口，也不傳送回報。",
+      "offDescriptionSignedIn": "qui 不顯示任何回報問題的入口，也不傳送回報。你仍以 {{name}} 的身分透過 {{provider}} 登入。",
+      "sentReports": "已傳送的回報（{{count}}）",
+      "saveFailed": "無法儲存問題回報開關：{{message}}"
+    },
     "channel": {
       "title": "更新",
       "description": "選擇 qui 提供哪些版本作為更新。",

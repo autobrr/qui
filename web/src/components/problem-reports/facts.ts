@@ -5,6 +5,7 @@
 
 import { queryOptions, useQueryClient } from "@tanstack/react-query"
 
+import { isReportsOff, refreshWhenReportsOff } from "@/components/problem-reports/reports-off"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { api } from "@/lib/api"
 import { WARM_STALE_MS } from "@/lib/query-client"
@@ -21,8 +22,16 @@ function factsSearchKey(subject: ProblemReportSubject) {
 export function problemReportFactsQuery(subject: ProblemReportSubject = MENU_SUBJECT) {
   return queryOptions({
     queryKey: ["problem-reports", "facts", subject.startedFrom, factsSearchKey(subject)],
-    queryFn: () => api.getProblemReportFacts(subject),
+    queryFn: async ({ client }) => {
+      try {
+        return await api.getProblemReportFacts(subject)
+      } catch (error) {
+        refreshWhenReportsOff(client, error)
+        throw error
+      }
+    },
     gcTime: 30_000,
+    retry: (failures, error) => !isReportsOff(error) && failures < 3,
   })
 }
 

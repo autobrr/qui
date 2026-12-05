@@ -4,6 +4,7 @@
 package handlers
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"net/url"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/buildinfo"
 	"github.com/autobrr/qui/internal/config"
@@ -20,10 +22,15 @@ import (
 	"github.com/autobrr/qui/internal/experimental"
 )
 
+type ProblemReportSwitch interface {
+	Enabled(ctx context.Context) (bool, error)
+}
+
 type ApplicationHandler struct {
-	appConfig    *config.AppConfig
-	experimental *experimental.Features
-	startedAt    time.Time
+	appConfig      *config.AppConfig
+	experimental   *experimental.Features
+	problemReports ProblemReportSwitch
+	startedAt      time.Time
 }
 
 type ApplicationDatabaseInfo struct {
@@ -56,17 +63,25 @@ type ApplicationInfoResponse struct {
 	ProblemReports       bool                    `json:"problemReports"`
 }
 
-func NewApplicationHandler(appConfig *config.AppConfig, experimentalFeatures *experimental.Features, startedAt time.Time) *ApplicationHandler {
+func NewApplicationHandler(appConfig *config.AppConfig, experimentalFeatures *experimental.Features, problemReports ProblemReportSwitch, startedAt time.Time) *ApplicationHandler {
 	return &ApplicationHandler{
-		appConfig:    appConfig,
-		experimental: experimentalFeatures,
-		startedAt:    startedAt,
+		appConfig:      appConfig,
+		experimental:   experimentalFeatures,
+		problemReports: problemReports,
+		startedAt:      startedAt,
 	}
 }
 
 func (h *ApplicationHandler) GetInfo(w http.ResponseWriter, r *http.Request) {
 	if h.appConfig == nil || h.appConfig.Config == nil {
 		RespondError(w, http.StatusInternalServerError, "Application configuration is unavailable")
+		return
+	}
+
+	problemReports, err := h.problemReports.Enabled(r.Context())
+	if err != nil {
+		log.Error().Err(err).Msg("Failed to read the application info")
+		RespondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
@@ -95,7 +110,7 @@ func (h *ApplicationHandler) GetInfo(w http.ResponseWriter, r *http.Request) {
 		CheckForUpdates:      cfg.CheckForUpdates,
 		Database:             databaseInfo(cfg, h.appConfig),
 		ExperimentalFeatures: h.experimental.Names(),
-		ProblemReports:       cfg.ProblemReports,
+		ProblemReports:       problemReports,
 	}
 
 	RespondJSON(w, r, http.StatusOK, response)

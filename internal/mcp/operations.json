@@ -255,6 +255,7 @@
 {"method":"GET","route":"/peer-client-icons/{name}","reach":"off limits","reason":"this answers with images, do this in qui"},
 {"method":"GET","route":"/problem-reports","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
 {"method":"POST","route":"/problem-reports","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
+{"method":"PUT","route":"/problem-reports/enabled","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
 {"method":"GET","route":"/problem-reports/facts","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
 {"method":"GET","route":"/problem-reports/sender","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
 {"method":"DELETE","route":"/problem-reports/sign-in","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
