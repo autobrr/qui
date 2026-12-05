@@ -178,16 +178,17 @@ func TestPartialMusicCatalogPairingAndValidation(t *testing.T) {
 }
 
 type partialMusicReplayConfig struct {
-	mode              string
-	localName         string
-	targetName        string
-	pieceLength       int64
-	localSpecs        []partialMusicFileSpec
-	targetSpecs       []partialMusicFileSpec
-	siblingFiles      qbt.TorrentFiles
-	siblingSaveSubdir string
-	siblingContentSub string
-	siblingOmitFiles  bool
+	mode                   string
+	localName              string
+	targetName             string
+	pieceLength            int64
+	localSpecs             []partialMusicFileSpec
+	targetSpecs            []partialMusicFileSpec
+	siblingFiles           qbt.TorrentFiles
+	siblingSaveSubdir      string
+	siblingContentSub      string
+	siblingStaleContentSub string
+	siblingOmitFiles       bool
 }
 
 type partialMusicReplayResult struct {
@@ -201,8 +202,9 @@ type partialMusicReplayResult struct {
 
 type partialMusicSiblingSync struct {
 	*catalogReplaySync
-	extra  []*qbt.Torrent
-	pieces map[string][]qbt.PieceState
+	extra      []*qbt.Torrent
+	freshExtra []*qbt.Torrent
+	pieces     map[string][]qbt.PieceState
 }
 
 func (m *partialMusicSiblingSync) GetTorrentRefs(ctx context.Context, id int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
@@ -211,6 +213,17 @@ func (m *partialMusicSiblingSync) GetTorrentRefs(ctx context.Context, id int, fi
 		return refs, err
 	}
 	return append(refs, m.extra...), nil
+}
+
+func (m *partialMusicSiblingSync) GetTorrentRefsFresh(ctx context.Context, id int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
+	if m.freshExtra == nil {
+		return m.GetTorrentRefs(ctx, id, filter)
+	}
+	refs, err := m.catalogReplaySync.GetTorrentRefs(ctx, id, filter)
+	if err != nil || len(filter.Hashes) > 0 {
+		return refs, err
+	}
+	return append(refs, m.freshExtra...), nil
 }
 
 func (m *partialMusicSiblingSync) GetTorrentPieceStates(_ context.Context, _ int, hash string) ([]qbt.PieceState, error) {
@@ -269,13 +282,21 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 		if cfg.siblingContentSub != "" {
 			siblingContent = filepath.Join(temp, "data", filepath.FromSlash(cfg.siblingContentSub))
 		}
-		sync.extra = []*qbt.Torrent{{
+		sibling := &qbt.Torrent{
 			Hash:        siblingHash,
 			Name:        cfg.localName,
 			SavePath:    siblingSave,
 			ContentPath: siblingContent,
 			Progress:    1,
-		}}
+		}
+		if cfg.siblingStaleContentSub != "" {
+			stale := *sibling
+			stale.ContentPath = filepath.Join(temp, "data", filepath.FromSlash(cfg.siblingStaleContentSub))
+			sync.extra = []*qbt.Torrent{&stale}
+			sync.freshExtra = []*qbt.Torrent{sibling}
+		} else {
+			sync.extra = []*qbt.Torrent{sibling}
+		}
 	}
 	svc.settler = idleSettler(sync)
 	svc.syncManager = sync

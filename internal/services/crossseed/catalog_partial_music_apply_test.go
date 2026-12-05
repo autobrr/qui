@@ -179,12 +179,13 @@ func TestPartialMusicSearchToApplyRegularMode(t *testing.T) {
 
 	t.Run("refuses pending sidecar colliding with or unverifiable against a sibling torrent", func(t *testing.T) {
 		for _, tc := range []struct {
-			name        string
-			saveSubdir  string
-			contentSub  string
-			omitFiles   bool
-			files       qbt.TorrentFiles
-			wantSuccess bool
+			name            string
+			saveSubdir      string
+			contentSub      string
+			staleContentSub string
+			omitFiles       bool
+			files           qbt.TorrentFiles
+			wantSuccess     bool
 		}{
 			{
 				name: "same save path",
@@ -199,6 +200,13 @@ func TestPartialMusicSearchToApplyRegularMode(t *testing.T) {
 				contentSub: "Album [RED]/album.log",
 				files: qbt.TorrentFiles{
 					{Index: 0, Name: "album.log", Size: 5000, Progress: 1},
+				},
+			},
+			{
+				name:            "stale cached ContentPath refreshed via fresh refs",
+				staleContentSub: "Old Folder",
+				files: qbt.TorrentFiles{
+					{Index: 0, Name: "Album [RED]/album.log", Size: 5000, Progress: 1},
 				},
 			},
 			{
@@ -225,10 +233,11 @@ func TestPartialMusicSearchToApplyRegularMode(t *testing.T) {
 						{Path: []string{"01 - Dawn.flac"}, Size: 16384 * 4},
 						{Path: []string{"album.log"}, Size: 5120},
 					},
-					siblingSaveSubdir: tc.saveSubdir,
-					siblingContentSub: tc.contentSub,
-					siblingOmitFiles:  tc.omitFiles,
-					siblingFiles:      tc.files,
+					siblingSaveSubdir:      tc.saveSubdir,
+					siblingContentSub:      tc.contentSub,
+					siblingStaleContentSub: tc.staleContentSub,
+					siblingOmitFiles:       tc.omitFiles,
+					siblingFiles:           tc.files,
 				})
 				require.NoError(t, res.applyErr)
 				if tc.wantSuccess {

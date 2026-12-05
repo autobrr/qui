@@ -297,7 +297,11 @@ func (s *Service) checkPendingCatalogCollision(ctx context.Context, instanceID i
 }
 
 func (s *Service) siblingSavePathFiles(ctx context.Context, instanceID int, matchedHash string, pendingPaths []string) ([]placedTorrentFiles, error) {
-	torrents, err := s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{})
+	readRefs := s.syncManager.GetTorrentRefs
+	if fresh, ok := s.syncManager.(freshTorrentReader); ok {
+		readRefs = fresh.GetTorrentRefsFresh
+	}
+	torrents, err := readRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{})
 	if err != nil {
 		return nil, err
 	}
