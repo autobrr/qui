@@ -64,7 +64,7 @@ func TestProcessAutomationCandidatePropagatesEpisodeFlag(t *testing.T) {
 		FindIndividualEpisodes: true,
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,

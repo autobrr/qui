@@ -836,7 +836,13 @@
     },
     "indexerLabel": "Indexer",
     "instanceLabel": "Instance",
-    "matches": "odpovídá {{name}}"
+    "matches": "odpovídá {{name}}",
+    "loading": "Načítání výsledků",
+    "loadFailed": "Výsledky se nepodařilo načíst",
+    "retry": "Zkusit znovu",
+    "showMore": "Zobrazit další",
+    "notKept": "Výsledky z doby před aktualizací se neuchovaly",
+    "skippedNotKept": "Přeskočené výsledky se uchovávají pro 10 nejnovějších běhů"
   },
   "routeForm": {
     "crossSeedInstance": "Instance pro křížové sdílení",

@@ -799,7 +799,13 @@
     },
     "indexerLabel": "索引器",
     "instanceLabel": "实例",
-    "matches": "匹配 {{name}}"
+    "matches": "匹配 {{name}}",
+    "loading": "正在加载结果",
+    "loadFailed": "无法加载结果",
+    "retry": "重试",
+    "showMore": "显示更多",
+    "notKept": "升级前的结果未保留",
+    "skippedNotKept": "仅保留最近 10 次运行的已跳过结果"
   },
   "routeForm": {
     "crossSeedInstance": "辅种实例",

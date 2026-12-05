@@ -811,7 +811,13 @@
     },
     "indexerLabel": "Indexer",
     "instanceLabel": "Instance",
-    "matches": "matches {{name}}"
+    "matches": "matches {{name}}",
+    "loading": "Loading results",
+    "loadFailed": "Could not load results",
+    "retry": "Retry",
+    "showMore": "Show more",
+    "notKept": "Results from before the upgrade were not kept",
+    "skippedNotKept": "Skipped results are kept for the 10 newest runs"
   },
   "routeForm": {
     "crossSeedInstance": "Cross-seed instance",

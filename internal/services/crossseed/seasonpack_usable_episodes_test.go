@@ -141,7 +141,7 @@ func TestRSS_DivertsASeasonPackOnlyWithAUsableEpisode(t *testing.T) {
 			t.Parallel()
 			torznab := newTorznabServer(t, 10)
 			rig := newUsableEpisodeRig(t, tc, torznab.jackett)
-			run := &models.CrossSeedRun{}
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 
 			_, _, err := rig.svc.processAutomationCandidate(t.Context(), run, rig.settings, nil, jackett.SearchResult{
 				Indexer:     "Example",
@@ -210,7 +210,7 @@ func TestRSS_ACountForOnePackDoesNotAnswerForAnotherCodec(t *testing.T) {
 	torznab := newTorznabServer(t, 10)
 	rig := newUsableEpisodeRig(t, usableEpisodeCase{held: qbt.Torrent{Name: "Harbor.Lights.S02E03.1080p.WEB.H264-LUMA"}}, torznab.jackett)
 	autoCtx := &automationContext{candidateCache: make(map[string]*FindCandidatesResponse)}
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 
 	for i, name := range []string{"Harbor.Lights.S02.1080p.WEB.H265-LUMA", usablePackName} {
 		_, _, err := rig.svc.processAutomationCandidate(t.Context(), run, rig.settings, autoCtx, jackett.SearchResult{
