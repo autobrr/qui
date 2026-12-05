@@ -20,7 +20,7 @@ vi.mock("@/hooks/useLicense", () => ({
   useLicenseDetails: () => licenses,
 }))
 
-vi.mock("@/hooks/useMediaQuery", () => ({ useIsPhone: () => false }))
+vi.mock("@/hooks/useMediaQuery", async (importOriginal) => ({ ...await importOriginal<typeof import("@/hooks/useMediaQuery")>(), useIsPhone: () => false }))
 
 const reminder = vi.hoisted(() => ({ due: false, days: 0, settled: true, isSupporter: false, shortcutHidden: false, reminderOff: false }))
 const answerReminder = vi.hoisted(() => vi.fn())

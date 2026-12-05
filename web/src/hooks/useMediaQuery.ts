@@ -42,6 +42,7 @@ export const NARROW_PHONE_QUERY = "(width < 40rem)"
 export const MOBILE_QUERY = "(width < 48rem)"
 export const BELOW_LG_QUERY = "(width < 64rem)"
 export const SIDEWAYS_PHONE_QUERY = "(pointer: coarse) and (max-height: 499px) and (width < 64rem)"
+export const COARSE_POINTER_QUERY = "(pointer: coarse)"
 
 export function useIsPhone(): boolean {
   const narrow = useMediaQuery(NARROW_PHONE_QUERY)

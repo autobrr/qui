@@ -20,7 +20,8 @@ import {
   PopoverTrigger
 } from "@/components/ui/popover";
 import { passwordManagerAttributes } from "@/lib/password-manager";
-import { useIsMobile } from "@/hooks/useMediaQuery";
+import { useIsPhone } from "@/hooks/useMediaQuery";
+import { drawerAboveKeyboard, useVisualViewport, VIEWPORT_GLIDE } from "@/hooks/useVisualViewport";
 import { cn } from "@/lib/utils";
 
 const MobileContext = React.createContext<boolean | undefined>(undefined);
@@ -53,14 +54,18 @@ export function ResponsiveCommandPopover({
   children,
 }: ResponsiveCommandPopoverProps) {
   const { t } = useTranslation("common");
-  const isMobile = useIsMobile();
+  const phone = useIsPhone();
+  const viewport = useVisualViewport(open && phone);
 
-  if (isMobile) {
+  if (phone) {
     return (
       <MobileContext.Provider value={true}>
         <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-          <DrawerContent className="h-[85vh]">
+          <DrawerContent
+            className={cn("mt-0 min-h-0 h-[85dvh] max-h-[85dvh]", viewport.animateResize && VIEWPORT_GLIDE)}
+            style={drawerAboveKeyboard(viewport, 0.85)}
+          >
             <DrawerHeader className="py-3 border-b">
               <DrawerTitle className="text-lg font-semibold">{title ?? t("actions.select")}</DrawerTitle>
             </DrawerHeader>

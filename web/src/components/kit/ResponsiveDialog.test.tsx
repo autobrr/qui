@@ -3,25 +3,190 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
 
+import { OTHER_DIALOG } from "@/components/command-palette/CommandPalette"
+import { Button } from "@/components/ui/button"
 import { stubPhone } from "@/test/stubPhone"
 
-import { BottomSheet, ResponsiveDialog } from "./ResponsiveDialog"
+import { BottomSheet, ResponsiveDialog, type PanelKind, type ResponsiveDialogProps } from "./ResponsiveDialog"
+
+type Screen = "upright" | "sideways" | "tablet" | "desktop"
+
+function renderPanel(props: Partial<ResponsiveDialogProps> & { kind: PanelKind }) {
+  return render(
+    <ResponsiveDialog open onOpenChange={() => {}} title="Edit" {...props}>
+      {props.children ?? <input aria-label="Name" />}
+    </ResponsiveDialog>
+  )
+}
+
+function shape() {
+  if (document.querySelector("[data-vaul-drawer]")) return "drawer"
+  if (document.querySelector("[data-slot=\"sheet-content\"]")) return "sheet"
+  if (document.querySelector("[data-slot=\"alert-dialog-content\"]")) return "alert dialog"
+  if (document.querySelector("[data-slot=\"dialog-content\"]")) return "dialog"
+  return "none"
+}
+
+describe("ResponsiveDialog", () => {
+  it.each([
+    ["upright", "quick", "drawer"],
+    ["upright", "form", "sheet"],
+    ["sideways", "quick", "drawer"],
+    ["sideways", "form", "sheet"],
+    ["tablet", "quick", "dialog"],
+    ["tablet", "form", "dialog"],
+    ["desktop", "quick", "dialog"],
+    ["desktop", "form", "dialog"],
+  ] as const)("on a %s screen, a %s panel opens as a %s that blocks Find", (screenKind: Screen, kind, expected) => {
+    stubPhone(screenKind)
+    renderPanel({ kind })
+
+    expect(shape()).toBe(expected)
+    expect(screen.getByRole("dialog")).toBeTruthy()
+    expect(document.querySelector(OTHER_DIALOG)).not.toBeNull()
+  })
+
+  it.each([
+    ["upright", "drawer"],
+    ["tablet", "alert dialog"],
+    ["desktop", "alert dialog"],
+  ] as const)("on a %s screen, an alertdialog opens as an %s with alert semantics", (screenKind, expected) => {
+    stubPhone(screenKind)
+    renderPanel({ kind: "quick", role: "alertdialog", footer: <Button>Cancel</Button> })
+
+    expect(shape()).toBe(expected)
+    expect(screen.getByRole("alertdialog")).toBeTruthy()
+  })
+
+  it.each(["upright", "desktop"] as const)("on a %s screen, a form always shows a close button", (screenKind) => {
+    stubPhone(screenKind)
+    renderPanel({ kind: "form", footer: <Button>Save</Button> })
+
+    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy()
+  })
+
+  it.each([
+    ["upright", false, undefined, true],
+    ["upright", true, undefined, false],
+    ["upright", true, true, true],
+    ["desktop", false, undefined, true],
+    ["desktop", true, undefined, false],
+    ["desktop", true, true, true],
+  ] as const)("on a %s screen, a quick panel with a footer %s and closeButton %s shows a close button: %s", (screenKind, footer, closeButton, shown) => {
+    stubPhone(screenKind)
+    renderPanel({ kind: "quick", closeButton, footer: footer ? <Button>Cancel</Button> : undefined })
+
+    expect(screen.queryByRole("button", { name: "Close" }) !== null).toBe(shown)
+  })
+
+  it.each([
+    ["upright", "quick"],
+    ["upright", "form"],
+    ["desktop", "quick"],
+    ["desktop", "form"],
+  ] as const)("on a %s screen, a %s panel that is not dismissible stays open on Escape and the close button", (screenKind, kind) => {
+    stubPhone(screenKind)
+    const onOpenChange = vi.fn()
+    renderPanel(kind === "form" ? { kind, onOpenChange, dismissible: false } : { kind, onOpenChange, dismissible: false, closeButton: true })
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    const close = screen.getByRole("button", { name: "Close" })
+    fireEvent.click(close)
+
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect((close as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it.each(["upright", "desktop"] as const)("on a %s screen, the close button closes a dismissible panel", (screenKind) => {
+    stubPhone(screenKind)
+    const onOpenChange = vi.fn()
+    renderPanel({ kind: "form", onOpenChange })
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }))
+
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it.each([
+    ["upright", false],
+    ["sideways", false],
+    ["tablet", false],
+    ["desktop", true],
+  ] as const)("on a %s screen, a form focuses its first field on open: %s", async (screenKind, focusesField) => {
+    stubPhone(screenKind)
+    renderPanel({ kind: "form" })
+
+    await waitFor(() => expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true))
+    expect(document.activeElement === screen.getByRole("textbox", { name: "Name" })).toBe(focusesField)
+  })
+
+  it("keeps the focus that the caller picks on a phone", async () => {
+    stubPhone("upright")
+    renderPanel({
+      kind: "form",
+      onOpenAutoFocus: (event) => {
+        event.preventDefault()
+        screen.getByRole("textbox", { name: "Name" }).focus()
+      },
+    })
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Name" })))
+  })
+
+  it("lets a tablet dialog fit above the on-screen keyboard", () => {
+    stubPhone("tablet")
+    vi.stubGlobal("innerHeight", 1133)
+    vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { offsetTop: 0, height: 700, width: 744 }))
+    renderPanel({ kind: "form" })
+
+    expect(screen.getByRole("dialog").style.maxHeight).toBe("676px")
+  })
+
+  it("leaves a desktop dialog alone when the visual viewport shrinks", () => {
+    stubPhone("desktop")
+    vi.stubGlobal("innerHeight", 1133)
+    vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { offsetTop: 0, height: 700, width: 1280 }))
+    renderPanel({ kind: "form" })
+
+    expect(screen.getByRole("dialog").style.maxHeight).toBe("")
+  })
+
+  it("holds a phone form to the part of the screen above the keyboard", () => {
+    stubPhone("upright")
+    vi.stubGlobal("innerHeight", 844)
+    vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { offsetTop: 40, height: 500, width: 390 }))
+    renderPanel({ kind: "form" })
+
+    const sheet = screen.getByRole("dialog")
+    expect(sheet.style.top).toContain("40px")
+    expect(sheet.style.height).toContain("500px")
+  })
+
+  it("lifts a phone quick drawer above the keyboard", () => {
+    stubPhone("upright")
+    vi.stubGlobal("innerHeight", 844)
+    vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { offsetTop: 0, height: 500, width: 390 }))
+    renderPanel({ kind: "quick" })
+
+    expect(screen.getByRole("dialog").style.bottom).toBe("344px")
+  })
+})
 
 describe("BottomSheet", () => {
   it.each([
-    [false, true, true],
-    [false, false, false],
-    [true, true, true],
-    [true, false, false],
-  ])("closes on Escape only while it is dismissible (closeButton %s, dismissible %s)", (closeButton, dismissible, closes) => {
+    ["quick", true, true],
+    ["quick", false, false],
+    ["form", true, true],
+    ["form", false, false],
+  ] as const)("closes on Escape only while it is dismissible (%s, dismissible %s)", (kind, dismissible, closes) => {
     const onOpenChange = vi.fn()
     render(
-      <BottomSheet open onOpenChange={onOpenChange} closeButton={closeButton} dismissible={dismissible} title="Delete">
+      <BottomSheet open onOpenChange={onOpenChange} kind={kind} dismissible={dismissible} title="Delete">
         <span>Rows</span>
       </BottomSheet>
     )
@@ -29,14 +194,6 @@ describe("BottomSheet", () => {
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
 
     expect(onOpenChange.mock.calls.some(([open]) => open === false)).toBe(closes)
-  })
-
-  it("shows a close button only with closeButton", () => {
-    const { rerender } = render(<BottomSheet open onOpenChange={() => {}} title="Report"><span>Rows</span></BottomSheet>)
-    expect(screen.queryByRole("button", { name: "Close" })).toBeNull()
-
-    rerender(<BottomSheet open onOpenChange={() => {}} closeButton title="Report"><span>Rows</span></BottomSheet>)
-    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy()
   })
 
   it("runs the click of the headerStart control and keeps the sheet open", () => {
@@ -52,21 +209,5 @@ describe("BottomSheet", () => {
 
     expect(onBack).toHaveBeenCalledTimes(1)
     expect(onOpenChange).not.toHaveBeenCalled()
-  })
-})
-
-describe("ResponsiveDialog", () => {
-  it.each([
-    ["upright", false],
-    ["desktop", true],
-  ] as const)("on a %s screen, shows a close button: %s", (kind, closeButton) => {
-    stubPhone(kind)
-    render(
-      <ResponsiveDialog open onOpenChange={() => {}} title="Edit">
-        <span>Fields</span>
-      </ResponsiveDialog>
-    )
-
-    expect(screen.queryByRole("button", { name: "Close" }) !== null).toBe(closeButton)
   })
 })

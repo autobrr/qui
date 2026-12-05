@@ -103,8 +103,7 @@ func suppressionGrowth(base string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", suppressionsPath, err)
 	}
-	//nolint:gosec // the developer or CI picks -base
-	baseRaw, showErr := exec.CommandContext(context.Background(), "git", "show", base+":"+suppressionsPath).Output()
+	baseRaw, showErr := showAtBase(base, suppressionsPath)
 	if showErr != nil {
 		fmt.Printf("ratchet: no %s at %s, skipping its growth check\n", suppressionsPath, base)
 		baseRaw = raw

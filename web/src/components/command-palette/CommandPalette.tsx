@@ -9,7 +9,7 @@ import { useEffect, useState } from "react"
 import { CommandPaletteContent } from "./CommandPaletteContent"
 import { onOpenCommandPalette } from "./open"
 
-const OTHER_DIALOG = "[data-slot$=\"dialog-content\"]:not([data-command-palette]), [data-slot=\"sheet-content\"], [data-vaul-drawer]"
+export const OTHER_DIALOG = "[data-slot$=\"dialog-content\"]:not([data-command-palette]), [data-slot=\"sheet-content\"], [data-vaul-drawer]"
 
 export function CommandPalette() {
   const [startText, setStartText] = useState<string | null>(null)
