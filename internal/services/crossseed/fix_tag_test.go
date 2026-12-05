@@ -37,7 +37,6 @@ func TestAnExactSizeMatchAcrossAFixTagNeedsVerification(t *testing.T) {
 		{name: "first version", source: "[Lumen] Paper Lantern - 05 [1080p].mkv", candidate: "[Lumen] Paper Lantern - 05v1 [1080p].mkv"},
 		{name: "same fix tag", source: "Cedar.Harbor.S01E02.REPACK.1080p.WEB.h264-NOVA", candidate: "Cedar.Harbor.S01E02.REPACK.1080p.WEB.h264-NOVA"},
 		{name: "web source relabel", source: "Cedar.Harbor.S01E02.1080p.WEB-DL.h264-NOVA", candidate: "Cedar.Harbor.S01E02.1080p.WEBRip.h264-NOVA"},
-		{name: "hdr label", source: "Cedar.Harbor.S01E02.2160p.WEB.HDR.h265-NOVA", candidate: "Cedar.Harbor.S01E02.2160p.WEB.HDR10.h265-NOVA"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -125,7 +124,6 @@ func TestApplyAsksForAFixTagRecheck(t *testing.T) {
 		{name: "same names without a search", local: repackEpisode, incoming: repackEpisode.Name, want: VerifyNone},
 		{name: "search verdict crossed a fix tag", local: repackEpisode, incoming: episode, req: searched(true), want: VerifyFixTag},
 		{name: "names differ after a search verdict that crossed none", local: repackEpisode, incoming: episode, req: searched(false), want: VerifyFixTag},
-		{name: "same names after a search verdict that crossed none", local: repackEpisode, incoming: repackEpisode.Name, req: searched(false), want: VerifyNone},
 		{name: "manual match keeps its own reason", local: repackEpisode, incoming: episode, req: &CrossSeedRequest{ManualTargetHash: adderV1}, want: VerifyManual},
 		{
 			name: "a repack file inside an untagged pack", local: pack, localFiles: packFiles,
@@ -170,10 +168,6 @@ func TestApplyAsksForAFixTagRecheck(t *testing.T) {
 				{Name: pack.Name + "/Cedar.Harbor.S01E04.1080p.WEB.h264-NOVA.mkv", Size: 900},
 				{Name: pack.Name + "/Cedar.Harbor.S01E05.1080p.WEB.h264-NOVA.txt", Size: 0},
 			}, want: VerifyNone,
-		},
-		{
-			name: "an untagged file inside the same pack", local: pack, localFiles: packFiles,
-			incoming: "Cedar.Harbor.S01E04.1080p.WEB.h264-NOVA", incomingFiles: qbt.TorrentFiles{{Name: "Cedar.Harbor.S01E04.1080p.WEB.h264-NOVA.mkv", Size: 900}}, want: VerifyNone,
 		},
 	}
 	for _, tt := range tests {

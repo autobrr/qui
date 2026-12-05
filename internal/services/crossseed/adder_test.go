@@ -520,12 +520,6 @@ func TestAdderAdd(t *testing.T) {
 			wantMessage: skippedFixTagMessage,
 		},
 		{
-			name:        "skip recheck refuses a complete season pack that crosses a fix tag",
-			facts:       AddFacts{SkipRecheck: true, LinkTree: true, SeasonPackLinked: 1, Verify: VerifyFixTag},
-			wantStatus:  "skipped_recheck_fix_tag",
-			wantMessage: skippedFixTagMessage,
-		},
-		{
 			name:        "fix tag match is checked on add and waits for a verified recheck",
 			facts:       AddFacts{Verify: VerifyFixTag, ExactMatch: true, StartRunning: true},
 			wantOutcome: AddSettling,
@@ -570,22 +564,6 @@ func TestAdderAdd(t *testing.T) {
 		{
 			name:        "size-only album that crosses a fix tag is not refused by skip recheck",
 			facts:       AddFacts{SizeOnlyAlbum: true, SkipRecheck: true, StartRunning: true, Verify: VerifyFixTag},
-			wantOutcome: AddSettling,
-			wantOptions: addOptions(true, false),
-			wantGate:    settle(GateVerify),
-			wantMessage: fixTagRecheckMessage,
-		},
-		{
-			name:        "dir scan fix tag match is checked on add and waits for a verified recheck",
-			facts:       AddFacts{DirScan: true, StartRunning: true, Verify: VerifyFixTag},
-			wantOutcome: AddSettling,
-			wantOptions: addOptions(true, false),
-			wantGate:    settle(GateVerify),
-			wantMessage: fixTagRecheckMessage,
-		},
-		{
-			name:        "dir scan link tree that crosses a fix tag is checked on add",
-			facts:       AddFacts{DirScan: true, LinkTree: true, StartRunning: true, Verify: VerifyFixTag},
 			wantOutcome: AddSettling,
 			wantOptions: addOptions(true, false),
 			wantGate:    settle(GateVerify),

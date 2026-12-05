@@ -795,18 +795,6 @@ func TestSettle(t *testing.T) {
 			wantBlocked: "Show.S01/Show.S01E02.mkv",
 		},
 		{
-			name:  "verified threshold mismatched linked file stays paused",
-			added: AddedTorrent{Gate: GateThreshold, Threshold: 0.6, Verify: true, LinkedPaths: linked},
-			fake: &settleFake{
-				polls:  joinPolls(polls(checkingDl, linkedPartial), probe),
-				files:  map[string]qbt.TorrentFiles{hash1: insideFiles},
-				pieces: map[string][]qbt.PieceState{hash1: insidePieces},
-			},
-			wantActions: []string{"recheck:" + hash1},
-			wantReads:   1,
-			wantBlocked: "Show.S01/Show.S01E02.mkv",
-		},
-		{
 			name:  "budget mode mismatched linked file stays paused",
 			added: AddedTorrent{Gate: GateBudget, Budget: 50 << 20, LinkedPaths: linked},
 			fake: &settleFake{

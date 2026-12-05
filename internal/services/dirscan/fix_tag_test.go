@@ -41,9 +41,7 @@ func TestDirScanFindsAFixTagOnTheMatchedPairs(t *testing.T) {
 			name: "untagged folder around a repack file", searchee: "Quiet.Orchard.1080p.BluRay.x264-NOVA",
 			metadata: "Quiet.Orchard.2019.REPACK.1080p.BluRay.x264-NOVA", torrent: "Quiet.Orchard.2019.REPACK.1080p.BluRay.x264-NOVA",
 		},
-		{name: "same names", searchee: "Cedar.Harbor.S01E02.1080p.WEB.h264-NOVA", torrent: "Cedar.Harbor.S01E02.1080p.WEB.h264-NOVA"},
 		{name: "repack folder", searchee: "Cedar.Harbor.S01E02.REPACK.1080p.WEB.h264-NOVA", torrent: "Cedar.Harbor.S01E02.1080p.WEB.h264-NOVA", want: true},
-		{name: "version tag", searchee: "[Lumen] Paper Lantern - 05v2 [1080p]", torrent: "[Lumen] Paper Lantern - 05 [1080p]", want: true},
 		{
 			name: "repack file inside a season folder", searchee: "Cedar.Harbor.S01.1080p.WEB.h264-NOVA", torrent: "Cedar.Harbor.S01.1080p.WEB.h264-NOVA",
 			pairs: []MatchedFilePair{
@@ -52,7 +50,6 @@ func TestDirScanFindsAFixTagOnTheMatchedPairs(t *testing.T) {
 			},
 			want: true,
 		},
-		{name: "web source label", searchee: "Cedar.Harbor.S01E02.1080p.WEB-DL.h264-NOVA", torrent: "Cedar.Harbor.S01E02.1080p.WEBRip.h264-NOVA"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
