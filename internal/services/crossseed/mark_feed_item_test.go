@@ -13,6 +13,7 @@ import (
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -119,7 +120,7 @@ func checkRunPruneLeavesFeedItems(t *testing.T, newDB func(testing.TB, string) *
 		Settings:       store,
 	})
 	hash := "0123456789abcdef0123456789abcdef01234567"
-	start := time.Now().UTC().Add(-time.Hour)
+	start := time.Now().UTC().Add(-8 * 24 * time.Hour)
 
 	createRun := func(startedAt time.Time) int64 {
 		run, err := store.CreateRun(ctx, &models.CrossSeedRun{TriggeredBy: "test", Mode: models.CrossSeedRunModeAuto, Status: models.CrossSeedRunStatusRunning, StartedAt: startedAt})
@@ -158,6 +159,7 @@ func checkRunPruneLeavesFeedItems(t *testing.T, newDB func(testing.TB, string) *
 	for i := 1; i <= 10; i++ {
 		createRun(start.Add(time.Duration(i) * time.Minute))
 	}
+	require.NoError(t, runhistory.New(db).Prune(ctx, runhistory.RSS))
 
 	pruned, err := store.GetRun(ctx, oldest)
 	require.NoError(t, err)

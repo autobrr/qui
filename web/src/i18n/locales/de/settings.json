@@ -1230,6 +1230,14 @@
         "notCheckedYet": "Noch nicht geprüft"
       }
     },
+    "problemReports": {
+      "label": "Problemmeldungen",
+      "onDescription": "Problem melden sendet deinen Text mit den Angaben, die qui hinzufügt, an die Entwickler von qui.",
+      "offDescription": "qui bietet keinen Weg, ein Problem zu melden, und sendet keine Meldungen.",
+      "offDescriptionSignedIn": "qui bietet keinen Weg, ein Problem zu melden, und sendet keine Meldungen. Du bist weiter als {{name}} mit {{provider}} angemeldet.",
+      "sentReports": "Gesendete Meldungen ({{count, number}})",
+      "saveFailed": "Der Schalter für Problemmeldungen konnte nicht gespeichert werden: {{message}}"
+    },
     "channel": {
       "title": "Updates",
       "description": "Wähle, welche Versionen qui als Update anbietet.",

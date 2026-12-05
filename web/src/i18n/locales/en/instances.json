@@ -100,9 +100,6 @@
     "addDescription": "Configure a new qBittorrent instance",
     "advancedConnection": "Advanced connection options"
   },
-  "settingsButton": {
-    "tooltip": "Instance Settings"
-  },
   "passwordBanner": {
     "title": "Password issues detected",
     "description": "Some instances cannot decrypt their saved passwords, likely after a configuration change. Re-enter the password of each affected instance.",
@@ -1046,7 +1043,6 @@
       "off": "Off",
       "metadataWarning": "Could not load categories and tags from qBittorrent. You can still type custom values.",
       "indexerWarning": "Could not load Torznab indexers. Completion searches will use all available indexers.",
-      "noIndexersWarning": "No enabled Torznab indexers found. Enable at least one in Settings → Indexers.",
       "bypassTorznabCache": "Bypass Torznab cache",
       "bypassTorznabCacheDescription": "When on, completion searches for this instance always hit indexers (no cached results). Default off.",
       "searchDelay": "Search delay (seconds)",
@@ -2099,9 +2095,6 @@
       "monthly": "Monthly",
       "import": "Import"
     },
-    "navigation": {
-      "backToTorrents": "Back to Torrents"
-    },
     "selection": {
       "checkingHeading": "Checking instance compatibility",
       "noCompatibleHeading": "No compatible instances found",
@@ -2379,10 +2372,12 @@
       "previewElsewhere": "Everywhere else",
       "automatic": "Automatic",
       "letters": "Letters",
+      "lettersOrEmoji": "Letters or emoji",
+      "emoji": "Emoji",
       "color": "Color",
       "colorCurrent": "Color · {{color}}",
       "reset": "Reset to default",
-      "description": "Pick one: Automatic, letters (collapsed sidebar only), or an icon.",
+      "description": "Pick one: Automatic, letters (collapsed sidebar only), an emoji, or an icon.",
       "iconHeading": "Icon",
       "arrowHint": "Use the arrow keys to move between icons."
     },

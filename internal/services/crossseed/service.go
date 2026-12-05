@@ -31,11 +31,13 @@ import (
 	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/filesmanager"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/metadata"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/sharedextents"
@@ -96,9 +98,6 @@ const (
 	contentFilteringWaitTimeout           = 20 * time.Second
 	contentFilteringPollInterval          = 150 * time.Millisecond
 	lateContentFilterExclusionReason      = "late content filter exclusion"
-	contentPrefilterRejectedContentStatus = "content_mismatch"
-	contentPrefilterRejectedSizeStatus    = "size_mismatch"
-	partialPoolRegistrationErrorStatus    = "partial_pool_registration_error"
 	crossSeedRenameWaitTimeout            = 15 * time.Second
 	crossSeedRenamePollInterval           = 200 * time.Millisecond
 	automationSettingsQueryTimeout        = 5 * time.Second
@@ -152,6 +151,7 @@ type Service struct {
 	sizeMismatchWarned sync.Map
 
 	automationStore        *models.CrossSeedStore
+	runHistory             *runhistory.History
 	blocklistStore         *models.CrossSeedBlocklistStore
 	settingsSource         settingsSource
 	automationSettings     atomic.Pointer[models.CrossSeedAutomationSettings]
@@ -260,6 +260,7 @@ type Parts struct {
 	Sync                   serviceSync
 	FilesManager           *filesmanager.Service
 	CrossSeedStore         *models.CrossSeedStore
+	RunHistory             *runhistory.History
 	Settings               settingsSource
 	Blocklist              *models.CrossSeedBlocklistStore
 	Torznab                *jackett.Service
@@ -307,6 +308,7 @@ func NewService(p Parts) *Service {
 			ttlcache.SetDefaultTTL(indexerDomainCacheTTL)),
 		stringNormalizer:              stringutils.NewDefaultNormalizer(),
 		automationStore:               p.CrossSeedStore,
+		runHistory:                    p.RunHistory,
 		settingsSource:                p.Settings,
 		blocklistStore:                p.Blocklist,
 		jackettService:                p.Torznab,
@@ -486,6 +488,8 @@ func instanceIsLocal(instances []*models.Instance, instanceID int) bool {
 var ErrAutomationRunning = errors.New("cross-seed automation already running")
 
 var ErrAutomationCooldownActive = errors.New("cross-seed automation cooldown active")
+
+var ErrAutomationRunNotFound = errors.New("cross-seed automation run not found")
 
 var ErrSearchRunActive = errors.New("cross-seed search run already running")
 
@@ -742,11 +746,11 @@ func contentPrefilterRejectedContentKey(indexerID int, hash infohash.Hash) strin
 	return fmt.Sprintf("%d|%s", indexerID, hash)
 }
 
-func contentPrefilterRejectedExistingStatus(rejection contentPrefilterRejectedTorrent) string {
+func contentPrefilterRejectedExistingStatus(rejection contentPrefilterRejectedTorrent) runresult.Reason {
 	if strings.Contains(strings.ToLower(rejection.Reason), "size mismatch") {
-		return contentPrefilterRejectedSizeStatus
+		return runresult.SizeMismatch
 	}
-	return contentPrefilterRejectedContentStatus
+	return runresult.ContentMismatch
 }
 
 func contentPrefilterRejectedExistingMessage(rejection contentPrefilterRejectedTorrent) string {

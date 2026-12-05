@@ -69,6 +69,7 @@ var browserOnlyRoutes = []browserOnlyRoute{
 	{http.MethodPost, "/api/problem-reports/sign-in", http.StatusBadRequest},
 	{http.MethodGet, "/api/problem-reports/sign-in", http.StatusOK},
 	{http.MethodDelete, "/api/problem-reports/sign-in", http.StatusNoContent},
+	{http.MethodPut, "/api/problem-reports/enabled", http.StatusBadRequest},
 	{http.MethodPost, "/api/auth/logout", http.StatusOK},
 }
 
@@ -80,7 +81,6 @@ func TestBrowserOnlyRoutesRefuseAPIKeys(t *testing.T) {
 	t.Cleanup(brrbin.Close)
 	deps.ProblemReports = problemreport.NewService(brrbin.URL, brrbin.Client(), store, problemreport.Sources{})
 	deps.Experimental = experimental.New([]string{string(experimental.ProblemReports)})
-	deps.Config.Config.ProblemReports = true
 	apiKey := newUsedAPIKey(t, db, "script", models.AllPermissions(), nil)
 
 	router, err := newServerCheckingHandlerPanics(t, deps).Handler()

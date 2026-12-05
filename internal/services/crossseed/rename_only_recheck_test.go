@@ -16,6 +16,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -107,7 +108,7 @@ func TestProcessCrossSeedCandidate_RenameOnlySingleFileSkipsRecheckSkip(t *testi
 	result := service.processCrossSeedCandidate(context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
 
 	require.True(t, result.Success, "message: %s", result.Message)
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 	require.Contains(t, sync.bulkActions, "resume:"+newHash)
 	for _, action := range sync.bulkActions {
 		require.NotContains(t, action, "recheck:", "rename-only exact-size add must not recheck")
@@ -135,7 +136,7 @@ func TestProcessCrossSeedCandidate_RenameOnlyLinkFallbackSkipsRecheckSkip(t *tes
 	result := service.processCrossSeedCandidate(context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
 
 	require.True(t, result.Success, "message: %s", result.Message)
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 	require.NotContains(t, result.Message, "full recheck required")
 	require.Contains(t, sync.bulkActions, "resume:"+newHash)
 	for _, action := range sync.bulkActions {
@@ -182,7 +183,7 @@ func TestProcessCrossSeedCandidate_ExactLinkFullRecheckFallback(t *testing.T) {
 
 			result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlyCandidateFile, req, service.releaseCache.Parse(renameOnlyCandidateFile), sourceFiles, nil, nil)
 
-			require.Equal(t, tt.wantStatus, result.Status, "message: %s", result.Message)
+			require.Equal(t, tt.wantStatus, result.Status.String(), "message: %s", result.Message)
 			if tt.wantAction == "" {
 				require.Nil(t, sync.addTorrentOpts, "AddTorrent must not be called")
 				return
@@ -206,7 +207,7 @@ func TestProcessCrossSeedCandidate_RenameOnlyStillRechecksWithoutSkipRecheck(t *
 	result := service.processCrossSeedCandidate(context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, renameOnlySourceFile, req, service.releaseCache.Parse(renameOnlySourceFile), sourceFiles, nil, nil)
 
 	require.True(t, result.Success, "message: %s", result.Message)
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 	require.Contains(t, sync.bulkActions, "recheck:"+newHash)
 }
 
@@ -276,7 +277,7 @@ func TestProcessCrossSeedCandidate_SkipRecheckStillSkipsNonRenameOnly(t *testing
 			result := service.processCrossSeedCandidate(context.Background(), candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, tt.sourceFiles[0].Name, req, service.releaseCache.Parse(tt.sourceFiles[0].Name), tt.sourceFiles, nil, nil)
 
 			require.False(t, result.Success)
-			require.Equal(t, tt.wantStatus, result.Status, "message: %s", result.Message)
+			require.Equal(t, tt.wantStatus, result.Status.String(), "message: %s", result.Message)
 			require.Nil(t, sync.addTorrentOpts, "AddTorrent must not be called")
 		})
 	}

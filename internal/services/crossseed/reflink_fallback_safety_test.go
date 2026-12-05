@@ -13,6 +13,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -126,7 +127,7 @@ func TestProcessCrossSeedCandidate_ReflinkFallbackReEnablesSafetyChecks(t *testi
 
 	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, torrentName, req, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
 	require.False(t, result.Success)
-	require.Equal(t, "rejected", result.Status)
+	require.Equal(t, runresult.Rejected, result.Status)
 	require.Contains(t, result.Message, "Content file sizes do not match")
 	require.Nil(t, sync.addTorrentOpts, "AddTorrent should not be called when reuse safety checks fail")
 }
@@ -170,5 +171,5 @@ func TestProcessCrossSeedCandidate_ReflinkAddAllowsSizeMismatch(t *testing.T) {
 
 	result := service.processCrossSeedCandidate(t.Context(), candidate, []byte("torrent"), mustParseHash(t, "feedfacefeedfacefeedfacefeedfacefeedface"), infohash.Hash{}, torrentName, &CrossSeedRequest{}, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
 
-	require.Equal(t, "reflink_error", result.Status)
+	require.Equal(t, runresult.ReflinkError, result.Status)
 }

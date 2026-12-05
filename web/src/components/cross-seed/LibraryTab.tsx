@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Field } from "@/components/kit/Field"
+import { SwitchRow } from "@/components/kit/SwitchRow"
 import { Disclosure } from "@/components/cross-seed/Disclosure"
 import { LibraryRunStatus } from "@/components/cross-seed/LibraryRunStatus"
 import { RunFooter } from "@/components/cross-seed/RunFooter"
@@ -15,14 +17,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { MultiSelect } from "@/components/ui/multi-select"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import {
@@ -317,7 +316,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
   const seededSearchIndexerHelpText = (() => {
     const count = seededSearchSelected.length
-    if (!seededSearchHasOptions) return t("scan.indexers.helpNoTorznabConfigured")
+    if (!seededSearchHasOptions) return undefined
     if (count > 0) return t("scan.indexers.helpSelectedQueried", { count })
     return t(gazelleSavedConfigured ? "scan.indexers.helpAllEnabledNonOpsRedQueried" : "scan.indexers.helpAllEnabledTorznabQueried")
   })()
@@ -433,43 +432,40 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
         {activeSearchRun && <LibraryRunStatus run={activeSearchRun} status={searchStatus} running={searchRunning} eta={runEta} />}
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="space-y-3">
-            <Label>{t("scan.sourceInstance")}</Label>
-            <Select
-              value={searchInstanceId ? String(searchInstanceId) : ""}
-              onValueChange={(value) => setSearchInstanceId(Number(value))}
-              disabled={!instances.length}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder={t("scan.selectAnInstance")} />
-              </SelectTrigger>
-              <SelectContent>
-                {instances.map(instance => (
-                  <SelectItem key={instance.id} value={String(instance.id)}>
-                    {instance.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {!instances.length && (
-              <p className="text-xs text-muted-foreground">{t("scan.addInstanceToSearch")}</p>
+          <Field label={t("scan.sourceInstance")} description={!instances.length && t("scan.addInstanceToSearch")}>
+            {control => (
+              <Select
+                value={searchInstanceId ? String(searchInstanceId) : ""}
+                onValueChange={(value) => setSearchInstanceId(Number(value))}
+                disabled={!instances.length}
+              >
+                <SelectTrigger {...control} className="w-full">
+                  <SelectValue placeholder={t("scan.selectAnInstance")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {instances.map(instance => (
+                    <SelectItem key={instance.id} value={String(instance.id)}>
+                      {instance.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-          </div>
+          </Field>
 
-          <div className="space-y-3">
-            <Label>
-              {gazelleSavedConfigured ? t("scan.indexersAndRedOps") : t("scan.torznabIndexers")}
-            </Label>
-            <MultiSelect
-              options={seededSearchOptions}
-              selected={seededSearchSelected}
-              onChange={values => setSearchSitePick(sitePickChange(searchSitePick, values, seededSearchOptions, sitePick.sites))}
-              placeholder={seededSearchIndexerPlaceholder}
-              disabled={!seededSearchHasOptions || !sitePick.loaded}
-            />
-            <p className="text-xs text-muted-foreground">
-              {seededSearchIndexerHelpText}
-            </p>
+          <div className="space-y-2">
+            <Field label={gazelleSavedConfigured ? t("scan.indexersAndRedOps") : t("scan.torznabIndexers")} description={seededSearchIndexerHelpText}>
+              {control => (
+                <MultiSelect
+                  id={control.id}
+                  options={seededSearchOptions}
+                  selected={seededSearchSelected}
+                  onChange={values => setSearchSitePick(sitePickChange(searchSitePick, values, seededSearchOptions, sitePick.sites))}
+                  placeholder={seededSearchIndexerPlaceholder}
+                  disabled={!seededSearchHasOptions || !sitePick.loaded}
+                />
+              )}
+            </Field>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span>{seededSearchFlowSummary}</span>
               <span className="flex flex-wrap items-center gap-x-2">
@@ -491,7 +487,6 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <SourceTagsField
-            id="seeded-search-tags"
             suggestions={[{ label: t("rules.tagging.tagSeededSearch"), value: "seeded-search" }]}
             selected={seededSearchTags}
             onChange={setSeededSearchTags}
@@ -499,7 +494,6 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
             help={t("rules.tagging.seededTagsDescription")}
           />
           <AutoResumeSwitch
-            id="auto-resume-seeded-search"
             skip={skipAutoResume}
             onSkipChange={setSkipAutoResume}
             help={t("rules.postInjection.seededSearchDescription")}
@@ -513,27 +507,27 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
         >
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {!seededSearchRedOpsOnly && (
-              <div className="space-y-3">
-                <div className="flex items-center gap-1.5">
-                  <Label htmlFor="search-interval">{t("scan.intervalLabel")}</Label>
-                  <FieldHelp>{t("scan.waitTimeDescription", { min: formatCount(MIN_SEEDED_SEARCH_INTERVAL_SECONDS) })}</FieldHelp>
-                </div>
-                <Input
-                  id="search-interval"
-                  type="number"
-                  min={MIN_SEEDED_SEARCH_INTERVAL_SECONDS}
-                  value={searchIntervalSeconds}
-                  onChange={event => {
-                    setSearchIntervalSeconds(Number(event.target.value) || MIN_SEEDED_SEARCH_INTERVAL_SECONDS)
-                    if (validationErrors.searchIntervalSeconds) {
-                      setValidationErrors(prev => ({ ...prev, searchIntervalSeconds: "" }))
-                    }
-                  }}
-                  className={validationErrors.searchIntervalSeconds ? "border-destructive" : ""}
-                />
-                {validationErrors.searchIntervalSeconds && (
-                  <p className="text-sm text-destructive">{validationErrors.searchIntervalSeconds}</p>
-                )}
+              <div className="space-y-2">
+                <Field
+                  label={t("scan.intervalLabel")}
+                  help={t("scan.waitTimeDescription", { min: formatCount(MIN_SEEDED_SEARCH_INTERVAL_SECONDS) })}
+                  error={validationErrors.searchIntervalSeconds || undefined}
+                >
+                  {control => (
+                    <Input
+                      {...control}
+                      type="number"
+                      min={MIN_SEEDED_SEARCH_INTERVAL_SECONDS}
+                      value={searchIntervalSeconds}
+                      onChange={event => {
+                        setSearchIntervalSeconds(Number(event.target.value) || MIN_SEEDED_SEARCH_INTERVAL_SECONDS)
+                        if (validationErrors.searchIntervalSeconds) {
+                          setValidationErrors(prev => ({ ...prev, searchIntervalSeconds: "" }))
+                        }
+                      }}
+                    />
+                  )}
+                </Field>
                 <div className="flex flex-wrap gap-2">
                   {seededSearchIntervalPresets.map(seconds => (
                     <Button
@@ -549,77 +543,62 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
                 </div>
               </div>
             )}
-            <div className="space-y-3">
-              <div className="flex items-center gap-1.5">
-                <Label htmlFor="search-cooldown">{t("scan.cooldownLabel")}</Label>
-                <FieldHelp>{t("scan.cooldownDescription", { min: formatCount(MIN_SEEDED_SEARCH_COOLDOWN_MINUTES) })}</FieldHelp>
-              </div>
-              <Input
-                id="search-cooldown"
-                type="number"
-                min={MIN_SEEDED_SEARCH_COOLDOWN_MINUTES}
-                value={searchCooldownMinutes}
-                onChange={event => {
-                  setSearchCooldownMinutes(Number(event.target.value) || MIN_SEEDED_SEARCH_COOLDOWN_MINUTES)
-                  if (validationErrors.searchCooldownMinutes) {
-                    setValidationErrors(prev => ({ ...prev, searchCooldownMinutes: "" }))
-                  }
-                }}
-                className={validationErrors.searchCooldownMinutes ? "border-destructive" : ""}
-              />
-              {validationErrors.searchCooldownMinutes && (
-                <p className="text-sm text-destructive">{validationErrors.searchCooldownMinutes}</p>
+            <Field
+              label={t("scan.cooldownLabel")}
+              help={t("scan.cooldownDescription", { min: formatCount(MIN_SEEDED_SEARCH_COOLDOWN_MINUTES) })}
+              error={validationErrors.searchCooldownMinutes || undefined}
+            >
+              {control => (
+                <Input
+                  {...control}
+                  type="number"
+                  min={MIN_SEEDED_SEARCH_COOLDOWN_MINUTES}
+                  value={searchCooldownMinutes}
+                  onChange={event => {
+                    setSearchCooldownMinutes(Number(event.target.value) || MIN_SEEDED_SEARCH_COOLDOWN_MINUTES)
+                    if (validationErrors.searchCooldownMinutes) {
+                      setValidationErrors(prev => ({ ...prev, searchCooldownMinutes: "" }))
+                    }
+                  }}
+                />
               )}
-            </div>
+            </Field>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="flex items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5">
-                  <Label htmlFor="skip-individual-episodes">{t("scan.skipIndividualEpisodesLabel")}</Label>
-                  <FieldHelp>{t("scan.skipIndividualEpisodesDescription")}</FieldHelp>
-                </div>
-                {skipIndividualEpisodes && settings.seasonPackAutomationEnabled === false && (
-                  <p className="text-xs text-muted-foreground">{t("scan.skipIndividualEpisodesAutomationOff")}</p>
-                )}
-              </div>
-              <Switch
-                id="skip-individual-episodes"
-                checked={skipIndividualEpisodes}
-                onCheckedChange={value => setSkipIndividualEpisodes(!!value)}
-              />
-            </div>
-            <div className="space-y-3">
-              <div className="flex items-center gap-1.5">
-                <Label htmlFor="max-added-age-days">{t("scan.maxAddedAgeLabel")}</Label>
-                <FieldHelp>{t("scan.maxAddedAgeDescription")}</FieldHelp>
-              </div>
-              <Input
-                id="max-added-age-days"
-                type="number"
-                min={0}
-                value={maxAddedAgeDays}
-                onChange={event => setMaxAddedAgeDays(parseNonNegativeInt(event.target.value))}
-              />
-            </div>
+            <SwitchRow
+              label={t("scan.skipIndividualEpisodesLabel")}
+              help={t("scan.skipIndividualEpisodesDescription")}
+              description={skipIndividualEpisodes && settings.seasonPackAutomationEnabled === false && t("scan.skipIndividualEpisodesAutomationOff")}
+              checked={skipIndividualEpisodes}
+              onCheckedChange={value => setSkipIndividualEpisodes(!!value)}
+            />
+            <Field label={t("scan.maxAddedAgeLabel")} help={t("scan.maxAddedAgeDescription")}>
+              {control => (
+                <Input
+                  {...control}
+                  type="number"
+                  min={0}
+                  value={maxAddedAgeDays}
+                  onChange={event => setMaxAddedAgeDays(parseNonNegativeInt(event.target.value))}
+                />
+              )}
+            </Field>
           </div>
         </Disclosure>
 
         <Separator />
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5">
-              <Label htmlFor="library-schedule-enabled">{t("scan.schedule.enableLabel")}</Label>
-              <FieldHelp>{t("scan.schedule.enableHelp")}</FieldHelp>
-            </div>
-            <Switch id="library-schedule-enabled" checked={scheduleEnabled} onCheckedChange={value => setScheduleEnabled(!!value)} />
-          </div>
+          <SwitchRow
+            label={t("scan.schedule.enableLabel")}
+            help={t("scan.schedule.enableHelp")}
+            checked={scheduleEnabled}
+            onCheckedChange={value => setScheduleEnabled(!!value)}
+          />
           {scheduleEnabled && (
             <div className="grid gap-4 md:grid-cols-3">
               <ScheduleNumberField
-                id="library-schedule-interval-hours"
                 label={t("scan.schedule.intervalLabel")}
                 help={t("scan.schedule.intervalHelp")}
                 value={scheduleIntervalHours}
@@ -627,7 +606,6 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
                 error={validationErrors.scheduleIntervalHours}
               />
               <ScheduleNumberField
-                id="library-schedule-max-searches"
                 label={t("scan.schedule.maxSearchesLabel")}
                 help={t("scan.schedule.maxSearchesHelp")}
                 value={scheduleMaxSearches}
@@ -635,7 +613,6 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
                 error={validationErrors.scheduleMaxSearches}
               />
               <ScheduleNumberField
-                id="library-schedule-max-age-days"
                 label={t("scan.schedule.maxAgeLabel")}
                 help={t("scan.schedule.maxAgeHelp")}
                 value={scheduleMaxAgeDays}
@@ -832,7 +809,6 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 }
 
 interface ScheduleNumberFieldProps {
-  id: string
   label: string
   help: string
   value: number
@@ -840,22 +816,18 @@ interface ScheduleNumberFieldProps {
   error?: string
 }
 
-function ScheduleNumberField({ id, label, help, value, onChange, error }: ScheduleNumberFieldProps) {
+function ScheduleNumberField({ label, help, value, onChange, error }: ScheduleNumberFieldProps) {
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-1.5">
-        <Label htmlFor={id}>{label}</Label>
-        <FieldHelp>{help}</FieldHelp>
-      </div>
-      <Input
-        id={id}
-        type="number"
-        min={MIN_SCHEDULE_VALUE}
-        value={value}
-        onChange={event => onChange(parseNonNegativeInt(event.target.value))}
-        className={error ? "border-destructive" : ""}
-      />
-      {error && <p className="text-sm text-destructive">{error}</p>}
-    </div>
+    <Field label={label} help={help} error={error || undefined}>
+      {control => (
+        <Input
+          {...control}
+          type="number"
+          min={MIN_SCHEDULE_VALUE}
+          value={value}
+          onChange={event => onChange(parseNonNegativeInt(event.target.value))}
+        />
+      )}
+    </Field>
   )
 }

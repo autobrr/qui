@@ -100,9 +100,6 @@
     "addDescription": "Configurer une nouvelle instance qBittorrent",
     "advancedConnection": "Options de connexion avancées"
   },
-  "settingsButton": {
-    "tooltip": "Paramètres de l'instance"
-  },
   "passwordBanner": {
     "title": "Problèmes de mot de passe détectés",
     "description": "Certaines instances ne peuvent pas déchiffrer leurs mots de passe enregistrés, probablement après un changement de configuration. Ressaisissez le mot de passe de chaque instance concernée.",
@@ -1040,7 +1037,6 @@
       "off": "Off",
       "metadataWarning": "Impossible de charger les catégories/tags depuis qBittorrent. Saisie libre possible.",
       "indexerWarning": "Impossible de charger les indexeurs Torznab. Tous les indexeurs disponibles seront utilisés.",
-      "noIndexersWarning": "Aucun indexeur Torznab activé. Activez-en un dans les Paramètres.",
       "bypassTorznabCache": "Ignorer le cache Torznab",
       "bypassTorznabCacheDescription": "Si activé, les recherches interrogent toujours les indexeurs sans cache. Par défaut : désactivé.",
       "searchDelay": "Délai de recherche (secondes)",
@@ -2099,9 +2095,6 @@
       "monthly": "Mensuel",
       "import": "Importer"
     },
-    "navigation": {
-      "backToTorrents": "Retour aux Torrents"
-    },
     "selection": {
       "checkingHeading": "Vérification de la compatibilité de l'instance",
       "noCompatibleHeading": "Aucune instance compatible trouvée",
@@ -2379,10 +2372,12 @@
       "previewElsewhere": "Partout ailleurs",
       "automatic": "Automatique",
       "letters": "Lettres",
+      "lettersOrEmoji": "Lettres ou emoji",
+      "emoji": "Emoji",
       "color": "Couleur",
       "colorCurrent": "Couleur · {{color}}",
       "reset": "Rétablir par défaut",
-      "description": "Un seul choix : Automatique, lettres (barre réduite uniquement) ou icône.",
+      "description": "Un seul choix : Automatique, lettres (barre réduite uniquement), emoji ou icône.",
       "iconHeading": "Icône",
       "arrowHint": "Utilisez les flèches du clavier pour passer d'une icône à l'autre."
     },

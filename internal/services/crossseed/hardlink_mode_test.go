@@ -21,6 +21,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/hardlinktree"
 	"github.com/autobrr/qui/pkg/reflinktree"
 )
@@ -196,7 +197,7 @@ func TestProcessLinkMode_RejectsUnsafeCandidatePathsWithoutFallback(t *testing.T
 					require.True(t, result.Used)
 					require.False(t, result.Success)
 					require.False(t, result.FallbackToRegular)
-					require.Equal(t, mode+"_error", result.Result.Status)
+					require.Equal(t, mode+"_error", result.Result.Status.String())
 					require.Contains(t, result.Result.Message, "Unsafe candidate file path")
 				})
 			}
@@ -279,7 +280,7 @@ func TestProcessHardlinkMode_FailsWhenBaseDirEmpty(t *testing.T) {
 
 	require.True(t, result.Used, "hardlink mode should be attempted when enabled")
 	assert.False(t, result.Success, "hardlink mode should fail when base dir is empty")
-	assert.Equal(t, "hardlink_error", result.Result.Status)
+	assert.Equal(t, runresult.HardlinkError, result.Result.Status)
 	assert.Contains(t, result.Result.Message, "base directory")
 }
 
@@ -345,7 +346,7 @@ func TestProcessHardlinkMode_ExecutesExternalProgramAfterSuccessfulAdd(t *testin
 		synctest.Wait()
 
 		require.True(t, result.Success)
-		require.Equal(t, "added_hardlink", result.Result.Status)
+		require.Equal(t, runresult.AddedHardlink, result.Result.Status)
 		require.Equal(t, []string{programRun(testProgramID, 1, hash123)}, programs.ran(), "a successful hardlink add runs the External Program once for the added torrent")
 	})
 }
@@ -631,7 +632,7 @@ func TestProcessReflinkMode_RelaxedGroupSkipRecheck(t *testing.T) {
 
 	require.True(t, result.Used, "reflink mode should be attempted")
 	assert.False(t, result.Success)
-	assert.Equal(t, "skipped_recheck", result.Result.Status)
+	assert.Equal(t, runresult.SkippedRecheck, result.Result.Status)
 }
 
 func TestProcessReflinkMode_RelaxedGroupWaitsForFullRecheck(t *testing.T) {
@@ -785,7 +786,7 @@ func TestProcessHardlinkMode_FailsWhenNoLocalAccess(t *testing.T) {
 
 	require.True(t, result.Used, "hardlink mode should be attempted when enabled")
 	assert.False(t, result.Success, "hardlink mode should fail when instance lacks local access")
-	assert.Equal(t, "hardlink_error", result.Result.Status)
+	assert.Equal(t, runresult.HardlinkError, result.Result.Status)
 	assert.Contains(t, result.Result.Message, "filesystem write access")
 }
 
@@ -826,7 +827,7 @@ func TestProcessHardlinkMode_FailsOnInfrastructureError(t *testing.T) {
 
 	require.True(t, result.Used, "hardlink mode should be attempted")
 	assert.False(t, result.Success, "hardlink mode should fail")
-	assert.Equal(t, "hardlink_error", result.Result.Status)
+	assert.Equal(t, runresult.HardlinkError, result.Result.Status)
 	assert.True(t, strings.Contains(result.Result.Message, "directory") ||
 		strings.Contains(result.Result.Message, "filesystem"),
 		"error message should mention directory or filesystem issue, got: %s", result.Result.Message)
@@ -878,7 +879,7 @@ func TestProcessHardlinkMode_SkipsWhenExtrasAndSkipRecheckEnabled(t *testing.T) 
 
 	require.True(t, result.Used, "hardlink mode should be attempted")
 	assert.False(t, result.Success, "should not succeed - skipped")
-	assert.Equal(t, "skipped_recheck", result.Result.Status)
+	assert.Equal(t, runresult.SkippedRecheck, result.Result.Status)
 	assert.Contains(t, result.Result.Message, "requires recheck")
 	assert.Contains(t, result.Result.Message, "Skip recheck")
 }
@@ -929,7 +930,7 @@ func TestProcessReflinkMode_SkipsWhenExtrasAndSkipRecheckEnabled(t *testing.T) {
 
 	require.True(t, result.Used, "reflink mode should be attempted")
 	assert.False(t, result.Success, "should not succeed - skipped")
-	assert.Equal(t, "skipped_recheck", result.Result.Status)
+	assert.Equal(t, runresult.SkippedRecheck, result.Result.Status)
 	assert.Contains(t, result.Result.Message, "requires recheck")
 	assert.Contains(t, result.Result.Message, "Skip recheck")
 }
@@ -1013,7 +1014,7 @@ func TestProcessHardlinkMode_SkipsBelowMaterializedCoverageThreshold(t *testing.
 
 	require.True(t, result.Used)
 	require.False(t, result.Success)
-	require.Equal(t, "below_threshold", result.Result.Status)
+	require.Equal(t, runresult.BelowThreshold, result.Result.Status)
 	require.Contains(t, result.Result.Message, "matched files cover")
 	require.Contains(t, result.Result.Message, "below required 95.0% threshold")
 	require.Nil(t, sync.addedOptions, "torrent should not be added below threshold")
@@ -1064,7 +1065,7 @@ func TestProcessReflinkMode_SkipsBelowMaterializedCoverageThreshold(t *testing.T
 
 	require.True(t, result.Used)
 	require.False(t, result.Success)
-	require.Equal(t, "below_threshold", result.Result.Status)
+	require.Equal(t, runresult.BelowThreshold, result.Result.Status)
 	require.Contains(t, result.Result.Message, "matched files cover")
 	require.Contains(t, result.Result.Message, "below required 95.0% threshold")
 	require.Nil(t, sync.addedOptions, "torrent should not be added below threshold")
@@ -1230,7 +1231,7 @@ func TestProcessHardlinkMode_FallbackDisabled(t *testing.T) {
 
 	require.True(t, result.Used, "hardlink mode should return Used=true when fallback is disabled")
 	assert.False(t, result.Success, "result should indicate failure")
-	assert.Equal(t, "hardlink_error", result.Result.Status)
+	assert.Equal(t, runresult.HardlinkError, result.Result.Status)
 	assert.Contains(t, result.Result.Message, "base directory")
 }
 
@@ -1311,7 +1312,7 @@ func TestProcessReflinkMode_FallbackDisabled(t *testing.T) {
 
 	require.True(t, result.Used, "reflink mode should return Used=true when fallback is disabled")
 	assert.False(t, result.Success, "result should indicate failure")
-	assert.Equal(t, "reflink_error", result.Result.Status)
+	assert.Equal(t, runresult.ReflinkError, result.Result.Status)
 	assert.Contains(t, result.Result.Message, "base directory")
 }
 

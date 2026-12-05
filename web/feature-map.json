@@ -350,7 +350,6 @@
         "/_authenticated/cross-seed",
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
-        "/_authenticated/rss",
         "/_authenticated/settings",
         "__root__"
       ],
@@ -440,7 +439,6 @@
         "/_authenticated",
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
-        "/_authenticated/rss",
         "/_authenticated/settings",
         "__root__"
       ],
@@ -451,7 +449,6 @@
         "/_authenticated",
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
-        "/_authenticated/rss",
         "/_authenticated/settings",
         "__root__"
       ],

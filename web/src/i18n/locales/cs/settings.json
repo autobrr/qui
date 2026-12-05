@@ -1271,6 +1271,14 @@
         "notCheckedYet": "Neprovedený test pouze"
       }
     },
+    "problemReports": {
+      "label": "Hlášení problémů",
+      "onDescription": "Nahlásit problém pošle váš text spolu s údaji, které qui přidá, správcům qui.",
+      "offDescription": "qui nenabízí žádný způsob, jak nahlásit problém, a neposílá žádná hlášení.",
+      "offDescriptionSignedIn": "qui nenabízí žádný způsob, jak nahlásit problém, a neposílá žádná hlášení. Stále jste přihlášeni jako {{name}} přes {{provider}}.",
+      "sentReports": "Odeslaná hlášení ({{count, number}})",
+      "saveFailed": "Přepínač hlášení problémů se nepodařilo uložit: {{message}}"
+    },
     "channel": {
       "title": "Aktualizace",
       "description": "Vyberte, které verze qui nabízí jako aktualizace.",

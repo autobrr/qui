@@ -5,10 +5,8 @@
 
 import { Disclosure } from "@/components/cross-seed/Disclosure"
 import { Field } from "@/components/kit/Field"
-import { FieldHelp } from "@/components/ui/field-help"
-import { Label } from "@/components/ui/label"
+import { SwitchRow } from "@/components/kit/SwitchRow"
 import { MultiSelect } from "@/components/ui/multi-select"
-import { Switch } from "@/components/ui/switch"
 import { buildCategorySelectOptions, buildTagSelectOptions } from "@/lib/category-utils"
 import { normalizeStringList } from "@/lib/cross-seed-utils"
 import { formatCount } from "@/lib/utils"
@@ -17,7 +15,6 @@ import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 interface SourceTagsFieldProps {
-  id: string
   suggestions: Array<{ label: string; value: string }>
   selected: string[]
   onChange: (tags: string[]) => void
@@ -26,44 +23,44 @@ interface SourceTagsFieldProps {
   className?: string
 }
 
-export function SourceTagsField({ id, suggestions, selected, onChange, placeholder, help, className }: SourceTagsFieldProps) {
+export function SourceTagsField({ suggestions, selected, onChange, placeholder, help, className }: SourceTagsFieldProps) {
   const { t } = useTranslation("crossseed")
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-1.5">
-        <Label htmlFor={id}>{t("sourceCard.crossSeedTags")}</Label>
-        {help && <FieldHelp>{help}</FieldHelp>}
-      </div>
-      <MultiSelect
-        id={id}
-        options={[{ label: t("rules.tagging.tagCrossSeed"), value: "cross-seed" }, ...suggestions]}
-        selected={selected}
-        onChange={values => onChange(normalizeStringList(values))}
-        placeholder={placeholder}
-        className={className}
-        creatable
-        onCreateOption={value => onChange(normalizeStringList([...selected, value]))}
-      />
-    </div>
+    <Field label={t("sourceCard.crossSeedTags")} help={help}>
+      {control => (
+        <MultiSelect
+          id={control.id}
+          options={[{ label: t("rules.tagging.tagCrossSeed"), value: "cross-seed" }, ...suggestions]}
+          selected={selected}
+          onChange={values => onChange(normalizeStringList(values))}
+          placeholder={placeholder}
+          className={className}
+          creatable
+          onCreateOption={value => onChange(normalizeStringList([...selected, value]))}
+        />
+      )}
+    </Field>
   )
 }
 
 interface AutoResumeSwitchProps {
-  id: string
   skip: boolean
   onSkipChange: (skip: boolean) => void
   help?: string
 }
 
-export function AutoResumeSwitch({ id, skip, onSkipChange, help }: AutoResumeSwitchProps) {
+export function AutoResumeSwitch({ skip, onSkipChange, help }: AutoResumeSwitchProps) {
   const { t } = useTranslation("crossseed")
   return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="flex items-center gap-1.5">
-        <Label htmlFor={id}>{t("sourceCard.autoResume")}</Label>
-        <FieldHelp>{t("sourceCard.autoResumeHelp")}{help ? ` ${help}` : ""}</FieldHelp>
+    <div className="flex items-center md:min-h-10 md:self-end">
+      <div className="flex-1">
+        <SwitchRow
+          label={t("sourceCard.autoResume")}
+          help={`${t("sourceCard.autoResumeHelp")}${help ? ` ${help}` : ""}`}
+          checked={!skip}
+          onCheckedChange={value => onSkipChange(!value)}
+        />
       </div>
-      <Switch id={id} checked={!skip} onCheckedChange={value => onSkipChange(!value)} />
     </div>
   )
 }

@@ -62,6 +62,10 @@ export function navStatuses({ transferQueue, crossSeed, indexers = [], failures,
   return statuses
 }
 
+export function groupStatus(statuses: readonly (NavStatus | undefined)[]): NavStatus | undefined {
+  return statuses.find((status) => status?.kind === "problem") ?? statuses.find((status) => status !== undefined)
+}
+
 const RSS_FEEDS_KEY = [...rssKeys.all, "feeds"]
 
 function failingFeedsInCache(queryClient: QueryClient): number {

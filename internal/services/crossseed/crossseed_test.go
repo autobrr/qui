@@ -23,6 +23,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/qbittorrent/syncowner"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -1067,7 +1068,7 @@ func TestNotifyAutomationRun_SuccessRequiresMeaningfulChange(t *testing.T) {
 				Notifier: notifier,
 			})
 
-			svc.notifyAutomationRun(context.Background(), tt.run, nil)
+			svc.notifyAutomationRun(context.Background(), tt.run, nil, nil)
 
 			events := notifier.Events()
 			if tt.wantEvent {
@@ -2039,7 +2040,7 @@ func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *tes
 		TargetInstanceIDs: []int{instance1ID, instance2ID},
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -2122,7 +2123,7 @@ func TestProcessAutomationCandidate_ProceedsWhenInfohashExistsOnSomeInstances(t 
 		return &CrossSeedResponse{
 			Success: true,
 			Results: []InstanceCrossSeedResult{
-				{InstanceID: instance2ID, InstanceName: "Instance2", Success: true, Status: "added"},
+				{InstanceID: instance2ID, InstanceName: "Instance2", Success: true, Status: runresult.Added},
 			},
 		}, nil
 	})
@@ -2132,7 +2133,7 @@ func TestProcessAutomationCandidate_ProceedsWhenInfohashExistsOnSomeInstances(t 
 		TargetInstanceIDs: []int{instance1ID, instance2ID},
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -2197,7 +2198,7 @@ func TestProcessAutomationCandidate_ProceedsOnHashCheckError(t *testing.T) {
 		return &CrossSeedResponse{
 			Success: true,
 			Results: []InstanceCrossSeedResult{
-				{InstanceID: instance1ID, InstanceName: "Instance1", Success: true, Status: "added"},
+				{InstanceID: instance1ID, InstanceName: "Instance1", Success: true, Status: runresult.Added},
 			},
 		}, nil
 	})
@@ -2207,7 +2208,7 @@ func TestProcessAutomationCandidate_ProceedsOnHashCheckError(t *testing.T) {
 		TargetInstanceIDs: []int{instance1ID},
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -2238,57 +2239,57 @@ func TestClassifyFailedCrossSeedSearchResult(t *testing.T) {
 		{
 			name: "existing torrent is skipped",
 			results: []InstanceCrossSeedResult{{
-				Status: "exists",
+				Status: runresult.Exists,
 			}},
 			want: models.CrossSeedSearchResultStatusSkipped,
 		},
 		{
 			name: "no match is skipped",
 			results: []InstanceCrossSeedResult{{
-				Status: "no_match",
+				Status: runresult.NoMatch,
 			}},
 			want: models.CrossSeedSearchResultStatusSkipped,
 		},
 		{
 			name: "below threshold is skipped",
 			results: []InstanceCrossSeedResult{{
-				Status: "below_threshold",
+				Status: runresult.BelowThreshold,
 			}},
 			want: models.CrossSeedSearchResultStatusSkipped,
 		},
 		{
 			name: "requires hardlink or reflink is skipped",
 			results: []InstanceCrossSeedResult{{
-				Status: "requires_hardlink_reflink",
+				Status: runresult.RequiresLinkMode,
 			}},
 			want: models.CrossSeedSearchResultStatusSkipped,
 		},
 		{
 			name: "hardlink error is failed",
 			results: []InstanceCrossSeedResult{{
-				Status: "hardlink_error",
+				Status: runresult.HardlinkError,
 			}},
 			want: models.CrossSeedSearchResultStatusFailed,
 		},
 		{
 			name: "content prefilter content mismatch is skipped",
 			results: []InstanceCrossSeedResult{{
-				Status: "content_mismatch",
+				Status: runresult.ContentMismatch,
 			}},
 			want: models.CrossSeedSearchResultStatusSkipped,
 		},
 		{
 			name: "content prefilter size mismatch is failed",
 			results: []InstanceCrossSeedResult{{
-				Status: "size_mismatch",
+				Status: runresult.SizeMismatch,
 			}},
 			want: models.CrossSeedSearchResultStatusFailed,
 		},
 		{
 			name: "mixed skip and hard failure is failed",
 			results: []InstanceCrossSeedResult{
-				{Status: "exists"},
-				{Status: "no_save_path"},
+				{Status: runresult.Exists},
+				{Status: runresult.NoSavePath},
 			},
 			want: models.CrossSeedSearchResultStatusFailed,
 		},
@@ -2359,7 +2360,7 @@ func TestProcessAutomationCandidate_PropagatesContextCancellation(t *testing.T) 
 		TargetInstanceIDs: []int{instance1ID},
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -2428,7 +2429,7 @@ func TestProcessAutomationCandidate_PropagatesContextDeadlineExceeded(t *testing
 		TargetInstanceIDs: []int{instance1ID},
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -2493,7 +2494,7 @@ func TestProcessAutomationCandidate_SkipsWhenCommentURLMatches(t *testing.T) {
 		TargetInstanceIDs: []int{instance1ID},
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -2744,12 +2745,12 @@ func TestProcessAutomationCandidate_RespectsRSSSourceFilters(t *testing.T) {
 				return &CrossSeedResponse{
 					Success: true,
 					Results: []InstanceCrossSeedResult{
-						{InstanceID: instanceID, InstanceName: "TestInstance", Success: true, Status: "added"},
+						{InstanceID: instanceID, InstanceName: "TestInstance", Success: true, Status: runresult.Added},
 					},
 				}, nil
 			})
 
-			run := &models.CrossSeedRun{}
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 			result := jackett.SearchResult{
 				Indexer:     "TestIndexer",
 				IndexerID:   1,
@@ -2881,7 +2882,7 @@ func TestExecuteCrossSeedSearchAttempt_RespectsCompletionFilters(t *testing.T) {
 				return &CrossSeedResponse{
 					Success: true,
 					Results: []InstanceCrossSeedResult{
-						{InstanceID: instanceID, InstanceName: "TestInstance", Success: true, Status: "added"},
+						{InstanceID: instanceID, InstanceName: "TestInstance", Success: true, Status: runresult.Added},
 					},
 				}, nil
 			})

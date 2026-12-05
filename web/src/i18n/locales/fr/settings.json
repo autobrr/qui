@@ -1230,6 +1230,14 @@
         "notCheckedYet": "Pas encore vérifié"
       }
     },
+    "problemReports": {
+      "label": "Rapports de problème",
+      "onDescription": "Signaler un problème envoie votre texte, avec les informations ajoutées par qui, aux mainteneurs de qui.",
+      "offDescription": "qui n'affiche aucun moyen de signaler un problème et n'envoie aucun rapport.",
+      "offDescriptionSignedIn": "qui n'affiche aucun moyen de signaler un problème et n'envoie aucun rapport. Vous êtes toujours connecté en tant que {{name}} avec {{provider}}.",
+      "sentReports": "Rapports envoyés ({{count, number}})",
+      "saveFailed": "Impossible d'enregistrer l'interrupteur des rapports de problème : {{message}}"
+    },
     "channel": {
       "title": "Mises à jour",
       "description": "Choisissez les versions que qui propose comme mises à jour.",

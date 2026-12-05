@@ -100,9 +100,6 @@
     "addDescription": "Eine neue qBittorrent-Instanz konfigurieren",
     "advancedConnection": "Erweiterte Verbindungsoptionen"
   },
-  "settingsButton": {
-    "tooltip": "Instanz-Einstellungen"
-  },
   "passwordBanner": {
     "title": "Passwort-Probleme erkannt",
     "description": "Einige Instanzen können ihre gespeicherten Passwörter nicht entschlüsseln, vermutlich nach einer Konfigurationsänderung. Gib das Passwort jeder betroffenen Instanz erneut ein.",
@@ -1046,7 +1043,6 @@
       "off": "Aus",
       "metadataWarning": "Kategorien und Tags konnten nicht aus qBittorrent geladen werden. Du kannst weiterhin eigene Werte eingeben.",
       "indexerWarning": "Torznab-Indexer konnten nicht geladen werden. Abschluss-Suchen verwenden alle verfügbaren Indexer.",
-      "noIndexersWarning": "Keine aktivierten Torznab-Indexer gefunden. Aktiviere mindestens einen unter Einstellungen → Indexer.",
       "bypassTorznabCache": "Torznab-Cache umgehen",
       "bypassTorznabCacheDescription": "Wenn aktiviert, fragen Abschluss-Suchen für diese Instanz immer die Indexer ab (keine gecachten Ergebnisse). Standardmäßig aus.",
       "searchDelay": "Suchverzögerung (Sekunden)",
@@ -2099,9 +2095,6 @@
       "monthly": "Monatlich",
       "import": "Import"
     },
-    "navigation": {
-      "backToTorrents": "Zurück zu Torrents"
-    },
     "selection": {
       "checkingHeading": "Instanz-Kompatibilität wird geprüft",
       "noCompatibleHeading": "Keine kompatiblen Instanzen gefunden",
@@ -2379,10 +2372,12 @@
       "previewElsewhere": "Überall sonst",
       "automatic": "Automatisch",
       "letters": "Buchstaben",
+      "lettersOrEmoji": "Buchstaben oder Emoji",
+      "emoji": "Emoji",
       "color": "Farbe",
       "colorCurrent": "Farbe · {{color}}",
       "reset": "Auf Standard zurücksetzen",
-      "description": "Wähle eins: Automatisch, Buchstaben (nur eingeklappt) oder Symbol.",
+      "description": "Wähle eins: Automatisch, Buchstaben (nur eingeklappt), Emoji oder Symbol.",
       "iconHeading": "Symbol",
       "arrowHint": "Mit den Pfeiltasten wechselst du zwischen den Symbolen."
     },

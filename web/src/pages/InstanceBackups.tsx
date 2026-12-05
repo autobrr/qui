@@ -218,9 +218,11 @@ export function InstanceBackups() {
     }
   }, [selectedInstanceId, setSelectedInstanceId, supportedInstances, instances, instanceCapabilitiesUnresolved])
 
-  const warmedInstanceId = selectedInstanceId === undefined ? resolveInstanceSelection(instances, undefined) : undefined
+  const [shownInstanceId, setShownInstanceId] = useState<number>()
+  const warmedInstanceId = selectedInstanceId === undefined ? resolveInstanceSelection(instances, shownInstanceId) : undefined
   const warmedInstanceUnsupported = instanceCapabilitiesQueries[(instances ?? []).findIndex(inst => inst.id === warmedInstanceId)]?.data?.supportsTorrentExport === false
   const instanceId = selectedInstanceId ?? (warmedInstanceUnsupported ? supportedInstances[0]?.id : warmedInstanceId)
+  if (instanceId !== shownInstanceId) setShownInstanceId(instanceId)
 
   const handleInstanceSelection = (value: string) => {
     const parsed = parseInt(value, 10)
@@ -795,7 +797,7 @@ export function InstanceBackups() {
       value={instanceId !== undefined ? instanceId.toString() : undefined}
       onValueChange={handleInstanceSelection}
     >
-      <SelectTrigger className="min-w-0 !w-[240px] !max-w-[240px]">
+      <SelectTrigger className="min-w-0 max-w-48 xl:max-w-56">
         <div className="flex items-center gap-2 min-w-0 overflow-hidden">
           <HardDrive className="h-4 w-4 flex-shrink-0" />
           <span className="truncate">
@@ -875,16 +877,7 @@ export function InstanceBackups() {
     <Page
       title={t("backups.pageTitle")}
       description={t("backups.pageDescription")}
-      controls={
-        <>
-          {instancePicker}
-          <Button variant="outline" asChild>
-            <Link to="/instances/$instanceId" params={{ instanceId: instanceId.toString() }}>
-              {t("backups.navigation.backToTorrents")}
-            </Link>
-          </Button>
-        </>
-      }
+      controls={instancePicker}
     >
       <Card>
         <CardHeader>

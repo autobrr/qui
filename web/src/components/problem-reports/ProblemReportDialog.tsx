@@ -20,7 +20,8 @@ import {
 import { FactsPlaceholder } from "@/components/kit/Placeholder"
 import { problemReportFactsQuery, useWarmProblemReport } from "@/components/problem-reports/facts"
 import { closeProblemReport, openProblemReport, useProblemReportOpenState } from "@/components/problem-reports/open"
-import { Refusal } from "@/components/problem-reports/Refusal"
+import { Refusal, ReportsOffNotice } from "@/components/problem-reports/Refusal"
+import { isReportsOff, refreshWhenReportsOff } from "@/components/problem-reports/reports-off"
 import { useReportImage } from "@/components/problem-reports/report-image"
 import { ReportImageField } from "@/components/problem-reports/ReportImage"
 import { CauseBox, Disclose, SubjectBlock, SubjectPart, SubjectToggle, type SubjectPartProps } from "@/components/problem-reports/ReportSubject"
@@ -29,6 +30,7 @@ import { SenderMenu, SignInNote } from "@/components/problem-reports/SenderMenu"
 import { brrbinPrivacyURL, SEND_REPORT_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
 import { SentReportsEntry, SentReportsView } from "@/components/problem-reports/SentReports"
 import { reportKey, searchFactRows, subjectReport, type FactRow } from "@/components/problem-reports/subject"
+import { applicationInfoQuery } from "@/components/settings/settings-queries"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -94,7 +96,9 @@ export function ProblemReportMenuItem() {
 export function ProblemReportDialogRoot() {
   const { open, subject, view } = useProblemReportOpenState()
   const wide = useMediaQuery(WIDE_QUERY)
+  const available = useProblemReportsAvailable()
   const sent = view === "sent"
+  const composable = available || !sent
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && closeProblemReport()}>
@@ -104,10 +108,12 @@ export function ProblemReportDialogRoot() {
           wide && !sent ? "flex h-[min(44rem,calc(100dvh-4rem))] flex-col overflow-hidden sm:max-w-4xl xl:max-w-5xl" : "max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
         )}
       >
-        <div className={sent ? "hidden" : "contents"}>
-          <ProblemReportForm subject={subject} wide={wide} hidden={sent} />
-        </div>
-        {sent && <SentReportsView />}
+        {composable && (
+          <div className={sent ? "hidden" : "contents"}>
+            <ProblemReportForm subject={subject} wide={wide} hidden={sent} />
+          </div>
+        )}
+        {sent && <SentReportsView composable={composable} />}
       </DialogContent>
     </Dialog>
   )
@@ -144,10 +150,14 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
     },
     onError: (error) => {
       if (error instanceof APIError && error.message === "token_rejected") void queryClient.invalidateQueries({ queryKey: SENDER_KEY })
+      refreshWhenReportsOff(queryClient, error)
     },
   })
   const sentReports = useSentReports()
   const image = useReportImage(senderControls.sender?.anonymous === false, sendMutation.isPending)
+
+  const infoSaysOff = useQuery({ ...applicationInfoQuery, enabled: false }).data?.problemReports === false
+  const reportsOff = infoSaysOff || [sendMutation.error, factsQuery.error, senderControls.signIn.phase === "failed" ? senderControls.signIn.error : null].some(isReportsOff)
 
   const facts = factsQuery.data
   const canSend = facts !== undefined && text.trim() !== "" && !sendMutation.isPending && image.state.phase !== "reading"
@@ -168,7 +178,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
   const startedFrom = facts ? subjectReport(subject, subjectKept, facts).startedFrom : subject.startedFrom
   const keep = { subject, kept: subjectKept, onKeptChange: setSubjectKept, disabled: sendMutation.isPending }
   const report: Report = { startedFrom, keep, text, setText, logScope, setLogScope, facts, browser, failed, sending: sendMutation.isPending, send, textRef }
-  const notes = (
+  const notes = reportsOff ? <ReportsOffNotice /> : (
     <>
       {factsQuery.isError && (
         <p role="alert" className="text-xs text-destructive">{t("problemReports.factsFailed", { message: factsQuery.error.message })}</p>

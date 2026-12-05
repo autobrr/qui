@@ -194,6 +194,11 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Dir Scan**: The cross-seed search that reads content from folders on disk and searches indexers for releases that match it. It needs no torrent in qBittorrent. _Avoid_: Directory scan (outside UI copy), dirscan.
 - **Library Scan**: The cross-seed search that goes through the torrents an instance already seeds and searches indexers for each one. _Avoid_: Seeded search, search run.
 - **Library Scan schedule**: The setting that starts a Library Scan run every few hours with the saved Library settings. It searches only recently added torrents, up to a set number of searches. Torrents that an indexer never searched go first, and each group goes newest first. _Avoid_: auto search, daily search, seeded search.
+- **RSS run**: One pass of RSS over the feeds of the enabled indexers, started by the schedule or by Run now. _Avoid_: automation run, feed run.
+- **Feed item**: One release in the RSS feed of an indexer. _Avoid_: item (alone), announce.
+- **Run result**: One release that an RSS run or a Library Scan run added, found already there, skipped, or failed on, or one Feed item or Search candidate that gave no release to try. It has a Result class and a Result reason. One Feed item or Search candidate can give several. _Avoid_: item, log line, run item.
+- **Result reason**: Why a Run result has its Result class, from a fixed list, for example no match or needs a recheck. Each reason belongs to one Result class. _Avoid_: message, status.
+- **Run history**: The RSS runs and the Library Scan runs that qui keeps, with their Run results. qui keeps a run for 7 days or while it is among the 10 newest, and the skipped Run results of the 10 newest runs. _Avoid_: run log, recent runs (outside UI copy).
 - **Scheduled run**: A Library Scan run that the Library Scan schedule starts, also from "Run schedule now". _Avoid_: automatic run.
 - **Manual run**: A Library Scan run that the user starts with Start, with the values on the card. _Avoid_: on-demand run.
 - **Search candidate**: The unit of work in a Library Scan run: an Existing torrent, or a season group formed by season pack automation. A run counts candidates, not torrents. _Avoid_: Torrent (when the count is meant), item.
@@ -328,7 +333,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 - **Problem report**: A message that a user sends to the qui maintainers from inside qui: the user's text, plus the facts that qui adds. qui's server sends it to brrbin, and it is never public. _Avoid_: feedback, bug report, ticket.
 - **Sent reports**: The list in the report dialog of the Problem reports that this qui sent, each with its Report status, plus a draft that could not be sent. _Avoid_: history, inbox.
-- **Report status**: Where a Problem report stands: Received, Became issue #N, Issue #N closed, Closed with a reason, or Not sent. qui reads it from brrbin when the user opens the report dialog or Sent reports. _Avoid_: state.
+- **Report status**: Where a Problem report stands: Received, Became issue #N, Issue #N closed, Closed with a reason, or Not sent. qui reads it from brrbin when the user opens the report dialog or Sent reports while Problem reports are on, and shows the stored one while they are off. _Avoid_: state.
 - **Install key**: The secret that tells brrbin which qui install sent a Problem report. qui makes it, stores it encrypted, and never shows it. _Avoid_: install ID, device ID, client token.
 - **Submission id**: The identity of one send of a Problem report. A second send of the same draft, with nothing changed, keeps it, so the maintainers get one report. A change to the text or the logs gives the next send a new one. _Avoid_: report ID, request ID.
 - **Sender**: Who a Problem report comes from: Anonymous, or a GitHub or Discord name after a sign-in. _Avoid_: author, account.

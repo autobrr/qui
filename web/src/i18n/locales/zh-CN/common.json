@@ -194,11 +194,13 @@
       "tokenRejected": "你的登录已结束。请重新登录后再发送。",
       "unavailable": "brrbin 现在无法接收报告。请稍后再试。",
       "secretFound": "qui 没有发送此报告，因为移除密钥后其中仍有机密信息。这是 qui 的错误。",
+      "reportsOff": "问题报告已关闭。请在<settings>设置 → 应用</settings>中开启。",
       "sendFailed": "无法发送报告：{{message}}"
     },
     "sentReports": {
       "title": "已发送的报告",
       "subtitle": "每次打开此列表时，qui 都会检查报告状态。",
+      "subtitleOff": "问题报告已关闭，因此 qui 显示上次保存的状态。",
       "changed_other": "{{count, number}} 条状态已变更",
       "status": {
         "received": "已收到",
@@ -741,5 +743,11 @@
     "description": "请重新加载页面。如果错误再次出现，请报告给维护者以便修复。",
     "reload": "重新加载页面",
     "report": "报告问题…"
+  },
+  "incognito": {
+    "turnOn": "开启隐身模式",
+    "turnOff": "关闭隐身模式",
+    "off": "关闭",
+    "on": "开启"
   }
 }

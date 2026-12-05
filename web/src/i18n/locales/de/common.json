@@ -201,11 +201,13 @@
       "tokenRejected": "Deine Anmeldung ist abgelaufen. Melde dich erneut an und sende dann.",
       "unavailable": "brrbin kann gerade keine Meldungen annehmen. Versuche es später erneut.",
       "secretFound": "qui hat diese Meldung nicht gesendet, weil nach dem Entfernen der Schlüssel noch ein Geheimnis darin stand. Das ist ein Fehler in qui.",
+      "reportsOff": "Problemmeldungen sind aus. Schalte sie unter <settings>Einstellungen → Anwendung</settings> ein.",
       "sendFailed": "Die Meldung konnte nicht gesendet werden: {{message}}"
     },
     "sentReports": {
       "title": "Gesendete Meldungen",
       "subtitle": "qui prüft den Status der Meldungen jedes Mal, wenn du diese Liste öffnest.",
+      "subtitleOff": "Problemmeldungen sind aus, daher zeigt qui den zuletzt gespeicherten Status.",
       "changed_one": "{{count, number}} Status geändert",
       "changed_other": "{{count, number}} Status geändert",
       "status": {
@@ -753,5 +755,11 @@
     "description": "Lade die Seite neu. Wenn der Fehler wiederkommt, melde ihn, damit die Maintainer ihn beheben können.",
     "reload": "Seite neu laden",
     "report": "Problem melden…"
+  },
+  "incognito": {
+    "turnOn": "Incognito-Modus einschalten",
+    "turnOff": "Incognito-Modus ausschalten",
+    "off": "Aus",
+    "on": "An"
   }
 }

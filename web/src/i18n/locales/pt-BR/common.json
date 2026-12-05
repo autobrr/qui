@@ -201,11 +201,13 @@
       "tokenRejected": "Sua sessão terminou. Entre de novo e envie.",
       "unavailable": "O brrbin não pode receber relatos agora. Tente de novo mais tarde.",
       "secretFound": "O qui não enviou este relato, porque ainda havia um segredo nele depois que o qui removeu as chaves. Isso é um bug do qui.",
+      "reportsOff": "Os relatos de problemas estão desativados. Ative-os em <settings>Configurações → Aplicativo</settings>.",
       "sendFailed": "Não foi possível enviar o relato: {{message}}"
     },
     "sentReports": {
       "title": "Relatos enviados",
       "subtitle": "O qui verifica o status dos relatos toda vez que você abre esta lista.",
+      "subtitleOff": "Os relatos de problemas estão desativados, então o qui mostra os últimos status que salvou.",
       "changed_one": "{{count, number}} status alterado",
       "changed_other": "{{count, number}} status alterados",
       "status": {
@@ -753,5 +755,11 @@
     "description": "Recarregue a página. Se o erro voltar, relate-o para que os mantenedores possam corrigi-lo.",
     "reload": "Recarregar página",
     "report": "Relatar um problema…"
+  },
+  "incognito": {
+    "turnOn": "Ligar o modo anônimo",
+    "turnOff": "Desligar o modo anônimo",
+    "off": "Desligado",
+    "on": "Ligado"
   }
 }

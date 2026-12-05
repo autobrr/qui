@@ -201,11 +201,13 @@
       "tokenRejected": "La sessió ha acabat. Torna a iniciar la sessió i envia.",
       "unavailable": "brrbin no pot rebre informes ara mateix. Torna-ho a provar més tard.",
       "secretFound": "qui no ha enviat aquest informe, perquè encara hi quedava un secret després que qui eliminés les claus. És un error de qui.",
+      "reportsOff": "Els informes de problemes estan desactivats. Activa'ls a <settings>Configuració → Aplicació</settings>.",
       "sendFailed": "No s'ha pogut enviar l'informe: {{message}}"
     },
     "sentReports": {
       "title": "Informes enviats",
       "subtitle": "qui comprova l'estat dels informes cada vegada que obres aquesta llista.",
+      "subtitleOff": "Els informes de problemes estan desactivats, així que qui mostra els darrers estats que va desar.",
       "changed_one": "{{count, number}} estat ha canviat",
       "changed_other": "{{count, number}} estats han canviat",
       "status": {
@@ -753,5 +755,11 @@
     "description": "Torna a carregar la pàgina. Si l'error torna, informa'n perquè els mantenidors el puguin corregir.",
     "reload": "Torna a carregar la pàgina",
     "report": "Informa d'un problema…"
+  },
+  "incognito": {
+    "turnOn": "Activa el mode incògnit",
+    "turnOff": "Desactiva el mode incògnit",
+    "off": "Desactivat",
+    "on": "Activat"
   }
 }

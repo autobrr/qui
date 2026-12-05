@@ -10,6 +10,7 @@ const listFilterAllowlist = {
   'src/components/display-profiles/DisplayProfileIconPicker.tsx': 'The icon picker sets the icon of a display profile.',
   'src/components/indexers/AutodiscoveryDialog.tsx': 'The pressed connection is the one that the dialog imports from.',
   'src/components/instances/marks/InstanceMarkEditor.tsx': 'The mark editor picks the color and the icon of an instance mark.',
+  'src/components/layout/IncognitoToggle.tsx': 'The pressed eye turns incognito mode on and off.',
   'src/components/layout/MobileFooterNav.tsx': 'The theme mode and the view mode of the phone nav are settings.',
   'src/components/settings/ApiKeysManager.tsx': 'The pressed template sets the permissions of a new API key.',
   'src/components/settings/TrackerCustomizationsManager.tsx': 'Skip or overwrite sets how an import treats each tracker customization.',
@@ -23,7 +24,6 @@ const listFilterAllowlist = {
   'src/components/torrents/mobile-actions/MobileActionGroupList.tsx': 'The pressed pin keeps an action in the phone action tray.',
   'src/components/torrents/table/GroupCopiesToolbar.tsx': 'Group copies turns the grouping of the torrent list on and off.',
   'src/components/torrents/TorrentTableOptimized.tsx': 'The alternative speed button turns the speed limits of the instance on and off.',
-  'src/pages/Dashboard.tsx': 'The pressed eye turns incognito mode on and off.',
 }
 
 export function listFilterExemptions(bases) {

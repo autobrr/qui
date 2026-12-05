@@ -5,7 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { api } from "@/lib/api"
@@ -14,6 +14,8 @@ import type { Instance, InstanceCrossSeedCompletionSettings } from "@/types"
 const mocks = vi.hoisted(() => ({
   instances: { instances: [{ id: 1, name: "music", isActive: true }] },
   updateSettings: vi.fn(),
+  indexers: vi.fn(),
+  gazelleSites: vi.fn(),
 }))
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -41,14 +43,8 @@ vi.mock("@/lib/api", () => ({
     }),
     getCategories: () => Promise.resolve({}),
     getTags: () => Promise.resolve([]),
-    listTorznabIndexers: () => Promise.resolve([
-      { id: 7, name: "Music Indexer", enabled: true, priority: 0 },
-      { id: 8, name: "Redacted", enabled: true, priority: 0 },
-    ]),
-    getCrossSeedGazelleSites: () => Promise.resolve([
-      { site: "redacted.sh", name: "Redacted (API)", shortName: "RED", indexerId: -1001, active: true, replacedIndexerIds: [8] },
-      { site: "orpheus.network", name: "Orpheus (API)", shortName: "OPS", indexerId: -1002, active: true, replacedIndexerIds: [] },
-    ]),
+    listTorznabIndexers: mocks.indexers,
+    getCrossSeedGazelleSites: mocks.gazelleSites,
     updateInstanceCompletionSettings: mocks.updateSettings,
   },
 }))
@@ -56,6 +52,34 @@ vi.mock("@/lib/api", () => ({
 import { CompletionOverview } from "./CompletionOverview"
 
 describe("CompletionOverview", () => {
+  beforeEach(() => {
+    mocks.indexers.mockResolvedValue([
+      { id: 7, name: "Music Indexer", enabled: true, priority: 0 },
+      { id: 8, name: "Redacted", enabled: true, priority: 0 },
+    ])
+    mocks.gazelleSites.mockResolvedValue([
+      { site: "redacted.sh", name: "Redacted (API)", shortName: "RED", indexerId: -1001, active: true, replacedIndexerIds: [8] },
+      { site: "orpheus.network", name: "Orpheus (API)", shortName: "OPS", indexerId: -1002, active: true, replacedIndexerIds: [] },
+    ])
+  })
+
+  it("says in the Indexers field that no indexers are set up when there are none to pick", async () => {
+    mocks.indexers.mockResolvedValue([])
+    mocks.gazelleSites.mockResolvedValue([])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <CompletionOverview />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    fireEvent.click(await screen.findByText("music"))
+    expect(await screen.findByText("crossseed:automation.noIndexersConfigured")).toBeTruthy()
+    expect(screen.queryByText("preferences.completionOverview.allIndexersSearched")).toBeNull()
+  })
+
   it("shows a saved RED-only pick in the picker and saves it back whole", async () => {
     mocks.updateSettings.mockImplementation((_id: number, settings: object) => Promise.resolve({ instanceId: 1, ...settings }))
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

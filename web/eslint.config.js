@@ -21,6 +21,7 @@ import { noComments } from './scripts/no-comments-rule.mjs'
 import { noDirectEffect } from './scripts/no-direct-effect-rule.mjs'
 import { noNativeTitle } from './scripts/no-native-title-rule.mjs'
 import { noRawTable } from './scripts/no-raw-table-rule.mjs'
+import { headerBrandGuardedFiles, headerBrandImportPattern, pageHeaderInternalImportPattern, pageHeaderOwnerFiles, pageShellSelectors } from './scripts/page-shell-guard.mjs'
 import { bottomSheetSelector, drawerImportPatterns, phonePanelExemptions } from './scripts/phone-panel-guard.mjs'
 import { themeLook } from './scripts/theme-look-rule.mjs'
 
@@ -105,7 +106,6 @@ const sitePickMessage = 'The Site pick module in @/lib/site-pick owns which site
 const sitePickRestrictions = ['listTorznabIndexers', 'getCrossSeedGazelleSites'].map(property => ({ object: 'api', property, message: sitePickMessage }))
 const sitePickOwnerFiles = ['src/lib/site-pick.ts', 'src/components/indexers/**', 'src/pages/Search.tsx', '**/*.test.{ts,tsx}', '**/__tests__/**']
 const gazelleSiteDomains = '/orpheus\\.network|opsfet\\.ch|flacsfor\\.me|redacted\\.sh/i'
-const pageShellMessage = 'A page renders Page from @/components/layout/Page, which owns the padding, the title, the description, and the controls. A page with sections renders SectionedPage, which renders Page.'
 const gazelleSiteSelectors = [
   { selector: 'Literal[regex.pattern=/orpheus|opsfet|flacsfor|redacted/i]', message: gazelleSiteMessage },
   { selector: `Literal[value=${gazelleSiteDomains}]`, message: gazelleSiteMessage },
@@ -164,15 +164,13 @@ const tooltipProviderSelector = {
   message: 'App renders the one TooltipProvider. Leave out this provider, so that its tooltips open after the app-wide delay.',
 }
 
-const importPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern]
+const importPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern]
 const syntaxSelectors = [...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors, tooltipDelaySelector, tooltipProviderSelector]
 const bottomBarExemptSelectors = [...gazelleSiteSelectors, ...rawTextFieldSelectors, ...listFilterSelectors, tooltipDelaySelector, tooltipProviderSelector, bottomSheetSelector]
 const pageSelectors = [
   ...syntaxSelectors,
   bottomSheetSelector,
-  { selector: 'Program:not(:has(ImportDeclaration[source.value=/^@.components.layout.(Page|SectionedPage)$/]))', message: pageShellMessage },
-  { selector: 'Program:not(:has(JSXOpeningElement[name.name=/^(Page|SectionedPage)$/]))', message: pageShellMessage },
-  { selector: 'JSXElement[openingElement.name.name=/^[a-z]/] JSXOpeningElement[name.name=/^(Page|SectionedPage)$/]', message: 'Render Page as the root of the page, with no HTML element around it.' },
+  ...pageShellSelectors,
 ]
 
 const layers = ['types', 'utils', 'config', 'i18n', 'lib', 'contexts', 'hooks', 'components', 'layouts', 'pages', 'routes']
@@ -246,7 +244,7 @@ export default tseslint.config([
       'src/hooks/useTorrentsList.test.tsx',
     ],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern] }],
+      'no-restricted-imports': ['error', { patterns: [bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern] }],
     },
   },
   {
@@ -287,21 +285,21 @@ export default tseslint.config([
     files: ['src/hooks/useCopyGroupRows.ts'],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns.filter(pattern => pattern !== copyGroupImportPattern), radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern],
+        patterns: [...torrentListImportPatterns.filter(pattern => pattern !== copyGroupImportPattern), radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern],
       }],
     },
   },
   {
     files: ['src/components/ui/{dialog,alert-dialog,sheet}.tsx'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [...torrentListImportPatterns, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern] }],
+      'no-restricted-imports': ['error', { patterns: [...torrentListImportPatterns, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern] }],
     },
   },
   {
     files: ['src/components/ui/sonner.tsx'],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern],
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, pageHeaderInternalImportPattern],
       }],
     },
   },
@@ -309,7 +307,7 @@ export default tseslint.config([
     files: ['src/lib/incognito/**'],
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, toasterImportPattern],
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, toasterImportPattern, pageHeaderInternalImportPattern],
       }],
     },
   },
@@ -363,7 +361,7 @@ export default tseslint.config([
     ignores: settingsKitAllowlist,
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, ...settingsKitImportPatterns, toasterImportPattern],
+        patterns: [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, ...settingsKitImportPatterns, toasterImportPattern, pageHeaderInternalImportPattern],
       }],
     },
   },
@@ -479,6 +477,22 @@ export default tseslint.config([
       'shadcn/no-arbitrary-values': 'off',
       'shadcn/no-restyle': 'off',
       'shadcn/require-static-classes': 'off',
+    },
+  },
+  {
+    files: pageHeaderOwnerFiles,
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [...importPatterns.filter(pattern => pattern !== pageHeaderInternalImportPattern), ...drawerImportPatterns],
+      }],
+    },
+  },
+  {
+    files: headerBrandGuardedFiles,
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [...importPatterns.filter(pattern => pattern !== pageHeaderInternalImportPattern), ...drawerImportPatterns, headerBrandImportPattern],
+      }],
     },
   },
   {

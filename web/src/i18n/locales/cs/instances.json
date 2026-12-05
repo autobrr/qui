@@ -100,9 +100,6 @@
     "addDescription": "Nastavte novou qBittorrent instanci",
     "advancedConnection": "Pokročilé možnosti připojení"
   },
-  "settingsButton": {
-    "tooltip": "Nastavení instance"
-  },
   "passwordBanner": {
     "title": "Detekovány problémy s heslem",
     "description": "Některé instance nemohou dešifrovat svá uložená hesla, pravděpodobně po změně konfigurace. Znovu zadejte heslo každé postižené instance.",
@@ -1114,7 +1111,6 @@
       "off": "Vypnuto",
       "metadataWarning": "Nelze načíst kategorie a tagy z qBittorrentu. Můžete stále zadávat vlastní hodnoty.",
       "indexerWarning": "Nelze načíst Torznab indexery. Vyhledávání po dokončení bude používat všechny dostupné indexery.",
-      "noIndexersWarning": "Žádné povolené Torznab indexery nenalezeny. Povolte alespoň jeden v Nastavení → Indexery.",
       "bypassTorznabCache": "Přeskočit Torznab cache",
       "bypassTorznabCacheDescription": "Když je zapnuto, vyhledávání po dokončení pro tuto instanci vždy dotazuje indexery (bez ukládaných výsledků). Výchozí vypnuto.",
       "searchDelay": "Prodleva vyhledávání (sekundy)",
@@ -2184,9 +2180,6 @@
       "monthly": "Měsíčně",
       "import": "Importovat"
     },
-    "navigation": {
-      "backToTorrents": "Zpět k torrentům"
-    },
     "selection": {
       "checkingHeading": "Kontrola kompatibility instance",
       "noCompatibleHeading": "Nebyly nalezeny kompatibilní instance",
@@ -2481,10 +2474,12 @@
       "previewElsewhere": "Všude jinde",
       "automatic": "Automaticky",
       "letters": "Písmena",
+      "lettersOrEmoji": "Písmena nebo emoji",
+      "emoji": "Emoji",
       "color": "Barva",
       "colorCurrent": "Barva · {{color}}",
       "reset": "Obnovit výchozí",
-      "description": "Vyberte jedno: Automaticky, písmena (jen sbalený panel) nebo ikona.",
+      "description": "Vyberte jedno: Automaticky, písmena (jen sbalený panel), emoji nebo ikona.",
       "iconHeading": "Ikona",
       "arrowHint": "Mezi ikonami se pohybujte šipkami."
     },

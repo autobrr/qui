@@ -168,7 +168,6 @@
     "indexers": {
       "placeholderAllEnabled": "所有已啟用的索引器（留空表示全部）",
       "placeholderNoTorznabConfigured": "未配置 Torznab 索引器",
-      "helpNoTorznabConfigured": "未配置 Torznab 索引器。",
       "helpAllEnabledNonOpsRedQueried": "將查詢所有已啟用的非 OPS/RED Torznab 索引器。Gazelle 也會檢查 RED/OPS。",
       "helpAllEnabledTorznabQueried": "將查詢所有已啟用的 Torznab 索引器以查詢匹配項。",
       "helpSelectedQueried_other": "將僅查詢 {{count, number}} 個選定的索引器。"
@@ -757,6 +756,57 @@
   "routeStatus": {
     "unavailable": "輔種實例無法使用",
     "cannotSeeData": "輔種實例無法看到資料"
+  },
+  "runResult": {
+    "classes": {
+      "failed": "失敗",
+      "stranded": "滯留",
+      "added": "已新增",
+      "exists": "已存在",
+      "skipped": "已跳過"
+    },
+    "reasons": {
+      "added": "已新增",
+      "addedHardlink": "已透過硬連結新增",
+      "addedReflink": "已透過 reflink 新增",
+      "exists": "已在 qBittorrent 中",
+      "noMatch": "無相符項目",
+      "rejected": "檔案大小不同",
+      "blocked": "在封鎖清單中",
+      "requiresLinkMode": "需要硬連結或 reflink 模式",
+      "belowThreshold": "相符的檔案太少",
+      "skippedRecheck": "需要重新檢查",
+      "unsafePieces": "額外檔案共用區塊",
+      "contentMismatch": "內容不同",
+      "seasonPackCooldown": "等待季度包冷卻",
+      "wouldAdd": "實際執行時會新增",
+      "noInstance": "沒有實例可以接收",
+      "alignmentFailed": "重新命名失敗",
+      "pauseFailed": "暫停失敗",
+      "partialPoolFailed": "部分池失敗",
+      "error": "新增失敗",
+      "noSavePath": "沒有儲存路徑",
+      "invalidContentPath": "內容路徑無效",
+      "hardlinkError": "硬連結失敗",
+      "reflinkError": "Reflink 失敗",
+      "sizeMismatch": "大小不符",
+      "crossSeedUnavailable": "輔種實例無法使用",
+      "crossSeedCannotSee": "輔種實例無法看到資料",
+      "lookupFailed": "相符搜尋失敗",
+      "downloadFailed": "下載失敗",
+      "requestFailed": "新增請求失敗",
+      "canceled": "已取消"
+    },
+    "indexerLabel": "索引器",
+    "instanceLabel": "實例",
+    "matches": "相符 {{name}}",
+    "loading": "正在載入結果",
+    "loadFailed": "無法載入結果",
+    "retry": "重試",
+    "showMore": "顯示更多",
+    "showing": "顯示 {{shown}}/{{total}}",
+    "notKept": "升級前的結果未保留",
+    "skippedNotKept": "僅保留最近 10 次執行的已略過結果"
   },
   "routeForm": {
     "crossSeedInstance": "輔種實例",

@@ -4,10 +4,11 @@
  */
 
 import { openCommandPalette } from "@/components/command-palette/open"
+import { IncognitoModePicker } from "@/components/layout/IncognitoToggle"
 import { LanguageMenuItems } from "@/components/layout/LanguageMenuItems"
 import { MobileClientsTab } from "@/components/layout/MobileClientsTab"
 import { NAV_ITEMS } from "@/components/layout/navigation"
-import { useNavStatuses } from "@/components/layout/nav-status"
+import { groupStatus, useNavStatuses } from "@/components/layout/nav-status"
 import { NavStatusMark } from "@/components/layout/NavStatusMark"
 import { SystemNoticeMenuItems } from "@/components/layout/SystemNoticeMenuItems"
 import { WhatsNewMenuItem, WhatsNewTabBadge } from "@/components/layout/WhatsNewMenuItem"
@@ -129,7 +130,7 @@ export function MobileFooterNav() {
 
   const isOnInstancePage = location.pathname === "/instances" || location.pathname.startsWith("/instances/")
   const isOnMorePage = MORE_PATHS.some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`))
-  const moreStatus = MORE_PAGES.map((item) => navStatuses[item.id]).find((status) => status !== undefined)
+  const moreStatus = groupStatus(MORE_PAGES.map((item) => navStatuses[item.id]))
 
   if (isSelectionMode) {
     return null
@@ -390,7 +391,13 @@ function MobileAppearanceDialog({ open, onOpenChange }: { open: boolean; onOpenC
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85dvh] max-w-md flex-col gap-4 overflow-hidden [@media(max-height:35rem)]:overflow-y-auto">
+      <DialogContent
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+        }}
+        className="flex max-h-[85dvh] max-w-md flex-col gap-4 overflow-hidden outline-none [@media(max-height:35rem)]:overflow-y-auto"
+      >
         <DialogHeader className="shrink-0">
           <DialogTitle>{t("themeToggle.appearance")}</DialogTitle>
         </DialogHeader>
@@ -444,6 +451,8 @@ function MobileAppearanceDialog({ open, onOpenChange }: { open: boolean; onOpenC
               ))}
             </div>
           </div>
+
+          <IncognitoModePicker />
 
           <div className="text-sm font-medium">{t("themeToggle.theme")}</div>
         </div>

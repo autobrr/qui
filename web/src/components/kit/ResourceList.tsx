@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core"
+import { DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core"
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers"
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { ChevronDown, ChevronRight, GripVertical, Loader2, MoreHorizontal, Pencil, type LucideIcon } from "lucide-react"
 import { Fragment, isValidElement, useId, useState, type CSSProperties, type ReactElement, type ReactNode } from "react"
@@ -19,6 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { closestLeadingEdge, verticalListKeyboardCoordinates } from "@/lib/vertical-sort"
 import { cn } from "@/lib/utils"
 
 export type ResourceTone = "ok" | "warn" | "error" | "off"
@@ -183,11 +184,11 @@ export function ResourceList<T>({ label, items, itemKey, row, group, sortable, e
 function SortableRows({ keys, onDragEnd, children }: { keys: RowKey[]; onDragEnd: (event: DragEndEvent) => void; children: ReactNode }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(KeyboardSensor, { coordinateGetter: verticalListKeyboardCoordinates })
   )
   return (
     <div>
-      <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={SORT_MODIFIERS} onDragEnd={onDragEnd}>
+      <DndContext sensors={sensors} collisionDetection={closestLeadingEdge} modifiers={SORT_MODIFIERS} onDragEnd={onDragEnd}>
         <SortableContext items={keys} strategy={verticalListSortingStrategy}>{children}</SortableContext>
       </DndContext>
     </div>

@@ -100,9 +100,6 @@
     "addDescription": "Configurar uma nova instância do qBittorrent",
     "advancedConnection": "Opções avançadas de conexão"
   },
-  "settingsButton": {
-    "tooltip": "Configurações da Instância"
-  },
   "passwordBanner": {
     "title": "Problemas de Senha Detectados",
     "description": "Algumas instâncias não conseguem descriptografar as senhas salvas, provavelmente após uma mudança de configuração. Digite novamente a senha de cada instância afetada.",
@@ -1046,7 +1043,6 @@
       "off": "Desligado",
       "metadataWarning": "Não foi possível buscar as categorias no qBittorrent.",
       "indexerWarning": "Não foi possível se comunicar com os indexadores.",
-      "noIndexersWarning": "Nenhum indexador Torznab ativo.",
       "bypassTorznabCache": "Ignorar cache do Torznab",
       "bypassTorznabCacheDescription": "Ignorar o banco de cache e realizar a pesquisa em tempo real nos trackers.",
       "searchDelay": "Atraso na busca (segundos)",
@@ -2099,9 +2095,6 @@
       "monthly": "Mensal",
       "import": "Importação"
     },
-    "navigation": {
-      "backToTorrents": "Voltar para Torrents"
-    },
     "selection": {
       "checkingHeading": "Verificando compatibilidade da instância",
       "noCompatibleHeading": "Nenhuma instância compatível encontrada",
@@ -2379,10 +2372,12 @@
       "previewElsewhere": "Em todos os outros lugares",
       "automatic": "Automático",
       "letters": "Letras",
+      "lettersOrEmoji": "Letras ou emoji",
+      "emoji": "Emoji",
       "color": "Cor",
       "colorCurrent": "Cor · {{color}}",
       "reset": "Redefinir para o padrão",
-      "description": "Escolha um: Automático, letras (só na barra recolhida) ou ícone.",
+      "description": "Escolha um: Automático, letras (só na barra recolhida), emoji ou ícone.",
       "iconHeading": "Ícone",
       "arrowHint": "Use as setas do teclado para navegar entre os ícones."
     },

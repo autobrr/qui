@@ -1,10 +1,6 @@
 {
   "title": "Tableau de bord",
   "description": "Aperçu de toutes vos instances qBittorrent",
-  "incognito": {
-    "turnOn": "Activer le mode incognito",
-    "turnOff": "Désactiver le mode incognito"
-  },
   "stream": {
     "day": "24 h",
     "live": "En direct",

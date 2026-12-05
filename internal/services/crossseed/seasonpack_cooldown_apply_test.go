@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
@@ -47,7 +48,7 @@ func TestASeasonPackApplyThatDriftsStartsACooldownForRSS(t *testing.T) {
 
 			data, err := base64.StdEncoding.DecodeString(pack)
 			require.NoError(t, err)
-			run := &models.CrossSeedRun{}
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 			settings := rig.settings
 			status, _, err := svc.processAutomationCandidate(t.Context(), run, &settings, nil, jackett.SearchResult{
 				Indexer: "Example", IndexerID: 10, Title: packShow, GUID: "rss-pack",
@@ -57,7 +58,7 @@ func TestASeasonPackApplyThatDriftsStartsACooldownForRSS(t *testing.T) {
 
 			require.Equal(t, models.CrossSeedFeedItemStatusSkipped, status)
 			require.NotEmpty(t, run.Results)
-			require.Equal(t, seasonPackWaitMessage(packShow), run.Results[len(run.Results)-1].Message)
+			require.Equal(t, runresult.SeasonPackCooldown.Code(), run.Results[len(run.Results)-1].Reason)
 			require.Empty(t, svc.takeRuns(), "a pack that waits out its cooldown writes no Season pack run")
 
 			tt.apply(t, svc)

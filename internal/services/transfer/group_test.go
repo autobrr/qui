@@ -25,6 +25,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/sshpool"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
@@ -98,7 +99,7 @@ func (f *followRoute) CrossSeed(ctx context.Context, req *crossseed.CrossSeedReq
 	}
 	if route == nil {
 		return &crossseed.CrossSeedResponse{Success: true, Results: []crossseed.InstanceCrossSeedResult{
-			{InstanceID: matchedOn, Success: true, Status: "added"},
+			{InstanceID: matchedOn, Success: true, Status: runresult.Added},
 		}}, nil
 	}
 	return f.on[route.CrossSeedInstanceID].CrossSeed(ctx, req)
@@ -108,7 +109,7 @@ func (c *crossSeeds) CrossSeed(ctx context.Context, req *crossseed.CrossSeedRequ
 	c.requests = append(c.requests, *req)
 	matchedOn := req.TargetInstanceIDs[0]
 	if c.refuse != "" {
-		return &crossseed.CrossSeedResponse{Results: []crossseed.InstanceCrossSeedResult{{InstanceID: matchedOn, Status: c.refuse}}}, nil
+		return &crossseed.CrossSeedResponse{Results: []crossseed.InstanceCrossSeedResult{{InstanceID: matchedOn, Status: runresult.Parse(c.refuse)}}}, nil
 	}
 	data, err := base64.StdEncoding.DecodeString(req.TorrentData)
 	if err != nil {
@@ -117,7 +118,7 @@ func (c *crossSeeds) CrossSeed(ctx context.Context, req *crossseed.CrossSeedRequ
 	if c.taken != "" {
 		c.stub.Seed(data, c.dir)
 		return &crossseed.CrossSeedResponse{Results: []crossseed.InstanceCrossSeedResult{
-			{InstanceID: matchedOn, Status: c.taken, CrossSeedInstanceID: c.inst.ID},
+			{InstanceID: matchedOn, Status: runresult.Parse(c.taken), CrossSeedInstanceID: c.inst.ID},
 		}}, nil
 	}
 	matched, err := c.r.sync.GetTorrentRefsFresh(ctx, matchedOn, qbittorrent.TorrentRefFilter{Hashes: infohash.ParseAll([]string{req.ManualTargetHash})})
@@ -150,11 +151,11 @@ func (c *crossSeeds) CrossSeed(ctx context.Context, req *crossseed.CrossSeedRequ
 	}
 	if c.strand != "" {
 		return &crossseed.CrossSeedResponse{Results: []crossseed.InstanceCrossSeedResult{
-			{InstanceID: matchedOn, Status: c.strand, CrossSeedInstanceID: c.inst.ID},
+			{InstanceID: matchedOn, Status: runresult.Parse(c.strand), CrossSeedInstanceID: c.inst.ID},
 		}}, nil
 	}
 	return &crossseed.CrossSeedResponse{Success: true, Results: []crossseed.InstanceCrossSeedResult{
-		{InstanceID: matchedOn, Success: true, Status: "added", CrossSeedInstanceID: c.inst.ID},
+		{InstanceID: matchedOn, Success: true, Status: runresult.Added, CrossSeedInstanceID: c.inst.ID},
 	}}, nil
 }
 
@@ -326,7 +327,7 @@ func TestTransferStopsWhenTheTargetSendsItsCrossSeedsElsewhere(t *testing.T) {
 }
 
 func TestTransferKeepsACrossSeedThatSomeoneElseAdded(t *testing.T) {
-	for _, status := range []string{crossseed.StatusExists, "hardlink_error"} {
+	for _, status := range []string{"exists", "hardlink_error"} {
 		t.Run(status, func(t *testing.T) {
 			r := newRig(t)
 			cs := r.withCrossSeedInstance()

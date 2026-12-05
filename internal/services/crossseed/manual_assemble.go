@@ -16,6 +16,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/releases"
 )
@@ -97,7 +98,7 @@ func (s *Service) ApplyManualAssemble(ctx context.Context, req *ManualAssembleRe
 	}
 	check, refusal := s.adder.Check(ctx, receiverID, AddFacts{ManualAssembly: true}, collectHashes(prep.meta)...)
 	if refusal != nil {
-		if refusal.Status != StatusExists {
+		if refusal.Status != runresult.Exists {
 			return nil, refusal.Err
 		}
 		resp.Ready, resp.Reason = false, "already_exists"
@@ -150,14 +151,19 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 		return nil, err
 	}
 	route, routeErr := s.routeOf(ctx, inst.ID)
-	var routeStatus, routeMessage string
+	var (
+		routeStatus  runresult.Reason
+		routeMessage string
+		routeRefused bool
+	)
 	switch {
 	case routeErr != nil && route == nil:
 		return nil, routeErr
 	case routeErr != nil:
 		routeStatus, routeMessage = routeFailure(routeErr)
+		routeRefused = true
 	case route != nil:
-		if routeStatus, routeMessage = s.loadSource(ctx, route, inst.ID); routeStatus == "" {
+		if routeStatus, routeMessage, routeRefused = s.loadSource(ctx, route, inst.ID); !routeRefused {
 			inst = route.source
 		}
 	}
@@ -175,7 +181,7 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 	for _, file := range meta.Files {
 		resp.MissingBytes += file.Size
 	}
-	if routeStatus != "" {
+	if routeRefused {
 		resp.Reason, resp.Message = seasonPackRouteReason(routeStatus), routeMessage
 		return planned, nil
 	}

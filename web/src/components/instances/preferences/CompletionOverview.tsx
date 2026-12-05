@@ -13,7 +13,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { MultiSelect } from "@/components/ui/multi-select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
@@ -41,7 +40,7 @@ function sameAsSaved(form: CompletionFormState, saved: InstanceCrossSeedCompleti
 }
 
 export function CompletionOverview() {
-  const { t } = useTranslation("instances")
+  const { t } = useTranslation(["instances", "crossseed"])
   const queryClient = useQueryClient()
   const { instances, isLoading: instancesLoading } = useInstances()
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
@@ -61,7 +60,6 @@ export function CompletionOverview() {
   })
 
   const sitePick = useSitePickOptions("completion")
-  const hasSites = sitePick.options.length > 0
 
   const metadataQueries = useQueries({
     queries: activeInstances.map((instance) => ({
@@ -228,6 +226,7 @@ export function CompletionOverview() {
             const form = formMap[instance.id] ?? settingsToForm(query?.data)
             const siteOptions = sitePick.optionsFor(form.sitePick)
             const selectedSites = sitePickSelected(form.sitePick, siteOptions, sitePick.sites)
+            const noSites = sitePick.loaded && siteOptions.length === 0
             const isEnabled = form.enabled
             const edited = formMap[instance.id]
             const isDirty = edited !== undefined && query?.data !== undefined && !sameAsSaved(edited, query.data)
@@ -312,91 +311,115 @@ export function CompletionOverview() {
                             </p>
                           </div>
                         )}
-                        {!sitePick.isError && !sitePick.isPending && !hasSites && (
-                          <div className="flex items-center gap-2 p-3 rounded-lg border border-warning/30 bg-warning/10">
-                            <AlertCircle className="h-4 w-4 text-warning shrink-0" />
-                            <p className="text-sm text-warning">
-                              {t("preferences.completionOverview.noIndexersWarning")}
-                            </p>
-                          </div>
-                        )}
 
                         <div className="grid gap-4 md:grid-cols-2">
                           <div className="rounded-md border border-border/50 bg-muted/30 p-3 space-y-3">
                             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("preferences.completionOverview.includeFilters")}</p>
-                            <div className="space-y-2">
-                              <Label size="sm">{t("preferences.completionOverview.categories")}</Label>
-                              <MultiSelect
-                                options={categoryOptions}
-                                selected={form.categories}
-                                onChange={(values) => handleFormChange(instance.id, "categories", values, form)}
-                                placeholder={t("preferences.completionOverview.allCategories")}
-                                creatable
-                                disabled={isSaving}
-                              />
-                              <p className="text-xs text-muted-foreground">
-                                {form.categories.length === 0? t("preferences.completionOverview.allCategoriesIncluded"): t("preferences.completionOverview.selectedCategories", { count: form.categories.length })}
-                              </p>
-                            </div>
-                            <div className="space-y-2">
-                              <Label size="sm">{t("preferences.completionOverview.tags")}</Label>
-                              <MultiSelect
-                                options={tagOptions}
-                                selected={form.tags}
-                                onChange={(values) => handleFormChange(instance.id, "tags", values, form)}
-                                placeholder={t("preferences.completionOverview.allTags")}
-                                creatable
-                                disabled={isSaving}
-                              />
-                              <p className="text-xs text-muted-foreground">
-                                {form.tags.length === 0? t("preferences.completionOverview.allTagsIncluded"): t("preferences.completionOverview.selectedTags", { count: form.tags.length })}
-                              </p>
-                            </div>
-                            <div className="space-y-2">
-                              <Label size="sm">{t("preferences.completionOverview.indexers")}</Label>
-                              <MultiSelect
-                                options={siteOptions}
-                                selected={selectedSites}
-                                onChange={(values) => handleFormChange(instance.id, "sitePick", sitePickChange(form.sitePick, values, siteOptions, sitePick.sites), form)}
-                                placeholder={t("preferences.completionOverview.allIndexers")}
-                                disabled={isSaving || !sitePick.loaded || siteOptions.length === 0}
-                              />
-                              <p className="text-xs text-muted-foreground">
-                                {selectedSites.length === 0? t("preferences.completionOverview.allIndexersSearched"): t("preferences.completionOverview.selectedIndexers", { count: selectedSites.length })}
-                              </p>
-                            </div>
+                            <Field label={t("preferences.completionOverview.categories")} description={form.categories.length === 0? t("preferences.completionOverview.allCategoriesIncluded"): t("preferences.completionOverview.selectedCategories", { count: form.categories.length })}>
+                              {(control) => (
+                                <MultiSelect
+                                  id={control.id}
+                                  options={categoryOptions}
+                                  selected={form.categories}
+                                  onChange={(values) => handleFormChange(instance.id, "categories", values, form)}
+                                  placeholder={t("preferences.completionOverview.allCategories")}
+                                  creatable
+                                  disabled={isSaving}
+                                />
+                              )}
+                            </Field>
+                            <Field label={t("preferences.completionOverview.tags")} description={form.tags.length === 0? t("preferences.completionOverview.allTagsIncluded"): t("preferences.completionOverview.selectedTags", { count: form.tags.length })}>
+                              {(control) => (
+                                <MultiSelect
+                                  id={control.id}
+                                  options={tagOptions}
+                                  selected={form.tags}
+                                  onChange={(values) => handleFormChange(instance.id, "tags", values, form)}
+                                  placeholder={t("preferences.completionOverview.allTags")}
+                                  creatable
+                                  disabled={isSaving}
+                                />
+                              )}
+                            </Field>
                           </div>
 
                           <div className="rounded-md border border-border/50 bg-muted/30 p-3 space-y-3">
                             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("preferences.completionOverview.excludeFilters")}</p>
-                            <div className="space-y-2">
-                              <Label size="sm">{t("preferences.completionOverview.categories")}</Label>
-                              <MultiSelect
-                                options={categoryOptions}
-                                selected={form.excludeCategories}
-                                onChange={(values) => handleFormChange(instance.id, "excludeCategories", values, form)}
-                                placeholder={t("preferences.completionOverview.none")}
-                                creatable
-                                disabled={isSaving}
-                              />
-                              <p className="text-xs text-muted-foreground">{t("preferences.completionOverview.skipCategoriesDescription")}</p>
-                            </div>
-                            <div className="space-y-2">
-                              <Label size="sm">{t("preferences.completionOverview.tags")}</Label>
-                              <MultiSelect
-                                options={tagOptions}
-                                selected={form.excludeTags}
-                                onChange={(values) => handleFormChange(instance.id, "excludeTags", values, form)}
-                                placeholder={t("preferences.completionOverview.none")}
-                                creatable
-                                disabled={isSaving}
-                              />
-                              <p className="text-xs text-muted-foreground">{t("preferences.completionOverview.skipTagsDescription")}</p>
-                            </div>
+                            <Field label={t("preferences.completionOverview.categories")} description={t("preferences.completionOverview.skipCategoriesDescription")}>
+                              {(control) => (
+                                <MultiSelect
+                                  id={control.id}
+                                  options={categoryOptions}
+                                  selected={form.excludeCategories}
+                                  onChange={(values) => handleFormChange(instance.id, "excludeCategories", values, form)}
+                                  placeholder={t("preferences.completionOverview.none")}
+                                  creatable
+                                  disabled={isSaving}
+                                />
+                              )}
+                            </Field>
+                            <Field label={t("preferences.completionOverview.tags")} description={t("preferences.completionOverview.skipTagsDescription")}>
+                              {(control) => (
+                                <MultiSelect
+                                  id={control.id}
+                                  options={tagOptions}
+                                  selected={form.excludeTags}
+                                  onChange={(values) => handleFormChange(instance.id, "excludeTags", values, form)}
+                                  placeholder={t("preferences.completionOverview.none")}
+                                  creatable
+                                  disabled={isSaving}
+                                />
+                              )}
+                            </Field>
                           </div>
                         </div>
 
-                        <div className="grid gap-4 rounded-md border border-border/50 bg-muted/30 p-3 md:grid-cols-2">
+                        <div className="space-y-4 rounded-md border border-border/50 bg-muted/30 p-3">
+                          <div className="flex flex-wrap gap-x-6 gap-y-4">
+                            <div className="min-w-0 flex-[3_1_20rem]">
+                              <Field
+                                label={t("preferences.completionOverview.indexers")}
+                                description={noSites? undefined: selectedSites.length === 0? t("preferences.completionOverview.allIndexersSearched"): t("preferences.completionOverview.selectedIndexers", { count: selectedSites.length })}
+                              >
+                                {(control) => (
+                                  <MultiSelect
+                                    id={control.id}
+                                    options={siteOptions}
+                                    selected={selectedSites}
+                                    onChange={(values) => handleFormChange(instance.id, "sitePick", sitePickChange(form.sitePick, values, siteOptions, sitePick.sites), form)}
+                                    placeholder={noSites? t("crossseed:automation.noIndexersConfigured"): t("preferences.completionOverview.allIndexers")}
+                                    disabled={isSaving || !sitePick.loaded || siteOptions.length === 0}
+                                  />
+                                )}
+                              </Field>
+                            </div>
+                            <div className="flex-[1_1_auto]">
+                              <Field
+                                label={t("preferences.completionOverview.searchDelay")}
+                                help={t("preferences.completionOverview.searchDelayDescription")}
+                              >
+                                {(control) => (
+                                  <Input
+                                    {...control}
+                                    type="number"
+                                    min={0}
+                                    max={MAX_COMPLETION_DELAY_SECONDS}
+                                    step={1}
+                                    value={form.delaySeconds}
+                                    onChange={(event) => {
+                                      const raw = event.target.value
+                                      const parsed = raw === "" ? 0 : Number(raw)
+                                      if (!Number.isFinite(parsed)) return
+                                      const clamped = Math.min(MAX_COMPLETION_DELAY_SECONDS, Math.max(0, Math.floor(parsed)))
+                                      handleFormChange(instance.id, "delaySeconds", clamped, form)
+                                    }}
+                                    disabled={isSaving}
+                                    className="h-10 w-24 text-right"
+                                  />
+                                )}
+                              </Field>
+                            </div>
+                          </div>
                           <SwitchRow
                             label={t("preferences.completionOverview.bypassTorznabCache")}
                             help={t("preferences.completionOverview.bypassTorznabCacheDescription")}
@@ -404,30 +427,6 @@ export function CompletionOverview() {
                             onCheckedChange={(checked) => handleFormChange(instance.id, "bypassTorznabCache", checked, form)}
                             disabled={isSaving}
                           />
-                          <Field
-                            label={t("preferences.completionOverview.searchDelay")}
-                            help={t("preferences.completionOverview.searchDelayDescription")}
-                          >
-                            {(control) => (
-                              <Input
-                                {...control}
-                                type="number"
-                                min={0}
-                                max={MAX_COMPLETION_DELAY_SECONDS}
-                                step={1}
-                                value={form.delaySeconds}
-                                onChange={(event) => {
-                                  const raw = event.target.value
-                                  const parsed = raw === "" ? 0 : Number(raw)
-                                  if (!Number.isFinite(parsed)) return
-                                  const clamped = Math.min(MAX_COMPLETION_DELAY_SECONDS, Math.max(0, Math.floor(parsed)))
-                                  handleFormChange(instance.id, "delaySeconds", clamped, form)
-                                }}
-                                disabled={isSaving}
-                                className="w-24 text-right"
-                              />
-                            )}
-                          </Field>
                         </div>
 
                         <div className="flex justify-end">

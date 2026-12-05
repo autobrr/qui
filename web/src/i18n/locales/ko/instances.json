@@ -100,9 +100,6 @@
     "addDescription": "새 qBittorrent 인스턴스를 구성합니다",
     "advancedConnection": "고급 연결 옵션"
   },
-  "settingsButton": {
-    "tooltip": "인스턴스 설정"
-  },
   "passwordBanner": {
     "title": "비밀번호 문제 감지됨",
     "description": "일부 인스턴스가 구성 변경 이후 저장된 비밀번호를 해독할 수 없습니다. 영향을 받는 각 인스턴스의 비밀번호를 다시 입력하세요.",
@@ -1003,7 +1000,6 @@
       "off": "꺼짐",
       "metadataWarning": "qBittorrent에서 카테고리와 태그를 불러올 수 없습니다. 사용자 지정 값을 직접 입력할 수 있습니다.",
       "indexerWarning": "Torznab 인덱서를 불러올 수 없습니다. 완료 검색은 사용 가능한 모든 인덱서를 사용합니다.",
-      "noIndexersWarning": "활성화된 Torznab 인덱서를 찾을 수 없습니다. 설정 → 인덱서에서 하나 이상 활성화하세요.",
       "bypassTorznabCache": "Torznab 캐시 우회",
       "bypassTorznabCacheDescription": "켜면 이 인스턴스의 완료 검색이 항상 인덱서에 접속합니다(캐시된 결과 없음). 기본값은 꺼짐.",
       "searchDelay": "검색 지연(초)",
@@ -2036,9 +2032,6 @@
       "monthly": "매월",
       "import": "가져오기"
     },
-    "navigation": {
-      "backToTorrents": "토렌트로 돌아가기"
-    },
     "selection": {
       "checkingHeading": "인스턴스 호환성 확인 중",
       "noCompatibleHeading": "호환되는 인스턴스를 찾을 수 없습니다",
@@ -2311,10 +2304,12 @@
       "previewElsewhere": "그 외 모든 곳",
       "automatic": "자동",
       "letters": "글자",
+      "lettersOrEmoji": "글자 또는 이모지",
+      "emoji": "이모지",
       "color": "색상",
       "colorCurrent": "색상 · {{color}}",
       "reset": "기본값으로 초기화",
-      "description": "자동, 글자(접힌 사이드바 전용), 아이콘 중 하나를 선택하세요.",
+      "description": "자동, 글자(접힌 사이드바 전용), 이모지, 아이콘 중 하나를 선택하세요.",
       "iconHeading": "아이콘",
       "arrowHint": "화살표 키로 아이콘 사이를 이동하세요."
     },

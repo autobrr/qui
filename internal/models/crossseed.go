@@ -219,8 +219,11 @@ type CrossSeedRunResult struct {
 	InstanceID            int     `json:"instanceId"`
 	InstanceName          string  `json:"instanceName"`
 	IndexerName           string  `json:"indexerName,omitempty"`
+	Title                 string  `json:"title,omitempty"`
 	Success               bool    `json:"success"`
 	Status                string  `json:"status"`
+	Class                 string  `json:"class,omitempty"`
+	Reason                string  `json:"reason,omitempty"`
 	Message               string  `json:"message,omitempty"`
 	MatchedTorrentHash    *string `json:"matchedTorrentHash,omitempty"`
 	MatchedTorrentName    *string `json:"matchedTorrentName,omitempty"`
@@ -229,21 +232,48 @@ type CrossSeedRunResult struct {
 }
 
 type CrossSeedRun struct {
-	ID                int64                `json:"id"`
-	TriggeredBy       string               `json:"triggeredBy"`
-	Mode              CrossSeedRunMode     `json:"mode"`
-	Status            CrossSeedRunStatus   `json:"status"`
-	StartedAt         time.Time            `json:"startedAt"`
-	CompletedAt       *time.Time           `json:"completedAt,omitempty"`
-	TotalFeedItems    int                  `json:"totalFeedItems"`
-	CandidatesFound   int                  `json:"candidatesFound"`
-	CrossSeedsAdded   int                  `json:"crossSeedsAdded"`
-	CandidatesFailed  int                  `json:"candidatesFailed"`
-	CandidatesSkipped int                  `json:"candidatesSkipped"`
-	Message           *string              `json:"message,omitempty"`
-	ErrorMessage      *string              `json:"errorMessage,omitempty"`
-	Results           []CrossSeedRunResult `json:"results,omitempty"`
-	CreatedAt         time.Time            `json:"createdAt"`
+	ID                int64              `json:"id"`
+	TriggeredBy       string             `json:"triggeredBy"`
+	Mode              CrossSeedRunMode   `json:"mode"`
+	Status            CrossSeedRunStatus `json:"status"`
+	StartedAt         time.Time          `json:"startedAt"`
+	CompletedAt       *time.Time         `json:"completedAt,omitempty"`
+	TotalFeedItems    int                `json:"totalFeedItems"`
+	CandidatesFound   int                `json:"candidatesFound"`
+	CrossSeedsAdded   int                `json:"crossSeedsAdded"`
+	CandidatesFailed  int                `json:"candidatesFailed"`
+	CandidatesSkipped int                `json:"candidatesSkipped"`
+	Message           *string            `json:"message,omitempty"`
+	ErrorMessage      *string            `json:"errorMessage,omitempty"`
+	DryRun            bool               `json:"dryRun"`
+	ResultsKept       bool               `json:"resultsKept"`
+	CreatedAt         time.Time          `json:"createdAt"`
+}
+
+type CrossSeedRunFilter string
+
+const (
+	CrossSeedRunFilterAll    CrossSeedRunFilter = "all"
+	CrossSeedRunFilterAdded  CrossSeedRunFilter = "added"
+	CrossSeedRunFilterFailed CrossSeedRunFilter = "failed"
+)
+
+func (f CrossSeedRunFilter) where() string {
+	switch f {
+	case CrossSeedRunFilterAdded:
+		return "WHERE cross_seeds_added > 0"
+	case CrossSeedRunFilterFailed:
+		return "WHERE candidates_failed > 0 OR status = 'failed'"
+	case CrossSeedRunFilterAll:
+		return ""
+	}
+	return ""
+}
+
+type CrossSeedRunFilterCounts struct {
+	All    int `json:"all"`
+	Added  int `json:"added"`
+	Failed int `json:"failed"`
 }
 
 type CrossSeedSearchRunStatus string
@@ -1220,23 +1250,18 @@ func (s *CrossSeedStore) CreateRun(ctx context.Context, run *CrossSeedRun) (*Cro
 		run.StartedAt = now
 	}
 
-	resultsJSON, err := encodeRunResults(run.Results)
-	if err != nil {
-		return nil, fmt.Errorf("encode results: %w", err)
-	}
-
 	query := `
 		INSERT INTO cross_seed_runs (
 			triggered_by, mode, status, started_at,
 			total_feed_items, candidates_found, cross_seeds_added,
 			candidates_failed, candidates_skipped, message,
-			error_message, results_json
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			error_message, dry_run, results_kept
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
 		RETURNING id
 	`
 
 	var runID int64
-	err = s.db.QueryRowContext(ctx, query,
+	err := s.db.QueryRowContext(ctx, query,
 		run.TriggeredBy,
 		run.Mode,
 		run.Status,
@@ -1248,22 +1273,10 @@ func (s *CrossSeedStore) CreateRun(ctx context.Context, run *CrossSeedRun) (*Cro
 		run.CandidatesSkipped,
 		run.Message,
 		run.ErrorMessage,
-		resultsJSON,
+		run.DryRun,
 	).Scan(&runID)
 	if err != nil {
 		return nil, fmt.Errorf("insert run: %w", err)
-	}
-
-	const pruneQuery = `
-		DELETE FROM cross_seed_runs
-		WHERE id NOT IN (
-			SELECT id FROM cross_seed_runs
-			ORDER BY started_at DESC
-			LIMIT 10
-		)
-	`
-	if _, err := s.db.ExecContext(ctx, pruneQuery); err != nil {
-		return nil, fmt.Errorf("prune old runs: %w", err)
 	}
 
 	return s.GetRun(ctx, runID)
@@ -1277,20 +1290,15 @@ func (s *CrossSeedStore) UpdateRun(ctx context.Context, run *CrossSeedRun) (*Cro
 		return nil, errors.New("run ID cannot be zero")
 	}
 
-	resultsJSON, err := encodeRunResults(run.Results)
-	if err != nil {
-		return nil, fmt.Errorf("encode results: %w", err)
-	}
-
 	query := `
 		UPDATE cross_seed_runs
 		SET status = ?, completed_at = ?, total_feed_items = ?,
 		    candidates_found = ?, cross_seeds_added = ?, candidates_failed = ?,
-		    candidates_skipped = ?, message = ?, error_message = ?, results_json = ?
+		    candidates_skipped = ?, message = ?, error_message = ?
 		WHERE id = ?
 	`
 
-	_, err = s.db.ExecContext(ctx, query,
+	_, err := s.db.ExecContext(ctx, query,
 		run.Status,
 		run.CompletedAt,
 		run.TotalFeedItems,
@@ -1300,7 +1308,6 @@ func (s *CrossSeedStore) UpdateRun(ctx context.Context, run *CrossSeedRun) (*Cro
 		run.CandidatesSkipped,
 		run.Message,
 		run.ErrorMessage,
-		resultsJSON,
 		run.ID,
 	)
 	if err != nil {
@@ -1315,7 +1322,7 @@ func (s *CrossSeedStore) GetRun(ctx context.Context, id int64) (*CrossSeedRun, e
 		SELECT id, triggered_by, mode, status, started_at, completed_at,
 		       total_feed_items, candidates_found, cross_seeds_added,
 		       candidates_failed, candidates_skipped, message, error_message,
-		       results_json, created_at
+		       dry_run, results_kept, created_at
 		FROM cross_seed_runs
 		WHERE id = ?
 	`
@@ -1333,7 +1340,7 @@ func (s *CrossSeedStore) GetLatestRun(ctx context.Context) (*CrossSeedRun, error
 		SELECT id, triggered_by, mode, status, started_at, completed_at,
 		       total_feed_items, candidates_found, cross_seeds_added,
 		       candidates_failed, candidates_skipped, message, error_message,
-		       results_json, created_at
+		       dry_run, results_kept, created_at
 		FROM cross_seed_runs
 		ORDER BY started_at DESC
 		LIMIT 1
@@ -1347,7 +1354,7 @@ func (s *CrossSeedStore) GetLatestRun(ctx context.Context) (*CrossSeedRun, error
 	return run, err
 }
 
-func (s *CrossSeedStore) ListRuns(ctx context.Context, limit, offset int) ([]*CrossSeedRun, error) {
+func (s *CrossSeedStore) ListRuns(ctx context.Context, filter CrossSeedRunFilter, limit, offset int) ([]*CrossSeedRun, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
@@ -1359,9 +1366,10 @@ func (s *CrossSeedStore) ListRuns(ctx context.Context, limit, offset int) ([]*Cr
 		SELECT id, triggered_by, mode, status, started_at, completed_at,
 		       total_feed_items, candidates_found, cross_seeds_added,
 		       candidates_failed, candidates_skipped, message, error_message,
-		       results_json, created_at
+		       dry_run, results_kept, created_at
 		FROM cross_seed_runs
-		ORDER BY started_at DESC
+		` + filter.where() + `
+		ORDER BY started_at DESC, id DESC
 		LIMIT ? OFFSET ?
 	`
 
@@ -1371,7 +1379,7 @@ func (s *CrossSeedStore) ListRuns(ctx context.Context, limit, offset int) ([]*Cr
 	}
 	defer rows.Close()
 
-	var runs []*CrossSeedRun
+	runs := make([]*CrossSeedRun, 0, limit)
 	for rows.Next() {
 		run, err := scanCrossSeedRun(rows)
 		if err != nil {
@@ -1384,6 +1392,32 @@ func (s *CrossSeedStore) ListRuns(ctx context.Context, limit, offset int) ([]*Cr
 	}
 
 	return runs, nil
+}
+
+func (s *CrossSeedStore) CountRuns(ctx context.Context) (CrossSeedRunFilterCounts, error) {
+	var counts CrossSeedRunFilterCounts
+	err := s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*),
+		       COALESCE(SUM(CASE WHEN cross_seeds_added > 0 THEN 1 ELSE 0 END), 0),
+		       COALESCE(SUM(CASE WHEN candidates_failed > 0 OR status = 'failed' THEN 1 ELSE 0 END), 0)
+		FROM cross_seed_runs
+	`).Scan(&counts.All, &counts.Added, &counts.Failed)
+	if err != nil {
+		return counts, fmt.Errorf("count runs: %w", err)
+	}
+	return counts, nil
+}
+
+func (s *CrossSeedStore) RunTotalsSince(ctx context.Context, since time.Time) (added, failed int, err error) {
+	err = s.db.QueryRowContext(ctx, `
+		SELECT COALESCE(SUM(cross_seeds_added), 0), COALESCE(SUM(candidates_failed), 0)
+		FROM cross_seed_runs
+		WHERE started_at >= ?
+	`, since.UTC()).Scan(&added, &failed)
+	if err != nil {
+		return 0, 0, fmt.Errorf("sum recent runs: %w", err)
+	}
+	return added, failed, nil
 }
 
 func (s *CrossSeedStore) CreateSearchRun(ctx context.Context, run *CrossSeedSearchRun) (*CrossSeedSearchRun, error) {
@@ -1883,7 +1917,6 @@ func scanCrossSeedRun(scanner interface {
 }) (*CrossSeedRun, error) {
 	var run CrossSeedRun
 	var completedAt sql.NullTime
-	var resultsJSON sql.NullString
 
 	err := scanner.Scan(
 		&run.ID,
@@ -1899,7 +1932,8 @@ func scanCrossSeedRun(scanner interface {
 		&run.CandidatesSkipped,
 		&run.Message,
 		&run.ErrorMessage,
-		&resultsJSON,
+		&run.DryRun,
+		&run.ResultsKept,
 		&run.CreatedAt,
 	)
 	if err != nil {
@@ -1908,10 +1942,6 @@ func scanCrossSeedRun(scanner interface {
 
 	if completedAt.Valid {
 		run.CompletedAt = &completedAt.Time
-	}
-
-	if err := decodeRunResults(resultsJSON, &run.Results); err != nil {
-		return nil, fmt.Errorf("decode run results: %w", err)
 	}
 
 	return &run, nil
@@ -2085,30 +2115,6 @@ func decodeIntSlice(src sql.NullString, dest *[]int) error {
 		return nil
 	}
 	var tmp []int
-	if err := json.Unmarshal([]byte(src.String), &tmp); err != nil {
-		return err
-	}
-	*dest = tmp
-	return nil
-}
-
-func encodeRunResults(results []CrossSeedRunResult) (string, error) {
-	if results == nil {
-		results = []CrossSeedRunResult{}
-	}
-	data, err := json.Marshal(results)
-	if err != nil {
-		return "", err
-	}
-	return string(data), nil
-}
-
-func decodeRunResults(src sql.NullString, dest *[]CrossSeedRunResult) error {
-	if !src.Valid || src.String == "" {
-		*dest = []CrossSeedRunResult{}
-		return nil
-	}
-	var tmp []CrossSeedRunResult
 	if err := json.Unmarshal([]byte(src.String), &tmp); err != nil {
 		return err
 	}

@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next"
 
 import { type Fact, Facts } from "@/components/kit/Facts"
 import { Section } from "@/components/kit/Section"
+import { ProblemReportsSetting } from "@/components/problem-reports/ProblemReportsSetting"
 import { InstallUpdateButton } from "@/components/settings/InstallUpdateButton"
 import { RestartButton } from "@/components/settings/RestartButton"
 import { RestartOverlay } from "@/components/settings/RestartOverlay"
@@ -182,6 +183,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
         )}
       >
         <Facts items={buildFacts()} />
+        <ProblemReportsSetting />
       </Section>
 
       <UpdateChannelSettings />

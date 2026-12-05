@@ -45,6 +45,8 @@ import (
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/peeraddress"
 	"github.com/autobrr/qui/internal/services/peerclienticons"
+	"github.com/autobrr/qui/internal/services/problemreport"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/services/share"
 	"github.com/autobrr/qui/internal/services/sharetracker"
 	"github.com/autobrr/qui/internal/services/systemnotice"
@@ -166,7 +168,7 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 	crossSeedStore, err := models.NewCrossSeedStore(db, encryptionKey)
 	require.NoError(t, err)
 	crossSeedService := crossseed.NewService(crossseed.Parts{
-		Instances: instanceStore, Sync: syncManager, CrossSeedStore: crossSeedStore, Settings: crossSeedStore, Blocklist: models.NewCrossSeedBlocklistStore(db), Torznab: jackettService,
+		Instances: instanceStore, Sync: syncManager, CrossSeedStore: crossSeedStore, RunHistory: runhistory.New(db), Settings: crossSeedStore, Blocklist: models.NewCrossSeedBlocklistStore(db), Torznab: jackettService,
 		ProgramRunner: externalprograms.NewService(models.NewExternalProgramStore(db), nil, nil), Notifier: notificationService, SystemNotices: systemNotices,
 		MetadataCredsRevision: crossSeedStore.GetSeasonPackTVDBCredentialsUpdatedAt, MetadataCredentials: crossSeedStore.GetDecryptedSeasonPackTVDBCredentials,
 		MetadataTransport: testutil.NoNetwork{}, HelperTorrents: transfers, Activity: activity.NopPublisher{},
@@ -208,7 +210,11 @@ func newTestDependenciesWithDB(t *testing.T) (*Dependencies, *database.DB) {
 		nil,
 	)
 
+	problemReportStore, err := models.NewProblemReportStore(db, encryptionKey)
+	require.NoError(t, err)
+
 	return &Dependencies{
+		ProblemReports: problemreport.NewService("http://brrbin.invalid", &http.Client{Transport: testutil.NoNetwork{}}, problemReportStore, problemreport.Sources{}),
 		Config: &config.AppConfig{
 			Config: &domain.Config{
 				BaseURL: "/",

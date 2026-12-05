@@ -1230,6 +1230,14 @@
         "notCheckedYet": "Non ancora verificato"
       }
     },
+    "problemReports": {
+      "label": "Segnalazioni di problemi",
+      "onDescription": "Segnala un problema invia il tuo testo, con i dati che qui aggiunge, ai manutentori di qui.",
+      "offDescription": "qui non mostra alcun modo per segnalare un problema e non invia segnalazioni.",
+      "offDescriptionSignedIn": "qui non mostra alcun modo per segnalare un problema e non invia segnalazioni. Hai ancora l'accesso come {{name}} con {{provider}}.",
+      "sentReports": "Segnalazioni inviate ({{count, number}})",
+      "saveFailed": "Impossibile salvare l'interruttore delle segnalazioni di problemi: {{message}}"
+    },
     "channel": {
       "title": "Aggiornamenti",
       "description": "Scegli quali versioni qui offre come aggiornamenti.",

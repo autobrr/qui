@@ -201,11 +201,13 @@
       "tokenRejected": "Il tuo accesso è scaduto. Accedi di nuovo, poi invia.",
       "unavailable": "brrbin non può ricevere segnalazioni in questo momento. Riprova più tardi.",
       "secretFound": "qui non ha inviato questa segnalazione, perché dopo la rimozione delle chiavi conteneva ancora un segreto. È un bug di qui.",
+      "reportsOff": "Le segnalazioni di problemi sono disattivate. Attivale in <settings>Impostazioni → Applicazione</settings>.",
       "sendFailed": "Impossibile inviare la segnalazione: {{message}}"
     },
     "sentReports": {
       "title": "Segnalazioni inviate",
       "subtitle": "qui controlla lo stato delle segnalazioni ogni volta che apri questo elenco.",
+      "subtitleOff": "Le segnalazioni di problemi sono disattivate, quindi qui mostra gli ultimi stati salvati.",
       "changed_one": "{{count, number}} stato cambiato",
       "changed_other": "{{count, number}} stati cambiati",
       "status": {
@@ -753,5 +755,11 @@
     "description": "Ricarica la pagina. Se l'errore si ripresenta, segnalalo così i manutentori possono correggerlo.",
     "reload": "Ricarica la pagina",
     "report": "Segnala un problema…"
+  },
+  "incognito": {
+    "turnOn": "Attiva la modalità incognito",
+    "turnOff": "Disattiva la modalità incognito",
+    "off": "Disattiva",
+    "on": "Attiva"
   }
 }

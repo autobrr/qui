@@ -16,6 +16,7 @@ import (
 
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -121,7 +122,7 @@ func torrentHashOf(t *testing.T, torrent []byte) string {
 
 type rssOutcome struct {
 	status  models.CrossSeedFeedItemStatus
-	message string
+	reason  string
 	skipped int
 }
 
@@ -129,7 +130,7 @@ func (r *cooldownRig) rss(t *testing.T, title string, torrent []byte, listingHas
 	t.Helper()
 	r.listings++
 	guid := fmt.Sprintf("listing-%d", r.listings)
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	status, _, err := r.svc.processAutomationCandidate(t.Context(), run, r.settings, nil, jackett.SearchResult{
 		Indexer:     "Example",
 		IndexerID:   10,
@@ -142,7 +143,7 @@ func (r *cooldownRig) rss(t *testing.T, title string, torrent []byte, listingHas
 	require.NoError(t, err)
 	out := rssOutcome{status: status, skipped: run.CandidatesSkipped}
 	if len(run.Results) > 0 {
-		out.message = run.Results[len(run.Results)-1].Message
+		out.reason = run.Results[len(run.Results)-1].Reason
 	}
 	return out
 }
@@ -154,7 +155,7 @@ func (r *cooldownRig) downloads() int {
 func requireWaitedOut(t *testing.T, out rssOutcome, title string) {
 	t.Helper()
 	require.Equal(t, models.CrossSeedFeedItemStatusSkipped, out.status)
-	require.Equal(t, seasonPackWaitMessage(title), out.message)
+	require.Equal(t, runresult.SeasonPackCooldown.Code(), out.reason)
 }
 
 func TestRSS_AnAddedPackStartsNoCooldown(t *testing.T) {
@@ -201,13 +202,13 @@ func TestRSS_AfterADriftedPackOnlyTheSameReleaseWaits(t *testing.T) {
 			r := newCooldownRig(t)
 			r.hold(tt.hold...)
 			first := r.rss(t, cooldownPack, cooldownPackTorrent(t, cooldownPack, cooldownPiece), "")
-			require.Equal(t, 1, r.tries(), first.message)
+			require.Equal(t, 1, r.tries(), first.reason)
 			r.age(t, tt.age)
 			r.hold(tt.grow...)
 
 			out := r.rss(t, tt.listing, cooldownPackTorrent(t, tt.listing, 2*cooldownPiece), "")
 			if tt.wantTried {
-				require.Equal(t, 2, r.tries(), out.message)
+				require.Equal(t, 2, r.tries(), out.reason)
 				require.Equal(t, tt.listing, r.add.Requests()[1].name)
 				return
 			}
@@ -265,7 +266,7 @@ func TestRSS_APackWithNoPlayableFilesIsHeldForGood(t *testing.T) {
 	r.age(t, 30*24*time.Hour)
 	out := r.rss(t, cooldownPack, pack, torrentHashOf(t, pack))
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, out.status, "the feed item of a pack held for good is processed")
-	require.Equal(t, seasonPackWaitMessage(cooldownPack), out.message)
+	require.Equal(t, runresult.SeasonPackCooldown.Code(), out.reason)
 	require.Equal(t, 1, r.downloads())
 
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, r.rss(t, cooldownPack, pack, "").status)
@@ -296,12 +297,12 @@ func TestRSS_ADirectCrossSeedOfAWaitingPackIsStillAdded(t *testing.T) {
 
 	r.hold(cooldownPack)
 	injection := newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
-		return &CrossSeedResponse{Success: true, Results: []InstanceCrossSeedResult{{InstanceID: r.instance.ID, InstanceName: r.instance.Name, Success: true, Status: "added"}}}, nil
+		return &CrossSeedResponse{Success: true, Results: []InstanceCrossSeedResult{{InstanceID: r.instance.ID, InstanceName: r.instance.Name, Success: true, Status: runresult.Added}}}, nil
 	})
 	r.svc.injection = injection
 
 	out := r.rss(t, cooldownPack, pack, torrentHashOf(t, pack))
-	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, out.status, out.message)
+	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, out.status, out.reason)
 	require.Len(t, injection.Requests(), 1, "a pack with a direct candidate is downloaded and added")
 	require.Equal(t, 2, r.downloads())
 }
@@ -334,7 +335,7 @@ func TestProcessAutomationCandidate_InvalidTorrentMarksFeedItemProcessed(t *test
 		{
 			name: "with no_match instance result",
 			results: []InstanceCrossSeedResult{
-				{InstanceName: "Test", Success: false, Status: "no_match"},
+				{InstanceName: "Test", Success: false, Status: runresult.NoMatch},
 			},
 		},
 		{
@@ -387,7 +388,7 @@ func TestProcessAutomationCandidate_InvalidTorrentMarksFeedItemProcessed(t *test
 				FindIndividualEpisodes:      true,
 				SeasonPackAutomationEnabled: true,
 			}
-			run := &models.CrossSeedRun{}
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 			result := jackett.SearchResult{
 				Indexer:     "Example",
 				IndexerID:   indexerID,

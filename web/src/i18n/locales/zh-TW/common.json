@@ -194,11 +194,13 @@
       "tokenRejected": "你的登入已結束。請重新登入後再傳送。",
       "unavailable": "brrbin 現在無法接收回報。請稍後再試。",
       "secretFound": "qui 沒有傳送此回報，因為移除金鑰後其中仍有機密資訊。這是 qui 的錯誤。",
+      "reportsOff": "問題回報已關閉。請在<settings>設定 → 應用</settings>中開啟。",
       "sendFailed": "無法傳送回報：{{message}}"
     },
     "sentReports": {
       "title": "已傳送的回報",
       "subtitle": "每次開啟此清單時，qui 都會檢查回報狀態。",
+      "subtitleOff": "問題回報已關閉，因此 qui 顯示上次儲存的狀態。",
       "changed_other": "{{count, number}} 則狀態已變更",
       "status": {
         "received": "已收到",
@@ -741,5 +743,11 @@
     "description": "請重新載入頁面。如果錯誤再次出現，請回報給維護者以便修正。",
     "reload": "重新載入頁面",
     "report": "回報問題…"
+  },
+  "incognito": {
+    "turnOn": "開啟隱身模式",
+    "turnOff": "關閉隱身模式",
+    "off": "關閉",
+    "on": "開啟"
   }
 }

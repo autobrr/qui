@@ -51,6 +51,8 @@ qui provides several ways to find cross-seed opportunities:
 
 qui polls tracker RSS feeds on a schedule. Configure this in the **RSS** tab on the Cross-Seed page. The tab holds every RSS setting: the schedule, the instances to search, the indexers, the source filters, the tags for added torrents, the auto-resume switch, and the recent runs.
 
+qui keeps each RSS run for 7 days, and always keeps the 10 newest runs. Open a run to load its results, 100 at a time; skipped results stay only for the 10 newest runs.
+
 - **Run interval**: How often qui polls the feeds (minimum 30 minutes)
 - **Instances to search**: The qBittorrent instances whose torrents qui searches for matches. qui adds each cross-seed to the instance that holds the match. If that instance has a Cross-seed instance, qui adds the cross-seed to the Cross-seed instance.
 - **Target indexers**: Limit to specific indexers, or use all enabled ones

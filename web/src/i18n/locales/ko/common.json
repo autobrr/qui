@@ -194,11 +194,13 @@
       "tokenRejected": "로그인이 끝났습니다. 다시 로그인한 뒤 보내세요.",
       "unavailable": "brrbin이 지금은 신고를 받을 수 없습니다. 나중에 다시 시도하세요.",
       "secretFound": "qui가 키를 제거한 뒤에도 비밀 값이 남아 있어 이 신고를 보내지 않았습니다. qui의 버그입니다.",
+      "reportsOff": "문제 신고가 꺼져 있습니다. <settings>설정 → 애플리케이션</settings>에서 켜세요.",
       "sendFailed": "신고를 보내지 못했습니다: {{message}}"
     },
     "sentReports": {
       "title": "보낸 신고",
       "subtitle": "이 목록을 열 때마다 qui가 신고 상태를 확인합니다.",
+      "subtitleOff": "문제 신고가 꺼져 있어 qui가 마지막으로 저장한 상태를 보여 줍니다.",
       "changed_other": "상태 {{count, number}}건 변경됨",
       "status": {
         "received": "접수됨",
@@ -741,5 +743,11 @@
     "description": "페이지를 새로고침하세요. 오류가 다시 나타나면 관리자가 고칠 수 있도록 신고해 주세요.",
     "reload": "페이지 새로고침",
     "report": "문제 신고…"
+  },
+  "incognito": {
+    "turnOn": "시크릿 모드 켜기",
+    "turnOff": "시크릿 모드 끄기",
+    "off": "꺼짐",
+    "on": "켜짐"
   }
 }

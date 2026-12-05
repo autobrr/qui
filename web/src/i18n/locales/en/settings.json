@@ -1230,6 +1230,14 @@
         "notCheckedYet": "Not checked yet"
       }
     },
+    "problemReports": {
+      "label": "Problem reports",
+      "onDescription": "Report a problem sends your text, with the facts that qui adds, to the qui maintainers.",
+      "offDescription": "qui shows no way to report a problem and sends no reports.",
+      "offDescriptionSignedIn": "qui shows no way to report a problem and sends no reports. You are still signed in as {{name}} with {{provider}}.",
+      "sentReports": "Sent reports ({{count, number}})",
+      "saveFailed": "Could not save the Problem reports switch: {{message}}"
+    },
     "channel": {
       "title": "Updates",
       "description": "Choose which releases qui offers as updates.",

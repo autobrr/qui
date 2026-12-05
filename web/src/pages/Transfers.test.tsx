@@ -17,16 +17,22 @@ vi.mock("@/components/transfers/TransfersTab", () => ({ TransfersTab: () => <div
 vi.mock("@/components/shares/SharesTab", () => ({ SharesTab: () => <div data-testid="section-shares" /> }))
 vi.mock("@/hooks/useTransferQueue", () => ({ useRunningTransfers: () => 2, useRunningShares: () => 0 }))
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { TRANSFERS_TABS } from "@/components/transfers/tabs"
 import { TransfersPage } from "./Transfers"
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe("Transfers sections", () => {
   it.each(TRANSFERS_TABS)("renders only the %s section when it is active", (tab) => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <TransfersPage activeTab={tab} onTabChange={() => {}} />
+        <TooltipProvider>
+          <TransfersPage activeTab={tab} onTabChange={() => {}} />
+        </TooltipProvider>
       </QueryClientProvider>
     )
 

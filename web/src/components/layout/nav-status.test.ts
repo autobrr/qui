@@ -16,7 +16,7 @@ import { instancesKey } from "@/hooks/useInstances"
 import { rssFeedsQuery } from "@/hooks/useRSS"
 import { api } from "@/lib/api"
 
-import { navStatuses, useFailingFeeds } from "./nav-status"
+import { groupStatus, navStatuses, useFailingFeeds, type NavStatus } from "./nav-status"
 
 const t = i18n.getFixedT(null, "common")
 
@@ -61,6 +61,21 @@ describe("navStatuses", () => {
 
   it("marks RSS when a feed failed to update", () => {
     expect(navStatuses({ transferQueue: 0, crossSeed: {}, failingFeeds: 1, t }).rss).toEqual({ kind: "problem", label: "1 feed failed to update" })
+  })
+})
+
+describe("groupStatus", () => {
+  const running: NavStatus = { kind: "running", label: "Scan running" }
+  const queued: NavStatus = { kind: "count", count: 2, label: "2 items running or waiting" }
+  const failed: NavStatus = { kind: "problem", label: "1 instance with a failed backup" }
+
+  it("shows a failure behind a page that runs or counts before it", () => {
+    expect(groupStatus([undefined, running, queued, failed])).toBe(failed)
+  })
+
+  it("shows the first page that runs or counts while nothing failed", () => {
+    expect(groupStatus([undefined, running, queued])).toBe(running)
+    expect(groupStatus([undefined, undefined])).toBeUndefined()
   })
 })
 

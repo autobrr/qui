@@ -14,6 +14,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -147,7 +148,7 @@ func TestProcessCrossSeedCandidate_RootlessContentDirOverridesSavePath(t *testin
 
 	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 	require.True(t, result.Success)
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 
 	require.NotNil(t, sync.addedOptions)
 	require.Equal(t, "false", sync.addedOptions["autoTMM"])
@@ -220,7 +221,7 @@ func TestProcessCrossSeedCandidate_RootlessContentDirOverridesSavePath_MultiFile
 
 	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 	require.True(t, result.Success)
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 
 	require.NotNil(t, sync.addedOptions)
 	require.Equal(t, "false", sync.addedOptions["autoTMM"])
@@ -362,7 +363,7 @@ func TestProcessCrossSeedCandidate_RootlessFileNameMatchUsesSubfolderNoOverride(
 
 	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, sourceName, req, service.releaseCache.Parse(sourceName), sourceFiles, nil, nil)
 	require.True(t, result.Success)
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 
 	require.NotNil(t, sync.addedOptions)
 	require.Equal(t, "true", sync.addedOptions["autoTMM"])
@@ -436,7 +437,7 @@ func TestProcessCrossSeedCandidate_RootlessContentDirNoopWhenSavePathMatches(t *
 
 	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, matchedName, req, service.releaseCache.Parse(matchedName), sourceFiles, nil, nil)
 	require.True(t, result.Success)
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 
 	require.NotNil(t, sync.addedOptions)
 	require.Equal(t, "true", sync.addedOptions["autoTMM"])

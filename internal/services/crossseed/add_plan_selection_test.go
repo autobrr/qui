@@ -17,6 +17,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -127,7 +128,7 @@ func TestProcessCrossSeedCandidate_AlignmentFailureBeatsLinkFallbackRecheckSucce
 
 	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, torrentName, &CrossSeedRequest{}, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
 	require.False(t, result.Success)
-	require.Equal(t, "alignment_failed", result.Status)
+	require.Equal(t, runresult.AlignmentFailed, result.Status)
 	require.Contains(t, result.Message, "alignment failed")
 	require.NotNil(t, result.MatchedTorrent)
 	require.Equal(t, matchedHash, result.MatchedTorrent.Hash)
@@ -188,7 +189,7 @@ func TestProcessCrossSeedCandidate_AlignmentFailureReturnsPauseError(t *testing.
 
 	result := service.processCrossSeedCandidate(ctx, candidate, []byte("torrent"), mustParseHash(t, newHash), infohash.Hash{}, torrentName, req, service.releaseCache.Parse(torrentName), sourceFiles, nil, nil)
 	require.False(t, result.Success)
-	require.Equal(t, "pause_failed", result.Status)
+	require.Equal(t, runresult.PauseFailed, result.Status)
 	require.Contains(t, result.Message, "failed to pause torrent")
 	require.Contains(t, result.Message, pauseErr.Error())
 	require.NotContains(t, result.Message, "left paused")

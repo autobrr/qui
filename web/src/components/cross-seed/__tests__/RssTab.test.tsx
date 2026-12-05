@@ -75,20 +75,16 @@ function renderTab() {
   )
 }
 
-async function mountedInterval(container: HTMLElement) {
-  return waitFor(() => {
-    const input = container.querySelector<HTMLInputElement>("#automation-interval")
-    if (!input) throw new Error("card not mounted yet")
-    return input
-  })
+async function mountedInterval() {
+  return screen.findByLabelText("automation.intervalLabel")
 }
 
 describe("RssTab save", () => {
   it("sends every RSS field and nothing from another card", async () => {
     mocks.patchSettings.mockResolvedValue(mocks.settings)
-    const { container } = renderTab()
+    renderTab()
 
-    const interval = await mountedInterval(container)
+    const interval = await mountedInterval()
     fireEvent.change(interval, { target: { value: "240" } })
     fireEvent.click(screen.getByRole("switch", { name: "sourceCard.autoResume" }))
     fireEvent.click(screen.getByRole("button", { name: "automation.saveSettings" }))
@@ -109,8 +105,8 @@ describe("RssTab save", () => {
   })
 
   it("rejects an interval under the minimum before it sends anything", async () => {
-    const { container } = renderTab()
-    const interval = await mountedInterval(container)
+    renderTab()
+    const interval = await mountedInterval()
     fireEvent.change(interval, { target: { value: "5" } })
     fireEvent.click(screen.getByRole("button", { name: "automation.saveSettings" }))
 
@@ -127,14 +123,14 @@ describe("RssTab save", () => {
       const { data } = useCrossSeedSettings()
       return data ? <RssTab settings={data} /> : null
     }
-    const { container } = render(
+    render(
       <QueryClientProvider client={client}>
         <TooltipProvider>
           <Live />
         </TooltipProvider>
       </QueryClientProvider>
     )
-    await mountedInterval(container)
+    await mountedInterval()
     await waitFor(() => expect(screen.getByRole("button", { name: /automation.runNow/ }).hasAttribute("disabled")).toBe(false))
 
     fireEvent.click(screen.getByRole("button", { name: "automation.selectInstances" }))

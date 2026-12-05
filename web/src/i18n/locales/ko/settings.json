@@ -1202,6 +1202,14 @@
         "notCheckedYet": "아직 확인되지 않음"
       }
     },
+    "problemReports": {
+      "label": "문제 신고",
+      "onDescription": "문제 신고는 작성한 글과 qui가 덧붙인 정보를 qui 관리자에게 보냅니다.",
+      "offDescription": "qui는 문제를 신고하는 방법을 보여 주지 않으며 신고를 보내지 않습니다.",
+      "offDescriptionSignedIn": "qui는 문제를 신고하는 방법을 보여 주지 않으며 신고를 보내지 않습니다. 아직 {{provider}}의 {{name}}(으)로 로그인되어 있습니다.",
+      "sentReports": "보낸 신고 ({{count, number}})",
+      "saveFailed": "문제 신고 스위치를 저장하지 못했습니다: {{message}}"
+    },
     "channel": {
       "title": "업데이트",
       "description": "qui가 업데이트로 제공할 릴리스를 선택합니다.",

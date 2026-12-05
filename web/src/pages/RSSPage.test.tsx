@@ -73,10 +73,6 @@ vi.mock("@/hooks/useInstanceMetadata", () => ({
   useInstanceMetadata: () => ({ data: undefined }),
 }))
 
-vi.mock("@/components/instances/InstanceSettingsButton", () => ({
-  InstanceSettingsButton: () => null,
-}))
-
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: () => mocks.virtualizer,
 }))

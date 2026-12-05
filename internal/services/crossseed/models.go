@@ -10,6 +10,7 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
@@ -51,14 +52,14 @@ type CrossSeedResponse struct {
 }
 
 type InstanceCrossSeedResult struct {
-	InstanceID            int             `json:"instance_id"`
-	InstanceName          string          `json:"instance_name"`
-	Success               bool            `json:"success"`
-	Status                string          `json:"status"`
-	Message               string          `json:"message,omitempty"`
-	MatchedTorrent        *MatchedTorrent `json:"matched_torrent,omitempty"`
-	CrossSeedInstanceID   int             `json:"cross_seed_instance_id,omitzero"`
-	CrossSeedInstanceName string          `json:"cross_seed_instance_name,omitempty"`
+	InstanceID            int              `json:"instance_id"`
+	InstanceName          string           `json:"instance_name"`
+	Success               bool             `json:"success"`
+	Status                runresult.Reason `json:"status"`
+	Message               string           `json:"message,omitempty"`
+	MatchedTorrent        *MatchedTorrent  `json:"matched_torrent,omitempty"`
+	CrossSeedInstanceID   int              `json:"cross_seed_instance_id,omitzero"`
+	CrossSeedInstanceName string           `json:"cross_seed_instance_name,omitempty"`
 	partialPoolPending    bool
 }
 

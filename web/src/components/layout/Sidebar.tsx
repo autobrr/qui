@@ -49,7 +49,7 @@ import { useClientSettingsSettled } from "@/lib/client-settings"
 import { getVersionLabel } from "@/lib/build-info"
 import { tapKonamiEgg } from "@/lib/konami-egg"
 import { demoLinks, isDemo } from "@/lib/demo"
-import { useInstanceMark } from "@/lib/instance-marks"
+import { instanceMarkEmoji, useInstanceMark } from "@/lib/instance-marks"
 import { ALL_INSTANCES_ID, instanceInitials, normalizeUnifiedInstanceIds } from "@/lib/instances"
 import { cn, collapseRowClassName, formatCount } from "@/lib/utils"
 import { useQuery } from "@tanstack/react-query"
@@ -101,7 +101,7 @@ interface SidebarMarkProps {
 
 function SidebarMark({ instanceId, autoLetters, iconOnly, isActive, problem }: SidebarMarkProps) {
   const [mark] = useInstanceMark(instanceId)
-  const letters = findInstanceMarkIcon(mark.icon) ? "" : mark.letters || autoLetters
+  const letters = findInstanceMarkIcon(mark.icon) || instanceMarkEmoji(mark) ? "" : mark.letters || autoLetters
   const showLetters = iconOnly && letters !== ""
   return (
     <span className="relative size-4 shrink-0">

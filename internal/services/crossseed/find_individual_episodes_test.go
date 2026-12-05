@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
@@ -51,7 +52,7 @@ func TestProcessAutomationCandidatePropagatesEpisodeFlag(t *testing.T) {
 					InstanceID:   instanceID,
 					InstanceName: "Test",
 					Success:      true,
-					Status:       "added",
+					Status:       runresult.Added,
 				},
 			},
 		}, nil
@@ -63,7 +64,7 @@ func TestProcessAutomationCandidatePropagatesEpisodeFlag(t *testing.T) {
 		FindIndividualEpisodes: true,
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -127,7 +128,7 @@ func TestApplyTorrentSearchResultsPropagatesEpisodeFlag(t *testing.T) {
 					InstanceID:   instanceID,
 					InstanceName: "Manual",
 					Success:      true,
-					Status:       "added",
+					Status:       runresult.Added,
 				},
 			},
 		}, nil

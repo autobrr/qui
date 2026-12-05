@@ -100,9 +100,6 @@
     "addDescription": "配置一个新的 qBittorrent 实例",
     "advancedConnection": "高级连接选项"
   },
-  "settingsButton": {
-    "tooltip": "实例设置"
-  },
   "passwordBanner": {
     "title": "检测到密码问题",
     "description": "部分实例无法解密其保存的密码，可能是配置变更所致。请重新输入每个受影响实例的密码。",
@@ -1003,7 +1000,6 @@
       "off": "关",
       "metadataWarning": "无法从 qBittorrent 加载分类和标签。你仍然可以输入自定义值。",
       "indexerWarning": "无法加载 Torznab 索引器。完成搜索将使用所有可用的索引器。",
-      "noIndexersWarning": "未找到已启用的 Torznab 索引器。请在设置 → 索引器中至少启用一个。",
       "bypassTorznabCache": "绕过 Torznab 缓存",
       "bypassTorznabCacheDescription": "开启后，此实例的完成搜索将始终直接查询索引器（不使用缓存结果）。默认关闭。",
       "searchDelay": "搜索延迟（秒）",
@@ -2036,9 +2032,6 @@
       "monthly": "每月",
       "import": "导入"
     },
-    "navigation": {
-      "backToTorrents": "返回种子"
-    },
     "selection": {
       "checkingHeading": "正在检查实例兼容性",
       "noCompatibleHeading": "未找到兼容的实例",
@@ -2311,10 +2304,12 @@
       "previewElsewhere": "其他位置",
       "automatic": "自动",
       "letters": "字母",
+      "lettersOrEmoji": "字母或表情符号",
+      "emoji": "表情符号",
       "color": "颜色",
       "colorCurrent": "颜色 · {{color}}",
       "reset": "恢复默认",
-      "description": "任选其一：自动、字母（仅折叠侧边栏显示）或图标。",
+      "description": "任选其一：自动、字母（仅折叠侧边栏显示）、表情符号或图标。",
       "iconHeading": "图标",
       "arrowHint": "使用方向键在图标之间移动。"
     },

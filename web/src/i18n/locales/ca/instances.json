@@ -100,9 +100,6 @@
     "addDescription": "Configura una instància nova de qBittorrent",
     "advancedConnection": "Opcions avançades de connexió"
   },
-  "settingsButton": {
-    "tooltip": "Configuració de la instància"
-  },
   "passwordBanner": {
     "title": "S'han detectat problemes amb les contrasenyes",
     "description": "Hi ha instàncies que no poden desxifrar les contrasenyes desades, probablement després d'un canvi de configuració. Torna a introduir la contrasenya de cada instància afectada.",
@@ -1470,7 +1467,6 @@
       "off": "Desactivada",
       "metadataWarning": "No s'han pogut carregar les categories i les etiquetes de qBittorrent. Igualment hi pots escriure valors personalitzats.",
       "indexerWarning": "No s'han pogut carregar els indexadors de Torznab. Les cerques en completar faran servir tots els indexadors disponibles.",
-      "noIndexersWarning": "No s'ha trobat cap indexador de Torznab activat. Activa'n com a mínim un a Configuració → Indexadors.",
       "bypassTorznabCache": "Omet la memòria cau de Torznab",
       "bypassTorznabCacheDescription": "Quan està activat, les cerques en completar d'aquesta instància sempre consulten els indexadors (sense resultats de la memòria cau). Per defecte està desactivat.",
       "searchDelay": "Retard de la cerca (segons)",
@@ -2099,9 +2095,6 @@
       "monthly": "Mensual",
       "import": "Importació"
     },
-    "navigation": {
-      "backToTorrents": "Torna als torrents"
-    },
     "selection": {
       "checkingHeading": "S'està comprovant la compatibilitat de la instància",
       "noCompatibleHeading": "No s'ha trobat cap instància compatible",
@@ -2379,10 +2372,12 @@
       "previewElsewhere": "A la resta de llocs",
       "automatic": "Automàtic",
       "letters": "Lletres",
+      "lettersOrEmoji": "Lletres o emoji",
+      "emoji": "Emoji",
       "color": "Color",
       "colorCurrent": "Color · {{color}}",
       "reset": "Restableix el valor per defecte",
-      "description": "Tria'n un: Automàtic, lletres (només barra lateral plegada) o icona.",
+      "description": "Tria'n un: Automàtic, lletres (només barra lateral plegada), emoji o icona.",
       "iconHeading": "Icona",
       "arrowHint": "Fes servir les tecles de fletxa per moure't entre les icones."
     },

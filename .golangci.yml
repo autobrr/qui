@@ -91,6 +91,13 @@ linters:
             - "!**/internal/api/handlers/instances_ssh_test.go"
           deny:
             - { pkg: github.com/pkg/sftp, desc: "only the SSH pool and the file layer use sftp; copy file bytes through the file layer (fsops.Backend OpenRead and OpenWrite)" }
+        run-results-go-through-the-run-history:
+          files:
+            - $all
+            - "!**/internal/services/runhistory/**"
+            - "!**/internal/models/runresultstore/**"
+          deny:
+            - { pkg: github.com/autobrr/qui/internal/models/runresultstore, desc: "only the run history (internal/services/runhistory) reads and writes Run results, so that each run list pages, searches, and prunes them the same way; ask the run history" }
         gatherer-never-parses:
           files: ["**/internal/services/crossseed/search_gather.go"]
           deny:

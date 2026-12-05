@@ -21,6 +21,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -186,7 +187,7 @@ func TestCrossSeedManualTargetAppliesMismatchedTitle(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, resp.Success, "manual match rejected: %+v", resp.Results)
 	require.Len(t, resp.Results, 1)
-	require.Equal(t, "added", resp.Results[0].Status)
+	require.Equal(t, runresult.Added, resp.Results[0].Status)
 	require.NotNil(t, resp.Results[0].MatchedTorrent)
 	require.Equal(t, targetHash, resp.Results[0].MatchedTorrent.Hash)
 }
@@ -229,7 +230,7 @@ func TestCrossSeedManualTargetZeroOverlapStillAdds(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, resp.Success, "zero-overlap manual match rejected: %+v", resp.Results)
 			require.Len(t, resp.Results, 1)
-			require.Equal(t, "added", resp.Results[0].Status)
+			require.Equal(t, runresult.Added, resp.Results[0].Status)
 		})
 	}
 }

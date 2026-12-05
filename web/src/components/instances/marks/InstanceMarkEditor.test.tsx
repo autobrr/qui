@@ -11,7 +11,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { INSTANCE_MARK_COLORS, type InstanceMark } from "@/lib/instance-marks"
 
-import { InstanceMarkEditor } from "./InstanceMarkEditor"
+import { InstanceMarkEditor, InstanceMarkSummary } from "./InstanceMarkEditor"
 
 const markState = vi.hoisted(() => ({ value: null as [InstanceMark, (mark: InstanceMark) => void] | null }))
 
@@ -45,7 +45,7 @@ describe("InstanceMarkEditor", () => {
   ])("$name in the Letters field", ({ init, closes }) => {
     const onOpenChange = renderEditor()
 
-    fireEvent.keyDown(screen.getByLabelText("Letters"), { key: "Enter", ...init })
+    fireEvent.keyDown(screen.getByLabelText("Letters or emoji"), { key: "Enter", ...init })
 
     expect(onOpenChange.mock.calls).toEqual(closes ? [[false]] : [])
   })
@@ -69,7 +69,7 @@ describe("InstanceMarkEditor", () => {
     const setMark = withMark({ icon: "cat", color: null, letters: "" })
     renderEditor()
 
-    fireEvent.change(screen.getByLabelText("Letters"), { target: { value: typed } })
+    fireEvent.change(screen.getByLabelText("Letters or emoji"), { target: { value: typed } })
 
     expect(setMark.mock.calls).toEqual(saves)
   })
@@ -77,7 +77,7 @@ describe("InstanceMarkEditor", () => {
   it("selects the letters on focus, so the next two letters replace them", () => {
     withMark({ icon: null, color: null, letters: "AB" })
     renderEditor()
-    const field = screen.getByLabelText<HTMLInputElement>("Letters")
+    const field = screen.getByLabelText<HTMLInputElement>("Letters or emoji")
 
     fireEvent.focus(field)
 
@@ -87,7 +87,7 @@ describe("InstanceMarkEditor", () => {
   it("saves input-method text once, when the character is done", () => {
     const setMark = withMark({ icon: null, color: null, letters: "" })
     renderEditor()
-    const field = screen.getByLabelText("Letters")
+    const field = screen.getByLabelText("Letters or emoji")
 
     fireEvent.compositionStart(field)
     fireEvent.change(field, { target: { value: "ㄱ" } })
@@ -105,6 +105,27 @@ describe("InstanceMarkEditor", () => {
 
     expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Sky" }))
     expect(setMark.mock.calls).toEqual([[{ icon: null, color: INSTANCE_MARK_COLORS[0], letters: "" }]])
+  })
+
+  it("shows an emoji as the icon in both previews, and the automatic letters on Automatic", () => {
+    withMark({ icon: null, color: null, letters: "🥕" })
+    renderEditor()
+
+    expect({
+      previews: screen.getAllByRole("img", { name: "🥕" }).length,
+      automatic: screen.getByRole("button", { name: /Automatic/ }).textContent,
+    }).toEqual({ previews: 2, automatic: "MAAutomatic" })
+  })
+
+  it.each([
+    { name: "an emoji", letters: "🥕", summary: "Emoji · 🥕" },
+    { name: "letters", letters: "XZ", summary: "Letters · XZ" },
+  ])("names $name in the summary", ({ letters, summary }) => {
+    withMark({ icon: null, color: null, letters })
+
+    const { container } = render(<InstanceMarkSummary instanceId={1} autoLetters="MA" />)
+
+    expect(container.textContent).toBe(summary)
   })
 
   it("moves the focus to Automatic after a reset", async () => {

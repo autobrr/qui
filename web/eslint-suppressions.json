@@ -97,16 +97,6 @@
       "count": 2
     }
   },
-  "src/components/cross-seed/RssRunItem.tsx": {
-    "shadcn/require-static-classes": {
-      "count": 2
-    }
-  },
-  "src/components/cross-seed/RssTab.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
-    }
-  },
   "src/components/cross-seed/SeasonPackRunsPanel.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -339,9 +329,6 @@
     "@typescript-eslint/consistent-type-assertions": {
       "count": 4
     },
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 43
     },
@@ -399,7 +386,12 @@
       "count": 2
     },
     "shadcn/no-restyle": {
-      "count": 5
+      "count": 1
+    }
+  },
+  "src/components/layout/HeaderBrand.tsx": {
+    "shadcn/no-restyle": {
+      "count": 4
     }
   },
   "src/components/layout/HeaderInstanceTitle.tsx": {
@@ -1948,9 +1940,6 @@
     },
     "qui/no-direct-effect": {
       "count": 4
-    },
-    "shadcn/no-restyle": {
-      "count": 2
     }
   },
   "src/pages/InstanceBackups.tsx": {
@@ -2003,7 +1992,7 @@
       "count": 2
     },
     "shadcn/no-restyle": {
-      "count": 3
+      "count": 1
     }
   },
   "src/pages/Torrents.tsx": {

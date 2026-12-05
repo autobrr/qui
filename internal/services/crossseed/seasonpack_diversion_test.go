@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/infohash"
 )
@@ -185,7 +186,7 @@ func TestCrossSeed_DivertsSeasonPackToAssembly(t *testing.T) {
 			require.Equal(t, tt.wantSuccess, resp.Success)
 			if tt.wantDiverted && tt.applied {
 				require.Len(t, resp.Results, 1)
-				require.Equal(t, "added", resp.Results[0].Status)
+				require.Equal(t, runresult.Added, resp.Results[0].Status)
 				require.Equal(t, instance.ID, resp.Results[0].InstanceID)
 			}
 		})
@@ -211,7 +212,7 @@ func TestMaybeDivertSeasonPack_ResolvesInstanceNameOnAppend(t *testing.T) {
 
 	response := &CrossSeedResponse{
 		Results: []InstanceCrossSeedResult{
-			{InstanceID: 2, InstanceName: "other", Success: false, Status: "no_match"},
+			{InstanceID: 2, InstanceName: "other", Success: false, Status: runresult.NoMatch},
 		},
 	}
 	svc.maybeDivertSeasonPack(context.Background(), &CrossSeedRequest{TorrentData: "cGFjaw==", TargetInstanceIDs: []int{1, 2}, IndexerName: "tracker"}, "Show.Title.S01.1080p.WEB.H264-GRP", infohash.Hash{}, response)
@@ -230,7 +231,7 @@ func TestMaybeDivertSeasonPack_ResolvesInstanceNameOnAppend(t *testing.T) {
 	require.Len(t, response.Results, 2)
 	require.Equal(t, 1, response.Results[1].InstanceID)
 	require.Equal(t, "main", response.Results[1].InstanceName)
-	require.Equal(t, "added", response.Results[1].Status)
+	require.Equal(t, runresult.Added, response.Results[1].Status)
 	require.NotNil(t, response.Results[1].MatchedTorrent)
 	require.Equal(t, "Show.Title.S01.1080p.WEB.H264-GRP", response.Results[1].MatchedTorrent.Name)
 }
@@ -253,7 +254,7 @@ func TestMaybeDivertSeasonPack_NamesTheCrossSeedInstance(t *testing.T) {
 	svc.settingsSource = fixedSettings{settings: settings}
 	svc.seasonPackAdd = seasonPackAdd
 
-	response := &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, InstanceName: "main", Status: "no_match"}}}
+	response := &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: 1, InstanceName: "main", Status: runresult.NoMatch}}}
 	svc.maybeDivertSeasonPack(context.Background(), &CrossSeedRequest{TorrentData: "cGFjaw==", TargetInstanceIDs: []int{1, 2}, IndexerName: "tracker"}, "Show.Title.S01.1080p.WEB.H264-GRP", infohash.Hash{}, response)
 
 	requests := seasonPackAdd.Requests()
@@ -268,7 +269,7 @@ func TestMaybeDivertSeasonPack_NamesTheCrossSeedInstance(t *testing.T) {
 
 	require.Len(t, response.Results, 1)
 	result := response.Results[0]
-	require.Equal(t, "added", result.Status)
+	require.Equal(t, runresult.Added, result.Status)
 	require.Equal(t, 1, result.InstanceID)
 	require.Equal(t, "main", result.InstanceName)
 	require.Equal(t, 2, result.CrossSeedInstanceID)
@@ -284,7 +285,7 @@ func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
 		dryRun            bool
 		wantInvoked       bool
 		wantDownloads     int
-		wantLastMessage   string
+		wantLastReason    string
 	}{
 		{name: "downloads and invokes CrossSeed when toggle on", automationEnabled: true, wantInvoked: true, wantDownloads: 1},
 		{name: "skips without download when toggle off", automationEnabled: false, wantInvoked: false, wantDownloads: 0},
@@ -294,7 +295,7 @@ func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
 			dryRun:            true,
 			wantInvoked:       false,
 			wantDownloads:     0,
-			wantLastMessage:   "Dry run: season pack could be assembled from local episodes",
+			wantLastReason:    runresult.WouldAdd.Code(),
 		},
 	}
 
@@ -329,7 +330,7 @@ func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
 				SeasonPackAutomationEnabled: tt.automationEnabled,
 			}
 
-			run := &models.CrossSeedRun{}
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 			result := jackett.SearchResult{
 				Indexer:     "Example",
 				IndexerID:   10,
@@ -353,9 +354,9 @@ func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
 				require.True(t, request.FindIndividualEpisodes)
 			}
 			require.Len(t, torznab.downloads(), tt.wantDownloads, "torrent download count mismatch")
-			if tt.wantLastMessage != "" {
+			if tt.wantLastReason != "" {
 				require.NotEmpty(t, run.Results)
-				require.Equal(t, tt.wantLastMessage, run.Results[len(run.Results)-1].Message)
+				require.Equal(t, tt.wantLastReason, run.Results[len(run.Results)-1].Reason)
 			}
 		})
 	}
