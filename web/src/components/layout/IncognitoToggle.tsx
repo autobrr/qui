@@ -61,7 +61,9 @@ export function IncognitoModePicker() {
               type="button"
               aria-pressed={active}
               disabled={!settled}
-              onClick={() => setIncognitoMode(value)}
+              onClick={() => {
+                if (!active) setIncognitoMode(value)
+              }}
               className={cn(
                 "flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                 active ? "border-primary/50 bg-primary/10 font-medium" : "border-transparent text-muted-foreground hover:bg-accent/50"

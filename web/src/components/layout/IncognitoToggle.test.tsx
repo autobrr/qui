@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import "@/i18n"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { _resetClientSettingsForTests, markClientSettingsUnavailable } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, applyServerSettings, markClientSettingsUnavailable } from "@/lib/client-settings"
 
 import { IncognitoModePicker, IncognitoToggle } from "./IncognitoToggle"
 
@@ -60,6 +60,18 @@ describe("IncognitoModePicker", () => {
     act(() => markClientSettingsUnavailable())
     expect(onButton().hasAttribute("disabled")).toBe(false)
     act(() => fireEvent.click(onButton()))
+    expect(onButton().getAttribute("aria-pressed")).toBe("true")
+  })
+
+  it("writes nothing when tapping the active option before a server value arrives", () => {
+    renderBoth()
+
+    act(() => fireEvent.click(offButton()))
+    expect(localStorage.getItem("qui-incognito-mode")).toBeNull()
+
+    act(() => {
+      applyServerSettings({ "qui-incognito-mode": "true" })
+    })
     expect(onButton().getAttribute("aria-pressed")).toBe("true")
   })
 })
