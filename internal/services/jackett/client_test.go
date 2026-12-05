@@ -71,8 +71,9 @@ func TestDownloadPreservesRateLimitResponse(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	client := NewClient(server.URL, "", nil, nil, "jackett", 5)
-	_, err := client.Download(context.Background(), server.URL+"/download")
+	_, err := client.Download(context.Background(), server.URL+"/download?apikey=rate-limit-secret")
 	require.Error(t, err)
+	assert.Equal(t, "HTTP 429 from "+strings.TrimPrefix(server.URL, "http://"), err.Error())
 
 	var responseErr interface {
 		HTTPStatusCode() int

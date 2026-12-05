@@ -189,6 +189,20 @@ func TestRSSRunWritesAResultReasonForEachFeedItem(t *testing.T) {
 			require.Equal(t, tt.want, rssRunRows(run))
 			require.Equal(t, tt.wantFailed, run.CandidatesFailed)
 			require.Equal(t, run.CandidatesFailed, failedRunResults(run))
+			if tt.download == http.StatusInternalServerError {
+				host := strings.TrimPrefix(rig.feed.URL, "http://")
+				wantMessage := "torrent download failed after 4 attempts: HTTP 500 from " + host
+				require.Equal(t, wantMessage, run.Results[0].Message)
+				require.Equal(t, 1, strings.Count(strings.ToLower(run.Results[0].Message), "torrent download"))
+
+				var storedJSON string
+				require.NoError(t, rig.db.QueryRowContext(t.Context(), `SELECT results_json FROM cross_seed_runs WHERE id = ?`, run.ID).Scan(&storedJSON))
+				require.Contains(t, storedJSON, wantMessage)
+				for _, leaked := range []string{"?", "/dl/", "secret-path", "item.torrent", "apikey", "fake-prowlarr-apikey", "fake-jackett-apikey", "fake-tracker-passkey", "opaque-secret"} {
+					require.NotContains(t, storedJSON, leaked)
+					require.NotContains(t, run.Results[0].Message, leaked)
+				}
+			}
 		})
 	}
 }
@@ -234,32 +248,6 @@ func TestRSSRunCanceledDuringADownloadWritesCanceled(t *testing.T) {
 
 	require.Equal(t, []rssRunRow{{Title: matched, Class: "failed", Reason: "canceled"}}, rssRunRows(run))
 	require.Equal(t, 1, run.CandidatesFailed)
-}
-
-func TestRSSRunDownloadFailureStripsURLAndKeyBeforeStorage(t *testing.T) {
-	const matched = "Amber.Lantern.S01E05.1080p.WEB-DL.H.265-KIRI"
-	local := qbt.Torrent{Hash: fakeHash("local"), Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1}
-	rig := newRSSRunRig(t, []string{matched}, http.StatusInternalServerError, local)
-	rig.service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
-		t.Fatal("the run sends no cross-seed request")
-		return nil, nil
-	})
-
-	run := rig.run(AutomationRunOptions{})
-
-	require.Len(t, run.Results, 1)
-	host := strings.TrimPrefix(rig.feed.URL, "http://")
-	wantMessage := "torrent download failed after 4 attempts: HTTP 500 from " + host
-	require.Equal(t, wantMessage, run.Results[0].Message)
-	require.Equal(t, 1, strings.Count(strings.ToLower(run.Results[0].Message), "torrent download"))
-
-	var storedJSON string
-	require.NoError(t, rig.db.QueryRowContext(t.Context(), `SELECT results_json FROM cross_seed_runs WHERE id = ?`, run.ID).Scan(&storedJSON))
-	require.Contains(t, storedJSON, wantMessage)
-	for _, leaked := range []string{"?", "/dl/", "secret-path", "item.torrent", "apikey", "fake-prowlarr-apikey", "fake-jackett-apikey", "fake-tracker-passkey", "opaque-secret"} {
-		require.NotContains(t, storedJSON, leaked)
-		require.NotContains(t, run.Results[0].Message, leaked)
-	}
 }
 
 func TestStoredRSSResultsReadAsResultReasons(t *testing.T) {

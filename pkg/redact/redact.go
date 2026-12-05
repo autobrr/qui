@@ -121,11 +121,7 @@ func StripURLs(s string) string {
 		return s
 	}
 	result := quotedURLInTextRegex.ReplaceAllStringFunc(s, func(quoted string) string {
-		unquoted, err := strconv.Unquote(quoted)
-		if err != nil {
-			unquoted = quoted[1 : len(quoted)-1]
-		}
-		return `"` + cmp.Or(URLHost(unquoted), "REDACTED") + `"`
+		return `"` + cmp.Or(URLHost(quoted[1:len(quoted)-1]), "REDACTED") + `"`
 	})
 	result = urlInTextRegex.ReplaceAllStringFunc(result, func(match string) string {
 		trimmed := strings.TrimRight(match, ".,;:)")

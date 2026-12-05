@@ -30,11 +30,6 @@ func TestStripURLs(t *testing.T) {
 			input: "redirected to magnet:?xt=urn:btih:0123456789abcdef&tr=https%3A%2F%2Ftracker.example%2Fsecret",
 			want:  "redirected to REDACTED",
 		},
-		{
-			name:  "plain host stays",
-			input: "torrent download failed after 4 attempts: HTTP 500 from tracker.example.invalid:9696",
-			want:  "torrent download failed after 4 attempts: HTTP 500 from tracker.example.invalid:9696",
-		},
 	}
 
 	for _, tt := range tests {
