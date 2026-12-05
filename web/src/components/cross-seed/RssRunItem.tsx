@@ -136,11 +136,11 @@ function RunResultList({ runId }: { runId: number }) {
         <p className="text-xs text-muted-foreground">{t("runResult.skippedNotKept")}</p>
       )}
       {results.hasNextPage && (
-        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
           <span>{t("runResult.showing", { shown: loaded.length, total: pages[0].total })}</span>
           <Button
             variant="secondary"
-            size="sm"
+            size="xs"
             pending={results.isFetchingNextPage}
             onClick={() => void results.fetchNextPage()}
           >
