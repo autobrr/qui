@@ -7,6 +7,8 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react"
 import { describe, expect, it, onTestFinished, vi } from "vitest"
 
+import { stubPhone } from "@/test/stubPhone"
+
 import { OptionTabs } from "./OptionTabs"
 
 type Client = "terminal" | "editor" | "other"
@@ -60,5 +62,18 @@ describe("OptionTabs", () => {
     fireEvent.click(screen.getByRole("option", { name: "Other" }))
     expect(screen.getByRole("combobox", { name: "Client" }).textContent).toBe("Other")
     expect(shown()).toBe("other")
+  })
+
+  it("shows a dropdown on a phone when its owner asks for one, even when the tabs fit, and tabs on a desktop", () => {
+    stubPhone("upright")
+    const { unmount } = render(<OptionTabs value="terminal" onValueChange={() => {}} label="Client" options={OPTIONS} phoneDropdown />)
+    expect(screen.queryByRole("tab")).toBeNull()
+    expect(screen.getByRole("combobox", { name: "Client" }).textContent).toBe("Terminal")
+    unmount()
+
+    stubPhone("desktop")
+    render(<OptionTabs value="terminal" onValueChange={() => {}} label="Client" options={OPTIONS} phoneDropdown />)
+    expect(screen.getAllByRole("tab")).toHaveLength(3)
+    expect(screen.queryByRole("combobox")).toBeNull()
   })
 })

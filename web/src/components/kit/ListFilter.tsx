@@ -20,10 +20,11 @@ interface ListFilterProps<V extends string> {
   label: string
   options: readonly ListFilterOption<V>[]
   allCount?: number
+  phoneDropdown?: boolean
   children?: ReactNode
 }
 
-export function ListFilter<V extends string>({ filter, label, options, allCount, children }: ListFilterProps<V>) {
+export function ListFilter<V extends string>({ filter, label, options, allCount, phoneDropdown, children }: ListFilterProps<V>) {
   const { t, i18n } = useTranslation("common")
   const formatCount = useMemo(() => new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language), [i18n.resolvedLanguage, i18n.language])
   const counted = options.every(option => option.count !== undefined)
@@ -34,6 +35,7 @@ export function ListFilter<V extends string>({ filter, label, options, allCount,
       value={filter.value}
       onValueChange={filter.pick}
       label={label}
+      phoneDropdown={phoneDropdown}
       options={items.map(item => ({
         value: item.value,
         label: (

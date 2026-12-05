@@ -86,7 +86,7 @@ export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) 
   }))
 
   const pinned = facts.resultsKept && (
-    <ListFilter filter={filter} label={t("runHistory.dialog.filterLabel")} options={options}>
+    <ListFilter filter={filter} label={t("runHistory.dialog.filterLabel")} options={options} phoneDropdown>
       <Input
         type="search"
         value={search}

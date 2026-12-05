@@ -5,6 +5,8 @@
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useIsPhone } from "@/hooks/useMediaQuery"
+import { cn } from "@/lib/utils"
 import { useState, type ReactNode } from "react"
 
 import { useFitsWidth } from "./use-fits-width"
@@ -20,13 +22,15 @@ interface OptionTabsProps<V extends string> {
   label: string
   options: readonly OptionTab<V>[]
   disabled?: boolean
+  phoneDropdown?: boolean
   children?: ReactNode
 }
 
-export function OptionTabs<V extends string>({ value, onValueChange, label, options, disabled, children }: OptionTabsProps<V>) {
+export function OptionTabs<V extends string>({ value, onValueChange, label, options, disabled, phoneDropdown = false, children }: OptionTabsProps<V>) {
   const [row, setRow] = useState<HTMLDivElement | null>(null)
   const [ruler, setRuler] = useState<HTMLDivElement | null>(null)
-  const fits = useFitsWidth(ruler, row)
+  const phone = useIsPhone()
+  const fits = useFitsWidth(ruler, row) && !(phoneDropdown && phone)
   const pick = (raw: string) => {
     const picked = options.find(option => option.value === raw)
     if (picked) onValueChange(picked.value)
@@ -53,7 +57,7 @@ export function OptionTabs<V extends string>({ value, onValueChange, label, opti
       </div>
       {!fits && (
         <Select value={value} onValueChange={pick} disabled={disabled}>
-          <SelectTrigger aria-label={label} className="max-sm:w-full">
+          <SelectTrigger aria-label={label} className={cn("max-sm:w-full", phoneDropdown && phone && "min-h-11")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

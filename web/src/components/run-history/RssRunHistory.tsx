@@ -74,6 +74,7 @@ export function RssRunHistory() {
             filter={filter}
             label={t("runHistory.filterLabel")}
             allCount={first.filterCounts.all}
+            phoneDropdown
             options={RSS_RUN_FILTERS.map(value => ({ value, label: t(FILTER_KEY[value]), count: first.filterCounts[value] }))}
           />
         )}
