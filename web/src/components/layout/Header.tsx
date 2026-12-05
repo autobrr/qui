@@ -9,7 +9,8 @@ import { InstancePreferencesDialog } from "@/components/instances/preferences/In
 import { warmInstancePreferences } from "@/components/instances/warmInstancePreferences"
 import { warmAddTorrent } from "@/hooks/useInstancePreferences"
 import { instanceTrackersQueryOptions } from "@/hooks/useInstanceTrackers"
-import { HeaderBrandLogo, HeaderInstanceTitle } from "@/components/layout/HeaderInstanceTitle"
+import { type DockedSidebar, HeaderBrand } from "@/components/layout/HeaderBrand"
+import { HeaderInstanceTitle } from "@/components/layout/HeaderInstanceTitle"
 import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { useSetPageHeaderSlot } from "@/components/layout/page-header-slot"
 import { SpreadsheetRibbonTabs } from "@/components/spreadsheet/SpreadsheetRibbonTabs"
@@ -66,63 +67,10 @@ import type { InstanceCapabilities } from "@/types"
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { navigateWithSearch } from "@/lib/router-search"
-import { Cog, FileEdit, FunnelPlus, FunnelX, Info, ListTodo, PanelLeftOpen, Plus, Search, X } from "lucide-react"
-import { useSystemNotices } from "@/hooks/useSystemNotices"
-import { useUpdateBannerDismissed } from "@/hooks/useUpdateBannerDismissed"
-import { useWhatsNewPrompt } from "@/hooks/useWhatsNewPrompt"
-import { systemNoticeDotColor, topSystemNoticeSeverity } from "@/lib/system-notice"
-import { type ReactNode, type Ref, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Cog, FileEdit, FunnelPlus, FunnelX, Info, ListTodo, Plus, Search, X } from "lucide-react"
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useHotkeys } from "react-hotkeys-hook"
 import { useTranslation } from "react-i18next"
-
-interface HeaderProps {
-  sidebarIconOnly?: boolean
-  sidebarHidden?: boolean
-  sidebarOpen?: boolean
-  openSidebarButtonRef?: Ref<HTMLButtonElement>
-  onOpenSidebar?: () => void
-}
-
-export function OpenSidebarButton({ open, buttonRef, onClick }: { open: boolean; buttonRef?: Ref<HTMLButtonElement>; onClick?: () => void }) {
-  const { t } = useTranslation("common")
-  const systemNotices = useSystemNotices()
-  const { data: updateInfo } = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
-  const [updateDismissed] = useUpdateBannerDismissed()
-  const showUpdate = Boolean(updateInfo) && !updateDismissed
-  const whatsNew = useWhatsNewPrompt()
-  const extras = [
-    systemNotices.length > 0 && t("systemNotice.needsAttention"),
-    showUpdate && t("updateBanner.updateAvailable"),
-    whatsNew && t("updateBanner.whatsNew"),
-  ].filter(Boolean)
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild onFocus={(event) => { if (!event.currentTarget.matches(":focus-visible")) event.preventDefault() }}>
-        <Button
-          ref={buttonRef}
-          variant="ghost"
-          size="icon"
-          className="group relative hidden text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:inline-flex"
-          onClick={onClick}
-          aria-label={[t("sidebar.showSidebar"), ...extras].join(", ")}
-          aria-expanded={open}
-          aria-haspopup="dialog"
-        >
-          <PanelLeftOpen className="h-4 w-4" />
-          {systemNotices.length > 0 && (
-            <span aria-hidden="true" className={cn("absolute top-1.5 left-1.5 h-1.5 w-1.5 rounded-full ring-2 ring-background transition-colors group-hover:ring-muted", systemNoticeDotColor[topSystemNoticeSeverity(systemNotices)].fill)} />
-          )}
-          {showUpdate && <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-success ring-2 ring-background transition-colors group-hover:ring-muted" />}
-          {whatsNew && <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-info ring-2 ring-background transition-colors group-hover:ring-muted" />}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" className="text-xs">
-        {t("sidebar.showSidebar")}
-        {extras.map((extra) => <span key={String(extra)} className="block opacity-70">{extra}</span>)}
-      </TooltipContent>
-    </Tooltip>
-  )
-}
 
 interface UnifiedActionDropdownProps {
   icon: ReactNode
@@ -177,8 +125,7 @@ function UnifiedActionDropdown({ icon, tooltip, label, instances, onSelectInstan
   )
 }
 
-export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebarOpen = false, openSidebarButtonRef, onOpenSidebar }: HeaderProps) {
-  const showTitleOnDesktop = sidebarIconOnly || sidebarHidden
+export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar }) {
   const { t } = useTranslation("common")
   const navigate = useNavigate()
   const routeSearch = useSearch({ strict: false }) as { q?: string; modal?: string;[key: string]: unknown }
@@ -196,7 +143,6 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
   const shouldShowInstanceControls = layoutRouteState.showInstanceControls && isInstanceRoute
   const canManageSelectedInstance = shouldShowInstanceControls && selectedInstanceId !== null && selectedInstanceId > 0
 
-  const shouldShowQuiOnMobile = !isInstanceRoute
   const [searchValue, setSearchValue] = useState<string>(routeSearch?.q || "")
   const debouncedSearch = useDebounce(searchValue, 250)
   const { instances } = useInstances()
@@ -366,20 +312,14 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
         "@container/header sticky top-0 z-50 hidden md:flex items-center justify-between sm:border-b bg-background lg:static",
         isInstanceRoute
           ? "flex-wrap items-start lg:flex-nowrap lg:items-center pl-2 pr-4 md:pl-4 md:pr-4 lg:pl-2 py-2 lg:py-0"
-          : cn("flex-nowrap gap-3 md:pl-4 md:pr-4 lg:pr-6", sidebarHidden ? "lg:pl-3" : "lg:pl-6"),
+          : "flex-nowrap gap-3 md:pl-4 md:pr-4 lg:pl-2 lg:pr-6",
         headerHeight,
         !isInstanceRoute && "sideways:hidden"
       )}
     >
-      {isInstanceRoute ? (
-        <div className={cn("hidden md:flex items-center gap-2 mr-2 order-1 lg:order-none", innerHeight)}>
-          {sidebarHidden && <OpenSidebarButton open={sidebarOpen} buttonRef={openSidebarButtonRef} onClick={onOpenSidebar} />}
+      <HeaderBrand sidebar={sidebar} className={isInstanceRoute ? cn("mr-2 order-1 lg:order-none", innerHeight) : "shrink-0"}>
+        {isInstanceRoute ? (
           <HeaderInstanceTitle
-            className={cn(
-              "lg:hidden",
-              showTitleOnDesktop && "lg:flex",
-              !shouldShowQuiOnMobile && "hidden sm:flex"
-            )}
             instanceName={instanceName}
             activeInstances={activeInstances}
             selectedInstanceId={selectedInstanceId}
@@ -388,24 +328,14 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
             onResetUnifiedScope={resetUnifiedScope}
             onToggleUnifiedScopeInstance={toggleUnifiedScopeInstance}
           />
-        </div>
-      ) : (
-        <div className={cn("flex shrink-0 items-center gap-3", !sidebarHidden && "lg:hidden")}>
-          <div className="flex items-center gap-2">
-            {sidebarHidden && <OpenSidebarButton open={sidebarOpen} buttonRef={openSidebarButtonRef} onClick={onOpenSidebar} />}
-            <HeaderBrandLogo />
-          </div>
-          <div aria-hidden="true" className="h-5 w-px bg-border" />
-        </div>
-      )}
+        ) : (
+          <div aria-hidden="true" className="ml-1 h-5 w-px bg-border" />
+        )}
+      </HeaderBrand>
 
       {shouldShowInstanceControls && (
         <>
-          <div className={cn(
-            "hidden md:flex items-center gap-2 order-2 lg:order-none",
-            innerHeight,
-            showTitleOnDesktop && "lg:ml-2"
-          )}>
+          <div className={cn("hidden md:flex items-center gap-2 order-2 lg:order-none lg:ml-2", innerHeight)}>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -645,7 +575,7 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
 
 
       {!shouldShowInstanceControls && (
-        <div ref={isInstanceRoute ? undefined : setPageHeaderSlot} className="hidden min-w-0 flex-1 items-center gap-3 md:flex" />
+        <div ref={isInstanceRoute ? undefined : setPageHeaderSlot} className="hidden min-w-0 flex-1 items-center gap-3 md:flex lg:first:ml-4" />
       )}
 
       <div className={cn(
