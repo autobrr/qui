@@ -757,6 +757,8 @@
   },
   "incognito": {
     "turnOn": "开启隐身模式",
-    "turnOff": "关闭隐身模式"
+    "turnOff": "关闭隐身模式",
+    "off": "关闭",
+    "on": "开启"
   }
 }

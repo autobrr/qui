@@ -3,32 +3,28 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import "@/i18n"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { _resetClientSettingsForTests, markClientSettingsUnavailable } from "@/lib/client-settings"
 
-import { IncognitoMenuItem, IncognitoToggle } from "./IncognitoToggle"
+import { IncognitoModePicker, IncognitoToggle } from "./IncognitoToggle"
 
 function renderBoth() {
   render(
     <TooltipProvider>
       <IncognitoToggle keepOnPhone />
-      <DropdownMenu defaultOpen>
-        <DropdownMenuTrigger>more</DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <IncognitoMenuItem />
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <IncognitoModePicker />
     </TooltipProvider>
   )
 }
 
-const menuSwitch = () => screen.getByRole("menuitemcheckbox", { name: "Incognito" })
-const headerToggle = (name: string) => screen.getByRole("button", { name, hidden: true })
+const incognitoGroup = () => screen.getByRole("group", { name: "Incognito" })
+const offButton = () => within(incognitoGroup()).getByRole("button", { name: "Off" })
+const onButton = () => within(incognitoGroup()).getByRole("button", { name: "On" })
+const headerToggle = (name: string) => screen.getByRole("button", { name })
 
 beforeEach(() => {
   localStorage.clear()
@@ -36,29 +32,34 @@ beforeEach(() => {
   markClientSettingsUnavailable()
 })
 
-describe("IncognitoMenuItem", () => {
-  it("turns incognito on and off with the header toggle, and the menu stays open", () => {
+describe("IncognitoModePicker", () => {
+  it("turns incognito on and off with the header toggle", () => {
     renderBoth()
-    expect(menuSwitch().getAttribute("aria-checked")).toBe("false")
+    expect(offButton().getAttribute("aria-pressed")).toBe("true")
+    expect(onButton().getAttribute("aria-pressed")).toBe("false")
 
-    act(() => fireEvent.click(menuSwitch()))
-    expect(screen.queryByRole("menu")).not.toBeNull()
-    expect(menuSwitch().getAttribute("aria-checked")).toBe("true")
+    act(() => fireEvent.click(onButton()))
+    expect(onButton().getAttribute("aria-pressed")).toBe("true")
+    expect(offButton().getAttribute("aria-pressed")).toBe("false")
     expect(headerToggle("Turn off incognito mode").getAttribute("aria-pressed")).toBe("true")
 
     act(() => fireEvent.click(headerToggle("Turn off incognito mode")))
-    expect(menuSwitch().getAttribute("aria-checked")).toBe("false")
+    expect(offButton().getAttribute("aria-pressed")).toBe("true")
+    expect(onButton().getAttribute("aria-pressed")).toBe("false")
   })
 
   it("takes a change only after the first read of the server ends", () => {
     _resetClientSettingsForTests()
     renderBoth()
 
-    act(() => fireEvent.click(menuSwitch()))
-    expect(menuSwitch().getAttribute("aria-checked")).toBe("false")
+    expect(onButton().hasAttribute("disabled")).toBe(true)
+    expect(offButton().hasAttribute("disabled")).toBe(true)
+    act(() => fireEvent.click(onButton()))
+    expect(onButton().getAttribute("aria-pressed")).toBe("false")
 
     act(() => markClientSettingsUnavailable())
-    act(() => fireEvent.click(menuSwitch()))
-    expect(menuSwitch().getAttribute("aria-checked")).toBe("true")
+    expect(onButton().hasAttribute("disabled")).toBe(false)
+    act(() => fireEvent.click(onButton()))
+    expect(onButton().getAttribute("aria-pressed")).toBe("true")
   })
 })

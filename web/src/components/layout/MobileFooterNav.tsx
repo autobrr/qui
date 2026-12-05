@@ -4,7 +4,7 @@
  */
 
 import { openCommandPalette } from "@/components/command-palette/open"
-import { IncognitoMenuItem } from "@/components/layout/IncognitoToggle"
+import { IncognitoModePicker } from "@/components/layout/IncognitoToggle"
 import { LanguageMenuItems } from "@/components/layout/LanguageMenuItems"
 import { MobileClientsTab } from "@/components/layout/MobileClientsTab"
 import { NAV_ITEMS } from "@/components/layout/navigation"
@@ -274,7 +274,6 @@ export function MobileFooterNav() {
               <Palette className="h-4 w-4" />
               {t("nav.appearance")}
             </DropdownMenuItem>
-            <IncognitoMenuItem />
 
             <DropdownMenuSeparator />
             <DropdownMenuLabel className={groupLabelClassName}>{t("mobileNav.groupApp")}</DropdownMenuLabel>
@@ -392,7 +391,13 @@ function MobileAppearanceDialog({ open, onOpenChange }: { open: boolean; onOpenC
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85dvh] max-w-md flex-col gap-4 overflow-hidden [@media(max-height:35rem)]:overflow-y-auto">
+      <DialogContent
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+        }}
+        className="flex max-h-[85dvh] max-w-md flex-col gap-4 overflow-hidden outline-none [@media(max-height:35rem)]:overflow-y-auto"
+      >
         <DialogHeader className="shrink-0">
           <DialogTitle>{t("themeToggle.appearance")}</DialogTitle>
         </DialogHeader>
@@ -446,6 +451,8 @@ function MobileAppearanceDialog({ open, onOpenChange }: { open: boolean; onOpenC
               ))}
             </div>
           </div>
+
+          <IncognitoModePicker />
 
           <div className="text-sm font-medium">{t("themeToggle.theme")}</div>
         </div>
