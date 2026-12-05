@@ -2,12 +2,6 @@
 
 Locale and translation rules for work under `web/src/i18n/`.
 
-## Layout
-
-Each locale lives under `web/src/i18n/locales/<lang>/`, with one JSON file for each namespace in `locales/en/`. `supportedLanguages` in `web/src/i18n/index.ts` lists the locale codes.
-
-English is fallback/eager-loaded. Other languages are lazy-loaded by `initI18n()` / `changeLanguage()` through `import.meta.glob` in `web/src/i18n/index.ts`.
-
 Before you add a language, follow `docs/agents/adding-a-language.md`.
 
 ## English Copy

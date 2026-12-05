@@ -19,7 +19,3 @@ Schema and migration rules for work under `internal/database/`.
 - A migration that moves or deletes rows gets a test for each engine, as in `cross_seed_season_pack_cooldowns_migration_test.go`: one check function that builds the old schema, runs the migration file from `migrationsFS` or `postgresMigrationsFS`, and reads the rows; a `...SQLite` test that runs it on a file in `t.TempDir()`; and a `...PostgresIntegration` test that runs it on `openPostgresTestSchema`.
 - Open PRs: consolidate schema work to at most one new SQLite migration and one new Postgres migration; edit draft migrations before merge.
 - New `string_pool` FK columns need a leading index in BOTH the SQLite and Postgres migrations, plus an entry in `referencedStringsInsertQuery`. Neither engine auto-indexes FK child columns, and the daily string_pool GC full-scans unindexed ones (see `TestStringPoolFKColumnsAreIndexed` in `db_test.go`). That test enforces this on SQLite; the Postgres index is on you.
-
-## Code Review Rules
-
-- Treat a change to the SQL of a migration that already exists on `develop`, or a rename of one, as P1. Migrations are tracked by file name, so installs that already ran it never run the new SQL. A rename with an entry in the `*MigrationFilenameRenames` tables in `db.go` is safe. Otherwise the fix is a new migration.

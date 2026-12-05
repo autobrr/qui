@@ -330,7 +330,7 @@ uses the dialect of its backend too.
   verification. A legitimate re-key and an interception look identical to
   qui, so the user makes that call, never the code. On a background
   reconnect nobody is there to prompt, so a mismatch fails every fsop on
-  the instance. The refusal lives only in memory (see Connection Pool):
+  the instance. The refusal lives only in memory (`internal/sshpool`):
   confirming or replacing the pin clears it, and so does a restart, after
   which the next dial is refused again while the key is still wrong.
 - The pin belongs to the host, not the credential: deleting SSH
@@ -347,53 +347,6 @@ uses the dialect of its backend too.
   (technically a deployed artifact, but human-auditable) restores exec's
   benefits without an unrestricted key. Not required for any tier to work.
 - Never log credentials or key material.
-
-## Connection Pool
-
-One pool keyed by instance. Each instance gets one `x/crypto/ssh`
-connection with one sftp client on it, dialed lazily on the first
-operation. A keepalive goes out every 30s and
-the host has 15s to answer it; a silent host is closed, and the next
-caller redials. A dead sftp channel on a live transport is treated the
-same way as a dropped connection: the entry is cleared and the next caller
-redials. Opening the sftp subsystem is bounded by the dial timeout, so a
-host that accepts the handshake and then stalls the subsystem request
-fails the call instead of wedging the instance. A failed dial is memoised so a job touching hundreds of
-paths pays for one attempt: the retry delay starts at 5s, doubles to
-60s, and carries ±20% jitter so instances that went down together do not
-come back in lockstep.
-
-A host-key mismatch and an unreadable pin are not retried at all, because
-waiting does not make a wrong key right. That refusal lives only in
-memory, and the pool never infers a change from a caller's snapshot of
-the instance: the code that changes what a connection depends on tells it.
-Saving or clearing SSH credentials and confirming or replacing the pin
-invalidate the instance's entry, and deleting the instance removes it;
-both end the session and clear any memo. Every dial reads the current
-row, never a caller's snapshot, so the next caller redials with the values
-just written, and a host whose key is still wrong is refused again on that
-dial. Two callers holding different snapshots of one instance therefore
-share one connection. A failed read of the row is local and is not
-memoised. A refusal caused by a pin that would not decrypt outlives an
-out-of-band fix of the encryption key, because that fix writes no row.
-Saving the SSH credentials or the pin again clears it, and so does a
-restart.
-Saving the instance invalidates its entry too when the save changes the
-filesystem mode, which the local access flag decides. Any other edit
-leaves the session alone. A dial for a row that is not in remote mode,
-including a row with credentials and no confirmed pin, is refused before
-it connects and is not memoised.
-A connection nobody has used for ten minutes is closed.
-
-Exec sessions share the same connection, at most four at a time.
-Concurrency comes from sftp request pipelining plus these exec sessions,
-with no helper process to manage. A running exec counts as use, so the idle
-close does not cut a long `find`. Every connect runs the GNU probe and
-writes the tier to the row when it changed, so an existing instance moves to
-`exec` on its first connect, and a key that lost its shell moves back to
-`sftp`. A probe that gets no answer keeps the stored tier and still writes
-the hardlink flag, and that connection runs no exec. An exec that a caller started on the stored `exec` tier, on a
-connection whose probe found `sftp`, fails with `fsops.ErrUnsupported`.
 
 ## Schema
 
@@ -417,32 +370,6 @@ applies it. Note that the AAD carries the instance id, so credentials can
 only be encrypted after the row exists — the endpoints below all operate
 on an existing instance, and a future create-with-credentials call would
 need insert-then-update in one transaction.
-
-## API
-
-- `PUT /instances/{id}/ssh-credentials` — store host, port, username and
-  private key; a host or port change drops the pin.
-- `DELETE /instances/{id}/ssh-credentials` — clear the credentials, keep
-  the pin.
-- `POST /instances/{id}/ssh-test` — dial with the stored credentials and
-  report the presented host key, its relation to the pin (`unpinned`,
-  `pinned`, `mismatch`, `pin_unreadable`, `error`) and, when the key is
-  trusted or unpinned, the capability report.
-- `POST /instances/{id}/ssh-host-key` — re-dial, require the host to
-  present exactly the echoed key, pin it; 409 when already pinned.
-- `POST /instances/{id}/ssh-host-key/replace` — the same over an existing
-  pin, reached only from the mismatch or unreadable-pin screen; 409 when
-  unpinned.
-- No deploy/redeploy/helper endpoints.
-
-## Frontend
-
-SSH configuration is a tab of the instance preferences dialog; the test flow
-confirms the host-key fingerprint and shows the probed tier. The UI draws the
-limits of an instance from the stored tier and hardlink flag, so it needs no
-connection to do so. Every remote instance shows its limits: reflinks are off
-on every remote tier, the SFTP-only tier has no file identity, and a server
-without the hardlink extension has no link trees.
 
 ## Windows Remotes
 
