@@ -61,7 +61,7 @@ export function ProblemReportsSetting() {
   const sender = senderQuery.data
   const signedIn = off && sender !== undefined && !sender.anonymous
   const showSent = off && sentCount > 0
-  const failedReads = off ? [sentQuery, senderQuery].filter((query) => query.isLoadingError) : []
+  const failedReads = off ? [sentQuery, senderQuery].filter((query) => query.isError) : []
 
   return (
     <div className="space-y-3">

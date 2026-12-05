@@ -819,6 +819,51 @@ describe("Sender", () => {
     expect(reads).toBe(1)
   })
 
+  it("stops a pending sign-in as soon as the application info says reports are off", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    serve()
+    const signIn = serveSignIn([{ state: "pending" }])
+    stubPopup()
+    const queryClient = mount()
+    await openDialog()
+    openSenderMenu("Anonymous")
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign in with Discord" }))
+    await screen.findByRole("button", { name: "Waiting for Discord" })
+    await waitFor(() => expect(signIn.reads).toBe(1))
+    server.use(http.get("*/api/application/info", () => HttpResponse.json({ experimentalFeatures: ["problemReports"], problemReports: false })))
+
+    await act(() => queryClient.invalidateQueries({ queryKey: ["application-info"] }))
+
+    await screen.findByRole("button", { name: "Anonymous" })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000)
+    })
+    expect(signIn.reads).toBe(1)
+  })
+
+  it("drops the off note of a stopped sign-in once the application info says reports are on again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    serve()
+    serveSignIn([{ state: "pending" }])
+    stubPopup()
+    mount()
+    await openDialog()
+    openSenderMenu("Anonymous")
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign in with Discord" }))
+    await screen.findByRole("button", { name: "Waiting for Discord" })
+    server.use(http.get("*/api/problem-reports/sign-in", () => HttpResponse.json({ error: "reports_off" }, { status: 403 })))
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+
+    await screen.findByRole("button", { name: "Anonymous" })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000)
+    })
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
   it.each<[string, ProblemReportSignInState, string]>([
     [
       "a Discord account outside the autobrr server",

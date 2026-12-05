@@ -287,6 +287,17 @@ describe("The Problem reports switch in Settings", () => {
     await screen.findByRole("button", { name: "Sent reports (1)" })
   })
 
+  it("says when a fresh read of Sent reports fails while the last one is on screen", async () => {
+    serve({ on: false, reports: [report("r1")] })
+    const queryClient = mount(<ProblemReportsSetting />)
+    await screen.findByRole("button", { name: "Sent reports (1)" })
+    server.use(http.get("*/api/problem-reports", () => HttpResponse.json({ error: "database is locked" }, { status: 500 })))
+
+    await act(() => queryClient.invalidateQueries({ queryKey: STORED_SENT_REPORTS_KEY }))
+
+    expect((await screen.findByRole("alert")).textContent).toContain("database is locked")
+  })
+
   it("is not in Settings while the Experimental feature is off", async () => {
     server.use(http.get("*/api/application/info", () => HttpResponse.json({ experimentalFeatures: [], problemReports: true })))
     const queryClient = mount(<ProblemReportsSetting />)
