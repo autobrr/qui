@@ -79,6 +79,13 @@ const bulkActionDialogImportPattern = {
   message: bulkActionModuleMessage,
 }
 
+const runHistoryMessage = 'Only @/components/run-history shows runs and asks for Run results. Use its run history component, such as RssRunHistory.'
+const runHistoryImportPatterns = [
+  { regex: '(^|/)run-history/(RunRow|RunDialog)$', message: runHistoryMessage },
+  { regex: '(^|/)run-history/queries$', importNames: ['runResultsQuery'], message: runHistoryMessage },
+]
+const runResultsRestriction = { object: 'api', property: 'listCrossSeedRunResults', message: runHistoryMessage }
+
 const bulkActionModuleFiles = ['src/components/torrents/bulk-actions/**']
 const bulkActionCallerFiles = [
   ...bulkActionModuleFiles,
@@ -168,8 +175,8 @@ const tooltipProviderSelector = {
 
 const without = (items, excluded) => items.filter(item => !excluded.includes(item))
 
-const allImportPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern, ...drawerImportPatterns]
-const allPropertyRestrictions = [bulkActionRestriction, tabTitleRestriction, ...sitePickRestrictions]
+const allImportPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern, ...drawerImportPatterns, ...runHistoryImportPatterns]
+const allPropertyRestrictions = [bulkActionRestriction, tabTitleRestriction, runResultsRestriction, ...sitePickRestrictions]
 const allSyntaxSelectors = [...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors, tooltipDelaySelector, tooltipProviderSelector, bottomSheetSelector]
 const uiSyntaxExcluded = [...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors, bottomSheetSelector]
 const bottomBarExemptSelectors = without(allSyntaxSelectors, bottomBarSelectors)
@@ -274,6 +281,13 @@ export default tseslint.config([
     files: tabTitleModuleFiles,
     rules: {
       'no-restricted-properties': ['error', ...without(allPropertyRestrictions, [tabTitleRestriction])],
+    },
+  },
+  {
+    files: ['src/components/run-history/**'],
+    rules: {
+      'no-restricted-properties': ['error', ...without(allPropertyRestrictions, [runResultsRestriction])],
+      'no-restricted-imports': ['error', { patterns: without(allImportPatterns, runHistoryImportPatterns) }],
     },
   },
   {

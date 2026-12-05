@@ -29,6 +29,7 @@ type PanelBehavior = {
   trigger?: ReactNode
   dismissible?: boolean
   closeButton?: boolean
+  fullHeight?: boolean
   onOpenAutoFocus?: (event: Event) => void
   onCloseAutoFocus?: (event: Event) => void
 }
@@ -96,7 +97,7 @@ function guardClose(dismissible: boolean, onOpenChange: (open: boolean) => void)
   }
 }
 
-export function BottomSheet({ open, onOpenChange, trigger, dismissible = true, closeButton = false, onOpenAutoFocus, onCloseAutoFocus, ...slots }: BottomSheetProps) {
+export function BottomSheet({ open, onOpenChange, trigger, dismissible = true, closeButton = false, fullHeight = false, onOpenAutoFocus, onCloseAutoFocus, ...slots }: BottomSheetProps) {
   const handleOpenChange = guardClose(dismissible, onOpenChange)
   const contentProps = {
     ...(slots.description ? {} : { "aria-describedby": undefined }),
@@ -108,7 +109,7 @@ export function BottomSheet({ open, onOpenChange, trigger, dismissible = true, c
     return (
       <Sheet open={open} onOpenChange={handleOpenChange}>
         {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
-        <SheetContent side="bottom" className="max-h-[92dvh] gap-0 rounded-t-xl" {...contentProps}>
+        <SheetContent side="bottom" className={cn("max-h-[92dvh] gap-0 rounded-t-xl", fullHeight && "h-[92dvh]")} {...contentProps}>
           <PanelLayout frame={SHEET_FRAME} slots={slots} />
         </SheetContent>
       </Sheet>
@@ -118,7 +119,7 @@ export function BottomSheet({ open, onOpenChange, trigger, dismissible = true, c
   return (
     <Drawer open={open} onOpenChange={handleOpenChange} dismissible={dismissible} repositionInputs={!slots.pinned}>
       {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
-      <DrawerContent className="max-h-[92dvh] outline-none" {...contentProps}>
+      <DrawerContent className={cn("max-h-[92dvh] outline-none", fullHeight && "h-[92dvh]")} {...contentProps}>
         <PanelLayout frame={DRAWER_FRAME} slots={slots} />
       </DrawerContent>
     </Drawer>
@@ -129,7 +130,7 @@ export function ResponsiveDialog({ size = "default", closeButton, ...props }: Re
   const phone = useIsPhone()
   if (phone) return <BottomSheet closeButton={closeButton} {...props} />
 
-  const { open, onOpenChange, trigger, dismissible = true, onOpenAutoFocus, onCloseAutoFocus, ...slots } = props
+  const { open, onOpenChange, trigger, dismissible = true, fullHeight: _phoneOnly, onOpenAutoFocus, onCloseAutoFocus, ...slots } = props
   return (
     <Dialog open={open} onOpenChange={guardClose(dismissible, onOpenChange)}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}

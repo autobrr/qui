@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { CrossSeedResultClass, CrossSeedRunListItem, CrossSeedRunResult } from "@/types"
+import type { CrossSeedResultClass, CrossSeedRunResult } from "@/types"
 
 const classKeys: Record<CrossSeedResultClass, string> = {
   failed: "crossseed:runResult.classes.failed",
@@ -11,14 +11,6 @@ const classKeys: Record<CrossSeedResultClass, string> = {
   added: "crossseed:runResult.classes.added",
   exists: "crossseed:runResult.classes.exists",
   skipped: "crossseed:runResult.classes.skipped",
-}
-
-const classRank: Record<CrossSeedResultClass, number> = {
-  failed: 0,
-  stranded: 1,
-  added: 2,
-  exists: 3,
-  skipped: 4,
 }
 
 const reasonKeys = {
@@ -89,31 +81,4 @@ export function runResultShowsDetail(resultClass: CrossSeedResultClass): boolean
     case "exists":
       return false
   }
-}
-
-export function runHasResults(run: CrossSeedRunListItem): boolean {
-  if (!run.resultsKept) {
-    return run.crossSeedsAdded + run.candidatesFailed + run.candidatesSkipped > 0
-  }
-  return Object.values(run.counts).some(count => count > 0)
-}
-
-export interface RunResultGroup {
-  resultClass: CrossSeedResultClass
-  results: CrossSeedRunResult[]
-}
-
-export function groupRunResults(results: readonly CrossSeedRunResult[]): RunResultGroup[] {
-  const groups = new Map<CrossSeedResultClass, CrossSeedRunResult[]>()
-  for (const result of results) {
-    const group = groups.get(result.class)
-    if (group) {
-      group.push(result)
-    } else {
-      groups.set(result.class, [result])
-    }
-  }
-  return [...groups.entries()]
-    .sort(([a], [b]) => classRank[a] - classRank[b])
-    .map(([resultClass, grouped]) => ({ resultClass, results: grouped }))
 }

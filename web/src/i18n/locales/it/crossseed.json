@@ -79,25 +79,13 @@
     "excludeTags": "Escludi tag",
     "noTagsExcluded": "Nessun tag escluso.",
     "tagsSkipped": "Verranno ignorati {{count}} tag.",
-    "recentRssRuns": "Esecuzioni RSS recenti",
-    "noRunsYet": "Ancora nessuna esecuzione",
-    "noRunsRecorded": "Nessuna esecuzione di automazione RSS registrata finora.",
-    "scheduled": "Pianificato",
-    "manual": "Manuale",
-    "other": "Altro",
     "dryRun": "Simulazione",
     "stopping": "Arresto in corso...",
     "cancel": "Annulla",
     "runNow": "Esegui ora",
     "saveSettings": "Salva le impostazioni di automazione RSS",
     "requiresTorznabIndexer": "Le esecuzioni dell'automazione RSS richiedono almeno un indexer Torznab.",
-    "items": "{{count}} elementi",
-    "failedCount": "{{count}} non riusciti",
     "runError": "Errore: {{message}}",
-    "runSummary_one": "{{count}} esecuzione • +{{added}}",
-    "runSummary_other": "{{count}} esecuzioni • +{{added}}",
-    "runSummaryWithFailures_one": "{{count}} esecuzione • +{{added}} • {{failed}} non riusciti",
-    "runSummaryWithFailures_other": "{{count}} esecuzioni • +{{added}} • {{failed}} non riusciti",
     "runDisabledCooldown": "Le esecuzioni manuali sono limitate a un intervallo di {{minutes}} minuti. Riprova tra {{remaining}}."
   },
   "webhook": {
@@ -810,14 +798,10 @@
       "requestFailed": "Richiesta di aggiunta non riuscita",
       "canceled": "Annullato"
     },
-    "indexerLabel": "Indexer",
-    "instanceLabel": "Istanza",
     "matches": "corrisponde a {{name}}",
-    "loading": "Caricamento dei risultati",
     "loadFailed": "Impossibile caricare i risultati",
     "retry": "Riprova",
     "showMore": "Mostra altro",
-    "showing": "Visualizzati {{shown}} di {{total}}",
     "notKept": "I risultati di prima dell'aggiornamento non sono stati conservati",
     "skippedNotKept": "I risultati saltati vengono conservati per le 10 esecuzioni più recenti"
   },
@@ -865,5 +849,57 @@
     "noneSet": "Tutte le categorie e i tag, nessuno escluso",
     "someSet_one": "{{count}} filtro impostato",
     "someSet_other": "{{count}} filtri impostati"
+  },
+  "runHistory": {
+    "title": "Esecuzioni RSS recenti",
+    "lastRun": "Ultima esecuzione {{time}} · {{outcome}}",
+    "addedInWeek_one": "{{count, number}} aggiunto in 7 giorni",
+    "addedInWeek_other": "{{count, number}} aggiunti in 7 giorni",
+    "noRuns": "Ancora nessuna esecuzione",
+    "noRunsInFilter": "Nessuna esecuzione corrisponde a questo filtro",
+    "filterLabel": "Esecuzioni",
+    "filters": {
+      "added": "Aggiunti",
+      "failed": "Falliti"
+    },
+    "showOlder": "Mostra le più vecchie",
+    "loadFailed": "Impossibile caricare le esecuzioni",
+    "trigger": {
+      "scheduled": "Pianificata",
+      "manual": "Manuale"
+    },
+    "dryRun": "Simulazione",
+    "outcome": {
+      "nothingNew": "Niente di nuovo",
+      "failed": "Fallita",
+      "running": "In corso",
+      "added_one": "{{count, number}} aggiunto",
+      "added_other": "{{count, number}} aggiunti",
+      "wouldAdd_one": "{{count, number}} verrebbe aggiunto",
+      "wouldAdd_other": "{{count, number}} verrebbero aggiunti",
+      "failedCount_one": "{{count, number}} fallito",
+      "failedCount_other": "{{count, number}} falliti",
+      "stranded_one": "{{count, number}} bloccato",
+      "stranded_other": "{{count, number}} bloccati"
+    },
+    "checked_one": "{{count, number}} controllato",
+    "checked_other": "{{count, number}} controllati",
+    "dialog": {
+      "title": "Esecuzione RSS {{time}}",
+      "filterLabel": "Risultati",
+      "search": "Cerca release e torrent",
+      "skipped_one": "{{count, number}} saltato",
+      "skipped_other": "{{count, number}} saltati",
+      "showAllSkipped": "Mostra tutti i motivi dei saltati",
+      "empty": "Nessun risultato",
+      "noMatches": "Nessun risultato corrisponde alla ricerca",
+      "showing": "{{shown, number}} di {{total, number}} mostrati"
+    },
+    "detail": {
+      "error": "Errore",
+      "instance": "Istanza",
+      "route": "Percorso",
+      "matches": "Corrisponde a"
+    }
   }
 }
