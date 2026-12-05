@@ -8,6 +8,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/rs/zerolog/log"
@@ -61,21 +62,29 @@ type Result struct {
 }
 
 type Recorder struct {
-	history   *History
-	kind      Kind
-	runID     int64
-	seq       int64
-	pending   []runresultstore.Row
-	lastFlush time.Time
-	failing   bool
-	closed    bool
+	history *History
+	kind    Kind
+	runID   int64
+
+	mu       sync.Mutex
+	seq      int64
+	pending  []runresultstore.Row
+	timer    *time.Timer
+	flushCtx context.Context
+	failing  bool
+	closed   bool
 }
 
 func (h *History) Record(kind Kind, runID int64) *Recorder {
-	return &Recorder{history: h, kind: kind, runID: runID, lastFlush: time.Now()}
+	return &Recorder{history: h, kind: kind, runID: runID}
 }
 
 func (r *Recorder) Add(ctx context.Context, results ...Result) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return
+	}
 	now := time.Now()
 	for _, result := range results {
 		r.seq++
@@ -95,10 +104,28 @@ func (r *Recorder) Add(ctx context.Context, results ...Result) {
 			CreatedAt:             cmp.Or(result.At, now),
 		})
 	}
-	due := len(r.pending) > 0 && now.Sub(r.lastFlush) >= flushEvery
-	if due || (len(r.pending) >= batchSize && !r.failing) {
+	r.flushCtx = context.WithoutCancel(ctx)
+	if len(r.pending) >= batchSize && !r.failing {
 		r.flush(ctx)
 	}
+	r.armTimer()
+}
+
+func (r *Recorder) armTimer() {
+	if len(r.pending) > 0 && r.timer == nil {
+		r.timer = time.AfterFunc(flushEvery, r.flushOnTimer)
+	}
+}
+
+func (r *Recorder) flushOnTimer() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.timer = nil
+	if r.closed {
+		return
+	}
+	r.flush(r.flushCtx)
+	r.armTimer()
 }
 
 func storable(text string) string {
@@ -106,7 +133,6 @@ func storable(text string) string {
 }
 
 func (r *Recorder) flush(ctx context.Context) {
-	r.lastFlush = time.Now()
 	if len(r.pending) == 0 {
 		return
 	}
@@ -121,17 +147,46 @@ func (r *Recorder) flush(ctx context.Context) {
 	r.pending = r.pending[:0]
 }
 
+// closeRetries are the waits before each new try of the last save, so that a
+// database that fails for a moment at the end of a run loses no results.
+var closeRetries = []time.Duration{250 * time.Millisecond, time.Second, 4 * time.Second}
+
 func (r *Recorder) Close(ctx context.Context) {
+	r.mu.Lock()
 	if r.closed {
+		r.mu.Unlock()
 		return
 	}
 	r.closed = true
+	if r.timer != nil {
+		r.timer.Stop()
+		r.timer = nil
+	}
 	r.flush(ctx)
+	for _, wait := range closeRetries {
+		if len(r.pending) == 0 || !sleep(ctx, wait) {
+			break
+		}
+		r.flush(ctx)
+	}
 	if len(r.pending) > 0 {
 		log.Error().Str("kind", string(r.kind)).Int64("runID", r.runID).Int("results", len(r.pending)).Msg("Run results were not saved")
 	}
+	r.mu.Unlock()
+
 	if err := r.history.Prune(ctx, r.kind); err != nil {
 		log.Warn().Err(err).Str("kind", string(r.kind)).Msg("Failed to prune run history")
+	}
+}
+
+func sleep(ctx context.Context, wait time.Duration) bool {
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
 	}
 }
 

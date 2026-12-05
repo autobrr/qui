@@ -146,6 +146,7 @@ function RunResultList({ runId }: { runId: number }) {
           >
             {t("runResult.showMore")}
           </Button>
+          {results.isFetchNextPageError && <span role="alert">{t("runResult.loadFailed")}</span>}
         </div>
       )}
     </>

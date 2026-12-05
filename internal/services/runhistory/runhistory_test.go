@@ -5,13 +5,18 @@ package runhistory_test
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
+	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/testutil/testdb"
@@ -374,4 +379,49 @@ func checkRetention(t *testing.T, rig *historyRig) {
 		}
 		require.False(t, rig.runExists("cross_seed_search_runs", runs[10]))
 	}
+}
+
+type flakyDB struct {
+	dbinterface.Querier
+	fails atomic.Int32
+}
+
+func (f *flakyDB) BeginTx(ctx context.Context, opts *sql.TxOptions) (dbinterface.TxQuerier, error) {
+	if f.fails.Add(-1) >= 0 {
+		return nil, errors.New("database is locked")
+	}
+	return f.Querier.BeginTx(ctx, opts)
+}
+
+func TestTheLastSaveOfARunTriesAgainWhenTheDatabaseFailsForAMoment(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rig := newSQLiteRig(t)
+		run := rig.rssRun(time.Now())
+		db := &flakyDB{Querier: rig.db}
+		recorder := runhistory.New(db).Record(runhistory.RSS, run)
+		recorder.Add(rig.ctx,
+			runhistory.Result{Reason: runresult.NoMatch, ReleaseTitle: "Lantern.Coast.S02E04.1080p.WEB-DL-NOVA"},
+			runhistory.Result{Reason: runresult.Added, ReleaseTitle: "Amber.Lantern.S01E05.1080p.WEB-DL-KIRI"},
+		)
+
+		db.fails.Store(1)
+		recorder.Close(rig.ctx)
+
+		require.Equal(t, 2, rig.page(run, runhistory.Query{}).Total, "the results of a run that ends while the database fails once are kept")
+	})
+}
+
+func TestResultsAreSavedWhileTheRunWaitsOnTheNextCandidate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rig := newSQLiteRig(t)
+		run := rig.rssRun(time.Now())
+		recorder := rig.history.Record(runhistory.RSS, run)
+		defer recorder.Close(rig.ctx)
+		recorder.Add(rig.ctx, runhistory.Result{Reason: runresult.NoMatch, ReleaseTitle: "Lantern.Coast.S02E04.1080p.WEB-DL-NOVA"})
+
+		time.Sleep(2 * time.Second)
+		synctest.Wait()
+
+		require.Equal(t, 1, rig.page(run, runhistory.Query{}).Total, "a result is saved a second after it arrives, with no new result after it")
+	})
 }

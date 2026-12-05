@@ -332,4 +332,30 @@ describe("RSSRunItem", () => {
     fireEvent.click(screen.getByText("runResult.retry"))
     expect(await screen.findByText("Cedar.Harbor.S01E02")).toBeTruthy()
   })
+
+  it("says when Show more fails, and Show more tries again", async () => {
+    const all = lines(Array.from({ length: 130 }, (_, i) => ({ title: `Lantern.Coast.S02E${i}`, class: "skipped" as const, reason: "no_match" })))
+    let failNextPage = true
+    server.use(http.get("*/api/cross-seed/runs/:runId/results", ({ request }) => {
+      const offset = Number(new URL(request.url).searchParams.get("offset") ?? 0)
+      if (offset > 0 && failNextPage) {
+        return new HttpResponse("boom", { status: 500 })
+      }
+      return HttpResponse.json(page(all.slice(offset, offset + 100), { total: all.length, upTo: 130 }))
+    }))
+    const { container } = renderWithTooltips(
+      <RSSRunItem run={makeRun({ status: "success", counts: { ...noCounts, skipped: 130 } })} formatDateValue={() => "just now"} />
+    )
+    fireEvent.click(container.querySelector("[aria-expanded]")!)
+    await waitFor(() => expect(container.querySelectorAll("li")).toHaveLength(100))
+
+    fireEvent.click(screen.getByText("runResult.showMore"))
+    expect(await screen.findByText("runResult.loadFailed")).toBeTruthy()
+    expect(container.querySelectorAll("li")).toHaveLength(100)
+
+    failNextPage = false
+    fireEvent.click(screen.getByText("runResult.showMore"))
+    await waitFor(() => expect(container.querySelectorAll("li")).toHaveLength(130))
+    expect(screen.queryByText("runResult.loadFailed")).toBeNull()
+  })
 })
