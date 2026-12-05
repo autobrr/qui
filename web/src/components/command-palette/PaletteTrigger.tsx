@@ -23,12 +23,12 @@ export function PaletteTrigger({ className }: { className?: string }) {
           aria-haspopup="dialog"
           aria-label={label}
           className={cn(
-            "flex h-9 w-auto shrink-0 items-center gap-2 rounded-md border border-input bg-transparent px-2.5 text-xs text-muted-foreground shadow-xs outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 @[68rem]/header:w-56 @[68rem]/header:px-3",
+            "flex h-9 w-auto shrink-0 items-center gap-2 rounded-md border border-input bg-transparent px-2.5 text-xs text-muted-foreground shadow-xs outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 @[60rem]/header:w-84 @[60rem]/header:px-3",
             className
           )}
         >
           <Search aria-hidden="true" className="size-4 shrink-0" />
-          <span className="hidden min-w-0 flex-1 truncate text-left @[68rem]/header:inline">{label}</span>
+          <span className="hidden min-w-0 flex-1 truncate text-left @[60rem]/header:inline">{label}</span>
           <kbd className="shrink-0 rounded border px-1.5 font-sans text-10 font-medium">{modShortcut("K")}</kbd>
         </button>
       </TooltipTrigger>
