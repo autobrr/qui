@@ -27,8 +27,6 @@ type rssRunRig struct {
 	feed    *httptest.Server
 	indexer int
 	target  int
-	// downloading gets a value when a download starts that waits for its
-	// request to end. A download status of 0 makes the download wait.
 	downloading chan struct{}
 }
 

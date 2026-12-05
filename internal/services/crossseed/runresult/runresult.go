@@ -20,7 +20,6 @@ type Reason struct {
 	raw    string
 }
 
-// Unknown is the code of a reason that this version does not know.
 const Unknown = "unknown"
 
 var known = map[string]Reason{}
