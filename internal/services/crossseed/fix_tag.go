@@ -38,22 +38,47 @@ func FixTagsOf(releases ...*rls.Release) FixTags {
 	return FixTags(strings.Join(slices.Compact(tags), " "))
 }
 
+type fixTagFile struct {
+	size int64
+	name string
+}
+
 func (m matcher) filesCrossFixTag(incoming, local qbt.TorrentFiles) bool {
-	localBySize := make(map[int64][]string, len(local))
+	unpaired := make([]fixTagFile, 0, len(local))
 	for _, file := range local {
 		if file.Size > 0 {
-			localBySize[file.Size] = append(localBySize[file.Size], path.Base(file.Name))
+			unpaired = append(unpaired, fixTagFile{size: file.Size, name: path.Base(file.Name)})
 		}
 	}
+	var renamed []fixTagFile
 	for _, file := range incoming {
-		names := localBySize[file.Size]
-		incomingName := path.Base(file.Name)
-		if len(names) == 0 || slices.Contains(names, incomingName) {
+		name := path.Base(file.Name)
+		i := slices.IndexFunc(unpaired, func(l fixTagFile) bool { return l.size == file.Size && strings.EqualFold(l.name, name) })
+		if i < 0 {
+			renamed = append(renamed, fixTagFile{size: file.Size, name: name})
 			continue
 		}
-		tags := FixTagsOf(m.parseFileRelease(incomingName))
-		for _, name := range names {
-			if FixTagsOf(m.parseFileRelease(name)) != tags {
+		unpaired = slices.Delete(unpaired, i, i+1)
+	}
+	for _, file := range renamed {
+		release := m.parseFileRelease(file.name)
+		var sameSize []fixTagFile
+		for _, l := range unpaired {
+			if l.size == file.size {
+				sameSize = append(sameSize, l)
+			}
+		}
+		if release.Episode > 0 {
+			if i := slices.IndexFunc(sameSize, func(l fixTagFile) bool {
+				other := m.parseFileRelease(l.name)
+				return other.Series == release.Series && other.Episode == release.Episode
+			}); i >= 0 {
+				sameSize = sameSize[i : i+1]
+			}
+		}
+		tags := FixTagsOf(release)
+		for _, l := range sameSize {
+			if FixTagsOf(m.parseFileRelease(l.name)) != tags {
 				return true
 			}
 		}

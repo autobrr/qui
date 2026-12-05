@@ -134,6 +134,26 @@ func TestApplyAsksForAFixTagRecheck(t *testing.T) {
 			}, want: VerifyFixTag,
 		},
 		{
+			name: "a renamed repack among equal sizes keeps its pair", local: pack, localFiles: qbt.TorrentFiles{
+				{Name: pack.Name + "/Cedar.Harbor.S01E04.1080p.WEB.h264-NOVA.mkv", Size: 1000},
+				{Name: pack.Name + "/Cedar.Harbor.S01E05.REPACK.1080p.WEB.h264-NOVA.mkv", Size: 1000},
+			},
+			incoming: pack.Name, incomingFiles: qbt.TorrentFiles{
+				{Name: pack.Name + "/cedar.harbor.s01e04.1080p.web.h264-nova.mkv", Size: 1000},
+				{Name: pack.Name + "/Cedar Harbor S01E05 REPACK 1080p WEB h264-NOVA.mkv", Size: 1000},
+			}, want: VerifyNone,
+		},
+		{
+			name: "renamed files among equal sizes pair by episode", local: pack, localFiles: qbt.TorrentFiles{
+				{Name: pack.Name + "/Cedar.Harbor.S01E04.1080p.WEB.h264-NOVA.mkv", Size: 1000},
+				{Name: pack.Name + "/Cedar.Harbor.S01E05.REPACK.1080p.WEB.h264-NOVA.mkv", Size: 1000},
+			},
+			incoming: pack.Name, incomingFiles: qbt.TorrentFiles{
+				{Name: pack.Name + "/Cedar Harbor S01E04 1080p WEB h264-NOVA.mkv", Size: 1000},
+				{Name: pack.Name + "/Cedar Harbor S01E05 1080p WEB h264-NOVA.mkv", Size: 1000},
+			}, want: VerifyFixTag,
+		},
+		{
 			name: "an untagged file inside the same pack", local: pack, localFiles: packFiles,
 			incoming: "Cedar.Harbor.S01E04.1080p.WEB.h264-NOVA", incomingFiles: qbt.TorrentFiles{{Name: "Cedar.Harbor.S01E04.1080p.WEB.h264-NOVA.mkv", Size: 900}}, want: VerifyNone,
 		},
