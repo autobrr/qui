@@ -1192,7 +1192,8 @@
     "deleteWarnings": {
       "deleteFiles": "⚠️ Això eliminarà permanentment del disc els fitxers del torrent!",
       "keepFiles_one": "El torrent se suprimirà, però els fitxers es mantindran al disc.",
-      "keepFiles_other": "Els torrents se suprimiran, però els fitxers es mantindran al disc."
+      "keepFiles_other": "Els torrents se suprimiran, però els fitxers es mantindran al disc.",
+      "keepFilesSingle": "El torrent se suprimirà, però els fitxers es mantindran al disc."
     },
     "crossSeed": {
       "title": "Coincidències de cross-seed",

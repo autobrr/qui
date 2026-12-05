@@ -77,7 +77,7 @@ export interface LibraryRunInput {
 function libraryRunNote(input: LibraryRunInput, t: Translate): string | undefined {
   const scheduled = input.scheduledRun ? t("scan.schedule.scheduledRunActive") : undefined
   if (!input.progress) return scheduled
-  const counts = t("scan.torrentsProgress", { count: input.progress.total || 0, processed: formatCount(input.progress.processed), total: input.progress.total ? formatCount(input.progress.total) : "?" })
+  const counts = t("scan.torrentsProgress", { count: input.progress.total || input.progress.processed, processed: formatCount(input.progress.processed), total: input.progress.total ? formatCount(input.progress.total) : "?" })
   const progress = input.progress.eta ? t("run.progressWithEta", { progress: counts, eta: input.progress.eta }) : counts
   return scheduled ? t("run.noteWithProgress", { note: scheduled, progress }) : progress
 }

@@ -478,7 +478,7 @@
       "trackers_other": "{{count, number}} 個 Tracker",
       "limit": "限制",
       "ratioLabel": "分享率：{{ratio}}",
-      "seedingLabel": "做種時間：{{minutes}}m",
+      "seedingLabel": "做種時間：{{duration}}",
       "unknownError": "未知錯誤",
       "noDryRunMatches": "模擬執行無匹配",
       "torrentOnly": "僅種子",

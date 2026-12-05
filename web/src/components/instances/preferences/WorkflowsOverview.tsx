@@ -1327,7 +1327,7 @@ export function WorkflowsOverview() {
 
                                           return (
                                             <span>
-                                              {t("preferences.workflowsOverview.seedingLabel", { minutes: formatCount(seedingMinutes) })}
+                                              {t("preferences.workflowsOverview.seedingLabel", { duration: formatDurationParts({ minutes: seedingMinutes }) })}
                                               {hasSeedingLimitMinutes ? `/${formatDurationParts({ minutes: seedingLimitMinutes })}` : ""}
                                             </span>
                                           )

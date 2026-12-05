@@ -485,7 +485,7 @@
       "trackers_other": "{{count, number}} трекерів",
       "limit": "Ліміт",
       "ratioLabel": "Співвідношення: {{ratio}}",
-      "seedingLabel": "Час роздавання: {{minutes}} хв",
+      "seedingLabel": "Час роздавання: {{duration}}",
       "unknownError": "Невідома помилка",
       "noDryRunMatches": "Немає збігів у тестовому запуску",
       "torrentOnly": "Тільки торент",

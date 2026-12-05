@@ -105,7 +105,7 @@ describe("libraryRunState progress", () => {
 
   it("adds the estimated end of a run", () => {
     const state = libraryRunState({ ...running, progress: { processed: 1200, total: 0, eta: "15:00" } }, t)
-    expect(state).toEqual({ kind: "running", note: "run.progressWithEta {\"progress\":\"scan.torrentsProgress {\\\"count\\\":0,\\\"processed\\\":\\\"1,200\\\",\\\"total\\\":\\\"?\\\"}\",\"eta\":\"15:00\"}" })
+    expect(state).toEqual({ kind: "running", note: "run.progressWithEta {\"progress\":\"scan.torrentsProgress {\\\"count\\\":1200,\\\"processed\\\":\\\"1,200\\\",\\\"total\\\":\\\"?\\\"}\",\"eta\":\"15:00\"}" })
   })
 
   it("keeps the scheduled run note beside the progress", () => {

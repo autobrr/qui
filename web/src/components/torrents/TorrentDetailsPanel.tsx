@@ -753,7 +753,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
               {deleteCurrentFiles ? (
                 <p className="text-destructive">{t("detailsPanel.deleteWarnings.deleteFiles")}</p>
               ) : (
-                <p>{t("detailsPanel.deleteWarnings.keepFiles", { count: 1 })}</p>
+                <p>{t("detailsPanel.deleteWarnings.keepFilesSingle")}</p>
               )}
             </div>
           </div>

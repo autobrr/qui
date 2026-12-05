@@ -484,7 +484,7 @@
       "trackers_other": "{{count, number}} trackerů",
       "limit": "Limit",
       "ratioLabel": "Poměr: {{ratio}}",
-      "seedingLabel": "Čas seedování: {{minutes}}m",
+      "seedingLabel": "Čas seedování: {{duration}}",
       "unknownError": "Neznámá chyba",
       "noDryRunMatches": "Žádné shodující se zkušební běhy",
       "torrentOnly": "Torrent pouze",

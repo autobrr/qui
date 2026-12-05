@@ -1107,7 +1107,8 @@
     },
     "deleteWarnings": {
       "deleteFiles": "⚠️ 这将永久删除磁盘上的种子文件！",
-      "keepFiles_other": "种子将被移除，但文件将保留在磁盘上。"
+      "keepFiles_other": "种子将被移除，但文件将保留在磁盘上。",
+      "keepFilesSingle": "种子将被移除，但文件将保留在磁盘上。"
     },
     "crossSeed": {
       "title": "辅种匹配",

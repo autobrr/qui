@@ -1822,7 +1822,7 @@ export function InstanceBackups() {
             {shouldShowPagination && (
               <div className="flex items-center justify-between pt-4">
                 <p className={cn("text-sm text-muted-foreground", (runsLoading || runsStale) && "invisible")}>
-                  {t("backups.history.paginationSummary", { page: backupsPage, count: visibleRuns.length })}
+                  {t("backups.history.paginationSummary", { page: formatCount(backupsPage), count: visibleRuns.length })}
                 </p>
                 <div className="flex items-center gap-2">
                   <Button

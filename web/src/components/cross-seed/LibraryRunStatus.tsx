@@ -43,7 +43,7 @@ export function LibraryRunStatus({ run, status, running, eta }: LibraryRunStatus
             {t("scan.progress")}
             <FieldHelp>{t("scan.dueCandidatesHelp")}</FieldHelp>
           </span>
-          <span className="font-medium">{t("scan.torrentsProgress", { count: run.totalTorrents || 0, processed: formatCount(run.processed), total: run.totalTorrents ? formatCount(run.totalTorrents) : "?" })}</span>
+          <span className="font-medium">{t("scan.torrentsProgress", { count: run.totalTorrents || run.processed, processed: formatCount(run.processed), total: run.totalTorrents ? formatCount(run.totalTorrents) : "?" })}</span>
         </div>
         <div className="flex items-center gap-4">
           <span className="text-muted-foreground">{t("scan.results")}</span>

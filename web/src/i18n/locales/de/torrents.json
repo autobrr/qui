@@ -1213,7 +1213,8 @@
     "deleteWarnings": {
       "deleteFiles": "⚠️ Dadurch werden die Torrent-Dateien dauerhaft von der Festplatte gelöscht!",
       "keepFiles_one": "Der Torrent wird entfernt, aber die Dateien bleiben auf der Festplatte erhalten.",
-      "keepFiles_other": "Die Torrents werden entfernt, aber die Dateien bleiben auf der Festplatte erhalten."
+      "keepFiles_other": "Die Torrents werden entfernt, aber die Dateien bleiben auf der Festplatte erhalten.",
+      "keepFilesSingle": "Der Torrent wird entfernt, aber die Dateien bleiben auf der Festplatte erhalten."
     },
     "crossSeed": {
       "title": "Cross-Seed-Treffer",

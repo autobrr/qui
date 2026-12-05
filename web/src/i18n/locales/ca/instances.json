@@ -531,7 +531,7 @@
       "trackers_other": "{{count, number}} trackers",
       "limit": "Límit",
       "ratioLabel": "Ràtio: {{ratio}}",
-      "seedingLabel": "Temps de sembra: {{minutes}} min",
+      "seedingLabel": "Temps de sembra: {{duration}}",
       "unknownError": "Error desconegut",
       "noDryRunMatches": "Cap coincidència a l'execució de prova",
       "torrentOnly": "Només el torrent",

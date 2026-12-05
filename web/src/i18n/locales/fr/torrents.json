@@ -1213,7 +1213,8 @@
     "deleteWarnings": {
       "deleteFiles": "⚠️ Cela supprimera définitivement les fichiers du torrent du disque !",
       "keepFiles_one": "Le torrent sera retiré mais les fichiers resteront sur le disque.",
-      "keepFiles_other": "Les torrents seront retirés mais les fichiers resteront sur le disque."
+      "keepFiles_other": "Les torrents seront retirés mais les fichiers resteront sur le disque.",
+      "keepFilesSingle": "Le torrent sera retiré mais les fichiers resteront sur le disque."
     },
     "crossSeed": {
       "title": "Correspondances Cross-Seed",

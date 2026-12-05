@@ -75,7 +75,7 @@ export function IndexerActivityPanel() {
         : { tone: "off", label: t("indexers.activity.queued") },
       meta: [
         ...(searched ? [jobTitle] : []),
-        ...(job.progress ? [t("indexers.activity.indexersDone", { completed: job.progress.completed, count: job.progress.total })] : []),
+        ...(job.progress ? [t("indexers.activity.indexersDone", { completed: formatCount(job.progress.completed), count: job.progress.total })] : []),
         ...(job.isRss && job.priority !== "rss" ? [t("indexers.priorityLabels.rss")] : []),
       ],
       expand: (

@@ -5,7 +5,7 @@
 
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { COPY_PROBLEM_DISPLAY, type CopyProblem } from "@/lib/torrent-table/row-display"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { AlertTriangle, ChevronDown } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -51,7 +51,7 @@ export function CopyGroupPill({ id, open, copies, hiddenProblem, hiddenTicks, na
         )}
       >
         {problem && <AlertTriangle className={cn("mr-0.5 h-3.5 w-3.5", problem.iconClass)} aria-hidden="true" />}
-        <span>{hiddenTicks > 0 ? t("copyGroups.badgeTicked", { hidden: copies, count: hiddenTicks }) : t("copyGroups.badge", { hidden: copies })}</span>
+        <span>{hiddenTicks > 0 ? t("copyGroups.badgeTicked", { hidden: formatCount(copies), count: hiddenTicks }) : t("copyGroups.badge", { hidden: formatCount(copies) })}</span>
         <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
     </span>

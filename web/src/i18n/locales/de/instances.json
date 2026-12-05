@@ -479,7 +479,7 @@
       "trackers_other": "{{count, number}} Tracker",
       "limit": "Limit",
       "ratioLabel": "Ratio: {{ratio}}",
-      "seedingLabel": "Seedingzeit: {{minutes}}m",
+      "seedingLabel": "Seedingzeit: {{duration}}",
       "unknownError": "Unbekannter Fehler",
       "noDryRunMatches": "Keine Treffer im Probelauf",
       "torrentOnly": "Nur Torrent",

@@ -1213,7 +1213,8 @@
     "deleteWarnings": {
       "deleteFiles": "⚠️ This will permanently delete the torrent files from disk!",
       "keepFiles_one": "Torrent will be removed but files will remain on disk.",
-      "keepFiles_other": "Torrents will be removed but files will remain on disk."
+      "keepFiles_other": "Torrents will be removed but files will remain on disk.",
+      "keepFilesSingle": "Torrent will be removed but files will remain on disk."
     },
     "crossSeed": {
       "title": "Cross-Seed Matches",

@@ -478,7 +478,7 @@
       "trackers_other": "{{count, number}} 个 Tracker",
       "limit": "限制",
       "ratioLabel": "分享率：{{ratio}}",
-      "seedingLabel": "做种时间：{{minutes}}m",
+      "seedingLabel": "做种时间：{{duration}}",
       "unknownError": "未知错误",
       "noDryRunMatches": "模拟运行无匹配",
       "torrentOnly": "仅种子",

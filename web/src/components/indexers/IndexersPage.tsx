@@ -124,7 +124,7 @@ function IndexersSection({ query }: { query: UseQueryResult<TorznabIndexer[]> })
     let done = 0
     const settle = (name: string, ok: boolean) => {
       done++
-      toast.loading(t("indexers.toast.testingProgress", { done, count: shown.length }), { id: toastId })
+      toast.loading(t("indexers.toast.testingProgress", { done: formatCount(done), count: shown.length }), { id: toastId })
       return { name, ok }
     }
     const results = await Promise.all(shown.map((indexer) =>

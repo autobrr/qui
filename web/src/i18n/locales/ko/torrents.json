@@ -1107,7 +1107,8 @@
     },
     "deleteWarnings": {
       "deleteFiles": "⚠️ 디스크에서 토렌트 파일이 영구적으로 삭제됩니다!",
-      "keepFiles_other": "토렌트는 제거되지만 파일은 디스크에 남아 있습니다."
+      "keepFiles_other": "토렌트는 제거되지만 파일은 디스크에 남아 있습니다.",
+      "keepFilesSingle": "토렌트는 제거되지만 파일은 디스크에 남아 있습니다."
     },
     "crossSeed": {
       "title": "Cross-Seed 일치",

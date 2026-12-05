@@ -1337,7 +1337,8 @@
       "deleteFiles": "⚠️ Toto trvale smaže soubory torrentů z disku!",
       "keepFiles_one": "Torrent bude smazán, ale soubory zůstanou na disku.",
       "keepFiles_few": "Torrenty budou smazány, ale soubory zůstanou na disku.",
-      "keepFiles_other": "Torrenty budou smazány, ale soubory zůstanou na disku."
+      "keepFiles_other": "Torrenty budou smazány, ale soubory zůstanou na disku.",
+      "keepFilesSingle": "Torrent bude smazán, ale soubory zůstanou na disku."
     },
     "crossSeed": {
       "title": "Křížové sdílení",

@@ -1107,7 +1107,8 @@
     },
     "deleteWarnings": {
       "deleteFiles": "⚠️ 這將永久刪除磁碟上的種子檔案！",
-      "keepFiles_other": "種子將被移除，但檔案將保留在磁碟上。"
+      "keepFiles_other": "種子將被移除，但檔案將保留在磁碟上。",
+      "keepFilesSingle": "種子將被移除，但檔案將保留在磁碟上。"
     },
     "crossSeed": {
       "title": "輔種匹配",
