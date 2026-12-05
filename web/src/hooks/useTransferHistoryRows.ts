@@ -4,7 +4,7 @@
  */
 
 import { api } from "@/lib/api"
-import { readCachedTransferHistoryStatus, saveCachedTransferHistoryStatus } from "@/lib/boot-cache"
+import { getBootCacheGeneration, readCachedTransferHistoryStatus, saveCachedTransferHistoryStatus } from "@/lib/boot-cache"
 import { HISTORY_WRITE_MS } from "@/lib/statistics"
 import { transferHistoryStatusQuery, transferRowsKey, transferRowsQuery } from "@/lib/statistics-queries"
 import type { TransferHistoryInstance, TransferHistoryQuery, TransferHistoryRow } from "@/types"
@@ -53,8 +53,9 @@ export function useTransferHistoryStatus() {
   return useQuery({
     queryKey,
     queryFn: async () => {
+      const generation = getBootCacheGeneration()
       const data = await queryFn()
-      saveCachedTransferHistoryStatus(data)
+      saveCachedTransferHistoryStatus(data, generation)
       return data
     },
     initialData: () => readCachedTransferHistoryStatus(),

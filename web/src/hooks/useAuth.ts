@@ -6,7 +6,7 @@
 import { navigateAfterAuth } from "@/lib/add-intent"
 import { api } from "@/lib/api"
 import { clearBootCache } from "@/lib/boot-cache"
-import { setSignedInHint } from "@/lib/boot-prefetch"
+import { clearBootPrefetch, setSignedInHint } from "@/lib/boot-prefetch"
 import { authUserQueryKey } from "@/lib/query-client"
 import type { User } from "@/types"
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -50,6 +50,7 @@ export function useAuth() {
     mutationFn: ({ username, password, rememberMe = false }: { username: string; password: string; rememberMe?: boolean }) =>
       api.login(username, password, rememberMe),
     onSuccess: (data) => {
+      clearBootPrefetch()
       setSignedInHint(true)
       queryClient.setQueryData(authUserQueryKey, data.user)
       queryClient.invalidateQueries({ queryKey: ["builtin-themes"] })
@@ -61,6 +62,7 @@ export function useAuth() {
     mutationFn: ({ username, password }: { username: string; password: string }) =>
       api.setup(username, password),
     onSuccess: (data) => {
+      clearBootPrefetch()
       setSignedInHint(true)
       queryClient.setQueryData(authUserQueryKey, data.user)
       queryClient.setQueryData(["setup-required"], false)
@@ -84,6 +86,8 @@ export function useAuth() {
     if (authenticated) {
       queryClient.invalidateQueries({ queryKey: authUserQueryKey })
     } else {
+      setSignedInHint(false)
+      clearBootCache()
       queryClient.setQueryData(authUserQueryKey, null)
     }
   }

@@ -691,7 +691,7 @@ export function InstanceTorrentsRoute() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const { setLayoutRouteState, resetLayoutRouteState } = useLayoutRoute()
-  const { instances, isLoading } = useInstances()
+  const { instances, isLoading, isFetching } = useInstances()
   const instanceIdNumber = Number.parseInt(instanceId, 10)
   const instance = instances?.find(i => i.id === instanceIdNumber)
   const shouldShowInstanceControls = instance?.isActive ?? false
@@ -723,7 +723,7 @@ export function InstanceTorrentsRoute() {
     })
   }
 
-  if (isLoading) {
+  if (isLoading || (!instance && isFetching)) {
     return <InstanceLoading />
   }
 

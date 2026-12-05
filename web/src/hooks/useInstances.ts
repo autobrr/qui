@@ -5,7 +5,7 @@
 
 import { crossSeedRoutesKey } from "@/hooks/useCrossSeedRoutes"
 import { api } from "@/lib/api"
-import { readCachedInstances, saveCachedInstances } from "@/lib/boot-cache"
+import { getBootCacheGeneration, readCachedInstances, saveCachedInstances } from "@/lib/boot-cache"
 import { formatErrorMessage } from "@/lib/format-error-message"
 import { connectionTestReason, markInstanceConnected } from "@/lib/instances"
 import { patchCache } from "@/lib/optimistic"
@@ -35,11 +35,12 @@ export function useInstances() {
   const queryClient = useQueryClient()
   const t = (key: string) => i18n.t(key, { ns: "instances" })
 
-  const { data: instances, isLoading, error } = useQuery({
+  const { data: instances, isLoading, isFetching, error } = useQuery({
     queryKey: instancesKey,
     queryFn: async () => {
+      const generation = getBootCacheGeneration()
       const data = await api.getInstances()
-      saveCachedInstances(data)
+      saveCachedInstances(data, generation)
       return data
     },
     initialData: () => readCachedInstances(),
@@ -200,6 +201,7 @@ export function useInstances() {
   return {
     instances,
     isLoading,
+    isFetching,
     error,
     createInstance: createMutation.mutate,
     updateInstance: updateMutation.mutate,

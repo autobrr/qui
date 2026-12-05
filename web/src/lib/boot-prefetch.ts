@@ -3,12 +3,24 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-const SIGNED_IN_HINT_KEY = "qui-signed-in"
+import { getBaseUrl } from "./base-url"
+
+const SIGNED_IN_HINT_PREFIX = "qui-signed-in:"
 
 declare global {
   interface Window {
     __QUI_BOOT__?: Record<string, Promise<Response>>
     __QUI_DEMO__?: boolean
+  }
+}
+
+function signedInHintKey(): string {
+  return `${SIGNED_IN_HINT_PREFIX}${getBaseUrl()}`
+}
+
+export function clearBootPrefetch(): void {
+  if (typeof window !== "undefined") {
+    delete window.__QUI_BOOT__
   }
 }
 
@@ -22,10 +34,19 @@ export function consumeBootPrefetch(url: string): Promise<Response> | null {
   return pending
 }
 
-export function setSignedInHint(signedIn: boolean): void {
+export function isSignedInHint(): boolean {
   try {
-    if (signedIn) localStorage.setItem(SIGNED_IN_HINT_KEY, "1")
-    else localStorage.removeItem(SIGNED_IN_HINT_KEY)
+    return localStorage.getItem(signedInHintKey()) === "1"
+  } catch {
+    return false
+  }
+}
+
+export function setSignedInHint(signedIn: boolean): void {
+  if (!signedIn) clearBootPrefetch()
+  try {
+    if (signedIn) localStorage.setItem(signedInHintKey(), "1")
+    else localStorage.removeItem(signedInHintKey())
   } catch {
     return
   }

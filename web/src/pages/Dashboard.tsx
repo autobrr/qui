@@ -300,7 +300,7 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
     const next: CachedDashboardStatsMap = {}
     let count = 0
     for (const [idStr, entry] of Object.entries(snapshot)) {
-      if (!entry || entry.isLoading || (!entry.stats && !entry.serverState)) continue
+      if (!entry || entry.isLoading || !entry.hasLiveDashboardStatsPayload || (!entry.stats && !entry.serverState)) continue
       next[Number(idStr)] = {
         stats: entry.stats ?? undefined,
         serverState: entry.serverState ?? undefined,

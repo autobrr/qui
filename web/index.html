@@ -125,7 +125,7 @@
               boot[u] = fetch(u, opts);
             };
             fire('/auth/me');
-            if (localStorage.getItem('qui-signed-in') === '1') {
+            if (localStorage.getItem('qui-signed-in:' + base) === '1') {
               fire('/instances');
               fire('/client-settings');
               var rel = path.indexOf(base) === 0 ? '/' + path.slice(base.length) : path;
