@@ -28,7 +28,7 @@ export function ResultLine({ result }: { result: CrossSeedRunResult }) {
   const release = result.title ? incognito.torrentName({ hash: "", name: result.title }) : ""
   const local = result.torrentName ? incognito.torrentName({ hash: result.torrentHash ?? "", name: result.torrentName }) : ""
   const lead = release || local
-  const matches = release && local ? t("runResult.matches", { name: local }) : ""
+  const matches = release && local && release !== local ? t("runResult.matches", { name: local }) : ""
   const indexer = result.indexerName ? incognito.tracker(result.indexerName) : ""
   const reason = t(runResultReasonKey(result))
   const showInstance = runResultShowsInstance(result.class)
