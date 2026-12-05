@@ -15,7 +15,7 @@ import { setTheme } from "@/utils/theme"
 
 vi.mock("@/utils/fontLoader", () => ({ loadThemeFonts: vi.fn() }))
 vi.mock("@/hooks/useDebounce", () => ({ useDebounce: (value: unknown) => value }))
-vi.mock("@/hooks/useMediaQuery", () => ({ useIsMobile: () => false }))
+vi.mock("@/hooks/useMediaQuery", async (importOriginal) => ({ ...await importOriginal<typeof import("@/hooks/useMediaQuery")>(), useIsMobile: () => false }))
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 import { CustomThemeEditor } from "@/components/themes/CustomThemeEditor"
