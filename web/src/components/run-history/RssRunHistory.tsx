@@ -98,7 +98,7 @@ export function RssRunHistory() {
                 <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => void runs.refetch()}>{t("runResult.retry")}</Button>
               </div>
             ) : facts.length > 0 ? (
-              <ul className="-mx-1 divide-y divide-border/40">
+              <ul className="@container -mx-1 divide-y divide-border/40">
                 {facts.map(run => (
                   <RunRow
                     key={run.id}
