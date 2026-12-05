@@ -38,7 +38,7 @@ export function Page({ title, description, badge, controls, fill = false, back, 
           </div>
           {description && <p className="text-sm text-muted-foreground">{description}</p>}
         </div>
-        {controls && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 max-sm:w-full max-sm:flex-nowrap sm:gap-4">{controls}</div>}
+        {controls && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 empty:hidden max-sm:w-full max-sm:flex-nowrap sm:gap-2">{controls}</div>}
       </div>
       <div className={fill ? "flex flex-col lg:min-h-0 lg:flex-1" : "space-y-6"}>{children}</div>
     </div>

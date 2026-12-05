@@ -19,10 +19,14 @@ vi.mock("@/hooks/useTransferQueue", () => ({ useRunningTransfers: () => 2, useRu
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { readRaw } from "@/lib/client-settings"
+import { stubPhone } from "@/test/stubPhone"
 import { TRANSFERS_TABS } from "@/components/transfers/tabs"
 import { TransfersPage } from "./Transfers"
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe("Transfers sections", () => {
   it.each(TRANSFERS_TABS)("renders only the %s section when it is active", (tab) => {
@@ -56,5 +60,19 @@ describe("Transfers header", () => {
     expect(readRaw("qui-incognito-mode")).toBe("true")
     expect(screen.getByRole("button", { name: "incognito.turnOff" }).getAttribute("aria-pressed")).toBe("true")
     fireEvent.click(screen.getByRole("button", { name: "incognito.turnOff" }))
+  })
+
+  it("leaves the eye out of the header on a phone", () => {
+    stubPhone("upright")
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TooltipProvider>
+          <TransfersPage activeTab="transfers" onTabChange={() => {}} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    expect(screen.getByTestId("section-transfers")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "incognito.turnOn" })).toBeNull()
   })
 })

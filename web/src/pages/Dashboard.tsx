@@ -740,7 +740,7 @@ export function Dashboard() {
               </Button>
             </Link>
           )}
-          <IncognitoToggle />
+          <IncognitoToggle keepOnPhone />
         </>
       )}
     >

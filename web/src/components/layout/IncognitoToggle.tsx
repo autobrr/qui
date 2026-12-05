@@ -5,13 +5,16 @@
 
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { useIsPhone } from "@/hooks/useMediaQuery"
 import { useIncognitoMode } from "@/lib/incognito"
 import { Eye, EyeOff } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-export function IncognitoToggle() {
+export function IncognitoToggle({ keepOnPhone = false }: { keepOnPhone?: boolean }) {
   const { t } = useTranslation()
   const [incognitoMode, setIncognitoMode] = useIncognitoMode()
+  const phone = useIsPhone()
+  if (phone && !keepOnPhone) return null
   const label = incognitoMode ? t("incognito.turnOff") : t("incognito.turnOn")
 
   return (
