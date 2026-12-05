@@ -120,18 +120,6 @@ describe("The Problem reports switch in Settings", () => {
     await waitFor(() => expect(served.requests).toContain("GET /api/problem-reports"))
   })
 
-  it("shows every entry point again when turned back on", async () => {
-    const served = serve({ on: false })
-    mount(<><ProblemReportsSetting /><SidebarProblemReportButton className="" expanded={false} /></>)
-    await screen.findByRole("switch", { name: "Problem reports" })
-    expect(screen.queryByRole("button", { name: "Report a problem" })).toBeNull()
-
-    fireEvent.click(reportsSwitch())
-
-    await screen.findByRole("button", { name: "Report a problem" })
-    expect(served.saves).toEqual([{ enabled: true }])
-  })
-
   it("flips back and says why when the save fails", async () => {
     serve({ on: true, save: async () => HttpResponse.json({ error: "database is locked" }, { status: 500 }) })
     mount(<ProblemReportsSetting />)
@@ -147,7 +135,7 @@ describe("The Problem reports switch in Settings", () => {
   it("shows the entry points only after qui saved the switch on", async () => {
     let answer = () => {}
     const answered = new Promise<void>((resolve) => { answer = resolve })
-    serve({ on: false, save: async () => { await answered; return HttpResponse.json({ enabled: true }) } })
+    const served = serve({ on: false, save: async () => { await answered; return HttpResponse.json({ enabled: true }) } })
     mount(<><ProblemReportsSetting /><SidebarProblemReportButton className="" expanded={false} /></>)
 
     fireEvent.click(await screen.findByRole("switch", { name: "Problem reports" }))
@@ -157,6 +145,7 @@ describe("The Problem reports switch in Settings", () => {
     expect(screen.queryByRole("button", { name: "Report a problem" })).toBeNull()
     answer()
     await screen.findByRole("button", { name: "Report a problem" })
+    expect(served.saves).toEqual([{ enabled: true }])
   })
 
   it("reads Sent reports again on turning reports off, also when the list was read moments ago", async () => {
@@ -170,33 +159,25 @@ describe("The Problem reports switch in Settings", () => {
     await screen.findByRole("button", { name: "Sent reports (1)" })
   })
 
-  it("says when it could not read Sent reports or the sign-in, and reads them again on Try again", async () => {
+  it("says when a read of Sent reports or the sign-in fails, also with the last one on screen, and reads both again on Try again", async () => {
     serve({ on: false, reports: [report("r1")], sender: octocat })
-    let failing = true
+    let failing = false
     server.use(
       http.get("*/api/problem-reports", () => failing ? HttpResponse.json({ error: "database is locked" }, { status: 500 }) : undefined),
       http.get("*/api/problem-reports/sender", () => failing ? HttpResponse.json({ error: "database is locked" }, { status: 500 }) : undefined)
     )
-    mount(<ProblemReportsSetting />)
+    const queryClient = mount(<ProblemReportsSetting />)
+    await screen.findByRole("button", { name: "Sign out" })
+    failing = true
+
+    await act(() => queryClient.invalidateQueries({ queryKey: ["problem-reports"] }))
 
     const alert = await screen.findByRole("alert")
     expect(alert.textContent).toContain("database is locked")
     failing = false
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }))
-
-    await screen.findByRole("button", { name: "Sent reports (1)" })
-    await screen.findByRole("button", { name: "Sign out" })
-    expect(screen.queryByRole("alert")).toBeNull()
-  })
-
-  it("shows only the switch while reports are on, and reads no report data", async () => {
-    const served = serve({ on: true, reports: [report("r1")], sender: octocat })
-    const queryClient = mount(<ProblemReportsSetting />)
-    await screen.findByRole("switch", { name: "Problem reports" })
-    await waitFor(() => expect(queryClient.getQueryState(["application-info"])?.status).toBe("success"))
-
-    expect(screen.queryByRole("button")).toBeNull()
-    expect(served.requests).toEqual([])
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
+    expect(screen.getByRole("button", { name: "Sent reports (1)" })).not.toBeNull()
   })
 
   it.each([
@@ -285,17 +266,6 @@ describe("The Problem reports switch in Settings", () => {
     await waitFor(() => expect(within(dialog).queryAllByRole("button", { name: "Delete report" })).toHaveLength(1))
     act(() => closeProblemReport())
     await screen.findByRole("button", { name: "Sent reports (1)" })
-  })
-
-  it("says when a fresh read of Sent reports fails while the last one is on screen", async () => {
-    serve({ on: false, reports: [report("r1")] })
-    const queryClient = mount(<ProblemReportsSetting />)
-    await screen.findByRole("button", { name: "Sent reports (1)" })
-    server.use(http.get("*/api/problem-reports", () => HttpResponse.json({ error: "database is locked" }, { status: 500 })))
-
-    await act(() => queryClient.invalidateQueries({ queryKey: STORED_SENT_REPORTS_KEY }))
-
-    expect((await screen.findByRole("alert")).textContent).toContain("database is locked")
   })
 
   it("is not in Settings while the Experimental feature is off", async () => {

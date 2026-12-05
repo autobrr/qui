@@ -408,7 +408,7 @@ describe("ProblemReportDialog", () => {
     expect(toastSuccess).not.toHaveBeenCalled()
   })
 
-  it("when another tab turned reports off, says where to turn them on, keeps the text, and drops every entry point", async () => {
+  it("when another tab turned reports off, says where to turn them on, keeps the text, drops every entry point, and closes on the link", async () => {
     serve()
     serveSend([HttpResponse.json({ error: "reports_off" }, { status: 403 })])
     const queryClient = mount()
@@ -426,6 +426,9 @@ describe("ProblemReportDialog", () => {
     expect(screen.queryByRole("button", { name: "Report a problem" })).toBeNull()
     expect(screen.queryByRole("menuitem", { name: "Report a problem" })).toBeNull()
     expect(screen.getByRole("alert").textContent).toBe("Problem reports are off. Turn them on in Settings → Application.")
+
+    fireEvent.click(within(screen.getByRole("alert")).getByRole("link", { name: "Settings → Application" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   })
 
   it("says where to turn reports on as soon as it learns they are off, before any Send", async () => {
@@ -444,19 +447,6 @@ describe("ProblemReportDialog", () => {
     expect(within(alert).getByRole("link", { name: "Settings → Application" })).not.toBeNull()
     expect(textField.value).toBe("Torrents vanish")
     expect(reports).toEqual([])
-  })
-
-  it("closes the dialog when the user follows the Settings link of the off refusal", async () => {
-    serve()
-    serveSend([HttpResponse.json({ error: "reports_off" }, { status: 403 })])
-    mount()
-    const { textField, sendButton } = await openDialog()
-    fireEvent.change(textField, { target: { value: "Torrents vanish" } })
-    fireEvent.click(sendButton())
-
-    fireEvent.click(await screen.findByRole("link", { name: "Settings → Application" }))
-
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   })
 
   it("retries a refused report with the same submission id", async () => {
