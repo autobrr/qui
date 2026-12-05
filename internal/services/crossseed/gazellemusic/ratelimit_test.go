@@ -376,7 +376,7 @@ func TestFindMatchStopsAtTheFirstRefusal(t *testing.T) {
 				ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 				defer cancel()
 
-				match, err := FindMatch(ctx, client, tt.torrentBytes, tt.files, 300)
+				match, err := FindMatch(ctx, client, tt.torrentBytes, tt.files, 300, FindOptions{})
 
 				if match != nil {
 					t.Fatalf("expected no match, got %+v", match)

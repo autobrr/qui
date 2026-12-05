@@ -12,7 +12,7 @@ import { Plus, X } from "lucide-react"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-const CONTENT_TYPE_OPTIONS = ["movie", "tv", "music", "audiobook", "book", "comic", "game", "app"] as const
+const CONTENT_TYPE_OPTIONS = ["movie", "tv", "music", "audiobook", "book", "comic", "game", "app", "adult"] as const
 
 interface CategoryMappingRulesEditorProps {
   value: CategoryMappingRule[]

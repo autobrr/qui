@@ -293,6 +293,13 @@ func TestAdderAdd(t *testing.T) {
 			wantGate:    settle(GateComplete),
 		},
 		{
+			name:        "mapped partial regular add starts paused and rechecks within download budget",
+			facts:       AddFacts{MappedFiles: true, PendingFiles: true, StartRunning: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateBudget),
+		},
+		{
 			name:        "mapped reflink alignment keeps the download budget",
 			facts:       AddFacts{MappedFiles: true, ReflinkAdd: true, LinkTree: true, Align: true, RenameOnly: true},
 			wantOutcome: AddSettling,
@@ -305,6 +312,32 @@ func TestAdderAdd(t *testing.T) {
 			wantOutcome: AddSettling,
 			wantOptions: addOptions(true, true),
 			wantGate:    settle(GateBudget),
+		},
+		{
+			name:        "size-only album with nothing to download checks without skip checking and waits for 100%",
+			facts:       AddFacts{SizeOnlyAlbum: true, StartRunning: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateComplete),
+		},
+		{
+			name:        "size-only album with alignment is not refused by skip recheck",
+			facts:       AddFacts{SizeOnlyAlbum: true, Align: true, SkipRecheck: true, StartRunning: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateComplete),
+		},
+		{
+			name:        "size-only album in link mode checks without skip checking under skip recheck",
+			facts:       AddFacts{SizeOnlyAlbum: true, LinkTree: true, SkipRecheck: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateComplete),
+		},
+		{
+			name:       "size-only album with pending files is still refused by skip recheck",
+			facts:      AddFacts{SizeOnlyAlbum: true, PendingFiles: true, SkipRecheck: true},
+			wantStatus: "skipped_recheck",
 		},
 		{
 			name:        "complete add starts at once",

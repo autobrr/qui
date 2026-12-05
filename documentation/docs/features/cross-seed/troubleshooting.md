@@ -188,12 +188,16 @@ Soft differences, such as codec, source, HDR, edition, or a year that only one n
 
 If you enable **Skip recheck**, qui skips only decisions that require verification. RSS and autobrr reject these decisions before their planned download.
 
+### 5. Size-only RED/OPS music album matches
+
+When qui matches an album from RED or OPS by size alone (exact total size, or audio tracks with nothing to download), it adds the torrent paused without skipping the hash check and resumes it only after a recheck reaches 100%, in both regular and Link modes. **Skip recheck** does not skip these album checks. Albums matched by infohash still skip the hash check and start right away, and matches with files still to download still obey **Skip recheck**.
+
 ### Auto-resume behavior
 
 - If missing data is at or below **Max auto-start download** (default: 50 MiB), qui auto-resumes after the recheck
 - If only ignorable files are missing (samples, `.nfo`, subtitles), qui auto-resumes up to 200 MiB
 - Torrents that miss more data stay paused for manual investigation
-- Filesystem fallback, disc-layout, title-rescue, and exact-size identity matches require 100% completion before auto-resume. With **Skip recheck** and **Auto-resume after injection** on, a byte-complete filesystem fallback resumes without a recheck
+- Filesystem fallback, disc-layout, title-rescue, exact-size identity matches, and size-only RED/OPS music album matches with nothing to download require 100% completion before auto-resume. With **Skip recheck** and **Auto-resume after injection** on, a byte-complete filesystem fallback resumes without a recheck; size-only RED/OPS album matches still recheck to 100%
 - Configure this limit with **Max auto-start download** in Cross-Seed > After injection
 - In hardlink mode, a linked file that fails its recheck on a piece it does not share with a pending file blocks the auto-resume regardless of the limit. See [Linked files that fail a recheck](./hardlink-mode.md#linked-files-that-fail-a-recheck).
 

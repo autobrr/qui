@@ -263,6 +263,7 @@ func (s *Service) processLinkMode(
 		PendingFiles:        hasExtras,
 		DiscMarker:          addPolicy.DiscMarker,
 		Verify:              verifyReason(candidate, matchedTorrent.Hash, req),
+		SizeOnlyAlbum:       isSizeOnlyGazelleAlbum(req),
 		RecoverMissingFiles: mode.recoverMissingFilesWithResume,
 		SkipRecheck:         req.SkipRecheck,
 		SkipAutoResume:      req.SkipAutoResume,

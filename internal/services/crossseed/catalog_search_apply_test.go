@@ -122,7 +122,6 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 	require.NoError(t, err)
 	targetMeta, err := ParseTorrentMetadataWithInfo(targetBytes)
 	require.NoError(t, err)
-	wantRecheck := mode == "regular" && !slices.EqualFunc(sourceMeta.Files, targetMeta.Files, func(a, b qbt.TorrentFile) bool { return a.Name == b.Name && a.Size == b.Size })
 	total := sourceFilesTotalSize(sourceMeta.Files)
 	instance := &models.Instance{ID: 1, Name: "catalog", HasLocalFilesystemAccess: true, HardlinkBaseDir: filepath.Join(temp, "links"), UseHardlinks: mode == "hardlink", UseReflinks: mode == "reflink"}
 	svc, base, candidate := newRenameOnlyService(t, instance, sourceMeta.HashV1.String(), sourceMeta.Name, sourceMeta.Files, targetMeta.HashV1.String(), targetMeta.Files)
@@ -216,21 +215,17 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 	}
 	require.True(t, sync.added)
 	require.Equal(t, 1, downloads)
-	require.Equal(t, "true", base.addTorrentOpts["skip_checking"])
-	if wantRecheck {
-		require.Equal(t, "true", base.addTorrentOpts["paused"])
-		require.Contains(t, base.bulkActions, "recheck:"+targetMeta.HashV1.String())
-		require.Len(t, svc.settler.queue, 1)
-		queued := <-svc.settler.queue
-		queued.addedAt = time.Now().Add(-time.Minute)
-		full := qbt.Torrent{Hash: targetMeta.HashV1.String(), State: qbt.TorrentStatePausedUp, Progress: 1}
-		svc.settler.processPendingRecheckResume(t.Context(), 1, targetMeta.HashV1, queued, full)
-		svc.settler.processPendingRecheckResume(t.Context(), 1, targetMeta.HashV1, queued, full)
-		require.Contains(t, svc.settler.sync.(*settleScript).actions, "resume:"+targetMeta.HashV1.String())
-	} else {
-		require.Empty(t, svc.settler.queue)
-		require.NotContains(t, base.bulkActions, "recheck:"+targetMeta.HashV1.String())
-	}
+	require.NotContains(t, base.addTorrentOpts, "skip_checking")
+	require.Equal(t, "true", base.addTorrentOpts["paused"])
+	require.Contains(t, base.bulkActions, "recheck:"+targetMeta.HashV1.String())
+	require.Len(t, svc.settler.queue, 1)
+	queued := <-svc.settler.queue
+	require.Equal(t, GateComplete, queued.gate)
+	queued.addedAt = time.Now().Add(-time.Minute)
+	full := qbt.Torrent{Hash: targetMeta.HashV1.String(), State: qbt.TorrentStatePausedUp, Progress: 1}
+	svc.settler.processPendingRecheckResume(t.Context(), 1, targetMeta.HashV1, queued, full)
+	svc.settler.processPendingRecheckResume(t.Context(), 1, targetMeta.HashV1, queued, full)
+	require.Contains(t, svc.settler.sync.(*settleScript).actions, "resume:"+targetMeta.HashV1.String())
 	if mode != "regular" {
 		require.NotNil(t, backend.plan)
 		require.Len(t, backend.plan.Files, len(sourceMeta.Files))
@@ -255,7 +250,7 @@ func catalogReplay(t *testing.T, sourceBytes, targetBytes []byte, host, mode str
 	require.NoError(t, err)
 	targetView, err := svc.readCatalogRelease(targetMeta.Name, targetMeta.Files, match.SearchDecision.Catalog.Family)
 	require.NoError(t, err)
-	report, err := json.Marshal(map[string]any{"case": t.Name(), "filename_query": query, "total_bytes": total, "file_count": len(pairs), "source_hash": sourceMeta.HashV1, "target_hash": targetMeta.HashV1, "source_binding": match.SearchDecision.SourceHash, "listing_title": match.Title, "local_name": sourceMeta.Name, "downloaded_name": targetMeta.Name, "source_parsed": svc.matcher().readName(sourceMeta.Name).release, "target_parsed": svc.matcher().readName(targetMeta.Name).release, "source_view": sourceView.release, "target_view": targetView.release, "old_rejection": old.RejectReason, "observed_differences": old.relaxedFields(), "pair_tiers": tiers, "mode": mode, "automatic": automatic, "recheck_required": wantRecheck, "content_check": "simulated; no private payload proof", "materialization": "simulated; metadata edges only"})
+	report, err := json.Marshal(map[string]any{"case": t.Name(), "filename_query": query, "total_bytes": total, "file_count": len(pairs), "source_hash": sourceMeta.HashV1, "target_hash": targetMeta.HashV1, "source_binding": match.SearchDecision.SourceHash, "listing_title": match.Title, "local_name": sourceMeta.Name, "downloaded_name": targetMeta.Name, "source_parsed": svc.matcher().readName(sourceMeta.Name).release, "target_parsed": svc.matcher().readName(targetMeta.Name).release, "source_view": sourceView.release, "target_view": targetView.release, "old_rejection": old.RejectReason, "observed_differences": old.relaxedFields(), "pair_tiers": tiers, "mode": mode, "automatic": automatic, "recheck_required": true, "content_check": "simulated; no private payload proof", "materialization": "simulated; metadata edges only"})
 	require.NoError(t, err)
 	t.Logf("catalog_receipt=%s", report)
 }
