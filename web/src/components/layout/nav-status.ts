@@ -9,6 +9,7 @@ import { instancesKey } from "@/hooks/useInstances"
 import { rssKeys } from "@/hooks/useRSS"
 import { useTransferQueue } from "@/hooks/useTransferQueue"
 import { api } from "@/lib/api"
+import { useBootDeferred } from "@/lib/boot-defer"
 import { isDemo } from "@/lib/demo"
 import { countFailingFeeds } from "@/lib/rss-tree"
 import type { InstanceResponse, NavFailures, RSSItems, TorznabIndexer } from "@/types"
@@ -86,10 +87,11 @@ export function useFailingFeeds(): number {
 
 export function useNavStatuses(): NavStatuses {
   const { t } = useTranslation("common")
+  const deferred = useBootDeferred()
   const transferQueue = useTransferQueue()
   const { state: crossSeed } = useCrossSeedInstanceState()
-  const { data: indexers } = useQuery({ ...torznabIndexersQuery, refetchInterval: 60_000, enabled: !isDemo })
-  const { data: failures } = useQuery({ queryKey: ["nav-status"], queryFn: () => api.getNavFailures(), refetchInterval: 60_000, enabled: !isDemo })
+  const { data: indexers } = useQuery({ ...torznabIndexersQuery, refetchInterval: 60_000, enabled: deferred && !isDemo })
+  const { data: failures } = useQuery({ queryKey: ["nav-status"], queryFn: () => api.getNavFailures(), refetchInterval: 60_000, enabled: deferred && !isDemo })
   const failingFeeds = useFailingFeeds()
   return navStatuses({ transferQueue, crossSeed, indexers, failures, failingFeeds, t })
 }

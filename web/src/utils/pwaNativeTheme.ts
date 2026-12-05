@@ -3,40 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { converter, formatHex } from "culori"
 import { cachedBackground } from "@/lib/theme-storage"
+import { oklchToHex } from "./oklchToHex"
 
-function oklchToHex(oklchValue: string): string {
-  const match = oklchValue.match(/oklch\(\s*([^)]+)\s*\)/)
-  if (!match) return "#000000"
-
-  const parts = match[1].trim().split(/\s+/)
-  if (parts.length < 3) return "#000000"
-
-  const [lightness, chroma, hue] = parts.map(v => parseFloat(v.trim()))
-
-  try {
-    const oklchColor = {
-      mode: "oklch" as const,
-      l: lightness,
-      c: chroma,
-      h: hue || 0,
-    }
-
-    const toRgb = converter("rgb")
-
-    const rgbColor = toRgb(oklchColor)
-    if (!rgbColor) return "#000000"
-
-    const hexColor = formatHex(rgbColor)
-    return hexColor || "#000000"
-  } catch (error) {
-    console.warn("Failed to convert OKLCH to hex:", oklchValue, error)
-    return "#000000"
-  }
-}
-
-function updateManifestThemeColor(color: string): void {
+function updateManifestThemeColor(color: string, isDark: boolean): void {
   let themeColorMeta = document.querySelector("meta[name=\"theme-color\"]")
   if (!themeColorMeta) {
     themeColorMeta = document.createElement("meta")
@@ -45,55 +15,60 @@ function updateManifestThemeColor(color: string): void {
   }
   themeColorMeta.setAttribute("content", color)
 
+  let colorSchemeMeta = document.querySelector("meta[name=\"color-scheme\"]")
+  if (!colorSchemeMeta) {
+    colorSchemeMeta = document.createElement("meta")
+    colorSchemeMeta.setAttribute("name", "color-scheme")
+    document.head.appendChild(colorSchemeMeta)
+  }
+  colorSchemeMeta.setAttribute("content", isDark ? "dark" : "light")
+
   let appleStatusBarMeta = document.querySelector("meta[name=\"apple-mobile-web-app-status-bar-style\"]")
   if (!appleStatusBarMeta) {
     appleStatusBarMeta = document.createElement("meta")
     appleStatusBarMeta.setAttribute("name", "apple-mobile-web-app-status-bar-style")
     document.head.appendChild(appleStatusBarMeta)
   }
-
-  const isDarkColor = isColorDark(color)
-  appleStatusBarMeta.setAttribute("content", isDarkColor ? "light-content" : "dark-content")
+  appleStatusBarMeta.setAttribute("content", isDark ? "black-translucent" : "default")
 }
 
 let launchImageColor = ""
 
-function updateLaunchImage(): void {
-  if ((navigator as Navigator & { standalone?: boolean }).standalone !== false) return
-
-  const color = getComputedStyle(document.documentElement).getPropertyValue("--background").trim()
-  if (color === launchImageColor) return
-
-  const { width, height } = window.screen
-  const ratio = window.devicePixelRatio || 1
+function writeStartupLink(orientation: "portrait" | "landscape", width: number, height: number, ratio: number, color: string): void {
+  const w = orientation === "portrait" ? Math.min(width, height) : Math.max(width, height)
+  const h = orientation === "portrait" ? Math.max(width, height) : Math.min(width, height)
   const canvas = document.createElement("canvas")
-  canvas.width = Math.round(width * ratio)
-  canvas.height = Math.round(height * ratio)
+  canvas.width = Math.round(w * ratio)
+  canvas.height = Math.round(h * ratio)
   const context = canvas.getContext("2d")
   if (!context) return
   context.fillStyle = color
   context.fillRect(0, 0, canvas.width, canvas.height)
 
-  let link = document.querySelector<HTMLLinkElement>("link[rel=\"apple-touch-startup-image\"]")
+  const selector = `link[rel="apple-touch-startup-image"][data-orientation="${orientation}"]`
+  let link = document.querySelector<HTMLLinkElement>(selector)
   if (!link) {
     link = document.createElement("link")
     link.rel = "apple-touch-startup-image"
+    link.dataset.orientation = orientation
     document.head.appendChild(link)
   }
-  link.media = `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)`
+  link.media = `(device-width: ${Math.min(width, height)}px) and (device-height: ${Math.max(width, height)}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: ${orientation})`
   link.href = canvas.toDataURL("image/png")
-  launchImageColor = color
 }
 
-function isColorDark(color: string): boolean {
-  const hex = color.replace("#", "")
-  const r = parseInt(hex.substr(0, 2), 16)
-  const g = parseInt(hex.substr(2, 2), 16)
-  const b = parseInt(hex.substr(4, 2), 16)
+function updateLaunchImage(resolvedHex: string): void {
+  if ((navigator as Navigator & { standalone?: boolean }).standalone !== false) return
 
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+  const raw = getComputedStyle(document.documentElement).backgroundColor.trim()
+  const color = raw && raw !== "rgba(0, 0, 0, 0)" && raw !== "transparent" ? oklchToHex(raw) : resolvedHex
+  if (!color || color === launchImageColor) return
 
-  return luminance < 0.5
+  const { width, height } = window.screen
+  const ratio = window.devicePixelRatio || 1
+  writeStartupLink("portrait", width, height, ratio, color)
+  writeStartupLink("landscape", width, height, ratio, color)
+  launchImageColor = color
 }
 
 export function initializePWANativeTheme(): void {
@@ -113,16 +88,16 @@ export function initializePWANativeTheme(): void {
 
       let themeColor = backgroundColor
 
-      if (themeColor.includes("oklch")) {
+      if (themeColor.includes("oklch") || themeColor.startsWith("rgb")) {
         themeColor = oklchToHex(themeColor)
       }
 
       if (!themeColor || themeColor === "") {
-        themeColor = isDark ? "#0f172a" : "#ffffff"
+        themeColor = isDark ? "#0a0a0a" : "#fafafa"
       }
 
-      updateManifestThemeColor(themeColor)
-      updateLaunchImage()
+      updateManifestThemeColor(themeColor, isDark)
+      updateLaunchImage(themeColor)
     } catch (error) {
       console.warn("Failed to update PWA theme color:", error)
     }
@@ -156,7 +131,7 @@ export function initializePWANativeTheme(): void {
     attributeFilter: ["class", "data-theme"],
   })
 
-  setTimeout(scheduleUpdate, 100)
+  scheduleUpdate()
 }
 
 let themeChangeListener: (() => void) | null = null

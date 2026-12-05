@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { z } from "zod"
+import { tabSearchSchema } from "@/lib/search-params"
 
 // i18n-namespace: crossseed
 
@@ -20,6 +20,4 @@ export const CROSS_SEED_TABS = CROSS_SEED_NAV_GROUPS.flatMap(group => group.tabs
 
 export const DEFAULT_CROSS_SEED_TAB: CrossSeedTab = "rss"
 
-export const crossSeedSearchSchema = z.object({
-  tab: z.enum(CROSS_SEED_TABS).optional().catch(undefined),
-})
+export const crossSeedSearchSchema = tabSearchSchema(CROSS_SEED_TABS)

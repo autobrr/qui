@@ -5,7 +5,6 @@
 
 import { useEffect } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
@@ -19,11 +18,10 @@ import {
   seedAndMarkReady
 } from "@/lib/client-settings"
 import { displayProfileName } from "@/lib/display-profiles"
-import { changeLanguage, supportedLanguages, type AppLanguage } from "@/i18n"
+import i18n, { changeLanguage, ensureNamespaces, supportedLanguages, type AppLanguage } from "@/i18n"
 
 export function useClientSettingsSync(): void {
   const isAuthed = useIsAuthed()
-  const { t } = useTranslation("torrents")
 
   useActivityStream(isAuthed)
 
@@ -38,9 +36,11 @@ export function useClientSettingsSync(): void {
   }, [error])
 
   useEffect(() => onActiveDisplayProfileDeleted((profile) => {
-    const defaultName = displayProfileName(getDisplayProfiles().active, t("displayProfiles.defaultName"))
-    toast.info(t("displayProfiles.deletedToast", { name: profile.name, defaultName }))
-  }), [t])
+    void ensureNamespaces(["torrents"]).then(() => {
+      const defaultName = displayProfileName(getDisplayProfiles().active, i18n.t("displayProfiles.defaultName", { ns: "torrents" }))
+      toast.info(i18n.t("displayProfiles.deletedToast", { ns: "torrents", name: profile.name, defaultName }))
+    })
+  }), [])
 
   useEffect(() => {
     if (!data) return

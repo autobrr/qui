@@ -27,6 +27,7 @@ import { usePersistedTitleBarSpeeds } from "@/hooks/usePersistedTitleBarSpeeds"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import { useTitleBarSpeeds } from "@/hooks/useTitleBarSpeeds"
 import { api } from "@/lib/api"
+import { readCachedDashboardStats, saveCachedDashboardStats, type CachedDashboardStatsMap } from "@/lib/boot-cache"
 import type { DashboardInstanceStats } from "@/lib/dashboard-overview"
 import {
   DASHBOARD_STATS_FALLBACK_ORDER,
@@ -65,6 +66,7 @@ type InstanceStreamData = {
   appInfo: QBittorrentAppInfo | null
   altSpeedEnabled: boolean
   isLoading: boolean
+  isBootHydrated: boolean
   error: unknown
   streamConnected: boolean
   streamError: string | null
@@ -83,6 +85,7 @@ const createDefaultInstanceStreamData = (): InstanceStreamData => ({
   appInfo: null,
   altSpeedEnabled: false,
   isLoading: true,
+  isBootHydrated: false,
   error: null,
   streamConnected: false,
   streamError: null,
@@ -135,12 +138,15 @@ function recordsShallowEqual(
 }
 
 function instanceStreamDataFromResponse(
-  response: TorrentResponse | undefined,
-  current?: InstanceStreamData
+  response: Partial<TorrentResponse> | undefined,
+  current?: InstanceStreamData,
+  options?: { fromBootCache?: boolean }
 ): InstanceStreamData | undefined {
   if (!response) {
     return undefined
   }
+
+  const keepLiveHydration = Boolean(current && !current.isBootHydrated && hasDashboardStatsPayload(current))
 
   return {
     stats: response.stats ?? current?.stats ?? null,
@@ -149,6 +155,7 @@ function instanceStreamDataFromResponse(
     appInfo: response.appInfo ?? current?.appInfo ?? null,
     altSpeedEnabled: response.serverState?.use_alt_speed_limits ?? current?.altSpeedEnabled ?? false,
     isLoading: false,
+    isBootHydrated: Boolean(options?.fromBootCache) && !keepLiveHydration,
     error: null,
     streamConnected: current?.streamConnected ?? false,
     streamError: current?.streamError ?? null,
@@ -170,6 +177,12 @@ function mergeCachedInstanceData(
     return current
   }
 
+  const nextIsBootHydrated = hasDashboardStatsPayload(current)
+    ? current.isBootHydrated
+    : hasDashboardStatsPayload(cached)
+      ? cached.isBootHydrated
+      : current.isBootHydrated
+
   const next: InstanceStreamData = {
     ...current,
     stats: current.stats ?? cached.stats,
@@ -178,6 +191,7 @@ function mergeCachedInstanceData(
     appInfo: current.appInfo ?? cached.appInfo,
     altSpeedEnabled: current.serverState?.use_alt_speed_limits ?? cached.serverState?.use_alt_speed_limits ?? current.altSpeedEnabled,
     isLoading: current.isLoading && !hasDashboardStatsPayload(cached),
+    isBootHydrated: nextIsBootHydrated,
     error: current.error,
     hasLiveDashboardStatsPayload: current.hasLiveDashboardStatsPayload,
     cacheMetadata: current.cacheMetadata ?? cached.cacheMetadata,
@@ -191,6 +205,7 @@ function mergeCachedInstanceData(
     next.appInfo === current.appInfo &&
     next.altSpeedEnabled === current.altSpeedEnabled &&
     next.isLoading === current.isLoading &&
+    next.isBootHydrated === current.isBootHydrated &&
     next.hasLiveDashboardStatsPayload === current.hasLiveDashboardStatsPayload &&
     next.cacheMetadata === current.cacheMetadata &&
     next.instanceMeta === current.instanceMeta
@@ -199,6 +214,21 @@ function mergeCachedInstanceData(
   }
 
   return next
+}
+
+const DASHBOARD_STATS_WRITE_INTERVAL_MS = 3000
+
+function createInitialInstanceData(instances: InstanceResponse[]): Record<number, InstanceStreamData> {
+  const cached = readCachedDashboardStats() ?? {}
+  const initial: Record<number, InstanceStreamData> = {}
+  for (const instance of instances) {
+    const entry = cached[instance.id]
+    if (entry && (entry.stats || entry.serverState)) {
+      const hydrated = instanceStreamDataFromResponse(entry, undefined, { fromBootCache: true })
+      if (hydrated) initial[instance.id] = hydrated
+    }
+  }
+  return initial
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -228,8 +258,9 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
     }),
     []
   )
-  const [instanceData, setInstanceData] = useState<Record<number, InstanceStreamData>>({})
-  const latestDataRef = useRef<Record<number, InstanceStreamData>>({})
+  const [instanceData, setInstanceData] = useState<Record<number, InstanceStreamData>>(() => createInitialInstanceData(instances))
+  const latestDataRef = useRef<Record<number, InstanceStreamData>>(instanceData)
+  const lastCacheWriteRef = useRef(0)
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const fallbackQueries = useQueries({
     queries: instances.map(instance => {
@@ -265,15 +296,44 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
       const cachedResponse = queryClient.getQueryData<TorrentResponse>(
         createDashboardStatsFallbackQueryKey(instanceId)
       )
-
-      return instanceStreamDataFromResponse(cachedResponse, current)
+      if (cachedResponse) {
+        return instanceStreamDataFromResponse(cachedResponse, current)
+      }
+      const bootEntry = readCachedDashboardStats()?.[instanceId]
+      if (bootEntry) {
+        return instanceStreamDataFromResponse(bootEntry, current, { fromBootCache: true })
+      }
+      return undefined
     },
     [queryClient]
   )
 
+  const persistDashboardSnapshot = useCallback((snapshot: Record<number, InstanceStreamData>) => {
+    const now = Date.now()
+    if (now - lastCacheWriteRef.current < DASHBOARD_STATS_WRITE_INTERVAL_MS) return
+    const next: CachedDashboardStatsMap = {}
+    let count = 0
+    for (const [idStr, entry] of Object.entries(snapshot)) {
+      if (!entry || entry.isLoading || !entry.hasLiveDashboardStatsPayload || (!entry.stats && !entry.serverState)) continue
+      next[Number(idStr)] = {
+        stats: entry.stats ?? undefined,
+        serverState: entry.serverState ?? undefined,
+        counts: entry.torrentCounts,
+        appInfo: entry.appInfo ?? undefined,
+        instanceMeta: entry.instanceMeta ?? undefined,
+      }
+      count++
+    }
+    if (count > 0) {
+      lastCacheWriteRef.current = now
+      saveCachedDashboardStats(next)
+    }
+  }, [])
+
   const flushInstanceData = useCallback(
     (force = false) => {
       const snapshot = latestDataRef.current
+      persistDashboardSnapshot(snapshot)
       setInstanceData(prev => {
         if (!force && recordsShallowEqual(prev, snapshot)) {
           return prev
@@ -281,7 +341,7 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
         return cloneInstanceDataRecord(snapshot)
       })
     },
-    []
+    [persistDashboardSnapshot]
   )
 
   const scheduleFlush = useCallback(() => {
@@ -408,6 +468,7 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
                 data: {
                   ...current,
                   isLoading: false,
+                  isBootHydrated: false,
                   error: payload.error ?? current.error,
                   streamError: payload.error ?? current.streamError,
                   streamConnected: false,
@@ -442,6 +503,7 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
               appInfo: data.appInfo ?? current.appInfo,
               altSpeedEnabled: data.serverState?.use_alt_speed_limits ?? current.altSpeedEnabled,
               isLoading: false,
+              isBootHydrated: false,
               error: null,
               streamConnected: true,
               streamError: null,
@@ -473,6 +535,7 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
             if (snapshot.error) {
               next.error = snapshot.error
               next.isLoading = false
+              next.isBootHydrated = false
             } else if (streamUsable && !current.isLoading) {
               next.error = null
             }
@@ -580,6 +643,7 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
       appInfo,
       altSpeedEnabled: serverState?.use_alt_speed_limits ?? state.altSpeedEnabled,
       isLoading,
+      isBootHydrated: state.isBootHydrated && !fallbackData && !fallbackQuery?.error && !state.hasLiveDashboardStatsPayload,
       error,
       streamConnected: state.streamConnected,
       streamError: resolveDashboardStreamError(state.streamError, isFallbackActive && state.fallbackPollInterval !== false, fallbackData),

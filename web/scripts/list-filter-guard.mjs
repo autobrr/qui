@@ -11,7 +11,7 @@ export const listFilterAllowlist = {
   'src/components/indexers/AutodiscoveryDialog.tsx': 'The pressed connection is the one that the dialog imports from.',
   'src/components/instances/marks/InstanceMarkEditor.tsx': 'The mark editor picks the color and the icon of an instance mark.',
   'src/components/layout/IncognitoToggle.tsx': 'The pressed eye turns incognito mode on and off.',
-  'src/components/layout/MobileFooterNav.tsx': 'The theme mode and the view mode of the phone nav are settings.',
+  'src/components/layout/MobileAppearanceDialog.tsx': 'The theme mode and the view mode of the phone nav are settings.',
   'src/components/settings/ApiKeysManager.tsx': 'The pressed template sets the permissions of a new API key.',
   'src/components/settings/TrackerCustomizationsManager.tsx': 'Skip or overwrite sets how an import treats each tracker customization.',
   'src/components/themes/CurrentTheme.tsx': 'The color buttons pick the variation of the theme in use.',

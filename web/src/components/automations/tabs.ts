@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { z } from "zod"
+import { tabSearchSchema } from "@/lib/search-params"
 
 // i18n-namespace: automations
 
@@ -23,6 +23,4 @@ export const AUTOMATIONS_TABS = AUTOMATIONS_NAV_GROUPS.flatMap(group => group.ta
 
 export const DEFAULT_AUTOMATIONS_TAB: AutomationsTab = "workflows"
 
-export const automationsSearchSchema = z.object({
-  tab: z.enum(AUTOMATIONS_TABS).optional().catch(undefined),
-})
+export const automationsSearchSchema = tabSearchSchema(AUTOMATIONS_TABS)
