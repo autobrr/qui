@@ -200,7 +200,7 @@ function FoldedLine({ count, reasons, onShow }: { count: number; reasons: CrossS
   const format = useCountFormat()
   const shownReasons = foldedReasons(reasons)
   return (
-    <div className="flex flex-wrap items-center gap-1 rounded-md border border-dashed p-1">
+    <div className="flex flex-wrap items-center gap-1 rounded-md bg-muted/40 p-1">
       <Button variant="ghost" size="sm" className="max-sm:min-h-11" onClick={() => onShow()}>
         <ChevronRight />
         <span className="tabular-nums">{t("runHistory.dialog.skipped", { count })}</span>
