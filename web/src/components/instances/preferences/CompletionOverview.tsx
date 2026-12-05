@@ -374,57 +374,59 @@ export function CompletionOverview() {
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap gap-x-6 gap-y-4 rounded-md border border-border/50 bg-muted/30 p-3">
-                          <div className="min-w-0 flex-[3_1_20rem]">
-                            <Field
-                              label={t("preferences.completionOverview.indexers")}
-                              description={noSites? undefined: selectedSites.length === 0? t("preferences.completionOverview.allIndexersSearched"): t("preferences.completionOverview.selectedIndexers", { count: selectedSites.length })}
-                            >
-                              {(control) => (
-                                <MultiSelect
-                                  id={control.id}
-                                  options={siteOptions}
-                                  selected={selectedSites}
-                                  onChange={(values) => handleFormChange(instance.id, "sitePick", sitePickChange(form.sitePick, values, siteOptions, sitePick.sites), form)}
-                                  placeholder={noSites? t("crossseed:automation.noIndexersConfigured"): t("preferences.completionOverview.allIndexers")}
-                                  disabled={isSaving || !sitePick.loaded || siteOptions.length === 0}
-                                />
-                              )}
-                            </Field>
+                        <div className="space-y-4 rounded-md border border-border/50 bg-muted/30 p-3">
+                          <div className="flex flex-wrap gap-x-6 gap-y-4">
+                            <div className="min-w-0 flex-[3_1_20rem]">
+                              <Field
+                                label={t("preferences.completionOverview.indexers")}
+                                description={noSites? undefined: selectedSites.length === 0? t("preferences.completionOverview.allIndexersSearched"): t("preferences.completionOverview.selectedIndexers", { count: selectedSites.length })}
+                              >
+                                {(control) => (
+                                  <MultiSelect
+                                    id={control.id}
+                                    options={siteOptions}
+                                    selected={selectedSites}
+                                    onChange={(values) => handleFormChange(instance.id, "sitePick", sitePickChange(form.sitePick, values, siteOptions, sitePick.sites), form)}
+                                    placeholder={noSites? t("crossseed:automation.noIndexersConfigured"): t("preferences.completionOverview.allIndexers")}
+                                    disabled={isSaving || !sitePick.loaded || siteOptions.length === 0}
+                                  />
+                                )}
+                              </Field>
+                            </div>
+                            <div className="flex-[1_1_auto]">
+                              <Field
+                                label={t("preferences.completionOverview.searchDelay")}
+                                help={t("preferences.completionOverview.searchDelayDescription")}
+                              >
+                                {(control) => (
+                                  <Input
+                                    {...control}
+                                    type="number"
+                                    min={0}
+                                    max={MAX_COMPLETION_DELAY_SECONDS}
+                                    step={1}
+                                    value={form.delaySeconds}
+                                    onChange={(event) => {
+                                      const raw = event.target.value
+                                      const parsed = raw === "" ? 0 : Number(raw)
+                                      if (!Number.isFinite(parsed)) return
+                                      const clamped = Math.min(MAX_COMPLETION_DELAY_SECONDS, Math.max(0, Math.floor(parsed)))
+                                      handleFormChange(instance.id, "delaySeconds", clamped, form)
+                                    }}
+                                    disabled={isSaving}
+                                    className="h-10 w-24 text-right"
+                                  />
+                                )}
+                              </Field>
+                            </div>
                           </div>
-                          <div className="flex-[1_1_auto] space-y-4">
-                            <Field
-                              label={t("preferences.completionOverview.searchDelay")}
-                              help={t("preferences.completionOverview.searchDelayDescription")}
-                            >
-                              {(control) => (
-                                <Input
-                                  {...control}
-                                  type="number"
-                                  min={0}
-                                  max={MAX_COMPLETION_DELAY_SECONDS}
-                                  step={1}
-                                  value={form.delaySeconds}
-                                  onChange={(event) => {
-                                    const raw = event.target.value
-                                    const parsed = raw === "" ? 0 : Number(raw)
-                                    if (!Number.isFinite(parsed)) return
-                                    const clamped = Math.min(MAX_COMPLETION_DELAY_SECONDS, Math.max(0, Math.floor(parsed)))
-                                    handleFormChange(instance.id, "delaySeconds", clamped, form)
-                                  }}
-                                  disabled={isSaving}
-                                  className="h-10 w-24 text-right"
-                                />
-                              )}
-                            </Field>
-                            <SwitchRow
-                              label={t("preferences.completionOverview.bypassTorznabCache")}
-                              help={t("preferences.completionOverview.bypassTorznabCacheDescription")}
-                              checked={form.bypassTorznabCache}
-                              onCheckedChange={(checked) => handleFormChange(instance.id, "bypassTorznabCache", checked, form)}
-                              disabled={isSaving}
-                            />
-                          </div>
+                          <SwitchRow
+                            label={t("preferences.completionOverview.bypassTorznabCache")}
+                            help={t("preferences.completionOverview.bypassTorznabCacheDescription")}
+                            checked={form.bypassTorznabCache}
+                            onCheckedChange={(checked) => handleFormChange(instance.id, "bypassTorznabCache", checked, form)}
+                            disabled={isSaving}
+                          />
                         </div>
 
                         <div className="flex justify-end">
