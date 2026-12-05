@@ -8,6 +8,7 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -174,6 +175,30 @@ func TestPartialMusicCatalogPairingAndValidation(t *testing.T) {
 			savePath: uncSave,
 			files:    qbt.TorrentFiles{{Name: "Album/album.log", Size: 500}},
 		}))
+
+		require.False(t, isNormalizedPathWithin("/", "/"))
+		require.True(t, siblingScopeOverlaps("/data", "/tmp/dl/other", []string{"/data/album/album.log"}))
+		require.Equal(t, "/", normalizedParentDir("/data"))
+		require.Empty(t, normalizedParentDir("/"))
+
+		localFiles := qbt.TorrentFiles{
+			{Index: 0, Name: "Album/01 - One.flac", Size: 100_000, Progress: 1},
+			{Index: 1, Name: "Album/Booklet.pdf", Size: 50_000, Progress: 1},
+		}
+		exactIncoming := qbt.TorrentFiles{{Index: 0, Name: "Album/01 - One.flac", Size: 100_000}}
+		renamedIncoming := qbt.TorrentFiles{{Index: 0, Name: "OPS Album/01 - One.flac", Size: 100_000}}
+		hash := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		svc, _, candidate := newRenameOnlyService(t, &models.Instance{ID: 1}, hash, "Album", localFiles, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", exactIncoming)
+		tor := candidate.Torrents[0]
+		tor.Size, tor.TotalSize = 150_000, 150_000
+		prov, err := svc.gazelleDecision(1, tor, localFiles, &gazellemusic.Match{Kind: gazellemusic.MatchAudio, Host: "orpheus.network", TorrentID: 1, Size: 100_000, Title: "Album"})
+		require.NoError(t, err)
+		exactPlan, reason := svc.catalogAddPlan(candidate, nil, exactIncoming, map[string]qbt.TorrentFiles{hash: localFiles}, &CrossSeedRequest{SearchDecision: prov})
+		require.Empty(t, reason)
+		require.Equal(t, "exact", exactPlan.matchType)
+		renamedPlan, reason := svc.catalogAddPlan(candidate, nil, renamedIncoming, map[string]qbt.TorrentFiles{hash: localFiles}, &CrossSeedRequest{SearchDecision: prov})
+		require.Empty(t, reason)
+		require.Equal(t, "size", renamedPlan.matchType)
 	})
 }
 
@@ -189,6 +214,8 @@ type partialMusicReplayConfig struct {
 	siblingContentSub      string
 	siblingStaleContentSub string
 	siblingOmitFiles       bool
+	siblingEmptyPaths      bool
+	siblingRawUpperHash    bool
 }
 
 type partialMusicReplayResult struct {
@@ -202,9 +229,19 @@ type partialMusicReplayResult struct {
 
 type partialMusicSiblingSync struct {
 	*catalogReplaySync
-	extra      []*qbt.Torrent
-	freshExtra []*qbt.Torrent
-	pieces     map[string][]qbt.PieceState
+	extra         []*qbt.Torrent
+	freshExtra    []*qbt.Torrent
+	rawKeyedFiles map[string]qbt.TorrentFiles
+	pieces        map[string][]qbt.PieceState
+}
+
+func (m *partialMusicSiblingSync) GetTorrentFilesBatch(ctx context.Context, id int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
+	out, err := m.catalogReplaySync.GetTorrentFilesBatch(ctx, id, hashes, read)
+	if err != nil || m.rawKeyedFiles == nil {
+		return out, err
+	}
+	maps.Copy(out, m.rawKeyedFiles)
+	return out, nil
 }
 
 func (m *partialMusicSiblingSync) GetTorrentRefs(ctx context.Context, id int, filter qbittorrent.TorrentRefFilter) ([]*qbt.Torrent, error) {
@@ -269,9 +306,12 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 		catalogReplaySync: &catalogReplaySync{renameOnlySyncManager: base, source: source, sourceBytes: sourceBytes},
 		pieces:            make(map[string][]qbt.PieceState),
 	}
-	if len(cfg.siblingFiles) > 0 || cfg.siblingOmitFiles {
+	if len(cfg.siblingFiles) > 0 || cfg.siblingOmitFiles || cfg.siblingEmptyPaths {
 		siblingHash := mustParseHash(t, "9999999999999999999999999999999999999999").String()
-		if !cfg.siblingOmitFiles {
+		if cfg.siblingRawUpperHash {
+			siblingHash = "999999999999999999999999999999999999AABB"
+			sync.rawKeyedFiles = map[string]qbt.TorrentFiles{siblingHash: cfg.siblingFiles}
+		} else if !cfg.siblingOmitFiles {
 			base.files[siblingHash] = cfg.siblingFiles
 		}
 		siblingSave := filepath.Join(temp, "data")
@@ -281,6 +321,9 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 		siblingContent := filepath.Join(temp, "data", cfg.localName)
 		if cfg.siblingContentSub != "" {
 			siblingContent = filepath.Join(temp, "data", filepath.FromSlash(cfg.siblingContentSub))
+		}
+		if cfg.siblingEmptyPaths {
+			siblingSave, siblingContent = "", ""
 		}
 		sibling := &qbt.Torrent{
 			Hash:        siblingHash,

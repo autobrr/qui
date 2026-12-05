@@ -5,6 +5,7 @@ package gazellemusic
 
 import (
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -43,6 +44,7 @@ func TestFindMatchAudioTracksFallback(t *testing.T) {
 			"Mira Calder - Quiet Skies [RED]/02 - Noon.flac": 1_000_000,
 			"Mira Calder - Quiet Skies [RED]/03 - Dusk.flac": 1_000_000,
 			"Mira Calder - Quiet Skies [RED]/cover.jpg":      500,
+			"Mira Calder - Quiet Skies [RED]/empty.nfo":      0,
 		}
 		match, err := FindMatch(t.Context(), client, nil, localFiles, 3_000_500, FindOptions{MaxAutoResumeBytes: 50 << 20})
 		if err != nil {
@@ -67,21 +69,22 @@ func TestFindMatchAudioTracksFallback(t *testing.T) {
 			switch q.Get("action") {
 			case "browse":
 				_, _ = w.Write([]byte(`{"status":"success","response":{"results":[{"groupId":60,"groupName":"Album","torrents":[` +
-					`{"torrentId":1,"size":1000500,"format":"MP3","fileCount":2},` +
-					`{"torrentId":2,"size":999999,"format":"FLAC","fileCount":2},` +
-					`{"torrentId":3,"size":2000000,"format":"FLAC","fileCount":2},` +
+					`{"torrentId":0,"size":1000501,"format":"FLAC","fileCount":5},` +
+					`{"torrentId":1,"size":1000502,"format":"MP3","fileCount":5},` +
+					`{"torrentId":2,"size":999999,"format":"FLAC","fileCount":5},` +
+					`{"torrentId":3,"size":2000000,"format":"FLAC","fileCount":5},` +
 					`{"torrentId":4,"size":1001000,"format":"FLAC","fileCount":10},` +
-					`{"torrentId":5,"size":1000200,"format":"FLAC","fileCount":8},` +
-					`{"torrentId":6,"size":1000200,"format":"FLAC","fileCount":3},` +
-					`{"torrentId":7,"size":1000300,"format":"FLAC","fileCount":2},` +
-					`{"torrentId":8,"size":1000400,"format":"","fileCount":2}` +
+					`{"torrentId":5,"size":1000510,"format":"FLAC","fileCount":2},` +
+					`{"torrentId":6,"size":1000510,"format":"FLAC","fileCount":6},` +
+					`{"torrentId":7,"size":1000400,"format":"FLAC","fileCount":5},` +
+					`{"torrentId":8,"size":1000600,"format":"","fileCount":5}` +
 					`]}]}}`))
 			case "torrent":
 				id := q.Get("id")
 				mu.Lock()
 				queriedIDs = append(queriedIDs, id)
 				mu.Unlock()
-				_, _ = fmt.Fprintf(w, `{"status":"success","response":{"group":{"id":60,"name":"Album"},"torrent":{"id":%s,"size":1000200,"filePath":"Album","fileList":"01 - Wrong.flac{{{1000200}}}"}}}`, id)
+				_, _ = fmt.Fprintf(w, `{"status":"success","response":{"group":{"id":60,"name":"Album"},"torrent":{"id":%s,"size":1000510,"filePath":"Album","fileList":"01 - Wrong.flac{{{1000510}}}"}}}`, id)
 			}
 		}))
 		t.Cleanup(server.Close)
@@ -89,14 +92,60 @@ func TestFindMatchAudioTracksFallback(t *testing.T) {
 		client := fakeSiteClient(t, "orpheus.network", server.URL)
 		localFiles := map[string]int64{
 			"Album/01 - Track.flac": 1_000_000,
-			"Album/cover.jpg":       100,
+			"Album/cover.jpg":       500,
+			"Album/a.nfo":           0,
+			"Album/b.nfo":           0,
+			"Album/c.nfo":           0,
 		}
-		match, err := FindMatch(t.Context(), client, nil, localFiles, 1_000_100, FindOptions{})
+		match, err := FindMatch(t.Context(), client, nil, localFiles, 1_000_500, FindOptions{})
 		if err != nil || match != nil {
 			t.Fatalf("match=%+v err=%v, want nil, nil", match, err)
 		}
 		if want := []string{"6", "5"}; !slices.Equal(queriedIDs, want) {
 			t.Fatalf("queriedIDs=%v, want %v", queriedIDs, want)
+		}
+
+		for _, bound := range []struct {
+			size     int64
+			fileList string
+		}{
+			{1_000_000, "01 - Track.flac{{{1000000}}}"},
+			{1_050_000, "01 - Track.flac{{{1000000}}}|||cover.jpg{{{50000}}}"},
+		} {
+			boundSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Query().Get("action") {
+				case "browse":
+					_, _ = fmt.Fprintf(w, `{"status":"success","response":{"results":[{"groupId":61,"groupName":"Album","torrents":[{"torrentId":99,"size":%d,"format":"FLAC"}]}]}}`, bound.size)
+				case "torrent":
+					_, _ = fmt.Fprintf(w, `{"status":"success","response":{"group":{"id":61,"name":"Album"},"torrent":{"id":99,"size":%d,"format":"FLAC","filePath":"Album","fileList":%q}}}`, bound.size, bound.fileList)
+				}
+			}))
+			t.Cleanup(boundSrv.Close)
+			got, err := FindMatch(t.Context(), fakeSiteClient(t, "orpheus.network", boundSrv.URL), nil, localFiles, 1_000_500, FindOptions{})
+			if err != nil || got == nil || got.Size != bound.size {
+				t.Fatalf("bound %d: got=%+v err=%v", bound.size, got, err)
+			}
+		}
+
+		if m, err := findByAudioTracks(t.Context(), nil, localFiles, 0, []TorrentSearchResult{{TorrentID: 1, Size: 1_000_000}}, 0); err != nil || m != nil {
+			t.Fatalf("zero totalSize: m=%+v err=%v", m, err)
+		}
+		if _, _, _, ok := summarizeLocalAudio(map[string]int64{"01.flac": 0, "02.flac": 1000}); ok {
+			t.Fatal("expected zero-byte audio to fail summarizeLocalAudio")
+		}
+		if _, _, _, ok := summarizeLocalAudio(map[string]int64{"01.flac": math.MaxInt64}); !ok {
+			t.Fatal("expected MaxInt64 audio to pass summarizeLocalAudio")
+		}
+		if _, _, _, ok := summarizeLocalAudio(map[string]int64{"Book/Novel.epub": 1000}); ok {
+			t.Fatal("expected non-audio book to fail summarizeLocalAudio")
+		}
+		gotNames := selectSearchFilenames(map[string]int64{
+			"00 - Very Long Booklet Scan Filename.pdf": 100,
+			"01 - A.flac":            100,
+			"02 - Longer Title.flac": 100,
+		}, 5)
+		if want := []string{"02 - Longer Title.flac", "01 - A.flac", "00 - Very Long Booklet Scan Filename.pdf"}; !slices.Equal(gotNames, want) {
+			t.Fatalf("selectSearchFilenames=%v, want %v", gotNames, want)
 		}
 	})
 

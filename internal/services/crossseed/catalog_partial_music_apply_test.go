@@ -184,6 +184,8 @@ func TestPartialMusicSearchToApplyRegularMode(t *testing.T) {
 			contentSub      string
 			staleContentSub string
 			omitFiles       bool
+			emptyPaths      bool
+			rawUpperHash    bool
 			files           qbt.TorrentFiles
 			wantSuccess     bool
 		}{
@@ -210,8 +212,20 @@ func TestPartialMusicSearchToApplyRegularMode(t *testing.T) {
 				},
 			},
 			{
+				name:       "sibling with empty save and content path fails closed",
+				emptyPaths: true,
+			},
+			{
 				name:      "overlapping sibling with omitted file list fails closed",
 				omitFiles: true,
+			},
+			{
+				name:         "non-colliding sibling in same folder with raw uppercase hash key succeeds",
+				rawUpperHash: true,
+				files: qbt.TorrentFiles{
+					{Index: 0, Name: "Album [RED]/01 - Dawn.flac", Size: 16384 * 4, Progress: 1},
+				},
+				wantSuccess: true,
 			},
 			{
 				name:        "unrelated sibling in another folder is skipped without reading files",
@@ -237,6 +251,8 @@ func TestPartialMusicSearchToApplyRegularMode(t *testing.T) {
 					siblingContentSub:      tc.contentSub,
 					siblingStaleContentSub: tc.staleContentSub,
 					siblingOmitFiles:       tc.omitFiles,
+					siblingEmptyPaths:      tc.emptyPaths,
+					siblingRawUpperHash:    tc.rawUpperHash,
 					siblingFiles:           tc.files,
 				})
 				require.NoError(t, res.applyErr)
