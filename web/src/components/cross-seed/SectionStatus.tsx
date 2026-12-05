@@ -9,10 +9,10 @@ import { useTranslation } from "react-i18next"
 
 import { crossSeedBlocklistQuery } from "@/components/cross-seed/blocklist-query"
 import { SectionStateMark } from "@/components/cross-seed/SectionStateMark"
+import { prefetchRssRunList } from "@/components/run-history/queries"
 import type { CrossSeedTab } from "@/components/cross-seed/tabs"
 import { Badge } from "@/components/ui/badge"
 import {
-  crossSeedRunsQuery,
   crossSeedSearchSettingsQuery,
   crossSeedSearchStatusQuery,
   crossSeedStatusQuery,
@@ -82,7 +82,7 @@ export function prefetchCrossSeedSection(client: QueryClient, tab: CrossSeedTab)
   switch (tab) {
     case "rss":
       void client.prefetchQuery(crossSeedStatusQuery)
-      void client.prefetchQuery(crossSeedRunsQuery)
+      void prefetchRssRunList(client)
       return
     case "library":
       void client.prefetchQuery(crossSeedSearchSettingsQuery)

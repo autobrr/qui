@@ -291,7 +291,8 @@ func (s *Service) GetAutomationStatus(ctx context.Context) (*AutomationStatus, e
 
 type AutomationRun struct {
 	*models.CrossSeedRun
-	Counts runhistory.ClassCounts `json:"counts"`
+	Counts       runhistory.ClassCounts  `json:"counts"`
+	ReasonCounts runhistory.ReasonCounts `json:"reasonCounts"`
 }
 
 type AutomationRunSummary struct {
@@ -331,15 +332,15 @@ func (s *Service) ListAutomationRuns(ctx context.Context, filter models.CrossSee
 	for _, run := range slices.Concat(runs, latest) {
 		ids = append(ids, run.ID)
 	}
-	counts, err := s.runHistory.ClassCounts(ctx, runhistory.RSS, ids)
+	counts, err := s.runHistory.RunCounts(ctx, runhistory.RSS, ids)
 	if err != nil {
 		return nil, fmt.Errorf("count automation run results: %w", err)
 	}
 	withCounts := func(run *models.CrossSeedRun) AutomationRun {
 		if !run.ResultsKept {
-			return AutomationRun{CrossSeedRun: run, Counts: runhistory.ClassCounts{Added: run.CrossSeedsAdded, Failed: run.CandidatesFailed, Skipped: run.CandidatesSkipped}}
+			return AutomationRun{CrossSeedRun: run, Counts: runhistory.ClassCounts{Added: run.CrossSeedsAdded, Failed: run.CandidatesFailed, Skipped: run.CandidatesSkipped}, ReasonCounts: runhistory.ReasonCounts{}}
 		}
-		return AutomationRun{CrossSeedRun: run, Counts: counts[run.ID]}
+		return AutomationRun{CrossSeedRun: run, Counts: counts[run.ID].Classes, ReasonCounts: counts[run.ID].Reasons}
 	}
 	for _, run := range runs {
 		list.Runs = append(list.Runs, withCounts(run))

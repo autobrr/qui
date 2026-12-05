@@ -731,6 +731,19 @@
         "Click \"Close\" or press Escape. The preview adds no torrent."
       ]
     },
+    "web/src/components/run-history/RunDialog.tsx#RunDialog": {
+      "routes": [
+        "/_authenticated/cross-seed"
+      ],
+      "steps": [
+        "Open /cross-seed?tab=rss and click \"Recent RSS runs\". The list of runs opens, newest first.",
+        "Click a run. The dialog opens on \"All\": the results that were not skipped, then one line \"N skipped\" with a button for each skip reason.",
+        "Click \"N skipped\" to show the Skipped results, or click a reason to show only that reason.",
+        "Type in \"Search releases and torrents\". After a pause the results and the counts of the filter show only the matches.",
+        "Click a result to show its details. Click \"Show more\" to load 100 more results.",
+        "Close the dialog with the close button or Escape."
+      ]
+    },
     "web/src/components/search/ChecklistPicker.tsx#ChecklistPicker": {
       "routes": [
         "/_authenticated/search"

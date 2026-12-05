@@ -13737,6 +13737,26 @@ components:
           type: string
           format: date-time
 
+    CrossSeedResultReasonCounts:
+      type: object
+      description: The count of each Result reason, under the Result class of the reason, for example {"skipped":{"no_match":1270,"skipped_recheck":8}}. A class with no results is left out.
+      properties:
+        added:
+          $ref: '#/components/schemas/CrossSeedReasonCountMap'
+        exists:
+          $ref: '#/components/schemas/CrossSeedReasonCountMap'
+        skipped:
+          $ref: '#/components/schemas/CrossSeedReasonCountMap'
+        stranded:
+          $ref: '#/components/schemas/CrossSeedReasonCountMap'
+        failed:
+          $ref: '#/components/schemas/CrossSeedReasonCountMap'
+
+    CrossSeedReasonCountMap:
+      type: object
+      additionalProperties:
+        type: integer
+
     CrossSeedRunResultsPage:
       type: object
       properties:
@@ -13748,12 +13768,13 @@ components:
           type: integer
           description: The results that match the filter, up to upTo.
         classCounts:
-          $ref: '#/components/schemas/CrossSeedResultClassCounts'
+          allOf:
+            - $ref: '#/components/schemas/CrossSeedResultClassCounts'
+          description: The results of the whole run per Result class. With q, only the results that match the search, up to upTo. The class and reason filters do not narrow the counts.
         reasonCounts:
-          type: object
-          additionalProperties:
-            type: integer
-          description: The results of the whole run per Result reason. The counts stay after the skipped results are pruned.
+          allOf:
+            - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
+          description: The results of the whole run per Result class and Result reason. The counts stay after the skipped results are pruned. With q, only the results that match the search, up to upTo.
         resultsKept:
           type: boolean
           description: False for a run from before the run history. Its results were not kept.
@@ -13774,6 +13795,10 @@ components:
           properties:
             counts:
               $ref: '#/components/schemas/CrossSeedResultClassCounts'
+            reasonCounts:
+              allOf:
+                - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
+              description: The results of the run per Result class and Result reason, for example skipped.would_add in a dry run. Empty for a run from before the run history.
 
     CrossSeedRunList:
       type: object

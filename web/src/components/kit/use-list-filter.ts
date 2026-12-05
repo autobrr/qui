@@ -4,6 +4,7 @@
  */
 
 import { readClientSetting, useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
+import { useState } from "react"
 
 export const LIST_FILTER_ALL = "all"
 
@@ -48,6 +49,24 @@ export function useListFilter<const V extends string>(
     pick: next => {
       if (!settled || readClientSetting(key, SETTING) === next) return
       save(next)
+      onPick?.(next)
+    },
+  }
+}
+
+export function useLocalListFilter<const V extends string>(
+  { onPick }: { onPick?: (value: ListFilterPick<V>) => void } = {}
+): ListFilterState<V> {
+  const [value, setValue] = useState<ListFilterPick<V>>(LIST_FILTER_ALL)
+
+  return {
+    value,
+    settled: true,
+    matches: candidate => value === LIST_FILTER_ALL || candidate === value,
+    set: setValue,
+    pick: next => {
+      if (next === value) return
+      setValue(next)
       onPick?.(next)
     },
   }

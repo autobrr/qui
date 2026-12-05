@@ -79,25 +79,13 @@
     "excludeTags": "Exclure les tags",
     "noTagsExcluded": "Aucun tag exclu.",
     "tagsSkipped": "{{count}} tag(s) sera/seront ignoré(s).",
-    "recentRssRuns": "Exécutions RSS récentes",
-    "noRunsYet": "Aucune exécution",
-    "noRunsRecorded": "Aucune exécution d'automatisation RSS enregistrée.",
-    "scheduled": "Planifié",
-    "manual": "Manuel",
-    "other": "Autre",
     "dryRun": "Simulation",
     "stopping": "Arrêt en cours...",
     "cancel": "Annuler",
     "runNow": "Exécuter maintenant",
     "saveSettings": "Sauvegarder les paramètres d'automatisation RSS",
     "requiresTorznabIndexer": "L'automatisation RSS nécessite au moins un indexeur Torznab.",
-    "items": "{{count}} éléments",
-    "failedCount": "{{count}} échec(s)",
     "runError": "Erreur : {{message}}",
-    "runSummary_one": "{{count}} exécution • +{{added}}",
-    "runSummary_other": "{{count}} exécutions • +{{added}}",
-    "runSummaryWithFailures_one": "{{count}} exécution • +{{added}} • {{failed}} échec(s)",
-    "runSummaryWithFailures_other": "{{count}} exécutions • +{{added}} • {{failed}} échec(s)",
     "runDisabledCooldown": "Les exécutions manuelles sont limitées à un intervalle de {{minutes}} minutes. Réessayez dans {{remaining}}."
   },
   "webhook": {
@@ -809,14 +797,10 @@
       "requestFailed": "Échec de la demande d'ajout",
       "canceled": "Annulé"
     },
-    "indexerLabel": "Indexeur",
-    "instanceLabel": "Instance",
     "matches": "correspond à {{name}}",
-    "loading": "Chargement des résultats",
     "loadFailed": "Impossible de charger les résultats",
     "retry": "Réessayer",
     "showMore": "Afficher plus",
-    "showing": "Affichage de {{shown}} sur {{total}}",
     "notKept": "Les résultats d'avant la mise à jour n'ont pas été conservés",
     "skippedNotKept": "Les résultats ignorés sont conservés pour les 10 exécutions les plus récentes"
   },
@@ -864,5 +848,57 @@
     "noneSet": "Toutes les catégories et étiquettes, aucune exclue",
     "someSet_one": "{{count}} filtre défini",
     "someSet_other": "{{count}} filtres définis"
+  },
+  "runHistory": {
+    "title": "Exécutions RSS récentes",
+    "lastRun": "Dernière exécution {{time}} · {{outcome}}",
+    "addedInWeek_one": "{{count, number}} ajouté en 7 jours",
+    "addedInWeek_other": "{{count, number}} ajoutés en 7 jours",
+    "noRuns": "Aucune exécution pour l'instant",
+    "noRunsInFilter": "Aucune exécution ne correspond à ce filtre",
+    "filterLabel": "Exécutions",
+    "filters": {
+      "added": "Ajoutés",
+      "failed": "Échoués"
+    },
+    "showOlder": "Afficher les plus anciennes",
+    "loadFailed": "Impossible de charger les exécutions",
+    "trigger": {
+      "scheduled": "Planifiée",
+      "manual": "Manuelle"
+    },
+    "dryRun": "Simulation",
+    "outcome": {
+      "nothingNew": "Rien de nouveau",
+      "failed": "Échec",
+      "running": "En cours",
+      "added_one": "{{count, number}} ajouté",
+      "added_other": "{{count, number}} ajoutés",
+      "wouldAdd_one": "{{count, number}} serait ajouté",
+      "wouldAdd_other": "{{count, number}} seraient ajoutés",
+      "failedCount_one": "{{count, number}} échoué",
+      "failedCount_other": "{{count, number}} échoués",
+      "stranded_one": "{{count, number}} bloqué",
+      "stranded_other": "{{count, number}} bloqués"
+    },
+    "checked_one": "{{count, number}} vérifié",
+    "checked_other": "{{count, number}} vérifiés",
+    "dialog": {
+      "title": "Exécution RSS {{time}}",
+      "filterLabel": "Résultats",
+      "search": "Rechercher des releases et des torrents",
+      "skipped_one": "{{count, number}} ignoré",
+      "skipped_other": "{{count, number}} ignorés",
+      "showAllSkipped": "Afficher toutes les raisons des ignorés",
+      "empty": "Aucun résultat",
+      "noMatches": "Aucun résultat ne correspond à la recherche",
+      "showing": "{{shown, number}} sur {{total, number}} affichés"
+    },
+    "detail": {
+      "error": "Erreur",
+      "instance": "Instance",
+      "route": "Route",
+      "matches": "Correspond à"
+    }
   }
 }
