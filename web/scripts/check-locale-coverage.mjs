@@ -18,20 +18,11 @@ const localeRules = {
   "zh-TW": { hasOne: false, cjk: true },
 }
 
-const namespaces = [
-  "common",
-  "auth",
-  "settings",
-  "torrents",
-  "dashboard",
-  "crossseed",
-  "rss",
-  "search",
-  "instances",
-  "automations",
-  "transfers",
-  "shares",
-]
+const namespaces = [...new Set(fs.readdirSync(localesRoot, { withFileTypes: true })
+  .filter(entry => entry.isDirectory())
+  .flatMap(entry => fs.readdirSync(path.join(localesRoot, entry.name)))
+  .filter(file => file.endsWith(".json"))
+  .map(file => path.basename(file, ".json")))].sort()
 
 const passthroughTerms = new Set([
   "qBittorrent", "BitTorrent", "libtorrent", "autobrr", "qui", "GitHub", "WebUI",
