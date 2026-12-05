@@ -71,25 +71,25 @@ describe("ResponsiveDialog", () => {
     expect(onOpenChange.mock.calls.some(([open]) => open === false)).toBe(closes)
   })
 
-  it.each(["upright", "desktop"] as const)("on a %s screen, a form always shows a close button", (screenKind) => {
-    stubPhone(screenKind)
-    renderPanel({ kind: "form", footer: <Button>Save</Button> })
-
-    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy()
-  })
-
   it.each([
-    ["upright", false, undefined, true],
-    ["upright", true, undefined, false],
-    ["upright", true, true, true],
-    ["desktop", false, undefined, true],
-    ["desktop", true, undefined, false],
-    ["desktop", true, true, true],
-  ] as const)("on a %s screen, a quick panel with a footer %s and closeButton %s shows a close button: %s", (screenKind, footer, closeButton, shown) => {
+    ["upright", "form", true, undefined, true],
+    ["desktop", "form", true, undefined, true],
+    ["upright", "quick", false, undefined, true],
+    ["upright", "quick", true, undefined, false],
+    ["upright", "quick", true, true, true],
+    ["desktop", "quick", false, undefined, true],
+    ["desktop", "quick", true, undefined, false],
+    ["desktop", "quick", true, true, true],
+  ] as const)("on a %s screen, a %s panel with a footer %s and closeButton %s closes from a close button: %s", (screenKind, kind, footer, closeButton, closes) => {
     stubPhone(screenKind)
-    renderPanel({ kind: "quick", closeButton, footer: footer ? <Button>Cancel</Button> : undefined })
+    const onOpenChange = vi.fn()
+    const footerSlot = footer ? <Button>Cancel</Button> : undefined
+    renderPanel(kind === "form" ? { kind, onOpenChange, footer: footerSlot } : { kind, onOpenChange, closeButton, footer: footerSlot })
 
-    expect(screen.queryByRole("button", { name: "Close" }) !== null).toBe(shown)
+    const close = screen.queryByRole("button", { name: "Close" })
+    if (close) fireEvent.click(close)
+
+    expect(onOpenChange.mock.calls.some(([open]) => open === false)).toBe(closes)
   })
 
   it.each([
@@ -107,16 +107,6 @@ describe("ResponsiveDialog", () => {
 
     expect(onOpenChange).not.toHaveBeenCalled()
     expect((close as HTMLButtonElement).disabled).toBe(true)
-  })
-
-  it.each(["upright", "desktop"] as const)("on a %s screen, the close button closes a dismissible panel", (screenKind) => {
-    stubPhone(screenKind)
-    const onOpenChange = vi.fn()
-    renderPanel({ kind: "form", onOpenChange })
-
-    fireEvent.click(screen.getByRole("button", { name: "Close" }))
-
-    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
   const focusName = (event: Event) => {
