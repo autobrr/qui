@@ -124,83 +124,60 @@ func TestIdentity_StatxErrorLeavesNoIdentity(t *testing.T) {
 	require.ErrorIs(t, err, fs.ErrNotExist)
 }
 
-func tryChmodSpecial(path string, mode fs.FileMode, chmodFn func(string, fs.FileMode) error) (bool, error) {
-	if err := chmodFn(path, mode); err != nil {
-		if errors.Is(err, unix.EPERM) {
-			return false, nil
-		}
-		return false, err
-	}
-	return true, nil
-}
-
-func TestTryChmodSpecial(t *testing.T) {
-	ok, err := tryChmodSpecial("p", 0o4700, func(string, fs.FileMode) error { return nil })
-	require.NoError(t, err)
-	require.True(t, ok)
-
-	ok, err = tryChmodSpecial("p", 0o4700, func(p string, _ fs.FileMode) error {
-		return &fs.PathError{Op: "chmod", Path: p, Err: syscall.EPERM}
-	})
-	require.NoError(t, err)
-	require.False(t, ok)
-
-	ok, err = tryChmodSpecial("p", 0o4700, func(p string, _ fs.FileMode) error {
-		return &fs.PathError{Op: "chmod", Path: p, Err: syscall.EACCES}
-	})
-	require.ErrorIs(t, err, unix.EACCES)
-	require.False(t, ok)
-}
-
 func TestIdentity_StatFieldsMatchOsLstat(t *testing.T) {
 	dir := t.TempDir()
-	paths := map[string]string{
-		"file": filepath.Join(dir, "file.mkv"),
-		"dir":  filepath.Join(dir, "dir"),
-		"link": filepath.Join(dir, "link"),
-		"fifo": filepath.Join(dir, "fifo"),
-		"sock": filepath.Join(dir, "sock"),
-		"suid": filepath.Join(dir, "suid"),
-	}
-	writeFile(t, paths["file"], "data")
-	require.NoError(t, os.Mkdir(paths["dir"], 0o750))
-	applied, err := tryChmodSpecial(paths["dir"], 0o750|fs.ModeSticky|fs.ModeSetgid, os.Chmod)
-	require.NoError(t, err)
-	if !applied {
-		t.Logf("skipping sticky/setgid mode bits on %s: chmod EPERM", paths["dir"])
-	}
-	require.NoError(t, os.Symlink(paths["file"], paths["link"]))
-	require.NoError(t, unix.Mkfifo(paths["fifo"], 0o600))
-	listener, err := net.Listen("unix", paths["sock"])
+	path := func(name string) string { return filepath.Join(dir, name) }
+	writeFile(t, path("file.mkv"), "data")
+	require.NoError(t, os.Mkdir(path("dir"), 0o750))
+	require.NoError(t, os.Symlink(path("file.mkv"), path("link")))
+	require.NoError(t, unix.Mkfifo(path("fifo"), 0o600))
+	listener, err := net.Listen("unix", path("sock"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = listener.Close() })
-	writeFile(t, paths["suid"], "x")
-	applied, err = tryChmodSpecial(paths["suid"], 0o700|fs.ModeSetuid, os.Chmod)
-	require.NoError(t, err)
-	if !applied {
-		t.Logf("skipping setuid case %s: chmod EPERM", paths["suid"])
-		delete(paths, "suid")
+	require.NoError(t, os.Mkdir(path("sgid-sticky"), 0o750))
+	writeFile(t, path("suid"), "x")
+
+	cases := []struct {
+		name  string
+		chmod fs.FileMode // zero keeps the mode the file was created with
+	}{
+		{name: "file.mkv"},
+		{name: "dir"},
+		{name: "link"},
+		{name: "fifo"},
+		{name: "sock"},
+		{name: "sgid-sticky", chmod: 0o750 | fs.ModeSetgid | fs.ModeSticky},
+		{name: "suid", chmod: 0o700 | fs.ModeSetuid},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := path(tc.name)
+			if tc.chmod != 0 {
+				err := os.Chmod(p, tc.chmod)
+				if errors.Is(err, unix.EPERM) {
+					t.Skipf("the host refuses special mode bits, as the Nix build sandbox does: %v", err)
+				}
+				require.NoError(t, err)
+			}
+			fi, err := os.Lstat(p)
+			require.NoError(t, err)
+			info, err := lstatPath(p)
+			require.NoError(t, err)
+			require.Equal(t, fi.Mode(), info.Mode)
+			require.Equal(t, fi.Size(), info.Size)
+			require.True(t, fi.ModTime().Equal(info.ModTime))
+			require.Equal(t, fi.IsDir(), info.IsDir)
+			require.Equal(t, fi.Mode()&fs.ModeSymlink != 0, info.IsSymlink)
+			require.Equal(t, fi.Mode().IsRegular() || fi.IsDir(), !info.FileID.IsZero())
+		})
 	}
 
-	for name, p := range paths {
-		fi, err := os.Lstat(p)
-		require.NoError(t, err)
-		info, err := lstatPath(p)
-		require.NoError(t, err)
-		require.Equal(t, fi.Mode(), info.Mode, name)
-		require.Equal(t, fi.Size(), info.Size, name)
-		require.True(t, fi.ModTime().Equal(info.ModTime), name)
-		require.Equal(t, fi.IsDir(), info.IsDir, name)
-		require.Equal(t, fi.Mode()&fs.ModeSymlink != 0, info.IsSymlink, name)
-		require.Equal(t, fi.Mode().IsRegular() || fi.IsDir(), !info.FileID.IsZero(), name)
-	}
-
-	followed, err := statPath(paths["link"])
+	followed, err := statPath(path("link"))
 	require.NoError(t, err)
 	require.True(t, followed.Mode.IsRegular())
-	require.Equal(t, statTID(t, paths["file"]), followed.FileID)
+	require.Equal(t, statTID(t, path("file.mkv")), followed.FileID)
 
-	_, err = lstatPath(filepath.Join(dir, "missing"))
+	_, err = lstatPath(path("missing"))
 	require.ErrorIs(t, err, fs.ErrNotExist)
 }
 
