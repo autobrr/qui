@@ -4,6 +4,7 @@
 package dirscan
 
 import (
+	"cmp"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -27,10 +28,19 @@ func TestDirScanFindsAFixTagOnTheMatchedPairs(t *testing.T) {
 	tests := []struct {
 		name     string
 		searchee string
+		metadata string
 		torrent  string
 		pairs    []MatchedFilePair
 		want     bool
 	}{
+		{
+			name: "repack folder around a file the metadata prefers", searchee: "Quiet.Orchard.REPACK.1080p.BluRay.x264-NOVA",
+			metadata: "Quiet.Orchard.2019.1080p.BluRay.x264-NOVA", torrent: "Quiet.Orchard.2019.1080p.BluRay.x264-NOVA", want: true,
+		},
+		{
+			name: "untagged folder around a repack file", searchee: "Quiet.Orchard.1080p.BluRay.x264-NOVA",
+			metadata: "Quiet.Orchard.2019.REPACK.1080p.BluRay.x264-NOVA", torrent: "Quiet.Orchard.2019.REPACK.1080p.BluRay.x264-NOVA",
+		},
 		{name: "same names", searchee: "Cedar.Harbor.S01E02.1080p.WEB.h264-NOVA", torrent: "Cedar.Harbor.S01E02.1080p.WEB.h264-NOVA"},
 		{name: "repack folder", searchee: "Cedar.Harbor.S01E02.REPACK.1080p.WEB.h264-NOVA", torrent: "Cedar.Harbor.S01E02.1080p.WEB.h264-NOVA", want: true},
 		{name: "version tag", searchee: "[Lumen] Paper Lantern - 05v2 [1080p]", torrent: "[Lumen] Paper Lantern - 05 [1080p]", want: true},
@@ -48,7 +58,7 @@ func TestDirScanFindsAFixTagOnTheMatchedPairs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := s.crossesFixTag(&Searchee{Name: tt.searchee}, s.parser.Parse(tt.searchee), &ParsedTorrent{Name: tt.torrent}, &MatchResult{MatchedFiles: tt.pairs})
+			got := s.crossesFixTag(&Searchee{Name: tt.searchee}, s.parser.Parse(cmp.Or(tt.metadata, tt.searchee)), &ParsedTorrent{Name: tt.torrent}, &MatchResult{MatchedFiles: tt.pairs})
 			require.Equal(t, tt.want, got)
 		})
 	}

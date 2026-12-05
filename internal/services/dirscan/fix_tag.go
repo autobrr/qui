@@ -11,11 +11,7 @@ import (
 )
 
 func (s *Service) crossesFixTag(searchee *Searchee, searcheeMeta *SearcheeMetadata, parsed *ParsedTorrent, match *MatchResult) bool {
-	searcheeRelease := searcheeMeta.Release
-	if searcheeRelease == nil {
-		searcheeRelease = s.parser.Parse(searchee.Name).Release
-	}
-	if crossseed.FixTagsOf(searcheeRelease) != crossseed.FixTagsOf(s.parser.Parse(parsed.Name).Release) {
+	if crossseed.FixTagsOf(searcheeMeta.Release, s.parser.Parse(searchee.Name).Release) != crossseed.FixTagsOf(s.parser.Parse(parsed.Name).Release) {
 		return true
 	}
 	for _, pair := range match.MatchedFiles {

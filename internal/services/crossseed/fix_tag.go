@@ -47,12 +47,15 @@ func (m matcher) filesCrossFixTag(incoming, local qbt.TorrentFiles) bool {
 	}
 	for _, file := range incoming {
 		names := localBySize[file.Size]
-		if len(names) != 1 {
+		incomingName := path.Base(file.Name)
+		if len(names) == 0 || slices.Contains(names, incomingName) {
 			continue
 		}
-		incomingName := path.Base(file.Name)
-		if incomingName != names[0] && FixTagsOf(m.parseFileRelease(incomingName)) != FixTagsOf(m.parseFileRelease(names[0])) {
-			return true
+		tags := FixTagsOf(m.parseFileRelease(incomingName))
+		for _, name := range names {
+			if FixTagsOf(m.parseFileRelease(name)) != tags {
+				return true
+			}
 		}
 	}
 	return false
