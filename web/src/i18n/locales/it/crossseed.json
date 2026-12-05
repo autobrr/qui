@@ -777,7 +777,6 @@
       "exists": "Già presenti",
       "skipped": "Ignorati"
     },
-    "group": "{{name}}:",
     "reasons": {
       "added": "Aggiunto",
       "addedHardlink": "Aggiunto con hardlink",
@@ -810,6 +809,8 @@
       "requestFailed": "Richiesta di aggiunta non riuscita",
       "canceled": "Annullato"
     },
+    "indexerLabel": "Indexer",
+    "instanceLabel": "Istanza",
     "matches": "corrisponde a {{name}}"
   },
   "routeForm": {

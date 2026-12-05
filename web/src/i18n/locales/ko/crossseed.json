@@ -765,7 +765,6 @@
       "exists": "이미 있음",
       "skipped": "건너뜀"
     },
-    "group": "{{name}}:",
     "reasons": {
       "added": "추가됨",
       "addedHardlink": "하드링크로 추가됨",
@@ -798,6 +797,8 @@
       "requestFailed": "추가 요청 실패",
       "canceled": "취소됨"
     },
+    "indexerLabel": "인덱서",
+    "instanceLabel": "인스턴스",
     "matches": "{{name}}와(과) 일치"
   },
   "routeForm": {

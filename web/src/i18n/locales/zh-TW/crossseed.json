@@ -765,7 +765,6 @@
       "exists": "已存在",
       "skipped": "已跳過"
     },
-    "group": "{{name}}：",
     "reasons": {
       "added": "已新增",
       "addedHardlink": "已透過硬連結新增",
@@ -798,6 +797,8 @@
       "requestFailed": "新增請求失敗",
       "canceled": "已取消"
     },
+    "indexerLabel": "索引器",
+    "instanceLabel": "實例",
     "matches": "相符 {{name}}"
   },
   "routeForm": {

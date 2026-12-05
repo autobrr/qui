@@ -66,16 +66,27 @@ export function runResultReasonKey(result: Pick<CrossSeedRunResult, "class" | "r
   return isKnownReason(result.reason) ? reasonKeys[result.reason] : classKeys[result.class]
 }
 
-export function runResultBadgeVariant(resultClass: CrossSeedResultClass): "destructive" | "default" | "secondary" {
+export function runResultShowsInstance(resultClass: CrossSeedResultClass): boolean {
+  switch (resultClass) {
+    case "added":
+    case "stranded":
+    case "failed":
+      return true
+    case "exists":
+    case "skipped":
+      return false
+  }
+}
+
+export function runResultShowsDetail(resultClass: CrossSeedResultClass): boolean {
   switch (resultClass) {
     case "failed":
     case "stranded":
-      return "destructive"
-    case "added":
-      return "default"
-    case "exists":
     case "skipped":
-      return "secondary"
+      return true
+    case "added":
+    case "exists":
+      return false
   }
 }
 

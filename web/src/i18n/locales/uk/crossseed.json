@@ -807,7 +807,6 @@
       "exists": "Уже є",
       "skipped": "Пропущені"
     },
-    "group": "{{name}}:",
     "reasons": {
       "added": "Додано",
       "addedHardlink": "Додано з жорсткими посиланнями",
@@ -840,6 +839,8 @@
       "requestFailed": "Не вдалося надіслати запит на додавання",
       "canceled": "Скасовано"
     },
+    "indexerLabel": "Індексатор",
+    "instanceLabel": "Екземпляр",
     "matches": "збігається з {{name}}"
   },
   "routeForm": {

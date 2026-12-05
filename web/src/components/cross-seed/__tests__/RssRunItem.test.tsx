@@ -104,7 +104,7 @@ describe("RSSRunItem", () => {
     expect(container.textContent).not.toContain("automation.runError")
   })
 
-  it("shows only the instance name on a result that is not routed", () => {
+  it("shows only the labeled instance name on a result that is not routed", () => {
     const { container } = renderWithTooltips(
       <RSSRunItem
         run={makeRun({ status: "success", results: [{ instanceId: 1, instanceName: "lib", status: "added", class: "added", reason: "added", matchedTorrentName: "Cedar.Harbor.S01E01" }] })}
@@ -113,8 +113,9 @@ describe("RSSRunItem", () => {
     )
     fireEvent.click(container.querySelector("[aria-expanded]")!)
 
-    expect(screen.getByText("lib").closest("[data-slot=badge]")?.textContent).toBe("lib")
+    expect(screen.getByText("runResult.instanceLabel").parentElement?.textContent).toBe("runResult.instanceLabellib")
     expect(container.textContent).not.toContain("route.")
+    expect(container.textContent).not.toContain("runResult.matches")
   })
 
   it("names the instance that held the match and the Cross-seed instance on a routed add", () => {
@@ -176,14 +177,15 @@ describe("RSSRunItem", () => {
     expect(plantedValuesIn(container.textContent)).toEqual([])
   })
 
-  it("renders only the indexer badge once for non-instance results", () => {
+  it("shows the labeled indexer once and hides the instance on exists and skipped results", () => {
     const { container } = renderWithTooltips(
       <RSSRunItem
         run={makeRun({
           status: "success",
           results: [
             { instanceId: 0, instanceName: "", indexerName: "TrackerA", title: "Cedar.Harbor.S01E01", status: "no_match", class: "skipped", reason: "no_match" },
-            { instanceId: 0, instanceName: "", indexerName: "TrackerC", title: "Cedar.Harbor.S01E02", status: "would_add", class: "skipped", reason: "would_add" },
+            { instanceId: 1, instanceName: "HiddenInst", indexerName: "TrackerC", title: "Cedar.Harbor.S01E02", status: "skipped_recheck", class: "skipped", reason: "skipped_recheck", crossSeedInstanceId: 2, crossSeedInstanceName: "HiddenRoute" },
+            { instanceId: 1, instanceName: "HiddenExists", indexerName: "TrackerD", title: "Cedar.Harbor.S01E03", status: "exists", class: "exists", reason: "exists" },
           ],
         })}
         formatDateValue={() => "just now"}
@@ -193,17 +195,20 @@ describe("RSSRunItem", () => {
 
     expect(screen.getAllByText("TrackerA")).toHaveLength(1)
     expect(screen.getAllByText("TrackerC")).toHaveLength(1)
-    const badges = Array.from(container.querySelectorAll("[data-slot=badge]")).map(el => el.textContent)
-    expect(badges).not.toContain("")
+    expect(screen.getAllByText("TrackerD")).toHaveLength(1)
+    expect(container.textContent).not.toContain("HiddenInst")
+    expect(container.textContent).not.toContain("HiddenRoute")
+    expect(container.textContent).not.toContain("HiddenExists")
+    expect(container.textContent).not.toContain("runResult.instanceLabel")
   })
 
-  it("keeps both instance and indexer badges when an instance result has an instanceId", () => {
+  it("distinguishes instance and indexer labels even when both share the same name", () => {
     const { container } = renderWithTooltips(
       <RSSRunItem
         run={makeRun({
           status: "success",
           results: [
-            { instanceId: 1, instanceName: "TrackerA", indexerName: "TrackerA", status: "added", class: "added", reason: "added", matchedTorrentName: "Cedar.Harbor.S01E01" },
+            { instanceId: 1, instanceName: "TrackerA", indexerName: "TrackerA", title: "Cedar.Harbor.S01E01.WEB", status: "added", class: "added", reason: "added", matchedTorrentName: "Cedar.Harbor.S01E01" },
           ],
         })}
         formatDateValue={() => "just now"}
@@ -212,6 +217,9 @@ describe("RSSRunItem", () => {
     fireEvent.click(container.querySelector("[aria-expanded]")!)
 
     expect(screen.getAllByText("TrackerA")).toHaveLength(2)
+    expect(screen.getByText("runResult.indexerLabel").parentElement?.textContent).toBe("runResult.indexerLabelTrackerA")
+    expect(screen.getByText("runResult.instanceLabel").parentElement?.textContent).toBe("runResult.instanceLabelTrackerA")
+    expect(container.textContent).toContain("runResult.matches:Cedar.Harbor.S01E01")
   })
 
   it("groups results by Result class with a reason for each line, and lists an unmatched Feed item under Skipped", () => {
@@ -234,11 +242,11 @@ describe("RSSRunItem", () => {
 
     const sections = Array.from(container.querySelectorAll("section"))
     expect(sections.map(section => section.querySelector("h4")?.textContent)).toEqual([
-      "runResult.group:crossseed:runResult.classes.failed",
-      "runResult.group:crossseed:runResult.classes.stranded",
-      "runResult.group:crossseed:runResult.classes.added",
-      "runResult.group:crossseed:runResult.classes.exists",
-      "runResult.group:crossseed:runResult.classes.skipped",
+      "crossseed:runResult.classes.failed",
+      "crossseed:runResult.classes.stranded",
+      "crossseed:runResult.classes.added",
+      "crossseed:runResult.classes.exists",
+      "crossseed:runResult.classes.skipped",
     ])
     const skipped = sections[4]
     expect(skipped.textContent).toContain("Cedar.Harbor.S01E01")
@@ -246,6 +254,8 @@ describe("RSSRunItem", () => {
     expect(skipped.textContent).toContain("no viable candidates")
     expect(sections[0].textContent).toContain("crossseed:runResult.reasons.downloadFailed")
     expect(sections[0].textContent).toContain("indexer said 500")
+    expect(sections[2].textContent).toContain("lib")
+    expect(sections[3].textContent).not.toContain("lib")
   })
 
   it("shows the phrase of its class for a reason that this version does not know, in the only group", () => {
@@ -262,6 +272,6 @@ describe("RSSRunItem", () => {
 
     expect(container.querySelectorAll("section")).toHaveLength(1)
     expect(container.querySelector("section")?.textContent).toContain("Cedar.Harbor.S01E01")
-    expect(screen.getByText("crossseed:runResult.classes.failed").tagName).toBe("SPAN")
+    expect(screen.getAllByText("crossseed:runResult.classes.failed").some(el => el.tagName === "SPAN")).toBe(true)
   })
 })

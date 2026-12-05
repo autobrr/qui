@@ -777,7 +777,6 @@
       "exists": "Ja hi són",
       "skipped": "Omesos"
     },
-    "group": "{{name}}:",
     "reasons": {
       "added": "Afegit",
       "addedHardlink": "Afegit amb enllaços durs",
@@ -810,6 +809,8 @@
       "requestFailed": "Ha fallat la petició d'addició",
       "canceled": "Cancel·lat"
     },
+    "indexerLabel": "Indexador",
+    "instanceLabel": "Instància",
     "matches": "coincideix amb {{name}}"
   },
   "routeForm": {

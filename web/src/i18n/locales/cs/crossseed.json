@@ -802,7 +802,6 @@
       "exists": "Už existuje",
       "skipped": "Přeskočeno"
     },
-    "group": "{{name}}:",
     "reasons": {
       "added": "Přidáno",
       "addedHardlink": "Přidáno s pevnými odkazy",
@@ -835,6 +834,8 @@
       "requestFailed": "Požadavek na přidání selhal",
       "canceled": "Zrušeno"
     },
+    "indexerLabel": "Indexer",
+    "instanceLabel": "Instance",
     "matches": "odpovídá {{name}}"
   },
   "routeForm": {
