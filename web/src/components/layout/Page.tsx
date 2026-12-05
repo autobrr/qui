@@ -5,8 +5,8 @@
 
 import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { useIsDesktopHeaderVisible, usePageHeaderSlot } from "@/components/layout/page-header-slot"
+import { useTopBarTitleClassName } from "@/components/layout/top-bar-title"
 import { TruncatedText } from "@/components/ui/truncated-text"
-import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
 import { cn } from "@/lib/utils"
 import { ChevronLeft } from "lucide-react"
 import type { ReactNode } from "react"
@@ -27,16 +27,15 @@ interface PageProps {
 export function Page({ title, description, badge, controls, toolbar, phoneIncognito = false, fill = false, back, children }: PageProps) {
   const slot = usePageHeaderSlot()
   const desktopHeader = useIsDesktopHeaderVisible()
-  const { viewMode } = usePersistedCompactViewState("desktop")
+  const topBarTitleClassName = useTopBarTitleClassName()
   const docked = slot !== null && desktopHeader && !back
   const showInlineIncognito = !desktopHeader
-  const dense = viewMode === "dense"
 
   const dockedHeader = docked && createPortal(
     <>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className={cn("min-w-0 font-semibold leading-tight tracking-tight", dense ? "text-sm" : "text-lg")}>
+          <h1 className={cn("min-w-0", topBarTitleClassName)}>
             <TruncatedText tooltipSide="bottom" className="block">{title}</TruncatedText>
           </h1>
           {badge && <div className="flex shrink-0 items-center leading-none">{badge}</div>}

@@ -121,9 +121,12 @@ func TestCrossSeedStore_RunLifecycle(t *testing.T) {
 		Mode:        models.CrossSeedRunModeManual,
 		Status:      models.CrossSeedRunStatusRunning,
 		StartedAt:   now,
+		DryRun:      true,
 	})
 	require.NoError(t, err)
 	require.NotZero(t, run.ID)
+	assert.True(t, run.DryRun)
+	assert.True(t, run.ResultsKept, "a new run keeps its results in the run history")
 
 	completed := now.Add(5 * time.Minute)
 	run.Status = models.CrossSeedRunStatusSuccess
@@ -131,23 +134,75 @@ func TestCrossSeedStore_RunLifecycle(t *testing.T) {
 	run.TotalFeedItems = 5
 	run.CandidatesFound = 3
 	run.CrossSeedsAdded = 2
-	run.Results = []models.CrossSeedRunResult{{
-		InstanceID:   1,
-		InstanceName: "Test",
-		Success:      true,
-		Status:       "added",
-		Message:      "Added torrent",
-	}}
 
 	updated, err := store.UpdateRun(ctx, run)
 	require.NoError(t, err)
 	assert.Equal(t, models.CrossSeedRunStatusSuccess, updated.Status)
-	assert.Len(t, updated.Results, 1)
+	assert.Equal(t, 2, updated.CrossSeedsAdded)
 
-	runs, err := store.ListRuns(ctx, 10, 0)
+	runs, err := store.ListRuns(ctx, models.CrossSeedRunFilterAll, 10, 0)
 	require.NoError(t, err)
 	require.Len(t, runs, 1)
 	assert.Equal(t, updated.ID, runs[0].ID)
+}
+
+func TestCrossSeedStore_RunFilterCountsAndTotalsSQLite(t *testing.T) {
+	checkRunFilterCountsAndTotals(t, testdb.NewMigratedSQLite(t, "run-filter-counts"))
+}
+
+func TestCrossSeedStore_RunFilterCountsAndTotalsPostgresIntegration(t *testing.T) {
+	checkRunFilterCountsAndTotals(t, testdb.NewMigratedPostgres(t, "run_filter_counts"))
+}
+
+func checkRunFilterCountsAndTotals(t *testing.T, db *database.DB) {
+	t.Helper()
+	store, err := models.NewCrossSeedStore(db, make([]byte, 32))
+	require.NoError(t, err)
+	ctx := t.Context()
+
+	now := time.Now().UTC()
+	seed := []struct {
+		startedAt time.Time
+		status    models.CrossSeedRunStatus
+		added     int
+		failed    int
+	}{
+		{now.Add(-10 * 24 * time.Hour), models.CrossSeedRunStatusSuccess, 5, 0},
+		{now.Add(-3 * time.Hour), models.CrossSeedRunStatusSuccess, 0, 0},
+		{now.Add(-2 * time.Hour), models.CrossSeedRunStatusPartial, 2, 1},
+		{now.Add(-time.Hour), models.CrossSeedRunStatusFailed, 0, 0},
+	}
+	ids := make([]int64, 0, len(seed))
+	for _, row := range seed {
+		run, err := store.CreateRun(ctx, &models.CrossSeedRun{TriggeredBy: "scheduler", Mode: models.CrossSeedRunModeAuto, Status: models.CrossSeedRunStatusRunning, StartedAt: row.startedAt})
+		require.NoError(t, err)
+		run.Status, run.CrossSeedsAdded, run.CandidatesFailed = row.status, row.added, row.failed
+		_, err = store.UpdateRun(ctx, run)
+		require.NoError(t, err)
+		ids = append(ids, run.ID)
+	}
+
+	counts, err := store.CountRuns(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, models.CrossSeedRunFilterCounts{All: 4, Added: 2, Failed: 2}, counts)
+
+	listIDs := func(filter models.CrossSeedRunFilter) []int64 {
+		runs, err := store.ListRuns(ctx, filter, 10, 0)
+		require.NoError(t, err)
+		out := make([]int64, 0, len(runs))
+		for _, run := range runs {
+			out = append(out, run.ID)
+		}
+		return out
+	}
+	assert.Equal(t, []int64{ids[3], ids[2], ids[1], ids[0]}, listIDs(models.CrossSeedRunFilterAll), "newest first")
+	assert.Equal(t, []int64{ids[2], ids[0]}, listIDs(models.CrossSeedRunFilterAdded))
+	assert.Equal(t, []int64{ids[3], ids[2]}, listIDs(models.CrossSeedRunFilterFailed), "a run that failed as a whole counts as failed")
+
+	added, failed, err := store.RunTotalsSince(ctx, now.Add(-7*24*time.Hour))
+	require.NoError(t, err)
+	assert.Equal(t, 2, added, "the run from 10 days ago is outside the 7 days")
+	assert.Equal(t, 1, failed)
 }
 
 func TestCrossSeedStore_SearchRunResultSerializationUsesStatus(t *testing.T) {

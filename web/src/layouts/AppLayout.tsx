@@ -10,6 +10,7 @@ import { KonamiEasterEgg } from "@/components/konami/KonamiEasterEgg"
 import { MobileFooterNav } from "@/components/layout/MobileFooterNav"
 import { PageVersionBar } from "@/components/layout/PageVersionBar"
 import { RouteProgress } from "@/components/layout/RouteProgress"
+import type { DockedSidebar } from "@/components/layout/HeaderBrand"
 import { PageHeaderSlotProvider } from "@/components/layout/PageHeaderSlotProvider"
 import { LazyProblemReportDialogRoot } from "@/components/problem-reports/LazyProblemReportDialogRoot"
 import { LazySupportDialogRoot } from "@/components/support/LazySupportDialogRoot"
@@ -62,6 +63,9 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
       dockedSidebarRef.current?.querySelector("button")?.focus()
     }))
   }
+  const dockedSidebar: DockedSidebar = sidebarHidden
+    ? { mode: "hidden", flyoutOpen, openButtonRef: openSidebarButtonRef, onOpen: () => setFlyout({ kind: "open", pathname }) }
+    : { mode: sidebarIconOnly ? "icons" : "full" }
   const { isFooterVisible } = useMobileScroll()
   const isInstanceRoute = useLayoutRoute().state.instanceId !== null
   const spreadsheetDisguise = useSpreadsheetDisguise()
@@ -128,7 +132,7 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
         <RouteProgress />
         {showDesktopHeader && (
           <Suspense fallback={null}>
-            <LazyHeader sidebarIconOnly={sidebarIconOnly} sidebarHidden={sidebarHidden} sidebarOpen={flyoutOpen} openSidebarButtonRef={openSidebarButtonRef} onOpenSidebar={() => setFlyout({ kind: "open", pathname })} />
+            <LazyHeader sidebar={dockedSidebar} />
           </Suspense>
         )}
         <ReminderBar />

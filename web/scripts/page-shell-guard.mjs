@@ -12,3 +12,10 @@ export const pageShellSelectors = [
 ]
 
 export const pageHeaderOwnerFiles = ['src/components/layout/**', 'src/layouts/AppLayout.tsx']
+
+export const headerBrandImportPattern = {
+  regex: '(^|/)(ui/(Logo|AnimatedLogo|NapsterLogo|SwizzinLogo)|hooks/usePersistedSidebarState)(\\.tsx?)?$',
+  message: 'HeaderBrand in @/components/layout/HeaderBrand decides when the top bar shows the logo and the Show sidebar button. Render HeaderBrand, and pass it the DockedSidebar that AppLayout builds.',
+}
+
+export const headerBrandGuardedFiles = ['src/components/layout/Header.tsx', 'src/components/layout/HeaderInstanceTitle.tsx']

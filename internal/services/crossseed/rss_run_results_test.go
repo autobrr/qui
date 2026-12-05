@@ -5,10 +5,12 @@ package crossseed
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,6 +21,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -31,6 +34,8 @@ type rssRunRig struct {
 	indexer     int
 	target      int
 	downloading chan struct{}
+	feedReads   *atomic.Int32
+	feedRound   *atomic.Int32
 }
 
 func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt.Torrent) *rssRunRig {
@@ -52,6 +57,7 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 		RETURNING id`).Scan(&indexerID))
 
 	downloading := make(chan struct{}, 1)
+	feedReads, feedRound := &atomic.Int32{}, &atomic.Int32{}
 	mux := http.NewServeMux()
 	feed := httptest.NewServer(mux)
 	t.Cleanup(feed.Close)
@@ -69,11 +75,13 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 		_, _ = w.Write([]byte("d4:infod4:name4:itemee"))
 	})
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, _ *http.Request) {
+		feedReads.Add(1)
+		round := feedRound.Load()
 		w.Header().Set("Content-Type", "application/rss+xml")
 		_, _ = fmt.Fprint(w, `<rss version="2.0"><channel><title>Indexer</title>`)
 		for i, title := range items {
-			_, _ = fmt.Fprintf(w, `<item><title>%s</title><guid>guid-%d</guid><size>1000000</size>
-				<enclosure url="%s/dl/secret-path/item.torrent?apikey=fake-prowlarr-apikey&amp;jackett_apikey=fake-jackett-apikey&amp;passkey=fake-tracker-passkey&amp;t=opaque-secret" length="1000000" type="application/x-bittorrent" /></item>`, title, i, feed.URL)
+			_, _ = fmt.Fprintf(w, `<item><title>%s</title><guid>guid-%d-%d</guid><size>1000000</size>
+				<enclosure url="%s/dl/secret-path/item.torrent?apikey=fake-prowlarr-apikey&amp;jackett_apikey=fake-jackett-apikey&amp;passkey=fake-tracker-passkey&amp;t=opaque-secret" length="1000000" type="application/x-bittorrent" /></item>`, title, round, i, feed.URL)
 		}
 		_, _ = fmt.Fprint(w, `</channel></rss>`)
 	})
@@ -87,12 +95,13 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
 		Sync:           newFakeSyncManager(instance, local, files),
 		CrossSeedStore: store,
+		RunHistory:     runhistory.New(db),
 		Settings:       store,
 		Torznab: jackett.NewService(&gettableIndexerStore{indexers: []*models.TorznabIndexer{
 			{ID: indexerID, Name: "Indexer", Enabled: true, BaseURL: feed.URL, Backend: models.TorznabBackendNative},
 		}}, jackett.WithMinRequestInterval(time.Millisecond)),
 	})
-	return &rssRunRig{t: t, db: db, service: service, store: store, feed: feed, indexer: indexerID, target: instanceID, downloading: downloading}
+	return &rssRunRig{t: t, db: db, service: service, store: store, feed: feed, indexer: indexerID, target: instanceID, downloading: downloading, feedReads: feedReads, feedRound: feedRound}
 }
 
 func (r *rssRunRig) run(opts AutomationRunOptions) *models.CrossSeedRun {
@@ -103,37 +112,46 @@ func (r *rssRunRig) run(opts AutomationRunOptions) *models.CrossSeedRun {
 func (r *rssRunRig) runContext(runCtx context.Context, opts AutomationRunOptions) *models.CrossSeedRun {
 	r.t.Helper()
 	ctx := r.t.Context()
-	run, err := r.store.CreateRun(ctx, &models.CrossSeedRun{TriggeredBy: "test", Mode: models.CrossSeedRunModeManual, Status: models.CrossSeedRunStatusRunning, StartedAt: time.Now().UTC()})
+	run, err := r.store.CreateRun(ctx, &models.CrossSeedRun{TriggeredBy: "test", Mode: models.CrossSeedRunModeManual, Status: models.CrossSeedRunStatusRunning, StartedAt: time.Now().UTC(), DryRun: opts.DryRun})
 	require.NoError(r.t, err)
 	_, _ = r.service.executeAutomationRun(runCtx, run, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{r.target},
 		TargetIndexerIDs:  []int{r.indexer},
 	}, opts)
-	runs, err := r.service.ListAutomationRuns(ctx, 1, 0)
+	list, err := r.service.ListAutomationRuns(ctx, models.CrossSeedRunFilterAll, 1, 0)
 	require.NoError(r.t, err)
-	require.Len(r.t, runs, 1)
-	return runs[0]
+	require.Len(r.t, list.Runs, 1)
+	return list.Runs[0].CrossSeedRun
+}
+
+func runResultLines(t *testing.T, service *Service, runID int64) []runhistory.Line {
+	t.Helper()
+	page, err := service.AutomationRunResults(t.Context(), runID, runhistory.Query{Limit: runhistory.MaxPageLimit})
+	require.NoError(t, err)
+	return page.Results
 }
 
 type rssRunRow struct {
-	Title   string
-	Class   string
-	Reason  string
-	Success bool
+	Title  string
+	Class  string
+	Reason string
 }
 
-func rssRunRows(run *models.CrossSeedRun) []rssRunRow {
-	rows := make([]rssRunRow, 0, len(run.Results))
-	for _, result := range run.Results {
-		rows = append(rows, rssRunRow{Title: result.Title, Class: result.Class, Reason: result.Reason, Success: result.Success})
+func (r *rssRunRig) rows(run *models.CrossSeedRun) []rssRunRow {
+	r.t.Helper()
+	lines := runResultLines(r.t, r.service, run.ID)
+	rows := make([]rssRunRow, 0, len(lines))
+	for _, line := range lines {
+		rows = append(rows, rssRunRow{Title: line.Title, Class: string(line.Class), Reason: line.Reason})
 	}
 	return rows
 }
 
-func failedRunResults(run *models.CrossSeedRun) int {
+func (r *rssRunRig) failedResults(run *models.CrossSeedRun) int {
+	r.t.Helper()
 	failed := 0
-	for _, result := range run.Results {
-		if result.Class == string(runresult.ClassFailed) || result.Class == string(runresult.ClassStranded) {
+	for _, line := range runResultLines(r.t, r.service, run.ID) {
+		if line.Class == runresult.ClassFailed || line.Class == runresult.ClassStranded {
 			failed++
 		}
 	}
@@ -186,21 +204,24 @@ func TestRSSRunWritesAResultReasonForEachFeedItem(t *testing.T) {
 
 			run := rig.run(AutomationRunOptions{DryRun: tt.dryRun})
 
-			require.Equal(t, tt.want, rssRunRows(run))
+			require.Equal(t, tt.want, rig.rows(run))
+			require.Equal(t, tt.dryRun, run.DryRun)
 			require.Equal(t, tt.wantFailed, run.CandidatesFailed)
-			require.Equal(t, run.CandidatesFailed, failedRunResults(run))
+			require.Equal(t, run.CandidatesFailed, rig.failedResults(run))
 			if tt.download == http.StatusInternalServerError {
 				host := strings.TrimPrefix(rig.feed.URL, "http://")
 				wantMessage := "torrent download failed after 4 attempts: HTTP 500 from " + host
-				require.Equal(t, wantMessage, run.Results[0].Message)
-				require.Equal(t, 1, strings.Count(strings.ToLower(run.Results[0].Message), "torrent download"))
+				detail := runResultLines(t, rig.service, run.ID)[0].Detail
+				require.Equal(t, wantMessage, detail)
+				require.Equal(t, 1, strings.Count(strings.ToLower(detail), "torrent download"))
 
-				var storedJSON string
-				require.NoError(t, rig.db.QueryRowContext(t.Context(), `SELECT results_json FROM cross_seed_runs WHERE id = ?`, run.ID).Scan(&storedJSON))
-				require.Contains(t, storedJSON, wantMessage)
+				var stored string
+				require.NoError(t, rig.db.QueryRowContext(t.Context(), `
+					SELECT release_title || '|' || indexer_name || '|' || torrent_name || '|' || detail
+					FROM run_results WHERE run_kind = 'rss' AND run_id = ?`, run.ID).Scan(&stored))
+				require.Contains(t, stored, wantMessage)
 				for _, leaked := range []string{"?", "/dl/", "secret-path", "item.torrent", "apikey", "fake-prowlarr-apikey", "fake-jackett-apikey", "fake-tracker-passkey", "opaque-secret"} {
-					require.NotContains(t, storedJSON, leaked)
-					require.NotContains(t, run.Results[0].Message, leaked)
+					require.NotContains(t, stored, leaked)
 				}
 			}
 		})
@@ -222,12 +243,12 @@ func TestRSSRunCountsEachFailedInstanceResult(t *testing.T) {
 	run := rig.run(AutomationRunOptions{})
 
 	require.Equal(t, []rssRunRow{
-		{Title: matched, Class: "added", Reason: "added", Success: true},
 		{Title: matched, Class: "failed", Reason: "hardlink_error"},
 		{Title: matched, Class: "stranded", Reason: "alignment_failed"},
-	}, rssRunRows(run))
+		{Title: matched, Class: "added", Reason: "added"},
+	}, rig.rows(run))
 	require.Equal(t, 2, run.CandidatesFailed)
-	require.Equal(t, run.CandidatesFailed, failedRunResults(run))
+	require.Equal(t, run.CandidatesFailed, rig.failedResults(run))
 }
 
 func TestRSSRunCanceledDuringADownloadWritesCanceled(t *testing.T) {
@@ -246,39 +267,52 @@ func TestRSSRunCanceledDuringADownloadWritesCanceled(t *testing.T) {
 
 	run := rig.runContext(ctx, AutomationRunOptions{})
 
-	require.Equal(t, []rssRunRow{{Title: matched, Class: "failed", Reason: "canceled"}}, rssRunRows(run))
+	require.Equal(t, []rssRunRow{{Title: matched, Class: "failed", Reason: "canceled"}}, rig.rows(run))
 	require.Equal(t, 1, run.CandidatesFailed)
 }
 
-func TestStoredRSSResultsReadAsResultReasons(t *testing.T) {
-	ctx := t.Context()
-	rig := newRSSRunRig(t, nil, http.StatusOK)
-	run, err := rig.store.CreateRun(ctx, &models.CrossSeedRun{TriggeredBy: "test", Mode: models.CrossSeedRunModeAuto, Status: models.CrossSeedRunStatusSuccess, StartedAt: time.Now().UTC()})
-	require.NoError(t, err)
-	run.Results = []models.CrossSeedRunResult{
-		{Status: "dry-run"},
-		{Status: "skipped"},
-		{Status: "no_result"},
-		{Status: "a_status_from_a_newer_qui"},
-		{Status: "another_status_from_a_newer_qui", Message: "its own detail"},
-		{Status: "download_failed", Message: "torrent download failed after 4 attempts: torrent download from http://indexer.example.invalid:9696/dl/1.torrent?apikey=stored-fake-key&t=opaque returned status 500"},
-	}
-	_, err = rig.store.UpdateRun(ctx, run)
-	require.NoError(t, err)
+func TestRSSRunListHoldsCountsAndNoResults(t *testing.T) {
+	const (
+		unmatched = "Lantern.Coast.S02E04.1080p.WEB-DL.H.264-NOVA"
+		matched   = "Amber.Lantern.S01E05.1080p.WEB-DL.H.265-KIRI"
+	)
+	local := qbt.Torrent{Hash: fakeHash("local"), Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1}
+	rig := newRSSRunRig(t, []string{unmatched, matched}, http.StatusInternalServerError, local)
 
-	runs, err := rig.service.ListAutomationRuns(ctx, 1, 0)
-	require.NoError(t, err)
+	run := rig.run(AutomationRunOptions{})
 
-	got := make([][4]string, 0, len(runs[0].Results))
-	for _, result := range runs[0].Results {
-		got = append(got, [4]string{result.Status, result.Class, result.Reason, result.Message})
-	}
-	require.Equal(t, [][4]string{
-		{"dry-run", "skipped", "would_add", ""},
-		{"skipped", "skipped", "season_pack_cooldown", ""},
-		{"no_result", "skipped", "no_instance", ""},
-		{"a_status_from_a_newer_qui", "failed", "unknown", "a_status_from_a_newer_qui"},
-		{"another_status_from_a_newer_qui", "failed", "unknown", "its own detail"},
-		{"download_failed", "failed", "download_failed", "torrent download failed after 4 attempts: torrent download from indexer.example.invalid:9696 returned status 500"},
-	}, got)
+	list, err := rig.service.ListAutomationRuns(t.Context(), models.CrossSeedRunFilterAll, 10, 0)
+	require.NoError(t, err)
+	require.Len(t, list.Runs, 1)
+	require.Equal(t, runhistory.ClassCounts{Skipped: 1, Failed: 1}, list.Runs[0].Counts)
+	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1, Failed: 1}, list.FilterCounts)
+	require.Equal(t, run.ID, list.Summary.LastRun.ID)
+	require.Equal(t, 1, list.Summary.Failed7Days)
+	require.False(t, list.HasOlder)
+
+	body, err := json.Marshal(list)
+	require.NoError(t, err)
+	require.NotContains(t, string(body), `"results"`)
+	require.NotContains(t, string(body), unmatched)
+}
+
+func TestRSSFirstRunReadsOneFeedPageAndALaterRunReadsMore(t *testing.T) {
+	rig := newRSSRunRig(t, []string{"Lantern.Coast.S02E04.1080p.WEB-DL.H.264-NOVA"}, http.StatusInternalServerError)
+
+	rig.run(AutomationRunOptions{})
+	require.Equal(t, int32(1), rig.feedReads.Load(), "the first run reads only the first feed page")
+
+	rig.feedRound.Add(1)
+	rig.feedReads.Store(0)
+	rig.run(AutomationRunOptions{})
+	require.Equal(t, int32(2), rig.feedReads.Load(), "a later run with new feed items reads the next page too")
+}
+
+func TestRSSRunListWithNoRunsHasNoLastRun(t *testing.T) {
+	rig := newRSSRunRig(t, nil, http.StatusInternalServerError)
+
+	list, err := rig.service.ListAutomationRuns(t.Context(), models.CrossSeedRunFilterAll, 10, 0)
+	require.NoError(t, err)
+	require.Empty(t, list.Runs)
+	require.Nil(t, list.Summary.LastRun)
 }

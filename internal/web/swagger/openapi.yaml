@@ -6667,33 +6667,105 @@ paths:
     get:
       tags:
         - Cross-Seed
-      summary: List cross-seed automation runs
-      description: Returns the most recent automation runs
+      summary: List RSS runs
+      description: Returns RSS runs, newest first, with the counts of each run per Result class. The list holds no Run results; read them from the results route of a run.
       parameters:
         - name: limit
           in: query
           schema:
             type: integer
             minimum: 1
-            maximum: 100
+            maximum: 200
+            default: 25
           description: Maximum number of runs to return
         - name: offset
           in: query
           schema:
             type: integer
             minimum: 0
+            default: 0
           description: Offset for pagination
+        - name: filter
+          in: query
+          schema:
+            type: string
+            enum: [all, added, failed]
+            default: all
+          description: all lists every run, added the runs that added a torrent, and failed the runs with a failed result or that failed as a whole.
       responses:
         '200':
-          description: Automation run history
+          description: RSS runs
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CrossSeedRun'
+                $ref: '#/components/schemas/CrossSeedRunList'
+        '400':
+          description: The filter is not all, added, or failed
         '500':
           description: Failed to load automation runs
+
+  /api/cross-seed/runs/{runID}/results:
+    get:
+      tags:
+        - Cross-Seed
+      summary: List the Run results of an RSS run
+      description: |
+        Returns the Run results of one RSS run, one page at a time. Order: would add, failed, stranded, added, exists, and skipped results, with no match last, and the sequence number within a class.
+        The first page returns upTo, the highest sequence number that it read. A later page that sends upTo back reads the same results while the run adds new ones, and newResults counts the results after upTo.
+      parameters:
+        - name: runID
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: class
+          in: query
+          schema:
+            $ref: '#/components/schemas/CrossSeedResultClass'
+          description: Only results of this Result class.
+        - name: reason
+          in: query
+          schema:
+            type: string
+          description: Only results with this Result reason, for example no_match.
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Each word must match the release title, the name of the local torrent, or the detail, without regard to case. A search uses its first 10 words.
+        - name: upTo
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+          description: The upTo of the first page. Leave it out on the first page.
+      responses:
+        '200':
+          description: One page of Run results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossSeedRunResultsPage'
+        '400':
+          description: A parameter is out of range
+        '404':
+          description: The run does not exist
+        '500':
+          description: Failed to read the run results
 
   /api/cross-seed/run:
     post:
@@ -13602,52 +13674,139 @@ components:
           type: string
           description: The name of the Cross-seed instance that a routed add goes to. Not set when the add is not routed.
 
+    CrossSeedResultClass:
+      type: string
+      description: What a Run result means for its reader. A no match, a needed recheck, a Season pack cooldown, and a dry run are skipped. Only a result where something went wrong is stranded or failed.
+      enum:
+        - added
+        - exists
+        - skipped
+        - stranded
+        - failed
+
+    CrossSeedResultClassCounts:
+      type: object
+      properties:
+        added:
+          type: integer
+        exists:
+          type: integer
+        skipped:
+          type: integer
+        stranded:
+          type: integer
+        failed:
+          type: integer
+
     CrossSeedRunResult:
       type: object
       properties:
-        instanceId:
+        seq:
           type: integer
-        instanceName:
-          type: string
-        indexerName:
-          type: string
-          nullable: true
-        title:
-          type: string
-          description: The title of the release in the feed. Not set on results from before this field.
-        success:
-          type: boolean
-        status:
-          type: string
-          description: The status code as qui stored it. A code that this version does not know stays as it is, with the reason unknown.
+          description: The sequence number of the result within its run.
         class:
-          type: string
-          description: What the result means for its reader. A no match, a needed recheck, a Season pack cooldown, and a dry run are skipped. Only a result where something went wrong is stranded or failed.
-          enum:
-            - added
-            - exists
-            - skipped
-            - stranded
-            - failed
+          $ref: '#/components/schemas/CrossSeedResultClass'
         reason:
           type: string
-          description: Why the result has its class, from a fixed list, for example no_match, skipped_recheck, season_pack_cooldown, would_add, no_instance, lookup_failed, download_failed, or request_failed, or the status of an add. A status that qui does not know has the reason unknown and the class failed.
-        message:
+          description: Why the result has its class, from a fixed list, for example no_match, skipped_recheck, season_pack_cooldown, would_add, no_instance, lookup_failed, download_failed, or request_failed, or the status of an add. A code that this version does not know reads as unknown, with the code as the detail.
+        title:
           type: string
-          nullable: true
-          description: The detail of the result, such as the error of a failed result.
-        matchedTorrentHash:
+          description: The title of the release in the feed.
+        indexerName:
           type: string
-          nullable: true
-        matchedTorrentName:
+        torrentHash:
           type: string
-          nullable: true
+          description: The hash of the local torrent that the release matches.
+        torrentName:
+          type: string
+          description: The name of the local torrent that the release matches.
+        instanceId:
+          type: integer
+          description: The instance that holds the match. Not set when the result has no instance.
+        instanceName:
+          type: string
         crossSeedInstanceId:
           type: integer
-          description: The Cross-seed instance that a routed add goes to. instanceId stays the instance that holds the match. Not set when the add is not routed.
+          description: The Cross-seed instance that a routed add goes to. Not set when the add is not routed.
         crossSeedInstanceName:
           type: string
-          description: The name of the Cross-seed instance that a routed add goes to. Not set when the add is not routed.
+        detail:
+          type: string
+          description: The detail of the result, such as the error of a failed result. A URL in it keeps only its host.
+        at:
+          type: string
+          format: date-time
+
+    CrossSeedRunResultsPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CrossSeedRunResult'
+        total:
+          type: integer
+          description: The results that match the filter, up to upTo.
+        classCounts:
+          $ref: '#/components/schemas/CrossSeedResultClassCounts'
+        reasonCounts:
+          type: object
+          additionalProperties:
+            type: integer
+          description: The results of the whole run per Result reason. The counts stay after the skipped results are pruned.
+        resultsKept:
+          type: boolean
+          description: False for a run from before the run history. Its results were not kept.
+        skippedKept:
+          type: boolean
+          description: False when the skipped results of the run were pruned. qui keeps them for the 10 newest runs.
+        upTo:
+          type: integer
+          description: The highest sequence number that the page read. Send it back for the next page.
+        newResults:
+          type: integer
+          description: The results that match the filter and arrived after upTo.
+
+    CrossSeedRunListItem:
+      allOf:
+        - $ref: '#/components/schemas/CrossSeedRun'
+        - type: object
+          properties:
+            counts:
+              $ref: '#/components/schemas/CrossSeedResultClassCounts'
+
+    CrossSeedRunList:
+      type: object
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/CrossSeedRunListItem'
+        filterCounts:
+          type: object
+          properties:
+            all:
+              type: integer
+            added:
+              type: integer
+            failed:
+              type: integer
+        summary:
+          type: object
+          properties:
+            lastRun:
+              allOf:
+                - $ref: '#/components/schemas/CrossSeedRunListItem'
+              nullable: true
+            added7Days:
+              type: integer
+              description: The torrents that RSS runs added in the last 7 days.
+            failed7Days:
+              type: integer
+              description: The failed results of RSS runs in the last 7 days.
+        hasOlder:
+          type: boolean
+          description: True when older runs exist after this page.
 
     CrossSeedRun:
       type: object
@@ -13678,7 +13837,7 @@ components:
           description: Successful applies into the client.
         candidatesFailed:
           type: integer
-          description: The results of the run with the class failed or stranded. Each one has a line in results.
+          description: The results of the run with the class failed or stranded. Each one has a Run result.
         candidatesSkipped:
           type: integer
           description: Feed candidates with no add and no failed instance. Counted once per candidate, whatever the instance count.
@@ -13688,10 +13847,14 @@ components:
         errorMessage:
           type: string
           nullable: true
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/CrossSeedRunResult'
+        dryRun:
+          type: boolean
+        resultsKept:
+          type: boolean
+          description: False for a run from before the run history. Its results were not kept.
+        createdAt:
+          type: string
+          format: date-time
 
     CrossSeedBlocklistEntry:
       type: object

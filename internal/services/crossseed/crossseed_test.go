@@ -1068,7 +1068,7 @@ func TestNotifyAutomationRun_SuccessRequiresMeaningfulChange(t *testing.T) {
 				Notifier: notifier,
 			})
 
-			svc.notifyAutomationRun(context.Background(), tt.run, nil)
+			svc.notifyAutomationRun(context.Background(), tt.run, nil, nil)
 
 			events := notifier.Events()
 			if tt.wantEvent {
@@ -2040,7 +2040,7 @@ func TestProcessAutomationCandidate_SkipsWhenInfohashExistsOnAllInstances(t *tes
 		TargetInstanceIDs: []int{instance1ID, instance2ID},
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -2133,7 +2133,7 @@ func TestProcessAutomationCandidate_ProceedsWhenInfohashExistsOnSomeInstances(t 
 		TargetInstanceIDs: []int{instance1ID, instance2ID},
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -2208,7 +2208,7 @@ func TestProcessAutomationCandidate_ProceedsOnHashCheckError(t *testing.T) {
 		TargetInstanceIDs: []int{instance1ID},
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -2360,7 +2360,7 @@ func TestProcessAutomationCandidate_PropagatesContextCancellation(t *testing.T) 
 		TargetInstanceIDs: []int{instance1ID},
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -2429,7 +2429,7 @@ func TestProcessAutomationCandidate_PropagatesContextDeadlineExceeded(t *testing
 		TargetInstanceIDs: []int{instance1ID},
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -2494,7 +2494,7 @@ func TestProcessAutomationCandidate_SkipsWhenCommentURLMatches(t *testing.T) {
 		TargetInstanceIDs: []int{instance1ID},
 	}
 
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	result := jackett.SearchResult{
 		Indexer:              "Example",
 		IndexerID:            10,
@@ -2750,7 +2750,7 @@ func TestProcessAutomationCandidate_RespectsRSSSourceFilters(t *testing.T) {
 				}, nil
 			})
 
-			run := &models.CrossSeedRun{}
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 			result := jackett.SearchResult{
 				Indexer:     "TestIndexer",
 				IndexerID:   1,

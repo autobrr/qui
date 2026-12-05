@@ -121,7 +121,7 @@ func readRSS(t *testing.T, respond crossSeedResponder) string {
 		Torznab: torznab.jackett,
 	})
 	service.injection = newInjectionStandIn(respond)
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	status, _, err := service.processAutomationCandidate(t.Context(), run,
 		&models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instance.ID}}, nil,
 		jackett.SearchResult{Indexer: "Indexer", IndexerID: 10, Title: name, DownloadURL: torznab.url("item.torrent"), GUID: "guid", Size: 1024},
@@ -342,7 +342,7 @@ func TestProcessAutomationCandidate_NonInstanceResultsLeaveInstanceNameEmpty(t *
 				service.injection = newInjectionStandIn(tt.respond)
 			}
 
-			run := &models.CrossSeedRun{}
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 			_, _, err := service.processAutomationCandidate(t.Context(), run,
 				&models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instance.ID}}, nil,
 				jackett.SearchResult{Indexer: "TrackerA", IndexerID: 10, Title: tt.title, DownloadURL: torznab.url("item.torrent"), GUID: "guid", Size: 1024},

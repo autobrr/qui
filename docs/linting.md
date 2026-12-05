@@ -57,6 +57,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | Effects only in listed hooks, the folder order, feature entry files, no `title=` tooltips, each page in `Page` | `pnpm lint` |
 | Frontend source gets a narrower type from a type guard, a zod schema, or a type on the source of the value, with no new `as` cast and no new `!` (ADR 0089) | `pnpm lint` |
 | A page passes a UI primitive a static class value that lint can read (ADR 0090) | `pnpm lint` |
+| Only the run history (`internal/services/runhistory`) reads and writes Run results | depguard (`run-results-go-through-the-run-history`) |
 | UI text goes through i18n keys, with no dead keys | `pnpm check:i18n` |
 | Each new endpoint is in the OpenAPI spec | `TestAllEndpointsDocumented`, `make test-openapi` |
 | No response gives a stored credential, and only a backup download, which needs `Backups: write`, gives a tracker passkey to an API key without `Torrents: write` (ADR 0040) | `TestReadKeyGetsNoPlantedSecret` reads each route that a key with only read Permissions reaches (ADR 0087). A secret that its rig does not plant: judgment |
@@ -68,6 +69,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | A maintainer approves a moved starting commit, a looser benchmark limit, a changed workload, or a removed benchmark (ADR 0093) | the Benchmark approval workflow |
 | A phone drawer or bottom sheet builds on `BottomSheet` or `ResponsiveDialog` from the kit, which set its side and home-bar padding | ESLint `no-restricted-imports` (`ui/drawer`, `vaul`), `no-restricted-syntax` (a bottom `SheetContent`) |
 | A value that Incognito mode hides reaches the screen only through the incognito module (ADR 0103) | ESLint `qui/incognito-screen` (type-aware), `no-restricted-imports` |
+| The top bar shows the logo and the Show sidebar button only through `HeaderBrand`, and a new sidebar state does not compile until `HeaderBrand` handles it | ESLint `no-restricted-imports` (the logo files and `usePersistedSidebarState`, in `Header.tsx` and `HeaderInstanceTitle.tsx`), the compiler |
 | Code asks `themeLook` (`web/src/utils/themeLook.ts`) which look and which colors a theme shows, and a theme that is always light or always dark says so in its file with `@lightOnly: true` or `@darkOnly: true` | ESLint `qui/theme-look`, the one-look tests of `web/scripts/theme-check.test.mjs` |
 | Each ADR in `docs/adr/` has a number of its own | `TestNoTwoADRsShareANumber` |
 | No private tracker links or release names in public text, new UI copies an existing page | judgment: the root `AGENTS.md` and `web/AGENTS.md` |

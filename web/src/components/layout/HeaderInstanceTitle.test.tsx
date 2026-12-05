@@ -3,17 +3,13 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
-import { useKonamiEggOn } from "@/lib/konami-egg"
 import type { InstanceResponse } from "@/types"
 
-const themeState = vi.hoisted(() => ({ theme: "minimal" }))
-
-vi.mock("@/hooks/useTheme", () => ({ useTheme: () => themeState }))
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, params, children, ...props }: { to: string; params?: Record<string, string>; children: ReactNode }) => (
     <a href={to.replace("$instanceId", params?.instanceId ?? "")} {...props}>{children}</a>
@@ -40,21 +36,6 @@ function renderTitle(activeInstances: InstanceResponse[], instanceName: string) 
   )
 }
 
-const ONE_INSTANCE = [instance(1, "main")]
-const TWO_INSTANCES = [instance(1, "main"), instance(2, "spare")]
-
-let lastClickAt = 0
-
-function clickLogo(times: number, gapMs: number) {
-  lastClickAt += 10_000
-  for (let click = 0; click < times; click += 1) {
-    lastClickAt += gapMs
-    const event = new MouseEvent("click", { bubbles: true })
-    Object.defineProperty(event, "timeStamp", { value: lastClickAt })
-    fireEvent(screen.getByTestId("header-logo"), event)
-  }
-}
-
 afterEach(cleanup)
 
 describe("HeaderInstanceTitle", () => {
@@ -72,26 +53,10 @@ describe("HeaderInstanceTitle", () => {
     expect(screen.queryByRole("heading")).toBeNull()
   })
 
-  it("opens the instance menu from the name, and not from the logo", () => {
-    renderTitle(TWO_INSTANCES, "Unified")
-
-    fireEvent.pointerDown(screen.getByTestId("header-logo"), { button: 0, ctrlKey: false })
-    expect(screen.queryByRole("menu")).toBeNull()
+  it("opens the instance menu from the name", () => {
+    renderTitle([instance(1, "main"), instance(2, "spare")], "Unified")
 
     fireEvent.pointerDown(screen.getByRole("button", { name: /Unified/ }), { button: 0, ctrlKey: false })
     expect(screen.getByRole("menu")).toBeTruthy()
-  })
-
-  it.each([
-    { outcome: "turns the Konami egg on", clicks: "seven quick clicks", times: 7, gapMs: 100, title: "beside a title", instances: ONE_INSTANCE, on: true },
-    { outcome: "turns the Konami egg on", clicks: "seven quick clicks", times: 7, gapMs: 100, title: "beside the instance menu", instances: TWO_INSTANCES, on: true },
-    { outcome: "leaves the Konami egg off", clicks: "seven slow clicks", times: 7, gapMs: 700, title: "beside a title", instances: ONE_INSTANCE, on: false },
-  ])("$outcome after $clicks on the logo $title", ({ times, gapMs, instances, on }) => {
-    const egg = renderHook(() => useKonamiEggOn())
-    renderTitle(instances, "Unified")
-
-    clickLogo(times, gapMs)
-
-    expect(egg.result.current).toBe(on)
   })
 })
