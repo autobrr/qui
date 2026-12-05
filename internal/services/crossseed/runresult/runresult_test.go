@@ -73,8 +73,9 @@ func TestTheWebHasAPhraseForEachReason(t *testing.T) {
 	require.True(t, found, "run-result.ts has no reasonKeys")
 	keys, _, _ = strings.Cut(keys, "\n}")
 
-	var web []string
-	for _, match := range regexp.MustCompile(`(?m)^\s+(\w+): "crossseed:runResult\.reasons\.`).FindAllStringSubmatch(keys, -1) {
+	matches := regexp.MustCompile(`(?m)^\s+(\w+): "crossseed:runResult\.reasons\.`).FindAllStringSubmatch(keys, -1)
+	web := make([]string, 0, len(matches))
+	for _, match := range matches {
 		web = append(web, match[1])
 	}
 	var codes []string
