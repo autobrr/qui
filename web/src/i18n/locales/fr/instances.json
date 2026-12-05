@@ -1035,7 +1035,6 @@
       "off": "Off",
       "metadataWarning": "Impossible de charger les catégories/tags depuis qBittorrent. Saisie libre possible.",
       "indexerWarning": "Impossible de charger les indexeurs Torznab. Tous les indexeurs disponibles seront utilisés.",
-      "noIndexersWarning": "Aucun indexeur Torznab activé. Activez-en un dans les Paramètres.",
       "bypassTorznabCache": "Ignorer le cache Torznab",
       "bypassTorznabCacheDescription": "Si activé, les recherches interrogent toujours les indexeurs sans cache. Par défaut : désactivé.",
       "searchDelay": "Délai de recherche (secondes)",

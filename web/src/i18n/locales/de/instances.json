@@ -1041,7 +1041,6 @@
       "off": "Aus",
       "metadataWarning": "Kategorien und Tags konnten nicht aus qBittorrent geladen werden. Du kannst weiterhin eigene Werte eingeben.",
       "indexerWarning": "Torznab-Indexer konnten nicht geladen werden. Abschluss-Suchen verwenden alle verfügbaren Indexer.",
-      "noIndexersWarning": "Keine aktivierten Torznab-Indexer gefunden. Aktiviere mindestens einen unter Einstellungen → Indexer.",
       "bypassTorznabCache": "Torznab-Cache umgehen",
       "bypassTorznabCacheDescription": "Wenn aktiviert, fragen Abschluss-Suchen für diese Instanz immer die Indexer ab (keine gecachten Ergebnisse). Standardmäßig aus.",
       "searchDelay": "Suchverzögerung (Sekunden)",

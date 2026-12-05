@@ -1103,7 +1103,6 @@
       "off": "Vypnuto",
       "metadataWarning": "Nelze načíst kategorie a tagy z qBittorrentu. Můžete stále zadávat vlastní hodnoty.",
       "indexerWarning": "Nelze načíst Torznab indexery. Vyhledávání po dokončení bude používat všechny dostupné indexery.",
-      "noIndexersWarning": "Žádné povolené Torznab indexery nenalezeny. Povolte alespoň jeden v Nastavení → Indexery.",
       "bypassTorznabCache": "Přeskočit Torznab cache",
       "bypassTorznabCacheDescription": "Když je zapnuto, vyhledávání po dokončení pro tuto instanci vždy dotazuje indexery (bez ukládaných výsledků). Výchozí vypnuto.",
       "searchDelay": "Prodleva vyhledávání (sekundy)",

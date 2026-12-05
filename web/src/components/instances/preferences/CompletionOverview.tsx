@@ -60,7 +60,6 @@ export function CompletionOverview() {
   })
 
   const sitePick = useSitePickOptions("completion")
-  const hasSites = sitePick.options.length > 0
 
   const metadataQueries = useQueries({
     queries: activeInstances.map((instance) => ({
@@ -308,14 +307,6 @@ export function CompletionOverview() {
                             <AlertCircle className="h-4 w-4 text-warning shrink-0" />
                             <p className="text-sm text-warning">
                               {t("preferences.completionOverview.indexerWarning")}
-                            </p>
-                          </div>
-                        )}
-                        {!sitePick.isError && !sitePick.isPending && !hasSites && (
-                          <div className="flex items-center gap-2 p-3 rounded-lg border border-warning/30 bg-warning/10">
-                            <AlertCircle className="h-4 w-4 text-warning shrink-0" />
-                            <p className="text-sm text-warning">
-                              {t("preferences.completionOverview.noIndexersWarning")}
                             </p>
                           </div>
                         )}

@@ -1041,7 +1041,6 @@
       "off": "Desligado",
       "metadataWarning": "Não foi possível buscar as categorias no qBittorrent.",
       "indexerWarning": "Não foi possível se comunicar com os indexadores.",
-      "noIndexersWarning": "Nenhum indexador Torznab ativo.",
       "bypassTorznabCache": "Ignorar cache do Torznab",
       "bypassTorznabCacheDescription": "Ignorar o banco de cache e realizar a pesquisa em tempo real nos trackers.",
       "searchDelay": "Atraso na busca (segundos)",
