@@ -776,6 +776,7 @@
       "requiresLinkMode": "需要硬链接或 reflink 模式",
       "belowThreshold": "匹配的文件太少",
       "skippedRecheck": "需要重新校验",
+      "skippedRecheckFixTag": "需要重新校验：修复标签不同",
       "unsafePieces": "额外文件共享分块",
       "contentMismatch": "内容不同",
       "seasonPackCooldown": "等待季度包冷却",

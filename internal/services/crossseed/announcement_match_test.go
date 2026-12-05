@@ -547,6 +547,7 @@ func TestWebhookDecision(t *testing.T) {
 		{name: "match", source: movie, announce: "The Squad of Madame K... 1953 1080p BluRay x264-GRP", wantClass: searchCandidateClassStrict},
 		{name: "classifier reject", source: movie, announce: "Other Title 1953 1080p BluRay x264-GRP", wantClass: searchCandidateClassRejected, wantReason: "title mismatch"},
 		{name: "skip recheck", source: episode, announce: "Kaiju Squad S01E02 1080p WEB H264-GRP", skipRecheck: true, wantClass: searchCandidateClassRejected, wantReason: webhookSkipRecheckReason},
+		{name: "skip recheck names a fix tag", source: movie, announce: "The Squad of Madame K... 1953 REPACK 1080p BluRay x264-GRP", skipRecheck: true, wantClass: searchCandidateClassRejected, wantReason: webhookSkipRecheckFixTagReason},
 		{name: "unknown local size", source: pack, announce: "Kaiju Squad S01E02 1080p WEB H264-GRP", unknownSize: true, wantClass: searchCandidateClassRejected, wantReason: "unknown local size"},
 	}
 	for _, tt := range tests {

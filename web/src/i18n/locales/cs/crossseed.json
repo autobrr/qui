@@ -813,6 +813,7 @@
       "requiresLinkMode": "Vyžaduje režim pevných odkazů nebo reflinků",
       "belowThreshold": "Příliš málo shodných souborů",
       "skippedRecheck": "Vyžaduje překontrolování",
+      "skippedRecheckFixTag": "Vyžaduje překontrolování: liší se opravný tag",
       "unsafePieces": "Další soubory sdílejí části",
       "contentMismatch": "Obsah se liší",
       "seasonPackCooldown": "Čeká na prodlevu sezónního balíčku",

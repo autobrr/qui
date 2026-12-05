@@ -831,6 +831,7 @@
       "noSavePath": "Nessun percorso di salvataggio",
       "invalidContentPath": "Percorso non valido",
       "skippedRecheck": "Ignorato - riverifica richiesta",
+      "skippedRecheckFixTag": "Ignorato - tag di correzione diverso, riverifica richiesta",
       "skippedUnsafePieces": "Ignorato - pezzi non sicuri",
       "requiresHardlinkReflink": "Ignorato - Richiede la modalità Hardlink/Reflink",
       "error": "Errore",

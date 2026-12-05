@@ -581,6 +581,24 @@ func TestSettle(t *testing.T) {
 		},
 
 		{
+			name:        "threshold resumes at a pre-check 100%",
+			added:       threshold(1),
+			fake:        &settleFake{polls: polls(pausedFull, pausedFull, uploading, uploading)},
+			wantActions: []string{"recheck:" + hash1, "resume:" + hash1},
+		},
+		{
+			name:        "verified threshold ignores a pre-check 100%",
+			added:       AddedTorrent{Gate: GateThreshold, Threshold: 1, Verify: true},
+			fake:        &settleFake{polls: polls(pausedFull, pausedFull, pausedFull)},
+			wantActions: []string{"recheck:" + hash1},
+		},
+		{
+			name:        "verified threshold resumes after an observed check",
+			added:       AddedTorrent{Gate: GateThreshold, Threshold: 1, Verify: true},
+			fake:        &settleFake{polls: polls(checkingUp, pausedFull, uploading, uploading)},
+			wantActions: []string{"recheck:" + hash1, "resume:" + hash1},
+		},
+		{
 			name:        "verify resumes after an observed full check",
 			added:       AddedTorrent{Gate: GateVerify},
 			fake:        &settleFake{polls: polls(checkingUp, pausedFull, uploading, uploading)},
@@ -767,6 +785,18 @@ func TestSettle(t *testing.T) {
 		{
 			name:  "threshold mode mismatched linked file stays paused",
 			added: AddedTorrent{Gate: GateThreshold, Threshold: 0.6, LinkedPaths: linked},
+			fake: &settleFake{
+				polls:  joinPolls(polls(checkingDl, linkedPartial), probe),
+				files:  map[string]qbt.TorrentFiles{hash1: insideFiles},
+				pieces: map[string][]qbt.PieceState{hash1: insidePieces},
+			},
+			wantActions: []string{"recheck:" + hash1},
+			wantReads:   1,
+			wantBlocked: "Show.S01/Show.S01E02.mkv",
+		},
+		{
+			name:  "verified threshold mismatched linked file stays paused",
+			added: AddedTorrent{Gate: GateThreshold, Threshold: 0.6, Verify: true, LinkedPaths: linked},
 			fake: &settleFake{
 				polls:  joinPolls(polls(checkingDl, linkedPartial), probe),
 				files:  map[string]qbt.TorrentFiles{hash1: insideFiles},

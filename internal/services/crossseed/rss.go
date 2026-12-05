@@ -746,17 +746,21 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *rssRun, s
 		return models.CrossSeedFeedItemStatusSkipped, nil, nil
 	}
 	if settings.SkipRecheck && len(boundMatches) > 0 {
+		reason, message := runresult.SkippedRecheck, ""
 		allowed := boundMatches[:0]
 		for _, match := range boundMatches {
-			if !searchDecisionRequiresVerification(match.decision) {
+			switch {
+			case !searchDecisionRequiresVerification(match.decision):
 				allowed = append(allowed, match)
+			case match.decision.FixTag:
+				reason, message = runresult.SkippedRecheckFixTag, skippedFixTagMessage
 			}
 		}
 		boundMatches = allowed
 		candidateCount = len(boundMatches)
 		if candidateCount == 0 {
 			run.CandidatesSkipped++
-			run.Results = append(run.Results, rssResult(result, runresult.SkippedRecheck, ""))
+			run.Results = append(run.Results, rssResult(result, reason, message))
 			return models.CrossSeedFeedItemStatusSkipped, nil, nil
 		}
 	}

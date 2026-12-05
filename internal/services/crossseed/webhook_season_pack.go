@@ -151,6 +151,8 @@ func seasonPackRefusedStatus(reason string) runresult.Reason {
 		return runresult.Blocked
 	case "skipped_recheck":
 		return runresult.SkippedRecheck
+	case "skipped_recheck_fix_tag":
+		return runresult.SkippedRecheckFixTag
 	case runresult.CrossSeedUnavailable.String():
 		return runresult.CrossSeedUnavailable
 	case runresult.CrossSeedCannotSee.String():

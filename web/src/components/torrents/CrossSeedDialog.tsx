@@ -984,6 +984,8 @@ function getInstanceStatusDisplay(
       return { text: t("crossSeedDialog.status.invalidContentPath"), variant: "destructive" }
     case "skipped_recheck":
       return { text: t("crossSeedDialog.status.skippedRecheck"), variant: "destructive" }
+    case "skipped_recheck_fix_tag":
+      return { text: t("crossSeedDialog.status.skippedRecheckFixTag"), variant: "destructive" }
     case "below_threshold":
       return { text: t("crossSeedDialog.status.belowThreshold"), variant: "destructive" }
     case "skipped_unsafe_pieces":
