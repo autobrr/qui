@@ -246,7 +246,7 @@ func isLinkTreeMode(mode string) bool {
 }
 
 func linkedTorrentPaths(req *InjectRequest, addMode string) map[string]struct{} {
-	if addMode != injectModeHardlink {
+	if addMode != injectModeHardlink && !req.FixTag {
 		return nil
 	}
 	linked := make(map[string]struct{}, len(req.MatchResult.MatchedFiles))

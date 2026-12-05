@@ -489,8 +489,10 @@ func (s *Service) addSeasonPack(
 	}
 
 	facts := seasonPackFacts(prep, planBuild)
-	if linkMode == "hardlink" {
+	if linkMode == "hardlink" || facts.Verify != VerifyNone {
 		facts.LinkedPaths = planBuild.materializedPaths
+	}
+	if linkMode == "hardlink" {
 		facts.SeasonPackRun = &models.SeasonPackRun{
 			TorrentName:     torrentName,
 			Phase:           "resume",

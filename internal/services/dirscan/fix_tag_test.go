@@ -110,3 +110,12 @@ func TestInjector_FixTagMatchIsCheckedBeforeItResumes(t *testing.T) {
 		require.True(t, slices.Equal(settle.hashedCalls(), []string{"recheck:" + hash, "resume:" + hash}), settle.hashedCalls())
 	})
 }
+
+func TestAReflinkTreeKeepsItsLinkedFilesWhenAFixTagNeedsACheck(t *testing.T) {
+	_, req := partialLinkTreeRequest(t)
+	require.Nil(t, linkedTorrentPaths(req, injectModeReflink))
+
+	req.FixTag = true
+	require.Equal(t, linkedTorrentPaths(req, injectModeHardlink), linkedTorrentPaths(req, injectModeReflink))
+	require.NotEmpty(t, linkedTorrentPaths(req, injectModeReflink))
+}

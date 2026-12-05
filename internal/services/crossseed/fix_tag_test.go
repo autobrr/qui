@@ -112,10 +112,15 @@ func TestApplyAsksForAFixTagRecheck(t *testing.T) {
 		local         *qbt.Torrent
 		localFiles    qbt.TorrentFiles
 		incoming      string
+		incomingName  string
 		incomingFiles qbt.TorrentFiles
 		req           *CrossSeedRequest
 		want          VerifyReason
 	}{
+		{
+			name: "a repack torrent name around an untagged file", local: &qbt.Torrent{Hash: adderV1, Name: episode},
+			incoming: episode, incomingName: "Cedar.Harbor.S01E05.REPACK.1080p.WEB.h264-NOVA", req: searched(false), want: VerifyFixTag,
+		},
 		{name: "names differ without a search", local: repackEpisode, incoming: episode, want: VerifyFixTag},
 		{name: "same names without a search", local: repackEpisode, incoming: repackEpisode.Name, want: VerifyNone},
 		{name: "search verdict crossed a fix tag", local: repackEpisode, incoming: episode, req: searched(true), want: VerifyFixTag},
@@ -176,7 +181,7 @@ func TestApplyAsksForAFixTagRecheck(t *testing.T) {
 			t.Parallel()
 
 			candidate := CrossSeedCandidate{InstanceID: 1, Torrents: []*qbt.Torrent{tt.local}}
-			sides := fixTagSides{local: tt.local, localFiles: tt.localFiles, incoming: m.readName(tt.incoming).release, incomingFiles: tt.incomingFiles}
+			sides := fixTagSides{local: tt.local, localFiles: tt.localFiles, incoming: m.readName(tt.incoming).release, incomingName: tt.incomingName, incomingFiles: tt.incomingFiles}
 			require.Equal(t, tt.want, verifyReason(candidate, tt.local.Hash, tt.req, m.crossesFixTag(candidate, tt.req, sides)))
 		})
 	}

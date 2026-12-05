@@ -421,6 +421,7 @@ type fixTagSides struct {
 	local         *qbt.Torrent
 	localFiles    qbt.TorrentFiles
 	incoming      *rls.Release
+	incomingName  string
 	incomingFiles qbt.TorrentFiles
 }
 
@@ -428,7 +429,7 @@ func (m matcher) crossesFixTag(candidate CrossSeedCandidate, req *CrossSeedReque
 	if isSearchSource(candidate, sides.local.Hash, req) && req.SearchDecision.FixTag {
 		return true
 	}
-	return m.filesCrossFixTag(sides.incomingFiles, sides.localFiles) || FixTagsOf(m.readName(sides.local.Name).release) != FixTagsOf(sides.incoming)
+	return m.filesCrossFixTag(sides.incomingFiles, sides.localFiles) || FixTagsOf(m.readName(sides.local.Name).release) != FixTagsOf(sides.incoming, m.parseReleaseName(sides.incomingName))
 }
 
 func (m matcher) crossFieldGroupSiteFallback(source, candidate namedRelease) bool {

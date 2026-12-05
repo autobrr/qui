@@ -5,6 +5,7 @@ package crossseed
 
 import (
 	"cmp"
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -23,6 +24,7 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 		episode         string
 		episodeFile     string
 		skipRecheck     bool
+		reflink         bool
 		wantApplied     bool
 		wantChecked     bool
 		wantMessagePart string
@@ -30,6 +32,7 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 		{name: "no fix tag skips the check", episode: "Cool.Show.S01E02.1080p.WEB.x264-GRP", wantApplied: true},
 		{name: "a repack episode is checked on add", episode: "Cool.Show.S01E02.REPACK.1080p.WEB.x264-GRP", wantApplied: true, wantChecked: true, wantMessagePart: "recheck queued; a linked episode has a different REPACK"},
 		{name: "a repack torrent with an untagged file is checked on add", episode: "Cool.Show.S01E02.REPACK.1080p.WEB.x264-GRP", episodeFile: "Cool.Show.S01E02.1080p.WEB.x264-GRP", wantApplied: true, wantChecked: true, wantMessagePart: "a linked episode has a different REPACK"},
+		{name: "a reflink repack episode keeps the linked-file check", episode: "Cool.Show.S01E02.REPACK.1080p.WEB.x264-GRP", reflink: true, wantApplied: true, wantChecked: true, wantMessagePart: "a linked episode has a different REPACK"},
 		{name: "skip recheck names the repack, not an incomplete pack", episode: "Cool.Show.S01E02.REPACK.1080p.WEB.x264-GRP", skipRecheck: true, wantMessagePart: "a linked episode has a different REPACK"},
 	}
 	for _, tt := range tests {
@@ -40,23 +43,26 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 			inst := &models.Instance{
 				ID: 1, Name: "Instance1", IsActive: true,
 				HasLocalFilesystemAccess: true,
-				UseHardlinks:             true,
+				UseHardlinks:             !tt.reflink,
+				UseReflinks:              tt.reflink,
 				HardlinkBaseDir:          t.TempDir(),
 			}
 			names := []string{"Cool.Show.S01E01.1080p.WEB.x264-GRP", tt.episode, "Cool.Show.S01E03.1080p.WEB.x264-GRP", "Cool.Show.S01E04.1080p.WEB.x264-GRP"}
 			episodes := make([]qbt.Torrent, len(names))
+			hashes := make([]string, len(names))
 			for i, name := range names {
+				hashes[i] = fmt.Sprintf("%040x", 0xe01+i)
 				file := name
 				if i == 1 {
 					file = cmp.Or(tt.episodeFile, name)
 				}
-				episodes[i] = qbt.Torrent{Hash: "e0" + string(rune('1'+i)), Name: name, ContentPath: filepath.Join(mediaDir, file+".mkv"), Progress: 1}
+				episodes[i] = qbt.Torrent{Hash: hashes[i], Name: name, ContentPath: filepath.Join(mediaDir, file+".mkv"), Progress: 1}
 			}
 			writeEpisodeSources(t, episodes)
 
 			sm := newMultiFakeSyncManager(map[int][]qbt.Torrent{inst.ID: episodes}, map[int]*models.Instance{inst.ID: inst})
-			sm.files = seasonPackEpisodeFiles(t, fix.torrentData, "e01", "e02", "e03", "e04")
-			sm.files["e02"] = qbt.TorrentFiles{{Name: cmp.Or(tt.episodeFile, tt.episode) + ".mkv", Size: sm.files["e02"][0].Size}}
+			sm.files = seasonPackEpisodeFiles(t, fix.torrentData, hashes...)
+			sm.files[hashes[1]] = qbt.TorrentFiles{{Name: cmp.Or(tt.episodeFile, tt.episode) + ".mkv", Size: sm.files[hashes[1]][0].Size}}
 			svc := testService(t, Parts{
 				Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{inst.ID: inst}},
 				Sync:           &seasonPackSyncManager{fakeSyncManager: sm},
@@ -66,7 +72,7 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 			settings.settings.SkipRecheck = tt.skipRecheck
 			settings.settings.SeasonPackSkipRepackCompare = true
 			svc.settingsSource = settings
-			svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
+			svc.backendPool = fsops.NewPool(svc.instanceStore, &faultyLinkBackend{Backend: local.NewBackend(), reflink: tt.reflink})
 			settler := NewSettler(&settleFake{}, store)
 			svc.settler = settler
 			adds := withLinkAdder(svc)
@@ -98,6 +104,7 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 				require.NotNil(t, queued)
 				require.Equal(t, GateThreshold, queued.gate)
 				require.True(t, queued.verificationRequired)
+				require.Len(t, queued.linkedPaths, len(names))
 			}
 		})
 	}
