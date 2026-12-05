@@ -21,7 +21,6 @@
   "instances": {
     "all": "Totes les instàncies",
     "count_one": "{{count}} instància",
-    "count_many": "{{count}} instàncies",
     "count_other": "{{count}} instàncies",
     "removed": "eliminada"
   },

@@ -19,7 +19,7 @@ With the tracker passkey check of that time changed to allow every key, the test
 - **A new place for a secret** needs one `rig.plant` call: a credential column, a config key, or a field of qBittorrent, an indexer, or an Arr app that can carry a key. The test catches only planted values.
 - **What it misses:**
   - A route that needs a run or a write Permission. The walk sends no request that changes state.
-  - The 13 routes in `walkCannotAnswer`, for example the download of a log file and the content file routes.
+  - The routes in `walkCannotAnswer`, for example the download of a log file and the content file routes.
   - A secret in another form, for example its hash or its base64 text.
   - A route that answers, when the request of the walk does not reach the code that returns the secret.
 - The test adds about 1.5 seconds to the tests of `internal/api`.
