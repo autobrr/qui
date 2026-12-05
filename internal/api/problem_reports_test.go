@@ -23,9 +23,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/config"
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/domain"
 	"github.com/autobrr/qui/internal/experimental"
@@ -68,6 +70,7 @@ type reportRig struct {
 	brrbin   string
 	sshKey   string
 	srv      *httptest.Server
+	router   *chi.Mux
 	cookie   *http.Cookie
 	fake     *fakebrrbin.Fake
 	hub      *logstream.Hub
@@ -152,7 +155,8 @@ func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
 		featureNames = nil
 	}
 	deps.Experimental = experimental.New(featureNames)
-	deps.Config.Config.ProblemReports = !opts.problemReportsOff
+	deps.Config, err = config.New(t.TempDir(), "test")
+	require.NoError(t, err)
 	client2 := opts.client
 	if client2 == nil {
 		client2 = &http.Client{}
@@ -175,9 +179,13 @@ func newReportRig(t *testing.T, opts reportRigOptions) *reportRig {
 
 	rig.apiKey = newUsedAPIKey(t, db, "script", models.AllPermissions(), nil)
 
-	router, err := NewServer(deps).Handler()
+	if opts.problemReportsOff {
+		require.NoError(t, rig.store.SetEnabled(t.Context(), false))
+	}
+
+	rig.router, err = NewServer(deps).Handler()
 	require.NoError(t, err)
-	rig.srv = httptest.NewServer(router)
+	rig.srv = httptest.NewServer(rig.router)
 	t.Cleanup(rig.srv.Close)
 
 	sessions := deps.SessionManager
@@ -736,36 +744,19 @@ func TestProblemReportTVDBReadFailure(t *testing.T) {
 	assert.Empty(t, rig.fake.Requests())
 }
 
-func TestProblemReportRoutesWhenOff(t *testing.T) {
+func TestProblemReportRoutesWhenTheExperimentalFeatureIsOff(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		opts   reportRigOptions
-		status int
+		name string
+		opts reportRigOptions
 	}{
-		{"problemReports = false", reportRigOptions{problemReportsOff: true}, http.StatusForbidden},
-		{"Experimental feature off and problemReports = false", reportRigOptions{experimentalOff: true, problemReportsOff: true}, http.StatusNotFound},
+		{"reports on", reportRigOptions{experimentalOff: true}},
+		{"reports off", reportRigOptions{experimentalOff: true, problemReportsOff: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rig := newReportRig(t, tc.opts)
-			status, _ := rig.facts("startedFrom=menu")
-			assert.Equal(t, tc.status, status)
-
-			for _, route := range []routeKey{
-				{http.MethodPost, "/api/problem-reports"},
-				{http.MethodGet, "/api/problem-reports"},
-				{http.MethodDelete, "/api/problem-reports/r1"},
-				{http.MethodGet, "/api/problem-reports/sender"},
-				{http.MethodPost, "/api/problem-reports/sign-in"},
-				{http.MethodGet, "/api/problem-reports/sign-in"},
-				{http.MethodDelete, "/api/problem-reports/sign-in"},
-			} {
-				req, err := http.NewRequestWithContext(t.Context(), route.Method, rig.srv.URL+route.Path, strings.NewReader("{}"))
-				require.NoError(t, err)
-				status, body := rig.do(req)
-				assert.Equal(t, tc.status, status, "%s %s", route.Method, route.Path)
-				if tc.status == http.StatusForbidden {
-					assert.Contains(t, string(body), "Problem reports are off in the qui config.")
-				}
+			for _, route := range rig.reportRoutes() {
+				status, _ := rig.call(route.Method, strings.ReplaceAll(route.Path, "{id}", "r1"), "{}")
+				assert.Equal(t, http.StatusNotFound, status, "%s %s", route.Method, route.Path)
 			}
 			assert.Empty(t, rig.fake.Requests())
 		})

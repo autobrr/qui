@@ -201,11 +201,13 @@
       "tokenRejected": "Votre connexion a pris fin. Reconnectez-vous, puis envoyez.",
       "unavailable": "brrbin ne peut pas recevoir de rapports pour le moment. Réessayez plus tard.",
       "secretFound": "qui n'a pas envoyé ce rapport, car un secret y restait après le retrait des clés. C'est un bug de qui.",
+      "reportsOff": "Les rapports de problème sont désactivés. Activez-les dans <settings>Paramètres → Application</settings>.",
       "sendFailed": "Impossible d'envoyer le rapport : {{message}}"
     },
     "sentReports": {
       "title": "Rapports envoyés",
       "subtitle": "qui vérifie le statut des rapports chaque fois que vous ouvrez cette liste.",
+      "subtitleOff": "Les rapports de problème sont désactivés : qui affiche les derniers statuts enregistrés.",
       "changed_one": "{{count}} statut modifié",
       "changed_other": "{{count}} statuts modifiés",
       "status": {

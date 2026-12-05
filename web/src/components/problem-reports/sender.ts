@@ -8,6 +8,7 @@ import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { refreshWhenReportsOff } from "@/components/problem-reports/reports-off"
 import { api } from "@/lib/api"
 import { patchCache } from "@/lib/optimistic"
 import type { ProblemReportProvider, ProblemReportSender } from "@/types"
@@ -72,6 +73,7 @@ export function useSender(): SenderControls {
       queryClient.removeQueries({ queryKey: SIGN_IN_KEY })
     },
     onSuccess: (_data, { provider }) => setWatched(provider),
+    onError: (error) => refreshWhenReportsOff(queryClient, error),
   })
   const stateQuery = useQuery({
     queryKey: SIGN_IN_KEY,

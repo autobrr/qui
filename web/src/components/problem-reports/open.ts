@@ -31,6 +31,10 @@ export function openProblemReport(subject: ProblemReportSubject = { startedFrom:
   setState({ open: true, subject, view: "compose" })
 }
 
+export function openSentProblemReports() {
+  setState({ open: true, subject: { startedFrom: "menu" }, view: "sent" })
+}
+
 export function showProblemReportView(view: ProblemReportView) {
   setState({ ...state, view })
 }

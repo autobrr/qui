@@ -2611,6 +2611,10 @@ class ApiClient {
     await this.request<void>("/problem-reports/sign-in", { method: "DELETE" })
   }
 
+  async setProblemReportsEnabled(enabled: boolean): Promise<{ enabled: boolean }> {
+    return this.request<{ enabled: boolean }>("/problem-reports/enabled", { method: "PUT", body: JSON.stringify({ enabled }) })
+  }
+
   async getVersion(): Promise<VersionInfo> {
     return this.request<VersionInfo>("/version")
   }

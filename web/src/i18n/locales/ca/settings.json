@@ -1212,6 +1212,14 @@
         "notCheckedYet": "Encara no s'ha comprovat"
       }
     },
+    "problemReports": {
+      "label": "Informes de problemes",
+      "onDescription": "Informa d'un problema envia el teu text, amb les dades que afegeix qui, als mantenidors de qui.",
+      "offDescription": "qui no mostra cap manera d'informar d'un problema i no envia cap informe.",
+      "offDescriptionSignedIn": "qui no mostra cap manera d'informar d'un problema i no envia cap informe. Encara tens la sessió iniciada com a {{name}} amb {{provider}}.",
+      "sentReports": "Informes enviats ({{count}})",
+      "saveFailed": "No s'ha pogut desar l'interruptor dels informes de problemes: {{message}}"
+    },
     "channel": {
       "title": "Actualitzacions",
       "description": "Trieu quines versions ofereix qui com a actualitzacions.",

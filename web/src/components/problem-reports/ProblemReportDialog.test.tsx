@@ -6,6 +6,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, delay, http } from "msw"
+import type { AnchorHTMLAttributes, ReactNode } from "react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { _resetProblemReportDraftForTests } from "@/components/problem-reports/draft"
@@ -32,6 +33,11 @@ import type {
 
 const { toastSuccess, toastError } = vi.hoisted(() => ({ toastSuccess: vi.fn(), toastError: vi.fn() }))
 vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: toastError } }))
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, search, children, ...props }: { to: string; search: Record<string, string>; children?: ReactNode } & AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={`${to}?${new URLSearchParams(search)}`} {...props} onClick={(event) => { event.preventDefault(); props.onClick?.(event) }}>{children}</a>
+  ),
+}))
 
 const baseFacts: ProblemReportFacts = {
   brrbinUrl: BRRBIN_URL,
@@ -204,7 +210,7 @@ describe("Problem report entry point", () => {
     expect(screen.queryByRole("menuitem", { name: "Report a problem" })).toBeNull()
   })
 
-  it("does not render while the qui config turns Problem reports off", async () => {
+  it("does not render while Problem reports are off in Settings", async () => {
     serve(baseFacts, { experimentalFeatures: ["problemReports"], problemReports: false })
 
     const queryClient = mount()
@@ -214,7 +220,7 @@ describe("Problem report entry point", () => {
     expect(screen.queryByRole("menuitem", { name: "Report a problem" })).toBeNull()
   })
 
-  it("renders when the Experimental feature and the qui config are both on", async () => {
+  it("renders when the Experimental feature and the Settings switch are both on", async () => {
     serve()
 
     mount()
@@ -400,6 +406,39 @@ describe("ProblemReportDialog", () => {
     expect(textField.value).toBe("Torrents vanish")
     expect(screen.queryByRole("dialog")).not.toBeNull()
     expect(toastSuccess).not.toHaveBeenCalled()
+  })
+
+  it("when another tab turned reports off, says where to turn them on, keeps the text, and drops every entry point", async () => {
+    serve()
+    serveSend([HttpResponse.json({ error: "reports_off" }, { status: 403 })])
+    const queryClient = mount()
+    const { textField, sendButton } = await openDialog()
+    server.use(http.get("*/api/application/info", () => HttpResponse.json({ experimentalFeatures: ["problemReports"], problemReports: false })))
+    fireEvent.change(textField, { target: { value: "Torrents vanish" } })
+
+    fireEvent.click(sendButton())
+
+    const alert = await screen.findByRole("alert")
+    expect(alert.textContent).toBe("Problem reports are off. Turn them on in Settings → Application.")
+    expect(within(alert).getByRole("link", { name: "Settings → Application" }).getAttribute("href")).toBe("/settings?tab=application")
+    expect(textField.value).toBe("Torrents vanish")
+    await waitFor(() => expect(queryClient.getQueryData<ApplicationInfo>(["application-info"])?.problemReports).toBe(false))
+    expect(screen.queryByRole("button", { name: "Report a problem" })).toBeNull()
+    expect(screen.queryByRole("menuitem", { name: "Report a problem" })).toBeNull()
+    expect(screen.getByRole("alert").textContent).toBe("Problem reports are off. Turn them on in Settings → Application.")
+  })
+
+  it("closes the dialog when the user follows the Settings link of the off refusal", async () => {
+    serve()
+    serveSend([HttpResponse.json({ error: "reports_off" }, { status: 403 })])
+    mount()
+    const { textField, sendButton } = await openDialog()
+    fireEvent.change(textField, { target: { value: "Torrents vanish" } })
+    fireEvent.click(sendButton())
+
+    fireEvent.click(await screen.findByRole("link", { name: "Settings → Application" }))
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   })
 
   it("retries a refused report with the same submission id", async () => {

@@ -78,9 +78,16 @@ func (s *Service) StartSignIn(ctx context.Context, provider string) (string, err
 	attemptCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), signInLifetime)
 	attempt := &signInAttempt{cancel: cancel, state: SignInState{State: SignInPending}}
 	s.signInMu.Lock()
-	if s.signIn != nil {
-		s.signIn.cancel()
+	enabled, err := s.store.Enabled(ctx)
+	if err != nil || !enabled {
+		s.signInMu.Unlock()
+		cancel()
+		if err != nil {
+			return "", err
+		}
+		return "", &RefusalError{Status: http.StatusForbidden, Reason: ReasonReportsOff}
 	}
+	s.dropSignInAttempt()
 	s.signIn = attempt
 	s.signInMu.Unlock()
 
@@ -119,10 +126,7 @@ func (s *Service) SignInState() SignInState {
 
 func (s *Service) SignOut(ctx context.Context) error {
 	s.signInMu.Lock()
-	if s.signIn != nil {
-		s.signIn.cancel()
-		s.signIn = nil
-	}
+	s.dropSignInAttempt()
 	s.signInMu.Unlock()
 
 	signIn, err := s.store.SignIn(ctx)

@@ -3,16 +3,16 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ExternalLink, MessageSquareWarning, Trash2 } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { SectionError } from "@/components/kit/Section"
-import { clearProblemReportDraft, isNotSent, useProblemReportDraft, type ProblemReportDraft } from "@/components/problem-reports/draft"
+import { clearProblemReportDraft, useProblemReportDraft } from "@/components/problem-reports/draft"
 import { showProblemReportView } from "@/components/problem-reports/open"
-import { brrbinReportURL, SEND_REPORT_KEY, SENT_REPORTS_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
+import { brrbinReportURL, SENT_REPORTS_KEY, useNotSent, useSentReports } from "@/components/problem-reports/sent-reports"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -60,7 +60,7 @@ export function SentReportsEntry({ reports }: { reports: ListedProblemReport[] |
   )
 }
 
-export function SentReportsView() {
+export function SentReportsView({ composable }: { composable: boolean }) {
   const { t } = useTranslation("common")
   const sentQuery = useSentReports()
   const { data } = sentQuery
@@ -84,7 +84,7 @@ export function SentReportsView() {
         <MessageSquareWarning className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0">
           <DialogTitle ref={headingRef} tabIndex={-1} className="text-sm font-semibold leading-snug outline-none">{t("problemReports.sentReports.title")}</DialogTitle>
-          <DialogDescription className="mt-0.5 text-xs text-muted-foreground">{t("problemReports.sentReports.subtitle")}</DialogDescription>
+          <DialogDescription className="mt-0.5 text-xs text-muted-foreground">{t(composable ? "problemReports.sentReports.subtitle" : "problemReports.sentReports.subtitleOff")}</DialogDescription>
         </div>
       </div>
       <ul className="space-y-0.5 px-2 pb-3 pl-9 pt-3">
@@ -97,18 +97,15 @@ export function SentReportsView() {
           <SectionError queries={[sentQuery]} />
         </div>
       )}
-      <div className="flex items-center gap-2 border-t px-4 py-2.5 pl-11">
-        <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => showProblemReportView("compose")}>
-          {t("problemReports.sentReports.back")}
-        </Button>
-      </div>
+      {composable && (
+        <div className="flex items-center gap-2 border-t px-4 py-2.5 pl-11">
+          <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => showProblemReportView("compose")}>
+            {t("problemReports.sentReports.back")}
+          </Button>
+        </div>
+      )}
     </>
   )
-}
-
-function useNotSent(draft: ProblemReportDraft): boolean {
-  const sending = useIsMutating({ mutationKey: SEND_REPORT_KEY }) > 0
-  return !sending && isNotSent(draft)
 }
 
 function NotSentRow({ text }: { text: string }) {

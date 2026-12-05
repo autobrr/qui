@@ -8760,8 +8760,7 @@ paths:
         Returns what qui's server adds to a Problem report: facts about qui and each instance, the open System
         notices, the log lines, and for a search the Match policy and the Search scope. qui removes keys, stored
         secrets, and instance addresses and user names from every text part. The route contacts no outside service.
-        It answers 404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false
-        in the config. Only a signed-in browser can use this route.
+        It answers 404 while the problemReports Experimental feature is off, and 403 with reports_off while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       parameters:
@@ -8816,7 +8815,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Problem reports are off in the qui config
+          description: Problem reports are off in Settings (reports_off)
           content:
             application/json:
               schema:
@@ -8838,8 +8837,7 @@ paths:
         Sends one Problem report to brrbin. qui cleans the whole report again in one pass, cuts the oldest log lines
         when the report is over 4 MiB, checks that no stored secret is left in it, adds the Install key, adds the sign-in when the sender part names it, and stores a Sent reports
         row when brrbin takes the report. A second Send with the same submissionId stores no second row. Only a
-        report whose sender part names the sign-in can attach an image. It answers 404 while the problemReports
-        Experimental feature is off, and 403 while `problemReports` is false in the config. Only a signed-in browser
+        report whose sender part names the sign-in can attach an image. It answers 404 while the problemReports Experimental feature is off, and 403 with reports_off while Problem reports are off in Settings. Only a signed-in browser
         can use this route.
       security:
         - SessionAuth: []
@@ -8884,7 +8882,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Problem reports are off in the qui config, or brrbin wants a sign-in (sign_in_required)
+          description: Problem reports are off in Settings (reports_off), or brrbin wants a sign-in (sign_in_required)
           content:
             application/json:
               schema:
@@ -8935,10 +8933,8 @@ paths:
         Returns the Sent reports of this qui, the newest first, each with its Report status. When at least one report
         exists, qui first asks brrbin once for the statuses of the reports sent in the last 90 days, and stores each
         status that changed with the time of the change. A report that brrbin no longer has keeps its last status.
-        When brrbin fails, the route returns the stored statuses. The answer also holds the address of brrbin that
-        qui sends reports to, from which the web app builds the link of each report and the privacy link. It answers
-        404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in the
-        config. Only a signed-in browser can use this route.
+        When brrbin fails, or while Problem reports are off in Settings, the route asks brrbin nothing more and returns the stored statuses. The answer also holds the address of brrbin that
+        qui sends reports to, from which the web app builds the link of each report and the privacy link. It answers 404 while the problemReports Experimental feature is off. It stays open while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       responses:
@@ -8948,12 +8944,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SentProblemReportList'
-        '403':
-          description: Problem reports are off in the qui config
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: The problemReports Experimental feature is off
         '500':
@@ -8969,9 +8959,7 @@ paths:
       summary: Delete a Sent report
       description: >-
         Deletes the report from brrbin, so the maintainers can no longer read it, then removes its Sent reports row.
-        When brrbin no longer has the report, qui removes only the row. When brrbin fails, the row stays. It answers
-        404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in the
-        config. Only a signed-in browser can use this route.
+        When brrbin no longer has the report, qui removes only the row. When brrbin fails, the row stays. It answers 404 while the problemReports Experimental feature is off. It stays open while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       parameters:
@@ -8984,12 +8972,6 @@ paths:
       responses:
         '204':
           description: The report and its row are deleted
-        '403':
-          description: Problem reports are off in the qui config
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: No Sent reports row has this id, or the problemReports Experimental feature is off
           content:
@@ -9008,6 +8990,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/problem-reports/enabled:
+    put:
+      tags:
+        - Problem Reports
+      summary: Turn Problem reports on or off
+      description: >-
+        Saves the Problem reports switch of Settings and applies it at once. While it is off, the facts, Send and
+        sign-in routes answer 403 with reports_off, and Sent reports shows the stored statuses without asking
+        brrbin. Turning it off stops a pending sign-in and keeps the stored sign-in. Delete and Sign out stay open.
+        A Send that started before the switch went off finishes. The application info returns the state in
+        problemReports. It answers 404 while the problemReports Experimental feature is off. Only a signed-in
+        browser can use this route.
+      security:
+        - SessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProblemReportSwitch'
+      responses:
+        '200':
+          description: The saved state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemReportSwitch'
+        '400':
+          description: The body is not JSON, or enabled is missing or not a boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The problemReports Experimental feature is off
+        '500':
+          description: Failed to save the switch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/problem-reports/sender:
     get:
       tags:
@@ -9016,8 +9039,7 @@ paths:
       description: >-
         Returns who the next Problem report comes from: Anonymous, or the GitHub or Discord name of the sign-in that
         qui holds. qui makes no request to brrbin for it, and never returns the sign-in token. A token that qui can
-        no longer decrypt is dropped, and the Sender is anonymous. It answers 404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in
-        the config. Only a signed-in browser can use this route.
+        no longer decrypt is dropped, and the Sender is anonymous. It answers 404 while the problemReports Experimental feature is off. It stays open while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       responses:
@@ -9027,12 +9049,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProblemReportSender'
-        '403':
-          description: Problem reports are off in the qui config
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: The problemReports Experimental feature is off
         '500':
@@ -9050,8 +9066,7 @@ paths:
         Asks brrbin for a sign-in and returns the URL of its page, which the browser opens in a popup. qui makes the
         Install key first when none exists. qui's server then polls brrbin at the interval that brrbin gave, until
         the sign-in is done, refused or expired, and stores the token encrypted. A new start replaces a pending
-        sign-in. It answers 404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in
-        the config. Only a signed-in browser can use this route.
+        sign-in. It answers 404 while the problemReports Experimental feature is off, and 403 with reports_off while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       requestBody:
@@ -9084,7 +9099,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: Problem reports are off in the qui config
+          description: Problem reports are off in Settings (reports_off)
           content:
             application/json:
               schema:
@@ -9115,8 +9130,7 @@ paths:
       summary: Read the state of the sign-in
       description: >-
         Returns the state of the sign-in that the last start began. qui makes no request to brrbin for it. The state
-        is expired when qui holds no sign-in, as after a restart. It answers 404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in
-        the config. Only a signed-in browser can use this route.
+        is expired when qui holds no sign-in, as after a restart. It answers 404 while the problemReports Experimental feature is off, and 403 with reports_off while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       responses:
@@ -9127,7 +9141,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemReportSignInState'
         '403':
-          description: Problem reports are off in the qui config
+          description: Problem reports are off in Settings (reports_off)
           content:
             application/json:
               schema:
@@ -9141,19 +9155,12 @@ paths:
       description: >-
         Stops a pending sign-in, ends the sign-in on brrbin, and forgets it, so the Sender is anonymous. qui forgets
         the sign-in also when brrbin does not answer. An anonymous Sender gets 204 and qui makes no request to brrbin.
-        It answers 404 while the problemReports Experimental feature is off, and 403 while `problemReports` is false in
-        the config. Only a signed-in browser can use this route.
+        It answers 404 while the problemReports Experimental feature is off. It stays open while Problem reports are off in Settings. Only a signed-in browser can use this route.
       security:
         - SessionAuth: []
       responses:
         '204':
           description: The Sender is anonymous
-        '403':
-          description: Problem reports are off in the qui config
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: The problemReports Experimental feature is off
         '500':
@@ -13141,7 +13148,9 @@ components:
             type: string
         problemReports:
           type: boolean
-          description: Whether `problemReports` is true in the config. The Problem report routes answer 403 while it is false.
+          description: >-
+            Whether Problem reports are on in Settings, as PUT /api/problem-reports/enabled saved it. A new install
+            reads as on. While it is false, the facts, Send and sign-in routes answer 403 with reports_off.
 
     ProblemReportFacts:
       type: object
@@ -13370,6 +13379,13 @@ components:
           items:
             $ref: '#/components/schemas/ListedProblemReport'
 
+    ProblemReportSwitch:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          description: Whether Problem reports are on
     ProblemReportSender:
       type: object
       description: Who a Problem report comes from

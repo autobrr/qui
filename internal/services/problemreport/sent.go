@@ -54,6 +54,10 @@ func (s *Service) SentReports(ctx context.Context) (*SentReportList, error) {
 	if err != nil {
 		return nil, err
 	}
+	enabled, err := s.store.Enabled(ctx)
+	if err != nil {
+		return nil, err
+	}
 	now := s.now().UTC()
 	var ids []string
 	for _, row := range rows {
@@ -61,7 +65,7 @@ func (s *Service) SentReports(ctx context.Context) (*SentReportList, error) {
 			ids = append(ids, row.BrrbinID)
 		}
 	}
-	if len(ids) > 0 {
+	if enabled && len(ids) > 0 {
 		if err := s.refreshStatuses(ctx, rows, ids); err != nil {
 			return nil, err
 		}
