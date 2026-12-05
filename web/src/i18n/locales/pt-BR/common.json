@@ -771,5 +771,9 @@
     "description": "Recarregue a página. Se o erro voltar, relate-o para que os mantenedores possam corrigi-lo.",
     "reload": "Recarregar página",
     "report": "Relatar um problema…"
+  },
+  "incognito": {
+    "turnOn": "Ligar o modo anônimo",
+    "turnOff": "Desligar o modo anônimo"
   }
 }

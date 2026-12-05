@@ -771,5 +771,9 @@
     "description": "Rechargez la page. Si l'erreur revient, signalez-la pour que les mainteneurs puissent la corriger.",
     "reload": "Recharger la page",
     "report": "Signaler un problème…"
+  },
+  "incognito": {
+    "turnOn": "Activer le mode incognito",
+    "turnOff": "Désactiver le mode incognito"
   }
 }

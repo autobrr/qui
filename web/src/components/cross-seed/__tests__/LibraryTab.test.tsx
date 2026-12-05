@@ -163,15 +163,11 @@ describe("LibraryTab save", () => {
   it("sends the search settings and only the library fields of the cross-seed settings", async () => {
     mocks.patchSearch.mockResolvedValue({ ...mocks.searchSettings, cooldownMinutes: 900 })
     mocks.patchSettings.mockResolvedValue({ ...mocks.settings, skipAutoResumeSeededSearch: true })
-    const { container } = renderTab()
+    renderTab()
 
     await findSave()
     openAdvanced()
-    const cooldown = await waitFor(() => {
-      const input = container.querySelector<HTMLInputElement>("#search-cooldown")
-      if (!input) throw new Error("card not mounted yet")
-      return input
-    })
+    const cooldown = await screen.findByLabelText("scan.cooldownLabel")
     fireEvent.change(cooldown, { target: { value: "900" } })
     fireEvent.click(screen.getByRole("switch", { name: "sourceCard.autoResume" }))
     fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
@@ -202,14 +198,10 @@ describe("LibraryTab save", () => {
   })
 
   it("rejects a cooldown under the minimum before it sends anything", async () => {
-    const { container } = renderTab()
+    renderTab()
     await findSave()
     openAdvanced()
-    const cooldown = await waitFor(() => {
-      const input = container.querySelector<HTMLInputElement>("#search-cooldown")
-      if (!input) throw new Error("card not mounted yet")
-      return input
-    })
+    const cooldown = await screen.findByLabelText("scan.cooldownLabel")
     fireEvent.change(cooldown, { target: { value: "10" } })
     fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
 

@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next"
 export const CHART_HEIGHT = "h-[260px] sm:h-[300px] sideways:h-[220px]"
 
 export function StatisticsControlsPlaceholder() {
-  return <Skeleton className="h-9 w-40 sm:w-96" />
+  return <Skeleton className="h-9 w-40 sm:w-[36rem]" />
 }
 
 export function StatisticsPlaceholder() {

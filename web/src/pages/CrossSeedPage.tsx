@@ -18,6 +18,7 @@ import type { UnsavedHandle } from "@/components/cross-seed/unsaved"
 import { WebhookTab } from "@/components/cross-seed/WebhookTab"
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Section } from "@/components/kit/Section"
+import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { SectionedPage, type SectionNavGroup } from "@/components/layout/SectionedPage"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
@@ -74,6 +75,7 @@ export function CrossSeedPage({ activeTab, onTabChange }: CrossSeedPageProps) {
     <SectionedPage
       title={t("pageTitle")}
       description={t("pageDescription")}
+      controls={<IncognitoToggle />}
       notice={!hasEnabledIndexers && (
         <Alert className="border-border rounded-xl bg-card [&>svg]:text-warning">
           <AlertTriangle className="h-4 w-4" />

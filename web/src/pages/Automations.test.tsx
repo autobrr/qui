@@ -30,6 +30,7 @@ vi.mock("@/components/instances/preferences/OrphanScanOverview", () => ({ Orphan
 vi.mock("@/components/instances/preferences/ReannounceSettingsDialog", () => ({ ReannounceSettingsDialog: () => null }))
 vi.mock("@/components/instances/preferences/OrphanScanSettingsDialog", () => ({ OrphanScanSettingsDialog: () => null }))
 
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { AUTOMATIONS_TABS } from "@/components/automations/tabs"
 import { Automations } from "./Automations"
 
@@ -40,7 +41,7 @@ afterEach(() => {
 
 describe("Automations sections", () => {
   it.each(AUTOMATIONS_TABS)("renders only the %s section when it is active", (tab) => {
-    render(<QueryClientProvider client={new QueryClient()}><Automations activeTab={tab} onTabChange={() => {}} /></QueryClientProvider>)
+    render(<QueryClientProvider client={new QueryClient()}><TooltipProvider><Automations activeTab={tab} onTabChange={() => {}} /></TooltipProvider></QueryClientProvider>)
 
     expect(screen.getByTestId(`section-${tab}`)).toBeTruthy()
     for (const other of AUTOMATIONS_TABS) {
@@ -66,7 +67,7 @@ describe("Automations section intent", () => {
       .filter(query => prefixes.has(String(query.queryKey[0])) && query.state.fetchStatus === "fetching")
       .map(query => JSON.stringify(query.queryKey))
       .sort()
-    render(<QueryClientProvider client={queryClient}><Automations activeTab="workflows" onTabChange={() => {}} /></QueryClientProvider>)
+    render(<QueryClientProvider client={queryClient}><TooltipProvider><Automations activeTab="workflows" onTabChange={() => {}} /></TooltipProvider></QueryClientProvider>)
     const expected = keys.map(key => JSON.stringify(key)).sort()
     expect(sectionKeys()).not.toEqual(expected)
 

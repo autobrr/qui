@@ -34,7 +34,6 @@ export function CompletionTab({ settings, unsavedRef }: { settings: CrossSeedAut
         <CardContent>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <SourceTagsField
-              id="completion-search-tags"
               suggestions={[{ label: t("rules.tagging.tagCompletion"), value: "completion" }]}
               selected={completionSearchTags}
               onChange={setCompletionSearchTags}
@@ -42,7 +41,6 @@ export function CompletionTab({ settings, unsavedRef }: { settings: CrossSeedAut
               help={t("rules.tagging.completionTagsDescription")}
             />
             <AutoResumeSwitch
-              id="auto-resume-completion"
               skip={skipAutoResumeCompletion}
               onSkipChange={setSkipAutoResumeCompletion}
             />

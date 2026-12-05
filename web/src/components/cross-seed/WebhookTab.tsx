@@ -86,7 +86,6 @@ export function WebhookTab({ settings, unsavedRef }: { settings: CrossSeedAutoma
       <section className="space-y-4">
         <h3 className="text-sm font-medium">{t("rules.postInjection.title")}</h3>
         <SourceTagsField
-          id="webhook-tags"
           suggestions={[
             { label: t("rules.tagging.tagWebhook"), value: "webhook" },
             { label: t("rules.tagging.tagAutobrr"), value: "autobrr" },

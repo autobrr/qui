@@ -12,7 +12,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import "@/i18n"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { StreamState } from "@/contexts/SyncStreamContext"
-import { readRaw } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, readRaw, seedAndMarkReady } from "@/lib/client-settings"
+import { stubPhone } from "@/test/stubPhone"
 import { createDashboardStatsFallbackQueryKey } from "@/lib/dashboard-stream"
 import { STREAM_ERROR_DISCONNECTED } from "@/lib/sync-stream-state"
 import type { InstanceResponse } from "@/types"
@@ -122,7 +123,10 @@ describe("useAllInstanceStats disk", () => {
 })
 
 describe("Dashboard header", () => {
-  it("turns incognito mode on and off", async () => {
+  it.each(["desktop", "upright"] as const)("turns incognito mode on and off, screen: %s", async (screenKind) => {
+    stubPhone(screenKind)
+    _resetClientSettingsForTests()
+    seedAndMarkReady({})
     mocks.state = healthy
     mocks.instances = instances
     mocks.getTorrents.mockResolvedValue({ torrents: [], total: 0 })
@@ -145,5 +149,6 @@ describe("Dashboard header", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Turn off incognito mode" })[0])
     expect(readRaw("qui-incognito-mode")).toBe("false")
     client.clear()
+    vi.unstubAllGlobals()
   })
 })

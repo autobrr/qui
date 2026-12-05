@@ -771,5 +771,9 @@
     "description": "Torna a carregar la pàgina. Si l'error torna, informa'n perquè els mantenidors el puguin corregir.",
     "reload": "Torna a carregar la pàgina",
     "report": "Informa d'un problema…"
+  },
+  "incognito": {
+    "turnOn": "Activa el mode incògnit",
+    "turnOff": "Desactiva el mode incògnit"
   }
 }
