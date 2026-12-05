@@ -219,9 +219,11 @@ export function InstanceBackups() {
     }
   }, [selectedInstanceId, setSelectedInstanceId, supportedInstances, instances, instanceCapabilitiesUnresolved])
 
-  const warmedInstanceId = selectedInstanceId === undefined ? resolveInstanceSelection(instances, undefined) : undefined
+  const [shownInstanceId, setShownInstanceId] = useState<number>()
+  const warmedInstanceId = selectedInstanceId === undefined ? resolveInstanceSelection(instances, shownInstanceId) : undefined
   const warmedInstanceUnsupported = instanceCapabilitiesQueries[(instances ?? []).findIndex(inst => inst.id === warmedInstanceId)]?.data?.supportsTorrentExport === false
   const instanceId = selectedInstanceId ?? (warmedInstanceUnsupported ? supportedInstances[0]?.id : warmedInstanceId)
+  if (instanceId !== shownInstanceId) setShownInstanceId(instanceId)
 
   const handleInstanceSelection = (value: string) => {
     const parsed = parseInt(value, 10)
