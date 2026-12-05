@@ -99,6 +99,42 @@ func URLString(raw string) string {
 	return parsed.String()
 }
 
+func URLHost(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	if strings.Contains(raw, "://") {
+		parsed, err := url.Parse(raw)
+		if err != nil || parsed.Host == "" {
+			return ""
+		}
+		return parsed.Host
+	}
+	if strings.ContainsAny(raw, "/?#@ \t\r\n") {
+		return ""
+	}
+	return raw
+}
+
+func StripURLs(s string) string {
+	if s == "" {
+		return s
+	}
+	result := quotedURLInTextRegex.ReplaceAllStringFunc(s, func(quoted string) string {
+		unquoted, err := strconv.Unquote(quoted)
+		if err != nil {
+			unquoted = quoted[1 : len(quoted)-1]
+		}
+		return `"` + cmp.Or(URLHost(unquoted), "REDACTED") + `"`
+	})
+	result = urlInTextRegex.ReplaceAllStringFunc(result, func(match string) string {
+		trimmed := strings.TrimRight(match, ".,;:)")
+		suffix := match[len(trimmed):]
+		return cmp.Or(URLHost(trimmed), "REDACTED") + suffix
+	})
+	return String(result)
+}
+
 func URLError(err error) error {
 	if err == nil {
 		return nil

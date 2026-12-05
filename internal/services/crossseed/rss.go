@@ -780,7 +780,7 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *models.Cr
 		Size:        result.Size,
 	}, gazelleDownloadCooldownWait)
 	if err != nil {
-		return failRSSItem(ctx, run, result, runresult.DownloadFailed, fmt.Errorf("download torrent: %w", err))
+		return failRSSItem(ctx, run, result, runresult.DownloadFailed, err)
 	}
 
 	encodedTorrent := base64.StdEncoding.EncodeToString(torrentBytes)
@@ -901,6 +901,7 @@ func describeRunResult(result *models.CrossSeedRunResult) {
 	reason := runresult.Parse(result.Status)
 	result.Class = string(reason.Class())
 	result.Reason = reason.Code()
+	result.Message = redact.StripURLs(result.Message)
 	if reason.Code() == runresult.Unknown && result.Message == "" {
 		result.Message = result.Status
 	}

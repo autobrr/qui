@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
@@ -22,6 +24,7 @@ import (
 
 type rssRunRig struct {
 	t           *testing.T
+	db          *database.DB
 	service     *Service
 	store       *models.CrossSeedStore
 	feed        *httptest.Server
@@ -52,7 +55,7 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 	mux := http.NewServeMux()
 	feed := httptest.NewServer(mux)
 	t.Cleanup(feed.Close)
-	mux.HandleFunc("GET /item.torrent", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /dl/", func(w http.ResponseWriter, r *http.Request) {
 		if downloadStatus == 0 {
 			downloading <- struct{}{}
 			<-r.Context().Done()
@@ -70,7 +73,7 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 		_, _ = fmt.Fprint(w, `<rss version="2.0"><channel><title>Indexer</title>`)
 		for i, title := range items {
 			_, _ = fmt.Fprintf(w, `<item><title>%s</title><guid>guid-%d</guid><size>1000000</size>
-				<enclosure url="%s/item.torrent" length="1000000" type="application/x-bittorrent" /></item>`, title, i, feed.URL)
+				<enclosure url="%s/dl/secret-path/item.torrent?apikey=fake-prowlarr-apikey&amp;jackett_apikey=fake-jackett-apikey&amp;passkey=fake-tracker-passkey&amp;t=opaque-secret" length="1000000" type="application/x-bittorrent" /></item>`, title, i, feed.URL)
 		}
 		_, _ = fmt.Fprint(w, `</channel></rss>`)
 	})
@@ -89,7 +92,7 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 			{ID: indexerID, Name: "Indexer", Enabled: true, BaseURL: feed.URL, Backend: models.TorznabBackendNative},
 		}}, jackett.WithMinRequestInterval(time.Millisecond)),
 	})
-	return &rssRunRig{t: t, service: service, store: store, feed: feed, indexer: indexerID, target: instanceID, downloading: downloading}
+	return &rssRunRig{t: t, db: db, service: service, store: store, feed: feed, indexer: indexerID, target: instanceID, downloading: downloading}
 }
 
 func (r *rssRunRig) run(opts AutomationRunOptions) *models.CrossSeedRun {
@@ -233,6 +236,32 @@ func TestRSSRunCanceledDuringADownloadWritesCanceled(t *testing.T) {
 	require.Equal(t, 1, run.CandidatesFailed)
 }
 
+func TestRSSRunDownloadFailureStripsURLAndKeyBeforeStorage(t *testing.T) {
+	const matched = "Amber.Lantern.S01E05.1080p.WEB-DL.H.265-KIRI"
+	local := qbt.Torrent{Hash: fakeHash("local"), Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1}
+	rig := newRSSRunRig(t, []string{matched}, http.StatusInternalServerError, local)
+	rig.service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
+		t.Fatal("the run sends no cross-seed request")
+		return nil, nil
+	})
+
+	run := rig.run(AutomationRunOptions{})
+
+	require.Len(t, run.Results, 1)
+	host := strings.TrimPrefix(rig.feed.URL, "http://")
+	wantMessage := "torrent download failed after 4 attempts: HTTP 500 from " + host
+	require.Equal(t, wantMessage, run.Results[0].Message)
+	require.Equal(t, 1, strings.Count(strings.ToLower(run.Results[0].Message), "torrent download"))
+
+	var storedJSON string
+	require.NoError(t, rig.db.QueryRowContext(t.Context(), `SELECT results_json FROM cross_seed_runs WHERE id = ?`, run.ID).Scan(&storedJSON))
+	require.Contains(t, storedJSON, wantMessage)
+	for _, leaked := range []string{"?", "/dl/", "secret-path", "item.torrent", "apikey", "fake-prowlarr-apikey", "fake-jackett-apikey", "fake-tracker-passkey", "opaque-secret"} {
+		require.NotContains(t, storedJSON, leaked)
+		require.NotContains(t, run.Results[0].Message, leaked)
+	}
+}
+
 func TestStoredRSSResultsReadAsResultReasons(t *testing.T) {
 	ctx := t.Context()
 	rig := newRSSRunRig(t, nil, http.StatusOK)
@@ -244,6 +273,7 @@ func TestStoredRSSResultsReadAsResultReasons(t *testing.T) {
 		{Status: "no_result"},
 		{Status: "a_status_from_a_newer_qui"},
 		{Status: "another_status_from_a_newer_qui", Message: "its own detail"},
+		{Status: "download_failed", Message: "torrent download failed after 4 attempts: torrent download from http://indexer.example.invalid:9696/dl/1.torrent?apikey=stored-fake-key&t=opaque returned status 500"},
 	}
 	_, err = rig.store.UpdateRun(ctx, run)
 	require.NoError(t, err)
@@ -261,5 +291,6 @@ func TestStoredRSSResultsReadAsResultReasons(t *testing.T) {
 		{"no_result", "skipped", "no_instance", ""},
 		{"a_status_from_a_newer_qui", "failed", "unknown", "a_status_from_a_newer_qui"},
 		{"another_status_from_a_newer_qui", "failed", "unknown", "its own detail"},
+		{"download_failed", "failed", "download_failed", "torrent download failed after 4 attempts: torrent download from indexer.example.invalid:9696 returned status 500"},
 	}, got)
 }

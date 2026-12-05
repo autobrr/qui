@@ -166,6 +166,7 @@ describe("RSSRunItem", () => {
           results: [
             { instanceId: 1, instanceName: "lib", indexerName: planted.indexer, title: planted.name, status: "added", class: "added", reason: "added", matchedTorrentHash: planted.hash, matchedTorrentName: planted.name },
             { instanceId: 1, instanceName: "lib", indexerName: planted.indexer, title: planted.name, status: "error", class: "failed", reason: "error", message: planted.message },
+            { instanceId: 0, instanceName: "", indexerName: planted.indexer, title: planted.name, status: "download_failed", class: "failed", reason: "download_failed", message: `torrent download failed after 4 attempts: HTTP 500 from ${planted.tracker}` },
           ],
         })}
         formatDateValue={() => "just now"}
