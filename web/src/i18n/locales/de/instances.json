@@ -100,9 +100,6 @@
     "addDescription": "Eine neue qBittorrent-Instanz konfigurieren",
     "advancedConnection": "Erweiterte Verbindungsoptionen"
   },
-  "settingsButton": {
-    "tooltip": "Instanz-Einstellungen"
-  },
   "passwordBanner": {
     "title": "Passwort-Probleme erkannt",
     "description": "Einige Instanzen können ihre gespeicherten Passwörter nicht entschlüsseln, vermutlich nach einer Konfigurationsänderung. Gib das Passwort jeder betroffenen Instanz erneut ein.",
@@ -2090,9 +2087,6 @@
       "weekly": "Wöchentlich",
       "monthly": "Monatlich",
       "import": "Import"
-    },
-    "navigation": {
-      "backToTorrents": "Zurück zu Torrents"
     },
     "selection": {
       "checkingHeading": "Instanz-Kompatibilität wird geprüft",

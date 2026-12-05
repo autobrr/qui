@@ -42,12 +42,7 @@ export function FeedsPlaceholder() {
 const TOOLBAR_WIDTHS = { feeds: ["w-28", "w-28", "w-24"], rules: ["w-28", "w-24"] } as const
 
 export function InstanceControlsPlaceholder() {
-  return (
-    <>
-      <Skeleton className="h-9 w-[240px] shrink-0" />
-      <Skeleton className="size-9 shrink-0" />
-    </>
-  )
+  return <Skeleton className="h-9 w-32 shrink-0" />
 }
 
 export function ToolbarPlaceholder({ tab }: { tab: "feeds" | "rules" }) {

@@ -100,9 +100,6 @@
     "addDescription": "Configure a new qBittorrent instance",
     "advancedConnection": "Advanced connection options"
   },
-  "settingsButton": {
-    "tooltip": "Instance Settings"
-  },
   "passwordBanner": {
     "title": "Password issues detected",
     "description": "Some instances cannot decrypt their saved passwords, likely after a configuration change. Re-enter the password of each affected instance.",
@@ -2090,9 +2087,6 @@
       "weekly": "Weekly",
       "monthly": "Monthly",
       "import": "Import"
-    },
-    "navigation": {
-      "backToTorrents": "Back to Torrents"
     },
     "selection": {
       "checkingHeading": "Checking instance compatibility",

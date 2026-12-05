@@ -7,7 +7,6 @@ import { DashboardOverview } from "@/components/dashboard/DashboardOverview"
 import { DashboardPlaceholder } from "@/components/dashboard/DashboardPlaceholder"
 import { MigrationHint } from "@/components/instances/MigrationHint"
 import { PasswordIssuesBanner } from "@/components/instances/PasswordIssuesBanner"
-import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { Page } from "@/components/layout/Page"
 import { MagnetHandlerBanner } from "@/components/MagnetHandlerBanner"
 import { Button } from "@/components/ui/button"
@@ -22,7 +21,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { createStreamKey, useSyncStreamManager, type StreamState } from "@/contexts/SyncStreamContext"
-import { useIsPhone } from "@/hooks/useMediaQuery"
 import { useDelayedVisibility } from "@/hooks/useDelayedVisibility"
 import { useInstances } from "@/hooks/useInstances"
 import { usePersistedTitleBarSpeeds } from "@/hooks/usePersistedTitleBarSpeeds"
@@ -56,7 +54,7 @@ import type {
 } from "@/types"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { ChevronDown, HardDrive, Plus } from "lucide-react"
+import { HardDrive, Plus } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -595,7 +593,7 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
 }
 
 
-function QuickActionsDropdown({ statsData, compact = false }: { statsData: DashboardInstanceStats[]; compact?: boolean }) {
+function QuickActionsDropdown({ statsData }: { statsData: DashboardInstanceStats[] }) {
   const { t } = useTranslation("dashboard")
   const connectedInstances = statsData
     .filter(({ instance }) => instance?.connected)
@@ -607,27 +605,16 @@ function QuickActionsDropdown({ statsData, compact = false }: { statsData: Dashb
 
   return (
     <DropdownMenu>
-      {compact ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-0.5 px-3" aria-label={t("quickActions.addTorrent")}>
-                <Plus className="h-4 w-4" />
-                <ChevronDown className="h-3 w-3 opacity-60" />
-              </Button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent>{t("quickActions.addTorrent")}</TooltipContent>
-        </Tooltip>
-      ) : (
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline">
-            <Plus className="h-4 w-4 mr-2" />
-            {t("quickActions.addTorrent")}
-            <ChevronDown className="h-3 w-3 ml-1" />
-          </Button>
-        </DropdownMenuTrigger>
-      )}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label={t("quickActions.addTorrent")}>
+              <Plus className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{t("quickActions.addTorrent")}</TooltipContent>
+      </Tooltip>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>{t("quickActions.addTorrent")}</DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -664,7 +651,6 @@ export function Dashboard() {
   const hasInstances = allInstances.length > 0
   const hasActiveInstances = activeInstances.length > 0
   const { isHiddenDelayed } = useDelayedVisibility(3000)
-  const phone = useIsPhone()
   const [titleBarSpeedsEnabled] = usePersistedTitleBarSpeeds(false)
 
   const statsData = useAllInstanceStats(activeInstances, { enabled: !isHiddenDelayed })
@@ -715,32 +701,23 @@ export function Dashboard() {
     <Page
       title={t("title")}
       description={t("description")}
+      phoneIncognito={hasInstances}
       controls={hasInstances && (
         <>
-          <QuickActionsDropdown statsData={statsData} compact={phone} />
-          {phone ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Link to="/settings" search={{ tab: "instances" as const, modal: "add-instance" }}>
-                  <Button variant="outline" size="icon" aria-label={t("addInstance")}>
-                    <span className="relative">
-                      <HardDrive className="size-4" />
-                      <Plus className="absolute -right-1.5 -top-1.5 size-3 rounded-full bg-background" strokeWidth={3} />
-                    </span>
-                  </Button>
-                </Link>
-              </TooltipTrigger>
-              <TooltipContent>{t("addInstance")}</TooltipContent>
-            </Tooltip>
-          ) : (
-            <Link to="/settings" search={{ tab: "instances" as const, modal: "add-instance" }}>
-              <Button variant="outline">
-                <HardDrive className="h-4 w-4 mr-2" />
-                {t("addInstance")}
-              </Button>
-            </Link>
-          )}
-          <IncognitoToggle keepOnPhone />
+          <QuickActionsDropdown statsData={statsData} />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Link to="/settings" search={{ tab: "instances" as const, modal: "add-instance" }}>
+                <Button variant="outline" size="icon" aria-label={t("addInstance")}>
+                  <span className="relative">
+                    <HardDrive className="size-4" />
+                    <Plus className="absolute -right-1.5 -top-1.5 size-3 rounded-full bg-background" strokeWidth={3} />
+                  </span>
+                </Button>
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent>{t("addInstance")}</TooltipContent>
+          </Tooltip>
         </>
       )}
     >

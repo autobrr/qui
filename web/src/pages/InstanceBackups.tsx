@@ -31,7 +31,6 @@ import { RestorePlanGroup } from "@/components/backups/RestorePlanGroup"
 import { RestoreProgressStatus } from "@/components/backups/RestoreProgressStatus"
 import { ListPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
 import { usePendingIds } from "@/components/kit/use-pending-ids"
-import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { Page } from "@/components/layout/Page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -797,7 +796,7 @@ export function InstanceBackups() {
       value={instanceId !== undefined ? instanceId.toString() : undefined}
       onValueChange={handleInstanceSelection}
     >
-      <SelectTrigger className="min-w-0 !w-[240px] !max-w-[240px]">
+      <SelectTrigger className="min-w-0 max-w-48 xl:max-w-56">
         <div className="flex items-center gap-2 min-w-0 overflow-hidden">
           <HardDrive className="h-4 w-4 flex-shrink-0" />
           <span className="truncate">
@@ -877,17 +876,7 @@ export function InstanceBackups() {
     <Page
       title={t("backups.pageTitle")}
       description={t("backups.pageDescription")}
-      controls={
-        <>
-          {instancePicker}
-          <Button variant="outline" asChild>
-            <Link to="/instances/$instanceId" params={{ instanceId: instanceId.toString() }}>
-              {t("backups.navigation.backToTorrents")}
-            </Link>
-          </Button>
-          <IncognitoToggle />
-        </>
-      }
+      controls={instancePicker}
     >
       <Card>
         <CardHeader>

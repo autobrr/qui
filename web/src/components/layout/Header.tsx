@@ -9,7 +9,9 @@ import { InstancePreferencesDialog } from "@/components/instances/preferences/In
 import { warmInstancePreferences } from "@/components/instances/warmInstancePreferences"
 import { warmAddTorrent } from "@/hooks/useInstancePreferences"
 import { instanceTrackersQueryOptions } from "@/hooks/useInstanceTrackers"
-import { HeaderInstanceTitle } from "@/components/layout/HeaderInstanceTitle"
+import { HeaderBrandLogo, HeaderInstanceTitle } from "@/components/layout/HeaderInstanceTitle"
+import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
+import { useSetPageHeaderSlot } from "@/components/layout/page-header-slot"
 import { SpreadsheetRibbonTabs } from "@/components/spreadsheet/SpreadsheetRibbonTabs"
 import { AddTorrentDialog } from "@/components/torrents/AddTorrentDialog"
 import { TorrentCreationTasks } from "@/components/torrents/TorrentCreationTasks"
@@ -186,6 +188,7 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
   const { selection } = useTorrentSelectionContext()
   const selectionSummary = useTorrentSelectionSummary()
   const isMobile = useIsMobile()
+  const setPageHeaderSlot = useSetPageHeaderSlot()
 
   const selectedInstanceId = layoutRouteState.instanceId
   const isInstanceRoute = selectedInstanceId !== null
@@ -350,29 +353,51 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
   }, [selectedInstanceId])
 
   const showsSelectionBar = !isMobile && selectionSummary !== null && hasSelection(selection)
-  const headerHeight = viewMode === "dense" ? "lg:h-12" : "lg:h-16"
+  const headerHeight = isInstanceRoute
+    ? (viewMode === "dense" ? "lg:h-12" : "lg:h-16")
+    : (viewMode === "dense" ? "md:h-12" : "md:h-16")
   const innerHeight = viewMode === "dense" ? "h-10 lg:h-auto" : "h-12 lg:h-auto"
   const smInnerHeight = viewMode === "dense" ? "sm:h-10 lg:h-auto" : "sm:h-12 lg:h-auto"
 
   const headerElement = (
-    <header {...themeArea("app-header")} className={cn("@container/header sticky top-0 z-50 hidden md:flex flex-wrap lg:flex-nowrap items-start lg:items-center justify-between sm:border-b bg-background pl-2 pr-4 md:pl-4 md:pr-4 lg:pl-2 lg:static py-2 lg:py-0", headerHeight, !isInstanceRoute && "sideways:hidden")}>
-      <div className={cn("hidden md:flex items-center gap-2 mr-2 order-1 lg:order-none", innerHeight)}>
-        {sidebarHidden && <OpenSidebarButton open={sidebarOpen} buttonRef={openSidebarButtonRef} onClick={onOpenSidebar} />}
-        <HeaderInstanceTitle
-          className={cn(
-            "lg:hidden",
-            showTitleOnDesktop && "lg:flex",
-            !shouldShowQuiOnMobile && "hidden sm:flex"
-          )}
-          instanceName={instanceName}
-          activeInstances={activeInstances}
-          selectedInstanceId={selectedInstanceId}
-          isAllInstancesRoute={isAllInstancesRoute}
-          effectiveUnifiedInstanceIds={effectiveUnifiedInstanceIds}
-          onResetUnifiedScope={resetUnifiedScope}
-          onToggleUnifiedScopeInstance={toggleUnifiedScopeInstance}
-        />
-      </div>
+    <header
+      {...themeArea("app-header")}
+      className={cn(
+        "@container/header sticky top-0 z-50 hidden md:flex items-center justify-between sm:border-b bg-background lg:static",
+        isInstanceRoute
+          ? "flex-wrap items-start lg:flex-nowrap lg:items-center pl-2 pr-4 md:pl-4 md:pr-4 lg:pl-2 py-2 lg:py-0"
+          : cn("flex-nowrap gap-3 md:pl-4 md:pr-4 lg:pr-6", sidebarHidden ? "lg:pl-3" : "lg:pl-6"),
+        headerHeight,
+        !isInstanceRoute && "sideways:hidden"
+      )}
+    >
+      {isInstanceRoute ? (
+        <div className={cn("hidden md:flex items-center gap-2 mr-2 order-1 lg:order-none", innerHeight)}>
+          {sidebarHidden && <OpenSidebarButton open={sidebarOpen} buttonRef={openSidebarButtonRef} onClick={onOpenSidebar} />}
+          <HeaderInstanceTitle
+            className={cn(
+              "lg:hidden",
+              showTitleOnDesktop && "lg:flex",
+              !shouldShowQuiOnMobile && "hidden sm:flex"
+            )}
+            instanceName={instanceName}
+            activeInstances={activeInstances}
+            selectedInstanceId={selectedInstanceId}
+            isAllInstancesRoute={isAllInstancesRoute}
+            effectiveUnifiedInstanceIds={effectiveUnifiedInstanceIds}
+            onResetUnifiedScope={resetUnifiedScope}
+            onToggleUnifiedScopeInstance={toggleUnifiedScopeInstance}
+          />
+        </div>
+      ) : (
+        <div className={cn("flex shrink-0 items-center gap-3", !sidebarHidden && "lg:hidden")}>
+          <div className="flex items-center gap-2">
+            {sidebarHidden && <OpenSidebarButton open={sidebarOpen} buttonRef={openSidebarButtonRef} onClick={onOpenSidebar} />}
+            <HeaderBrandLogo />
+          </div>
+          <div aria-hidden="true" className="h-5 w-px bg-border" />
+        </div>
+      )}
 
       {shouldShowInstanceControls && (
         <>
@@ -620,12 +645,19 @@ export function Header({ sidebarIconOnly = false, sidebarHidden = false, sidebar
 
 
       {!shouldShowInstanceControls && (
-        <div className={cn("hidden flex-1 items-center justify-end mr-2 md:flex", smInnerHeight)}>
-          <PaletteTrigger />
-        </div>
+        <div ref={isInstanceRoute ? undefined : setPageHeaderSlot} className="hidden min-w-0 flex-1 items-center gap-3 md:flex" />
       )}
 
-      <div className={cn("grid grid-cols-[auto_auto] items-center gap-1 transition-all duration-300 ease-out sm:order-4 lg:order-none", smInnerHeight)}>
+      <div className={cn(
+        "flex shrink-0 items-center gap-1 transition-all duration-300 ease-out",
+        isInstanceRoute && cn("sm:order-4 lg:order-none", smInnerHeight)
+      )}>
+        {!shouldShowInstanceControls && (
+          <>
+            <PaletteTrigger className="mr-1" />
+            <IncognitoToggle variant="ghost" />
+          </>
+        )}
         <SupportButton />
         <ThemeToggle />
       </div>

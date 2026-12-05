@@ -33,7 +33,7 @@ export function InstancePicker({ instances, instanceId, onPick }: InstancePicker
         if (!Number.isNaN(parsed)) onPick(parsed)
       }}
     >
-      <SelectTrigger className="min-w-0 !w-[240px] !max-w-[240px]">
+      <SelectTrigger className="min-w-0 max-w-48 xl:max-w-56">
         <div className="flex min-w-0 items-center gap-2 overflow-hidden">
           <HardDrive className="size-4 shrink-0" />
           <span className="truncate">

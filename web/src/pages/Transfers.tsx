@@ -4,7 +4,6 @@
  */
 
 import { useListFilter } from "@/components/kit/use-list-filter"
-import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { SectionedPage, type SectionNavGroup } from "@/components/layout/SectionedPage"
 import { SharesTab } from "@/components/shares/SharesTab"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
@@ -44,7 +43,6 @@ export function TransfersPage({ activeTab, onTabChange }: TransfersPageProps) {
     <SectionedPage
       title={t("page.title")}
       description={t("page.description")}
-      controls={<IncognitoToggle />}
       badge={<BetaBadge />}
       groups={navGroups}
       section={activeTab}

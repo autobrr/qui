@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { Page } from "@/components/layout/Page"
 import { SectionError } from "@/components/kit/Section"
 import { ChartPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
@@ -12,7 +11,7 @@ import { EventsChart } from "@/components/statistics/EventsChart"
 import { GroupTable } from "@/components/statistics/GroupTable"
 import { InstanceFilter, PeriodPicker, SeriesColorPicker, type InstanceOption, type PeriodChoice } from "@/components/statistics/StatisticsControls"
 import { LibraryGrowthChart } from "@/components/statistics/LibraryGrowthChart"
-import { CHART_HEIGHT, StatisticsControlsPlaceholder, StatisticsPlaceholder } from "@/components/statistics/StatisticsPlaceholder"
+import { CHART_HEIGHT, StatisticsDescriptionPlaceholder, StatisticsPlaceholder, StatisticsToolbarPlaceholder } from "@/components/statistics/StatisticsPlaceholder"
 import { Tile, TILE_GRID } from "@/components/statistics/Tile"
 import { TopTorrents } from "@/components/statistics/TopTorrents"
 import { useStatisticsPeriod } from "@/hooks/useStatisticsPeriod"
@@ -122,7 +121,7 @@ export function StatisticsRoute() {
   useTransferHistoryStatus()
   if (!settingsLoaded) {
     return (
-      <Page title={t("title")} controls={<StatisticsControlsPlaceholder />}>
+      <Page title={t("title")} description={<StatisticsDescriptionPlaceholder />} toolbar={<StatisticsToolbarPlaceholder />}>
         <StatisticsPlaceholder />
       </Page>
     )
@@ -327,31 +326,27 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
     />
   )
   const instanceFilter = options.length > 1 && <InstanceFilter options={options} selected={selectedIds} onChange={setSelectedIds} onPrefetch={prefetchInstances} />
-  const recording = (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      {since ? t("recordingSince", { date: formatCalendarDay(since, preferences) }) : !statusQuery.isPending && t("notRecording")}
-      {partialSince && (
-        <Tooltip>
-          <TooltipTrigger>
-            <Badge variant="outline" className="py-0 font-normal text-muted-foreground">{t("partial")}</Badge>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-xs">{t("partialHelp", { date: formatCalendarDay(partialSince, preferences) })}</TooltipContent>
-        </Tooltip>
-      )}
-    </span>
+  const recording = since ? t("recordingSince", { date: formatCalendarDay(since, preferences) }) : statusQuery.isPending ? <StatisticsDescriptionPlaceholder /> : t("notRecording")
+  const partialBadge = partialSince && (
+    <Tooltip>
+      <TooltipTrigger className="inline-flex">
+        <Badge variant="outline" size="sm" className="text-muted-foreground">{t("partial")}</Badge>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">{t("partialHelp", { date: formatCalendarDay(partialSince, preferences) })}</TooltipContent>
+    </Tooltip>
   )
   const tilesLoading = totals === undefined && failedTotals.length === 0 && !chart.error
 
   return (
     <Page
       title={t("title")}
+      badge={partialBadge}
       description={recording}
-      controls={(
+      toolbar={(
         <>
           {periodPicker}
           {instanceFilter}
           <SeriesColorPicker />
-          <IncognitoToggle />
         </>
       )}
     >

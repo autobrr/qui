@@ -5,10 +5,10 @@
 
 import { vi } from "vitest"
 
-import { NARROW_PHONE_QUERY, SIDEWAYS_PHONE_QUERY } from "@/hooks/useMediaQuery"
+import { MOBILE_QUERY, NARROW_PHONE_QUERY, SIDEWAYS_PHONE_QUERY } from "@/hooks/useMediaQuery"
 
 const MATCHES = {
-  upright: [NARROW_PHONE_QUERY, "(hover: none)"],
+  upright: [NARROW_PHONE_QUERY, MOBILE_QUERY, "(hover: none)"],
   sideways: [SIDEWAYS_PHONE_QUERY, "(hover: none)"],
   desktop: [],
 } satisfies Record<string, string[]>

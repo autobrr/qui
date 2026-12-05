@@ -100,9 +100,6 @@
     "addDescription": "새 qBittorrent 인스턴스를 구성합니다",
     "advancedConnection": "고급 연결 옵션"
   },
-  "settingsButton": {
-    "tooltip": "인스턴스 설정"
-  },
   "passwordBanner": {
     "title": "비밀번호 문제 감지됨",
     "description": "일부 인스턴스가 구성 변경 이후 저장된 비밀번호를 해독할 수 없습니다. 영향을 받는 각 인스턴스의 비밀번호를 다시 입력하세요.",
@@ -2047,9 +2044,6 @@
       "weekly": "매주",
       "monthly": "매월",
       "import": "가져오기"
-    },
-    "navigation": {
-      "backToTorrents": "토렌트로 돌아가기"
     },
     "selection": {
       "checkingHeading": "인스턴스 호환성 확인 중",

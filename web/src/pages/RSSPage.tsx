@@ -8,7 +8,6 @@ import { useState, type Dispatch, type SetStateAction } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-import { InstanceSettingsButton } from "@/components/instances/InstanceSettingsButton"
 import { Page } from "@/components/layout/Page"
 import { AddFeedDialog, AddFolderDialog } from "@/components/rss/FeedAddDialogs"
 import { FeedsTab } from "@/components/rss/FeedsTab"
@@ -142,17 +141,7 @@ function RSSInstancePage({
       fill
       title={t("pageTitle")}
       description={t("pageDescription")}
-      controls={
-        <>
-          <InstancePicker instances={instances} instanceId={instanceId} onPick={onPick} />
-          <InstanceSettingsButton
-            instanceId={instanceId}
-            instanceName={instances.find(inst => inst.id === instanceId)?.name ?? ""}
-            defaultTab="rss"
-            asButton
-          />
-        </>
-      }
+      controls={<InstancePicker instances={instances} instanceId={instanceId} onPick={onPick} />}
     >
 
       {!isRSSProcessingEnabled && (

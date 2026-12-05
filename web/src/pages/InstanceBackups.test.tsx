@@ -101,8 +101,7 @@ describe("InstanceBackups", () => {
     expect(screen.queryByRole("link", { name: "backups.selection.goToInstances" })).toBeNull()
 
     answer()
-    const backToTorrents = await screen.findByRole("link", { name: "backups.navigation.backToTorrents" })
-    expect(backToTorrents.getAttribute("href")).toBe("/instances/2")
+    await waitFor(() => expect(screen.getByRole("combobox").textContent).toContain("B"))
   })
 
   it("keeps Execute restore off when the plan of a newly picked mode fails to load", async () => {
@@ -193,10 +192,10 @@ describe("InstanceBackups", () => {
       http.get("*/api/instances/:id/backups/settings", ({ params }) => HttpResponse.json(settings(Number(params.id))))
     )
     const queryClient = renderPage()
-    const backToTorrents = () => screen.getByRole("link", { name: "backups.navigation.backToTorrents" })
+    const instanceSelect = () => screen.getByRole("combobox")
     const hourly = () => document.getElementById("backup-hourlyEnabled")!
     await waitFor(() => expect(hourly()).toBeTruthy())
-    expect(backToTorrents().getAttribute("href")).toBe("/instances/1")
+    expect(instanceSelect().textContent).toContain("A")
     fireEvent.click(hourly())
     expect(hourly().getAttribute("aria-checked")).toBe("true")
 
@@ -204,7 +203,7 @@ describe("InstanceBackups", () => {
     await act(() => queryClient.invalidateQueries({ queryKey: instancesKey }))
     await waitFor(() => expect(listed).toBe(2))
 
-    expect(backToTorrents().getAttribute("href")).toBe("/instances/1")
+    expect(instanceSelect().textContent).toContain("A")
     expect(hourly().getAttribute("aria-checked")).toBe("true")
   })
 

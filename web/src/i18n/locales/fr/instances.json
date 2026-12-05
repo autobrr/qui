@@ -100,9 +100,6 @@
     "addDescription": "Configurer une nouvelle instance qBittorrent",
     "advancedConnection": "Options de connexion avancées"
   },
-  "settingsButton": {
-    "tooltip": "Paramètres de l'instance"
-  },
   "passwordBanner": {
     "title": "Problèmes de mot de passe détectés",
     "description": "Certaines instances ne peuvent pas déchiffrer leurs mots de passe enregistrés, probablement après un changement de configuration. Ressaisissez le mot de passe de chaque instance concernée.",
@@ -2090,9 +2087,6 @@
       "weekly": "Hebdomadaire",
       "monthly": "Mensuel",
       "import": "Importer"
-    },
-    "navigation": {
-      "backToTorrents": "Retour aux Torrents"
     },
     "selection": {
       "checkingHeading": "Vérification de la compatibilité de l'instance",
