@@ -726,6 +726,7 @@ func (s *Service) processCrossSeedCandidate(
 	}
 
 	facts := AddFacts{
+		SizeOnlyAlbum:          isSizeOnlyGazelleAlbum(req),
 		SkipRecheck:            req.SkipRecheck,
 		SkipAutoResume:         req.SkipAutoResume,
 		StartRunning:           req.StartPaused != nil && !*req.StartPaused,
@@ -825,7 +826,7 @@ func (s *Service) processCrossSeedCandidate(
 
 	hasExtraFiles := hasExtraSourceFiles(sourceFiles, candidateFiles)
 	if len(addPlan.filePairs) > 0 {
-		hasExtraFiles = false
+		hasExtraFiles = len(addPlan.filePairs) < len(sourceFiles)
 	}
 
 	matchedRelease := addPlan.candidateRelease
@@ -863,7 +864,7 @@ func (s *Service) processCrossSeedCandidate(
 
 	var pieceSafety PieceBoundarySafetyResult
 	if hasExtraFiles && torrentInfo != nil {
-		facts.UnsafePieces, pieceSafety = HasUnsafeUnmaterializedSourcePieces(torrentInfo, sourceFiles, candidateFiles)
+		facts.UnsafePieces, pieceSafety = hasUnsafeUnmaterializedPieces(torrentInfo, sourceFiles, candidateFiles, addPlan.filePairs)
 	}
 
 	logSafetyRefusal := func() {
@@ -1031,7 +1032,7 @@ func (s *Service) processCrossSeedCandidate(
 	}
 
 	if facts.LinkFallback && torrentInfo != nil {
-		facts.UnsafeFallbackPieces, pieceSafety = HasUnsafeUnmaterializedSourcePieces(torrentInfo, sourceFiles, candidateFiles)
+		facts.UnsafeFallbackPieces, pieceSafety = hasUnsafeUnmaterializedPieces(torrentInfo, sourceFiles, candidateFiles, addPlan.filePairs)
 	} else if facts.LinkFallback && !facts.exactInPlace() {
 		log.Debug().
 			Int("instanceID", candidate.InstanceID).
@@ -1041,6 +1042,17 @@ func (s *Service) processCrossSeedCandidate(
 	}
 
 	facts.FolderToRootless = sourceRoot != "" && candidateRoot == "" && hasExtraFiles
+	if len(addPlan.filePairs) > 0 && hasExtraFiles {
+		facts.LinkedPaths = catalogPairedLinkedPaths(addPlan.filePairs)
+		collision, collisionErr := s.checkPendingCatalogCollision(ctx, candidate.InstanceID, matchedTorrent.Hash, cmp.Or(addPlan.savePathOverride, props.SavePath, categorySavePath), addPlan)
+		if collisionErr != nil {
+			log.Warn().Err(collisionErr).Int("instanceID", candidate.InstanceID).Stringer("torrentHash", torrentHash).
+				Msg("[CROSSSEED] Could not verify pending file collisions")
+			facts.PendingFileCollision = true
+		} else {
+			facts.PendingFileCollision = collision
+		}
+	}
 
 	if refused(facts) {
 		switch result.Status {
@@ -1050,6 +1062,10 @@ func (s *Service) processCrossSeedCandidate(
 				Stringer("torrentHash", torrentHash).
 				Msg("[CROSSSEED] Link-mode filesystem fallback requires recheck and skip recheck is enabled")
 		case runresult.RequiresLinkMode:
+			msg := "[CROSSSEED] Skipped folder->rootless regular add: NoSubfolder would scatter extra files in base directory. Enable hardlink or reflink mode."
+			if facts.PendingFileCollision {
+				msg = "[CROSSSEED] Skipped regular add: a pending file collides with an existing file or cannot be verified safely. Enable hardlink or reflink mode."
+			}
 			log.Warn().
 				Int("instanceID", candidate.InstanceID).
 				Stringer("torrentHash", torrentHash).
@@ -1058,7 +1074,8 @@ func (s *Service) processCrossSeedCandidate(
 				Str("sourceRoot", sourceRoot).
 				Str("candidateRoot", candidateRoot).
 				Bool("hasExtraFiles", hasExtraFiles).
-				Msg("[CROSSSEED] Skipped folder->rootless regular add: NoSubfolder would scatter extra files in base directory. Enable hardlink or reflink mode.")
+				Bool("pendingFileCollision", facts.PendingFileCollision).
+				Msg(msg)
 		default:
 			logSafetyRefusal()
 		}

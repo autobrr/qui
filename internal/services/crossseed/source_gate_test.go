@@ -288,7 +288,7 @@ func TestSearchRunLoop_SourceThatSettledBeforeItsTurnGetsItsSearch(t *testing.T)
 	svc, state := newSearchRunLoopFixture(t, "crossseed-source-gate-settled", base)
 	svc.syncManager = &turnStateSyncManager{base, map[string]qbt.Torrent{checking.Hash: settled}}
 	var lookups atomic.Int32
-	findGazelleMatch = func(context.Context, *gazellemusic.Client, []byte, map[string]int64, int64) (*gazellemusic.Match, error) {
+	findGazelleMatch = func(context.Context, *gazellemusic.Client, []byte, map[string]int64, int64, gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		lookups.Add(1)
 		return nil, nil
 	}

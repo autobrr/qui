@@ -48,12 +48,22 @@ func (e catalogFileEvidence) valid() bool {
 		return !e.TargetHash.IsZero() && !e.TargetHash.IsV2() && e.QueriedHash == e.TargetHash
 	case gazellemusic.MatchSize:
 		return e.TargetHash.IsZero()
+	case gazellemusic.MatchAudio:
+		return e.Family == rls.Music && e.TargetHash.IsZero()
 	}
 	return false
 }
 
 func (p searchDecisionProvenance) catalog() bool {
 	return p.Class == searchCandidateClassFileEvidence
+}
+
+func isSizeOnlyGazelleAlbum(req *CrossSeedRequest) bool {
+	if req == nil || !req.SearchDecision.catalog() {
+		return false
+	}
+	c := req.SearchDecision.Catalog
+	return c.Family == rls.Music && (c.Kind == gazellemusic.MatchSize || c.Kind == gazellemusic.MatchAudio)
 }
 
 func fullFileSnapshot(files qbt.TorrentFiles) ([32]byte, int64, error) {
@@ -98,18 +108,13 @@ func catalogFileFamily(files qbt.TorrentFiles) rls.Type {
 	var total, audio, books int64
 	for _, file := range files {
 		total += file.Size
+		if gazellemusic.IsDisallowedSidecar(file.Name) {
+			return rls.Unknown
+		}
 		ext := strings.ToLower(path.Ext(file.Name))
-		_, video := videoExtensions[ext]
-		if video || isArchiveFilename(strings.ToLower(file.Name)) {
-			return rls.Unknown
-		}
-		switch ext {
-		case ".vob", ".mpg", ".mpeg", ".webm", ".m4v", ".iso":
-			return rls.Unknown
-		}
-		if audioFileExtensions[ext] {
+		if gazellemusic.IsAudioExtension(ext) {
 			audio += file.Size
-		} else if gazellePlausibleExtensions[ext] {
+		} else if gazelleBookExtensions[ext] {
 			books += file.Size
 		}
 	}
@@ -169,7 +174,10 @@ func validateCatalogSource(decision searchDecisionProvenance, torrent *qbt.Torre
 	if err != nil {
 		return err
 	}
-	if snapshot != decision.Catalog.SourceSnapshot || total != decision.Catalog.Total || total != searchSourceSize(torrent) || catalogFileFamily(files) != decision.Catalog.Family {
+	if snapshot != decision.Catalog.SourceSnapshot ||
+		(decision.Catalog.Kind != gazellemusic.MatchAudio && total != decision.Catalog.Total) ||
+		total != searchSourceSize(torrent) ||
+		catalogFileFamily(files) != decision.Catalog.Family {
 		return errors.New("bound source file table, full size or content family changed")
 	}
 	return nil
@@ -215,7 +223,11 @@ func (m matcher) catalogVerdict(source, candidate namedRelease, evidence matchEv
 	v := matchVerdict{Class: searchCandidateClassRejected, Strict: strict, RejectReason: "incomplete or inconsistent catalog-file evidence"}
 	e := evidence.Catalog
 	snapshot, total, err := fullFileSnapshot(evidence.SourceFiles)
-	if err != nil || !e.valid() || snapshot != e.SourceSnapshot || total != evidence.SourceSize || !positiveExactSize(total, evidence.CandidateSize) || total != e.Total || catalogFileFamily(evidence.SourceFiles) != e.Family {
+	sizeMatches := positiveExactSize(total, evidence.CandidateSize) && total == e.Total
+	if e.Kind == gazellemusic.MatchAudio {
+		sizeMatches = evidence.CandidateSize > 0 && evidence.CandidateSize == e.Total
+	}
+	if err != nil || !e.valid() || snapshot != e.SourceSnapshot || total != evidence.SourceSize || !sizeMatches || catalogFileFamily(evidence.SourceFiles) != e.Family {
 		return v
 	}
 	v.Class, v.Matched, v.Relaxed, v.RejectReason = searchCandidateClassFileEvidence, true, strict.differences, ""

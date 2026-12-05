@@ -14,6 +14,7 @@ import (
 	"github.com/autobrr/go-torrent/metainfo"
 	"github.com/autobrr/rls"
 
+	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/pathutil"
 	"github.com/autobrr/qui/pkg/releases"
@@ -27,35 +28,11 @@ type ContentTypeInfo struct {
 	IsMusic      bool
 }
 
-var audioFileExtensions = map[string]bool{
-	".flac": true,
-	".mp3":  true,
-	".m4a":  true,
-	".m4b":  true,
-	".aac":  true,
-	".ac3":  true,
-	".dts":  true,
-	".ogg":  true,
-	".opus": true,
-	".wav":  true,
-	".aiff": true,
-	".dsf":  true,
-	".dff":  true,
-	".dsd":  true,
-	".wma":  true,
-	".ape":  true,
-	".alac": true,
-	".wv":   true,
-	".mka":  true,
-	".tta":  true,
-	".aob":  true,
-}
-
 func dominantFileContent(files qbt.TorrentFiles) rls.Type {
 	var audioBytes, videoBytes, totalBytes int64
 	for _, file := range files {
 		ext := strings.ToLower(path.Ext(file.Name))
-		if audioFileExtensions[ext] {
+		if gazellemusic.IsAudioExtension(ext) {
 			audioBytes += file.Size
 		} else if _, ok := videoExtensions[ext]; ok {
 			videoBytes += file.Size

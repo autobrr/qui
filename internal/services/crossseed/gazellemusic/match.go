@@ -5,11 +5,12 @@ package gazellemusic
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"path"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/autobrr/go-torrent/metainfo"
@@ -22,9 +23,14 @@ type MatchKind string
 const maxSearchResults = 20
 
 const (
-	MatchHash MatchKind = "hash"
-	MatchSize MatchKind = "size"
+	MatchHash  MatchKind = "hash"
+	MatchSize  MatchKind = "size"
+	MatchAudio MatchKind = "audio"
 )
+
+type FindOptions struct {
+	MaxAutoResumeBytes int64
+}
 
 type Match struct {
 	Host        string
@@ -40,7 +46,7 @@ type Match struct {
 
 var ErrInconsistentIdentity = errors.New("hash lookup returned inconsistent target identity")
 
-func FindMatch(ctx context.Context, c *Client, torrentBytes []byte, localFiles map[string]int64, totalSize int64) (*Match, error) {
+func FindMatch(ctx context.Context, c *Client, torrentBytes []byte, localFiles map[string]int64, totalSize int64, opts FindOptions) (*Match, error) {
 	var currentFlagHash, oldFlagHashes []infohash.Hash
 	if hashes, err := c.TargetHashes(torrentBytes); err == nil && len(hashes) > 0 {
 		currentFlagHash, oldFlagHashes = hashes[:1], hashes[1:]
@@ -52,7 +58,7 @@ func FindMatch(ctx context.Context, c *Client, torrentBytes []byte, localFiles m
 	if files, err := torrentFileSizes(torrentBytes); err == nil {
 		searchFiles = files
 	}
-	match, decided, searchErr := findByFilename(ctx, c, searchFiles, totalSize)
+	match, decided, searchErr := findByFilename(ctx, c, searchFiles, totalSize, opts.MaxAutoResumeBytes)
 	if decided {
 		return match, searchErr
 	}
@@ -82,7 +88,7 @@ func findByHash(ctx context.Context, c *Client, hashes []infohash.Hash) (*Match,
 	return nil, nil
 }
 
-func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64, totalSize int64) (match *Match, decided bool, err error) {
+func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64, totalSize, maxAutoResumeBytes int64) (match *Match, decided bool, err error) {
 	var lookupErr error
 	for _, fname := range selectSearchFilenames(localFiles, 5) {
 		query := makeSearchQuery(fname)
@@ -102,7 +108,14 @@ func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64,
 				return &Match{Host: c.Host(), SourceFlag: c.SourceFlag(), TorrentID: r.TorrentID, GroupID: r.GroupID, Size: r.Size, Title: r.Title, Kind: MatchSize}, true, nil
 			}
 		}
-		if len(results) <= maxSearchResults && isMusicFile(fname) {
+		if len(results) <= maxSearchResults && IsAudioFile(fname) {
+			audioMatch, audioErr := findByAudioTracks(ctx, c, localFiles, totalSize, results, maxAutoResumeBytes)
+			if audioErr != nil {
+				return nil, true, audioErr
+			}
+			if audioMatch != nil {
+				return audioMatch, true, nil
+			}
 			return nil, true, lookupErr
 		}
 	}
@@ -129,23 +142,6 @@ func validIdentity(id, size int64, hash infohash.Hash) bool {
 	return id > 0 && size > 0 && !hash.IsZero() && !hash.IsV2()
 }
 
-var musicExtensions = map[string]bool{
-	".flac": true,
-	".mp3":  true,
-	".dsf":  true,
-	".dff":  true,
-	".m4a":  true,
-	".ogg":  true,
-	".opus": true,
-	".wav":  true,
-	".aiff": true,
-}
-
-func isMusicFile(filename string) bool {
-	ext := strings.ToLower(path.Ext(filename))
-	return musicExtensions[ext]
-}
-
 func selectSearchFilenames(files map[string]int64, maxCount int) []string {
 	type fileEntry struct {
 		name string
@@ -157,13 +153,19 @@ func selectSearchFilenames(files map[string]int64, maxCount int) []string {
 		entries = append(entries, fileEntry{name: name, size: size})
 	}
 
-	sort.Slice(entries, func(i, j int) bool {
-		iMusic := isMusicFile(entries[i].name)
-		jMusic := isMusicFile(entries[j].name)
-		if iMusic != jMusic {
-			return iMusic
+	slices.SortFunc(entries, func(a, b fileEntry) int {
+		aMusic := IsAudioFile(a.name)
+		bMusic := IsAudioFile(b.name)
+		if aMusic != bMusic {
+			if aMusic {
+				return -1
+			}
+			return 1
 		}
-		return len(entries[i].name) > len(entries[j].name)
+		if d := cmp.Compare(len(b.name), len(a.name)); d != 0 {
+			return d
+		}
+		return cmp.Compare(a.name, b.name)
 	})
 
 	if maxCount <= 0 {
