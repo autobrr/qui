@@ -65,8 +65,8 @@ func TestCrossSeedRunListReturnsRunRowsOnly(t *testing.T) {
 
 	var list struct {
 		Runs []struct {
-			ID           int64                  `json:"id"`
-			Counts       runhistory.ClassCounts `json:"counts"`
+			ID           int64                   `json:"id"`
+			Counts       runhistory.ClassCounts  `json:"counts"`
 			ReasonCounts runhistory.ReasonCounts `json:"reasonCounts"`
 		} `json:"runs"`
 		FilterCounts models.CrossSeedRunFilterCounts `json:"filterCounts"`
