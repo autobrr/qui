@@ -3,25 +3,17 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { systemNoticesQueryKey } from "@/hooks/useSystemNotices"
-import { api } from "@/lib/api"
+import { useDismissSystemNotice } from "@/hooks/useSystemNotices"
 
 export function SystemNoticeDismissButton({ kind }: { kind: string }) {
   const { t } = useTranslation("common")
-  const queryClient = useQueryClient()
-  const dismiss = useMutation({
-    mutationFn: () => api.dismissSystemNotice(kind),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: systemNoticesQueryKey }),
-    onError: (error) => toast.error(error.message),
-  })
+  const dismiss = useDismissSystemNotice()
 
   return (
-    <Button size="xs" variant="ghost" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>
+    <Button size="xs" variant="ghost" onClick={() => dismiss.mutate(kind)}>
       {t("systemNotice.actions.dismiss")}
     </Button>
   )

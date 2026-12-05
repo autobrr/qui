@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ExternalLink } from "lucide-react"
 import { useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
@@ -13,14 +13,17 @@ import { Facts } from "@/components/kit/Facts"
 import { OptionTabs } from "@/components/kit/OptionTabs"
 import { Section } from "@/components/kit/Section"
 import { SwitchRow } from "@/components/kit/SwitchRow"
+import { mcpSettingsQuery } from "@/components/settings/tab-queries"
 import { Button } from "@/components/ui/button"
 import { CodeBlock } from "@/components/ui/code-block"
 import { api } from "@/lib/api"
 import { withBasePath } from "@/lib/base-url"
+import { patchCache } from "@/lib/optimistic"
 import { MCP_API_KEY_PLACEHOLDER, MCP_CLIENT_IDS, mcpClientConfigs, type McpClientConfig, type McpClientId } from "@/lib/mcp-client-configs"
 import type { ApplicationInfo, McpSettings as McpSettingsValues } from "@/types"
 
-const MCP_SETTINGS_KEY = ["mcp-settings"] as const
+const MCP_SETTINGS_KEY = mcpSettingsQuery.queryKey
+const MCP_SAVE_KEY = ["mcp-settings", "save"] as const
 const MCP_DOCS_URL = "https://getqui.com/docs/features/mcp"
 
 interface McpSettingsProps {
@@ -32,22 +35,22 @@ export function McpSettings({ authMode, onOpenApiKeys }: McpSettingsProps) {
   const { t } = useTranslation("settings")
   const queryClient = useQueryClient()
   const [shown, setShown] = useState<McpClientId>(MCP_CLIENT_IDS[0])
-  const query = useQuery({ queryKey: MCP_SETTINGS_KEY, queryFn: () => api.getMcpSettings() })
+  const query = useQuery(mcpSettingsQuery)
   const mutation = useMutation({
+    mutationKey: MCP_SAVE_KEY,
     mutationFn: (change: Partial<McpSettingsValues>) => api.updateMcpSettings(change),
-    onSuccess: async (settings, change) => {
-      await queryClient.cancelQueries({ queryKey: MCP_SETTINGS_KEY })
-      queryClient.setQueryData(MCP_SETTINGS_KEY, settings)
-      if (change.enabled === undefined) {
-        toast.success(t(settings.allowDeletes ? "mcp.toasts.deletesOn" : "mcp.toasts.deletesOff"))
-      } else {
-        toast.success(t(settings.enabled ? "mcp.toasts.on" : "mcp.toasts.off"))
-      }
-    },
-    onError: (error) => {
+    onMutate: (change) => patchCache<McpSettingsValues>(queryClient, MCP_SETTINGS_KEY, (old) => ({ ...old, ...change })),
+    onError: (error, _change, rollback) => {
+      rollback?.()
       toast.error(error instanceof Error ? error.message : t("mcp.toasts.saveFailed"))
     },
+    onSettled: () => queryClient.isMutating({ mutationKey: MCP_SAVE_KEY }) === 1 ? queryClient.invalidateQueries({ queryKey: MCP_SETTINGS_KEY, exact: true }) : undefined,
   })
+  const pendingChanges = useMutationState({ filters: { mutationKey: MCP_SAVE_KEY, status: "pending" }, select: (entry) => entry.state.variables })
+  const saving = (field: string) => pendingChanges.some((pending) => typeof pending === "object" && pending !== null && field in pending)
+  const save = (change: Partial<McpSettingsValues>) => {
+    if (!Object.keys(change).some(saving)) mutation.mutate(change)
+  }
 
   const settings = query.data
   const address = `${window.location.origin}${withBasePath("api/mcp")}`
@@ -86,15 +89,16 @@ export function McpSettings({ authMode, onOpenApiKeys }: McpSettingsProps) {
               label={t("mcp.enabled.label")}
               description={t(settings.enabled ? "mcp.enabled.onDescription" : "mcp.enabled.offDescription")}
               checked={settings.enabled}
-              disabled={mutation.isPending}
-              onCheckedChange={(enabled) => mutation.mutate({ enabled })}
+              pending={saving("enabled")}
+              onCheckedChange={(enabled) => save({ enabled })}
             />
             <SwitchRow
               label={t("mcp.allowDeletes.label")}
               description={t(!settings.enabled ? "mcp.allowDeletes.needsEndpoint" : settings.allowDeletes ? "mcp.allowDeletes.onDescription" : "mcp.allowDeletes.offDescription")}
               checked={settings.allowDeletes}
-              disabled={mutation.isPending || !settings.enabled}
-              onCheckedChange={(allowDeletes) => mutation.mutate({ allowDeletes })}
+              disabled={!settings.enabled}
+              pending={saving("allowDeletes")}
+              onCheckedChange={(allowDeletes) => save({ allowDeletes })}
             />
             <Facts
               items={[

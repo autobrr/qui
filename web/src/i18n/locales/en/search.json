@@ -29,7 +29,11 @@
     "noIndexersTitle": "No indexers yet",
     "noIndexersBody": "Add an indexer to search it from this page.",
     "noIndexersAction": "Add indexers",
-    "indexersFailed": "Failed to load indexers"
+    "indexersFailed": "Failed to load indexers",
+    "allOffTitle_one": "Your indexer is off",
+    "allOffTitle_other": "All {{count}} indexers are off",
+    "allOffBody": "Turn on an indexer to search it from this page.",
+    "allOffAction": "Manage indexers in Settings"
   },
   "searchForm": {
     "advanced": "Advanced",
@@ -101,7 +105,8 @@
     "offset": {
       "label": "Offset",
       "placeholder": "0"
-    }
+    },
+    "paging": "Paging"
   },
   "results": {
     "count_one": "{{count}} result",
@@ -120,7 +125,6 @@
     "partialHint": "Some indexers did not answer. Refresh to ask them again.",
     "refresh": "Refresh",
     "refreshFromIndexers": "Refresh from indexers",
-    "refreshCooldown": "You can refresh again in a moment",
     "showMore": "Show more",
     "shownOf": "{{shown}} of {{total}} shown",
     "categoryFallback": "Category {{id}}",
@@ -132,7 +136,19 @@
     "retry": "Try again",
     "idleTitle": "Search your indexers",
     "idleHint": "Enter a title, an IMDb ID such as tt1234567, or a TVDb ID such as tvdb 123456.",
-    "free": "Free"
+    "free": "Free",
+    "progress_one": "{{answered}} of {{count}} indexer answered",
+    "progress_other": "{{answered}} of {{count}} indexers answered",
+    "waitingOn": "Waiting on",
+    "waitingMore": "+{{count}} more",
+    "waitQueued": "queued",
+    "waitRateLimited": "rate limited, {{time}} left",
+    "partialNamed_one": "{{count}} indexer did not answer:",
+    "partialNamed_other": "{{count}} indexers did not answer:",
+    "retryMissing_one": "Ask it again",
+    "retryMissing_other": "Ask these {{count}} again",
+    "refreshCooldownIn": "Refresh again in {{seconds}} s",
+    "retryMissingShort": "Ask again"
   },
   "facets": {
     "collection": "Service",
@@ -158,13 +174,18 @@
     "openIndexer": "Open on indexer",
     "copyTitle": "Copy title",
     "discount": "{{percent}}%",
-    "upload": "{{factor}}× upload"
+    "upload": "{{factor}}× upload",
+    "addedTo": "Added to {{name}}"
   },
   "bulk": {
     "label": "Selected results",
     "selected_one": "{{count}} selected",
     "selected_other": "{{count}} selected",
-    "selectShown": "Select all shown"
+    "selectShown": "Select all shown",
+    "addCount_one": "Add {{count}}",
+    "addCount_other": "Add {{count}}",
+    "addCountTo_one": "Add {{count}} to {{name}}",
+    "addCountTo_other": "Add {{count}} to {{name}}"
   },
   "historyMeta": "{{type}} · {{count}} results · {{timestamp}}",
   "table": {

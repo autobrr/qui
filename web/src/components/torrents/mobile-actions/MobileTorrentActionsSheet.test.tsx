@@ -12,11 +12,21 @@ import { MobileTorrentActionsSheet } from "./MobileTorrentActionsSheet"
 import { MOBILE_PINNED_ACTIONS_KEY, PINNED_MOBILE_ACTIONS_SETTING } from "./mobile-actions-state"
 
 const toastInfo = vi.hoisted(() => vi.fn())
+const toastSuccess = vi.hoisted(() => vi.fn())
+const copyText = vi.hoisted(() => vi.fn(async () => {}))
 
 vi.mock("sonner", () => ({
   toast: {
     info: toastInfo,
+    success: toastSuccess,
+    error: vi.fn(),
+    loading: vi.fn(),
   },
+}))
+
+vi.mock("@/lib/utils", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/utils")>(),
+  copyTextToClipboard: copyText,
 }))
 
 vi.mock("react-i18next", () => ({
@@ -51,6 +61,9 @@ function renderSheet(overrides: Partial<ComponentProps<typeof MobileTorrentActio
     onCrossSeedSearch,
     onManualCrossSeed,
     supportsTorrentExport: true,
+    supportsRenameTorrent: true,
+    supportsSetComment: true,
+    instanceId: 1,
     isExporting: false,
     onPickBulkAction,
     ...overrides,
@@ -72,7 +85,7 @@ beforeEach(() => {
 })
 
 describe("MobileTorrentActionsSheet", () => {
-  it("shows 5 groups, default thumb-zone pins, and Delete on the root view", () => {
+  it("shows 6 groups, default thumb-zone pins, and Delete on the root view", () => {
     const { dialog, props } = renderSheet()
     const sheet = dialog()
 
@@ -81,6 +94,7 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.getByRole("button", { name: /common:nav\.crossSeed/ })).toBeTruthy()
     expect(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.limits/ })).toBeTruthy()
     expect(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.transfer/ })).toBeTruthy()
+    expect(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.edit/ })).toBeTruthy()
 
     expect(sheet.queryByRole("button", { name: "managementBar.topPriority" })).toBeNull()
 
@@ -89,6 +103,58 @@ describe("MobileTorrentActionsSheet", () => {
 
     fireEvent.click(sheet.getByRole("button", { name: "managementBar.delete" }))
     expect(props.onPickBulkAction).toHaveBeenCalledWith({ action: "delete" })
+  })
+
+  it("keeps Rename, Comment, and the Copy actions in the closed Edit & copy group", () => {
+    const { dialog, props } = renderSheet()
+    const sheet = dialog()
+    expect(sheet.queryByRole("button", { name: "renameSubmenu.renameTorrent" })).toBeNull()
+    expect(sheet.queryByRole("button", { name: "contextMenu.copyName" })).toBeNull()
+
+    fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.edit/ }))
+    expect(sheet.getByRole("button", { name: "contextMenu.setComment" })).toBeTruthy()
+    expect(sheet.getByRole("button", { name: "contextMenu.copyHash" })).toBeTruthy()
+    expect(sheet.getByRole("button", { name: "contextMenu.copyFullPath" })).toBeTruthy()
+    expect(sheet.getByRole("button", { name: "contextMenu.copyMagnetLink" })).toBeTruthy()
+
+    fireEvent.click(sheet.getByRole("button", { name: "renameSubmenu.renameTorrent" }))
+    expect(props.onPickBulkAction).toHaveBeenCalledWith({ action: "renameTorrent" })
+  })
+
+  it("copies the names of the picked torrents and closes the sheet", async () => {
+    const { dialog, props } = renderSheet()
+    const sheet = dialog()
+
+    fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.edit/ }))
+    fireEvent.click(sheet.getByRole("button", { name: "contextMenu.copyName" }))
+
+    expect(props.onOpenChange).toHaveBeenCalledWith(false)
+    expect(copyText).toHaveBeenCalledWith("Alpha")
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1))
+  })
+
+  it("offers Rename for one torrent only and says why", () => {
+    const first = makeTorrent({ hash: "hash-1", name: "Alpha", progress: 1 })
+    const second = makeTorrent({ hash: "hash-2", name: "Beta", progress: 1 })
+    const { dialog, props } = renderSheet({ effectiveSelectionCount: 2, selectedTorrents: [first, second], singleSelectedTorrent: null })
+    const sheet = dialog()
+
+    fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.edit/ }))
+    const rename = sheet.getByRole("button", { name: /^renameSubmenu\.renameTorrent/ })
+    expect(rename.hasAttribute("disabled")).toBe(true)
+    expect(rename.textContent).toContain("mobileCards.actionsSheet.summaries.singleTorrentOnly")
+    fireEvent.click(rename)
+    expect(props.onPickBulkAction).not.toHaveBeenCalled()
+  })
+
+  it("hides Rename and Comment when the instance cannot do them", () => {
+    const { dialog } = renderSheet({ supportsRenameTorrent: false, supportsSetComment: false })
+    const sheet = dialog()
+
+    fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.edit/ }))
+    expect(sheet.queryByRole("button", { name: "renameSubmenu.renameTorrent" })).toBeNull()
+    expect(sheet.queryByRole("button", { name: "contextMenu.setComment" })).toBeNull()
+    expect(sheet.getByRole("button", { name: "contextMenu.copyName" })).toBeTruthy()
   })
 
   it("shows no close button, and Back in a group returns to the group list", () => {

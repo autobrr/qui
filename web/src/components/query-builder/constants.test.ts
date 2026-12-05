@@ -84,6 +84,7 @@ describe("query-builder translation keys", () => {
     const fields = Object.keys(constants.CONDITION_FIELDS)
     for (const field of fields) {
       constants.getFieldLabel(field, recordingT)
+      constants.getFieldTypeLabel(field, recordingT)
     }
     for (const group of constants.FIELD_GROUPS) {
       constants.getFieldGroupLabel(group.label, recordingT)
@@ -145,6 +146,15 @@ describe("getFieldType", () => {
     ["toString", "string"],
   ])("returns the type of %s, and string for an id with no entry", (field, type) => {
     expect(constants.getFieldType(field)).toBe(type)
+  })
+})
+
+describe("getFieldTypeLabel", () => {
+  it.each([
+    ["RATIO", "number"],
+    ["STATE", "choice"],
+  ])("names the kind of value that %s takes in words", (field, label) => {
+    expect(constants.getFieldTypeLabel(field, i18n.getFixedT("en", "automations"))).toBe(label)
   })
 })
 

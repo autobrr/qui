@@ -8,9 +8,12 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Facts, type Fact } from "@/components/kit/Facts"
+import { ListFilter } from "@/components/kit/ListFilter"
 import { ResourceList, type ResourceRow } from "@/components/kit/ResourceList"
 import { Section } from "@/components/kit/Section"
+import { useListFilter } from "@/components/kit/use-list-filter"
 import { Button } from "@/components/ui/button"
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useSearchHistory } from "@/hooks/useSearchHistory"
@@ -144,6 +147,7 @@ function transformParams(params: Record<string, string>, t: (key: string) => str
 }
 
 const SHOWN = 10
+const STATUS_VALUES = ["success", "error", "rate_limited", "skipped"] as const satisfies readonly SearchHistoryEntry["status"][]
 
 const STATUS_ICON: Record<SearchHistoryEntry["status"], { icon: LucideIcon; className: string }> = {
   success: { icon: CircleCheck, className: "text-success" },
@@ -174,15 +178,17 @@ export function SearchHistoryPanel() {
   useActivityStream(true)
   const query = useSearchHistory({ limit: 50, enabled: true, refetchInterval: false })
   const [showAll, setShowAll] = useState(false)
+  const statusFilter = useListFilter("indexers-history-status", STATUS_VALUES)
 
   const entries = query.data?.entries ?? []
-  const shown = showAll ? entries : entries.slice(0, SHOWN)
-  const successCount = entries.filter((entry) => entry.status === "success").length
-  const errorCount = entries.filter((entry) => entry.status === "error" || entry.status === "rate_limited").length
+  const matching = entries.filter((entry) => statusFilter.matches(entry.status))
+  const shown = showAll ? matching : matching.slice(0, SHOWN)
+  const statusCounts = Object.fromEntries(STATUS_VALUES.map((status) => [status, entries.filter((entry) => entry.status === status).length]))
+  const successCount = statusCounts.success
+  const errorCount = statusCounts.error + statusCounts.rate_limited
   const summary = [
     t("indexers.searchHistory.searches", { count: query.data?.total ?? 0 }),
-    t("indexers.searchHistory.successful", { count: successCount }),
-    errorCount > 0 && t("indexers.searchHistory.failed", { count: errorCount }),
+    t("indexers.searchHistory.lastN", { count: entries.length, successful: successCount, failed: errorCount }),
     query.data?.source && t("indexers.searchHistory.source", { source: query.data.source }),
   ].filter(Boolean).join(" · ")
 
@@ -204,12 +210,11 @@ export function SearchHistoryPanel() {
         entry.query && `"${entry.query}"`,
         entry.status === "success" ? t("indexers.searchHistory.results", { count: entry.resultCount }) : labels.status,
         labels.added > 0 && <span className="font-medium text-primary">{t("indexers.searchHistory.detail.added", { count: labels.added })}</span>,
-        entry.status !== "success" && !waitText && entry.errorMessage,
-        labels.contentType,
-        labels.priority,
-        formatDuration(entry.durationMs, 1),
         formatRelativeTime(new Date(entry.completedAt)),
       ].filter(Boolean),
+      detail: entry.status !== "success" && !waitText && entry.errorMessage
+        ? <TruncatedText wrap className="line-clamp-2 text-xs text-destructive [overflow-wrap:anywhere]">{entry.errorMessage}</TruncatedText>
+        : undefined,
       expand: <HistoryDetail entry={entry} labels={labels} />,
     }
   }
@@ -222,16 +227,23 @@ export function SearchHistoryPanel() {
       queries={[query]}
     >
       <div className="space-y-2">
+        {entries.length > 0 && (
+          <ListFilter
+            filter={statusFilter}
+            label={t("indexers.table.status")}
+            options={STATUS_VALUES.map((status) => ({ value: status, label: t(STATUS_LABEL_KEY[status]), count: statusCounts[status] }))}
+          />
+        )}
         <ResourceList
           label={t("indexers.searchHistory.title")}
           items={shown}
           itemKey={(entry) => entry.id}
           row={row}
-          empty={{ title: t("indexers.searchHistory.noSearchesYet") }}
+          empty={{ title: t(entries.length > 0 ? "indexers.searchHistory.noMatch" : "indexers.searchHistory.noSearchesYet") }}
         />
-        {entries.length > SHOWN && (
+        {matching.length > SHOWN && (
           <Button variant="ghost" size="sm" className="w-full text-muted-foreground max-sm:h-10" onClick={() => setShowAll(!showAll)}>
-            {showAll ? t("indexers.searchHistory.showFewer") : t("indexers.searchHistory.showAll", { count: entries.length })}
+            {showAll ? t("indexers.searchHistory.showFewer") : t("indexers.searchHistory.showAll", { count: matching.length })}
             <ChevronDown className={cn("transition-transform", showAll && "rotate-180")} />
           </Button>
         )}

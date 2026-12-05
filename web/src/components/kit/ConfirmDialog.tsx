@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { Loader2 } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -29,16 +28,22 @@ interface ConfirmDialogProps {
   onConfirm: () => void | Promise<unknown>
   reversible?: boolean
   confirmDisabled?: boolean
+  closeAtOnce?: boolean
   children?: ReactNode
 }
 
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel, onConfirm, reversible = false, confirmDisabled = false, children }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel, onConfirm, reversible = false, confirmDisabled = false, closeAtOnce = false, children }: ConfirmDialogProps) {
   const { t } = useTranslation("common")
   const [pending, setPending] = useState(false)
   const returnFocus = useReturnFocus()
 
   const confirm = async () => {
     const result = onConfirm()
+    if (closeAtOnce) {
+      onOpenChange(false)
+      if (result instanceof Promise) await result.catch(() => undefined)
+      return
+    }
     if (!(result instanceof Promise)) {
       onOpenChange(false)
       return
@@ -64,8 +69,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
         {children}
         <AlertDialogFooter>
           <AlertDialogCancel className="max-sm:h-11" disabled={pending}>{cancelLabel ?? t("actions.cancel")}</AlertDialogCancel>
-          <Button variant={reversible ? "default" : "destructive"} className="max-sm:h-11" disabled={pending || confirmDisabled} onClick={() => void confirm()}>
-            {pending && <Loader2 className="animate-spin" />}
+          <Button variant={reversible ? "default" : "destructive"} className="max-sm:h-11" pending={pending} disabled={confirmDisabled} onClick={() => void confirm()}>
             {confirmLabel}
           </Button>
         </AlertDialogFooter>

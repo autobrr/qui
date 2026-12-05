@@ -8,14 +8,14 @@ import { useId, useRef, useState, type ChangeEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { DiscoveredList, type DiscoveredIndexer, type RowOutcome } from "@/components/indexers/DiscoveredList"
 import { Editor } from "@/components/kit/Editor"
-import { EmptyTile } from "@/components/kit/EmptyTile"
 import { Field } from "@/components/kit/Field"
 import { SwitchRow } from "@/components/kit/SwitchRow"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { api } from "@/lib/api"
 import { deriveSavedConnections, type SavedDiscoveryConnection } from "@/lib/discovery-connections"
 import { cn } from "@/lib/utils"
@@ -49,13 +49,14 @@ interface DiscoveryRequest {
   sourceId?: number
 }
 
-type DiscoveredIndexer = JackettIndexer & { rowKey: string; existing?: TorznabIndexer }
-
 interface Discovery {
   request: DiscoveryRequest
   rows: DiscoveredIndexer[]
   selected: ReadonlySet<string>
+  outcomes: ReadonlyMap<string, RowOutcome>
 }
+
+type Busy = null | "discovering" | { done: number; total: number }
 
 function normalizeBaseUrl(value: string) {
   const trimmed = value.trim()
@@ -96,7 +97,9 @@ export function AutodiscoveryDialog({ open, onClose, indexers }: AutodiscoveryDi
   const [values, setValues] = useState(EMPTY_MANUAL)
   const [errors, setErrors] = useState<ManualErrors>({})
   const [discovery, setDiscovery] = useState<Discovery | null>(null)
-  const [pending, setPending] = useState(false)
+  const [busy, setBusy] = useState<Busy>(null)
+  const [importError, setImportError] = useState<string | null>(null)
+  const pending = busy !== null
   const inputs = useRef<Partial<Record<keyof ManualErrors, HTMLInputElement | null>>>({})
   const manual = savedConnections.length === 0 || source === "manual"
   const connection = typeof source === "object" ? source : null
@@ -106,6 +109,7 @@ export function AutodiscoveryDialog({ open, onClose, indexers }: AutodiscoveryDi
     setValues(EMPTY_MANUAL)
     setErrors({})
     setDiscovery(null)
+    setImportError(null)
     onClose()
   }
 
@@ -137,14 +141,14 @@ export function AutodiscoveryDialog({ open, onClose, indexers }: AutodiscoveryDi
       : manualRequest()
     if (!request) return
 
-    setPending(true)
+    setBusy("discovering")
     try {
       const [response, existing] = await Promise.all([
         api.discoverJackettIndexers(request.baseUrl, request.apiKey, request.basicUsername, request.basicPassword, request.sourceId),
         api.listTorznabIndexers(),
       ])
       const rows = matchDiscovered(response.indexers, existing, request.baseUrl)
-      setDiscovery({ request, rows, selected: new Set() })
+      setDiscovery({ request, rows, selected: new Set(rows.filter((row) => row.configured && !row.existing).map((row) => row.rowKey)), outcomes: new Map() })
 
       const existingCount = rows.filter((row) => row.existing).length
       if (existingCount > 0) {
@@ -159,7 +163,7 @@ export function AutodiscoveryDialog({ open, onClose, indexers }: AutodiscoveryDi
       const message = error instanceof Error ? error.message : t("indexers.autodiscovery.unknownError")
       toast.error(t("indexers.autodiscovery.toast.discoverFailed", { error: message }))
     } finally {
-      setPending(false)
+      setBusy(null)
     }
   }
 
@@ -167,14 +171,15 @@ export function AutodiscoveryDialog({ open, onClose, indexers }: AutodiscoveryDi
     if (!discovery) return
     const { request, rows, selected } = discovery
     const basicAuth = request.basicUsername !== undefined
-    setPending(true)
+    const picked = rows.filter((row) => selected.has(row.rowKey))
+    const outcomes = new Map(discovery.outcomes)
+    setImportError(null)
+    setBusy({ done: 0, total: picked.length })
     let createdCount = 0
     let updatedCount = 0
-    const errorDetails: string[] = []
     const warningDetails: string[] = []
 
-    for (const indexer of rows) {
-      if (!selected.has(indexer.rowKey)) continue
+    for (const [index, indexer] of picked.entries()) {
       const backend = indexer.backend ?? "jackett"
 
       try {
@@ -217,30 +222,35 @@ export function AutodiscoveryDialog({ open, onClose, indexers }: AutodiscoveryDi
         if (warnings?.length) {
           warningDetails.push(`${indexer.name}: ${warnings.join(", ")}`)
         }
+        outcomes.set(indexer.rowKey, { ok: true })
       } catch (error) {
-        errorDetails.push(`${indexer.name}: ${error instanceof Error ? error.message : String(error)}`)
+        outcomes.set(indexer.rowKey, { ok: false, error: error instanceof Error ? error.message : String(error) })
       }
+      setBusy({ done: index + 1, total: picked.length })
+      setDiscovery((current) => current && { ...current, outcomes: new Map(outcomes) })
     }
-    setPending(false)
+    setBusy(null)
+    const failed = picked.filter((row) => outcomes.get(row.rowKey)?.ok === false)
 
     const counts = [
       createdCount > 0 && t("indexers.autodiscovery.toast.created", { count: createdCount }),
       updatedCount > 0 && t("indexers.autodiscovery.toast.updated", { count: updatedCount }),
     ].filter((message): message is string => Boolean(message))
 
-    if (errorDetails.length > 0) {
-      toast.error([...counts, t("indexers.autodiscovery.toast.failed", { count: errorDetails.length })].join(", "))
-      for (const detail of errorDetails.slice(0, 3)) toast.error(detail)
-      if (errorDetails.length > 3) toast.error(t("indexers.autodiscovery.toast.moreErrors", { count: errorDetails.length - 3 }))
-    } else if (warningDetails.length > 0) {
+    if (warningDetails.length > 0) {
       toast.warning(t("indexers.autodiscovery.toast.importWithWarnings", { details: counts.join(", "), warningCount: warningDetails.length }))
       for (const detail of warningDetails.slice(0, 3)) toast.warning(detail)
       if (warningDetails.length > 3) toast.warning(t("indexers.autodiscovery.toast.moreWarnings", { count: warningDetails.length - 3 }))
-    } else {
+    } else if (failed.length === 0) {
       toast.success(t("indexers.autodiscovery.toast.importSuccess", { details: counts.join(", ") }))
     }
 
-    close()
+    if (failed.length === 0) {
+      close()
+      return
+    }
+    setImportError([...counts, t("indexers.autodiscovery.toast.failed", { count: failed.length })].join(", "))
+    setDiscovery((current) => current && { ...current, selected: new Set(failed.map((row) => row.rowKey)) })
   }
 
   const setManual = (patch: Partial<ManualValues>, clear: readonly (keyof ManualErrors)[]) => {
@@ -295,20 +305,30 @@ export function AutodiscoveryDialog({ open, onClose, indexers }: AutodiscoveryDi
 
   if (discovery) {
     const count = discovery.selected.size
+    const retrying = Array.from(discovery.selected).some((rowKey) => discovery.outcomes.get(rowKey)?.ok === false)
+    const submitLabel = busy !== null && typeof busy === "object"
+      ? t("indexers.autodiscovery.buttons.importing", { done: busy.done, total: busy.total })
+      : retrying
+        ? t("indexers.autodiscovery.buttons.retry", { count })
+        : count !== 1 ? t("indexers.autodiscovery.buttons.importPlural", { count }) : t("indexers.autodiscovery.buttons.import", { count })
     return (
       <Editor
         {...shared}
         description={t("indexers.autodiscovery.descriptionSelect")}
-        submitLabel={count !== 1 ? t("indexers.autodiscovery.buttons.importPlural", { count }) : t("indexers.autodiscovery.buttons.import", { count })}
+        error={importError ?? undefined}
+        submitLabel={submitLabel}
         onSubmit={() => void importSelected()}
         submitDisabled={count === 0}
         secondaryActions={
-          <Button type="button" variant="outline" disabled={pending} onClick={() => setDiscovery(null)}>
+          <Button type="button" variant="outline" disabled={pending} onClick={() => {
+            setDiscovery(null)
+            setImportError(null)
+          }}>
             {t("indexers.autodiscovery.buttons.back")}
           </Button>
         }
       >
-        <DiscoveredList discovery={discovery} onSelect={(selected) => setDiscovery({ ...discovery, selected })} />
+        <DiscoveredList rows={discovery.rows} selected={discovery.selected} outcomes={discovery.outcomes} locked={pending} onSelect={(selected) => setDiscovery({ ...discovery, selected })} />
       </Editor>
     )
   }
@@ -379,7 +399,7 @@ function SavedConnectionPicker({ connections, selected, onSelect }: SavedConnect
                   <Server className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-mono text-13 [overflow-wrap:anywhere] pointer-fine:truncate">{connection.baseUrl}</span>
+                  <TruncatedText wrap openOnTap={false} className="block font-mono text-13 [overflow-wrap:anywhere] pointer-fine:truncate">{connection.baseUrl}</TruncatedText>
                   <span className="block text-xs text-muted-foreground">
                     {t(`indexers.dialog.backends.${connection.backend}`)} · {t("indexers.autodiscovery.savedConnections.indexerCount", { count: connection.indexerCount })}
                   </span>
@@ -391,72 +411,6 @@ function SavedConnectionPicker({ connections, selected, onSelect }: SavedConnect
         })}
       </ul>
       {selected && <p className="text-xs text-muted-foreground">{t("indexers.autodiscovery.savedConnections.storedKey")}</p>}
-    </div>
-  )
-}
-
-const CHECKBOX_TAP = "relative pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
-
-function DiscoveredList({ discovery, onSelect }: { discovery: Discovery; onSelect: (selected: ReadonlySet<string>) => void }) {
-  const { t } = useTranslation("settings")
-  const { rows, selected } = discovery
-  const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.rowKey))
-
-  if (rows.length === 0) {
-    return <EmptyTile title={t("indexers.autodiscovery.noIndexersFound")} />
-  }
-
-  const toggle = (rowKey: string, on: boolean) => {
-    const next = new Set(selected)
-    if (on) next.add(rowKey)
-    else next.delete(rowKey)
-    onSelect(next)
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="max-sm:h-10"
-          onClick={() => onSelect(allSelected ? new Set() : new Set(rows.map((row) => row.rowKey)))}
-        >
-          {t(allSelected ? "indexers.autodiscovery.buttons.deselectAll" : "indexers.autodiscovery.buttons.selectAll")}
-        </Button>
-        <span className="ml-auto text-sm tabular-nums text-muted-foreground">
-          {t("indexers.autodiscovery.selectionCount", { selected: selected.size, total: rows.length })}
-        </span>
-      </div>
-      <ul className="divide-y rounded-lg border">
-        {rows.map((indexer) => (
-          <li key={indexer.rowKey} className="flex items-start gap-3 px-3 py-3">
-            <Checkbox
-              id={indexer.rowKey}
-              checked={selected.has(indexer.rowKey)}
-              onCheckedChange={(on) => toggle(indexer.rowKey, on === true)}
-              className={cn("mt-0.5", CHECKBOX_TAP)}
-            />
-            <label htmlFor={indexer.rowKey} className="min-w-0 flex-1 cursor-pointer">
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="text-sm font-medium [overflow-wrap:anywhere]">{indexer.name}</span>
-                {indexer.existing && (
-                  <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-xs text-primary">{t("indexers.autodiscovery.willUpdate")}</span>
-                )}
-              </span>
-              {indexer.description && <span className="mt-0.5 block text-xs text-muted-foreground">{indexer.description}</span>}
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                {[
-                  `${t("indexers.autodiscovery.typeLabel")} ${indexer.type}`,
-                  indexer.backend && t(`indexers.dialog.backends.${indexer.backend}`),
-                  !indexer.configured && t("indexers.autodiscovery.notConfigured"),
-                ].filter(Boolean).join(" · ")}
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
     </div>
   )
 }

@@ -65,7 +65,7 @@
       "count": 3
     },
     "qui/no-direct-effect": {
-      "count": 3
+      "count": 2
     },
     "shadcn/no-restyle": {
       "count": 20
@@ -152,11 +152,6 @@
       "count": 1
     }
   },
-  "src/components/database/ShrinkFailedActions.tsx": {
-    "shadcn/no-restyle": {
-      "count": 2
-    }
-  },
   "src/components/display-profiles/DisplayProfileChip.tsx": {
     "shadcn/no-restyle": {
       "count": 10
@@ -215,16 +210,6 @@
       "count": 1
     }
   },
-  "src/components/instances/InstanceForm.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "src/components/instances/InstanceSettingsButton.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    }
-  },
   "src/components/instances/marks/InstanceMarkEditor.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -239,16 +224,8 @@
     }
   },
   "src/components/instances/preferences/AutomationActivityRunDialog.tsx": {
-    "qui/no-direct-effect": {
-      "count": 2
-    },
     "shadcn/no-restyle": {
       "count": 10
-    }
-  },
-  "src/components/instances/preferences/CompletionOverview.tsx": {
-    "shadcn/no-restyle": {
-      "count": 4
     }
   },
   "src/components/instances/preferences/InstancePreferencesDialog.tsx": {
@@ -261,23 +238,9 @@
       "count": 2
     }
   },
-  "src/components/instances/preferences/InstanceSettingsPanel.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "qui/no-direct-effect": {
-      "count": 2
-    },
-    "shadcn/no-restyle": {
-      "count": 8
-    }
-  },
   "src/components/instances/preferences/OrphanScanOverview.tsx": {
     "shadcn/no-restyle": {
       "count": 1
-    },
-    "shadcn/require-static-classes": {
-      "count": 2
     }
   },
   "src/components/instances/preferences/OrphanScanPreviewDialog.tsx": {
@@ -335,11 +298,8 @@
     "qui/no-direct-effect": {
       "count": 3
     },
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
-      "count": 12
+      "count": 9
     },
     "shadcn/require-static-classes": {
       "count": 1
@@ -359,7 +319,7 @@
       "count": 1
     },
     "shadcn/no-restyle": {
-      "count": 87
+      "count": 82
     }
   },
   "src/components/instances/preferences/WorkflowPreviewDialog.tsx": {
@@ -460,9 +420,6 @@
   },
   "src/components/layout/MobileFooterNav.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
-    "qui/no-direct-effect": {
       "count": 2
     },
     "shadcn/no-raw-colors": {
@@ -626,24 +583,11 @@
       "count": 11
     }
   },
-  "src/components/settings/ApiKeysManager.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
-    "shadcn/no-restyle": {
-      "count": 3
-    }
-  },
   "src/components/settings/ApplicationSettings.tsx": {
     "qui/no-direct-effect": {
       "count": 2
     },
     "shadcn/require-static-classes": {
-      "count": 1
-    }
-  },
-  "src/components/settings/ArrInstancesManager.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
   },
@@ -653,9 +597,6 @@
     }
   },
   "src/components/settings/ExternalProgramsManager.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
       "count": 2
     }
@@ -699,7 +640,7 @@
   },
   "src/components/settings/TimeLanguageSettings.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/settings/TrackerCustomizationsManager.tsx": {
@@ -948,11 +889,6 @@
       "count": 3
     }
   },
-  "src/components/torrents/DeleteTorrentDialog.tsx": {
-    "shadcn/no-restyle": {
-      "count": 3
-    }
-  },
   "src/components/torrents/DiscScanToasts.tsx": {
     "qui/no-direct-effect": {
       "count": 1
@@ -982,9 +918,6 @@
   "src/components/torrents/ManualCrossSeedDialog.tsx": {
     "qui/no-direct-effect": {
       "count": 1
-    },
-    "shadcn/no-restyle": {
-      "count": 4
     }
   },
   "src/components/torrents/SelectAllHotkey.tsx": {
@@ -999,7 +932,7 @@
   },
   "src/components/torrents/TorrentCardsMobile.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 5
+      "count": 4
     },
     "qui/disable-reason": {
       "count": 1
@@ -1035,10 +968,10 @@
   },
   "src/components/torrents/TorrentDetailsPanel.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
+      "count": 1
     },
     "qui/no-direct-effect": {
       "count": 6
@@ -1047,7 +980,7 @@
       "count": 1
     },
     "shadcn/no-restyle": {
-      "count": 15
+      "count": 14
     },
     "shadcn/require-static-classes": {
       "count": 1
@@ -1058,13 +991,13 @@
       "count": 2
     },
     "qui/disable-reason": {
-      "count": 2
+      "count": 1
     },
     "qui/no-direct-effect": {
-      "count": 11
+      "count": 10
     },
     "shadcn/no-restyle": {
-      "count": 24
+      "count": 2
     }
   },
   "src/components/torrents/TorrentDiscReportDialog.tsx": {
@@ -1126,7 +1059,7 @@
       "count": 1
     },
     "qui/no-direct-effect": {
-      "count": 7
+      "count": 6
     },
     "shadcn/no-arbitrary-values": {
       "count": 3
@@ -1156,7 +1089,7 @@
       "count": 1
     },
     "shadcn/no-restyle": {
-      "count": 12
+      "count": 8
     },
     "shadcn/require-static-classes": {
       "count": 1
@@ -1181,15 +1114,9 @@
     },
     "qui/no-direct-effect": {
       "count": 1
-    },
-    "shadcn/no-raw-colors": {
-      "count": 1
     }
   },
   "src/components/torrents/details/TorrentFileTable.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "qui/no-direct-effect": {
       "count": 1
     }
@@ -1296,9 +1223,6 @@
   "src/components/ui/ThemeToggle.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
-    },
-    "qui/no-direct-effect": {
-      "count": 2
     }
   },
   "src/components/ui/badge.tsx": {
@@ -1516,11 +1440,6 @@
       "count": 1
     }
   },
-  "src/hooks/useAuth.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "src/hooks/useClientSettingsSync.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -1597,14 +1516,6 @@
   "src/hooks/useInstancePreferences.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "src/hooks/useInstances.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
     }
   },
   "src/hooks/useKeyboardNavigation.ts": {
@@ -1632,7 +1543,7 @@
   },
   "src/hooks/useOrphanScan.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
+      "count": 1
     }
   },
   "src/hooks/usePathAutocomplete.ts": {
@@ -1706,11 +1617,6 @@
     }
   },
   "src/hooks/useSeriesColors.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "src/hooks/useStatisticsPeriod.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
@@ -2046,19 +1952,16 @@
   },
   "src/pages/InstanceBackups.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 5
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
+      "count": 2
     },
     "qui/incognito-screen": {
-      "count": 17
+      "count": 14
     },
     "qui/no-direct-effect": {
       "count": 6
     },
     "shadcn/no-restyle": {
-      "count": 25
+      "count": 24
     }
   },
   "src/pages/Login.tsx": {
@@ -2069,26 +1972,9 @@
       "count": 4
     }
   },
-  "src/pages/NotFound.tsx": {
-    "shadcn/no-restyle": {
-      "count": 3
-    }
-  },
   "src/pages/RSSPage.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 9
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "qui/no-direct-effect": {
-      "count": 4
-    },
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
-      "count": 32
+      "count": 2
     }
   },
   "src/pages/Search.tsx": {
@@ -2128,11 +2014,6 @@
       "count": 2
     }
   },
-  "src/router.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "src/routes/_authenticated.tsx": {
     "react-refresh/only-export-components": {
       "count": 1
@@ -2158,7 +2039,7 @@
       "count": 1
     },
     "react-refresh/only-export-components": {
-      "count": 2
+      "count": 1
     }
   },
   "src/routes/_authenticated/instances.index.tsx": {

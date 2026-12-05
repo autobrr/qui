@@ -11,7 +11,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { useIncognito } from "@/lib/incognito"
 import type { OrphanScanRun } from "@/types"
 
-const { getOrphanScanRun, incognito } = vi.hoisted(() => ({ getOrphanScanRun: vi.fn(), incognito: { on: false } }))
+const { getOrphanScanRun, incognito, i18n } = vi.hoisted(() => ({ getOrphanScanRun: vi.fn(), incognito: { on: false }, i18n: { language: "en" } }))
 vi.mock("@/lib/api", () => ({ api: { getOrphanScanRun } }))
 vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
@@ -25,6 +25,7 @@ vi.mock("react-i18next", async (importOriginal) => {
   return {
     ...actual,
     useTranslation: () => ({
+      i18n,
       t: (key: string, opts?: Record<string, unknown>) => {
         const value = opts?.total ?? opts?.count ?? opts?.deleted
         const size = opts?.size === undefined ? "" : `:${String(opts.size)}`
@@ -34,7 +35,7 @@ vi.mock("react-i18next", async (importOriginal) => {
   }
 })
 
-import { OrphanScanRunItem } from "@/components/instances/preferences/OrphanScanOverview"
+import { OrphanScanRunItem } from "@/components/instances/preferences/OrphanScanRunItem"
 
 function makeRun(overrides: Partial<OrphanScanRun> = {}): OrphanScanRun {
   return {
@@ -156,6 +157,25 @@ describe("OrphanScanRunItem", () => {
 
     for (const fragment of want) expect(container.textContent).toContain(`preferences.orphanScanOverview.${fragment}`)
     for (const fragment of omit) expect(container.textContent).not.toContain(`preferences.orphanScanOverview.${fragment}`)
+  })
+
+  it.each([
+    { stage: "torrents" as const, want: ["progressTorrents"] },
+    { stage: "walking" as const, want: ["progressWalking:3", "progressFilesSeen:48211", "progressOrphans:12"] },
+    { stage: "checking" as const, want: ["progressChecking"] },
+    { stage: "saving" as const, want: ["progressSaving"] },
+  ])("names the $stage stage of a running scan", ({ stage, want }) => {
+    const progress = { stage, torrents: 1834, rootsDone: 1, rootsTotal: 3, filesSeen: 48211, orphansFound: 12 }
+    const { container } = render(<OrphanScanRunItem run={makeRun({ status: "scanning", scanPathCount: 3, progress })} />)
+
+    for (const fragment of want) expect(container.textContent).toContain(`preferences.orphanScanOverview.${fragment}`)
+    expect(container.textContent).not.toContain("preferences.orphanScanOverview.scanningPaths")
+  })
+
+  it("counts the scan paths of a running scan that has no progress", () => {
+    const { container } = render(<OrphanScanRunItem run={makeRun({ status: "scanning", scanPathCount: 3 })} />)
+    expect(container.textContent).toContain("preferences.orphanScanOverview.scanningPaths:3")
+    expect(container.textContent).not.toContain("preferences.orphanScanOverview.progress")
   })
 
   it("keeps a failed run failed when its scan was partial", () => {

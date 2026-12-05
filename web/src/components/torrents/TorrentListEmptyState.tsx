@@ -6,13 +6,16 @@
 import { Button } from "@/components/ui/button"
 import { useTorrentListEmptyMessage } from "@/hooks/useTorrentListEmptyMessage"
 import type { TorrentListNarrowing } from "@/hooks/useTorrentListNarrowing"
+import { Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 interface TorrentListEmptyStateProps {
-  narrowing: TorrentListNarrowing
+  narrowing: Pick<TorrentListNarrowing, "active" | "clear">
+  onAddTorrent?: () => void
+  showDropHint?: boolean
 }
 
-export function TorrentListEmptyState({ narrowing: { active, clear } }: TorrentListEmptyStateProps) {
+export function TorrentListEmptyState({ narrowing: { active, clear }, onAddTorrent, showDropHint = false }: TorrentListEmptyStateProps) {
   const { t } = useTranslation("torrents")
   const message = useTorrentListEmptyMessage(active)
   const hasSearch = active.includes("search")
@@ -27,6 +30,15 @@ export function TorrentListEmptyState({ narrowing: { active, clear } }: TorrentL
           {label}
         </Button>
       )}
+      {active.length === 0 && onAddTorrent && (
+        <div className="pointer-events-auto">
+          <Button size="sm" onClick={onAddTorrent}>
+            <Plus aria-hidden="true" />
+            {t("emptyState.addTorrent")}
+          </Button>
+        </div>
+      )}
+      {active.length === 0 && showDropHint && <p className="text-xs">{t("dropZone.overlayMessage")}</p>}
     </div>
   )
 }

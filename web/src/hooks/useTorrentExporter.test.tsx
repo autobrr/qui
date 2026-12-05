@@ -185,7 +185,7 @@ describe("useTorrentExporter", () => {
         instanceName: "Seedbox",
         hash: torrent.hash,
         category: torrent.category,
-      })))
+      })), expect.any(Function))
       expect(mockedApi.exportTorrent).not.toHaveBeenCalled()
       expect(clickedDownloads).toEqual(["qui-torrents.zip"])
       expect(mockedToast.success).toHaveBeenCalledWith(
@@ -231,7 +231,7 @@ describe("useTorrentExporter", () => {
         instanceName: "",
         hash: torrent.hash,
         category: "Secret",
-      })))
+      })), expect.any(Function))
     })
 
     it("dedupes torrents in hash order, exports each, downloads per blob, and toasts plural", async () => {
@@ -256,8 +256,10 @@ describe("useTorrentExporter", () => {
       expect(mockedApi.exportTorrent).toHaveBeenNthCalledWith(1, INSTANCE_ID, "aaa")
       expect(mockedApi.exportTorrent).toHaveBeenNthCalledWith(2, INSTANCE_ID, "ccc")
       expect(clickedDownloads).toHaveLength(2)
+      expect(mockedToast.loading).toHaveBeenLastCalledWith("contextMenu.toast.exportingProgress", { id: "archive-toast" })
       expect(mockedToast.success).toHaveBeenCalledWith(
-        "contextMenu.toast.torrentsExported/2"
+        "contextMenu.toast.torrentsExported/2",
+        { id: "archive-toast" }
       )
     })
 

@@ -6,8 +6,6 @@
     "description": "Aggiungi un'istanza qBittorrent per gestire i feed RSS e le regole di download automatico."
   },
   "selectInstance": {
-    "title": "Seleziona un'istanza",
-    "description": "Scegli un'istanza qBittorrent per gestire i suoi feed RSS e le regole di download automatico.",
     "placeholder": "Seleziona istanza"
   },
   "warnings": {
@@ -18,7 +16,8 @@
   },
   "tabs": {
     "feeds": "Feed",
-    "rules": "Regole"
+    "rules": "Regole",
+    "rulesOn": "{{on}}/{{total}} attive"
   },
   "feeds": {
     "title": "Feed",
@@ -27,7 +26,6 @@
     "unread": "{{count}} non letti",
     "markAllAsRead": "Segna tutti come letti",
     "selectFeed": "Seleziona un feed per visualizzare gli articoli",
-    "noFeeds": "Nessun feed RSS configurato. Aggiungi un feed per iniziare.",
     "noArticles": "Nessun articolo in questo feed",
     "searchArticles": "Cerca articoli...",
     "noMatchingArticles": "Nessun articolo corrispondente",
@@ -35,33 +33,64 @@
     "retry": "Riprova",
     "refresh": "Aggiorna",
     "rename": "Rinomina",
-    "editUrl": "Modifica URL",
+    "editUrl": "Modifica URL…",
     "openUrl": "Apri URL",
-    "remove": "Rimuovi",
-    "removeFolder": "Rimuovi cartella",
+    "remove": "Rimuovi…",
+    "removeFolder": "Rimuovi cartella…",
     "byAuthor": "Di {{author}}",
-    "downloadTorrent": "Scarica torrent",
     "openLink": "Apri link",
     "markAsRead": "Segna come letto",
-    "toggleDetails": "Mostra/nascondi dettagli"
+    "toggleDetails": "Mostra/nascondi dettagli",
+    "refreshing": "Aggiornamento",
+    "fetchFailed": "qBittorrent non è riuscito a scaricare questo feed. Controlla l'URL, poi aggiorna.",
+    "feedCount_one": "{{count}} feed",
+    "feedCount_other": "{{count}} feed",
+    "addTorrent": "Aggiungi torrent…",
+    "showArticles": "Mostra",
+    "unreadFilter": "Non letti",
+    "allRead": "Nessun articolo non letto",
+    "updated": "Aggiornato {{time}}",
+    "emptyTitle": "Aggiungi un feed RSS",
+    "emptyHint": "qBittorrent ne scarica gli articoli e le tue regole scaricano quelli corrispondenti.",
+    "readFilter": "Letti"
   },
   "rules": {
     "reprocess": "Rielabora",
     "reprocessTooltip": "Riverifica tutti gli articoli non letti rispetto alle regole",
     "addRule": "Aggiungi regola",
-    "noRules": "Nessuna regola di download automatico configurata. Aggiungi una regola per scaricare automaticamente i torrent dai feed.",
     "failedToLoadRules": "Impossibile caricare le regole RSS",
     "retry": "Riprova",
     "noFilters": "Nessun filtro",
     "smartBadge": "Intelligente",
     "previewMatches": "Anteprima corrispondenze",
+    "previewNote": "Come il salvataggio, un'anteprima può far avviare un download a una regola attiva.",
     "editRule": "Modifica regola",
-    "removeRule": "Rimuovi regola"
+    "removeRule": "Rimuovi regola…",
+    "emptyTitle": "Aggiungi una regola di download automatico",
+    "emptyHint": "Una regola scarica gli articoli dei suoi feed che corrispondono ai suoi filtri.",
+    "regexBadge": "Regex",
+    "noFeeds": "Nessun feed: non corrisponde mai",
+    "summary": {
+      "match_one": "{{count}} termine da trovare",
+      "match_other": "{{count}} termini da trovare",
+      "exclude_one": "{{count}} termine da escludere",
+      "exclude_other": "{{count}} termini da escludere",
+      "episodes": "Episodi {{filter}}"
+    },
+    "removeDialog": {
+      "title": "Rimuovere la regola {{name}}?",
+      "description": "qBittorrent dimentica la regola e gli episodi che ha già trovato. I torrent che ha aggiunto restano.",
+      "confirm": "Rimuovi regola"
+    }
   },
   "rulePreview": {
     "title": "Articoli corrispondenti",
     "description": "Articoli che corrispondono alla regola \"{{ruleName}}\"",
-    "noMatching": "Nessun articolo corrispondente trovato"
+    "noMatching": "Nessun articolo corrispondente trovato",
+    "matches_one": "{{count}} corrispondenza",
+    "matches_other": "{{count}} corrispondenze",
+    "draftDescription": "Articoli che corrispondono alla regola del modulo, prima di salvarla",
+    "failed": "Impossibile caricare gli articoli corrispondenti"
   },
   "ruleForm": {
     "mustContain": "Deve contenere",
@@ -92,7 +121,9 @@
     "addStopped": "Aggiungi in pausa",
     "alwaysAddStopped": "Aggiungi sempre in pausa",
     "neverAddStopped": "Non aggiungere mai in pausa",
-    "lastMatch": "Ultima corrispondenza"
+    "lastMatch": "Ultima corrispondenza",
+    "useRegexHelp": "Legge «Deve contenere» e «Non deve contenere» come espressioni regolari. Senza, * e ? sono caratteri jolly e | separa i termini.",
+    "advanced": "Avanzate"
   },
   "addFeedDialog": {
     "title": "Aggiungi feed RSS",
@@ -147,11 +178,13 @@
     "downloadRepack": "Scarica REPACK/PROPER"
   },
   "sseStatus": {
-    "live": "SSE In diretta",
-    "connecting": "Connessione SSE",
+    "live": "In diretta",
+    "connecting": "Connessione",
     "reconnecting": "Riconnessione",
     "reconnectingAttempt": "Riconnessione ({{attempt}}/5)",
-    "disconnected": "Disconnesso"
+    "disconnected": "Aggiornamenti in pausa",
+    "liveHint": "L'elenco si aggiorna man mano che qBittorrent scarica i feed.",
+    "disconnectedHint": "Gli aggiornamenti in diretta si sono fermati dopo 5 tentativi falliti. Seleziona per riconnetterti."
   },
   "toast": {
     "liveRssDisconnected": "Aggiornamenti RSS in diretta disconnessi",
@@ -159,37 +192,34 @@
     "failedToEnableProcessing": "Impossibile abilitare l'elaborazione RSS",
     "rssAutoDownloadEnabled": "Download automatico RSS abilitato",
     "failedToEnableAutoDownload": "Impossibile abilitare il download automatico RSS",
-    "refreshingAllFeeds": "Aggiornamento di tutti i feed...",
     "failedToRefreshFeeds": "Impossibile aggiornare i feed",
     "rulesReprocessed": "Regole rielaborate - gli articoli non letti verranno verificati rispetto a tutte le regole",
     "failedToReprocessRules": "Impossibile rielaborare le regole",
-    "feedRemoved": "Feed rimosso con successo",
     "failedToRemoveFeed": "Impossibile rimuovere il feed",
-    "feedRefreshed": "Aggiornamento del feed avviato",
     "failedToRefreshFeed": "Impossibile aggiornare il feed",
-    "markedAllAsRead": "Tutti gli articoli segnati come letti",
     "failedToMarkAsRead": "Impossibile segnare tutti come letti",
-    "feedRenamed": "Feed rinominato con successo",
     "failedToRenameFeed": "Impossibile rinominare il feed",
-    "feedUrlUpdated": "URL del feed aggiornato con successo",
     "failedToUpdateUrl": "Impossibile aggiornare l'URL del feed",
     "failedToMarkSingleAsRead": "Impossibile segnare come letto",
-    "ruleToggled": "Regola {{state}}",
-    "ruleStateEnabled": "abilitata",
-    "ruleStateDisabled": "disabilitata",
     "failedToUpdateRule": "Impossibile aggiornare la regola",
-    "ruleRemoved": "Regola rimossa con successo",
     "failedToRemoveRule": "Impossibile rimuovere la regola",
     "urlRequired": "L'URL è obbligatorio",
     "feedAdded": "Feed aggiunto con successo",
     "failedToAddFeed": "Impossibile aggiungere il feed",
     "folderNameRequired": "Il nome della cartella è obbligatorio",
-    "folderCreated": "Cartella creata con successo",
     "failedToCreateFolder": "Creazione della cartella non riuscita",
     "ruleNameRequired": "Il nome della regola è obbligatorio",
-    "ruleCreated": "Regola creata correttamente",
     "failedToCreateRule": "Creazione della regola non riuscita",
-    "ruleUpdated": "Regola aggiornata correttamente",
-    "failedToUpdateRuleEdit": "Aggiornamento della regola non riuscito"
+    "failedToUpdateRuleEdit": "Aggiornamento della regola non riuscito",
+    "failedToRemoveFolder": "Impossibile rimuovere la cartella"
+  },
+  "removeDialog": {
+    "feedTitle": "Rimuovere il feed {{name}}?",
+    "feedDescription": "qBittorrent rimuove il feed e i suoi articoli, con il loro stato di lettura. I torrent che ha aggiunto restano.",
+    "confirmFeed": "Rimuovi feed",
+    "folderTitle_one": "Rimuovere {{name}} e il suo {{count}} feed?",
+    "folderTitle_other": "Rimuovere {{name}} e i suoi {{count}} feed?",
+    "folderDescription": "qBittorrent rimuove la cartella, ogni feed al suo interno e i loro articoli. I torrent che hanno aggiunto restano.",
+    "confirmFolder": "Rimuovi cartella"
   }
 }

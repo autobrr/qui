@@ -28,7 +28,7 @@ func (u *Updater) newSelfUpdater(backup string, prerelease bool) (*selfupdate.Up
 			return nil, nil, fmt.Errorf("could not create GitHub source: %w", err)
 		}
 	}
-	archive := &archiveSource{Source: source}
+	archive := &archiveSource{Source: source, progress: u.progress}
 	updater, err := selfupdate.NewUpdater(selfupdate.Config{
 		Source:      archive,
 		Validator:   validator,
@@ -44,7 +44,8 @@ func (u *Updater) newSelfUpdater(backup string, prerelease bool) (*selfupdate.Up
 
 type archiveSource struct {
 	selfupdate.Source
-	archive []byte
+	archive  []byte
+	progress *progressTracker
 }
 
 func (s *archiveSource) DownloadReleaseAsset(ctx context.Context, rel *selfupdate.Release, assetID int64) (io.ReadCloser, error) {
@@ -53,7 +54,9 @@ func (s *archiveSource) DownloadReleaseAsset(ctx context.Context, rel *selfupdat
 		return body, err
 	}
 	defer body.Close()
-	s.archive, err = io.ReadAll(body)
+	s.progress.enter(StageDownloading, int64(rel.AssetByteSize))
+	s.archive, err = io.ReadAll(countingReader{Reader: body, progress: s.progress})
+	s.progress.enter(StageInstalling, 0)
 	return io.NopCloser(bytes.NewReader(s.archive)), err
 }
 

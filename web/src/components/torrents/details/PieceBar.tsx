@@ -3,8 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { computePieceBarColumns, computePieceBarFill } from "@/lib/piece-bar"
-import { memo, useEffect, useRef } from "react"
+import { memo, useEffect, useRef, type ReactNode } from "react"
+import { useTranslation } from "react-i18next"
 
 interface PieceBarProps {
   pieceStates: number[] | undefined
@@ -12,9 +14,25 @@ interface PieceBarProps {
   isComplete?: boolean
 }
 
-const FINISHED_COLOR = "#22c55e"
-const DOWNLOADING_COLOR = "#eab308"
-const EMPTY_COLOR = "#3f3f46"
+function themeColor(element: Element, variable: string): string {
+  return getComputedStyle(element).getPropertyValue(variable).trim()
+}
+
+function PieceLegend({ children }: { children: ReactNode }) {
+  const { t } = useTranslation("torrents")
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>
+        <ul className="space-y-1 text-xs">
+          <li className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-success" />{t("generalTab.pieceLegend.have")}</li>
+          <li className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-warning" />{t("generalTab.pieceLegend.downloading")}</li>
+          <li className="flex items-center gap-2"><span className="size-2.5 rounded-sm bg-muted" />{t("generalTab.pieceLegend.missing")}</li>
+        </ul>
+      </TooltipContent>
+    </Tooltip>
+  )
+}
 
 export const PieceBar = memo(function PieceBar({
   pieceStates,
@@ -38,6 +56,9 @@ export const PieceBar = memo(function PieceBar({
     const draw = () => {
       const containerWidth = container.clientWidth
       if (containerWidth <= 0) return
+      const finishedColor = themeColor(container, "--success")
+      const downloadingColor = themeColor(container, "--warning")
+      const emptyColor = themeColor(container, "--muted")
 
       const barHeight = 12
 
@@ -48,7 +69,7 @@ export const PieceBar = memo(function PieceBar({
       canvas.style.height = `${barHeight}px`
       const radius = 4 * dpr
 
-      ctx.fillStyle = EMPTY_COLOR
+      ctx.fillStyle = emptyColor
       ctx.beginPath()
       ctx.roundRect(0, 0, canvas.width, canvas.height, radius)
       ctx.fill()
@@ -61,9 +82,9 @@ export const PieceBar = memo(function PieceBar({
         const right = Math.round((i + 1) * columnWidth)
         const { finishedPixels, downloadingPixels } = computePieceBarFill(column, canvas.height)
         const finishedTop = canvas.height - finishedPixels
-        ctx.fillStyle = FINISHED_COLOR
+        ctx.fillStyle = finishedColor
         ctx.fillRect(left, finishedTop, right - left, finishedPixels)
-        ctx.fillStyle = DOWNLOADING_COLOR
+        ctx.fillStyle = downloadingColor
         ctx.fillRect(left, finishedTop - downloadingPixels, right - left, downloadingPixels)
       })
 
@@ -82,6 +103,7 @@ export const PieceBar = memo(function PieceBar({
     scheduleDraw()
 
     const view = container.ownerDocument.defaultView
+    view?.addEventListener("themechange", scheduleDraw)
 
     const ResizeObserverImpl = (globalThis as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver
     let observer: ResizeObserver | undefined
@@ -96,15 +118,15 @@ export const PieceBar = memo(function PieceBar({
       if (rafId != null) cancelAnimationFrame(rafId)
       observer?.disconnect()
       view?.removeEventListener("resize", scheduleDraw)
+      view?.removeEventListener("themechange", scheduleDraw)
     }
   }, [pieceStates])
 
   if (isComplete && (!pieceStates || pieceStates.length === 0)) {
     return (
-      <div
-        className="w-full h-3 rounded"
-        style={{ backgroundColor: FINISHED_COLOR }}
-      />
+      <PieceLegend>
+        <div className="w-full h-3 rounded bg-success" />
+      </PieceLegend>
     )
   }
 
@@ -112,17 +134,19 @@ export const PieceBar = memo(function PieceBar({
     return (
       <div
         ref={containerRef}
-        className="w-full h-3 rounded bg-zinc-800 animate-pulse"
+        className="w-full h-3 rounded bg-muted animate-pulse"
       />
     )
   }
 
   return (
-    <div ref={containerRef} className="w-full">
-      <canvas
-        ref={canvasRef}
-        className="w-full rounded"
-      />
-    </div>
+    <PieceLegend>
+      <div ref={containerRef} className="w-full">
+        <canvas
+          ref={canvasRef}
+          className="w-full rounded"
+        />
+      </div>
+    </PieceLegend>
   )
 })

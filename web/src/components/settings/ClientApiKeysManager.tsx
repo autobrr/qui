@@ -13,6 +13,8 @@ import { Editor } from "@/components/kit/Editor"
 import { Field } from "@/components/kit/Field"
 import { ResourceList, type ResourceAction } from "@/components/kit/ResourceList"
 import { Section } from "@/components/kit/Section"
+import { usePendingIds } from "@/components/kit/use-pending-ids"
+import { clientApiKeysQuery } from "@/components/settings/settings-queries"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Input } from "@/components/ui/input"
@@ -26,8 +28,10 @@ import { cn } from "@/lib/utils"
 import type { InstanceResponse } from "@/types"
 
 const KEYS_KEY = ["clientApiKeys"]
+const DELETE_KEY = ["clientApiKeys", "delete"]
 
 type NewClientApiKey = Awaited<ReturnType<typeof api.createClientApiKey>>
+type ClientApiKey = Awaited<ReturnType<typeof api.getClientApiKeys>>[number]
 
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback
@@ -66,17 +70,7 @@ export function ClientApiKeysManager() {
   const [editorSession, setEditorSession] = useState(0)
   const [newKey, setNewKey] = useState<NewClientApiKey | null>(null)
 
-  const keysQuery = useQuery({
-    queryKey: KEYS_KEY,
-    queryFn: () => api.getClientApiKeys(),
-    staleTime: 30 * 1000,
-    retry: (failureCount, error) => {
-      if (error && error.message?.includes("404")) {
-        return false
-      }
-      return failureCount < 3
-    },
-  })
+  const keysQuery = useQuery(clientApiKeysQuery)
 
   const instancesQuery = useQuery({
     queryKey: ["instances"],
@@ -89,22 +83,27 @@ export function ClientApiKeysManager() {
     onSuccess: (data) => {
       setNewKey(data)
       setEditorOpen(false)
+      const instance = instancesQuery.data?.find((item) => item.id === data.clientApiKey.instanceId)
+      const created: ClientApiKey = { ...data.clientApiKey, instance: instance && { id: instance.id, name: instance.name, host: instance.host } }
+      queryClient.setQueryData<ClientApiKey[]>(KEYS_KEY, (old) => old && [...old, created])
       void queryClient.invalidateQueries({ queryKey: KEYS_KEY })
-      toast.success(t("clientApiKeys.toasts.created"))
     },
   })
 
   const deleteMutation = useMutation({
+    mutationKey: DELETE_KEY,
     mutationFn: (id: number) => api.deleteClientApiKey(id),
-    onSuccess: () => {
+    onSuccess: async (_result, id) => {
+      await queryClient.cancelQueries({ queryKey: KEYS_KEY })
+      queryClient.setQueryData<ClientApiKey[]>(KEYS_KEY, (old) => old?.filter((item) => item.id !== id))
       void queryClient.invalidateQueries({ queryKey: KEYS_KEY })
-      toast.success(t("clientApiKeys.toasts.deleted"))
     },
     onError: (error) => {
       toast.error(t("clientApiKeys.toasts.deleteFailed", { error: errorMessage(error, t("clientApiKeys.unknownError")) }))
     },
   })
 
+  const revoking = usePendingIds(DELETE_KEY)
   const canCreate = keysQuery.isSuccess && !newKey
   const openEditor = () => {
     createMutation.reset()
@@ -112,11 +111,17 @@ export function ClientApiKeysManager() {
     setEditorOpen(true)
   }
 
-  const hostAction: ResourceAction = {
-    label: t(incognitoMode ? "clientApiKeys.labels.showHost" : "clientApiKeys.labels.hideHost"),
-    icon: incognitoMode ? Eye : EyeOff,
+  const incognitoAction: ResourceAction = {
+    label: t(incognitoMode ? "clientApiKeys.incognito.turnOff" : "clientApiKeys.incognito.turnOn"),
+    icon: incognitoMode ? EyeOff : Eye,
     onSelect: () => setIncognitoMode(!incognitoMode),
   }
+  const createButton = (
+    <Button variant="outline" size="sm" disabled={!canCreate} onClick={openEditor}>
+      <Plus />
+      {t("clientApiKeys.createButton")}
+    </Button>
+  )
 
   return (
     <>
@@ -124,10 +129,12 @@ export function ClientApiKeysManager() {
         title={t("clientApiKeys.cardTitle")}
         description={t("clientApiKeys.cardDescription")}
         actions={
-          <Button variant="outline" size="sm" disabled={!canCreate} onClick={openEditor}>
-            <Plus />
-            {t("clientApiKeys.createButton")}
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span tabIndex={newKey ? 0 : undefined} className="inline-flex *:flex-1">{createButton}</span>
+            </TooltipTrigger>
+            {newKey && <TooltipContent>{t("clientApiKeys.createBlocked")}</TooltipContent>}
+          </Tooltip>
         }
         queries={[keysQuery]}
       >
@@ -153,16 +160,17 @@ export function ClientApiKeysManager() {
               t("clientApiKeys.created", { date: formatDate(new Date(key.createdAt)) }),
             ],
             actions: [
-              ...(key.instance?.host ? [hostAction] : []),
+              ...(key.instance?.host ? [incognitoAction] : []),
               {
                 label: t("clientApiKeys.deleteDialog.delete"),
                 icon: Trash2,
                 destructive: true,
+                pending: revoking.has(key.id),
                 onSelect: () => deleteMutation.mutateAsync(key.id),
                 confirm: {
                   title: t("clientApiKeys.deleteDialog.title"),
                   description: t("clientApiKeys.deleteDialog.description", { name: key.clientName }),
-                  confirmLabel: t("clientApiKeys.deleteDialog.delete"),
+                  confirmLabel: t("clientApiKeys.deleteDialog.confirm"),
                 },
               },
             ],
@@ -191,7 +199,7 @@ function NewKeyNotice({ newKey, onDone }: { newKey: NewClientApiKey; onDone: () 
   const { t } = useTranslation("settings")
   const [incognitoMode, setIncognitoMode] = useIncognitoMode()
   const url = fullProxyUrl(newKey.proxyUrl)
-  const toggleLabel = t(incognitoMode ? "clientApiKeys.newKey.showProxyUrl" : "clientApiKeys.newKey.hideProxyUrl")
+  const toggleLabel = t(incognitoMode ? "clientApiKeys.incognito.turnOff" : "clientApiKeys.incognito.turnOn")
 
   return (
     <div role="status" className="space-y-3 rounded-lg border border-primary/30 bg-muted/40 p-4 max-sm:p-3">
@@ -215,7 +223,7 @@ function NewKeyNotice({ newKey, onDone }: { newKey: NewClientApiKey; onDone: () 
               className="size-8 shrink-0 text-muted-foreground hover:text-foreground max-sm:size-10"
               onClick={() => setIncognitoMode(!incognitoMode)}
             >
-              {incognitoMode ? <Eye /> : <EyeOff />}
+              {incognitoMode ? <EyeOff /> : <Eye />}
             </Button>
           </TooltipTrigger>
           <TooltipContent>{toggleLabel}</TooltipContent>

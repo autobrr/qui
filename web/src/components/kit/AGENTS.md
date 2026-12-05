@@ -4,12 +4,15 @@ The kit holds the parts that every tab of Settings builds on. ESLint blocks `@/c
 
 Pick the module by the job:
 
-- A card with a title, a description, header buttons, and the loading and error state of its queries: `Section`.
-- An on/off setting: `SwitchRow`. A labeled control with help and an error: `Field`.
+- A card with a title, a description, header buttons, and the loading and error state of its queries: `Section`. On `submit`, `dirty` holds Save back until a change and marks unsaved changes, and `pendingLabel` names the running step.
+- A loading state in the shape of the content that lands: `ListPlaceholder`, `FormPlaceholder`, `FactsPlaceholder`, `TablePlaceholder`, `ChartPlaceholder` from `Placeholder`. A `Section` picks its shape with `loadingShape`.
+- An on/off setting: `SwitchRow`, with `pending` (not `disabled`) while a switch that flipped at once saves. A labeled control with help and an error: `Field`.
 - Read-only values with labels, with copy buttons: `Facts`. It lays the rows out itself: when a `mono` value with no space in it does not fit beside its label, every row of the list puts the value under the label, and the buttons of a row (`action`) move under the value when they do not fit beside it. `copyShown` keeps the copy button of a row visible without a hover.
-- The items of one kind, with a switch, a state, and steps per row: `ResourceList`. Its empty tile alone: `EmptyTile`. The ids of the rows that a mutation still runs for: `usePendingIds`.
-- A form to add or edit an item, also an item to read or one that saves each change at once: `Editor`.
-- A question before a step: `ConfirmDialog`.
+- The items of one kind, with a switch, a state, and steps per row: `ResourceList`. A step with `confirm` closes its question at once and dims its row until `onSelect` settles; the caller's mutation toasts a failure. `ResourceRow.pending` dims a busy row. Its empty tile alone: `EmptyTile`, with `action` for a second step such as Clear filters. The ids of the rows that a mutation still runs for: `usePendingIds`.
+- The row switch that flips at once and rolls back on a failure: `useRowToggle`, whose `enabled(row)` is the `ResourceRow.enabled` of the row.
+- A toast with an Undo button: `toastWithUndo`.
+- A form to add or edit an item, also an item to read or one that saves each change at once: `Editor`. `pendingLabel` names the running step on Submit, for example a connection test.
+- A question before a step: `ConfirmDialog`. It waits for a promise from `onConfirm`; `closeAtOnce` closes it at once for a step with a predictable outcome.
 - A dialog on a computer that turns into a drawer on a phone: `ResponsiveDialog`. A drawer or bottom sheet that only a phone shows: `BottomSheet`. Pass the title, description, body, and footer as content: the module sets the side padding and the space above the iPhone home bar. `closeButton` picks a sheet with a close button over a drawer that the user swipes down. ESLint blocks `@/components/ui/drawer`, `vaul`, and a bottom `SheetContent` everywhere else (`phonePanelAllowlist` in `web/scripts/phone-panel-guard.mjs`).
 - A list that shows one value of one field (a status, an outcome, or a kind) or All: `ListFilter`, with the pick from `useListFilter`. The pick follows the user to other browsers. Pass the search and buttons of the list as children: they share the row of the bar in a wide card, and move under it in a narrow one.
 - A few views of one thing that the user switches between, for example the setup of each client: `OptionTabs`. It shows tabs, and a dropdown when the tabs do not fit their row. `ListFilter` builds on it.
@@ -18,6 +21,6 @@ Pick the module by the job:
 
 On `Field` and `SwitchRow`, `help` puts the text in a tooltip beside the label, and `description` shows it under the control. Fixed help goes in `help`. `description` is for the text that "Field help" in `docs/standards/frontend-review.md` keeps inline, and for text that changes with the setting.
 
-When a module cannot do what a tab needs, extend the module, and add a test of the new prop beside the module, as `ResourceList.test.tsx` does. A local copy beside the tab splits the look of Settings. A file that must keep its own dialog or sheet, for example because the torrent list opens it too, goes in `settingsKitAllowlist` in `web/eslint.config.js` with its reason.
+When a module cannot do what a tab needs, extend the module, and add a test of the new prop beside the module, as `ResourceList.test.tsx` does. A local copy beside the tab splits the look of Settings. A file that must keep its own dialog or sheet, for example because the torrent list opens it too, goes in `settingsKitAllowlist` in `web/eslint.config.js`.
 
 Every change here reaches every tab. After a change, open each tab that uses the module at 390 px and at 1280 px.

@@ -4,7 +4,8 @@
     "status": {
       "disabled": "已禁用",
       "connected": "已连接",
-      "disconnected": "已断开"
+      "disconnected": "已断开",
+      "connecting": "连接中…"
     },
     "tooltips": {
       "moveUp": "上移",
@@ -19,18 +20,13 @@
       "title": "删除实例",
       "description": "确定要删除\"{{name}}\"吗？此操作无法撤销。",
       "cancel": "取消",
-      "confirm": "删除"
+      "confirm": "删除 {{name}}"
     },
     "toast": {
-      "instanceDisabledTitle": "实例已禁用",
       "testSuccessTitle": "连接测试成功",
       "testSuccessDescription": "已成功连接到 qBittorrent 实例",
       "testFailedTitle": "连接测试失败",
       "testFailedDescription": "无法连接到 qBittorrent 实例",
-      "connectionFailed": "连接失败",
-      "instanceEnabledTitle": "实例已启用",
-      "instanceEnabledDescription": "qui 将恢复连接此 qBittorrent 实例。",
-      "instanceDisabledDescription": "qui 将停止尝试连接此 qBittorrent 实例。",
       "statusUpdateFailedTitle": "状态更新失败",
       "statusUpdateFailedDescription": "无法更新实例状态",
       "instanceDeletedTitle": "实例已删除",
@@ -49,7 +45,8 @@
       "authentication": "身份验证",
       "ban": "封禁",
       "api": "API"
-    }
+    },
+    "editConnection": "编辑连接…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "必须填写 API 密钥"
     },
     "buttons": {
-      "updateInstance": "更新实例",
       "addInstance": "添加实例"
     },
     "toast": {
-      "instanceUpdatedTitle": "实例已更新",
-      "instanceUpdatedDescription": "实例更新成功。正在后台测试连接...",
-      "updateFailedDescription": "无法更新实例",
       "instanceCreatedTitle": "实例已创建",
-      "instanceCreatedDescription": "实例创建成功。正在后台测试连接...",
       "createFailedDescription": "无法创建实例"
     },
     "authType": {
@@ -106,14 +98,15 @@
     "sshAfterSave": "保存后，可在实例设置中配置通过 SSH 访问该实例的文件。",
     "addTitle": "添加实例",
     "addDescription": "配置一个新的 qBittorrent 实例",
-    "editTitle": "编辑实例"
+    "advancedConnection": "高级连接选项"
   },
   "settingsButton": {
     "tooltip": "实例设置"
   },
   "passwordBanner": {
     "title": "检测到密码问题",
-    "description": "部分实例无法解密其保存的密码，可能是由于配置变更所致。请检查下方受影响的实例以解决此问题。"
+    "description": "部分实例无法解密其保存的密码，可能是配置变更所致。请重新输入每个受影响实例的密码。",
+    "openSettings": "重新输入密码"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +114,7 @@
       "configureDescription": "配置所有设置和偏好设置，适用于",
       "instanceNotAvailable": "实例数据不可用。请关闭并重新打开此对话框。",
       "loadingFallback": "加载中...",
-      "errorFallback": "加载设置失败。请重试。",
       "retry": "重试",
-      "deleteDialog": {
-        "title": "删除实例",
-        "description": "确定要删除\"{{name}}\"吗？此操作无法撤销。",
-        "cancel": "取消",
-        "confirm": "删除"
-      },
       "actions": {
         "disableInstance": "禁用实例",
         "enableInstance": "启用实例",
@@ -146,7 +132,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "就绪",
+          "unpinned": "密钥未确认"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +153,19 @@
           "title": "SSH 访问",
           "description": "当 qui 与 qBittorrent 运行在不同机器上时，通过 SSH 访问此实例的文件"
         }
-      }
+      },
+      "filterPlaceholder": "筛选此标签页的设置",
+      "filterEmpty": "此标签页中没有与筛选条件匹配的设置。",
+      "sectionCount_one": "{{count}} 项设置",
+      "sectionCount_other": "{{count}} 项设置",
+      "unsavedChanges": "未保存的更改",
+      "disabledFallback": "启用此实例后才能更改其 qBittorrent 设置。"
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "实例名称",
-        "url": "URL",
-        "skipTlsVerification": "跳过 TLS 验证",
-        "skipTlsDescription": "允许连接使用自签名或其他不受信任证书的 qBittorrent 实例。",
-        "localFilesystemAccess": "本地文件系统访问",
-        "localFilesystemDescription": "如果 qui 能访问此实例的下载路径，请启用此选项（自动化中的硬链接检测需要此功能）。",
-        "httpBasicAuth": "HTTP 基本认证",
-        "httpBasicAuthDescription": "如果你的 qBittorrent 位于启用了基本认证的反向代理之后，请启用此选项",
-        "username": "用户名",
-        "password": "密码",
-        "qbittorrentAuth": "qBittorrent 认证",
-        "qbittorrentAuthDescription": "选择 qui 连接 qBittorrent 时使用的认证方式。"
-      },
       "placeholders": {
-        "instanceName": "例如：主服务器",
-        "url": "http://localhost:8080",
-        "username": "admin",
-        "passwordKeepCurrent": "留空则保持当前密码",
-        "basicUsername": "用户名",
-        "basicPassword": "密码"
-      },
-      "validation": {
-        "nameRequired": "实例名称为必填项",
-        "passwordRequired": "密码为必填项",
-        "apiKeyRequired": "API 密钥认证需要 API 密钥"
+        "passwordKeepCurrent": "留空则保持当前密码"
       },
       "toast": {
-        "missingCredentialsTitle": "缺少凭据",
         "updatedTitle": "实例已更新",
         "updatedDescription": "实例设置更新成功。",
         "updateFailedTitle": "更新失败",
@@ -203,7 +174,8 @@
     },
     "common": {
       "saveChanges": "保存更改",
-      "saving": "保存中..."
+      "saveCount_one": "保存 {{count}} 项更改",
+      "saveCount_other": "保存 {{count}} 项更改"
     },
     "speedLimits": {
       "downloadLimit": "下载限制",
@@ -437,8 +409,7 @@
     },
     "reannounce": {
       "title": "配置重新汇报",
-      "saveChanges": "保存更改",
-      "saving": "保存中..."
+      "saveChanges": "保存更改"
     },
     "orphanScan": {
       "configureTitle": "配置孤立项目扫描",
@@ -470,12 +441,8 @@
       "description": "通过条件规则自动化种子管理。",
       "noInstancesDescription": "未配置实例。请在设置中添加实例以使用此服务。",
       "activeCount": "{{enabled}}/{{total}} 活跃",
-      "today": "今日 {{count}} 条",
       "failed": "{{count}} 条失败",
       "outcomeFailed": "失败",
-      "failedToLoadRules": "加载规则失败",
-      "checkConnection": "请检查与实例的连接。",
-      "loadingRules": "正在加载规则...",
       "noAutomationsConfigured": "尚未配置自动化规则。",
       "addFirstRule": "添加第一条规则",
       "import": "导入",
@@ -496,12 +463,10 @@
       "deleteAll": "全部删除",
       "cancel": "取消",
       "filterPlaceholder": "名称、哈希或规则",
-      "failedToLoadActivity": "加载活动失败",
-      "loadingActivity": "正在加载活动...",
       "noMatchingEvents": "未找到匹配的事件。",
       "noActivityYet": "暂无活动记录。",
       "tryDifferentSearch": "尝试不同的搜索词或清除筛选器。",
-      "eventsWillAppear": "当自动化删除种子时，事件将显示在此处。",
+      "eventsWillAppear": "此实例工作流的运行和模拟运行会显示在这里。可从工作流的菜单中开始一次。",
       "loadMore": "加载更多（剩余 {{remaining}} 条）",
       "dryRun": "模拟运行",
       "removed": "已移除",
@@ -537,8 +502,7 @@
       "runDryRunNow": "立即模拟运行",
       "duplicate": "复制",
       "copyTo": "复制到...",
-      "editJSON": "以 JSON 编辑",
-      "exportJSON": "导出 JSON",
+      "editJSON": "以 JSON 编辑…",
       "dragToReorder": "拖拽以重新排序工作流",
       "ruleActions": "{{name}} 的操作",
       "editRule": "编辑 {{name}}",
@@ -571,7 +535,7 @@
         },
         "fullError": "完整错误",
         "addRule": "添加全局工作流",
-        "moveToGlobal": "移至全局",
+        "moveToGlobal": "移至全局…",
         "nameMarked": "{{name}}（全局）",
         "pendingHere": "在此等待删除种子的全局工作流：",
         "pendingLine": "{{name}}：{{waiting}}",
@@ -584,7 +548,8 @@
           "turnedOff": "它已关闭。准备好后，在“全局”行中开启它。",
           "sameName": "其他实例上同名的工作流：",
           "sameNameLine": "{{instance}} 上的 {{name}}"
-        }
+        },
+        "wontRunHere": "（不会在此运行）"
       },
       "actions": {
         "ratioLimit": "分享率限制",
@@ -676,7 +641,7 @@
         "description": "导入的工作流默认处于关闭状态。",
         "chooseFiles": "选择文件",
         "noFiles": "未选择文件",
-        "pasteLabel": "或粘贴 JSON",
+        "pasteLabel": "粘贴 JSON",
         "placeholder": "粘贴一个工作流或工作流列表",
         "pasted": "粘贴的 JSON",
         "targetLabel": "导入到",
@@ -725,7 +690,8 @@
         "skipped": {
           "part_other": "已跳过的部分，含 {{count}} 个工作流",
           "unknownKey": "未知的键，已跳过"
-        }
+        },
+        "importingCount": "正在导入 {{done}}/{{total}}…"
       },
       "workflowExport": {
         "title": "导出工作流",
@@ -735,7 +701,9 @@
         "loading": "加载中...",
         "loadFailed": "无法加载",
         "cancel": "取消",
-        "download": "下载"
+        "downloadCount_one": "下载 {{count}} 个工作流",
+        "downloadCount_other": "下载 {{count}} 个工作流",
+        "nothingToDownload": "所选实例没有工作流。"
       },
       "editJsonDialog": {
         "title": "以 JSON 编辑“{{name}}”",
@@ -746,7 +714,6 @@
         "save": "保存"
       },
       "toast": {
-        "workflowDeleted": "工作流已删除",
         "deleteAutomationFailed": "删除自动化失败",
         "toggleRuleFailed": "切换规则失败",
         "dryRunCompleted": "\"{{name}}\"的模拟运行已完成",
@@ -756,7 +723,6 @@
         "switchViewFailed": "切换预览视图失败",
         "workflowCopied": "工作流已复制到剪贴板",
         "copyFailed": "复制到剪贴板失败",
-        "createdWorkflow": "已创建\"{{name}}\"",
         "copiedWorkflow": "已将\"{{name}}\"复制到 {{instance}}",
         "updatedWorkflow": "已更新“{{name}}”",
         "createFailed": "创建工作流失败",
@@ -764,14 +730,27 @@
         "exportedTorrents": "已导出 {{count}} 个种子到 CSV",
         "exportFailed": "导出预览失败",
         "deletedActivityEntries": "已删除 {{count}} 条活动记录",
-        "deleteActivityFailed": "删除活动失败"
+        "deleteActivityFailed": "删除活动失败",
+        "showResult": "查看结果",
+        "dryRunRunning": "正在模拟运行“{{name}}”…",
+        "exportProgress": "正在导出 {{done}}/{{total}} 个种子…"
       },
       "exported": "已导出",
       "transferStarted": "已开始",
-      "skipped": "已跳过"
+      "skipped": "已跳过",
+      "deleteEntries": "删除记录",
+      "running": "运行中",
+      "saving": "正在保存",
+      "moreActions": "更多操作",
+      "enableWorkflow": "启用 {{name}}",
+      "copyJSON": "复制为 JSON",
+      "deleteMenu": "删除…",
+      "deletedToday": "今日删除：{{count}}",
+      "allInstancesOffDescription": "所有实例都已关闭。在设置中开启一个实例即可运行其工作流。",
+      "openInstanceSettings": "打开实例设置"
     },
     "runWorkflowNow": {
-      "action": "立即运行",
+      "action": "立即运行…",
       "title": "立即运行“{{name}}”？",
       "description": "qui 会立即运行一次已保存的工作流，并对匹配的种子应用其操作。即使工作流已禁用也会运行。",
       "dryRunDescription": "此工作流设置为模拟运行，qui 只记录将要执行的操作，不会更改任何种子。",
@@ -787,7 +766,8 @@
         "inProgress": "已有运行正在进行。请稍后再试。",
         "failed": "运行工作流失败",
         "skipped": "“{{name}}”未运行。请查看活动日志。"
-      }
+      },
+      "noDeletes": "目前没有种子符合删除操作。"
     },
     "workflowPreview": {
       "loadingPreview": "正在加载预览，这可能需要一些时间...",
@@ -851,9 +831,7 @@
       "summaryGrace": "宽限期 {{grace}} 分钟",
       "summaryInterval": "间隔 {{interval}} 小时",
       "summaryMax": "最多 {{max}} 个项目",
-      "loading": "加载中...",
       "itemsSummary_other": "{{count}} 个项目（{{size}}）",
-      "cancel": "取消",
       "autoCleanupEnabled": "自动清理已启用（≤{{max}} 个文件）",
       "autoCleanupDisabled": "自动清理已禁用",
       "autoCleanupRemote": "此远程实例不自动清理",
@@ -868,6 +846,7 @@
       "scannedPaths": "选定的扫描路径（{{total}}）",
       "scanPathsLoading": "正在加载扫描路径…",
       "scanPathsLoadFailed": "无法加载扫描路径",
+      "runsLoadFailed": "无法加载扫描",
       "zeroOrphans": "0 个孤立项目",
       "deletedStats": "已删除 {{deleted}} · {{size}}",
       "deletedFiles_other": "{{count}} 个文件",
@@ -886,19 +865,47 @@
       "statusFailed": "失败",
       "statusCanceled": "已取消",
       "toast": {
-        "scanningEnabled": "定时扫描已启用",
-        "scanningDisabled": "定时扫描已禁用",
         "updateFailed": "更新失败",
         "updateFailedDescription": "无法更新设置",
         "scanStarted": "扫描已开始",
         "scanStartFailed": "启动扫描失败",
         "scanCanceled": "扫描已取消",
-        "cancelFailed": "取消失败"
+        "cancelFailed": "取消失败",
+        "discardFailed": "丢弃结果失败"
       },
       "errorMessage": "错误信息",
       "scanPaths": "扫描路径",
       "noFilesystemAccess": "无文件系统访问权限",
-      "noFilesystemAccessTooltip": "孤立项目扫描需要访问此实例的文件。请在实例设置中启用“本地文件系统访问”或设置 SSH 访问。"
+      "noFilesystemAccessTooltip": "孤立项目扫描需要访问此实例的文件。请在实例设置中启用“本地文件系统访问”或设置 SSH 访问。",
+      "scanningPaths_one": "正在扫描 {{count}} 个路径",
+      "scanningPaths_other": "正在扫描 {{count}} 个路径",
+      "deletingItems_one": "正在删除 {{count}} 个项目",
+      "deletingItems_other": "正在删除 {{count}} 个项目",
+      "scanNowBlocked": "已有扫描正在进行",
+      "cancelScan": "取消扫描…",
+      "discardResults": "丢弃结果…",
+      "showOlderScans": "显示更早的扫描",
+      "cancelConfirm": {
+        "title": "取消此扫描？",
+        "description": "扫描会立即停止，不会删除任何文件。你可以随时开始新的扫描。",
+        "keep": "继续扫描",
+        "confirm": "取消扫描"
+      },
+      "discardConfirm": {
+        "title": "丢弃扫描结果？",
+        "description_one": "{{count}} 个孤立项目的列表将被丢弃。不会删除任何文件，下次扫描会再次找到它。",
+        "description_other": "{{count}} 个孤立项目的列表将被丢弃。不会删除任何文件，下次扫描会再次找到它们。",
+        "keep": "保留结果",
+        "confirm": "丢弃结果"
+      },
+      "progressTorrents": "正在从 qBittorrent 读取种子",
+      "progressWalking": "正在遍历第 {{current}} 个路径，共 {{total}} 个",
+      "progressFilesSeen_one": "已查看 {{files}} 个文件",
+      "progressFilesSeen_other": "已查看 {{files}} 个文件",
+      "progressOrphans_one": "目前发现 {{orphans}} 个孤立文件",
+      "progressOrphans_other": "目前发现 {{orphans}} 个孤立文件",
+      "progressChecking": "正在检查文件身份",
+      "progressSaving": "正在保存预览"
     },
     "orphanScanPreview": {
       "title": "孤立项目预览",
@@ -910,13 +917,11 @@
       "size": "大小",
       "modified": "修改时间",
       "status": "状态",
-      "loadingFiles": "加载中...",
       "noItems": "没有可显示的内容。",
       "showing": "显示 {{shown}}/{{total}}",
       "loadMore": "加载更多",
       "exportCSV": "导出 CSV",
       "close": "关闭",
-      "deleteItems": "删除",
       "remoteDeleteUnavailable": "此扫描无法删除，因为远程实例不提供文件标识，或扫描未能读取每个文件的标识。请导出列表，然后自行在服务器上删除这些文件。",
       "localDeleteUnavailable": "此扫描无法删除，因为扫描未能读取每个文件的标识（例如，存在无法读取的文件夹或权限问题）。请导出列表，或修复文件夹权限后重新扫描。",
       "statusLabels": {
@@ -932,7 +937,10 @@
         "exportedItems_other": "已导出 {{count}} 个项目到 CSV",
         "exportFailed": "导出失败"
       },
-      "directory": "目录"
+      "directory": "目录",
+      "exporting": "正在导出 {{done}} / {{total}}",
+      "deleteItems_one": "删除 {{count}} 个项目（{{size}}）",
+      "deleteItems_other": "删除 {{count}} 个项目（{{size}}）"
     },
     "orphanScanSettings": {
       "settingsTitle": "设置",
@@ -979,13 +987,12 @@
       "ignorePaths": "忽略路径",
       "ignorePathsTooltip": "从扫描中排除的路径。这些目录中的文件永远不会被标记为孤立文件。每行输入一个路径。",
       "ignorePathsPlaceholder": "/downloads/preserve\n/downloads/manual\n/data/keep",
-      "saving": "保存中...",
-      "saveChanges": "保存更改",
       "toast": {
         "settingsSaved": "孤立项目扫描已更新",
         "updateFailed": "更新失败",
         "updateFailedDescription": "无法更新设置"
-      }
+      },
+      "scanIntervalOff": "在开启定时扫描时生效"
     },
     "completionOverview": {
       "title": "完成时自动搜索",
@@ -995,7 +1002,6 @@
       "description": "在种子完成的瞬间启动辅种搜索。",
       "on": "开",
       "off": "关",
-      "failedToLoadSettings": "加载设置失败。请尝试刷新页面。",
       "metadataWarning": "无法从 qBittorrent 加载分类和标签。你仍然可以输入自定义值。",
       "indexerWarning": "无法加载 Torznab 索引器。完成搜索将使用所有可用的索引器。",
       "noIndexersWarning": "未找到已启用的 Torznab 索引器。请在设置 → 索引器中至少启用一个。",
@@ -1026,9 +1032,9 @@
       "cannotToggle": "无法切换 - 设置加载失败",
       "cannotSave": "无法保存 - 设置加载失败",
       "toast": {
-        "settingsSaved": "设置已保存",
         "saveFailed": "保存设置失败"
-      }
+      },
+      "enableAction": "开启自动搜索"
     },
     "unregisteredDeleteFacts": {
       "since": "自 {{time}} 起未注册",
@@ -1047,9 +1053,7 @@
       "ratio": "分享率",
       "added": "添加时间",
       "original": "原始：{{domain}}",
-      "loading": "加载中...",
       "noActivityTorrents": "此条目未保存种子列表。",
-      "failedToLoad": "加载运行详情失败。",
       "noTorrents": "此次运行无种子记录。",
       "torrentCount": "{{count}} 个种子",
       "torrentCount_other": "{{count}} 个种子",
@@ -1130,7 +1134,6 @@
       "form": {
         "instanceMissing": "实例缺失",
         "settingsSaved": "设置保存成功。",
-        "monitoringDisabled": "监控已禁用",
         "updated": "Tracker 监控已更新",
         "updateFailed": "更新失败",
         "unableToUpdate": "无法更新设置",
@@ -1164,7 +1167,6 @@
         "selectTags": "选择标签...",
         "trackerDomains": "Tracker 域名",
         "selectTrackerDomains": "选择 Tracker 域名...",
-        "saving": "保存中...",
         "saveChanges": "保存更改",
         "refresh": "刷新",
         "activityEnabled": "重新汇报尝试和结果的实时日志。",
@@ -1172,16 +1174,17 @@
         "trackersLabel": "Tracker：",
         "reasonLabel": "原因：",
         "activityTab": "活动日志",
-        "settingsTab": "设置"
+        "settingsTab": "设置",
+        "advanced": "高级",
+        "offHint": "开启监控后即可设置时间与范围。"
       },
       "collapse": "收起",
       "expand": "展开",
       "toast": {
-        "monitoringEnabled": "监控已启用",
-        "monitoringDisabled": "监控已禁用",
         "updateFailed": "更新失败",
         "updateFailedDescription": "无法更新设置"
-      }
+      },
+      "enableAction": "开启监控…"
     },
     "workflowDialog": {
       "editWorkflow": "编辑工作流",
@@ -1251,7 +1254,8 @@
         "contentLayoutDefaultPlaceholder": "默认（无偏好）",
         "contentLayoutDefault": "默认",
         "skipChecking": "跳过校验",
-        "addPaused": "以暂停状态添加"
+        "addPaused": "以暂停状态添加",
+        "addInstance": "在设置中添加实例"
       },
       "transfer": {
         "title": "传输到实例",
@@ -1278,7 +1282,8 @@
         "addFieldMultiplier": "添加字段乘数",
         "addBonus": "添加奖励分",
         "notSupportedForSimpleSort": "不支持简单排序",
-        "notSupportedForScoreMultiplier": "不支持得分乘数"
+        "notSupportedForScoreMultiplier": "不支持得分乘数",
+        "removeScoreRule": "移除得分规则"
       },
       "conditionsLabel": "条件（可选）",
       "mixedActionConditions": "此工作流中的每个操作都有各自的条件。qui 现在每个工作流只使用一个条件。保存后，所有操作都将使用上方的条件。要保留其他条件，请先为每个条件创建一个工作流。",
@@ -1301,7 +1306,9 @@
         "move": "移动",
         "externalProgram": "执行外部程序",
         "exportToInstance": "导出到实例",
-        "transferToInstance": "传输到实例"
+        "transferToInstance": "传输到实例",
+        "deleteRunsAlone": "删除只能单独运行。请先移除其他操作。",
+        "deleteAloneHint": "删除只能单独运行。移除它才能添加其他操作。"
       },
       "option": {
         "noChange": "不更改",
@@ -1346,7 +1353,8 @@
         "aboutDisplayNames": "关于显示名称",
         "displayNameDescription": "使用 Tracker 自定义设置中的友好名称而非原始域名（例如使用\"MyTracker\"而非\"tracker.example.com\"）。",
         "addAction": "添加标签操作",
-        "multipleActionsHelp": "当需要不同模式时使用多个标签操作（例如在同一工作流中添加一个标签并移除另一个标签）。"
+        "multipleActionsHelp": "当需要不同模式时使用多个标签操作（例如在同一工作流中添加一个标签并移除另一个标签）。",
+        "loadingTags": "正在加载标签…"
       },
       "category": {
         "moveToCategory": "移动到分类",
@@ -1417,7 +1425,9 @@
           "pathRequired": "使用\"服务器路径\"时，路径为必填项。",
           "filesystemAccessRequired": "基于路径的可用空间来源需要本地或 SSH 文件系统访问权限。",
           "allowanceRequired": "请输入大于 0 的允许空间。",
-          "allowanceAccessRequired": "允许空间来源需要本地文件系统访问权限，或带 shell 的 SSH 访问权限。"
+          "allowanceAccessRequired": "允许空间来源需要本地文件系统访问权限，或带 shell 的 SSH 访问权限。",
+          "remedyUseDefault": "请将来源切换为默认（qBittorrent）。",
+          "remedySetUpAccess": "请在实例设置中设置本地或 SSH 文件系统访问，或将来源切换为默认（qBittorrent）。"
         },
         "pathSourceFilesystemAccessRequired": "服务器路径（需要本地或 SSH 访问）",
         "allowanceSource": "路径上的允许空间",
@@ -1439,7 +1449,6 @@
         "aria": "关于分组配置",
         "tooltip": "GROUP_SIZE 和 IS_GROUPED 现在为每个条件行选择分组。在此处为这些选择器定义可选的自定义分组。",
         "description": "直接在每个 GROUP_SIZE / IS_GROUPED 条件行上选择分组。内置分组始终可用；以下自定义分组为可选。",
-        "builtInTitle": "内置分组",
         "customGroupsTitle": "自定义分组（可在分组条件选择器和操作分组 ID 中使用）",
         "keys": "键：{{keys}}",
         "addCustomGroup": "添加自定义分组",
@@ -1467,7 +1476,9 @@
             "label": "硬链接签名",
             "description": "将通过硬链接共享相同物理文件的种子分为一组（需要本地文件系统访问权限）"
           }
-        }
+        },
+        "builtInCount_one": "内置分组（{{count}}）",
+        "builtInCount_other": "内置分组（{{count}}）"
       },
       "interval": {
         "default": "默认（15 分钟）",
@@ -1484,7 +1495,8 @@
         "custom": "自定义（{{seconds}}秒）",
         "cooldownAria": "关于可用空间冷却时间",
         "cooldownDescription": "移除文件后，qui 会等待约 5 分钟再运行可用空间删除，以便 qBittorrent 刷新磁盘可用空间。",
-        "cooldownWarning": "由于冷却时间，有效最小值约为 5 分钟"
+        "cooldownWarning": "由于冷却时间，有效最小值约为 5 分钟",
+        "oneMinuteFreeSpace": "1 分钟（不适用于可用空间）"
       },
       "csv": {
         "name": "名称",
@@ -1615,7 +1627,6 @@
         "enableAction": "请至少启用一个操作",
         "deleteRequiresCondition": "删除操作需要至少一个条件",
         "moveRequiresPath": "移动操作需要路径",
-        "invalidRegexPatternUnsupported": "无效的正则表达式 - Go/RE2 不支持 Perl 特性如前瞻/后顾",
         "selectExternalProgram": "请选择一个外部程序",
         "dryRunCompleted": "模拟运行完成",
         "dryRunFailed": "模拟运行失败",
@@ -1629,8 +1640,6 @@
         "switchedIntervalForFreeSpace": "已切换到 5 分钟间隔，因为可用空间删除有约 5 分钟的冷却时间",
         "pathSourceUnsupportedWindows": "Windows 不支持基于路径的可用空间来源。已切换到 qBittorrent 默认值。",
         "qbitPathSourceUnsupported": "此实例无法报告某个路径的可用空间，已切换到默认来源。",
-        "switchFreeSpaceSourceDefault": "将可用空间来源切换为默认（qBittorrent）",
-        "enterPathOrDefault": "请输入路径或将可用空间来源切换回默认（qBittorrent）",
         "addScoreRule": "得分排序至少需要一条得分规则",
         "fieldMultiplierInvalid": "字段乘数必须是有效数字",
         "conditionalScoreInvalid": "条件得分必须是有效数字",
@@ -1646,17 +1655,35 @@
         "groupIdInvalid": "分组 ID 只能包含字母、数字和下划线",
         "selectGroupKey": "请至少选择一个键",
         "groupExists": "已存在具有此 ID 的分组",
-        "customGroupAdded": "已添加自定义分组",
-        "setUpFilesystemAccessOrDefault": "请在实例设置中设置本地或 SSH 文件系统访问，或使用默认（qBittorrent）"
+        "customGroupAdded": "已添加自定义分组"
       },
       "trackerMatchInclude": "包含",
       "trackerMatchExclude": "排除",
+      "advanced": {
+        "title": "高级",
+        "hint": "优先级、计划、模拟运行和通知",
+        "changedCount_one": "已更改 {{count}} 项",
+        "changedCount_other": "已更改 {{count}} 项",
+        "everyInterval": "每 {{interval}}",
+        "dryRunHelp": "工作流只记录将执行的操作，不更改任何种子。",
+        "dryRunNowHelp": "按表单内容模拟运行一次并显示将更改的内容。不会保存任何内容。",
+        "notifyOff": "通知已关闭"
+      },
+      "livePreview": {
+        "pickTracker": "选择一个 Tracker 以预览受影响的种子。",
+        "pickCategory": "选择一个分类以预览受影响的种子。",
+        "fixFreeSpaceSource": "修正可用空间来源以预览受影响的种子。"
+      },
+      "trackersLoading": "正在加载 Tracker…可直接输入域名",
+      "removeItem": "移除“{{name}}”",
+      "opensInNewTab": "（在新标签页中打开）",
       "global": {
         "addTitle": "添加全局工作流",
         "editTitle": "编辑全局工作流",
-        "pickerHint": "预览、试运行和建议使用此实例。",
+        "pickerHint": "工作流本身会在每个可运行的活动实例上运行。",
         "willNotRunTitle": "此工作流不会运行的位置",
-        "willNotRunLine": "{{instance}}：“{{field}}”需要 {{requires}}。"
+        "willNotRunLine": "{{instance}}：“{{field}}”需要 {{requires}}。",
+        "previewOn": "用于预览、试运行和建议的实例："
       }
     },
     "sections": {
@@ -1886,7 +1913,8 @@
       "i2pOutboundLength": "I2P 出站长度",
       "i2pInboundLengthVariance": "I2P 入站长度偏差",
       "i2pOutboundLengthVariance": "I2P 出站长度偏差",
-      "optionValue": "值 {{value}}"
+      "optionValue": "值 {{value}}",
+      "sendTestEmailSaveFirst": "请开启邮件通知并保存后再发送测试邮件。"
     },
     "units": {
       "minutes": "分钟"
@@ -1896,7 +1924,8 @@
       "allAddresses": "所有地址",
       "allIPv4Addresses": "所有 IPv4 地址",
       "allIPv6Addresses": "所有 IPv6 地址",
-      "notAvailable": "（不可用）"
+      "notAvailable": "（不可用）",
+      "loadFailed": "qui 无法列出此实例的网络接口，因此绑定设置为只读。"
     },
     "toast": {
       "saved": "首选项已保存",
@@ -1933,7 +1962,8 @@
         "test": "测试连接",
         "testing": "测试中...",
         "confirm": "确认主机密钥",
-        "replace": "替换主机密钥"
+        "replace": "替换主机密钥",
+        "confirming": "确认中…"
       },
       "test": {
         "title": "连接",
@@ -1990,14 +2020,19 @@
       "toast": {
         "saved": "SSH 设置已保存",
         "cleared": "已移除 SSH 访问"
-      }
+      },
+      "removeDialog": {
+        "title": "移除 SSH 访问？",
+        "description": "qui 会删除已存储的密钥。要恢复 SSH 访问，请重新粘贴密钥。",
+        "confirm": "移除 SSH 访问"
+      },
+      "localOnNotNeeded": "本地文件访问已开启，qui 会在本地读取此实例的文件，无需 SSH 访问。"
     }
   },
   "backups": {
     "pageTitle": "备份",
     "pageDescription": "管理实例的种子备份",
     "selectInstancePlaceholder": "选择实例",
-    "loadingCapabilities": "正在加载实例功能...",
     "statusLabels": {
       "pending": "等待中",
       "running": "运行中",
@@ -2018,12 +2053,10 @@
     },
     "selection": {
       "checkingHeading": "正在检查实例兼容性",
-      "selectHeading": "选择要管理备份的实例",
       "noCompatibleHeading": "未找到兼容的实例",
       "connectHeading": "连接 qBittorrent 实例",
       "noInstancesDescription": "未配置 qBittorrent 实例。请先添加实例以使用备份功能。",
       "checkingDescription": "正在检查哪些实例支持种子备份。",
-      "chooseDescription": "从上方下拉菜单中选择一个 qBittorrent 实例以查看和管理其备份。",
       "noCompatibleDescription": "你的 qBittorrent 实例尚不支持种子备份。升级到 qBittorrent 4.5.0+（Web API 2.8.11+）以启用此功能。",
       "goToInstances": "前往实例"
     },
@@ -2051,7 +2084,6 @@
     },
     "settings": {
       "title": "备份设置",
-      "loading": "正在加载设置...",
       "enableBackups": "启用备份",
       "enableBackupsDescription": "为此实例开启自动备份。至少选择以下一个频率；关闭此选项则仅支持手动备份。",
       "includeCategories": "包含分类",
@@ -2075,7 +2107,8 @@
         "weeklyTooltip": "当上次备份距今至少七天时运行。",
         "monthly": "每月",
         "monthlyDescription": "轮替前保留的每月快照数量。",
-        "monthlyTooltip": "当上次运行在更早的日历月时运行。"
+        "monthlyTooltip": "当上次运行在更早的日历月时运行。",
+        "offHint": "开启备份后即可选择计划。"
       },
       "actions": {
         "runManualBackup": "运行手动备份",
@@ -2105,11 +2138,9 @@
       "autoResumeEnabled": "qBittorrent 报告还原数据已完全校验通过后，种子将自动恢复。",
       "autoResumeDisabled": "自动恢复已关闭。种子将保持暂停状态，直到你手动启动。",
       "autoResumeRequiresSkipRecheck": "启用跳过重新校验以允许验证后自动恢复。",
-      "loadingPlan": "正在加载还原计划...",
       "excludedBadge": "已排除",
       "excludedSummary": "{{count}} 个种子已从此还原中排除。",
       "excludedSummary_other": "{{count}} 个种子已从此还原中排除。",
-      "refreshingPlan": "正在刷新计划...",
       "reincludeAll": "重新包含全部",
       "refreshPlan": "刷新计划",
       "executing": "执行中...",
@@ -2140,12 +2171,28 @@
       "warnings": "警告",
       "errors": "错误",
       "failedToLoadPlan": "加载还原计划失败",
-      "excludedToast": "已从还原中排除 {{name}}",
-      "includedToast": "已包含 {{name}}",
-      "includedAllToast": "已包含所有种子",
       "dryRunCompleted": "还原模拟运行完成",
       "executed": "还原已执行",
-      "failedToExecute": "执行还原失败"
+      "failedToExecute": "执行还原失败",
+      "alreadyRunning": "此实例的还原已在进行中",
+      "applying": "正在添加 {{add}} 个，更新 {{update}} 个，移除 {{delete}} 个…",
+      "addOptions": "对于添加的种子",
+      "planSummary": "添加 {{add}} 个，更新 {{update}} 个，移除 {{delete}} 个",
+      "planLoadingSummary_one": "{{date}} 的{{kind}}备份，含 {{count}} 个种子。正在生成恢复计划…",
+      "planLoadingSummary_other": "{{date}} 的{{kind}}备份，含 {{count}} 个种子。正在生成恢复计划…",
+      "confirm": {
+        "title": "从此备份恢复？",
+        "description": "{{mode}}模式会立即更改 qBittorrent 中的种子。试运行会显示同样的计划，但不做任何更改。",
+        "completeDeletes_one": "完整模式会从 qBittorrent 中移除 {{count}} 个不在此备份中的种子。其文件保留在磁盘上。",
+        "completeDeletes_other": "完整模式会从 qBittorrent 中移除 {{count}} 个不在此备份中的种子。其文件保留在磁盘上。",
+        "action": "恢复：添加 {{add}} 个，更新 {{update}} 个，移除 {{delete}} 个"
+      },
+      "progress": {
+        "planning": "正在将备份与 qBittorrent 比较…",
+        "categories": "正在恢复分类…",
+        "tags": "正在恢复标签…",
+        "torrents": "正在恢复种子：{{done}} / {{total}}"
+      }
     },
     "import": {
       "title": "导入备份",
@@ -2161,15 +2208,12 @@
     "history": {
       "title": "备份历史记录",
       "deleteAll": "全部删除",
-      "delete": "删除",
       "cancel": "取消",
       "deleteAllTitle": "删除所有备份？",
       "deleteAllDescription": "这将移除此实例所有已存储的备份归档和清单。此操作无法撤销。",
       "deleteOneTitle": "删除备份？",
       "deleteOneDescription": "这将从磁盘中移除备份归档和清单。此操作无法撤销。",
-      "queueBackup": "排队备份",
       "restoreFromLatest": "从最新备份还原",
-      "loading": "正在加载备份...",
       "noBackupsOnPage": "此页无备份。使用分页返回。",
       "noBackupsYet": "尚未创建备份。",
       "paginationSummary": "第 {{page}} 页 · 显示 {{count}} 个备份",
@@ -2190,7 +2234,12 @@
         "restoreFromBackup": "从此备份还原种子",
         "downloadBackup": "下载备份归档",
         "downloadUnavailable": "下载不可用",
-        "deleteBackup": "删除此备份"
+        "deleteBackup": "删除此备份",
+        "downloadUnavailableReason": {
+          "running": "备份仍在进行中",
+          "empty": "此备份不含任何种子",
+          "failed": "此备份未完成"
+        }
       },
       "downloadFormats": {
         "zip": "下载为 ZIP",
@@ -2199,13 +2248,15 @@
         "tarBr": "下载为 TAR.BR",
         "tarXz": "下载为 TAR.XZ",
         "tar": "下载为 TAR"
-      }
+      },
+      "deleteAllConfirm": "删除所有备份",
+      "deleteOneConfirm": "删除备份",
+      "deleteAllDescriptionCount_other": "这将移除此实例已存储的全部 {{count}} 个备份，以及它们的归档和清单。此操作无法撤销。"
     },
     "manifest": {
       "title": "备份清单",
       "runDescription": "运行 #{{id}}",
       "emptyDescription": "选择备份以查看其清单",
-      "loading": "正在加载清单...",
       "torrentsCount": "种子：{{count}}",
       "categoriesCount": "分类：{{count}}",
       "tagsCount": "标签：{{count}}",
@@ -2225,7 +2276,8 @@
         "tags": "标签",
         "size": "大小",
         "cachedTorrent": "缓存种子"
-      }
+      },
+      "showFewer": "收起"
     },
     "toasts": {
       "settingsUpdated": "备份设置已更新",
@@ -2234,9 +2286,7 @@
       "settingsAppliedPartial": "已应用到 {{applied}}/{{total}} 个实例",
       "backupQueued": "备份已排队",
       "failedToQueueBackup": "排队备份失败",
-      "backupDeleted": "备份已删除",
       "failedToDeleteBackup": "删除备份失败",
-      "allBackupsDeleted": "所有备份已删除",
       "failedToDeleteBackups": "删除备份失败"
     }
   },
@@ -2260,7 +2310,8 @@
     "emptyTitle": "尚未配置任何实例",
     "emptyDescription": "添加一个 qBittorrent 客户端，让 qui 管理它的种子。",
     "tlsSkipped": "已关闭 TLS 验证",
-    "reorderFailed": "重新排序实例失败"
+    "reorderFailed": "重新排序实例失败",
+    "dragToReorder": "拖拽以调整实例顺序"
   },
   "publicPeerAddress": {
     "label": "公网节点地址",

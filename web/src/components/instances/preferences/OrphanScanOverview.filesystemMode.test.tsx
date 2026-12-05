@@ -37,6 +37,11 @@ vi.mock("@/hooks/useInstances", () => ({
 }))
 
 vi.mock("@/hooks/useOrphanScan", () => ({
+  ORPHAN_SCAN_RUNS_PAGE_SIZE: 5,
+  ORPHAN_SCAN_PREVIEW_PAGE_SIZE: 200,
+  useToggleOrphanScan: () => mutation,
+  useDiscardOrphanScanResults: () => mutation,
+  usePrefetchOrphanScanPreview: () => () => {},
   useOrphanScanSettings,
   useOrphanScanRuns: () => runsQuery,
   useTriggerOrphanScan: () => mutation,

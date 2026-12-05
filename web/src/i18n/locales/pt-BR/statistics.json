@@ -21,7 +21,6 @@
   "instances": {
     "all": "Todas as instâncias",
     "count_one": "{{count}} instância",
-    "count_many": "{{count}} instâncias",
     "count_other": "{{count}} instâncias",
     "removed": "removida"
   },
@@ -197,5 +196,6 @@
     "noValue": "Sem valor",
     "empty": "O qui não salvou nenhum tamanho da biblioteca neste período.",
     "gapNote": "Uma lacuna na linha do tamanho único é um dia sem um cálculo concluído dos grupos de cópias."
-  }
+  },
+  "partialHelp": "O histórico está completo desde {{date}}, então faltam dados deste período antes dessa data."
 }

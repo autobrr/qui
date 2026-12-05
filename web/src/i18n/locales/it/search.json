@@ -29,7 +29,11 @@
     "noIndexersTitle": "Ancora nessun indexer",
     "noIndexersBody": "Aggiungi un indexer per interrogarlo da questa pagina.",
     "noIndexersAction": "Aggiungi indexer",
-    "indexersFailed": "Caricamento degli indexer non riuscito"
+    "indexersFailed": "Caricamento degli indexer non riuscito",
+    "allOffTitle_one": "Il tuo indexer è disattivato",
+    "allOffTitle_other": "Tutti i {{count}} indexer sono disattivati",
+    "allOffBody": "Attiva un indexer per cercarlo da questa pagina.",
+    "allOffAction": "Gestisci gli indexer nelle Impostazioni"
   },
   "searchForm": {
     "advanced": "Avanzate",
@@ -101,7 +105,8 @@
     "offset": {
       "label": "Offset",
       "placeholder": "0"
-    }
+    },
+    "paging": "Paginazione"
   },
   "results": {
     "count_one": "{{count}} risultato",
@@ -120,7 +125,6 @@
     "partialHint": "Alcuni indexer non hanno risposto. Aggiorna per interrogarli di nuovo.",
     "refresh": "Aggiorna",
     "refreshFromIndexers": "Aggiorna dagli indexer",
-    "refreshCooldown": "Potrai aggiornare di nuovo tra poco",
     "showMore": "Mostra altro",
     "shownOf": "{{shown}} di {{total}} mostrati",
     "categoryFallback": "Categoria {{id}}",
@@ -132,7 +136,19 @@
     "retry": "Riprova",
     "idleTitle": "Cerca nei tuoi indexer",
     "idleHint": "Inserisci un titolo, un ID IMDb come tt1234567 o un ID TVDb come tvdb 123456.",
-    "free": "Gratuito"
+    "free": "Gratuito",
+    "progress_one": "{{answered}} indexer su {{count}} ha risposto",
+    "progress_other": "{{answered}} indexer su {{count}} hanno risposto",
+    "waitingOn": "In attesa di",
+    "waitingMore": "+{{count}} altri",
+    "waitQueued": "in coda",
+    "waitRateLimited": "limite di richieste, mancano {{time}}",
+    "partialNamed_one": "{{count}} indexer non ha risposto:",
+    "partialNamed_other": "{{count}} indexer non hanno risposto:",
+    "retryMissing_one": "Interrogalo di nuovo",
+    "retryMissing_other": "Interroga di nuovo questi {{count}}",
+    "refreshCooldownIn": "Puoi aggiornare di nuovo tra {{seconds}} s",
+    "retryMissingShort": "Interroga di nuovo"
   },
   "facets": {
     "collection": "Servizio",
@@ -158,13 +174,18 @@
     "openIndexer": "Apri sull'indexer",
     "copyTitle": "Copia il titolo",
     "discount": "{{percent}}%",
-    "upload": "{{factor}}× upload"
+    "upload": "{{factor}}× upload",
+    "addedTo": "Aggiunto a {{name}}"
   },
   "bulk": {
     "label": "Risultati selezionati",
     "selected_one": "{{count}} selezionato",
     "selected_other": "{{count}} selezionati",
-    "selectShown": "Seleziona tutti quelli mostrati"
+    "selectShown": "Seleziona tutti quelli mostrati",
+    "addCount_one": "Aggiungi {{count}}",
+    "addCount_other": "Aggiungi {{count}}",
+    "addCountTo_one": "Aggiungi {{count}} a {{name}}",
+    "addCountTo_other": "Aggiungi {{count}} a {{name}}"
   },
   "historyMeta": "{{type}} · {{count}} risultati · {{timestamp}}",
   "table": {

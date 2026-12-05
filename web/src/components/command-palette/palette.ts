@@ -22,6 +22,7 @@ export interface PaletteEntry {
   sections?: PaletteGroup[]
   disabled?: boolean
   run?: () => void
+  preload?: () => void
 }
 
 export interface PaletteGroup {

@@ -4,6 +4,9 @@
  */
 
 import { ListFilter } from "@/components/kit/ListFilter"
+import { ListPlaceholder } from "@/components/kit/Placeholder"
+import { SectionError } from "@/components/kit/Section"
+import { usePendingIds } from "@/components/kit/use-pending-ids"
 import { useListFilter, type ListFilterState } from "@/components/kit/use-list-filter"
 import { getRuleSkipReason } from "@/components/query-builder/constants"
 import { CopyButton } from "@/components/ui/copy-button"
@@ -21,7 +24,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { preloadJsonEditor } from "@/components/ui/json-editor"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -34,6 +37,7 @@ import { useInstances } from "@/hooks/useInstances"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
+import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
 import { useIncognito } from "@/lib/incognito"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { previewRowCount } from "@/lib/delete-wait"
@@ -41,7 +45,8 @@ import { downloadBlob, toCsv, type CsvColumn } from "@/lib/csv-export"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
 import { formatSpeedWithUnit } from "@/lib/speedUnits"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
-import { createScopedRule, deleteScopedRule, GLOBAL_RULES_QUERY_KEY, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRuleNames, previewScopedRule, reorderScopedRules, rulesQueryKey, updateScopedRule, type WorkflowScope } from "@/lib/workflow-scope"
+import { activityRunQueryOptions, isRunSummary, runResultActivity, runSummaryActions } from "@/lib/workflow-activity"
+import { createScopedRule, GLOBAL_SCOPE, globalEditorInstanceIds, globalRulesQueryOptions, instanceActivityQueryOptions, instanceRulesQueryOptions, instanceScope, invalidateRules, loadRuleNames, previewScopedRule, reorderScopedRules, rulesQueryKey, type WorkflowScope } from "@/lib/workflow-scope"
 import {
   getRuleTagActions,
   pendingDeletesQueryKey,
@@ -50,12 +55,12 @@ import {
   inCardOrder,
   toDryRunInput,
   toExportFormat,
-  toExportJSON,
-  toRuleInput
+  toExportJSON
 } from "@/lib/workflow-utils"
 import type { Automation, AutomationActivity, AutomationPreviewInput, AutomationPreviewResult, AutomationPreviewTorrent, AutomationRule, PendingDeleteGroup, PreviewView, RuleCondition } from "@/types"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Clock, Download, Info, Loader2, Plus, RefreshCcw, Search, Trash2, Upload } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+import { ChevronRight, Clock, Download, Plus, RefreshCcw, Search, Settings, Trash2, Upload } from "lucide-react"
 import { useCallback, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import i18n from "../../../i18n"
@@ -66,6 +71,7 @@ import { GlobalRunInstancePicker, MoveToGlobalDialog } from "./GlobalRuleDialogs
 import { GlobalWorkflowsItem } from "./GlobalWorkflowsItem"
 import { PendingDeletesDialog } from "./PendingDeletesDialog"
 import { UnregisteredDeleteFacts } from "./UnregisteredDeleteFacts"
+import { warmWorkflowEditor } from "./warmWorkflowEditor"
 import { WorkflowDialog } from "./WorkflowDialog"
 import { WorkflowExportDialog } from "./WorkflowExportDialog"
 import { WorkflowImportDialog } from "./WorkflowImportDialog"
@@ -73,6 +79,8 @@ import { WorkflowJsonEditDialog } from "./WorkflowJsonEditDialog"
 import { RunWorkflowNowDialog, type RunWorkflowNowTarget } from "./RunWorkflowNowDialog"
 import { WorkflowPreviewDialog } from "./WorkflowPreviewDialog"
 import { SortableRuleList, SortableRulePreview } from "./WorkflowRuleRow"
+import { RUN_RULE_MUTATION_KEY, TOGGLE_RULE_MUTATION_KEY, useWorkflowRuleMutations } from "./useWorkflowRuleMutations"
+import { OverviewCardHeading } from "./OverviewCardHeading"
 
 function deletesForReal(rule: AutomationRule): boolean {
   return rule.enabled && !rule.dryRun && rule.conditions?.delete?.enabled === true
@@ -265,29 +273,6 @@ function formatDeleteDryRunSummary(details: AutomationActivity["details"], actio
   return i18n.t(`${s}.deleteDryRun`, { ns, count, label })
 }
 
-const runSummaryActions = new Set<AutomationActivity["action"]>([
-  "tags_changed",
-  "category_changed",
-  "speed_limits_changed",
-  "share_limits_changed",
-  "paused",
-  "resumed",
-  "rechecked",
-  "reannounced",
-  "auto_managed",
-  "moved",
-  "exported_to_instance",
-  "unregistered_wait_started",
-  "unregistered_wait_ended",
-])
-
-function isRunSummary(event: AutomationActivity): boolean {
-  if (event.action === "dry_run_no_match" || event.action === "rule_skipped") return false
-  if (event.hash !== "") return false
-  return event.outcome === "dry-run"
-    || (event.outcome === "success" && runSummaryActions.has(event.action))
-}
-
 const OUTCOME_FILTERS = ["success", "errors", "skipped"] as const
 type OutcomeFilter = typeof OUTCOME_FILTERS[number]
 
@@ -313,6 +298,15 @@ function InstanceOutcomeFilter({ instanceId, children }: { instanceId: number; c
   const outcome = useListFilter(`workflow-activity:${instanceId}`, OUTCOME_FILTERS)
   return children(outcome)
 }
+
+const EXPANDED_SETTING_KEY = "qui-workflows-open-instances"
+
+function parseExpanded(raw: string): string[] | null {
+  const value: unknown = JSON.parse(raw)
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : null
+}
+
+const EXPANDED_SETTING = { defaultValue: null, parse: parseExpanded }
 
 interface PreviewTarget {
   scope: WorkflowScope
@@ -343,7 +337,8 @@ export function WorkflowsOverview() {
     retry: false,
   })
 
-  const [expandedInstances, setExpandedInstances] = useState<string[]>([])
+  const [expandedInstances, setExpandedInstances] = useClientSetting<string[] | null>(EXPANDED_SETTING_KEY, EXPANDED_SETTING)
+  const settingsSettled = useClientSettingsSettled()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<{ scope: WorkflowScope; rule: AutomationRule | null; startInstanceId?: number; key: number } | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<{ scope: WorkflowScope; rule: AutomationRule } | null>(null)
@@ -365,6 +360,7 @@ export function WorkflowsOverview() {
     { scope: WorkflowScope; orderedIds: number[] },
     { previousRules?: AutomationRule[] }
   >({
+    scope: { id: "workflow-reorder" },
     mutationFn: ({ scope, orderedIds }) => reorderScopedRules(scope, orderedIds),
     onMutate: async ({ scope, orderedIds }) => {
       await queryClient.cancelQueries({ queryKey: rulesQueryKey(scope) })
@@ -448,57 +444,40 @@ export function WorkflowsOverview() {
     }
   }, [domainToCustomization, incognito, trackerIcons])
 
-  const deleteRule = useMutation({
-    mutationFn: ({ scope, ruleId }: { scope: WorkflowScope; ruleId: number }) =>
-      deleteScopedRule(scope, ruleId),
-    onSuccess: (_, { scope }) => {
-      toast.success(t("preferences.workflowsOverview.toast.workflowDeleted"))
-      invalidateRules(queryClient, scope)
-    },
-    onError: (error) => {
-      toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.deleteAutomationFailed"))
-    },
-  })
+  const { toggle: toggleEnabled, remove: deleteRule, duplicate: duplicateRule, clearActivity, takeTempId } = useWorkflowRuleMutations()
+  const togglingIds = usePendingIds(TOGGLE_RULE_MUTATION_KEY)
+  const runningIds = usePendingIds(RUN_RULE_MUTATION_KEY)
 
-  const toggleEnabled = useMutation({
-    mutationFn: ({ scope, rule }: { scope: WorkflowScope; rule: AutomationRule }) =>
-      updateScopedRule(scope, rule.id, { ...toRuleInput(rule), enabled: !rule.enabled }),
-    onSuccess: (_, { scope }) => {
-      invalidateRules(queryClient, scope)
-    },
-    onError: (error) => {
-      toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.toggleRuleFailed"))
-    },
-  })
+  const showResultAction = (instanceId: number, activities: AutomationActivity[] | undefined) => {
+    const activity = runResultActivity(activities)
+    if (!activity) return undefined
+    return {
+      label: t("preferences.workflowsOverview.toast.showResult"),
+      onClick: () => setActivityRunDialog({ instanceId, activity }),
+    }
+  }
 
   const dryRunRule = useMutation({
-    mutationFn: ({ instanceId, rule }: { instanceId: number; rule: Automation }) =>
+    mutationKey: RUN_RULE_MUTATION_KEY,
+    mutationFn: ({ instanceId, rule }: { instanceId: number; rule: Automation; id: number }) =>
       api.dryRunAutomation(instanceId, toDryRunInput(rule)),
-    onSuccess: (result, { instanceId, rule }) => {
+    onMutate: ({ rule }) => toast.loading(t("preferences.workflowsOverview.toast.dryRunRunning", { name: rule.name })),
+    onSuccess: (result, { instanceId, rule }, toastId) => {
       if (result.activities?.some(activity => activity.action === "rule_skipped")) {
-        toast.warning(t("preferences.runWorkflowNow.toast.skipped", { name: rule.name }))
+        toast.warning(t("preferences.runWorkflowNow.toast.skipped", { name: rule.name }), { id: toastId })
       } else {
-        toast.success(t("preferences.workflowsOverview.toast.dryRunCompleted", { name: rule.name }))
+        toast.success(t("preferences.workflowsOverview.toast.dryRunCompleted", { name: rule.name }), { id: toastId, action: showResultAction(instanceId, result.activities) })
       }
       void queryClient.invalidateQueries({ queryKey: ["automation-activity", instanceId] })
     },
-    onError: (error) => {
-      toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.dryRunFailed"))
+    onError: (error, _variables, toastId) => {
+      toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.dryRunFailed"), { id: toastId })
     },
   })
 
   const previewRule = useMutation({
-    mutationFn: async ({ target, view }: { target: PreviewTarget; view: PreviewView }) => {
-      const minDelay = new Promise(resolve => setTimeout(resolve, 1000))
-      try {
-        const preview = await fetchPreview(target, { previewLimit: previewPageSize, previewOffset: 0, previewView: view })
-        await minDelay
-        return preview
-      } catch (error) {
-        await minDelay
-        throw error
-      }
-    },
+    mutationFn: ({ target, view }: { target: PreviewTarget; view: PreviewView }) =>
+      fetchPreview(target, { previewLimit: previewPageSize, previewOffset: 0, previewView: view }),
     onSuccess: (preview, { target }) => {
       setEnableConfirm(prev => prev && isSamePreview(prev, target) ? { ...prev, preview, isInitialLoading: false } : prev)
     },
@@ -564,16 +543,8 @@ export function WorkflowsOverview() {
   const handleDuplicate = useCallback(async (scope: WorkflowScope, rule: AutomationRule) => {
     const existingNames = await getExistingNames(scope)
     if (!existingNames) return
-    const input = toDuplicateInput(rule, existingNames)
-    createWorkflow.mutate(
-      { scope, payload: input },
-      {
-        onSuccess: () => {
-          toast.success(t("preferences.workflowsOverview.toast.createdWorkflow", { name: input.name }))
-        },
-      }
-    )
-  }, [getExistingNames, createWorkflow, t])
+    duplicateRule.mutate({ scope, source: rule, payload: toDuplicateInput(rule, existingNames), tempId: takeTempId() })
+  }, [getExistingNames, duplicateRule, takeTempId])
 
   const handleCopyToInstance = useCallback(async (sourceRule: Automation, targetInstanceId: number) => {
     const existingNames = await getExistingNames(instanceScope(targetInstanceId))
@@ -613,6 +584,7 @@ export function WorkflowsOverview() {
   }
 
   const handleToggle = (scope: WorkflowScope, rule: AutomationRule, previewInstanceId: number | undefined) => {
+    if (togglingIds.has(rule.id)) return
     if (previewInstanceId !== undefined && !rule.enabled && (isDeleteRule(rule) || isCategoryRule(rule) || isTagRule(rule))) {
       const target = { scope, instanceId: previewInstanceId, rule, generation: ++previewGeneration.current }
       setPreviewView("needed")
@@ -620,7 +592,7 @@ export function WorkflowsOverview() {
       setEnableConfirm({ ...target, preview: null, isInitialLoading: true })
       previewRule.mutate({ target, view: "needed" })
     } else {
-      toggleEnabled.mutate({ scope, rule })
+      toggleEnabled.mutate({ scope, rule, id: rule.id })
     }
   }
 
@@ -673,25 +645,27 @@ export function WorkflowsOverview() {
     if (!enableConfirm?.preview) return
 
     setIsExporting(true)
+    const total = previewRowCount(enableConfirm.preview)
+    const toastId = toast.loading(t("preferences.workflowsOverview.toast.exportProgress", { done: 0, total }))
     try {
       const pageSize = 500
       const allItems: AutomationPreviewTorrent[] = []
       let offset = 0
-      const total = previewRowCount(enableConfirm.preview)
 
       while (allItems.length < total) {
         const result = await fetchPreview(enableConfirm, { previewLimit: pageSize, previewOffset: offset, previewView })
         allItems.push(...result.examples)
         offset += pageSize
+        toast.loading(t("preferences.workflowsOverview.toast.exportProgress", { done: allItems.length, total }), { id: toastId })
         if (result.examples.length === 0) break
       }
 
       const csv = toCsv(allItems, csvColumns)
       const ruleName = (enableConfirm.rule.name || t("preferences.workflowDialog.automationFallbackName")).replace(/[^a-zA-Z0-9-_]/g, "_")
       downloadBlob(csv, `${ruleName}_preview.csv`)
-      toast.success(t("preferences.workflowsOverview.toast.exportedTorrents", { count: allItems.length }))
+      toast.success(t("preferences.workflowsOverview.toast.exportedTorrents", { count: allItems.length }), { id: toastId })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.exportFailed"))
+      toast.error(error instanceof Error ? error.message : t("preferences.workflowsOverview.toast.exportFailed"), { id: toastId })
     } finally {
       setIsExporting(false)
     }
@@ -703,7 +677,7 @@ export function WorkflowsOverview() {
 
   const confirmEnableRule = () => {
     if (enableConfirm) {
-      toggleEnabled.mutate({ scope: enableConfirm.scope, rule: enableConfirm.rule })
+      toggleEnabled.mutate({ scope: enableConfirm.scope, rule: enableConfirm.rule, id: enableConfirm.rule.id })
       setEnableConfirm(null)
     }
   }
@@ -724,20 +698,11 @@ export function WorkflowsOverview() {
   )
 
   const rulesQueries = useQueries({
-    queries: activeInstances.map((instance) => ({
-      queryKey: ["automations", instance.id],
-      queryFn: () => api.listAutomations(instance.id),
-      staleTime: 30000,
-    })),
+    queries: activeInstances.map((instance) => instanceRulesQueryOptions(instance.id)),
   })
 
   const activityQueries = useQueries({
-    queries: activeInstances.map((instance) => ({
-      queryKey: ["automation-activity", instance.id],
-      queryFn: () => api.getAutomationActivity(instance.id, 100),
-      refetchInterval: false as const,
-      staleTime: 5000,
-    })),
+    queries: activeInstances.map((instance) => instanceActivityQueryOptions(instance.id)),
   })
 
   const pendingDeleteQueries = useQueries({
@@ -753,28 +718,12 @@ export function WorkflowsOverview() {
     return pendingDeleteQueries[index]?.data?.rules.find((group) => group.ruleId === ruleId)
   }
 
-  const globalRulesQuery = useQuery({
-    queryKey: GLOBAL_RULES_QUERY_KEY,
-    queryFn: () => api.listGlobalAutomations(),
-    staleTime: 30000,
-  })
+  const globalRulesQuery = useQuery(globalRulesQueryOptions())
   const globalDeleteRules = (globalRulesQuery.data ?? []).filter(deletesForReal)
   const globalPendingDeletesOn = (instanceId: number) => inCardOrder(globalDeleteRules).flatMap(rule => {
     const torrents = pendingDeletesOf(instanceId, rule.id)?.torrents ?? []
     return torrents.length > 0 ? [{ rule, count: torrents.length }] : []
   })
-
-  const handleDeleteOldActivity = async (instanceId: number, days: number) => {
-    try {
-      const result = await api.deleteAutomationActivity(instanceId, days)
-      toast.success(t("preferences.workflowsOverview.toast.deletedActivityEntries", { count: result.deleted }))
-      queryClient.invalidateQueries({ queryKey: ["automation-activity", instanceId] })
-    } catch (error) {
-      toast.error(t("preferences.workflowsOverview.toast.deleteActivityFailed"), {
-        description: error instanceof Error ? error.message : t("preferences.workflowsOverview.unknownError"),
-      })
-    }
-  }
 
   const outcomeBadges: Record<AutomationActivity["outcome"], Pick<ComponentProps<typeof Badge>, "variant" | "className">> = {
     success: { variant: "success" },
@@ -810,41 +759,64 @@ export function WorkflowsOverview() {
     rule_skipped: "bg-warning/10 text-warning border-warning/20",
   }
 
+  const warmEditor = (instanceId: number) => warmWorkflowEditor(queryClient, instanceId)
+
+  const handleExpandedChange = (value: string[]) => {
+    for (const instance of activeInstances) {
+      if (value.includes(String(instance.id))) warmEditor(instance.id)
+    }
+    if (value.includes("global")) {
+      for (const instanceId of globalEditorInstanceIds(globalRulesQuery.data ?? [], activeInstances)) warmEditor(instanceId)
+    }
+    setExpandedInstances(value)
+  }
+
   const openEditor = (scope: WorkflowScope, rule: AutomationRule | null, startInstanceId?: number) => {
+    const warmId = scope.kind === "instance" ? scope.instanceId : startInstanceId
+    if (warmId !== undefined) warmEditor(warmId)
     setEditing(prev => ({ scope, rule, startInstanceId, key: (prev?.key ?? 0) + 1 }))
     setDialogOpen(true)
   }
 
-  if (!instances || instances.length === 0) {
+  if (!instances) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t("preferences.workflowsOverview.title")}</CardTitle>
-          <CardDescription>
-            {t("preferences.workflowsOverview.noInstancesDescription")}
-          </CardDescription>
+          <OverviewCardHeading title={t("preferences.workflowsOverview.title")} description={t("preferences.workflowsOverview.description")} />
         </CardHeader>
+        <CardContent>
+          <ListPlaceholder rows={2} />
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (instances.length === 0) {
+    return (
+      <Card>
+        <CardHeader>
+          <OverviewCardHeading title={t("preferences.workflowsOverview.title")} description={t("preferences.workflowsOverview.noInstancesDescription")} />
+        </CardHeader>
+        <CardContent>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/settings" search={{ tab: "instances" as const }}>
+              <Settings className="h-4 w-4" />
+              {t("preferences.workflowsOverview.openInstanceSettings")}
+            </Link>
+          </Button>
+        </CardContent>
       </Card>
     )
   }
 
   return (
-    <Card>
+    <Card className="pb-0">
       <CardHeader className="max-sm:has-data-[slot=card-action]:grid-cols-1">
-        <div className="flex items-center gap-2">
-          <CardTitle>{t("preferences.workflowsOverview.title")}</CardTitle>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-[340px]">
-              <p>{t("preferences.workflowsOverview.tooltip")}</p>
-            </TooltipContent>
-          </Tooltip>
-        </div>
-        <CardDescription>
-          {t("preferences.workflowsOverview.description")}
-        </CardDescription>
+        <OverviewCardHeading
+          title={t("preferences.workflowsOverview.title")}
+          description={t("preferences.workflowsOverview.description")}
+          help={t("preferences.workflowsOverview.tooltip")}
+        />
         <CardAction className="flex items-center gap-2 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:mt-2 max-sm:justify-self-stretch max-sm:*:h-10 max-sm:*:flex-1">
           <Button variant="outline" size="sm" onClick={() => setWorkflowImportOpen(true)}>
             <Upload className="h-4 w-4 mr-2" />
@@ -858,16 +830,29 @@ export function WorkflowsOverview() {
       </CardHeader>
 
       <CardContent className="p-0">
+        {activeInstances.length === 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-6 py-4">
+            <p className="text-sm text-muted-foreground">{t("preferences.workflowsOverview.allInstancesOffDescription")}</p>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/settings" search={{ tab: "instances" as const }}>
+                <Settings className="h-4 w-4" />
+                {t("preferences.workflowsOverview.openInstanceSettings")}
+              </Link>
+            </Button>
+          </div>
+        )}
         <Accordion
           type="multiple"
-          value={expandedInstances}
-          onValueChange={setExpandedInstances}
+          value={expandedInstances ?? (activeInstances.length === 1 ? [String(activeInstances[0].id)] : [])}
+          onValueChange={handleExpandedChange}
+          disabled={!settingsSettled}
           className="border-t"
         >
           <GlobalWorkflowsItem
             instances={activeInstances}
-            isToggling={toggleEnabled.isPending || previewRule.isPending}
-            isReordering={reorderRules.isPending}
+            togglingIds={togglingIds}
+            runningIds={runningIds}
+            onWarmEditor={warmEditor}
             onReorder={(orderedIds) => reorderRules.mutate({ scope: GLOBAL_SCOPE, orderedIds })}
             onToggle={(rule, previewInstanceId) => handleToggle(GLOBAL_SCOPE, rule, previewInstanceId)}
             onDelete={(rule) => setDeleteConfirm({ scope: GLOBAL_SCOPE, rule })}
@@ -876,6 +861,7 @@ export function WorkflowsOverview() {
             onExport={handleExport}
             onAdd={(startInstanceId) => openEditor(GLOBAL_SCOPE, null, startInstanceId)}
             onEdit={(rule, startInstanceId) => openEditor(GLOBAL_SCOPE, rule, startInstanceId)}
+            onShowResult={(instanceId, activity) => setActivityRunDialog({ instanceId, activity })}
           />
           {activeInstances.map((instance, index) => <InstanceOutcomeFilter key={instance.id} instanceId={instance.id}>{outcome => {
             const rulesQuery = rulesQueries[index]
@@ -916,7 +902,7 @@ export function WorkflowsOverview() {
                       )}
                       {activityStats.deletionsToday > 0 && (
                         <Badge variant="success">
-                          {t("preferences.workflowsOverview.today", { count: activityStats.deletionsToday })}
+                          {t("preferences.workflowsOverview.deletedToday", { count: activityStats.deletionsToday })}
                         </Badge>
                       )}
                       {activityStats.failedToday > 0 && (
@@ -939,15 +925,9 @@ export function WorkflowsOverview() {
                 <AccordionContent className="px-6 pb-4">
                   <div className="space-y-4">
                     {rulesQuery?.isError ? (
-                      <div className="h-[100px] flex flex-col items-center justify-center border border-destructive/30 rounded-lg bg-destructive/10 text-center p-4">
-                        <p className="text-sm text-destructive">{t("preferences.workflowsOverview.failedToLoadRules")}</p>
-                        <p className="text-xs text-destructive/70 mt-1">{t("preferences.workflowsOverview.checkConnection")}</p>
-                      </div>
+                      <SectionError queries={[rulesQuery]} />
                     ) : rulesQuery?.isLoading ? (
-                      <div className="flex items-center gap-2 text-muted-foreground text-sm py-4">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        {t("preferences.workflowsOverview.loadingRules")}
-                      </div>
+                      <ListPlaceholder rows={2} />
                     ) : sortedRules.length === 0 ? (
                       <div className="flex flex-col items-center justify-center py-6 text-center space-y-2 border border-dashed rounded-lg">
                         <p className="text-sm text-muted-foreground">
@@ -957,16 +937,17 @@ export function WorkflowsOverview() {
                           variant="outline"
                           size="sm"
                           onClick={() => openEditor(instanceScope(instance.id), null)}
+                          onPointerEnter={() => warmEditor(instance.id)}
+                          onFocus={() => warmEditor(instance.id)}
                         >
                           <Plus className="h-4 w-4 mr-2" />
                           {t("preferences.workflowsOverview.addFirstRule")}
                         </Button>
                       </div>
                     ) : (
-                      <div className="space-y-2">
+                      <div className="space-y-2" onPointerEnter={() => warmEditor(instance.id)} onFocus={() => warmEditor(instance.id)}>
                         <SortableRuleList
                           rules={sortedRules}
-                          isReordering={reorderRules.isPending}
                           onReorder={(orderedIds) => reorderRules.mutate({ scope: instanceScope(instance.id), orderedIds })}
                         >
                           {(rule, disableDrag) => (
@@ -975,10 +956,11 @@ export function WorkflowsOverview() {
                               rule={rule}
                               otherInstances={activeInstances.filter(i => i.id !== instance.id)}
                               onToggle={() => handleToggle(instanceScope(instance.id), rule, instance.id)}
-                              isToggling={toggleEnabled.isPending || previewRule.isPending}
+                              isToggling={togglingIds.has(rule.id)}
+                              isRunning={runningIds.has(rule.id)}
                               onEdit={() => openEditor(instanceScope(instance.id), rule)}
                               onDelete={() => setDeleteConfirm({ scope: instanceScope(instance.id), rule })}
-                              onRunDryRun={() => dryRunRule.mutate({ instanceId: instance.id, rule })}
+                              onRunDryRun={() => dryRunRule.mutate({ instanceId: instance.id, rule, id: rule.id })}
                               onRunNow={() => setRunNowTarget({ instanceId: instance.id, rule })}
                               onDuplicate={() => handleDuplicate(instanceScope(instance.id), rule)}
                               onCopyToInstance={(targetId) => handleCopyToInstance(rule, targetId)}
@@ -1062,17 +1044,23 @@ export function WorkflowsOverview() {
                           <TooltipContent>{t("preferences.workflowsOverview.refresh")}</TooltipContent>
                         </Tooltip>
                         <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="shrink-0"
-                              disabled={events.length === 0}
-                              aria-label={t("preferences.workflowsOverview.clearActivityTitle")}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </AlertDialogTrigger>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="inline-flex shrink-0">
+                                <AlertDialogTrigger asChild>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={events.length === 0}
+                                    aria-label={t("preferences.workflowsOverview.clearActivityTitle")}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent>{t("preferences.workflowsOverview.clearActivityTitle")}</TooltipContent>
+                          </Tooltip>
                           <AlertDialogContent>
                             <AlertDialogHeader>
                               <AlertDialogTitle>{t("preferences.workflowsOverview.clearActivityTitle")}</AlertDialogTitle>
@@ -1106,12 +1094,13 @@ export function WorkflowsOverview() {
                             <AlertDialogFooter>
                               <AlertDialogCancel>{t("preferences.workflowsOverview.cancel")}</AlertDialogCancel>
                               <AlertDialogAction
-                                onClick={() => handleDeleteOldActivity(
-                                  instance.id,
-                                  parseInt(clearDaysMap[instance.id] ?? "7", 10)
-                                )}
+                                variant="destructive"
+                                onClick={() => clearActivity.mutate({
+                                  instanceId: instance.id,
+                                  keepDays: parseInt(clearDaysMap[instance.id] ?? "7", 10),
+                                })}
                               >
-                                {t("preferences.workflowsOverview.deleteDialog.delete")}
+                                {t("preferences.workflowsOverview.deleteEntries")}
                               </AlertDialogAction>
                             </AlertDialogFooter>
                           </AlertDialogContent>
@@ -1119,16 +1108,9 @@ export function WorkflowsOverview() {
                       </ListFilter>
 
                       {activityQuery?.isError ? (
-                        <div className="h-[100px] flex flex-col items-center justify-center border border-destructive/30 rounded-lg bg-destructive/10 text-center p-4">
-                          <p className="text-sm text-destructive">{t("preferences.workflowsOverview.failedToLoadActivity")}</p>
-                          <p className="text-xs text-destructive/70 mt-1">
-                            {t("preferences.workflowsOverview.checkConnection")}
-                          </p>
-                        </div>
+                        <SectionError queries={[activityQuery]} />
                       ) : activityQuery?.isLoading ? (
-                        <div className="h-[150px] flex items-center justify-center border rounded-lg bg-muted/40">
-                          <p className="text-sm text-muted-foreground">{t("preferences.workflowsOverview.loadingActivity")}</p>
-                        </div>
+                        <ListPlaceholder rows={3} />
                       ) : filteredEvents.length === 0 ? (
                         <div className="h-[100px] flex flex-col items-center justify-center border border-dashed rounded-lg bg-muted/40 text-center p-4">
                           <p className="text-sm text-muted-foreground">
@@ -1143,9 +1125,14 @@ export function WorkflowsOverview() {
                           <div className="divide-y divide-border">
                             {filteredEvents.map((event) => {
                               const canOpenRun = isRunSummary(event)
+                              const prefetchRun = () => {
+                                if (canOpenRun) void queryClient.prefetchInfiniteQuery(activityRunQueryOptions(instance.id, event.id))
+                              }
                               return (
                                 <div
                                   key={event.id}
+                                  onPointerEnter={prefetchRun}
+                                  onFocus={prefetchRun}
                                   role={canOpenRun ? "button" : undefined}
                                   tabIndex={canOpenRun ? 0 : undefined}
                                   onClick={() => {
@@ -1263,6 +1250,7 @@ export function WorkflowsOverview() {
                                             {getOutcomeBadgeText(event)}
                                           </Badge>
                                         )}
+                                        {canOpenRun && <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />}
                                       </div>
                                     </div>
 
@@ -1553,7 +1541,7 @@ export function WorkflowsOverview() {
         />
       )}
 
-      <RunWorkflowNowDialog target={runNowTarget} onClose={() => setRunNowTarget(null)} />
+      <RunWorkflowNowDialog target={runNowTarget} onClose={() => setRunNowTarget(null)} onShowResult={(instanceId, activity) => setActivityRunDialog({ instanceId, activity })} />
 
       {moveToGlobal && (
         <MoveToGlobalDialog
@@ -1651,7 +1639,12 @@ export function WorkflowsOverview() {
         isExporting={isExporting}
         isInitialLoading={enableConfirm?.isInitialLoading ?? false}
         instancePicker={enableConfirm?.scope.kind === "global" ? (
-          <GlobalRunInstancePicker instances={activeInstances} value={enableConfirm.instanceId} onChange={handlePreviewInstanceChange} />
+          <GlobalRunInstancePicker
+            instances={activeInstances}
+            value={enableConfirm.instanceId}
+            onChange={handlePreviewInstanceChange}
+            skips={globalRulesQuery.data?.find(rule => rule.id === enableConfirm.rule.id)?.willNotRunOn}
+          />
         ) : undefined}
       />
 

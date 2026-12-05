@@ -40,3 +40,7 @@ export function transferRequestOf(value: TransferFormValue, sourceInstanceId: nu
     way: value.way,
   }
 }
+
+export function countChangedOptions(value: TransferFormValue): number {
+  return [value.savePath.trim() !== "", value.category !== "", value.tags.trim() !== "", value.way !== "auto", value.leaveStopped].filter(Boolean).length
+}

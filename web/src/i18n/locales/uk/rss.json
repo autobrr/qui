@@ -6,8 +6,6 @@
     "description": "Додайте екземпляр qBittorrent для керування RSS-стрічками та правилами автозавантаження."
   },
   "selectInstance": {
-    "title": "Виберіть екземпляр",
-    "description": "Оберіть екземпляр qBittorrent для керування його RSS-стрічками та правилами автозавантаження.",
     "placeholder": "Вибрати екземпляр"
   },
   "warnings": {
@@ -18,7 +16,8 @@
   },
   "tabs": {
     "feeds": "Стрічки",
-    "rules": "Правила"
+    "rules": "Правила",
+    "rulesOn": "{{on}}/{{total}} увімк."
   },
   "feeds": {
     "title": "Стрічки",
@@ -27,7 +26,6 @@
     "unread": "{{count}} непрочитаних",
     "markAllAsRead": "Позначити всі як прочитані",
     "selectFeed": "Виберіть стрічку для перегляду статей",
-    "noFeeds": "RSS-стрічки не налаштовано. Додайте стрічку для початку.",
     "noArticles": "У цій стрічці немає статей",
     "searchArticles": "Пошук статей...",
     "noMatchingArticles": "Відповідних статей не знайдено",
@@ -35,33 +33,72 @@
     "retry": "Повторити",
     "refresh": "Оновити",
     "rename": "Перейменувати",
-    "editUrl": "Редагувати URL",
+    "editUrl": "Редагувати URL…",
     "openUrl": "Відкрити URL",
-    "remove": "Видалити",
-    "removeFolder": "Видалити папку",
+    "remove": "Видалити…",
+    "removeFolder": "Видалити папку…",
     "byAuthor": "Від {{author}}",
-    "downloadTorrent": "Завантажити торент",
     "openLink": "Відкрити посилання",
     "markAsRead": "Позначити як прочитане",
-    "toggleDetails": "Показати/приховати деталі"
+    "toggleDetails": "Показати/приховати деталі",
+    "refreshing": "Оновлення",
+    "fetchFailed": "qBittorrent не зміг отримати цю стрічку. Перевірте URL, потім оновіть.",
+    "feedCount_one": "{{count}} стрічка",
+    "feedCount_few": "{{count}} стрічки",
+    "feedCount_many": "{{count}} стрічок",
+    "feedCount_other": "{{count}} стрічки",
+    "addTorrent": "Додати торент…",
+    "showArticles": "Показати",
+    "unreadFilter": "Непрочитані",
+    "allRead": "Немає непрочитаних статей",
+    "updated": "Оновлено {{time}}",
+    "emptyTitle": "Додати RSS-стрічку",
+    "emptyHint": "qBittorrent отримує її статті, а ваші правила завантажують відповідні.",
+    "readFilter": "Прочитані"
   },
   "rules": {
     "reprocess": "Переопрацювати",
     "reprocessTooltip": "Повторно перевірити всі непрочитані статті за правилами",
     "addRule": "Додати правило",
-    "noRules": "Правила автозавантаження не налаштовано. Додайте правило для автоматичного завантаження торентів зі стрічок.",
     "failedToLoadRules": "Не вдалося завантажити правила RSS",
     "retry": "Повторити",
     "noFilters": "Немає фільтрів",
     "smartBadge": "Розумний",
     "previewMatches": "Попередній перегляд збігів",
+    "previewNote": "Як і збереження, попередній перегляд може призвести до того, що увімкнене правило почне завантаження.",
     "editRule": "Редагувати правило",
-    "removeRule": "Видалити правило"
+    "removeRule": "Видалити правило…",
+    "emptyTitle": "Додати правило автозавантаження",
+    "emptyHint": "Правило завантажує статті своїх стрічок, що відповідають його фільтрам.",
+    "regexBadge": "Regex",
+    "noFeeds": "Немає стрічок: ніколи не збігається",
+    "summary": {
+      "match_one": "{{count}} термін для збігу",
+      "match_few": "{{count}} терміни для збігу",
+      "match_many": "{{count}} термінів для збігу",
+      "match_other": "{{count}} терміну для збігу",
+      "exclude_one": "{{count}} термін для виключення",
+      "exclude_few": "{{count}} терміни для виключення",
+      "exclude_many": "{{count}} термінів для виключення",
+      "exclude_other": "{{count}} терміну для виключення",
+      "episodes": "Епізоди {{filter}}"
+    },
+    "removeDialog": {
+      "title": "Видалити правило {{name}}?",
+      "description": "qBittorrent забуде правило й епізоди, які воно вже знайшло. Торенти, які воно додало, залишаться.",
+      "confirm": "Видалити правило"
+    }
   },
   "rulePreview": {
     "title": "Відповідні статті",
     "description": "Статті, що відповідають правилу «{{ruleName}}»",
-    "noMatching": "Відповідних статей не знайдено"
+    "noMatching": "Відповідних статей не знайдено",
+    "matches_one": "{{count}} збіг",
+    "matches_few": "{{count}} збіги",
+    "matches_many": "{{count}} збігів",
+    "matches_other": "{{count}} збігу",
+    "draftDescription": "Статті, що відповідають правилу у формі, ще до його збереження",
+    "failed": "Не вдалося завантажити відповідні статті"
   },
   "ruleForm": {
     "mustContain": "Має містити",
@@ -92,7 +129,9 @@
     "addStopped": "Додати зупиненим",
     "alwaysAddStopped": "Завжди додавати зупиненим",
     "neverAddStopped": "Ніколи не додавати зупиненим",
-    "lastMatch": "Останній збіг"
+    "lastMatch": "Останній збіг",
+    "useRegexHelp": "Читає «Має містити» та «Не має містити» як регулярні вирази. Без цього * і ? є шаблонами, а | розділяє терміни.",
+    "advanced": "Додатково"
   },
   "addFeedDialog": {
     "title": "Додати RSS-стрічку",
@@ -147,11 +186,13 @@
     "downloadRepack": "Завантажувати REPACK/PROPER"
   },
   "sseStatus": {
-    "live": "SSE активний",
-    "connecting": "SSE підключається",
+    "live": "Наживо",
+    "connecting": "Підключення",
     "reconnecting": "Перепідключення",
     "reconnectingAttempt": "Перепідключення ({{attempt}}/5)",
-    "disconnected": "Від'єднано"
+    "disconnected": "Оновлення призупинено",
+    "liveHint": "Список оновлюється, коли qBittorrent отримує стрічки.",
+    "disconnectedHint": "Оновлення наживо зупинилися після 5 невдалих спроб. Виберіть, щоб підключитися знову."
   },
   "toast": {
     "liveRssDisconnected": "Трансляцію оновлень RSS від'єднано",
@@ -159,37 +200,36 @@
     "failedToEnableProcessing": "Не вдалося увімкнути обробку RSS",
     "rssAutoDownloadEnabled": "Автозавантаження RSS увімкнено",
     "failedToEnableAutoDownload": "Не вдалося увімкнути автозавантаження RSS",
-    "refreshingAllFeeds": "Оновлення всіх стрічок...",
     "failedToRefreshFeeds": "Не вдалося оновити стрічки",
     "rulesReprocessed": "Правила переопрацьовано — непрочитані статті будуть перевірені за всіма правилами",
     "failedToReprocessRules": "Не вдалося переопрацювати правила",
-    "feedRemoved": "Стрічку успішно видалено",
     "failedToRemoveFeed": "Не вдалося видалити стрічку",
-    "feedRefreshed": "Оновлення стрічки ініційовано",
     "failedToRefreshFeed": "Не вдалося оновити стрічку",
-    "markedAllAsRead": "Всі статті позначено як прочитані",
     "failedToMarkAsRead": "Не вдалося позначити всі як прочитані",
-    "feedRenamed": "Стрічку успішно перейменовано",
     "failedToRenameFeed": "Не вдалося перейменувати стрічку",
-    "feedUrlUpdated": "URL стрічки успішно оновлено",
     "failedToUpdateUrl": "Не вдалося оновити URL стрічки",
     "failedToMarkSingleAsRead": "Не вдалося позначити як прочитане",
-    "ruleToggled": "Правило {{state}}",
-    "ruleStateEnabled": "увімкнено",
-    "ruleStateDisabled": "вимкнено",
     "failedToUpdateRule": "Не вдалося оновити правило",
-    "ruleRemoved": "Правило успішно видалено",
     "failedToRemoveRule": "Не вдалося видалити правило",
     "urlRequired": "URL обов'язковий",
     "feedAdded": "Стрічку успішно додано",
     "failedToAddFeed": "Не вдалося додати стрічку",
     "folderNameRequired": "Назва папки обов'язкова",
-    "folderCreated": "Папку успішно створено",
     "failedToCreateFolder": "Не вдалося створити папку",
     "ruleNameRequired": "Назва правила обов'язкова",
-    "ruleCreated": "Правило успішно створено",
     "failedToCreateRule": "Не вдалося створити правило",
-    "ruleUpdated": "Правило успішно оновлено",
-    "failedToUpdateRuleEdit": "Не вдалося оновити правило"
+    "failedToUpdateRuleEdit": "Не вдалося оновити правило",
+    "failedToRemoveFolder": "Не вдалося видалити папку"
+  },
+  "removeDialog": {
+    "feedTitle": "Видалити стрічку {{name}}?",
+    "feedDescription": "qBittorrent видалить стрічку та її статті разом зі станом прочитання. Торенти, які вона додала, залишаться.",
+    "confirmFeed": "Видалити стрічку",
+    "folderTitle_one": "Видалити {{name}} і його {{count}} стрічку?",
+    "folderTitle_few": "Видалити {{name}} і його {{count}} стрічки?",
+    "folderTitle_many": "Видалити {{name}} і його {{count}} стрічок?",
+    "folderTitle_other": "Видалити {{name}} і його {{count}} стрічки?",
+    "folderDescription": "qBittorrent видалить папку, кожну стрічку в ній та їхні статті. Торенти, які вони додали, залишаться.",
+    "confirmFolder": "Видалити папку"
   }
 }

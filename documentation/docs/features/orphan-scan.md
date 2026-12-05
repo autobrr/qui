@@ -27,7 +27,7 @@ When matching paths, qui normalizes Unicode paths to canonical NFC form. If the 
 :::info
 If multiple **active** qBittorrent instances see the same files and their torrent save paths overlap, qui also protects files that torrents from those other instances reference. qui applies this protection even when it scans a single instance.
 
-For a scan with **[Local Filesystem Access](./instance-settings.md#local-filesystem-access)**, the other instances are those with local filesystem access. If the scanned instance also has SSH settings, the instances with SSH settings for the same server count too. For a scan of a [remote instance](./ssh-access.md), they are the instances with SSH settings for the same server. See [Remote instances](#remote-instances).
+For a scan with **[Local file access](./instance-settings.md#local-filesystem-access)**, the other instances are those with local filesystem access. If the scanned instance also has SSH settings, the instances with SSH settings for the same server count too. For a scan of a [remote instance](./ssh-access.md), they are the instances with SSH settings for the same server. See [Remote instances](#remote-instances).
 
 To protect files safely, qui must determine whether the scan paths overlap. If any of those other instances is unreachable or not ready, the scan fails to prevent false positives.
 :::
@@ -62,7 +62,7 @@ If you switch an instance between local and SSH access after a scan, also run a 
 
 The torrents of another active instance protect files in a scan of a remote instance only when that instance has SSH settings for the same server. Two instances are on the same server when they have the same SSH host and port, or the same pinned host key. For example, you save one instance with the IP address of the server and one with its hostname. After you confirm the host key on both, each instance protects the files of the other. The other instance needs no complete SSH access for this.
 
-The torrents of an instance without SSH settings for the same server do not protect files in the scan of a remote instance, also when that instance has Local Filesystem Access. qui compares paths, and the same path on two machines is not the same file.
+The torrents of an instance without SSH settings for the same server do not protect files in the scan of a remote instance, also when that instance has Local file access. qui compares paths, and the same path on two machines is not the same file.
 
 ## Directories no torrent points at
 

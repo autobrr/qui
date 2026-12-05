@@ -67,13 +67,16 @@ export function useTorrentExporter({ instanceId }: UseTorrentExporterOptions) {
       }
 
       if (targets.length > TORRENT_ARCHIVE_THRESHOLD) {
-        archiveToastId = toast.loading(t("contextMenu.exportTorrents", { count: targets.length }))
+        const toastId = toast.loading(t("contextMenu.exportTorrents", { count: targets.length }))
+        archiveToastId = toastId
         const { blob, filename } = await api.exportTorrentsArchive(targets.map(torrent => ({
           instanceId: getTorrentTargetInstanceId(torrent, instanceId),
           instanceName: (torrent as Torrent & { instanceName?: string }).instanceName ?? "",
           hash: torrent.hash,
           category: torrent.category,
-        })))
+        })), done => {
+          toast.loading(t("contextMenu.toast.exportingProgress", { done: Math.min(done, targets.length), total: targets.length }), { id: toastId })
+        })
         triggerBrowserDownload(blob, filename || "qui-torrents.zip")
         toast.success(t("creationTasks.toast.downloadStarted"), { id: archiveToastId })
         return
@@ -81,6 +84,9 @@ export function useTorrentExporter({ instanceId }: UseTorrentExporterOptions) {
 
       const filenameCounts = new Map<string, number>()
       let exportedCount = 0
+      if (targets.length > 1) {
+        archiveToastId = toast.loading(t("contextMenu.toast.exportingProgress", { done: 0, total: targets.length }))
+      }
 
       for (const torrent of targets) {
         const targetInstanceId = getTorrentTargetInstanceId(torrent, instanceId)
@@ -91,12 +97,16 @@ export function useTorrentExporter({ instanceId }: UseTorrentExporterOptions) {
 
         triggerBrowserDownload(blob, uniqueName)
         exportedCount += 1
+        if (archiveToastId !== undefined) {
+          toast.loading(t("contextMenu.toast.exportingProgress", { done: exportedCount, total: targets.length }), { id: archiveToastId })
+        }
       }
 
+      const progressToast = archiveToastId === undefined ? [] : [{ id: archiveToastId }] as const
       if (exportedCount === 0) {
-        toast.info(t("contextMenu.toast.noTorrentsExported"))
+        toast.info(t("contextMenu.toast.noTorrentsExported"), ...progressToast)
       } else {
-        toast.success(exportedCount === 1? t("contextMenu.toast.torrentExported"): t("contextMenu.toast.torrentsExported", { count: exportedCount }))
+        toast.success(exportedCount === 1? t("contextMenu.toast.torrentExported"): t("contextMenu.toast.torrentsExported", { count: exportedCount }), ...progressToast)
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : t("contextMenu.toast.exportFailed")

@@ -96,6 +96,7 @@ describe("Report image", () => {
     const textField = await openDialog("Anonymous")
 
     expect(screen.queryByRole("button", { name: "Pick an image" })).toBeNull()
+    expect(screen.getByText("Sign in to attach an image")).not.toBeNull()
     expect(screen.queryByText(/not secrets in it/)).toBeNull()
     expect(fireEvent.paste(textField, { clipboardData: { files: [image(100, "image/png")] } })).toBe(true)
     expect(screen.queryByRole("img", { name: "The image to send" })).toBeNull()
@@ -114,6 +115,27 @@ describe("Report image", () => {
 
     await waitFor(() => expect(sent).toHaveBeenCalledTimes(1))
     expect(sent.mock.calls[0][2]).toBe(canvas.outputs["image/webp"])
+  })
+
+  it("shows the percent of the image upload on Send, then the stage of qui", async () => {
+    const sent = serve(octocat)
+    let reportUpload: (fraction: number) => void = () => {}
+    sent.mockImplementation((_report, _sender, _image, onUploadProgress) => {
+      reportUpload = onUploadProgress ?? reportUpload
+      return new Promise(() => {})
+    })
+    const textField = await openDialog("octocat")
+
+    fireEvent.paste(textField, { clipboardData: { files: [image(400, "image/png")] } })
+    await screen.findByRole("img", { name: "The image to send" })
+    fireEvent.change(textField, { target: { value: "The list is empty" } })
+    fireEvent.click(screen.getByRole("button", { name: /^Send/ }))
+
+    expect((await screen.findByRole("button", { name: "Sending image… 0%" })).hasAttribute("disabled")).toBe(true)
+    act(() => reportUpload(0.426))
+    expect(screen.getByRole("button", { name: "Sending image… 42%" })).not.toBeNull()
+    act(() => reportUpload(1))
+    expect(screen.getByRole("button", { name: "qui is forwarding the report…" })).not.toBeNull()
   })
 
   it("replaces the first image with a dropped one, and removes it", async () => {

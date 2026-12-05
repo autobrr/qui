@@ -94,6 +94,14 @@ describe("selectionReducer", () => {
     expect(view(run(...events))).toEqual(expected)
   })
 
+  it("restores a selection that a failed action cleared, unless the user picked again or the list changed", () => {
+    const picked = run({ type: "tick", keys: ["a", "b"], checked: true })
+
+    expect(view(selectionReducer(run(), { type: "restore", selection: picked }))).toEqual({ isAllSelected: false, selected: ["a", "b"], excluded: [] })
+    expect(view(selectionReducer(run({ type: "tick", keys: ["c"], checked: true }), { type: "restore", selection: picked }))).toEqual({ isAllSelected: false, selected: ["c"], excluded: [] })
+    expect(view(selectionReducer(run({ type: "scope", scope: "other" }), { type: "restore", selection: picked }))).toEqual({ isAllSelected: false, selected: [], excluded: [] })
+  })
+
   it("keeps the state object when clear has nothing to clear", () => {
     expect(selectionReducer(EMPTY_SELECTION, { type: "clear" })).toBe(EMPTY_SELECTION)
   })

@@ -3,17 +3,18 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { HISTORY_WRITE_MS, presetPeriod, type StatisticsPeriod } from "@/lib/statistics"
+import { HISTORY_WRITE_MS, type StatisticsPeriod } from "@/lib/statistics"
+import { heldPresetPeriod } from "@/lib/statistics-queries"
 import { useEffect, useState } from "react"
 
 export function useLastDayPeriod(): StatisticsPeriod {
-  const [period, setPeriod] = useState(() => presetPeriod("24h", new Date()))
+  const [period, setPeriod] = useState(() => heldPresetPeriod("24h"))
   useEffect(() => {
     const move = () => {
       if (document.visibilityState !== "visible") {
         return
       }
-      setPeriod(current => Date.now() - current.to.getTime() < HISTORY_WRITE_MS ? current : presetPeriod("24h", new Date()))
+      setPeriod(current => Date.now() - current.to.getTime() < HISTORY_WRITE_MS ? current : heldPresetPeriod("24h"))
     }
     const timer = setInterval(move, 60_000)
     document.addEventListener("visibilitychange", move)

@@ -9,6 +9,7 @@ import {
   buildSpeedLimitFormState,
   shareLimitsUnresolved,
   shareLimitValues,
+  showsShareLimitChoices,
   speedLimitsUnresolved,
   speedLimitValues,
   type TorrentLimitSnapshot
@@ -31,6 +32,19 @@ function torrent(fields: Partial<TorrentLimitSnapshot>): TorrentLimitSnapshot {
 }
 
 describe("share limit form model", () => {
+  it("opens More options only for an action or matching mode that is set or mixed, and only when the instance supports it", () => {
+    const plain = buildShareLimitFormState([torrent({})])
+    expect(showsShareLimitChoices(plain, true, true)).toBe(false)
+
+    const stops = buildShareLimitFormState([torrent({ share_limit_action: "Stop" })])
+    expect(showsShareLimitChoices(stops, true, true)).toBe(true)
+    expect(showsShareLimitChoices(stops, false, true)).toBe(false)
+
+    const mixedMode = buildShareLimitFormState([torrent({ share_limits_mode: "MatchAll" }), torrent({})])
+    expect(showsShareLimitChoices(mixedMode, false, true)).toBe(true)
+    expect(showsShareLimitChoices(mixedMode, true, false)).toBe(false)
+  })
+
   it("keeps use global for a torrent that follows the global limits", () => {
     const form = buildShareLimitFormState([torrent({})])
 

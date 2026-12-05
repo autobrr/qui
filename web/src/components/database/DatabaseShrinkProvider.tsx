@@ -39,7 +39,12 @@ export function DatabaseShrinkProvider({ children }: { children: ReactNode }) {
   return (
     <DatabaseShrinkContext.Provider value={value}>
       {children}
-      <RestartOverlay state={overlay} />
+      <RestartOverlay
+        state={overlay}
+        title={t("databaseShrink.overlayTitle")}
+        detail={t("databaseShrink.overlayDetail")}
+        slowDetail={t("settings:application.restart.overlay.shrinkSlowDetail")}
+      />
     </DatabaseShrinkContext.Provider>
   )
 }

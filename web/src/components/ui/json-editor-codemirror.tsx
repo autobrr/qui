@@ -27,6 +27,8 @@ const quiTheme = EditorView.theme({
     backgroundColor: "var(--muted)",
     color: "var(--muted-foreground)",
     borderRight: "1px solid var(--border)",
+    borderTopLeftRadius: "calc(var(--radius) - 1px)",
+    borderBottomLeftRadius: "calc(var(--radius) - 1px)",
   },
   ".cm-activeLine": { backgroundColor: "color-mix(in oklch, var(--muted) 50%, transparent)" },
   ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--foreground)" },

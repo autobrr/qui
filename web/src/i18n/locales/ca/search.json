@@ -29,7 +29,11 @@
     "noIndexersTitle": "Encara no hi ha indexadors",
     "noIndexersBody": "Afegeix un indexador per cercar-hi des d'aquesta pàgina.",
     "noIndexersAction": "Afegeix indexadors",
-    "indexersFailed": "No s'han pogut carregar els indexadors"
+    "indexersFailed": "No s'han pogut carregar els indexadors",
+    "allOffTitle_one": "El teu indexador està desactivat",
+    "allOffTitle_other": "Els {{count}} indexadors estan desactivats",
+    "allOffBody": "Activa un indexador per cercar-hi des d'aquesta pàgina.",
+    "allOffAction": "Gestiona els indexadors a Configuració"
   },
   "searchForm": {
     "advanced": "Avançat",
@@ -101,7 +105,8 @@
     "offset": {
       "label": "Desplaçament",
       "placeholder": "0"
-    }
+    },
+    "paging": "Paginació"
   },
   "results": {
     "count_one": "{{count}} resultat",
@@ -120,7 +125,6 @@
     "partialHint": "Alguns indexadors no han respost. Actualitza per tornar-los a consultar.",
     "refresh": "Actualitza",
     "refreshFromIndexers": "Actualitza des dels indexadors",
-    "refreshCooldown": "Podràs tornar a actualitzar d'aquí a un moment",
     "showMore": "Mostra'n més",
     "shownOf": "Es mostren {{shown}} de {{total}}",
     "categoryFallback": "Categoria {{id}}",
@@ -132,7 +136,19 @@
     "retry": "Torna-ho a provar",
     "idleTitle": "Cerca als teus indexadors",
     "idleHint": "Introdueix un títol, un ID d'IMDb com tt1234567 o un ID de TVDb com tvdb 123456.",
-    "free": "Gratuït"
+    "free": "Gratuït",
+    "progress_one": "Han respost {{answered}} de {{count}} indexador",
+    "progress_other": "Han respost {{answered}} de {{count}} indexadors",
+    "waitingOn": "Esperant",
+    "waitingMore": "+{{count}} més",
+    "waitQueued": "a la cua",
+    "waitRateLimited": "límit de peticions, en queden {{time}}",
+    "partialNamed_one": "{{count}} indexador no ha respost:",
+    "partialNamed_other": "{{count}} indexadors no han respost:",
+    "retryMissing_one": "Torna-li a preguntar",
+    "retryMissing_other": "Torna a preguntar a aquests {{count}}",
+    "refreshCooldownIn": "Podràs tornar a actualitzar d'aquí a {{seconds}} s",
+    "retryMissingShort": "Torna a preguntar"
   },
   "facets": {
     "collection": "Servei",
@@ -158,13 +174,18 @@
     "openIndexer": "Obre a l'indexador",
     "copyTitle": "Copia el títol",
     "discount": "{{percent}}%",
-    "upload": "{{factor}}× pujada"
+    "upload": "{{factor}}× pujada",
+    "addedTo": "Afegit a {{name}}"
   },
   "bulk": {
     "label": "Resultats seleccionats",
     "selected_one": "{{count}} seleccionat",
     "selected_other": "{{count}} seleccionats",
-    "selectShown": "Selecciona tots els mostrats"
+    "selectShown": "Selecciona tots els mostrats",
+    "addCount_one": "Afegeix-ne {{count}}",
+    "addCount_other": "Afegeix-ne {{count}}",
+    "addCountTo_one": "Afegeix-ne {{count}} a {{name}}",
+    "addCountTo_other": "Afegeix-ne {{count}} a {{name}}"
   },
   "historyMeta": "{{type}} · {{count}} resultats · {{timestamp}}",
   "table": {

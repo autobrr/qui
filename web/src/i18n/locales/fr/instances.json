@@ -4,7 +4,8 @@
     "status": {
       "disabled": "Désactivé",
       "connected": "Connecté",
-      "disconnected": "Déconnecté"
+      "disconnected": "Déconnecté",
+      "connecting": "Connexion…"
     },
     "tooltips": {
       "moveUp": "Monter",
@@ -19,18 +20,13 @@
       "title": "Supprimer l'instance",
       "description": "Êtes-vous sûr de vouloir supprimer \"{{name}}\" ? Cette action est irréversible.",
       "cancel": "Annuler",
-      "confirm": "Supprimer"
+      "confirm": "Supprimer {{name}}"
     },
     "toast": {
-      "instanceDisabledTitle": "Instance désactivée",
       "testSuccessTitle": "Test de connexion réussi",
       "testSuccessDescription": "Connexion réussie à l'instance qBittorrent",
       "testFailedTitle": "Échec du test de connexion",
       "testFailedDescription": "Impossible de se connecter à l'instance qBittorrent",
-      "connectionFailed": "Échec de la connexion",
-      "instanceEnabledTitle": "Instance activée",
-      "instanceEnabledDescription": "qui va recommencer à se connecter à cette instance.",
-      "instanceDisabledDescription": "qui arrêtera d'essayer d'atteindre cette instance.",
       "statusUpdateFailedTitle": "Échec de la mise à jour du statut",
       "statusUpdateFailedDescription": "Échec de la mise à jour du statut de l'instance",
       "instanceDeletedTitle": "Instance supprimée",
@@ -49,7 +45,8 @@
       "authentication": "Authentification",
       "ban": "Bannissement",
       "api": "API"
-    }
+    },
+    "editConnection": "Modifier la connexion…"
   },
   "form": {
     "labels": {
@@ -87,15 +84,10 @@
       "apiKeyRequired": "La clé API est requise"
     },
     "buttons": {
-      "updateInstance": "Mettre à jour l'instance",
       "addInstance": "Ajouter une instance"
     },
     "toast": {
-      "instanceUpdatedTitle": "Instance mise à jour",
-      "instanceUpdatedDescription": "Instance mise à jour avec succès. Test de connexion en arrière-plan...",
-      "updateFailedDescription": "Échec de la mise à jour de l'instance",
       "instanceCreatedTitle": "Instance créée",
-      "instanceCreatedDescription": "Instance créée avec succès. Test de connexion en arrière-plan...",
       "createFailedDescription": "Échec de la création de l'instance"
     },
     "authType": {
@@ -106,14 +98,15 @@
     "sshAfterSave": "L'accès SSH aux fichiers de l'instance se configure dans les paramètres de l'instance après l'enregistrement.",
     "addTitle": "Ajouter une instance",
     "addDescription": "Configurer une nouvelle instance qBittorrent",
-    "editTitle": "Modifier l'instance"
+    "advancedConnection": "Options de connexion avancées"
   },
   "settingsButton": {
     "tooltip": "Paramètres de l'instance"
   },
   "passwordBanner": {
     "title": "Problèmes de mot de passe détectés",
-    "description": "Certaines instances ne peuvent pas déchiffrer leurs mots de passe, probablement à cause d'un changement de configuration. Vérifiez-les ci-dessous."
+    "description": "Certaines instances ne peuvent pas déchiffrer leurs mots de passe enregistrés, probablement après un changement de configuration. Ressaisissez le mot de passe de chaque instance concernée.",
+    "openSettings": "Ressaisir les mots de passe"
   },
   "preferences": {
     "dialog": {
@@ -121,14 +114,7 @@
       "configureDescription": "Configurer tous les paramètres et préférences pour",
       "instanceNotAvailable": "Données d'instance indisponibles. Veuillez fermer et rouvrir cette boîte de dialogue.",
       "loadingFallback": "Chargement...",
-      "errorFallback": "Échec du chargement des paramètres. Veuillez réessayer.",
       "retry": "Réessayer",
-      "deleteDialog": {
-        "title": "Supprimer l'instance",
-        "description": "Êtes-vous sûr de vouloir supprimer \"{{name}}\" ? Cette action est irréversible.",
-        "cancel": "Annuler",
-        "confirm": "Supprimer"
-      },
       "actions": {
         "disableInstance": "Désactiver l'instance",
         "enableInstance": "Activer l'instance",
@@ -146,7 +132,11 @@
         "bittorrent": "BitTorrent",
         "rss": "RSS",
         "webui": "WebUI",
-        "ssh": "SSH"
+        "ssh": "SSH",
+        "sshState": {
+          "ready": "Prêt",
+          "unpinned": "Clé non confirmée"
+        }
       },
       "sections": {
         "instanceConfig": {
@@ -163,38 +153,19 @@
           "title": "Accès SSH",
           "description": "Accéder aux fichiers de cette instance via SSH lorsque qui et qBittorrent tournent sur des machines différentes"
         }
-      }
+      },
+      "filterPlaceholder": "Filtrer les paramètres de cet onglet",
+      "filterEmpty": "Aucun paramètre de cet onglet ne correspond au filtre.",
+      "sectionCount_one": "{{count}} paramètre",
+      "sectionCount_other": "{{count}} paramètres",
+      "unsavedChanges": "Modifications non enregistrées",
+      "disabledFallback": "Activez l'instance pour modifier ses paramètres qBittorrent."
     },
     "settingsPanel": {
-      "labels": {
-        "instanceName": "Nom de l'instance",
-        "url": "URL",
-        "skipTlsVerification": "Ignorer la vérification TLS",
-        "skipTlsDescription": "Autoriser les connexions aux instances qBittorrent qui utilisent des certificats auto-signés ou non fiables.",
-        "localFilesystemAccess": "Accès au système de fichiers local",
-        "localFilesystemDescription": "Activez si qui peut accéder aux chemins de téléchargement (requis pour la détection des hardlinks dans les automatisations).",
-        "httpBasicAuth": "Authentification HTTP Basic",
-        "httpBasicAuthDescription": "Activez si votre qBittorrent est derrière un reverse proxy avec Basic Auth",
-        "username": "Nom d'utilisateur",
-        "password": "Mot de passe",
-        "qbittorrentAuth": "Authentification qBittorrent",
-        "qbittorrentAuthDescription": "Sélectionnez comment qui doit s'authentifier auprès de qBittorrent."
-      },
       "placeholders": {
-        "instanceName": "ex: Serveur Principal",
-        "url": "http://localhost:8080",
-        "username": "admin",
-        "passwordKeepCurrent": "Laissez vide pour conserver l'actuel",
-        "basicUsername": "Nom d'utilisateur",
-        "basicPassword": "Mot de passe"
-      },
-      "validation": {
-        "nameRequired": "Le nom de l'instance est requis",
-        "passwordRequired": "Mot de passe requis",
-        "apiKeyRequired": "La clé API est requise pour l'authentification par clé API"
+        "passwordKeepCurrent": "Laissez vide pour conserver l'actuel"
       },
       "toast": {
-        "missingCredentialsTitle": "Identifiants manquants",
         "updatedTitle": "Instance mise à jour",
         "updatedDescription": "Paramètres de l'instance mis à jour avec succès.",
         "updateFailedTitle": "Échec de la mise à jour",
@@ -203,7 +174,8 @@
     },
     "common": {
       "saveChanges": "Sauvegarder les modifications",
-      "saving": "Enregistrement..."
+      "saveCount_one": "Enregistrer {{count}} modification",
+      "saveCount_other": "Enregistrer {{count}} modifications"
     },
     "speedLimits": {
       "downloadLimit": "Limite de téléchargement",
@@ -437,8 +409,7 @@
     },
     "reannounce": {
       "title": "Configurer la Réannonce",
-      "saveChanges": "Sauvegarder les modifications",
-      "saving": "Enregistrement..."
+      "saveChanges": "Sauvegarder les modifications"
     },
     "reannounceWarning": {
       "alertTitle": "Laissez ceci désactivé sauf si vous en avez besoin",
@@ -464,12 +435,8 @@
       "description": "Automatisez la gestion des torrents avec des règles conditionnelles.",
       "noInstancesDescription": "Aucune instance configurée. Ajoutez-en une dans les paramètres.",
       "activeCount": "{{enabled}}/{{total}} actif",
-      "today": "{{count}} aujourd'hui",
       "failed": "{{count}} échoués",
       "outcomeFailed": "Échoué",
-      "failedToLoadRules": "Échec du chargement des règles",
-      "checkConnection": "Vérifiez la connexion à l'instance.",
-      "loadingRules": "Chargement des règles...",
       "noAutomationsConfigured": "Aucune automatisation configurée pour le moment.",
       "addFirstRule": "Ajoutez votre première règle",
       "import": "Importer",
@@ -490,12 +457,10 @@
       "deleteAll": "Tout supprimer",
       "cancel": "Annuler",
       "filterPlaceholder": "Nom, hash ou règle",
-      "failedToLoadActivity": "Échec du chargement de l'activité",
-      "loadingActivity": "Chargement de l'activité...",
       "noMatchingEvents": "Aucun événement correspondant trouvé.",
       "noActivityYet": "Aucune activité enregistrée pour le moment.",
       "tryDifferentSearch": "Essayez un autre terme de recherche ou effacez le filtre.",
-      "eventsWillAppear": "Les événements apparaîtront ici lorsque des automatisations supprimeront des torrents.",
+      "eventsWillAppear": "Les exécutions et simulations des workflows de cette instance s'affichent ici. Lancez-en une depuis le menu d'un workflow.",
       "loadMore": "Charger plus ({{remaining}} restants)",
       "dryRun": "Simulation (Dry run)",
       "removed": "Supprimé",
@@ -532,8 +497,7 @@
       "runDryRunNow": "Lancer une simulation maintenant",
       "duplicate": "Dupliquer",
       "copyTo": "Copier vers...",
-      "editJSON": "Modifier en JSON",
-      "exportJSON": "Exporter JSON",
+      "editJSON": "Modifier en JSON…",
       "dragToReorder": "Faites glisser pour réorganiser le workflow",
       "ruleActions": "Actions pour {{name}}",
       "editRule": "Modifier {{name}}",
@@ -566,7 +530,7 @@
         },
         "fullError": "Erreur complète",
         "addRule": "Ajouter un workflow global",
-        "moveToGlobal": "Déplacer vers Global",
+        "moveToGlobal": "Déplacer vers Global…",
         "nameMarked": "{{name}} (Global)",
         "pendingHere": "Workflows globaux qui attendent de supprimer des torrents ici :",
         "pendingLine": "{{name}} : {{waiting}}",
@@ -579,7 +543,8 @@
           "turnedOff": "Il est désactivé. Activez-le dans la ligne Global quand vous êtes prêt.",
           "sameName": "Workflows du même nom sur d'autres instances :",
           "sameNameLine": "{{name}} sur {{instance}}"
-        }
+        },
+        "wontRunHere": "(ne s'exécutera pas ici)"
       },
       "actions": {
         "ratioLimit": "Limite de ratio",
@@ -691,7 +656,7 @@
         "description": "Les workflows importés démarrent désactivés.",
         "chooseFiles": "Choisir des fichiers",
         "noFiles": "Aucun fichier choisi",
-        "pasteLabel": "Ou coller du JSON",
+        "pasteLabel": "Coller du JSON",
         "placeholder": "Collez un workflow ou une liste de workflows",
         "pasted": "JSON collé",
         "targetLabel": "Importer dans",
@@ -747,7 +712,8 @@
           "part_one": "Partie ignorée avec {{count}} workflow",
           "part_other": "Partie ignorée avec {{count}} workflows",
           "unknownKey": "Clé inconnue, ignorée"
-        }
+        },
+        "importingCount": "Importation {{done}} sur {{total}}…"
       },
       "workflowExport": {
         "title": "Exporter des workflows",
@@ -758,7 +724,9 @@
         "loading": "Chargement...",
         "loadFailed": "Chargement impossible",
         "cancel": "Annuler",
-        "download": "Télécharger"
+        "downloadCount_one": "Télécharger {{count}} workflow",
+        "downloadCount_other": "Télécharger {{count}} workflows",
+        "nothingToDownload": "Les instances choisies n'ont aucun workflow."
       },
       "editJsonDialog": {
         "title": "Modifier « {{name}} » en JSON",
@@ -769,7 +737,6 @@
         "save": "Enregistrer"
       },
       "toast": {
-        "workflowDeleted": "Workflow supprimé",
         "deleteAutomationFailed": "Échec de la suppression de l'automatisation",
         "toggleRuleFailed": "Échec du basculement de la règle",
         "dryRunCompleted": "Simulation terminée pour \"{{name}}\"",
@@ -779,7 +746,6 @@
         "switchViewFailed": "Échec du changement de vue de l'aperçu",
         "workflowCopied": "Workflow copié dans le presse-papiers",
         "copyFailed": "Échec de la copie dans le presse-papiers",
-        "createdWorkflow": "Créé \"{{name}}\"",
         "copiedWorkflow": "Copié \"{{name}}\" vers {{instance}}",
         "updatedWorkflow": "« {{name}} » mis à jour",
         "createFailed": "Échec de la création du workflow",
@@ -787,14 +753,27 @@
         "exportedTorrents": "{{count}} torrents exportés au format CSV",
         "exportFailed": "Échec de l'exportation de l'aperçu",
         "deletedActivityEntries": "{{count}} entrées d'activité supprimées",
-        "deleteActivityFailed": "Échec de la suppression de l'activité"
+        "deleteActivityFailed": "Échec de la suppression de l'activité",
+        "showResult": "Voir le résultat",
+        "dryRunRunning": "Simulation de « {{name}} » en cours…",
+        "exportProgress": "Export de {{done}} torrents sur {{total}}…"
       },
       "exported": "Exporté",
       "transferStarted": "Démarré",
-      "skipped": "Ignorée"
+      "skipped": "Ignorée",
+      "deleteEntries": "Supprimer les entrées",
+      "running": "En cours",
+      "saving": "Enregistrement",
+      "moreActions": "Plus d'actions",
+      "enableWorkflow": "Activer {{name}}",
+      "copyJSON": "Copier en JSON",
+      "deleteMenu": "Supprimer…",
+      "deletedToday": "Supprimés aujourd'hui : {{count}}",
+      "allInstancesOffDescription": "Toutes les instances sont désactivées. Activez-en une dans les Paramètres pour exécuter ses workflows.",
+      "openInstanceSettings": "Ouvrir les paramètres des instances"
     },
     "runWorkflowNow": {
-      "action": "Exécuter maintenant",
+      "action": "Exécuter maintenant…",
       "title": "Exécuter \"{{name}}\" maintenant ?",
       "description": "qui exécute une fois maintenant le workflow enregistré et applique ses actions aux torrents correspondants. Il s'exécute aussi quand le workflow est désactivé.",
       "dryRunDescription": "Ce workflow est configuré en simulation : qui enregistre seulement ce qu'il ferait. Aucun torrent ne change.",
@@ -810,7 +789,8 @@
         "inProgress": "Une exécution est en cours. Réessayez dans un instant.",
         "failed": "Impossible d'exécuter le workflow",
         "skipped": "« {{name}} » ne s'est pas exécutée. Consultez le journal d'activité."
-      }
+      },
+      "noDeletes": "Aucun torrent ne correspond à l'action de suppression pour le moment."
     },
     "workflowPreview": {
       "loadingPreview": "Chargement de l'aperçu. Cela peut prendre un moment...",
@@ -875,10 +855,8 @@
       "summaryGrace": "Tolérance {{grace}}min",
       "summaryInterval": "Intervalle {{interval}}h",
       "summaryMax": "Max {{max}} éléments",
-      "loading": "Chargement...",
       "itemsSummary_one": "{{count}} élément ({{size}})",
       "itemsSummary_other": "{{count}} éléments ({{size}})",
-      "cancel": "Annuler",
       "autoCleanupEnabled": "Nettoyage automatique activé (≤{{max}} fichiers)",
       "autoCleanupDisabled": "Nettoyage automatique désactivé",
       "autoCleanupRemote": "Pas de nettoyage automatique sur cette instance distante",
@@ -895,6 +873,7 @@
       "scannedPaths": "Chemins sélectionnés pour l’analyse ({{total}})",
       "scanPathsLoading": "Chargement des chemins d’analyse...",
       "scanPathsLoadFailed": "Impossible de charger les chemins d’analyse",
+      "runsLoadFailed": "Impossible de charger les analyses",
       "zeroOrphans": "0 orphelins",
       "deletedStats": "{{deleted}} supprimés · {{size}}",
       "deletedFiles_one": "{{count}} fichier",
@@ -915,19 +894,47 @@
       "statusFailed": "Échec",
       "statusCanceled": "Annulé",
       "toast": {
-        "scanningEnabled": "Analyse planifiée activée",
-        "scanningDisabled": "Analyse planifiée désactivée",
         "updateFailed": "Échec de la mise à jour",
         "updateFailedDescription": "Impossible de mettre à jour les paramètres",
         "scanStarted": "Analyse démarrée",
         "scanStartFailed": "Échec du démarrage de l'analyse",
         "scanCanceled": "Analyse annulée",
-        "cancelFailed": "Échec de l'annulation"
+        "cancelFailed": "Échec de l'annulation",
+        "discardFailed": "Impossible d'ignorer les résultats"
       },
       "errorMessage": "Message d'erreur",
       "scanPaths": "Chemins d’analyse",
       "noFilesystemAccess": "Pas d'accès au système de fichiers",
-      "noFilesystemAccessTooltip": "L'analyse d'orphelins nécessite l'accès aux fichiers de cette instance. Activez « Accès au système de fichiers local » ou configurez l'accès SSH dans les paramètres de l'instance."
+      "noFilesystemAccessTooltip": "L'analyse d'orphelins nécessite l'accès aux fichiers de cette instance. Activez « Accès au système de fichiers local » ou configurez l'accès SSH dans les paramètres de l'instance.",
+      "scanningPaths_one": "Analyse de {{count}} chemin",
+      "scanningPaths_other": "Analyse de {{count}} chemins",
+      "deletingItems_one": "Suppression de {{count}} élément",
+      "deletingItems_other": "Suppression de {{count}} éléments",
+      "scanNowBlocked": "Une analyse est déjà en cours",
+      "cancelScan": "Annuler l'analyse…",
+      "discardResults": "Ignorer les résultats…",
+      "showOlderScans": "Afficher les analyses plus anciennes",
+      "cancelConfirm": {
+        "title": "Annuler cette analyse ?",
+        "description": "L'analyse s'arrête maintenant et ne supprime aucun fichier. Vous pouvez en lancer une nouvelle à tout moment.",
+        "keep": "Poursuivre l'analyse",
+        "confirm": "Annuler l'analyse"
+      },
+      "discardConfirm": {
+        "title": "Ignorer les résultats de l'analyse ?",
+        "description_one": "La liste de {{count}} élément orphelin disparaît. Aucun fichier n'est supprimé, et la prochaine analyse le retrouvera.",
+        "description_other": "La liste de {{count}} éléments orphelins disparaît. Aucun fichier n'est supprimé, et la prochaine analyse les retrouvera.",
+        "keep": "Conserver les résultats",
+        "confirm": "Ignorer les résultats"
+      },
+      "progressTorrents": "Lecture des torrents depuis qBittorrent",
+      "progressWalking": "Parcours du chemin {{current}} sur {{total}}",
+      "progressFilesSeen_one": "{{files}} fichier vu",
+      "progressFilesSeen_other": "{{files}} fichiers vus",
+      "progressOrphans_one": "{{orphans}} fichier orphelin pour l'instant",
+      "progressOrphans_other": "{{orphans}} fichiers orphelins pour l'instant",
+      "progressChecking": "Vérification de l'identité des fichiers",
+      "progressSaving": "Enregistrement de l'aperçu"
     },
     "orphanScanPreview": {
       "title": "Aperçu des orphelins",
@@ -940,13 +947,11 @@
       "size": "Size",
       "modified": "Modifié",
       "status": "Statut",
-      "loadingFiles": "Chargement...",
       "noItems": "Rien à afficher.",
       "showing": "Affichage de {{shown}} sur {{total}}",
       "loadMore": "Charger plus",
       "exportCSV": "Exporter CSV",
       "close": "Fermer",
-      "deleteItems": "Supprimer",
       "remoteDeleteUnavailable": "Cette analyse ne peut pas supprimer, car l'instance distante ne fournit pas l'identité des fichiers ou l'analyse n'a pas pu la lire pour chaque fichier. Exportez la liste pour supprimer vous-même les fichiers sur le serveur.",
       "localDeleteUnavailable": "Cette analyse ne peut pas supprimer, car elle n'a pas pu lire l'identité de chaque fichier (par exemple, à cause de dossiers illisibles ou de permissions). Exportez la liste ou corrigez les permissions des dossiers et lancez une nouvelle analyse.",
       "statusLabels": {
@@ -963,7 +968,10 @@
         "exportedItems_other": "{{count}} éléments exportés vers CSV",
         "exportFailed": "Échec de l'exportation"
       },
-      "directory": "Dossier"
+      "directory": "Dossier",
+      "exporting": "Export de {{done}} sur {{total}}",
+      "deleteItems_one": "Supprimer {{count}} élément ({{size}})",
+      "deleteItems_other": "Supprimer {{count}} éléments ({{size}})"
     },
     "orphanScanSettings": {
       "settingsTitle": "Paramètres",
@@ -1010,13 +1018,12 @@
       "ignorePaths": "Chemins ignorés",
       "ignorePathsTooltip": "Chemins à exclure de l'analyse (un par ligne).",
       "ignorePathsPlaceholder": "/downloads/conserver\n/downloads/manuel\n/data/garder",
-      "saving": "Enregistrement...",
-      "saveChanges": "Sauvegarder les modifications",
       "toast": {
         "settingsSaved": "Analyse d'orphelins mise à jour",
         "updateFailed": "Échec de la mise à jour",
         "updateFailedDescription": "Impossible de mettre à jour les paramètres"
-      }
+      },
+      "scanIntervalOff": "S'applique quand les analyses planifiées sont activées"
     },
     "completionOverview": {
       "title": "Recherche automatique à la fin",
@@ -1026,7 +1033,6 @@
       "description": "Lancer une recherche cross-seed dès qu'un torrent se termine.",
       "on": "On",
       "off": "Off",
-      "failedToLoadSettings": "Échec du chargement des paramètres. Rafraîchissez la page.",
       "metadataWarning": "Impossible de charger les catégories/tags depuis qBittorrent. Saisie libre possible.",
       "indexerWarning": "Impossible de charger les indexeurs Torznab. Tous les indexeurs disponibles seront utilisés.",
       "noIndexersWarning": "Aucun indexeur Torznab activé. Activez-en un dans les Paramètres.",
@@ -1060,9 +1066,9 @@
       "cannotToggle": "Impossible de basculer - échec du chargement des paramètres",
       "cannotSave": "Impossible d'enregistrer - échec du chargement des paramètres",
       "toast": {
-        "settingsSaved": "Paramètres enregistrés",
         "saveFailed": "Échec de l'enregistrement des paramètres"
-      }
+      },
+      "enableAction": "Activer la recherche automatique"
     },
     "unregisteredDeleteFacts": {
       "since": "Non enregistré depuis le {{time}}",
@@ -1081,9 +1087,7 @@
       "ratio": "Ratio",
       "added": "Ajouté",
       "original": "Original : {{domain}}",
-      "loading": "Chargement...",
       "noActivityTorrents": "Aucune liste de torrents n'a été enregistrée pour cette entrée.",
-      "failedToLoad": "Échec du chargement des détails d'exécution.",
       "noTorrents": "Aucun torrent enregistré pour cette exécution.",
       "torrentCount": "{{count}} torrent",
       "torrentCount_other": "{{count}} torrents",
@@ -1165,7 +1169,6 @@
       "form": {
         "instanceMissing": "Instance manquante",
         "settingsSaved": "Paramètres enregistrés avec succès.",
-        "monitoringDisabled": "Surveillance désactivée",
         "updated": "Surveillance des trackers mise à jour",
         "updateFailed": "Échec de la mise à jour",
         "unableToUpdate": "Impossible de mettre à jour les paramètres",
@@ -1199,7 +1202,6 @@
         "selectTags": "Sélectionner les tags...",
         "trackerDomains": "Domaines de trackers",
         "selectTrackerDomains": "Sélectionner les domaines de trackers...",
-        "saving": "Enregistrement...",
         "saveChanges": "Sauvegarder les modifications",
         "refresh": "Actualiser",
         "activityEnabled": "Journal en temps réel des tentatives de réannonce et de leurs résultats.",
@@ -1207,16 +1209,17 @@
         "trackersLabel": "Trackers :",
         "reasonLabel": "Raison :",
         "activityTab": "Journal d'activité",
-        "settingsTab": "Paramètres"
+        "settingsTab": "Paramètres",
+        "advanced": "Avancé",
+        "offHint": "Activez la surveillance pour régler son timing et sa portée."
       },
       "collapse": "Réduire",
       "expand": "Développer",
       "toast": {
-        "monitoringEnabled": "Surveillance activée",
-        "monitoringDisabled": "Surveillance désactivée",
         "updateFailed": "Échec de la mise à jour",
         "updateFailedDescription": "Impossible de mettre à jour les paramètres"
-      }
+      },
+      "enableAction": "Activer la surveillance…"
     },
     "workflowDialog": {
       "editWorkflow": "Modifier le workflow",
@@ -1286,7 +1289,8 @@
         "contentLayoutDefaultPlaceholder": "Par défaut (aucune préférence)",
         "contentLayoutDefault": "Par défaut",
         "skipChecking": "Ignorer la vérification",
-        "addPaused": "Ajouter en pause"
+        "addPaused": "Ajouter en pause",
+        "addInstance": "Ajoutez une instance dans les Paramètres"
       },
       "transfer": {
         "title": "Transférer vers une instance",
@@ -1313,7 +1317,8 @@
         "addFieldMultiplier": "Ajouter Multiplicateur de champ",
         "addBonus": "Ajouter Bonus",
         "notSupportedForSimpleSort": "Non pris en charge pour le tri simple",
-        "notSupportedForScoreMultiplier": "Non pris en charge pour les multiplicateurs de score"
+        "notSupportedForScoreMultiplier": "Non pris en charge pour les multiplicateurs de score",
+        "removeScoreRule": "Retirer la règle de score"
       },
       "conditionsLabel": "Conditions (facultatif)",
       "mixedActionConditions": "Chaque action de ce workflow a sa propre condition. qui utilise désormais une seule condition par workflow. Si vous enregistrez, chaque action reçoit la condition ci-dessus. Pour conserver les autres, créez d'abord un workflow pour chaque condition.",
@@ -1336,7 +1341,9 @@
         "move": "Move",
         "externalProgram": "Exécuter un programme externe",
         "exportToInstance": "Exporter vers l'instance",
-        "transferToInstance": "Transférer vers une instance"
+        "transferToInstance": "Transférer vers une instance",
+        "deleteRunsAlone": "La suppression s'exécute seule. Retirez d'abord les autres actions.",
+        "deleteAloneHint": "La suppression s'exécute seule. Retirez-la pour ajouter d'autres actions."
       },
       "option": {
         "noChange": "Aucun changement",
@@ -1381,7 +1388,8 @@
         "aboutDisplayNames": "À propos des noms d'affichage",
         "displayNameDescription": "Utilise les noms conviviaux des Personnalisations de Trackers.",
         "addAction": "Ajouter une action de tag",
-        "multipleActionsHelp": "Utilisez plusieurs actions de tag si vous avez besoin de modes différents."
+        "multipleActionsHelp": "Utilisez plusieurs actions de tag si vous avez besoin de modes différents.",
+        "loadingTags": "Chargement des tags…"
       },
       "category": {
         "moveToCategory": "Déplacer vers la catégorie",
@@ -1452,7 +1460,9 @@
           "pathRequired": "Le chemin est requis avec 'Chemin sur le serveur'.",
           "filesystemAccessRequired": "La source d'espace libre basée sur un chemin nécessite un accès au système de fichiers local ou via SSH.",
           "allowanceRequired": "Entrez un espace alloué supérieur à 0.",
-          "allowanceAccessRequired": "La source d'espace alloué nécessite un accès au système de fichiers local, ou un accès SSH avec shell."
+          "allowanceAccessRequired": "La source d'espace alloué nécessite un accès au système de fichiers local, ou un accès SSH avec shell.",
+          "remedyUseDefault": "Passez la source sur Par défaut (qBittorrent).",
+          "remedySetUpAccess": "Configurez un accès au système de fichiers local ou via SSH dans les paramètres de l'instance, ou passez la source sur Par défaut (qBittorrent)."
         },
         "pathSourceFilesystemAccessRequired": "Chemin sur le serveur (nécessite un accès local ou SSH)",
         "allowanceSource": "Espace alloué sur un chemin",
@@ -1474,7 +1484,6 @@
         "aria": "À propos de la configuration du regroupement",
         "tooltip": "GROUP_SIZE et IS_GROUPED sélectionnent un regroupement. Définissez des groupes personnalisés.",
         "description": "Choisissez le groupe pour chaque condition. Les groupes intégrés sont toujours disponibles.",
-        "builtInTitle": "Groupes intégrés",
         "customGroupsTitle": "Groupes personnalisés",
         "keys": "Clés : {{keys}}",
         "addCustomGroup": "Ajouter un groupe personnalisé",
@@ -1502,7 +1511,9 @@
             "label": "Signature de lien physique (hardlink)",
             "description": "Regrouper les torrents qui partagent les mêmes fichiers via hardlinks."
           }
-        }
+        },
+        "builtInCount_one": "Groupes intégrés ({{count}})",
+        "builtInCount_other": "Groupes intégrés ({{count}})"
       },
       "interval": {
         "default": "Défaut (15m)",
@@ -1519,7 +1530,8 @@
         "custom": "Personnalisé ({{seconds}}s)",
         "cooldownAria": "À propos du délai pour l'espace libre",
         "cooldownDescription": "Après suppression, qui attend environ 5m pour que qBittorrent actualise l'espace.",
-        "cooldownWarning": "Minimum effectif ~5m dû au délai"
+        "cooldownWarning": "Minimum effectif ~5m dû au délai",
+        "oneMinuteFreeSpace": "1 minute (pas avec Espace libre)"
       },
       "csv": {
         "name": "Nom",
@@ -1652,7 +1664,6 @@
         "enableAction": "Activez au moins une action",
         "deleteRequiresCondition": "La suppression nécessite au moins une condition",
         "moveRequiresPath": "Le déplacement nécessite un chemin",
-        "invalidRegexPatternUnsupported": "Motif regex invalide - Go/RE2 ne prend pas en charge lookahead/lookbehind",
         "selectExternalProgram": "Sélectionnez un programme externe",
         "dryRunCompleted": "Simulation terminée",
         "dryRunFailed": "Échec de la simulation",
@@ -1666,8 +1677,6 @@
         "switchedIntervalForFreeSpace": "Basculé sur un intervalle de 5m en raison du délai de nettoyage de l'Espace libre",
         "pathSourceUnsupportedWindows": "Source basée sur un chemin non supportée sur Windows. Basculement sur qBittorrent par défaut.",
         "qbitPathSourceUnsupported": "Cette instance ne peut pas indiquer l'espace libre d'un chemin. Source par défaut sélectionnée.",
-        "switchFreeSpaceSourceDefault": "Basculer la source d'espace libre sur Défaut (qBittorrent)",
-        "enterPathOrDefault": "Entrez un chemin ou basculez la source d'espace sur Défaut (qBittorrent)",
         "addScoreRule": "Ajouter au moins une règle pour le tri par Score",
         "fieldMultiplierInvalid": "Le multiplicateur de champ doit être un nombre",
         "conditionalScoreInvalid": "Le score conditionnel doit être un nombre",
@@ -1683,17 +1692,35 @@
         "groupIdInvalid": "L'ID de groupe doit contenir uniquement des caractères alphanumériques et des tirets bas",
         "selectGroupKey": "Sélectionnez au moins une clé",
         "groupExists": "Un groupe avec cet ID existe déjà",
-        "customGroupAdded": "Groupe personnalisé ajouté",
-        "setUpFilesystemAccessOrDefault": "Configurez un accès au système de fichiers local ou via SSH dans les paramètres de l'instance, ou utilisez Par défaut (qBittorrent)"
+        "customGroupAdded": "Groupe personnalisé ajouté"
       },
       "trackerMatchInclude": "Inclure",
       "trackerMatchExclude": "Exclure",
+      "advanced": {
+        "title": "Avancé",
+        "hint": "Priorité, planification, simulation et notifications",
+        "changedCount_one": "{{count}} modifié",
+        "changedCount_other": "{{count}} modifiés",
+        "everyInterval": "Toutes les {{interval}}",
+        "dryRunHelp": "Le workflow consigne ce qu'il ferait et ne modifie aucun torrent.",
+        "dryRunNowHelp": "Exécute le formulaire une fois en simulation et montre ce qu'il modifierait. Rien n'est enregistré.",
+        "notifyOff": "Notification désactivée"
+      },
+      "livePreview": {
+        "pickTracker": "Choisissez un tracker pour prévisualiser les torrents concernés.",
+        "pickCategory": "Choisissez une catégorie pour prévisualiser les torrents concernés.",
+        "fixFreeSpaceSource": "Corrigez la source de l'Espace libre pour prévisualiser les torrents concernés."
+      },
+      "trackersLoading": "Chargement des trackers… vous pouvez saisir un domaine",
+      "removeItem": "Retirer « {{name}} »",
+      "opensInNewTab": "(s'ouvre dans un nouvel onglet)",
       "global": {
         "addTitle": "Ajouter un workflow global",
         "editTitle": "Modifier le workflow global",
-        "pickerHint": "L'aperçu, le test à blanc et les suggestions utilisent cette instance.",
+        "pickerHint": "Le workflow lui-même s'exécute sur chaque instance active où il le peut.",
         "willNotRunTitle": "Où ce workflow ne s'exécutera pas",
-        "willNotRunLine": "{{instance}} : « {{field}} » nécessite {{requires}}."
+        "willNotRunLine": "{{instance}} : « {{field}} » nécessite {{requires}}.",
+        "previewOn": "Instance pour l'aperçu, le test à blanc et les suggestions :"
       }
     },
     "orphanScan": {
@@ -1929,7 +1956,8 @@
       "i2pOutboundLength": "Longueur I2P sortante",
       "i2pInboundLengthVariance": "Variance de longueur I2P entrante",
       "i2pOutboundLengthVariance": "Variance de longueur I2P sortante",
-      "optionValue": "Valeur {{value}}"
+      "optionValue": "Valeur {{value}}",
+      "sendTestEmailSaveFirst": "Activez les notifications par e-mail et enregistrez-les pour envoyer un e-mail de test."
     },
     "units": {
       "minutes": "minutes"
@@ -1939,7 +1967,8 @@
       "allAddresses": "Toutes les adresses",
       "allIPv4Addresses": "Toutes les adresses IPv4",
       "allIPv6Addresses": "Toutes les adresses IPv6",
-      "notAvailable": "(non disponible)"
+      "notAvailable": "(non disponible)",
+      "loadFailed": "qui n'a pas pu lister les interfaces réseau de cette instance : la liaison est en lecture seule."
     },
     "toast": {
       "saved": "Préférences enregistrées",
@@ -1976,7 +2005,8 @@
         "test": "Tester la connexion",
         "testing": "Test en cours...",
         "confirm": "Confirmer la clé d'hôte",
-        "replace": "Remplacer la clé d'hôte"
+        "replace": "Remplacer la clé d'hôte",
+        "confirming": "Confirmation…"
       },
       "test": {
         "title": "Connexion",
@@ -2033,14 +2063,19 @@
       "toast": {
         "saved": "Paramètres SSH enregistrés",
         "cleared": "Accès SSH supprimé"
-      }
+      },
+      "removeDialog": {
+        "title": "Supprimer l'accès SSH ?",
+        "description": "qui supprime la clé enregistrée. Pour rétablir l'accès SSH, collez de nouveau la clé.",
+        "confirm": "Supprimer l'accès SSH"
+      },
+      "localOnNotNeeded": "L'accès local aux fichiers est activé : qui lit les fichiers de cette instance localement et n'a pas besoin d'accès SSH."
     }
   },
   "backups": {
     "pageTitle": "Sauvegardes",
     "pageDescription": "Gérer les sauvegardes de torrents pour vos instances",
     "selectInstancePlaceholder": "Sélectionner une instance",
-    "loadingCapabilities": "Chargement des capacités de l'instance...",
     "statusLabels": {
       "pending": "En attente",
       "running": "En cours",
@@ -2061,12 +2096,10 @@
     },
     "selection": {
       "checkingHeading": "Vérification de la compatibilité de l'instance",
-      "selectHeading": "Sélectionnez une instance pour gérer les sauvegardes",
       "noCompatibleHeading": "Aucune instance compatible trouvée",
       "connectHeading": "Connecter une instance qBittorrent",
       "noInstancesDescription": "Aucune instance qBittorrent configurée. Ajoutez d'abord une instance pour utiliser la fonctionnalité de sauvegarde.",
       "checkingDescription": "Vérification de quelles instances supportent les sauvegardes de torrents.",
-      "chooseDescription": "Choisissez une instance qBittorrent dans la liste déroulante ci-dessus pour voir et gérer ses sauvegardes.",
       "noCompatibleDescription": "Aucune de vos instances qBittorrent ne supporte encore les sauvegardes de torrents. Mettez à niveau vers qBittorrent 4.5.0+ (Web API 2.8.11+) pour activer cette fonctionnalité.",
       "goToInstances": "Aller aux Instances"
     },
@@ -2094,7 +2127,6 @@
     },
     "settings": {
       "title": "Paramètres de sauvegarde",
-      "loading": "Chargement des paramètres...",
       "enableBackups": "Activer les sauvegardes",
       "enableBackupsDescription": "Activez les sauvegardes automatiques pour cette instance. Choisissez au moins une cadence ci-dessous ; laissez cette option désactivée pour des sauvegardes uniquement manuelles.",
       "includeCategories": "Inclure les catégories",
@@ -2118,7 +2150,8 @@
         "weeklyTooltip": "S'exécute une fois que la dernière sauvegarde a au moins sept jours.",
         "monthly": "Mensuel",
         "monthlyDescription": "Combien de snapshots mensuels conserver avant rotation.",
-        "monthlyTooltip": "S'exécute lorsque l'exécution précédente date d'un mois calendaire antérieur."
+        "monthlyTooltip": "S'exécute lorsque l'exécution précédente date d'un mois calendaire antérieur.",
+        "offHint": "Activez les sauvegardes pour choisir une planification."
       },
       "actions": {
         "runManualBackup": "Exécuter une sauvegarde manuelle",
@@ -2148,12 +2181,10 @@
       "autoResumeEnabled": "Les torrents reprendront automatiquement une fois que qBittorrent signalera les données restaurées comme entièrement vérifiées.",
       "autoResumeDisabled": "La reprise automatique est désactivée. Les torrents restent en pause jusqu'à ce que vous les démarriez manuellement.",
       "autoResumeRequiresSkipRecheck": "Activez 'Ignorer la revérification' pour permettre la reprise automatique après vérification.",
-      "loadingPlan": "Chargement du plan de restauration...",
       "excludedBadge": "exclu",
       "excludedSummary": "{{count}} torrents exclus de cette restauration.",
       "excludedSummary_one": "{{count}} torrent exclu de cette restauration.",
       "excludedSummary_other": "{{count}} torrents exclus de cette restauration.",
-      "refreshingPlan": "Rafraîchissement du plan...",
       "reincludeAll": "Ré-inclure tout",
       "refreshPlan": "Rafraîchir le plan",
       "executing": "Exécution...",
@@ -2184,12 +2215,28 @@
       "warnings": "Avertissements",
       "errors": "Erreurs",
       "failedToLoadPlan": "Échec du chargement du plan de restauration",
-      "excludedToast": "{{name}} exclu de la restauration",
-      "includedToast": "{{name}} inclus",
-      "includedAllToast": "Tous les torrents inclus",
       "dryRunCompleted": "Simulation de restauration terminée",
       "executed": "Restauration exécutée",
-      "failedToExecute": "Échec de l'exécution de la restauration"
+      "failedToExecute": "Échec de l'exécution de la restauration",
+      "alreadyRunning": "Une restauration de cette instance est déjà en cours",
+      "applying": "Ajout de {{add}}, mise à jour de {{update}}, retrait de {{delete}}…",
+      "addOptions": "Pour les torrents ajoutés",
+      "planSummary": "{{add}} à ajouter, {{update}} à mettre à jour, {{delete}} à retirer",
+      "planLoadingSummary_one": "Sauvegarde {{kind}} du {{date}} avec {{count}} torrent. Préparation du plan de restauration…",
+      "planLoadingSummary_other": "Sauvegarde {{kind}} du {{date}} avec {{count}} torrents. Préparation du plan de restauration…",
+      "confirm": {
+        "title": "Restaurer depuis cette sauvegarde ?",
+        "description": "Le mode {{mode}} modifie maintenant les torrents dans qBittorrent. Un essai montre le même plan sans rien modifier.",
+        "completeDeletes_one": "Le mode complet retire de qBittorrent {{count}} torrent absent de cette sauvegarde. Ses fichiers restent sur le disque.",
+        "completeDeletes_other": "Le mode complet retire de qBittorrent {{count}} torrents absents de cette sauvegarde. Leurs fichiers restent sur le disque.",
+        "action": "Restaurer : ajouter {{add}}, mettre à jour {{update}}, retirer {{delete}}"
+      },
+      "progress": {
+        "planning": "Comparaison de la sauvegarde avec qBittorrent…",
+        "categories": "Restauration des catégories…",
+        "tags": "Restauration des étiquettes…",
+        "torrents": "Restauration des torrents : {{done}} sur {{total}}"
+      }
     },
     "import": {
       "title": "Importer une sauvegarde",
@@ -2205,15 +2252,12 @@
     "history": {
       "title": "Historique des sauvegardes",
       "deleteAll": "Tout supprimer",
-      "delete": "Supprimer",
       "cancel": "Annuler",
       "deleteAllTitle": "Supprimer toutes les sauvegardes ?",
       "deleteAllDescription": "Cela supprime toutes les archives de sauvegarde et tous les manifestes stockés pour cette instance. Cette action ne peut pas être annulée.",
       "deleteOneTitle": "Supprimer la sauvegarde ?",
       "deleteOneDescription": "Cela supprimera l'archive de sauvegarde et le manifeste du disque. Cette action ne peut pas être annulée.",
-      "queueBackup": "Mettre une sauvegarde en file d'attente",
       "restoreFromLatest": "Restaurer depuis la dernière",
-      "loading": "Chargement des sauvegardes...",
       "noBackupsOnPage": "Aucune sauvegarde sur cette page. Utilisez la pagination pour revenir en arrière.",
       "noBackupsYet": "Aucune sauvegarde n'a encore été créée.",
       "paginationSummary": "Page {{page}} • Affichage de {{count}} sauvegarde",
@@ -2234,7 +2278,12 @@
         "restoreFromBackup": "Restaurer les torrents depuis cette sauvegarde",
         "downloadBackup": "Télécharger l'archive de sauvegarde",
         "downloadUnavailable": "Téléchargement indisponible",
-        "deleteBackup": "Supprimer cette sauvegarde"
+        "deleteBackup": "Supprimer cette sauvegarde",
+        "downloadUnavailableReason": {
+          "running": "La sauvegarde est encore en cours",
+          "empty": "Cette sauvegarde ne contient aucun torrent",
+          "failed": "Cette sauvegarde ne s'est pas terminée"
+        }
       },
       "downloadFormats": {
         "zip": "Télécharger en ZIP",
@@ -2243,13 +2292,16 @@
         "tarBr": "Télécharger en TAR.BR",
         "tarXz": "Télécharger en TAR.XZ",
         "tar": "Télécharger en TAR"
-      }
+      },
+      "deleteAllConfirm": "Supprimer toutes les sauvegardes",
+      "deleteOneConfirm": "Supprimer la sauvegarde",
+      "deleteAllDescriptionCount_one": "Cela supprime la {{count}} sauvegarde stockée de cette instance, avec son archive et son manifeste. Cette action ne peut pas être annulée.",
+      "deleteAllDescriptionCount_other": "Cela supprime les {{count}} sauvegardes stockées de cette instance, avec leurs archives et leurs manifestes. Cette action ne peut pas être annulée."
     },
     "manifest": {
       "title": "Manifeste de sauvegarde",
       "runDescription": "Exécution #{{id}}",
       "emptyDescription": "Sélectionnez une sauvegarde pour voir son manifeste",
-      "loading": "Chargement du manifeste...",
       "torrentsCount": "Torrents : {{count}}",
       "categoriesCount": "Catégories : {{count}}",
       "tagsCount": "Tags : {{count}}",
@@ -2269,7 +2321,8 @@
         "tags": "Tags",
         "size": "Taille",
         "cachedTorrent": "Torrent en Cache"
-      }
+      },
+      "showFewer": "Afficher moins"
     },
     "toasts": {
       "settingsUpdated": "Paramètres de sauvegarde mis à jour",
@@ -2278,9 +2331,7 @@
       "settingsAppliedPartial": "Appliqué à {{applied}}/{{total}} instances",
       "backupQueued": "Sauvegarde mise en file d'attente",
       "failedToQueueBackup": "Échec de la mise en file d'attente de la sauvegarde",
-      "backupDeleted": "Exécution de sauvegarde supprimée",
       "failedToDeleteBackup": "Échec de la suppression de l'exécution de sauvegarde",
-      "allBackupsDeleted": "Toutes les sauvegardes supprimées",
       "failedToDeleteBackups": "Échec de la suppression des sauvegardes"
     }
   },
@@ -2304,7 +2355,8 @@
     "emptyTitle": "Aucune instance configurée pour le moment",
     "emptyDescription": "Ajoutez un client qBittorrent pour que qui gère ses torrents.",
     "tlsSkipped": "Vérification TLS désactivée",
-    "reorderFailed": "Impossible de réorganiser les instances"
+    "reorderFailed": "Impossible de réorganiser les instances",
+    "dragToReorder": "Faites glisser pour réorganiser l'instance"
   },
   "publicPeerAddress": {
     "label": "Adresse publique du pair",

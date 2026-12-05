@@ -21,7 +21,6 @@
   "instances": {
     "all": "Toutes les instances",
     "count_one": "{{count}} instance",
-    "count_many": "{{count}} instances",
     "count_other": "{{count}} instances",
     "removed": "supprimée"
   },
@@ -197,5 +196,6 @@
     "noValue": "Aucune valeur",
     "empty": "qui n'a enregistré aucune taille de bibliothèque sur cette période.",
     "gapNote": "Un trou dans la ligne de la taille unique est un jour sans calcul terminé des groupes de copies."
-  }
+  },
+  "partialHelp": "L’historique est complet depuis le {{date}} : il manque donc à cette période les données antérieures."
 }

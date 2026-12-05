@@ -4,12 +4,12 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { HttpResponse, delay, http } from "msw"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { _resetProblemReportDraftForTests } from "@/components/problem-reports/draft"
-import { closeProblemReport } from "@/components/problem-reports/open"
+import { closeProblemReport, showProblemReportView } from "@/components/problem-reports/open"
 import { ProblemReportButton, ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { reportKey, subjectReport } from "@/components/problem-reports/subject"
 import { SENDER_KEY, senderKey } from "@/components/problem-reports/sender"
@@ -930,6 +930,28 @@ describe("Sender", () => {
     await waitFor(() => expect(senders).toEqual([{ anonymous: true }]))
   })
 
+  it("shows Anonymous at once on Sign out, and the signed-in name again when the sign-out fails", async () => {
+    serve()
+    serveSender(octocat)
+    serveSignIn([])
+    let fail = () => {}
+    const failed = new Promise<void>((resolve) => { fail = resolve })
+    server.use(http.delete("*/api/problem-reports/sign-in", async () => {
+      await failed
+      return HttpResponse.json({ error: "brrbin is down" }, { status: 502 })
+    }))
+    mount()
+
+    await openDialog()
+    await screen.findByRole("button", { name: "octocat" })
+    openSenderMenu("octocat")
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }))
+
+    expect(await screen.findByRole("button", { name: "Anonymous" })).not.toBeNull()
+    fail()
+    expect(await screen.findByRole("button", { name: "octocat" })).not.toBeNull()
+  })
+
   it("stays Anonymous after a sign-out when a sender read from before it answers later", async () => {
     serve()
     let releaseRead = () => {}
@@ -1209,6 +1231,103 @@ describe("Sent reports", () => {
     fireEvent.click(second.querySelector("button") as HTMLButtonElement)
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("brrbin cannot delete reports right now. Try again later."))
     expect(screen.getByText("Torrents vanish")).not.toBeNull()
+  })
+
+  it("keeps a report gone that its Delete removed when an earlier Delete fails", async () => {
+    serve()
+    const rows = [listed({ id: "r2", title: "Uploads stall" }), listed({ id: "r1", title: "Torrents vanish" })]
+    let fail = () => {}
+    const failed = new Promise<void>((resolve) => { fail = resolve })
+    server.use(
+      http.get("*/api/problem-reports", () => HttpResponse.json(sentReportList(rows))),
+      http.delete("*/api/problem-reports/:id", async ({ params }) => {
+        if (params.id === "r2") {
+          await failed
+          return HttpResponse.json({ error: "unavailable" }, { status: 502 })
+        }
+        rows.splice(rows.findIndex((row) => row.id === params.id), 1)
+        return new HttpResponse(null, { status: 204 })
+      })
+    )
+    mount()
+
+    await openDialog()
+    fireEvent.click(await screen.findByRole("button", { name: /^Sent reports/ }))
+    const [first, second] = Array.from((await screen.findByRole("list")).querySelectorAll("li"))
+    fireEvent.click(within(first).getByRole("button"))
+    await waitFor(() => expect(screen.queryByText("Uploads stall")).toBeNull())
+    fireEvent.click(within(second).getByRole("button"))
+    await waitFor(() => expect(rows.map((row) => row.id)).toEqual(["r2"]))
+    await waitFor(() => expect(screen.queryByText("Torrents vanish")).toBeNull())
+
+    fail()
+    expect(await screen.findByText("Uploads stall")).not.toBeNull()
+    await waitFor(() => expect(screen.queryByText("Torrents vanish")).toBeNull())
+  })
+
+  it("brings back only the failed report when a later Delete answers during the refetch", async () => {
+    serve()
+    const rows = [listed({ id: "r3", title: "Peers drop" }), listed({ id: "r2", title: "Uploads stall" }), listed({ id: "r1", title: "Torrents vanish" })]
+    let fail = () => {}
+    const failed = new Promise<void>((resolve) => { fail = resolve })
+    let answerLast = () => {}
+    const lastAnswered = new Promise<void>((resolve) => { answerLast = resolve })
+    let answerList = () => {}
+    const listAnswered = new Promise<void>((resolve) => { answerList = resolve })
+    let reads = 0
+    server.use(
+      http.get("*/api/problem-reports", async () => {
+        reads += 1
+        if (reads > 1) await listAnswered
+        return HttpResponse.json(sentReportList(rows))
+      }),
+      http.delete("*/api/problem-reports/:id", async ({ params }) => {
+        if (params.id === "r3") {
+          await failed
+          return HttpResponse.json({ error: "unavailable" }, { status: 502 })
+        }
+        if (params.id === "r1") await lastAnswered
+        rows.splice(rows.findIndex((row) => row.id === params.id), 1)
+        return new HttpResponse(null, { status: 204 })
+      })
+    )
+    mount()
+
+    await openDialog()
+    fireEvent.click(await screen.findByRole("button", { name: /^Sent reports/ }))
+    const [first, second, third] = Array.from((await screen.findByRole("list")).querySelectorAll("li"))
+    fireEvent.click(within(first).getByRole("button"))
+    fireEvent.click(within(second).getByRole("button"))
+    fireEvent.click(within(third).getByRole("button"))
+    await waitFor(() => expect(rows.map((row) => row.id)).toEqual(["r3", "r1"]))
+
+    fail()
+    expect(await screen.findByText("Peers drop")).not.toBeNull()
+    answerLast()
+    await waitFor(() => expect(rows.map((row) => row.id)).toEqual(["r3"]))
+    await waitFor(() => expect(screen.queryByText("Torrents vanish")).toBeNull())
+    answerList()
+
+    expect(screen.queryByText("Uploads stall")).toBeNull()
+    expect(screen.getByText("Peers drop")).not.toBeNull()
+  })
+
+  it("shows a failed list with Retry, not the empty list", async () => {
+    serve()
+    let down = true
+    server.use(http.get("*/api/problem-reports", () => down
+      ? HttpResponse.json({ error: "brrbin is down" }, { status: 502 })
+      : HttpResponse.json(sentReportList([listed({ id: "r2", title: "Uploads stall" })]))))
+    mount()
+
+    await openDialog()
+    act(() => showProblemReportView("sent"))
+
+    expect(await screen.findByRole("alert")).not.toBeNull()
+    expect(screen.queryByText(/No sent reports/)).toBeNull()
+    down = false
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    expect(await screen.findByText("Uploads stall")).not.toBeNull()
   })
 
   it("keeps a deleted row gone when a list that Sent reports asked for during the Delete answers later", async () => {

@@ -39,7 +39,7 @@ vi.mock("@/lib/api", () => ({
 }))
 
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { useTrackerCustomizations, useUpdateTrackerCustomization } from "@/hooks/useTrackerCustomizations"
+import { useCreateTrackerCustomization, useDeleteTrackerCustomization, useTrackerCustomizations, useUpdateTrackerCustomization } from "@/hooks/useTrackerCustomizations"
 import { TrackerCustomizationsManager } from "./TrackerCustomizationsManager"
 
 function customization(id: number, displayName: string, domains: string[]): TrackerCustomization {
@@ -62,7 +62,7 @@ function renderManager() {
 }
 
 async function confirmDelete() {
-  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "trackerCustomizations.delete" }))
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "trackerCustomizations.deleteDialog.confirm" }))
 }
 
 afterEach(() => {
@@ -111,21 +111,33 @@ describe("TrackerCustomizationsManager", () => {
     expect(importButton().hasAttribute("disabled")).toBe(true)
   })
 
-  it("does not reopen the import dialog while an import still runs", async () => {
+  it("keeps the import dialog open with its progress until the last entry answers", async () => {
     mocks.customizations = []
     mocks.listTrackerCustomizations.mockImplementation(() => Promise.resolve(mocks.customizations))
-    mocks.createTrackerCustomization.mockImplementation(() => new Promise(() => {}))
+    const finishes: (() => void)[] = []
+    mocks.createTrackerCustomization.mockImplementation((data: { displayName: string; domains: string[] }) => new Promise(resolve => {
+      finishes.push(() => resolve(customization(finishes.length + 10, data.displayName, data.domains)))
+    }))
     renderManager()
     await screen.findByText("trackerCustomizations.emptyTitle")
-    const text = JSON.stringify({ trackerCustomizations: [{ displayName: "New", domains: ["n.example.invalid"] }] })
+    const text = JSON.stringify({ trackerCustomizations: [
+      { displayName: "New", domains: ["n.example.invalid"] },
+      { displayName: "Next", domains: ["m.example.invalid"] },
+    ] })
     fireEvent.click(screen.getByRole("button", { name: "trackerCustomizations.importButton" }))
     fireEvent.change(await screen.findByLabelText("trackerCustomizations.importDialog.jsonData"), { target: { value: text } })
     fireEvent.click(screen.getByRole("button", { name: "trackerCustomizations.importDialog.import" }))
     await waitFor(() => expect(mocks.createTrackerCustomization).toHaveBeenCalledTimes(1))
-    fireEvent.click(screen.getByRole("button", { name: "actions.cancel" }))
-    await waitFor(() => expect(screen.queryByLabelText("trackerCustomizations.importDialog.jsonData")).toBeNull())
 
-    expect(screen.getByRole("button", { name: "trackerCustomizations.importButton" }).hasAttribute("disabled")).toBe(true)
+    expect(screen.getByRole("button", { name: "trackerCustomizations.importDialog.importingProgress" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "actions.cancel" }).hasAttribute("disabled")).toBe(true)
+
+    await act(async () => finishes[0]())
+    await waitFor(() => expect(mocks.createTrackerCustomization).toHaveBeenCalledTimes(2))
+    expect(screen.queryByLabelText("trackerCustomizations.importDialog.jsonData")).not.toBeNull()
+
+    await act(async () => finishes[1]())
+    await waitFor(() => expect(screen.queryByLabelText("trackerCustomizations.importDialog.jsonData")).toBeNull())
   })
 
   it("drops a domain from the selection when an import gives it a customization", async () => {
@@ -162,7 +174,7 @@ describe("TrackerCustomizationsManager", () => {
     expect(screen.queryByRole("button", { name: "trackerCustomizations.addToMerge" })).toBeNull()
   })
 
-  it("keeps the selection of a rename that opens while a cancelled import still runs", async () => {
+  it("keeps the selection of a rename that opens after an import", async () => {
     mocks.instances = [{ id: 1, isActive: true }]
     mocks.activeTrackers = { "a.example.invalid": "https://a.example.invalid/announce", "b.example.invalid": "https://b.example.invalid/announce" }
     mocks.customizations = []
@@ -181,12 +193,39 @@ describe("TrackerCustomizationsManager", () => {
       target: { value: JSON.stringify({ trackerCustomizations: [{ displayName: "Other", domains: ["x.example.invalid"] }] }) },
     })
     fireEvent.click(screen.getByRole("button", { name: "trackerCustomizations.importDialog.import" }))
-    fireEvent.click(screen.getByRole("button", { name: "actions.cancel" }))
+    await waitFor(() => expect(mocks.createTrackerCustomization).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole("button", { name: "actions.cancel" }).hasAttribute("disabled")).toBe(true)
+    await act(async () => finishImport())
     await waitFor(() => expect(screen.queryByLabelText("trackerCustomizations.importDialog.jsonData")).toBeNull())
 
     fireEvent.click(within(screen.getByRole("listitem", { name: "b.example.invalid" })).getAllByRole("button", { name: "trackerCustomizations.rename" })[0])
     fireEvent.change(await screen.findByLabelText("trackerCustomizations.customizeDialog.displayName"), { target: { value: "Bravo" } })
-    await act(async () => finishImport())
+
+    fireEvent.click(await screen.findByRole("button", { name: "trackerCustomizations.customizeDialog.renameAction" }))
+    await waitFor(() => expect(mocks.createTrackerCustomization).toHaveBeenLastCalledWith({ displayName: "Bravo", domains: ["b.example.invalid"] }))
+  })
+
+  it("renames the tracker of an open rename when an earlier merge fails", async () => {
+    mocks.instances = [{ id: 1, isActive: true }]
+    mocks.activeTrackers = {
+      "a.example.invalid": "https://a.example.invalid/announce",
+      "b.example.invalid": "https://b.example.invalid/announce",
+      "g.example.invalid": "https://g.example.invalid/announce",
+    }
+    mocks.customizations = [customization(1, "Group", ["g.example.invalid"])]
+    mocks.listTrackerCustomizations.mockImplementation(() => Promise.resolve(mocks.customizations))
+    let refuse = () => {}
+    mocks.updateTrackerCustomization.mockReturnValue(new Promise((_resolve, reject) => { refuse = () => reject(new Error("refused")) }))
+    mocks.createTrackerCustomization.mockImplementation((data: { displayName: string; domains: string[] }) => Promise.resolve(customization(10, data.displayName, data.domains)))
+    renderManager()
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "a.example.invalid" }))
+    fireEvent.click(within(screen.getByRole("listitem", { name: "Group" })).getAllByRole("button", { name: "trackerCustomizations.mergeTooltip" })[0])
+    await waitFor(() => expect(mocks.updateTrackerCustomization).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(within(screen.getByRole("listitem", { name: "b.example.invalid" })).getAllByRole("button", { name: "trackerCustomizations.rename" })[0])
+    fireEvent.change(await screen.findByLabelText("trackerCustomizations.customizeDialog.displayName"), { target: { value: "Bravo" } })
+    await act(async () => refuse())
 
     fireEvent.click(await screen.findByRole("button", { name: "trackerCustomizations.customizeDialog.renameAction" }))
     await waitFor(() => expect(mocks.createTrackerCustomization).toHaveBeenLastCalledWith({ displayName: "Bravo", domains: ["b.example.invalid"] }))
@@ -209,5 +248,126 @@ describe("useUpdateTrackerCustomization", () => {
     await act(() => result.current.update.mutateAsync({ id: 1, data: { displayName: "Alpha", domains: saved.domains } }))
 
     expect(client.getQueryData<TrackerCustomization[]>(["tracker-customizations"])?.[0].domains).toEqual(saved.domains)
+  })
+})
+
+describe("tracker customization mutations", () => {
+  function renderMutations(list: TrackerCustomization[]) {
+    const client = newClient()
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    mocks.listTrackerCustomizations.mockResolvedValueOnce(list).mockImplementation(() => new Promise(() => {}))
+    const hook = renderHook(() => ({
+      list: useTrackerCustomizations(),
+      create: useCreateTrackerCustomization(),
+      update: useUpdateTrackerCustomization(),
+      remove: useDeleteTrackerCustomization(),
+    }), { wrapper })
+    const cached = () => client.getQueryData<TrackerCustomization[]>(["tracker-customizations"])
+    return { ...hook, cached }
+  }
+
+  function gate() {
+    let fail: (error: Error) => void = () => {}
+    const promise = new Promise<never>((_resolve, reject) => { fail = reject })
+    return { promise, fail: () => fail(new Error("refused")) }
+  }
+
+  it("shows a new customization before the server answers and drops it when the create fails", async () => {
+    const answer = gate()
+    mocks.createTrackerCustomization.mockReturnValue(answer.promise)
+    const { result, cached } = renderMutations([customization(1, "Alpha", ["a.example.invalid"])])
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1))
+
+    act(() => result.current.create.mutate({ displayName: "Bravo", domains: ["b.example.invalid"] }))
+    await waitFor(() => expect(cached()?.map(c => c.displayName)).toEqual(["Alpha", "Bravo"]))
+
+    await act(async () => answer.fail())
+    await waitFor(() => expect(cached()?.map(c => c.displayName)).toEqual(["Alpha"]))
+  })
+
+  it("shows an edit before the server answers and restores the old one when it fails", async () => {
+    const answer = gate()
+    mocks.updateTrackerCustomization.mockReturnValue(answer.promise)
+    const { result, cached } = renderMutations([customization(1, "Alpha", ["a.example.invalid"])])
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1))
+
+    act(() => result.current.update.mutate({ id: 1, data: { displayName: "Alpha", domains: ["a.example.invalid", "c.example.invalid"] } }))
+    await waitFor(() => expect(cached()?.[0].domains).toEqual(["a.example.invalid", "c.example.invalid"]))
+
+    await act(async () => answer.fail())
+    await waitFor(() => expect(cached()?.[0].domains).toEqual(["a.example.invalid"]))
+  })
+
+  it("keeps a second merge into a group when the server writes the first save last", async () => {
+    let stored = customization(1, "Alpha", ["a.example.invalid"])
+    const waiting: (() => void)[] = []
+    mocks.updateTrackerCustomization.mockImplementation((_id: number, data: { displayName: string; domains: string[] }) => new Promise(resolve => {
+      waiting.push(() => {
+        stored = { ...stored, ...data }
+        resolve(stored)
+      })
+    }))
+    const { result } = renderMutations([stored])
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1))
+
+    act(() => {
+      result.current.update.mutate({ id: 1, data: { displayName: "Alpha", domains: ["a.example.invalid", "c.example.invalid"] } })
+      result.current.update.mutate({ id: 1, data: { displayName: "Alpha", domains: ["a.example.invalid", "c.example.invalid", "d.example.invalid"] } })
+    })
+    for (let answered = 0; answered < 2; answered++) {
+      await waitFor(() => expect(waiting.length).toBeGreaterThan(0))
+      await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+      await act(async () => waiting.pop()?.())
+    }
+
+    expect(stored.domains).toEqual(["a.example.invalid", "c.example.invalid", "d.example.invalid"])
+  })
+
+  it("keeps a merge that is still queued when a later merge starts after the first save answers", async () => {
+    let stored = customization(1, "Alpha", ["a.example.invalid"])
+    const waiting: (() => void)[] = []
+    mocks.updateTrackerCustomization.mockImplementation((_id: number, data: { displayName: string; domains: string[] }) => new Promise(resolve => {
+      waiting.push(() => {
+        stored = { ...stored, ...data }
+        resolve(stored)
+      })
+    }))
+    const { result, cached } = renderMutations([stored])
+    mocks.listTrackerCustomizations.mockImplementation(() => Promise.resolve([stored]))
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1))
+    const merge = async (domain: string) => {
+      act(() => result.current.update.mutate({
+        id: 1,
+        data: { displayName: "Alpha", domains: [...new Set([...cached()?.[0]?.domains ?? [], domain])] },
+      }))
+      await waitFor(() => expect(cached()?.[0]?.domains).toContain(domain))
+    }
+    const answer = async () => {
+      await waitFor(() => expect(waiting.length).toBeGreaterThan(0))
+      await act(async () => waiting.shift()?.())
+      await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    }
+
+    await merge("c.example.invalid")
+    await merge("d.example.invalid")
+    await answer()
+    await merge("e.example.invalid")
+    await answer()
+    await answer()
+
+    expect(stored.domains).toEqual(["a.example.invalid", "c.example.invalid", "d.example.invalid", "e.example.invalid"])
+  })
+
+  it("removes a deleted customization at once and brings it back when the delete fails", async () => {
+    const answer = gate()
+    mocks.deleteTrackerCustomization.mockReturnValue(answer.promise)
+    const { result, cached } = renderMutations([customization(1, "Alpha", ["a.example.invalid"]), customization(2, "Bravo", ["b.example.invalid"])])
+    await waitFor(() => expect(result.current.list.data).toHaveLength(2))
+
+    act(() => result.current.remove.mutate(1))
+    await waitFor(() => expect(cached()?.map(c => c.id)).toEqual([2]))
+
+    await act(async () => answer.fail())
+    await waitFor(() => expect(cached()?.map(c => c.id)).toEqual([1, 2]))
   })
 })

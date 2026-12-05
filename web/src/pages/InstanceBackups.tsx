@@ -25,6 +25,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger
 } from "@/components/ui/alert-dialog"
+import { ExpandableBadges } from "@/components/backups/ExpandableBadges"
+import { RestoreConfirmDialog } from "@/components/backups/RestoreConfirmDialog"
+import { RestorePlanGroup } from "@/components/backups/RestorePlanGroup"
+import { RestoreProgressStatus } from "@/components/backups/RestoreProgressStatus"
+import { ListPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
+import { usePendingIds } from "@/components/kit/use-pending-ids"
 import { Page } from "@/components/layout/Page"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -54,6 +60,7 @@ import {
   SelectValue
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import {
   Table,
@@ -64,8 +71,11 @@ import {
   TableRow
 } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import {
+  BACKUPS_PER_PAGE,
+  deleteBackupRunKey,
   useBackupManifest,
   useBackupRuns,
   useBackupSettings,
@@ -79,17 +89,19 @@ import {
 } from "@/hooks/useInstanceBackups"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useInstances } from "@/hooks/useInstances"
-import { usePersistedInstanceSelection } from "@/hooks/usePersistedInstanceSelection"
-import { api } from "@/lib/api"
+import { resolveInstanceSelection, usePersistedInstanceSelection } from "@/hooks/usePersistedInstanceSelection"
+import { api, APIError } from "@/lib/api"
 import {
   formatChangeValue,
+  getRestorePlanCounts,
   getRestoreSummaryCounts,
   humanizeChangeField,
   mergeExcludedRows
 } from "@/lib/backup-restore"
-import { formatBytes } from "@/lib/utils"
+import { formatErrorMessage } from "@/lib/format-error-message"
+import { useIncognito } from "@/lib/incognito"
+import { cn, formatBytes } from "@/lib/utils"
 import type {
-  BackupCategorySnapshot,
   BackupRun,
   BackupRunKind,
   BackupRunStatus,
@@ -128,17 +140,11 @@ type SettingsToggleKey =
   | "includeSavePaths"
 
 type SettingsNumericKey = "keepHourly" | "keepDaily" | "keepWeekly" | "keepMonthly"
-type ExcludedTorrentMeta = {
-  hash: string
-  name?: string | null
-  category?: string | null
-  action: "add" | "update" | "delete"
-}
 
-const statusVariants: Record<BackupRunStatus, "default" | "secondary" | "destructive" | "outline"> = {
-  pending: "outline",
-  running: "secondary",
-  success: "default",
+const statusVariants: Record<BackupRunStatus, "success" | "info" | "destructive" | "outline"> = {
+  pending: "info",
+  running: "info",
+  success: "success",
   failed: "destructive",
   canceled: "outline",
 }
@@ -159,7 +165,7 @@ const SCHEDULE_CADENCES = [
 
 export function InstanceBackups() {
   const { t } = useTranslation("instances")
-  const { instances } = useInstances()
+  const { instances, isLoading: instancesLoading } = useInstances()
   const [selectedInstanceId, setSelectedInstanceId] = usePersistedInstanceSelection("backups")
   const runKindLabels: Record<BackupRunKind, string> = {
     manual: t("backups.runKinds.manual"),
@@ -212,7 +218,11 @@ export function InstanceBackups() {
     }
   }, [selectedInstanceId, setSelectedInstanceId, supportedInstances, instances, instanceCapabilitiesUnresolved])
 
-  const instanceId = selectedInstanceId
+  const [shownInstanceId, setShownInstanceId] = useState<number>()
+  const warmedInstanceId = selectedInstanceId === undefined ? resolveInstanceSelection(instances, shownInstanceId) : undefined
+  const warmedInstanceUnsupported = instanceCapabilitiesQueries[(instances ?? []).findIndex(inst => inst.id === warmedInstanceId)]?.data?.supportsTorrentExport === false
+  const instanceId = selectedInstanceId ?? (warmedInstanceUnsupported ? supportedInstances[0]?.id : warmedInstanceId)
+  if (instanceId !== shownInstanceId) setShownInstanceId(instanceId)
 
   const handleInstanceSelection = (value: string) => {
     const parsed = parseInt(value, 10)
@@ -224,7 +234,7 @@ export function InstanceBackups() {
     setSelectedInstanceId(parsed)
   }
 
-  const { data: capabilities, isLoading: capabilitiesLoading } = useInstanceCapabilities(instanceId, { enabled: !!instanceId })
+  const { data: capabilities } = useInstanceCapabilities(instanceId, { enabled: !!instanceId })
   const supportsTorrentExport = capabilities?.supportsTorrentExport ?? true
 
   const shouldLoadData = !!instanceId && supportsTorrentExport
@@ -233,14 +243,19 @@ export function InstanceBackups() {
 
   const { data: settings, isLoading: settingsLoading } = useBackupSettings(instanceId ?? 0, { enabled: shouldLoadData })
 
-  const BACKUPS_PER_PAGE = 10
+  const executeRestore = useExecuteRestore(instanceId ?? 0)
+  const restoring = executeRestore.isPending && executeRestore.variables?.dryRun === false
   const backupsOffset = (backupsPage - 1) * BACKUPS_PER_PAGE
-  const { data: runsResponse, isLoading: runsLoading } = useBackupRuns(instanceId ?? 0, {
+  const { data: runsResponse, isLoading: runsLoading, isPlaceholderData: runsStale } = useBackupRuns(instanceId ?? 0, {
     limit: BACKUPS_PER_PAGE,
     offset: backupsOffset,
     enabled: shouldLoadData,
+    restoring,
   })
-  const runs = useMemo(() => runsResponse?.runs ?? [], [runsResponse?.runs])
+  const runningRestore = runsResponse?.restore
+  const restoreProgress = executeRestore.isIdle || (restoring && runningRestore?.runId === executeRestore.variables?.runId) ? runningRestore : undefined
+  const visibleRuns = runsResponse?.runs ?? []
+  const runs = useMemo(() => (runsResponse?.runs ?? []).filter(run => run.instanceId === instanceId), [runsResponse?.runs, instanceId])
   const queryClient = useQueryClient()
   const { data: firstPageResponse } = useBackupRuns(instanceId ?? 0, {
     limit: BACKUPS_PER_PAGE,
@@ -264,8 +279,9 @@ export function InstanceBackups() {
   const deleteRun = useDeleteBackupRun(instanceId ?? 0)
   const deleteAllRuns = useDeleteAllBackupRuns(instanceId ?? 0)
   const previewRestore = usePreviewRestore(instanceId ?? 0)
-  const executeRestore = useExecuteRestore(instanceId ?? 0)
   const importManifest = useImportBackupManifest(instanceId ?? 0)
+  const deletingRuns = usePendingIds(deleteBackupRunKey(instanceId ?? 0))
+  const incognito = useIncognito()
   const { formatDate } = useDateTimeFormatters()
 
   const [formState, setFormState] = useState<SettingsFormState | null>(null)
@@ -285,6 +301,7 @@ export function InstanceBackups() {
   const [restorePlanError, setRestorePlanError] = useState<string | null>(null)
   const [restoreResult, setRestoreResult] = useState<RestoreResult | null>(null)
   const [restoreExcludedHashes, setRestoreExcludedHashes] = useState<string[]>([])
+  const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false)
 
   const [importDialogOpen, setImportDialogOpen] = useState(false)
   const [importFile, setImportFile] = useState<File | null>(null)
@@ -297,24 +314,20 @@ export function InstanceBackups() {
   })
 
   const manifestCategoryEntries = useMemo(() => {
-    if (!manifest?.categories) return [] as Array<[string, BackupCategorySnapshot]>
-    const entries = Object.entries(manifest.categories) as Array<[string, BackupCategorySnapshot]>
+    const entries = Object.entries(manifest?.categories ?? {})
     entries.sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: "base" }))
     return entries
   }, [manifest])
 
   const manifestTags = useMemo(() => {
-    if (!manifest?.tags) return [] as string[]
-    const tagsList = [...manifest.tags]
+    const tagsList: string[] = [...(manifest?.tags ?? [])]
     tagsList.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }))
     return tagsList
   }, [manifest])
 
-  const displayedCategoryEntries = useMemo(() => manifestCategoryEntries.slice(0, 12), [manifestCategoryEntries])
-  const remainingCategoryCount = manifestCategoryEntries.length - displayedCategoryEntries.length
 
-  const displayedTags = useMemo(() => manifestTags.slice(0, 30), [manifestTags])
-  const remainingTagCount = manifestTags.length - displayedTags.length
+  const manifestRun = visibleRuns.find(run => run.id === manifestRunId)
+  const restorePlanCounts = restorePlan ? getRestorePlanCounts(restorePlan, restoreExcludedHashes) : null
 
   const restoreUnsupportedChanges = useMemo(() => {
     if (!restorePlan) return [] as Array<{ hash: string; change: RestoreDiffChange }>
@@ -638,7 +651,6 @@ export function InstanceBackups() {
   const handleDelete = async (run: BackupRun) => {
     try {
       await deleteRun.mutateAsync(run.id)
-      toast.success(t("backups.toasts.backupDeleted"))
     } catch (error) {
       const message = error instanceof Error ? error.message : t("backups.toasts.failedToDeleteBackup")
       toast.error(message)
@@ -648,7 +660,6 @@ export function InstanceBackups() {
   const handleDeleteAll = async () => {
     try {
       await deleteAllRuns.mutateAsync()
-      toast.success(t("backups.toasts.allBackupsDeleted"))
     } catch (error) {
       const message = error instanceof Error ? error.message : t("backups.toasts.failedToDeleteBackups")
       toast.error(message)
@@ -710,34 +721,12 @@ export function InstanceBackups() {
     await loadRestorePlan(nextMode, restoreTargetRun, { reset: true })
   }
 
-  const handleExcludeTorrent = async (hash: string, meta: ExcludedTorrentMeta) => {
-    if (!restoreTargetRun) return
+  const toggleExcluded = (hash: string) => {
     const normalizedHash = hash.trim()
-    if (!normalizedHash) return
-    if (restoreExcludedHashes.includes(normalizedHash)) {
-      return
-    }
-
-    const nextExcludes = [...restoreExcludedHashes, normalizedHash]
-    setRestoreExcludedHashes(nextExcludes)
-
-    const label = meta.name?.trim() ? meta.name : normalizedHash
-    toast.info(t("backups.restore.excludedToast", { name: label }))
-  }
-
-  const handleIncludeTorrent = async (hash: string, meta?: ExcludedTorrentMeta) => {
-    if (!restoreTargetRun) return
-    const normalizedHash = hash.trim()
-    if (!normalizedHash) return
-    if (!restoreExcludedHashes.includes(normalizedHash)) {
-      return
-    }
-
-    const nextExcludes = restoreExcludedHashes.filter(existing => existing !== normalizedHash)
-    setRestoreExcludedHashes(nextExcludes)
-
-    const label = meta?.name?.trim() || normalizedHash
-    toast.success(t("backups.restore.includedToast", { name: label }))
+    if (!restoreTargetRun || !normalizedHash) return
+    setRestoreExcludedHashes(previous => previous.includes(normalizedHash)
+      ? previous.filter(existing => existing !== normalizedHash)
+      : [...previous, normalizedHash])
   }
 
   const handleResetExcluded = async () => {
@@ -745,7 +734,6 @@ export function InstanceBackups() {
       return
     }
     setRestoreExcludedHashes([])
-    toast.success(t("backups.restore.includedAllToast"))
   }
 
   const handleExecuteRestore = async () => {
@@ -763,7 +751,7 @@ export function InstanceBackups() {
       })
       if (reqId === restorePlanReqRef.current) {
         setRestoreResult(result)
-        setRestorePlan(prev => (restoreDryRun ? mergeExcludedRows(result.plan, prev, restoreExcludedHashes) : result.plan))
+        setRestorePlan(prev => (restoreDryRun ? mergeExcludedRows(result.plan, prev, restoreExcludedHashes) : null))
         setRestorePlanError(null)
       }
       if (!restoreDryRun || reqId === restorePlanReqRef.current) {
@@ -771,6 +759,13 @@ export function InstanceBackups() {
         toast.success(message)
       }
     } catch (error) {
+      if (error instanceof APIError && error.status === 409) {
+        if (reqId === restorePlanReqRef.current) {
+          executeRestore.reset()
+        }
+        toast.error(t("backups.restore.alreadyRunning"))
+        return
+      }
       if (!restoreDryRun || reqId === restorePlanReqRef.current) {
         const message = error instanceof Error ? error.message : t("backups.restore.failedToExecute")
         toast.error(message)
@@ -827,9 +822,10 @@ export function InstanceBackups() {
   )
 
   if (!instanceId) {
-    const selectionHeading = instanceCapabilitiesPending? t("backups.selection.checkingHeading"): hasSupportedInstances? t("backups.selection.selectHeading"): hasInstances? t("backups.selection.noCompatibleHeading"): t("backups.selection.connectHeading")
+    const checking = instancesLoading || instanceCapabilitiesPending
+    const selectionHeading = checking ? t("backups.selection.checkingHeading") : hasInstances ? t("backups.selection.noCompatibleHeading") : t("backups.selection.connectHeading")
 
-    const selectionMessage = !hasInstances? t("backups.selection.noInstancesDescription"): instanceCapabilitiesPending? t("backups.selection.checkingDescription"): hasSupportedInstances? t("backups.selection.chooseDescription"): t("backups.selection.noCompatibleDescription")
+    const selectionMessage = checking ? t("backups.selection.checkingDescription") : hasInstances ? t("backups.selection.noCompatibleDescription") : t("backups.selection.noInstancesDescription")
 
     return (
       <Page title={t("backups.pageTitle")} description={t("backups.pageDescription")} controls={instancePicker}>
@@ -840,7 +836,7 @@ export function InstanceBackups() {
               <p className="text-lg font-medium">{selectionHeading}</p>
               <p className="text-sm text-muted-foreground max-w-md">{selectionMessage}</p>
             </div>
-            {!hasSupportedInstances && !instanceCapabilitiesPending && (
+            {!hasSupportedInstances && !checking && (
               <Button variant="outline" asChild>
                 <Link to="/instances">
                   {t("backups.selection.goToInstances")}
@@ -849,14 +845,6 @@ export function InstanceBackups() {
             )}
           </CardContent>
         </Card>
-      </Page>
-    )
-  }
-
-  if (capabilitiesLoading) {
-    return (
-      <Page title={t("backups.pageTitle")} description={t("backups.pageDescription")} controls={instancePicker}>
-        <p className="text-sm text-muted-foreground">{t("backups.loadingCapabilities")}</p>
       </Page>
     )
   }
@@ -906,7 +894,7 @@ export function InstanceBackups() {
             <span>
               {t("backups.summary.lastBackup")}:{" "}
               <span className="text-foreground">
-                {runsLoading ? t("backups.summary.loading") : lastRun ? `${runKindLabels[lastRun.kind]}, ${formatDateSafe(lastRun.completedAt ?? lastRun.requestedAt, formatDate)}` : t("backups.summary.noBackupsYet")}
+                {runsLoading || runsStale ? t("backups.summary.loading") : lastRun ? `${runKindLabels[lastRun.kind]}, ${formatDateSafe(lastRun.completedAt ?? lastRun.requestedAt, formatDate)}` : t("backups.summary.noBackupsYet")}
               </span>
               {lastRun && lastRun.status !== "success" && (
                 <Badge variant={statusVariants[lastRun.status]} className="ml-2 capitalize">{t(`backups.statusLabels.${lastRun.status}`, lastRun.status)}</Badge>
@@ -927,7 +915,14 @@ export function InstanceBackups() {
         </CardHeader>
         <CardContent className="space-y-6">
           {settingsLoading || !formState ? (
-            <p className="text-sm text-muted-foreground">{t("backups.settings.loading")}</p>
+            <div aria-busy="true" className="grid gap-x-10 gap-y-4 md:grid-cols-2">
+              {SETTING_TOGGLES.map(({ field }) => (
+                <div key={field} className="flex h-5 items-center justify-between gap-3">
+                  <Skeleton className="h-3.5 w-36" />
+                  <Skeleton className="h-5 w-9 rounded-full" />
+                </div>
+              ))}
+            </div>
           ) : (
             <>
               <div className="grid gap-x-10 gap-y-4 md:grid-cols-2">
@@ -944,10 +939,12 @@ export function InstanceBackups() {
 
               <Separator />
 
-              <div className="space-y-4">
+              <div className={cn("space-y-4", !formState.enabled && "opacity-60")}>
                 <div className="space-y-1">
                   <p className="text-sm font-medium">{t("backups.settings.schedule.title")}</p>
-                  <p className="text-xs text-muted-foreground">{t("backups.settings.schedule.description")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {formState.enabled ? t("backups.settings.schedule.description") : t("backups.settings.schedule.offHint")}
+                  </p>
                 </div>
                 <div className="grid gap-x-10 gap-y-4 md:grid-cols-2">
                   {SCHEDULE_CADENCES.map(({ kind, enabled, keep }) => (
@@ -968,9 +965,9 @@ export function InstanceBackups() {
                         min={formState[enabled] ? 1 : 0}
                         value={formState[keep]}
                         onChange={handleNumberChange(keep)}
-                        disabled={!formState[enabled]}
+                        disabled={!formState.enabled || !formState[enabled]}
                       />
-                      <Switch id={`backup-${enabled}`} checked={formState[enabled]} onCheckedChange={handleToggle(enabled)} />
+                      <Switch id={`backup-${enabled}`} checked={formState[enabled]} onCheckedChange={handleToggle(enabled)} disabled={!formState.enabled} />
                     </div>
                   ))}
                 </div>
@@ -983,7 +980,7 @@ export function InstanceBackups() {
         </CardContent>
         <CardFooter className="flex flex-col-reverse gap-3 border-t sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="outline" onClick={() => handleTrigger("manual")} disabled={triggerBackup.isPending}>
+            <Button variant="outline" onClick={() => handleTrigger("manual")} pending={triggerBackup.isPending}>
               <ArrowDownToLine className="mr-2 h-4 w-4" /> {t("backups.settings.actions.runManualBackup")}
             </Button>
             <Button variant="ghost" onClick={() => setImportDialogOpen(true)}>
@@ -997,7 +994,8 @@ export function InstanceBackups() {
                   <Button
                     variant="outline"
                     onClick={handleSaveAll}
-                    disabled={saveAllDisabled}
+                    disabled={saveAllDisabled && !savingAll}
+                    pending={savingAll}
                   >
                     {t("backups.settings.actions.saveAll")}
                   </Button>
@@ -1005,7 +1003,7 @@ export function InstanceBackups() {
               </TooltipTrigger>
               <TooltipContent>{t("backups.settings.actions.waitForCapabilities")}</TooltipContent>
             </Tooltip>
-            <Button onClick={handleSave} disabled={saveDisabled || savingAll}>
+            <Button onClick={handleSave} disabled={(saveDisabled && !updateSettings.isPending) || savingAll} pending={updateSettings.isPending}>
               <Save className="mr-2 h-4 w-4" /> {t("backups.settings.actions.saveChanges")}
             </Button>
           </div>
@@ -1075,65 +1073,6 @@ export function InstanceBackups() {
               <Label htmlFor="restore-dry-run">{t("backups.restore.dryRun")}</Label>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Switch
-                id="restore-start-paused"
-                checked={restoreStartPaused}
-                onCheckedChange={setRestoreStartPaused}
-              />
-              <Label htmlFor="restore-start-paused">{t("backups.restore.startPaused")}</Label>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Switch
-                id="restore-skip-hash-check"
-                checked={restoreSkipHashCheck}
-                onCheckedChange={setRestoreSkipHashCheck}
-              />
-              <Label htmlFor="restore-skip-hash-check">{t("backups.restore.skipRecheck")}</Label>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Switch
-                id="restore-auto-resume"
-                checked={restoreAutoResume}
-                onCheckedChange={setRestoreAutoResume}
-                disabled={!restoreSkipHashCheck}
-              />
-              <div className="flex items-center gap-1 text-sm">
-                <Label
-                  htmlFor="restore-auto-resume"
-                  className={!restoreSkipHashCheck ? "text-muted-foreground" : undefined}
-                >
-                  {t("backups.restore.autoResume")}
-                </Label>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span
-                      className="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
-                    >
-                      <CircleHelp className="h-3.5 w-3.5" />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-xs text-xs">
-                    <p>
-                      {t("backups.restore.autoResumeTooltip")}
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-            </div>
-
-            <div className="basis-full text-xs text-muted-foreground">
-              {restoreSkipHashCheck && restoreAutoResume ? (
-                <span>{t("backups.restore.autoResumeEnabled")}</span>
-              ) : restoreSkipHashCheck ? (
-                <span>{t("backups.restore.autoResumeDisabled")}</span>
-              ) : (
-                <span>{t("backups.restore.autoResumeRequiresSkipRecheck")}</span>
-              )}
-            </div>
-
             <div className="ml-auto flex items-center gap-2">
               {restoreExcludedHashes.length > 0 ? (
                 <Button
@@ -1154,25 +1093,124 @@ export function InstanceBackups() {
                 <ListChecks className="mr-2 h-4 w-4" /> {t("backups.restore.refreshPlan")}
               </Button>
               <Button
-                onClick={handleExecuteRestore}
-                disabled={!restoreTargetRun || restorePlanLoading || executeRestore.isPending}
+                onClick={() => restoreDryRun ? handleExecuteRestore() : setRestoreConfirmOpen(true)}
+                disabled={!restoreTargetRun || restorePlanLoading || (!restoreDryRun && !restorePlan)}
+                pending={executeRestore.isPending || !!restoreProgress}
               >
-                {executeRestore.isPending ? t("backups.restore.executing") : restoreDryRun ? t("backups.restore.runDryRun") : t("backups.restore.execute")}
+                {executeRestore.isPending
+                  ? !restoreDryRun && restorePlanCounts && !restoreProgress
+                    ? t("backups.restore.applying", { add: restorePlanCounts.torrents.added, update: restorePlanCounts.torrents.updated, delete: restorePlanCounts.torrents.deleted })
+                    : t("backups.restore.executing")
+                  : restoreDryRun ? t("backups.restore.runDryRun") : t("backups.restore.execute")}
               </Button>
             </div>
+
+            {restoreProgress && <RestoreProgressStatus progress={restoreProgress} />}
+
+            {!restoreDryRun && (restorePlanCounts?.torrents.added ?? 0) > 0 && (
+              <div className="basis-full space-y-2 rounded-md border p-3">
+                <p className="text-xs font-medium text-muted-foreground">{t("backups.restore.addOptions")}</p>
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex items-center gap-2">
+                    <Switch id="restore-start-paused" checked={restoreStartPaused} onCheckedChange={setRestoreStartPaused} />
+                    <Label htmlFor="restore-start-paused">{t("backups.restore.startPaused")}</Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch id="restore-skip-hash-check" checked={restoreSkipHashCheck} onCheckedChange={setRestoreSkipHashCheck} />
+                    <Label htmlFor="restore-skip-hash-check">{t("backups.restore.skipRecheck")}</Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id="restore-auto-resume"
+                      checked={restoreAutoResume}
+                      onCheckedChange={setRestoreAutoResume}
+                      disabled={!restoreSkipHashCheck}
+                    />
+                    <Label htmlFor="restore-auto-resume">{t("backups.restore.autoResume")}</Label>
+                    <FieldHelp>
+                      {t("backups.restore.autoResumeTooltip")}{" "}
+                      {restoreSkipHashCheck && restoreAutoResume
+                        ? t("backups.restore.autoResumeEnabled")
+                        : restoreSkipHashCheck
+                          ? t("backups.restore.autoResumeDisabled")
+                          : t("backups.restore.autoResumeRequiresSkipRecheck")}
+                    </FieldHelp>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
+
+          {restoreResult && restoreCounts && (
+            <div className="rounded-md border p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold">{t("backups.restore.lastExecution")}</h4>
+                <Badge variant={restoreResult.dryRun ? "outline" : "default"}>
+                  {restoreResult.dryRun ? t("backups.restore.dryRun") : t("backups.restore.applied")}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("backups.restore.modeLabel", { mode: restoreResult.mode })}</p>
+              <div className="grid gap-3 md:grid-cols-3 text-sm">
+                <div>
+                  <p className="font-medium">{t("backups.restore.categories")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    +{restoreCounts.categories.created} / Δ{restoreCounts.categories.updated} / −{restoreCounts.categories.deleted}
+                  </p>
+                </div>
+                <div>
+                  <p className="font-medium">{t("backups.restore.tags")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    +{restoreCounts.tags.created} / −{restoreCounts.tags.deleted}
+                  </p>
+                </div>
+                <div>
+                  <p className="font-medium">{t("backups.restore.torrents")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    +{restoreCounts.torrents.added} / Δ{restoreCounts.torrents.updated} / −{restoreCounts.torrents.deleted}
+                  </p>
+                </div>
+              </div>
+              {restoreResult.warnings?.length ? (
+                <div className="rounded-md border border-warning/30 bg-warning/10 p-3 space-y-1 text-sm text-warning">
+                  <p className="font-medium">{t("backups.restore.warnings")}</p>
+                  <ul className="list-disc pl-5 space-y-1">
+                    {restoreResult.warnings.map((warning, index) => (
+                      <li key={`restore-warning-${index}`}>{warning}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {restoreResult.errors?.length ? (
+                <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 space-y-1 text-sm text-destructive">
+                  <p className="font-medium">{t("backups.restore.errors")}</p>
+                  <ul className="list-disc pl-5 space-y-1">
+                    {restoreResult.errors.map((errorItem, index) => (
+                      <li key={`restore-error-${index}`}>
+                        {errorItem.operation}: {errorItem.target} — {errorItem.message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          )}
 
           <Separator />
 
-
-
           <div className="flex-1 overflow-y-auto space-y-6">
             {!restorePlan && restorePlanLoading ? (
-              <p className="text-sm text-muted-foreground">{t("backups.restore.loadingPlan")}</p>
+              <div className="space-y-3" aria-busy="true">
+                {restoreTargetRun ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t("backups.restore.planLoadingSummary", { count: restoreTargetRun.torrentCount, kind: runKindLabels[restoreTargetRun.kind], date: formatDateSafe(restoreTargetRun.completedAt ?? restoreTargetRun.requestedAt, formatDate) })}
+                  </p>
+                ) : null}
+                <ListPlaceholder rows={4} />
+              </div>
             ) : !restorePlan && restorePlanError ? (
               <p className="text-sm text-destructive">{restorePlanError}</p>
             ) : restorePlan ? (
-              <div className="space-y-6">
+              <div className={cn("space-y-6 transition-opacity", restorePlanLoading && "opacity-60")} aria-busy={restorePlanLoading}>
                 {restorePlanError ? (
                   <p className="text-sm text-destructive">{restorePlanError}</p>
                 ) : null}
@@ -1186,8 +1224,10 @@ export function InstanceBackups() {
                   </div>
                 ) : null}
 
-                {restorePlanLoading && restorePlan ? (
-                  <p className="text-xs text-muted-foreground">{t("backups.restore.refreshingPlan")}</p>
+                {restorePlanCounts && restorePlanHasActions ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t("backups.restore.planSummary", { add: restorePlanCounts.torrents.added, update: restorePlanCounts.torrents.updated, delete: restorePlanCounts.torrents.deleted })}
+                  </p>
                 ) : null}
 
                 {restorePlanHasActions ? (
@@ -1290,10 +1330,7 @@ export function InstanceBackups() {
                       restorePlan.torrents.delete?.length) ? (
                           <div className="space-y-4">
                             {restorePlan.torrents.add?.length ? (
-                              <div>
-                                <p className="text-xs font-medium text-muted-foreground mb-1">
-                                  {t("backups.restore.add")} ({restorePlan.torrents.add.length})
-                                </p>
+                              <RestorePlanGroup label={t("backups.restore.add")} count={restorePlan.torrents.add.length} defaultOpen={restorePlan.torrents.add.length <= OPEN_PLAN_GROUP_LIMIT}>
                                 <ul className="space-y-1 text-sm">
                                   {restorePlan.torrents.add.map(item => {
                                     const hash = item.manifest.hash
@@ -1319,18 +1356,7 @@ export function InstanceBackups() {
                                         <Button
                                           variant="ghost"
                                           size="sm"
-                                          onClick={() => (isExcluded? handleIncludeTorrent(hash, {
-                                            hash,
-                                            name: item.manifest.name,
-                                            category: item.manifest.category ?? null,
-                                            action: "add",
-                                          }): handleExcludeTorrent(hash, {
-                                            hash,
-                                            name: item.manifest.name,
-                                            category: item.manifest.category ?? null,
-                                            action: "add",
-                                          })
-                                          )}
+                                          onClick={() => toggleExcluded(hash)}
                                           disabled={restorePlanLoading}
                                           aria-label={t(isExcluded ? "backups.restore.includeAria" : "backups.restore.excludeAria", { name: item.manifest.name || hash })}
                                         >
@@ -1348,13 +1374,10 @@ export function InstanceBackups() {
                                     )
                                   })}
                                 </ul>
-                              </div>
+                              </RestorePlanGroup>
                             ) : null}
                             {restorePlan.torrents.update?.length ? (
-                              <div>
-                                <p className="text-xs font-medium text-muted-foreground mb-1">
-                                  {t("backups.restore.update")} ({restorePlan.torrents.update.length})
-                                </p>
+                              <RestorePlanGroup label={t("backups.restore.update")} count={restorePlan.torrents.update.length} defaultOpen={restorePlan.torrents.update.length <= OPEN_PLAN_GROUP_LIMIT}>
                                 <div className="space-y-3">
                                   {restorePlan.torrents.update.map(update => {
                                     const isExcluded = restoreExcludedHashes.includes(update.hash)
@@ -1380,18 +1403,7 @@ export function InstanceBackups() {
                                             <Button
                                               variant="ghost"
                                               size="sm"
-                                              onClick={() => (isExcluded? handleIncludeTorrent(update.hash, {
-                                                hash: update.hash,
-                                                name: update.desired.name || update.current.name || update.hash,
-                                                category: update.desired.category ?? update.current.category ?? null,
-                                                action: "update",
-                                              }): handleExcludeTorrent(update.hash, {
-                                                hash: update.hash,
-                                                name: update.desired.name || update.current.name || update.hash,
-                                                category: update.desired.category ?? update.current.category ?? null,
-                                                action: "update",
-                                              })
-                                              )}
+                                              onClick={() => toggleExcluded(update.hash)}
                                               disabled={restorePlanLoading}
                                               aria-label={t(isExcluded ? "backups.restore.includeAria" : "backups.restore.excludeAria", { name: update.desired.name || update.current.name || update.hash })}
                                             >
@@ -1430,13 +1442,10 @@ export function InstanceBackups() {
                                     )
                                   })}
                                 </div>
-                              </div>
+                              </RestorePlanGroup>
                             ) : null}
                             {restorePlan.torrents.delete?.length ? (
-                              <div>
-                                <p className="text-xs font-medium text-muted-foreground mb-1">
-                                  {t("backups.restore.delete")} ({restorePlan.torrents.delete.length})
-                                </p>
+                              <RestorePlanGroup label={t("backups.restore.delete")} count={restorePlan.torrents.delete.length} defaultOpen>
                                 <ul className="space-y-1 text-sm">
                                   {restorePlan.torrents.delete.map(hash => {
                                     const isExcluded = restoreExcludedHashes.includes(hash)
@@ -1453,8 +1462,7 @@ export function InstanceBackups() {
                                         <Button
                                           variant="ghost"
                                           size="sm"
-                                          onClick={() => (isExcluded? handleIncludeTorrent(hash, { hash, action: "delete" }): handleExcludeTorrent(hash, { hash, action: "delete" })
-                                          )}
+                                          onClick={() => toggleExcluded(hash)}
                                           disabled={restorePlanLoading}
                                           aria-label={t(isExcluded ? "backups.restore.includeAria" : "backups.restore.excludeAria", { name: hash })}
                                         >
@@ -1472,7 +1480,7 @@ export function InstanceBackups() {
                                     )
                                   })}
                                 </ul>
-                              </div>
+                              </RestorePlanGroup>
                             ) : null}
                           </div>
                         ) : (
@@ -1498,66 +1506,23 @@ export function InstanceBackups() {
                   </div>
                 )}
               </div>
-            ) : (
+            ) : restoreResult ? null : (
               <p className="text-sm text-muted-foreground">{t("backups.restore.selectBackup")}</p>
             )}
           </div>
 
-          {restoreResult && restoreCounts && (
-            <div className="rounded-md border p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold">{t("backups.restore.lastExecution")}</h4>
-                <Badge variant={restoreResult.dryRun ? "outline" : "default"}>
-                  {restoreResult.dryRun ? t("backups.restore.dryRun") : t("backups.restore.applied")}
-                </Badge>
-              </div>
-              <p className="text-xs text-muted-foreground">{t("backups.restore.modeLabel", { mode: restoreResult.mode })}</p>
-              <div className="grid gap-3 md:grid-cols-3 text-sm">
-                <div>
-                  <p className="font-medium">{t("backups.restore.categories")}</p>
-                  <p className="text-xs text-muted-foreground">
-                    +{restoreCounts.categories.created} / Δ{restoreCounts.categories.updated} / −{restoreCounts.categories.deleted}
-                  </p>
-                </div>
-                <div>
-                  <p className="font-medium">{t("backups.restore.tags")}</p>
-                  <p className="text-xs text-muted-foreground">
-                    +{restoreCounts.tags.created} / −{restoreCounts.tags.deleted}
-                  </p>
-                </div>
-                <div>
-                  <p className="font-medium">{t("backups.restore.torrents")}</p>
-                  <p className="text-xs text-muted-foreground">
-                    +{restoreCounts.torrents.added} / Δ{restoreCounts.torrents.updated} / −{restoreCounts.torrents.deleted}
-                  </p>
-                </div>
-              </div>
-              {restoreResult.warnings?.length ? (
-                <div className="rounded-md border border-warning/30 bg-warning/10 p-3 space-y-1 text-sm text-warning">
-                  <p className="font-medium">{t("backups.restore.warnings")}</p>
-                  <ul className="list-disc pl-5 space-y-1">
-                    {restoreResult.warnings.map((warning, index) => (
-                      <li key={`restore-warning-${index}`}>{warning}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              {restoreResult.errors?.length ? (
-                <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 space-y-1 text-sm text-destructive">
-                  <p className="font-medium">{t("backups.restore.errors")}</p>
-                  <ul className="list-disc pl-5 space-y-1">
-                    {restoreResult.errors.map((errorItem, index) => (
-                      <li key={`restore-error-${index}`}>
-                        {errorItem.operation}: {errorItem.target} — {errorItem.message}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-            </div>
-          )}
         </DialogContent>
       </Dialog>
+
+      {restorePlanCounts && (
+        <RestoreConfirmDialog
+          open={restoreConfirmOpen}
+          onOpenChange={setRestoreConfirmOpen}
+          mode={restoreMode}
+          torrents={restorePlanCounts.torrents}
+          onConfirm={() => void handleExecuteRestore()}
+        />
+      )}
 
       <Dialog open={importDialogOpen} onOpenChange={(open: boolean) => {
         setImportDialogOpen(open)
@@ -1605,11 +1570,11 @@ export function InstanceBackups() {
                   setImportDialogOpen(false)
                   setImportFile(null)
                 } catch (error) {
-                  toast.error(t("backups.import.failed"))
-                  console.error("Import error:", error)
+                  toast.error(t("backups.import.failed"), { description: formatErrorMessage(error instanceof Error ? error.message : undefined) })
                 }
               }}
-              disabled={!importFile || importManifest.isPending}
+              disabled={!importFile}
+              pending={importManifest.isPending}
             >
               {importManifest.isPending ? t("backups.import.importing") : t("backups.import.importAction")}
             </Button>
@@ -1620,15 +1585,16 @@ export function InstanceBackups() {
       <div ref={backupHistoryRef}>
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
               <CardTitle>{t("backups.history.title")}</CardTitle>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button
-                      variant="destructive"
+                      variant="ghost"
                       size="sm"
-                      disabled={deleteAllRuns.isPending || runsLoading || !hasRuns}
+                      disabled={runsLoading || !hasRuns}
+                      pending={deleteAllRuns.isPending}
                     >
                       <Trash className="mr-2 h-4 w-4" /> {t("backups.history.deleteAll")}
                     </Button>
@@ -1637,19 +1603,21 @@ export function InstanceBackups() {
                     <AlertDialogHeader>
                       <AlertDialogTitle>{t("backups.history.deleteAllTitle")}</AlertDialogTitle>
                       <AlertDialogDescription>
-                        {t("backups.history.deleteAllDescription")}
+                        {runsResponse?.total === undefined
+                          ? t("backups.history.deleteAllDescription")
+                          : t("backups.history.deleteAllDescriptionCount", { count: runsResponse.total })}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>{t("backups.history.cancel")}</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleDeleteAll} disabled={deleteAllRuns.isPending}>
-                        {t("backups.history.deleteAll")}
+                      <AlertDialogAction variant="destructive" onClick={handleDeleteAll}>
+                        {t("backups.history.deleteAllConfirm")}
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
                 </AlertDialog>
-                <Button variant="outline" size="sm" onClick={() => handleTrigger("manual")} disabled={triggerBackup.isPending}>
-                  <ArrowDownToLine className="mr-2 h-4 w-4" /> {t("backups.history.queueBackup")}
+                <Button variant="outline" size="sm" onClick={() => handleTrigger("manual")} pending={triggerBackup.isPending}>
+                  <ArrowDownToLine className="mr-2 h-4 w-4" /> {t("backups.settings.actions.runManualBackup")}
                 </Button>
                 <Button
                   variant="default"
@@ -1664,9 +1632,9 @@ export function InstanceBackups() {
           </CardHeader>
           <CardContent className="space-y-4">
             {runsLoading ? (
-              <p className="text-sm text-muted-foreground">{t("backups.history.loading")}</p>
-            ) : runs.length > 0 ? (
-              <Table>
+              <TablePlaceholder rows={5} columns={7} />
+            ) : visibleRuns.length > 0 ? (
+              <Table className={cn("transition-opacity", (runsStale || deleteAllRuns.isPending) && "opacity-60")} aria-busy={runsStale || deleteAllRuns.isPending}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("backups.history.table.type")}</TableHead>
@@ -1679,161 +1647,178 @@ export function InstanceBackups() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {runs.map(run => (
-                    <TableRow key={run.id}>
-                      <TableCell className="font-medium">{runKindLabels[run.kind]}</TableCell>
-                      <TableCell>
-                        {run.status === "running" && run.progressTotal && run.progressTotal > 0 ? (
-                          <div className="space-y-1 min-w-[200px]">
-                            <Progress value={run.progressPercentage ?? 0} className="h-2" />
-                            <p className="text-xs text-muted-foreground">
-                              {t("backups.summary.progress", {
-                                current: run.progressCurrent ?? 0,
-                                total: run.progressTotal,
-                                percentage: (run.progressPercentage ?? 0).toFixed(1),
-                              })}
-                            </p>
-                          </div>
-                        ) : (
-                          <Badge variant={statusVariants[run.status]} className="capitalize">{t(`backups.statusLabels.${run.status}`, run.status)}</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>{formatDateSafe(run.requestedAt, formatDate)}</TableCell>
-                      <TableCell>{formatDateSafe(run.completedAt, formatDate)}</TableCell>
-                      <TableCell className="text-right">{run.torrentCount}</TableCell>
-                      <TableCell className="text-right">{formatBytes(run.totalBytes)}</TableCell>
-                      <TableCell pinEnd>
-                        <div className="flex justify-end gap-2">
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => openManifest(run.id)}
-                                aria-label={t("backups.history.actions.viewManifest")}
-                              >
-                                <FileText className="h-4 w-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>{t("backups.history.actions.viewManifest")}</TooltipContent>
-                          </Tooltip>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => openRestore(run)}
-                                aria-label={t("backups.history.actions.restoreFromBackup")}
-                              >
-                                <Undo2 className="h-4 w-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>{t("backups.history.actions.restoreFromBackup")}</TooltipContent>
-                          </Tooltip>
-                          {run.status === "success" && run.torrentCount > 0 ? (
+                  {visibleRuns.map(run => {
+                    const busy = run.id < 0 || deletingRuns.has(run.id)
+                    const downloadReason = run.status === "pending" || run.status === "running"
+                      ? t("backups.history.actions.downloadUnavailableReason.running")
+                      : run.status === "success"
+                        ? t("backups.history.actions.downloadUnavailableReason.empty")
+                        : t("backups.history.actions.downloadUnavailableReason.failed")
+                    return (
+                      <TableRow key={run.id} aria-busy={busy} className={cn("transition-opacity", busy && "opacity-60")}>
+                        <TableCell className="font-medium">{runKindLabels[run.kind]}</TableCell>
+                        <TableCell>
+                          {run.status === "running" && run.progressTotal && run.progressTotal > 0 ? (
+                            <div className="space-y-1 min-w-[200px]">
+                              <Progress value={run.progressPercentage ?? 0} indeterminate={run.progressPercentage == null} className="h-2" />
+                              <p className="text-xs text-muted-foreground">
+                                {t("backups.summary.progress", {
+                                  current: run.progressCurrent ?? 0,
+                                  total: run.progressTotal,
+                                  percentage: (run.progressPercentage ?? 0).toFixed(1),
+                                })}
+                              </p>
+                            </div>
+                          ) : (
+                            <Badge variant={statusVariants[run.status]} className="capitalize">{t(`backups.statusLabels.${run.status}`, run.status)}</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>{formatDateSafe(run.requestedAt, formatDate)}</TableCell>
+                        <TableCell>{formatDateSafe(run.completedAt, formatDate)}</TableCell>
+                        <TableCell className="text-right">{run.torrentCount}</TableCell>
+                        <TableCell className="text-right">{formatBytes(run.totalBytes)}</TableCell>
+                        <TableCell pinEnd>
+                          <div className="flex justify-end gap-2">
                             <Tooltip>
-                              <DropdownMenu>
-                                <TooltipTrigger asChild>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" size="icon" aria-label={t("backups.history.actions.downloadBackup")}>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => openManifest(run.id)}
+                                  disabled={busy}
+                                  aria-label={t("backups.history.actions.viewManifest")}
+                                >
+                                  <FileText className="h-4 w-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>{t("backups.history.actions.viewManifest")}</TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => openRestore(run)}
+                                  disabled={busy}
+                                  aria-label={t("backups.history.actions.restoreFromBackup")}
+                                >
+                                  <Undo2 className="h-4 w-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>{t("backups.history.actions.restoreFromBackup")}</TooltipContent>
+                            </Tooltip>
+                            {run.status === "success" && run.torrentCount > 0 && !busy ? (
+                              <Tooltip>
+                                <DropdownMenu>
+                                  <TooltipTrigger asChild>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button variant="ghost" size="icon" aria-label={t("backups.history.actions.downloadBackup")}>
+                                        <Download className="h-4 w-4" />
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                  </TooltipTrigger>
+                                  <TooltipContent>{t("backups.history.actions.downloadBackup")}</TooltipContent>
+                                  <DropdownMenuContent align="end">
+                                    <DropdownMenuItem asChild>
+                                      <a
+                                        href={api.getBackupDownloadUrl(run.instanceId, run.id, "zip")}
+                                        rel="noreferrer"
+                                        download
+                                      >
+                                        {t("backups.history.downloadFormats.zip")}
+                                      </a>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                      <a
+                                        href={api.getBackupDownloadUrl(run.instanceId, run.id, "tar.gz")}
+                                        rel="noreferrer"
+                                        download
+                                      >
+                                        {t("backups.history.downloadFormats.tarGz")}
+                                      </a>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                      <a
+                                        href={api.getBackupDownloadUrl(run.instanceId, run.id, "tar.zst")}
+                                        rel="noreferrer"
+                                        download
+                                      >
+                                        {t("backups.history.downloadFormats.tarZst")}
+                                      </a>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                      <a
+                                        href={api.getBackupDownloadUrl(run.instanceId, run.id, "tar.br")}
+                                        rel="noreferrer"
+                                        download
+                                      >
+                                        {t("backups.history.downloadFormats.tarBr")}
+                                      </a>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                      <a
+                                        href={api.getBackupDownloadUrl(run.instanceId, run.id, "tar.xz")}
+                                        rel="noreferrer"
+                                        download
+                                      >
+                                        {t("backups.history.downloadFormats.tarXz")}
+                                      </a>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem asChild>
+                                      <a
+                                        href={api.getBackupDownloadUrl(run.instanceId, run.id, "tar")}
+                                        rel="noreferrer"
+                                        download
+                                      >
+                                        {t("backups.history.downloadFormats.tar")}
+                                      </a>
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              </Tooltip>
+                            ) : (
+                              <Tooltip>
+                                <TooltipTrigger asChild openOnTap>
+                                  <span tabIndex={0} className="inline-flex rounded-md">
+                                    <Button variant="ghost" size="icon" disabled aria-label={t("backups.history.actions.downloadUnavailable")}>
                                       <Download className="h-4 w-4" />
                                     </Button>
-                                  </DropdownMenuTrigger>
+                                  </span>
                                 </TooltipTrigger>
-                                <TooltipContent>{t("backups.history.actions.downloadBackup")}</TooltipContent>
-                                <DropdownMenuContent align="end">
-                                  <DropdownMenuItem asChild>
-                                    <a
-                                      href={api.getBackupDownloadUrl(instanceId!, run.id, "zip")}
-                                      rel="noreferrer"
-                                      download
-                                    >
-                                      {t("backups.history.downloadFormats.zip")}
-                                    </a>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem asChild>
-                                    <a
-                                      href={api.getBackupDownloadUrl(instanceId!, run.id, "tar.gz")}
-                                      rel="noreferrer"
-                                      download
-                                    >
-                                      {t("backups.history.downloadFormats.tarGz")}
-                                    </a>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem asChild>
-                                    <a
-                                      href={api.getBackupDownloadUrl(instanceId!, run.id, "tar.zst")}
-                                      rel="noreferrer"
-                                      download
-                                    >
-                                      {t("backups.history.downloadFormats.tarZst")}
-                                    </a>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem asChild>
-                                    <a
-                                      href={api.getBackupDownloadUrl(instanceId!, run.id, "tar.br")}
-                                      rel="noreferrer"
-                                      download
-                                    >
-                                      {t("backups.history.downloadFormats.tarBr")}
-                                    </a>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem asChild>
-                                    <a
-                                      href={api.getBackupDownloadUrl(instanceId!, run.id, "tar.xz")}
-                                      rel="noreferrer"
-                                      download
-                                    >
-                                      {t("backups.history.downloadFormats.tarXz")}
-                                    </a>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem asChild>
-                                    <a
-                                      href={api.getBackupDownloadUrl(instanceId!, run.id, "tar")}
-                                      rel="noreferrer"
-                                      download
-                                    >
-                                      {t("backups.history.downloadFormats.tar")}
-                                    </a>
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
+                                <TooltipContent>{downloadReason}</TooltipContent>
+                              </Tooltip>
+                            )}
+                            <Tooltip>
+                              <AlertDialog>
+                                <TooltipTrigger asChild>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="icon" disabled={busy} aria-label={t("backups.history.actions.deleteBackup")}>
+                                      <Trash className="h-4 w-4" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                </TooltipTrigger>
+                                <TooltipContent>{t("backups.history.actions.deleteBackup")}</TooltipContent>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>{t("backups.history.deleteOneTitle")}</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      {t("backups.history.deleteOneDescription")}
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>{t("backups.history.cancel")}</AlertDialogCancel>
+                                    <AlertDialogAction variant="destructive" onClick={() => handleDelete(run)}>
+                                      {t("backups.history.deleteOneConfirm")}
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
                             </Tooltip>
-                          ) : (
-                            <Button variant="ghost" size="icon" disabled aria-label={t("backups.history.actions.downloadUnavailable")}>
-                              <Download className="h-4 w-4" />
-                            </Button>
-                          )}
-                          <Tooltip>
-                            <AlertDialog>
-                              <TooltipTrigger asChild>
-                                <AlertDialogTrigger asChild>
-                                  <Button variant="ghost" size="icon" aria-label={t("backups.history.actions.deleteBackup")}>
-                                    <Trash className="h-4 w-4" />
-                                  </Button>
-                                </AlertDialogTrigger>
-                              </TooltipTrigger>
-                              <TooltipContent>{t("backups.history.actions.deleteBackup")}</TooltipContent>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>{t("backups.history.deleteOneTitle")}</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    {t("backups.history.deleteOneDescription")}
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>{t("backups.history.cancel")}</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => handleDelete(run)}>
-                                    {t("backups.history.delete")}
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </Tooltip>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
                 </TableBody>
               </Table>
             ) : (
@@ -1843,15 +1828,15 @@ export function InstanceBackups() {
             )}
             {shouldShowPagination && (
               <div className="flex items-center justify-between pt-4">
-                <p className="text-sm text-muted-foreground">
-                  {t("backups.history.paginationSummary", { page: backupsPage, count: runs.length })}
+                <p className={cn("text-sm text-muted-foreground", (runsLoading || runsStale) && "invisible")}>
+                  {t("backups.history.paginationSummary", { page: backupsPage, count: visibleRuns.length })}
                 </p>
                 <div className="flex items-center gap-2">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setBackupsPage(p => p - 1)}
-                    disabled={!canGoPrevious || runsLoading}
+                    disabled={!canGoPrevious || runsLoading || runsStale}
                   >
                     <ChevronLeft className="h-4 w-4 mr-1" />
                     {t("backups.history.previous")}
@@ -1860,7 +1845,7 @@ export function InstanceBackups() {
                     variant="outline"
                     size="sm"
                     onClick={() => setBackupsPage(p => p + 1)}
-                    disabled={!canGoNext || runsLoading}
+                    disabled={!canGoNext || runsLoading || runsStale}
                   >
                     {t("backups.history.next")}
                     <ChevronRight className="h-4 w-4 ml-1" />
@@ -1886,7 +1871,12 @@ export function InstanceBackups() {
             </DialogDescription>
           </DialogHeader>
           {manifestLoading ? (
-            <p className="text-sm text-muted-foreground">{t("backups.manifest.loading")}</p>
+            <div className="space-y-4" aria-busy="true">
+              {manifestRun ? (
+                <p className="text-sm font-medium">{t("backups.manifest.torrentsCount", { count: manifestRun.torrentCount })}</p>
+              ) : null}
+              <TablePlaceholder rows={8} columns={5} />
+            </div>
           ) : manifest ? (
             <div className="space-y-4 flex-1 flex flex-col min-h-0">
               <div className="space-y-3 text-sm">
@@ -1898,37 +1888,24 @@ export function InstanceBackups() {
                   {manifestTags.length > 0 && <span>{t("backups.manifest.tagsCount", { count: manifestTags.length })}</span>}
                   <span>{t("backups.manifest.generated", { timestamp: formatDateSafe(manifest.generatedAt, formatDate) })}</span>
                 </div>
-                {displayedCategoryEntries.length > 0 && (
+                {manifestCategoryEntries.length > 0 && (
                   <div>
                     <p className="font-medium text-foreground mb-2">{t("backups.manifest.categories")}</p>
-                    <div className="flex flex-wrap gap-2">
-                      {displayedCategoryEntries.map(([name, snapshot]) => (
-                        <Tooltip key={name} disabled={!snapshot?.savePath}>
-                          <TooltipTrigger asChild>
-                            <Badge variant="secondary">
-                              {name}
-                            </Badge>
-                          </TooltipTrigger>
-                          <TooltipContent>{snapshot?.savePath}</TooltipContent>
-                        </Tooltip>
-                      ))}
-                      {remainingCategoryCount > 0 && (
-                        <Badge variant="outline">{t("backups.manifest.more", { count: remainingCategoryCount })}</Badge>
-                      )}
-                    </div>
+                    <ExpandableBadges
+                      variant="secondary"
+                      limit={12}
+                      items={manifestCategoryEntries.map(([name, snapshot]) => ({
+                        key: name,
+                        label: incognito.category(name),
+                        tooltip: snapshot?.savePath ? incognito.savePath(snapshot.savePath) : undefined,
+                      }))}
+                    />
                   </div>
                 )}
-                {displayedTags.length > 0 && (
+                {manifestTags.length > 0 && (
                   <div>
                     <p className="font-medium text-foreground mb-2">{t("backups.manifest.tags")}</p>
-                    <div className="flex flex-wrap gap-2">
-                      {displayedTags.map(tag => (
-                        <Badge key={tag} variant="outline">{tag}</Badge>
-                      ))}
-                      {remainingTagCount > 0 && (
-                        <Badge variant="outline">{t("backups.manifest.more", { count: remainingTagCount })}</Badge>
-                      )}
-                    </div>
+                    <ExpandableBadges variant="outline" limit={30} items={manifestTags.map(tag => ({ key: tag, label: incognito.tag(tag) }))} />
                   </div>
                 )}
               </div>
@@ -1955,17 +1932,21 @@ export function InstanceBackups() {
                   {filteredManifestItems.length > 0 ? (
                     filteredManifestItems.map(item => (
                       <TableRow key={item.hash}>
-                        <TableCell className="font-medium !max-w-md truncate">{item.name}</TableCell>
-                        <TableCell>{item.category ?? "—"}</TableCell>
-                        <TableCell className="max-w-sm truncate">{item.tags && item.tags.length > 0 ? item.tags.join(", ") : "—"}</TableCell>
+                        <TableCell className="font-medium !max-w-md">
+                          <TruncatedText className="block truncate">{incognito.torrentName({ hash: item.hash, name: item.name })}</TruncatedText>
+                        </TableCell>
+                        <TableCell>{item.category ? incognito.category(item.category) : "—"}</TableCell>
+                        <TableCell className="max-w-sm">
+                          {item.tags && item.tags.length > 0 ? <TruncatedText className="block truncate">{incognito.tags(item.tags.join(", "))}</TruncatedText> : "—"}
+                        </TableCell>
                         <TableCell className="text-right">{formatBytes(item.sizeBytes)}</TableCell>
                         <TableCell className="text-right">
                           {item.torrentBlob && manifestRunId ? (
                             <Button variant="ghost" size="icon" asChild>
                               <a
-                                href={api.getBackupTorrentDownloadUrl(instanceId!, manifestRunId, item.hash)}
+                                href={api.getBackupTorrentDownloadUrl(instanceId ?? 0, manifestRunId, item.hash)}
                                 download
-                                aria-label={t("backups.manifest.downloadTorrentAria", { name: item.name })}
+                                aria-label={t("backups.manifest.downloadTorrentAria", { name: incognito.torrentName({ hash: item.hash, name: item.name }) })}
                               >
                                 <Download className="h-4 w-4" />
                               </a>
@@ -1994,6 +1975,8 @@ export function InstanceBackups() {
     </Page>
   )
 }
+
+const OPEN_PLAN_GROUP_LIMIT = 25
 
 function buildLastSuccessMap(runs: BackupRun[]): Partial<Record<BackupRunKind, Date>> {
   const map: Partial<Record<BackupRunKind, Date>> = {}

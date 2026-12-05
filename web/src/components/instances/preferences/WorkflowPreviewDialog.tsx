@@ -26,12 +26,13 @@ import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { previewRowCount } from "@/lib/delete-wait"
 import { useIncognito } from "@/lib/incognito"
 import { getStateLabel } from "@/lib/torrent-state-utils"
-import { formatBytes, formatDurationCompact, getRatioColor } from "@/lib/utils"
+import { cn, formatBytes, formatDurationCompact, getRatioColor } from "@/lib/utils"
 import type { AutomationPreviewResult, AutomationPreviewTorrent, PreviewView, RuleCondition } from "@/types"
 import { Download, Loader2 } from "lucide-react"
 import { useId, useMemo } from "react"
 import { useTranslation } from "react-i18next"
-import { AnimatedLogo } from "@/components/ui/AnimatedLogo"
+import { Skeleton } from "@/components/ui/skeleton"
+import { TablePlaceholder } from "@/components/kit/Placeholder"
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DeleteWhenCell } from "./DeletePreviewCounts"
@@ -308,29 +309,6 @@ export function WorkflowPreviewDialog({
 
   const dryRunToggle = onDryRunChange && <DryRunToggle checked={dryRun} onCheckedChange={onDryRunChange} />
 
-  if (isInitialLoading) {
-    return (
-      <AlertDialog open={open} onOpenChange={onOpenChange}>
-        <AlertDialogContent className="sm:max-w-md">
-          {instancePicker}
-          <div className="flex flex-col items-center justify-center py-12 gap-4">
-            <AnimatedLogo className="h-16 w-16" />
-            <p className="text-sm text-muted-foreground">{t("preferences.workflowPreview.loadingPreview")}</p>
-            <p className="text-xs text-muted-foreground text-center">{t("preferences.workflowPreview.skipPreviewHint")}</p>
-          </div>
-          {dryRunToggle}
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("preferences.workflowPreview.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={onConfirm} disabled={isConfirming} variant={confirmVariant} className={confirmClassName}>
-              {isConfirming && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {t("preferences.workflowPreview.saveWithoutPreview")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    )
-  }
-
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="sm:max-w-5xl max-h-[85dvh] flex flex-col">
@@ -342,6 +320,12 @@ export function WorkflowPreviewDialog({
               {previewError ? (
                 <>
                   <p className="text-destructive font-medium">{t("preferences.workflowPreview.previewFailed", { error: previewError })}</p>
+                  <p className="text-muted-foreground text-sm">{t("preferences.workflowPreview.skipPreviewHint")}</p>
+                </>
+              ) : isInitialLoading ? (
+                <>
+                  <span className="sr-only">{t("preferences.workflowPreview.loadingPreview")}</span>
+                  <Skeleton className="h-4 w-72 max-w-full" />
                   <p className="text-muted-foreground text-sm">{t("preferences.workflowPreview.skipPreviewHint")}</p>
                 </>
               ) : description}
@@ -376,13 +360,14 @@ export function WorkflowPreviewDialog({
           </p>
         )}
 
+        {isInitialLoading && (
+          <div className="flex-1 min-h-0 overflow-hidden border rounded-lg">
+            <TablePlaceholder rows={5} columns={5} />
+          </div>
+        )}
+
         {preview && preview.examples.length > 0 && (
-          <div className="flex-1 min-h-0 overflow-hidden border rounded-lg relative">
-            {isLoadingPreview && (
-              <div className="absolute inset-0 bg-background/80 flex items-center justify-center z-10">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              </div>
-            )}
+          <div aria-busy={isLoadingPreview || undefined} className={cn("flex-1 min-h-0 overflow-hidden border rounded-lg transition-opacity", isLoadingPreview && "opacity-60")}>
             <Table stickyHeader containerClassName="max-h-[50vh]">
               <TableHeader className="bg-muted">
                 <TableRow className="hover:bg-transparent">
@@ -485,9 +470,8 @@ export function WorkflowPreviewDialog({
                     size="sm"
                     variant="secondary"
                     onClick={onLoadMore}
-                    disabled={isLoadingMore}
+                    pending={isLoadingMore}
                   >
-                    {isLoadingMore && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                     {t("preferences.workflowPreview.loadMore")}
                   </Button>
                 )}
@@ -506,13 +490,9 @@ export function WorkflowPreviewDialog({
                 variant="outline"
                 size="sm"
                 onClick={onExport}
-                disabled={isExporting}
+                pending={isExporting}
               >
-                {isExporting ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <Download className="h-4 w-4 mr-2" />
-                )}
+                <Download className="h-4 w-4 mr-2" />
                 {t("preferences.workflowPreview.exportCSV")}
               </Button>
             )}
@@ -521,7 +501,7 @@ export function WorkflowPreviewDialog({
             <AlertDialogCancel>{t("preferences.workflowPreview.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={onConfirm} disabled={isConfirming} variant={confirmVariant} className={confirmClassName}>
               {isConfirming && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {confirmLabel}
+              {isInitialLoading ? t("preferences.workflowPreview.saveWithoutPreview") : confirmLabel}
             </AlertDialogAction>
           </div>
         </AlertDialogFooter>

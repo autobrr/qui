@@ -5,6 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -29,9 +30,15 @@ const mocks = vi.hoisted(() => ({
   dryRuns: [] as { instanceId: number; payload: AutomationInput }[],
   runResult: { instances: [] } as GlobalRunResult,
   runGate: Promise.resolve(),
+  dryRunGate: Promise.resolve(),
 }))
 
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, search, children }: { to: string; search?: Record<string, string>; children: ReactNode }) => (
+    <a href={`${to}?${new URLSearchParams(search)}`}>{children}</a>
+  ),
+}))
 vi.mock("@/contexts/SyncStreamContext", () => ({ useActivityStream: () => {} }))
 vi.mock("@/hooks/useTrackerCustomizations", () => ({ useTrackerCustomizations: () => mocks.trackerData }))
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.trackerData }))
@@ -57,8 +64,9 @@ vi.mock("@/lib/api", () => ({
     },
     dryRunGlobalAutomation: (instanceId: number, payload: AutomationInput) => {
       mocks.dryRuns.push({ instanceId, payload })
-      return Promise.resolve({ status: "dry-run-completed", activities: [] })
+      return mocks.dryRunGate.then(() => ({ status: "dry-run-completed", activities: [] }))
     },
+    getAutomationActivityRun: () => Promise.resolve({ total: 0, items: [] }),
     applyGlobalAutomationNow: () => mocks.runGate.then(() => mocks.runResult),
   },
 }))
@@ -78,6 +86,7 @@ afterEach(() => {
   mocks.dryRuns = []
   mocks.runResult = { instances: [] }
   mocks.runGate = Promise.resolve()
+  mocks.dryRunGate = Promise.resolve()
 })
 
 function globalRule(id: number, name: string, extra: Partial<GlobalAutomation> = {}): GlobalAutomation {
@@ -123,7 +132,7 @@ async function pickInstance(container: HTMLElement, name: string) {
     Reflect.deleteProperty(Element.prototype, "scrollIntoView")
   })
   fireEvent.keyDown(within(container).getByRole("combobox", { name: "On:" }), { key: "Enter" })
-  fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" })
+  fireEvent.keyDown(await screen.findByRole("option", { name: new RegExp(`^${name}`) }), { key: "Enter" })
 }
 
 describe("WorkflowsOverview Global row", () => {
@@ -135,6 +144,18 @@ describe("WorkflowsOverview Global row", () => {
     await within(row).findByText("1/2 active")
     const rows = screen.getAllByRole("button", { name: /^(Global|main|spare)/ })
     expect(rows.map(button => button.textContent?.split(/\d/)[0])).toEqual(["Global", "main", "spare"])
+  })
+
+  it("opens no row before the saved open rows arrive from the server", async () => {
+    _resetClientSettingsForTests()
+    mocks.globalRules = [globalRule(1, "Everywhere")]
+    renderOverview()
+    await openGlobalRow()
+
+    expect(screen.queryByText("Everywhere")).toBeNull()
+    act(() => seedAndMarkReady({}))
+    await openGlobalRow()
+    expect(await screen.findByText("Everywhere")).toBeTruthy()
   })
 
   it("names the instances where a Global rule will not run", async () => {
@@ -153,11 +174,11 @@ describe("WorkflowsOverview Global row", () => {
     const menu = await openRuleMenu("Everywhere")
     expect(within(menu).getAllByRole("menuitem").map(item => item.textContent)).toEqual([
       "Run dry-run now",
-      "Run now",
+      "Run now…",
       "Duplicate",
-      "Edit as JSON",
-      "Export JSON",
-      "Delete",
+      "Edit as JSON…",
+      "Copy as JSON",
+      "Delete…",
     ])
   })
 
@@ -173,7 +194,7 @@ describe("WorkflowsOverview Global row", () => {
 
     await pickInstance(dialog, "main")
     const switched = await screen.findByRole("alertdialog", { name: "Enable Delete Rule" }, { timeout: 3000 })
-    expect(within(switched).getByRole("combobox", { name: "On:" }).textContent).toBe("main")
+    expect(within(switched).getByRole("combobox", { name: "On:" }).textContent).toBe("main (won't run here)")
     expect(mocks.previews).toEqual([2, 1])
 
     fireEvent.click(within(switched).getByRole("button", { name: "Enable Rule" }))
@@ -229,6 +250,20 @@ describe("WorkflowsOverview Global row", () => {
     expect(within(back).getByText("spare-first")).toBeTruthy()
   })
 
+  it("says why no Global workflow can be added while every instance is turned off, and links to the instance settings", async () => {
+    const active = mocks.instances.instances
+    onTestFinished(() => {
+      mocks.instances.instances = active
+    })
+    mocks.instances.instances = active.map(instance => ({ ...instance, isActive: false }))
+    renderOverview()
+
+    expect(await screen.findByText("Every instance is turned off. Turn one on in Settings to run its workflows.")).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Open instance settings" }).getAttribute("href")).toBe("/settings?tab=instances")
+    await openGlobalRow()
+    expect((await screen.findByRole("button", { name: "Add Global workflow" })).hasAttribute("disabled")).toBe(true)
+  })
+
   it("asks for the instance before a Dry run of a Global rule", async () => {
     mocks.globalRules = [deleteRule]
     renderOverview()
@@ -241,6 +276,46 @@ describe("WorkflowsOverview Global row", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Dry run" }))
 
     await waitFor(() => expect(mocks.dryRuns).toEqual([{ instanceId: 1, payload: expect.objectContaining({ name: "Remove unregistered", dryRun: true }) }]))
+  })
+
+  it("marks a Global rule Running during its dry run, and offers no second run until it ends", async () => {
+    mocks.globalRules = [deleteRule]
+    let finishDryRun = () => {}
+    mocks.dryRunGate = new Promise<void>(resolve => {
+      finishDryRun = resolve
+    })
+    renderOverview()
+    await openGlobalRow()
+
+    fireEvent.click(within(await openRuleMenu("Remove unregistered")).getByRole("menuitem", { name: "Run dry-run now" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog", { name: "Dry run \"Remove unregistered\"?" })).getByRole("button", { name: "Dry run" }))
+
+    expect(await screen.findByText("Running")).toBeTruthy()
+    const menu = await openRuleMenu("Remove unregistered")
+    expect(within(menu).getByRole("menuitem", { name: "Run dry-run now" }).getAttribute("aria-disabled")).toBe("true")
+    expect(within(menu).getByRole("menuitem", { name: "Run now…" }).getAttribute("aria-disabled")).toBe("true")
+    fireEvent.keyDown(menu, { key: "Escape" })
+
+    await act(async () => finishDryRun())
+    await waitFor(() => expect(screen.queryByText("Running")).toBeNull())
+    expect(mocks.dryRuns).toHaveLength(1)
+  })
+
+  it("opens what Run now did on an instance from its line of the result", async () => {
+    mocks.globalRules = [globalRule(1, "Everywhere")]
+    mocks.runResult = { instances: [
+      { instanceId: 2, instanceName: "spare", status: "ran", activities: [{ id: 5, instanceId: 2, hash: "", action: "tags_changed", outcome: "success", createdAt: "2026-12-03T12:00:00Z" }] },
+    ] }
+    renderOverview()
+    await openGlobalRow()
+
+    fireEvent.click(within(await openRuleMenu("Everywhere")).getByRole("menuitem", { name: "Run now…" }))
+    const dialog = await screen.findByRole("alertdialog", { name: "Run \"Everywhere\" on every instance now?" })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Run now" }))
+    const result = await screen.findByRole("list", { name: "Result for each instance" })
+    fireEvent.click(within(result).getByRole("button", { name: "Show result" }))
+
+    expect(await screen.findByRole("dialog", { name: /run$/ })).toBeTruthy()
   })
 
   it("shows one line for each instance after Run now", async () => {
@@ -260,7 +335,7 @@ describe("WorkflowsOverview Global row", () => {
     await openGlobalRow()
 
     const menu = await openRuleMenu("Everywhere")
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Run now" }))
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Run now…" }))
     const dialog = await screen.findByRole("alertdialog", { name: "Run \"Everywhere\" on every instance now?" })
     fireEvent.click(within(dialog).getByRole("button", { name: "Run now" }))
 
@@ -288,7 +363,7 @@ describe("WorkflowsOverview Global row", () => {
     await openGlobalRow()
 
     const menu = await openRuleMenu("Everywhere")
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Run now" }))
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Run now…" }))
     const dialog = await screen.findByRole("alertdialog", { name: "Run \"Everywhere\" on every instance now?" })
     fireEvent.click(within(dialog).getByRole("button", { name: "Run now" }))
     fireEvent.keyDown(await screen.findByRole("alertdialog", { name: "\"Everywhere\" on each instance" }), { key: "Escape" })

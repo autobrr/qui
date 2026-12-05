@@ -297,6 +297,13 @@ func (s *Server) transferRoutes(r chi.Router) {
 	r.Route("/shares", handlers.NewSharesHandler(s.shareService).Routes)
 }
 
+func (s *Server) searchStreamRoute(r chi.Router, jackettHandler *handlers.JackettHandler) {
+	if jackettHandler == nil {
+		return
+	}
+	r.With(s.experimental.Require(experimental.SearchStream), middleware.Permissions(models.AreaIndexers).Read).Post("/torznab/search/stream", jackettHandler.SearchStream)
+}
+
 func (s *Server) newTorrentsHandler() *handlers.TorrentsHandler {
 	torrentsHandler := handlers.NewTorrentsHandler(s.syncManager, s.jackettService, s.instanceStore, s.crossSeedService)
 	torrentsHandler.SetInstallPaths(s.config)
@@ -502,6 +509,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 	rssSSEHandler := handlers.NewRSSSSEHandler(s.syncManager, s.shuttingDown)
 	dashboardSettingsHandler := handlers.NewDashboardSettingsHandler(s.dashboardSettingsStore)
 	mcpSettingsHandler := handlers.NewMCPSettingsHandler(s.mcpSettingsStore)
+	navStatusHandler := handlers.NewNavStatusHandler(s.backupService, s.automationActivityStore)
 	updateChannelHandler := handlers.NewUpdateChannelHandler(s.updateSettingsStore, s.updateService, version.ChannelOf(s.version))
 	clientSettingsHandler := handlers.NewClientSettingsHandler(s.clientSettingsStore, s.activityHub)
 	filterViewHandler := handlers.NewFilterViewHandler(s.filterViewStore)
@@ -544,6 +552,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.Get("/stream", s.streamManager.Serve)
 			r.With(logs.Read).Get("/logs/stream", logsHandler.StreamLogs)
 			r.With(requireInstance, rss.Read).Get("/instances/{instanceID}/rss/events", rssSSEHandler.HandleSSE)
+			s.searchStreamRoute(r, jackettHandler)
 		})
 
 		r = r.With(compression...)
@@ -681,7 +690,9 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.With(system.Read).Get("/system-notices", systemNoticeHandler.List)
 			r.With(settings.Write).Delete("/system-notices/{kind}", systemNoticeHandler.Dismiss)
 			r.With(system.Read).Get("/application/info", applicationHandler.GetInfo)
+			r.With(browserOnly).Get("/nav-status", navStatusHandler.Get)
 			r.With(browserOnly).Post("/system/restart", systemHandler.Restart)
+			r.With(system.Read).Get("/system/update", systemHandler.UpdateStatus)
 			r.With(browserOnly).Post("/system/update", systemHandler.Update)
 
 			r.Route("/automations/global", func(r chi.Router) {

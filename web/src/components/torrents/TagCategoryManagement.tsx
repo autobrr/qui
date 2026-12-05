@@ -18,10 +18,9 @@ import { Label } from "@/components/ui/label"
 import { api } from "@/lib/api"
 import { useIncognito } from "@/lib/incognito"
 import type { Category } from "@/types"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
+import { useMetadataEdit, withCategory, withoutCategories, withoutTags, withTags } from "./metadata-edits"
 
 interface CreateTagDialogProps {
   open: boolean
@@ -32,28 +31,19 @@ interface CreateTagDialogProps {
 export function CreateTagDialog({ open, onOpenChange, instanceId }: CreateTagDialogProps) {
   const { t } = useTranslation("torrents")
   const [newTag, setNewTag] = useState("")
-  const queryClient = useQueryClient()
-
-  const mutation = useMutation({
-    mutationFn: (tags: string[]) => api.createTags(instanceId, tags),
-    onSuccess: () => {
-      queryClient.refetchQueries({ queryKey: ["tags", instanceId] })
-      queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
-      toast.success(t("tagCategoryManagement.createTag.toast.success"))
-      setNewTag("")
-      onOpenChange(false)
-    },
-    onError: (error: Error) => {
-      toast.error(t("tagCategoryManagement.createTag.toast.error"), {
-        description: error.message,
-      })
-    },
+  const createTags = useMetadataEdit({
+    instanceId,
+    send: (tags: string[]) => api.createTags(instanceId, tags),
+    patch: withTags,
+    succeeded: () => t("tagCategoryManagement.createTag.toast.success"),
+    failed: t("tagCategoryManagement.createTag.toast.error"),
   })
 
   const handleCreate = () => {
-    if (newTag.trim()) {
-      mutation.mutate([newTag.trim()])
-    }
+    if (!newTag.trim()) return
+    createTags([newTag.trim()])
+    setNewTag("")
+    onOpenChange(false)
   }
 
   return (
@@ -81,10 +71,7 @@ export function CreateTagDialog({ open, onOpenChange, instanceId }: CreateTagDia
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel onClick={() => setNewTag("")}>{t("tagCategoryManagement.createTag.cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={handleCreate}
-            disabled={!newTag.trim() || mutation.isPending}
-          >
+          <AlertDialogAction onClick={handleCreate} disabled={!newTag.trim()}>
             {t("tagCategoryManagement.createTag.create")}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -103,21 +90,12 @@ interface DeleteTagDialogProps {
 export function DeleteTagDialog({ open, onOpenChange, instanceId, tag }: DeleteTagDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
-  const queryClient = useQueryClient()
-
-  const mutation = useMutation({
-    mutationFn: () => api.deleteTags(instanceId, [tag]),
-    onSuccess: () => {
-      queryClient.refetchQueries({ queryKey: ["tags", instanceId] })
-      queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
-      toast.success(t("tagCategoryManagement.deleteTag.toast.success"))
-      onOpenChange(false)
-    },
-    onError: (error: Error) => {
-      toast.error(t("tagCategoryManagement.deleteTag.toast.error"), {
-        description: error.message,
-      })
-    },
+  const deleteTags = useMetadataEdit({
+    instanceId,
+    send: (tags: string[]) => api.deleteTags(instanceId, tags),
+    patch: withoutTags,
+    succeeded: () => t("tagCategoryManagement.deleteTag.toast.success"),
+    failed: t("tagCategoryManagement.deleteTag.toast.error"),
   })
 
   return (
@@ -131,11 +109,7 @@ export function DeleteTagDialog({ open, onOpenChange, instanceId, tag }: DeleteT
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("tagCategoryManagement.deleteTag.cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => mutation.mutate()}
-            disabled={mutation.isPending}
-            variant="destructive"
-          >
+          <AlertDialogAction onClick={() => deleteTags([tag])} variant="destructive">
             {t("tagCategoryManagement.deleteTag.delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -157,7 +131,6 @@ export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }:
   const hiddenParent = parent && incognito.on ? `${parent}/` : ""
   const [name, setName] = useState("")
   const [savePath, setSavePath] = useState("")
-  const queryClient = useQueryClient()
 
   useEffect(() => {
     if (open) {
@@ -170,28 +143,18 @@ export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }:
     }
   }, [incognito.on, open, parent])
 
-  const mutation = useMutation({
-    mutationFn: ({ name, savePath }: { name: string; savePath?: string }) =>
-      api.createCategory(instanceId, name, savePath),
-    onSuccess: () => {
-      queryClient.refetchQueries({ queryKey: ["categories", instanceId] })
-      queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
-      toast.success(t("tagCategoryManagement.createCategory.toast.success"))
-      setName("")
-      setSavePath("")
-      onOpenChange(false)
-    },
-    onError: (error: Error) => {
-      toast.error(t("tagCategoryManagement.createCategory.toast.error"), {
-        description: error.message,
-      })
-    },
+  const createCategory = useMetadataEdit({
+    instanceId,
+    send: (category: Category) => api.createCategory(instanceId, category.name, category.savePath || undefined),
+    patch: withCategory,
+    succeeded: () => t("tagCategoryManagement.createCategory.toast.success"),
+    failed: t("tagCategoryManagement.createCategory.toast.error"),
   })
 
   const handleCreate = () => {
-    if (name.trim()) {
-      mutation.mutate({ name: hiddenParent + name.trim(), savePath: savePath.trim() || undefined })
-    }
+    if (!name.trim()) return
+    createCategory({ name: hiddenParent + name.trim(), savePath: savePath.trim() })
+    onOpenChange(false)
   }
 
   return (
@@ -225,10 +188,7 @@ export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }:
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("tagCategoryManagement.createCategory.cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={handleCreate}
-            disabled={!name.trim() || mutation.isPending}
-          >
+          <AlertDialogAction onClick={handleCreate} disabled={!name.trim()}>
             {t("tagCategoryManagement.createCategory.create")}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -247,37 +207,32 @@ interface EditCategoryDialogProps {
 export function EditCategoryDialog({ open, onOpenChange, instanceId, category }: EditCategoryDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
-  const [newSavePath, setNewSavePath] = useState("")
-  const queryClient = useQueryClient()
+  const [draft, setDraft] = useState<string | null>(null)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    setDraft(null)
+  }
+  const seeded: string = incognito.on ? "" : category.savePath
+  const savePath = draft ?? seeded
+  const unchanged = draft === null || draft.trim() === category.savePath
 
-  const mutation = useMutation({
-    mutationFn: (savePath: string) => api.editCategory(instanceId, category.name, savePath),
-    onSuccess: () => {
-      queryClient.refetchQueries({ queryKey: ["categories", instanceId] })
-      queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
-      toast.success(t("tagCategoryManagement.editCategory.toast.success"))
-      onOpenChange(false)
-    },
-    onError: (error: Error) => {
-      toast.error(t("tagCategoryManagement.editCategory.toast.error"), {
-        description: error.message,
-      })
-    },
+  const editCategory = useMetadataEdit({
+    instanceId,
+    send: (edited: Category) => api.editCategory(instanceId, edited.name, edited.savePath),
+    patch: withCategory,
+    succeeded: () => t("tagCategoryManagement.editCategory.toast.success"),
+    failed: t("tagCategoryManagement.editCategory.toast.error"),
   })
 
   const handleSave = () => {
-    mutation.mutate(newSavePath.trim())
-  }
-
-  const handleOpenChange = (isOpen: boolean) => {
-    if (!isOpen) {
-      setNewSavePath("")
-    }
-    onOpenChange(isOpen)
+    if (unchanged) return
+    editCategory({ name: category.name, savePath: savePath.trim() })
+    onOpenChange(false)
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("tagCategoryManagement.editCategory.title", { name: incognito.category(category.name) })}</AlertDialogTitle>
@@ -286,20 +241,12 @@ export function EditCategoryDialog({ open, onOpenChange, instanceId, category }:
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="py-4 space-y-2">
-          <Label htmlFor="oldSavePath">{t("tagCategoryManagement.editCategory.currentSavePath")}</Label>
-          <Input
-            id="oldSavePath"
-            value={incognito.savePath(category.savePath) || t("tagCategoryManagement.editCategory.noSavePath")}
-            className={!category.savePath ? "text-muted-foreground italic" : ""}
-            disabled={!category.savePath}
-            readOnly
-          />
-          <Label htmlFor="editSavePath">{t("tagCategoryManagement.editCategory.newSavePath")}</Label>
+          <Label htmlFor="editSavePath">{t("tagCategoryManagement.editCategory.savePath")}</Label>
           <Input
             id="editSavePath"
-            value={newSavePath}
-            onChange={(e) => setNewSavePath(e.target.value)}
-            placeholder={t("tagCategoryManagement.editCategory.placeholder")}
+            value={savePath}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={incognito.on && category.savePath ? incognito.savePath(category.savePath) : t("tagCategoryManagement.editCategory.placeholder")}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 handleSave()
@@ -309,10 +256,7 @@ export function EditCategoryDialog({ open, onOpenChange, instanceId, category }:
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("tagCategoryManagement.editCategory.cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={handleSave}
-            disabled={mutation.isPending}
-          >
+          <AlertDialogAction onClick={handleSave} disabled={unchanged}>
             {t("tagCategoryManagement.editCategory.save")}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -331,21 +275,12 @@ interface DeleteCategoryDialogProps {
 export function DeleteCategoryDialog({ open, onOpenChange, instanceId, categoryName }: DeleteCategoryDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
-  const queryClient = useQueryClient()
-
-  const mutation = useMutation({
-    mutationFn: () => api.removeCategories(instanceId, [categoryName]),
-    onSuccess: () => {
-      queryClient.refetchQueries({ queryKey: ["categories", instanceId] })
-      queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
-      toast.success(t("tagCategoryManagement.deleteCategory.toast.success"))
-      onOpenChange(false)
-    },
-    onError: (error: Error) => {
-      toast.error(t("tagCategoryManagement.deleteCategory.toast.error"), {
-        description: error.message,
-      })
-    },
+  const removeCategories = useMetadataEdit({
+    instanceId,
+    send: (names: string[]) => api.removeCategories(instanceId, names),
+    patch: withoutCategories,
+    succeeded: () => t("tagCategoryManagement.deleteCategory.toast.success"),
+    failed: t("tagCategoryManagement.deleteCategory.toast.error"),
   })
 
   return (
@@ -359,11 +294,7 @@ export function DeleteCategoryDialog({ open, onOpenChange, instanceId, categoryN
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("tagCategoryManagement.deleteCategory.cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => mutation.mutate()}
-            disabled={mutation.isPending}
-            variant="destructive"
-          >
+          <AlertDialogAction onClick={() => removeCategories([categoryName])} variant="destructive">
             {t("tagCategoryManagement.deleteCategory.delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -389,26 +320,18 @@ export function DeleteEmptyCategoriesDialog({
 }: DeleteEmptyCategoriesDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
-  const queryClient = useQueryClient()
 
   const emptyCategories = Object.keys(categories).filter(categoryName => {
     const count = torrentCounts[`category:${categoryName}`] || 0
     return count === 0
   })
 
-  const mutation = useMutation({
-    mutationFn: () => api.removeCategories(instanceId, emptyCategories),
-    onSuccess: () => {
-      queryClient.refetchQueries({ queryKey: ["categories", instanceId] })
-      queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
-      toast.success(t("tagCategoryManagement.deleteEmptyCategories.toast.success", { count: emptyCategories.length }))
-      onOpenChange(false)
-    },
-    onError: (error: Error) => {
-      toast.error(t("tagCategoryManagement.deleteEmptyCategories.toast.error"), {
-        description: error.message,
-      })
-    },
+  const removeCategories = useMetadataEdit({
+    instanceId,
+    send: (names: string[]) => api.removeCategories(instanceId, names),
+    patch: withoutCategories,
+    succeeded: (names) => t("tagCategoryManagement.deleteEmptyCategories.toast.success", { count: names.length }),
+    failed: t("tagCategoryManagement.deleteEmptyCategories.toast.error"),
   })
 
   return (
@@ -438,11 +361,7 @@ export function DeleteEmptyCategoriesDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>{t("tagCategoryManagement.deleteEmptyCategories.cancel")}</AlertDialogCancel>
           {emptyCategories.length > 0 && (
-            <AlertDialogAction
-              onClick={() => mutation.mutate()}
-              disabled={mutation.isPending}
-              variant="destructive"
-            >
+            <AlertDialogAction onClick={() => removeCategories(emptyCategories)} variant="destructive">
               {t("tagCategoryManagement.deleteEmptyCategories.remove", { count: emptyCategories.length })}
             </AlertDialogAction>
           )}
@@ -469,26 +388,18 @@ export function DeleteUnusedTagsDialog({
 }: DeleteUnusedTagsDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
-  const queryClient = useQueryClient()
 
   const unusedTags = tags.filter(tag => {
     const count = torrentCounts[`tag:${tag}`] || 0
     return count === 0
   })
 
-  const mutation = useMutation({
-    mutationFn: () => api.deleteTags(instanceId, unusedTags),
-    onSuccess: () => {
-      queryClient.refetchQueries({ queryKey: ["tags", instanceId] })
-      queryClient.refetchQueries({ queryKey: ["instance-metadata", instanceId] })
-      toast.success(t("tagCategoryManagement.deleteUnusedTags.toast.success", { count: unusedTags.length }))
-      onOpenChange(false)
-    },
-    onError: (error: Error) => {
-      toast.error(t("tagCategoryManagement.deleteUnusedTags.toast.error"), {
-        description: error.message,
-      })
-    },
+  const deleteTags = useMetadataEdit({
+    instanceId,
+    send: (tags: string[]) => api.deleteTags(instanceId, tags),
+    patch: withoutTags,
+    succeeded: (tags) => t("tagCategoryManagement.deleteUnusedTags.toast.success", { count: tags.length }),
+    failed: t("tagCategoryManagement.deleteUnusedTags.toast.error"),
   })
 
   return (
@@ -518,11 +429,7 @@ export function DeleteUnusedTagsDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>{t("tagCategoryManagement.deleteUnusedTags.cancel")}</AlertDialogCancel>
           {unusedTags.length > 0 && (
-            <AlertDialogAction
-              onClick={() => mutation.mutate()}
-              disabled={mutation.isPending}
-              variant="destructive"
-            >
+            <AlertDialogAction onClick={() => deleteTags(unusedTags)} variant="destructive">
               {t("tagCategoryManagement.deleteUnusedTags.delete", { count: unusedTags.length })}
             </AlertDialogAction>
           )}

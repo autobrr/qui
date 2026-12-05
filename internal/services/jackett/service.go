@@ -161,6 +161,7 @@ type searchContext struct {
 
 	omitCategoriesForIDs bool
 	episodeMap           *models.EpisodeMap
+	onResults            func(indexerIDs []int, results []SearchResult)
 }
 
 type searchPriorityKey struct{}
@@ -381,6 +382,10 @@ func (s *Service) searchIndexersWithScheduler(ctx context.Context, indexers []*m
 					onComplete(jobID, indexerID, err)
 				}
 
+				if err == nil && len(results) > 0 && indexer != nil && meta != nil && meta.onResults != nil {
+					meta.onResults([]int{indexer.ID}, dedupeSearchResults(s.convertResults(results)))
+				}
+
 				mu.Lock()
 				defer mu.Unlock()
 
@@ -575,7 +580,6 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 		return fmt.Errorf("resolve indexer selection: %w", err)
 	}
 
-	requestedIndexerIDs := collectIndexerIDs(indexersToSearch)
 	searchMode := searchModeForContentType(detectedType)
 	params := s.buildSearchParams(req, searchMode)
 	meta := finalizeSearchContext(ctx, &searchContext{
@@ -589,7 +593,15 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 
 		omitCategoriesForIDs: req.OmitQueryForIDs && !params.Has("q"),
 		episodeMap:           req.EpisodeMap,
+		onResults:            req.OnResults,
 	}, RateLimitPriorityInteractive)
+
+	fitParams := firstParamValues(params)
+	indexersToSearch = slices.DeleteFunc(slices.Clone(indexersToSearch), func(idx *models.TorznabIndexer) bool {
+		_, fits := s.searchFitsIndexer(ctx, idx, meta, fitParams)
+		return !fits
+	})
+	requestedIndexerIDs := collectIndexerIDs(indexersToSearch)
 
 	cacheEnabled := s.shouldUseSearchCache()
 	cacheReadAllowed := cacheEnabled && req.CacheMode != CacheModeBypass
@@ -623,6 +635,9 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 	}
 	if len(cachedIndexerCoverage) > 0 {
 		indexersToSearch = excludeIndexers(indexersToSearch, cachedIndexerCoverage)
+		if req.OnResults != nil && len(cachedResults) > 0 {
+			req.OnResults(cachedIndexerCoverage, cachedResults)
+		}
 	}
 
 	if len(indexersToSearch) == 0 {
@@ -672,10 +687,12 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 					Int("cached_results", len(cachedResults)).
 					Msg("Returning cached torznab search results after search failure")
 				results, total := responseSearchResults(cachedResults, req.Offset, req.Limit, req.ReturnAllResults)
+				missing := missingIndexerIDs(requestedIndexerIDs, cachedIndexerCoverage)
 				resp := &SearchResponse{
 					Results:             results,
 					Total:               total,
 					Partial:             true,
+					MissingIndexerIDs:   missing,
 					JobID:               jobID,
 					RequestedIndexerIDs: requestedIndexerIDs,
 					CoveredIndexerIDs:   cachedIndexerCoverage,
@@ -692,7 +709,8 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 			return
 		}
 		effectiveCoverage := mergeIndexerCoverage(cachedIndexerCoverage, networkCoverage)
-		partial := len(intersectIndexerIDs(effectiveCoverage, requestedIndexerIDs)) < len(requestedIndexerIDs)
+		missing := missingIndexerIDs(requestedIndexerIDs, effectiveCoverage)
+		partial := len(missing) > 0
 
 		networkConverted := s.convertResults(allResults)
 		combined := make([]SearchResult, 0, len(cachedResults)+len(networkConverted))
@@ -708,6 +726,7 @@ func (s *Service) performSearch(ctx context.Context, req *TorznabSearchRequest, 
 			Results:             pageResults,
 			Total:               total,
 			Partial:             partial,
+			MissingIndexerIDs:   missing,
 			JobID:               jobID,
 			RequestedIndexerIDs: requestedIndexerIDs,
 			CoveredIndexerIDs:   effectiveCoverage,
@@ -816,14 +835,16 @@ func (s *Service) Recent(ctx context.Context, limit, offset int, indexerIDs []in
 			return
 		}
 
-		partial := len(coverage) < len(indexersToSearch)
+		missing := missingIndexerIDs(collectIndexerIDs(indexersToSearch), coverage)
+		partial := len(missing) > 0
 		searchResults := s.convertResults(results)
 
 		resp := &SearchResponse{
-			Results: searchResults,
-			Total:   len(searchResults),
-			Partial: partial,
-			JobID:   jobID,
+			Results:           searchResults,
+			Total:             len(searchResults),
+			Partial:           partial,
+			MissingIndexerIDs: missing,
+			JobID:             jobID,
 		}
 		if partial {
 			log.Debug().
@@ -1383,6 +1404,12 @@ func intersectIndexerIDs(a, b []int) []int {
 	return slices.Compact(out)
 }
 
+func missingIndexerIDs(requested, covered []int) []int {
+	return slices.DeleteFunc(slices.Clone(requested), func(id int) bool {
+		return slices.Contains(covered, id)
+	})
+}
+
 func excludeIndexers(indexers []*models.TorznabIndexer, exclude []int) []*models.TorznabIndexer {
 	if len(exclude) == 0 {
 		return indexers
@@ -1769,12 +1796,7 @@ func (s *Service) executeIndexerSearch(ctx context.Context, idx *models.TorznabI
 
 	client := NewClient(idx.BaseURL, apiKey, basicUser, basicPass, idx.Backend, idx.TimeoutSeconds)
 
-	paramsMap := make(map[string]string)
-	for key, values := range params {
-		if len(values) > 0 {
-			paramsMap[key] = values[0]
-		}
-	}
+	paramsMap := firstParamValues(params)
 
 	if limitStr, hasLimit := paramsMap["limit"]; hasLimit {
 		if limit, parseErr := strconv.Atoi(limitStr); parseErr == nil {
@@ -2169,104 +2191,16 @@ func (s *Service) applyIndexerRestrictions(ctx context.Context, client *Client, 
 		}
 	}
 
-	if len(requiredCaps) > 0 && len(idx.Capabilities) > 0 {
-		var searchReq *TorznabSearchRequest
-		if meta != nil {
-			searchReq = &TorznabSearchRequest{}
-			if query, exists := params["q"]; exists {
-				searchReq.Query = query
-			}
-			if imdbid, exists := params["imdbid"]; exists {
-				searchReq.IMDbID = imdbid
-			}
-			if tvdbid, exists := params["tvdbid"]; exists {
-				searchReq.TVDbID = tvdbid
-			}
-			if tmdbidStr, exists := params["tmdbid"]; exists {
-				if tmdbid, err := strconv.Atoi(tmdbidStr); err == nil {
-					searchReq.TMDbID = tmdbid
-				}
-			}
-			if tvmazeidStr, exists := params["tvmazeid"]; exists {
-				if tvmazeid, err := strconv.Atoi(tvmazeidStr); err == nil {
-					searchReq.TVMazeID = tvmazeid
-				}
-			}
-			if yearStr, exists := params["year"]; exists {
-				if year, err := strconv.Atoi(yearStr); err == nil {
-					searchReq.Year = year
-				}
-			}
-			if seasonStr, exists := params["season"]; exists {
-				if season, err := strconv.Atoi(seasonStr); err == nil {
-					searchReq.Season = &season
-				}
-			}
-			if epStr, exists := params["ep"]; exists {
-				if episode, err := strconv.Atoi(epStr); err == nil {
-					searchReq.Episode = &episode
-				}
-			}
-		}
-
-		var capsToCheck []string
-		if searchReq != nil {
-			capsToCheck = getPreferredCapabilities(searchReq, meta.searchMode)
-		} else {
-			capsToCheck = requiredCaps
-		}
-
-		var hasRequiredCaps bool
-		var usingEnhanced bool
-		if len(capsToCheck) > len(requiredCaps) {
-			hasRequiredCaps = supportsPreferredCapabilities(idx.Capabilities, capsToCheck)
-			usingEnhanced = true
-		} else {
-			hasRequiredCaps = supportsAnyCapability(idx.Capabilities, requiredCaps)
-		}
-
-		if !hasRequiredCaps {
-			log.Info().
-				Int("indexer_id", idx.ID).
-				Str("indexer", idx.Name).
-				Strs("required_caps", requiredCaps).
-				Strs("preferred_caps", capsToCheck).
-				Strs("indexer_caps", idx.Capabilities).
-				Bool("enhanced_checking", usingEnhanced).
-				Msg("Skipping torznab indexer due to missing capabilities")
-			return true, nil
-		} else if usingEnhanced {
-			log.Debug().
-				Int("indexer_id", idx.ID).
-				Str("indexer", idx.Name).
-				Strs("required_caps", requiredCaps).
-				Strs("preferred_caps", capsToCheck).
-				Strs("indexer_caps", idx.Capabilities).
-				Msg("Using enhanced capability checking for indexer")
-		}
+	filtered, fits := s.searchFitsIndexer(ctx, idx, meta, params)
+	if !fits {
+		return true, nil
 	}
-
-	if len(requested) > 0 && len(idx.Categories) > 0 {
-		mappedCategories := s.MapCategoriesToIndexerCapabilities(ctx, idx, requested)
-
-		filtered, ok := filterCategoriesForIndexer(idx.Categories, mappedCategories)
-		if !ok {
-			log.Debug().
-				Int("indexer_id", idx.ID).
-				Str("indexer", idx.Name).
-				Ints("requested_categories", requested).
-				Ints("mapped_categories", mappedCategories).
-				Msg("Skipping torznab indexer due to unsupported categories")
-			return true, nil
-		}
-
+	if filtered != nil {
 		params["cat"] = formatCategoryList(filtered)
-
 		log.Debug().
 			Int("indexer_id", idx.ID).
 			Str("indexer", idx.Name).
 			Ints("requested_categories", requested).
-			Ints("mapped_categories", mappedCategories).
 			Ints("filtered_categories", filtered).
 			Msg("Applied category mapping and filtering for indexer")
 	}
@@ -2287,6 +2221,75 @@ func (s *Service) applyIndexerRestrictions(ctx context.Context, client *Client, 
 		Msg("Final search parameters after capability processing")
 
 	return false, nil
+}
+
+func (s *Service) searchFitsIndexer(ctx context.Context, idx *models.TorznabIndexer, meta *searchContext, params map[string]string) ([]int, bool) {
+	requiredCaps := requiredCapabilities(meta)
+	if len(requiredCaps) > 0 && len(idx.Capabilities) > 0 {
+		capsToCheck := getPreferredCapabilities(searchRequestFromParams(params), meta.searchMode)
+		usingEnhanced := len(capsToCheck) > len(requiredCaps)
+		hasRequiredCaps := supportsAnyCapability(idx.Capabilities, requiredCaps)
+		if usingEnhanced {
+			hasRequiredCaps = supportsPreferredCapabilities(idx.Capabilities, capsToCheck)
+		}
+		if !hasRequiredCaps {
+			log.Info().
+				Int("indexer_id", idx.ID).
+				Str("indexer", idx.Name).
+				Strs("required_caps", requiredCaps).
+				Strs("preferred_caps", capsToCheck).
+				Strs("indexer_caps", idx.Capabilities).
+				Bool("enhanced_checking", usingEnhanced).
+				Msg("Skipping torznab indexer due to missing capabilities")
+			return nil, false
+		}
+	}
+
+	requested := requestedCategories(meta, params)
+	if len(requested) == 0 || len(idx.Categories) == 0 {
+		return nil, true
+	}
+	mappedCategories := s.MapCategoriesToIndexerCapabilities(ctx, idx, requested)
+	filtered, ok := filterCategoriesForIndexer(idx.Categories, mappedCategories)
+	if !ok {
+		log.Debug().
+			Int("indexer_id", idx.ID).
+			Str("indexer", idx.Name).
+			Ints("requested_categories", requested).
+			Ints("mapped_categories", mappedCategories).
+			Msg("Skipping torznab indexer due to unsupported categories")
+	}
+	return filtered, ok
+}
+
+func searchRequestFromParams(params map[string]string) *TorznabSearchRequest {
+	req := &TorznabSearchRequest{IMDbID: params["imdbid"], TVDbID: params["tvdbid"]}
+	if tmdbid, err := strconv.Atoi(params["tmdbid"]); err == nil {
+		req.TMDbID = tmdbid
+	}
+	if tvmazeid, err := strconv.Atoi(params["tvmazeid"]); err == nil {
+		req.TVMazeID = tvmazeid
+	}
+	if year, err := strconv.Atoi(params["year"]); err == nil {
+		req.Year = year
+	}
+	if season, err := strconv.Atoi(params["season"]); err == nil {
+		req.Season = new(season)
+	}
+	if episode, err := strconv.Atoi(params["ep"]); err == nil {
+		req.Episode = new(episode)
+	}
+	return req
+}
+
+func firstParamValues(params url.Values) map[string]string {
+	values := make(map[string]string, len(params))
+	for key, all := range params {
+		if len(all) > 0 {
+			values[key] = all[0]
+		}
+	}
+	return values
 }
 
 var torznabIDParamDefs = []struct {

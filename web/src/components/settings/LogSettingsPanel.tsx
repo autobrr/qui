@@ -14,6 +14,7 @@ import { Facts } from "@/components/kit/Facts"
 import { Field } from "@/components/kit/Field"
 import { ResourceList } from "@/components/kit/ResourceList"
 import { Section } from "@/components/kit/Section"
+import { logFilesQuery, logSettingsQuery } from "@/components/settings/tab-queries"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -28,8 +29,6 @@ import { api } from "@/lib/api"
 import { useClientSettingsSettled } from "@/lib/client-settings"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
 import type { LogSettings, LogSettingsUpdate } from "@/types"
-
-const LOG_SETTINGS_KEY = ["log-settings"]
 
 export function LogSettingsPanel() {
   return (
@@ -54,11 +53,11 @@ function normalizeLogLevel(level: string | undefined): ServerLogLevel {
 
 function LogSettingsSection() {
   const { t } = useTranslation("settings")
-  const query = useQuery({ queryKey: LOG_SETTINGS_KEY, queryFn: () => api.getLogSettings() })
+  const query = useQuery(logSettingsQuery)
   const settings = query.data
 
   if (!settings) {
-    return <Section title={t("logs.configuration.title")} description={t("logs.configuration.description")} queries={[query]} />
+    return <Section title={t("logs.configuration.title")} description={t("logs.configuration.description")} queries={[query]} loadingShape="form" />
   }
   const key = [settings.level, settings.path, settings.maxSize, settings.maxBackups].join("\n")
   return <LogSettingsForm key={key} settings={settings} query={query} />
@@ -81,19 +80,21 @@ function parseCount(text: string, min: number): number | undefined {
 function LogSettingsForm({ settings, query }: { settings: LogSettings; query: UseQueryResult<LogSettings> }) {
   const { t } = useTranslation("settings")
   const queryClient = useQueryClient()
-  const [draft, setDraft] = useState<LogSettingsDraft>(() => ({
+  const saved: LogSettingsDraft = {
     level: normalizeLogLevel(settings.level),
     path: settings.path ?? "",
     maxSize: String(settings.maxSize ?? 50),
     maxBackups: String(settings.maxBackups ?? 3),
-  }))
+  }
+  const [draft, setDraft] = useState<LogSettingsDraft>(saved)
+  const dirty = draft.level !== saved.level || draft.path !== saved.path || draft.maxSize !== saved.maxSize || draft.maxBackups !== saved.maxBackups
   const [errors, setErrors] = useState<Partial<Record<NumberField, string>>>({})
   const inputs = useRef<Partial<Record<NumberField, HTMLInputElement | null>>>({})
 
   const mutation = useMutation({
     mutationFn: (update: LogSettingsUpdate) => api.updateLogSettings(update),
     onSuccess: (data) => {
-      queryClient.setQueryData(LOG_SETTINGS_KEY, data)
+      queryClient.setQueryData(logSettingsQuery.queryKey, data)
       toast.success(t("logs.toasts.settingsUpdated"))
     },
     onError: (error) => {
@@ -155,7 +156,7 @@ function LogSettingsForm({ settings, query }: { settings: LogSettings; query: Us
       title={t("logs.configuration.title")}
       description={t("logs.configuration.description")}
       queries={[query]}
-      submit={{ label: t("logs.configuration.saveSettings"), onSubmit: submit, pending: mutation.isPending }}
+      submit={{ label: t("logs.configuration.saveSettings"), onSubmit: submit, pending: mutation.isPending, dirty }}
     >
       <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6">
         <div className="col-span-2 sm:col-span-1">
@@ -791,22 +792,22 @@ function LogFilter({ selectedLevels, onSelectedLevelsChange, exclusions, onExclu
 function LogFilesSection() {
   const { t } = useTranslation("settings")
   const { formatDate } = useDateTimeFormatters()
-  const [downloadingFiles, setDownloadingFiles] = useState<ReadonlySet<string>>(new Set())
-  const query = useQuery({
-    queryKey: ["log-files"],
-    queryFn: () => api.getLogFiles(),
-    staleTime: 30 * 1000,
-  })
+  const [downloadingFiles, setDownloadingFiles] = useState<ReadonlyMap<string, number | null>>(new Map())
+  const query = useQuery(logFilesQuery)
 
-  const handleDownload = async (filename: string) => {
-    setDownloadingFiles((prev) => new Set(prev).add(filename))
+  const handleDownload = async (filename: string, sizeBytes: number) => {
+    setDownloadingFiles((prev) => new Map(prev).set(filename, null))
+    const onProgress = (received: number, total: number) => {
+      const percent = Math.floor((received / total) * 100)
+      setDownloadingFiles((prev) => prev.get(filename) === percent ? prev : new Map(prev).set(filename, percent))
+    }
     try {
-      await api.downloadLogFile(filename)
+      await api.downloadLogFile(filename, onProgress, sizeBytes)
     } catch {
       toast.error(t("logs.files.toasts.downloadFailed", { filename }))
     } finally {
       setDownloadingFiles((prev) => {
-        const next = new Set(prev)
+        const next = new Map(prev)
         next.delete(filename)
         return next
       })
@@ -819,17 +820,24 @@ function LogFilesSection() {
         label={t("logs.files.title")}
         items={query.data ?? []}
         itemKey={(file) => file.name}
-        row={(file) => ({
-          title: file.name,
-          icon: FileText,
-          meta: [formatBytes(file.sizeBytes), formatDate(new Date(file.modTime))],
-          actions: [{
-            label: t("logs.files.download"),
-            icon: Download,
-            pending: downloadingFiles.has(file.name),
-            onSelect: () => void handleDownload(file.name),
-          }],
-        })}
+        row={(file) => {
+          const percent = downloadingFiles.get(file.name)
+          return {
+            title: file.name,
+            icon: FileText,
+            meta: [
+              formatBytes(file.sizeBytes),
+              formatDate(new Date(file.modTime)),
+              ...(percent == null ? [] : [<span key="progress" className="tabular-nums">{t("logs.files.downloadProgress", { percent })}</span>]),
+            ],
+            actions: [{
+              label: t("logs.files.download"),
+              icon: Download,
+              pending: downloadingFiles.has(file.name),
+              onSelect: () => void handleDownload(file.name, file.sizeBytes),
+            }],
+          }
+        }}
         empty={{ title: t("logs.files.emptyTitle"), description: t("logs.files.emptyDescription") }}
       />
     </Section>

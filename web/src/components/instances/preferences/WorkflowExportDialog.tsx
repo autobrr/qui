@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { api } from "@/lib/api"
 import { downloadBlob } from "@/lib/csv-export"
 import type { ImportTarget } from "@/lib/workflow-import"
@@ -126,10 +127,24 @@ export function WorkflowExportDialog({ instances, onOpenChange }: WorkflowExport
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("preferences.workflowsOverview.workflowExport.cancel")}
           </Button>
-          <Button onClick={download} disabled={notReady || total === 0}>
-            <Download className="h-4 w-4 mr-2" />
-            {t("preferences.workflowsOverview.workflowExport.download")}
-          </Button>
+          {!notReady && total === 0 ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <Button disabled>
+                    <Download className="h-4 w-4 mr-2" />
+                    {t("preferences.workflowsOverview.workflowExport.downloadCount", { count: total })}
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{t("preferences.workflowsOverview.workflowExport.nothingToDownload")}</TooltipContent>
+            </Tooltip>
+          ) : (
+            <Button onClick={download} disabled={notReady}>
+              <Download className="h-4 w-4 mr-2" />
+              {t("preferences.workflowsOverview.workflowExport.downloadCount", { count: total })}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

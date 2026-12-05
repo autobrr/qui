@@ -15,7 +15,7 @@ import { isDemo } from "@/lib/demo"
 import { useIncognitoMode } from "@/lib/incognito"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { navigateWithSearch } from "@/lib/router-search"
-import { useLocation, useNavigate } from "@tanstack/react-router"
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router"
 import { EyeOff, GitBranch, HardDrive, MessageSquareWarning, Plus, Rss, Settings, Zap } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import type { PaletteEntry, PaletteGroup } from "./palette"
@@ -24,6 +24,7 @@ import { useThemeEntry } from "./useThemeEntry"
 export function useDestinations(close: () => void): PaletteGroup[] {
   const { t } = useTranslation(["common", "settings", "crossseed", "rss", "dashboard", "search", "automations", "instances", "torrents"])
   const navigate = useNavigate()
+  const router = useRouter()
   const location = useLocation()
   const { instances } = useInstances()
   const { state: layoutRoute } = useLayoutRoute()
@@ -49,6 +50,9 @@ export function useDestinations(close: () => void): PaletteGroup[] {
     const path = `/instances/${instance.id}`
     const params = { instanceId: String(instance.id) }
     const open = go(() => navigate({ to: "/instances/$instanceId", params }))
+    const preload = () => {
+      router.preloadRoute({ to: "/instances/$instanceId", params }).catch(() => undefined)
+    }
     return {
       id: `instance.${instance.id}`,
       label: instance.name,
@@ -59,7 +63,7 @@ export function useDestinations(close: () => void): PaletteGroup[] {
       sections: [{
         id: `instance.${instance.id}.actions`,
         entries: [
-          { id: `instance.${instance.id}.open`, label: t("torrents:page.routeTitle"), icon: HardDrive, trail: instance.name, ownListOnly: true, run: open },
+          { id: `instance.${instance.id}.open`, label: t("torrents:page.routeTitle"), icon: HardDrive, trail: instance.name, ownListOnly: true, run: open, preload },
           {
             id: `instance.${instance.id}.add`,
             label: t("common:header.addTorrent"),
@@ -71,6 +75,7 @@ export function useDestinations(close: () => void): PaletteGroup[] {
         ],
       }],
       run: open,
+      preload,
     }
   })
   if (activeInstances.length > 1) {
@@ -81,6 +86,9 @@ export function useDestinations(close: () => void): PaletteGroup[] {
       current: pathname === "/instances" || pathname === "/instances/",
       shortcut: "0",
       run: go(() => navigate({ to: "/instances" })),
+      preload: () => {
+        router.preloadRoute({ to: "/instances" }).catch(() => undefined)
+      },
     })
   }
 
@@ -167,6 +175,9 @@ export function useDestinations(close: () => void): PaletteGroup[] {
     current: item.isActive ? item.isActive(pathname, routeSearch) : pathname === item.href,
     sections: pageSections[item.id],
     run: go(() => navigateWithSearch({ navigate, to: item.href, search: item.search ?? {} })),
+    preload: () => {
+      router.preloadRoute({ to: item.href, search: item.search ?? {} }).catch(() => undefined)
+    },
   }))
 
   const actionEntries: PaletteEntry[] = []

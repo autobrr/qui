@@ -11,7 +11,9 @@ import { Button } from "@/components/ui/button"
 import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDashboardOpenInstances } from "@/hooks/useDashboardOpenInstances"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useQBittorrentAppInfo } from "@/hooks/useQBittorrentAppInfo"
@@ -42,7 +44,7 @@ import type { TransferHistoryBytes } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { AlertCircle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Database, Plus, RefreshCcw, Turtle } from "lucide-react"
-import { memo, useState, type KeyboardEvent, type ReactNode } from "react"
+import { memo, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -62,9 +64,12 @@ function useIssueLabel() {
   return (issue: InstanceIssue) => t(`issues.${issue.kind}`, { count: issue.count })
 }
 
-export function IssueLink({ issue, className, children }: { issue: InstanceIssue; className?: string; children: ReactNode }) {
+type IssueLinkProps = Omit<ComponentProps<"a">, "href" | "onClick"> & { issue: InstanceIssue; children: ReactNode }
+
+export function IssueLink({ issue, className, children, ...props }: IssueLinkProps) {
   return (
     <Link
+      {...props}
       to="/instances/$instanceId"
       params={{ instanceId: String(issue.instanceId) }}
       onClick={event => {
@@ -90,6 +95,7 @@ function useCount(): (value: number | undefined) => string {
 }
 
 function IssueCounts({ issues, links }: { issues: InstanceIssue[]; links: boolean }) {
+  const { t } = useTranslation("dashboard")
   const label = useIssueLabel()
   const count = useCount()
   return (
@@ -103,9 +109,17 @@ function IssueCounts({ issues, links }: { issues: InstanceIssue[]; links: boolea
           </>
         )
         const className = cn("inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-medium tabular-nums", issueClass(issue))
-        return links
-          ? <IssueLink key={issue.kind} issue={issue} className={cn(className, "hover:bg-muted")}>{content}</IssueLink>
-          : <span key={issue.kind} className={className}>{content}</span>
+        return links ? (
+          <Tooltip key={issue.kind}>
+            <TooltipTrigger asChild>
+              <IssueLink issue={issue} className={cn(className, "hover:bg-muted")}>{content}</IssueLink>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>{label(issue)}</p>
+              <p className="text-xs opacity-80">{t("issues.opensList")}</p>
+            </TooltipContent>
+          </Tooltip>
+        ) : <span key={issue.kind} className={className}>{content}</span>
       })}
     </span>
   )
@@ -208,7 +222,7 @@ function InstanceLines({ statsData, layerOf, onOpen }: { statsData: DashboardIns
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-2">
                   <InstanceMarkIcon instanceId={d.instance.id} problem={!d.instance.connected} />
-                  <span className="truncate font-medium">{d.instance.name}</span>
+                  <TruncatedText openOnTap={false} className="font-medium">{d.instance.name}</TruncatedText>
                   <DataStatus d={d} />
                   {d.altSpeedEnabled && <Turtle className="size-3.5 shrink-0 text-destructive" aria-label={t("details.altSpeedOn")} />}
                   {health === "ok" && <span className="ml-auto shrink-0"><IssueCounts issues={instanceIssues(d)} links={false} /></span>}
@@ -306,10 +320,10 @@ function InstanceTable({ statsData, layerOf, days, dayUploaded }: InstanceListPr
                   <Swatch d={d} layer={layer} />
                   <InstanceMarkIcon instanceId={id} problem={!d.instance.connected} />
                   {health === "ok" ? (
-                    <Link to="/instances/$instanceId" params={{ instanceId: String(id) }} onClick={event => event.stopPropagation()} className="truncate font-medium underline-offset-4 hover:underline">
-                      {d.instance.name}
+                    <Link to="/instances/$instanceId" params={{ instanceId: String(id) }} onClick={event => event.stopPropagation()} className="min-w-0 font-medium underline-offset-4 hover:underline">
+                      <TruncatedText openOnTap={false} className="block">{d.instance.name}</TruncatedText>
                     </Link>
-                  ) : <span className="truncate font-medium">{d.instance.name}</span>}
+                  ) : <TruncatedText className="font-medium">{d.instance.name}</TruncatedText>}
                   <DataStatus d={d} />
                   {health === "ok" && <AltSpeedButton instanceId={id} altSpeedEnabled={d.altSpeedEnabled} />}
                   {canOpen && <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", isOpen && "rotate-180")} />}
@@ -453,7 +467,7 @@ function DetailIssues({ d }: { d: DashboardInstanceStats }) {
 function DetailFacts({ d }: { d: DashboardInstanceStats }) {
   const { t } = useTranslation("dashboard")
   const [incognito] = useIncognitoMode()
-  const { data: appInfo, versionInfo } = useQBittorrentAppInfo(d.instance.id, {
+  const { data: appInfo, versionInfo, isLoading: appInfoLoading } = useQBittorrentAppInfo(d.instance.id, {
     initialData: d.appInfo ?? undefined,
     fetchIfMissing: !d.appInfo && d.instance.connected,
   })
@@ -466,8 +480,9 @@ function DetailFacts({ d }: { d: DashboardInstanceStats }) {
   const addresses = [d.serverState?.last_external_address_v4, d.serverState?.last_external_address_v6].filter(Boolean).join(", ")
   const unknown = t("details.unknown")
   const count = useCount()
+  const pending = <Skeleton className="my-0.5 h-4 w-16" />
   const facts: Array<{ key: string; label: string; value: ReactNode; wide?: boolean }> = [
-    { key: "host", label: t("details.host"), value: incognito ? MASK : d.instance.host, wide: true },
+    { key: "host", label: t("details.host"), value: <TruncatedText className="block">{incognito ? MASK : d.instance.host}</TruncatedText>, wide: true },
     { key: "torrents", label: t("details.torrents"), value: count(d.torrentCounts?.total) },
     { key: "active", label: t("details.active"), value: count(d.torrentCounts?.status?.active) },
     { key: "downloading", label: t("details.downloading"), value: count(d.stats?.downloading) },
@@ -475,11 +490,11 @@ function DetailFacts({ d }: { d: DashboardInstanceStats }) {
     { key: "size", label: t("details.size"), value: <>{formatBytes(size.totalSize)}{size.calculating && <> <SizeCalculatingMark /></>}</> },
     { key: "free", label: t("details.freeSpace"), value: formatBytesOrFallback(free ?? -1, unknown) },
     { key: "peers", label: t("details.peers"), value: count(d.serverState?.total_peer_connections) },
-    { key: "uptime", label: t("details.uptime"), value: uptime !== undefined ? formatDuration(uptime) : unknown },
-    { key: "version", label: t("details.version"), value: version || unknown },
-    { key: "libtorrent", label: t("details.libtorrent"), value: appInfo?.buildInfo?.libtorrent || unknown },
+    { key: "uptime", label: t("details.uptime"), value: uptime !== undefined ? formatDuration(uptime) : appInfoLoading ? pending : unknown },
+    { key: "version", label: t("details.version"), value: version || (appInfoLoading ? pending : unknown) },
+    { key: "libtorrent", label: t("details.libtorrent"), value: appInfo?.buildInfo?.libtorrent || (appInfoLoading ? pending : unknown) },
     { key: "connection", label: t("details.connection"), value: connection ? t([`connection.${connection}`, "connection.other"]) : unknown },
-    { key: "addresses", label: t("details.externalAddresses"), value: addresses ? (incognito ? MASK : addresses) : unknown, wide: true },
+    { key: "addresses", label: t("details.externalAddresses"), value: addresses ? <TruncatedText className="block">{incognito ? MASK : addresses}</TruncatedText> : unknown, wide: true },
   ]
 
   return (
@@ -583,10 +598,10 @@ function InstanceSheet({ d, layer, day, hasHistory, onClose }: { d: DashboardIns
         <span className="flex items-center gap-2">
           <Swatch d={d} layer={layer} />
           <InstanceMarkIcon instanceId={d.instance.id} problem={!d.instance.connected} className="size-5" />
-          <span className="truncate">{d.instance.name}</span>
+          <TruncatedText>{d.instance.name}</TruncatedText>
         </span>
       )}
-      description={d && <span className="block truncate">{incognito ? MASK : d.instance.host}</span>}
+      description={d && <TruncatedText className="block">{incognito ? MASK : d.instance.host}</TruncatedText>}
     >
       {d && (
         <div className="space-y-4">

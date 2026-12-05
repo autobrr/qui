@@ -16,9 +16,16 @@
     "generalSettings": "General Settings",
     "manageInstances": "Manage Instances",
     "appearance": "Appearance",
-    "instanceBackups": "Instance Backups",
     "backToSite": "Back to getqui.com",
-    "docs": "Docs"
+    "docs": "Docs",
+    "searchIndexersFailing_one": "{{count}} indexer failed its last test",
+    "searchIndexersFailing_other": "{{count}} indexers failed their last test",
+    "backupsFailing_one": "{{count}} instance with a failed backup",
+    "backupsFailing_other": "{{count}} instances with a failed backup",
+    "automationsFailing_one": "{{count}} failed action in the last 24 hours",
+    "automationsFailing_other": "{{count}} failed actions in the last 24 hours",
+    "rssFeedsFailing_one": "{{count}} feed failed to update",
+    "rssFeedsFailing_other": "{{count}} feeds failed to update"
   },
   "sidebar": {
     "instances": "Instances",
@@ -36,7 +43,9 @@
     "hideSidebar": "Hide sidebar",
     "showSidebar": "Show sidebar",
     "keepOpen": "Keep sidebar open",
-    "menu": "Menu"
+    "menu": "Menu",
+    "addInstance": "Add an instance…",
+    "enableInstance": "Enable an instance"
   },
   "problemReports": {
     "reportProblem": "Report a problem",
@@ -55,7 +64,8 @@
         "unsupported": "Pick a PNG, JPEG, or WebP image.",
         "unreadable": "qui could not read this image.",
         "tooLarge": "The image is larger than 10 MB."
-      }
+      },
+      "signInFirst": "Sign in to attach an image"
     },
     "subject": {
       "notice": "System notice",
@@ -80,7 +90,6 @@
     "view": "View",
     "whatGetsSent": "What gets sent",
     "whatGetsSentNote": "qui fills this in. Nothing leaves qui until you send the report.",
-    "loadingFacts": "Loading report details...",
     "factsFailed": "Could not load report details: {{message}}",
     "facts": {
       "version": "Version",
@@ -215,7 +224,9 @@
       "deleteFailed": "Could not delete the report: {{message}}",
       "empty": "No sent reports.",
       "back": "Back to report"
-    }
+    },
+    "sendingWithImage": "qui is forwarding the report…",
+    "sendingPercent": "Sending image… {{percent}}%"
   },
   "header": {
     "currentInstance": "Current instance: {{name}}. Click to switch instances.",
@@ -232,7 +243,7 @@
     "tasksForInstance": "Tasks for instance",
     "settingsForInstance": "Settings for instance",
     "clearSearch": "Clear search",
-    "searchTorrents": "Search torrents...",
+    "searchTorrents": "Search name, category, tag…",
     "globPattern": "Glob pattern...",
     "smartSearchTitle": "Smart Search Features:",
     "smartSearchGlob": "Glob patterns:",
@@ -244,7 +255,7 @@
     "smartSearchDots": "Handles dots, underscores, and brackets",
     "smartSearchFields": "Searches name, category, and tags",
     "smartSearchEnter": "Press Enter for instant search",
-    "smartSearchAuto": "Auto-searches after 500ms pause",
+    "smartSearchAuto": "Auto-searches after 250ms pause",
     "smartSearchShortcut": "Press {{shortcutKey}} to focus search",
     "smartSearchPalette": "Press {{shortcutKey}} to open the command palette",
     "torrentCreationTasksTitle": "Torrent Creation Tasks",
@@ -295,7 +306,6 @@
     "qbittorrentClients": "qBittorrent Clients",
     "instances": "Instances",
     "loading": "Loading...",
-    "noActiveClients": "No active clients",
     "updateAvailable": "Update Available",
     "updateVersion": "Version {{version}}",
     "rssRunning": "Cross-seed RSS running",
@@ -303,7 +313,15 @@
     "scanRunning": "Scan running",
     "logout": "Logout",
     "version": "Version {{version}}",
-    "viewOnGitHub": "View on GitHub"
+    "viewOnGitHub": "View on GitHub",
+    "addInstance": "Add instance",
+    "enableInstance": "Enable instance",
+    "more": "More",
+    "find": "Find",
+    "groupPages": "Pages",
+    "groupApp": "App",
+    "disconnectedCount_one": "{{count}} instance disconnected",
+    "disconnectedCount_other": "{{count}} instances disconnected"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -315,7 +333,9 @@
     "scrollToTop": "Scroll to top",
     "search": "Search",
     "select": "Select",
-    "copyValue": "Copy {{label}}"
+    "copyValue": "Copy {{label}}",
+    "clearSearch": "Clear search",
+    "removeItem": "Remove {{item}}"
   },
   "featureNotice": {
     "gotIt": "Got it",
@@ -376,7 +396,8 @@
     "switchedToMode": "Switched to {{mode}} mode",
     "switchedToTheme": "Switched to {{theme}} theme",
     "switchedToThemeVariation": "Switched to {{theme}} theme ({{variation}})",
-    "premiumThemeError": "This theme needs a license. Open Settings → Themes to activate one."
+    "premiumThemeError": "This theme needs a license. Open Settings → Themes to activate one.",
+    "unlockThemes": "Unlock themes"
   },
   "updateBanner": {
     "updateAvailable": "Update Available",
@@ -541,12 +562,15 @@
       "effect": "qui found a fault that needs an action from you.",
       "fix": "The qui log has the details.",
       "menuFix": "Read the qui log"
-    }
+    },
+    "dismissFailed": "Couldn't dismiss the notice"
   },
   "databaseShrink": {
     "done": "Database file shrunk from {{before}} to {{after}}",
     "nextStart": "The shrink runs at the next start of qui",
-    "failed": "Failed to request the shrink"
+    "failed": "Failed to request the shrink",
+    "overlayTitle": "Shrinking the database…",
+    "overlayDetail": "This can take a few minutes on a large database. The page reloads when qui answers again."
   },
   "pageVersion": {
     "updated": "qui is now {{version}}",
@@ -563,7 +587,9 @@
     "reportTo": "feel free to report this to our",
     "githubRepository": "GitHub repository",
     "getBackOnTrack": "Otherwise, let us help you get back on track!",
-    "returnToDashboard": "Return to dashboard"
+    "returnToDashboard": "Return to dashboard",
+    "path": "No page at",
+    "openPalette": "Search pages…"
   },
   "magnetHandler": {
     "registerPrompt": "Register qui as your magnet link handler",
@@ -660,7 +686,8 @@
       "help": "Your supporter key is on the checkout page and in the email with your receipt.",
       "label": "Supporter key",
       "submit": "Add key",
-      "back": "Back"
+      "back": "Back",
+      "activating": "Activating…"
     },
     "ended": "The supporter key on this server is not valid any more. qui checks it again each day. If your support ended, your theme license stays. Find its key in the <portal>license portal</portal>, and add it in Settings, under Themes.",
     "removeKey": "Remove the supporter key from this server",
@@ -688,6 +715,11 @@
       "hiddenToastDescription": "qui will not ask again. Bring the shortcut back in Settings, under Application.",
       "notForYou": "Not for you? <reminder>Turn off the yearly reminder</reminder>, or <heart>hide the heart</heart>. Settings brings both back.",
       "notForYouHeart": "Not for you? <heart>Hide the heart</heart>. Settings brings it back."
+    },
+    "removeKeyConfirm": {
+      "title": "Remove the supporter key?",
+      "description": "This server loses supporter access until you add the key again.",
+      "confirm": "Remove supporter key"
     }
   },
   "labels": {
@@ -700,7 +732,10 @@
     "edit": "Edit",
     "moreActions": "More actions",
     "enabled": "Enabled",
-    "clearSelection": "Clear selection"
+    "clearSelection": "Clear selection",
+    "undo": "Undo",
+    "unsaved": "Unsaved changes",
+    "refreshFailed": "Could not refresh. The values shown may be out of date."
   },
   "listFilter": {
     "all": "All"
@@ -720,5 +755,21 @@
     "score": "Score: {{score}}",
     "best": "Best: {{score}}",
     "gameOver": "Game over"
+  },
+  "clientSettings": {
+    "syncFailed": "Your settings did not reach the server. Other browsers still show the old ones.",
+    "tryAgain": "Try again"
+  },
+  "auth": {
+    "unreachableTitle": "Can't reach qui",
+    "unreachableDescription": "qui did not answer. It may be restarting after an update, or the network may be down.",
+    "retry": "Try again",
+    "retrying": "Trying again…"
+  },
+  "routeError": {
+    "title": "This page hit an error",
+    "description": "Reload the page. If the error comes back, report it so the maintainers can fix it.",
+    "reload": "Reload page",
+    "report": "Report a problem…"
   }
 }

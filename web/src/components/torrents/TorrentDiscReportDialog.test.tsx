@@ -56,12 +56,12 @@ describe("DiscReportButton", () => {
       return label
     })
     expect(labels).toEqual([
-      "discScan.action",
+      "discScan.actionStart",
       "discScan.actionActive",
       "discScan.actionActive",
       "discScan.actionReady",
       "discScan.actionFailed",
-      "discScan.action",
+      "discScan.actionStart",
     ])
   })
 
@@ -88,7 +88,7 @@ describe("DiscReportButton", () => {
       fireEvent.pointerDown(wrapper, { pointerType: "touch" })
       fireEvent.click(wrapper)
 
-      expect(getByRole("tooltip").textContent).toContain("discScan.action")
+      expect(getByRole("tooltip").textContent).toContain("discScan.actionStart")
       expect(onRowClick).not.toHaveBeenCalled()
     } finally {
       delete touchWindow.ontouchstart

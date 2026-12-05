@@ -225,6 +225,16 @@ func (s *AutomationActivityStore) ListByInstance(ctx context.Context, instanceID
 	return activities, nil
 }
 
+func (s *AutomationActivityStore) CountFailedSince(ctx context.Context, since time.Time) (int, error) {
+	var count int
+	err := s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM automation_activity
+		WHERE outcome = ? AND created_at >= ?
+	`, string(ActivityOutcomeFailed), since).Scan(&count)
+	return count, err
+}
+
 func (s *AutomationActivityStore) DeleteOlderThan(ctx context.Context, instanceID int, days int) (int64, error) {
 	if days == 0 {
 		res, err := s.db.ExecContext(ctx, `DELETE FROM automation_activity WHERE instance_id = ?`, instanceID)

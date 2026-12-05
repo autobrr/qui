@@ -76,7 +76,7 @@ The palette does not change the color variation of a theme. For that, see [The t
 
 ## Use the palette on a phone
 
-Tap **Search** in the bottom bar. The bar has this button on each page, between **Statistics** and the instances.
+Tap **Find** in the bottom bar. The bar has this button on each page, between **Statistics** and the instances.
 
 If the torrent list has a search text, the palette opens with that text. The palette selects the text, so the first character that you type replaces it. To add to the text, first tap at its end.
 

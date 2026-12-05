@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { isClientConnectionErrorCode } from "@/lib/sync-stream-state"
 import { useColumnDnd } from "@/hooks/torrent-table/useColumnDnd"
 import { useCompactViewSort } from "@/hooks/torrent-table/useCompactViewSort"
 import { useEffectiveServerState } from "@/hooks/torrent-table/useEffectiveServerState"
@@ -15,11 +14,11 @@ import { useTorrentTableArrowNavigation } from "@/hooks/torrent-table/useTorrent
 import { useTorrentTableColumns } from "@/hooks/torrent-table/useTorrentTableColumns"
 import { useTorrentTableFilterExpr } from "@/hooks/torrent-table/useTorrentTableFilterExpr"
 import { useTorrentTableNotifications } from "@/hooks/torrent-table/useTorrentTableNotifications"
+import { prefetchTorrentDetails } from "@/hooks/useTorrentDetailTab"
 import { useTorrentTableHotkeys } from "@/hooks/torrent-table/useTorrentTableHotkeys"
 import { useTorrentTableVirtualization } from "@/hooks/torrent-table/useTorrentTableVirtualization"
 import { useTrackerIconCache } from "@/hooks/torrent-table/useTrackerIconCache"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
-import { useDebounce } from "@/hooks/useDebounce"
 import { usePersistedColumnFilters } from "@/hooks/usePersistedColumnFilters"
 import { usePersistedColumnSizing } from "@/hooks/usePersistedColumnSizing"
 import { usePersistedColumnSorting } from "@/hooks/usePersistedColumnSorting"
@@ -27,8 +26,11 @@ import { usePersistedColumnVisibility } from "@/hooks/usePersistedColumnVisibili
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
 import { useTorrentListEmptyMessage } from "@/hooks/useTorrentListEmptyMessage"
 import { useTorrentListNarrowing } from "@/hooks/useTorrentListNarrowing"
-import { TORRENT_STREAM_POLL_INTERVAL_SECONDS, useTorrentListController } from "@/hooks/useTorrentListController"
-import { getBackendSortField } from "@/lib/torrent-table/backend-sort-field"
+import { useTorrentListController } from "@/hooks/useTorrentListController"
+import { useStreamStatus } from "@/hooks/torrent-table/useStreamStatus"
+import { useBusyTorrentKeys } from "@/hooks/usePendingTorrentEdits"
+import { torrentEditKey } from "@/lib/pending-torrent-edits"
+import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import { GROUPED_SELECT_COLUMN_WIDTH } from "@/lib/torrent-table/row-display"
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
 import { formatBytes, formatBytesOrFallback } from "@/lib/utils"
@@ -41,6 +43,7 @@ import { InstancePreferencesDialog } from "../instances/preferences/InstancePref
 import { torrentTableFeatures, type TorrentRow, type TorrentTableColumnDef } from "./tanstackTableFeatures"
 import { type TableViewMode } from "./TorrentTableColumns"
 import { TorrentListEmptyState } from "./TorrentListEmptyState"
+import { desktopListSort } from "./torrent-list-warm"
 import { type TorrentSortOptionValue } from "./torrentSortOptions"
 
 import { ColumnsMenuHeader } from "@/components/display-profiles/ColumnsMenuHeader"
@@ -56,7 +59,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
-import { Logo } from "@/components/ui/Logo"
 import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button"
 import {
   Tooltip,
@@ -68,14 +70,12 @@ import { useInstances } from "@/hooks/useInstances"
 import { api } from "@/lib/api"
 import { recordColumnSetupInstance } from "@/lib/client-settings"
 import { formatErrorMessage } from "@/lib/format-error-message"
-import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { useIncognito, useIncognitoMode } from "@/lib/incognito"
 import { isAllInstancesScope } from "@/lib/instances"
 import { resolveFooterSpeeds } from "@/lib/scoped-speeds"
 import { formatSpeedWithUnit, useSpeedUnits } from "@/lib/speedUnits"
 import { unitLabel } from "@/lib/unit-format"
 import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
-import { resolveStreamFallbackStatus } from "@/lib/stream-status"
 import { buildTorrentFieldRequest, type TorrentFieldName, type TorrentFieldScope, type TorrentFieldSelection } from "@/lib/torrent-field-request"
 import { cn } from "@/lib/utils"
 import type {
@@ -113,7 +113,9 @@ import {
 import { AddTorrentDialog, type AddTorrentDropPayload } from "./AddTorrentDialog"
 import { SelectAllHotkey } from "./SelectAllHotkey"
 import { TorrentDropZone } from "./TorrentDropZone"
+import { BusyMark } from "./table/BusyMark"
 import { TableColumnHeader } from "./table/TableColumnHeader"
+import { TorrentTableSkeleton } from "./table/TorrentTableSkeleton"
 import { ColumnOrderMenu } from "./ColumnOrderMenu"
 import { usePersistedStretchMode } from "@/hooks/usePersistedStretchMode"
 import { usePersistedGroupCopies } from "@/hooks/usePersistedGroupCopies"
@@ -125,7 +127,6 @@ import { DEFAULT_COLUMN_ORDER, DEFAULT_COLUMN_VISIBILITY, DEFAULT_UNIFIED_COLUMN
 import { themeArea } from "@/lib/theme-areas"
 
 const DEFAULT_COLUMN_SIZING = {}
-const STREAM_STATUS_TRANSITION_DELAY_MS = 800
 const NAME_COLUMN_MIN_WIDTH = 160
 const STRETCH_RESIZE_SETTLE_MS = 120
 const SPREADSHEET_ROW_GUTTER_WIDTH = 44
@@ -135,8 +136,6 @@ function columnDefId(col: TorrentTableColumnDef): string | null {
   if ("accessorKey" in col && typeof col.accessorKey === "string") return col.accessorKey
   return null
 }
-
-type StreamPhase = "connecting" | "healthy" | "reconnecting" | "fallback"
 
 interface ExternalIPAddressProps {
   address?: string | null
@@ -261,16 +260,13 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   const [columnSizing, setColumnSizing] = usePersistedColumnSizing(DEFAULT_COLUMN_SIZING, instanceId)
   const [columnFilters, setColumnFilters] = usePersistedColumnFilters(instanceId)
 
-  const [showLoadingState, setShowLoadingState] = useState(false)
-
-  const { pick: pickBulkAction, isPending, isExporting } = useBulkActions()
+  const { pick: pickBulkAction, warm: warmBulkAction, isPending, isExporting } = useBulkActions()
 
   const navigate = useNavigate()
 
   const { effectiveSearch, columnFiltersExpr } = useTorrentTableFilterExpr({ filters, columnFilters })
 
-  const activeSortField = sorting.length > 0 ? getBackendSortField(sorting[0].id) : "added_on"
-  const activeSortOrder: "asc" | "desc" = sorting.length > 0 ? (sorting[0].desc ? "desc" : "asc") : "desc"
+  const { sort: activeSortField, order: activeSortOrder } = desktopListSort(sorting)
   const isAllInstancesView = instanceId <= 0
 
   const [groupCopiesSetting, toggleGroupCopies] = usePersistedGroupCopies()
@@ -287,6 +283,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     capabilities,
     useSubcategories: subcategoriesFromData,
     isLoading,
+    showsPreviousScope,
     isCachedData,
     isStaleData,
     isLoadingMore,
@@ -320,112 +317,19 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   })
 
   const hasTorrentRows = torrents.length > 0
+  const busyKeys = useBusyTorrentKeys()
 
-  const derivedStreamPhase = useMemo<StreamPhase>(() => {
-    if (streamRetrying || typeof streamNextRetryAt === "number") {
-      return "reconnecting"
-    }
-    if (streamError) {
-      return "fallback"
-    }
-    if (isStreaming) {
-      return "healthy"
-    }
-    return "connecting"
-  }, [isStreaming, streamError, streamNextRetryAt, streamRetrying])
-
-  const stableStreamPhase = useDebounce(
-    derivedStreamPhase,
-    derivedStreamPhase === "healthy" || derivedStreamPhase === "fallback" ? 0 : STREAM_STATUS_TRANSITION_DELAY_MS
-  )
-
-  const streamStatus = useMemo(() => {
-    if (isCrossSeedFiltering) {
-      return {
-        label: t("statusBar.streamStatus.crossInstance.label"),
-        message: t("statusBar.streamStatus.crossInstance.message"),
-        secondary: t("statusBar.streamStatus.crossInstance.secondary", { seconds: 10 }),
-        tone: "muted" as const,
-        animate: false,
-      }
-    }
-
-    const serverRetrySeconds =
-      typeof streamMeta?.retryInSeconds === "number" && streamMeta.retryInSeconds > 0 ? streamMeta.retryInSeconds : null
-    const safeRetryAttempt =
-      typeof streamRetryAttempt === "number" && streamRetryAttempt > 0 ? streamRetryAttempt : 1
-    const hasClientRetryScheduled = typeof streamNextRetryAt === "number"
-
-    const backendStreamError = streamError && !isClientConnectionErrorCode(streamError) ? streamError : null
-
-    switch (stableStreamPhase) {
-      case "reconnecting":
-        return {
-          label: t("statusBar.streamStatus.reconnecting.label"),
-          message: backendStreamError ?? t("statusBar.streamStatus.reconnecting.message"),
-          secondary: hasClientRetryScheduled ? t("statusBar.streamStatus.reconnecting.retryQueued", { attempt: safeRetryAttempt }) : t("statusBar.streamStatus.reconnecting.pollingContinues"),
-          tone: "warning" as const,
-          animate: true,
-        }
-      case "fallback": {
-        const plan = resolveStreamFallbackStatus({
-          hasData: hasTorrentRows,
-          hasLastSuccessfulSync: Boolean(streamMeta?.lastSuccessfulSync),
-        })
-        const retrySecondary = serverRetrySeconds && serverRetrySeconds > 0 ? t("statusBar.streamStatus.fallback.serverRetry", { seconds: serverRetrySeconds }) : t("statusBar.streamStatus.fallback.retrying")
-
-        if (plan.variant === "degraded") {
-          const staleAge = plan.showStaleAge ? formatRelativeTime(streamMeta?.lastSuccessfulSync) : null
-          let degradedSecondary = retrySecondary
-          if (staleAge) {
-            degradedSecondary = serverRetrySeconds && serverRetrySeconds > 0 ? t("statusBar.streamStatus.fallback.degraded.dataAgeRetry", { age: staleAge, seconds: serverRetrySeconds }) : t("statusBar.streamStatus.fallback.degraded.dataAge", { age: staleAge })
-          }
-          return {
-            label: t("statusBar.streamStatus.fallback.degraded.label"),
-            message: backendStreamError ?? t("statusBar.streamStatus.fallback.degraded.message"),
-            secondary: degradedSecondary,
-            tone: plan.tone,
-            animate: false,
-          }
-        }
-
-        return {
-          label: t("statusBar.streamStatus.fallback.label"),
-          message: backendStreamError ?? t("statusBar.streamStatus.fallback.message"),
-          secondary: retrySecondary,
-          tone: plan.tone,
-          animate: false,
-        }
-      }
-      case "healthy":
-        return {
-          label: "",
-          message: null,
-          secondary: null,
-          tone: "success" as const,
-          animate: false,
-        }
-      default:
-        return {
-          label: t("statusBar.streamStatus.connecting.label"),
-          message: t("statusBar.streamStatus.connecting.message", { seconds: TORRENT_STREAM_POLL_INTERVAL_SECONDS }),
-          secondary: t("statusBar.streamStatus.connecting.secondary", { seconds: TORRENT_STREAM_POLL_INTERVAL_SECONDS }),
-          tone: streamConnected ? ("warning" as const) : ("muted" as const),
-          animate: !streamConnected,
-          dotOnly: true,
-        }
-    }
-  }, [
-    hasTorrentRows,
+  const streamStatus = useStreamStatus({
     isCrossSeedFiltering,
-    stableStreamPhase,
+    isStreaming,
     streamConnected,
     streamError,
-    streamMeta,
+    streamRetrying,
     streamNextRetryAt,
     streamRetryAttempt,
-    t,
-  ])
+    streamMeta,
+    hasRows: hasTorrentRows,
+  })
 
   const streamToneStyles = useMemo(() => {
     switch (streamStatus.tone) {
@@ -450,24 +354,6 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   })
   const instanceSubcategoriesEnabled = useSubcategoriesEnabled(instanceId, capabilities, subcategoriesFromData)
   const allowSubcategories = isAllInstancesView? Boolean(subcategoriesFromData): instanceSubcategoriesEnabled
-
-  useEffect(() => {
-    let timeoutId: ReturnType<typeof setTimeout>
-
-    if (isLoading && torrents.length === 0) {
-      timeoutId = setTimeout(() => {
-        setShowLoadingState(true)
-      }, 500)
-    } else {
-      setShowLoadingState(false)
-    }
-
-    return () => {
-      if (timeoutId) {
-        clearTimeout(timeoutId)
-      }
-    }
-  }, [isLoading, torrents.length])
 
   const narrowing = useTorrentListNarrowing(instanceId)
   const emptyStateMessage = useTorrentListEmptyMessage(narrowing.active)
@@ -503,7 +389,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     visibleTorrents: visibleRows,
     groupExpansion,
     groupedRows: copyGroupsReady === true,
-    isReadOnly,
+    isReadOnly: isReadOnly || showsPreviousScope,
     isCrossInstanceEndpoint,
     instanceId,
     getVisibleRows: () => table.getRowModel().rows,
@@ -800,7 +686,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     virtualizer,
     safeLoadedRows,
     loadMore: reportNearEnd,
-    isReadOnly,
+    isReadOnly: isReadOnly || showsPreviousScope,
     selectedTorrent,
     selectedKeys,
     lastSelectedIndexRef,
@@ -892,12 +778,23 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     }
   }, [])
 
+  const handleRowPointerDown = useCallback((event: React.PointerEvent, torrent: Torrent) => {
+    if (event.pointerType === "touch" || event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {
+      return
+    }
+    if (event.target instanceof Element && event.target.closest("button, a, input, [role=\"checkbox\"], [data-slot=\"checkbox\"]")) {
+      return
+    }
+    prefetchTorrentDetails(queryClient, getTorrentTargetInstanceId(torrent, instanceId), torrent.hash)
+  }, [queryClient, instanceId])
+
   const rowMenuProps = useMemo<TorrentRowMenuProps>(() => ({
     instanceId,
     readOnly: isReadOnly,
     actionTarget,
     onTorrentSelect,
     onPick: pickBulkAction,
+    onWarm: warmBulkAction,
     isPending,
     isExporting,
     capabilities,
@@ -907,7 +804,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     onManualCrossSeed,
     onFilterChange,
     onFetchTorrentField: fetchTorrentField,
-  }), [instanceId, isReadOnly, actionTarget, onTorrentSelect, pickBulkAction, isPending, isExporting, capabilities, canCrossSeedSearch, onCrossSeedSearch, isCrossSeedSearching, onManualCrossSeed, onFilterChange, fetchTorrentField])
+  }), [instanceId, isReadOnly, actionTarget, onTorrentSelect, pickBulkAction, warmBulkAction, isPending, isExporting, capabilities, canCrossSeedSearch, onCrossSeedSearch, isCrossSeedSearching, onManualCrossSeed, onFilterChange, fetchTorrentField])
 
   const showCompactCheckbox = table.getColumn("select")?.getIsVisible() !== false
   const compactRowProps = useMemo<CompactRowSharedProps>(() => ({
@@ -1110,16 +1007,9 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
             aria-label={t("tableView.tableAriaLabel")}
             aria-rowcount={copyGroupsReady ? -1 : totalCount}
             aria-colcount={table.getVisibleLeafColumns().length}
+            aria-busy={isLoading || undefined}
             onDropPayload={handleDropPayload}
           >
-            {torrents.length === 0 && showLoadingState && (
-              <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm z-50 animate-in fade-in duration-300">
-                <div className="text-center animate-in zoom-in-95 duration-300">
-                  <Logo className="h-12 w-12 animate-pulse mx-auto mb-3" />
-                  <p>{t("statusBar.loadingTorrents")}</p>
-                </div>
-              </div>
-            )}
             {torrents.length === 0 && !isLoading && (
               <div
                 className={cn(
@@ -1127,7 +1017,11 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                   narrowing.active.length === 0 && "pointer-events-none"
                 )}
               >
-                <TorrentListEmptyState narrowing={narrowing} />
+                <TorrentListEmptyState
+                  narrowing={narrowing}
+                  onAddTorrent={instanceId > 0 && !isReadOnly && onAddTorrentModalChange ? () => onAddTorrentModalChange(true) : undefined}
+                  showDropHint={instanceId > 0 && !isReadOnly}
+                />
               </div>
             )}
 
@@ -1145,6 +1039,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
               />
 
               <div
+                className={cn(showsPreviousScope && "pointer-events-none opacity-60 transition-opacity")}
                 onClick={(e) => {
                   if (e.target !== e.currentTarget) {
                     return
@@ -1182,6 +1077,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                       virtualSize={virtualRow.size}
                       isSelected={isSelected}
                       isRowSelected={isRowSelected}
+                      isBusy={busyKeys.size > 0 && busyKeys.has(torrentEditKey(getTorrentTargetInstanceId(torrent, instanceId), torrent.hash))}
                       desktopViewMode={desktopViewMode as TableViewMode}
                       minTableWidth={minTableWidth}
                       showRowGutter={showRowGutter}
@@ -1193,6 +1089,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                       compact={compactRowProps}
                       onRowClick={handleRowClick}
                       onRowContextMenu={handleRowContextMenu}
+                      onRowPointerDown={handleRowPointerDown}
                       copyGroupId={copyGroup.groupId}
                       copyGroupOpen={copyGroup.open}
                       copies={copyGroup.copies}
@@ -1206,6 +1103,13 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                   )
                 })}
               </div>
+              {torrents.length === 0 && isLoading && (
+                <TorrentTableSkeleton
+                  columns={table.getVisibleLeafColumns().map(column => ({ id: column.id, size: column.getSize() }))}
+                  viewMode={desktopViewMode}
+                  minWidth={minTableWidth}
+                />
+              )}
             </div>
           </TorrentDropZone>
 
@@ -1231,6 +1135,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                           {hasStreamStatusLabel && !streamStatus.dotOnly && (
                             <span className={cn("opacity-80", streamToneStyles.textClass)}>{streamStatus.label}</span>
                           )}
+                          {streamStatus.dataAge && <span className="opacity-70">· {streamStatus.dataAge}</span>}
                         </div>
                       </TooltipTrigger>
                       <TooltipContent className="max-w-xs text-xs">
@@ -1276,10 +1181,10 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                     ) : (
                       <>
                         {isLoading && !isCachedData && !isStaleData && torrents.length === 0 ? (
-                          <>
-                            <Loader2 className="h-3 w-3 animate-spin inline mr-1"/>
+                          <span className="inline-flex items-center gap-1 animate-appear">
+                            <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin"/>
                             {t("statusBar.loadingTorrents")}
-                          </>
+                          </span>
                         ) : totalCount === 0 ? (
                           emptyStateMessage
                         ) : (
@@ -1292,6 +1197,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                               t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })
                             )}
                             {hasLoadedAll && safeLoadedRows < rows.length && ` ${t("statusBar.scrollForMore")}`}
+                            {showsPreviousScope && <BusyMark className="ml-1.5 align-middle" />}
                           </>
                         )}
                       </>

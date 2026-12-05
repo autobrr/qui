@@ -34,7 +34,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
   useTranslation: () => i18n,
   Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
 }))
-vi.mock("@/hooks/useInstances", () => ({ useInstances: () => instances }))
+vi.mock("@/hooks/useInstances", () => ({ useInstances: () => instances, useInstancesChecking: () => new Set() }))
 vi.mock("./InstanceSettingsPanel", () => ({ InstanceSettingsPanel: () => null }))
 
 
@@ -121,7 +121,7 @@ async function fieldFor(labelKey: string) {
 }
 
 function save() {
-  fireEvent.click(screen.getByRole("button", { name: "preferences.common.saveChanges" }))
+  fireEvent.click(screen.getByRole("button", { name: /^preferences\.common\.save/ }))
 }
 
 function renderDialog(defaultTab?: string, onOpenChange: (open: boolean) => void = () => {}) {
@@ -149,7 +149,7 @@ async function openAndClose() {
   await screen.findByRole("tab", { name: "preferences.dialog.tabs.downloads" })
   rerender(dialog(false))
   await waitFor(() => expect(screen.queryByRole("tab", { name: "preferences.dialog.tabs.downloads" })).toBeNull())
-  return () => rerender(dialog(true))
+  return { reopen: () => rerender(dialog(true)), queryClient }
 }
 
 describe("InstancePreferencesDialog", () => {
@@ -196,6 +196,8 @@ describe("InstancePreferencesDialog", () => {
     renderDialog("advanced")
 
     const sizeLimit = await fieldFor("preferences.fields.torrentFileSizeLimit")
+    expect(screen.queryByText("preferences.fields.socketSendBufferSize")).toBeNull()
+    fireEvent.click(screen.getByText("preferences.sections.libtorrent"))
     const send = await fieldFor("preferences.fields.socketSendBufferSize")
     const receive = await fieldFor("preferences.fields.socketReceiveBufferSize")
     expect(sizeLimit.value).toBe("100")
@@ -228,14 +230,16 @@ describe("InstancePreferencesDialog", () => {
 
     renderDialog("behavior")
 
+    await fieldFor("preferences.fields.fileLogBackupEnabled")
+    expect(screen.queryByText("preferences.fields.fileLogMaxSize")).toBeNull()
+    fireEvent.click(await fieldFor("preferences.fields.fileLogBackupEnabled"))
     const maxSize = await fieldFor("preferences.fields.fileLogMaxSize")
     expect(maxSize.value).toBe("65")
     expect(maxSize.nextElementSibling?.textContent).toBe("KiB")
-    expect(maxSize.disabled).toBe(true)
-    fireEvent.click(await fieldFor("preferences.fields.fileLogBackupEnabled"))
     expect(maxSize.disabled).toBe(false)
     fireEvent.click(await fieldFor("preferences.fields.fileLogEnabled"))
-    expect(maxSize.disabled).toBe(true)
+    expect(screen.queryByText("preferences.fields.fileLogMaxSize")).toBeNull()
+    expect(screen.queryByText("preferences.fields.fileLogBackupEnabled")).toBeNull()
     expect((await fieldFor("preferences.fields.fileLogAgeType")).textContent).toBe("preferences.fields.fileLogAgeMonths")
     expect(screen.getAllByRole("heading", { level: 3 }).map(heading => heading.textContent)).toEqual(["preferences.sections.logFile"])
   })
@@ -245,11 +249,11 @@ describe("InstancePreferencesDialog", () => {
     serveView()
     renderDialog("bittorrent")
 
-    const inactive = await fieldFor("preferences.fields.maxInactiveSeedingTime")
-    expect(inactive.disabled).toBe(true)
-    expect(inactive.nextElementSibling?.textContent).toBe("preferences.units.minutes")
     expect((await fieldFor("preferences.workflowDialog.shareLimitAction.label")).textContent).toBe("preferences.workflowDialog.shareLimitAction.removeWithContent")
+    expect(screen.queryByText("preferences.fields.maxInactiveSeedingTime")).toBeNull()
     fireEvent.click(await fieldFor("preferences.fields.maxInactiveSeedingTimeEnabled"))
+    const inactive = await fieldFor("preferences.fields.maxInactiveSeedingTime")
+    expect(inactive.nextElementSibling?.textContent).toBe("preferences.units.minutes")
     fireEvent.change(inactive, { target: { value: "1440" } })
     save()
 
@@ -262,10 +266,8 @@ describe("InstancePreferencesDialog", () => {
     serveView()
     renderDialog("bittorrent")
 
-    const inactive = await fieldFor("preferences.fields.maxInactiveSeedingTime")
-    expect(inactive.value).toBe("")
     fireEvent.click(await fieldFor("preferences.fields.maxInactiveSeedingTimeEnabled"))
-    expect(inactive.value).toBe("1440")
+    expect((await fieldFor("preferences.fields.maxInactiveSeedingTime")).value).toBe("1440")
     fireEvent.click(await fieldFor("preferences.seedingLimits.enableShareRatioLimit"))
     expect((await fieldFor("preferences.seedingLimits.maxShareRatio")).value).toBe("2")
     save()
@@ -279,34 +281,65 @@ describe("InstancePreferencesDialog", () => {
     serveView(view.map(field => field.key === "max_ratio_enabled" ? { ...field, value: true } : field))
     renderDialog("bittorrent")
 
-    const inactive = await fieldFor("preferences.fields.maxInactiveSeedingTime")
     const enabled = await fieldFor("preferences.fields.maxInactiveSeedingTimeEnabled")
     fireEvent.click(enabled)
+    const inactive = await fieldFor("preferences.fields.maxInactiveSeedingTime")
     fireEvent.change(inactive, { target: { value: "60" } })
     fireEvent.blur(inactive)
     fireEvent.click(enabled)
-    expect(inactive.value).toBe("")
-    const ratio = await fieldFor("preferences.seedingLimits.maxShareRatio")
+    expect(screen.queryByText("preferences.fields.maxInactiveSeedingTime")).toBeNull()
+    fireEvent.click(enabled)
+    expect((await fieldFor("preferences.fields.maxInactiveSeedingTime")).value).toBe("1440")
+    fireEvent.click(enabled)
     const ratioEnabled = await fieldFor("preferences.seedingLimits.enableShareRatioLimit")
     fireEvent.click(ratioEnabled)
-    expect(ratio.value).toBe("")
+    expect(screen.queryByText("preferences.seedingLimits.maxShareRatio")).toBeNull()
     fireEvent.click(ratioEnabled)
-    expect(ratio.value).toBe("2")
-    save()
+    expect((await fieldFor("preferences.seedingLimits.maxShareRatio")).value).toBe("2")
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "preferences.common.saveChanges" }).disabled).toBe(true)
     expect(bodies).toEqual([])
   })
 
-  it("enables a dependent field only while its switch is on", async () => {
+  it("shows a dependent field only while its switch is on", async () => {
     serveView()
 
     renderDialog("bittorrent")
 
-    const ratio = await fieldFor("preferences.seedingLimits.maxShareRatio")
-    expect(ratio.disabled).toBe(true)
+    const ratioEnabled = await fieldFor("preferences.seedingLimits.enableShareRatioLimit")
+    expect(screen.queryByText("preferences.seedingLimits.maxShareRatio")).toBeNull()
+    fireEvent.click(ratioEnabled)
+    expect((await fieldFor("preferences.seedingLimits.maxShareRatio")).disabled).toBe(false)
+    fireEvent.click(ratioEnabled)
+    expect(screen.queryByText("preferences.seedingLimits.maxShareRatio")).toBeNull()
+  })
+
+  it("filters the settings of a tab by label", async () => {
+    serveView()
+    renderDialog("bittorrent")
+
+    await fieldFor("preferences.networkDiscovery.enableDht")
+    fireEvent.change(screen.getByRole("searchbox", { name: "preferences.dialog.filterPlaceholder" }), { target: { value: "preferences.networkDiscovery" } })
+
+    expect(screen.getByText("preferences.networkDiscovery.enableDht")).not.toBeNull()
+    expect(screen.queryByText("preferences.seedingLimits.enableShareRatioLimit")).toBeNull()
+    fireEvent.change(screen.getByRole("searchbox", { name: "preferences.dialog.filterPlaceholder" }), { target: { value: "nothing matches this" } })
+    expect(screen.getByText("preferences.dialog.filterEmpty")).not.toBeNull()
+  })
+
+  it("shows the switch of a setting that is off when the filter names that setting, and the setting once the switch is on", async () => {
+    serveView()
+    renderDialog("bittorrent")
+
+    await fieldFor("preferences.networkDiscovery.enableDht")
+    fireEvent.change(screen.getByRole("searchbox", { name: "preferences.dialog.filterPlaceholder" }), { target: { value: "preferences.seedingLimits.maxShareRatio" } })
+
+    expect(screen.queryByText("preferences.dialog.filterEmpty")).toBeNull()
+    expect(screen.queryByText("preferences.seedingLimits.maxShareRatio")).toBeNull()
+    expect(screen.queryByText("preferences.networkDiscovery.enableDht")).toBeNull()
     fireEvent.click(await fieldFor("preferences.seedingLimits.enableShareRatioLimit"))
-    expect(ratio.disabled).toBe(false)
+    expect((await fieldFor("preferences.seedingLimits.maxShareRatio")).disabled).toBe(false)
+    expect(screen.getByText("preferences.seedingLimits.enableShareRatioLimit")).not.toBeNull()
   })
 
   it("sends only the changed keys, in the wire unit", async () => {
@@ -315,22 +348,23 @@ describe("InstancePreferencesDialog", () => {
     renderDialog("speed")
 
     fireEvent.change(await fieldFor("preferences.speedLimits.uploadLimit"), { target: { value: "3" } })
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "preferences.dialog.tabs.bittorrent" }), { button: 0 })
+    fireEvent.click(await fieldFor("preferences.networkDiscovery.enableDht"))
+    expect(screen.getByRole("button", { name: "preferences.common.saveCount" })).not.toBeNull()
+    expect(screen.getAllByRole("tab").filter(tab => tab.textContent?.includes("preferences.dialog.unsavedChanges")).map(tab => tab.getAttribute("aria-controls")?.split("-").pop())).toEqual(["speed", "bittorrent"])
     save()
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
-    expect(bodies).toEqual([{ up_limit: 3072 }])
+    expect(bodies).toEqual([{ up_limit: 3072, dht: false }])
   })
 
-  it("sends no request when nothing changed", async () => {
-    const bodies = recordSaves()
+  it("offers no save while nothing changed", async () => {
     serveView()
     renderDialog("speed")
 
     await fieldFor("preferences.speedLimits.uploadLimit")
-    save()
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
-    expect(bodies).toEqual([])
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "preferences.common.saveChanges" }).disabled).toBe(true)
   })
 
   it("sends a key that is changed back after a save", async () => {
@@ -426,9 +460,33 @@ describe("InstancePreferencesDialog", () => {
     expect(bodies).toEqual([{ rss_refresh_interval: 15 }])
   })
 
+  it("drops an unsaved edit when the open dialog switches to another instance", async () => {
+    serveView()
+    server.use(
+      http.get("*/api/instances/2/preferences", () => HttpResponse.json(view)),
+      http.get("*/api/instances/2/capabilities", () => HttpResponse.json({ webAPIVersion: "2.15.1" }))
+    )
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const dialog = (instanceId: number) => (
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <InstancePreferencesDialog open onOpenChange={() => {}} instanceId={instanceId} instanceName="qbit" defaultTab="speed" />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(dialog(1))
+    fireEvent.change(await fieldFor("preferences.speedLimits.uploadLimit"), { target: { value: "3" } })
+    expect(screen.getByRole("button", { name: "preferences.common.saveCount" })).not.toBeNull()
+
+    rerender(dialog(2))
+
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "preferences.common.saveChanges" }).disabled).toBe(true))
+    expect((await fieldFor("preferences.speedLimits.uploadLimit")).value).toBe("2")
+  })
+
   it("shows the qBittorrent tabs again when it reopens while the view is still fresh", async () => {
     serveView()
-    const reopen = await openAndClose()
+    const { reopen } = await openAndClose()
 
     reopen()
 
@@ -437,7 +495,8 @@ describe("InstancePreferencesDialog", () => {
 
   it("shows the retry and not the old fields when the fetch fails on a reopen", async () => {
     serveView()
-    const reopen = await openAndClose()
+    const { reopen, queryClient } = await openAndClose()
+    queryClient.setQueryData(["instance-preference-view", 1], queryClient.getQueryData(["instance-preference-view", 1]), { updatedAt: Date.now() - 60_000 })
     server.use(http.get("*/api/instances/1/preferences", () => HttpResponse.json({ error: "unreachable" }, { status: 502 })))
 
     reopen()
@@ -555,9 +614,10 @@ describe("InstancePreferencesDialog", () => {
 
     expect((await fieldFor("preferences.fields.torrentStopCondition")).textContent).toBe("preferences.fields.torrentStopConditionNone")
     expect((await fieldFor("preferences.fields.autoDeleteMode")).textContent).toBe("preferences.fields.autoDeleteModeAlways")
-    const backupDir = await fieldFor("preferences.fields.torrentFilesBackupDir")
-    expect(backupDir.disabled).toBe(true)
+    await fieldFor("preferences.fields.torrentFilesBackupEnabled")
+    expect(screen.queryByText("preferences.fields.torrentFilesBackupDir")).toBeNull()
     fireEvent.click(await fieldFor("preferences.fields.torrentFilesBackupEnabled"))
+    const backupDir = await fieldFor("preferences.fields.torrentFilesBackupDir")
     fireEvent.change(backupDir, { target: { value: "/backup" } })
     fireEvent.click(await fieldFor("preferences.fields.preallocateAll"))
     expect(screen.getAllByRole("heading", { level: 3 }).map(heading => heading.textContent)).toEqual([
@@ -620,6 +680,24 @@ describe("InstancePreferencesDialog", () => {
     await waitFor(() => expect(sent.count).toBe(1))
   })
 
+  it("says to save email notification on first when the off test email button is tapped on a touch screen", async () => {
+    const touchWindow = window as Window & { ontouchstart?: unknown }
+    touchWindow.ontouchstart = null
+    try {
+      serveView(emailView(false), { supportsTestEmail: true })
+      renderDialog("downloads")
+      const button = await screen.findByRole("button", { name: "preferences.fields.sendTestEmail" })
+
+      fireEvent.pointerDown(button, { pointerType: "touch" })
+      fireEvent.pointerUp(button, { pointerType: "touch" })
+      fireEvent(button, new PointerEvent("click", { bubbles: true, cancelable: true, pointerType: "mouse" }))
+
+      expect((await screen.findByRole("tooltip")).textContent).toContain("preferences.fields.sendTestEmailSaveFirst")
+    } finally {
+      delete touchWindow.ontouchstart
+    }
+  })
+
   it("shows the proxy with a password box behind the authentication switch", async () => {
     const bodies = recordSaves()
     serveView([
@@ -632,10 +710,10 @@ describe("InstancePreferencesDialog", () => {
     renderDialog("connection")
 
     expect((await fieldFor("preferences.fields.proxyType")).textContent).toBe("preferences.fields.proxyTypeSocks5")
+    expect(screen.queryByText("preferences.fields.proxyPassword")).toBeNull()
+    fireEvent.click(await fieldFor("preferences.fields.proxyAuthEnabled"))
     const password = await fieldFor("preferences.fields.proxyPassword")
     expect(password.type).toBe("password")
-    expect(password.disabled).toBe(true)
-    fireEvent.click(await fieldFor("preferences.fields.proxyAuthEnabled"))
     fireEvent.change(password, { target: { value: "hunter2" } })
     expect(screen.getAllByRole("heading", { level: 3 }).map(heading => heading.textContent)).toEqual([
       "preferences.sections.i2p",
@@ -775,6 +853,18 @@ describe("InstancePreferencesDialog network binding", () => {
     await waitFor(() => expect(fetched.count).toBe(2))
   })
 
+  it("finds the interface address by its own label in the tab filter", async () => {
+    serveView(bindingView("eth0", "192.168.1.10", "Ethernet"))
+    serveBinding([anyInterface, ethernet, wireGuard])
+    renderDialog("advanced")
+
+    await fieldFor(addressLabel)
+    fireEvent.change(screen.getByRole("searchbox", { name: "preferences.dialog.filterPlaceholder" }), { target: { value: addressLabel } })
+
+    expect(screen.queryByText("preferences.dialog.filterEmpty")).toBeNull()
+    expect(screen.getByText(addressLabel)).not.toBeNull()
+  })
+
   it("keeps a saved interface and address that are not available, marked, when another setting saves", async () => {
     const bodies = recordSaves()
     serveView(bindingView("tun0", "10.9.0.2", "OpenVPN"))
@@ -826,7 +916,7 @@ describe("InstancePreferencesDialog network binding", () => {
     serveBinding(null)
     fireEvent.mouseDown(screen.getByRole("tab", { name: "preferences.dialog.tabs.instance" }), { button: 0 })
     await waitFor(() => expect(screen.queryByText(interfaceLabel)).toBeNull())
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "preferences.dialog.tabs.advanced" }), { button: 0 })
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /^preferences\.dialog\.tabs\.advanced/ }), { button: 0 })
     const iface = await fieldFor(interfaceLabel)
     await waitFor(() => expect(iface.disabled).toBe(true))
     expect(iface.value).toBe("wg0")
@@ -865,7 +955,7 @@ describe("InstancePreferencesDialog network binding", () => {
       renderDialog()
       fireEvent.pointerDown(screen.getByRole("button", { name: "preferences.dialog.actions.instanceActions" }), { button: 0, ctrlKey: false })
       fireEvent.click(await screen.findByRole("menuitem", { name: "preferences.dialog.actions.deleteInstance" }))
-      const deleteButton = await screen.findByRole<HTMLButtonElement>("button", { name: "preferences.dialog.deleteDialog.confirm" })
+      const deleteButton = await screen.findByRole<HTMLButtonElement>("button", { name: "card.deleteDialog.confirm" })
       expect(deleteButton.disabled).toBe(true)
 
       expect(await screen.findByText("routeConfirm.deleteSource:library")).toBeTruthy()

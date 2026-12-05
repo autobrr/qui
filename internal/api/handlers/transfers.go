@@ -133,6 +133,7 @@ type transferRow struct {
 	CreatedAt        time.Time          `json:"createdAt"`
 	FinishedAt       *time.Time         `json:"finishedAt"`
 	Hints            []transfer.Hint    `json:"hints"`
+	Step             string             `json:"step"`
 	Progress         *transferProgress  `json:"progress"`
 }
 
@@ -198,7 +199,7 @@ func (h *TransfersHandler) row(ctx context.Context, row transfer.Row, names *rul
 		Hash: row.Hash, Name: row.Name, Torrents: row.Torrents, Size: row.Size,
 		After: row.Options.After, LeaveStopped: row.Options.LeaveStopped,
 		FailureClass: string(row.FailureClass), FailureReason: row.FailureReason,
-		CreatedAt: row.CreatedAt, Hints: row.Hints,
+		CreatedAt: row.CreatedAt, Hints: row.Hints, Step: row.Step,
 	}
 	if out.Hints == nil {
 		out.Hints = []transfer.Hint{}
@@ -277,7 +278,7 @@ func (h *TransfersHandler) Get(w http.ResponseWriter, r *http.Request) {
 		RuleID: record.RuleID, SourceInstanceID: record.SourceInstanceID, TargetInstanceID: record.TargetInstanceID,
 		Hash: record.Members[0].Hash.String(), Name: record.Members[0].Name, Torrents: len(record.Members), Size: record.Size, Options: record.Options,
 		RetryAt: record.RetryAt, FailureClass: record.FailureClass, FailureReason: record.FailureReason,
-		CreatedAt: record.CreatedAt, FinishedAt: record.FinishedAt,
+		CreatedAt: record.CreatedAt, FinishedAt: record.FinishedAt, Step: transfer.CurrentStep(record.State, record.Steps),
 	}
 	res := transferDetail{Steps: record.Steps, Log: record.Log, Members: make([]transferMember, len(record.Members))}
 	if res.Steps == nil {

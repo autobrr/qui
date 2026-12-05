@@ -17,6 +17,8 @@ import {
   useProblemReportDraft,
   type ProblemReportAttempt
 } from "@/components/problem-reports/draft"
+import { FactsPlaceholder } from "@/components/kit/Placeholder"
+import { problemReportFactsQuery, useWarmProblemReport } from "@/components/problem-reports/facts"
 import { closeProblemReport, openProblemReport, useProblemReportOpenState } from "@/components/problem-reports/open"
 import { Refusal } from "@/components/problem-reports/Refusal"
 import { useReportImage } from "@/components/problem-reports/report-image"
@@ -56,13 +58,15 @@ const PINNED_LOGS_QUERY = "(min-height: 640px)"
 
 export function ProblemReportButton({ className }: { className?: string }) {
   const { t } = useTranslation("common")
+  const queryClient = useQueryClient()
   const available = useProblemReportsAvailable()
   if (!available) return null
+  const warm = () => void queryClient.prefetchQuery(problemReportFactsQuery())
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" className={className} onClick={() => openProblemReport()} aria-label={t("problemReports.reportProblem")}>
+        <Button variant="ghost" size="icon" className={className} onPointerEnter={warm} onFocus={warm} onClick={() => openProblemReport()} aria-label={t("problemReports.reportProblem")}>
           <MessageSquareWarning className="h-3.5 w-3.5" />
         </Button>
       </TooltipTrigger>
@@ -76,10 +80,11 @@ export function ProblemReportButton({ className }: { className?: string }) {
 export function ProblemReportMenuItem() {
   const { t } = useTranslation("common")
   const available = useProblemReportsAvailable()
+  const warm = useWarmProblemReport()
   if (!available) return null
 
   return (
-    <DropdownMenuItem onSelect={() => openProblemReport()}>
+    <DropdownMenuItem onPointerEnter={warm} onFocus={warm} onSelect={() => openProblemReport()}>
       <MessageSquareWarning className="h-4 w-4" />
       {t("problemReports.reportProblem")}
     </DropdownMenuItem>
@@ -116,12 +121,9 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
   const [browser] = useState(browserFacts)
   const [failed] = useState(failedRequests)
   const [subjectKept, setSubjectKept] = useState(true)
+  const [uploaded, setUploaded] = useState(0)
 
-  const factsQuery = useQuery({
-    queryKey: ["problem-reports", "facts", subject.startedFrom, factsSearchKey(subject)],
-    queryFn: () => api.getProblemReportFacts(subject),
-    gcTime: 0,
-  })
+  const factsQuery = useQuery(problemReportFactsQuery(subject))
   const senderControls = useSender()
   const shownSender: ProblemReportSender = senderControls.sender ?? { anonymous: true }
   const sendMutation = useMutation({
@@ -135,7 +137,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
       browser,
       failedRequests: [...failed],
       logs: { scope: sent.logScope, lines: logLines(facts, sent.logScope) },
-    }, shownSender, image),
+    }, shownSender, image, setUploaded),
     onSuccess: (_report, { sent }) => {
       finishProblemReportDraftSend(sent)
       toast.success(t("problemReports.sent"))
@@ -150,7 +152,9 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
   const facts = factsQuery.data
   const canSend = facts !== undefined && text.trim() !== "" && !sendMutation.isPending && image.state.phase !== "reading"
   const send = () => {
-    if (canSend) sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts)) + image.key + senderKey(shownSender)) }, { onSuccess: closeProblemReport })
+    if (!canSend) return
+    setUploaded(0)
+    sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts)) + image.key + senderKey(shownSender)) }, { onSuccess: closeProblemReport })
   }
 
   const wasHidden = useRef(hidden)
@@ -178,6 +182,8 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
     <ActionBar
       canSend={canSend}
       sending={sendMutation.isPending}
+      withImage={sendMutation.variables?.image !== undefined}
+      uploaded={uploaded}
       newerRelease={facts?.qui.newerRelease !== undefined}
       onSend={send}
       senderControls={senderControls}
@@ -194,7 +200,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
             <div className="flex flex-1 flex-col gap-3 px-4 pb-4 pl-11 pt-3">
               <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
               <ReportText report={report} className="min-h-32 flex-1" />
-              <ReportImageField controls={image} />
+              <ReportImageField controls={image} anonymous={senderControls.sender?.anonymous === true} />
               {notes}
             </div>
           </div>
@@ -211,7 +217,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
       <div className="space-y-3 px-4 pb-4 pl-11 pt-3">
         <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
         <ReportText report={report} className="min-h-24" />
-        <ReportImageField controls={image} />
+        <ReportImageField controls={image} anonymous={senderControls.sender?.anonymous === true} />
         <SentWithIt report={report} loading={factsQuery.isPending} />
         {notes}
       </div>
@@ -270,20 +276,23 @@ function ReportText({ report, className }: { report: Report; className?: string 
   )
 }
 
-function ActionBar({ canSend, sending, newerRelease, onSend, senderControls, sentReports }: {
+function ActionBar({ canSend, sending, withImage, uploaded, newerRelease, onSend, senderControls, sentReports }: {
   canSend: boolean
   sending: boolean
+  withImage: boolean
+  uploaded: number
   newerRelease: boolean
   onSend: () => void
   senderControls: SenderControls
   sentReports: ListedProblemReport[] | undefined
 }) {
   const { t } = useTranslation("common")
+  const sendingLabel = !withImage ? t("problemReports.sending") : uploaded < 1 ? t("problemReports.sendingPercent", { percent: Math.floor(uploaded * 100) }) : t("problemReports.sendingWithImage")
   return (
     <div className="flex shrink-0 items-center gap-2 border-t px-4 py-2.5 pl-11">
       <Button size="sm" className="h-7 px-2.5 text-xs" disabled={!canSend} onClick={onSend}>
         {sending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-        {sending ? t("problemReports.sending") : newerRelease ? t("problemReports.sendAnyway") : t("problemReports.send")}
+        {sending ? sendingLabel : newerRelease ? t("problemReports.sendAnyway") : t("problemReports.send")}
       </Button>
       <SenderMenu controls={senderControls} disabled={sending} />
       <SentReportsEntry reports={sentReports} />
@@ -337,7 +346,7 @@ function SentWithIt({ report, loading }: { report: Report; loading: boolean }) {
     <div className="space-y-1.5 text-13">
       <p className="text-xs text-muted-foreground">{t("problemReports.sentWithIt")}</p>
       {loading ? (
-        <p className="text-xs text-muted-foreground">{t("problemReports.loadingFacts")}</p>
+        <FactsPlaceholder rows={3} />
       ) : facts && (
         <>
           <div className="flex items-center gap-2">
@@ -372,7 +381,7 @@ function WhatGetsSent({ report, loading }: { report: Report; loading: boolean })
         <p className="mt-0.5 text-xs text-muted-foreground">{t("problemReports.whatGetsSentNote")}</p>
       </div>
       {loading ? (
-        <p className="px-4 text-xs text-muted-foreground">{t("problemReports.loadingFacts")}</p>
+        <FactsPlaceholder rows={8} className="border-y px-4 py-3" />
       ) : facts && (
         <>
           <div className={cn("border-y", pinned && "min-h-0 flex-1 overflow-y-auto")}>
@@ -534,12 +543,6 @@ function useFactRows({ facts, browser, failed, keep: { subject, kept } }: Report
       },
     ]
   }, [facts, subject, kept, browser, failed, t, formatISOTimestamp])
-}
-
-function factsSearchKey(subject: ProblemReportSubject) {
-  if (subject.startedFrom !== "search") return null
-  const { instanceId, hash, pick, findIndividualEpisodes } = subject.search
-  return { instanceId, hash, pick, findIndividualEpisodes }
 }
 
 function logLines(facts: ProblemReportFacts, scope: ProblemReportLogScope): string[] {

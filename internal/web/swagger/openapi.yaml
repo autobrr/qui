@@ -5743,7 +5743,9 @@ paths:
       description: |
         Download selected .torrent files in one ZIP. Files are grouped by category and,
         when multiple instances are selected, by instance. Failed exports are listed in
-        export-errors.txt while successful exports remain available.
+        export-errors.txt while successful exports remain available. Entries are sent one by
+        one as each export finishes, and each local header carries its sizes, so a client can
+        count the finished files while the archive streams.
       requestBody:
         required: true
         content:
@@ -5961,6 +5963,39 @@ paths:
                 $ref: '#/components/schemas/TorznabSearchResponse'
         '400':
           description: Invalid search request
+        '429':
+          $ref: '#/components/responses/TorznabRateLimited'
+        '500':
+          description: Search failed
+
+  /api/torznab/search/stream:
+    post:
+      tags:
+        - Torznab
+      summary: Search configured Torznab indexers and stream the results of each indexer as it answers
+      description: >-
+        Takes the same body as /api/torznab/search. The answer is one JSON object per line.
+        A results line holds the results of the indexers in indexerIds: first the indexers that the search cache covers, then each indexer when it answers.
+        An indexer that fails sends no line. The last line is done, with the same response as /api/torznab/search, or error.
+        A key without write access to torrents gets each result with an empty download_url, info_url as its scheme and host, and guid as a hash.
+        It answers 404 while the searchStream Experimental feature is off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TorznabSearchRequest'
+      responses:
+        '200':
+          description: One TorznabSearchStreamLine per line
+          content:
+            application/x-ndjson:
+              schema:
+                $ref: '#/components/schemas/TorznabSearchStreamLine'
+        '400':
+          description: Invalid search request
+        '404':
+          description: The searchStream Experimental feature is off
         '429':
           $ref: '#/components/responses/TorznabRateLimited'
         '500':
@@ -8182,6 +8217,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/nav-status:
+    get:
+      tags:
+        - System
+      summary: Read the failures that the navigation marks
+      description: >-
+        Returns the number of instances whose newest finished backup failed, and the number of automation actions that
+        failed in the last 24 hours. The web UI marks Backups and Automations in its navigation while a number is above
+        zero. Only a browser session can call this route; an API key gets 403.
+      security:
+        - SessionAuth: []
+      responses:
+        '200':
+          description: The failure counts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NavStatus'
+        '403':
+          description: An API key called the route
+        '500':
+          description: The counts could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /api/system-notices:
     get:
       tags:
@@ -9472,6 +9534,18 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
   /api/system/update:
+    get:
+      tags:
+        - System
+      summary: Get the progress of a self-update
+      description: Returns the step of the self-update that runs now, and during the download the bytes received so far. The stage is idle when no update runs. A browser polls it while its POST to this path waits.
+      responses:
+        '200':
+          description: The current step
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SelfUpdateProgress'
     post:
       tags:
         - System
@@ -9683,6 +9757,8 @@ paths:
           description: Invalid request payload
         '404':
           description: Backup run not found
+        '409':
+          description: A restore of this instance is already running. A dry run is not refused.
         '500':
           description: Failed to execute restore
 
@@ -10454,6 +10530,43 @@ paths:
         '500':
           description: Failed to get RSS matching articles
 
+  /api/instances/{instanceID}/rss/rule-preview:
+    post:
+      tags:
+        - RSS
+      summary: Preview an unsaved RSS rule
+      description: Get the articles that a rule would match before it is saved. qui saves the rule in qBittorrent as a disabled rule named qui-preview-safe-to-delete- and a random code, asks qBittorrent for its matches, and removes it again, also when the match fails. For a key without write access to torrents, each feed given as a scheme and host and a short code becomes the full URL of that feed again, and the answer hides links as the saved-rule preview does.
+      parameters:
+        - $ref: '#/components/parameters/instanceID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - rule
+              properties:
+                rule:
+                  $ref: '#/components/schemas/RSSAutoDownloadRule'
+      responses:
+        '200':
+          description: Matching articles, by feed
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+        '400':
+          description: Invalid request, or a feed in the short form matches no RSS feed or more than one
+        '409':
+          description: Instance is disabled
+        '500':
+          description: Failed to preview RSS rule
+
   /health:
     get:
       tags:
@@ -11095,6 +11208,7 @@ components:
         - createdAt
         - finishedAt
         - hints
+        - step
         - progress
       properties:
         id:
@@ -11179,6 +11293,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TransferHint'
+        step:
+          type: string
+          description: >-
+            The name of the last step the Transfer recorded, for a failed Transfer the step it failed at. Empty when it has none or has ended as done or cancelled.
+            Known names: start, prepare, pass by BitTorrent, passed by BitTorrent, fall back to SFTP, copy a hardlink,
+            check on the target, check the files on the target, copy the missing files, check the partial files on the target,
+            copy the pieces that failed the check, place, add, added, rename, after, remove from source, clean up,
+            remove the placed files.
         progress:
           type: object
           nullable: true
@@ -11432,6 +11554,29 @@ components:
           description: Empty when the backup exists. Otherwise it names the path that qui checked and the cause.
           example: ""
 
+    SelfUpdateProgress:
+      type: object
+      required:
+        - stage
+        - receivedBytes
+        - totalBytes
+      properties:
+        stage:
+          type: string
+          enum: [idle, checking, downloading, installing]
+          description: idle when no update runs. checking while qui looks up the release, downloading while it receives the release archive, installing while it checks the signature and replaces the binary.
+          example: downloading
+        receivedBytes:
+          type: integer
+          format: int64
+          description: Bytes of the release archive received so far. 0 outside the downloading stage.
+          example: 12582912
+        totalBytes:
+          type: integer
+          format: int64
+          description: Size of the release archive. 0 outside the downloading stage.
+          example: 31457280
+
     TorznabSearchRequest:
       type: object
       properties:
@@ -11488,12 +11633,40 @@ components:
           type: integer
         partial:
           type: boolean
+          description: True exactly when missingIndexerIds is not empty.
+        missingIndexerIds:
+          type: array
+          description: The indexers that were asked and did not answer. Absent when every indexer answered.
+          items:
+            type: integer
         jobId:
           type: integer
           format: uint64
         cache:
           type: object
           additionalProperties: true
+
+    TorznabSearchStreamLine:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum: [results, done, error]
+        indexerIds:
+          type: array
+          items:
+            type: integer
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        response:
+          $ref: '#/components/schemas/TorznabSearchResponse'
+        error:
+          type: string
 
     CustomTheme:
       type: object
@@ -12718,6 +12891,28 @@ components:
           type: object
           additionalProperties: true
           description: Opaque torrent filter selections
+
+    NavStatus:
+      type: object
+      description: The failures that the navigation of the web UI marks
+      required:
+        - backups
+        - automations
+      properties:
+        backups:
+          $ref: '#/components/schemas/NavFailure'
+        automations:
+          $ref: '#/components/schemas/NavFailure'
+
+    NavFailure:
+      type: object
+      required:
+        - failed
+      properties:
+        failed:
+          type: integer
+          minimum: 0
+          description: For backups, the instances whose newest finished backup failed. For automations, the actions that failed in the last 24 hours.
 
     SystemNotice:
       type: object
@@ -15382,6 +15577,34 @@ components:
           type: string
           format: date-time
           nullable: true
+        progress:
+          $ref: '#/components/schemas/OrphanScanProgress'
+
+    OrphanScanProgress:
+      type: object
+      description: How far a scan has come. Present only while this qui process runs the scan; a run left from before a restart has none.
+      required: [stage, torrents, rootsDone, rootsTotal, filesSeen, orphansFound]
+      properties:
+        stage:
+          type: string
+          enum: [torrents, walking, checking, saving]
+          description: "`torrents` reads the torrents and their files from qBittorrent, `walking` lists the files under the scan paths, `checking` compares file identity and looks for abandoned directories, `saving` stores the preview."
+        torrents:
+          type: integer
+          description: Number of torrents read. Zero until the `torrents` stage ends.
+        rootsDone:
+          type: integer
+          description: Scan paths walked so far.
+        rootsTotal:
+          type: integer
+          description: Scan paths to walk. Zero until the `walking` stage starts.
+        filesSeen:
+          type: integer
+          format: int64
+          description: Files listed so far, directories not included.
+        orphansFound:
+          type: integer
+          description: Orphan files found in the scan paths walked so far, before the checks and before abandoned directories are added.
 
     TransferHistoryBytes:
       type: object

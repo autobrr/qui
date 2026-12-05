@@ -20,6 +20,7 @@ export type TorrentSelectionEvent =
   | { type: "selectOnly"; key: string }
   | { type: "selectAll" }
   | { type: "clear" }
+  | { type: "restore"; selection: TorrentSelectionState }
   | { type: "scope"; scope: string }
 
 export const EMPTY_SELECTION: TorrentSelectionState = {
@@ -54,6 +55,8 @@ export function selectionReducer(state: TorrentSelectionState, event: TorrentSel
       return { ...state, isAllSelected: true, selected: new Set(), excluded: new Set() }
     case "clear":
       return hasSelection(state) ? { ...EMPTY_SELECTION, scope: state.scope } : state
+    case "restore":
+      return event.selection.scope === state.scope && !hasSelection(state) ? event.selection : state
     case "scope":
       return event.scope === state.scope ? state : { ...EMPTY_SELECTION, scope: event.scope }
   }
@@ -70,11 +73,11 @@ export function selectionScope(
   return JSON.stringify([instanceId, instanceIds ?? null, filters ?? null, search, columnFilters, isMobile])
 }
 
-export function hasSelection(state: TorrentSelectionState): boolean {
+export function hasSelection(state: Omit<TorrentSelectionState, "scope">): boolean {
   return state.isAllSelected || state.selected.size > 0
 }
 
-export function isKeySelected(state: TorrentSelectionState, key: string): boolean {
+export function isKeySelected(state: Omit<TorrentSelectionState, "scope">, key: string): boolean {
   return state.isAllSelected ? !state.excluded.has(key) : state.selected.has(key)
 }
 
@@ -90,7 +93,7 @@ export function selectAllCheckboxFlags(state: TorrentSelectionState, rowKeys: st
   return { checked, indeterminate: state.selected.size > 0 && !checked }
 }
 
-export function headerCheckboxEvent(state: TorrentSelectionState): TorrentSelectionEvent {
+export function headerCheckboxEvent(state: Omit<TorrentSelectionState, "scope">): TorrentSelectionEvent {
   return hasSelection(state) ? { type: "clear" } : { type: "selectAll" }
 }
 

@@ -162,7 +162,10 @@ export function MobileTrackerList({ trackers, onEditTracker, supportsTrackerEdit
                 content={
                   <DropdownMenuItem disabled={!supportsTrackerEditing} onClick={() => onEditTracker(tracker)}>
                     <Edit className="mr-2 size-4" />
-                    {t("trackerContextMenu.editTrackerUrl")}
+                    <span className="flex flex-col">
+                      <span>{t("trackerContextMenu.editTrackerUrl")}</span>
+                      {!supportsTrackerEditing && <span className="text-xs text-muted-foreground">{t("trackerContextMenu.editUnsupported")}</span>}
+                    </span>
                   </DropdownMenuItem>
                 }
               >

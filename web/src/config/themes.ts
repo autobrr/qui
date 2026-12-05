@@ -45,8 +45,18 @@ export function registerBuiltinThemes(list: Theme[]): void {
 
 let customThemes: Theme[] = [];
 
+const customThemeListeners = new Set<() => void>();
+
+export function subscribeToCustomThemes(listener: () => void): () => void {
+  customThemeListeners.add(listener);
+  return () => {
+    customThemeListeners.delete(listener);
+  };
+}
+
 export function registerCustomThemes(list: Theme[]): void {
   customThemes = list;
+  customThemeListeners.forEach(listener => listener());
 }
 
 export function getThemeById(id: string): Theme | undefined {

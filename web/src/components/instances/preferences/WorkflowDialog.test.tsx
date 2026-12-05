@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import type { Automation, FilesystemCapabilities, RuleCondition, TransferToInstanceAction } from "@/types"
+import type { Automation, AutomationActivity, FilesystemCapabilities, RuleCondition, TransferToInstanceAction } from "@/types"
 
 const mocks = vi.hoisted(() => {
   const t = (key: string) => key
@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => {
     instancesQuery: { data: [] as unknown[], isLoading: false, error: null },
     translation: { t, i18n: { t, language: "en" } },
     error: vi.fn(),
+    success: vi.fn(),
+    apply: vi.fn(),
     preview: vi.fn(),
     save: vi.fn(),
     create: vi.fn(),
@@ -34,7 +36,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => mocks.translation,
 }))
-vi.mock("sonner", () => ({ toast: { error: mocks.error, success: vi.fn() } }))
+vi.mock("sonner", () => ({ toast: { error: mocks.error, success: mocks.success, loading: () => "toast-id", warning: vi.fn() } }))
 vi.mock("@/lib/api", () => ({
   api: {
     previewAutomation: mocks.preview,
@@ -42,6 +44,7 @@ vi.mock("@/lib/api", () => ({
     createAutomation: mocks.create,
     validateAutomationRegex: mocks.validateRegex,
     dryRunAutomation: mocks.dryRun,
+    applyAutomationNow: mocks.apply,
   },
 }))
 
@@ -97,9 +100,12 @@ describe("WorkflowDialog category validation", () => {
       screen.getByRole("button", { name: key("save") }),
       screen.getByRole("button", { name: key("runDryRunNow") }),
     ]) {
-      mocks.error.mockClear()
       fireEvent.click(control)
-      expect(mocks.error).toHaveBeenCalledWith(key("toast.selectCategory"))
+      const card = document.getElementById("workflow-field-category")
+      expect(card?.getAttribute("aria-invalid")).toBe("true")
+      expect(document.activeElement).toBe(card)
+      expect(screen.getByText(key("toast.selectCategory"))).not.toBeNull()
+      expect(mocks.error).not.toHaveBeenCalled()
       expect(mocks.save).not.toHaveBeenCalled()
       expect(mocks.preview).not.toHaveBeenCalled()
       expect(mocks.dryRun).not.toHaveBeenCalled()
@@ -111,6 +117,49 @@ describe("WorkflowDialog category validation", () => {
     await waitFor(() => expect(mocks.dryRun).toHaveBeenCalledWith(1, expect.objectContaining({
       conditions: expect.objectContaining({ category: expect.objectContaining({ enabled: true, category: "" }) }),
     })))
+    client.clear()
+  })
+})
+
+describe("WorkflowDialog name field", () => {
+  it("opens with the focus in Name, keeps Name in the tab order, and moves the focus back to it on a name error", () => {
+    const client = renderDialog(null)
+    const name = screen.getByLabelText(key("nameLabel"))
+
+    expect(document.activeElement).toBe(name)
+    expect(name.tabIndex).toBe(0)
+
+    screen.getByRole("switch", { name: key("footer.enabled") }).focus()
+    fireEvent.click(screen.getByRole("button", { name: key("runDryRunNow") }))
+
+    expect(name.getAttribute("aria-invalid")).toBe("true")
+    expect(document.activeElement).toBe(name)
+    expect(screen.getByText(key("toast.nameRequired"))).toBeTruthy()
+    client.clear()
+  })
+})
+
+describe("WorkflowDialog Run now", () => {
+  it("offers Show result after Run now from the footer, and opens what the run did", async () => {
+    const summary: AutomationActivity = { id: 9, instanceId: 1, hash: "", action: "tags_changed", outcome: "success", createdAt: "2026-12-03T12:00:00Z" }
+    mocks.apply.mockResolvedValue({ status: "completed", activities: [summary] })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <WorkflowDialog open onOpenChange={() => {}} scope={instanceScope(1)} rule={rule} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "preferences.runWorkflowNow.action" }))
+    fireEvent.click(await screen.findByRole("button", { name: "preferences.runWorkflowNow.confirm" }))
+
+    await waitFor(() => expect(mocks.success).toHaveBeenCalled())
+    const [, options] = mocks.success.mock.calls[0]
+    expect(options.action.label).toBe("preferences.workflowsOverview.toast.showResult")
+    act(() => options.action.onClick())
+    expect(await screen.findByRole("dialog", { name: /preferences\.activityRunDialog\.run/ })).not.toBeNull()
     client.clear()
   })
 })
@@ -240,10 +289,14 @@ describe("WorkflowDialog action order", () => {
     client.clear()
   })
 
-  it("offers the remaining actions in run order", async () => {
+  it("offers the remaining actions in run order, and Delete last as an option it cannot pick", async () => {
     const client = renderDialog(rule)
 
-    expect(await optionLabels(screen.getByText(key("actions.addAction")))).toEqual(combinableLabels.filter(label => label !== key("actions.pause")))
+    expect(await optionLabels(screen.getByText(key("actions.addAction")))).toEqual([
+      ...combinableLabels.filter(label => label !== key("actions.pause")),
+      key("actions.delete"),
+    ])
+    expect(screen.getByRole("option", { name: key("actions.delete") }).getAttribute("aria-disabled")).toBe("true")
     client.clear()
   })
 })
@@ -404,7 +457,11 @@ describe("WorkflowDialog Transfer to Instance", () => {
     fireEvent.click(await screen.findByRole("option", { name: key("actions.transferToInstance") }))
     fireEvent.click(screen.getByRole("button", { name: key("save") }))
 
-    expect(mocks.error).toHaveBeenCalledWith(key("toast.selectTargetInstance"))
+    const card = document.getElementById("workflow-field-transfer")
+    expect(card?.getAttribute("aria-invalid")).toBe("true")
+    expect(document.activeElement).toBe(card)
+    expect(within(card ?? document.body).getByText(key("toast.selectTargetInstance"))).not.toBeNull()
+    expect(mocks.error).not.toHaveBeenCalled()
     expect(mocks.save).not.toHaveBeenCalled()
     client.clear()
   })
@@ -555,7 +612,8 @@ describe("WorkflowDialog Save flow", () => {
     await settle()
     await clickSave()
 
-    expect(mocks.error).toHaveBeenCalledWith(key("toast.selectCategory"))
+    expect(document.getElementById("workflow-field-category")?.getAttribute("aria-invalid")).toBe("true")
+    expect(screen.getByText(key("toast.selectCategory"))).not.toBeNull()
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
@@ -565,15 +623,20 @@ describe("WorkflowDialog Save flow", () => {
     clickButton(key("tag.addAction"))
     await clickSave()
 
-    expect(mocks.error).toHaveBeenCalledWith(key("toast.specifyTagOrTrackerName"))
+    const card = document.getElementById("workflow-field-tags")
+    expect(card?.getAttribute("aria-invalid")).toBe("true")
+    expect(document.activeElement).toBe(card)
+    expect(within(card ?? document.body).getByText(key("toast.specifyTagOrTrackerName"))).not.toBeNull()
+    expect(mocks.error).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
   it("does not ask after the check when the user changed the form during the check", async () => {
     let finishCheck: (result: { valid: boolean; errors: never[] }) => void = () => {}
     mocks.validateRegex.mockReturnValueOnce(new Promise((resolve) => { finishCheck = resolve }))
-    await openEditor({ ...rule, enabled: true, conditions: actions.pause })
+    await openEditor({ ...rule, conditions: actions.pause })
 
+    fireEvent.click(enableSwitch())
     rename("First name")
     clickButton(key("save"))
     rename("Second name")
@@ -585,7 +648,7 @@ describe("WorkflowDialog Save flow", () => {
 
     await clickSave()
     expect(mocks.validateRegex).toHaveBeenCalledTimes(2)
-    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: key("save") }))
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: saveAndEnable }))
     await settle()
     expect(mocks.save).toHaveBeenCalledTimes(1)
     expect(mocks.save.mock.calls[0][2]).toMatchObject({ name: "Second name" })
@@ -637,20 +700,21 @@ describe("WorkflowDialog Save flow", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: key("save") }).disabled).toBe(false)
   })
 
-  it("runs only the last check when the user clicks Save twice", async () => {
+  it("shows Save as busy during the check and runs one check for two clicks", async () => {
     const finishChecks: ((result: { valid: boolean; errors: never[] }) => void)[] = []
     mocks.validateRegex.mockImplementation(() => new Promise((resolve) => { finishChecks.push(resolve) }))
     await openEditor({ ...rule, enabled: true, conditions: actions.tag })
 
     rename("Changed")
     clickButton(key("save"))
-    clickButton(key("save"))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    const saveButton = screen.getByRole<HTMLButtonElement>("button", { name: key("save") })
+    expect(saveButton.disabled).toBe(true)
+    expect(saveButton.getAttribute("aria-busy")).toBe("true")
+    fireEvent.click(saveButton)
+    expect(finishChecks).toHaveLength(1)
+
     await act(async () => finishChecks[0]({ valid: true, errors: [] }))
-    await settle()
-
-    expect(screen.queryByRole("alertdialog")).toBeNull()
-
-    await act(async () => finishChecks[1]({ valid: true, errors: [] }))
     await settle()
 
     expect(screen.queryByRole("alertdialog")).not.toBeNull()
@@ -715,6 +779,58 @@ describe("WorkflowDialog Save flow", () => {
     expect(mocks.save).not.toHaveBeenCalled()
   })
 
+  it("marks and focuses the action card that blocks the save, and drops the mark on the next edit", async () => {
+    await openEditor({ ...rule, conditions: { schemaVersion: "1", speedLimits: { enabled: true } } })
+
+    rename("Renamed")
+    await clickSave()
+
+    const card = document.getElementById("workflow-field-speedLimits")
+    expect(card?.getAttribute("aria-invalid")).toBe("true")
+    expect(document.activeElement).toBe(card)
+    expect(screen.getByText(key("toast.setSpeedLimit"))).not.toBeNull()
+    expect(mocks.save).not.toHaveBeenCalled()
+
+    rename("Renamed again")
+    expect(card?.getAttribute("aria-invalid")).toBeNull()
+    expect(screen.queryByText(key("toast.setSpeedLimit"))).toBeNull()
+  })
+
+  it.each([
+    { name: "a delete with no condition", conditions: { schemaVersion: "1", delete: { enabled: true, mode: "delete" } }, field: "conditions", message: "toast.deleteRequiresCondition", control: "save" },
+    { name: "an export with no target", conditions: { schemaVersion: "1", exportToInstance: { enabled: true, targetInstanceId: 0, savePath: "" } }, field: "export", message: "toast.selectTargetInstance", control: "save" },
+    { name: "an external program with none picked", conditions: { schemaVersion: "1", externalProgram: { enabled: true, programId: 0 } }, field: "externalProgram", message: "toast.selectExternalProgram", control: "runDryRunNow" },
+  ] satisfies { name: string; conditions: Automation["conditions"]; field: string; message: string; control: string }[])("marks and focuses the field of $name on $control, with no toast", async ({ conditions, field, message, control }) => {
+    await openEditor({ ...rule, conditions })
+
+    rename("Renamed")
+    clickButton(key(control))
+    await settle()
+
+    const block = document.getElementById(`workflow-field-${field}`)
+    expect(block?.getAttribute("aria-invalid")).toBe("true")
+    expect(document.activeElement).toBe(block)
+    expect(document.getElementById(`workflow-field-${field}-error`)?.textContent).toBe(key(message))
+    expect(mocks.error).not.toHaveBeenCalled()
+    expect(mocks.save).not.toHaveBeenCalled()
+    expect(mocks.dryRun).not.toHaveBeenCalled()
+  })
+
+  it("opens Advanced and focuses the score rules when Score sorting has none", async () => {
+    await openEditor({ ...rule, conditions: actions.pause, sortingConfig: { schemaVersion: "1", type: "score", direction: "DESC", scoreRules: [] } })
+    rename("Renamed")
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(key("advanced.title")) }))
+    expect(document.getElementById("workflow-field-scoring")).toBeNull()
+
+    await clickSave()
+
+    const block = document.getElementById("workflow-field-scoring")
+    expect(block?.getAttribute("aria-invalid")).toBe("true")
+    expect(document.activeElement).toBe(block)
+    expect(within(block ?? document.body).getByText(key("toast.addScoreRule"))).not.toBeNull()
+    expect(mocks.error).not.toHaveBeenCalled()
+  })
+
   it("opens no dialog when the regex check fails", async () => {
     mocks.validateRegex.mockResolvedValue({ valid: false, errors: [{ path: "x", message: "bad", pattern: "(" }] })
     await openEditor({ ...rule, conditions: actions.pause })
@@ -723,7 +839,11 @@ describe("WorkflowDialog Save flow", () => {
     await clickSave()
 
     expect(screen.queryByRole("alertdialog")).toBeNull()
-    expect(mocks.error).toHaveBeenCalledWith(key("toast.invalidRegexPatternUnsupported"))
+    const block = document.getElementById("workflow-field-conditions")
+    expect(block?.getAttribute("aria-invalid")).toBe("true")
+    expect(document.activeElement).toBe(block)
+    expect(document.getElementById(block?.getAttribute("aria-describedby") ?? "")?.textContent).toContain(key("invalidRegexPattern"))
+    expect(mocks.error).not.toHaveBeenCalled()
     expect(mocks.save).not.toHaveBeenCalled()
   })
 
@@ -780,28 +900,36 @@ describe("WorkflowDialog Save flow", () => {
   })
 
   it("keeps the toggle value in the editor after Cancel", async () => {
-    await openEditor({ ...rule, dryRun: false, conditions: actions.pause })
+    await openEditor({ ...rule, dryRun: false, notify: true, conditions: actions.pause })
 
     fireEvent.click(enableSwitch())
     await clickSave()
     fireEvent.click(dryRunSwitch())
     clickButton(key("cancel"))
     await settle()
+    fireEvent.click(screen.getByText(key("advanced.title")))
 
     expect(dryRunSwitch().getAttribute("aria-checked")).toBe("true")
   })
 
-  it.each([
-    { name: "a rule that turns on", enabled: false, label: saveAndEnable },
-    { name: "a rule that is already enabled", enabled: true, label: key("save") },
-  ])("names the save button for $name", async ({ enabled, label }) => {
-    await openEditor({ ...rule, enabled, conditions: actions.pause })
+  it("names the save button for a rule that turns on", async () => {
+    await openEditor({ ...rule, conditions: actions.pause })
 
     rename("Renamed")
-    if (!enabled) fireEvent.click(enableSwitch())
+    fireEvent.click(enableSwitch())
     await clickSave()
 
-    expect(within(screen.getByRole("alertdialog")).getByRole("button", { name: label })).not.toBeNull()
+    expect(within(screen.getByRole("alertdialog")).getByRole("button", { name: saveAndEnable })).not.toBeNull()
+  })
+
+  it("saves an edit of a rule that is already enabled with no question", async () => {
+    await openEditor({ ...rule, enabled: true, conditions: actions.pause })
+
+    rename("Renamed")
+    await clickSave()
+
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+    expect(mocks.save).toHaveBeenCalledWith(1, 1, expect.objectContaining({ name: "Renamed", enabled: true }))
   })
 
   it("asks a new rule the same question, with the label for a rule that turns on", async () => {
@@ -825,10 +953,11 @@ describe("WorkflowDialog Save flow", () => {
   })
 
   it("asks again on a second save, also after a reload of the dialog", async () => {
-    const enabledRule = { ...rule, enabled: true, conditions: actions.pause }
+    const disabledRule = { ...rule, enabled: false, conditions: actions.pause }
     for (const name of ["First", "Second"]) {
-      await openEditor(enabledRule)
+      await openEditor(disabledRule)
       rename(name)
+      fireEvent.click(enableSwitch())
       await clickSave()
 
       expect(screen.getByText(key("enableDryRunPrompt.title"))).not.toBeNull()
@@ -978,6 +1107,22 @@ describe("WorkflowDialog free space source", () => {
 
     expect(screen.getByText(key("freeSpace.allowanceLabel"))).toBeTruthy()
     expect((await saved()).freeSpaceSource).toEqual(source)
+    client.clear()
+  })
+
+  it("says how to fix an allowance source on an instance without filesystem access", async () => {
+    const client = renderDialog(allowanceRule({
+      schemaVersion: "1",
+      pause: { enabled: true, condition: { field: "FREE_SPACE", operator: "LESS_THAN", value: "1000" } },
+    }), [{ ...localInstance, hasLocalFilesystemAccess: false, filesystemMode: "none", capabilities: noCapabilities }])
+
+    fireEvent.change(screen.getByLabelText(key("nameLabel")), { target: { value: "Renamed" } })
+    fireEvent.click(screen.getByRole("button", { name: key("save") }))
+
+    const error = await screen.findByText(key("freeSpace.errors.allowanceAccessRequired"))
+    expect(error.textContent).toContain(key("freeSpace.errors.remedySetUpAccess"))
+    expect(document.activeElement?.getAttribute("aria-describedby")).toBe(error.id)
+    expect(mocks.save).not.toHaveBeenCalled()
     client.clear()
   })
 

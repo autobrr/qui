@@ -53,7 +53,6 @@
     "description_many": "Předejte soubory {{count}} torrentu někomu, jehož klienta qui nespravuje. Každý torrent dostane vlastní Sdílení.",
     "description_other": "Předejte soubory {{count}} torrentů někomu, jehož klienta qui nespravuje. Každý torrent dostane vlastní Sdílení.",
     "cancel": "Zrušit",
-    "create": "Vytvořit",
     "done": "Hotovo",
     "warning": "Váš přítel uvidí IP adresu vašeho klienta. Kdokoli, kdo má .torrent, může stahovat, dokud Sdílení neskončí.",
     "refused": "Nesdíleno",
@@ -73,7 +72,11 @@
       "copyMessage": "Kopírovat zprávu",
       "copied": "Zpráva zkopírována",
       "copyFailed": "Zprávu se nepodařilo zkopírovat"
-    }
+    },
+    "create_one": "Vytvořit Sdílení",
+    "create_few": "Vytvořit {{count}} Sdílení",
+    "create_many": "Vytvořit {{count}} Sdílení",
+    "create_other": "Vytvořit {{count}} Sdílení"
   },
   "message": {
     "intro": "Sdílím s tebou „{{name}}“ ({{size}}). Otevři přiložený soubor .torrent v BitTorrent klientovi, například qBittorrent, Transmission nebo Deluge, a stáhni si to přímo ode mě. Přestane fungovat {{date}}.",
@@ -93,7 +96,7 @@
     "connectedPeers": "Připojení peeři",
     "noPeers": "Zatím žádní",
     "unlock": "Odemknout",
-    "stop": "Zastavit",
+    "stop": "Zastavit…",
     "remove": "Odstranit",
     "state": {
       "active": "Aktivní",
@@ -109,6 +112,17 @@
       "torrent_moved": "Torrent byl přesunut.",
       "files_renamed": "Soubory torrentu byly přejmenovány.",
       "share_torrent_gone": "Torrent Sdílení už v klientu není."
+    },
+    "emptyHow": "Vyberte torrenty v seznamu torrentů a zvolte Sdílet.",
+    "stopConfirm": {
+      "title": "Zastavit toto Sdílení?",
+      "description": "Příjemce už nebude moci stáhnout {{name}} přes toto Sdílení. Zastavené Sdílení se znovu nespustí.",
+      "confirm": "Zastavit Sdílení"
+    },
+    "failed": {
+      "unlock": "Sdílení se nepodařilo odemknout",
+      "stop": "Sdílení se nepodařilo zastavit",
+      "remove": "Sdílení se nepodařilo odstranit"
     }
   }
 }

@@ -9,7 +9,7 @@ Windows users download a zip, extract it to a folder that they pick, and start `
 
 The MSI installs `qui.exe` and `qui-tray.exe` for the current Windows account in `%LOCALAPPDATA%\Programs\qui`. It adds a Start Menu entry that starts the Tray, adds the folder to the per-user `PATH`, and adds an uninstall entry. It needs no administrator rights and shows no wizard. The user can write to that folder, so Self-update stays on.
 
-GoReleaser Pro builds the MSI on the Linux release runner with wixl from msitools. wixl reads the WiX v3 schema and supports only part of it, so `distrib/windows/qui.wxs` uses only the elements that wixl supports.
+GoReleaser Pro builds the MSI on the Linux release runner with wixl. wixl reads the WiX v3 schema and supports only part of it, so `distrib/windows/qui.wxs` uses only the elements that wixl supports.
 
 ## Consequences
 

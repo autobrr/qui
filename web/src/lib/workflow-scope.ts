@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { QueryClient, QueryKey } from "@tanstack/react-query"
+import { queryOptions, type QueryClient, type QueryKey } from "@tanstack/react-query"
 
 import { api } from "@/lib/api"
 import { invalidateWorkflows, loadWorkflowNames, pendingDeletesQueryKey } from "@/lib/workflow-utils"
-import type { AutomationDryRunResult, AutomationInput, AutomationPreviewInput, AutomationPreviewResult, AutomationRule } from "@/types"
+import type { AutomationDryRunResult, AutomationInput, AutomationPreviewInput, AutomationPreviewResult, AutomationRule, GlobalAutomation, InstanceResponse } from "@/types"
 
 export type WorkflowScope = { kind: "instance"; instanceId: number } | { kind: "global" }
 
@@ -17,6 +17,16 @@ export const GLOBAL_RULES_QUERY_KEY = ["automations", "global"] as const
 
 export function instanceScope(instanceId: number): WorkflowScope {
   return { kind: "instance", instanceId }
+}
+
+export function firstInstanceWhereItRuns(rule: GlobalAutomation, instances: readonly Pick<InstanceResponse, "id">[]): number | undefined {
+  const runs = instances.find(instance => !rule.willNotRunOn.some(skip => skip.instanceId === instance.id))
+  return (runs ?? instances[0])?.id
+}
+
+export function globalEditorInstanceIds(rules: readonly GlobalAutomation[], instances: readonly Pick<InstanceResponse, "id">[]): number[] {
+  const ids = [instances[0]?.id, ...rules.map(rule => firstInstanceWhereItRuns(rule, instances))]
+  return [...new Set(ids.filter(id => id !== undefined))]
 }
 
 export function rulesQueryKey(scope: WorkflowScope) {
@@ -68,4 +78,37 @@ export function previewScopedRule(scope: WorkflowScope, instanceId: number, payl
 
 export function dryRunScopedRule(scope: WorkflowScope, instanceId: number, payload: AutomationInput): Promise<AutomationDryRunResult> {
   return scope.kind === "global" ? api.dryRunGlobalAutomation(instanceId, payload) : api.dryRunAutomation(instanceId, payload)
+}
+
+export function instanceRulesQueryOptions(instanceId: number) {
+  return queryOptions({
+    queryKey: ["automations", instanceId],
+    queryFn: () => api.listAutomations(instanceId),
+    staleTime: 30000,
+  })
+}
+
+export function instanceActivityQueryOptions(instanceId: number) {
+  return queryOptions({
+    queryKey: ["automation-activity", instanceId],
+    queryFn: () => api.getAutomationActivity(instanceId, 100),
+    refetchInterval: false,
+    staleTime: 5000,
+  })
+}
+
+export function globalRulesQueryOptions() {
+  return queryOptions({
+    queryKey: GLOBAL_RULES_QUERY_KEY,
+    queryFn: () => api.listGlobalAutomations(),
+    staleTime: 30000,
+  })
+}
+
+export function prefetchWorkflows(queryClient: QueryClient, instanceIds: readonly number[]) {
+  void queryClient.prefetchQuery(globalRulesQueryOptions())
+  for (const instanceId of instanceIds) {
+    void queryClient.prefetchQuery(instanceRulesQueryOptions(instanceId))
+    void queryClient.prefetchQuery(instanceActivityQueryOptions(instanceId))
+  }
 }

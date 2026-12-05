@@ -126,6 +126,8 @@ vi.mock("sonner", () => ({
   toast: {
     error: vi.fn(),
     success: vi.fn(),
+    loading: vi.fn(() => "loading-toast"),
+    dismiss: vi.fn(),
   },
 }))
 

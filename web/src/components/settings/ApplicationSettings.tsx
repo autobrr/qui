@@ -4,7 +4,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query"
-import { Download, RefreshCw } from "lucide-react"
+import { Download, Info, RefreshCw } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -13,7 +13,9 @@ import { Section } from "@/components/kit/Section"
 import { InstallUpdateButton } from "@/components/settings/InstallUpdateButton"
 import { RestartButton } from "@/components/settings/RestartButton"
 import { RestartOverlay } from "@/components/settings/RestartOverlay"
+import { applicationInfoQuery } from "@/components/settings/settings-queries"
 import { UpdateChannelSettings } from "@/components/settings/UpdateChannelSettings"
+import { useUpdateGuidance } from "@/components/settings/update-guidance"
 import { SupportSettings } from "@/components/support/SupportSettings"
 import { Button } from "@/components/ui/button"
 import { LazyWhatsNewDialog } from "@/components/whats-new/LazyWhatsNewDialog"
@@ -46,11 +48,7 @@ function formatSessionAuth(user: User | undefined): string {
 export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openWhatsNew?: "newest" | "running"; onWhatsNewOpened: () => void }) {
   const { t } = useTranslation("settings")
   const { formatISOTimestamp, formatTimestamp } = useDateTimeFormatters()
-  const appInfoQuery = useQuery({
-    queryKey: ["application-info"],
-    queryFn: () => api.getApplicationInfo(),
-    staleTime: 30 * 1000,
-  })
+  const appInfoQuery = useQuery(applicationInfoQuery)
   const currentUserQuery = useQuery({
     queryKey: ["auth-me", "application-tab"],
     queryFn: () => api.checkAuth(),
@@ -71,6 +69,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
 
   const selfUpdate = useSelfUpdate()
   const { setConfirmOpen } = selfUpdate
+  const { guidance, howTo } = useUpdateGuidance(selfUpdate)
 
   const [shownNotes, setShownNotes] = useState<"update" | "running" | null>(null)
   const closeNotes = (open: boolean) => {
@@ -109,7 +108,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
       <>
         <Button variant="ghost" size="sm" onClick={() => setShownNotes("update")}>
           <WhatsNewIcon />
-          {t("common:updateBanner.whatsNew")}
+          {t("application.update.notesFor", { version: latest.tag_name })}
         </Button>
         {installButton("")}
       </>
@@ -117,14 +116,14 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
     const status = (value: string, hint?: string): Fact => ({ label: t("application.build.updateStatus"), value, hint, action })
     if (!info?.checkForUpdates) return status(t("application.build.statuses.disabled"))
     if (isDevVersion(info.version)) return status(t("application.build.statuses.devBuild"))
-    if (latestVersionQuery.isLoading || latestVersionQuery.isFetching) return status(t("application.build.statuses.checking"))
+    if (latestVersionQuery.isPending) return status(t("application.build.statuses.checking"))
     if (latestVersionQuery.isError) {
       return status(
         t("application.build.statuses.couldNotCheck"),
         noCheckSucceeded(latestVersionQuery.error) ? t("application.build.statuses.couldNotCheckDetail") : t("application.build.statuses.requestFailedDetail")
       )
     }
-    if (latest) return { label: t("application.build.availableUpdate"), value: latest.tag_name, mono: true, action }
+    if (latest) return { label: t("application.build.availableUpdate"), value: latest.tag_name, mono: true, hint: howTo && guidance?.reason, action }
     return status(t("application.build.statuses.upToDate"))
   }
 
@@ -171,6 +170,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
         title={t("application.build.title")}
         description={t("application.build.description")}
         queries={[appInfoQuery]}
+        loadingShape="facts"
         actions={appInfoQuery.isLoadingError ? installButton("") : (
           <>
             <RestartButton />
@@ -188,10 +188,10 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
 
       <SupportSettings />
 
-      {info && (
+      {!appInfoQuery.isLoadingError && (
         <>
-          <Section title={t("application.runtime.title")} description={t("application.runtime.description")}>
-            <Facts
+          <Section title={t("application.runtime.title")} description={t("application.runtime.description")} queries={[appInfoQuery]} loadingShape="facts">
+            {info && <Facts
               items={[
                 {
                   label: t("application.runtime.uptime"),
@@ -200,22 +200,22 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
                 { label: t("application.runtime.runtime"), value: `${info.goVersion} · ${info.goOS}/${info.goArch}`, mono: true },
                 { label: t("application.runtime.bindAddress"), value: `${info.host}:${info.port}${info.baseUrl}`, mono: true },
               ]}
-            />
+            />}
           </Section>
 
-          <Section title={t("application.auth.title")} description={t("application.auth.description")} queries={[currentUserQuery]}>
-            <Facts
+          <Section title={t("application.auth.title")} description={t("application.auth.description")} queries={[appInfoQuery, currentUserQuery]} loadingShape="facts">
+            {info && <Facts
               items={[
                 { label: t("application.auth.currentSessionAuth"), value: formatSessionAuth(currentUserQuery.data), mono: true },
                 { label: t("application.auth.oidcEnabled"), value: info.oidcEnabled ? t("application.auth.yes") : t("application.auth.no") },
                 { label: t("application.auth.builtInLoginEnabled"), value: info.builtInLoginEnabled ? t("application.auth.yes") : t("application.auth.no") },
                 { label: t("application.auth.oidcIssuerHost"), value: info.oidcIssuerHost || "—", mono: true },
               ]}
-            />
+            />}
           </Section>
 
-          <Section title={t("application.storage.title")} description={t("application.storage.description")}>
-            <Facts
+          <Section title={t("application.storage.title")} description={t("application.storage.description")} queries={[appInfoQuery]} loadingShape="facts">
+            {info && <Facts
               items={[
                 {
                   label: t("application.storage.database"),
@@ -226,7 +226,7 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
                 { label: t("application.storage.configDir"), value: info.configDir || "—", mono: true, copy: info.configDir },
                 { label: t("application.storage.dataDir"), value: info.dataDir || "—", mono: true, copy: info.dataDir },
               ]}
-            />
+            />}
           </Section>
         </>
       )}
@@ -239,8 +239,8 @@ export function ApplicationInfoPanel({ openWhatsNew, onWhatsNewOpened }: { openW
           onOpenChange={closeNotes}
           action={(
             <Button variant="outline" size="sm" onClick={() => { setShownNotes(null); setConfirmOpen(true) }}>
-              <Download />
-              {t("application.update.button")}
+              {howTo ? <Info /> : <Download />}
+              {howTo ? t("application.update.howTo") : t("application.update.button")}
             </Button>
           )}
         />

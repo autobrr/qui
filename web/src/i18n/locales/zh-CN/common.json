@@ -15,9 +15,16 @@
     "generalSettings": "常规设置",
     "manageInstances": "管理实例",
     "appearance": "外观",
-    "instanceBackups": "实例备份",
     "backToSite": "返回 getqui.com",
-    "docs": "文档"
+    "docs": "文档",
+    "searchIndexersFailing_one": "{{count}} 个索引器上次测试失败",
+    "searchIndexersFailing_other": "{{count}} 个索引器上次测试失败",
+    "backupsFailing_one": "{{count}} 个实例备份失败",
+    "backupsFailing_other": "{{count}} 个实例备份失败",
+    "automationsFailing_one": "过去 24 小时内有 {{count}} 个操作失败",
+    "automationsFailing_other": "过去 24 小时内有 {{count}} 个操作失败",
+    "rssFeedsFailing_one": "{{count}} 个订阅源更新失败",
+    "rssFeedsFailing_other": "{{count}} 个订阅源更新失败"
   },
   "sidebar": {
     "instances": "实例",
@@ -35,7 +42,9 @@
     "hideSidebar": "隐藏侧边栏",
     "showSidebar": "显示侧边栏",
     "keepOpen": "固定侧边栏",
-    "menu": "菜单"
+    "menu": "菜单",
+    "addInstance": "添加实例…",
+    "enableInstance": "启用实例"
   },
   "problemReports": {
     "reportProblem": "报告问题",
@@ -54,7 +63,8 @@
         "unsupported": "请选择 PNG、JPEG 或 WebP 图片。",
         "unreadable": "qui 无法读取这张图片。",
         "tooLarge": "图片大于 10 MB。"
-      }
+      },
+      "signInFirst": "登录后可附加图片"
     },
     "subject": {
       "notice": "系统通知",
@@ -78,7 +88,6 @@
     "view": "查看",
     "whatGetsSent": "将发送的内容",
     "whatGetsSentNote": "由 qui 自动填写。在你发送报告之前，不会有任何内容离开 qui。",
-    "loadingFacts": "正在加载报告详情...",
     "factsFailed": "无法加载报告详情：{{message}}",
     "facts": {
       "version": "版本",
@@ -207,7 +216,9 @@
       "deleteFailed": "无法删除报告：{{message}}",
       "empty": "没有已发送的报告。",
       "back": "返回报告"
-    }
+    },
+    "sendingWithImage": "qui 正在转发报告…",
+    "sendingPercent": "正在发送图片… {{percent}}%"
   },
   "header": {
     "currentInstance": "当前实例：{{name}}。点击切换实例。",
@@ -224,7 +235,7 @@
     "tasksForInstance": "实例任务",
     "settingsForInstance": "实例设置",
     "clearSearch": "清除搜索",
-    "searchTorrents": "搜索种子...",
+    "searchTorrents": "搜索名称、分类、标签…",
     "globPattern": "Glob 模式...",
     "smartSearchTitle": "智能搜索功能：",
     "smartSearchGlob": "Glob 模式：",
@@ -236,7 +247,7 @@
     "smartSearchDots": "自动处理点号、下划线和方括号",
     "smartSearchFields": "搜索名称、分类和标签",
     "smartSearchEnter": "按回车键立即搜索",
-    "smartSearchAuto": "暂停输入 500 毫秒后自动搜索",
+    "smartSearchAuto": "暂停输入 250 毫秒后自动搜索",
     "smartSearchShortcut": "按 {{shortcutKey}} 跳转到搜索框",
     "smartSearchPalette": "按 {{shortcutKey}} 打开命令面板",
     "torrentCreationTasksTitle": "种子创建任务",
@@ -286,7 +297,6 @@
     "qbittorrentClients": "qBittorrent 客户端",
     "instances": "实例",
     "loading": "加载中...",
-    "noActiveClients": "没有活动的客户端",
     "updateAvailable": "有可用更新",
     "updateVersion": "版本 {{version}}",
     "rssRunning": "辅种 RSS 运行中",
@@ -294,7 +304,15 @@
     "scanRunning": "扫描运行中",
     "logout": "退出登录",
     "version": "版本 {{version}}",
-    "viewOnGitHub": "在 GitHub 上查看"
+    "viewOnGitHub": "在 GitHub 上查看",
+    "addInstance": "添加实例",
+    "enableInstance": "启用实例",
+    "more": "更多",
+    "find": "查找",
+    "groupPages": "页面",
+    "groupApp": "应用",
+    "disconnectedCount_one": "{{count}} 个实例已断开",
+    "disconnectedCount_other": "{{count}} 个实例已断开"
   },
   "footer": {
     "copyright": "© {{years}} autobrr - GPL-2.0-or-later"
@@ -306,7 +324,9 @@
     "scrollToTop": "回到顶部",
     "search": "搜索",
     "select": "选择",
-    "copyValue": "复制 {{label}}"
+    "copyValue": "复制 {{label}}",
+    "clearSearch": "清除搜索",
+    "removeItem": "移除 {{item}}"
   },
   "featureNotice": {
     "gotIt": "知道了",
@@ -367,7 +387,8 @@
     "switchedToMode": "已切换到{{mode}}模式",
     "switchedToTheme": "已切换到{{theme}}主题",
     "switchedToThemeVariation": "已切换到{{theme}}主题（{{variation}}）",
-    "premiumThemeError": "此主题需要许可证。请前往设置 > 主题激活许可证。"
+    "premiumThemeError": "此主题需要许可证。请前往设置 > 主题激活许可证。",
+    "unlockThemes": "解锁主题"
   },
   "updateBanner": {
     "updateAvailable": "有可用更新",
@@ -532,12 +553,15 @@
       "effect": "qui 发现了一个需要你处理的故障。",
       "fix": "详情请查看 qui 日志。",
       "menuFix": "查看 qui 日志"
-    }
+    },
+    "dismissFailed": "无法忽略此通知"
   },
   "databaseShrink": {
     "done": "数据库文件已从 {{before}} 压缩到 {{after}}",
     "nextStart": "压缩将在 qui 下次启动时执行",
-    "failed": "无法请求压缩"
+    "failed": "无法请求压缩",
+    "overlayTitle": "正在压缩数据库…",
+    "overlayDetail": "数据库较大时可能需要几分钟。qui 再次响应后页面会重新加载。"
   },
   "pageVersion": {
     "updated": "qui 现在是 {{version}}",
@@ -554,7 +578,9 @@
     "reportTo": "欢迎在我们的",
     "githubRepository": "GitHub 仓库",
     "getBackOnTrack": "提交反馈。我们来帮你回到正轨！",
-    "returnToDashboard": "返回仪表盘"
+    "returnToDashboard": "返回仪表盘",
+    "path": "此地址没有页面：",
+    "openPalette": "搜索页面…"
   },
   "magnetHandler": {
     "registerPrompt": "将 qui 注册为磁力链接处理程序",
@@ -643,7 +669,8 @@
       "help": "您的赞助者密钥显示在结账页面上，也在附有收据的邮件中。",
       "label": "赞助者密钥",
       "submit": "添加密钥",
-      "back": "返回"
+      "back": "返回",
+      "activating": "正在激活…"
     },
     "ended": "此服务器上的赞助者密钥已失效。qui 每天都会重新检查它。如果您的支持已结束，您的主题许可证仍然保留。请在<portal>许可证门户</portal>中找到它的密钥，然后在设置的主题页中添加。",
     "removeKey": "从此服务器移除赞助者密钥",
@@ -669,6 +696,11 @@
       "hiddenToastDescription": "qui 不会再询问。可在设置的应用页中恢复快捷方式。",
       "notForYou": "不感兴趣？<reminder>关闭年度提醒</reminder>，或<heart>隐藏爱心</heart>。可在设置中恢复两者。",
       "notForYouHeart": "不感兴趣？<heart>隐藏爱心</heart>。可在设置中恢复。"
+    },
+    "removeKeyConfirm": {
+      "title": "移除支持者密钥？",
+      "description": "在你重新添加密钥之前，此服务器将失去支持者权限。",
+      "confirm": "移除支持者密钥"
     }
   },
   "labels": {
@@ -681,7 +713,10 @@
     "edit": "编辑",
     "moreActions": "更多操作",
     "enabled": "已启用",
-    "clearSelection": "清除选择"
+    "clearSelection": "清除选择",
+    "undo": "撤销",
+    "unsaved": "有未保存的更改",
+    "refreshFailed": "刷新失败。显示的值可能已过时。"
   },
   "listFilter": {
     "all": "全部"
@@ -701,5 +736,21 @@
     "score": "得分：{{score}}",
     "best": "最高分：{{score}}",
     "gameOver": "游戏结束"
+  },
+  "clientSettings": {
+    "syncFailed": "你的设置未能保存到服务器。其他浏览器仍显示旧设置。",
+    "tryAgain": "重试"
+  },
+  "auth": {
+    "unreachableTitle": "无法连接到 qui",
+    "unreachableDescription": "qui 没有响应。它可能正在更新后重启，或者网络已断开。",
+    "retry": "重试",
+    "retrying": "正在重试…"
+  },
+  "routeError": {
+    "title": "此页面出错了",
+    "description": "请重新加载页面。如果错误再次出现，请报告给维护者以便修复。",
+    "reload": "重新加载页面",
+    "report": "报告问题…"
   }
 }

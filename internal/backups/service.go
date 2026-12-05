@@ -84,6 +84,7 @@ type Service struct {
 	inflightMu sync.Mutex
 
 	progress   map[int64]*BackupProgress
+	restores   map[int]*RestoreProgress
 	progressMu sync.RWMutex
 
 	now func() time.Time
@@ -188,6 +189,7 @@ func NewService(store *models.BackupStore, reader backupReader, cfg Config, noti
 		jobs:     make(chan job, cfg.WorkerCount*2),
 		inflight: make(map[int]int64),
 		progress: make(map[int64]*BackupProgress),
+		restores: make(map[int]*RestoreProgress),
 		now:      func() time.Time { return time.Now().UTC() },
 
 		activityPublisher: activity.NopPublisher{},
@@ -1484,6 +1486,14 @@ func (s *Service) UpdateSettings(ctx context.Context, settings *models.BackupSet
 
 func (s *Service) ListRuns(ctx context.Context, instanceID int, limit, offset int) ([]*models.BackupRun, error) {
 	return s.store.ListRuns(ctx, instanceID, limit, offset)
+}
+
+func (s *Service) CountRuns(ctx context.Context, instanceID int) (int, error) {
+	return s.store.CountRuns(ctx, instanceID)
+}
+
+func (s *Service) CountInstancesWithFailedBackup(ctx context.Context) (int, error) {
+	return s.store.CountInstancesWithFailedBackup(ctx)
 }
 
 func (s *Service) GetRun(ctx context.Context, runID int64) (*models.BackupRun, error) {

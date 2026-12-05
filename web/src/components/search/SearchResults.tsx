@@ -6,6 +6,7 @@
 import { InstanceMarkIcon } from "@/components/instances/marks/InstanceMarkIcon"
 import { SelectionBar } from "@/components/kit/SelectionBar"
 import { ChecklistPicker } from "@/components/search/ChecklistPicker"
+import { PartialStatus } from "@/components/search/PartialStatus"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -16,14 +17,18 @@ import { SortIcon } from "@/components/ui/sort-icon"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TorrentName } from "@/components/ui/torrent-name"
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
+import { warmAddTorrent } from "@/hooks/useInstancePreferences"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
+import { useNow } from "@/hooks/useNow"
 import { formatNarrowAge, formatRelativeTime } from "@/lib/dateTimeUtils"
-import { FACETS, facetOptions, filterResults, resultKey, sortResults, tickResult, type CategoryName, type FacetKey, type FacetSelection, type ResultSort, type SortKey } from "@/lib/search-results"
+import { FACETS, facetOptions, filterResults, newlyAdded, resultKey, sortResults, tickResult, type AddedResults, type CategoryName, type FacetKey, type FacetSelection, type ResultSort, type SortKey } from "@/lib/search-results"
 import { cn, copyTextToClipboard, formatBytes } from "@/lib/utils"
 import type { InstanceResponse, TorznabSearchCacheMetadata, TorznabSearchResult } from "@/types"
+import { useQueryClient } from "@tanstack/react-query"
 import type { TFunction } from "i18next"
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Copy, Database, Download, ExternalLink, MoreHorizontal, Plus, RefreshCw, X, Zap } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, Database, Download, ExternalLink, MoreHorizontal, Plus, RefreshCw, X, Zap } from "lucide-react"
 import { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -43,12 +48,20 @@ interface SearchResultsProps extends ResultActions {
   results: TorznabSearchResult[]
   cache?: TorznabSearchCacheMetadata | null
   partial: boolean
+  jobId?: number
+  missingIndexerIds?: readonly number[]
+  onRetryMissing?: (indexerIds: number[]) => void
+  added?: AddedResults
   categoryName: CategoryName
   sort: ResultSort
   onSortChange: (sort: ResultSort) => void
   onRefresh: () => void
   refreshReady: boolean
+  refreshCooldownUntil?: number | null
+  searching?: boolean
 }
+
+const NO_ADDED: AddedResults = new Map()
 
 const SORT_OPTIONS: { value: string; sort: ResultSort; labelKey: string }[] = [
   { value: "seeders:desc", sort: { key: "seeders", desc: true }, labelKey: "sort.seeders" },
@@ -80,7 +93,7 @@ function facetLabel(t: TFunction, facet: FacetKey, value: string): string {
   return discountLabel(t, Number(value)) ?? t("facets.normal")
 }
 
-export function SearchResults({ results, cache, partial, categoryName, sort, onSortChange, onRefresh, refreshReady, ...actions }: SearchResultsProps) {
+export function SearchResults({ results, cache, partial, jobId, missingIndexerIds, onRetryMissing, added = NO_ADDED, categoryName, sort, onSortChange, onRefresh, refreshReady, refreshCooldownUntil, searching = false, ...actions }: SearchResultsProps) {
   const { t } = useTranslation("search")
   const { formatDate } = useDateTimeFormatters()
   const [text, setText] = useState("")
@@ -88,6 +101,12 @@ export function SearchResults({ results, cache, partial, categoryName, sort, onS
   const [limit, setLimit] = useState(PAGE_SIZE)
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set())
   const lastTicked = useRef<string | null>(null)
+  const [seenAdded, setSeenAdded] = useState(added)
+  if (seenAdded !== added) {
+    setSeenAdded(added)
+    const fresh = newlyAdded(seenAdded, added)
+    if (fresh.size > 0) setPicked(current => new Set(Array.from(current).filter(key => !fresh.has(key))))
+  }
 
   const facetChoices = useMemo(
     () => FACETS.map(facet => ({ facet, options: facetOptions(results, facet, categoryName) })),
@@ -128,7 +147,7 @@ export function SearchResults({ results, cache, partial, categoryName, sort, onS
   return (
     <div className="@container">
       <div className="space-y-3 border-b px-4 py-3 sm:px-6 sm:py-4">
-        <div className="flex min-h-8 items-center gap-2">
+        <div className="flex min-h-8 flex-wrap items-center gap-2">
           {filtering ? (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -148,8 +167,8 @@ export function SearchResults({ results, cache, partial, categoryName, sort, onS
             <p className="text-sm tabular-nums">{t("results.count", { count: results.length })}</p>
           )}
           {cache && <CacheStatus cache={cache} />}
-          {partial && <PartialStatus />}
-          <RefreshButton ready={refreshReady} onRefresh={onRefresh} className="ml-auto" />
+          {partial && <PartialStatus jobId={jobId} missingIndexerIds={missingIndexerIds} retrying={searching} onRetry={ids => onRetryMissing?.(ids)} />}
+          <RefreshButton ready={refreshReady} cooldownUntil={refreshCooldownUntil} onRefresh={onRefresh} className="ml-auto" />
         </div>
         <div className="flex flex-col gap-2 @2xl:flex-row @2xl:items-center">
           <div className="@2xl:w-64 @2xl:shrink-0">
@@ -229,7 +248,7 @@ export function SearchResults({ results, cache, partial, categoryName, sort, onS
           <TableBody>
             {mountedRows.map(result => {
               const key = resultKey(result)
-              return <ResultRow key={key} rowKey={key} result={result} selectable={selectable} picked={picked.has(key)} onTick={tick} actionsInRow={actionsInRow} tabbed={tabbed} t={t} formatDate={formatDate} {...actions} />
+              return <ResultRow key={key} rowKey={key} result={result} selectable={selectable} picked={picked.has(key)} addedTo={added.get(key)} onTick={tick} actionsInRow={actionsInRow} tabbed={tabbed} t={t} formatDate={formatDate} {...actions} />
             })}
           </TableBody>
         </Table>
@@ -238,12 +257,12 @@ export function SearchResults({ results, cache, partial, categoryName, sort, onS
       {pickedResults.length > 0 && (
         <SelectionBar label={t("bulk.label")} summary={t("bulk.selected", { count: pickedResults.length })} onClear={clearPicked}>
           <AddMenu t={t} instances={actions.instances} onAdd={instanceId => actions.onAdd(pickedResults, instanceId)} side="top">
-            {({ name, onClick }) => (
-              <TipButton type="button" size="sm" onClick={onClick} tip={name ? t("card.addToNamed", { name }) : undefined}>
+            {({ name, onClick, onIntent }) => (
+              <Button type="button" size="sm" className="min-w-0" onClick={onClick} onPointerEnter={onIntent} onFocus={onIntent}>
                 <Plus className="size-4" />
-                {t("row.add")}
+                <span className="truncate">{name ? t("bulk.addCountTo", { count: pickedResults.length, name }) : t("bulk.addCount", { count: pickedResults.length })}</span>
                 {name === null && <ChevronDown className="size-3.5 opacity-70" />}
-              </TipButton>
+              </Button>
             )}
           </AddMenu>
         </SelectionBar>
@@ -263,7 +282,7 @@ export function SearchResults({ results, cache, partial, categoryName, sort, onS
 
 const TEXT_SORTS: ReadonlySet<SortKey> = new Set(["title", "indexer"])
 
-export function RefreshButton({ ready, onRefresh, className }: { ready: boolean; onRefresh: () => void; className?: string }) {
+export function RefreshButton({ ready, cooldownUntil, onRefresh, className }: { ready: boolean; cooldownUntil?: number | null; onRefresh: () => void; className?: string }) {
   const { t } = useTranslation("search")
   return (
     <Tooltip>
@@ -275,9 +294,15 @@ export function RefreshButton({ ready, onRefresh, className }: { ready: boolean;
           </Button>
         </span>
       </TooltipTrigger>
-      <TooltipContent>{ready ? t("results.refreshFromIndexers") : t("results.refreshCooldown")}</TooltipContent>
+      <TooltipContent>{ready ? t("results.refreshFromIndexers") : cooldownUntil ? <CooldownLeft until={cooldownUntil} /> : t("searchForm.searching")}</TooltipContent>
     </Tooltip>
   )
+}
+
+function CooldownLeft({ until }: { until: number }) {
+  const { t } = useTranslation("search")
+  const now = useNow(1000)
+  return t("results.refreshCooldownIn", { seconds: Math.max(1, Math.ceil((until - now) / 1000)) })
 }
 
 function SortHeader({ sortKey, label, sort, onSortChange, className, end = false }: { sortKey: SortKey; label: string; sort: ResultSort; onSortChange: (sort: ResultSort) => void; className?: string; end?: boolean }) {
@@ -293,21 +318,6 @@ function SortHeader({ sortKey, label, sort, onSortChange, className, end = false
         {active && <SortIcon sorted={sort.desc ? "desc" : "asc"} />}
       </button>
     </TableHead>
-  )
-}
-
-function PartialStatus() {
-  const { t } = useTranslation("search")
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild openOnTap>
-        <span tabIndex={0} className="inline-flex min-w-0 items-center gap-1 rounded-full border border-warning/40 px-2 py-0.5 text-xs text-warning">
-          <AlertTriangle className="size-3 shrink-0" />
-          <span className="truncate">{t("results.partial")}</span>
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{t("results.partialHint")}</TooltipContent>
-    </Tooltip>
   )
 }
 
@@ -336,6 +346,7 @@ interface ResultRowProps extends ResultActions {
   result: TorznabSearchResult
   selectable: boolean
   picked: boolean
+  addedTo?: readonly string[]
   onTick: (key: string, range: boolean) => void
   actionsInRow: boolean
   tabbed: boolean
@@ -343,12 +354,12 @@ interface ResultRowProps extends ResultActions {
   formatDate: (date: Date) => string
 }
 
-const ResultRow = memo(function ResultRow({ rowKey, result, selectable, picked, onTick, actionsInRow, tabbed, t, formatDate, ...actions }: ResultRowProps) {
+const ResultRow = memo(function ResultRow({ rowKey, result, selectable, picked, addedTo, onTick, actionsInRow, tabbed, t, formatDate, ...actions }: ResultRowProps) {
   const titleId = useId()
   const published = Date.parse(result.publishDate)
   const age = Number.isNaN(published) ? "–" : formatNarrowAge(Date.now() - published)
   const publishedTitle = Number.isNaN(published) ? undefined : formatDate(new Date(published))
-  const marks = <ResultMarks t={t} result={result} />
+  const marks = <ResultMarks t={t} result={result} addedTo={addedTo} />
   const pickable = selectable && Boolean(result.downloadUrl)
   const [hovered, setHovered] = useState(false)
 
@@ -390,7 +401,7 @@ const ResultRow = memo(function ResultRow({ rowKey, result, selectable, picked, 
           <span className="hidden shrink-0 items-center gap-1 pt-px @4xl:flex">{marks}</span>
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground @4xl:hidden">
-          <span className="truncate">{result.indexer}</span>
+          <TruncatedText className="min-w-0">{result.indexer}</TruncatedText>
           <span className="@xl:hidden" aria-hidden="true">·</span>
           <span className="tabular-nums @xl:hidden">{formatBytes(result.size)}</span>
           <span className="inline-flex items-center gap-1.5 tabular-nums @3xl:hidden">
@@ -402,7 +413,7 @@ const ResultRow = memo(function ResultRow({ rowKey, result, selectable, picked, 
           {marks}
         </div>
       </TableCell>
-      <TableCell className="hidden max-w-48 truncate py-2.5 align-top text-muted-foreground @4xl:table-cell">{result.indexer}</TableCell>
+      <TableCell className="hidden max-w-48 py-2.5 align-top text-muted-foreground @4xl:table-cell"><TruncatedText className="block">{result.indexer}</TruncatedText></TableCell>
       <TableCell className="hidden py-2.5 text-right align-top tabular-nums @xl:table-cell">{formatBytes(result.size)}</TableCell>
       <TableCell className={cn("hidden py-2.5 text-right align-top tabular-nums @xl:table-cell", result.seeders === 0 ? "text-muted-foreground" : "font-medium")}>{result.seeders}</TableCell>
       <TableCell className="hidden py-2.5 text-right align-top tabular-nums text-muted-foreground @3xl:table-cell">{result.leechers}</TableCell>
@@ -410,23 +421,29 @@ const ResultRow = memo(function ResultRow({ rowKey, result, selectable, picked, 
         <Age age={age} date={publishedTitle} hovered={hovered} />
       </TableCell>
       <TableCell className="cursor-default py-1 pr-3 align-top sm:pr-5" onClick={event => event.stopPropagation()}>
-        <RowActions t={t} result={result} actionsInRow={actionsInRow} tips={hovered || tabbed} {...actions} />
+        <RowActions t={t} result={result} added={addedTo !== undefined} actionsInRow={actionsInRow} tips={hovered || tabbed} {...actions} />
       </TableCell>
     </TableRow>
   )
 })
 
-function ResultMarks({ t, result }: { t: TFunction; result: TorznabSearchResult }) {
+function ResultMarks({ t, result, addedTo }: { t: TFunction; result: TorznabSearchResult; addedTo?: readonly string[] }) {
   const discount = discountLabel(t, result.downloadVolumeFactor)
   return (
     <>
+      {addedTo && (
+        <Badge variant="success" size="sm">
+          <Check />
+          {t("row.addedTo", { name: addedTo.join(", ") })}
+        </Badge>
+      )}
       {discount && <Badge variant={result.downloadVolumeFactor <= 0 ? "default" : "secondary"} className="px-1.5 py-0 text-[11px]">{discount}</Badge>}
       {result.uploadVolumeFactor > 1 && <Badge variant="outline" className="px-1.5 py-0 text-[11px]">{t("row.upload", { factor: result.uploadVolumeFactor })}</Badge>}
     </>
   )
 }
 
-function RowActions({ t, result, actionsInRow, tips, instances, onAdd, onDownload, onOpenInfo }: ResultActions & { t: TFunction; result: TorznabSearchResult; actionsInRow: boolean; tips: boolean }) {
+function RowActions({ t, result, added, actionsInRow, tips, instances, onAdd, onDownload, onOpenInfo }: ResultActions & { t: TFunction; result: TorznabSearchResult; added: boolean; actionsInRow: boolean; tips: boolean }) {
   const copyTitle = async () => {
     try {
       await copyTextToClipboard(result.title)
@@ -445,11 +462,11 @@ function RowActions({ t, result, actionsInRow, tips, instances, onAdd, onDownloa
     <div className="flex items-center justify-end gap-1">
       {result.downloadUrl && instances.length > 0 && (
         <AddMenu t={t} instances={instances} onAdd={instanceId => onAdd([result], instanceId)}>
-          {({ name, onClick }) => {
+          {({ name, onClick, onIntent }) => {
             const label = name ? t("card.addToNamed", { name }) : t("row.add")
             return (
-              <TipButton type="button" variant="ghost" size="icon" className="size-9 @2xl:size-8" onClick={onClick} aria-label={label} tip={tips ? label : undefined}>
-                <Plus className="size-4" />
+              <TipButton type="button" variant="ghost" size="icon" className="size-9 @2xl:size-8" onClick={onClick} onPointerEnter={onIntent} onFocus={onIntent} aria-label={label} tip={tips ? label : undefined}>
+                {added ? <Check className="size-4 text-success" /> : <Plus className="size-4" />}
               </TipButton>
             )
           }}
@@ -490,6 +507,7 @@ function RowActions({ t, result, actionsInRow, tips, instances, onAdd, onDownloa
 interface AddTrigger {
   name: string | null
   onClick?: () => void
+  onIntent?: () => void
 }
 
 function useFirstTab() {
@@ -556,9 +574,10 @@ function Tip({ tip, children }: { tip?: string; children: ReactElement }) {
 }
 
 function AddMenu({ t, instances, onAdd, side, children }: { t: TFunction; instances: InstanceResponse[]; onAdd: (instanceId: number) => void; side?: "top"; children: (trigger: AddTrigger) => ReactNode }) {
+  const queryClient = useQueryClient()
   if (instances.length === 1) {
     const [only] = instances
-    return children({ name: only.name, onClick: () => onAdd(only.id) })
+    return children({ name: only.name, onClick: () => onAdd(only.id), onIntent: () => warmAddTorrent(queryClient, only.id) })
   }
   return (
     <DropdownMenu>
@@ -566,7 +585,12 @@ function AddMenu({ t, instances, onAdd, side, children }: { t: TFunction; instan
       <DropdownMenuContent align="end" side={side} className="w-60">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t("row.addTo")}</DropdownMenuLabel>
         {instances.map(instance => (
-          <DropdownMenuItem key={instance.id} onSelect={() => onAdd(instance.id)}>
+          <DropdownMenuItem
+            key={instance.id}
+            onSelect={() => onAdd(instance.id)}
+            onPointerEnter={() => warmAddTorrent(queryClient, instance.id)}
+            onFocus={() => warmAddTorrent(queryClient, instance.id)}
+          >
             <InstanceMarkIcon instanceId={instance.id} problem={!instance.connected} />
             <span className="min-w-0 flex-1 truncate">{instance.name}</span>
             {!instance.connected && <span className="text-xs text-muted-foreground">{t("instanceSelector.offline")}</span>}

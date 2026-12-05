@@ -76,7 +76,7 @@ export function InstancesManager({ search, onSearchChange }: InstancesManagerPro
         }
         queries={[instancesQuery]}
       >
-        <PasswordIssuesBanner instances={instances} className="mb-0" />
+        <PasswordIssuesBanner instances={instances} className="mb-0" settingsLink={false} />
         <InstanceList
           instances={instances}
           onEdit={(instance) => setEditingId(instance.id)}

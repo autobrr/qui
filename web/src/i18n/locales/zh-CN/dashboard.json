@@ -54,7 +54,8 @@
     "unregistered_other": "{{count}} 个未注册",
     "tracker_down_other": "{{count}} 个 Tracker 离线",
     "tracker_error_other": "{{count}} 个 Tracker 错误",
-    "errored_other": "{{count}} 个错误"
+    "errored_other": "{{count}} 个错误",
+    "opensList": "打开按这些种子筛选的种子列表"
   },
   "details": {
     "host": "主机",
@@ -132,6 +133,6 @@
     "getStarted": "添加您的第一个 qBittorrent 实例以开始使用",
     "allDisabled": "所有实例均已禁用",
     "enableInstance": "在设置 > 实例中启用实例以查看仪表盘统计数据。",
-    "manageInstances": "管理实例"
+    "enableAction": "打开实例设置"
   }
 }

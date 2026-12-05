@@ -5,9 +5,10 @@
 
 import { api } from "@/lib/api"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
+import { patchCache } from "@/lib/optimistic"
 import type { TagUpdatePlan } from "@/lib/tag-editor"
 import { getTorrentTargetInstanceId, type TorrentActionTarget } from "@/lib/torrent-action-targets"
-import type { Torrent } from "@/types"
+import type { Torrent, TorrentProperties } from "@/types"
 import type { QueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
@@ -167,7 +168,21 @@ export async function updateTags(scope: number, plan: TagUpdatePlan, request: Ta
   }
 }
 
-export function showTagUpdateError(t: Translate, error: Error, count: number) {
+export const torrentPropertiesKey = (target: TorrentActionTarget) => ["torrent-properties", target.instanceId, target.hash]
+
+export async function patchComments(queryClient: QueryClient, targets: TorrentActionTarget[], comment: string): Promise<() => void> {
+  const rollbacks = await Promise.all(targets.map(target =>
+    patchCache<TorrentProperties>(queryClient, torrentPropertiesKey(target), properties => ({ ...properties, comment }))
+  ))
+  return () => rollbacks.forEach(rollback => rollback())
+}
+
+export function tryAgainAction(t: Translate, retry: () => void) {
+  return { label: t("actionToasts.tryAgain"), onClick: retry }
+}
+
+export function showTagUpdateError(t: Translate, error: Error, count: number, retry: () => void) {
+  const action = tryAgainAction(t, retry)
   if (error instanceof TagBulkActionError) {
     const succeeded = error.results.filter(result => result.status === "success").map(result => result.action)
     const failed = error.results.filter(result => result.status === "failed")
@@ -184,12 +199,14 @@ export function showTagUpdateError(t: Translate, error: Error, count: number) {
 
     toast.error(t("actionToasts.partialTags.title", { count }), {
       description: [succeededLabel, failedLabel, description].filter(Boolean).join(". "),
+      action,
     })
     return
   }
 
   toast.error(t("actionToasts.updateTagsFailed", { count }), {
     description: error.message || t("actionToasts.unexpectedError"),
+    action,
   })
 }
 

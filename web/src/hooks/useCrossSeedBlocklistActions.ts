@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { useQueryClient } from "@tanstack/react-query"
 import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -75,6 +76,7 @@ function resolveBlocklistTargets(
 
 export function useCrossSeedBlocklistActions(instanceId: number) {
   const { t } = useTranslation("crossseed")
+  const queryClient = useQueryClient()
 
   const blockCrossSeedHashes = useCallback(async (hashes: string[], targets?: TorrentActionTarget[]) => {
     if (hashes.length === 0) return
@@ -92,6 +94,8 @@ export function useCrossSeedBlocklistActions(instanceId: number) {
       resolvedTargets.map((target) => api.addCrossSeedBlocklist({ instanceId: target.instanceId, infoHash: target.hash }))
     )
 
+    void queryClient.invalidateQueries({ queryKey: ["cross-seed", "blocklist"] })
+
     const failed = results.filter((result) => result.status === "rejected").length
     if (failed > 0) {
       toast.error(t("hooks.blocklist.blockFailed", { failed, total: resolvedTargets.length }))
@@ -99,7 +103,7 @@ export function useCrossSeedBlocklistActions(instanceId: number) {
     }
 
     toast.success(t("hooks.blocklist.blocked", { count: resolvedTargets.length }))
-  }, [instanceId, t])
+  }, [instanceId, queryClient, t])
 
   return { blockCrossSeedHashes } as const
 }

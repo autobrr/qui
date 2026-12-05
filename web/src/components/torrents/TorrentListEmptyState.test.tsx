@@ -19,11 +19,13 @@ describe("TorrentListEmptyState", () => {
     ["column filters", ["columns"], "emptyState.noFilterMatches", "columnFilter.clearFilters"],
     ["sidebar filters", ["sidebar"], "emptyState.noFilterMatches", "columnFilter.clearFilters"],
     ["a search", ["search"], "emptyState.noSearchMatches", "common:header.clearSearch"],
-  ])("offers a clear button when %s hide every torrent", async (_, active, message, label) => {
+  ])("offers a clear button and no Add torrent when %s hide every torrent", async (_, active, message, label) => {
     const clear = vi.fn()
-    render(<TorrentListEmptyState narrowing={{ active, clear }} />)
+    render(<TorrentListEmptyState narrowing={{ active, clear }} onAddTorrent={vi.fn()} showDropHint />)
 
     expect(screen.getByText(message)).not.toBeNull()
+    expect(screen.queryByRole("button", { name: "emptyState.addTorrent" })).toBeNull()
+    expect(screen.queryByText("dropZone.overlayMessage")).toBeNull()
     await userEvent.click(screen.getByRole("button", { name: label }))
     expect(clear).toHaveBeenCalledExactlyOnceWith(active)
   })
@@ -33,5 +35,14 @@ describe("TorrentListEmptyState", () => {
 
     expect(screen.getByText("emptyState.noTorrents")).not.toBeNull()
     expect(screen.queryByRole("button")).toBeNull()
+  })
+
+  it("offers Add torrent and the drop hint on an empty instance", async () => {
+    const onAddTorrent = vi.fn()
+    render(<TorrentListEmptyState narrowing={{ active: [], clear: vi.fn() }} onAddTorrent={onAddTorrent} showDropHint />)
+
+    expect(screen.getByText("dropZone.overlayMessage")).not.toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "emptyState.addTorrent" }))
+    expect(onAddTorrent).toHaveBeenCalledOnce()
   })
 })

@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import type { ChangeEvent, ReactNode } from "react"
+import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { StatisticsSettingsCard } from "@/components/settings/StatisticsSettingsCard"
@@ -102,6 +103,33 @@ describe("StatisticsSettingsCard", () => {
     await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false"))
   })
 
+  it("flips the switch while the save runs, keeps both controls off until it answers, and flips it back with an error when the save fails", async () => {
+    const toastError = vi.spyOn(toast, "error")
+    let fail = () => {}
+    const failed = new Promise<void>((resolve) => {
+      fail = resolve
+    })
+    server.use(http.put("*/api/transfer-history/settings", async () => {
+      await failed
+      return HttpResponse.json({ error: "database is locked" }, { status: 500 })
+    }))
+    renderCard()
+    const recording = await screen.findByRole("switch")
+
+    fireEvent.click(recording)
+
+    await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false"))
+    expect(screen.getByRole<HTMLButtonElement>("switch").disabled).toBe(true)
+    expect(screen.getByLabelText<HTMLSelectElement>("retention").disabled).toBe(true)
+    expect(screen.getByRole("switch").getAttribute("aria-busy")).toBe("true")
+    fail()
+    await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true"))
+    expect(screen.getByRole("switch").getAttribute("aria-busy")).toBeNull()
+    expect(screen.getByRole<HTMLButtonElement>("switch").disabled).toBe(false)
+    expect(screen.getByLabelText<HTMLSelectElement>("retention").disabled).toBe(false)
+    expect(toastError).toHaveBeenCalledWith("database is locked")
+  })
+
   it("sets the retention to forever and keeps the switch", async () => {
     stored = { recording: false, detailRetentionDays: 90 }
     renderCard()
@@ -125,12 +153,12 @@ describe("StatisticsSettingsCard", () => {
 describe("Delete history", () => {
   it("deletes the history of one instance before a date after a confirmation that names both", async () => {
     renderCard()
-    fireEvent.change(await screen.findByLabelText("statistics-delete-instance"), { target: { value: "7" } })
+    fireEvent.click(await screen.findByRole("button", { name: "statistics.deleteHistory.open" }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.change(screen.getByLabelText("statistics-delete-instance"), { target: { value: "7" } })
     fireEvent.click(screen.getByRole("radio", { name: "statistics.deleteHistory.before" }))
     fireEvent.change(screen.getByLabelText("statistics.deleteHistory.date"), { target: { value: "2026-03-01" } })
-    fireEvent.click(screen.getByRole("button", { name: "statistics.deleteHistory.button" }))
 
-    const dialog = await screen.findByRole("alertdialog")
     expect(dialog.textContent).toContain("statistics.deleteHistory.confirmBefore")
     expect(dialog.textContent).toContain("\"name\":\"Old box\"")
     expect(dialog.textContent).toContain("\"date\":\"Mar 1, 2026\"")
@@ -147,7 +175,7 @@ describe("Delete history", () => {
   it("deletes everything of all instances", async () => {
     engine = "postgres"
     renderCard()
-    fireEvent.click(await screen.findByRole("button", { name: "statistics.deleteHistory.button" }))
+    fireEvent.click(await screen.findByRole("button", { name: "statistics.deleteHistory.open" }))
 
     const dialog = await screen.findByRole("alertdialog")
     expect(dialog.textContent).toContain("statistics.deleteHistory.confirmEverything")
@@ -161,16 +189,17 @@ describe("Delete history", () => {
 
   it("asks for a date before it deletes before a date", async () => {
     renderCard()
+    fireEvent.click(await screen.findByRole("button", { name: "statistics.deleteHistory.open" }))
     fireEvent.click(await screen.findByRole("radio", { name: "statistics.deleteHistory.before" }))
 
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "statistics.deleteHistory.button" }).disabled).toBe(true)
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "statistics.deleteHistory.confirm" }).disabled).toBe(true)
   })
 })
 
 describe("Shrink tick box", () => {
   async function openDialog() {
     renderCard()
-    fireEvent.click(await screen.findByRole("button", { name: "statistics.deleteHistory.button" }))
+    fireEvent.click(await screen.findByRole("button", { name: "statistics.deleteHistory.open" }))
     return screen.findByRole("alertdialog")
   }
 

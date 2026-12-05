@@ -54,7 +54,7 @@ export function Setup() {
 
   return (
     <div className="flex h-screen items-center justify-center bg-background px-4 sm:px-6">
-      <BlurFade duration={0.5} delay={0.1} blur="10px" className="w-full max-w-md">
+      <BlurFade duration={0.2} delay={0} blur="10px" className="w-full max-w-md">
         <Card className="relative overflow-hidden w-full shadow-xl">
           <ShineBorder shineColor={["var(--chart-1)", "var(--chart-2)", "var(--chart-3)"]} />
           <CardHeader className="text-center">

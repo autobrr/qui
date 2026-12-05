@@ -10,7 +10,7 @@ export interface ApplicationDatabaseInfo {
   target: string
 }
 
-export type ExperimentalFeature = "problemReports"
+export type ExperimentalFeature = "problemReports" | "searchStream"
 
 export interface ApplicationInfo {
   version: string
@@ -67,6 +67,11 @@ export interface SystemNotice {
   openedAt: string
 }
 
+export interface NavFailures {
+  backups: { failed: number }
+  automations: { failed: number }
+}
+
 export interface DatabaseShrinkStatus {
   available: boolean
   fileBytes: number
@@ -82,6 +87,12 @@ export interface SelfUpdateResult {
   version: string
   rollbackCommand: string
   backupError: string
+}
+
+export interface SelfUpdateProgress {
+  stage: "idle" | "checking" | "downloading" | "installing"
+  receivedBytes: number
+  totalBytes: number
 }
 
 export interface PreferenceField {

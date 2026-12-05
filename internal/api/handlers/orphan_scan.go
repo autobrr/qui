@@ -308,11 +308,28 @@ func (h *OrphanScanHandler) ListRuns(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if runs == nil {
-		runs = []*models.OrphanScanRun{}
+	listed := make([]orphanScanRunResponse, len(runs))
+	for i, run := range runs {
+		listed[i] = h.withProgress(run)
 	}
 
-	RespondJSON(w, r, http.StatusOK, runs)
+	RespondJSON(w, r, http.StatusOK, listed)
+}
+
+type orphanScanRunResponse struct {
+	*models.OrphanScanRun
+	Progress *orphanscan.ScanProgress `json:"progress,omitzero"`
+}
+
+func (h *OrphanScanHandler) withProgress(run *models.OrphanScanRun) orphanScanRunResponse {
+	response := orphanScanRunResponse{OrphanScanRun: run}
+	if h.service == nil {
+		return response
+	}
+	if progress, ok := h.service.ScanProgress(run.ID); ok {
+		response.Progress = &progress
+	}
+	return response
 }
 
 func (h *OrphanScanHandler) GetRun(w http.ResponseWriter, r *http.Request) {
@@ -378,13 +395,13 @@ func (h *OrphanScanHandler) GetRun(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type RunWithFiles struct {
-		*models.OrphanScanRun
+		orphanScanRunResponse
 		Files []*models.OrphanScanFile `json:"files"`
 	}
 
 	RespondJSON(w, r, http.StatusOK, RunWithFiles{
-		OrphanScanRun: run,
-		Files:         files,
+		orphanScanRunResponse: h.withProgress(run),
+		Files:                 files,
 	})
 }
 

@@ -5,23 +5,22 @@
 
 import { getRuleSkipFieldLabel } from "@/components/query-builder/constants"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { useDebounce } from "@/hooks/useDebounce"
-import { api } from "@/lib/api"
 import type { AutomationInput } from "@/types"
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { AlertTriangle } from "lucide-react"
+import type { ComponentProps } from "react"
 import { useTranslation } from "react-i18next"
+import { GlobalRunInstancePicker } from "./GlobalRuleDialogs"
+import { useGlobalRuleSkips } from "./useGlobalRuleSkips"
+
+type DraftPickerProps = Omit<ComponentProps<typeof GlobalRunInstancePicker>, "skips"> & { draft: AutomationInput | null }
+
+export function GlobalDraftInstancePicker({ draft, ...picker }: DraftPickerProps) {
+  return <GlobalRunInstancePicker {...picker} skips={useGlobalRuleSkips(draft)} />
+}
 
 export function GlobalRuleWillNotRun({ draft }: { draft: AutomationInput | null }) {
   const { t } = useTranslation("instances")
-  const checkedDraft = useDebounce(draft ? JSON.stringify(draft) : "", 400)
-  const check = useQuery({
-    queryKey: ["automations", "global", "check", checkedDraft],
-    queryFn: () => api.checkGlobalAutomation(JSON.parse(checkedDraft)),
-    enabled: checkedDraft !== "",
-    placeholderData: keepPreviousData,
-  })
-  const skips = checkedDraft === "" ? [] : check.data?.willNotRunOn ?? []
+  const skips = useGlobalRuleSkips(draft)
 
   return (
     <>

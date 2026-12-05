@@ -4,6 +4,7 @@
  */
 
 import { DashboardOverview } from "@/components/dashboard/DashboardOverview"
+import { DashboardPlaceholder } from "@/components/dashboard/DashboardPlaceholder"
 import { MigrationHint } from "@/components/instances/MigrationHint"
 import { PasswordIssuesBanner } from "@/components/instances/PasswordIssuesBanner"
 import { Page } from "@/components/layout/Page"
@@ -18,6 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { createStreamKey, useSyncStreamManager, type StreamState } from "@/contexts/SyncStreamContext"
 import { useIsPhone } from "@/hooks/useMediaQuery"
 import { useDelayedVisibility } from "@/hooks/useDelayedVisibility"
@@ -605,20 +607,27 @@ function QuickActionsDropdown({ statsData, compact = false }: { statsData: Dashb
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        {compact ? (
-          <Button variant="outline" className="gap-0.5 px-3" aria-label={t("quickActions.addTorrent")}>
-            <Plus className="h-4 w-4" />
-            <ChevronDown className="h-3 w-3 opacity-60" />
-          </Button>
-        ) : (
+      {compact ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="gap-0.5 px-3" aria-label={t("quickActions.addTorrent")}>
+                <Plus className="h-4 w-4" />
+                <ChevronDown className="h-3 w-3 opacity-60" />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{t("quickActions.addTorrent")}</TooltipContent>
+        </Tooltip>
+      ) : (
+        <DropdownMenuTrigger asChild>
           <Button variant="outline">
             <Plus className="h-4 w-4 mr-2" />
             {t("quickActions.addTorrent")}
             <ChevronDown className="h-3 w-3 ml-1" />
           </Button>
-        )}
-      </DropdownMenuTrigger>
+        </DropdownMenuTrigger>
+      )}
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>{t("quickActions.addTorrent")}</DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -695,22 +704,28 @@ export function Dashboard() {
   })
   usePageTitle({ speeds: titleBarSpeeds })
 
+  const incognitoLabel = incognitoMode ? t("incognito.turnOff") : t("incognito.turnOn")
   const incognitoToggle = (
-    <Button
-      variant="outline"
-      size="icon"
-      aria-label={incognitoMode ? t("incognito.turnOff") : t("incognito.turnOn")}
-      aria-pressed={incognitoMode}
-      onClick={() => setIncognitoMode(!incognitoMode)}
-    >
-      {incognitoMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={incognitoLabel}
+          aria-pressed={incognitoMode}
+          onClick={() => setIncognitoMode(!incognitoMode)}
+        >
+          {incognitoMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{incognitoLabel}</TooltipContent>
+    </Tooltip>
   )
 
   if (isLoading) {
     return (
       <Page title={t("title")} description={t("description")}>
-        <div className="h-56 animate-pulse rounded bg-muted" />
+        <DashboardPlaceholder />
       </Page>
     )
   }
@@ -722,18 +737,28 @@ export function Dashboard() {
       controls={hasInstances && (
         <>
           <QuickActionsDropdown statsData={statsData} compact={phone} />
-          <Link to="/settings" search={{ tab: "instances" as const, modal: "add-instance" }}>
-            {phone ? (
-              <Button variant="outline" size="icon" aria-label={t("addInstance")}>
-                <HardDrive className="h-4 w-4" />
-              </Button>
-            ) : (
+          {phone ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Link to="/settings" search={{ tab: "instances" as const, modal: "add-instance" }}>
+                  <Button variant="outline" size="icon" aria-label={t("addInstance")}>
+                    <span className="relative">
+                      <HardDrive className="size-4" />
+                      <Plus className="absolute -right-1.5 -top-1.5 size-3 rounded-full bg-background" strokeWidth={3} />
+                    </span>
+                  </Button>
+                </Link>
+              </TooltipTrigger>
+              <TooltipContent>{t("addInstance")}</TooltipContent>
+            </Tooltip>
+          ) : (
+            <Link to="/settings" search={{ tab: "instances" as const, modal: "add-instance" }}>
               <Button variant="outline">
                 <HardDrive className="h-4 w-4 mr-2" />
                 {t("addInstance")}
               </Button>
-            )}
-          </Link>
+            </Link>
+          )}
           {incognitoToggle}
         </>
       )}
@@ -754,7 +779,7 @@ export function Dashboard() {
               </p>
               <Link to="/settings" search={{ tab: "instances" as const }}>
                 <Button variant="outline" size="sm">
-                  {t("emptyState.manageInstances")}
+                  {t("emptyState.enableAction")}
                 </Button>
               </Link>
             </div>

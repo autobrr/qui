@@ -4,7 +4,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Clapperboard, Loader2, Plus, Trash2, Tv, Zap } from "lucide-react"
+import { ChevronDown, Clapperboard, Plus, Trash2, Tv, Zap } from "lucide-react"
 import { useRef, useState, type ChangeEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -15,11 +15,15 @@ import { ResourceList, type ResourceRow } from "@/components/kit/ResourceList"
 import { Section } from "@/components/kit/Section"
 import { SwitchRow } from "@/components/kit/SwitchRow"
 import { usePendingIds } from "@/components/kit/use-pending-ids"
+import { useRowToggle } from "@/components/kit/use-row-toggle"
+import { arrInstancesQuery } from "@/components/settings/settings-queries"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { api } from "@/lib/api"
+import { patchCache } from "@/lib/optimistic"
 import { cn } from "@/lib/utils"
 import type { ArrInstance, ArrInstanceFormData, ArrInstanceType, ArrInstanceUpdateData, ArrTestResponse } from "@/types/arr"
 
@@ -46,11 +50,7 @@ export function ArrInstancesManager() {
   const [editing, setEditing] = useState<ArrInstance | null>(null)
   const [editorSession, setEditorSession] = useState(0)
 
-  const instancesQuery = useQuery({
-    queryKey: INSTANCES_KEY,
-    queryFn: () => api.listArrInstances(),
-    staleTime: 30 * 1000,
-  })
+  const instancesQuery = useQuery(arrInstancesQuery)
   const instances = TYPES.flatMap((type) => instancesQuery.data?.filter((instance) => instance.type === type) ?? [])
   const typeName = (type: ArrInstanceType) => t(type === "sonarr" ? "arrInstances.form.types.sonarrShort" : "arrInstances.form.types.radarrShort")
 
@@ -59,38 +59,30 @@ export function ArrInstancesManager() {
   const saveMutation = useMutation({
     mutationFn: (request: SaveRequest) =>
       request.id === null ? api.createArrInstance(request.data) : api.updateArrInstance(request.id, request.data),
-    onSuccess: (_instance, { id }) => {
+    onSuccess: (saved, { id }) => {
+      queryClient.setQueryData<ArrInstance[]>(INSTANCES_KEY, (old) => id === null ? old && [...old, saved] : old?.map((item) => item.id === id ? saved : item))
       void queryClient.invalidateQueries({ queryKey: INSTANCES_KEY })
       setEditorOpen(false)
-      toast.success(t(id === null ? "arrInstances.toasts.created" : "arrInstances.toasts.updated"))
     },
   })
 
-  const setEnabledInCache = (id: number, enabled: boolean) =>
-    queryClient.setQueryData<ArrInstance[]>(INSTANCES_KEY, (old) => old?.map((item) => item.id === id ? { ...item, enabled } : item))
-
-  const toggleMutation = useMutation({
+  const toggle = useRowToggle<ArrInstance>({
+    listKey: INSTANCES_KEY,
     mutationKey: TOGGLE_KEY,
-    mutationFn: ({ id, enabled }: { id: number; enabled: boolean }) => api.updateArrInstance(id, { enabled }),
-    onMutate: async ({ id, enabled }) => {
-      await queryClient.cancelQueries({ queryKey: INSTANCES_KEY })
-      setEnabledInCache(id, enabled)
-    },
-    onError: (error, { id, enabled }) => {
-      setEnabledInCache(id, !enabled)
-      toast.error(t("arrInstances.toasts.updateFailed", { error: errorMessage(error, unknownError) }))
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: INSTANCES_KEY }),
+    checked: (instance) => instance.enabled,
+    patch: (instance, enabled) => ({ ...instance, enabled }),
+    mutationFn: (instance, enabled) => api.updateArrInstance(instance.id, { enabled }),
+    failedText: t("arrInstances.toasts.toggleFailed"),
   })
-  const toggling = usePendingIds(TOGGLE_KEY)
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => api.deleteArrInstance(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: INSTANCES_KEY })
-      toast.success(t("arrInstances.toasts.deleted"))
+    onMutate: (id) => patchCache<ArrInstance[]>(queryClient, INSTANCES_KEY, (list) => list.filter((item) => item.id !== id)),
+    onError: (error, _id, rollback) => {
+      rollback?.()
+      toast.error(t("arrInstances.toasts.deleteFailed", { error: errorMessage(error, unknownError) }))
     },
-    onError: (error) => toast.error(t("arrInstances.toasts.deleteFailed", { error: errorMessage(error, unknownError) })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: INSTANCES_KEY }),
   })
 
   const testMutation = useMutation({
@@ -129,11 +121,7 @@ export function ArrInstancesManager() {
       instance.base_url,
       ...(instance.last_test_at ? [t("arrInstances.tested", { date: formatDate(new Date(instance.last_test_at)) })] : []),
     ],
-    enabled: {
-      checked: instance.enabled,
-      onCheckedChange: (enabled) => toggleMutation.mutate({ id: instance.id, enabled }),
-      disabled: toggling.has(instance.id),
-    },
+    enabled: toggle.enabled(instance),
     onOpen: () => openEditor(instance),
     actions: [
       {
@@ -146,11 +134,11 @@ export function ArrInstancesManager() {
         label: t("arrInstances.actions.delete"),
         icon: Trash2,
         destructive: true,
-        onSelect: () => deleteMutation.mutateAsync(instance.id),
+        onSelect: () => deleteMutation.mutate(instance.id),
         confirm: {
           title: t("arrInstances.deleteDialog.title"),
           description: t("arrInstances.deleteDialog.description", { name: instance.name }),
-          confirmLabel: t("arrInstances.actions.delete"),
+          confirmLabel: t("arrInstances.deleteDialog.confirm"),
         },
       },
     ],
@@ -350,16 +338,16 @@ function ArrInstanceEditor({ open, onOpenChange, instance, pending, error, onSav
       pending={pending}
       error={error}
       secondaryActions={
-        <Button type="button" variant="outline" disabled={testMutation.isPending} onClick={test}>
-          {testMutation.isPending ? <Loader2 className="animate-spin" /> : <Zap />}
-          {t("arrInstances.actions.testConnection")}
+        <Button type="button" variant="outline" pending={testMutation.isPending} onClick={test}>
+          <Zap />
+          {testMutation.isPending ? t("arrInstances.actions.testing", { seconds: timeoutSeconds }) : t("arrInstances.actions.testConnection")}
         </Button>
       }
     >
       {!isEdit && (
         <Field label={t("arrInstances.form.type")}>
           {(control) => (
-            <Select value={type} onValueChange={(value) => setType(value as ArrInstanceType)}>
+            <Select value={type} onValueChange={(value) => setType(TYPES.find((entry) => entry === value) ?? type)}>
               <SelectTrigger {...control} className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -430,15 +418,23 @@ function ArrInstanceEditor({ open, onOpenChange, instance, pending, error, onSav
           </Field>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-4">
-        <Field label={t("arrInstances.form.priority")} help={t("arrInstances.form.priorityDescription")}>
-          <Input type="number" inputMode="numeric" value={priority} min={0} onChange={(event) => setPriority(parseInt(event.target.value) || 0)} />
-        </Field>
-        <Field label={t("arrInstances.form.timeoutSeconds")}>
-          <Input type="number" inputMode="numeric" value={timeoutSeconds} min={1} max={120} onChange={(event) => setTimeoutSeconds(parseInt(event.target.value) || 15)} />
-        </Field>
-      </div>
       <SwitchRow label={t("arrInstances.form.enabled")} checked={enabled} onCheckedChange={setEnabled} />
+      <Collapsible defaultOpen={priority !== 0 || timeoutSeconds !== 15}>
+        <CollapsibleTrigger className="group -mx-1 inline-flex min-h-8 items-center gap-1 rounded-md px-1 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:min-h-10">
+          {t("arrInstances.form.advanced")}
+          <ChevronDown aria-hidden="true" className="size-4 transition-transform group-data-[state=open]:rotate-180" />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="grid grid-cols-2 gap-4 pt-3">
+            <Field label={t("arrInstances.form.priority")} help={t("arrInstances.form.priorityDescription")}>
+              <Input type="number" inputMode="numeric" value={priority} min={0} onChange={(event) => setPriority(parseInt(event.target.value) || 0)} />
+            </Field>
+            <Field label={t("arrInstances.form.timeoutSeconds")}>
+              <Input type="number" inputMode="numeric" value={timeoutSeconds} min={1} max={120} onChange={(event) => setTimeoutSeconds(parseInt(event.target.value) || 15)} />
+            </Field>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
       {testResult && (
         <div
           ref={scrollIntoView}

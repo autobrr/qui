@@ -8,6 +8,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SourceFilterFields, SourceTagsField } from "@/components/cross-seed/SourceCardFields"
+import { sameForm, useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
 import { Section } from "@/components/kit/Section"
 import { SwitchRow } from "@/components/kit/SwitchRow"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -27,26 +28,32 @@ interface WebhookFormState {
   skipAutoResumeWebhook: boolean
 }
 
-export function WebhookTab({ settings }: { settings: CrossSeedAutomationSettings }) {
-  const { t } = useTranslation("crossseed")
-  const patchSettings = usePatchCrossSeedSettings()
-  const { activeInstanceIds } = useActiveInstances()
-  const { data: sourceMetadata } = useAggregatedInstanceMetadata(activeInstanceIds)
-
-  const [form, setForm] = useState<WebhookFormState>(() => ({
+function seedWebhookForm(settings: CrossSeedAutomationSettings): WebhookFormState {
+  return {
     webhookSourceCategories: settings.webhookSourceCategories ?? [],
     webhookSourceTags: settings.webhookSourceTags ?? [],
     webhookSourceExcludeCategories: settings.webhookSourceExcludeCategories ?? [],
     webhookSourceExcludeTags: settings.webhookSourceExcludeTags ?? [],
     webhookTags: settings.webhookTags,
     skipAutoResumeWebhook: settings.skipAutoResumeWebhook,
-  }))
+  }
+}
+
+export function WebhookTab({ settings, unsavedRef }: { settings: CrossSeedAutomationSettings; unsavedRef?: UnsavedRef }) {
+  const { t } = useTranslation("crossseed")
+  const patchSettings = usePatchCrossSeedSettings()
+  const { activeInstanceIds } = useActiveInstances()
+  const { data: sourceMetadata } = useAggregatedInstanceMetadata(activeInstanceIds)
+
+  const [form, setForm] = useState<WebhookFormState>(() => seedWebhookForm(settings))
+  const dirty = !sameForm(form, seedWebhookForm(settings))
+  useUnsavedMark(unsavedRef, dirty)
 
   return (
     <Section
       title={t("webhook.title")}
       description={t("webhook.description")}
-      submit={{ label: t("rules.saveChanges"), pending: patchSettings.isPending, onSubmit: () => patchSettings.mutate({ ...form }) }}
+      submit={{ label: t("rules.saveChanges"), pending: patchSettings.isPending, dirty, onSubmit: () => patchSettings.mutate({ ...form }) }}
     >
       <section className="space-y-4">
         <div className="space-y-1">

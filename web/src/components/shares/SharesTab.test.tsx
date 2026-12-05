@@ -15,6 +15,9 @@ import { useIncognito } from "@/lib/incognito"
 import type { Share } from "@/lib/shares-api"
 import { server } from "@/test/msw/server"
 
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
+vi.mock("sonner", () => ({ toast }))
+
 const screenSize = vi.hoisted(() => ({ phone: false }))
 vi.mock("@/hooks/useMediaQuery", () => ({ useIsPhone: () => screenSize.phone }))
 
@@ -97,11 +100,12 @@ describe("SharesTab", () => {
     renderTab()
 
     expect(await screen.findByText("No Shares yet.")).not.toBeNull()
+    expect(screen.getByText("Select torrents in the torrent list and pick Share.")).not.toBeNull()
     expect(screen.queryAllByRole("button")).toHaveLength(0)
     expect(writes).toEqual([])
   })
 
-  it("shows an active Share with its instance, end, addresses, progress, bytes sent, and state, and unlocks and stops it", async () => {
+  it("shows an active Share with its instance, end, addresses, progress, bytes sent, and state, and unlocks and stops it after a confirm", async () => {
     shares = [active]
     renderTab()
 
@@ -117,9 +121,13 @@ describe("SharesTab", () => {
 
     fireEvent.click(within(row).getByRole("button", { name: "Unlock" }))
     await waitFor(() => expect(writes).toEqual(["POST /api/shares/41/unlock"]))
-    const stop = within(row).getByRole<HTMLButtonElement>("button", { name: "Stop" })
+    const stop = within(row).getByRole<HTMLButtonElement>("button", { name: "Stop…" })
     await waitFor(() => expect(stop.disabled).toBe(false))
     fireEvent.click(stop)
+    const confirm = await screen.findByRole("alertdialog")
+    expect(confirm.textContent).toContain(active.name)
+    expect(writes).toEqual(["POST /api/shares/41/unlock"])
+    fireEvent.click(within(confirm).getByRole("button", { name: "Stop Share" }))
     await waitFor(() => expect(writes).toEqual(["POST /api/shares/41/unlock", "POST /api/shares/41/stop"]))
   })
 
@@ -135,9 +143,10 @@ describe("SharesTab", () => {
 
     fireEvent.pointerDown(menu, { button: 0, ctrlKey: false })
     const items = await screen.findAllByRole("menuitem")
-    expect(items.map((item) => item.textContent)).toEqual([".torrent", "Unlock", "Stop"])
+    expect(items.map((item) => item.textContent)).toEqual([".torrent", "Unlock", "Stop…"])
     expect(items[0].getAttribute("href")).toBe("/api/shares/41/torrent")
-    fireEvent.click(screen.getByRole("menuitem", { name: "Stop" }))
+    fireEvent.click(screen.getByRole("menuitem", { name: "Stop…" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Stop Share" }))
     await waitFor(() => expect(writes).toEqual(["POST /api/shares/41/stop"]))
   })
 
@@ -148,7 +157,7 @@ describe("SharesTab", () => {
     const row = await findRow(active.name)
     expect(row.textContent).toContain("Connected peers")
     expect(within(row).queryByRole("button", { name: "Unlock" })).toBeNull()
-    expect(within(row).getByRole("button", { name: "Stop" })).not.toBeNull()
+    expect(within(row).getByRole("button", { name: "Stop…" })).not.toBeNull()
   })
 
   it("offers no Unlock for a Share that lets every downloader in", async () => {
@@ -167,10 +176,69 @@ describe("SharesTab", () => {
     expect(row.textContent).toContain("Ended")
     expect(row.textContent).toContain("The recipient has the files.")
     expect(screen.getByText("Ended Shares stay in the list for 30 days.")).not.toBeNull()
-    expect(within(row).queryByRole("button", { name: "Stop" })).toBeNull()
+    expect(within(row).queryByRole("button", { name: "Stop…" })).toBeNull()
 
     fireEvent.click(within(row).getByRole("button", { name: "Remove" }))
     await waitFor(() => expect(writes).toEqual(["DELETE /api/shares/41"]))
+  })
+
+  it.each([
+    { label: "Remove", path: "/api/shares/41", share: { ...active, state: "ended" as const, endedAt: "2026-11-18T09:00:00Z" }, shows: () => screen.queryByText(active.name) === null, failed: "Could not remove the Share" },
+  ])("shows $label at once, and undoes it with an error when the server refuses", async ({ label, path, share, shows, failed }) => {
+    shares = [share]
+    let refuse: () => void = () => {}
+    server.use(
+      http.post(`*${path}`, () => new Promise<Response>((resolve) => { refuse = () => resolve(HttpResponse.json({ error: "boom" }, { status: 500 })) })),
+      http.delete(`*${path}`, () => new Promise<Response>((resolve) => { refuse = () => resolve(HttpResponse.json({ error: "boom" }, { status: 500 })) }))
+    )
+    renderTab()
+
+    const row = await findRow(active.name)
+    fireEvent.click(within(row).getByRole("button", { name: label }))
+
+    await waitFor(() => expect(shows()).toBe(true))
+    refuse()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(failed, expect.anything()))
+    expect(within(await findRow(active.name)).getByRole("button", { name: label })).not.toBeNull()
+  })
+
+  it("keeps Unlock on offer while the unlock runs, because the Share still lets only one downloader in", async () => {
+    shares = [active]
+    let answer: () => void = () => {}
+    server.use(http.post("*/api/shares/41/unlock", () => new Promise<Response>((resolve) => { answer = () => resolve(new HttpResponse(null, { status: 204 })) })))
+    renderTab()
+
+    const row = await findRow(active.name)
+    fireEvent.click(within(row).getByRole("button", { name: "Unlock" }))
+
+    await waitFor(() => expect(within(row).getByRole<HTMLButtonElement>("button", { name: "Stop…" }).disabled).toBe(true))
+    expect(within(row).queryByRole("button", { name: "Unlock" })).not.toBeNull()
+    answer()
+  })
+
+  it("shows an error when the server refuses an unlock", async () => {
+    shares = [active]
+    server.use(http.post("*/api/shares/41/unlock", () => HttpResponse.json({ error: "boom" }, { status: 500 })))
+    renderTab()
+
+    fireEvent.click(within(await findRow(active.name)).getByRole("button", { name: "Unlock" }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not unlock the Share", expect.anything()))
+  })
+
+  it("shows a stopped Share as Ending before the server answers", async () => {
+    shares = [active]
+    let answer: () => void = () => {}
+    server.use(http.post("*/api/shares/41/stop", () => new Promise<Response>((resolve) => { answer = () => resolve(new HttpResponse(null, { status: 204 })) })))
+    renderTab()
+
+    const row = await findRow(active.name)
+    fireEvent.click(within(row).getByRole("button", { name: "Stop…" }))
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Stop Share" }))
+
+    await waitFor(() => expect(row.textContent).toContain("Ending"))
+    expect(within(row).queryByRole("button", { name: "Stop…" })).toBeNull()
+    answer()
   })
 
   it("shows the end reason in the language of the user, by its code", async () => {

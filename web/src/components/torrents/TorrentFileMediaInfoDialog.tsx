@@ -4,11 +4,13 @@
  */
 
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { api } from "@/lib/api"
-import { copyTextToClipboard } from "@/lib/utils"
+import { useIncognito } from "@/lib/incognito"
+import { copyTextToClipboard, formatBytes } from "@/lib/utils"
 import type { TorrentFile, TorrentFileMediaInfoResponse } from "@/types"
 import { useQuery } from "@tanstack/react-query"
 import { Copy, Loader2, RotateCw } from "lucide-react"
@@ -80,6 +82,16 @@ function ErrorRetryBlock({
   )
 }
 
+function ReadingStatus() {
+  const { t } = useTranslation("torrents")
+  return (
+    <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
+      <Loader2 className="h-5 w-5 animate-spin" />
+      {t("mediaInfoDialog.reading")}
+    </div>
+  )
+}
+
 function QueryStateWrapper({
   isLoading,
   isError,
@@ -94,11 +106,7 @@ function QueryStateWrapper({
   children: React.ReactNode
 }) {
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    )
+    return <ReadingStatus />
   }
 
   if (isError) {
@@ -116,6 +124,7 @@ export function TorrentFileMediaInfoDialog({
   file,
 }: TorrentFileMediaInfoDialogProps) {
   const { t } = useTranslation("torrents")
+  const incognito = useIncognito()
   const [tab, setTab] = useState<"summary" | "raw">("summary")
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -160,8 +169,16 @@ export function TorrentFileMediaInfoDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg md:max-w-5xl max-h-[85vh] overflow-hidden">
-        <DialogHeader>
+        <DialogHeader className="min-w-0">
           <DialogTitle>{t("mediaInfoDialog.title")}</DialogTitle>
+          {file && (
+            <DialogDescription asChild>
+              <div className="flex min-w-0 items-center gap-2 font-mono">
+                <TruncatedText className="min-w-0">{incognito.filePath(file.name)}</TruncatedText>
+                <span className="shrink-0 tabular-nums">{formatBytes(file.size)}</span>
+              </div>
+            </DialogDescription>
+          )}
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)} className="w-full">
