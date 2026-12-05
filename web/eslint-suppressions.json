@@ -916,11 +916,6 @@
       "count": 1
     }
   },
-  "src/components/themes/CustomThemeEditor.test.tsx": {
-    "qui/no-partial-media-query-mock": {
-      "count": 1
-    }
-  },
   "src/components/themes/CustomThemeEditor.tsx": {
     "qui/button-icon-size": {
       "count": 1
