@@ -200,6 +200,7 @@ export interface TorznabSearchResponse {
   total: number
   cache?: TorznabSearchCacheMetadata
   partial?: boolean
+  missingIndexerIds?: number[]
   jobId?: number
 }
 

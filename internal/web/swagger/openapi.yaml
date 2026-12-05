@@ -11631,6 +11631,12 @@ components:
           type: integer
         partial:
           type: boolean
+          description: True exactly when missingIndexerIds is not empty.
+        missingIndexerIds:
+          type: array
+          description: The indexers that were asked and did not answer. Absent when every indexer answered.
+          items:
+            type: integer
         jobId:
           type: integer
           format: uint64

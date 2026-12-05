@@ -106,13 +106,13 @@ export function Search() {
   const results = useQuery({
     queryKey: searchResultsKey(run),
     queryFn: run ? async (): Promise<SearchRunResult> => {
-      const finish = (response: TorznabSearchResponse) => run.retry ? mergeRetry(run.retry.base, response, run.retry.indexerIds) : response
+      const finish = (response: TorznabSearchResponse, streaming = false) => run.retry ? mergeRetry(run.retry.base, response, run.retry.indexerIds, streaming) : response
       const arrived: TorznabSearchResult[] = []
       try {
         const request = buildSearchRequest(runRequest(run))
         const response = streamResults ? await streamTorznabSearch(request, results => {
           arrived.push(...results)
-          queryClient.setQueryData<SearchRunResult>(searchResultsKey(run), { run, response: finish({ results: [...arrived], total: arrived.length }) })
+          queryClient.setQueryData<SearchRunResult>(searchResultsKey(run), { run, response: finish({ results: [...arrived], total: arrived.length }, true) })
         }) : await api.searchTorznab(request)
         return { run, response: finish(response) }
       } finally {
@@ -262,7 +262,7 @@ export function Search() {
                     <p className="font-medium">{shown.run.search.query.trim() ? t("results.noResultsFor", { query: shown.run.search.query.trim() }) : t("results.noResults")}</p>
                     <p className="max-w-md text-sm text-muted-foreground">{t("results.noResultsHint")}</p>
                     <div className="flex flex-wrap items-center justify-center gap-2">
-                      {shown.response.partial === true && <PartialStatus jobId={shown.response.jobId} retrying={searching} onRetry={retryMissing} />}
+                      {shown.response.partial === true && <PartialStatus jobId={shown.response.jobId} missingIndexerIds={shown.response.missingIndexerIds} retrying={searching} onRetry={retryMissing} />}
                       {indexers.some(indexer => !shown.run.search.indexerIds.includes(indexer.id)) && (
                         <Button type="button" variant="outline" size="sm" disabled={searching} onClick={searchAllIndexers}>
                           <Server className="size-3.5" />
@@ -279,6 +279,7 @@ export function Search() {
                     cache={shown.response.cache}
                     partial={shown.response.partial === true}
                     jobId={shown.response.jobId}
+                    missingIndexerIds={shown.response.missingIndexerIds}
                     onRetryMissing={retryMissing}
                     added={added}
                     categoryName={categoryName}

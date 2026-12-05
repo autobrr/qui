@@ -45,8 +45,12 @@ export function runRequest(run: SearchRun): SubmittedSearch {
   return run.retry ? { ...run.search, indexerIds: run.retry.indexerIds, bypassCache: true } : run.search
 }
 
-export function mergeRetry(base: TorznabSearchResponse, next: TorznabSearchResponse, indexerIds: readonly number[]): TorznabSearchResponse {
+export function mergeRetry(base: TorznabSearchResponse, next: TorznabSearchResponse, indexerIds: readonly number[], streaming = false): TorznabSearchResponse {
   const asked = new Set(indexerIds)
   const results = [...base.results.filter(result => !asked.has(result.indexerId)), ...next.results]
-  return { ...base, results, total: results.length, partial: next.partial, jobId: next.jobId }
+  if (streaming) return { ...base, results, total: results.length }
+  const merged = { ...base, results, total: results.length, partial: next.partial, jobId: next.jobId }
+  if (!base.missingIndexerIds) return merged
+  const missingIndexerIds = [...base.missingIndexerIds.filter(id => !asked.has(id)), ...(next.missingIndexerIds ?? [])]
+  return { ...merged, partial: missingIndexerIds.length > 0, missingIndexerIds }
 }

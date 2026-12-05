@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { torznabIndexersQuery } from "@/components/indexers/indexer-queries"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useSearchHistory } from "@/hooks/useSearchHistory"
 import { indexerWaitText } from "@/lib/indexer-wait"
-import { missingIndexers, type MissingIndexer } from "@/lib/search-progress"
+import { missingIndexers, namedMissingIndexers, type MissingIndexer } from "@/lib/search-progress"
+import { useQuery } from "@tanstack/react-query"
 import type { TFunction } from "i18next"
 import { AlertTriangle, RotateCw } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -27,11 +29,20 @@ function reason(t: TFunction, missing: MissingIndexer, formatISOTimestamp: (iso:
   return t(STATUS_KEYS[missing.status])
 }
 
-export function PartialStatus({ jobId, retrying, onRetry }: { jobId?: number; retrying: boolean; onRetry: (indexerIds: number[]) => void }) {
+interface PartialStatusProps {
+  jobId?: number
+  missingIndexerIds?: readonly number[]
+  retrying: boolean
+  onRetry: (indexerIds: number[]) => void
+}
+
+export function PartialStatus({ jobId, missingIndexerIds, retrying, onRetry }: PartialStatusProps) {
   const { t } = useTranslation("search")
   const { formatISOTimestamp } = useDateTimeFormatters()
   const history = useSearchHistory({ enabled: Boolean(jobId) })
-  const missing = missingIndexers(history.data?.entries, jobId)
+  const indexers = useQuery({ ...torznabIndexersQuery, enabled: Boolean(missingIndexerIds) })
+  const fromHistory = missingIndexers(history.data?.entries, jobId)
+  const missing = missingIndexerIds ? namedMissingIndexers(missingIndexerIds, fromHistory, indexers.data) : fromHistory
 
   return (
     <>

@@ -32,6 +32,7 @@ export interface RawTorznabSearchResponse {
   total: number
   cache?: TorznabSearchCacheMetadata
   partial?: boolean
+  missingIndexerIds?: number[]
   jobId?: number
 }
 

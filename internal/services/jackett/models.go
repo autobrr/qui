@@ -42,6 +42,7 @@ type SearchResponse struct {
 	Total               int                  `json:"total"`
 	Cache               *SearchCacheMetadata `json:"cache,omitempty"`
 	Partial             bool                 `json:"partial,omitempty"`
+	MissingIndexerIDs   []int                `json:"missingIndexerIds,omitempty"`
 	JobID               uint64               `json:"jobId,omitempty"`
 	RequestedIndexerIDs []int                `json:"-"`
 	CoveredIndexerIDs   []int                `json:"-"`

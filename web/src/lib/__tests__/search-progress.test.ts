@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { missingIndexers, searchProgress } from "@/lib/search-progress"
+import { missingIndexers, namedMissingIndexers, searchProgress } from "@/lib/search-progress"
 import type { IndexerActivityStatus, SchedulerTaskStatus, SearchHistoryEntry } from "@/types"
 
 const NOW = Date.parse("2026-12-03T12:00:00Z")
@@ -75,5 +75,14 @@ describe("missingIndexers", () => {
 
   it("lists nothing for a response without a job", () => {
     expect(missingIndexers([entry({ status: "error" })], undefined)).toEqual([])
+  })
+
+  it("names each indexer the answer lists by its history row, else by the indexer list", () => {
+    const fromHistory = missingIndexers([entry({ indexerId: 2, indexerName: "Indexer 2", status: "error", errorMessage: "timeout" })], 7)
+
+    expect(namedMissingIndexers([2, 5], fromHistory, [{ id: 5, name: "Indexer 5" }])).toEqual([
+      { indexerId: 2, name: "Indexer 2", status: "error", error: "timeout", wait: undefined },
+      { indexerId: 5, name: "Indexer 5", status: "error" },
+    ])
   })
 })
