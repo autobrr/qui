@@ -234,11 +234,11 @@ describe("RSSRunItem", () => {
 
     const sections = Array.from(container.querySelectorAll("section"))
     expect(sections.map(section => section.querySelector("h4")?.textContent)).toEqual([
-      "crossseed:runResult.classes.failed",
-      "crossseed:runResult.classes.stranded",
-      "crossseed:runResult.classes.added",
-      "crossseed:runResult.classes.exists",
-      "crossseed:runResult.classes.skipped",
+      "runResult.group:crossseed:runResult.classes.failed",
+      "runResult.group:crossseed:runResult.classes.stranded",
+      "runResult.group:crossseed:runResult.classes.added",
+      "runResult.group:crossseed:runResult.classes.exists",
+      "runResult.group:crossseed:runResult.classes.skipped",
     ])
     const skipped = sections[4]
     expect(skipped.textContent).toContain("Cedar.Harbor.S01E01")
@@ -260,7 +260,7 @@ describe("RSSRunItem", () => {
     fireEvent.click(container.querySelector("[aria-expanded]")!)
 
     expect(container.querySelector("section")?.textContent).toContain("Cedar.Harbor.S01E01")
-    expect(screen.getAllByText("crossseed:runResult.classes.failed")).toHaveLength(2)
+    expect(screen.getByText("crossseed:runResult.classes.failed").tagName).toBe("SPAN")
   })
 
   it("shows the message of a skipped line beside its reason", () => {
@@ -291,6 +291,6 @@ describe("RSSRunItem", () => {
     )
     fireEvent.click(container.querySelector("[aria-expanded]")!)
 
-    expect(Array.from(container.querySelectorAll("h4")).map(h => h.textContent)).toEqual(["crossseed:runResult.classes.skipped"])
+    expect(Array.from(container.querySelectorAll("h4")).map(h => h.textContent)).toEqual(["runResult.group:crossseed:runResult.classes.skipped"])
   })
 })

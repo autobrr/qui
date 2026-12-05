@@ -766,6 +766,7 @@
       "exists": "已存在",
       "skipped": "已跳過"
     },
+    "group": "{{name}}：",
     "reasons": {
       "added": "已新增",
       "addedHardlink": "已透過硬連結新增",

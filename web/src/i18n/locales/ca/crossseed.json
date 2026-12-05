@@ -778,6 +778,7 @@
       "exists": "Ja hi són",
       "skipped": "Omesos"
     },
+    "group": "{{name}}:",
     "reasons": {
       "added": "Afegit",
       "addedHardlink": "Afegit amb enllaços durs",

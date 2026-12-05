@@ -778,6 +778,7 @@
       "exists": "Déjà présents",
       "skipped": "Ignorés"
     },
+    "group": "{{name}} :",
     "reasons": {
       "added": "Ajouté",
       "addedHardlink": "Ajouté avec des liens physiques",

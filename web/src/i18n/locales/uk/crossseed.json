@@ -808,6 +808,7 @@
       "exists": "Уже є",
       "skipped": "Пропущені"
     },
+    "group": "{{name}}:",
     "reasons": {
       "added": "Додано",
       "addedHardlink": "Додано з жорсткими посиланнями",

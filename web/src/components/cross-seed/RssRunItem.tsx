@@ -58,7 +58,7 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
           <div className="pl-5 pr-2 py-2 space-y-2 border-l-2 border-muted ml-1.5 mt-1 max-h-48 overflow-y-auto">
             {groups.map(group => (
               <section key={group.resultClass} className="space-y-1 border-t border-border/50 pt-2">
-                <h4 className="text-10 text-muted-foreground font-medium">{t(runResultClassKey(group.resultClass))}</h4>
+                <h4 className="text-10 text-muted-foreground font-medium">{t("runResult.group", { name: t(runResultClassKey(group.resultClass)) })}</h4>
                 {group.results.map((result, i) => {
                   const label = instanceLabel(result)
                   const variant = runResultBadgeVariant(result.class)
@@ -75,7 +75,7 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
                           <TruncatedText className="min-w-0 text-muted-foreground">{incognito.torrentName({ hash: "", name: result.title })}</TruncatedText>
                         )}
                         <div className="flex min-w-0 items-center gap-1 text-10 text-muted-foreground">
-                          <span className="shrink-0 font-medium">{t(runResultReasonKey(result))}</span>
+                          <span className="shrink-0">{t(runResultReasonKey(result))}</span>
                           {result.matchedTorrentName && (
                             <TruncatedText className="min-w-0">
                               {t("runResult.matches", { name: incognito.torrentName({ hash: result.matchedTorrentHash ?? "", name: result.matchedTorrentName }) })}
@@ -83,7 +83,7 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
                           )}
                         </div>
                         {result.message && result.class !== "added" && result.class !== "exists" && (
-                          <span className="text-10 text-muted-foreground/70">{incognito.reason(result.message)}</span>
+                          <span className="text-10 text-muted-foreground/70 [overflow-wrap:anywhere]">{incognito.reason(result.message)}</span>
                         )}
                       </div>
                     </div>

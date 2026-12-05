@@ -766,6 +766,7 @@
       "exists": "이미 있음",
       "skipped": "건너뜀"
     },
+    "group": "{{name}}:",
     "reasons": {
       "added": "추가됨",
       "addedHardlink": "하드링크로 추가됨",

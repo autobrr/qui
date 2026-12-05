@@ -803,6 +803,7 @@
       "exists": "Už existuje",
       "skipped": "Přeskočeno"
     },
+    "group": "{{name}}:",
     "reasons": {
       "added": "Přidáno",
       "addedHardlink": "Přidáno s pevnými odkazy",
