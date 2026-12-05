@@ -10,7 +10,7 @@ import { usePersistedSidebarHidden, usePersistedSidebarIconOnly } from "@/hooks/
 import { readCachedInstances } from "@/lib/boot-cache"
 import { getVersionLabel } from "@/lib/build-info"
 import { cn } from "@/lib/utils"
-import { HardDrive } from "lucide-react"
+import { Copyright, HardDrive } from "lucide-react"
 import { Fragment, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { NAV_ITEMS } from "./navigation"
@@ -55,7 +55,7 @@ export function AppShellSkeleton() {
                 {instanceCount > 0 && (
                   <>
                     <div className="my-2 border-t border-sidebar-border short:my-1.5" />
-                    {!sidebarIconOnly && <Skeleton still className="mx-3 my-1 h-3 w-20" />}
+                    {!sidebarIconOnly && <Skeleton still className="mx-3 my-0.5 h-3 w-20" />}
                     <div className="mt-1 space-y-0.5 short:space-y-px">
                       {instanceCount > 1 && (
                         <>
@@ -74,7 +74,10 @@ export function AppShellSkeleton() {
                   {!sidebarIconOnly && (
                     <div className="flex min-w-0 flex-col gap-1 text-10 font-medium text-sidebar-foreground/40 [overflow-wrap:anywhere]">
                       <span>{t("sidebar.version", { version: getVersionLabel() })}</span>
-                      <Skeleton still className="h-2.5 w-16" />
+                      <span className="flex items-center gap-1">
+                        <Copyright className="size-2.5" />
+                        {new Date().getFullYear()} autobrr
+                      </span>
                     </div>
                   )}
                   <Skeleton still className={sidebarIconOnly ? "size-6" : "h-6 w-19 shrink-0"} />
