@@ -16,5 +16,5 @@ export const Route = createFileRoute("/_authenticated/automations")({
   loader: ({ context }) => warmWhenSignedIn(context.queryClient, (client) => {
     void import("@/components/layout/page-warm").then(m => m.warmAutomations(client))
   }),
-  component: lazyPage(() => import("@/pages/Automations"), "AutomationsRoute", ["automations", "torrents"]),
+  component: lazyPage(() => import("@/pages/Automations"), "AutomationsRoute", ["automations", "torrents", "instances"]),
 })

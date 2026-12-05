@@ -63,7 +63,7 @@ export async function ensureNamespaces(nsList: readonly string[], lng = i18n.lan
     targets.push(loadBundle("en", ns))
     if (lng && lng !== "en") targets.push(loadBundle(lng, ns))
   }
-  await Promise.all(targets)
+  await Promise.allSettled(targets)
 }
 
 export async function loadLanguageResources(lng: string): Promise<void> {
@@ -219,7 +219,7 @@ function routeNamespacesForPath(pathname: string): string[] {
   const base = ["common", "dashboard", "auth"]
   if (pathname.includes("/instances") || pathname.includes("/add")) return [...base, "torrents", "instances"]
   if (pathname.includes("/settings")) return [...base, "settings", "instances"]
-  if (pathname.includes("/automations")) return [...base, "automations", "torrents"]
+  if (pathname.includes("/automations")) return [...base, "automations", "torrents", "instances"]
   if (pathname.includes("/cross-seed")) return [...base, "crossseed", "instances"]
   if (pathname.includes("/rss")) return [...base, "rss"]
   if (pathname.includes("/search")) return [...base, "search"]
