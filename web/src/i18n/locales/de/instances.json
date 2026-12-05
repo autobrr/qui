@@ -2354,7 +2354,8 @@
     "emptyTitle": "Noch keine Instanzen konfiguriert",
     "emptyDescription": "Füge einen qBittorrent-Client hinzu, damit qui seine Torrents verwalten kann.",
     "tlsSkipped": "TLS-Prüfung aus",
-    "reorderFailed": "Instanzen konnten nicht neu sortiert werden"
+    "reorderFailed": "Instanzen konnten nicht neu sortiert werden",
+    "dragToReorder": "Ziehen, um die Instanz umzusortieren"
   },
   "publicPeerAddress": {
     "label": "Öffentliche Peer-Adresse",

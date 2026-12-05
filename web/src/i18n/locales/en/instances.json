@@ -2354,7 +2354,8 @@
     "emptyTitle": "No instances yet",
     "emptyDescription": "Add a qBittorrent client so qui can manage its torrents.",
     "tlsSkipped": "TLS check off",
-    "reorderFailed": "Could not reorder the instances"
+    "reorderFailed": "Could not reorder the instances",
+    "dragToReorder": "Drag to reorder the instance"
   },
   "publicPeerAddress": {
     "label": "Public peer address",

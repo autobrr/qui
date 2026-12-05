@@ -2354,7 +2354,8 @@
     "emptyTitle": "Nenhuma instância configurada ainda",
     "emptyDescription": "Adicione um cliente qBittorrent para que o qui gerencie os torrents dele.",
     "tlsSkipped": "Verificação TLS desativada",
-    "reorderFailed": "Falha ao reordenar as instâncias"
+    "reorderFailed": "Falha ao reordenar as instâncias",
+    "dragToReorder": "Arraste para reordenar a instância"
   },
   "publicPeerAddress": {
     "label": "Endereço público de peer",

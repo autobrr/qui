@@ -2309,7 +2309,8 @@
     "emptyTitle": "尚未配置任何实例",
     "emptyDescription": "添加一个 qBittorrent 客户端，让 qui 管理它的种子。",
     "tlsSkipped": "已关闭 TLS 验证",
-    "reorderFailed": "重新排序实例失败"
+    "reorderFailed": "重新排序实例失败",
+    "dragToReorder": "拖拽以调整实例顺序"
   },
   "publicPeerAddress": {
     "label": "公网节点地址",

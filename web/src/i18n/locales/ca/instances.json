@@ -2354,7 +2354,8 @@
     "emptyTitle": "Encara no hi ha cap instància configurada",
     "emptyDescription": "Afegeix un client qBittorrent perquè qui en gestioni els torrents.",
     "tlsSkipped": "Sense comprovació TLS",
-    "reorderFailed": "No s'han pogut reordenar les instàncies"
+    "reorderFailed": "No s'han pogut reordenar les instàncies",
+    "dragToReorder": "Arrossega per reordenar la instància"
   },
   "publicPeerAddress": {
     "label": "Adreça pública del parell",

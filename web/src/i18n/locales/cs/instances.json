@@ -2433,7 +2433,8 @@
     "emptyTitle": "Žádné instance nakonfigurovány",
     "emptyDescription": "Přidejte klienta qBittorrent, aby qui mohl spravovat jeho torrenty.",
     "tlsSkipped": "Bez kontroly TLS",
-    "reorderFailed": "Nepodařilo se změnit pořadí instance"
+    "reorderFailed": "Nepodařilo se změnit pořadí instance",
+    "dragToReorder": "Přetažením změníte pořadí instance"
   },
   "publicPeerAddress": {
     "label": "Veřejná adresa peeru",

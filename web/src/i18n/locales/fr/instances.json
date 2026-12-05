@@ -2354,7 +2354,8 @@
     "emptyTitle": "Aucune instance configurée pour le moment",
     "emptyDescription": "Ajoutez un client qBittorrent pour que qui gère ses torrents.",
     "tlsSkipped": "Vérification TLS désactivée",
-    "reorderFailed": "Impossible de réorganiser les instances"
+    "reorderFailed": "Impossible de réorganiser les instances",
+    "dragToReorder": "Faites glisser pour réorganiser l'instance"
   },
   "publicPeerAddress": {
     "label": "Adresse publique du pair",
