@@ -302,7 +302,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
 
           <Field
             label={t("automation.targetIndexers")}
-            description={indexerOptions.length === 0? t("automation.noIndexersConfiguredDot"): form.targetIndexerIds.length === 0? t("automation.allIndexersEligible"): t("automation.selectedIndexersPolled", { count: form.targetIndexerIds.length })}
+            description={indexerOptions.length === 0? (form.targetIndexerIds.length > 0? t("automation.noIndexersConfiguredDot"): undefined): form.targetIndexerIds.length === 0? t("automation.allIndexersEligible"): t("automation.selectedIndexersPolled", { count: form.targetIndexerIds.length })}
           >
             {control => (
               <MultiSelect

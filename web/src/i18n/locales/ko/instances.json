@@ -1004,7 +1004,6 @@
       "off": "꺼짐",
       "metadataWarning": "qBittorrent에서 카테고리와 태그를 불러올 수 없습니다. 사용자 지정 값을 직접 입력할 수 있습니다.",
       "indexerWarning": "Torznab 인덱서를 불러올 수 없습니다. 완료 검색은 사용 가능한 모든 인덱서를 사용합니다.",
-      "noIndexersWarning": "활성화된 Torznab 인덱서를 찾을 수 없습니다. 설정 → 인덱서에서 하나 이상 활성화하세요.",
       "bypassTorznabCache": "Torznab 캐시 우회",
       "bypassTorznabCacheDescription": "켜면 이 인스턴스의 완료 검색이 항상 인덱서에 접속합니다(캐시된 결과 없음). 기본값은 꺼짐.",
       "searchDelay": "검색 지연(초)",
