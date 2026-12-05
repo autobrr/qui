@@ -248,18 +248,49 @@ export interface CrossSeedBlocklistEntry {
 }
 
 export interface CrossSeedRunResult {
-  instanceId: number
-  instanceName: string
-  indexerName?: TrackerAddress
-  title?: TorrentName
-  status: string
+  seq: number
   class: CrossSeedResultClass
   reason: string
-  message?: FailureReason
-  matchedTorrentHash?: TorrentHash
-  matchedTorrentName?: TorrentName
+  title?: TorrentName
+  indexerName?: TrackerAddress
+  torrentHash?: TorrentHash
+  torrentName?: TorrentName
+  instanceId?: number
+  instanceName?: string
   crossSeedInstanceId?: number
   crossSeedInstanceName?: string
+  detail?: FailureReason
+  at: string
+}
+
+export type CrossSeedResultClassCounts = Record<CrossSeedResultClass, number>
+
+export interface CrossSeedRunResultsPage {
+  results: CrossSeedRunResult[]
+  total: number
+  classCounts: CrossSeedResultClassCounts
+  reasonCounts: Record<string, number>
+  resultsKept: boolean
+  skippedKept: boolean
+  upTo: number
+  newResults: number
+}
+
+export type CrossSeedRunFilter = "all" | "added" | "failed"
+
+export interface CrossSeedRunListItem extends CrossSeedRun {
+  counts: CrossSeedResultClassCounts
+}
+
+export interface CrossSeedRunList {
+  runs: CrossSeedRunListItem[]
+  filterCounts: Record<CrossSeedRunFilter, number>
+  summary: {
+    lastRun: CrossSeedRunListItem | null
+    added7Days: number
+    failed7Days: number
+  }
+  hasOlder: boolean
 }
 
 export interface CrossSeedRun {
@@ -276,7 +307,8 @@ export interface CrossSeedRun {
   candidatesSkipped: number
   message?: FailureReason
   errorMessage?: FailureReason
-  results?: CrossSeedRunResult[]
+  dryRun: boolean
+  resultsKept: boolean
   createdAt: string
 }
 

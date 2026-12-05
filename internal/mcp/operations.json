@@ -53,6 +53,7 @@
 {"method":"POST","route":"/cross-seed/run","permission":{"area":"crossSeed","level":"run"},"all_instances":true,"reach":"general"},
 {"method":"POST","route":"/cross-seed/run/cancel","permission":{"area":"crossSeed","level":"run"},"all_instances":true,"reach":"general"},
 {"method":"GET","route":"/cross-seed/runs","permission":{"area":"crossSeed","level":"read"},"all_instances":true,"reach":"general"},
+{"method":"GET","route":"/cross-seed/runs/{runID}/results","permission":{"area":"crossSeed","level":"read"},"all_instances":true,"reach":"general"},
 {"method":"POST","route":"/cross-seed/search/run","permission":{"area":"crossSeed","level":"run"},"all_instances":true,"reach":"general"},
 {"method":"POST","route":"/cross-seed/search/run/cancel","permission":{"area":"crossSeed","level":"run"},"all_instances":true,"reach":"general"},
 {"method":"GET","route":"/cross-seed/search/runs","permission":{"area":"crossSeed","level":"read"},"all_instances":true,"reach":"general"},

@@ -811,7 +811,14 @@
     },
     "indexerLabel": "Indexador",
     "instanceLabel": "Instância",
-    "matches": "corresponde a {{name}}"
+    "matches": "corresponde a {{name}}",
+    "loading": "Carregando resultados",
+    "loadFailed": "Não foi possível carregar os resultados",
+    "retry": "Tentar novamente",
+    "showMore": "Mostrar mais",
+    "showing": "Mostrando {{shown}} de {{total}}",
+    "notKept": "Os resultados de antes da atualização não foram mantidos",
+    "skippedNotKept": "Os resultados ignorados são mantidos para as 10 execuções mais recentes"
   },
   "routeForm": {
     "crossSeedInstance": "Instância de cross-seed",

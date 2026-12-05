@@ -16,7 +16,7 @@ import (
 	"github.com/autobrr/qui/internal/services/notifications"
 )
 
-func (s *Service) notifyAutomationRun(ctx context.Context, run *models.CrossSeedRun, runErr error) {
+func (s *Service) notifyAutomationRun(ctx context.Context, run *models.CrossSeedRun, results []models.CrossSeedRunResult, runErr error) {
 	if s == nil || run == nil {
 		return
 	}
@@ -65,7 +65,7 @@ func (s *Service) notifyAutomationRun(ctx context.Context, run *models.CrossSeed
 	} else if runErr != nil {
 		lines = append(lines, "Error: "+runErr.Error())
 	}
-	samples := collectCrossSeedRunSamples(run.Results, 0)
+	samples := collectCrossSeedRunSamples(results, 0)
 	if sampleText := formatSamplesForMessage(samples, 3); sampleText != "" {
 		lines = append(lines, "Samples: "+sampleText)
 	}

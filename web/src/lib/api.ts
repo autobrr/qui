@@ -54,6 +54,9 @@ import type {
   CrossSeedQueryDegradedReason,
   CrossSeedSearchDecisionTrace,
   CrossSeedRun,
+  CrossSeedRunFilter,
+  CrossSeedRunList,
+  CrossSeedRunResultsPage,
   CrossSeedSearchRun,
   CrossSeedSearchSettings,
   CrossSeedSearchSettingsPatch,
@@ -1914,13 +1917,33 @@ class ApiClient {
     return this.request<CrossSeedAutomationStatus>("/cross-seed/status")
   }
 
-  async listCrossSeedRuns(params?: { limit?: number; offset?: number }): Promise<CrossSeedRun[]> {
+  async listCrossSeedRuns(params?: { limit?: number; offset?: number; filter?: CrossSeedRunFilter }): Promise<CrossSeedRunList> {
     const search = new URLSearchParams()
     if (params?.limit !== undefined) search.set("limit", params.limit.toString())
     if (params?.offset !== undefined) search.set("offset", params.offset.toString())
+    if (params?.filter !== undefined) search.set("filter", params.filter)
     const query = search.toString()
     const suffix = query ? `?${query}` : ""
-    return this.request<CrossSeedRun[]>(`/cross-seed/runs${suffix}`)
+    return this.request<CrossSeedRunList>(`/cross-seed/runs${suffix}`)
+  }
+
+  async listCrossSeedRunResults(runId: number, params: {
+    limit?: number
+    offset?: number
+    upTo?: number
+    class?: CrossSeedResultClass
+    reason?: string
+    q?: string
+  } = {}): Promise<CrossSeedRunResultsPage> {
+    const search = new URLSearchParams()
+    if (params.limit !== undefined) search.set("limit", params.limit.toString())
+    if (params.offset !== undefined) search.set("offset", params.offset.toString())
+    if (params.upTo !== undefined) search.set("upTo", params.upTo.toString())
+    if (params.class !== undefined) search.set("class", params.class)
+    if (params.reason) search.set("reason", params.reason)
+    if (params.q) search.set("q", params.q)
+    const query = search.toString()
+    return this.request<CrossSeedRunResultsPage>(`/cross-seed/runs/${runId}/results${query ? `?${query}` : ""}`)
   }
 
   async getCrossSeedSearchStatus(): Promise<CrossSeedSearchStatus> {

@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils"
 import { normalizeNumberList } from "@/lib/cross-seed-utils"
 import { rssRunState } from "@/lib/run-state"
 import { useSitePickOptions } from "@/lib/site-pick"
-import type { CrossSeedAutomationSettings, CrossSeedRun } from "@/types"
+import type { CrossSeedAutomationSettings, CrossSeedRun, CrossSeedRunListItem } from "@/types"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { ChevronDown, Clock, History, Play, Zap } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -93,7 +93,8 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
   useUnsavedMark(unsavedRef, dirty)
 
   const { data: status, isLoading: statusLoading, refetch: refetchStatus } = useCrossSeedStatus()
-  const { data: runs, refetch: refetchRuns } = useQuery(crossSeedRunsQuery)
+  const { data: runList, refetch: refetchRuns } = useQuery(crossSeedRunsQuery)
+  const runs = runList?.runs
   const { data: sourceMetadata } = useAggregatedInstanceMetadata(form.targetInstanceIds)
 
   const triggerRunMutation = useMutation({
@@ -181,10 +182,10 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
 
 
   const groupedRuns = useMemo(() => {
-    const result = {
-      scheduled: [] as CrossSeedRun[],
-      manual: [] as CrossSeedRun[],
-      other: [] as CrossSeedRun[],
+    const result: Record<"scheduled" | "manual" | "other", CrossSeedRunListItem[]> = {
+      scheduled: [],
+      manual: [],
+      other: [],
     }
     if (!runs) {
       return result

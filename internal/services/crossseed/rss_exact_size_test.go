@@ -20,6 +20,7 @@ import (
 	"github.com/autobrr/qui/internal/services/arr"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -49,7 +50,7 @@ func TestProcessAutomationCandidateBindsExactSize(t *testing.T) {
 		}}}, nil
 	})
 
-	status, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	status, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:            []int{instanceID},
 		RSSAutomationTags:            []string{"rss"},
 		InheritSourceTags:            true,
@@ -119,7 +120,7 @@ func TestProcessAutomationCandidateExactSizeFallbackRequiresPositiveEqualSizes(t
 				return nil, nil
 			})
 
-			_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+			_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 				TargetInstanceIDs: []int{instanceID},
 			}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: tt.reportedSz}, AutomationRunOptions{}, nil)
 
@@ -153,7 +154,7 @@ func TestProcessAutomationCandidateStrict(t *testing.T) {
 		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
 	})
 
-	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{instanceID},
 	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: torrentName, Size: size}, AutomationRunOptions{}, nil)
 
@@ -218,7 +219,7 @@ func TestProcessAutomationCandidateRecheck(t *testing.T) {
 			require.Len(t, matches, 1)
 			require.True(t, searchDecisionRequiresVerification(matches[0].decision))
 
-			_, _, err = service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+			_, _, err = service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 				TargetInstanceIDs:     []int{instanceID},
 				RescueTitleMismatches: tt.rescueTitles,
 				SkipRecheck:           true,
@@ -299,7 +300,7 @@ func TestFindRSSAnnouncementMatchesPrefersCodecFallbackOverTitleRescue(t *testin
 		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
 	})
 
-	_, _, err = service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	_, _, err = service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},
 		RescueTitleMismatches: true,
 		SkipRecheck:           true,
@@ -329,7 +330,7 @@ func TestProcessAutomationCandidateExactSizeSourceFilters(t *testing.T) {
 	torznab := newTorznabServer(t, 1)
 	service.jackettService = torznab.jackett
 
-	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:          []int{instanceID},
 		RSSSourceExcludeCategories: []string{"excluded"},
 	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
@@ -388,7 +389,7 @@ func TestProcessAutomationCandidateDuplicate(t *testing.T) {
 	torznab := newTorznabServer(t, 1)
 	service.jackettService = torznab.jackett
 
-	status, returnedHash, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	status, returnedHash, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{instanceID},
 	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size, InfoHashV1: hash}, AutomationRunOptions{}, nil)
 
@@ -417,7 +418,7 @@ func TestProcessAutomationCandidateDuplicateComment(t *testing.T) {
 	torznab := newTorznabServer(t, 1)
 	service.jackettService = torznab.jackett
 
-	status, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	status, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{instanceID},
 	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size, GUID: commentURL}, AutomationRunOptions{}, nil)
 
@@ -448,9 +449,9 @@ func TestProcessAutomationCandidateExactSizeDoesNotReuseDifferentReportedSize(t 
 	autoCtx := &automationContext{candidateCache: make(map[string]*FindCandidatesResponse)}
 	settings := &models.CrossSeedAutomationSettings{TargetInstanceIDs: []int{instanceID}}
 
-	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, settings, autoCtx, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
+	_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, settings, autoCtx, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
 	require.NoError(t, err)
-	_, _, err = service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, settings, autoCtx, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size + 1}, AutomationRunOptions{}, nil)
+	_, _, err = service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, settings, autoCtx, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size + 1}, AutomationRunOptions{}, nil)
 
 	require.NoError(t, err)
 	require.Len(t, torznab.downloads(), 1)
@@ -478,7 +479,7 @@ func TestProcessAutomationCandidateBindsRecheckDecision(t *testing.T) {
 		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
 	})
 
-	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{instanceID},
 	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
 
@@ -519,7 +520,7 @@ func TestProcessAutomationCandidateExactSizeAcrossInstances(t *testing.T) {
 		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: req.TargetInstanceIDs[0], Success: true, Status: runresult.Added}}}, nil
 	})
 
-	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{firstInstanceID, secondInstanceID},
 	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
 
@@ -559,7 +560,7 @@ func TestProcessAutomationCandidateExactSizeTriesLowerRankedSourceAfterNoMatch(t
 		}
 		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: instanceID, Success: true, Status: runresult.Added}}}, nil
 	})
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 
 	status, _, err := service.processAutomationCandidate(context.Background(), run, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},
@@ -653,7 +654,7 @@ func TestProcessAutomationCandidateExactSizeBucketsOncePerCandidate(t *testing.T
 				}
 				return tt.second(secondInstanceID, secondInstance.Name)
 			})
-			run := &models.CrossSeedRun{}
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 
 			status, _, err := service.processAutomationCandidate(context.Background(), run, &models.CrossSeedAutomationSettings{
 				TargetInstanceIDs: []int{firstInstanceID, secondInstanceID},
@@ -705,7 +706,7 @@ func TestProcessAutomationCandidateExactSizeSkipRecheckKeepsSafeInstances(t *tes
 		return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: safeInstanceID, Success: true, Status: runresult.Added}}}, nil
 	})
 
-	_, _, err := service.processAutomationCandidate(context.Background(), &models.CrossSeedRun{}, &models.CrossSeedAutomationSettings{
+	_, _, err := service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs: []int{safeInstanceID, hardInstanceID},
 		SkipRecheck:       true,
 	}, nil, jackett.SearchResult{Indexer: "synthetic", IndexerID: 1, DownloadURL: torznab.url("item.torrent"), Title: resultName, Size: size}, AutomationRunOptions{}, nil)
@@ -737,7 +738,7 @@ func TestProcessAutomationCandidateExactSizeInfohashPrecheckGroupsSourcesByInsta
 	})
 	torznab := newTorznabServer(t, 1)
 	service.jackettService = torznab.jackett
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 
 	status, _, err := service.processAutomationCandidate(context.Background(), run, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},
@@ -771,7 +772,7 @@ func TestProcessAutomationCandidateExactSizeCommentPrecheckGroupsSourcesByInstan
 	})
 	torznab := newTorznabServer(t, 1)
 	service.jackettService = torznab.jackett
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 
 	status, _, err := service.processAutomationCandidate(context.Background(), run, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},
@@ -810,7 +811,7 @@ func TestProcessAutomationCandidateExactSizeNoMatchThenErrorFailsInstance(t *tes
 		}
 		return nil, errors.New("second source unavailable")
 	})
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 
 	status, _, err := service.processAutomationCandidate(context.Background(), run, &models.CrossSeedAutomationSettings{
 		TargetInstanceIDs:     []int{instanceID},
@@ -928,7 +929,7 @@ func TestProcessAutomationCandidateWaitsForMovingSource(t *testing.T) {
 				DownloadURL: torznab.serve("download.torrent", torrentBytes), GUID: "rss-item",
 			}
 
-			status, _, err := service.processAutomationCandidate(t.Context(), &models.CrossSeedRun{}, settings, nil, item, AutomationRunOptions{}, nil)
+			status, _, err := service.processAutomationCandidate(t.Context(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, settings, nil, item, AutomationRunOptions{}, nil)
 			require.NoError(t, err)
 			require.Equal(t, models.CrossSeedFeedItemStatusSkipped, status)
 			require.Empty(t, torznab.downloads())
@@ -939,7 +940,7 @@ func TestProcessAutomationCandidateWaitsForMovingSource(t *testing.T) {
 			moved.DownloadPath = ""
 			moved.ContentPath = "/data/movies/" + name + ".mkv"
 
-			status, _, err = service.processAutomationCandidate(t.Context(), &models.CrossSeedRun{}, settings, nil, item, AutomationRunOptions{}, nil)
+			status, _, err = service.processAutomationCandidate(t.Context(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, settings, nil, item, AutomationRunOptions{}, nil)
 			require.NoError(t, err)
 			require.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
 			require.Len(t, sync.addOptions, 1)
@@ -997,6 +998,7 @@ func TestAutomationRunRetriesStrandedAddOnNextPoll(t *testing.T) {
 			lower.Hash: {{Name: lower.Name + ".mkv", Size: size}},
 		}),
 		CrossSeedStore: store,
+		RunHistory:     runhistory.New(db),
 		Settings:       store,
 		Torznab: jackett.NewService(&gettableIndexerStore{indexers: []*models.TorznabIndexer{
 			{ID: indexerID, Name: "Indexer", Enabled: true, BaseURL: feed.URL, Backend: models.TorznabBackendNative},
@@ -1033,13 +1035,15 @@ func TestAutomationRunRetriesStrandedAddOnNextPoll(t *testing.T) {
 	first := poll()
 	require.Equal(t, models.CrossSeedFeedItemStatusFailed, feedItemStatus())
 	require.Equal(t, 1, first.CandidatesFailed)
-	require.Len(t, first.Results, 1)
-	require.Equal(t, "alignment_failed", first.Results[0].Status)
+	firstLines := runResultLines(t, service, first.ID)
+	require.Len(t, firstLines, 1)
+	require.Equal(t, "alignment_failed", firstLines[0].Reason)
 
 	second := poll()
 	require.Equal(t, models.CrossSeedFeedItemStatusProcessed, feedItemStatus())
 	require.EqualValues(t, 2, downloads.Load())
 	require.Zero(t, second.CandidatesFailed)
-	require.Len(t, second.Results, 1)
-	require.Equal(t, "exists", second.Results[0].Status)
+	secondLines := runResultLines(t, service, second.ID)
+	require.Len(t, secondLines, 1)
+	require.Equal(t, "exists", secondLines[0].Reason)
 }

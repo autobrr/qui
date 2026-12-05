@@ -799,7 +799,14 @@
     },
     "indexerLabel": "인덱서",
     "instanceLabel": "인스턴스",
-    "matches": "{{name}}와(과) 일치"
+    "matches": "{{name}}와(과) 일치",
+    "loading": "결과를 불러오는 중",
+    "loadFailed": "결과를 불러오지 못했습니다",
+    "retry": "다시 시도",
+    "showMore": "더 보기",
+    "showing": "{{total}}개 중 {{shown}}개 표시",
+    "notKept": "업그레이드 이전의 결과는 보관되지 않았습니다",
+    "skippedNotKept": "건너뛴 결과는 최근 10회 실행에 대해서만 보관됩니다"
   },
   "routeForm": {
     "crossSeedInstance": "Cross-seed 인스턴스",
