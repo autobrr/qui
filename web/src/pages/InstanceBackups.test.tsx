@@ -11,6 +11,7 @@ import { useState } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { instancesKey } from "@/hooks/useInstances"
 import { server } from "@/test/msw/server"
 
 const stubs = vi.hoisted(() => ({
@@ -57,6 +58,7 @@ function renderPage() {
       </QueryClientProvider>
     </RouterContextProvider>
   )
+  return queryClient
 }
 
 const settings = (instanceId: number) => ({
@@ -172,6 +174,38 @@ describe("InstanceBackups", () => {
     fireEvent.click(screen.getByRole("button", { name: "backups.restore.refreshPlan" }))
     await screen.findByText("First Torrent")
     expect(screen.getByRole("button", { name: "backups.restore.execute" }).hasAttribute("disabled")).toBe(false)
+  })
+
+  it("stays on the instance it opened, with the unsaved edits, when that instance disconnects", async () => {
+    stubs.savedInstance = undefined
+    let aConnected = true
+    let listed = 0
+    server.use(
+      http.get("*/api/instances", () => {
+        listed++
+        return HttpResponse.json([
+          { id: 1, name: "A", host: "http://a.test", connected: aConnected },
+          { id: 2, name: "B", host: "http://b.test", connected: true },
+        ])
+      }),
+      http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentExport: true })),
+      http.get("*/api/instances/:id/backups/runs", () => HttpResponse.json({ runs: [], hasMore: false })),
+      http.get("*/api/instances/:id/backups/settings", ({ params }) => HttpResponse.json(settings(Number(params.id))))
+    )
+    const queryClient = renderPage()
+    const backToTorrents = () => screen.getByRole("link", { name: "backups.navigation.backToTorrents" })
+    const hourly = () => document.getElementById("backup-hourlyEnabled")!
+    await waitFor(() => expect(hourly()).toBeTruthy())
+    expect(backToTorrents().getAttribute("href")).toBe("/instances/1")
+    fireEvent.click(hourly())
+    expect(hourly().getAttribute("aria-checked")).toBe("true")
+
+    aConnected = false
+    await act(() => queryClient.invalidateQueries({ queryKey: instancesKey }))
+    await waitFor(() => expect(listed).toBe(2))
+
+    expect(backToTorrents().getAttribute("href")).toBe("/instances/1")
+    expect(hourly().getAttribute("aria-checked")).toBe("true")
   })
 
   it("keeps Save disabled while the next instance's settings load", async () => {
