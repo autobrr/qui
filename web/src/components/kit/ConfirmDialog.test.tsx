@@ -15,13 +15,14 @@ import { ConfirmDialog } from "./ConfirmDialog"
 afterEach(cleanup)
 
 describe("ConfirmDialog", () => {
-  it("stays open when the step fails, so the user can try again", async () => {
+  it("stays open when the step fails, so the user can try again, with a list in its description", async () => {
     const onOpenChange = vi.fn()
     let fail: (error: Error) => void = () => {}
     const onConfirm = () => new Promise<void>((_resolve, reject) => {
       fail = reject
     })
-    render(<ConfirmDialog open onOpenChange={onOpenChange} title="Delete seedbox?" description="It goes away." confirmLabel="Delete" onConfirm={onConfirm} />)
+    render(<ConfirmDialog open onOpenChange={onOpenChange} title="Delete seedbox?" description={<ul><li>Two torrents</li></ul>} confirmLabel="Delete" onConfirm={onConfirm} />)
+    expect(screen.getByRole("listitem").closest("p")).toBeNull()
 
     const confirm = screen.getByRole("button", { name: "Delete" }) as HTMLButtonElement
     fireEvent.click(confirm)
@@ -77,11 +78,5 @@ describe("ConfirmDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete" }))
 
     expect(onOpenChange).toHaveBeenCalledWith(false)
-  })
-
-  it("puts a list in its description outside a paragraph", () => {
-    render(<ConfirmDialog open onOpenChange={() => {}} title="Restore?" description={<ul><li>Two torrents</li></ul>} confirmLabel="Restore" onConfirm={() => {}} />)
-
-    expect(screen.getByRole("listitem").closest("p")).toBeNull()
   })
 })

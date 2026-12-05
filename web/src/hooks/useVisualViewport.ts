@@ -31,6 +31,7 @@ let state: VisualViewportState = { top: 0, height: 0, width: 0, layoutHeight: 0,
 let predictingClose = false
 let readFrame = 0
 let focusFrame = 0
+let revealFrame = 0
 let reconcileTimer: ReturnType<typeof setTimeout> | undefined
 let revealTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -89,15 +90,20 @@ function commit(reading: Reading) {
     reading.top === state.top && reading.layoutHeight === state.layoutHeight
   ) return
   state = { ...reading, animateResize }
-  if (delta > 0) scheduleReveal(animateResize)
   emit()
+  if (delta > 0) scheduleReveal(animateResize)
 }
 
 function scheduleReveal(afterGlide: boolean) {
   clearTimeout(revealTimer)
   revealTimer = undefined
+  cancelAnimationFrame(revealFrame)
+  revealFrame = 0
   if (!afterGlide) {
-    revealFocusedField()
+    revealFrame = requestAnimationFrame(() => {
+      revealFrame = 0
+      revealFocusedField()
+    })
     return
   }
   revealTimer = setTimeout(() => {
@@ -175,8 +181,10 @@ function detach() {
   document.removeEventListener("focusin", onFocusIn)
   cancelAnimationFrame(readFrame)
   cancelAnimationFrame(focusFrame)
+  cancelAnimationFrame(revealFrame)
   readFrame = 0
   focusFrame = 0
+  revealFrame = 0
   clearTimeout(revealTimer)
   revealTimer = undefined
   stopPredicting()

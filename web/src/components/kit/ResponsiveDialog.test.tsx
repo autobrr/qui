@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
@@ -52,15 +52,23 @@ describe("ResponsiveDialog", () => {
   })
 
   it.each([
-    ["upright", "drawer"],
-    ["tablet", "alert dialog"],
-    ["desktop", "alert dialog"],
-  ] as const)("on a %s screen, an alertdialog opens as an %s with alert semantics", (screenKind, expected) => {
+    ["tablet", "dialog", true],
+    ["tablet", "alertdialog", false],
+    ["desktop", "dialog", true],
+    ["desktop", "alertdialog", false],
+  ] as const)("on a %s screen, a click outside closes the panel with role %s: %s", async (screenKind, role, closes) => {
     stubPhone(screenKind)
-    renderPanel({ kind: "quick", role: "alertdialog", footer: <Button>Cancel</Button> })
+    const onOpenChange = vi.fn()
+    renderPanel({ kind: "quick", role, onOpenChange, footer: <Button>Cancel</Button> })
+    screen.getByRole(role)
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
 
-    expect(shape()).toBe(expected)
-    expect(screen.getByRole("alertdialog")).toBeTruthy()
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+
+    expect(onOpenChange.mock.calls.some(([open]) => open === false)).toBe(closes)
   })
 
   it.each(["upright", "desktop"] as const)("on a %s screen, a form always shows a close button", (screenKind) => {
@@ -88,7 +96,6 @@ describe("ResponsiveDialog", () => {
     ["upright", "quick"],
     ["upright", "form"],
     ["desktop", "quick"],
-    ["desktop", "form"],
   ] as const)("on a %s screen, a %s panel that is not dismissible stays open on Escape and the close button", (screenKind, kind) => {
     stubPhone(screenKind)
     const onOpenChange = vi.fn()

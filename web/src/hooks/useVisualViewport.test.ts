@@ -219,8 +219,31 @@ describe("useVisualViewport", () => {
     renderHook(() => useVisualViewport())
 
     act(() => input.focus())
+    nextFrame()
 
     expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", behavior })
+  })
+
+  it("scrolls the focused field after the panel takes the height of a small keyboard step", () => {
+    const input = field()
+    const panel = input.parentElement as HTMLElement
+    const heights: string[] = []
+    Element.prototype.scrollIntoView = function () {
+      heights.push((this.closest("[data-viewport-reveal]") as HTMLElement).dataset.height ?? "")
+    }
+    renderHook(() => {
+      const state = useVisualViewport()
+      panel.dataset.height = String(state.height)
+      return state
+    })
+    act(() => input.focus())
+    nextFrame()
+    heights.length = 0
+
+    resizeTo(804)
+    nextFrame()
+
+    expect(heights).toEqual(["804"])
   })
 
   it("does not scroll a field outside a panel", () => {
@@ -231,6 +254,7 @@ describe("useVisualViewport", () => {
     renderHook(() => useVisualViewport())
 
     act(() => input.focus())
+    nextFrame()
 
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
