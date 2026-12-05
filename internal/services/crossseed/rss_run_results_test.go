@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -33,6 +34,8 @@ type rssRunRig struct {
 	indexer     int
 	target      int
 	downloading chan struct{}
+	feedReads   *atomic.Int32
+	feedRound   *atomic.Int32
 }
 
 func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt.Torrent) *rssRunRig {
@@ -54,6 +57,7 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 		RETURNING id`).Scan(&indexerID))
 
 	downloading := make(chan struct{}, 1)
+	feedReads, feedRound := &atomic.Int32{}, &atomic.Int32{}
 	mux := http.NewServeMux()
 	feed := httptest.NewServer(mux)
 	t.Cleanup(feed.Close)
@@ -71,11 +75,13 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 		_, _ = w.Write([]byte("d4:infod4:name4:itemee"))
 	})
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, _ *http.Request) {
+		feedReads.Add(1)
+		round := feedRound.Load()
 		w.Header().Set("Content-Type", "application/rss+xml")
 		_, _ = fmt.Fprint(w, `<rss version="2.0"><channel><title>Indexer</title>`)
 		for i, title := range items {
-			_, _ = fmt.Fprintf(w, `<item><title>%s</title><guid>guid-%d</guid><size>1000000</size>
-				<enclosure url="%s/dl/secret-path/item.torrent?apikey=fake-prowlarr-apikey&amp;jackett_apikey=fake-jackett-apikey&amp;passkey=fake-tracker-passkey&amp;t=opaque-secret" length="1000000" type="application/x-bittorrent" /></item>`, title, i, feed.URL)
+			_, _ = fmt.Fprintf(w, `<item><title>%s</title><guid>guid-%d-%d</guid><size>1000000</size>
+				<enclosure url="%s/dl/secret-path/item.torrent?apikey=fake-prowlarr-apikey&amp;jackett_apikey=fake-jackett-apikey&amp;passkey=fake-tracker-passkey&amp;t=opaque-secret" length="1000000" type="application/x-bittorrent" /></item>`, title, round, i, feed.URL)
 		}
 		_, _ = fmt.Fprint(w, `</channel></rss>`)
 	})
@@ -95,7 +101,7 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 			{ID: indexerID, Name: "Indexer", Enabled: true, BaseURL: feed.URL, Backend: models.TorznabBackendNative},
 		}}, jackett.WithMinRequestInterval(time.Millisecond)),
 	})
-	return &rssRunRig{t: t, db: db, service: service, store: store, feed: feed, indexer: indexerID, target: instanceID, downloading: downloading}
+	return &rssRunRig{t: t, db: db, service: service, store: store, feed: feed, indexer: indexerID, target: instanceID, downloading: downloading, feedReads: feedReads, feedRound: feedRound}
 }
 
 func (r *rssRunRig) run(opts AutomationRunOptions) *models.CrossSeedRun {
@@ -288,4 +294,25 @@ func TestRSSRunListHoldsCountsAndNoResults(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(body), `"results"`)
 	require.NotContains(t, string(body), unmatched)
+}
+
+func TestRSSFirstRunReadsOneFeedPageAndALaterRunReadsMore(t *testing.T) {
+	rig := newRSSRunRig(t, []string{"Lantern.Coast.S02E04.1080p.WEB-DL.H.264-NOVA"}, http.StatusInternalServerError)
+
+	rig.run(AutomationRunOptions{})
+	require.Equal(t, int32(1), rig.feedReads.Load(), "the first run reads only the first feed page")
+
+	rig.feedRound.Add(1)
+	rig.feedReads.Store(0)
+	rig.run(AutomationRunOptions{})
+	require.Equal(t, int32(2), rig.feedReads.Load(), "a later run with new feed items reads the next page too")
+}
+
+func TestRSSRunListWithNoRunsHasNoLastRun(t *testing.T) {
+	rig := newRSSRunRig(t, nil, http.StatusInternalServerError)
+
+	list, err := rig.service.ListAutomationRuns(t.Context(), models.CrossSeedRunFilterAll, 10, 0)
+	require.NoError(t, err)
+	require.Empty(t, list.Runs)
+	require.Nil(t, list.Summary.LastRun)
 }

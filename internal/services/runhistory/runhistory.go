@@ -147,9 +147,7 @@ func (r *Recorder) flush(ctx context.Context) {
 	r.pending = r.pending[:0]
 }
 
-// closeRetries are the waits before each new try of the last save, so that a
-// database that fails for a moment at the end of a run loses no results.
-var closeRetries = []time.Duration{250 * time.Millisecond, time.Second, 4 * time.Second}
+var lastSaveRetryWaits = []time.Duration{250 * time.Millisecond, time.Second, 4 * time.Second}
 
 func (r *Recorder) Close(ctx context.Context) {
 	r.mu.Lock()
@@ -163,7 +161,7 @@ func (r *Recorder) Close(ctx context.Context) {
 		r.timer = nil
 	}
 	r.flush(ctx)
-	for _, wait := range closeRetries {
+	for _, wait := range lastSaveRetryWaits {
 		if len(r.pending) == 0 || !sleep(ctx, wait) {
 			break
 		}

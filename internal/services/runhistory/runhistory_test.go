@@ -425,3 +425,12 @@ func TestResultsAreSavedWhileTheRunWaitsOnTheNextCandidate(t *testing.T) {
 		require.Equal(t, 1, rig.page(run, runhistory.Query{}).Total, "a result is saved a second after it arrives, with no new result after it")
 	})
 }
+
+func TestARunWithNoSkippedResultsDoesNotSayItsSkippedResultsWereRemoved(t *testing.T) {
+	t.Parallel()
+	rig := newSQLiteRig(t)
+	run := rig.rssRun(time.Now())
+	rig.record(runhistory.RSS, run, runhistory.Result{Reason: runresult.Added, ReleaseTitle: "Amber.Lantern.S01E05.1080p.WEB-DL-KIRI"})
+
+	require.True(t, rig.page(run, runhistory.Query{}).SkippedKept)
+}

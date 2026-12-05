@@ -48,3 +48,30 @@ func checkAppendingABatchAgainSavesItOnce(t *testing.T, db *database.DB) {
 		{Reason: "no_match", Class: "skipped", Count: 2},
 	}, counts[7], "a result counts once")
 }
+
+func TestAppendSavesAFullChunkAndReadsItBack(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := runresultstore.New(testdb.NewMigratedSQLite(t, "run-results-chunk"))
+	now := time.Now()
+
+	rows := make([]runresultstore.Row, 0, 200)
+	for seq := range int64(200) {
+		rows = append(rows, runresultstore.Row{Seq: seq + 1, Class: "skipped", Reason: "no_match", CreatedAt: now})
+	}
+	rows[0] = runresultstore.Row{Seq: 1, Class: "added", Reason: "added", InstanceID: 7, InstanceName: "main", CreatedAt: now}
+	require.NoError(t, store.Append(ctx, runresultstore.KindRSS, 3, rows), "a batch of exactly one chunk saves")
+
+	total, err := store.Count(ctx, runresultstore.KindRSS, 3, runresultstore.Filter{})
+	require.NoError(t, err)
+	require.Equal(t, 200, total)
+	after, err := store.Count(ctx, runresultstore.KindRSS, 3, runresultstore.Filter{AfterSeq: 150})
+	require.NoError(t, err)
+	require.Equal(t, 50, after, "only the results after the sequence number count")
+
+	page, err := store.Page(ctx, runresultstore.KindRSS, 3, runresultstore.Filter{Class: "added"}, 10, 0)
+	require.NoError(t, err)
+	require.Len(t, page, 1)
+	require.Equal(t, 7, page[0].InstanceID, "an instance is saved")
+	require.Zero(t, page[0].CrossSeedInstanceID, "no instance reads back as none")
+}
