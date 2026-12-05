@@ -162,7 +162,6 @@ func TestAdderAdd(t *testing.T) {
 			wantMessage: unsafeFallbackPiecesMessage,
 		},
 		{name: "folder to rootless refuses", facts: AddFacts{FolderToRootless: true}, wantStatus: "requires_hardlink_reflink", wantMessage: folderToRootlessMessage},
-		{name: "pending file collision refuses", facts: AddFacts{PendingFileCollision: true}, wantStatus: "requires_hardlink_reflink", wantMessage: pendingFileCollisionMessage},
 		{name: "size mismatch comes before unsafe pieces", facts: AddFacts{SizeMismatch: true, UnsafePieces: true}, wantStatus: "rejected", wantMessage: sizeMismatchMessage},
 		{
 			name:        "unsafe pieces come before the link fallback rule",

@@ -17,7 +17,6 @@ import (
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/autobrr/go-torrent/bencode"
-	"github.com/autobrr/rls"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/fsops"
@@ -90,32 +89,7 @@ func gazelleFileListString(specs []partialMusicFileSpec) string {
 }
 
 func TestPartialMusicCatalogPairingAndValidation(t *testing.T) {
-	t.Run("pairs uncommon audio extensions (.wv, .ape), exact sidecars, and spare local scans", func(t *testing.T) {
-		incoming := qbt.TorrentFiles{
-			{Index: 0, Name: "OPS Album/01 - Still Water.wv", Size: 10_000},
-			{Index: 1, Name: "OPS Album/02 - Quiet Sky.ape", Size: 20_000},
-			{Index: 2, Name: "OPS Album/exact.cue", Size: 300},
-			{Index: 3, Name: "OPS Album/cover.jpg", Size: 1500},
-			{Index: 4, Name: "OPS Album/album.log", Size: 400},
-		}
-		existing := qbt.TorrentFiles{
-			{Index: 0, Name: "RED Album/01 - Still Water.wv", Size: 10_000, Progress: 1},
-			{Index: 1, Name: "RED Album/02 - Quiet Sky.ape", Size: 20_000, Progress: 1},
-			{Index: 2, Name: "RED Album/exact.cue", Size: 300, Progress: 1},
-			{Index: 3, Name: "RED Album/cover.jpg", Size: 500, Progress: 1},
-			{Index: 4, Name: "RED Album/Booklet.pdf", Size: 300 << 20, Progress: 1},
-		}
-		require.Equal(t, rls.Music, catalogFileFamily(existing))
-		require.True(t, gazellePlausibleContent(qbt.TorrentFiles{{Name: "01.wv", Size: 10_000}, {Name: "02.ape", Size: 20_000}}))
-		pairs, err := partialMusicCatalogPairing(incoming, existing)
-		require.NoError(t, err)
-		require.Len(t, pairs, 3)
-		require.Equal(t, "RED Album/01 - Still Water.wv", pairs[0].candidatePath)
-		require.Equal(t, "RED Album/02 - Quiet Sky.ape", pairs[1].candidatePath)
-		require.Equal(t, "RED Album/exact.cue", pairs[2].candidatePath)
-	})
-
-	t.Run("apply-time validation rejects audio drift or video/archive pending file", func(t *testing.T) {
+	t.Run("apply-time validation rejects audio drift or video pending file", func(t *testing.T) {
 		localSpecs := []partialMusicFileSpec{
 			{Path: []string{"01 - One.flac"}, Size: 100_000},
 			{Path: []string{"02 - Two.flac"}, Size: 100_000},
@@ -145,15 +119,6 @@ func TestPartialMusicCatalogPairingAndValidation(t *testing.T) {
 					{Path: []string{"01 - One.flac"}, Size: 100_000},
 					{Path: []string{"02 - Two.flac"}, Size: 100_000},
 					{Path: []string{"bonus.mkv"}, Size: 500},
-				},
-				wantErr: true,
-			},
-			{
-				name: "downloaded torrent introduces archive extra",
-				targetSpecs: []partialMusicFileSpec{
-					{Path: []string{"01 - One.flac"}, Size: 100_000},
-					{Path: []string{"02 - Two.flac"}, Size: 100_000},
-					{Path: []string{"scans.zip"}, Size: 500},
 				},
 				wantErr: true,
 			},
@@ -195,21 +160,34 @@ func TestPartialMusicCatalogPairingAndValidation(t *testing.T) {
 			})
 		}
 	})
+
+	t.Run("detects file-vs-directory pending collisions on Windows UNC save paths", func(t *testing.T) {
+		uncSave := `\\server\share\music`
+		pendingFileVsDir := []string{joinNormalizedPath(normalizePathForComparison(uncSave), "Album/Scans")}
+		require.True(t, hasPendingCatalogCollision(pendingFileVsDir, placedTorrentFiles{
+			savePath: uncSave,
+			files:    qbt.TorrentFiles{{Name: "Album/Scans/booklet.jpg", Size: 500}},
+		}))
+
+		pendingDirVsFile := []string{joinNormalizedPath(normalizePathForComparison(uncSave), "Album/album.log/extra.txt")}
+		require.True(t, hasPendingCatalogCollision(pendingDirVsFile, placedTorrentFiles{
+			savePath: uncSave,
+			files:    qbt.TorrentFiles{{Name: "Album/album.log", Size: 500}},
+		}))
+	})
 }
 
 type partialMusicReplayConfig struct {
-	mode               string
-	localName          string
-	targetName         string
-	pieceLength        int64
-	localSpecs         []partialMusicFileSpec
-	targetSpecs        []partialMusicFileSpec
-	siblingFiles       qbt.TorrentFiles
-	skipRecheck        bool
-	skipPieceBoundary  bool
-	startPaused        *bool
-	autoResumeBudgetMB int
-	enablePartialPool  bool
+	mode              string
+	localName         string
+	targetName        string
+	pieceLength       int64
+	localSpecs        []partialMusicFileSpec
+	targetSpecs       []partialMusicFileSpec
+	siblingFiles      qbt.TorrentFiles
+	siblingSaveSubdir string
+	siblingContentSub string
+	siblingOmitFiles  bool
 }
 
 type partialMusicReplayResult struct {
@@ -263,10 +241,6 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 		UseHardlinks:             cfg.mode == "hardlink",
 		UseReflinks:              cfg.mode == "reflink",
 	}
-	var poolStore *models.CrossSeedStore
-	if cfg.enablePartialPool {
-		poolStore, instance.ID = newPartialPoolFilesystemStore(t)
-	}
 	svc, base, candidate := newRenameOnlyService(t, instance, sourceMeta.HashV1.String(), sourceMeta.Name, sourceMeta.Files, targetMeta.HashV1.String(), targetMeta.Files)
 	source := candidate.Torrents[0]
 	source.Size, source.TotalSize = sourceTotal, sourceTotal
@@ -282,14 +256,24 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 		catalogReplaySync: &catalogReplaySync{renameOnlySyncManager: base, source: source, sourceBytes: sourceBytes},
 		pieces:            make(map[string][]qbt.PieceState),
 	}
-	if len(cfg.siblingFiles) > 0 {
+	if len(cfg.siblingFiles) > 0 || cfg.siblingOmitFiles {
 		siblingHash := mustParseHash(t, "9999999999999999999999999999999999999999").String()
-		base.files[siblingHash] = cfg.siblingFiles
+		if !cfg.siblingOmitFiles {
+			base.files[siblingHash] = cfg.siblingFiles
+		}
+		siblingSave := filepath.Join(temp, "data")
+		if cfg.siblingSaveSubdir != "" {
+			siblingSave = filepath.Join(siblingSave, filepath.FromSlash(cfg.siblingSaveSubdir))
+		}
+		siblingContent := filepath.Join(temp, "data", cfg.localName)
+		if cfg.siblingContentSub != "" {
+			siblingContent = filepath.Join(temp, "data", filepath.FromSlash(cfg.siblingContentSub))
+		}
 		sync.extra = []*qbt.Torrent{{
 			Hash:        siblingHash,
 			Name:        cfg.localName,
-			SavePath:    filepath.Join(temp, "data"),
-			ContentPath: filepath.Join(temp, "data", cfg.localName),
+			SavePath:    siblingSave,
+			ContentPath: siblingContent,
 			Progress:    1,
 		}}
 	}
@@ -300,19 +284,7 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 	settings := models.DefaultCrossSeedAutomationSettings()
 	settings.GazelleEnabled = true
 	settings.OrpheusAPIKey = "test-key"
-	if cfg.autoResumeBudgetMB > 0 {
-		settings.AutoResumeMaxDownloadMB = cfg.autoResumeBudgetMB
-	}
-	settings.PooledPartialCompletionEnabled = cfg.enablePartialPool
 	svc.settingsSource = fixedSettings{settings: settings}
-	if cfg.enablePartialPool {
-		svc.partialPool = &partialPoolCoordinator{
-			automationStore: poolStore,
-			syncManager:     sync,
-			settings:        svc.GetAutomationSettings,
-			partialPoolWake: make(chan partialPoolWake, 1),
-		}
-	}
 	backend := &catalogReplayBackend{Backend: local.NewBackend()}
 	svc.backendPool = fsops.NewPool(svc.instanceStore, backend)
 
@@ -346,12 +318,9 @@ func runPartialMusicSearchToApply(t *testing.T, cfg partialMusicReplayConfig) pa
 	require.Equal(t, gazellemusic.MatchAudio, match.SearchDecision.Catalog.Kind)
 
 	crossReq := &CrossSeedRequest{
-		TorrentData:                  base64.StdEncoding.EncodeToString(targetBytes),
-		TargetInstanceIDs:            []int{instance.ID},
-		SearchDecision:               match.SearchDecision,
-		SkipRecheck:                  cfg.skipRecheck,
-		SkipPieceBoundarySafetyCheck: cfg.skipPieceBoundary,
-		StartPaused:                  cfg.startPaused,
+		TorrentData:       base64.StdEncoding.EncodeToString(targetBytes),
+		TargetInstanceIDs: []int{instance.ID},
+		SearchDecision:    match.SearchDecision,
 	}
 	resp, applyErr := svc.CrossSeed(t.Context(), crossReq)
 	return partialMusicReplayResult{

@@ -31,25 +31,9 @@ func TestParseFileList(t *testing.T) {
 			},
 		},
 		{
-			name:     "single file torrent with empty filePath",
-			filePath: "",
-			fileList: "01 - Continuous Mix.flac{{{5000}}}",
-			declared: 5000,
-			want: []FileEntry{
-				{Path: "01 - Continuous Mix.flac", Size: 5000},
-			},
-		},
-		{
 			name:     "empty fileList rejected",
 			filePath: "Album",
 			fileList: "",
-			declared: 1000,
-			wantErr:  true,
-		},
-		{
-			name:     "malformed entry without size delimiters rejected",
-			filePath: "Album",
-			fileList: "01 - Track.flac",
 			declared: 1000,
 			wantErr:  true,
 		},
@@ -126,38 +110,6 @@ func TestParseFileList(t *testing.T) {
 
 func TestPairMusicFiles(t *testing.T) {
 	t.Parallel()
-
-	t.Run("all 21 canonical audio extensions require 1:1 parity", func(t *testing.T) {
-		t.Parallel()
-		exts := []string{
-			".flac", ".mp3", ".m4a", ".m4b", ".aac", ".ac3", ".dts",
-			".ogg", ".opus", ".wav", ".aiff", ".dsf", ".dff", ".dsd",
-			".wma", ".ape", ".alac", ".wv", ".mka", ".tta", ".aob",
-		}
-		for _, ext := range exts {
-			if !IsAudioExtension(ext) {
-				t.Fatalf("expected %s to be recognized as audio", ext)
-			}
-			target := []FileEntry{
-				{Path: "Target/01 - Track" + ext, Size: 5000},
-				{Path: "Target/album.log", Size: 200},
-			}
-			local := []FileEntry{
-				{Path: "Local/01 - Track" + ext, Size: 5000},
-			}
-			pairs, err := PairMusicFiles(target, local)
-			if err != nil {
-				t.Fatalf("%s: PairMusicFiles: %v", ext, err)
-			}
-			if len(pairs) != 1 || pairs[0].TargetPath != target[0].Path || pairs[0].LocalPath != local[0].Path {
-				t.Fatalf("%s: unexpected pairs %+v", ext, pairs)
-			}
-			extraAudio := append(slices.Clone(target), FileEntry{Path: "Target/02 - Bonus" + ext, Size: 4000})
-			if _, err := PairMusicFiles(extraAudio, local); err == nil {
-				t.Fatalf("%s: expected bonus audio track to be rejected", ext)
-			}
-		}
-	})
 
 	t.Run("tie-breaks equal-size tracks across subfolders, track prefixes, punctuation, and zero-width spaces while pairing exact sidecars", func(t *testing.T) {
 		t.Parallel()

@@ -6,7 +6,9 @@ package crossseed
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -140,10 +142,85 @@ func partialMusicCatalogPairing(incoming, existing qbt.TorrentFiles) ([]catalogF
 	return pairs, nil
 }
 
-func hasPendingCatalogCollision(plan *crossSeedAddPlan, extraFiles ...qbt.TorrentFiles) (bool, error) {
+type placedTorrentFiles struct {
+	savePath string
+	files    qbt.TorrentFiles
+}
+
+type siblingTorrentRef struct {
+	hash     string
+	rawHash  string
+	savePath string
+}
+
+func joinNormalizedPath(normSave, relPath string) string {
+	rel := strings.TrimLeft(strings.ReplaceAll(relPath, `\`, "/"), "/")
+	if normSave == "" {
+		return normalizePathForComparison(rel)
+	}
+	if strings.HasSuffix(normSave, "/") {
+		return normalizePathForComparison(normSave + rel)
+	}
+	return normalizePathForComparison(normSave + "/" + rel)
+}
+
+func isNormalizedPathWithin(child, parent string) bool {
+	if child == "" || parent == "" || len(child) <= len(parent) {
+		return false
+	}
+	if strings.HasSuffix(parent, "/") {
+		return strings.HasPrefix(child, parent)
+	}
+	return strings.HasPrefix(child, parent+"/")
+}
+
+func normalizedPathsOverlap(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	return a == b || isNormalizedPathWithin(a, b) || isNormalizedPathWithin(b, a)
+}
+
+func anyNormalizedPathOverlaps(scope string, targets []string) bool {
+	return slices.ContainsFunc(targets, func(target string) bool {
+		return normalizedPathsOverlap(scope, target)
+	})
+}
+
+func siblingScopeOverlaps(normSave, normContent string, pendingPaths []string) bool {
+	if normContent != "" && (normSave == "" || normContent == normSave || isNormalizedPathWithin(normContent, normSave)) {
+		return anyNormalizedPathOverlaps(normContent, pendingPaths)
+	}
+	return anyNormalizedPathOverlaps(normSave, pendingPaths) || anyNormalizedPathOverlaps(normContent, pendingPaths)
+}
+
+func normalizedParentDir(full string) string {
+	parent, _, found := strings.CutLast(full, "/")
+	if !found || parent == "" {
+		if strings.HasPrefix(full, "/") && full != "/" {
+			return "/"
+		}
+		return ""
+	}
+	if strings.HasPrefix(full, "//") && !strings.Contains(parent[2:], "/") {
+		return ""
+	}
+	return parent
+}
+
+func normalizedPathAncestor(full string, seen map[string]struct{}) bool {
+	for parent := normalizedParentDir(full); parent != ""; parent = normalizedParentDir(parent) {
+		if _, exists := seen[parent]; exists {
+			return true
+		}
+	}
+	return false
+}
+
+func pendingCatalogPaths(plan *crossSeedAddPlan, savePath string) ([]string, error) {
 	alignment, err := catalogAlignment(plan, plan.sourceFiles)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	paired := make([]bool, len(plan.sourceFiles))
 	for _, pair := range plan.filePairs {
@@ -153,21 +230,8 @@ func hasPendingCatalogCollision(plan *crossSeedAddPlan, extraFiles ...qbt.Torren
 	for _, r := range alignment.Files {
 		renames[r.OldPath] = r.NewPath
 	}
-	existingPaths := make(map[string]struct{}, len(plan.files))
-	existingDirs := make(map[string]struct{}, len(plan.files))
-	addExisting := func(files qbt.TorrentFiles) {
-		for _, file := range files {
-			lower := strings.ToLower(file.Name)
-			existingPaths[lower] = struct{}{}
-			for parent := path.Dir(lower); parent != "."; parent = path.Dir(parent) {
-				existingDirs[parent] = struct{}{}
-			}
-		}
-	}
-	addExisting(plan.files)
-	for _, files := range extraFiles {
-		addExisting(files)
-	}
+	normSave := normalizePathForComparison(savePath)
+	pending := make([]string, 0, len(plan.sourceFiles)-len(plan.filePairs))
 	for i, file := range plan.sourceFiles {
 		if paired[i] {
 			continue
@@ -178,59 +242,107 @@ func hasPendingCatalogCollision(plan *crossSeedAddPlan, extraFiles ...qbt.Torren
 		} else if renamed, ok := renames[effPath]; ok {
 			effPath = renamed
 		}
-		lower := strings.ToLower(effPath)
-		if _, exists := existingPaths[lower]; exists {
-			return true, nil
-		}
-		if _, isDir := existingDirs[lower]; isDir {
-			return true, nil
-		}
-		if catalogFileAncestor(lower, existingPaths) {
-			return true, nil
-		}
+		pending = append(pending, joinNormalizedPath(normSave, effPath))
 	}
-	return false, nil
+	return pending, nil
 }
 
-func (s *Service) siblingSavePathFiles(ctx context.Context, instanceID int, matchedHash, savePath, targetRoot string) ([]qbt.TorrentFiles, error) {
-	normSave := normalizePathForComparison(savePath)
-	if normSave == "" {
-		return nil, nil
+func hasPendingCatalogCollision(pendingPaths []string, existing ...placedTorrentFiles) bool {
+	if len(pendingPaths) == 0 {
+		return false
 	}
+	existingPaths := make(map[string]struct{})
+	existingDirs := make(map[string]struct{})
+	for _, group := range existing {
+		normSave := normalizePathForComparison(group.savePath)
+		for _, file := range group.files {
+			full := joinNormalizedPath(normSave, file.Name)
+			existingPaths[full] = struct{}{}
+			for parent := normalizedParentDir(full); parent != ""; parent = normalizedParentDir(parent) {
+				existingDirs[parent] = struct{}{}
+			}
+		}
+	}
+	for _, pending := range pendingPaths {
+		if _, exists := existingPaths[pending]; exists {
+			return true
+		}
+		if _, isDir := existingDirs[pending]; isDir {
+			return true
+		}
+		if normalizedPathAncestor(pending, existingPaths) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) checkPendingCatalogCollision(ctx context.Context, instanceID int, matchedHash, savePath string, plan *crossSeedAddPlan) (bool, error) {
+	pendingPaths, err := pendingCatalogPaths(plan, savePath)
+	if err != nil {
+		return false, err
+	}
+	if len(pendingPaths) == 0 {
+		return false, nil
+	}
+	existing := []placedTorrentFiles{{savePath: savePath, files: plan.files}}
+	if normalizePathForComparison(savePath) != "" {
+		siblings, err := s.siblingSavePathFiles(ctx, instanceID, matchedHash, pendingPaths)
+		if err != nil {
+			return false, err
+		}
+		existing = append(existing, siblings...)
+	}
+	return hasPendingCatalogCollision(pendingPaths, existing...), nil
+}
+
+func (s *Service) siblingSavePathFiles(ctx context.Context, instanceID int, matchedHash string, pendingPaths []string) ([]placedTorrentFiles, error) {
 	torrents, err := s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{})
 	if err != nil {
 		return nil, err
 	}
 	matched := parseHash(matchedHash)
+	var siblings []siblingTorrentRef
 	var hashes []string
-	lowerRoot := strings.ToLower(targetRoot)
 	for _, t := range torrents {
 		if t == nil || t.Hash == "" || matched.Is(t.Hash) {
 			continue
 		}
-		if t.SavePath != "" && normalizePathForComparison(t.SavePath) != normSave {
+		normSave := normalizePathForComparison(t.SavePath)
+		normContent := normalizePathForComparison(t.ContentPath)
+		if normSave == "" && normContent == "" {
+			return nil, fmt.Errorf("sibling torrent %s has no save or content path", t.Hash)
+		}
+		if !siblingScopeOverlaps(normSave, normContent, pendingPaths) {
 			continue
 		}
-		if lowerRoot != "" && t.ContentPath != "" {
-			normContent := normalizePathForComparison(t.ContentPath)
-			if normContent != normSave && !strings.HasPrefix(normContent, normSave+"/"+lowerRoot+"/") && normContent != normSave+"/"+lowerRoot {
-				continue
-			}
+		if normSave == "" {
+			return nil, fmt.Errorf("overlapping sibling torrent %s has no save path", t.Hash)
 		}
-		hashes = append(hashes, t.Hash)
+		hashKey := t.Hash
+		if parsed := parseHash(t.Hash); !parsed.IsZero() {
+			hashKey = parsed.String()
+		}
+		siblings = append(siblings, siblingTorrentRef{hash: hashKey, rawHash: t.Hash, savePath: t.SavePath})
+		hashes = append(hashes, hashKey)
 	}
-	if len(hashes) == 0 {
+	if len(siblings) == 0 {
 		return nil, nil
 	}
 	filesByHash, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]qbt.TorrentFiles, 0, len(hashes))
-	for _, h := range hashes {
-		if files := filesByHash[h]; len(files) > 0 {
-			out = append(out, files)
+	out := make([]placedTorrentFiles, 0, len(siblings))
+	for _, sib := range siblings {
+		files := filesByHash[sib.hash]
+		if len(files) == 0 && sib.rawHash != sib.hash {
+			files = filesByHash[sib.rawHash]
 		}
+		if len(files) == 0 {
+			return nil, fmt.Errorf("missing file list for sibling torrent %s", sib.hash)
+		}
+		out = append(out, placedTorrentFiles{savePath: sib.savePath, files: files})
 	}
 	return out, nil
 }

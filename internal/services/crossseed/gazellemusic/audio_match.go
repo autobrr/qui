@@ -109,7 +109,7 @@ func IsArchiveFilename(nameLower string) bool {
 		}
 	}
 	switch path.Ext(nameLower) {
-	case ".rar", ".zip", ".7z":
+	case ".rar", ".zip", ".7z", ".tgz", ".tbz2", ".txz":
 		return true
 	}
 	return false

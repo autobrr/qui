@@ -1042,20 +1042,13 @@ func (s *Service) processCrossSeedCandidate(
 	facts.FolderToRootless = sourceRoot != "" && candidateRoot == "" && hasExtraFiles
 	if len(addPlan.filePairs) > 0 && hasExtraFiles {
 		facts.LinkedPaths = catalogPairedLinkedPaths(addPlan.filePairs)
-		siblingFiles, siblingErr := s.siblingSavePathFiles(ctx, candidate.InstanceID, matchedTorrent.Hash, cmp.Or(props.SavePath, categorySavePath), candidateRoot)
-		if siblingErr != nil {
-			log.Warn().Err(siblingErr).Int("instanceID", candidate.InstanceID).Stringer("torrentHash", torrentHash).
-				Msg("[CROSSSEED] Could not check sibling torrents in save path for pending file collisions")
+		collision, collisionErr := s.checkPendingCatalogCollision(ctx, candidate.InstanceID, matchedTorrent.Hash, cmp.Or(addPlan.savePathOverride, props.SavePath, categorySavePath), addPlan)
+		if collisionErr != nil {
+			log.Warn().Err(collisionErr).Int("instanceID", candidate.InstanceID).Stringer("torrentHash", torrentHash).
+				Msg("[CROSSSEED] Could not verify pending file collisions")
 			facts.PendingFileCollision = true
 		} else {
-			collision, collisionErr := hasPendingCatalogCollision(addPlan, siblingFiles...)
-			if collisionErr != nil {
-				log.Warn().Err(collisionErr).Int("instanceID", candidate.InstanceID).Stringer("torrentHash", torrentHash).
-					Msg("[CROSSSEED] Could not verify alignment for pending file collisions")
-				facts.PendingFileCollision = true
-			} else {
-				facts.PendingFileCollision = collision
-			}
+			facts.PendingFileCollision = collision
 		}
 	}
 
