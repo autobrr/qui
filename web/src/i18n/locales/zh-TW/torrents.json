@@ -12,6 +12,16 @@
     "selectInstance": {
       "title": "選擇實例",
       "description": "選擇要將此種子新增到哪個 qBittorrent 實例"
+    },
+    "stage": {
+      "signIn": "正在檢查登入狀態…",
+      "instances": "正在載入實例…"
+    },
+    "noActiveInstance": {
+      "title": "沒有已啟用的實例",
+      "noneDescription": "新增一個 qBittorrent 實例即可將此種子新增到其中。",
+      "disabledDescription": "所有實例均已停用。啟用一個實例即可將此種子新增到其中。",
+      "addInstance": "新增實例…"
     }
   },
   "managementBar": {
@@ -24,23 +34,25 @@
       "enable": "啟用按順序下載",
       "disable": "停用按順序下載"
     },
-    "setTags": "設定標籤",
-    "setCategory": "設定分類",
-    "setLocation": "設定位置",
+    "setTags": "設定標籤…",
+    "setCategory": "設定分類…",
+    "setLocation": "設定位置…",
     "queuePriority": "佇列優先順序",
     "topPriority": "最高優先順序",
     "increasePriority": "提高優先順序",
     "decreasePriority": "降低優先順序",
     "bottomPriority": "最低優先順序",
     "limits": "限制",
-    "setShareLimit": "設定分享限制",
-    "setSpeedLimit": "設定速度限制",
+    "setShareLimit": "設定分享限制…",
+    "setSpeedLimit": "設定速度限制…",
     "tmm": {
-      "mixed": "自動種子管理（混合）",
-      "disable": "停用自動種子管理",
-      "enable": "啟用自動種子管理"
+      "disable": "停用自動種子管理…",
+      "enable": "啟用自動種子管理…",
+      "enableMixed": "為全部啟用 TMM（目前混合）…"
     },
-    "delete": "刪除"
+    "delete": "刪除…",
+    "forceRecheckDialog": "強制重新檢查…",
+    "reannounceDialog": "重新通報…"
   },
   "contextMenu": {
     "viewDetails": "檢視詳情",
@@ -53,28 +65,28 @@
     "reannounce": "重新通報",
     "enableSequentialDownload": "啟用按順序下載",
     "disableSequentialDownload": "停用按順序下載",
-    "searchCrossSeeds": "搜尋輔種",
+    "searchCrossSeeds": "搜尋輔種…",
     "filterCrossSeeds": "篩選輔種",
     "filterCrossSeedsSingleOnly": "篩選輔種（僅限單選）",
-    "manualCrossSeed": "手動新增輔種",
-    "setTags": "設定標籤",
-    "setLocation": "設定位置",
-    "setShareLimits": "設定分享限制",
-    "setSpeedLimits": "設定速度限制",
-    "enableTmm": "啟用自動種子管理",
-    "disableTmm": "停用自動種子管理",
+    "manualCrossSeed": "手動新增輔種…",
+    "setTags": "設定標籤…",
+    "setLocation": "設定位置…",
+    "setShareLimits": "設定分享限制…",
+    "setSpeedLimits": "設定速度限制…",
+    "enableTmm": "啟用自動種子管理…",
+    "disableTmm": "停用自動種子管理…",
     "externalPrograms": "外部程式",
     "exportTorrent": "匯出種子",
     "exportTorrents": "匯出種子（{{count}}）",
     "transferToInstance": "傳輸到實例…",
     "shareWithSomeone": "與他人分享…",
-    "copy": "複製...",
+    "copy": "複製",
     "copyName": "複製名稱",
     "copyHash": "複製雜湊值",
     "copyFullPath": "複製完整路徑",
     "copyMagnetLink": "複製磁力連結",
-    "setComment": "設定備註",
-    "delete": "刪除",
+    "setComment": "設定備註…",
+    "delete": "刪除…",
     "loadingPrograms": "正在載入程式...",
     "toast": {
       "torrentCopied": "種子 {{label}} 已複製到剪貼簿",
@@ -95,8 +107,17 @@
       "externalProgramSuccess": "已成功為 {{count}} 個種子執行外部程式",
       "externalProgramAllFailed": "為全部 {{count}} 個種子執行外部程式失敗",
       "externalProgramPartial": "已為 {{success}} 個種子執行，{{failure}} 個失敗",
-      "externalProgramError": "執行外部程式失敗：{{message}}"
-    }
+      "externalProgramError": "執行外部程式失敗：{{message}}",
+      "fetchingForCopy": "正在取得要複製的值…",
+      "exportingProgress": "正在匯出第 {{done}} 個，共 {{total}} 個種子…",
+      "externalProgramRunning_one": "正在為 {{count}} 個種子執行 {{name}}…",
+      "externalProgramRunning_other": "正在為 {{count}} 個種子執行 {{name}}…"
+    },
+    "limits": "限制",
+    "crossSeed": "輔種",
+    "more": "更多",
+    "renameSingleOnly": "重新命名種子（僅限單選）",
+    "manualCrossSeedIncomplete": "手動新增輔種（僅限已完成的種子）"
   },
   "deleteDialog": {
     "title": "刪除 {{count}} 個種子？",
@@ -104,12 +125,13 @@
     "totalSize": "總大小：{{size}}",
     "blockCrossSeeds": "封鎖輔種雜湊值（防止重新新增）",
     "cancel": "取消",
-    "delete": "刪除",
     "titleSelectAll_other": "刪除符合篩選條件的 {{count}} 個種子？",
     "selectAllNotice": "已開啟全選。此操作會刪除符合目前篩選條件的已選種子。",
     "notLoaded_other": "其中 {{count}} 個未在表格中載入。",
     "andMore": "以及另外 {{more}} 個",
-    "deleteCount_other": "刪除 {{count}} 個種子"
+    "deleteCount_other": "刪除 {{count}} 個種子",
+    "deleteCountWithFiles_one": "刪除 {{count}} 個種子及檔案",
+    "deleteCountWithFiles_other": "刪除 {{count}} 個種子及檔案"
   },
   "deleteFilesPreference": {
     "label": "同時從磁碟刪除檔案",
@@ -243,7 +265,8 @@
       "setDownloadLimit_other": "設定 {{count}} 個種子的下載限制失敗",
       "setLocation_other": "設定 {{count}} 個種子的位置失敗",
       "toggleSequentialDownload_other": "更新 {{count}} 個種子的按順序下載失敗"
-    }
+    },
+    "tryAgain": "重試"
   },
   "dialogs": {
     "tagEditor": {
@@ -266,7 +289,7 @@
       "removeEverywhere": "全部移除：{{tags}}",
       "noTagChanges": "沒有標籤更改。",
       "cancel": "取消",
-      "apply": "應用"
+      "addTag": "新增標籤"
     },
     "setLocation": {
       "title": "為 {{count}} 個種子設定位置",
@@ -274,7 +297,8 @@
       "location": "位置",
       "placeholder": "/path/to/save/location",
       "cancel": "取消",
-      "confirm": "設定位置"
+      "confirmCount_one": "移動 {{count}} 個種子",
+      "confirmCount_other": "移動 {{count}} 個種子"
     },
     "setCategory": {
       "title": "為 {{count}} 個種子設定分類",
@@ -287,12 +311,11 @@
       "noCategoriesFound": "未找到匹配「{{query}}」的分類",
       "createNew": "或建立新分類",
       "createPlaceholder": "輸入新分類名稱",
-      "setCategory": "設定分類"
+      "confirmCount_one": "為 {{count}} 個種子設定分類",
+      "confirmCount_other": "為 {{count}} 個種子設定分類"
     },
     "locationWarning": {
-      "title": "為 {{count}} 個種子設定位置？",
-      "description": "更改儲存位置將移動磁碟上的檔案。這可能影響共享相同資料的輔種。",
-      "continue": "繼續"
+      "description": "更改儲存位置將移動磁碟上的檔案。這可能影響共享相同資料的輔種。"
     },
     "tmm": {
       "enableTitle": "為 {{count}} 個種子啟用自動種子管理？",
@@ -300,8 +323,10 @@
       "enableDescription": "這將為所選種子啟用自動種子管理（TMM）。qBittorrent 將自動將它們移動到分類儲存路徑。",
       "disableDescription": "這將為所選種子停用自動種子管理（TMM）。它們將保留在目前位置。",
       "cancel": "取消",
-      "enable": "啟用自動種子管理",
-      "disable": "停用自動種子管理"
+      "enableCount_one": "為 {{count}} 個種子啟用自動種子管理",
+      "enableCount_other": "為 {{count}} 個種子啟用自動種子管理",
+      "disableCount_one": "為 {{count}} 個種子停用自動種子管理",
+      "disableCount_other": "為 {{count}} 個種子停用自動種子管理"
     },
     "renameTorrent": {
       "title": "重新命名種子",
@@ -353,7 +378,11 @@
       "convertHttpToHttps": "將所有 HTTP 轉換為 HTTPS",
       "convertHttpToHttpsHelp": "將此域名下所有 http:// Tracker URL 升級為 https://",
       "cancel": "取消",
-      "confirm": "更新 Tracker"
+      "confirm": "更新 Tracker",
+      "confirmCount_one": "更新 {{count}} 個種子",
+      "confirmCount_other": "更新 {{count}} 個種子",
+      "scanningProgress": "正在檢查種子：{{done}} / {{total}}…",
+      "convertingProgress": "正在轉換 {{done}} / {{total}}…"
     },
     "shareLimit": {
       "title": "為 {{count}} 個種子設定分享限制",
@@ -381,8 +410,7 @@
       "inactiveCustomHelp": "分鐘數（10080 = 7 天）",
       "unresolvedMixed": "請在應用之前為所有混合欄位選擇值",
       "cancel": "取消",
-      "setting": "正在設定...",
-      "confirm": "應用限制"
+      "moreOptions": "更多選項"
     },
     "speedLimits": {
       "title": "為 {{count}} 個種子設定速度限制",
@@ -392,9 +420,7 @@
       "selectValue": "選擇一個值",
       "wasMixed": "（原為混合）",
       "unresolvedMixed": "請在應用之前為所有混合欄位選擇值",
-      "cancel": "取消",
-      "setting": "正在設定...",
-      "confirm": "應用限制"
+      "cancel": "取消"
     },
     "createAndAssignCategory": {
       "title": "建立並分配分類",
@@ -403,7 +429,9 @@
       "placeholder": "輸入分類名稱",
       "cancel": "取消",
       "confirm": "建立並分配"
-    }
+    },
+    "applyCount_one": "應用到 {{count}} 個種子",
+    "applyCount_other": "應用到 {{count}} 個種子"
   },
   "dropZone": {
     "overlayMessage": "拖放 .torrent 檔案或磁力連結以新增",
@@ -452,7 +480,8 @@
     "createTorrent": "建立種子",
     "toast": {
       "taskQueued": "種子建立任務已排隊",
-      "taskFailed": "建立種子任務失敗"
+      "taskFailed": "建立種子任務失敗",
+      "viewTasks": "查看任務"
     }
   },
   "creationTasks": {
@@ -463,7 +492,6 @@
       "Finished": "已完成",
       "Failed": "失敗"
     },
-    "loadingTasks": "正在載入任務...",
     "noTasks": "未找到種子建立任務",
     "tableHeaders": {
       "source": "來源",
@@ -476,9 +504,11 @@
     "toast": {
       "downloadStarted": "種子檔案下載已開始",
       "downloadFailed": "下載種子檔案失敗",
-      "taskDeleted": "種子建立任務已刪除",
       "taskDeleteFailed": "刪除種子建立任務失敗"
-    }
+    },
+    "downloadTorrent": "下載 .torrent 檔案",
+    "deleteTask": "刪除任務",
+    "createTorrent": "建立種子…"
   },
   "commentDialog": {
     "title": "設定備註",
@@ -488,7 +518,6 @@
     "loadingPlaceholder": "正在載入目前備註...",
     "placeholder": "輸入備註",
     "cancel": "取消",
-    "saving": "正在儲存...",
     "save": "儲存"
   },
   "fileTree": {
@@ -516,7 +545,8 @@
     "toast": {
       "copied": "{{label}} 已複製到剪貼簿",
       "copyFailed": "複製到剪貼簿失敗"
-    }
+    },
+    "reading": "正在讀取媒體標頭資訊…"
   },
   "discScan": {
     "action": "BDInfo",
@@ -541,16 +571,18 @@
       "copyFailed": "複製到剪貼簿失敗",
       "completed": "BDInfo 報告已就緒",
       "failed": "BDInfo 掃描失敗：{{error}}"
-    }
+    },
+    "actionStart": "使用 BDInfo 掃描光碟",
+    "runsInBackground": "可以關閉此視窗。報告就緒時 qui 會通知你。"
   },
   "categoryTree": {
     "uncategorized": "未分類",
     "expandCategory": "展開分類",
     "collapseCategory": "摺疊分類",
-    "createSubcategory": "建立子分類",
-    "editCategory": "編輯分類",
-    "deleteCategory": "刪除分類",
-    "removeEmptyCategories": "移除空分類"
+    "createSubcategory": "建立子分類…",
+    "editCategory": "編輯分類…",
+    "deleteCategory": "刪除分類…",
+    "removeEmptyCategories": "移除空分類…"
   },
   "categorySubmenu": {
     "setCategory": "設定分類",
@@ -571,7 +603,7 @@
     "bottomPriorityBatch": "最低優先順序 ({{count}})"
   },
   "renameSubmenu": {
-    "renameTorrent": "重新命名種子"
+    "renameTorrent": "重新命名種子…"
   },
   "tagCategoryManagement": {
     "createTag": {
@@ -616,16 +648,14 @@
     "editCategory": {
       "title": "編輯分類：{{name}}",
       "description": "更新此分類的儲存路徑",
-      "currentSavePath": "目前儲存路徑",
-      "noSavePath": "未配置儲存路徑",
-      "newSavePath": "新儲存路徑",
       "placeholder": "例如 /downloads/movies",
       "cancel": "取消",
       "save": "儲存",
       "toast": {
         "success": "分類更新成功",
         "error": "更新分類失敗"
-      }
+      },
+      "savePath": "儲存路徑"
     },
     "deleteCategory": {
       "title": "刪除分類",
@@ -679,11 +709,9 @@
     "retry": "重試",
     "seeders": "{{count}} 個做種者",
     "match": "匹配：{{reason}}",
-    "blocking": "正在封鎖...",
     "select": "選擇",
     "blockFor": "封鎖",
     "block": "封鎖",
-    "addedToBlocklist": "已新增到封鎖清單",
     "missingInstance": "封鎖清單缺少實例",
     "trace": {
       "title": "搜尋詳情",
@@ -781,7 +809,12 @@
     "openOnIndexer": "在 {{indexer}} 上開啟",
     "problem": "{{name}}：{{status}}",
     "problemDetail": "{{name}}：{{status}}（{{detail}}）",
-    "add": "新增"
+    "add": "新增",
+    "blocked": "已封鎖",
+    "blockHelp": "不再為此發布輔種。可在 輔種 → 封鎖清單 中撤銷。",
+    "blockFailed": "無法新增到封鎖清單：{{message}}",
+    "searchingCount_one": "正在詢問 {{count}} 個索引器 · {{seconds}} 秒",
+    "searchingCount_other": "正在詢問 {{count}} 個索引器 · {{seconds}} 秒"
   },
   "columnFilter": {
     "filterColumn": "篩選 {{column}}",
@@ -851,20 +884,20 @@
   "emptyState": {
     "noTorrents": "未找到種子",
     "noFilterMatches": "沒有符合目前篩選器的種子",
-    "noSearchMatches": "沒有符合目前搜尋的種子"
+    "noSearchMatches": "沒有符合目前搜尋的種子",
+    "addTorrent": "新增種子…"
   },
   "filterSidebar": {
     "views": {
       "title": "檢視",
       "empty": "尚未儲存任何檢視。先選擇篩選條件，然後在此儲存。",
-      "saveCurrent": "儲存目前篩選",
+      "saveCurrent": "儲存目前篩選…",
       "actions": "檢視操作",
       "updateFilters": "更新篩選條件",
-      "rename": "重新命名",
-      "delete": "刪除",
+      "rename": "重新命名…",
+      "delete": "刪除…",
       "undo": "復原",
       "cancel": "取消",
-      "save": "儲存",
       "saveTitle": "儲存檢視",
       "saveDescription": "將目前篩選條件儲存為命名檢視。搜尋、排序和列篩選不會包含在內。",
       "renameTitle": "重新命名檢視",
@@ -907,21 +940,20 @@
     "untagged": "無標籤",
     "noTracker": "無 Tracker",
     "hideEmpty": "隱藏空項",
-    "showEmpty": "顯示空項",
     "searchCategories": "搜尋分類",
     "searchTags": "搜尋標籤",
     "searchTrackers": "搜尋 Tracker",
     "noCategoriesFound": "未找到匹配「{{query}}」的分類",
     "noTagsFound": "未找到匹配「{{query}}」的標籤",
-    "createTag": "建立標籤",
-    "createCategory": "建立分類",
-    "createSubcategory": "建立子分類",
-    "editCategory": "編輯分類",
-    "deleteCategory": "刪除分類",
-    "removeEmptyCategories": "移除空分類",
-    "deleteTag": "刪除標籤",
-    "deleteUnusedTags": "刪除未使用的標籤",
-    "editTracker": "編輯 Tracker URL",
+    "createTag": "建立標籤…",
+    "createCategory": "建立分類…",
+    "createSubcategory": "建立子分類…",
+    "editCategory": "編輯分類…",
+    "deleteCategory": "刪除分類…",
+    "removeEmptyCategories": "移除空分類…",
+    "deleteTag": "刪除標籤…",
+    "deleteUnusedTags": "刪除未使用的標籤…",
+    "editTracker": "編輯 Tracker URL…",
     "allStatusesEmpty": "所有狀態均為空。點選上方顯示它們。",
     "crossSeedFilterActive": "輔種篩選器已啟用。取消勾選以清除篩選器。",
     "loadingCategories": "正在載入分類...",
@@ -958,7 +990,9 @@
       "trackerDown": "Tracker 離線",
       "crossSeeds": "輔種",
       "trackerError": "Tracker 錯誤"
-    }
+    },
+    "showEmptyCount_one": "顯示 {{count}} 個空項",
+    "showEmptyCount_other": "顯示 {{count}} 個空項"
   },
   "statusBar": {
     "selected": "已選 {{count}} 個",
@@ -1031,7 +1065,12 @@
       "peers": "節點",
       "httpSources": "HTTP 來源",
       "content": "內容",
-      "crossSeed": "輔種"
+      "crossSeed": "輔種",
+      "trackerHealth": {
+        "unregistered": "Tracker 回報此種子未註冊",
+        "tracker_down": "Tracker 無回應",
+        "tracker_error": "Tracker 傳回了錯誤"
+      }
     },
     "closePanel": "關閉詳情面板",
     "unknownError": "未知錯誤",
@@ -1041,10 +1080,7 @@
       "peersFailed": "新增節點失敗：{{error}}",
       "peerBanned": "節點封鎖成功",
       "peerBanFailed": "封鎖節點失敗：{{error}}",
-      "trackerUpdated": "Tracker URL 更新成功",
       "trackerUpdateFailed": "更新 Tracker 失敗",
-      "fileRenamed": "檔案重新命名成功",
-      "folderRenamed": "資料夾重新命名成功",
       "deletedTorrents_other": "已刪除 {{count}} 個種子",
       "deletedTorrent": "已刪除種子：{{name}}",
       "deleteFailed": "刪除失敗：{{error}}"
@@ -1133,14 +1169,17 @@
       "copyIpPort": "複製位址",
       "banPeerPermanently": "永久封鎖節點",
       "selectAll": "全部",
-      "selectNone": "無"
+      "selectNone": "無",
+      "rowActions": "列操作"
     },
     "emptyStates": {
       "noFilesFound": "未找到檔案"
     },
     "selectAll": "全選",
     "deselectAll": "取消全選",
-    "trackerMessageHidden": "隱身模式下已隱藏 Tracker 訊息"
+    "trackerMessageHidden": "隱身模式下已隱藏 Tracker 訊息",
+    "loadFailed": "無法載入此分頁。",
+    "retry": "重試"
   },
   "generalTab": {
     "name": "名稱：",
@@ -1155,7 +1194,6 @@
     "unlimited": "無限制",
     "useGlobal": "使用全域",
     "enabled": "已啟用",
-    "noDataAvailable": "無可用資料",
     "transfer": "傳輸",
     "downloaded": "已下載",
     "uploaded": "已上傳",
@@ -1179,7 +1217,12 @@
     "pieceSize": "分塊大小",
     "pieces": "分塊數",
     "createdOn": "建立時間",
-    "queue": "佇列"
+    "queue": "佇列",
+    "pieceLegend": {
+      "have": "已下載",
+      "downloading": "下載中",
+      "missing": "缺少"
+    }
   },
   "trackersTable": {
     "status": "狀態",
@@ -1192,7 +1235,8 @@
     "noTrackersFound": "未找到 Tracker"
   },
   "trackerContextMenu": {
-    "editTrackerUrl": "編輯 Tracker URL"
+    "editTrackerUrl": "編輯 Tracker URL…",
+    "editUnsupported": "需要 Web API 2.2 或更新版本的 qBittorrent"
   },
   "peersTable": {
     "address": "IP/位址",
@@ -1208,16 +1252,18 @@
     "noPeersConnected": "無已連線節點",
     "toast": {
       "ipCopied": "位址已複製到剪貼簿"
-    }
+    },
+    "banPeerMenu": "封鎖節點…"
   },
   "routes": {
     "instanceTorrents": {
-      "loadingInstances": "正在載入實例...",
       "instanceNotFound": "未找到實例",
-      "instanceId": "實例 ID",
-      "availableInstances": "可用實例",
       "instanceDisabled": "實例已停用",
-      "instanceDisabledDescription": "{{name}} 目前已停用。從設定 > 實例中啟用它以恢復種子管理。"
+      "instanceDisabledDescription": "{{name}} 已停用。啟用它即可再次管理其種子。",
+      "instanceNotFoundDescription": "沒有 ID 為 {{id}} 的實例。它可能已被刪除。",
+      "openInstanceSettings": "開啟實例設定",
+      "otherInstances": "或開啟其他實例",
+      "enableInstance": "啟用 {{name}}"
     }
   },
   "webSeedsTable": {
@@ -1252,13 +1298,14 @@
       "size": "大小"
     },
     "download": "下載",
-    "mediaInfo": "媒體資訊",
-    "renameFile": "重新命名檔案",
-    "renameFolder": "重新命名資料夾",
+    "mediaInfo": "媒體資訊…",
+    "renameFile": "重新命名檔案…",
+    "renameFolder": "重新命名資料夾…",
     "copyPath": "複製路徑",
     "filePathCopied": "檔案路徑已複製到剪貼簿",
     "folderPathCopied": "資料夾路徑已複製到剪貼簿",
-    "copyPathFailed": "複製路徑到剪貼簿失敗"
+    "copyPathFailed": "複製路徑到剪貼簿失敗",
+    "waitingForMetadata": "中繼資料到達後將顯示檔案"
   },
   "crossSeedTable": {
     "name": "名稱",
@@ -1273,8 +1320,6 @@
     "hardlinkTooltip": "檔案儲存在硬連結目錄中（與源分離）",
     "selectedCount": "已選 {{selected}}/{{total}}",
     "matchCount_other": "{{count}} 個匹配",
-    "deleteSelected": "刪除（{{count}}）",
-    "deleteThis": "刪除此項",
     "matchTypes": {
       "contentPath": {
         "label": "內容",
@@ -1298,7 +1343,12 @@
       }
     },
     "noMatches": "未在其他實例上找到匹配的種子",
-    "loadFailed": "無法檢查交叉做種匹配。請重新載入後重試。"
+    "loadFailed": "無法檢查交叉做種匹配。請重新載入後重試。",
+    "deleteThisTorrent": "刪除此種子…",
+    "open": "開啟",
+    "selectionLabel": "已選匹配項",
+    "deleteMatches_one": "刪除 {{count}} 個匹配項…",
+    "deleteMatches_other": "刪除 {{count}} 個匹配項…"
   },
   "addTorrentDialog": {
     "title": "新增新種子",
@@ -1390,7 +1440,8 @@
       "autoTmmStatus": "儲存路徑由分類決定",
       "addTypedTags": "新增標籤：{{tags}}",
       "selectedState": "已選擇",
-      "moreTags_other": "另有 {{count}} 個"
+      "moreTags_other": "另有 {{count}} 個",
+      "skipHashCheckDescription": "qBittorrent 會不經檢查就把資料標記為完成。僅在確定檔案一致時使用。"
     },
     "footer": {
       "adding": "正在新增...",
@@ -1451,7 +1502,8 @@
       "groups": {
         "control": "控制與選項",
         "limits": "限制與路徑",
-        "transfer": "傳輸、分享與匯出"
+        "transfer": "傳輸、分享與匯出",
+        "edit": "編輯與複製"
       },
       "summaries": {
         "flagsMixed_other": "{{count}} 項混合",
@@ -1465,7 +1517,7 @@
       },
       "flags": {
         "sequentialDownload": "依序下載",
-        "autoTmm": "自動種子管理",
+        "autoTmm": "自動種子管理…",
         "on": "開啟",
         "off": "關閉",
         "mixedShort": "混合",
@@ -1474,7 +1526,9 @@
         "flagMixedPrompt": "{{label}}狀態混合",
         "shortForce": "強制",
         "shortSeq": "依序",
-        "shortTmm": "TMM"
+        "shortTmm": "TMM",
+        "enableAllDialog": "全部開啟…",
+        "disableAllDialog": "全部關閉…"
       },
       "pinned": {
         "title": "已釘選 · {{count}} / {{max}}",
@@ -1497,16 +1551,32 @@
         "decreasePriority": "降低",
         "bottomPriority": "置底",
         "filterCrossSeeds": "篩選輔種",
-        "searchCrossSeeds": "搜尋輔種",
-        "manualCrossSeed": "手動輔種",
-        "setShareLimit": "分享限制",
-        "setSpeedLimits": "速度限制",
-        "setLocation": "儲存路徑",
-        "transfer": "傳輸",
-        "share": "分享",
-        "export": "匯出"
-      }
-    }
+        "searchCrossSeeds": "搜尋輔種…",
+        "manualCrossSeed": "手動輔種…",
+        "setShareLimit": "分享限制…",
+        "setSpeedLimits": "速度限制…",
+        "setLocation": "儲存路徑…",
+        "transfer": "傳輸…",
+        "share": "分享…",
+        "export": "匯出",
+        "renameTorrent": "重新命名…",
+        "setComment": "備註…",
+        "copyName": "複製名稱",
+        "copyHash": "複製雜湊",
+        "copyFullPath": "複製路徑",
+        "copyMagnetLink": "複製磁力",
+        "recheckDialog": "重新校驗…",
+        "reannounceDialog": "重新回報…",
+        "autoTmmDialog": "自動 TMM…"
+      },
+      "completeOnlyHint": "僅在種子下載完成後可用。"
+    },
+    "clearSelection": "清除選取",
+    "moreActions": "更多操作",
+    "filtersActive_one": "篩選器，{{count}} 個已啟用",
+    "filtersActive_other": "篩選器，{{count}} 個已啟用",
+    "gestureHint": "長按卡片即可選取。向左滑動卡片可使用快捷操作。",
+    "dismissHint": "關閉提示"
   },
   "tableView": {
     "ascending": "升序",
@@ -1636,10 +1706,8 @@
     "pickerNoResults": "沒有符合的種子",
     "zeroOverlapWarning": "所選種子與上傳檔案沒有相同大小的檔案。結果由重新校驗決定；校驗失敗時種子保持暫停。",
     "category": "分類",
-    "noCategory": "（無分類）",
     "pinnedCategory": "交叉做種設定將每個配對固定為「{{category}}」分類，因此無法在此變更。",
     "tags": "標籤",
-    "newTagPlaceholder": "輸入標籤後按 Enter",
     "savePath": "儲存路徑（實際目標位置）",
     "routedTo": "輔種將新增到輔種實例 {{instance}}。",
     "cancel": "取消",
@@ -1684,6 +1752,15 @@
         "link_failed": "建立連結失敗。",
         "add_failed": "加入種子失敗。"
       }
+    },
+    "disabledReason": {
+      "pickFile": "請先選擇一個 .torrent 檔案。",
+      "readingFile": "qui 仍在讀取 .torrent 檔案。",
+      "noTarget": "請先選擇一個目標種子。",
+      "checking": "請等待 qui 檢查完所選劇集。",
+      "checkFailed": "qui 無法檢查此選擇。變更選擇即可重新檢查。",
+      "packNotReady": "qui 無法用這些目標組裝整季包。",
+      "comparing": "請等待 qui 比較完所選種子的檔案。"
     }
   },
   "copyGroups": {
@@ -1735,10 +1812,8 @@
       "cancelRename": "取消重新命名",
       "editAriaLabel": "編輯 {{name}}",
       "editTitle": "編輯設定檔",
-      "delete": "刪除…",
-      "deleteTitle": "刪除 {{name}}？",
+      "delete": "刪除設定檔",
       "deleteDescription": "使用它的其他瀏覽器將切換到 {{defaultName}}。",
-      "deleteConfirm": "刪除",
       "look": "{{density}} · {{filterSidebar}}",
       "densities": {
         "table": "表格列",
@@ -1746,7 +1821,9 @@
         "stacked": "堆疊卡片"
       },
       "filterSidebarOpen": "篩選側邊欄展開",
-      "filterSidebarClosed": "篩選側邊欄收合"
+      "filterSidebarClosed": "篩選側邊欄收合",
+      "deleted": "已刪除 {{name}}",
+      "selectToUse": "選取即可在此瀏覽器中使用"
     },
     "nameErrors": {
       "empty": "請輸入名稱。",
@@ -1769,7 +1846,7 @@
       "namePlaceholder": "例如：筆電",
       "nameCount": "{{length}}/{{max}}",
       "cancel": "取消",
-      "create": "建立"
+      "create": "建立設定檔"
     },
     "iconPicker": {
       "trigger": "圖示：{{icon}}。變更圖示和顏色",

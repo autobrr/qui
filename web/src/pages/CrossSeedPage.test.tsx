@@ -12,8 +12,10 @@ vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => ({ t: (key: string) => key }),
 }))
+const noBlock = vi.hoisted(() => ({ status: "idle" }))
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+  useBlocker: () => noBlock,
 }))
 vi.mock("@/contexts/SyncStreamContext", () => ({ useActivityStream: () => undefined }))
 vi.mock("@/lib/api", () => ({

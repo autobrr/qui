@@ -69,7 +69,6 @@ describe("TorrentFileTree", () => {
             files={files}
             sort={{ column: "name", direction: "asc" }}
             supportsFilePriority={false}
-            pendingFileIndices={new Set()}
             torrentHash="abc"
             onToggleFile={() => {}}
             onToggleFileRange={() => {}}

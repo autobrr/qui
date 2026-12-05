@@ -35,6 +35,7 @@ interface QueryBuilderProps {
   className?: string;
   allowEmpty?: boolean;
   categoryOptions?: Array<{ label: string; value: string }>;
+  categoriesLoading?: boolean;
   disabledFields?: DisabledField[];
   disabledStateValues?: DisabledStateValue[];
   fieldHints?: FieldHint[];
@@ -47,6 +48,7 @@ export function QueryBuilder({
   className,
   allowEmpty,
   categoryOptions,
+  categoriesLoading,
   disabledFields,
   disabledStateValues,
   fieldHints,
@@ -242,6 +244,7 @@ export function QueryBuilder({
           onRemove={allowEmpty ? () => onChange(null) : undefined}
           isRoot
           categoryOptions={categoryOptions}
+          categoriesLoading={categoriesLoading}
           disabledFields={disabledFields}
           disabledStateValues={disabledStateValues}
           fieldHints={fieldHints}

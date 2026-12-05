@@ -16,9 +16,16 @@
     "generalSettings": "Configuració general",
     "manageInstances": "Gestiona les instàncies",
     "appearance": "Aspecte",
-    "instanceBackups": "Còpies de seguretat de les instàncies",
     "backToSite": "Torna a getqui.com",
-    "docs": "Documentació"
+    "docs": "Documentació",
+    "searchIndexersFailing_one": "{{count}} indexador ha fallat l'última prova",
+    "searchIndexersFailing_other": "{{count}} indexadors han fallat l'última prova",
+    "backupsFailing_one": "{{count}} instància amb una còpia de seguretat fallida",
+    "backupsFailing_other": "{{count}} instàncies amb una còpia de seguretat fallida",
+    "automationsFailing_one": "{{count}} acció fallida en les últimes 24 hores",
+    "automationsFailing_other": "{{count}} accions fallides en les últimes 24 hores",
+    "rssFeedsFailing_one": "{{count}} canal no s'ha pogut actualitzar",
+    "rssFeedsFailing_other": "{{count}} canals no s'han pogut actualitzar"
   },
   "sidebar": {
     "instances": "Instàncies",
@@ -36,7 +43,9 @@
     "hideSidebar": "Amaga la barra lateral",
     "showSidebar": "Mostra la barra lateral",
     "keepOpen": "Mantén la barra lateral oberta",
-    "menu": "Menú"
+    "menu": "Menú",
+    "addInstance": "Afegeix una instància…",
+    "enableInstance": "Activa una instància"
   },
   "problemReports": {
     "reportProblem": "Informa d'un problema",
@@ -55,7 +64,8 @@
         "unsupported": "Tria una imatge PNG, JPEG o WebP.",
         "unreadable": "qui no ha pogut llegir aquesta imatge.",
         "tooLarge": "La imatge fa més de 10 MB."
-      }
+      },
+      "signInFirst": "Inicia la sessió per adjuntar una imatge"
     },
     "subject": {
       "notice": "Avís del sistema",
@@ -80,7 +90,6 @@
     "view": "Mostra",
     "whatGetsSent": "Què s'envia",
     "whatGetsSentNote": "qui omple això. Res surt de qui fins que enviïs l'informe.",
-    "loadingFacts": "S'estan carregant els detalls...",
     "factsFailed": "No s'han pogut carregar els detalls: {{message}}",
     "facts": {
       "version": "Versió",
@@ -215,7 +224,9 @@
       "deleteFailed": "No s'ha pogut esborrar l'informe: {{message}}",
       "empty": "No hi ha informes enviats.",
       "back": "Torna a l'informe"
-    }
+    },
+    "sendingWithImage": "S'està enviant amb la imatge",
+    "sendingPercent": "S'està enviant la imatge… {{percent}} %"
   },
   "header": {
     "currentInstance": "Instància actual: {{name}}. Fes clic per canviar d'instància.",
@@ -232,7 +243,7 @@
     "tasksForInstance": "Tasques de la instància",
     "settingsForInstance": "Configuració per a la instància",
     "clearSearch": "Neteja la cerca",
-    "searchTorrents": "Cerca torrents...",
+    "searchTorrents": "Cerca nom, categoria, etiqueta…",
     "globPattern": "Patró glob...",
     "smartSearchTitle": "Funcions de cerca intel·ligent:",
     "smartSearchGlob": "Patrons glob:",
@@ -244,7 +255,7 @@
     "smartSearchDots": "Gestiona punts, guions baixos i claudàtors",
     "smartSearchFields": "Cerca al nom, la categoria i les etiquetes",
     "smartSearchEnter": "Prem Retorn per cercar a l'instant",
-    "smartSearchAuto": "Cerca automàticament després d'una pausa de 500 ms",
+    "smartSearchAuto": "Cerca automàticament després d'una pausa de 250 ms",
     "smartSearchShortcut": "Prem {{shortcutKey}} per anar a la cerca",
     "smartSearchPalette": "Prem {{shortcutKey}} per obrir la paleta d'ordres",
     "torrentCreationTasksTitle": "Tasques de creació de torrents",
@@ -295,7 +306,6 @@
     "qbittorrentClients": "Clients de qBittorrent",
     "instances": "Instàncies",
     "loading": "S'està carregant...",
-    "noActiveClients": "No hi ha cap client actiu",
     "updateAvailable": "Actualització disponible",
     "updateVersion": "Versió {{version}}",
     "rssRunning": "RSS de cross-seed en execució",
@@ -303,7 +313,15 @@
     "scanRunning": "Exploració en curs",
     "logout": "Tanca la sessió",
     "version": "Versió {{version}}",
-    "viewOnGitHub": "Mostra-ho a GitHub"
+    "viewOnGitHub": "Mostra-ho a GitHub",
+    "addInstance": "Afegeix instància",
+    "enableInstance": "Activa instància",
+    "more": "Més",
+    "find": "Troba",
+    "groupPages": "Pàgines",
+    "groupApp": "Aplicació",
+    "disconnectedCount_one": "{{count}} instància desconnectada",
+    "disconnectedCount_other": "{{count}} instàncies desconnectades"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -315,7 +333,9 @@
     "scrollToTop": "Vés a dalt de tot",
     "search": "Cerca",
     "select": "Selecciona",
-    "copyValue": "Copia {{label}}"
+    "copyValue": "Copia {{label}}",
+    "clearSearch": "Esborra la cerca",
+    "removeItem": "Treu {{item}}"
   },
   "featureNotice": {
     "gotIt": "Entesos",
@@ -376,7 +396,8 @@
     "switchedToMode": "S'ha canviat al mode {{mode}}",
     "switchedToTheme": "S'ha canviat al tema {{theme}}",
     "switchedToThemeVariation": "S'ha canviat al tema {{theme}} ({{variation}})",
-    "premiumThemeError": "Aquest tema necessita una llicència. Obre Configuració → Temes per activar-ne una."
+    "premiumThemeError": "Aquest tema necessita una llicència. Obre Configuració → Temes per activar-ne una.",
+    "unlockThemes": "Desbloqueja temes"
   },
   "updateBanner": {
     "updateAvailable": "Actualització disponible",
@@ -541,12 +562,15 @@
       "effect": "qui ha trobat un error que necessita una acció teva.",
       "fix": "El registre de qui té els detalls.",
       "menuFix": "Llegeix el registre de qui"
-    }
+    },
+    "dismissFailed": "No s'ha pogut descartar l'avís"
   },
   "databaseShrink": {
     "done": "Fitxer de la base de dades reduït de {{before}} a {{after}}",
     "nextStart": "La reducció s'executa en el proper inici de qui",
-    "failed": "No s'ha pogut demanar la reducció"
+    "failed": "No s'ha pogut demanar la reducció",
+    "overlayTitle": "S'està reduint la base de dades…",
+    "overlayDetail": "Pot trigar uns minuts en una base de dades gran. La pàgina es torna a carregar quan qui torna a respondre."
   },
   "pageVersion": {
     "updated": "qui ara és {{version}}",
@@ -563,7 +587,9 @@
     "reportTo": "no dubtis a informar-ne al nostre",
     "githubRepository": "repositori de GitHub",
     "getBackOnTrack": "Si no, deixa que t'ajudem a tornar al bon camí!",
-    "returnToDashboard": "Torna al tauler"
+    "returnToDashboard": "Torna al tauler",
+    "path": "No hi ha cap pàgina a",
+    "openPalette": "Cerca pàgines…"
   },
   "magnetHandler": {
     "registerPrompt": "Registra qui com a gestor dels enllaços magnet",
@@ -660,7 +686,8 @@
       "help": "La clau de mecenes és a la pàgina de pagament i al correu amb el rebut.",
       "label": "Clau de mecenes",
       "submit": "Afegeix la clau",
-      "back": "Enrere"
+      "back": "Enrere",
+      "activating": "S'està activant…"
     },
     "ended": "La clau de mecenes d'aquest servidor ja no és vàlida. qui la torna a comprovar cada dia. Si el teu suport ha acabat, conserves la llicència dels temes. Troba'n la clau al <portal>portal de llicències</portal> i afegeix-la a Configuració, a Temes.",
     "removeKey": "Elimina la clau de mecenes d'aquest servidor",
@@ -688,6 +715,11 @@
       "hiddenToastDescription": "qui no ho tornarà a demanar. Recupera la drecera a Configuració, a Aplicació.",
       "notForYou": "No és per a tu? <reminder>Desactiva el recordatori anual</reminder> o <heart>amaga el cor</heart>. La configuració els recupera tots dos.",
       "notForYouHeart": "No és per a tu? <heart>Amaga el cor</heart>. La configuració el recupera."
+    },
+    "removeKeyConfirm": {
+      "title": "Vols suprimir la clau de suport?",
+      "description": "Aquest servidor perd l'accés de suport fins que tornis a afegir la clau.",
+      "confirm": "Suprimeix la clau de suport"
     }
   },
   "labels": {
@@ -700,7 +732,10 @@
     "edit": "Edita",
     "moreActions": "Més accions",
     "enabled": "Activat",
-    "clearSelection": "Esborra la selecció"
+    "clearSelection": "Esborra la selecció",
+    "undo": "Desfés",
+    "unsaved": "Canvis sense desar",
+    "refreshFailed": "No s'ha pogut actualitzar. Els valors que es mostren poden estar desfasats."
   },
   "listFilter": {
     "all": "Tots"
@@ -720,5 +755,21 @@
     "score": "Puntuació: {{score}}",
     "best": "Rècord: {{score}}",
     "gameOver": "Fi de la partida"
+  },
+  "clientSettings": {
+    "syncFailed": "La configuració no ha arribat al servidor. Els altres navegadors encara mostren l'anterior.",
+    "tryAgain": "Torna-ho a provar"
+  },
+  "auth": {
+    "unreachableTitle": "No es pot connectar amb qui",
+    "unreachableDescription": "qui no ha respost. Potser s'està reiniciant després d'una actualització, o la xarxa no funciona.",
+    "retry": "Torna-ho a provar",
+    "retrying": "S'està tornant a provar…"
+  },
+  "routeError": {
+    "title": "Aquesta pàgina ha tingut un error",
+    "description": "Torna a carregar la pàgina. Si l'error torna, informa'n perquè els mantenidors el puguin corregir.",
+    "reload": "Torna a carregar la pàgina",
+    "report": "Informa d'un problema…"
   }
 }

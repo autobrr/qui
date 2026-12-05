@@ -7,7 +7,16 @@
   "tabs": {
     "workflows": "Postupy automatizace",
     "reannounce": "Opakované hlášení",
-    "orphanScan": "Vyhledání sirotků"
+    "orphanScan": "Vyhledání sirotků",
+    "activeWorkflows_one": "{{count}} zapnutý",
+    "activeWorkflows_few": "{{count}} zapnuté",
+    "activeWorkflows_many": "{{count}} zapnutých",
+    "activeWorkflows_other": "{{count}} zapnutých",
+    "instancesOn_one": "{{count}} zapnutá",
+    "instancesOn_few": "{{count}} zapnuté",
+    "instancesOn_many": "{{count}} zapnutých",
+    "instancesOn_other": "{{count}} zapnutých",
+    "scanRunning": "Běží"
   },
   "queryBuilder": {
     "noConditions": "Žádné podmínky",
@@ -167,6 +176,17 @@
       "Mode": "Režim",
       "Files": "Soubory"
     },
+    "fieldTypes": {
+      "string": "text",
+      "float": "číslo",
+      "integer": "celé číslo",
+      "percentage": "procenta",
+      "bytes": "velikost",
+      "duration": "doba",
+      "speed": "rychlost",
+      "boolean": "ano/ne",
+      "choice": "výběr"
+    },
     "operators": {
       "equals": "rovná se",
       "notEquals": "nerovná se",
@@ -235,6 +255,12 @@
       "tracker_error": "Chyba trackeru",
       "unreachable": "Nedostupné"
     },
-    "ruleSkip": "V této instanci se nespustí: {{field}} vyžaduje {{requires}}."
+    "ruleSkip": "V této instanci se nespustí: {{field}} vyžaduje {{requires}}.",
+    "loadingCategories": "Načítání kategorií…",
+    "removeCondition": "Odebrat podmínku",
+    "removeGroup": "Odebrat skupinu",
+    "dragCondition": "Přetáhnout podmínku",
+    "switchToOr": "Přepnout na shodu s libovolnou podmínkou (OR)",
+    "switchToAnd": "Přepnout na shodu se všemi podmínkami (AND)"
   }
 }

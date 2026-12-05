@@ -5,7 +5,9 @@
   },
   "tabs": {
     "transfers": "Transfers",
-    "shares": "Freigaben"
+    "shares": "Freigaben",
+    "running_one": "{{count}} läuft",
+    "running_other": "{{count}} laufen"
   },
   "chips": {
     "label": "Anzeigen",
@@ -32,7 +34,8 @@
     "byDeletedRule": "Durch eine gelöschte Regel",
     "retryAt": "Neuer Versuch {{time}}",
     "timeLeft": "Noch {{time}}",
-    "unknownInstance": "Instanz {{id}}"
+    "unknownInstance": "Instanz {{id}}",
+    "bytes": "{{done}} von {{total}}"
   },
   "ways": {
     "sftp": "Kopie über SFTP",
@@ -49,7 +52,8 @@
     "done": "Fertig",
     "failed": "Fehlgeschlagen",
     "cancelled": "Abgebrochen",
-    "fallback": "Unbekannter Status"
+    "fallback": "Unbekannter Status",
+    "cancelling": "Wird abgebrochen…"
   },
   "hints": {
     "tcpAndUtp": "{{instance}} nutzt die qBittorrent-Standardeinstellung „TCP und μTP“. In den Tests von qui war „nur TCP“ etwa dreimal schneller. Ändere das in den BitTorrent-Einstellungen von {{instance}}."
@@ -61,7 +65,6 @@
     "remove": "Entfernen",
     "retried": "Der Transfer läuft erneut.",
     "cancelled": "qui bricht den Transfer ab und macht seine Schritte rückgängig.",
-    "removed": "Die Zeile ist entfernt.",
     "failed": "Fehlgeschlagen: {{message}}"
   },
   "cancelDialog": {
@@ -72,11 +75,18 @@
   },
   "list": {
     "description": "Torrents, die qui auf eine andere Instanz verschiebt, und die Läufe der Regeln „In Instanz exportieren“.",
-    "empty": "Hier gibt es noch keinen Transfer.",
     "pages": "Seiten der Liste",
     "range": "{{from}}–{{to}} von {{total}}",
     "previous": "Zurück",
-    "next": "Weiter"
+    "next": "Weiter",
+    "nothing": {
+      "all": "Noch kein Transfer",
+      "active": "Nichts wird übertragen",
+      "waiting": "Nichts wartet",
+      "finished": "Noch nichts beendet",
+      "failed": "Nichts ist fehlgeschlagen"
+    },
+    "nothingHint": "Starte einen mit „An Instanz übertragen…“ im Menü eines Torrents oder mit einer Regel „In Instanz exportieren“."
   },
   "bulk": {
     "label": "Ausgewählte Zeilen",
@@ -183,7 +193,12 @@
       "auto": "Auto",
       "copy": "Über qui kopieren",
       "bittorrent": "Transfer-Torrent"
-    }
+    },
+    "categoryNeedsTarget": "Wähle zuerst eine Zielinstanz.",
+    "moreOptions": "Weitere Optionen",
+    "moreOptionsHint": "Speicherpfad, Kategorie, Tags, Methode, gestoppt lassen",
+    "changedCount_one": "{{count}} geändert",
+    "changedCount_other": "{{count}} geändert"
   },
   "dialog": {
     "title": "Auf eine andere Instanz übertragen",
@@ -193,7 +208,8 @@
     "start": "Transfer starten",
     "starting": "Wird gestartet…",
     "started": "Der Transfer von {{name}} wartet, bis er an der Reihe ist.",
-    "cancel": "Schließen"
+    "cancel": "Schließen",
+    "showTransfers": "Transfers anzeigen"
   },
   "summary": {
     "title": "Zusammenfassung",
@@ -214,5 +230,16 @@
     "crossSeedsStayForced_other": "{{count}} Cross-Seeds bleiben auf {{source}}. Sie lesen diese Dateien über Hardlinks, und ein Transfer-Torrent kann keine Hardlinks anlegen. Um sie mit zu übertragen, wähle die Methode „Auto“ oder „Über qui kopieren“.",
     "crossSeed": "Cross-Seed",
     "crossSeedInstance": "Auf {{instance}}"
+  },
+  "currentSteps": {
+    "prepare": "Beide Seiten werden vorbereitet",
+    "copyHardlink": "Hardlink wird kopiert",
+    "check": "Wird auf dem Ziel geprüft",
+    "checkFiles": "Dateien auf dem Ziel werden geprüft",
+    "checkPartials": "Unvollständige Dateien auf dem Ziel werden geprüft",
+    "place": "Dateien werden abgelegt",
+    "after": "Quelle wird bearbeitet",
+    "removePlaced": "Abgelegte Dateien werden entfernt",
+    "fallBackToSftp": "Stattdessen wird über SFTP kopiert"
   }
 }

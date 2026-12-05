@@ -4,6 +4,7 @@
  */
 
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { ConditionOperator, RuleCondition } from "@/types";
 import {
@@ -28,6 +29,7 @@ interface ConditionGroupProps {
   depth?: number;
   isRoot?: boolean;
   categoryOptions?: Array<{ label: string; value: string }>;
+  categoriesLoading?: boolean;
   disabledFields?: DisabledField[];
   disabledStateValues?: DisabledStateValue[];
   fieldHints?: FieldHint[];
@@ -57,6 +59,7 @@ export function ConditionGroup({
   depth = 0,
   isRoot = false,
   categoryOptions,
+  categoriesLoading,
   disabledFields,
   disabledStateValues,
   fieldHints,
@@ -157,6 +160,7 @@ export function ConditionGroup({
         onChange={onChange}
         onRemove={onRemove ?? (() => {})}
         categoryOptions={categoryOptions}
+        categoriesLoading={categoriesLoading}
         disabledFields={disabledFields}
         disabledStateValues={disabledStateValues}
         fieldHints={fieldHints}
@@ -192,18 +196,25 @@ export function ConditionGroup({
             <GripVertical className="size-4" />
           </button>
         )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className={cn(
-            "h-7 border px-3 font-mono text-xs font-semibold",
-            condition.operator === "AND"? "border-chart-3/50 bg-chart-3/10": "border-chart-5/50 bg-chart-5/10"
-          )}
-          onClick={toggleOperator}
-        >
-          {condition.operator}
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={cn(
+                "h-7 border px-3 font-mono text-xs font-semibold",
+                condition.operator === "AND"? "border-chart-3/50 bg-chart-3/10": "border-chart-5/50 bg-chart-5/10"
+              )}
+              onClick={toggleOperator}
+            >
+              {condition.operator}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {condition.operator === "AND" ? t("queryBuilder.switchToOr") : t("queryBuilder.switchToAnd")}
+          </TooltipContent>
+        </Tooltip>
         <span className="text-xs text-muted-foreground">
           {condition.operator === "AND" ? t("queryBuilder.allConditionsMustMatch") : t("queryBuilder.anyConditionMustMatch")}
         </span>
@@ -215,6 +226,7 @@ export function ConditionGroup({
             size="sm"
             className="ml-auto h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
             onClick={onRemove}
+            aria-label={t("queryBuilder.removeGroup")}
           >
             <X className="size-4" />
           </Button>
@@ -238,6 +250,7 @@ export function ConditionGroup({
                     onRemove={() => removeChild(index)}
                     depth={depth + 1}
                     categoryOptions={categoryOptions}
+                    categoriesLoading={categoriesLoading}
                     disabledFields={disabledFields}
                     disabledStateValues={disabledStateValues}
                     fieldHints={fieldHints}
@@ -251,6 +264,7 @@ export function ConditionGroup({
                     onRemove={() => removeChild(index)}
                     isOnly={children.length === 1 && isRoot && !onRemove}
                     categoryOptions={categoryOptions}
+                    categoriesLoading={categoriesLoading}
                     disabledFields={disabledFields}
                     disabledStateValues={disabledStateValues}
                     fieldHints={fieldHints}

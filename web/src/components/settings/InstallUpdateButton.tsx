@@ -15,6 +15,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog"
+import { Elapsed } from "@/components/settings/Elapsed"
+import { useUpdateGuidance } from "@/components/settings/update-guidance"
 import { Button } from "@/components/ui/button"
 import type { SelfUpdate } from "@/hooks/useSelfUpdate"
 
@@ -28,24 +30,17 @@ interface InstallUpdateButtonProps {
 export function InstallUpdateButton({ selfUpdate, release, className, onShowNotes }: InstallUpdateButtonProps) {
   const { t } = useTranslation("settings")
   const {
-    selfUpdateAvailable, selfUpdateUnavailableReason, supportChecking, supportCheckFailed, retrySupportCheck,
+    selfUpdateAvailable, supportChecking, supportCheckFailed, retrySupportCheck,
     currentVersion, confirmOpen, setConfirmOpen, install, pending, error,
   } = selfUpdate
   const supported = selfUpdateAvailable && !supportCheckFailed && !supportChecking
-  const guidanceByReason = {
-    container: { reason: t("application.update.unavailable.container.reason"), step: t("application.update.unavailable.container.step"), url: "https://getqui.com/docs/getting-started/docker/" },
-    disabled: { reason: t("application.update.unavailable.disabled.reason"), step: t("application.update.unavailable.disabled.step"), url: "https://getqui.com/docs/configuration/reference/#settings" },
-    development: { reason: t("application.update.unavailable.development.reason"), step: t("application.update.unavailable.development.step"), url: "https://getqui.com/docs/getting-started/installation/#manual-download" },
-    directory: { reason: t("application.update.unavailable.directory.reason"), step: t("application.update.unavailable.directory.step"), url: "https://getqui.com/docs/getting-started/installation/#updating" },
-  }
-  const guidance = selfUpdateUnavailableReason ? guidanceByReason[selfUpdateUnavailableReason] : undefined
-
+  const { guidance, howTo } = useUpdateGuidance(selfUpdate)
 
   return (
     <>
-      <Button variant="outline" size="sm" className={className} disabled={supportChecking} onClick={() => setConfirmOpen(true)}>
-        {supportChecking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-        {t("application.update.button")}
+      <Button variant="outline" size="sm" className={className} pending={supportChecking} onClick={() => setConfirmOpen(true)}>
+        {howTo ? <Info /> : <Download />}
+        {howTo ? t("application.update.howTo") : t("application.update.button")}
       </Button>
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
@@ -77,7 +72,14 @@ export function InstallUpdateButton({ selfUpdate, release, className, onShowNote
               </button>
             )}
           </div>
-          {supported && (
+          {supported && pending && (
+            <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-hidden />
+              <span>{t("application.update.stages.downloading", { version: release.tag_name })}</span>
+              <Elapsed className="ml-auto" />
+            </div>
+          )}
+          {supported && !pending && (
             <p className="flex gap-2 text-xs text-muted-foreground">
               <Info className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
               {t("application.update.runningWork")}
@@ -105,8 +107,7 @@ export function InstallUpdateButton({ selfUpdate, release, className, onShowNote
             <AlertDialogCancel disabled={pending}>{t(supported ? "common:actions.cancel" : "common:actions.close")}</AlertDialogCancel>
             {supportCheckFailed && <Button onClick={retrySupportCheck}>{t("application.update.support.retry")}</Button>}
             {supported && (
-              <Button onClick={() => install(release.tag_name)} disabled={pending}>
-                {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Button onClick={() => install(release.tag_name)} pending={pending}>
                 {t("application.update.confirm")}
               </Button>
             )}

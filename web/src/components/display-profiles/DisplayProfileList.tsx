@@ -21,9 +21,10 @@ interface DisplayProfileListProps {
   onNewProfile: () => void
   onEdit?: (profile: DisplayProfile) => void
   rowsDisabled?: boolean
+  rowHint?: string
 }
 
-export function DisplayProfileList({ selectedId, onSelect, onNewProfile, onEdit, rowsDisabled = false }: DisplayProfileListProps) {
+export function DisplayProfileList({ selectedId, onSelect, onNewProfile, onEdit, rowsDisabled = false, rowHint }: DisplayProfileListProps) {
   const { t } = useTranslation("torrents")
   const { profiles, active, settled } = useNamedDisplayProfiles()
 
@@ -49,12 +50,12 @@ export function DisplayProfileList({ selectedId, onSelect, onNewProfile, onEdit,
               <DisplayProfileTile profile={profile} size="md" />
               <span className="min-w-0 flex-1">
                 <TruncatedText wrap openOnTap={false} className="block text-sm font-medium [overflow-wrap:anywhere] pointer-fine:truncate">{profile.name}</TruncatedText>
-                {profile.id === active.id && (
+                {profile.id === active.id ? (
                   <span className="flex items-center gap-1 text-xs font-medium text-primary">
                     <Check aria-hidden="true" className="size-3 shrink-0" />
                     {t("displayProfiles.settings.thisBrowser")}
                   </span>
-                )}
+                ) : rowHint && <span className="block text-xs text-muted-foreground">{rowHint}</span>}
               </span>
             </button>
             {profile.ownSortAndFilters && (

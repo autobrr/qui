@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ChartPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
+import { SectionError } from "@/components/kit/Section"
 import { Facts, type FactItem } from "@/components/statistics/Facts"
 import { GroupChart } from "@/components/statistics/GroupChart"
 import { RowLimit } from "@/components/statistics/RowLimit"
@@ -13,28 +15,32 @@ import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useIsPhone } from "@/hooks/useMediaQuery"
 import { useTrackerGroupIcon } from "@/hooks/useTrackerGroupName"
-import { useTransferHistoryRows } from "@/hooks/useTransferHistoryRows"
+import { usePrefetchTransferHistoryRows, useTransferHistoryRows } from "@/hooks/useTransferHistoryRows"
 import { useIncognito } from "@/lib/incognito"
 import { buildTorrentBars, formatRatio, type StatisticsPeriod, type TopTorrent } from "@/lib/statistics"
 import { cn, formatBytes } from "@/lib/utils"
-import type { TransferHistoryInstance, TransferHistoryRow } from "@/types"
-import { ChevronDown, ChevronRight, Link2, Loader2, Trash2, type LucideIcon } from "lucide-react"
-import { Fragment, useMemo, useState } from "react"
+import type { TransferHistoryInstance, TransferHistoryQuery, TransferHistoryRow } from "@/types"
+import { ChevronDown, ChevronRight, Link2, Trash2, type LucideIcon } from "lucide-react"
+import { Fragment, useMemo, useState, type ComponentProps } from "react"
 import { useTranslation } from "react-i18next"
 
 const PHONE_ROWS = 5
 
+function torrentDaysQuery(torrent: TopTorrent, period: StatisticsPeriod): TransferHistoryQuery {
+  return { from: period.from, to: period.to, bucket: "day", groupBy: "torrent", group: torrent.hash }
+}
+
 interface TopTorrentsProps {
   scope: string
   torrents?: TopTorrent[]
-  error?: Error
+  failed: ComponentProps<typeof SectionError>["queries"]
   period: StatisticsPeriod
   instances: TransferHistoryInstance[]
   since?: Date
   displayGroup: (group: string) => string
 }
 
-export function TopTorrents({ scope, torrents: shown, error, period, instances, since, displayGroup }: TopTorrentsProps) {
+export function TopTorrents({ scope, torrents: shown, failed, period, instances, since, displayGroup }: TopTorrentsProps) {
   const { t, i18n } = useTranslation("statistics")
   const { torrentName } = useIncognito()
   const groupIcon = useTrackerGroupIcon()
@@ -48,12 +54,14 @@ export function TopTorrents({ scope, torrents: shown, error, period, instances, 
     setAllOf(undefined)
   }
   const instanceNames = instances.length > 1 ? new Map(instances.map(instance => [instance.instanceId, instance.name])) : undefined
+  const prefetchRows = usePrefetchTransferHistoryRows()
+  const prefetchDays = (torrent: TopTorrent) => prefetchRows(instances.filter(instance => instance.instanceId === torrent.instanceId), torrentDaysQuery(torrent, period))
 
-  if (error) {
-    return <div className="flex h-24 items-center justify-center px-4 text-sm text-destructive sm:px-6">{t("errors.load", { message: error.message })}</div>
+  if (failed.length > 0) {
+    return <div className="px-4 sm:px-6"><SectionError queries={failed} /></div>
   }
   if (!shown) {
-    return <div className="flex h-24 items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+    return <TablePlaceholder rows={narrow ? PHONE_ROWS : 10} className="border-t" />
   }
   if (shown.length === 0) {
     return <div className="flex h-24 items-center justify-center px-4 text-sm text-muted-foreground sm:px-6">{t("chart.empty")}</div>
@@ -82,10 +90,10 @@ export function TopTorrents({ scope, torrents: shown, error, period, instances, 
             const trackerIcon = icon ? <TrackerIconImage {...icon} /> : <span className="size-4 shrink-0" />
             return (
               <Fragment key={key}>
-                <TableRow className={cn("cursor-pointer", expanded && "bg-muted hover:bg-muted")} onClick={() => setOpen(expanded ? undefined : key)}>
+                <TableRow className={cn("cursor-pointer", expanded && "bg-muted hover:bg-muted")} onClick={() => setOpen(expanded ? undefined : key)} onPointerEnter={() => prefetchDays(torrent)}>
                   <TableCell className="w-full max-w-0 pl-4 font-medium sm:pl-6">
                     <div className="flex min-w-0 items-center gap-2">
-                      <button type="button" aria-expanded={expanded} className="flex min-w-0 items-center gap-2 text-left">
+                      <button type="button" aria-expanded={expanded} className="flex min-w-0 items-center gap-2 text-left" onFocus={() => prefetchDays(torrent)}>
                         {expanded ? <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />}
                         <TorrentName name={name} openOnTap={false} className={expanded ? undefined : "line-clamp-2 @2xl:line-clamp-1"} />
                       </button>
@@ -164,7 +172,7 @@ interface TorrentDaysProps {
 function TorrentDays({ torrent, name, instances, period, since }: TorrentDaysProps) {
   const { t } = useTranslation("statistics")
   const instance = useMemo(() => instances.filter(candidate => candidate.instanceId === torrent.instanceId), [instances, torrent.instanceId])
-  const transfer = useTransferHistoryRows(instance, { from: period.from, to: period.to, bucket: "day", groupBy: "torrent", group: torrent.hash })
+  const transfer = useTransferHistoryRows(instance, torrentDaysQuery(torrent, period))
 
   const [last, setLast] = useState<{ rows: TransferHistoryRow[][]; period: StatisticsPeriod }>()
   if (transfer.rows && last?.rows !== transfer.rows) {
@@ -181,10 +189,10 @@ function TorrentDays({ torrent, name, instances, period, since }: TorrentDaysPro
         <span className="min-w-0 font-medium whitespace-normal text-foreground [overflow-wrap:anywhere]">{t("detail.chartDay", { group: name })}</span>
         <span>{t("detail.chartLegend")}</span>
       </div>
-      {transfer.error ? (
-        <div className="flex h-[200px] items-center justify-center text-sm text-destructive">{t("errors.load", { message: transfer.error.message })}</div>
+      {transfer.failed.length > 0 ? (
+        <SectionError queries={transfer.failed} />
       ) : !bars ? (
-        <div className="flex h-[200px] items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+        <ChartPlaceholder className="h-[200px]" />
       ) : (
         <>
           <GroupChart bars={bars} unit="day" color={undefined} />

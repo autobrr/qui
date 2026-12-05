@@ -57,14 +57,15 @@ async function removeInstance(tick: boolean) {
       </TooltipProvider>
     </QueryClientProvider>
   )
-  fireEvent.click(screen.getByRole("button", { name: "Delete" }))
+  fireEvent.pointerDown(screen.getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false })
+  fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }))
 
   const checkbox = await screen.findByRole("checkbox", { name: "Also delete its transfer history" })
   expect(checkbox.getAttribute("aria-checked")).toBe("false")
   if (tick) {
     fireEvent.click(checkbox)
   }
-  const confirm = await screen.findByRole<HTMLButtonElement>("button", { name: "Delete" })
+  const confirm = await screen.findByRole<HTMLButtonElement>("button", { name: "Delete seedbox" })
   await waitFor(() => expect(confirm.disabled).toBe(false))
   fireEvent.click(confirm)
 }

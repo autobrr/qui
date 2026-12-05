@@ -18,7 +18,7 @@ Hardlink mode is an opt-in cross-seeding strategy. qui creates a hardlinked copy
 
 ## Requirements
 
-- The target qBittorrent instance must have **Local filesystem access** enabled, or be a [remote instance](../ssh-access.md). On a remote instance, the SSH server must be able to create hardlinks. The connection test on the SSH tab shows this.
+- The target qBittorrent instance must have **Local file access** enabled, or be a [remote instance](../ssh-access.md). On a remote instance, the SSH server must be able to create hardlinks. The connection test on the SSH tab shows this.
 - A link target that already holds a different file stops the add on every instance, local or remote, instead of falling back to a regular add. A regular add would put the torrent inside the matched torrent's own path and leave the half-built link tree behind, so qui refuses and leaves the target for you to clean up. A target that is already qui's own link to the same file is reused instead of stopping the add. This applies on an instance with local filesystem access, and on a remote instance where qui can run commands on the host. On a remote instance where qui only has SFTP, qui cannot tell its own link from another file, so any existing target stops the add there.
 - The hardlink base directory must reside on the **same filesystem/volume** as the instance download paths. Hardlinks cannot cross filesystems.
 - qui must have permission to read the instance content paths and write to the hardlink base directory.
@@ -62,7 +62,7 @@ The folder that qui adds to the preset directory must be new. If a folder with t
 
 ## How to enable
 
-1. For a qBittorrent instance on the same machine as qui, enable "Local filesystem access" in Instance Settings. For a remote instance, leave it off: turning it on makes qui treat the instance as local and link against paths on the qui host instead of the remote one.
+1. For a qBittorrent instance on the same machine as qui, enable "Local file access" in Instance Settings. For a remote instance, leave it off: turning it on makes qui treat the instance as local and link against paths on the qui host instead of the remote one.
 2. In **Cross-Seed > After injection > Hardlink / Reflink Mode**, expand the instance you want to configure.
 3. Set the **Cross-seed mode** to **Hardlink**.
 4. Set **Base directories**:
@@ -126,7 +126,7 @@ Because hardlinked copies keep their own links to the data, deleting the origina
 
 Detection requires:
 
-- **Local filesystem access** enabled on the instances. qui must run in an environment where qBittorrent save paths are valid, identical to the requirements above. Without local access, qui detects only same-path cross-seeds.
+- **Local file access** enabled on the instances. qui must run in an environment where qBittorrent save paths are valid, identical to the requirements above. Without local access, qui detects only same-path cross-seeds.
 - The copy torrent must have the same name as the original, or the same release title and metadata. A copy with a different title also counts when it has the same total size and the other release details match. A copy that numbers its episodes in another way, for example `Show - 25` and `Show S02E01`, counts under the same condition. If such a copy has an extra file, its total size is different, and qui does not detect it.
 
 If qui cannot verify a copy (for example when its file list is temporarily unavailable), the check fails visibly instead of reporting "no cross-seeds found".
@@ -157,8 +157,8 @@ When the Source instance has a route, qui adds no cross-seed to it from a search
 ### Requirements for a route
 
 - The Source instance uses hardlink or reflink mode and has at least one base directory. A routed add never uses regular mode, and it ignores the **Fallback to regular mode on error** setting. If a link fails, the add fails.
-- The Source instance has [Local Filesystem Access](../instance-settings.md#local-filesystem-access). Link mode alone does not need it, but a route does.
-- The Cross-seed instance is online and runs qBittorrent 5.0 or later. It needs no Local Filesystem Access.
+- The Source instance has [Local file access](../instance-settings.md#local-filesystem-access). Link mode alone does not need it, but a route does.
+- The Cross-seed instance is online and runs qBittorrent 5.0 or later. It needs no Local file access.
 - The Cross-seed instance is not a remote instance. qui refuses a route to a remote instance, and the route form does not list one.
 - The qBittorrent of the Cross-seed instance can read and write the folders that the route maps. It reads the linked files there, and it downloads files that the matched torrent does not have (pending files) into the same folders.
 - A route has one step. The Cross-seed instance cannot have a route of its own, and no other instance can route to the Source instance. Several Source instances can route to one Cross-seed instance.
@@ -170,7 +170,7 @@ When the Source instance has a route, qui adds no cross-seed to it from a search
 | `qbit-arr` | Source instance. Sonarr and Radarr manage it. | `/data/cross-seed` |
 | `qbit-cross` | Cross-seed instance, in a container that mounts the same disk at `/mnt/data` | `/mnt/data/cross-seed` |
 
-1. On `qbit-arr`, enable Local Filesystem Access in Instance Settings.
+1. On `qbit-arr`, enable Local file access in Instance Settings.
 2. In **Cross-Seed > After injection > Hardlink / Reflink Mode**, expand `qbit-arr`. Set the mode to **Hardlink** or **Reflink**, set the base directory `/data/cross-seed`, and save.
 3. In the **Cross-seed instance** field of `qbit-arr`, select `qbit-cross`.
 4. In the row for `/data/cross-seed`, type `/mnt/data/cross-seed`. That is the path where `qbit-cross` sees the folder.
@@ -183,7 +183,7 @@ qui builds the link tree on the disk of the Source instance, with the link setti
 
 The route has one row for each base directory of the Source instance. In each row, type the path where the Cross-seed instance sees that folder. An empty row means that both instances see the folder at the same path. Each row suggests folders from the Cross-seed instance as you type. A new base directory shows as a new empty row.
 
-qui refuses two rows that map to the same folder, or to folders inside each other. If the Cross-seed instance has Local Filesystem Access, every row must keep the same path.
+qui refuses two rows that map to the same folder, or to folders inside each other. If the Cross-seed instance has Local file access, every row must keep the same path.
 
 ### Test route
 
@@ -257,7 +257,7 @@ Reflink mode creates copy-on-write clones of the matched files. Unlike hardlinks
 
 ### Reflink Requirements
 
-- You must enable **Local filesystem access** on the target qBittorrent instance.
+- You must enable **Local file access** on the target qBittorrent instance.
 - The base directory must reside on the **same filesystem/volume** as the instance download paths. For multi-filesystem setups, set multiple paths separated by commas.
 - The base directory must be a **real filesystem mount**, not a pooled or virtual mount (common examples: `mergerfs`, other FUSE mounts, `overlayfs`).
 - The filesystem must support reflinks:
@@ -291,7 +291,7 @@ Reflinks use copy-on-write semantics:
 
 ### How to enable reflink mode
 
-1. Enable "Local filesystem access" on the qBittorrent instance in Instance Settings.
+1. Enable "Local file access" on the qBittorrent instance in Instance Settings.
 2. In **Cross-Seed > After injection > Hardlink / Reflink Mode**, expand the instance you want to configure.
 3. Set the **Cross-seed mode** to **Reflink (copy-on-write)**.
 4. Set **Base directories**:

@@ -7,6 +7,31 @@
   --animate-accordion-down: accordion-down 0.1s ease-out;
   --animate-accordion-up: accordion-up 0.1s ease-out;
   --animate-feature-notice-pulse: feature-notice-pulse 1.6s ease-out infinite;
+  --animate-appear: appear 0.2s ease-out 0.15s both;
+  --animate-skeleton: appear 0.2s ease-out 0.15s both, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 0.35s infinite;
+  --animate-pending-spinner: pending-spinner 0s linear 0.15s backwards, spin 1s linear infinite;
+  --animate-pending-icon: pending-icon 0s linear 0.15s backwards;
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes pending-spinner {
+    from {
+      display: none;
+    }
+  }
+
+  @keyframes pending-icon {
+    from {
+      display: block;
+    }
+  }
 
   @keyframes feature-notice-pulse {
     0% {

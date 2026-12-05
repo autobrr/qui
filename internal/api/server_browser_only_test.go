@@ -36,6 +36,7 @@ var browserOnlyRoutes = []browserOnlyRoute{
 	{http.MethodPost, "/api/system/update", http.StatusForbidden},
 	{http.MethodPost, "/api/system/restart", http.StatusForbidden},
 	{http.MethodPost, "/api/database/shrink", http.StatusAccepted},
+	{http.MethodGet, "/api/nav-status", http.StatusOK},
 	{http.MethodPost, "/api/transfers", http.StatusBadRequest},
 	{http.MethodPost, "/api/shares", http.StatusBadRequest},
 	{http.MethodGet, "/api/shares", http.StatusOK},

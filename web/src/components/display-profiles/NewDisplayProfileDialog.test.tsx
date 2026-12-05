@@ -62,7 +62,7 @@ describe("NewDisplayProfileDialog", () => {
 
     typeName("x".repeat(33))
     expect(screen.getByText("Use 32 characters or fewer.")).not.toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Create" }))
+    fireEvent.click(screen.getByRole("button", { name: "Create profile" }))
 
     expect(getDisplayProfiles().profiles).toHaveLength(1)
     expect(onOpenChange).not.toHaveBeenCalled()
@@ -73,11 +73,11 @@ describe("NewDisplayProfileDialog", () => {
     renderDialog()
     typeName("Laptop")
 
-    fireEvent.submit(screen.getByRole("button", { name: "Create" }).closest("form")!)
+    fireEvent.submit(screen.getByRole("button", { name: "Create profile" }).closest("form")!)
     expect(getDisplayProfiles().profiles).toHaveLength(1)
 
     act(() => markClientSettingsUnavailable())
-    fireEvent.click(screen.getByRole("button", { name: "Create" }))
+    fireEvent.click(screen.getByRole("button", { name: "Create profile" }))
     expect(getDisplayProfiles().profiles).toHaveLength(2)
   })
 
@@ -111,7 +111,7 @@ describe("NewDisplayProfileDialog", () => {
     const { onOpenChange } = renderDialog()
 
     typeName("iPad")
-    fireEvent.click(screen.getByRole("button", { name: "Create" }))
+    fireEvent.click(screen.getByRole("button", { name: "Create profile" }))
 
     const { active, profiles } = getDisplayProfiles()
     expect(profiles).toHaveLength(2)
@@ -127,7 +127,7 @@ describe("NewDisplayProfileDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Rocket" }))
     typeName("Desktop phone")
     expect(iconButton().getAttribute("aria-label")).toContain("Rocket")
-    fireEvent.click(screen.getByRole("button", { name: "Create" }))
+    fireEvent.click(screen.getByRole("button", { name: "Create profile" }))
 
     expect(getDisplayProfiles().active.icon).toBe("rocket")
   })

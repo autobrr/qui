@@ -124,6 +124,7 @@ import type {
   RestoreMode,
   RestorePlan,
   RestoreResult,
+  RSSAutoDownloadRule,
   RSSItems,
   RSSMatchingArticles,
   RSSRules,
@@ -163,6 +164,7 @@ import type {
   User,
   VersionInfo,
   SystemNotice,
+  NavFailures,
   DatabaseShrinkStatus,
   WarningResponse,
   WebSeed,
@@ -193,6 +195,7 @@ import { getApiBaseUrl, withBasePath } from "./base-url"
 import { recordFailedRequest } from "./failed-requests"
 import { normalizeCrossInstanceTorrents, type RawCrossInstanceTorrent } from "./cross-instance-torrents"
 import type { CustomThemeFile } from "./custom-themes"
+import { readBlobWithProgress, type DownloadProgress } from "./read-with-progress"
 import i18n from "i18next"
 
 const API_BASE = getApiBaseUrl()
@@ -454,23 +457,50 @@ export function writeInFlight(): boolean {
   return writesInFlight > 0
 }
 
-async function ssoSafeFetch(url: string, options: RequestInit): Promise<Response> {
-  if (options.method === undefined || options.method === "GET") return fetchPastSSO(url, options)
+type Transport = (url: string, options: RequestInit) => Promise<Response>
+
+const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
+
+function uploadWithProgress(body: FormData, onUploadProgress: (fraction: number) => void): Transport {
+  return (url, options) => new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open(options.method ?? "POST", url)
+    xhr.withCredentials = options.credentials === "include"
+    new Headers(options.headers).forEach((value, name) => xhr.setRequestHeader(name, value))
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onUploadProgress(Math.min(event.loaded / event.total, 1))
+    }
+    xhr.upload.onload = () => onUploadProgress(1)
+    xhr.onload = () => {
+      const headers = new Headers()
+      for (const line of xhr.getAllResponseHeaders().trim().split(/[\r\n]+/)) {
+        const at = line.indexOf(":")
+        if (at > 0) headers.append(line.slice(0, at).trim(), line.slice(at + 1).trim())
+      }
+      resolve(new Response(NULL_BODY_STATUSES.has(xhr.status) ? null : xhr.responseText, { status: xhr.status, statusText: xhr.statusText, headers }))
+    }
+    xhr.onerror = () => reject(new TypeError("Failed to fetch"))
+    xhr.send(body)
+  })
+}
+
+async function ssoSafeFetch(url: string, options: RequestInit, transport: Transport = fetch): Promise<Response> {
+  if (options.method === undefined || options.method === "GET") return fetchPastSSO(url, options, transport)
   writesInFlight++
   try {
-    return await fetchPastSSO(url, options)
+    return await fetchPastSSO(url, options, transport)
   } finally {
     writesInFlight--
   }
 }
 
-async function fetchPastSSO(url: string, options: RequestInit): Promise<Response> {
+async function fetchPastSSO(url: string, options: RequestInit, transport: Transport): Promise<Response> {
   const isLoginRequest = url.includes("/api/auth/login")
   const isSetupCheck = url.includes("/api/auth/check-setup")
 
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await transport(url, {
       ...options,
       headers: {
         "X-Requested-With": "XMLHttpRequest",
@@ -813,7 +843,7 @@ class ApiClient {
     return this.request(`/instances/${id}`, { method: "DELETE" })
   }
 
-  async testConnection(id: number): Promise<{ connected: boolean; message: string }> {
+  async testConnection(id: number): Promise<{ connected: boolean; message: string; error?: string }> {
     return this.request(`/instances/${id}/test`, { method: "POST" })
   }
 
@@ -2534,7 +2564,7 @@ class ApiClient {
     return this.request<ProblemReportFacts>(`/problem-reports/facts?${params}`)
   }
 
-  async sendProblemReport(report: ProblemReportPayload, sender: ProblemReportSender, image?: Blob): Promise<SentProblemReport> {
+  async sendProblemReport(report: ProblemReportPayload, sender: ProblemReportSender, image?: Blob, onUploadProgress?: (fraction: number) => void): Promise<SentProblemReport> {
     const endpoint = "/problem-reports"
     const formData = new FormData()
     formData.append("report", JSON.stringify(report))
@@ -2544,7 +2574,7 @@ class ApiClient {
     const response = await ssoSafeFetch(`${API_BASE}${endpoint}`, {
       method: "POST",
       body: formData,
-    })
+    }, image && onUploadProgress ? uploadWithProgress(formData, onUploadProgress) : undefined)
 
     if (!response.ok) {
       const { message, data } = await extractErrorData(response)
@@ -2636,6 +2666,10 @@ class ApiClient {
       method: "PUT",
       body: JSON.stringify(change),
     })
+  }
+
+  async getNavFailures(): Promise<NavFailures> {
+    return this.request<NavFailures>("/nav-status")
   }
 
   async getSystemNotices(): Promise<SystemNotice[]> {
@@ -3084,14 +3118,14 @@ class ApiClient {
     return this.request<LogFile[]>("/logs/files")
   }
 
-  async downloadLogFile(filename: string): Promise<void> {
+  async downloadLogFile(filename: string, onProgress?: DownloadProgress, expectedSize?: number): Promise<void> {
     const response = await ssoSafeFetch(`${API_BASE}/logs/files/${encodeURIComponent(filename)}`, { method: "GET" })
 
     if (!response.ok) {
       throw new Error(`Failed to download log file: ${response.statusText}`)
     }
 
-    const blob = await response.blob()
+    const blob = await readBlobWithProgress(response, onProgress, expectedSize)
     const url = window.URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
@@ -3264,6 +3298,13 @@ class ApiClient {
 
   async getRSSMatchingArticles(instanceId: number, ruleName: string): Promise<RSSMatchingArticles> {
     return this.request<RSSMatchingArticles>(`/instances/${instanceId}/rss/rules/${encodeURIComponent(ruleName)}/preview`)
+  }
+
+  async previewRSSRule(instanceId: number, rule: RSSAutoDownloadRule): Promise<RSSMatchingArticles> {
+    return this.request<RSSMatchingArticles>(`/instances/${instanceId}/rss/rule-preview`, {
+      method: "POST",
+      body: JSON.stringify({ rule }),
+    })
   }
 
   async reprocessRSSRules(instanceId: number): Promise<void> {

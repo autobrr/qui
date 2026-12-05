@@ -15,29 +15,30 @@ import {
 import { useTorrentSelectionContext, useTorrentSelectionSummary } from "@/contexts/TorrentSelectionContext"
 import { useCrossSeedBlocklistActions } from "@/hooks/useCrossSeedBlocklistActions"
 import { useCrossSeedWarning } from "@/hooks/useCrossSeedWarning"
-import { useUnregisteredDeleteWarning } from "@/hooks/useUnregisteredDeleteWarning"
+import { prefetchUnregisteredDeleteWarning, useUnregisteredDeleteWarningQuery } from "@/hooks/useUnregisteredDeleteWarning"
 import { usePersistedCrossSeedBlocklist } from "@/hooks/usePersistedCrossSeedBlocklist"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
 import { usePersistedDeleteFiles } from "@/hooks/usePersistedDeleteFiles"
-import { actionRefetchDelay, failedActionCount, getActionErrorMessage, invalidateInstanceCaches, removeDeletedTorrents, scheduleTorrentListRefetches, showSuccessToast, showTagUpdateError, updateTags } from "./bulk-action-requests"
+import { actionRefetchDelay, failedActionCount, getActionErrorMessage, invalidateInstanceCaches, patchComments, scheduleTorrentListRefetches, showSuccessToast, showTagUpdateError, torrentPropertiesKey, tryAgainAction, updateTags } from "./bulk-action-requests"
 import { useTorrentExporter } from "@/hooks/useTorrentExporter"
 import { api } from "@/lib/api"
-import { ALL_INSTANCES_ID } from "@/lib/instances"
+import { beginTorrentEdit, dropTorrentEdit, settleTorrentEdit } from "@/lib/pending-torrent-edits"
 import type { TagUpdatePlan } from "@/lib/tag-editor"
-import { buildTorrentActionTargets, type TorrentActionTarget } from "@/lib/torrent-action-targets"
-import { actionTargetInstanceIds, actionTargetRequest, EMPTY_ACTION_TARGET } from "@/lib/torrent-selection"
+import { buildTorrentActionTargets, getTorrentTargetInstanceId, type TorrentActionTarget } from "@/lib/torrent-action-targets"
+import { predictRowEdit, tagsPatch } from "@/lib/torrent-edit-predictions"
+import { actionTargetInstanceIds, actionTargetRequest, EMPTY_ACTION_TARGET, type ActionTarget } from "@/lib/torrent-selection"
 import { anyTorrentHasTag, getCommonCategory, getCommonSavePath, getTorrentHashesWithTag } from "@/lib/torrent-utils"
 import { formatBytes } from "@/lib/utils"
 import type { CrossInstanceTorrent } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent, type ReactNode } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { ShareDialog } from "@/components/shares/ShareDialog"
 import { TransferDialog } from "@/components/transfers/TransferDialog"
 import { DeleteTorrentDialog } from "../DeleteTorrentDialog"
+import { TAG_BASELINE_KEY, tagSelectionRequest, warmTagBaseline } from "../tag-baseline"
 import {
-  LocationWarningDialog,
   RenameTorrentDialog,
   SetCategoryDialog,
   SetCommentDialog,
@@ -48,7 +49,8 @@ import {
   TmmConfirmDialog
 } from "../TorrentDialogs"
 import { BulkActionCategoriesContext, BulkActionsContext } from "./bulk-actions-context"
-import { bulkDialogReducer, bulkRequest, CLOSED_DIALOG, deleteRequests, deleteSize, dialogLists, dialogPick, isConfirmationDialog, requestInstanceId, resolvePick, type BulkActionPick, type BulkRequestValues, type DeleteRequest } from "./bulk-action-state"
+import { useBulkDelete } from "./useBulkDelete"
+import { bulkDialogReducer, bulkRequest, CLOSED_DIALOG, deleteRequests, deleteSize, dialogLists, dialogPick, editTargets, isConfirmationDialog, requestInstanceId, resolvePick, type BulkActionPick, type BulkRequestValues, type BulkWarmAction } from "./bulk-action-state"
 
 type BulkRequest = ReturnType<typeof bulkRequest>
 
@@ -56,6 +58,7 @@ interface TagRequest {
   scope: number
   count: number
   plan: TagUpdatePlan
+  editTargets: TorrentActionTarget[]
   request: Parameters<typeof updateTags>[2]
 }
 
@@ -63,18 +66,13 @@ interface RenameRequest {
   instanceId: number
   hash: string
   name: string
-}
-
-interface DeletePlan {
-  instanceId: number
-  block?: { hashes: string[]; targets: TorrentActionTarget[] }
-  requests: DeleteRequest[]
+  editTargets: TorrentActionTarget[]
 }
 
 export function BulkActionProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation("torrents")
   const queryClient = useQueryClient()
-  const { dispatch: dispatchSelection } = useTorrentSelectionContext()
+  const { selection, dispatch: dispatchSelection } = useTorrentSelectionContext()
   const published = useTorrentSelectionSummary()
   const [dialog, dispatch] = useReducer(bulkDialogReducer, CLOSED_DIALOG)
 
@@ -129,64 +127,51 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
   )
 
   const isDeleteOpen = dialog.name === "delete"
-  const unregisteredWarning = useUnregisteredDeleteWarning({
+  const unregisteredWarning = useUnregisteredDeleteWarningQuery({
     open: isDeleteOpen,
     instanceId,
     torrents: actionTarget.previewTorrents,
-    selectAll: actionTarget.kind === "selectAll" ? actionTarget.selectAll : undefined,
+    selectAll: selectAllOf(actionTarget),
   })
   const resetCrossSeedWarning = crossSeedWarning.reset
   useEffect(() => {
     if (!isDeleteOpen) resetCrossSeedWarning()
   }, [isDeleteOpen, resetCrossSeedWarning])
 
-  const { mutate, mutateAsync, isPending: isRequestPending } = useMutation({
+  const { mutate, isPending: isRequestPending, variables: lastRequest } = useMutation({
     mutationFn: ({ scope, body }: BulkRequest) => api.bulkAction(scope, body),
-    onSuccess: (_, { body, count }) => {
+    onMutate: async ({ body, editTargets }) => {
+      dispatch({ type: "requestSent", action: body.action })
+      const editId = beginTorrentEdit(editTargets, predictRowEdit(body))
+      const rollback = body.action === "setComment" ? await patchComments(queryClient, editTargets, body.comment ?? "") : undefined
+      return { editId, rollback }
+    },
+    onSuccess: (_, { body, count }, context) => {
+      settleTorrentEdit(context.editId)
       scheduleTorrentListRefetches(queryClient, actionRefetchDelay(body.action))
       showSuccessToast(t, body.action, Math.max(1, count), undefined, "enable" in body ? body.enable : undefined)
       dispatch({ type: "requestSucceeded", action: body.action })
     },
-    onError: (error: Error, { body }) => {
-      toast.error(getActionErrorMessage(t, body.action, failedActionCount(body)), {
+    onError: (error: Error, request, context) => {
+      if (context) {
+        dropTorrentEdit(context.editId)
+        context.rollback?.()
+      }
+      toast.error(getActionErrorMessage(t, request.body.action, failedActionCount(request.body)), {
         description: error.message || t("actionToasts.unexpectedError"),
+        action: tryAgainAction(t, () => mutate(request)),
       })
     },
-  })
-
-  const { mutate: mutateDelete, isPending: isDeletePending } = useMutation({
-    mutationFn: async ({ instanceId, block, requests }: DeletePlan) => {
-      if (block) {
-        await blockCrossSeedHashes(block.hashes, block.targets)
-      }
-      for (const [index, { scope, body, clientHashes, count }] of requests.entries()) {
-        try {
-          await api.bulkAction(scope, body)
-        } catch (error) {
-          toast.error(getActionErrorMessage(t, "delete", failedActionCount(body)), {
-            description: (error instanceof Error && error.message) || t("actionToasts.unexpectedError"),
-          })
-          if (scope === ALL_INSTANCES_ID) {
-            scheduleTorrentListRefetches(queryClient, body.deleteFiles ? 5000 : 2000)
-            if (body.selectAll) {
-              dispatch({ type: "close" })
-              dispatchSelection({ type: "clear" })
-            }
-          }
-          throw error
-        }
-        removeDeletedTorrents(queryClient, instanceId, { ...body, clientHashes, clientCount: count })
-        scheduleTorrentListRefetches(queryClient, body.deleteFiles ? 5000 : 2000)
-        showSuccessToast(t, "delete", Math.max(1, count), body.deleteFiles)
-        if (index === 0) {
-          dispatch({ type: "requestSucceeded", action: "delete" })
-          dispatchSelection({ type: "clear" })
-        }
-      }
+    onSettled: (_data, _error, { body, editTargets }) => {
+      if (body.action !== "setComment") return
+      editTargets.forEach(target => queryClient.invalidateQueries({ queryKey: torrentPropertiesKey(target), exact: true }))
     },
   })
 
-  const { mutate: mutateTags, isPending: isTagsPending } = useMutation({
+  const hasActionTarget = useCallback(() => Boolean(publishedRef.current?.actionTarget.count), [])
+  const mutateDelete = useBulkDelete(blockCrossSeedHashes, hasActionTarget)
+
+  const { mutate: mutateTags } = useMutation({
     mutationFn: async ({ scope, plan, request }: TagRequest) => {
       try {
         await updateTags(scope, plan, request)
@@ -195,31 +180,42 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
         throw error
       }
     },
-    onSuccess: (_, { count }) => {
+    onMutate: ({ plan, editTargets }) => {
+      dispatch({ type: "requestSent", action: "setTags" })
+      return beginTorrentEdit(editTargets, { kind: "patch", patch: tagsPatch(plan.add, plan.remove) })
+    },
+    onSuccess: (_, { count }, editId) => {
+      settleTorrentEdit(editId)
       scheduleTorrentListRefetches(queryClient, 1000)
-      dispatch({ type: "requestSucceeded", action: "setTags" })
       toast.success(t("actionToasts.updatedTags", { count: Math.max(1, count) }))
     },
-    onError: (error: Error, { count }) => {
-      dispatch({ type: "close" })
-      showTagUpdateError(t, error, count)
+    onError: (error: Error, request, editId) => {
+      if (editId !== undefined) dropTorrentEdit(editId)
+      showTagUpdateError(t, error, request.count, () => mutateTags(request))
     },
+    onSettled: () => queryClient.removeQueries({ queryKey: TAG_BASELINE_KEY }),
   })
 
-  const { mutate: mutateRename, isPending: isRenamePending } = useMutation({
+  const { mutate: mutateRename } = useMutation({
     mutationFn: ({ instanceId, hash, name }: RenameRequest) => api.renameTorrent(instanceId, hash, name),
-    onSuccess: (_, { name }) => {
-      dispatch({ type: "requestSucceeded", action: "renameTorrent" })
+    onMutate: ({ name, editTargets }) => {
+      dispatch({ type: "requestSent", action: "renameTorrent" })
+      return beginTorrentEdit(editTargets, { kind: "patch", patch: () => ({ name }) })
+    },
+    onSuccess: (_, { name }, editId) => {
+      settleTorrentEdit(editId)
       scheduleTorrentListRefetches(queryClient, 750)
       toast.success(t("actionToasts.renameTorrentSuccess", { name }))
     },
-    onError: (error: Error) => {
-      toast.error(t("actionToasts.renameTorrentFailed", { error: error.message }))
+    onError: (error: Error, request, editId) => {
+      if (editId !== undefined) dropTorrentEdit(editId)
+      toast.error(t("actionToasts.renameTorrentFailed", { error: error.message }), {
+        action: tryAgainAction(t, () => mutateRename(request)),
+      })
     },
   })
 
-  const [isSpeedLimitsPending, setIsSpeedLimitsPending] = useState(false)
-  const isPending = isRequestPending || isDeletePending || isTagsPending || isRenamePending || isSpeedLimitsPending
+  const isPending = isRequestPending && lastRequest?.body.action === "setLocation"
 
   const send = useCallback((values: BulkRequestValues) => {
     const target = publishedRef.current
@@ -241,7 +237,17 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
     }
   }, [send])
 
-  const value = useMemo(() => ({ pick, isPending, isExporting }), [pick, isPending, isExporting])
+  const warm = useCallback((action: BulkWarmAction) => {
+    const target = publishedRef.current
+    if (!target) return
+    if (action === "setTags") {
+      warmTagBaseline(queryClient, target.instanceId, target.actionTarget)
+      return
+    }
+    prefetchUnregisteredDeleteWarning(queryClient, target.instanceId, target.actionTarget.previewTorrents, selectAllOf(target.actionTarget))
+  }, [queryClient])
+
+  const value = useMemo(() => ({ pick, warm, isPending, isExporting }), [pick, warm, isPending, isExporting])
   const count = actionTarget.count
   const { previewTorrents } = actionTarget
   const close = useCallback((open: boolean) => {
@@ -258,31 +264,25 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
       return
     }
     const request = { instanceIds: published.instanceIds, ...actionTargetRequest(published.actionTarget) }
-    mutateTags({ scope: requestInstanceId(published), count: published.actionTarget.count, plan, request })
+    mutateTags({ scope: requestInstanceId(published), count: published.actionTarget.count, plan, editTargets: editTargets(published), request })
   }
 
-  const confirmSpeedLimits = async (uploadLimit: number, downloadLimit: number) => {
+  const confirmSpeedLimits = (uploadLimit: number, downloadLimit: number) => {
     if (!published) return
-    const requests: BulkRequestValues[] = []
-    if (uploadLimit >= 0) requests.push({ action: "setUploadLimit", uploadLimit })
-    if (downloadLimit >= 0) requests.push({ action: "setDownloadLimit", downloadLimit })
-    setIsSpeedLimitsPending(true)
-    const results = await Promise.allSettled(requests.map(values => mutateAsync(bulkRequest(values, published))))
-    setIsSpeedLimitsPending(false)
-    if (results.every(result => result.status === "fulfilled")) {
-      dispatch({ type: "requestSucceeded", action: "setSpeedLimits" })
-    }
+    dispatch({ type: "close" })
+    if (uploadLimit >= 0) mutate(bulkRequest({ action: "setUploadLimit", uploadLimit }, published))
+    if (downloadLimit >= 0) mutate(bulkRequest({ action: "setDownloadLimit", downloadLimit }, published))
   }
 
   const confirmRename = (name: string) => {
-    const hash = previewTorrents[0]?.hash
-    if (!hash) return
+    const torrent = previewTorrents[0]
+    if (!torrent?.hash) return
     const trimmed = name.trim()
     if (!trimmed) {
       toast.error(t("actionToasts.renameTorrentEmpty"))
       return
     }
-    mutateRename({ instanceId, hash, name: trimmed })
+    mutateRename({ instanceId: getTorrentTargetInstanceId(torrent, instanceId), hash: torrent.hash, name: trimmed, editTargets: buildTorrentActionTargets([torrent], instanceId) })
   }
 
   const confirmDelete = (event: MouseEvent) => {
@@ -294,11 +294,17 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
       hashes: [...getTorrentHashesWithTag(actionTarget.previewTorrents, "cross-seed"), ...(deleteCrossSeeds ? getTorrentHashesWithTag(crossSeedWarning.affectedTorrents, "cross-seed") : [])],
       targets: [...buildTorrentActionTargets(actionTarget.previewTorrents, instanceId), ...crossSeedTargets],
     } : undefined
-    mutateDelete({ instanceId, block, requests: deleteRequests(published, crossSeedTargets, deleteFiles) })
+    const requests = deleteRequests(published, crossSeedTargets, deleteFiles).map(request => ({
+      ...request,
+      editId: beginTorrentEdit(request.editTargets, predictRowEdit(request.body)),
+    }))
+    dispatch({ type: "close" })
+    dispatchSelection({ type: "clear" })
+    mutateDelete({ instanceId, block, requests, selection })
   }
 
   const totalDeleteSize = useMemo(() => published ? deleteSize(published) : 0, [published])
-  const tagSelectionRequest = useMemo(() => ({ instanceId, ...actionTargetRequest(actionTarget) }), [instanceId, actionTarget])
+  const tagRequest = useMemo(() => tagSelectionRequest(instanceId, actionTarget), [instanceId, actionTarget])
   const limitInstanceIds = useMemo(() => actionTargetInstanceIds(actionTarget, instanceId), [actionTarget, instanceId])
   const singleTorrent = previewTorrents.length === 1 ? previewTorrents[0] : undefined
 
@@ -320,7 +326,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
             <Button variant="outline" onClick={() => close(false)}>
               {t("recheckDialog.cancel")}
             </Button>
-            <Button onClick={confirm} disabled={isPending}>
+            <Button onClick={confirm}>
               {t("recheckDialog.confirm")}
             </Button>
           </DialogFooter>
@@ -339,7 +345,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
             <Button variant="outline" onClick={() => close(false)}>
               {t("reannounceDialog.cancel")}
             </Button>
-            <Button onClick={confirm} disabled={isPending}>
+            <Button onClick={confirm}>
               {t("reannounceDialog.confirm")}
             </Button>
           </DialogFooter>
@@ -352,7 +358,6 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
         count={count}
         enable={tmmEnable.current}
         onConfirm={confirm}
-        isPending={isPending}
       />
 
       <DeleteTorrentDialog
@@ -371,9 +376,9 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
         blockCrossSeeds={blockCrossSeeds}
         onBlockCrossSeedsChange={setBlockCrossSeeds}
         crossSeedWarning={crossSeedWarning}
-        unregisteredWarning={unregisteredWarning}
+        unregisteredWarning={unregisteredWarning.warning}
+        isUnregisteredWarningLoading={unregisteredWarning.isLoading}
         onConfirm={confirmDelete}
-        isPending={isPending}
         isAllSelected={actionTarget.kind === "selectAll"}
         previewTorrents={actionTarget.previewTorrents}
       />
@@ -384,9 +389,8 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
         availableTags={lists.tags}
         selectedTorrents={previewTorrents}
         hashCount={count}
-        selectionRequest={tagSelectionRequest}
+        selectionRequest={tagRequest}
         onConfirm={confirmTags}
-        isPending={isPending}
         isLoadingTags={lists.isLoadingTags}
       />
 
@@ -396,18 +400,9 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
         availableCategories={lists.categories}
         hashCount={count}
         onConfirm={(category) => send({ action: "setCategory", category })}
-        isPending={isPending}
         initialCategory={getCommonCategory(previewTorrents)}
         isLoadingCategories={lists.isLoadingCategories}
         useSubcategories={allowSubcategories}
-      />
-
-      <LocationWarningDialog
-        open={dialog.name === "locationWarning"}
-        onOpenChange={close}
-        count={count}
-        onConfirm={() => dispatch({ type: "locationWarningConfirmed" })}
-        isPending={isPending}
       />
 
       <SetLocationDialog
@@ -427,7 +422,6 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
         hashCount={count}
         torrents={previewTorrents}
         onConfirm={(ratioLimit, seedingTimeLimit, inactiveSeedingTimeLimit, shareLimitAction, shareLimitsMode) => send({ action: "setShareLimit", ratioLimit, seedingTimeLimit, inactiveSeedingTimeLimit, shareLimitAction, shareLimitsMode })}
-        isPending={isPending}
         instanceIds={limitInstanceIds}
       />
 
@@ -436,8 +430,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
         onOpenChange={close}
         hashCount={count}
         torrents={previewTorrents}
-        onConfirm={(uploadLimit, downloadLimit) => void confirmSpeedLimits(uploadLimit, downloadLimit)}
-        isPending={isPending}
+        onConfirm={confirmSpeedLimits}
       />
 
       <SetCommentDialog
@@ -447,7 +440,6 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
         instanceId={(singleTorrent as CrossInstanceTorrent | undefined)?.instanceId ?? instanceId}
         torrentHash={singleTorrent?.hash}
         onConfirm={(comment) => send({ action: "setComment", comment })}
-        isPending={isPending}
       />
 
       <RenameTorrentDialog
@@ -455,7 +447,6 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
         onOpenChange={close}
         currentName={previewTorrents[0]?.name}
         onConfirm={confirmRename}
-        isPending={isPending}
       />
 
       {dialog.name === "transfer" && singleTorrent && (
@@ -479,4 +470,8 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
       )}
     </BulkActionsContext.Provider>
   )
+}
+
+function selectAllOf(actionTarget: ActionTarget) {
+  return actionTarget.kind === "selectAll" ? actionTarget.selectAll : undefined
 }

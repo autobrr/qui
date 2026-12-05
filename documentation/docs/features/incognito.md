@@ -17,7 +17,7 @@ Incognito mode is one global toggle:
 
 - On the torrent list, click the eye icon in the status bar at the bottom. The label reads **Incognito off** or **Incognito on**.
 - On mobile, tap the **Incognito** button in the torrent view.
-- The eye button in the header of the Dashboard and **Hide host** on a key under **Settings > Client proxy** toggle the same setting.
+- The eye button in the header of the Dashboard and **Turn on incognito mode** on a key under **Settings > Client proxy** toggle the same setting.
 
 qui saves the toggle with your client settings and syncs it to the server. The setting applies across tabs and browsers, and it is off by default.
 

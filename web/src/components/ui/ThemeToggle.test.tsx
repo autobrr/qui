@@ -68,6 +68,7 @@ vi.mock("@/config/themes", () => ({
   themes: fixture.builtInThemes,
   getThemeById: (id: string) =>
     [...fixture.builtInThemes, ...fixture.customThemes].find((theme) => theme.id === id),
+  subscribeToCustomThemes: () => () => {},
 }))
 
 const appearance = vi.hoisted(() => ({ dark: true }))

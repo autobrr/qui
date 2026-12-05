@@ -10,7 +10,7 @@ import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { cn } from "@/lib/utils"
 import type { InstanceResponse } from "@/types"
 import { Link } from "@tanstack/react-router"
-import { ChevronRight } from "lucide-react"
+import { Check, ChevronRight } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -166,6 +166,8 @@ export function UnifiedScopeDropdownSection({
                   <button
                     key={`${scopeKeyPrefix}-${instance.id}`}
                     type="button"
+                    role="checkbox"
+                    aria-checked={checked}
                     onClick={() => onToggleUnifiedScopeInstance(instance.id)}
                     className={cn(
                       sidebarScopeRowClassName,
@@ -176,6 +178,7 @@ export function UnifiedScopeDropdownSection({
                       <InstanceMarkIcon instanceId={instance.id} problem={!instance.connected} />
                       <span className="truncate">{instance.name}</span>
                     </span>
+                    {checked && <Check aria-hidden="true" className="ml-auto size-3.5 shrink-0" />}
                   </button>
                 )
               })}

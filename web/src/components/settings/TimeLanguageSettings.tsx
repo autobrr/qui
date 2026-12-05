@@ -3,15 +3,19 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Loader2 } from "lucide-react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { Facts } from "@/components/kit/Facts"
 import { Field } from "@/components/kit/Field"
 import { Section } from "@/components/kit/Section"
 import { SwitchRow } from "@/components/kit/SwitchRow"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { TimezonePicker } from "@/components/settings/TimezonePicker"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { usePersistedDateTimePreferences, type DateTimePreferences } from "@/hooks/usePersistedDateTimePreferences"
-import { changeLanguage, languageNames, supportedLanguages, type AppLanguage } from "@/i18n"
+import { changeLanguage, languageNames, loadLanguageResources, supportedLanguages, type AppLanguage } from "@/i18n"
 import { useClientSettingsSettled } from "@/lib/client-settings"
 import { formatTimestamp } from "@/lib/dateTimeUtils"
 
@@ -156,21 +160,40 @@ export function TimeLanguageSettings() {
   )
 }
 
+function isAppLanguage(value: string): value is AppLanguage {
+  return supportedLanguages.some((language) => language === value)
+}
+
+function warm(language: AppLanguage) {
+  loadLanguageResources(language).catch(() => undefined)
+}
+
 function LanguageSection() {
   const { t, i18n } = useTranslation("settings")
+  const [picked, setPicked] = useState<AppLanguage | null>(null)
+  const pick = (value: string) => {
+    if (!isAppLanguage(value)) return
+    setPicked(value)
+    const settle = () => setPicked((current) => current === value ? null : current)
+    changeLanguage(value).then(settle, () => {
+      settle()
+      toast.error(t("language.loadFailed", { language: languageNames[value] }))
+    })
+  }
 
   return (
     <Section
       title={t("language.cardTitle")}
       description={t("language.cardDescription")}
       actions={
-        <Select value={i18n.language} onValueChange={(value) => void changeLanguage(value as AppLanguage)}>
-          <SelectTrigger aria-label={t("language.cardTitle")} className="w-48 max-sm:data-[size=default]:h-10">
+        <Select value={picked ?? i18n.language} onValueChange={pick}>
+          <SelectTrigger aria-label={t("language.cardTitle")} aria-busy={picked !== null || undefined} className="w-48 max-sm:data-[size=default]:h-10">
             <SelectValue />
+            {picked !== null && <Loader2 className="ml-auto animate-spin animate-appear" aria-hidden />}
           </SelectTrigger>
           <SelectContent>
             {supportedLanguages.map((language) => (
-              <SelectItem key={language} value={language}>{languageNames[language]}</SelectItem>
+              <SelectItem key={language} value={language} onPointerEnter={() => warm(language)} onFocus={() => warm(language)}>{languageNames[language]}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -183,35 +206,17 @@ function DateTimeSection() {
   const { t } = useTranslation("settings")
   const { preferences, setPreferences } = usePersistedDateTimePreferences()
   const settled = useClientSettingsSettled()
+  const timezoneGroups = [
+    ...(DETECTED_TIMEZONE && !ALL_TIMEZONES.includes(DETECTED_TIMEZONE) ? [[t("dateTime.detectedHeading"), [DETECTED_TIMEZONE]] as const] : []),
+    ...Object.entries(TIMEZONES_BY_REGION).map(([region, timezones]) => [t(`dateTime.regions.${region}`), timezones] as const),
+  ]
 
   return (
     <Section title={t("dateTime.cardTitle")} description={t("dateTime.cardDescription")}>
       <div className="grid gap-6 sm:grid-cols-2">
         <Field label={t("dateTime.timezone")}>
           {(control) => (
-            <Select value={preferences.timezone} disabled={!settled} onValueChange={(timezone) => setPreferences({ timezone })}>
-              <SelectTrigger {...control} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="max-h-96">
-                {DETECTED_TIMEZONE && !ALL_TIMEZONES.includes(DETECTED_TIMEZONE) && (
-                  <>
-                    <SelectItem value={DETECTED_TIMEZONE}>
-                      {DETECTED_TIMEZONE.replace(/_/g, " ")} ({t("dateTime.detected")})
-                    </SelectItem>
-                    <SelectSeparator />
-                  </>
-                )}
-                {Object.entries(TIMEZONES_BY_REGION).map(([region, timezones]) => (
-                  <SelectGroup key={region}>
-                    <SelectLabel>{t(`dateTime.regions.${region}`)}</SelectLabel>
-                    {timezones.map((timezone) => (
-                      <SelectItem key={timezone} value={timezone}>{timezone.replace(/_/g, " ")}</SelectItem>
-                    ))}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
+            <TimezonePicker id={control.id} value={preferences.timezone} groups={timezoneGroups} disabled={!settled} onChange={(timezone) => setPreferences({ timezone })} />
           )}
         </Field>
         <Field label={t("dateTime.dateFormat")}>

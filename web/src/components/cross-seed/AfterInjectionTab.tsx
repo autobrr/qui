@@ -4,7 +4,9 @@
  */
 
 import { HardlinkModeSettings } from "@/components/cross-seed/HardlinkModeSettings"
-import { SaveFooter } from "@/components/ui/save-footer"
+import { PooledCompletionSetting } from "@/components/cross-seed/PooledCompletionSetting"
+import { sameForm, type UnsavedHandle, type UnsavedRef } from "@/components/cross-seed/unsaved"
+import { TabSaveFooter } from "@/components/cross-seed/UnsavedMark"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -12,13 +14,14 @@ import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useFormatDateValue, usePatchCrossSeedSettings } from "@/hooks/useCrossSeedSettings"
 import { api } from "@/lib/api"
 import { parseNonNegativeInt } from "@/lib/cross-seed-utils"
 import type { CrossSeedAutomationSettings } from "@/types"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { useMemo, useState } from "react"
+import { useImperativeHandle, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 interface AfterInjectionFormState {
@@ -27,16 +30,23 @@ interface AfterInjectionFormState {
   runExternalProgramId: number | null
 }
 
-export function AfterInjectionTab({ settings }: { settings: CrossSeedAutomationSettings }) {
+function seedAfterInjectionForm(settings: CrossSeedAutomationSettings): AfterInjectionFormState {
+  return {
+    pooledPartialCompletionEnabled: settings.pooledPartialCompletionEnabled,
+    autoResumeMaxDownloadMb: settings.autoResumeMaxDownloadMb,
+    runExternalProgramId: settings.runExternalProgramId ?? null,
+  }
+}
+
+export function AfterInjectionTab({ settings, unsavedRef }: { settings: CrossSeedAutomationSettings; unsavedRef?: UnsavedRef }) {
   const { t } = useTranslation("crossseed")
   const formatDateValue = useFormatDateValue()
   const patchSettings = usePatchCrossSeedSettings()
 
-  const [form, setForm] = useState<AfterInjectionFormState>(() => ({
-    pooledPartialCompletionEnabled: settings.pooledPartialCompletionEnabled,
-    autoResumeMaxDownloadMb: settings.autoResumeMaxDownloadMb,
-    runExternalProgramId: settings.runExternalProgramId ?? null,
-  }))
+  const [form, setForm] = useState<AfterInjectionFormState>(() => seedAfterInjectionForm(settings))
+  const dirty = !sameForm(form, seedAfterInjectionForm(settings))
+  const hardlinkUnsaved = useRef<UnsavedHandle>(null)
+  useImperativeHandle(unsavedRef, () => ({ dirty: () => dirty || (hardlinkUnsaved.current?.dirty() ?? false) }), [dirty])
 
   const { data: externalPrograms } = useQuery({
     queryKey: ["external-programs"],
@@ -47,7 +57,7 @@ export function AfterInjectionTab({ settings }: { settings: CrossSeedAutomationS
     [externalPrograms]
   )
 
-  const { data: searchCacheStats } = useQuery({
+  const { data: searchCacheStats, isLoading: searchCacheStatsLoading } = useQuery({
     queryKey: ["torznab", "search-cache", "stats", "cross-seed"],
     queryFn: () => api.getTorznabSearchCacheStats(),
     staleTime: 60 * 1000,
@@ -60,9 +70,12 @@ export function AfterInjectionTab({ settings }: { settings: CrossSeedAutomationS
         <CardDescription>{t("rules.postInjection.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <HardlinkModeSettings
-          pooledPartialCompletionEnabled={form.pooledPartialCompletionEnabled}
-          onPooledPartialCompletionEnabledChange={pooledPartialCompletionEnabled => setForm(prev => ({ ...prev, pooledPartialCompletionEnabled }))}
+        <HardlinkModeSettings unsavedRef={hardlinkUnsaved} />
+
+        <PooledCompletionSetting
+          id="pooled-partial-completion"
+          checked={form.pooledPartialCompletionEnabled}
+          onCheckedChange={pooledPartialCompletionEnabled => setForm(prev => ({ ...prev, pooledPartialCompletionEnabled }))}
         />
 
         <div className="space-y-2">
@@ -109,6 +122,7 @@ export function AfterInjectionTab({ settings }: { settings: CrossSeedAutomationS
           </p>
         </div>
 
+        {!searchCacheStats && searchCacheStatsLoading && <Skeleton className="h-12 w-full rounded-lg" />}
         {searchCacheStats && (
           <div className="rounded-lg border border-dashed border-border/70 bg-muted/60 p-3 text-xs text-muted-foreground">
             <div className="flex flex-wrap items-center gap-2">
@@ -127,7 +141,7 @@ export function AfterInjectionTab({ settings }: { settings: CrossSeedAutomationS
           </div>
         )}
       </CardContent>
-      <SaveFooter pending={patchSettings.isPending} onSave={() => patchSettings.mutate(form)} label={t("rules.saveChanges")} />
+      <TabSaveFooter dirty={dirty} pending={patchSettings.isPending} onSave={() => patchSettings.mutate(form)} label={t("rules.saveChanges")} />
     </Card>
   )
 }

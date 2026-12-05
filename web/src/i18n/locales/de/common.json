@@ -16,9 +16,16 @@
     "generalSettings": "Allgemeine Einstellungen",
     "manageInstances": "Instanzen verwalten",
     "appearance": "Darstellung",
-    "instanceBackups": "Instanz-Backups",
     "backToSite": "Zurück zu getqui.com",
-    "docs": "Doku"
+    "docs": "Doku",
+    "searchIndexersFailing_one": "{{count}} Indexer hat den letzten Test nicht bestanden",
+    "searchIndexersFailing_other": "{{count}} Indexer haben den letzten Test nicht bestanden",
+    "backupsFailing_one": "{{count}} Instanz mit fehlgeschlagenem Backup",
+    "backupsFailing_other": "{{count}} Instanzen mit fehlgeschlagenem Backup",
+    "automationsFailing_one": "{{count}} fehlgeschlagene Aktion in den letzten 24 Stunden",
+    "automationsFailing_other": "{{count}} fehlgeschlagene Aktionen in den letzten 24 Stunden",
+    "rssFeedsFailing_one": "{{count}} Feed konnte nicht aktualisiert werden",
+    "rssFeedsFailing_other": "{{count}} Feeds konnten nicht aktualisiert werden"
   },
   "sidebar": {
     "instances": "Instanzen",
@@ -36,7 +43,9 @@
     "hideSidebar": "Sidebar ausblenden",
     "showSidebar": "Sidebar anzeigen",
     "keepOpen": "Sidebar geöffnet lassen",
-    "menu": "Menü"
+    "menu": "Menü",
+    "addInstance": "Instanz hinzufügen…",
+    "enableInstance": "Instanz aktivieren"
   },
   "problemReports": {
     "reportProblem": "Problem melden",
@@ -55,7 +64,8 @@
         "unsupported": "Wähle ein PNG-, JPEG- oder WebP-Bild.",
         "unreadable": "qui konnte dieses Bild nicht lesen.",
         "tooLarge": "Das Bild ist größer als 10 MB."
-      }
+      },
+      "signInFirst": "Melde dich an, um ein Bild anzuhängen"
     },
     "subject": {
       "notice": "Systemhinweis",
@@ -80,7 +90,6 @@
     "view": "Anzeigen",
     "whatGetsSent": "Was gesendet wird",
     "whatGetsSentNote": "qui füllt dies aus. Nichts verlässt qui, bis du die Meldung sendest.",
-    "loadingFacts": "Berichtsdetails werden geladen...",
     "factsFailed": "Berichtsdetails konnten nicht geladen werden: {{message}}",
     "facts": {
       "version": "Version",
@@ -215,7 +224,9 @@
       "deleteFailed": "Die Meldung konnte nicht gelöscht werden: {{message}}",
       "empty": "Keine gesendeten Meldungen.",
       "back": "Zurück zur Meldung"
-    }
+    },
+    "sendingWithImage": "Wird mit Bild gesendet",
+    "sendingPercent": "Bild wird gesendet… {{percent}} %"
   },
   "header": {
     "currentInstance": "Aktuelle Instanz: {{name}}. Zum Wechseln der Instanz klicken.",
@@ -232,7 +243,7 @@
     "tasksForInstance": "Aufgaben für Instanz",
     "settingsForInstance": "Einstellungen für Instanz",
     "clearSearch": "Suche zurücksetzen",
-    "searchTorrents": "Torrents suchen...",
+    "searchTorrents": "Name, Kategorie, Tag suchen…",
     "globPattern": "Glob-Muster...",
     "smartSearchTitle": "Funktionen der intelligenten Suche:",
     "smartSearchGlob": "Glob-Muster:",
@@ -244,7 +255,7 @@
     "smartSearchDots": "Verarbeitet Punkte, Unterstriche und Klammern",
     "smartSearchFields": "Durchsucht Name, Kategorie und Tags",
     "smartSearchEnter": "Enter für sofortige Suche drücken",
-    "smartSearchAuto": "Sucht automatisch nach 500 ms Pause",
+    "smartSearchAuto": "Sucht automatisch nach 250 ms Pause",
     "smartSearchShortcut": "{{shortcutKey}} drücken, um zur Suche zu springen",
     "smartSearchPalette": "{{shortcutKey}} drücken, um die Befehlspalette zu öffnen",
     "torrentCreationTasksTitle": "Torrent-Erstellungsaufgaben",
@@ -295,7 +306,6 @@
     "qbittorrentClients": "qBittorrent-Clients",
     "instances": "Instanzen",
     "loading": "Wird geladen...",
-    "noActiveClients": "Keine aktiven Clients",
     "updateAvailable": "Update verfügbar",
     "updateVersion": "Version {{version}}",
     "rssRunning": "Cross-Seed-RSS läuft",
@@ -303,7 +313,15 @@
     "scanRunning": "Scan läuft",
     "logout": "Abmelden",
     "version": "Version {{version}}",
-    "viewOnGitHub": "Auf GitHub ansehen"
+    "viewOnGitHub": "Auf GitHub ansehen",
+    "addInstance": "Instanz hinzufügen",
+    "enableInstance": "Instanz aktivieren",
+    "more": "Mehr",
+    "find": "Finden",
+    "groupPages": "Seiten",
+    "groupApp": "App",
+    "disconnectedCount_one": "{{count}} Instanz getrennt",
+    "disconnectedCount_other": "{{count}} Instanzen getrennt"
   },
   "footer": {
     "copyright": "© {{years}} autobrr • GPL-2.0-or-later"
@@ -315,7 +333,9 @@
     "scrollToTop": "Nach oben scrollen",
     "search": "Suchen",
     "select": "Auswählen",
-    "copyValue": "{{label}} kopieren"
+    "copyValue": "{{label}} kopieren",
+    "clearSearch": "Suche leeren",
+    "removeItem": "{{item}} entfernen"
   },
   "featureNotice": {
     "gotIt": "Verstanden",
@@ -376,7 +396,8 @@
     "switchedToMode": "Zu Modus {{mode}} gewechselt",
     "switchedToTheme": "Zu Design {{theme}} gewechselt",
     "switchedToThemeVariation": "Zu Design {{theme}} ({{variation}}) gewechselt",
-    "premiumThemeError": "Dieses Design erfordert eine Lizenz. Öffne Einstellungen → Designs, um eine Lizenz zu aktivieren."
+    "premiumThemeError": "Dieses Design erfordert eine Lizenz. Öffne Einstellungen → Designs, um eine Lizenz zu aktivieren.",
+    "unlockThemes": "Themes freischalten"
   },
   "updateBanner": {
     "updateAvailable": "Update verfügbar",
@@ -541,12 +562,15 @@
       "effect": "qui hat einen Fehler gefunden, der eine Aktion von dir benötigt.",
       "fix": "Details stehen im qui-Log.",
       "menuFix": "qui-Log lesen"
-    }
+    },
+    "dismissFailed": "Hinweis konnte nicht ausgeblendet werden"
   },
   "databaseShrink": {
     "done": "Datenbankdatei von {{before}} auf {{after}} verkleinert",
     "nextStart": "Das Verkleinern läuft beim nächsten Start von qui",
-    "failed": "Verkleinern konnte nicht angefordert werden"
+    "failed": "Verkleinern konnte nicht angefordert werden",
+    "overlayTitle": "Datenbank wird verkleinert…",
+    "overlayDetail": "Bei einer großen Datenbank kann das einige Minuten dauern. Die Seite lädt neu, sobald qui wieder antwortet."
   },
   "pageVersion": {
     "updated": "qui ist jetzt {{version}}",
@@ -563,7 +587,9 @@
     "reportTo": "melde dies gerne in unserem",
     "githubRepository": "GitHub-Repository",
     "getBackOnTrack": "Andernfalls helfen wir dir, wieder auf Kurs zu kommen!",
-    "returnToDashboard": "Zurück zum Dashboard"
+    "returnToDashboard": "Zurück zum Dashboard",
+    "path": "Keine Seite unter",
+    "openPalette": "Seiten suchen…"
   },
   "magnetHandler": {
     "registerPrompt": "qui als deinen Magnet-Link-Handler registrieren",
@@ -660,7 +686,8 @@
       "help": "Dein Supporter-Schlüssel steht auf der Checkout-Seite und in der E-Mail mit deiner Quittung.",
       "label": "Supporter-Schlüssel",
       "submit": "Schlüssel hinzufügen",
-      "back": "Zurück"
+      "back": "Zurück",
+      "activating": "Wird aktiviert…"
     },
     "ended": "Der Supporter-Schlüssel auf diesem Server ist nicht mehr gültig. qui prüft ihn jeden Tag erneut. Wenn deine Unterstützung beendet ist, bleibt deine Design-Lizenz erhalten. Ihren Schlüssel findest du im <portal>Lizenzportal</portal>. Füge ihn unter Einstellungen, Designs hinzu.",
     "removeKey": "Supporter-Schlüssel von diesem Server entfernen",
@@ -688,6 +715,11 @@
       "hiddenToastDescription": "qui fragt nicht mehr. Hole die Verknüpfung unter Einstellungen, Anwendung zurück.",
       "notForYou": "Nichts für dich? <reminder>Schalte die jährliche Erinnerung aus</reminder> oder <heart>blende das Herz aus</heart>. Die Einstellungen bringen beides zurück.",
       "notForYouHeart": "Nichts für dich? <heart>Blende das Herz aus</heart>. Die Einstellungen bringen es zurück."
+    },
+    "removeKeyConfirm": {
+      "title": "Supporter-Schlüssel entfernen?",
+      "description": "Dieser Server verliert den Supporter-Zugang, bis du den Schlüssel wieder hinzufügst.",
+      "confirm": "Supporter-Schlüssel entfernen"
     }
   },
   "labels": {
@@ -700,7 +732,10 @@
     "edit": "Bearbeiten",
     "moreActions": "Weitere Aktionen",
     "enabled": "Aktiviert",
-    "clearSelection": "Auswahl aufheben"
+    "clearSelection": "Auswahl aufheben",
+    "undo": "Rückgängig",
+    "unsaved": "Nicht gespeicherte Änderungen",
+    "refreshFailed": "Aktualisierung fehlgeschlagen. Die angezeigten Werte sind vielleicht veraltet."
   },
   "listFilter": {
     "all": "Alle"
@@ -720,5 +755,21 @@
     "score": "Punkte: {{score}}",
     "best": "Bestwert: {{score}}",
     "gameOver": "Spiel vorbei"
+  },
+  "clientSettings": {
+    "syncFailed": "Deine Einstellungen haben den Server nicht erreicht. Andere Browser zeigen noch die alten.",
+    "tryAgain": "Erneut versuchen"
+  },
+  "auth": {
+    "unreachableTitle": "qui ist nicht erreichbar",
+    "unreachableDescription": "qui antwortet nicht. Es startet vielleicht nach einem Update neu, oder das Netzwerk ist ausgefallen.",
+    "retry": "Erneut versuchen",
+    "retrying": "Erneuter Versuch…"
+  },
+  "routeError": {
+    "title": "Auf dieser Seite ist ein Fehler aufgetreten",
+    "description": "Lade die Seite neu. Wenn der Fehler wiederkommt, melde ihn, damit die Maintainer ihn beheben können.",
+    "reload": "Seite neu laden",
+    "report": "Problem melden…"
   }
 }

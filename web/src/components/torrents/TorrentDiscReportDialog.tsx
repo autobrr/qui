@@ -33,7 +33,7 @@ export function DiscReportButton({
   const active = status === "pending" || status === "scanning"
   const label = active
     ? t("discScan.actionActive")
-    : status === "completed" ? t("discScan.actionReady") : status === "failed" ? t("discScan.actionFailed") : t("discScan.action")
+    : status === "completed" ? t("discScan.actionReady") : status === "failed" ? t("discScan.actionFailed") : t("discScan.actionStart")
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -180,8 +180,9 @@ function ActiveBlock({ run, canceling, onCancel }: { run: DiscScanRun; canceling
           </div>
         </>
       )}
-      <Button variant="outline" size="sm" className="self-start" onClick={onCancel} disabled={canceling}>
-        <X className="h-4 w-4 mr-2" />
+      <p className="text-xs text-muted-foreground">{t("discScan.runsInBackground")}</p>
+      <Button variant="outline" size="sm" className="self-start" onClick={onCancel} pending={canceling}>
+        <X />
         {t("discScan.cancel")}
       </Button>
     </div>

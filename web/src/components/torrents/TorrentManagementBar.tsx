@@ -32,7 +32,7 @@ import {
   Tag,
   Trash2
 } from "lucide-react"
-import { memo, useCallback } from "react"
+import { memo, useCallback, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { TORRENT_ACTIONS } from "./bulk-actions/bulk-action-requests"
 import { useBulkActions } from "./bulk-actions/bulk-actions-context"
@@ -50,18 +50,25 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
   const { count: selectionCount, previewTorrents: selectedTorrents } = actionTarget
   const isAllSelected = actionTarget.kind === "selectAll"
   const hasActionScope = typeof instanceId === "number" && instanceId >= 0
-  const { pick, isPending } = useBulkActions()
+  const { pick, warm, isPending } = useBulkActions()
 
   const handleQueueAction = useCallback((action: "topPriority" | "increasePriority" | "decreasePriority" | "bottomPriority") => {
     pick({ action })
   }, [pick])
 
   const hasSelection = selectionCount > 0 || isAllSelected
-  const isDisabled = !hasActionScope || !hasSelection
 
   if (!hasActionScope || !hasSelection) {
     return null
   }
+
+  const seqDlStates = selectedTorrents.map(torrent => torrent.seq_dl)
+  const allSeqDlEnabled = seqDlStates.length > 0 && seqDlStates.every(state => state === true)
+  const tmmStates = selectedTorrents.map(torrent => torrent.auto_tmm)
+  const allTmmEnabled = tmmStates.length > 0 && tmmStates.every(state => state === true)
+  const tmmMixed = tmmStates.length > 0 && !tmmStates.every(state => state === allTmmEnabled)
+  const asksFirst = selectionCount > 1
+  const countSuffix = selectionCount > 1 ? ` (${selectionCount})` : ""
 
   return (
     <div
@@ -69,141 +76,55 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
       role="toolbar"
       aria-label={t("managementBar.ariaLabel", { count: selectionCount })}
     >
-      <div className="flex items-center gap-3 flex-shrink-0 min-w-0">
-        <span className="text-xs text-muted-foreground whitespace-nowrap min-w-[3ch] text-center">
+      <div className="flex items-center gap-3 flex-shrink-0 min-w-0 lg:@max-[52rem]/header:hidden">
+        <span className="text-xs text-muted-foreground whitespace-nowrap lg:@max-[70rem]/header:hidden">
+          {t("statusBar.selected", { count: selectionCount })}
+        </span>
+        <span aria-hidden="true" className="hidden text-xs text-muted-foreground lg:@max-[70rem]/header:inline">
           {selectionCount}
         </span>
       </div>
 
       <div className="flex items-center gap-1">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => pick({ action: TORRENT_ACTIONS.RESUME })}
-              disabled={isPending || isDisabled}
-            >
-              <Play className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("managementBar.resume")}</TooltipContent>
-        </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => pick({ action: TORRENT_ACTIONS.PAUSE })}
-              disabled={isPending || isDisabled}
-            >
-              <Pause className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("managementBar.pause")}</TooltipContent>
-        </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => pick({ action: TORRENT_ACTIONS.RECHECK })}
-              disabled={isPending || isDisabled}
-            >
-              <CheckCircle className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("managementBar.forceRecheck")}</TooltipContent>
-        </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => pick({ action: TORRENT_ACTIONS.REANNOUNCE })}
-              disabled={isPending || isDisabled}
-            >
-              <Radio className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("managementBar.reannounce")}</TooltipContent>
-        </Tooltip>
-
-        {(() => {
-          const seqDlStates = selectedTorrents.map(t => t.seq_dl)
-          const allSeqDlEnabled = seqDlStates.length > 0 && seqDlStates.every(state => state === true)
-
-          return (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => pick({ action: TORRENT_ACTIONS.TOGGLE_SEQUENTIAL_DOWNLOAD, enable: !allSeqDlEnabled })}
-                  disabled={isPending || isDisabled}
-                >
-                  <Blocks className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{allSeqDlEnabled ? t("managementBar.sequentialDownload.disable") : t("managementBar.sequentialDownload.enable")}</TooltipContent>
-            </Tooltip>
-          )
-        })()}
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => pick({ action: "setTags" })}
-              disabled={isPending || isDisabled}
-            >
-              <Tag className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("managementBar.setTags")}</TooltipContent>
-        </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => pick({ action: "setCategory" })}
-              disabled={isPending || isDisabled}
-            >
-              <Folder className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("managementBar.setCategory")}</TooltipContent>
-        </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => pick({ action: "setLocation" })}
-              disabled={isPending || isDisabled}
-            >
-              <FolderOpen className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("managementBar.setLocation")}</TooltipContent>
-        </Tooltip>
+        <BarButton label={t("managementBar.resume")} onClick={() => pick({ action: TORRENT_ACTIONS.RESUME })}>
+          <Play className="h-4 w-4" />
+        </BarButton>
+        <BarButton label={t("managementBar.pause")} onClick={() => pick({ action: TORRENT_ACTIONS.PAUSE })}>
+          <Pause className="h-4 w-4" />
+        </BarButton>
+        <BarButton
+          label={asksFirst ? t("managementBar.forceRecheckDialog") : t("managementBar.forceRecheck")}
+          onClick={() => pick({ action: TORRENT_ACTIONS.RECHECK })}
+        >
+          <CheckCircle className="h-4 w-4" />
+        </BarButton>
+        <BarButton
+          label={asksFirst ? t("managementBar.reannounceDialog") : t("managementBar.reannounce")}
+          onClick={() => pick({ action: TORRENT_ACTIONS.REANNOUNCE })}
+        >
+          <Radio className="h-4 w-4" />
+        </BarButton>
+        <BarButton
+          label={allSeqDlEnabled ? t("managementBar.sequentialDownload.disable") : t("managementBar.sequentialDownload.enable")}
+          onClick={() => pick({ action: TORRENT_ACTIONS.TOGGLE_SEQUENTIAL_DOWNLOAD, enable: !allSeqDlEnabled })}
+        >
+          <Blocks className="h-4 w-4" />
+        </BarButton>
+        <BarButton label={t("managementBar.setTags")} onClick={() => pick({ action: "setTags" })} onIntent={() => warm("setTags")}>
+          <Tag className="h-4 w-4" />
+        </BarButton>
+        <BarButton label={t("managementBar.setCategory")} onClick={() => pick({ action: "setCategory" })}>
+          <Folder className="h-4 w-4" />
+        </BarButton>
+        <BarButton label={t("managementBar.setLocation")} onClick={() => pick({ action: "setLocation" })} disabled={isPending}>
+          <FolderOpen className="h-4 w-4" />
+        </BarButton>
 
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger asChild>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={isPending || isDisabled}
-                >
+                <Button variant="ghost" size="sm" aria-label={t("managementBar.queuePriority")}>
                   <List className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -211,33 +132,21 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
             <TooltipContent>{t("managementBar.queuePriority")}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="center">
-            <DropdownMenuItem
-              onClick={() => handleQueueAction("topPriority")}
-              disabled={isPending || isDisabled}
-            >
+            <DropdownMenuItem onClick={() => handleQueueAction("topPriority")}>
               <ChevronsUp className="h-4 w-4 mr-2" />
-              {t("managementBar.topPriority")} {selectionCount > 1 ? `(${selectionCount})` : ""}
+              {t("managementBar.topPriority")}{countSuffix}
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => handleQueueAction("increasePriority")}
-              disabled={isPending || isDisabled}
-            >
+            <DropdownMenuItem onClick={() => handleQueueAction("increasePriority")}>
               <ArrowUp className="h-4 w-4 mr-2" />
-              {t("managementBar.increasePriority")} {selectionCount > 1 ? `(${selectionCount})` : ""}
+              {t("managementBar.increasePriority")}{countSuffix}
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => handleQueueAction("decreasePriority")}
-              disabled={isPending || isDisabled}
-            >
+            <DropdownMenuItem onClick={() => handleQueueAction("decreasePriority")}>
               <ArrowDown className="h-4 w-4 mr-2" />
-              {t("managementBar.decreasePriority")} {selectionCount > 1 ? `(${selectionCount})` : ""}
+              {t("managementBar.decreasePriority")}{countSuffix}
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => handleQueueAction("bottomPriority")}
-              disabled={isPending || isDisabled}
-            >
+            <DropdownMenuItem onClick={() => handleQueueAction("bottomPriority")}>
               <ChevronsDown className="h-4 w-4 mr-2" />
-              {t("managementBar.bottomPriority")} {selectionCount > 1 ? `(${selectionCount})` : ""}
+              {t("managementBar.bottomPriority")}{countSuffix}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -246,11 +155,7 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
           <Tooltip>
             <TooltipTrigger asChild>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={isPending || isDisabled}
-                >
+                <Button variant="ghost" size="sm" aria-label={t("managementBar.limits")}>
                   <Share2 className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -258,62 +163,62 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
             <TooltipContent>{t("managementBar.limits")}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent>
-            <DropdownMenuItem
-              onClick={() => pick({ action: "setShareLimit" })}
-              disabled={isPending || isDisabled}
-            >
+            <DropdownMenuItem onClick={() => pick({ action: "setShareLimit" })}>
               <Sprout className="mr-2 h-4 w-4" />
-              {t("managementBar.setShareLimit")} {selectionCount > 1 ? `(${selectionCount})` : ""}
+              {t("managementBar.setShareLimit")}{countSuffix}
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => pick({ action: "setSpeedLimits" })}
-              disabled={isPending || isDisabled}
-            >
+            <DropdownMenuItem onClick={() => pick({ action: "setSpeedLimits" })}>
               <Gauge className="mr-2 h-4 w-4" />
-              {t("managementBar.setSpeedLimit")} {selectionCount > 1 ? `(${selectionCount})` : ""}
+              {t("managementBar.setSpeedLimit")}{countSuffix}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {(() => {
-          const tmmStates = selectedTorrents.map(t => t.auto_tmm)
-          const allEnabled = tmmStates.length > 0 && tmmStates.every(state => state === true)
-          const mixed = tmmStates.length > 0 && !tmmStates.every(state => state === allEnabled)
-
-          return (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => pick({ action: TORRENT_ACTIONS.TOGGLE_AUTO_TMM, enable: !allEnabled })}
-                  disabled={isPending || isDisabled}
-                >
-                  <Settings2 className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {mixed ? t("managementBar.tmm.mixed") : allEnabled ? t("managementBar.tmm.disable") : t("managementBar.tmm.enable")}
-              </TooltipContent>
-            </Tooltip>
-          )
-        })()}
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => pick({ action: TORRENT_ACTIONS.DELETE })}
-              disabled={isPending || isDisabled}
-              className="text-destructive hover:text-destructive"
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("managementBar.delete")}</TooltipContent>
-        </Tooltip>
+        <BarButton
+          label={tmmMixed ? t("managementBar.tmm.enableMixed") : allTmmEnabled ? t("managementBar.tmm.disable") : t("managementBar.tmm.enable")}
+          onClick={() => pick({ action: TORRENT_ACTIONS.TOGGLE_AUTO_TMM, enable: !allTmmEnabled })}
+        >
+          <Settings2 className="h-4 w-4" />
+        </BarButton>
+        <BarButton
+          label={t("managementBar.delete")}
+          onClick={() => pick({ action: TORRENT_ACTIONS.DELETE })}
+          onIntent={() => warm("delete")}
+          className="text-destructive hover:text-destructive"
+        >
+          <Trash2 className="h-4 w-4" />
+        </BarButton>
       </div>
     </div>
   )
 })
+
+function BarButton({ label, onClick, onIntent, disabled, className, children }: {
+  label: string
+  onClick: () => void
+  onIntent?: () => void
+  disabled?: boolean
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onClick}
+          onPointerEnter={onIntent}
+          onPointerDown={onIntent}
+          onFocus={onIntent}
+          disabled={disabled}
+          aria-label={label}
+          className={className}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}

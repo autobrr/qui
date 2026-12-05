@@ -58,7 +58,8 @@
     "tracker_error_one": "{{count}} erro de tracker",
     "tracker_error_other": "{{count}} erros de tracker",
     "errored_one": "{{count}} erro",
-    "errored_other": "{{count}} erros"
+    "errored_other": "{{count}} erros",
+    "opensList": "Abre a lista de torrents filtrada para estes torrents"
   },
   "details": {
     "host": "Host",
@@ -136,6 +137,6 @@
     "getStarted": "Comece adicionando sua primeira instância do qBittorrent",
     "allDisabled": "Todas as instâncias estão desativadas",
     "enableInstance": "Ative uma instância em Configurações → Instâncias para ver as estatísticas do painel.",
-    "manageInstances": "Gerenciar Instâncias"
+    "enableAction": "Abrir configurações da instância"
   }
 }

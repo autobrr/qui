@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { Loader2 } from "lucide-react"
 import { useId, type FormEvent, type ReactNode, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -16,9 +15,10 @@ import { cn } from "@/lib/utils"
 type EditorSubmit =
   | {
     submitLabel: string
+    pendingLabel?: string
     onSubmit: () => void
   }
-  | { submitLabel?: never; onSubmit?: never }
+  | { submitLabel?: never; pendingLabel?: never; onSubmit?: never }
 
 type EditorProps = EditorSubmit & {
   open: boolean
@@ -36,7 +36,7 @@ type EditorProps = EditorSubmit & {
   children: ReactNode
 }
 
-export function Editor({ open, onOpenChange, title, description, submitLabel, onSubmit, pending = false, submitDisabled = false, error, secondaryActions, size = "default", returnFocusTo, initialFocus, pinned, children }: EditorProps) {
+export function Editor({ open, onOpenChange, title, description, submitLabel, pendingLabel, onSubmit, pending = false, submitDisabled = false, error, secondaryActions, size = "default", returnFocusTo, initialFocus, pinned, children }: EditorProps) {
   const { t } = useTranslation("common")
   const phone = useIsPhone()
   const returnFocus = useReturnFocus(returnFocusTo)
@@ -64,9 +64,8 @@ export function Editor({ open, onOpenChange, title, description, submitLabel, on
           {onSubmit ? t("actions.cancel") : t("actions.close")}
         </Button>
         {onSubmit && (
-          <Button type="submit" form={formId} disabled={pending || submitDisabled}>
-            {pending && <Loader2 className="animate-spin" />}
-            {submitLabel}
+          <Button type="submit" form={formId} pending={pending} disabled={submitDisabled}>
+            {pending && pendingLabel ? pendingLabel : submitLabel}
           </Button>
         )}
       </div>

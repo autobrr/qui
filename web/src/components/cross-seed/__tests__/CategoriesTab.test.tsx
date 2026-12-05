@@ -38,6 +38,7 @@ vi.mock("@/lib/api", () => ({
   },
 }))
 
+import { CROSS_SEED_SETTINGS_KEY, useCrossSeedSettings } from "@/hooks/useCrossSeedSettings"
 import type { CrossSeedAutomationSettings } from "@/types"
 import { CategoriesTab } from "../CategoriesTab"
 
@@ -75,6 +76,30 @@ describe("CategoriesTab save", () => {
       customCategory: "seeds",
       inheritSourceTags: true,
     })
+  })
+
+  it("shows no unsaved change once an affix typed with spaces saves, though the server answers with it trimmed", async () => {
+    const stored = { ...mocks.settings, useCustomCategory: false, useCategoryFromIndexer: false }
+    mocks.patchSettings.mockResolvedValue({ ...stored, categoryAffix: ".xseed" })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(CROSS_SEED_SETTINGS_KEY, stored)
+    function Live() {
+      const { data } = useCrossSeedSettings()
+      return data ? <CategoriesTab settings={data as unknown as CrossSeedAutomationSettings} /> : null
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <Live />
+      </QueryClientProvider>
+    )
+
+    fireEvent.change(await screen.findByDisplayValue(".cross"), { target: { value: " .xseed " } })
+    expect(screen.getByText("form.unsaved")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+
+    await waitFor(() => expect(mocks.patchSettings).toHaveBeenCalledWith(expect.objectContaining({ categoryAffix: " .xseed " })))
+    await waitFor(() => expect(screen.queryByText("form.unsaved")).toBeNull())
+    expect(screen.getByDisplayValue(".xseed")).toBeTruthy()
   })
 
   it("rejects custom category mode without a category", async () => {

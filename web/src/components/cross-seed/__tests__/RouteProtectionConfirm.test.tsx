@@ -56,6 +56,7 @@ function renderDialog(props: Partial<Parameters<typeof RouteProtectionConfirmDia
       sourceName="library-a"
       crossSeedName="seedbox"
       routedTorrents={3}
+      confirmLabel="Save route"
       {...props}
     />
   )
@@ -70,13 +71,13 @@ describe("RouteProtectionConfirmDialog", () => {
     expect(text).not.toContain("Move or delete those torrents")
   })
 
-  it("keeps Continue off while the count loads", () => {
+  it("keeps the confirm button off while the count loads", () => {
     renderDialog({ routedTorrents: undefined })
     expect(document.body.textContent).toContain("Counting routed torrents")
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Continue" }).disabled).toBe(true)
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save route" }).disabled).toBe(true)
     cleanup()
     renderDialog({ routedTorrents: null })
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Continue" }).disabled).toBe(false)
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save route" }).disabled).toBe(false)
   })
 
   it("gives the notice as the dialog description, for screen readers", () => {

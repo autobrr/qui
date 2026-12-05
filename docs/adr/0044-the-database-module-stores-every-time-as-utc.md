@@ -5,7 +5,7 @@ date: 2026-11-09
 
 # The database module stores every time as UTC
 
-qui stores every time as UTC on SQLite and on Postgres, and reads every time back as UTC. The database module sets this when it opens a connection. The SQLite driver converts each time on write and on read. Each Postgres connection uses the session time zone UTC, and a timestamp codec converts each bound time to UTC. No store converts a time. Issue #3941.
+qui stores every time as UTC on SQLite and on Postgres, and reads every time back as UTC. The database module sets this when it opens a connection. The SQLite driver converts each time on write and on read. Each Postgres connection uses the session time zone UTC, and a timestamp codec converts each bound time to UTC. Issue #3941.
 
 Before this decision, each store had to call `.UTC()` before it bound a time. A store that did not do this saved a local wall clock in a Postgres `TIMESTAMP` column. That value read back shifted by the zone offset. The database clock (`CURRENT_TIMESTAMP`) used the session time zone, which qui did not set.
 

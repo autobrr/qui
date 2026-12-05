@@ -4,6 +4,7 @@
  */
 
 import { AutodiscoveryDialog } from "@/components/indexers/AutodiscoveryDialog"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { api } from "@/lib/api"
 import type { JackettIndexer, TorznabIndexer } from "@/types"
 import { fireEvent, render, screen } from "@testing-library/react"
@@ -48,4 +49,35 @@ it("imports only the selected usable row into its matching connection", async ()
     indexer_id: "shared",
   }))
   expect(api.createTorznabIndexer).not.toHaveBeenCalled()
+})
+
+it("picks the configured new rows, keeps the dialog open on a failed import, and offers to retry only the failed rows", async () => {
+  vi.mocked(api.discoverJackettIndexers).mockResolvedValue({
+    indexers: [
+      { id: "a", name: "Alder", backend: "prowlarr", configured: true },
+      { id: "b", name: "Birch", backend: "prowlarr", configured: true },
+      { id: "c", name: "Cedar", backend: "prowlarr", configured: false },
+    ] as JackettIndexer[],
+  })
+  vi.mocked(api.listTorznabIndexers).mockResolvedValue([])
+  vi.mocked(api.createTorznabIndexer).mockReset()
+  vi.mocked(api.createTorznabIndexer)
+    .mockResolvedValueOnce({ id: 10 } as TorznabIndexer)
+    .mockRejectedValueOnce(new Error("bad api key"))
+  const onClose = vi.fn()
+
+  render(<TooltipProvider><AutodiscoveryDialog open onClose={onClose} indexers={[]} /></TooltipProvider>)
+  fireEvent.change(screen.getByPlaceholderText("indexers.autodiscovery.placeholders.apiKey"), { target: { value: "key" } })
+  fireEvent.click(screen.getByText("indexers.autodiscovery.buttons.discover"))
+
+  const boxes = await screen.findAllByRole("checkbox")
+  expect(boxes.map(box => box.getAttribute("aria-checked"))).toEqual(["true", "true", "false"])
+  fireEvent.click(screen.getByText("indexers.autodiscovery.buttons.importPlural"))
+
+  expect(await screen.findByText("bad api key")).toBeTruthy()
+  expect(onClose).not.toHaveBeenCalled()
+  expect(screen.getByLabelText("indexers.autodiscovery.imported")).toBeTruthy()
+  expect(screen.getAllByRole("checkbox").map(box => box.getAttribute("aria-checked"))).toEqual(["true", "false"])
+  expect(screen.getByText("indexers.autodiscovery.buttons.retry")).toBeTruthy()
+  expect(api.createTorznabIndexer).toHaveBeenCalledTimes(2)
 })

@@ -4,16 +4,9 @@
  */
 
 import { useClientSetting } from "@/lib/client-settings"
-import { PERIOD_PRESETS, type PeriodPreset } from "@/lib/statistics"
-
-const SETTING = {
-  defaultValue: "30d" as PeriodPreset,
-  parse: (raw: string): PeriodPreset => {
-    const value = JSON.parse(raw)
-    return PERIOD_PRESETS.includes(value) ? value : "30d"
-  },
-}
+import type { PeriodPreset } from "@/lib/statistics"
+import { STATISTICS_PERIOD_KEY, STATISTICS_PERIOD_SETTING } from "@/lib/statistics-queries"
 
 export function useStatisticsPeriod(): [PeriodPreset, (value: PeriodPreset) => void] {
-  return useClientSetting<PeriodPreset>("qui-statistics-period", SETTING)
+  return useClientSetting<PeriodPreset>(STATISTICS_PERIOD_KEY, STATISTICS_PERIOD_SETTING)
 }

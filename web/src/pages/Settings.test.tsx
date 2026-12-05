@@ -50,7 +50,7 @@ it("opens update guidance from a menu link when application-info fails", async (
   )
 
   expect(await screen.findByText("Application info unavailable")).toBeTruthy()
-  fireEvent.click(await screen.findByRole("button", { name: "Install update" }))
+  fireEvent.click(await screen.findByRole("button", { name: "How to update…" }))
   expect(await screen.findByText("Self-update is disabled in the qui configuration.")).toBeTruthy()
   expect(screen.getByRole("alertdialog")).toBeTruthy()
   expect(consumeRequest).toHaveBeenCalledWith({ tab: "application", modal: undefined })

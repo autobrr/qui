@@ -11,7 +11,7 @@ import { useId } from "react"
 import { useTranslation } from "react-i18next"
 import type { BulkActionPick } from "../bulk-actions/bulk-action-state"
 import type { FlagStates } from "./MobileActionGroupList"
-import { actionLabel, actionShortLabel, flagBulkAction, renderActionIcon } from "./mobile-actions-meta"
+import { actionLabel, actionShortLabel, flagBulkAction, flagShortLabel, renderActionIcon } from "./mobile-actions-meta"
 import {
   MAX_PINNED_MOBILE_ACTIONS,
   isMobileFlagActionId,
@@ -37,6 +37,7 @@ interface MobilePinnedActionsTrayProps {
   onToggleEditPins: () => void
   onTogglePin: (id: MobileActionId) => void
   onRunAction: (id: MobileActionId) => void
+  onActionIntent: (id: MobileActionId) => void
   onRunBulk: (pick: BulkActionPick) => void
 }
 
@@ -52,6 +53,7 @@ export function MobilePinnedActionsTray({
   onToggleEditPins,
   onTogglePin,
   onRunAction,
+  onActionIntent,
   onRunBulk,
 }: MobilePinnedActionsTrayProps) {
   const { t } = useTranslation("torrents")
@@ -115,6 +117,8 @@ export function MobilePinnedActionsTray({
                     : fullLabel
                 }
                 onClick={() => (editingPins ? onTogglePin(id) : onRunAction(id))}
+                onPointerEnter={() => onActionIntent(id)}
+                onFocus={() => onActionIntent(id)}
                 className={cn(
                   "relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-medium transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-45",
                   !offered
@@ -144,7 +148,7 @@ export function MobilePinnedActionsTray({
                   </Badge>
                 ) : null}
                 {renderActionIcon(id, "h-4 w-4 shrink-0")}
-                <span className="max-w-full truncate">{actionShortLabel(id, t)}</span>
+                <span className="max-w-full truncate">{actionShortLabel(id, effectiveSelectionCount, t)}</span>
               </button>
             )
           })}
@@ -159,7 +163,7 @@ export function MobilePinnedActionsTray({
         >
           <span id={mixedPromptId} className="truncate font-medium">
             {t("mobileCards.actionsSheet.flags.flagMixedPrompt", {
-              label: actionShortLabel(activeMixedFlag, t),
+              label: flagShortLabel(activeMixedFlag, t),
             })}
           </span>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -171,7 +175,7 @@ export function MobilePinnedActionsTray({
               aria-labelledby={`${mixedPromptId} ${enableAllId}`}
               onClick={() => onRunBulk(flagBulkAction(activeMixedFlag, true))}
             >
-              {t("mobileCards.actionsSheet.flags.enableAll")}
+              {activeMixedFlag === "autoTmm" ? t("mobileCards.actionsSheet.flags.enableAllDialog") : t("mobileCards.actionsSheet.flags.enableAll")}
             </Button>
             <Button
               id={disableAllId}
@@ -181,7 +185,7 @@ export function MobilePinnedActionsTray({
               aria-labelledby={`${mixedPromptId} ${disableAllId}`}
               onClick={() => onRunBulk(flagBulkAction(activeMixedFlag, false))}
             >
-              {t("mobileCards.actionsSheet.flags.disableAll")}
+              {activeMixedFlag === "autoTmm" ? t("mobileCards.actionsSheet.flags.disableAllDialog") : t("mobileCards.actionsSheet.flags.disableAll")}
             </Button>
           </div>
         </div>

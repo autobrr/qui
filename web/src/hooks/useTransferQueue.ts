@@ -10,14 +10,21 @@ import { useQuery } from "@tanstack/react-query"
 
 const REFRESH_MS = 15_000
 
-export function useTransferQueue(): number {
+export function useRunningTransfers(): number {
   const transfers = useQuery({
     ...transferListQuery("active", 0),
     refetchInterval: REFRESH_MS,
     enabled: !isDemo,
   })
-  const shares = useQuery({ queryKey: sharesQueryKey, queryFn: listShares, refetchInterval: REFRESH_MS, enabled: !isDemo })
-  const runningShares = shares.data?.filter((share) => share.state !== "ended").length ?? 0
   const counts = transfers.data?.counts
-  return (counts ? counts.active + counts.waiting : 0) + runningShares
+  return counts ? counts.active + counts.waiting : 0
+}
+
+export function useRunningShares(): number {
+  const shares = useQuery({ queryKey: sharesQueryKey, queryFn: listShares, refetchInterval: REFRESH_MS, enabled: !isDemo })
+  return shares.data?.filter((share) => share.state !== "ended").length ?? 0
+}
+
+export function useTransferQueue(): number {
+  return useRunningTransfers() + useRunningShares()
 }

@@ -131,6 +131,8 @@ type jobState struct {
 	totalTasks     int
 	completedTasks int
 	callbacks      JobCallbacks
+	query          string
+	releaseName    string
 }
 
 type searchScheduler struct {
@@ -264,12 +266,17 @@ func (s *searchScheduler) Submit(ctx context.Context, req SubmitRequest) (uint64
 		return jobID, nil
 	}
 
-	s.mu.Lock()
-	s.jobs[jobID] = &jobState{
+	job := &jobState{
 		totalTasks:     len(tasks),
 		completedTasks: 0,
 		callbacks:      req.Callbacks,
 	}
+	if req.Meta != nil {
+		job.query = req.Meta.originalQuery
+		job.releaseName = req.Meta.releaseName
+	}
+	s.mu.Lock()
+	s.jobs[jobID] = job
 	s.mu.Unlock()
 
 	select {
@@ -706,6 +713,8 @@ type SchedulerJobStatus struct {
 	JobID          uint64 `json:"jobId"`
 	TotalTasks     int    `json:"totalTasks"`
 	CompletedTasks int    `json:"completedTasks"`
+	Query          string `json:"query,omitempty"`
+	ReleaseName    string `json:"releaseName,omitempty"`
 }
 
 type SchedulerStatus struct {
@@ -777,6 +786,8 @@ func (s *searchScheduler) GetStatus() SchedulerStatus {
 			JobID:          jobID,
 			TotalTasks:     job.totalTasks,
 			CompletedTasks: job.completedTasks,
+			Query:          job.query,
+			ReleaseName:    job.releaseName,
 		})
 	}
 

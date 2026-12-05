@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { SectionError } from "@/components/kit/Section"
+import { TablePlaceholder } from "@/components/kit/Placeholder"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,25 +16,14 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
-import { api } from "@/lib/api"
 import { useIncognito } from "@/lib/incognito"
 import { pickTrackerIconDomain } from "@/lib/tracker-icons"
 import { formatBytes } from "@/lib/utils"
-import type { AutomationActivity, AutomationActivityRunItem } from "@/types"
-import { useQuery } from "@tanstack/react-query"
-import { Loader2 } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { activityRunQueryOptions, isRunNotAvailable, uniqueRunItems } from "@/lib/workflow-activity"
+import type { AutomationActivity } from "@/types"
+import { useInfiniteQuery } from "@tanstack/react-query"
+import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
-
-const PAGE_SIZE = 200
-
-function isNotFoundError(error: unknown): boolean {
-  if (!(error instanceof Error)) return false
-  const message = error.message.toLowerCase()
-  return ["not available", "status: 404", "http error! status: 404"].some((fragment) =>
-    message.includes(fragment)
-  )
-}
 
 const ACTION_LABEL_KEYS: Record<AutomationActivity["action"], string> = {
   deleted_ratio: "preferences.activityRunDialog.actionLabels.deleted_ratio",
@@ -75,9 +66,6 @@ export function AutomationActivityRunDialog({
   activity,
 }: AutomationActivityRunDialogProps) {
   const { t } = useTranslation("instances")
-  const [offset, setOffset] = useState(0)
-  const [items, setItems] = useState<AutomationActivityRunItem[]>([])
-  const [total, setTotal] = useState(0)
   const { formatTimestamp, formatISOTimestamp } = useDateTimeFormatters()
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: trackerIcons } = useTrackerIcons()
@@ -116,53 +104,23 @@ export function AutomationActivityRunDialog({
     }
   }, [domainToCustomization, incognito, trackerIcons])
 
-  const runQuery = useQuery({
-    queryKey: ["automation-activity-run", instanceId, activity.id, offset],
-    queryFn: () => api.getAutomationActivityRun(instanceId, activity.id, {
-      limit: PAGE_SIZE,
-      offset,
-    }),
-    enabled: open,
-    retry: (failureCount, error) => !isNotFoundError(error) && failureCount < 2,
-  })
-
-  useEffect(() => {
-    setOffset(0)
-    setItems([])
-    setTotal(0)
-  }, [open, activity.id])
-
-  useEffect(() => {
-    const page = runQuery.data?.items
-    if (!page) return
-
-    setTotal(runQuery.data?.total ?? 0)
-    setItems((prev) => {
-      const seen = new Set(prev.map((item) => item.hash))
-      const next = [...prev]
-      for (const item of page) {
-        if (!seen.has(item.hash)) {
-          next.push(item)
-        }
-      }
-      return next
-    })
-  }, [runQuery.data])
-
-  const notAvailable = runQuery.isError && isNotFoundError(runQuery.error)
-  const hasMore = items.length < total && !notAvailable
+  const runQuery = useInfiniteQuery({ ...activityRunQueryOptions(instanceId, activity.id), enabled: open })
+  const items = uniqueRunItems(runQuery.data?.pages)
+  const total = runQuery.data?.pages.at(-1)?.total ?? activity.details?.count ?? 0
+  const notAvailable = runQuery.isError && isRunNotAvailable(runQuery.error)
+  const hasMore = runQuery.hasNextPage && !notAvailable
+  const showTags = activity.action === "tags_changed"
+  const columnCount = showTags ? 8 : 6
   const title = t(ACTION_LABEL_KEYS[activity.action]) ?? activity.action
-  const displayTitle = activity.outcome === "dry-run" ? `${title} (${t("preferences.workflowsOverview.dryRun").toLowerCase()})` : title
-
-  const handleLoadMore = () => {
-    setOffset((prev) => prev + PAGE_SIZE)
-  }
+  const displayTitle = activity.outcome === "dry-run"
+    ? `${title} (${t("preferences.workflowsOverview.dryRun").toLowerCase()})`
+    : `${title} ${t("preferences.activityRunDialog.run")}`
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-5xl max-h-[85dvh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>{displayTitle} {t("preferences.activityRunDialog.run")}</DialogTitle>
+          <DialogTitle>{displayTitle}</DialogTitle>
           <DialogDescription>
             {formatISOTimestamp(activity.createdAt)} - {t("preferences.activityRunDialog.torrentCount", { count: total })}
             {activity.outcome === "dry-run" && (
@@ -178,8 +136,8 @@ export function AutomationActivityRunDialog({
                 <TableHead>{t("preferences.activityRunDialog.name")}</TableHead>
                 <TableHead>{t("preferences.activityRunDialog.hash")}</TableHead>
                 <TableHead>{t("preferences.activityRunDialog.tracker")}</TableHead>
-                <TableHead>{t("preferences.activityRunDialog.tagsAdded")}</TableHead>
-                <TableHead>{t("preferences.activityRunDialog.tagsRemoved")}</TableHead>
+                {showTags && <TableHead>{t("preferences.activityRunDialog.tagsAdded")}</TableHead>}
+                {showTags && <TableHead>{t("preferences.activityRunDialog.tagsRemoved")}</TableHead>}
                 <TableHead className="text-right">{t("preferences.activityRunDialog.size")}</TableHead>
                 <TableHead className="text-right">{t("preferences.activityRunDialog.ratio")}</TableHead>
                 <TableHead className="text-right">{t("preferences.activityRunDialog.added")}</TableHead>
@@ -221,7 +179,7 @@ export function AutomationActivityRunDialog({
                       )
                     })() : "-"}
                   </TableCell>
-                  <TableCell className="whitespace-normal">
+                  {showTags && <TableCell className="whitespace-normal">
                     {item.tagsAdded && item.tagsAdded.length > 0 ? (
                       <div className="flex flex-wrap gap-1">
                         {item.tagsAdded.map((tag) => (
@@ -233,8 +191,8 @@ export function AutomationActivityRunDialog({
                     ) : (
                       <span className="text-xs text-muted-foreground">-</span>
                     )}
-                  </TableCell>
-                  <TableCell className="whitespace-normal">
+                  </TableCell>}
+                  {showTags && <TableCell className="whitespace-normal">
                     {item.tagsRemoved && item.tagsRemoved.length > 0 ? (
                       <div className="flex flex-wrap gap-1">
                         {item.tagsRemoved.map((tag) => (
@@ -246,7 +204,7 @@ export function AutomationActivityRunDialog({
                     ) : (
                       <span className="text-xs text-muted-foreground">-</span>
                     )}
-                  </TableCell>
+                  </TableCell>}
                   <TableCell className="text-right text-xs text-muted-foreground">
                     {typeof item.size === "number" ? formatBytes(item.size) : "-"}
                   </TableCell>
@@ -259,18 +217,17 @@ export function AutomationActivityRunDialog({
                 </TableRow>
               ))}
 
-              {runQuery.isLoading && items.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={8} className="p-6 text-center text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin inline-block mr-2" />
-                    {t("preferences.activityRunDialog.loading")}
+              {runQuery.isLoading && (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={columnCount} className="p-0">
+                    <TablePlaceholder rows={Math.min(Math.max(total, 1), 5)} columns={columnCount} />
                   </TableCell>
                 </TableRow>
               )}
 
               {notAvailable && (
                 <TableRow>
-                  <TableCell colSpan={8} className="p-6 text-center text-muted-foreground">
+                  <TableCell colSpan={columnCount} className="p-6 text-center text-muted-foreground">
                     {t("preferences.activityRunDialog.noActivityTorrents")}
                   </TableCell>
                 </TableRow>
@@ -278,15 +235,15 @@ export function AutomationActivityRunDialog({
 
               {!runQuery.isLoading && !notAvailable && runQuery.isError && (
                 <TableRow>
-                  <TableCell colSpan={8} className="p-6 text-center text-muted-foreground">
-                    {t("preferences.activityRunDialog.failedToLoad")}
+                  <TableCell colSpan={columnCount} className="p-4 whitespace-normal">
+                    <SectionError queries={[runQuery]} />
                   </TableCell>
                 </TableRow>
               )}
 
               {!runQuery.isLoading && !notAvailable && !runQuery.isError && items.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="p-6 text-center text-muted-foreground">
+                  <TableCell colSpan={columnCount} className="p-6 text-center text-muted-foreground">
                     {t("preferences.activityRunDialog.noTorrents")}
                   </TableCell>
                 </TableRow>
@@ -300,10 +257,9 @@ export function AutomationActivityRunDialog({
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={handleLoadMore}
-                disabled={runQuery.isFetching}
+                onClick={() => void runQuery.fetchNextPage()}
+                pending={runQuery.isFetchingNextPage}
               >
-                {runQuery.isFetching && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {t("preferences.activityRunDialog.loadMore")}
               </Button>
             </div>

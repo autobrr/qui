@@ -47,7 +47,7 @@ afterEach(() => {
   incognito.on = false
 })
 
-function renderGeneralTab(comment?: string, createdBy?: string, torrent: Partial<Torrent> = {}) {
+function renderGeneralTab(comment?: string, createdBy?: string, torrent: Partial<Torrent> = {}, pending = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -59,7 +59,9 @@ function renderGeneralTab(comment?: string, createdBy?: string, torrent: Partial
           instanceId={1}
           torrent={makeTorrent({ progress: 1, state: "uploading", ...torrent })}
           properties={{ save_path: "/downloads", comment: comment ?? "", created_by: createdBy ?? "" } as TorrentProperties}
-          loading={false}
+          pending={pending}
+          commentPending={pending}
+          createdByPending={pending}
           speedUnit="bytes"
           downloadLimit={0}
           uploadLimit={0}
@@ -99,6 +101,16 @@ describe("GeneralTabHorizontal comment and creator", () => {
 
     expect(screen.queryByText("generalTab.comment")).toBeNull()
     expect(screen.queryByText("generalTab.createdBy")).toBeNull()
+    expect(screen.queryByText("generalTab.createdOn:")).toBeNull()
+  })
+
+  it("holds the comment, creator and creation date rows while the details load", () => {
+    const { container } = renderGeneralTab(undefined, undefined, {}, true)
+
+    expect(screen.getByText("generalTab.comment")).toBeTruthy()
+    expect(screen.getByText("generalTab.createdBy")).toBeTruthy()
+    expect(screen.getByText("generalTab.createdOn:")).toBeTruthy()
+    expect(container.querySelectorAll("[data-slot=skeleton]").length).toBeGreaterThanOrEqual(3)
   })
 })
 

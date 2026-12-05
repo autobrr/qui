@@ -155,6 +155,10 @@ export function getFieldLabel(field: string, t: TFunction): string {
   return t(`queryBuilder.fields.${field}`);
 }
 
+export function getFieldTypeLabel(field: string, t: TFunction): string {
+  return t(`queryBuilder.fieldTypes.${getFieldSpec(field).type === "enum" ? "choice" : getFieldType(field)}`);
+}
+
 export function getRuleSkipFieldLabel(field: string | undefined, t: TFunction): string {
   if (field === "includeHardlinks") {
     return t("instances:preferences.workflowDialog.delete.includeHardlinkedCopies");

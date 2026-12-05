@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Ban, Copy, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { crossSeedBlocklistQuery } from "@/components/cross-seed/blocklist-query"
 import { Editor } from "@/components/kit/Editor"
 import { Field } from "@/components/kit/Field"
 import { ResourceList } from "@/components/kit/ResourceList"
@@ -22,6 +23,7 @@ import { useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { api } from "@/lib/api"
 import { useIncognito } from "@/lib/incognito"
+import { patchCache } from "@/lib/optimistic"
 import { buildTrackerCustomizationLookup, resolveTrackerDisplay } from "@/lib/tracker-customizations"
 import { copyTextToClipboard } from "@/lib/utils"
 import type { CrossSeedBlocklistEntry, Instance } from "@/types"
@@ -32,9 +34,23 @@ interface BlocklistTabProps {
 
 type BlocklistPayload = { instanceId: number; infoHash: string; note?: string }
 
+type SaveVariables = { payload: BlocklistPayload; edit: boolean }
+
 type EditorState = { mode: "closed" } | { mode: "add" } | { mode: "edit"; entry: CrossSeedBlocklistEntry }
 
 const infoHashRegex = /^[a-f0-9]{40}$|^[a-f0-9]{64}$/
+
+const blocklistKey = crossSeedBlocklistQuery.queryKey
+
+function sameEntry(entry: CrossSeedBlocklistEntry, other: Pick<CrossSeedBlocklistEntry, "instanceId" | "infoHash">): boolean {
+  return entry.instanceId === other.instanceId && entry.infoHash === other.infoHash
+}
+
+function withBlocklistEntry(entries: CrossSeedBlocklistEntry[], payload: BlocklistPayload): CrossSeedBlocklistEntry[] {
+  const existing = entries.find((entry) => sameEntry(entry, payload))
+  if (existing) return entries.map((entry) => entry === existing ? { ...entry, note: payload.note } : entry)
+  return [{ instanceId: payload.instanceId, infoHash: payload.infoHash, note: payload.note, createdAt: new Date().toISOString() }, ...entries]
+}
 
 export function BlocklistTab({ instances }: BlocklistTabProps) {
   const { t } = useTranslation("crossseed")
@@ -56,34 +72,36 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
     }
   }
 
-  const blocklistQuery = useQuery({
-    queryKey: ["cross-seed", "blocklist", instanceId],
-    queryFn: () => instanceId ? api.listCrossSeedBlocklist(instanceId) : Promise.resolve([]),
-    enabled: instanceId !== null,
-  })
+  const blocklistQuery = useQuery(crossSeedBlocklistQuery)
+  const entries = useMemo(() => (blocklistQuery.data ?? []).filter((entry) => entry.instanceId === instanceId), [blocklistQuery.data, instanceId])
 
   const saveMutation = useMutation({
-    mutationFn: (payload: BlocklistPayload) => api.addCrossSeedBlocklist(payload),
-    onSuccess: () => {
-      toast.success(t(editor.mode === "edit" ? "blocklist.toast.noteSaved" : "blocklist.toast.addedToBlocklist"))
-      setEditor({ mode: "closed" })
-      void queryClient.invalidateQueries({ queryKey: ["cross-seed", "blocklist"] })
+    mutationFn: ({ payload }: SaveVariables) => api.addCrossSeedBlocklist(payload),
+    onMutate: ({ payload }) => patchCache<CrossSeedBlocklistEntry[]>(queryClient, blocklistKey, (all) => withBlocklistEntry(all, payload)),
+    onError: (error: Error, { edit }, rollback) => {
+      rollback?.()
+      toast.error(t(edit ? "blocklist.toast.noteSaveFailed" : "blocklist.toast.addFailed"), { description: incognito.reason(error.message) })
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: blocklistKey }),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (entry: CrossSeedBlocklistEntry) => api.deleteCrossSeedBlocklist(entry.instanceId, entry.infoHash),
-    onSuccess: () => {
-      toast.success(t("blocklist.toast.removedFromBlocklist"))
-      void queryClient.invalidateQueries({ queryKey: ["cross-seed", "blocklist"] })
+    onMutate: (entry) => patchCache<CrossSeedBlocklistEntry[]>(queryClient, blocklistKey, (all) => all.filter((other) => !sameEntry(other, entry))),
+    onError: (error: Error, _entry, rollback) => {
+      rollback?.()
+      toast.error(t("blocklist.toast.removeFailed"), { description: incognito.reason(error.message) })
     },
-    onError: (error: Error) => {
-      toast.error(incognito.reason(error.message))
-    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: blocklistKey }),
   })
 
+  const save = (payload: BlocklistPayload) => {
+    const edit = editor.mode === "edit"
+    setEditor({ mode: "closed" })
+    saveMutation.mutate({ payload, edit })
+  }
+
   const openEditor = (next: EditorState) => {
-    saveMutation.reset()
     setEditorSession((session) => session + 1)
     setEditor(next)
   }
@@ -105,7 +123,6 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
   }
 
   const instanceName = instances.find((instance) => instance.id === instanceId)?.name ?? ""
-  const pendingDelete = deleteMutation.isPending ? deleteMutation.variables : undefined
 
   return (
     <>
@@ -134,45 +151,45 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
         }
         queries={[blocklistQuery]}
       >
-        <ResourceList
-          label={t("blocklist.sectionTitle")}
-          items={blocklistQuery.data ?? []}
-          itemKey={(entry) => `${entry.instanceId}-${entry.infoHash}`}
-          row={(entry) => {
-            const { name, tracker, trackerName } = describe(entry)
-            const isDeleting = pendingDelete?.instanceId === entry.instanceId && pendingDelete.infoHash === entry.infoHash
-            return {
-              title: name || incognito.hash(entry.infoHash),
-              icon: tracker ? <TrackerIconImage tracker={tracker} trackerIcons={trackerIcons} /> : Ban,
-              meta: [
-                ...(trackerName ? [trackerName] : []),
-                ...(entry.note ? [<span key="note" className="text-foreground/80">{entry.note}</span>] : []),
-                t("blocklist.blockedAt", { date: formatDate(new Date(entry.createdAt)) }),
-              ],
-              onOpen: () => openEditor({ mode: "edit", entry }),
-              actions: [
-                { label: t("blocklist.copyHash"), icon: Copy, onSelect: () => copyHash(entry.infoHash) },
-                {
-                  label: t("blocklist.remove"),
-                  icon: Trash2,
-                  destructive: true,
-                  pending: isDeleting,
-                  onSelect: () => deleteMutation.mutateAsync(entry),
-                  confirm: {
-                    title: t("blocklist.removeDialog.title"),
-                    description: t("blocklist.removeDialog.description", { name: name || incognito.hash(entry.infoHash), instance: instanceName }),
-                    confirmLabel: t("blocklist.remove"),
+        <div>
+          <ResourceList
+            label={t("blocklist.sectionTitle")}
+            items={entries}
+            itemKey={(entry) => `${entry.instanceId}-${entry.infoHash}`}
+            row={(entry) => {
+              const { name, tracker, trackerName } = describe(entry)
+              return {
+                title: name || incognito.hash(entry.infoHash),
+                icon: tracker ? <TrackerIconImage tracker={tracker} trackerIcons={trackerIcons} /> : Ban,
+                meta: [
+                  ...(trackerName ? [trackerName] : []),
+                  ...(entry.note ? [<span key="note" className="text-foreground/80">{entry.note}</span>] : []),
+                  t("blocklist.blockedAt", { date: formatDate(new Date(entry.createdAt)) }),
+                ],
+                onOpen: () => openEditor({ mode: "edit", entry }),
+                actions: [
+                  { label: t("blocklist.copyHash"), icon: Copy, onSelect: () => copyHash(entry.infoHash) },
+                  {
+                    label: t("blocklist.remove"),
+                    icon: Trash2,
+                    destructive: true,
+                    onSelect: () => deleteMutation.mutate(entry),
+                    confirm: {
+                      title: t("blocklist.removeDialog.title"),
+                      description: t("blocklist.removeDialog.description", { name: name || incognito.hash(entry.infoHash), instance: instanceName }),
+                      confirmLabel: t("blocklist.remove"),
+                    },
                   },
-                },
-              ],
-            }
-          }}
-          empty={{
-            title: t("blocklist.emptyTitle"),
-            description: t("blocklist.emptyDescription"),
-            onAdd: () => openEditor({ mode: "add" }),
-          }}
-        />
+                ],
+              }
+            }}
+            empty={{
+              title: t("blocklist.emptyTitle"),
+              description: t("blocklist.emptyDescription"),
+              onAdd: () => openEditor({ mode: "add" }),
+            }}
+          />
+        </div>
       </Section>
       <BlocklistEditor
         key={editorSession}
@@ -180,10 +197,8 @@ export function BlocklistTab({ instances }: BlocklistTabProps) {
         instances={instances}
         defaultInstanceId={instanceId}
         entryName={editor.mode === "edit" ? describe(editor.entry).name : ""}
-        pending={saveMutation.isPending}
-        error={saveMutation.error ? incognito.reason(saveMutation.error.message) : undefined}
         onClose={() => setEditor({ mode: "closed" })}
-        onSave={(payload) => saveMutation.mutate(payload)}
+        onSave={save}
       />
     </>
   )
@@ -194,13 +209,11 @@ interface BlocklistEditorProps {
   instances: Instance[]
   defaultInstanceId: number | null
   entryName: string
-  pending: boolean
-  error?: string
   onClose: () => void
   onSave: (payload: BlocklistPayload) => void
 }
 
-function BlocklistEditor({ state, instances, defaultInstanceId, entryName, pending, error, onClose, onSave }: BlocklistEditorProps) {
+function BlocklistEditor({ state, instances, defaultInstanceId, entryName, onClose, onSave }: BlocklistEditorProps) {
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
   const entry = state.mode === "edit" ? state.entry : null
@@ -232,8 +245,6 @@ function BlocklistEditor({ state, instances, defaultInstanceId, entryName, pendi
       ) : t("blocklist.addDialog.description")}
       submitLabel={t(entry ? "blocklist.editDialog.save" : "blocklist.addDialog.submit")}
       onSubmit={submit}
-      pending={pending}
-      error={error}
     >
       {!entry && instances.length > 1 && (
         <Field label={t("blocklist.instanceLabel")}>

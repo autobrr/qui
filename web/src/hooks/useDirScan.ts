@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { api } from "@/lib/api"
+import { patchCache } from "@/lib/optimistic"
 import type {
   DirScanDirectory,
   DirScanDirectoryCreate,
@@ -24,13 +25,23 @@ export function isRunActive(run: DirScanRun): boolean {
   return ACTIVE_STATUSES.includes(run.status)
 }
 
+export const DIR_SCAN_SETTINGS_KEY = ["dir-scan", "settings"] as const
+export const DIR_SCAN_DIRECTORIES_KEY = ["dir-scan", "directories"] as const
+
+export const dirScanSettingsQuery = queryOptions({
+  queryKey: DIR_SCAN_SETTINGS_KEY,
+  queryFn: () => api.getDirScanSettings(),
+  staleTime: 30_000,
+})
+
+export const dirScanDirectoriesQuery = queryOptions({
+  queryKey: DIR_SCAN_DIRECTORIES_KEY,
+  queryFn: () => api.listDirScanDirectories(),
+  staleTime: 30_000,
+})
+
 export function useDirScanSettings(options?: { enabled?: boolean }) {
-  return useQuery({
-    queryKey: ["dir-scan", "settings"],
-    queryFn: () => api.getDirScanSettings(),
-    enabled: options?.enabled ?? true,
-    staleTime: 30_000,
-  })
+  return useQuery({ ...dirScanSettingsQuery, enabled: options?.enabled ?? true })
 }
 
 export function useUpdateDirScanSettings() {
@@ -38,19 +49,19 @@ export function useUpdateDirScanSettings() {
 
   return useMutation({
     mutationFn: (data: DirScanSettingsUpdate) => api.updateDirScanSettings(data),
+    onMutate: (data) => patchCache<DirScanSettings>(queryClient, DIR_SCAN_SETTINGS_KEY, (current) => ({ ...current, ...data })),
+    onError: (_error, _data, rollback) => {
+      rollback?.()
+      void queryClient.invalidateQueries({ queryKey: DIR_SCAN_SETTINGS_KEY })
+    },
     onSuccess: (settings: DirScanSettings) => {
-      queryClient.setQueryData<DirScanSettings>(["dir-scan", "settings"], settings)
+      queryClient.setQueryData<DirScanSettings>(DIR_SCAN_SETTINGS_KEY, settings)
     },
   })
 }
 
 export function useDirScanDirectories(options?: { enabled?: boolean }) {
-  return useQuery({
-    queryKey: ["dir-scan", "directories"],
-    queryFn: () => api.listDirScanDirectories(),
-    enabled: options?.enabled ?? true,
-    staleTime: 30_000,
-  })
+  return useQuery({ ...dirScanDirectoriesQuery, enabled: options?.enabled ?? true })
 }
 
 export function useCreateDirScanDirectory() {
@@ -85,9 +96,9 @@ export function useDeleteDirScanDirectory() {
 
   return useMutation({
     mutationFn: (directoryId: number) => api.deleteDirScanDirectory(directoryId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["dir-scan", "directories"] })
-    },
+    onMutate: (directoryId) => patchCache<DirScanDirectory[]>(queryClient, DIR_SCAN_DIRECTORIES_KEY, (directories) => directories.filter((directory) => directory.id !== directoryId)),
+    onError: (_error, _directoryId, rollback) => rollback?.(),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: DIR_SCAN_DIRECTORIES_KEY }),
   })
 }
 
@@ -137,16 +148,28 @@ export function useCancelDirScan(directoryId: number) {
   })
 }
 
+export function dirScanStatusQuery(directoryId: number) {
+  return queryOptions({
+    queryKey: ["dir-scan", "directory", directoryId, "status"],
+    queryFn: () => api.getDirScanStatus(directoryId),
+    enabled: directoryId > 0,
+    refetchInterval: (query) => (query.state.data?.runs.some(isRunActive) ? 1_000 : false),
+  })
+}
+
 export function useDirScanStatus(directoryId: number, options?: { enabled?: boolean }) {
   const shouldEnable = (options?.enabled ?? true) && directoryId > 0
 
   useActivityStream(shouldEnable)
 
-  return useQuery({
-    queryKey: ["dir-scan", "directory", directoryId, "status"],
-    queryFn: () => api.getDirScanStatus(directoryId),
-    enabled: shouldEnable,
-    refetchInterval: (query) => (query.state.data?.runs.some(isRunActive) ? 1_000 : false),
+  return useQuery({ ...dirScanStatusQuery(directoryId), enabled: shouldEnable })
+}
+
+export function useDirScanRunning(): boolean {
+  const { data: directories } = useDirScanDirectories()
+  return useQueries({
+    queries: (directories ?? []).map((directory) => dirScanStatusQuery(directory.id)),
+    combine: (results) => results.some((result) => result.data?.runs.some(isRunActive) ?? false),
   })
 }
 

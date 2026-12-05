@@ -200,6 +200,7 @@ var reachLines = []reachLine{
 	general("POST /instances/{instanceID}/rss/items/move"),
 	general("POST /instances/{instanceID}/rss/items/refresh"),
 	general("POST /instances/{instanceID}/rss/rules"),
+	general("POST /instances/{instanceID}/rss/rule-preview"),
 	general("POST /instances/{instanceID}/rss/rules/reprocess"),
 	general("POST /instances/{instanceID}/tags"),
 	general("POST /instances/{instanceID}/torrents/add-peers"),

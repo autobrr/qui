@@ -31,11 +31,11 @@ const appInfo = {
 
 const release = { tag_name: "v1.31.1", html_url: "https://example.invalid/releases/v1.31.1", published_at: "2026-11-30T10:00:00Z", body: "Notes" }
 
-let latest: () => Response
+let latest: () => Response | Promise<Response>
 
 const runningRelease = { tag_name: "v1.30.0", html_url: "https://example.invalid/releases/v1.30.0", published_at: "2026-11-29T10:00:00Z", body: "Running notes", prompt: false }
 
-function renderPanel(answer: () => Response, options: { bannerRelease?: LatestRelease; bannerUpdatedAt?: number; onWhatsNewOpened?: () => void; openWhatsNew?: "newest" | "running"; running?: RunningRelease } = {}) {
+function renderPanel(answer: () => Response | Promise<Response>, options: { bannerRelease?: LatestRelease; bannerUpdatedAt?: number; onWhatsNewOpened?: () => void; openWhatsNew?: "newest" | "running"; running?: RunningRelease } = {}) {
   latest = answer
   let latestRequests = 0
   let promptDismissals = 0
@@ -94,12 +94,25 @@ it("says up to date after a check that found no newer release", async () => {
   expect(screen.queryByText("Could not check")).toBeNull()
 })
 
-it("says an update is available when the check found a newer release", async () => {
+it("says an update is available when the check found a newer release, and keeps it while it checks again", async () => {
   renderPanel(() => HttpResponse.json(release))
 
   expect(await screen.findByText("Available update")).toBeTruthy()
   expect(screen.getByText("v1.31.1")).toBeTruthy()
   expect(screen.queryByText("Could not check")).toBeNull()
+  expect(screen.getByRole("button", { name: /Notes for v1\.31\.1/ })).toBeTruthy()
+
+  let answer: (() => void) | undefined
+  latest = () => new Promise<Response>((resolve) => {
+    answer = () => resolve(HttpResponse.json(release))
+  })
+  const refetch = client.refetchQueries({ queryKey: ["latest-version", "update-check"] })
+  await vi.waitFor(() => expect(answer).toBeDefined())
+
+  expect(screen.getByText("Available update")).toBeTruthy()
+  expect(screen.queryByText("Checking…")).toBeNull()
+  answer?.()
+  await act(() => refetch)
 })
 
 it("says it could not check when a refresh fails after it found a newer release", async () => {

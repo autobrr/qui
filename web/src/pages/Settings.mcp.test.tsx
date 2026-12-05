@@ -18,13 +18,15 @@ vi.mock("@/components/settings/ApplicationSettings", () => ({ ApplicationInfoPan
 
 function renderMcpTab(authMode = "builtin", enabled = false, allowDeletes = false) {
   const writes: unknown[] = []
+  let stored = { enabled, allowDeletes }
   server.use(
     http.get("*/api/application/info", () => HttpResponse.json({ authMode, baseUrl: "/", experimentalFeatures: [] })),
-    http.get("*/api/mcp-settings", () => HttpResponse.json({ enabled, allowDeletes })),
+    http.get("*/api/mcp-settings", () => HttpResponse.json(stored)),
     http.put("*/api/mcp-settings", async ({ request }) => {
       const change = await request.json()
       writes.push(change)
-      return HttpResponse.json({ enabled, allowDeletes, ...(change as object) })
+      stored = { ...stored, ...(change as object) }
+      return HttpResponse.json(stored)
     })
   )
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -119,7 +121,7 @@ it("sends only the setting that the switch changes", async () => {
   expect(screen.getByText("An MCP client can delete torrents, their files and other saved data, as far as its API key allows.")).toBeTruthy()
 
   const endpoint = screen.getByRole("switch", { name: "MCP endpoint" })
-  await waitFor(() => expect(endpoint.hasAttribute("disabled")).toBe(false))
+  expect(endpoint.hasAttribute("disabled")).toBe(false)
   fireEvent.click(endpoint)
   await waitFor(() => expect(writes).toHaveLength(2))
   expect(writes).toEqual([{ allowDeletes: true }, { enabled: false }])

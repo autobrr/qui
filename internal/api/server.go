@@ -502,6 +502,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 	rssSSEHandler := handlers.NewRSSSSEHandler(s.syncManager, s.shuttingDown)
 	dashboardSettingsHandler := handlers.NewDashboardSettingsHandler(s.dashboardSettingsStore)
 	mcpSettingsHandler := handlers.NewMCPSettingsHandler(s.mcpSettingsStore)
+	navStatusHandler := handlers.NewNavStatusHandler(s.backupService, s.automationActivityStore)
 	updateChannelHandler := handlers.NewUpdateChannelHandler(s.updateSettingsStore, s.updateService, version.ChannelOf(s.version))
 	clientSettingsHandler := handlers.NewClientSettingsHandler(s.clientSettingsStore, s.activityHub)
 	filterViewHandler := handlers.NewFilterViewHandler(s.filterViewStore)
@@ -681,6 +682,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 			r.With(system.Read).Get("/system-notices", systemNoticeHandler.List)
 			r.With(settings.Write).Delete("/system-notices/{kind}", systemNoticeHandler.Dismiss)
 			r.With(system.Read).Get("/application/info", applicationHandler.GetInfo)
+			r.With(browserOnly).Get("/nav-status", navStatusHandler.Get)
 			r.With(browserOnly).Post("/system/restart", systemHandler.Restart)
 			r.With(browserOnly).Post("/system/update", systemHandler.Update)
 

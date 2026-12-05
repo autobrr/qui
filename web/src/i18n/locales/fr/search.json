@@ -29,7 +29,11 @@
     "noIndexersTitle": "Aucun indexeur pour l'instant",
     "noIndexersBody": "Ajoutez un indexeur pour l'interroger depuis cette page.",
     "noIndexersAction": "Ajouter des indexeurs",
-    "indexersFailed": "Échec du chargement des indexeurs"
+    "indexersFailed": "Échec du chargement des indexeurs",
+    "allOffTitle_one": "Votre indexeur est désactivé",
+    "allOffTitle_other": "Les {{count}} indexeurs sont désactivés",
+    "allOffBody": "Activez un indexeur pour le rechercher depuis cette page.",
+    "allOffAction": "Gérer les indexeurs dans les Paramètres"
   },
   "searchForm": {
     "advanced": "Avancé",
@@ -101,7 +105,8 @@
     "offset": {
       "label": "Décalage",
       "placeholder": "0"
-    }
+    },
+    "paging": "Pagination"
   },
   "results": {
     "count_one": "{{count}} résultat",
@@ -120,7 +125,6 @@
     "partialHint": "Certains indexeurs n'ont pas répondu. Rafraîchissez pour les interroger à nouveau.",
     "refresh": "Rafraîchir",
     "refreshFromIndexers": "Rafraîchir depuis les indexeurs",
-    "refreshCooldown": "Vous pourrez rafraîchir à nouveau dans un instant",
     "showMore": "Afficher plus",
     "shownOf": "{{shown}} sur {{total}} affichés",
     "categoryFallback": "Catégorie {{id}}",
@@ -132,7 +136,19 @@
     "retry": "Réessayer",
     "idleTitle": "Recherchez dans vos indexeurs",
     "idleHint": "Saisissez un titre, un ID IMDb comme tt1234567 ou un ID TVDb comme tvdb 123456.",
-    "free": "Gratuit"
+    "free": "Gratuit",
+    "progress_one": "{{answered}} indexeur sur {{count}} a répondu",
+    "progress_other": "{{answered}} indexeurs sur {{count}} ont répondu",
+    "waitingOn": "En attente de",
+    "waitingMore": "+{{count}} autres",
+    "waitQueued": "en file d'attente",
+    "waitRateLimited": "limite de requêtes, encore {{time}}",
+    "partialNamed_one": "{{count}} indexeur n'a pas répondu :",
+    "partialNamed_other": "{{count}} indexeurs n'ont pas répondu :",
+    "retryMissing_one": "L'interroger à nouveau",
+    "retryMissing_other": "Interroger ces {{count}} à nouveau",
+    "refreshCooldownIn": "Rafraîchir à nouveau dans {{seconds}} s",
+    "retryMissingShort": "Réinterroger"
   },
   "facets": {
     "collection": "Service",
@@ -158,13 +174,18 @@
     "openIndexer": "Ouvrir sur l'indexeur",
     "copyTitle": "Copier le titre",
     "discount": "{{percent}} %",
-    "upload": "{{factor}}× envoi"
+    "upload": "{{factor}}× envoi",
+    "addedTo": "Ajouté à {{name}}"
   },
   "bulk": {
     "label": "Résultats sélectionnés",
     "selected_one": "{{count}} sélectionné",
     "selected_other": "{{count}} sélectionnés",
-    "selectShown": "Sélectionner tous les résultats affichés"
+    "selectShown": "Sélectionner tous les résultats affichés",
+    "addCount_one": "Ajouter {{count}}",
+    "addCount_other": "Ajouter {{count}}",
+    "addCountTo_one": "Ajouter {{count}} à {{name}}",
+    "addCountTo_other": "Ajouter {{count}} à {{name}}"
   },
   "historyMeta": "{{type}} · {{count}} résultats · {{timestamp}}",
   "table": {

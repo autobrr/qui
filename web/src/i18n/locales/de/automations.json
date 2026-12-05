@@ -7,7 +7,12 @@
   "tabs": {
     "workflows": "Workflows",
     "reannounce": "Reannounce",
-    "orphanScan": "Orphan-Scan"
+    "orphanScan": "Orphan-Scan",
+    "activeWorkflows_one": "{{count}} an",
+    "activeWorkflows_other": "{{count}} an",
+    "instancesOn_one": "{{count}} an",
+    "instancesOn_other": "{{count}} an",
+    "scanRunning": "Läuft"
   },
   "queryBuilder": {
     "noConditions": "Keine Bedingungen",
@@ -169,6 +174,17 @@
       "Mode": "Modus",
       "Files": "Dateien"
     },
+    "fieldTypes": {
+      "string": "Text",
+      "float": "Zahl",
+      "integer": "Ganzzahl",
+      "percentage": "Prozent",
+      "bytes": "Größe",
+      "duration": "Dauer",
+      "speed": "Geschwindigkeit",
+      "boolean": "Ja/Nein",
+      "choice": "Auswahl"
+    },
     "operators": {
       "equals": "gleich",
       "notEquals": "ungleich",
@@ -235,6 +251,12 @@
       "remoteInstance": "Nicht verfügbar auf Remote-Instanzen",
       "filesystemAccess": "Erfordert Dateisystemzugriff. Aktiviere in den Instanzeinstellungen „Lokaler Dateisystemzugriff“ oder richte dort SSH-Zugriff ein."
     },
-    "ruleSkip": "Läuft nicht auf dieser Instanz: {{field}} erfordert {{requires}}."
+    "ruleSkip": "Läuft nicht auf dieser Instanz: {{field}} erfordert {{requires}}.",
+    "loadingCategories": "Kategorien werden geladen…",
+    "removeCondition": "Bedingung entfernen",
+    "removeGroup": "Gruppe entfernen",
+    "dragCondition": "Bedingung ziehen",
+    "switchToOr": "Auf eine beliebige Bedingung umstellen (OR)",
+    "switchToAnd": "Auf alle Bedingungen umstellen (AND)"
   }
 }

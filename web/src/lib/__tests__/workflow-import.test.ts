@@ -359,4 +359,18 @@ describe("sendWorkflowImport", () => {
       { status: "failed", source: "c.json", target: 7, name: "Refused", item: null, problem: "server", detail: "conditions.pause: mixed conditions" },
     ])
   })
+
+  it("counts each create as done, also a refused one", async () => {
+    const steps = planWorkflowImport([
+      source("a.json", [workflow("One"), workflow("Refused")]),
+      { id: "bad.json", label: "bad.json", text: "nope" },
+    ], onInstance(7, []))
+
+    const progress: string[] = []
+    await sendWorkflowImport(steps, async (_instanceId, payload) => {
+      if (payload.name === "Refused") throw new Error("refused")
+    }, (done, total) => progress.push(`${done}/${total}`))
+
+    expect(progress).toEqual(["0/2", "1/2", "2/2"])
+  })
 })

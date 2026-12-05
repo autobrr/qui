@@ -58,7 +58,8 @@
     "tracker_error_one": "{{count}} error del tracker",
     "tracker_error_other": "{{count}} errors del tracker",
     "errored_one": "{{count}} error",
-    "errored_other": "{{count}} errors"
+    "errored_other": "{{count}} errors",
+    "opensList": "Obre la llista de torrents filtrada per aquests torrents"
   },
   "details": {
     "host": "Amfitrió",
@@ -136,6 +137,6 @@
     "getStarted": "Comença afegint la teva primera instància de qBittorrent",
     "allDisabled": "Totes les instàncies estan desactivades",
     "enableInstance": "Activa una instància a Configuració → Instàncies per veure les estadístiques del tauler.",
-    "manageInstances": "Gestiona les instàncies"
+    "enableAction": "Obre la configuració de la instància"
   }
 }

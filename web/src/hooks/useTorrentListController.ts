@@ -52,7 +52,7 @@ export function useTorrentListController({
     order,
     groupCopies: requestGroups,
   })
-  const { torrents, hasLoadedAll, isLoadingMore } = list
+  const { torrents, hasLoadedAll, isLoadingMore, showsPreviousScope } = list
 
   const [loadMoreWindow, dispatch] = useReducer(loadMoreWindowReducer, EMPTY_LOAD_MORE_WINDOW)
   const [groupExpansion, dispatchExpansion] = useReducer(copyGroupExpansionReducer, COLLAPSED_COPY_GROUPS)
@@ -101,7 +101,7 @@ export function useTorrentListController({
     ...list,
     visibleRows,
     loadedRows: Math.min(loadMoreWindow.loadedRows, visibleRows.length),
-    hasMoreRows: loadMoreWindow.loadedRows < loadMoreWindow.listLength || !hasLoadedAll,
+    hasMoreRows: loadMoreWindow.loadedRows < loadMoreWindow.listLength || (!hasLoadedAll && !showsPreviousScope),
     reportNearEnd,
     listKey,
     groupExpansion,

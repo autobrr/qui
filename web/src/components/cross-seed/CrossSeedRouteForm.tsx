@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { UnsavedMark } from "@/components/cross-seed/UnsavedMark"
 import { crossSeedRouteKey, crossSeedRoutesKey, useCrossSeedRoute, useCrossSeedRoutes } from "@/hooks/useCrossSeedRoutes"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useInstances } from "@/hooks/useInstances"
@@ -74,7 +75,19 @@ function overlappingRows(rows: CrossSeedRouteRow[]): [string, string] | undefine
   }
 }
 
-export function CrossSeedRouteForm({ instance, localWrite }: { instance: Instance; localWrite: boolean }) {
+export interface RouteDraft {
+  crossSeedInstanceId?: number
+  paths: Record<string, string>
+}
+
+interface CrossSeedRouteFormProps {
+  instance: Instance
+  localWrite: boolean
+  draft: RouteDraft | null
+  onDraftChange: (draft: RouteDraft | null) => void
+}
+
+export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange }: CrossSeedRouteFormProps) {
   const { t } = useTranslation("crossseed")
   const queryClient = useQueryClient()
   const { instances = [] } = useInstances()
@@ -84,7 +97,6 @@ export function CrossSeedRouteForm({ instance, localWrite }: { instance: Instanc
   const savedRoute = saved ? routeQuery.data : undefined
   const { isLoading: isLoadingRoute, isFetching: isFetchingRoute } = routeQuery
   const routeReadFailed = saved !== undefined && routeQuery.isError
-  const [draft, setDraft] = useState<{ crossSeedInstanceId?: number; paths: Record<string, string> } | null>(null)
   const [checking, setChecking] = useState(false)
   const [confirm, setConfirm] = useState<{ clear: true; baseDirs?: never; countUnknown?: boolean } | { clear: false; baseDirs?: string[]; countUnknown?: never } | null>(null)
 
@@ -132,7 +144,7 @@ export function CrossSeedRouteForm({ instance, localWrite }: { instance: Instanc
   })
   const onRouteChanged = async () => {
     await queryClient.invalidateQueries({ queryKey: crossSeedRoutesKey })
-    setDraft(null)
+    onDraftChange(null)
     testRoute.reset()
   }
   const saveRoute = useMutation({
@@ -188,10 +200,10 @@ export function CrossSeedRouteForm({ instance, localWrite }: { instance: Instanc
 
   const edit = (next: { crossSeedInstanceId?: number; baseDir?: string; mappedPath?: string }) => {
     testRoute.reset()
-    setDraft(prev => ({
-      crossSeedInstanceId: next.crossSeedInstanceId ?? prev?.crossSeedInstanceId,
-      paths: next.baseDir === undefined ? prev?.paths ?? {} : { ...prev?.paths, [next.baseDir]: next.mappedPath ?? "" },
-    }))
+    onDraftChange({
+      crossSeedInstanceId: next.crossSeedInstanceId ?? draft?.crossSeedInstanceId,
+      paths: next.baseDir === undefined ? draft?.paths ?? {} : { ...draft?.paths, [next.baseDir]: next.mappedPath ?? "" },
+    })
   }
 
   const busy = checking || testRoute.isPending || saveRoute.isPending || clearRoute.isPending
@@ -286,22 +298,23 @@ export function CrossSeedRouteForm({ instance, localWrite }: { instance: Instanc
         </div>
       ))}
 
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => testRoute.mutate()} disabled={!canSubmit}>
-          {testRoute.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" onClick={() => testRoute.mutate()} pending={testRoute.isPending} disabled={!canSubmit}>
           {t("routeForm.testRoute")}
         </Button>
-        <Button size="sm" onClick={handleSave} disabled={!canSubmit}>
-          {saveRoute.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        <Button size="sm" onClick={handleSave} pending={saveRoute.isPending} disabled={!canSubmit}>
           {t("routeForm.saveRoute")}
         </Button>
         {saved && (
-          <Button size="sm" variant="destructive" onClick={handleClear} disabled={busy || isFetchingRoute}>
-            {clearRoute.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          <Button size="sm" variant="destructive" onClick={handleClear} pending={clearRoute.isPending} disabled={busy || isFetchingRoute}>
             {t("routeForm.clearRoute")}
           </Button>
         )}
+        {draft !== null && <UnsavedMark />}
       </div>
+      {disabledReason === undefined && crossSeedInstanceId === undefined && (
+        <p className="text-xs text-muted-foreground">{t("routeForm.pickCrossSeedInstance")}</p>
+      )}
 
       <RouteProtectionConfirmDialog
         open={confirm !== null}
@@ -311,6 +324,7 @@ export function CrossSeedRouteForm({ instance, localWrite }: { instance: Instanc
         crossSeedName={savedCrossSeed?.name ?? ""}
         routedTorrents={routeReadFailed || confirm?.countUnknown ? null : confirmRows && countRoutedTorrents(confirmRows)}
         clear={confirm?.clear}
+        confirmLabel={t(confirm?.clear ? "routeForm.clearRoute" : "routeForm.saveRoute")}
       />
     </div>
   )

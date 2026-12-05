@@ -71,6 +71,18 @@ export interface OrphanScanRun {
   completedAt?: string | null
   filesystemMode: FilesystemMode
   identityComplete: boolean
+  progress?: OrphanScanProgress
+}
+
+export type OrphanScanStage = "torrents" | "walking" | "checking" | "saving"
+
+export interface OrphanScanProgress {
+  stage: OrphanScanStage
+  torrents: number
+  rootsDone: number
+  rootsTotal: number
+  filesSeen: number
+  orphansFound: number
 }
 
 export interface OrphanScanFile {

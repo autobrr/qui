@@ -4,16 +4,19 @@
  */
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import type { ReactNode } from "react"
+import { createRef, type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import type { FilesystemCapabilities, Instance } from "@/types"
+import type { UnsavedHandle } from "@/components/cross-seed/unsaved"
+import type { RouteDraft } from "@/components/cross-seed/CrossSeedRouteForm"
+import type { CrossSeedRoute, FilesystemCapabilities, Instance } from "@/types"
 
 const mocks = vi.hoisted(() => ({
   instances: { instances: [] as unknown[], updateInstance: vi.fn(), isUpdating: false },
   toastError: vi.fn(),
-  routeFormProps: [] as { localWrite: boolean }[],
+  routeFormProps: [] as { localWrite: boolean; draft: RouteDraft | null; onDraftChange: (draft: RouteDraft | null) => void }[],
   translation: { t: (key: string) => key },
   getCrossSeedRoute: vi.fn().mockResolvedValue(null),
+  routes: { data: [] as CrossSeedRoute[] },
 }))
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -24,10 +27,10 @@ vi.mock("sonner", () => ({ toast: { error: mocks.toastError, success: vi.fn() } 
 vi.mock("@/components/ui/field-help", () => ({
   FieldHelp: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }))
-vi.mock("@/components/cross-seed/PooledCompletionSetting", () => ({ PooledCompletionSetting: () => null }))
 vi.mock("@/hooks/useInstances", () => ({ useInstances: () => mocks.instances }))
+vi.mock("@/hooks/useCrossSeedRoutes", () => ({ useCrossSeedRoutes: () => mocks.routes }))
 vi.mock("@/components/cross-seed/CrossSeedRouteForm", () => ({
-  CrossSeedRouteForm: (props: { localWrite: boolean }) => {
+  CrossSeedRouteForm: (props: { localWrite: boolean; draft: RouteDraft | null; onDraftChange: (draft: RouteDraft | null) => void }) => {
     mocks.routeFormProps.push(props)
     return null
   },
@@ -39,6 +42,7 @@ import { HardlinkModeSettings } from "../HardlinkModeSettings"
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  mocks.routes.data = []
   mocks.getCrossSeedRoute.mockResolvedValue(null)
 })
 
@@ -77,7 +81,7 @@ const cases = [
 describe("HardlinkModeSettings", () => {
   it.each(cases)("offers the link modes and saves them from the write capability for $name", async ({ instance, canWrite, canReflink }) => {
     mocks.instances.instances = [instance]
-    render(<HardlinkModeSettings pooledPartialCompletionEnabled={false} onPooledPartialCompletionEnabledChange={() => {}} />)
+    render(<HardlinkModeSettings />)
     fireEvent.click(screen.getByText("qbit"))
 
     expect(screen.getByRole("radio", { name: "rules.hardlink" }).hasAttribute("disabled")).toBe(!canWrite)
@@ -86,12 +90,39 @@ describe("HardlinkModeSettings", () => {
     expect(mocks.routeFormProps.at(-1)?.localWrite).toBe(canReflink)
 
     fireEvent.change(screen.getByPlaceholderText("rules.baseDirectoriesPlaceholder"), { target: { value: "/data/links2" } })
-    fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+    fireEvent.click(screen.getByRole("button", { name: "rules.saveInstance" }))
 
     await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(canWrite ? 1 : 0))
     if (!canWrite) {
       expect(mocks.toastError).toHaveBeenCalledWith("toast.cannotEnableMode", expect.anything())
     }
+  })
+
+  it("keeps the Save of every other instance off until the save of one lands", async () => {
+    const first = cases[0].instance
+    const second = { ...first, id: 2, name: "seedbox" }
+    mocks.instances.instances = [first, second]
+    render(<HardlinkModeSettings />)
+    fireEvent.click(screen.getByText("qbit"))
+    fireEvent.click(screen.getByText("seedbox"))
+    const [firstDir, secondDir] = screen.getAllByPlaceholderText("rules.baseDirectoriesPlaceholder")
+    fireEvent.change(firstDir, { target: { value: "/data/one" } })
+    fireEvent.change(secondDir, { target: { value: "/data/two" } })
+
+    fireEvent.click(screen.getAllByRole("button", { name: "rules.saveInstance" })[0])
+    await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1))
+    expect(screen.getAllByRole("button", { name: "rules.saveInstance" })[1].hasAttribute("disabled")).toBe(true)
+
+    const [, firstSave] = mocks.instances.updateInstance.mock.calls[0]
+    act(() => {
+      firstSave.onSuccess()
+      firstSave.onSettled()
+    })
+    const [secondSave] = screen.getAllByRole("button", { name: "rules.saveInstance" })
+    expect(secondSave.hasAttribute("disabled")).toBe(false)
+    fireEvent.click(secondSave)
+    await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(2))
+    expect(mocks.instances.updateInstance.mock.calls[1][0]).toMatchObject({ id: 2, data: { hardlinkBaseDir: "/data/two" } })
   })
 
   describe("on a Source instance", () => {
@@ -106,10 +137,10 @@ describe("HardlinkModeSettings", () => {
 
     function saveBaseDirs(value: string) {
       mocks.instances.instances = [source, seedbox]
-      render(<HardlinkModeSettings pooledPartialCompletionEnabled={false} onPooledPartialCompletionEnabledChange={() => {}} />)
+      render(<HardlinkModeSettings />)
       fireEvent.click(screen.getByText("qbit"))
       fireEvent.change(screen.getByPlaceholderText("rules.baseDirectoriesPlaceholder"), { target: { value } })
-      fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+      fireEvent.click(screen.getByRole("button", { name: "rules.saveInstance" }))
     }
 
     it("asks before a save that removes a mapped base folder, with the routed torrents under it", async () => {
@@ -126,7 +157,7 @@ describe("HardlinkModeSettings", () => {
         expect(screen.getByText("routeConfirm.orphanScan")).toBeTruthy()
         expect(mocks.instances.updateInstance).not.toHaveBeenCalled()
 
-        fireEvent.click(screen.getByRole("button", { name: "routeConfirm.confirm" }))
+        fireEvent.click(screen.getByRole("button", { name: "rules.saveInstance" }))
         expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1)
         expect(mocks.instances.updateInstance.mock.calls[0][0].data.hardlinkBaseDir).toBe("/data/more")
       } finally {
@@ -147,10 +178,10 @@ describe("HardlinkModeSettings", () => {
       })
       try {
         mocks.instances.instances = [{ ...source, hardlinkBaseDir: `/data/links, /data/more/, ${added}` }, seedbox]
-        render(<HardlinkModeSettings pooledPartialCompletionEnabled={false} onPooledPartialCompletionEnabledChange={() => {}} />)
+        render(<HardlinkModeSettings />)
         fireEvent.click(screen.getByText("qbit"))
         fireEvent.change(screen.getByPlaceholderText("rules.baseDirectoriesPlaceholder"), { target: { value: "/data/links, /data/more" } })
-        fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+        fireEvent.click(screen.getByRole("button", { name: "rules.saveInstance" }))
 
         await screen.findByText("routeConfirm.count:5")
         expect(mocks.instances.updateInstance).not.toHaveBeenCalled()
@@ -171,17 +202,19 @@ describe("HardlinkModeSettings", () => {
       expect(mocks.instances.updateInstance).not.toHaveBeenCalled()
     })
 
-    it("keeps Save changes and the form off while the route read runs, and saves when it finds no route", async () => {
+    it("keeps Save changes and the form off while the route read runs, and shows the save pending until it settles", async () => {
       let answer: ((value: unknown) => void) | undefined
       mocks.getCrossSeedRoute.mockImplementation(() => new Promise(resolve => { answer = resolve }))
       saveBaseDirs("/data/more")
 
-      expect(screen.getByRole<HTMLButtonElement>("button", { name: "rules.saveChanges" }).disabled).toBe(true)
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "rules.saveInstance" }).disabled).toBe(true)
       expect(screen.getByPlaceholderText<HTMLInputElement>("rules.baseDirectoriesPlaceholder").disabled).toBe(true)
       expect(mocks.instances.updateInstance).not.toHaveBeenCalled()
       await act(async () => answer?.(null))
       expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1)
-      expect(screen.getByRole<HTMLButtonElement>("button", { name: "rules.saveChanges" }).disabled).toBe(false)
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "rules.saveInstance" }).getAttribute("aria-busy")).toBe("true")
+      act(() => mocks.instances.updateInstance.mock.calls[0][1].onSettled())
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "rules.saveInstance" }).disabled).toBe(false)
     })
 
     it("saves nothing and says so when the route read fails", async () => {
@@ -197,10 +230,10 @@ describe("HardlinkModeSettings", () => {
       const cafe = "/data/cafe\u0301"
       mocks.instances.instances = [{ ...source, hardlinkBaseDir: cafe }, seedbox]
       mocks.getCrossSeedRoute.mockResolvedValue({ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [{ baseDir: cafe.normalize("NFC"), mappedPath: "/mnt/cafe", routedTorrents: 1 }] })
-      render(<HardlinkModeSettings pooledPartialCompletionEnabled={false} onPooledPartialCompletionEnabledChange={() => {}} />)
+      render(<HardlinkModeSettings />)
       fireEvent.click(screen.getByText("qbit"))
       fireEvent.change(screen.getByPlaceholderText("rules.baseDirectoriesPlaceholder"), { target: { value: `${cafe}, /data/new` } })
-      fireEvent.click(screen.getByRole("button", { name: "rules.saveChanges" }))
+      fireEvent.click(screen.getByRole("button", { name: "rules.saveInstance" }))
 
       await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1))
       expect(screen.queryByText("routeConfirm.title")).toBeNull()
@@ -213,5 +246,46 @@ describe("HardlinkModeSettings", () => {
       await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1))
       expect(screen.queryByText("routeConfirm.title")).toBeNull()
     })
+  })
+
+  describe("on a Cross-seed instance", () => {
+    const local: FilesystemCapabilities = { read: true, identity: true, trustedIdentity: true, write: true, content: true }
+    const seedbox = { ...makeInstance(true, local), id: 2, name: "seedbox" }
+    const library = makeInstance(true, local)
+
+    it("names the Cross-seed instance on the header of its Source, and the Source on the header of the Cross-seed instance", () => {
+      mocks.translation.t = ((key: string, options?: { name?: string; names?: string }) => options?.name ?? options?.names ? `${key}:${options.name ?? options.names}` : key) as typeof mocks.translation.t
+      mocks.instances.instances = [library, seedbox]
+      mocks.routes.data = [{ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [] }]
+      try {
+        render(<HardlinkModeSettings />)
+
+        const headerOf = (name: string) => screen.getByText(name).closest("button")
+        expect(headerOf("qbit")?.textContent).toContain("routeForm.routesTo:seedbox")
+        expect(headerOf("seedbox")?.textContent).toContain("routeForm.receivesFrom:qbit")
+      } finally {
+        mocks.translation.t = (key: string) => key
+      }
+    })
+  })
+
+  it("marks an instance Unsaved while its route has an edit, and keeps the edit when the instance folds", () => {
+    mocks.instances.instances = [cases[0].instance]
+    const unsaved = createRef<UnsavedHandle>()
+    render(<HardlinkModeSettings unsavedRef={unsaved} />)
+    fireEvent.click(screen.getByText("qbit"))
+
+    expect(unsaved.current?.dirty()).toBe(false)
+    act(() => mocks.routeFormProps.at(-1)?.onDraftChange({ crossSeedInstanceId: 2, paths: {} }))
+    expect(screen.getByText("form.unsavedShort")).toBeTruthy()
+    expect(unsaved.current?.dirty()).toBe(true)
+
+    fireEvent.click(screen.getByText("qbit"))
+    fireEvent.click(screen.getByText("qbit"))
+    expect(mocks.routeFormProps.at(-1)?.draft).toEqual({ crossSeedInstanceId: 2, paths: {} })
+
+    act(() => mocks.routeFormProps.at(-1)?.onDraftChange(null))
+    expect(screen.queryByText("form.unsavedShort")).toBeNull()
+    expect(unsaved.current?.dirty()).toBe(false)
   })
 })

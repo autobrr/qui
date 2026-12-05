@@ -217,6 +217,12 @@ linters:
         - pattern: ^(driver\.(Driver\.Open|DriverContext\.OpenConnector|Connector\.Connect)|(sqlite|stdlib)\.Driver\.Open|stdlib\.Driver\.OpenConnector|pq\.(Open|DialOpen|NewConnector|NewConnectorConfig|Driver\.Open|NewListener|NewDialListener))$
           pkg: ^(database/sql/driver|github\.com/jackc/pgx/v5/stdlib|github\.com/lib/pq|modernc\.org/sqlite)$
           msg: open SQLite and Postgres connections through internal/database, which sets the UTC time-zone handling
+        - pattern: ^context\.(WithValue|Context\.Value)$
+          pkg: ^context$
+          msg: the sync manager takes a read option as a parameter of the call, never from the context (ADR 0048, ADR 0105)
+        - pattern: ^time\.Time\.(Format|AppendFormat)$
+          pkg: ^time$
+          msg: a store binds a plain time.Time and never formats a time as text (ADR 0045)
         # One package owns the sync object of go-qbittorrent (ADR 0051). The
         # type rule also catches an interface method or a field whose type names
         # the object, and each method call on an object of that type.
@@ -329,6 +335,18 @@ linters:
       - std-error-handling
 
     rules:
+      - path-except: ^internal/qbittorrent/
+        linters:
+          - forbidigo
+        text: the sync manager takes a read option as a parameter of the call
+      - path-except: ^internal/models/
+        linters:
+          - forbidigo
+        text: a store binds a plain time\.Time
+      - path: _test\.go$
+        linters:
+          - forbidigo
+        text: the sync manager takes a read option as a parameter of the call|a store binds a plain time\.Time
       # JSON leaves the handler packages only through internal/secrets (ADR 0107).
       - path-except: ^internal/api/(handlers|sse)/
         linters:

@@ -29,7 +29,8 @@ vi.mock("sonner", () => ({
   },
 }))
 
-vi.mock("react-i18next", () => ({
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => ({
     t: (key: string, opts?: { message?: string; count?: number; added?: number; failed?: number; completedPart?: string; completedPrefix?: string }) => {
       if (opts?.message) return `${key}:${opts.message}`

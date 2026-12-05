@@ -48,6 +48,7 @@ func (h *RSSHandler) Routes(r chi.Router) {
 	r.With(rss.Write).Put("/rules/{ruleName}/rename", h.RenameRule)
 	r.With(rss.Write).Delete("/rules/{ruleName}", h.RemoveRule)
 	r.With(rss.Read).Get("/rules/{ruleName}/preview", h.GetMatchingArticles)
+	r.With(rss.Write).Post("/rule-preview", h.PreviewRule)
 	r.With(rss.Run).Post("/rules/reprocess", h.ReprocessRules)
 }
 

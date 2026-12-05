@@ -37,6 +37,7 @@ function renderCompactRow(torrent: Torrent, incognito: IncognitoView) {
       showCheckbox={false}
       onClick={vi.fn()}
       onContextMenu={vi.fn()}
+      onPointerDown={vi.fn()}
       onCheckboxPointerDown={vi.fn()}
       onCheckboxChange={vi.fn()}
       incognito={incognito}

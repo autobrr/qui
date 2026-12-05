@@ -6,9 +6,13 @@
 import { closeProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
 import { api } from "@/lib/api"
 import type { CrossSeedGazelleLookup, CrossSeedInstanceResult, CrossSeedSearchDecisionTrace } from "@/types"
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render as renderBare, waitFor } from "@testing-library/react"
+import type { ReactElement } from "react"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { buildCrossSeedTraceReport, CrossSeedDialog, type CrossSeedDialogProps } from "./CrossSeedDialog"
+
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: TooltipProvider })
 
 const { toast } = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock("react-i18next", async (importOriginal) => ({ ...(await importOriginal<object>()), useTranslation: () => ({ t: (key: string, options?: { time?: string }) => options?.time ? `${key} ${options.time}` : key, i18n: { language: "en" } }) }))
@@ -288,7 +292,7 @@ describe("CrossSeedDialog search scope", () => {
     expect(getByText("Gamma Video")).toBeTruthy()
   })
 
-  it("folds the indexers into their names, and folds them again when a search starts", () => {
+  it("folds the indexers into their names, and lists the asked indexers while a search runs", () => {
     const options = [{ id: 1, name: "Alpha Music" }, { id: 2, name: "Beta Tracker" }]
     const onScopeSearch = vi.fn()
     const { getByText, rerender } = render(<CrossSeedDialog {...baseProps} indexerOptions={options} onScopeSearch={onScopeSearch} />)
@@ -301,7 +305,10 @@ describe("CrossSeedDialog search scope", () => {
     fireEvent.click(getByText("crossSeedDialog.scope.searchCount"))
     expect(onScopeSearch).toHaveBeenCalledTimes(1)
     rerender(<CrossSeedDialog {...baseProps} indexerOptions={options} onScopeSearch={onScopeSearch} isLoading />)
-    expect(entryRow("Alpha Music")).toBeUndefined()
+    expect(getByText("crossSeedDialog.searchingCount")).toBeTruthy()
+    expect(entryRow("Alpha Music")?.getAttribute("data-status")).toBe("will_ask")
+    expect(entryRow("Alpha Music")?.querySelector("button")?.hasAttribute("disabled")).toBe(true)
+    expect([...document.body.querySelectorAll("button")].some(button => button.textContent === "crossSeedDialog.scope.change")).toBe(false)
   })
 
   it("opens as a drawer on a phone, with the same footer action", () => {
@@ -486,6 +493,7 @@ describe("CrossSeedDialog search scope", () => {
 
     expect(getByText("crossSeedDialog.noIndexers")).toBeTruthy()
     expect(getByText("crossSeedDialog.noIndexersHelp")).toBeTruthy()
+    expect(getByText("crossSeedDialog.gazelle.openSettings").getAttribute("data-tab")).toBe("indexers")
     expect(queryByText("crossSeedDialog.scope.search")).toBeNull()
   })
 
@@ -541,6 +549,22 @@ describe("CrossSeedDialog routed adds", () => {
     fireEvent.click(getByRole("button", { name: `crossSeedDialog.blockFor ${name}` }))
 
     await waitFor(() => expect(block).toHaveBeenCalledWith({ instanceId, infoHash: "abc", torrentName: "Cedar.Harbor.S01E01" }))
+  })
+
+  it("marks the release blocklisted before the server answers, and takes the mark back when the server refuses", async () => {
+    let refuse: (error: Error) => void = () => {}
+    vi.spyOn(api, "addCrossSeedBlocklist").mockReturnValue(new Promise((_, reject) => { refuse = reject }))
+    const { getByRole } = render(<CrossSeedDialog {...baseProps} hasSearched results={appliedRow} applyOutcomes={applyOutcomesFor(notRouted)} />)
+
+    fireEvent.click(getByRole("button", { name: "crossSeedDialog.blockFor lib" }))
+
+    const marked = getByRole("button", { name: "crossSeedDialog.blocked lib" })
+    expect(marked.textContent).toBe("crossSeedDialog.blocked")
+    expect(marked.hasAttribute("disabled")).toBe(true)
+
+    refuse(new Error("database is locked"))
+    await waitFor(() => expect(getByRole("button", { name: "crossSeedDialog.blockFor lib" }).hasAttribute("disabled")).toBe(false))
+    expect(toast.error).toHaveBeenCalledWith("crossSeedDialog.blockFailed", expect.anything())
   })
 })
 

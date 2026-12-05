@@ -30,7 +30,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 }))
 
 beforeEach(() => {
-  mocks.checkAuth.mockRejectedValue(new Error("signed out"))
+  mocks.checkAuth.mockRejectedValue(Object.assign(new Error("signed out"), { status: 401 }))
   mocks.setup.mockResolvedValue({ user: { id: 1, username: "owner" } })
 })
 
@@ -47,5 +47,36 @@ describe("useAuth setup", () => {
 
     await waitFor(() => expect(result.current.setupSucceeded).toBe(true))
     expect(queryClient.getQueryData(["setup-required"])).toBe(false)
+  })
+})
+
+describe("auth check", () => {
+  it("reports an unreachable server, not a sign-out, after 3 more tries when the check fails without a 401", async () => {
+    mocks.checkAuth.mockRejectedValue(new TypeError("Failed to fetch"))
+    const queryClient = new QueryClient()
+    queryClient.setQueryDefaults(["auth", "user"], { retryDelay: 0 })
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+    })
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.isAuthenticated).toBe(false)
+    expect(result.current.serverUnreachable).toBe(true)
+    expect(mocks.checkAuth).toHaveBeenCalledTimes(4)
+  })
+
+  it("treats a fresh install that still needs setup as signed out, not as an unreachable server", async () => {
+    mocks.checkAuth.mockRejectedValue(Object.assign(new Error("Initial setup required"), { status: 428 }))
+    const queryClient = new QueryClient()
+    queryClient.setQueryDefaults(["auth", "user"], { retryDelay: 0 })
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
+    })
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.serverUnreachable).toBe(false)
+    expect(mocks.checkAuth).toHaveBeenCalledTimes(1)
   })
 })

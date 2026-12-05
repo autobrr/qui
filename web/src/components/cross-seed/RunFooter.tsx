@@ -18,7 +18,7 @@ import { CardFooter } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { RunState } from "@/lib/run-state"
 import { cn } from "@/lib/utils"
-import { Loader2, XCircle } from "lucide-react"
+import { XCircle } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -26,6 +26,8 @@ interface RunFooterProps {
   state: RunState
   runLabel: string
   runIcon: ReactNode
+  runPending?: boolean
+  runHelp?: string
   onRun: () => void
   onCancel: () => void
   cancelDialog: { title: string; description: string }
@@ -33,7 +35,7 @@ interface RunFooterProps {
   children: ReactNode
 }
 
-export function RunFooter({ state, runLabel, runIcon, onRun, onCancel, cancelDialog, options, children }: RunFooterProps) {
+export function RunFooter({ state, runLabel, runIcon, runPending = false, runHelp, onRun, onCancel, cancelDialog, options, children }: RunFooterProps) {
   const { t } = useTranslation("crossseed")
   const [confirmOpen, setConfirmOpen] = useState(false)
   const busy = state.kind === "running" || state.kind === "cancelling"
@@ -47,9 +49,9 @@ export function RunFooter({ state, runLabel, runIcon, onRun, onCancel, cancelDia
             variant="outline"
             className="min-h-11 md:min-h-9"
             onClick={() => setConfirmOpen(true)}
-            disabled={state.kind === "cancelling"}
+            pending={state.kind === "cancelling"}
           >
-            {state.kind === "cancelling" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
+            <XCircle className="mr-2 h-4 w-4" />
             {t(state.kind === "cancelling" ? "automation.stopping" : "automation.cancel")}
           </Button>
         ) : (
@@ -60,6 +62,7 @@ export function RunFooter({ state, runLabel, runIcon, onRun, onCancel, cancelDia
                   variant="outline"
                   className="min-h-11 md:min-h-9"
                   onClick={onRun}
+                  pending={runPending}
                   disabled={blocked}
                 >
                   {runIcon}
@@ -67,9 +70,9 @@ export function RunFooter({ state, runLabel, runIcon, onRun, onCancel, cancelDia
                 </Button>
               </span>
             </TooltipTrigger>
-            {blocked && (
+            {(blocked || runHelp) && (
               <TooltipContent align="start" className="max-w-xs text-xs">
-                {state.reason}
+                {blocked ? state.reason : runHelp}
               </TooltipContent>
             )}
           </Tooltip>
@@ -79,23 +82,35 @@ export function RunFooter({ state, runLabel, runIcon, onRun, onCancel, cancelDia
       </div>
       {children}
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{cancelDialog.title}</AlertDialogTitle>
-            <AlertDialogDescription>{cancelDialog.description}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancelDialog.keepRunning")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={onCancel}
-              variant="destructive"
-            >
-              {t("cancelDialog.cancelRun")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <CancelRunDialog open={confirmOpen} onOpenChange={setConfirmOpen} onCancel={onCancel} {...cancelDialog} />
     </CardFooter>
+  )
+}
+
+interface CancelRunDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCancel: () => void
+  title: string
+  description: string
+}
+
+export function CancelRunDialog({ open, onOpenChange, onCancel, title, description }: CancelRunDialogProps) {
+  const { t } = useTranslation("crossseed")
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("cancelDialog.keepRunning")}</AlertDialogCancel>
+          <AlertDialogAction onClick={onCancel} variant="destructive">
+            {t("cancelDialog.cancelRun")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

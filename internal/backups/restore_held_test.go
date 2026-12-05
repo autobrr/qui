@@ -58,7 +58,7 @@ func TestARestoreShowsAHeldTorrentAsAnErrorOfItsStepAndDeletesTheRest(t *testing
 	plan := &RestorePlan{Mode: RestoreModeComplete, InstanceID: instance.ID, Torrents: TorrentPlan{Delete: []string{held, free}}}
 	applied := RestoreApplied{}
 	var errs []RestoreError
-	_, err = svc.applyTorrentPlan(t.Context(), plan, &applied, &errs, nil, RestoreOptions{})
+	_, err = svc.applyTorrentPlan(t.Context(), plan, &applied, &errs, nil, RestoreOptions{}, svc.trackRestore(instance.ID, 0))
 
 	require.NoError(t, err)
 	require.Equal(t, []string{free}, applied.Torrents.Deleted)

@@ -44,7 +44,7 @@ export interface DisplayProfilesApi extends DisplayProfilesState {
   pick: (profileId: string) => void
   create: (name: string, look?: DisplayProfileLook) => string
   rename: (profileId: string, name: string) => void
-  delete: (profileId: string) => void
+  delete: (profileId: string) => () => string
   setIcon: (profileId: string, icon: string) => void
   setColor: (profileId: string, color: DisplayProfileColor | null) => void
   setSameColumns: (profileId: string, on: boolean, instanceId?: number | null) => void

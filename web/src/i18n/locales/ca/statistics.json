@@ -21,7 +21,6 @@
   "instances": {
     "all": "Totes les instàncies",
     "count_one": "{{count}} instància",
-    "count_many": "{{count}} instàncies",
     "count_other": "{{count}} instàncies",
     "removed": "eliminada"
   },
@@ -197,5 +196,6 @@
     "noValue": "Sense valor",
     "empty": "qui no ha desat cap mida de biblioteca en aquest període.",
     "gapNote": "Un buit a la línia de la mida única és un dia sense cap càlcul complet dels grups de còpies."
-  }
+  },
+  "partialHelp": "L'historial és complet des del {{date}}, així que a aquest període li falten dades d'abans d'aquesta data."
 }

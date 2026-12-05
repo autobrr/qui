@@ -7,26 +7,30 @@ import { CopyButton } from "@/components/ui/copy-button"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { ReannounceEnableWarningDialog } from "@/components/instances/preferences/ReannounceEnableWarning"
 import { ReannounceOutcomeFilter } from "@/components/instances/preferences/ReannounceOutcomeFilter"
+import { reannounceActivityQueryOptions } from "@/lib/reannounce-activity"
 import { useReannounceOutcomeFilter, type ReannounceOutcomeFilterState } from "@/components/instances/preferences/use-reannounce-outcome-filter"
 import { SettingsSummary } from "@/components/instances/preferences/SettingsSummary"
+import { prefetchReannounceScope, reannounceToggleKey, useToggleReannounce } from "@/components/instances/preferences/use-reannounce-settings"
+import { ListPlaceholder } from "@/components/kit/Placeholder"
+import { usePendingIds } from "@/components/kit/use-pending-ids"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useInstances } from "@/hooks/useInstances"
-import { api } from "@/lib/api"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { cn, formatErrorReason } from "@/lib/utils"
-import type { Instance, InstanceFormData, InstanceReannounceActivity, InstanceReannounceSettings } from "@/types"
+import type { Instance, InstanceReannounceActivity, InstanceReannounceSettings } from "@/types"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
-import { ChevronDown, Info, RefreshCcw, Search, Settings2 } from "lucide-react"
+import { ChevronDown, Info, Loader2, Power, RefreshCcw, Search, Settings2 } from "lucide-react"
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { OverviewCardHeading } from "./OverviewCardHeading"
 
 interface ReannounceOverviewProps {
   onConfigureInstance?: (instanceId: number) => void
@@ -74,7 +78,9 @@ export function ReannounceOverview({
   onConfigureInstance,
 }: ReannounceOverviewProps) {
   const { t } = useTranslation("instances")
-  const { instances, updateInstance, isUpdating } = useInstances()
+  const { instances, isLoading } = useInstances()
+  const toggleMutation = useToggleReannounce()
+  const toggling = usePendingIds(reannounceToggleKey)
   const queryClient = useQueryClient()
   const { formatISOTimestamp } = useDateTimeFormatters()
 
@@ -108,37 +114,15 @@ export function ReannounceOverview({
 
   const activityQueries = useQueries({
     queries: activeInstances.map((instance) => ({
-      queryKey: ["instance-reannounce-activity", instance.id],
-      queryFn: () => api.getInstanceReannounceActivity(instance.id, 0),
+      ...reannounceActivityQueryOptions(instance.id),
       enabled: instance.reannounceSettings?.enabled ?? false,
-      staleTime: 5000,
     })),
   })
 
   const saveEnabledState = (instance: Instance, enabled: boolean) => {
-    const payload: Partial<InstanceFormData> = {
-      name: instance.name,
-      host: instance.host,
-      username: instance.username,
-      tlsSkipVerify: instance.tlsSkipVerify,
-      reannounceSettings: {
-        ...instance.reannounceSettings,
-        enabled,
-      },
-    }
-
-    if (instance.basicUsername !== undefined) {
-      payload.basicUsername = instance.basicUsername
-    }
-
-    updateInstance(
-      { id: instance.id, data: payload },
+    toggleMutation.mutate(
+      { id: instance.id, instance, settings: { ...instance.reannounceSettings, enabled } },
       {
-        onSuccess: () => {
-          toast.success(enabled ? t("preferences.reannounceOverview.toast.monitoringEnabled") : t("preferences.reannounceOverview.toast.monitoringDisabled"), {
-            description: instance.name,
-          })
-        },
         onError: (error) => {
           toast.error(t("preferences.reannounceOverview.toast.updateFailed"), {
             description: error instanceof Error ? error.message : t("preferences.reannounceOverview.toast.updateFailedDescription"),
@@ -149,6 +133,7 @@ export function ReannounceOverview({
   }
 
   const handleToggleEnabled = (instance: Instance, enabled: boolean) => {
+    if (toggling.has(instance.id)) return
     if (enabled) {
       setPendingEnableInstance(instance)
       return
@@ -179,14 +164,24 @@ export function ReannounceOverview({
     return parts
   }
 
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <OverviewCardHeading title={t("preferences.reannounceOverview.title")} description={<Trans ns="instances" i18nKey="preferences.reannounceOverview.description" components={{ strong: <strong /> }} />} />
+        </CardHeader>
+        <CardContent>
+          <ListPlaceholder />
+        </CardContent>
+      </Card>
+    )
+  }
+
   if (!instances || instances.length === 0) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t("preferences.reannounceOverview.title")}</CardTitle>
-          <CardDescription>
-            {t("preferences.reannounceOverview.noInstancesDescription")}
-          </CardDescription>
+          <OverviewCardHeading title={t("preferences.reannounceOverview.title")} description={t("preferences.reannounceOverview.noInstancesDescription")} />
         </CardHeader>
       </Card>
     )
@@ -194,28 +189,13 @@ export function ReannounceOverview({
 
   return (
     <>
-      <Card>
+      <Card className="pb-0">
         <CardHeader>
-          <div className="flex items-center gap-2">
-            <CardTitle>{t("preferences.reannounceOverview.title")}</CardTitle>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-[300px]">
-                <p>
-                  {t("preferences.reannounceOverview.tooltip")}
-                </p>
-              </TooltipContent>
-            </Tooltip>
-          </div>
-          <CardDescription>
-            <Trans
-              ns="instances"
-              i18nKey="preferences.reannounceOverview.description"
-              components={{ strong: <strong /> }}
-            />
-          </CardDescription>
+          <OverviewCardHeading
+            title={t("preferences.reannounceOverview.title")}
+            description={<Trans ns="instances" i18nKey="preferences.reannounceOverview.description" components={{ strong: <strong /> }} />}
+            help={t("preferences.reannounceOverview.tooltip")}
+          />
         </CardHeader>
 
         <CardContent className="p-0">
@@ -272,6 +252,7 @@ export function ReannounceOverview({
                         className="flex items-center gap-2"
                         onClick={(e) => e.stopPropagation()}
                       >
+                        {toggling.has(instance.id) && <span className="animate-appear"><Loader2 aria-hidden="true" className="size-3.5 animate-spin text-muted-foreground" /></span>}
                         <span className={cn(
                           "text-xs font-medium",
                           isEnabled ? "text-success" : "text-muted-foreground"
@@ -279,9 +260,10 @@ export function ReannounceOverview({
                           {isEnabled ? t("preferences.reannounceOverview.on") : t("preferences.reannounceOverview.off")}
                         </span>
                         <Switch
+                          aria-label={instance.name}
                           checked={isEnabled}
                           onCheckedChange={(enabled) => handleToggleEnabled(instance, enabled)}
-                          disabled={isUpdating}
+                          aria-busy={toggling.has(instance.id) || undefined}
                           className="scale-90"
                         />
                       </div>
@@ -323,6 +305,8 @@ export function ReannounceOverview({
                             variant="outline"
                             size="sm"
                             onClick={() => onConfigureInstance(instance.id)}
+                            onPointerEnter={() => prefetchReannounceScope(queryClient, instance.id)}
+                            onFocus={() => prefetchReannounceScope(queryClient, instance.id)}
                             className="h-8"
                           >
                             <Settings2 className="h-4 w-4 mr-2" />
@@ -368,7 +352,7 @@ export function ReannounceOverview({
                                   variant="outline"
                                   disabled={activityQuery?.isFetching}
                                   onClick={() => queryClient.invalidateQueries({
-                                    queryKey: ["instance-reannounce-activity", instance.id],
+                                    queryKey: reannounceActivityQueryOptions(instance.id).queryKey,
                                   })}
                                   aria-label={t("preferences.reannounceOverview.form.refresh")}
                                   className="shrink-0"
@@ -391,9 +375,7 @@ export function ReannounceOverview({
                               </p>
                             </div>
                           ) : activityQuery?.isLoading ? (
-                            <div className="h-[150px] flex items-center justify-center border rounded-lg bg-muted/40">
-                              <p className="text-sm text-muted-foreground">{t("preferences.reannounceOverview.loadingActivity")}</p>
-                            </div>
+                            <ListPlaceholder />
                           ) : filteredEvents.length === 0 ? (
                             <div className="h-[100px] flex flex-col items-center justify-center border border-dashed rounded-lg bg-muted/40 text-center p-4">
                               <p className="text-sm text-muted-foreground">
@@ -494,6 +476,10 @@ export function ReannounceOverview({
                           <p className="text-sm text-muted-foreground">
                             {t("preferences.reannounceOverview.enableMonitoring")}
                           </p>
+                          <Button variant="outline" size="sm" onClick={() => handleToggleEnabled(instance, true)}>
+                            <Power />
+                            {t("preferences.reannounceOverview.enableAction")}
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -512,7 +498,6 @@ export function ReannounceOverview({
           }
         }}
         onConfirm={confirmEnable}
-        confirming={isUpdating}
       />
     </>
   )

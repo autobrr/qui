@@ -33,7 +33,6 @@ export function ListFilter<V extends string>({ filter, label, options, children 
       value={filter.value}
       onValueChange={filter.pick}
       label={label}
-      disabled={!filter.settled}
       options={items.map(item => ({
         value: item.value,
         label: (

@@ -10,7 +10,12 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 const mocks = vi.hoisted(() => {
   const query = { data: undefined as unknown, isLoading: false, isError: false }
   const mutation = { mutate: (_: unknown, options?: { onError?: (error: Error) => void }) => { if (failing.error) options?.onError?.(failing.error) }, mutateAsync: () => Promise.resolve(), isPending: false }
-  return { query, mutation, directories: { data: [] as unknown[], isLoading: false }, runs: query, injections: query }
+  const settings = {
+    id: 1, enabled: true, matchMode: "strict", sizeTolerancePercent: 5, minPieceRatio: 98, maxSearcheesPerRun: 0, maxSearcheeAgeDays: 0,
+    allowPartial: false, skipPieceBoundarySafetyCheck: false, startPaused: false, downloadMissingFiles: false, category: "", tags: [],
+    createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
+  }
+  return { query, mutation, settings: { ...query, data: settings }, directories: { data: [] as unknown[], isLoading: false }, runs: query, injections: query }
 })
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -52,7 +57,7 @@ vi.mock("@/hooks/useDirScan", async (importOriginal) => ({
   useDirScanDirectories: () => mocks.directories,
   useDirScanRunInjections: () => mocks.injections,
   useDirScanRuns: () => mocks.runs,
-  useDirScanSettings: () => mocks.query,
+  useDirScanSettings: () => mocks.settings,
   useDirScanStatus: () => mocks.query,
   useRequeueDirScanNoMatch: () => mocks.mutation,
   useResetDirScanFiles: () => mocks.mutation,
@@ -89,7 +94,8 @@ const note = "dirScan.directoryDialog.remoteNoIdentityNote"
 const warning = "dirScan.noLocalAccessWarning"
 
 function addButton() {
-  return screen.getByRole("button", { name: /dirScan\.addDirectory/ })
+  const [header] = screen.getAllByRole("button", { name: /dirScan\.addDirectory/ })
+  return header
 }
 
 describe("DirScanTab scan targets", () => {

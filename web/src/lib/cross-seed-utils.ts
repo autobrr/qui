@@ -4,7 +4,7 @@
  */
 
 import { api } from "@/lib/api"
-import type { FilesystemCapabilities, LocalCrossSeedMatch, Torrent } from "@/types"
+import type { CrossSeedSearchStatus, FilesystemCapabilities, LocalCrossSeedMatch, Torrent } from "@/types"
 import type { TFunction } from "i18next"
 import { useQuery } from "@tanstack/react-query"
 import { useMemo } from "react"
@@ -221,4 +221,25 @@ export function normalizeNumberList(values: Array<string | number>): number[] {
       .map(value => Number(value))
       .filter(value => !Number.isNaN(value) && value > 0)
   ))
+}
+
+export interface SearchRunEta {
+  eta: Date
+  remaining: number
+  paced: boolean
+  seconds: number
+}
+
+export function searchRunEta(status: CrossSeedSearchStatus | undefined, now: number): SearchRunEta | null {
+  const run = status?.run
+  if (!run || (run.searchLimit ?? 0) > 0) return null
+  const total = run.totalTorrents ?? 0
+  const runInterval = status.effectiveIntervalSeconds ?? run.intervalSeconds ?? 0
+  const paced = runInterval <= 0
+  const secondsPerTorrent = paced ? status.secondsPerTorrent ?? 0 : runInterval
+  if (total === 0 || secondsPerTorrent <= 0) return null
+  const remaining = Math.max(total - run.processed, 0)
+  if (remaining === 0) return null
+  const start = Math.max(now, status.nextRunAt ? Date.parse(status.nextRunAt) : 0)
+  return { eta: new Date(start + remaining * secondsPerTorrent * 1000), remaining, paced, seconds: Math.round(secondsPerTorrent) }
 }

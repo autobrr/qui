@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { SearchInput } from "@/components/ui/SearchInput"
+import { TruncatedText } from "@/components/ui/truncated-text"
 import { useIsMobile } from "@/hooks/useMediaQuery"
 import { cn } from "@/lib/utils"
 import { useId, useState, type ReactNode } from "react"
@@ -17,6 +18,7 @@ export interface ChecklistOption {
   value: string
   label: string
   detail?: string
+  note?: { text: string; tone: "destructive" | "warning" }
   count?: number
 }
 
@@ -126,7 +128,8 @@ function OptionList({ options, selected, onChange, filter, touch }: OptionListPr
               className={cn("flex cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm hover:bg-accent/60", touch ? "min-h-11" : "h-8")}
             >
               <Checkbox id={optionId} checked={selected.has(option.value)} onCheckedChange={() => toggle(option.value)} />
-              <span className="min-w-0 flex-1 truncate">{option.label}</span>
+              <TruncatedText className="min-w-0 flex-1" openOnTap={false}>{option.label}</TruncatedText>
+              {option.note && <span className={cn("shrink-0 text-xs", option.note.tone === "destructive" ? "text-destructive" : "text-warning")}>{option.note.text}</span>}
               {option.detail && <span className="shrink-0 text-xs text-muted-foreground">{option.detail}</span>}
               {option.count !== undefined && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{option.count}</span>}
             </label>

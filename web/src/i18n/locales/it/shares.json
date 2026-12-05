@@ -51,7 +51,6 @@
     "description_one": "Dai i file di {{name}} a qualcuno il cui client non è gestito da qui.",
     "description_other": "Dai i file di {{count}} torrent a qualcuno il cui client non è gestito da qui. Ogni torrent riceve la propria Condivisione.",
     "cancel": "Annulla",
-    "create": "Crea",
     "done": "Fatto",
     "warning": "Il tuo amico vede l'indirizzo IP del tuo client. Chiunque abbia il .torrent può scaricare finché la Condivisione non termina.",
     "refused": "Non condiviso",
@@ -69,7 +68,9 @@
       "copyMessage": "Copia messaggio",
       "copied": "Messaggio copiato",
       "copyFailed": "Impossibile copiare il messaggio"
-    }
+    },
+    "create_one": "Crea la Condivisione",
+    "create_other": "Crea {{count}} Condivisioni"
   },
   "message": {
     "intro": "Condivido con te «{{name}}» ({{size}}). Apri il file .torrent allegato in un client BitTorrent, come qBittorrent, Transmission o Deluge, per scaricarlo direttamente da me. Smette di funzionare il {{date}}.",
@@ -89,7 +90,7 @@
     "connectedPeers": "Peer connessi",
     "noPeers": "Ancora nessuno",
     "unlock": "Sblocca",
-    "stop": "Ferma",
+    "stop": "Ferma…",
     "remove": "Rimuovi",
     "state": {
       "active": "Attiva",
@@ -105,6 +106,17 @@
       "torrent_moved": "Il torrent è stato spostato.",
       "files_renamed": "I file del torrent sono stati rinominati.",
       "share_torrent_gone": "Il torrent della Condivisione non è più nel client."
+    },
+    "emptyHow": "Seleziona dei torrent nell'elenco dei torrent e scegli Condividi.",
+    "stopConfirm": {
+      "title": "Fermare questa Condivisione?",
+      "description": "Il destinatario non potrà più scaricare {{name}} tramite questa Condivisione. Una Condivisione fermata non riparte.",
+      "confirm": "Ferma la Condivisione"
+    },
+    "failed": {
+      "unlock": "Impossibile sbloccare la Condivisione",
+      "stop": "Impossibile fermare la Condivisione",
+      "remove": "Impossibile rimuovere la Condivisione"
     }
   }
 }

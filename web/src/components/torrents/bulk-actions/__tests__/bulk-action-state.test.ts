@@ -5,11 +5,12 @@
 
 import { describe, expect, it } from "vitest"
 
-import { bulkDialogReducer, bulkRequest, CLOSED_DIALOG, deleteSize, dialogLists, dialogPick, resolvePick, type BulkActionPick, type BulkDialog } from "../bulk-action-state"
+import { bulkDialogReducer, bulkRequest, CLOSED_DIALOG, deleteRequests, deleteSize, dialogLists, dialogPick, editTargets, resolvePick, type BulkActionPick, type BulkDialog } from "../bulk-action-state"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import { makeFilters } from "@/test/mockFilters"
 import { LIST_FACTS } from "@/test/mockListFacts"
 import { makeTorrent } from "@/test/mockTorrent"
+import type { Torrent } from "@/types"
 
 describe("resolvePick", () => {
   it("runs a pick with no confirmation at once, with its option", () => {
@@ -47,8 +48,8 @@ describe("resolvePick", () => {
     expect(resolvePick({ action: "setCategory", category: "" }, 40)).toEqual({ kind: "run", pick: { action: "setCategory", category: "" } })
   })
 
-  it("opens the warning before the location dialog", () => {
-    expect(resolvePick({ action: "setLocation" }, 1)).toEqual({ kind: "open", dialog: { name: "locationWarning" } })
+  it("opens the location dialog at once, with its warning inside", () => {
+    expect(resolvePick({ action: "setLocation" }, 1)).toEqual({ kind: "open", dialog: { name: "setLocation" } })
   })
 
   it("exports with no dialog", () => {
@@ -62,11 +63,6 @@ describe("bulkDialogReducer", () => {
   it("opens the named dialog in place of another one", () => {
     const state = bulkDialogReducer(recheck, { type: "open", dialog: { name: "toggleAutoTMM", enable: true } })
     expect(state).toEqual({ name: "toggleAutoTMM", enable: true })
-  })
-
-  it("closes on a request of its own action, and stays open on another one", () => {
-    expect(bulkDialogReducer(recheck, { type: "requestSucceeded", action: "recheck" })).toBe(CLOSED_DIALOG)
-    expect(bulkDialogReducer(recheck, { type: "requestSucceeded", action: "pause" })).toBe(recheck)
   })
 
   it("starts each open of the delete dialog with \"also delete cross-seeds\" cleared", () => {
@@ -86,22 +82,6 @@ describe("bulkDialogReducer", () => {
     expect(bulkDialogReducer(recheck, { type: "deleteCrossSeeds", checked: true })).toBe(recheck)
   })
 
-  it("opens the location dialog when the user confirms the warning", () => {
-    const warning = bulkDialogReducer(CLOSED_DIALOG, { type: "open", dialog: { name: "locationWarning" } })
-    expect(bulkDialogReducer(warning, { type: "locationWarningConfirmed" })).toEqual({ name: "setLocation" })
-  })
-
-  it("opens no location dialog without the warning", () => {
-    expect(bulkDialogReducer(CLOSED_DIALOG, { type: "locationWarningConfirmed" })).toBe(CLOSED_DIALOG)
-    expect(bulkDialogReducer(recheck, { type: "locationWarningConfirmed" })).toBe(recheck)
-  })
-
-  it("closes a dialog with values on a request of its own action", () => {
-    const category: BulkDialog = { name: "setCategory" }
-    expect(bulkDialogReducer(category, { type: "requestSucceeded", action: "setCategory" })).toBe(CLOSED_DIALOG)
-    expect(bulkDialogReducer(category, { type: "requestSucceeded", action: "setLocation" })).toBe(category)
-  })
-
   it("closes on close", () => {
     expect(bulkDialogReducer(recheck, { type: "close" })).toBe(CLOSED_DIALOG)
   })
@@ -119,6 +99,7 @@ describe("bulkRequest", () => {
     expect(bulkRequest({ action: "pause" }, { instanceId: 7, actionTarget: ticks, totalSize: 0, excludedSize: 0, listFacts: LIST_FACTS })).toEqual({
       scope: 7,
       count: 2,
+      editTargets: [{ instanceId: 7, hash: "a" }, { instanceId: 7, hash: "b" }],
       body: { action: "pause", hashes: ["a", "b"], targets: undefined, selectAll: false, instanceIds: undefined },
     })
   })
@@ -128,18 +109,59 @@ describe("bulkRequest", () => {
     expect(bulkRequest({ action: "forceStart", enable: false }, { instanceId: 0, instanceIds: [3, 4], actionTarget: pairs, totalSize: 0, excludedSize: 0, listFacts: LIST_FACTS })).toEqual({
       scope: 0,
       count: 2,
+      editTargets: [{ instanceId: 3, hash: "x" }, { instanceId: 4, hash: "y" }],
       body: { action: "forceStart", enable: false, hashes: [], targets: [{ instanceId: 3, hash: "x" }, { instanceId: 4, hash: "y" }], selectAll: false, instanceIds: [3, 4] },
     })
   })
 
   it("sends the Select all scope with its Exclusions, and the instance subset of the target wins", () => {
     const filters = makeFilters({ categories: ["movies"] })
-    const selectAll: ActionTarget = { kind: "selectAll", selectAll: { filters, search: "linux", instanceIds: [3], excludeTargets: [{ instanceId: 3, hash: "skip" }] }, count: 39, previewTorrents: [] }
+    const selectAll: ActionTarget = { kind: "selectAll", selectAll: { filters, search: "linux", instanceIds: [3], excludeTargets: [{ instanceId: 3, hash: "skip" }] }, count: 39, previewTorrents: [{ ...makeTorrent({ hash: "loaded" }), instanceId: 3 } as Torrent] }
     expect(bulkRequest({ action: "resume" }, { instanceId: 0, instanceIds: [3, 4], actionTarget: selectAll, totalSize: 0, excludedSize: 0, listFacts: LIST_FACTS })).toEqual({
       scope: 0,
       count: 39,
+      editTargets: [{ instanceId: 3, hash: "loaded" }],
       body: { action: "resume", hashes: [], selectAll: true, filters, search: "linux", instanceIds: [3], excludeTargets: [{ instanceId: 3, hash: "skip" }] },
     })
+  })
+})
+
+describe("requestSent", () => {
+  it("closes the dialog of the action at once, except the move of files, which waits for the server", () => {
+    const category: BulkDialog = { name: "setCategory" }
+    const location: BulkDialog = { name: "setLocation" }
+
+    expect(bulkDialogReducer(category, { type: "requestSent", action: "setCategory" })).toBe(CLOSED_DIALOG)
+    expect(bulkDialogReducer(category, { type: "requestSent", action: "pause" })).toBe(category)
+    expect(bulkDialogReducer(location, { type: "requestSent", action: "setLocation" })).toBe(location)
+    expect(bulkDialogReducer(location, { type: "requestSucceeded", action: "setLocation" })).toBe(CLOSED_DIALOG)
+  })
+
+  it.each(["setCategory", "setComment", "recheck"] as const)("keeps a %s dialog that opened after the request was sent open when that request succeeds", (name) => {
+    const sent = bulkDialogReducer({ name }, { type: "requestSent", action: name })
+    const reopened = bulkDialogReducer(sent, { type: "open", dialog: { name } })
+
+    expect(bulkDialogReducer(reopened, { type: "requestSucceeded", action: name })).toBe(reopened)
+  })
+})
+
+describe("editTargets", () => {
+  it("names each ticked torrent on the instance of the page or on its own instance in the unified list, and the loaded rows of a Select all without its Exclusions", () => {
+    const ticks: ActionTarget = { kind: "ticks", hashes: ["a"], count: 1, previewTorrents: [] }
+    const pairs: ActionTarget = { kind: "ticks", hashes: [], targets: [{ instanceId: 3, hash: "x" }], count: 1, previewTorrents: [] }
+    const selectAll: ActionTarget = { kind: "selectAll", selectAll: { filters: makeFilters(), search: "" }, count: 40, previewTorrents: [makeTorrent({ hash: "a" }), makeTorrent({ hash: "b" })] }
+
+    expect(editTargets({ instanceId: 7, actionTarget: ticks })).toEqual([{ instanceId: 7, hash: "a" }])
+    expect(editTargets({ instanceId: 0, actionTarget: pairs })).toEqual([{ instanceId: 3, hash: "x" }])
+    expect(editTargets({ instanceId: 7, actionTarget: selectAll })).toEqual([{ instanceId: 7, hash: "a" }, { instanceId: 7, hash: "b" }])
+  })
+
+  it("gives a delete the rows of the selection and of the cross-seeds that go in the same request", () => {
+    const ticks: ActionTarget = { kind: "ticks", hashes: ["a"], count: 1, previewTorrents: [makeTorrent({ hash: "a" })] }
+    const published = { instanceId: 7, actionTarget: ticks, totalSize: 0, excludedSize: 0, listFacts: LIST_FACTS }
+
+    expect(deleteRequests(published, [{ instanceId: 7, hash: "cs" }], false).map(request => request.editTargets)).toEqual([[{ instanceId: 7, hash: "a" }, { instanceId: 7, hash: "cs" }]])
+    expect(deleteRequests(published, [{ instanceId: 9, hash: "cs" }], false).map(request => request.editTargets)).toEqual([[{ instanceId: 7, hash: "a" }], [{ instanceId: 9, hash: "cs" }]])
   })
 })
 
