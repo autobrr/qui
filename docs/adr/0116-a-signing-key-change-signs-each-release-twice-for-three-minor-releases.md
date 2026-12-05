@@ -18,7 +18,7 @@ The old signature ships in the first three minor releases that embed the new cer
 
 ## Consequences
 
-- An install of v1.35.0 to v1.37.x that updates before the fourth minor release gets the new certificate and no signature error. An install that is still on one of these versions at the fourth minor release gets the signature error of ADR 0036 and needs one manual download.
+- An install of v1.35.0 to v1.37.x that updates to a release with the new certificate before the fourth minor release gets no signature error. An install that is still on one of these versions at the fourth minor release gets the signature error of ADR 0036 and needs one manual download.
 - An install older than v1.35.0 still needs the manual download of the first key change.
 - A new build never reads `checksums.txt.sig`, so a forged P-256 signature cannot update it.
 - The old key stays in use until the fourth minor release. An install that does not update trusts the old certificate with or without the second signature, so the second signature gives a forger nothing new.
