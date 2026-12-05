@@ -76,7 +76,7 @@ export function RSSRunItem({ run, formatDateValue }: RSSRunItemProps) {
               <Badge variant="destructive">{t("automation.failedCount", { count: run.candidatesFailed })}</Badge>
             )}
             <span className="text-xs text-muted-foreground">{formatDateValue(run.startedAt)}</span>
-            {hasResults && <ChevronDown className="h-3 w-3 text-muted-foreground" />}
+            {hasResults && <ChevronDown className={cn("h-3 w-3 text-muted-foreground transition-transform", open && "rotate-180")} />}
           </div>
         </div>
       </CollapsibleTrigger>
@@ -99,7 +99,8 @@ function RunResultList({ runId }: { runId: number }) {
   const { t } = useTranslation("crossseed")
   const results = useInfiniteQuery(crossSeedRunResultsQuery(runId))
   const pages = results.data?.pages ?? []
-  const groups = groupRunResults(pages.flatMap(page => page.results))
+  const loaded = pages.flatMap(page => page.results)
+  const groups = groupRunResults(loaded)
   const skippedPruned = pages.length > 0 && !pages[0].skippedKept
 
   if (results.isPending) {
@@ -135,15 +136,17 @@ function RunResultList({ runId }: { runId: number }) {
         <p className="text-xs text-muted-foreground">{t("runResult.skippedNotKept")}</p>
       )}
       {results.hasNextPage && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full"
-          pending={results.isFetchingNextPage}
-          onClick={() => void results.fetchNextPage()}
-        >
-          {t("runResult.showMore")}
-        </Button>
+        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+          <span>{t("runResult.showing", { shown: loaded.length, total: pages[0].total })}</span>
+          <Button
+            variant="secondary"
+            size="sm"
+            pending={results.isFetchingNextPage}
+            onClick={() => void results.fetchNextPage()}
+          >
+            {t("runResult.showMore")}
+          </Button>
+        </div>
       )}
     </>
   )

@@ -841,6 +841,7 @@
     "loadFailed": "Výsledky se nepodařilo načíst",
     "retry": "Zkusit znovu",
     "showMore": "Zobrazit další",
+    "showing": "Zobrazují se {{shown}} z {{total}}",
     "notKept": "Výsledky z doby před aktualizací se neuchovaly",
     "skippedNotKept": "Přeskočené výsledky se uchovávají pro 10 nejnovějších běhů"
   },

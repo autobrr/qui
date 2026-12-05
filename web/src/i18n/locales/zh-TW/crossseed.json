@@ -804,6 +804,7 @@
     "loadFailed": "無法載入結果",
     "retry": "重試",
     "showMore": "顯示更多",
+    "showing": "顯示 {{shown}}/{{total}}",
     "notKept": "升級前的結果未保留",
     "skippedNotKept": "僅保留最近 10 次執行的已略過結果"
   },

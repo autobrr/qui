@@ -804,6 +804,7 @@
     "loadFailed": "无法加载结果",
     "retry": "重试",
     "showMore": "显示更多",
+    "showing": "显示 {{shown}}/{{total}}",
     "notKept": "升级前的结果未保留",
     "skippedNotKept": "仅保留最近 10 次运行的已跳过结果"
   },

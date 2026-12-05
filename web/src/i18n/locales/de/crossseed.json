@@ -816,6 +816,7 @@
     "loadFailed": "Ergebnisse konnten nicht geladen werden",
     "retry": "Erneut versuchen",
     "showMore": "Mehr anzeigen",
+    "showing": "Zeige {{shown}} von {{total}}",
     "notKept": "Ergebnisse von vor dem Update wurden nicht behalten",
     "skippedNotKept": "Übersprungene Ergebnisse werden für die 10 neuesten Läufe behalten"
   },

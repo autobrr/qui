@@ -816,6 +816,7 @@
     "loadFailed": "Impossibile caricare i risultati",
     "retry": "Riprova",
     "showMore": "Mostra altro",
+    "showing": "Visualizzati {{shown}} di {{total}}",
     "notKept": "I risultati di prima dell'aggiornamento non sono stati conservati",
     "skippedNotKept": "I risultati saltati vengono conservati per le 10 esecuzioni più recenti"
   },

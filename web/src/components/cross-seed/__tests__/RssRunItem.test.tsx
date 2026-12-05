@@ -20,7 +20,8 @@ vi.mock("react-i18next", async (importOriginal) => {
       t: (key: string, opts?: Record<string, unknown>) =>
         opts && "message" in opts ? `${key}:${String(opts.message)}`
           : opts && "name" in opts ? `${key}:${String(opts.name)}`
-            : opts && "crossSeed" in opts ? `${key}:${String(opts.source)}->${String(opts.crossSeed)}` : key,
+            : opts && "crossSeed" in opts ? `${key}:${String(opts.source)}->${String(opts.crossSeed)}`
+              : opts && "shown" in opts ? `${key}:${String(opts.shown)}/${String(opts.total)}` : key,
     }),
   }
 })
@@ -281,6 +282,7 @@ describe("RSSRunItem", () => {
     await waitFor(() => expect(container.querySelectorAll("li")).toHaveLength(100))
     expect(requests[0].get("limit")).toBe("100")
     expect(requests[0].get("upTo")).toBeNull()
+    expect(screen.getByText("runResult.showing:100/130")).toBeTruthy()
 
     fireEvent.click(screen.getByText("runResult.showMore"))
     await waitFor(() => expect(container.querySelectorAll("li")).toHaveLength(130))
