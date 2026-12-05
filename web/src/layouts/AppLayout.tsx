@@ -48,6 +48,9 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
   const belowLg = useMediaQuery(BELOW_LG_QUERY)
   const isMobile = useIsMobile()
   const pathname = useLocation({ select: (location) => location.pathname })
+  const connectionModalRequested = useLocation({
+    select: (location) => Boolean(location.search && "modal" in location.search && location.search.modal === "connection"),
+  })
   const [flyout, setFlyout] = useState<FlyoutState>(closedFlyout)
   if (flyout.kind === "open" && (!sidebarHidden || flyout.pathname !== pathname)) setFlyout(closedFlyout)
   const flyoutOpen = flyout.kind === "open"
@@ -71,7 +74,7 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
   const spreadsheetDisguise = useSpreadsheetDisguise()
   const topBarShowsSideways = isInstanceRoute || spreadsheetDisguise
   const showDesktopSidebar = !belowLg
-  const showDesktopHeader = !isMobile || spreadsheetDisguise
+  const showDesktopHeader = !isMobile || spreadsheetDisguise || (isInstanceRoute && connectionModalRequested)
 
   return (
     <div className={cn("flex min-h-0 flex-1 md:pt-(--app-fade-gap)", !topBarShowsSideways && "sideways:pt-0")}>
