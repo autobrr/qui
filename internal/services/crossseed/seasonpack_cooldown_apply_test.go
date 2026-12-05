@@ -48,7 +48,7 @@ func TestASeasonPackApplyThatDriftsStartsACooldownForRSS(t *testing.T) {
 
 			data, err := base64.StdEncoding.DecodeString(pack)
 			require.NoError(t, err)
-			run := &models.CrossSeedRun{}
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 			settings := rig.settings
 			status, _, err := svc.processAutomationCandidate(t.Context(), run, &settings, nil, jackett.SearchResult{
 				Indexer: "Example", IndexerID: 10, Title: packShow, GUID: "rss-pack",

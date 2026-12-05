@@ -11,6 +11,7 @@ import { MobileFooterNav } from "@/components/layout/MobileFooterNav"
 import { PageVersionBar } from "@/components/layout/PageVersionBar"
 import { RouteProgress } from "@/components/layout/RouteProgress"
 import { Header } from "@/components/layout/Header"
+import type { DockedSidebar } from "@/components/layout/HeaderBrand"
 import { PageHeaderSlotProvider } from "@/components/layout/PageHeaderSlotProvider"
 import { Sidebar } from "@/components/layout/Sidebar"
 import { ProblemReportDialogRoot } from "@/components/problem-reports/ProblemReportDialog"
@@ -58,6 +59,9 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
       dockedSidebarRef.current?.querySelector("button")?.focus()
     }))
   }
+  const dockedSidebar: DockedSidebar = sidebarHidden
+    ? { mode: "hidden", flyoutOpen, openButtonRef: openSidebarButtonRef, onOpen: () => setFlyout({ kind: "open", pathname }) }
+    : { mode: sidebarIconOnly ? "icons" : "full" }
   const { isFooterVisible } = useMobileScroll()
   const isInstanceRoute = useLayoutRoute().state.instanceId !== null
   const spreadsheetDisguise = useSpreadsheetDisguise()
@@ -114,7 +118,7 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
 
       <div className="flex flex-1 flex-col min-w-0 relative">
         <RouteProgress />
-        <Header sidebarIconOnly={sidebarIconOnly} sidebarHidden={sidebarHidden} sidebarOpen={flyoutOpen} openSidebarButtonRef={openSidebarButtonRef} onOpenSidebar={() => setFlyout({ kind: "open", pathname })} />
+        <Header sidebar={dockedSidebar} />
         <ReminderBar />
         <main className={cn(
           "flex-1 overflow-y-auto",

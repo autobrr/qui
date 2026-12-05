@@ -28,7 +28,9 @@ import (
 	"github.com/autobrr/qui/internal/experimental"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/automations"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/orphanscan"
+	"github.com/autobrr/qui/internal/services/runhistory"
 )
 
 type secretAudience int
@@ -299,6 +301,19 @@ func newSecretsRig(t *testing.T, setup ...func(*Dependencies)) *secretsRig {
 
 	_, err = deps.OrphanScanStore.CreateRunIfNoActive(ctx, instance.ID, "manual")
 	require.NoError(t, err)
+
+	rssStore, err := models.NewCrossSeedStore(db, make([]byte, 32))
+	require.NoError(t, err)
+	rssRun, err := rssStore.CreateRun(ctx, &models.CrossSeedRun{TriggeredBy: "scheduler", Mode: models.CrossSeedRunModeAuto, Status: models.CrossSeedRunStatusSuccess, StartedAt: time.Now().UTC()})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, rssRun.ID)
+	recorder := runhistory.New(db).Record(runhistory.RSS, rssRun.ID)
+	recorder.Add(ctx, runhistory.Result{
+		Reason:       runresult.DownloadFailed,
+		ReleaseTitle: "Show.S01E01.1080p.WEB-DL-GRP",
+		Detail:       "GET https://tracker.example.invalid/dl/1?passkey=" + rig.plant("run result download passkey", shownToNobody) + ": HTTP 500",
+	})
+	recorder.Close(ctx)
 
 	backupStore := models.NewBackupStore(db)
 	run := &models.BackupRun{InstanceID: instance.ID, Kind: models.BackupRunKindManual, Status: models.BackupRunStatusSuccess, RequestedBy: "test", RequestedAt: time.Now()}

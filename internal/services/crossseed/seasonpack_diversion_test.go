@@ -330,7 +330,7 @@ func TestProcessAutomationCandidate_DownloadsPackForDiversion(t *testing.T) {
 				SeasonPackAutomationEnabled: tt.automationEnabled,
 			}
 
-			run := &models.CrossSeedRun{}
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 			result := jackett.SearchResult{
 				Indexer:     "Example",
 				IndexerID:   10,

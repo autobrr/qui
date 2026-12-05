@@ -63,6 +63,7 @@ import (
 	"github.com/autobrr/qui/internal/services/peerclienticons"
 	"github.com/autobrr/qui/internal/services/problemreport"
 	"github.com/autobrr/qui/internal/services/reannounce"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/services/share"
 	"github.com/autobrr/qui/internal/services/sharetracker"
 	"github.com/autobrr/qui/internal/services/systemnotice"
@@ -790,6 +791,7 @@ func (app *Application) runServer() {
 		Sync:                   syncManager,
 		FilesManager:           filesManagerService,
 		CrossSeedStore:         crossSeedStore,
+		RunHistory:             runhistory.New(db),
 		Settings:               crossSeedStore,
 		Blocklist:              crossSeedBlocklistStore,
 		Torznab:                jackettService,

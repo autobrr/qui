@@ -28,7 +28,10 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   APIError: (await importOriginal<typeof import("@/lib/api")>()).APIError,
   api: {
     getCrossSeedStatus: () => Promise.resolve({ running: false, lastRun: null }),
-    listCrossSeedRuns: () => Promise.resolve(mocks.rssRuns),
+    listCrossSeedRuns: () => Promise.resolve({
+      runs: mocks.rssRuns, filterCounts: { all: mocks.rssRuns.length, added: 0, failed: 0 },
+      summary: { lastRun: null, added7Days: 0, failed7Days: 0 }, hasOlder: false,
+    }),
     getCrossSeedSearchSettings: () => Promise.resolve({
       instanceId: 1, categories: [], tags: [], excludeCategories: [], excludeTags: [], indexerIds: [], gazelleSites: [],
       intervalSeconds: 60, cooldownMinutes: 720, maxAddedAgeDays: 0, skipIndividualEpisodes: false,
@@ -73,6 +76,7 @@ function rssRun(id: number, failed: number) {
   return {
     id, triggeredBy: "scheduler", mode: "auto", status: "success", startedAt: "2026-01-01T00:00:00Z", totalFeedItems: 1,
     candidatesFound: 1, crossSeedsAdded: 1, candidatesFailed: failed, candidatesSkipped: 0, createdAt: "2026-01-01T00:00:00Z",
+    dryRun: false, resultsKept: true, counts: { added: 1, exists: 0, skipped: 0, stranded: 0, failed },
   }
 }
 

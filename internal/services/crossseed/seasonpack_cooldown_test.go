@@ -130,7 +130,7 @@ func (r *cooldownRig) rss(t *testing.T, title string, torrent []byte, listingHas
 	t.Helper()
 	r.listings++
 	guid := fmt.Sprintf("listing-%d", r.listings)
-	run := &models.CrossSeedRun{}
+	run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 	status, _, err := r.svc.processAutomationCandidate(t.Context(), run, r.settings, nil, jackett.SearchResult{
 		Indexer:     "Example",
 		IndexerID:   10,
@@ -388,7 +388,7 @@ func TestProcessAutomationCandidate_InvalidTorrentMarksFeedItemProcessed(t *test
 				FindIndividualEpisodes:      true,
 				SeasonPackAutomationEnabled: true,
 			}
-			run := &models.CrossSeedRun{}
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
 			result := jackett.SearchResult{
 				Indexer:     "Example",
 				IndexerID:   indexerID,

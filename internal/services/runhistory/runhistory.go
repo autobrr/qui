@@ -1,0 +1,408 @@
+// Copyright (c) 2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package runhistory
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/rs/zerolog/log"
+
+	"github.com/autobrr/qui/internal/dbinterface"
+	"github.com/autobrr/qui/internal/models/runresultstore"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
+	"github.com/autobrr/qui/pkg/redact"
+)
+
+type Kind string
+
+const (
+	RSS     Kind = "rss"
+	Library Kind = "library"
+)
+
+func (k Kind) store() runresultstore.Kind {
+	return runresultstore.Kind(k)
+}
+
+const (
+	KeepFor          = 7 * 24 * time.Hour
+	keepNewest       = 10
+	DefaultPageLimit = 100
+	MaxPageLimit     = 200
+	batchSize        = 100
+	flushEvery       = time.Second
+)
+
+type History struct {
+	store *runresultstore.Store
+}
+
+func New(db dbinterface.Querier) *History {
+	return &History{store: runresultstore.New(db)}
+}
+
+type Result struct {
+	Reason                runresult.Reason
+	ReleaseTitle          string
+	IndexerName           string
+	TorrentHash           string
+	TorrentName           string
+	InstanceID            int
+	InstanceName          string
+	CrossSeedInstanceID   int
+	CrossSeedInstanceName string
+	Detail                string
+	At                    time.Time
+}
+
+type Recorder struct {
+	kind  Kind
+	runID int64
+	save  func(context.Context, []runresultstore.Row) error
+	prune func(context.Context) error
+
+	mu       sync.Mutex
+	seq      int64
+	pending  []runresultstore.Row
+	timer    *time.Timer
+	flushCtx context.Context
+	failing  bool
+	closed   bool
+}
+
+func (h *History) Record(kind Kind, runID int64) *Recorder {
+	return &Recorder{
+		kind:  kind,
+		runID: runID,
+		save: func(ctx context.Context, rows []runresultstore.Row) error {
+			return h.store.Append(ctx, kind.store(), runID, rows)
+		},
+		prune: func(ctx context.Context) error { return h.Prune(ctx, kind) },
+	}
+}
+
+func (r *Recorder) Add(ctx context.Context, results ...Result) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return
+	}
+	now := time.Now()
+	for _, result := range results {
+		r.seq++
+		r.pending = append(r.pending, runresultstore.Row{
+			Seq:                   r.seq,
+			Class:                 string(result.Reason.Class()),
+			Reason:                result.Reason.Code(),
+			ReleaseTitle:          storable(result.ReleaseTitle),
+			IndexerName:           storable(result.IndexerName),
+			TorrentHash:           storable(result.TorrentHash),
+			TorrentName:           storable(result.TorrentName),
+			InstanceID:            result.InstanceID,
+			InstanceName:          storable(result.InstanceName),
+			CrossSeedInstanceID:   result.CrossSeedInstanceID,
+			CrossSeedInstanceName: storable(result.CrossSeedInstanceName),
+			Detail:                storable(redact.StripURLs(result.Detail)),
+			CreatedAt:             cmp.Or(result.At, now),
+		})
+	}
+	r.flushCtx = context.WithoutCancel(ctx)
+	if len(r.pending) >= batchSize && !r.failing {
+		r.flush(ctx)
+	}
+	r.armTimer()
+}
+
+func (r *Recorder) armTimer() {
+	if len(r.pending) > 0 && r.timer == nil {
+		r.timer = time.AfterFunc(flushEvery, r.flushOnTimer)
+	}
+}
+
+func (r *Recorder) flushOnTimer() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.timer = nil
+	if r.closed {
+		return
+	}
+	r.flush(r.flushCtx)
+	r.armTimer()
+}
+
+func storable(text string) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(text, "\uFFFD"), "\x00", "")
+}
+
+func (r *Recorder) flush(ctx context.Context) {
+	if len(r.pending) == 0 {
+		return
+	}
+	if err := r.save(ctx, r.pending); err != nil {
+		if !r.failing {
+			log.Warn().Err(err).Str("kind", string(r.kind)).Int64("runID", r.runID).Int("results", len(r.pending)).Msg("Failed to save run results, will retry once a second")
+		}
+		r.failing = true
+		return
+	}
+	r.failing = false
+	r.pending = r.pending[:0]
+}
+
+var lastSaveRetryWaits = []time.Duration{250 * time.Millisecond, time.Second, 4 * time.Second}
+
+func (r *Recorder) Close(ctx context.Context) {
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return
+	}
+	r.closed = true
+	if r.timer != nil {
+		r.timer.Stop()
+		r.timer = nil
+	}
+	r.flush(ctx)
+	for _, wait := range lastSaveRetryWaits {
+		if len(r.pending) == 0 || !sleep(ctx, wait) {
+			break
+		}
+		r.flush(ctx)
+	}
+	if len(r.pending) > 0 {
+		log.Error().Str("kind", string(r.kind)).Int64("runID", r.runID).Int("results", len(r.pending)).Msg("Run results were not saved")
+	}
+	r.mu.Unlock()
+
+	if err := r.prune(ctx); err != nil {
+		log.Warn().Err(err).Str("kind", string(r.kind)).Msg("Failed to prune run history")
+	}
+}
+
+func sleep(ctx context.Context, wait time.Duration) bool {
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
+func (h *History) Prune(ctx context.Context, kind Kind) error {
+	runs, err := h.store.Runs(ctx, kind.store())
+	if err != nil {
+		return err
+	}
+	drop, dropSkipped := retention(runs, time.Now())
+	return h.store.Prune(ctx, kind.store(), drop, dropSkipped)
+}
+
+func retention(runs []runresultstore.RunRef, now time.Time) (drop, dropSkipped []int64) {
+	groups := make(map[int64][]runresultstore.RunRef)
+	for _, run := range runs {
+		groups[run.Group] = append(groups[run.Group], run)
+	}
+	cutoff := now.Add(-KeepFor)
+	for _, group := range groups {
+		slices.SortFunc(group, func(a, b runresultstore.RunRef) int {
+			if c := b.StartedAt.Compare(a.StartedAt); c != 0 {
+				return c
+			}
+			return cmp.Compare(b.ID, a.ID)
+		})
+		for rank, run := range group {
+			if rank < keepNewest {
+				continue
+			}
+			if run.StartedAt.Before(cutoff) {
+				drop = append(drop, run.ID)
+			} else {
+				dropSkipped = append(dropSkipped, run.ID)
+			}
+		}
+	}
+	slices.Sort(drop)
+	slices.Sort(dropSkipped)
+	return drop, dropSkipped
+}
+
+type ClassCounts struct {
+	Added    int `json:"added"`
+	Exists   int `json:"exists"`
+	Skipped  int `json:"skipped"`
+	Stranded int `json:"stranded"`
+	Failed   int `json:"failed"`
+}
+
+func (c *ClassCounts) add(class runresult.Class, n int) {
+	switch class {
+	case runresult.ClassAdded:
+		c.Added += n
+	case runresult.ClassExists:
+		c.Exists += n
+	case runresult.ClassSkipped:
+		c.Skipped += n
+	case runresult.ClassStranded:
+		c.Stranded += n
+	case runresult.ClassFailed:
+		c.Failed += n
+	}
+}
+
+func (h *History) ClassCounts(ctx context.Context, kind Kind, runIDs []int64) (map[int64]ClassCounts, error) {
+	counts, err := h.store.Counts(ctx, kind.store(), runIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]ClassCounts, len(counts))
+	for runID, reasons := range counts {
+		var classes ClassCounts
+		for _, reason := range reasons {
+			classes.add(storedClass(reason.Class), reason.Count)
+		}
+		out[runID] = classes
+	}
+	return out, nil
+}
+
+func storedClass(value string) runresult.Class {
+	if class, ok := ParseClass(value); ok {
+		return class
+	}
+	return runresult.ClassFailed
+}
+
+func ParseClass(value string) (runresult.Class, bool) {
+	switch class := runresult.Class(value); class {
+	case runresult.ClassAdded, runresult.ClassExists, runresult.ClassSkipped, runresult.ClassStranded, runresult.ClassFailed:
+		return class, true
+	default:
+		return "", false
+	}
+}
+
+type Query struct {
+	Class  runresult.Class
+	Reason string
+	Search string
+	Limit  int
+	Offset int
+	UpTo   int64
+}
+
+type Line struct {
+	Seq                   int64           `json:"seq"`
+	Class                 runresult.Class `json:"class"`
+	Reason                string          `json:"reason"`
+	Title                 string          `json:"title,omitempty"`
+	IndexerName           string          `json:"indexerName,omitempty"`
+	TorrentHash           string          `json:"torrentHash,omitempty"`
+	TorrentName           string          `json:"torrentName,omitempty"`
+	InstanceID            int             `json:"instanceId,omitzero"`
+	InstanceName          string          `json:"instanceName,omitempty"`
+	CrossSeedInstanceID   int             `json:"crossSeedInstanceId,omitzero"`
+	CrossSeedInstanceName string          `json:"crossSeedInstanceName,omitempty"`
+	Detail                string          `json:"detail,omitempty"`
+	At                    time.Time       `json:"at"`
+}
+
+type Page struct {
+	Results      []Line         `json:"results"`
+	Total        int            `json:"total"`
+	ClassCounts  ClassCounts    `json:"classCounts"`
+	ReasonCounts map[string]int `json:"reasonCounts"`
+	ResultsKept  bool           `json:"resultsKept"`
+	SkippedKept  bool           `json:"skippedKept"`
+	UpTo         int64          `json:"upTo"`
+	NewResults   int            `json:"newResults"`
+}
+
+func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKept bool, query Query) (*Page, error) {
+	page := &Page{Results: []Line{}, ReasonCounts: map[string]int{}, ResultsKept: resultsKept, SkippedKept: resultsKept}
+	if !resultsKept {
+		return page, nil
+	}
+
+	counts, err := h.store.Counts(ctx, kind.store(), []int64{runID})
+	if err != nil {
+		return nil, err
+	}
+	for _, reason := range counts[runID] {
+		page.ClassCounts.add(storedClass(reason.Class), reason.Count)
+		page.ReasonCounts[reason.Reason] += reason.Count
+	}
+
+	if page.ClassCounts.Skipped > 0 {
+		kept, err := h.store.HasClass(ctx, kind.store(), runID, string(runresult.ClassSkipped))
+		if err != nil {
+			return nil, err
+		}
+		page.SkippedKept = kept
+	}
+
+	upTo := query.UpTo
+	if upTo <= 0 {
+		if upTo, err = h.store.MaxSeq(ctx, kind.store(), runID); err != nil {
+			return nil, err
+		}
+	}
+	page.UpTo = upTo
+	if upTo == 0 {
+		return page, nil
+	}
+
+	filter := runresultstore.Filter{Class: string(query.Class), Reason: query.Reason, Query: query.Search, UpToSeq: upTo}
+	limit := query.Limit
+	if limit <= 0 {
+		limit = DefaultPageLimit
+	}
+	limit = min(limit, MaxPageLimit)
+
+	rows, err := h.store.Page(ctx, kind.store(), runID, filter, limit, max(query.Offset, 0))
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		page.Results = append(page.Results, lineOf(row))
+	}
+	if page.Total, err = h.store.Count(ctx, kind.store(), runID, filter); err != nil {
+		return nil, err
+	}
+	filter.UpToSeq = 0
+	filter.AfterSeq = upTo
+	if page.NewResults, err = h.store.Count(ctx, kind.store(), runID, filter); err != nil {
+		return nil, err
+	}
+	return page, nil
+}
+
+func lineOf(row runresultstore.Row) Line {
+	line := Line{
+		Seq:                   row.Seq,
+		Class:                 storedClass(row.Class),
+		Reason:                row.Reason,
+		Title:                 row.ReleaseTitle,
+		IndexerName:           row.IndexerName,
+		TorrentHash:           row.TorrentHash,
+		TorrentName:           row.TorrentName,
+		InstanceID:            row.InstanceID,
+		InstanceName:          row.InstanceName,
+		CrossSeedInstanceID:   row.CrossSeedInstanceID,
+		CrossSeedInstanceName: row.CrossSeedInstanceName,
+		Detail:                row.Detail,
+		At:                    row.CreatedAt,
+	}
+	if reason := runresult.Parse(row.Reason); reason.Code() == runresult.Unknown {
+		line.Reason = runresult.Unknown
+		line.Detail = cmp.Or(line.Detail, row.Reason)
+	}
+	return line
+}

@@ -37,6 +37,7 @@ import (
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/metadata"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/sharedextents"
@@ -150,6 +151,7 @@ type Service struct {
 	sizeMismatchWarned sync.Map
 
 	automationStore        *models.CrossSeedStore
+	runHistory             *runhistory.History
 	blocklistStore         *models.CrossSeedBlocklistStore
 	settingsSource         settingsSource
 	automationSettings     atomic.Pointer[models.CrossSeedAutomationSettings]
@@ -258,6 +260,7 @@ type Parts struct {
 	Sync                   serviceSync
 	FilesManager           *filesmanager.Service
 	CrossSeedStore         *models.CrossSeedStore
+	RunHistory             *runhistory.History
 	Settings               settingsSource
 	Blocklist              *models.CrossSeedBlocklistStore
 	Torznab                *jackett.Service
@@ -305,6 +308,7 @@ func NewService(p Parts) *Service {
 			ttlcache.SetDefaultTTL(indexerDomainCacheTTL)),
 		stringNormalizer:              stringutils.NewDefaultNormalizer(),
 		automationStore:               p.CrossSeedStore,
+		runHistory:                    p.RunHistory,
 		settingsSource:                p.Settings,
 		blocklistStore:                p.Blocklist,
 		jackettService:                p.Torznab,
@@ -484,6 +488,8 @@ func instanceIsLocal(instances []*models.Instance, instanceID int) bool {
 var ErrAutomationRunning = errors.New("cross-seed automation already running")
 
 var ErrAutomationCooldownActive = errors.New("cross-seed automation cooldown active")
+
+var ErrAutomationRunNotFound = errors.New("cross-seed automation run not found")
 
 var ErrSearchRunActive = errors.New("cross-seed search run already running")
 

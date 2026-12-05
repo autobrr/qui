@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { CrossSeedResultClass, CrossSeedRunResult } from "@/types"
+import type { CrossSeedResultClass, CrossSeedRunListItem, CrossSeedRunResult } from "@/types"
 
 const classKeys: Record<CrossSeedResultClass, string> = {
   failed: "crossseed:runResult.classes.failed",
@@ -88,6 +88,13 @@ export function runResultShowsDetail(resultClass: CrossSeedResultClass): boolean
     case "exists":
       return false
   }
+}
+
+export function runHasResults(run: CrossSeedRunListItem): boolean {
+  if (!run.resultsKept) {
+    return run.crossSeedsAdded + run.candidatesFailed + run.candidatesSkipped > 0
+  }
+  return Object.values(run.counts).some(count => count > 0)
 }
 
 export interface RunResultGroup {
