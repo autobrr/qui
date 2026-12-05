@@ -4,6 +4,7 @@
 package crossseed
 
 import (
+	"context"
 	"errors"
 	"path"
 	"strings"
@@ -11,6 +12,8 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 
 	"github.com/autobrr/qui/internal/fsops"
+	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/linktree"
 	"github.com/autobrr/qui/pkg/hardlinktree"
 )
@@ -104,6 +107,140 @@ func completeCatalogPairing(incoming, existing qbt.TorrentFiles, incomingRoot, e
 		return nil, errors.New("file correspondence failed: missing or ambiguous individual-size partners")
 	}
 	return pairs, nil
+}
+
+func partialMusicCatalogPairing(incoming, existing qbt.TorrentFiles) ([]catalogFilePair, error) {
+	if _, _, err := fullFileSnapshot(incoming); err != nil {
+		return nil, err
+	}
+	if _, _, err := fullFileSnapshot(existing); err != nil {
+		return nil, err
+	}
+	targetEntries := make([]gazellemusic.FileEntry, len(incoming))
+	for i, f := range incoming {
+		targetEntries[i] = gazellemusic.FileEntry{Path: f.Name, Size: f.Size}
+	}
+	localEntries := make([]gazellemusic.FileEntry, len(existing))
+	for i, f := range existing {
+		localEntries[i] = gazellemusic.FileEntry{Path: f.Name, Size: f.Size}
+	}
+	matched, err := gazellemusic.PairMusicFiles(targetEntries, localEntries)
+	if err != nil {
+		return nil, err
+	}
+	pairs := make([]catalogFilePair, 0, len(matched))
+	for _, m := range matched {
+		pairs = append(pairs, catalogFilePair{
+			sourceIndex:    m.TargetIndex,
+			sourcePath:     m.TargetPath,
+			candidatePath:  m.LocalPath,
+			candidateIndex: m.LocalIndex,
+		})
+	}
+	return pairs, nil
+}
+
+func hasPendingCatalogCollision(plan *crossSeedAddPlan, extraFiles ...qbt.TorrentFiles) (bool, error) {
+	alignment, err := catalogAlignment(plan, plan.sourceFiles)
+	if err != nil {
+		return false, err
+	}
+	paired := make([]bool, len(plan.sourceFiles))
+	for _, pair := range plan.filePairs {
+		paired[pair.sourceIndex] = true
+	}
+	renames := make(map[string]string, len(alignment.Files))
+	for _, r := range alignment.Files {
+		renames[r.OldPath] = r.NewPath
+	}
+	existingPaths := make(map[string]struct{}, len(plan.files))
+	existingDirs := make(map[string]struct{}, len(plan.files))
+	addExisting := func(files qbt.TorrentFiles) {
+		for _, file := range files {
+			lower := strings.ToLower(file.Name)
+			existingPaths[lower] = struct{}{}
+			for parent := path.Dir(lower); parent != "."; parent = path.Dir(parent) {
+				existingDirs[parent] = struct{}{}
+			}
+		}
+	}
+	addExisting(plan.files)
+	for _, files := range extraFiles {
+		addExisting(files)
+	}
+	for i, file := range plan.sourceFiles {
+		if paired[i] {
+			continue
+		}
+		effPath := file.Name
+		if alignment.FolderFrom != "" {
+			effPath = adjustPathForRootRename(effPath, alignment.FolderFrom, alignment.FolderTo)
+		} else if renamed, ok := renames[effPath]; ok {
+			effPath = renamed
+		}
+		lower := strings.ToLower(effPath)
+		if _, exists := existingPaths[lower]; exists {
+			return true, nil
+		}
+		if _, isDir := existingDirs[lower]; isDir {
+			return true, nil
+		}
+		if catalogFileAncestor(lower, existingPaths) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (s *Service) siblingSavePathFiles(ctx context.Context, instanceID int, matchedHash, savePath, targetRoot string) ([]qbt.TorrentFiles, error) {
+	normSave := normalizePathForComparison(savePath)
+	if normSave == "" {
+		return nil, nil
+	}
+	torrents, err := s.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{})
+	if err != nil {
+		return nil, err
+	}
+	matched := parseHash(matchedHash)
+	var hashes []string
+	lowerRoot := strings.ToLower(targetRoot)
+	for _, t := range torrents {
+		if t == nil || t.Hash == "" || matched.Is(t.Hash) {
+			continue
+		}
+		if t.SavePath != "" && normalizePathForComparison(t.SavePath) != normSave {
+			continue
+		}
+		if lowerRoot != "" && t.ContentPath != "" {
+			normContent := normalizePathForComparison(t.ContentPath)
+			if normContent != normSave && !strings.HasPrefix(normContent, normSave+"/"+lowerRoot+"/") && normContent != normSave+"/"+lowerRoot {
+				continue
+			}
+		}
+		hashes = append(hashes, t.Hash)
+	}
+	if len(hashes) == 0 {
+		return nil, nil
+	}
+	filesByHash, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]qbt.TorrentFiles, 0, len(hashes))
+	for _, h := range hashes {
+		if files := filesByHash[h]; len(files) > 0 {
+			out = append(out, files)
+		}
+	}
+	return out, nil
+}
+
+func catalogPairedLinkedPaths(pairs []catalogFilePair) map[string]struct{} {
+	linked := make(map[string]struct{}, len(pairs))
+	for _, pair := range pairs {
+		linked[pair.candidatePath] = struct{}{}
+	}
+	return linked
 }
 
 func catalogLinks(d fsops.PathDialect, pairs []catalogFilePair, existing []hardlinktree.ExistingFile) ([]linktree.Link, error) {

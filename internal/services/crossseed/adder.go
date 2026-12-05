@@ -77,6 +77,7 @@ type AddFacts struct {
 	UnsafePieces         bool
 	UnsafeFallbackPieces bool
 	FolderToRootless     bool
+	PendingFileCollision bool
 	ReflinkAdd           bool
 	LinkFallback         bool
 	LinkFallbackRecheck  bool
@@ -100,6 +101,7 @@ const (
 	unsafePiecesMessage         = "Skipped: extra files share pieces with content. Disable 'Piece boundary safety check' in Cross-Seed settings to allow"
 	unsafeFallbackPiecesMessage = "Skipped: link-mode fallback files share pieces with unmaterialized files"
 	folderToRootlessMessage     = "Skipped: cross-seed with extra files and rootless content requires hardlink or reflink mode to avoid scattering files in base directory"
+	pendingFileCollisionMessage = "Skipped: a pending file collides with an existing torrent file; enable hardlink or reflink mode to cross-seed safely"
 )
 
 func refuseAdd(status, message string) AddVerdict {
@@ -148,10 +150,12 @@ func (f AddFacts) Verdict() AddVerdict {
 		return refuseAdd("skipped_recheck", skippedRecheckMessage)
 	case f.FolderToRootless && !f.UnvalidatedManual:
 		return refuseAdd("requires_hardlink_reflink", folderToRootlessMessage)
+	case f.PendingFileCollision && !f.UnvalidatedManual:
+		return refuseAdd("requires_hardlink_reflink", pendingFileCollisionMessage)
 	}
 
 	v := AddVerdict{
-		paused:       !f.StartRunning || verify || disc || linkRecheck || f.alignmentPauses(),
+		paused:       !f.StartRunning || verify || disc || linkRecheck || f.alignmentPauses() || (f.MappedFiles && f.PendingFiles),
 		skipChecking: !f.PendingFiles || f.Align,
 		settle:       verify || disc || linkRecheck || alignRecheck || f.ManualAssembly,
 		linkRecheck:  linkRecheck,
@@ -172,7 +176,7 @@ func (f AddFacts) Verdict() AddVerdict {
 		v.gate = GateVerify
 	case dirScanPendingTree:
 		v.gate = GateAfterRecheck
-	case disc || linkRecheck || f.DirScan || (f.MappedFiles && !f.LinkTree && !f.ReflinkAdd):
+	case disc || linkRecheck || f.DirScan || (f.MappedFiles && !f.PendingFiles && !f.LinkTree && !f.ReflinkAdd):
 		v.gate = GateComplete
 	default:
 		v.gate = GateBudget

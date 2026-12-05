@@ -162,6 +162,7 @@ func TestAdderAdd(t *testing.T) {
 			wantMessage: unsafeFallbackPiecesMessage,
 		},
 		{name: "folder to rootless refuses", facts: AddFacts{FolderToRootless: true}, wantStatus: "requires_hardlink_reflink", wantMessage: folderToRootlessMessage},
+		{name: "pending file collision refuses", facts: AddFacts{PendingFileCollision: true}, wantStatus: "requires_hardlink_reflink", wantMessage: pendingFileCollisionMessage},
 		{name: "size mismatch comes before unsafe pieces", facts: AddFacts{SizeMismatch: true, UnsafePieces: true}, wantStatus: "rejected", wantMessage: sizeMismatchMessage},
 		{
 			name:        "unsafe pieces come before the link fallback rule",
@@ -290,6 +291,13 @@ func TestAdderAdd(t *testing.T) {
 			wantOutcome: AddSettling,
 			wantOptions: addOptions(true, true),
 			wantGate:    settle(GateComplete),
+		},
+		{
+			name:        "mapped partial regular add starts paused and rechecks within download budget",
+			facts:       AddFacts{MappedFiles: true, PendingFiles: true, StartRunning: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateBudget),
 		},
 		{
 			name:        "mapped reflink alignment keeps the download budget",

@@ -445,20 +445,7 @@ func (s *Service) lookupARRExternalIDs(ctx context.Context, title, contentType s
 	return result, ""
 }
 
-var gazellePlausibleExtensions = map[string]bool{
-	".flac": true,
-	".mp3":  true,
-	".m4a":  true,
-	".m4b":  true,
-	".aac":  true,
-	".ac3":  true,
-	".dts":  true,
-	".ogg":  true,
-	".opus": true,
-	".wav":  true,
-	".aiff": true,
-	".dsf":  true,
-	".dff":  true,
+var gazelleBookExtensions = map[string]bool{
 	".epub": true,
 	".mobi": true,
 	".azw3": true,
@@ -471,7 +458,8 @@ var gazellePlausibleExtensions = map[string]bool{
 func gazellePlausibleContent(files qbt.TorrentFiles) bool {
 	var plausibleBytes, otherBytes int64
 	for _, file := range files {
-		if gazellePlausibleExtensions[strings.ToLower(path.Ext(file.Name))] {
+		ext := strings.ToLower(path.Ext(file.Name))
+		if gazellemusic.IsAudioExtension(ext) || gazelleBookExtensions[ext] {
 			plausibleBytes += file.Size
 			continue
 		}
@@ -520,13 +508,14 @@ func (s *Service) searchGazelleMatches(
 	lookups := slices.Clone(scope.gazelle)
 	results := make([]*TorrentSearchResult, len(lookups))
 	localMap := buildFileSizeMap(sourceFiles)
+	findOpts := gazellemusic.FindOptions{MaxAutoResumeBytes: s.ResumeBudgetBytes(ctx)}
 	var wg sync.WaitGroup
 	for i, lookup := range lookups {
 		if lookup.Status != GazelleWillAsk {
 			continue
 		}
 		wg.Go(func() {
-			lookups[i], results[i] = s.askGazelleSite(ctx, lookup, sourceTorrent, scope.exportedTorrent, localMap, clients, scope.sourceInstanceID, sourceFiles)
+			lookups[i], results[i] = s.askGazelleSite(ctx, lookup, sourceTorrent, scope.exportedTorrent, localMap, clients, scope.sourceInstanceID, sourceFiles, findOpts)
 		})
 	}
 	wg.Wait()
@@ -549,6 +538,7 @@ func (s *Service) askGazelleSite(
 	clients *gazelleClientSet,
 	instanceID int,
 	sourceFiles qbt.TorrentFiles,
+	findOpts gazellemusic.FindOptions,
 ) (GazelleLookup, *TorrentSearchResult) {
 	host := lookup.Site
 	if err := clients.keyErrs[host]; err != nil {
@@ -560,7 +550,7 @@ func (s *Service) askGazelleSite(
 	}
 	clients.markQueried(host)
 	lookup.sent = true
-	match, matchErr := findGazelleMatch(ctx, client, torrentBytes, localMap, searchSourceSize(sourceTorrent))
+	match, matchErr := findGazelleMatch(ctx, client, torrentBytes, localMap, searchSourceSize(sourceTorrent), findOpts)
 	if errors.Is(matchErr, gazellemusic.ErrAccessDenied) {
 		log.Warn().
 			Err(matchErr).
@@ -615,6 +605,10 @@ func (s *Service) askGazelleSite(
 		Str("reason", string(match.Kind)).
 		Msg("[CROSSSEED-GAZELLE] Match found")
 
+	matchReason := "gazelle:" + string(match.Kind)
+	if match.Kind == gazellemusic.MatchAudio {
+		matchReason = "gazelle:" + string(gazellemusic.MatchSize)
+	}
 	lookup.Status = GazelleMatch
 	return lookup, &TorrentSearchResult{
 		Indexer:              lookup.Name,
@@ -632,7 +626,7 @@ func (s *Service) askGazelleSite(
 		DownloadVolumeFactor: 1,
 		UploadVolumeFactor:   1,
 		GUID:                 "",
-		MatchReason:          "gazelle:" + string(match.Kind),
+		MatchReason:          matchReason,
 		MatchScore:           1.0,
 	}
 }

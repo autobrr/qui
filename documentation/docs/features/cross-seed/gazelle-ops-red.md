@@ -109,8 +109,14 @@ If you disable Gazelle or set no API keys:
 In order:
 
 1. Infohash match with the Gazelle-style `info["source"]` swap logic (see [nemorosa](https://github.com/KyokoMiki/nemorosa)). qui asks with the current source flag (`RED` or `OPS`).
-2. Filename search plus exact total size
-3. Infohash match with the flag the site used before its rename (`PTH` or `APL`), which uploads from before the rename still carry. qui asks it only when the filename search cannot decide: no filename gives a usable search, or no search for a music file comes back with 20 results or fewer, because each one returns more or fails.
+2. Filename search plus exact total size.
+3. For music albums only, when a filename search returns 20 results or fewer and no exact total size matches: a per-track audio check. qui narrows the search results to same-format near-size candidates, ranks them by closest total size (then closest file count), and fetches torrent details for at most 2 candidates through the site's Request slot without downloading any `.torrent` file. A candidate matches only when every audio track matches 1:1 by exact byte size on both sides and every difference is a non-audio, non-video, non-archive sidecar (such as cover art, `.log`, `.cue`, `.txt`, `.nfo`, or `.pdf`). Books stay exact-total-size only.
+4. Infohash match with the flag the site used before its rename (`PTH` or `APL`), which uploads from before the rename still carry. qui asks it only when the filename search cannot decide: no filename gives a usable search, or no search for a music file comes back with 20 results or fewer, because each one returns more or fails.
+
+When a music album matches with differing sidecars:
+
+- **Link mode (Hardlink or Reflink):** qui links every matched audio track and every exact-size matching sidecar into a new Link tree, leaves missing or differing same-named sidecars (such as a different-sized `cover.jpg`) pending to download fresh without touching your existing files, runs a qBittorrent recheck, and obeys the 95% linked-bytes floor, **Max Auto-Resume Download**, **Skip recheck**, **Piece boundary safety check**, and Partial Pool (when enabled).
+- **Regular mode:** qui allows zero-download matches where your local torrent has spare extras that the target omits, as well as brand-new extras that do not collide with any existing file (such as an added `album.log`). If a differing sidecar would collide with an existing torrent's filename (such as a different-sized `cover.jpg`), qui refuses the add and recommends Link mode so your existing torrent is never overwritten.
 
 If the target tracker is down or returns an error, qui logs a warning, does not stamp the torrent's Gazelle cooldown, and continues the run. The torrent stays eligible for the next run.
 
