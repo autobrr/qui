@@ -15,7 +15,15 @@ import { cn } from "@/lib/utils"
 
 export function Refusal({ error }: { error: Error }) {
   const { t } = useTranslation("common")
-  const { title, body } = isReportsOff(error) ? { title: undefined, body: <ReportsOff /> } : refusalMessage(t, error)
+  if (isReportsOff(error)) return <ReportsOffNotice />
+  return <Notice {...refusalMessage(t, error)} />
+}
+
+export function ReportsOffNotice() {
+  return <Notice body={<ReportsOff />} />
+}
+
+function Notice({ title, body }: { title?: string; body: ReactNode }) {
   return (
     <div role="alert" className="relative">
       <span className="absolute -left-6 top-1.5 inline-flex h-2 w-2 rounded-full bg-warning ring-3 ring-warning/20" />

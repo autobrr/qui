@@ -428,6 +428,24 @@ describe("ProblemReportDialog", () => {
     expect(screen.getByRole("alert").textContent).toBe("Problem reports are off. Turn them on in Settings → Application.")
   })
 
+  it("says where to turn reports on as soon as it learns they are off, before any Send", async () => {
+    serve()
+    const { reports } = serveSend()
+    const queryClient = mount()
+    const { textField } = await openDialog()
+    fireEvent.change(textField, { target: { value: "Torrents vanish" } })
+    expect(screen.queryByRole("alert")).toBeNull()
+    server.use(http.get("*/api/application/info", () => HttpResponse.json({ experimentalFeatures: ["problemReports"], problemReports: false })))
+
+    await act(() => queryClient.invalidateQueries({ queryKey: ["application-info"] }))
+
+    const alert = await screen.findByRole("alert")
+    expect(alert.textContent).toBe("Problem reports are off. Turn them on in Settings → Application.")
+    expect(within(alert).getByRole("link", { name: "Settings → Application" })).not.toBeNull()
+    expect(textField.value).toBe("Torrents vanish")
+    expect(reports).toEqual([])
+  })
+
   it("closes the dialog when the user follows the Settings link of the off refusal", async () => {
     serve()
     serveSend([HttpResponse.json({ error: "reports_off" }, { status: 403 })])

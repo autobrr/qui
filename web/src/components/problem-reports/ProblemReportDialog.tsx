@@ -20,7 +20,7 @@ import {
 import { FactsPlaceholder } from "@/components/kit/Placeholder"
 import { problemReportFactsQuery, useWarmProblemReport } from "@/components/problem-reports/facts"
 import { closeProblemReport, openProblemReport, useProblemReportOpenState } from "@/components/problem-reports/open"
-import { Refusal } from "@/components/problem-reports/Refusal"
+import { Refusal, ReportsOffNotice } from "@/components/problem-reports/Refusal"
 import { isReportsOff, refreshWhenReportsOff } from "@/components/problem-reports/reports-off"
 import { useReportImage } from "@/components/problem-reports/report-image"
 import { ReportImageField } from "@/components/problem-reports/ReportImage"
@@ -30,6 +30,7 @@ import { SenderMenu, SignInNote } from "@/components/problem-reports/SenderMenu"
 import { brrbinPrivacyURL, SEND_REPORT_KEY, useSentReports } from "@/components/problem-reports/sent-reports"
 import { SentReportsEntry, SentReportsView } from "@/components/problem-reports/SentReports"
 import { reportKey, searchFactRows, subjectReport, type FactRow } from "@/components/problem-reports/subject"
+import { applicationInfoQuery } from "@/components/settings/settings-queries"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -155,7 +156,8 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
   const sentReports = useSentReports()
   const image = useReportImage(senderControls.sender?.anonymous === false, sendMutation.isPending)
 
-  const reportsOff = [sendMutation.error, factsQuery.error, senderControls.signIn.phase === "failed" ? senderControls.signIn.error : null].find(isReportsOff)
+  const infoSaysOff = useQuery({ ...applicationInfoQuery, enabled: false }).data?.problemReports === false
+  const reportsOff = infoSaysOff || [sendMutation.error, factsQuery.error, senderControls.signIn.phase === "failed" ? senderControls.signIn.error : null].some(isReportsOff)
 
   const facts = factsQuery.data
   const canSend = facts !== undefined && text.trim() !== "" && !sendMutation.isPending && image.state.phase !== "reading"
@@ -176,7 +178,7 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
   const startedFrom = facts ? subjectReport(subject, subjectKept, facts).startedFrom : subject.startedFrom
   const keep = { subject, kept: subjectKept, onKeptChange: setSubjectKept, disabled: sendMutation.isPending }
   const report: Report = { startedFrom, keep, text, setText, logScope, setLogScope, facts, browser, failed, sending: sendMutation.isPending, send, textRef }
-  const notes = reportsOff ? <Refusal error={reportsOff} /> : (
+  const notes = reportsOff ? <ReportsOffNotice /> : (
     <>
       {factsQuery.isError && (
         <p role="alert" className="text-xs text-destructive">{t("problemReports.factsFailed", { message: factsQuery.error.message })}</p>
