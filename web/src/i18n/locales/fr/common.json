@@ -668,14 +668,17 @@
       "yearly": "{{price}} par an",
       "yearlyNote": "{{price}} par mois, payé à l'année",
       "yearlyNoteWithLicense": "{{price}} par mois, payé à l'année. Licence des thèmes incluse.",
+      "once": "{{price}} en une fois",
+      "lifetimeNote": "Mécène à vie",
+      "lifetimeNoteWithLicense": "Mécène à vie. Licence des thèmes incluse.",
       "license": "Licence des thèmes, dès {{price}}",
-      "licenseNote": "Tous les thèmes premium actuels et futurs, à vie",
-      "onePayment": "paiement unique"
+      "licenseNote": "Tous les thèmes premium actuels et futurs, à vie"
     },
     "checkout": "Passer au paiement",
     "fromPrice": "dès {{price}}",
     "terms": {
       "yearly": "Vous payez {{price}} aujourd'hui, puis {{price}} chaque année jusqu'à votre résiliation.",
+      "once": "Vous payez {{price}} aujourd'hui, en une fois. Aucun renouvellement. Pour donner plus, <amount>choisissez votre montant</amount>.",
       "license": "Un paiement unique de {{price}} ou plus, montant choisi au paiement. Sans abonnement."
     },
     "perks": {

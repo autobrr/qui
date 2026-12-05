@@ -668,14 +668,17 @@
       "yearly": "{{price}} por ano",
       "yearlyNote": "{{price}} por mês, pago anualmente",
       "yearlyNoteWithLicense": "{{price}} por mês, pago anualmente. Inclui a licença dos temas.",
+      "once": "{{price}} uma vez",
+      "lifetimeNote": "Apoiador por toda a vida",
+      "lifetimeNoteWithLicense": "Apoiador por toda a vida. Inclui a licença dos temas.",
       "license": "Licença dos temas, a partir de {{price}}",
-      "licenseNote": "Todos os temas premium atuais e futuros, por toda a vida",
-      "onePayment": "pagamento único"
+      "licenseNote": "Todos os temas premium atuais e futuros, por toda a vida"
     },
     "checkout": "Continuar para o checkout",
     "fromPrice": "a partir de {{price}}",
     "terms": {
       "yearly": "Você paga {{price}} hoje e depois {{price}} por ano até cancelar.",
+      "once": "Você paga {{price}} hoje, uma única vez. Não há renovação. Para dar mais, <amount>escolha seu próprio valor</amount>.",
       "license": "Um pagamento único de {{price}} ou mais, definido no checkout. Sem assinatura."
     },
     "perks": {

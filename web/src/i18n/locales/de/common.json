@@ -668,14 +668,17 @@
       "yearly": "{{price}} pro Jahr",
       "yearlyNote": "{{price}} pro Monat, jährlich bezahlt",
       "yearlyNoteWithLicense": "{{price}} pro Monat, jährlich bezahlt. Inklusive Design-Lizenz.",
+      "once": "{{price}} einmalig",
+      "lifetimeNote": "Supporter auf Lebenszeit",
+      "lifetimeNoteWithLicense": "Supporter auf Lebenszeit. Inklusive Design-Lizenz.",
       "license": "Design-Lizenz, ab {{price}}",
-      "licenseNote": "Alle aktuellen und zukünftigen Premium-Designs, lebenslang",
-      "onePayment": "einmalige Zahlung"
+      "licenseNote": "Alle aktuellen und zukünftigen Premium-Designs, lebenslang"
     },
     "checkout": "Weiter zum Checkout",
     "fromPrice": "ab {{price}}",
     "terms": {
       "yearly": "Du zahlst heute {{price}} und danach jedes Jahr {{price}}, bis du kündigst.",
+      "once": "Du zahlst heute einmalig {{price}}. Es verlängert sich nichts. Wenn du mehr geben möchtest, <amount>wähle deinen eigenen Betrag</amount>.",
       "license": "Eine Zahlung von {{price}} oder mehr, den Betrag legst du im Checkout fest. Kein Abo."
     },
     "perks": {
