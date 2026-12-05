@@ -27,6 +27,7 @@ import { usePersistedTitleBarSpeeds } from "@/hooks/usePersistedTitleBarSpeeds"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import { useTitleBarSpeeds } from "@/hooks/useTitleBarSpeeds"
 import { api } from "@/lib/api"
+import { readCachedDashboardStats, saveCachedDashboardStats, type CachedDashboardStatsMap } from "@/lib/boot-cache"
 import type { DashboardInstanceStats } from "@/lib/dashboard-overview"
 import {
   DASHBOARD_STATS_FALLBACK_ORDER,
@@ -135,7 +136,7 @@ function recordsShallowEqual(
 }
 
 function instanceStreamDataFromResponse(
-  response: TorrentResponse | undefined,
+  response: Partial<TorrentResponse> | undefined,
   current?: InstanceStreamData
 ): InstanceStreamData | undefined {
   if (!response) {
@@ -201,6 +202,21 @@ function mergeCachedInstanceData(
   return next
 }
 
+const DASHBOARD_STATS_WRITE_INTERVAL_MS = 3000
+
+function createInitialInstanceData(instances: InstanceResponse[]): Record<number, InstanceStreamData> {
+  const cached = readCachedDashboardStats() ?? {}
+  const initial: Record<number, InstanceStreamData> = {}
+  for (const instance of instances) {
+    const entry = cached[instance.id]
+    if (entry && (entry.stats || entry.serverState)) {
+      const hydrated = instanceStreamDataFromResponse(entry)
+      if (hydrated) initial[instance.id] = hydrated
+    }
+  }
+  return initial
+}
+
 // eslint-disable-next-line react-refresh/only-export-components
 export function useAllInstanceStats(instances: InstanceResponse[], options: { enabled: boolean }): DashboardInstanceStats[] {
   const { enabled: streamEnabled } = options
@@ -228,8 +244,9 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
     }),
     []
   )
-  const [instanceData, setInstanceData] = useState<Record<number, InstanceStreamData>>({})
-  const latestDataRef = useRef<Record<number, InstanceStreamData>>({})
+  const [instanceData, setInstanceData] = useState<Record<number, InstanceStreamData>>(() => createInitialInstanceData(instances))
+  const latestDataRef = useRef<Record<number, InstanceStreamData>>(instanceData)
+  const lastCacheWriteRef = useRef(0)
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const fallbackQueries = useQueries({
     queries: instances.map(instance => {
@@ -265,15 +282,44 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
       const cachedResponse = queryClient.getQueryData<TorrentResponse>(
         createDashboardStatsFallbackQueryKey(instanceId)
       )
-
-      return instanceStreamDataFromResponse(cachedResponse, current)
+      if (cachedResponse) {
+        return instanceStreamDataFromResponse(cachedResponse, current)
+      }
+      const bootEntry = readCachedDashboardStats()?.[instanceId]
+      if (bootEntry) {
+        return instanceStreamDataFromResponse(bootEntry, current)
+      }
+      return undefined
     },
     [queryClient]
   )
 
+  const persistDashboardSnapshot = useCallback((snapshot: Record<number, InstanceStreamData>) => {
+    const now = Date.now()
+    if (now - lastCacheWriteRef.current < DASHBOARD_STATS_WRITE_INTERVAL_MS) return
+    const next: CachedDashboardStatsMap = {}
+    let count = 0
+    for (const [idStr, entry] of Object.entries(snapshot)) {
+      if (!entry || entry.isLoading || (!entry.stats && !entry.serverState)) continue
+      next[Number(idStr)] = {
+        stats: entry.stats ?? undefined,
+        serverState: entry.serverState ?? undefined,
+        counts: entry.torrentCounts,
+        appInfo: entry.appInfo ?? undefined,
+        instanceMeta: entry.instanceMeta ?? undefined,
+      }
+      count++
+    }
+    if (count > 0) {
+      lastCacheWriteRef.current = now
+      saveCachedDashboardStats(next)
+    }
+  }, [])
+
   const flushInstanceData = useCallback(
     (force = false) => {
       const snapshot = latestDataRef.current
+      persistDashboardSnapshot(snapshot)
       setInstanceData(prev => {
         if (!force && recordsShallowEqual(prev, snapshot)) {
           return prev
@@ -281,7 +327,7 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
         return cloneInstanceDataRecord(snapshot)
       })
     },
-    []
+    [persistDashboardSnapshot]
   )
 
   const scheduleFlush = useCallback(() => {

@@ -5,6 +5,8 @@
 
 import { navigateAfterAuth } from "@/lib/add-intent"
 import { api } from "@/lib/api"
+import { clearBootCache } from "@/lib/boot-cache"
+import { setSignedInHint } from "@/lib/boot-prefetch"
 import { authUserQueryKey } from "@/lib/query-client"
 import type { User } from "@/types"
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -19,7 +21,20 @@ export function isSignedOutError(error: unknown): boolean {
 export function authUserQuery() {
   return queryOptions<User | null>({
     queryKey: authUserQueryKey,
-    queryFn: () => api.checkAuth(),
+    queryFn: async () => {
+      try {
+        const user = await api.checkAuth()
+        setSignedInHint(Boolean(user))
+        if (!user) clearBootCache()
+        return user
+      } catch (error) {
+        if (isSignedOutError(error)) {
+          setSignedInHint(false)
+          clearBootCache()
+        }
+        throw error
+      }
+    },
     retry: (failureCount, error) => !isSignedOutError(error) && failureCount < AUTH_CHECK_RETRIES,
     staleTime: Infinity,
   })
@@ -35,6 +50,7 @@ export function useAuth() {
     mutationFn: ({ username, password, rememberMe = false }: { username: string; password: string; rememberMe?: boolean }) =>
       api.login(username, password, rememberMe),
     onSuccess: (data) => {
+      setSignedInHint(true)
       queryClient.setQueryData(authUserQueryKey, data.user)
       queryClient.invalidateQueries({ queryKey: ["builtin-themes"] })
       navigateAfterAuth(navigate)
@@ -45,6 +61,7 @@ export function useAuth() {
     mutationFn: ({ username, password }: { username: string; password: string }) =>
       api.setup(username, password),
     onSuccess: (data) => {
+      setSignedInHint(true)
       queryClient.setQueryData(authUserQueryKey, data.user)
       queryClient.setQueryData(["setup-required"], false)
       queryClient.invalidateQueries({ queryKey: ["builtin-themes"] })
@@ -55,6 +72,8 @@ export function useAuth() {
   const logoutMutation = useMutation({
     mutationFn: () => api.logout(),
     onSuccess: () => {
+      setSignedInHint(false)
+      clearBootCache()
       queryClient.setQueryData(authUserQueryKey, null)
       queryClient.clear()
       navigate({ to: "/login" })

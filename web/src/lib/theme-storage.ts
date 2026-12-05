@@ -7,6 +7,7 @@ import { useSyncExternalStore } from "react"
 
 import type { Theme } from "@/config/themes"
 import { isDemo } from "@/lib/demo"
+import { oklchToHex } from "@/utils/oklchToHex"
 import { themeLook } from "@/utils/themeLook"
 
 export type StoredThemeMode = "light" | "dark" | "auto"
@@ -83,6 +84,21 @@ export function storeMode(mode: StoredThemeMode): void {
   else write(MODE_KEY, mode)
 }
 
+const BOOT_VAR_NAMES = [
+  "--background",
+  "--foreground",
+  "--card",
+  "--card-foreground",
+  "--muted",
+  "--muted-foreground",
+  "--border",
+  "--primary",
+  "--primary-foreground",
+  "--sidebar",
+  "--sidebar-foreground",
+  "--sidebar-border",
+] as const
+
 export function cacheAppliedTheme(theme: Theme, cssVars: Record<string, string>): void {
   if (visitActive) return
   write(LIGHT_ONLY_KEY, themeLook(theme, true).dark ? null : "true")
@@ -99,7 +115,19 @@ export function cacheAppliedTheme(theme: Theme, cssVars: Record<string, string>)
   }))
   const background = cssVars["--background"]
   if (background) {
-    write(CRITICAL_VARS_KEY, JSON.stringify({ background, foreground: cssVars["--foreground"] || "" }))
+    const vars: Record<string, string> = {}
+    for (const name of BOOT_VAR_NAMES) {
+      if (cssVars[name]) vars[name] = cssVars[name]
+    }
+    const bgHex = background.includes("oklch") || background.startsWith("#") || background.startsWith("rgb")
+      ? oklchToHex(background)
+      : undefined
+    write(CRITICAL_VARS_KEY, JSON.stringify({
+      background,
+      foreground: cssVars["--foreground"] || "",
+      ...(bgHex ? { bgHex } : {}),
+      vars,
+    }))
   }
 }
 

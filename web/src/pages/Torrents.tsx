@@ -30,13 +30,15 @@ import { useTitleBarSpeeds } from "@/hooks/useTitleBarSpeeds"
 import { useTorrentListEscape } from "@/hooks/useTorrentListEscape"
 import { useTorrentListNarrowing, type Narrowing } from "@/hooks/useTorrentListNarrowing"
 import { api } from "@/lib/api"
-import { isAllInstancesScope, normalizeUnifiedInstanceIds } from "@/lib/instances"
+import { ALL_INSTANCES_ID, isAllInstancesScope, normalizeUnifiedInstanceIds } from "@/lib/instances"
 import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
 import { hasSelection, selectionScope } from "@/lib/torrent-selection"
 import { cn } from "@/lib/utils"
 import type { Category, CrossInstanceTorrent, Torrent, TorrentCounts } from "@/types"
-import { useNavigate, useSearch } from "@tanstack/react-router"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { InstanceDisabledNotice, InstanceLoading, InstanceNotFound } from "@/components/layout/InstanceRouteStates"
+import { useLayoutRoute } from "@/contexts/LayoutRouteContext"
+import { getRouteApi, useNavigate, useSearch } from "@tanstack/react-router"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels"
 
@@ -644,5 +646,103 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
         </Dialog>
       )}
     </div>
+  )
+}
+
+export function UnifiedInstanceTorrentsRoute() {
+  const route = getRouteApi("/_authenticated/instances/")
+  const { t } = useTranslation("common")
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+  const { setLayoutRouteState, resetLayoutRouteState } = useLayoutRoute()
+
+  useLayoutEffect(() => {
+    setLayoutRouteState({
+      showInstanceControls: true,
+      instanceId: ALL_INSTANCES_ID,
+    })
+
+    return () => {
+      resetLayoutRouteState()
+    }
+  }, [resetLayoutRouteState, setLayoutRouteState])
+
+  const handleSearchChange = (newSearch: TorrentsSearch) => {
+    navigate({
+      search: newSearch,
+      replace: true,
+    })
+  }
+
+  return (
+    <Torrents
+      instanceId={ALL_INSTANCES_ID}
+      instanceName={t("unifiedScope.unified", { ns: "common" })}
+      isAllInstancesView
+      search={search}
+      onSearchChange={handleSearchChange}
+    />
+  )
+}
+
+export function InstanceTorrentsRoute() {
+  const route = getRouteApi("/_authenticated/instances/$instanceId")
+  const { instanceId } = route.useParams()
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+  const { setLayoutRouteState, resetLayoutRouteState } = useLayoutRoute()
+  const { instances, isLoading } = useInstances()
+  const instanceIdNumber = Number.parseInt(instanceId, 10)
+  const instance = instances?.find(i => i.id === instanceIdNumber)
+  const shouldShowInstanceControls = instance?.isActive ?? false
+
+  useLayoutEffect(() => {
+    if (!Number.isFinite(instanceIdNumber)) {
+      resetLayoutRouteState()
+      return
+    }
+
+    setLayoutRouteState({
+      showInstanceControls: shouldShowInstanceControls,
+      instanceId: instanceIdNumber,
+    })
+
+    return () => {
+      resetLayoutRouteState()
+    }
+  }, [instanceIdNumber, resetLayoutRouteState, setLayoutRouteState, shouldShowInstanceControls])
+
+  const handleSearchChange = (newSearch: {
+    modal?: "add-torrent" | "create-torrent" | "tasks" | undefined
+    torrent?: string
+    tab?: string
+  }) => {
+    navigate({
+      search: newSearch,
+      replace: true,
+    })
+  }
+
+  if (isLoading) {
+    return <InstanceLoading />
+  }
+
+  if (!instance) {
+    return <InstanceNotFound instanceId={instanceId} instances={instances ?? []} />
+  }
+
+  const instanceDisplayName = instance.name?.trim() || `Instance ${instance.id}`
+
+  if (!instance.isActive) {
+    return <InstanceDisabledNotice instanceId={instance.id} instanceName={instanceDisplayName} />
+  }
+
+  return (
+    <Torrents
+      instanceId={instanceIdNumber}
+      instanceName={instanceDisplayName}
+      search={{ ...search, modal: search.modal === "connection" ? undefined : search.modal }}
+      onSearchChange={handleSearchChange}
+    />
   )
 }

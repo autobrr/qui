@@ -6,6 +6,7 @@
 import { useEffect, useMemo } from "react"
 import { useQuery, type QueryClient } from "@tanstack/react-query"
 import { api } from "@/lib/api"
+import { useBootDeferred } from "@/lib/boot-defer"
 import { useHasPremiumAccess } from "@/hooks/useLicense"
 import { parseCustomThemes, decideCustomThemeAction, type ParsedCustomThemes } from "@/lib/custom-themes"
 import { registerCustomThemes, getDefaultTheme } from "@/config/themes"
@@ -24,12 +25,13 @@ export async function refreshCustomThemes(queryClient: QueryClient): Promise<Cus
 }
 
 export function useCustomThemes() {
+  const deferred = useBootDeferred()
   const { hasPremiumAccess, isLoading, isError } = useHasPremiumAccess()
 
   const query = useQuery({
     queryKey: CUSTOM_THEMES_KEY,
     queryFn: () => api.getCustomThemes(),
-    enabled: hasPremiumAccess,
+    enabled: deferred && hasPremiumAccess,
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
     retry: false,

@@ -4,6 +4,7 @@
  */
 
 import { api } from "@/lib/api"
+import { useBootDeferred } from "@/lib/boot-defer"
 import { LICENSE_PORTAL_URL, SUPPORTER_PRODUCT_NAME } from "@/lib/dodo-constants"
 import { getLicenseErrorKey } from "@/lib/license-errors.ts"
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -29,9 +30,11 @@ async function writeLicenses(queryClient: QueryClient, update: (licenses: Stored
 }
 
 export const usePremiumAccess = () => {
+  const deferred = useBootDeferred()
   const query = useQuery({
     queryKey: PREMIUM_KEY,
     queryFn: () => api.getLicensedThemes(),
+    enabled: deferred,
     staleTime: 60 * 60 * 1000,
     refetchInterval: 60 * 60 * 1000,
     refetchOnWindowFocus: false,

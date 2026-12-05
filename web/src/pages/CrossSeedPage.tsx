@@ -24,7 +24,7 @@ import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useActiveInstances, useCrossSeedSettings } from "@/hooks/useCrossSeedSettings"
 import { useSitePickSources } from "@/lib/site-pick"
 import { useQueryClient } from "@tanstack/react-query"
-import { Link, useBlocker } from "@tanstack/react-router"
+import { getRouteApi, Link, useBlocker } from "@tanstack/react-router"
 import { AlertTriangle } from "lucide-react"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -134,5 +134,25 @@ export function CrossSeedPage({ activeTab, onTabChange }: CrossSeedPageProps) {
         </>
       )}
     </SectionedPage>
+  )
+}
+
+export function CrossSeedRoute() {
+  const route = getRouteApi("/_authenticated/cross-seed")
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+
+  const handleTabChange = (tab: CrossSeedTab | undefined, { replace }: { replace: boolean }) => {
+    navigate({
+      search: { tab },
+      replace,
+    })
+  }
+
+  return (
+    <CrossSeedPage
+      activeTab={search.tab}
+      onTabChange={handleTabChange}
+    />
   )
 }

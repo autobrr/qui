@@ -16,23 +16,29 @@ import { initializeTheme } from "@/utils/theme"
 import { initI18n } from "./i18n"
 import { setupPWAAutoUpdate } from "./pwa"
 import "./index.css"
-import "./spreadsheet-chrome.css"
-import "./konami-retro.css"
 
 markArrivalAfterReload()
 setupLaunchQueueConsumer()
 keepDocumentAtTop()
 
 void queryClient.prefetchQuery(authUserQuery())
-void initI18n().finally(() => {
+initializeTheme().catch(console.error)
+
+const mount = () => {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App />
     </StrictMode>
   )
-  initializeTheme().catch(console.error)
   initializePWANativeTheme()
   if (import.meta.env.PROD) {
     setupPWAAutoUpdate()
   }
-})
+}
+
+const i18nReady = initI18n()
+if (i18nReady instanceof Promise) {
+  void i18nReady.finally(mount)
+} else {
+  mount()
+}

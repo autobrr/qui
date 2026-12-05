@@ -138,6 +138,8 @@ func (h *Handler) serveAssets(w http.ResponseWriter, r *http.Request) {
 
 	if strings.Contains(path, "-") && (ext == ".js" || ext == ".css") {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else if path == "sw.js" {
+		w.Header().Set("Cache-Control", "no-cache")
 	}
 
 	needsModification := h.baseURL != "" && h.baseURL != "/" &&
@@ -201,12 +203,13 @@ func (h *Handler) serveSPA(w http.ResponseWriter, r *http.Request) {
 		baseURL, h.version, strings.TrimSpace(buildinfo.Commit),
 	)
 
-	modifiedContent := strings.Replace(
-		string(content),
-		"</head>",
-		scriptTag+"</head>",
-		1,
-	)
+	html := string(content)
+	var modifiedContent string
+	if strings.Contains(html, "<head>") {
+		modifiedContent = strings.Replace(html, "<head>", "<head>"+scriptTag, 1)
+	} else {
+		modifiedContent = strings.Replace(html, "</head>", scriptTag+"</head>", 1)
+	}
 
 	if baseURL != "/" {
 		basePrefix := strings.TrimSuffix(baseURL, "/")

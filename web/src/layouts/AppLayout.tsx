@@ -10,16 +10,15 @@ import { KonamiEasterEgg } from "@/components/konami/KonamiEasterEgg"
 import { MobileFooterNav } from "@/components/layout/MobileFooterNav"
 import { PageVersionBar } from "@/components/layout/PageVersionBar"
 import { RouteProgress } from "@/components/layout/RouteProgress"
-import { Header } from "@/components/layout/Header"
 import { PageHeaderSlotProvider } from "@/components/layout/PageHeaderSlotProvider"
-import { Sidebar } from "@/components/layout/Sidebar"
-import { ProblemReportDialogRoot } from "@/components/problem-reports/ProblemReportDialog"
-import { SupportDialogRoot } from "@/components/support/SupportDialog"
+import { LazyProblemReportDialogRoot } from "@/components/problem-reports/LazyProblemReportDialogRoot"
+import { LazySupportDialogRoot } from "@/components/support/LazySupportDialogRoot"
 import { ReminderBar } from "@/components/support/SupportReminder"
 import { LayoutRouteProvider, useLayoutRoute } from "@/contexts/LayoutRouteContext"
+import { BELOW_LG_QUERY, useIsMobile, useMediaQuery } from "@/hooks/useMediaQuery"
 import { usePersistedSidebarHidden, usePersistedSidebarIconOnly } from "@/hooks/usePersistedSidebarState"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import { useRef, useState, type MouseEvent, type ReactNode } from "react"
+import { lazy, Suspense, useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
 import { cn } from "@/lib/utils"
@@ -28,6 +27,9 @@ import { TorrentSelectionProvider } from "@/contexts/TorrentSelectionContext"
 import { BulkActionProvider } from "@/components/torrents/bulk-actions/BulkActionProvider"
 import { useCustomThemes } from "@/hooks/useCustomThemes"
 import { DatabaseShrinkProvider } from "@/components/database/DatabaseShrinkProvider"
+
+const LazySidebar = lazy(() => import("@/components/layout/Sidebar").then(m => ({ default: m.Sidebar })))
+const LazyHeader = lazy(() => import("@/components/layout/Header").then(m => ({ default: m.Header })))
 
 type FlyoutState = { kind: "closed" } | { kind: "open"; pathname: string } | { kind: "pinning" }
 
@@ -42,6 +44,8 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
   const { t } = useTranslation("common")
   const [sidebarIconOnly, setSidebarIconOnly] = usePersistedSidebarIconOnly()
   const [sidebarHidden, setSidebarHidden] = usePersistedSidebarHidden()
+  const belowLg = useMediaQuery(BELOW_LG_QUERY)
+  const isMobile = useIsMobile()
   const pathname = useLocation({ select: (location) => location.pathname })
   const [flyout, setFlyout] = useState<FlyoutState>(closedFlyout)
   if (flyout.kind === "open" && (!sidebarHidden || flyout.pathname !== pathname)) setFlyout(closedFlyout)
@@ -62,32 +66,38 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
   const isInstanceRoute = useLayoutRoute().state.instanceId !== null
   const spreadsheetDisguise = useSpreadsheetDisguise()
   const topBarShowsSideways = isInstanceRoute || spreadsheetDisguise
+  const showDesktopSidebar = !belowLg
+  const showDesktopHeader = !isMobile || spreadsheetDisguise
 
   return (
     <div className={cn("flex min-h-0 flex-1 md:pt-(--app-fade-gap)", !topBarShowsSideways && "sideways:pt-0")}>
-      <div
-        ref={dockedSidebarRef}
-        inert={sidebarHidden}
-        className={cn(
-          "hidden lg:flex flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out motion-reduce:transition-none",
-          sidebarHidden ? "w-0 overflow-clip" : sidebarIconOnly ? "w-16" : "w-64",
-          flyout.kind === "pinning" && "transition-none [&_*]:transition-none!"
-        )}
-      >
-        <div className={cn("h-full w-full", sidebarHidden && (sidebarIconOnly ? "min-w-16" : "min-w-64"))}>
-          <Sidebar
-            iconOnly={sidebarIconOnly}
-            onToggleIconOnly={() => setSidebarIconOnly(!sidebarIconOnly)}
-            onHide={() => {
-              setFlyout(closedFlyout)
-              setSidebarHidden(true)
-              requestAnimationFrame(() => requestAnimationFrame(() => openSidebarButtonRef.current?.focus()))
-            }}
-          />
+      {showDesktopSidebar && (
+        <div
+          ref={dockedSidebarRef}
+          inert={sidebarHidden}
+          className={cn(
+            "hidden lg:flex flex-shrink-0 overflow-hidden transition-[width] duration-300 ease-out motion-reduce:transition-none",
+            sidebarHidden ? "w-0 overflow-clip" : sidebarIconOnly ? "w-16" : "w-64",
+            flyout.kind === "pinning" && "transition-none [&_*]:transition-none!"
+          )}
+        >
+          <div className={cn("h-full w-full", sidebarHidden && (sidebarIconOnly ? "min-w-16" : "min-w-64"))}>
+            <Suspense fallback={null}>
+              <LazySidebar
+                iconOnly={sidebarIconOnly}
+                onToggleIconOnly={() => setSidebarIconOnly(!sidebarIconOnly)}
+                onHide={() => {
+                  setFlyout(closedFlyout)
+                  setSidebarHidden(true)
+                  requestAnimationFrame(() => requestAnimationFrame(() => openSidebarButtonRef.current?.focus()))
+                }}
+              />
+            </Suspense>
+          </div>
         </div>
-      </div>
+      )}
 
-      {sidebarHidden && (
+      {sidebarHidden && flyoutOpen && (
         <Sheet open={flyoutOpen} onOpenChange={(open) => setFlyout(open ? { kind: "open", pathname } : closedFlyout)}>
           <SheetContent
             side="left"
@@ -107,14 +117,20 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
             onCloseAutoFocus={returnFocus.restore}
           >
             <SheetTitle className="sr-only">{t("sidebar.menu")}</SheetTitle>
-            <Sidebar flyout iconOnly={false} onPin={pinFlyout} />
+            <Suspense fallback={null}>
+              <LazySidebar flyout iconOnly={false} onPin={pinFlyout} />
+            </Suspense>
           </SheetContent>
         </Sheet>
       )}
 
       <div className="flex flex-1 flex-col min-w-0 relative">
         <RouteProgress />
-        <Header sidebarIconOnly={sidebarIconOnly} sidebarHidden={sidebarHidden} sidebarOpen={flyoutOpen} openSidebarButtonRef={openSidebarButtonRef} onOpenSidebar={() => setFlyout({ kind: "open", pathname })} />
+        {showDesktopHeader && (
+          <Suspense fallback={null}>
+            <LazyHeader sidebarIconOnly={sidebarIconOnly} sidebarHidden={sidebarHidden} sidebarOpen={flyoutOpen} openSidebarButtonRef={openSidebarButtonRef} onOpenSidebar={() => setFlyout({ kind: "open", pathname })} />
+          </Suspense>
+        )}
         <ReminderBar />
         <main className={cn(
           "flex-1 overflow-y-auto",
@@ -127,11 +143,11 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
         </main>
       </div>
 
-      <MobileFooterNav />
+      {belowLg && <MobileFooterNav />}
 
       <CommandPalette />
-      <SupportDialogRoot />
-      <ProblemReportDialogRoot />
+      <LazySupportDialogRoot />
+      <LazyProblemReportDialogRoot />
       <KonamiEasterEgg />
     </div>
   )

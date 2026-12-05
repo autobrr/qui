@@ -8,7 +8,6 @@ import { InstanceMarkIcon } from "@/components/instances/marks/InstanceMarkIcon"
 import { StreamChart } from "@/components/dashboard/StreamChart"
 import { SizeCalculatingMark } from "@/components/dashboard/UniqueSize"
 import { Button } from "@/components/ui/button"
-import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -44,7 +43,9 @@ import type { TransferHistoryBytes } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { AlertCircle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Database, Plus, RefreshCcw, Turtle } from "lucide-react"
-import { memo, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react"
+import { lazy, memo, Suspense, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react"
+
+const LazyBottomSheet = lazy(() => import("@/components/kit/ResponsiveDialog").then(m => ({ default: m.BottomSheet })))
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -590,20 +591,21 @@ function AltSpeedSwitch(props: AltSpeedProps) {
 
 function InstanceSheet({ d, layer, day, hasHistory, onClose }: { d: DashboardInstanceStats | undefined; layer: number; day?: InstanceDay; hasHistory: boolean; onClose: () => void }) {
   const [incognito] = useIncognitoMode()
+  if (!d) return null
   return (
-    <BottomSheet
-      open={d !== undefined}
-      onOpenChange={isOpen => !isOpen && onClose()}
-      title={d && (
-        <span className="flex items-center gap-2">
-          <Swatch d={d} layer={layer} />
-          <InstanceMarkIcon instanceId={d.instance.id} problem={!d.instance.connected} className="size-5" />
-          <TruncatedText>{d.instance.name}</TruncatedText>
-        </span>
-      )}
-      description={d && <TruncatedText className="block">{incognito ? MASK : d.instance.host}</TruncatedText>}
-    >
-      {d && (
+    <Suspense fallback={null}>
+      <LazyBottomSheet
+        open
+        onOpenChange={isOpen => !isOpen && onClose()}
+        title={(
+          <span className="flex items-center gap-2">
+            <Swatch d={d} layer={layer} />
+            <InstanceMarkIcon instanceId={d.instance.id} problem={!d.instance.connected} className="size-5" />
+            <TruncatedText>{d.instance.name}</TruncatedText>
+          </span>
+        )}
+        description={<TruncatedText className="block">{incognito ? MASK : d.instance.host}</TruncatedText>}
+      >
         <div className="space-y-4">
           {instanceHealth(d) === "offline" ? <OfflineDetails d={d} onClose={onClose} /> : (
             <>
@@ -617,7 +619,7 @@ function InstanceSheet({ d, layer, day, hasHistory, onClose }: { d: DashboardIns
             </>
           )}
         </div>
-      )}
-    </BottomSheet>
+      </LazyBottomSheet>
+    </Suspense>
   )
 }

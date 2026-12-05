@@ -117,9 +117,18 @@ const applyCriticalBackground = (root: HTMLElement, cssVars: Record<string, stri
   }
 };
 
+let spreadsheetCssLoaded = false;
+
+const ensureSpreadsheetCss = (themeId: string): void => {
+  if (spreadsheetCssLoaded || (themeId !== "spreadsheet" && themeId !== "spreadsheet-classic")) return;
+  spreadsheetCssLoaded = true;
+  void import("@/spreadsheet-chrome.css");
+};
+
 const applyTheme = async (theme: Theme, variation: string | null, isDark: boolean, withTransition = false): Promise<void> => {
   const root = document.documentElement;
 
+  ensureSpreadsheetCss(theme.id);
   loadThemeFonts(theme);
 
   if (ENABLE_THEME_TRANSITIONS && withTransition) {
@@ -130,6 +139,7 @@ const applyTheme = async (theme: Theme, variation: string | null, isDark: boolea
   const cssVars = look.cssVars;
 
   root.classList.toggle(THEME_DARK, look.dark);
+  root.style.colorScheme = look.dark ? THEME_DARK : THEME_LIGHT;
 
   if (theme.isCustom && theme.rawCss) {
     paintCustomCss(theme.rawCss);

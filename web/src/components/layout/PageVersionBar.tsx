@@ -12,6 +12,7 @@ import { useLayoutRoute } from "@/contexts/LayoutRouteContext"
 import { useMobileScroll } from "@/contexts/MobileScrollContext"
 import { useTorrentSelectionContext } from "@/contexts/TorrentSelectionContext"
 import { useIsMobile } from "@/hooks/useMediaQuery"
+import { useBootDeferred } from "@/lib/boot-defer"
 import { withV } from "@/lib/build-info"
 import { isBehind, loadServerBuild, pageBuild, serverBuildQuery } from "@/lib/page-version"
 import { hasSelection } from "@/lib/torrent-selection"
@@ -31,8 +32,9 @@ export function PageVersionBar() {
   const { t } = useTranslation("common")
   const isPhone = useIsMobile()
   const phoneLift = usePhoneLift()
+  const deferred = useBootDeferred()
   const [reloading, setReloading] = useState(false)
-  const { data: server } = useQuery(serverBuildQuery)
+  const { data: server } = useQuery({ ...serverBuildQuery, enabled: deferred && serverBuildQuery.enabled })
   const page = pageBuild()
   const behind = page !== null && server !== undefined && isBehind(page, server)
   const versionChanged = behind && page.version !== server.version

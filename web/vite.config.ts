@@ -8,6 +8,7 @@
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { execFileSync } from "node:child_process"
+import { readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vite"
@@ -24,6 +25,7 @@ const workboxMode = nodeMajor >= 24 ? "development" : "production"
 // "theme" on the same origin, so the demo mirrors it into its own key and
 // seeds the layout for every visit; a toggle lasts the visit, a reload resets.
 const demoBoot = `<script>
+      window.__QUI_DEMO__ = true;
       localStorage.setItem('qui-demo-theme', localStorage.getItem('theme') || 'auto');
       localStorage.setItem('qui-sidebar-collapsed', 'true');
       localStorage.setItem('qui-torrent-desktop-view-mode', 'dense');
@@ -65,6 +67,20 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    {
+      name: "qui-prioritize-css",
+      transformIndexHtml: {
+        order: "post" as const,
+        handler: (html: string) => {
+          const cssMatch = html.match(/[ \t]*<link rel="stylesheet"[^>]*>\s*/)
+          const scriptMatch = html.match(/[ \t]*<script type="module"[^>]*><\/script>/)
+          if (!cssMatch || !scriptMatch) return html
+          const cssTag = cssMatch[0].trim()
+          const withoutCss = html.replace(cssMatch[0], "")
+          return withoutCss.replace(scriptMatch[0], `    ${cssTag}\n${scriptMatch[0]}`)
+        },
+      },
+    },
     react({
       jsxRuntime: "automatic",
     }),
@@ -88,38 +104,51 @@ export default defineConfig(({ mode }) => {
         // Workbox uses rollup+terser in production mode; Node 24 currently triggers an "Unexpected early exit".
         // Use development mode on Node 24+ to keep builds working without changing runtime behavior elsewhere.
         mode: workboxMode,
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,webp}"],
-        // ~140 flag SVGs plus a 420 kB flag stylesheet, for a tab most users never
-        // open; content-hashed, so the HTTP cache still covers repeat views.
+        globPatterns: ["**/*.{js,css,ico,png,webp}"],
         globIgnores: ["assets/*.svg", "assets/flag-icons-*.css"],
         disableDevLogs: true,
-        // VitePWA defaults to 2 MiB; our main bundle can exceed that, which breaks CI builds.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         sourcemap: false,
-        // Avoid serving the SPA shell for backend proxy routes and SSO callback paths
-        // (also under custom base URLs). /cdn-cgi/ is used by Cloudflare Access for its
-        // auth callback (/cdn-cgi/access/authorized); intercepting it breaks the SSO flow.
-        // A denylist entry cannot stop a precached URL: a precache hit wins over the
-        // navigation fallback. The regexes match pathname plus search, so a $-anchored
-        // pattern fails once a query is present.
         navigateFallbackDenylist: [/\/api(?:\/|$)/, /\/proxy(?:\/|$)/, /\/cdn-cgi(?:\/|$)/, /\/\.well-known(?:\/|$)/],
-        // Serve navigations from the SPA root, not index.html: the server 301s /index.html
-        // to the root (#1600), and a precache miss would hand that redirect to a navigation,
-        // which the browser rejects with ERR_FAILED.
         templatedURLs: { "./": ["index.html"] },
         navigateFallback: "./",
-        // Some deployments sit behind Basic Auth; skip assets that tend to 401 (e.g. manifest, source maps)
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/[^/]+-[A-Za-z0-9_-]{6,}\.(?:js|css)$/,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "qui-hashed-assets",
+              expiration: {
+                maxEntries: 120,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+        ],
         manifestTransforms: [
           async (entries) => {
+            const shellAssets = new Set<string>()
+            try {
+              const builtHtml = readFileSync(path.resolve(__dirname, "dist/index.html"), "utf8")
+              for (const m of builtHtml.matchAll(/(?:src|href)="\/?(assets\/[^"]+)"/g)) {
+                shellAssets.add(m[1])
+              }
+            } catch {
+              return {
+                manifest: entries.filter((entry) => {
+                  const url = entry.url || ""
+                  return !url.endsWith("manifest.webmanifest") && !url.endsWith(".map") && url !== "index.html"
+                }),
+                warnings: [],
+              }
+            }
+            const coreStatic = new Set(["./", "favicon.png", "apple-touch-icon.png", "pwa-192x192.png", "pwa-512x512.png"])
             const manifest = entries.filter((entry) => {
               const url = entry.url || ""
-              if (url.endsWith("manifest.webmanifest")) {
+              if (url.endsWith("manifest.webmanifest") || url.endsWith(".map") || url === "index.html") {
                 return false
               }
-              if (url.endsWith(".map")) {
-                return false
-              }
-              return true
+              return coreStatic.has(url) || shellAssets.has(url)
             })
             return { manifest, warnings: [] }
           },
@@ -130,8 +159,8 @@ export default defineConfig(({ mode }) => {
         name: "qui",
         short_name: "qui",
         description: "Alternative WebUI for qBittorrent - manage your torrents with a modern interface",
-        theme_color: "#000000", // Will be updated dynamically by PWA theme manager
-        background_color: "#000000",
+        theme_color: "#0a0a0a",
+        background_color: "#0a0a0a",
         display: "standalone",
         scope: "./",
         start_url: "./",
@@ -214,13 +243,19 @@ export default defineConfig(({ mode }) => {
             },
             {
               name: "tanstack",
-              test: /node_modules[\\/]@tanstack[\\/]/,
+              test: /node_modules[\\/]@tanstack[\\/](react-query|react-router|router-core|query-core|history|store)/,
               priority: 20,
             },
             {
-              name: "ui-vendor",
-              test: /node_modules[\\/](@radix-ui|lucide-react)([\\/]|$)/,
+              name: "vendor",
+              tags: ["$initial"],
+              test: /node_modules/,
               priority: 10,
+            },
+            {
+              name: "boot",
+              tags: ["$initial"],
+              priority: 5,
             },
           ],
         },

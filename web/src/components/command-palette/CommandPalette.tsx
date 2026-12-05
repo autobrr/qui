@@ -5,9 +5,12 @@
 
 import { Dialog } from "@/components/ui/dialog"
 import { hasOnlyMod, latinKeyOf } from "@/lib/keyboard"
-import { useEffect, useState } from "react"
-import { CommandPaletteContent } from "./CommandPaletteContent"
+import { lazy, Suspense, useEffect, useState } from "react"
 import { onOpenCommandPalette } from "./open"
+
+const CommandPaletteContentComponent = import.meta.env.MODE === "test"
+  ? (await import("./CommandPaletteContent")).CommandPaletteContent
+  : lazy(() => import("./CommandPaletteContent").then(m => ({ default: m.CommandPaletteContent })))
 
 const OTHER_DIALOG = "[data-slot$=\"dialog-content\"]:not([data-command-palette]), [data-slot=\"sheet-content\"], [data-vaul-drawer]"
 
@@ -29,7 +32,11 @@ export function CommandPalette() {
   const close = () => setStartText(null)
   return (
     <Dialog open={startText !== null} onOpenChange={close}>
-      {startText !== null && <CommandPaletteContent startText={startText} close={close} />}
+      {startText !== null && (
+        <Suspense fallback={null}>
+          <CommandPaletteContentComponent startText={startText} close={close} />
+        </Suspense>
+      )}
     </Dialog>
   )
 }

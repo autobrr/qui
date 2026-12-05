@@ -21,22 +21,25 @@ export function setupPWAAutoUpdate(): void {
   const scope = getBaseUrl()
   const swUrl = withBasePath("sw.js")
 
-  import("workbox-window")
-    .then(({ Workbox }) => {
-      const wb = new Workbox(swUrl, { scope })
-
-      wb.register({ immediate: true }).catch((error) => {
-        console.error("Service worker registration failed", error)
-      })
-
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState !== "visible") return
-        wb.update().catch((error) => {
-          console.error("Service worker update check failed", error)
+  const register = () => {
+    navigator.serviceWorker
+      .register(swUrl, { scope })
+      .then((registration) => {
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState !== "visible") return
+          registration.update().catch((error) => {
+            console.error("Service worker update check failed", error)
+          })
         })
       })
-    })
-    .catch((error) => {
-      console.error("Failed to load Workbox for PWA registration", error)
-    })
+      .catch((error) => {
+        console.error("Service worker registration failed", error)
+      })
+  }
+
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(register, { timeout: 1500 })
+  } else {
+    window.setTimeout(register, 500)
+  }
 }

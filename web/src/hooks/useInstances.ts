@@ -5,12 +5,13 @@
 
 import { crossSeedRoutesKey } from "@/hooks/useCrossSeedRoutes"
 import { api } from "@/lib/api"
+import { readCachedInstances, saveCachedInstances } from "@/lib/boot-cache"
 import { formatErrorMessage } from "@/lib/format-error-message"
 import { connectionTestReason, markInstanceConnected } from "@/lib/instances"
 import { patchCache } from "@/lib/optimistic"
 import type { InstanceFormData, InstanceResponse } from "@/types"
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useTranslation } from "react-i18next"
+import i18n from "@/i18n"
 import { toast } from "sonner"
 
 export const instancesKey = ["instances"] as const
@@ -32,11 +33,17 @@ export function useInstancesChecking(): ReadonlySet<number> {
 
 export function useInstances() {
   const queryClient = useQueryClient()
-  const { t } = useTranslation("instances")
+  const t = (key: string) => i18n.t(key, { ns: "instances" })
 
   const { data: instances, isLoading, error } = useQuery({
     queryKey: instancesKey,
-    queryFn: () => api.getInstances(),
+    queryFn: async () => {
+      const data = await api.getInstances()
+      saveCachedInstances(data)
+      return data
+    },
+    initialData: () => readCachedInstances(),
+    initialDataUpdatedAt: 0,
     refetchInterval: 2 * 60 * 1000,
   })
 
