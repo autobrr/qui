@@ -21,7 +21,7 @@ import { noComments } from './scripts/no-comments-rule.mjs'
 import { noDirectEffect } from './scripts/no-direct-effect-rule.mjs'
 import { noNativeTitle } from './scripts/no-native-title-rule.mjs'
 import { noRawTable } from './scripts/no-raw-table-rule.mjs'
-import { pageHeaderInternalImportPattern, pageHeaderOwnerFiles, pageShellSelectors } from './scripts/page-shell-guard.mjs'
+import { headerBrandGuardedFiles, headerBrandImportPattern, pageHeaderInternalImportPattern, pageHeaderOwnerFiles, pageShellSelectors } from './scripts/page-shell-guard.mjs'
 import { bottomSheetSelector, drawerImportPatterns, phonePanelExemptions } from './scripts/phone-panel-guard.mjs'
 import { themeLook } from './scripts/theme-look-rule.mjs'
 
@@ -484,6 +484,14 @@ export default tseslint.config([
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [...importPatterns.filter(pattern => pattern !== pageHeaderInternalImportPattern), ...drawerImportPatterns],
+      }],
+    },
+  },
+  {
+    files: headerBrandGuardedFiles,
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [...importPatterns.filter(pattern => pattern !== pageHeaderInternalImportPattern), ...drawerImportPatterns, headerBrandImportPattern],
       }],
     },
   },
