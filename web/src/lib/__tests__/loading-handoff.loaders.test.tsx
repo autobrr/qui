@@ -74,6 +74,19 @@ it("goes on with the wait in a bar that takes the place of a loading note after 
   expect((container.firstElementChild as HTMLElement).style.getPropertyValue("--loading-age")).toBe("2000ms")
 })
 
+it("goes on with the wait in a bar that takes the place of the piece bar after the page loader left", () => {
+  const clock = loadingClock()
+  const hidePageLoader = trackPageLoader(document.body)
+  clock.after(200)
+  const { container, rerender } = render(<PieceBar pieceStates={undefined} isLoading />)
+  hidePageLoader?.()
+  clock.after(2000)
+
+  rerender(<Skeleton />)
+
+  expect((container.firstElementChild as HTMLElement).style.getPropertyValue("--loading-age")).toBe("2000ms")
+})
+
 it("starts its own wait in a bar that follows the last placeholder by more than the handoff time", () => {
   const clock = loadingClock()
   const first = render(<ListPlaceholder />)

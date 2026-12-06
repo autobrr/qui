@@ -628,7 +628,7 @@ const FilterSidebarComponent = ({
 
   const hiddenCategoryCount = categoryPartition.empty.length
 
-  const allowSubcategories = subcategoriesEnabled
+  const allowSubcategories = subcategoriesEnabled && !isStaleData
 
   const getCategoryCountForTree = useCallback((categoryName: string) => {
     const key = categoryName ? `category:${categoryName}` : "category:"
