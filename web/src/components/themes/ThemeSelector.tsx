@@ -11,8 +11,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { ThemesPlaceholder } from "@/components/themes/ThemesPlaceholder"
 import { themes, getThemeById, type Theme } from "@/config/themes"
 import { useHasPremiumAccess } from "@/hooks/useLicense.ts"
 import { useBuiltinThemes } from "@/hooks/useBuiltinThemes"
@@ -32,7 +32,6 @@ import { CopyButton } from "@/components/ui/copy-button"
 import { api } from "@/lib/api"
 import { CUSTOM_THEME_PREFIX, type CustomThemeFile } from "@/lib/custom-themes"
 import { useDefaultThemeVisit } from "@/lib/theme-storage"
-import { useLoadingWait } from "@/lib/loading-handoff"
 import { buildThemePrompt } from "@/lib/theme-prompt"
 import { copyTextToClipboard } from "@/lib/utils"
 import { refreshCustomThemes } from "@/hooks/useCustomThemes"
@@ -63,26 +62,6 @@ const UNMEASURED_COLUMNS = 8
 
 function editorKey(target: CustomThemeEditorTarget): string {
   return target.kind === "edit" ? `edit:${target.id}` : "new"
-}
-
-function ThemesPlaceholder() {
-  return (
-    <div {...useLoadingWait()} aria-busy="true" className="animate-appear space-y-4">
-      <div className="flex items-center gap-4">
-        <Skeleton className="aspect-[16/10] w-24 shrink-0 bg-muted sm:w-48" />
-        <div className="w-full max-w-64 space-y-2">
-          <Skeleton className="h-3 w-1/4 rounded bg-muted" />
-          <Skeleton className="h-5 w-1/2 rounded bg-muted" />
-          <Skeleton className="h-3 w-full rounded bg-muted" />
-        </div>
-      </div>
-      <div className="grid grid-cols-3 gap-2 border-t pt-4 sm:grid-cols-5 sm:gap-3">
-        {Array.from({ length: 10 }, (_, tile) => (
-          <Skeleton key={tile} className="aspect-[16/12] rounded-lg bg-muted max-sm:[&:nth-child(n+7)]:hidden" />
-        ))}
-      </div>
-    </div>
-  )
 }
 
 interface ThemeSelectorProps {
