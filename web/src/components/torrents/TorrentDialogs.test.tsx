@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { RenameTorrentFileDialog, SetCategoryDialog, SetLocationDialog, TagEditorDialog } from "@/components/torrents/TorrentDialogs"
+import { EditTrackerDialog, RenameTorrentDialog, RenameTorrentFileDialog, RenameTorrentFolderDialog, SetCategoryDialog, SetCommentDialog, SetLocationDialog, ShareLimitDialog, SpeedLimitsDialog, TagEditorDialog } from "@/components/torrents/TorrentDialogs"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useIncognito } from "@/lib/incognito"
 import { makeFilters } from "@/test/mockFilters"
 import { makeTorrent } from "@/test/mockTorrent"
+import { stubPhone } from "@/test/stubPhone"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -79,15 +80,14 @@ describe("RenameTorrentFileDialog", () => {
 
   it("scrolls the input back to the start so the unselected extension is not hidden off-screen (#2107)", async () => {
     const name = "Movie.Name.2023.UHD.BluRay.2160p.DTS-HD.MA.5.1.HEVC.REMUX-GROUP.mkv"
-    const input = renderDialog(`folder/${name}`)
-    let scrollLeft = 500
-    Object.defineProperty(input, "scrollLeft", {
-      configurable: true,
-      get: () => scrollLeft,
-      set: (v: number) => { scrollLeft = v },
+    const scrolls: [Element, number][] = []
+    const setScrollLeft = vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation(function (this: Element, value: number) {
+      scrolls.push([this, value])
     })
+    const input = renderDialog(`folder/${name}`)
     await waitFor(() => expect(input.selectionEnd).toBe(name.lastIndexOf(".")))
-    expect(scrollLeft).toBe(0)
+    expect(scrolls.filter(([element]) => element === input).at(-1)?.[1]).toBe(0)
+    setScrollLeft.mockRestore()
   })
 
   it("selects the whole name when there is no extension", async () => {
@@ -361,5 +361,52 @@ describe("SetLocationDialog in incognito mode", () => {
 
     for (const char of "/srv/planted/movies/x") fireEvent.change(input, { target: { value: input.value + char } })
     expect(input.value).toBe("/srv/planted/movies/x")
+  })
+})
+
+const FIELD_DIALOGS = {
+  "Set location": () => <SetLocationDialog open onOpenChange={() => {}} hashCount={1} onConfirm={() => {}} initialLocation="/srv/data" />,
+  "Rename torrent": () => <RenameTorrentDialog open onOpenChange={() => {}} currentName="Example.Release" onConfirm={() => {}} />,
+  "Comment": () => <SetCommentDialog open onOpenChange={() => {}} hashCount={2} instanceId={1} onConfirm={() => {}} />,
+  "Rename file": () => <RenameTorrentFileDialog open onOpenChange={() => {}} files={[{ name: "dir/file.mkv" }]} onConfirm={() => {}} initialPath="dir/file.mkv" />,
+  "Rename folder": () => <RenameTorrentFolderDialog open onOpenChange={() => {}} folders={[{ name: "dir/sub" }]} onConfirm={() => {}} initialPath="dir/sub" />,
+}
+
+const OTHER_DIALOGS = {
+  "Edit tracker": () => <EditTrackerDialog open onOpenChange={() => {}} instanceId={1} tracker="tracker.example.invalid" trackerURLs={["https://tracker.example.invalid/announce"]} selectedHashes={["hash-1"]} onConfirm={() => {}} />,
+  "Tag editor": () => <TagEditorDialog open onOpenChange={() => {}} availableTags={["one"]} selectedTorrents={[makeTorrent({ hash: "hash-1", tags: "one" })]} hashCount={1} onConfirm={() => {}} />,
+  "Set category": () => <SetCategoryDialog open onOpenChange={() => {}} availableCategories={Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`c${index}`, { name: `c${index}`, savePath: "" }]))} hashCount={1} onConfirm={() => {}} />,
+  "Share limits": () => <ShareLimitDialog open onOpenChange={() => {}} hashCount={1} torrents={[]} onConfirm={() => {}} instanceIds={[1]} />,
+  "Speed limits": () => <SpeedLimitsDialog open onOpenChange={() => {}} hashCount={1} torrents={[]} onConfirm={() => {}} />,
+}
+
+function focusedTextField() {
+  const active = document.activeElement
+  return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? active : null
+}
+
+describe("the keyboard on open", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each(Object.keys({ ...FIELD_DIALOGS, ...OTHER_DIALOGS }).flatMap(name => (["upright", "tablet"] as const).map(screenKind => [name, screenKind] as const)))(
+    "%s focuses no text field on a %s touch screen",
+    async (name, screenKind) => {
+      stubPhone(screenKind)
+      const dialogs: Record<string, () => ReactNode> = { ...FIELD_DIALOGS, ...OTHER_DIALOGS }
+      render(<>{dialogs[name]()}</>, { wrapper: withQueryClient() })
+      await screen.findByRole(name === "Edit tracker" ? "alertdialog" : "dialog")
+      await new Promise(resolve => setTimeout(resolve, 0))
+
+      expect(focusedTextField()).toBeNull()
+    }
+  )
+
+  it.each(Object.keys(FIELD_DIALOGS))("%s focuses its field with a mouse", async (name) => {
+    stubPhone("desktop")
+    render(<>{FIELD_DIALOGS[name as keyof typeof FIELD_DIALOGS]()}</>, { wrapper: withQueryClient() })
+
+    await waitFor(() => expect(focusedTextField()).not.toBeNull())
   })
 })

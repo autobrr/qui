@@ -153,7 +153,7 @@ function clickTryAgain(options: unknown) {
 }
 
 function dialogTitle() {
-  return document.body.querySelector("[role=\"dialog\"] h2")?.textContent ?? null
+  return document.body.querySelector("[role=\"dialog\"] h2, [role=\"alertdialog\"] h2")?.textContent ?? null
 }
 
 function clickButton(text: string) {

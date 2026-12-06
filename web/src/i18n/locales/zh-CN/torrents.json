@@ -422,14 +422,6 @@
       "unresolvedMixed": "请在应用之前为所有混合字段选择值",
       "cancel": "取消"
     },
-    "createAndAssignCategory": {
-      "title": "创建并分配分类",
-      "description": "输入新分类的名称。它将被创建并分配给 {{count}} 个种子。",
-      "categoryName": "分类名称",
-      "placeholder": "输入分类名称",
-      "cancel": "取消",
-      "confirm": "创建并分配"
-    },
     "applyCount_one": "应用到 {{count}} 个种子",
     "applyCount_other": "应用到 {{count}} 个种子"
   },

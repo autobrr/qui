@@ -3,29 +3,24 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import type { ComponentProps } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { CrossSeedWarningResult } from "@/hooks/useCrossSeedWarning"
 import { useIncognito } from "@/lib/incognito"
 import { makeTorrent } from "@/test/mockTorrent"
+import { stubPhone } from "@/test/stubPhone"
 import { DeleteTorrentDialog } from "./DeleteTorrentDialog"
 import "@/i18n"
 
 const incognito = vi.hoisted(() => ({ on: false }))
 vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
-let mobile = false
-vi.mock("@/hooks/useMediaQuery", async importOriginal => ({
-  ...await importOriginal<typeof import("@/hooks/useMediaQuery")>(),
-  useIsMobile: () => mobile,
-}))
-
 afterEach(() => {
   cleanup()
   incognito.on = false
-  mobile = false
+  vi.unstubAllGlobals()
 })
 
 const torrents = ["Alpha", "Bravo", "Charlie", "Delta"].map(name => makeTorrent({ hash: `hash-${name}`, name }))
@@ -145,19 +140,46 @@ describe("DeleteTorrentDialog", () => {
     }
   })
 
-  it("moves focus to Cancel when it opens, on a desktop and on a phone", () => {
-    for (const isMobile of [false, true]) {
-      mobile = isMobile
-      const trigger = document.createElement("button")
-      document.body.append(trigger)
-      trigger.focus()
+  it.each(["upright", "tablet", "desktop"] as const)("moves focus to Cancel when it opens on a %s screen", (screenKind) => {
+    stubPhone(screenKind)
+    const trigger = document.createElement("button")
+    document.body.append(trigger)
+    trigger.focus()
 
-      renderDialog({})
+    renderDialog({})
 
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }))
-      cleanup()
-      trigger.remove()
-    }
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }))
+    trigger.remove()
+  })
+
+  it.each([
+    ["upright", true],
+    ["tablet", false],
+    ["desktop", false],
+  ] as const)("on a %s screen, opens as a question that a tap outside closes: %s", async (screenKind, closes) => {
+    stubPhone(screenKind)
+    const onOpenChange = vi.fn()
+    renderDialog({ onOpenChange })
+    expect(screen.getByRole("alertdialog")).not.toBeNull()
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+
+    fireEvent.pointerDown(document.body)
+    fireEvent.click(document.body)
+
+    expect(onOpenChange.mock.calls.some(([open]) => open === false)).toBe(closes)
+  })
+
+  it("deletes and closes on the confirm button", () => {
+    const onConfirm = vi.fn()
+    const onOpenChange = vi.fn()
+    renderDialog({ onConfirm, onOpenChange })
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete 1 torrent" }))
+
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
   it("names the instance of a match on another instance, and the files on the confirm button", () => {

@@ -3,22 +3,15 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import { useIsMobile } from "@/hooks/useMediaQuery"
+import { useIsPhone } from "@/hooks/useMediaQuery"
 import { memo, useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { LimitSheet } from "./LimitSheet"
+import { DialogActions } from "./DialogActions"
 import {
   buildSpeedLimitFormState,
   isUnresolvedMixed,
@@ -68,68 +61,64 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
     onConfirm(values.uploadLimit, values.downloadLimit)
   }, [form, onConfirm])
 
-  const isMobile = useIsMobile()
-  if (isMobile) {
-    return (
-      <LimitSheet
-        open={open}
-        onOpenChange={onOpenChange}
-        title={t("dialogs.speedLimits.title", { count: hashCount })}
-        description={t("dialogs.speedLimits.description")}
-        unresolvedMessage={hasUnresolvedMixed ? t("dialogs.speedLimits.unresolvedMixed") : undefined}
-        cancelLabel={t("dialogs.speedLimits.cancel")}
-        confirmLabel={t("dialogs.applyCount", { count: hashCount })}
-        confirmDisabled={hasUnresolvedMixed}
-        onConfirm={handleConfirm}
-      >
-        {SPEED_LIMIT_FIELDS.map(({ key, labelKey }) => {
-          const field = form[key]
-          return (
-            <div key={key} className="space-y-2 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <Label htmlFor={`${key}EnabledSheet`}>{t(labelKey)}</Label>
-                  {isUnresolvedMixed(field) && (
-                    <p className="text-xs text-warning">{t("dialogs.speedLimits.selectValue")}</p>
-                  )}
-                  {field.isMixed && field.touched && (
-                    <p className="text-xs text-muted-foreground">{t("dialogs.speedLimits.wasMixed")}</p>
-                  )}
-                </div>
-                <Switch
-                  id={`${key}EnabledSheet`}
-                  checked={field.enabled}
-                  onCheckedChange={(enabled) => updateField(key, { enabled, touched: true })}
-                />
-              </div>
-              {field.enabled && (
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  className="h-10"
-                  value={field.limit}
-                  onChange={(e) => updateField(key, { limit: parseInt(e.target.value) || 0, touched: true })}
-                  placeholder="0"
-                />
-              )}
-            </div>
-          )
-        })}
-      </LimitSheet>
-    )
-  }
-
+  const phone = useIsPhone()
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[85dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("dialogs.speedLimits.title", { count: hashCount })}</DialogTitle>
-          <DialogDescription>
-            {t("dialogs.speedLimits.description")}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="py-2 space-y-4">
+    <ResponsiveDialog
+      kind="quick"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("dialogs.speedLimits.title", { count: hashCount })}
+      description={t("dialogs.speedLimits.description")}
+      footer={
+        <DialogActions note={hasUnresolvedMixed && <p className="text-xs text-warning">{t("dialogs.speedLimits.unresolvedMixed")}</p>}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {t("dialogs.speedLimits.cancel")}
+          </Button>
+          <Button onClick={handleConfirm} disabled={hasUnresolvedMixed}>
+            {t("dialogs.applyCount", { count: hashCount })}
+          </Button>
+        </DialogActions>
+      }
+    >
+      {phone ? (
+        <div className="divide-y">
+          {SPEED_LIMIT_FIELDS.map(({ key, labelKey }) => {
+            const field = form[key]
+            return (
+              <div key={key} className="space-y-2 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <Label htmlFor={`${key}EnabledSheet`}>{t(labelKey)}</Label>
+                    {isUnresolvedMixed(field) && (
+                      <p className="text-xs text-warning">{t("dialogs.speedLimits.selectValue")}</p>
+                    )}
+                    {field.isMixed && field.touched && (
+                      <p className="text-xs text-muted-foreground">{t("dialogs.speedLimits.wasMixed")}</p>
+                    )}
+                  </div>
+                  <Switch
+                    id={`${key}EnabledSheet`}
+                    checked={field.enabled}
+                    onCheckedChange={(enabled) => updateField(key, { enabled, touched: true })}
+                  />
+                </div>
+                {field.enabled && (
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min="0"
+                    className="h-10"
+                    value={field.limit}
+                    onChange={(e) => updateField(key, { limit: parseInt(e.target.value) || 0, touched: true })}
+                    placeholder="0"
+                  />
+                )}
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
@@ -184,22 +173,7 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
             />
           </div>
         </div>
-        <DialogFooter className="flex-col sm:flex-row gap-2">
-          {hasUnresolvedMixed && (
-            <p className="text-xs text-warning text-left sm:flex-1">
-              {t("dialogs.speedLimits.unresolvedMixed")}
-            </p>
-          )}
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              {t("dialogs.speedLimits.cancel")}
-            </Button>
-            <Button onClick={handleConfirm} disabled={hasUnresolvedMixed}>
-              {t("dialogs.applyCount", { count: hashCount })}
-            </Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      )}
+    </ResponsiveDialog>
   )
 })

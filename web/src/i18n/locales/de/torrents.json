@@ -479,14 +479,6 @@
       "unresolvedMixed": "Wähle vor dem Anwenden Werte für alle gemischten Felder",
       "cancel": "Abbrechen"
     },
-    "createAndAssignCategory": {
-      "title": "Kategorie erstellen & zuweisen",
-      "description": "Gib einen Namen für die neue Kategorie ein. Sie wird erstellt und {{count}} Torrent(s) zugewiesen.",
-      "categoryName": "Kategoriename",
-      "placeholder": "Kategorienamen eingeben",
-      "cancel": "Abbrechen",
-      "confirm": "Erstellen und zuweisen"
-    },
     "applyCount_one": "Auf {{count}} Torrent anwenden",
     "applyCount_other": "Auf {{count}} Torrents anwenden"
   },

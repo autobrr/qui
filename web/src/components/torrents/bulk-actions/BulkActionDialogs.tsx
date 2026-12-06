@@ -5,15 +5,7 @@
 
 import { ShareDialog } from "@/components/shares/ShareDialog"
 import { TransferDialog } from "@/components/transfers/TransferDialog"
-import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { formatBytes } from "@/lib/utils"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import { getCommonCategory, getCommonSavePath } from "@/lib/torrent-utils"
@@ -34,7 +26,6 @@ import type { TagUpdatePlan } from "@/lib/tag-editor"
 import type { BulkDialog, BulkRequestValues } from "./bulk-action-state"
 import type { CrossSeedWarningResult } from "@/hooks/useCrossSeedWarning"
 import type { TagSelectionRequest } from "../tag-baseline"
-import type { MouseEvent } from "react"
 
 export interface BulkActionDialogsProps {
   dialog: BulkDialog
@@ -54,7 +45,7 @@ export interface BulkActionDialogsProps {
   setBlockCrossSeeds: (value: boolean) => void
   crossSeedWarning: CrossSeedWarningResult
   unregisteredWarning: { warning: UnregisteredDeleteWarning | null; isLoading: boolean }
-  confirmDelete: (event: MouseEvent) => void
+  confirmDelete: () => void
   actionTarget: ActionTarget
   previewTorrents: Torrent[]
   lists: {
@@ -120,43 +111,27 @@ export function BulkActionDialogs({
 
   return (
     <>
-      <Dialog open={dialog.name === "recheck"} onOpenChange={close}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("recheckDialog.title", { count })}</DialogTitle>
-            <DialogDescription>
-              {t("recheckDialog.description")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => close(false)}>
-              {t("recheckDialog.cancel")}
-            </Button>
-            <Button onClick={confirm}>
-              {t("recheckDialog.confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={dialog.name === "recheck"}
+        onOpenChange={close}
+        reversible
+        title={t("recheckDialog.title", { count })}
+        description={t("recheckDialog.description")}
+        cancelLabel={t("recheckDialog.cancel")}
+        confirmLabel={t("recheckDialog.confirm")}
+        onConfirm={confirm}
+      />
 
-      <Dialog open={dialog.name === "reannounce"} onOpenChange={close}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("reannounceDialog.title", { count })}</DialogTitle>
-            <DialogDescription>
-              {t("reannounceDialog.description")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => close(false)}>
-              {t("reannounceDialog.cancel")}
-            </Button>
-            <Button onClick={confirm}>
-              {t("reannounceDialog.confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={dialog.name === "reannounce"}
+        onOpenChange={close}
+        reversible
+        title={t("reannounceDialog.title", { count })}
+        description={t("reannounceDialog.description")}
+        cancelLabel={t("reannounceDialog.cancel")}
+        confirmLabel={t("reannounceDialog.confirm")}
+        onConfirm={confirm}
+      />
 
       <TmmConfirmDialog
         open={dialog.name === "toggleAutoTMM"}

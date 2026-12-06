@@ -549,14 +549,6 @@
       "unresolvedMixed": "Vyberte hodnoty pro všechny smíšené pole před použitím",
       "cancel": "Zrušit"
     },
-    "createAndAssignCategory": {
-      "title": "Vytvořit a přiřadit kategorii",
-      "description": "Zadejte název pro novou kategorii. Bude vytvořena a přiřazena k {{count}} torrent(ům).",
-      "categoryName": "Název kategorie",
-      "placeholder": "Zadejte název kategorie",
-      "cancel": "Zrušit",
-      "confirm": "Vytvořit a přiřadit"
-    },
     "applyCount_one": "Použít na {{count}} torrent",
     "applyCount_few": "Použít na {{count}} torrenty",
     "applyCount_many": "Použít na {{count}} torrentu",

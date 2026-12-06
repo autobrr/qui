@@ -3,26 +3,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -46,10 +31,11 @@ import type { Category, InstanceCapabilities, Torrent } from "@/types"
 import { skipToken, useQuery } from "@tanstack/react-query"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { AlertTriangle, Loader2, Plus } from "lucide-react"
-import type { ChangeEvent, KeyboardEvent, MouseEvent } from "react"
+import type { ChangeEvent, KeyboardEvent } from "react"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { listCategoryChoices } from "./category-choices"
+import { DialogActions } from "./DialogActions"
 import { TagListPlaceholder } from "./TagListPlaceholder"
 import { canReadTagBaseline, tagBaselineQuery, type TagSelectionRequest } from "./tag-baseline"
 export { ShareLimitDialog } from "./ShareLimitDialog"
@@ -264,137 +250,137 @@ export const TagEditorDialog = memo(function TagEditorDialog({
   }, [knownTagSet, toggleTag, incognito, t])
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("dialogs.tagEditor.title", { count: hashCount })}</DialogTitle>
-          <DialogDescription>
-            {t("dialogs.tagEditor.description")}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="py-4 space-y-4">
-          {selectionBaselineError ? (
-            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-              <div className="font-medium">{t("dialogs.tagEditor.loadFailed")}</div>
-              <div>{selectionBaselineError}</div>
-            </div>
-          ) : isLoadingState ? (
-            <TagListPlaceholder tags={availableTags} />
-          ) : items.length > 0 ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>{t("dialogs.tagEditor.availableTags")}</Label>
-                <div className="flex items-center gap-2">
-                  <Button type="button" size="sm" variant="outline" onClick={resetItems} disabled={!hasChanges}>
-                    {t("dialogs.tagEditor.reset")}
-                  </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={clearAll}>
-                    {t("dialogs.tagEditor.clearAll")}
-                  </Button>
-                </div>
-              </div>
-              <div
-                ref={scrollContainerRef}
-                className="h-48 border rounded-md p-3 overflow-y-auto"
-              >
-                {shouldUseVirtualization ? (
-                  <div
-                    style={{
-                      height: `${virtualizer.getTotalSize()}px`,
-                      width: "100%",
-                      position: "relative",
-                    }}
-                  >
-                    {virtualizer.getVirtualItems().map((virtualRow) => {
-                      const item = items[virtualRow.index]
-                      return (
-                        <div
-                          key={item.tag}
-                          data-index={virtualRow.index}
-                          ref={virtualizer.measureElement}
-                          style={{
-                            position: "absolute",
-                            top: 0,
-                            left: 0,
-                            width: "100%",
-                            transform: `translateY(${virtualRow.start}px)`,
-                          }}
-                        >
-                          {renderTagRow(item)}
-                        </div>
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    {items.map(renderTagRow)}
-                  </div>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="text-center py-8 text-muted-foreground">
-              {t("dialogs.tagEditor.noTags")}
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor="newTag">{t("dialogs.tagEditor.addNewTag")}</Label>
-            <div className="flex gap-2">
-              <Input
-                id="newTag"
-                value={newTag}
-                onChange={(e: ChangeEvent<HTMLInputElement>) => setNewTag(e.target.value)}
-                placeholder={t("dialogs.tagEditor.enterNewTag")}
-                disabled={isLoadingState}
-                onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-                  if (e.key === "Enter" && newTag.trim()) {
-                    e.preventDefault()
-                    addNewTag(newTag)
-                  }
-                }}
-              />
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      aria-label={t("dialogs.tagEditor.addTag")}
-                      onClick={() => addNewTag(newTag)}
-                      disabled={isLoadingState || !newTag.trim()}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>{t("dialogs.tagEditor.addTag")}</TooltipContent>
-              </Tooltip>
-            </div>
-          </div>
-
-          {hasChanges ? (
-            <div className="text-sm text-muted-foreground wrap-anywhere">
-              {updatePlan.add.length > 0 && (
-                <div>{t("dialogs.tagEditor.addEverywhere", { tags: updatePlan.add.map(incognito.tag).join(", ") })}</div>
-              )}
-              {updatePlan.remove.length > 0 && (
-                <div>{t("dialogs.tagEditor.removeEverywhere", { tags: updatePlan.remove.map(incognito.tag).join(", ") })}</div>
-              )}
-            </div>
-          ) : (
-            <div className="text-sm text-muted-foreground">
-              {t("dialogs.tagEditor.noTagChanges")}
-            </div>
-          )}
-        </div>
-        <DialogFooter>
+    <ResponsiveDialog
+      kind="quick"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("dialogs.tagEditor.title", { count: hashCount })}
+      description={t("dialogs.tagEditor.description")}
+      footer={
+        <DialogActions>
           <Button variant="outline" onClick={handleCancel}>{t("dialogs.tagEditor.cancel")}</Button>
           <Button onClick={handleConfirm} disabled={!hasChanges || isLoadingState || Boolean(selectionBaselineError)}>{t("dialogs.applyCount", { count: hashCount })}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      }
+    >
+      <div className="space-y-4">
+        {selectionBaselineError ? (
+          <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+            <div className="font-medium">{t("dialogs.tagEditor.loadFailed")}</div>
+            <div>{selectionBaselineError}</div>
+          </div>
+        ) : isLoadingState ? (
+          <TagListPlaceholder tags={availableTags} />
+        ) : items.length > 0 ? (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label>{t("dialogs.tagEditor.availableTags")}</Label>
+              <div className="flex items-center gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={resetItems} disabled={!hasChanges}>
+                  {t("dialogs.tagEditor.reset")}
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={clearAll}>
+                  {t("dialogs.tagEditor.clearAll")}
+                </Button>
+              </div>
+            </div>
+            <div
+              ref={scrollContainerRef}
+              className="h-48 border rounded-md p-3 overflow-y-auto"
+            >
+              {shouldUseVirtualization ? (
+                <div
+                  style={{
+                    height: `${virtualizer.getTotalSize()}px`,
+                    width: "100%",
+                    position: "relative",
+                  }}
+                >
+                  {virtualizer.getVirtualItems().map((virtualRow) => {
+                    const item = items[virtualRow.index]
+                    return (
+                      <div
+                        key={item.tag}
+                        data-index={virtualRow.index}
+                        ref={virtualizer.measureElement}
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          left: 0,
+                          width: "100%",
+                          transform: `translateY(${virtualRow.start}px)`,
+                        }}
+                      >
+                        {renderTagRow(item)}
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {items.map(renderTagRow)}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="text-center py-8 text-muted-foreground">
+            {t("dialogs.tagEditor.noTags")}
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <Label htmlFor="newTag">{t("dialogs.tagEditor.addNewTag")}</Label>
+          <div className="flex gap-2">
+            <Input
+              id="newTag"
+              value={newTag}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => setNewTag(e.target.value)}
+              placeholder={t("dialogs.tagEditor.enterNewTag")}
+              disabled={isLoadingState}
+              onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+                if (e.key === "Enter" && newTag.trim()) {
+                  e.preventDefault()
+                  addNewTag(newTag)
+                }
+              }}
+            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label={t("dialogs.tagEditor.addTag")}
+                    onClick={() => addNewTag(newTag)}
+                    disabled={isLoadingState || !newTag.trim()}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{t("dialogs.tagEditor.addTag")}</TooltipContent>
+            </Tooltip>
+          </div>
+        </div>
+
+        {hasChanges ? (
+          <div className="text-sm text-muted-foreground wrap-anywhere">
+            {updatePlan.add.length > 0 && (
+              <div>{t("dialogs.tagEditor.addEverywhere", { tags: updatePlan.add.map(incognito.tag).join(", ") })}</div>
+            )}
+            {updatePlan.remove.length > 0 && (
+              <div>{t("dialogs.tagEditor.removeEverywhere", { tags: updatePlan.remove.map(incognito.tag).join(", ") })}</div>
+            )}
+          </div>
+        ) : (
+          <div className="text-sm text-muted-foreground">
+            {t("dialogs.tagEditor.noTagChanges")}
+          </div>
+        )}
+      </div>
+    </ResponsiveDialog>
   )
 })
 
@@ -465,10 +451,9 @@ export const SetLocationDialog = memo(function SetLocationDialog({
       if (supportsPathAutocomplete) {
         handleAutocompleteChange(prefill)
       }
-      setTimeout(() => effectiveInputRef.current?.focus(), 0)
     }
     wasOpen.current = open
-  }, [open, initialLocation, incognito.on, supportsPathAutocomplete, handleAutocompleteChange, effectiveInputRef])
+  }, [open, initialLocation, incognito.on, supportsPathAutocomplete, handleAutocompleteChange])
 
   const handleConfirm = useCallback(() => {
     if (location.trim()) {
@@ -492,74 +477,77 @@ export const SetLocationDialog = memo(function SetLocationDialog({
   }, [isPending, location, handleConfirm, supportsPathAutocomplete, handleAutocompleteKeyDown])
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("dialogs.setLocation.title", { count: hashCount })}</DialogTitle>
-          <DialogDescription>
-            {t("dialogs.setLocation.description")}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="py-4 space-y-4">
-          <Alert variant="warning">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertDescription>{t("dialogs.locationWarning.description")}</AlertDescription>
-          </Alert>
-          <div className="space-y-2">
-            <Label htmlFor="location">{t("dialogs.setLocation.location")}</Label>
-            <Input
-              ref={effectiveInputRef}
-              id="location"
-              type="text"
-              autoComplete="off"
-              spellCheck={false}
-              value={hidePicked ? "" : location}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                setLocation(e.target.value)
-                setPicked("")
-                if (supportsPathAutocomplete) {
-                  handleAutocompleteChange(e.target.value)
-                }
-              }}
-              onKeyDown={handleKeyDown}
-              onBlur={supportsPathAutocomplete ? handleAutocompleteBlur : undefined}
-              placeholder={hidePicked ? incognito.savePath(location) : incognito.on && initialLocation ? incognito.savePath(initialLocation) : t("dialogs.setLocation.placeholder")}
-              disabled={isPending}
-            />
-            {supportsPathAutocomplete && showSuggestions && suggestions.length > 0 && (
-              <div className="relative">
-                <div ref={suggestionListRef} className="absolute z-50 mt-1 left-0 right-0 rounded-md border bg-popover text-popover-foreground shadow-md">
-                  <div className="max-h-55 overflow-y-auto py-1">
-                    {suggestions.map((entry, idx) => (
-                      <button
-                        key={entry}
-                        type="button"
-                        className={cn(
-                          "w-full px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground",
-                          (highlightedIndex === idx) ? "bg-accent text-accent-foreground" : "hover:bg-accent/70"
-                        )}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => handleSelect(entry)}
-                      >
-                        <TruncatedText className="block text-left" openOnTap={false}>{incognito.savePath(entry)}</TruncatedText>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-        <DialogFooter>
+    <ResponsiveDialog
+      kind="quick"
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissible={!isPending}
+      title={t("dialogs.setLocation.title", { count: hashCount })}
+      description={t("dialogs.setLocation.description")}
+      onOpenAutoFocus={(event) => {
+        event.preventDefault()
+        effectiveInputRef.current?.focus()
+      }}
+      footer={
+        <DialogActions>
           <Button variant="outline" onClick={handleCancel} disabled={isPending}>
             {t("dialogs.setLocation.cancel")}
           </Button>
           <Button onClick={handleConfirm} disabled={!location.trim()} pending={isPending}>
             {t("dialogs.setLocation.confirmCount", { count: hashCount })}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      }
+    >
+      <div className="space-y-4">
+        <Alert variant="warning">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>{t("dialogs.locationWarning.description")}</AlertDescription>
+        </Alert>
+        <div className="space-y-2">
+          <Label htmlFor="location">{t("dialogs.setLocation.location")}</Label>
+          <Input
+            ref={effectiveInputRef}
+            id="location"
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            value={hidePicked ? "" : location}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => {
+              setLocation(e.target.value)
+              setPicked("")
+              if (supportsPathAutocomplete) {
+                handleAutocompleteChange(e.target.value)
+              }
+            }}
+            onKeyDown={handleKeyDown}
+            onBlur={supportsPathAutocomplete ? handleAutocompleteBlur : undefined}
+            placeholder={hidePicked ? incognito.savePath(location) : incognito.on && initialLocation ? incognito.savePath(initialLocation) : t("dialogs.setLocation.placeholder")}
+            disabled={isPending}
+          />
+          {supportsPathAutocomplete && showSuggestions && suggestions.length > 0 && (
+            <div ref={suggestionListRef} className="rounded-md border bg-popover text-popover-foreground shadow-md">
+              <div className="max-h-55 overflow-y-auto py-1">
+                {suggestions.map((entry, idx) => (
+                  <button
+                    key={entry}
+                    type="button"
+                    className={cn(
+                      "w-full px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground",
+                      (highlightedIndex === idx) ? "bg-accent text-accent-foreground" : "hover:bg-accent/70"
+                    )}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleSelect(entry)}
+                  >
+                    <TruncatedText className="block text-left" openOnTap={false}>{incognito.savePath(entry)}</TruncatedText>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </ResponsiveDialog>
   )
 })
 
@@ -607,41 +595,40 @@ export const SetCommentDialog = memo(function SetCommentDialog({
   const comment = draft ?? (singleHash ? properties?.comment ?? "" : "")
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="sm:max-w-md"
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          textareaRef.current?.focus({ preventScroll: true })
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>{t("commentDialog.title")}{hashCount > 1 ? ` (${hashCount})` : ""}</DialogTitle>
-          <DialogDescription>
-            {hashCount > 1? t("commentDialog.descriptionMultiple"): t("commentDialog.descriptionSingle")}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="py-4 space-y-2">
-          <Label htmlFor="torrentComment">{t("commentDialog.label")}</Label>
-          <Textarea
-            ref={textareaRef}
-            id="torrentComment"
-            value={comment}
-            onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDraft(e.target.value)}
-            placeholder={isLoadingComment ? t("commentDialog.loadingPlaceholder") : t("commentDialog.placeholder")}
-            readOnly={isLoadingComment}
-          />
-        </div>
-        <DialogFooter>
+    <ResponsiveDialog
+      kind="quick"
+      size="sm"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={<>{t("commentDialog.title")}{hashCount > 1 ? ` (${hashCount})` : ""}</>}
+      description={hashCount > 1 ? t("commentDialog.descriptionMultiple") : t("commentDialog.descriptionSingle")}
+      onOpenAutoFocus={(event) => {
+        event.preventDefault()
+        textareaRef.current?.focus({ preventScroll: true })
+      }}
+      footer={
+        <DialogActions>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("commentDialog.cancel")}
           </Button>
           <Button onClick={() => onConfirm(comment)} disabled={isLoadingComment}>
             {t("commentDialog.save")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      }
+    >
+      <div className="space-y-2">
+        <Label htmlFor="torrentComment">{t("commentDialog.label")}</Label>
+        <Textarea
+          ref={textareaRef}
+          id="torrentComment"
+          value={comment}
+          onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDraft(e.target.value)}
+          placeholder={isLoadingComment ? t("commentDialog.loadingPlaceholder") : t("commentDialog.placeholder")}
+          readOnly={isLoadingComment}
+        />
+      </div>
+    </ResponsiveDialog>
   )
 })
 
@@ -653,16 +640,12 @@ export const RenameTorrentDialog = memo(function RenameTorrentDialog({
 }: RenameTorrentDialogProps) {
   const { t } = useTranslation("torrents")
   const [name, setName] = useState("")
-  const wasOpen = useRef(false)
+  const [wasOpen, setWasOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (open && !wasOpen.current) {
-      setName(currentName)
-      setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0)
-    }
-    wasOpen.current = open
-  }, [open, currentName])
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setName(currentName)
+  }
 
   const handleConfirm = useCallback(() => {
     const trimmed = name.trim()
@@ -670,50 +653,46 @@ export const RenameTorrentDialog = memo(function RenameTorrentDialog({
     onConfirm(trimmed)
   }, [name, onConfirm])
 
-  const handleClose = useCallback((nextOpen: boolean) => {
-    if (!nextOpen) {
-      setName("")
-    }
-    onOpenChange(nextOpen)
-  }, [onOpenChange])
-
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("dialogs.renameTorrent.title")}</DialogTitle>
-          <DialogDescription>
-            {t("dialogs.renameTorrent.description")}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="py-4 space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="torrentName">{t("dialogs.renameTorrent.nameLabel")}</Label>
-            <Input
-              ref={inputRef}
-              id="torrentName"
-              value={name}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
-              placeholder={t("dialogs.renameTorrent.placeholder")}
-              onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-                if (e.key === "Enter" && name.trim()) {
-                  e.preventDefault()
-                  handleConfirm()
-                }
-              }}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => handleClose(false)}>
+    <ResponsiveDialog
+      kind="quick"
+      size="sm"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("dialogs.renameTorrent.title")}
+      description={t("dialogs.renameTorrent.description")}
+      onOpenAutoFocus={(event) => {
+        event.preventDefault()
+        inputRef.current?.focus({ preventScroll: true })
+      }}
+      footer={
+        <DialogActions>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("dialogs.renameTorrent.cancel")}
           </Button>
           <Button onClick={handleConfirm} disabled={!name.trim()}>
             {t("dialogs.renameTorrent.confirm")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      }
+    >
+      <div className="space-y-2">
+        <Label htmlFor="torrentName">{t("dialogs.renameTorrent.nameLabel")}</Label>
+        <Input
+          ref={inputRef}
+          id="torrentName"
+          value={name}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
+          placeholder={t("dialogs.renameTorrent.placeholder")}
+          onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+            if (e.key === "Enter" && name.trim()) {
+              e.preventDefault()
+              handleConfirm()
+            }
+          }}
+        />
+      </div>
+    </ResponsiveDialog>
   )
 })
 
@@ -754,26 +733,26 @@ export const RenameTorrentFileDialog = memo(function RenameTorrentFileDialog({
     return initialPath ? files.some(f => f.name === initialPath) : false
   }, [files, initialPath])
 
-  useEffect(() => {
-    if (open && fileName) {
-      setNewName(fileName)
-      setTimeout(() => {
-        if (inputRef.current) {
-          inputRef.current.focus()
-          const dotIndex = fileName.lastIndexOf(".")
-          if (dotIndex > 0) {
-            inputRef.current.setSelectionRange(0, dotIndex, "backward")
-          } else {
-            inputRef.current.select()
-          }
-          inputRef.current.scrollLeft = 0
-        }
-      }, 50)
+  const openFor = open ? fileName : null
+  const [shownFor, setShownFor] = useState<string | null>(null)
+  if (openFor !== shownFor) {
+    setShownFor(openFor)
+    if (openFor) setNewName(openFor)
+  }
+
+  const selectBaseName = (event: Event) => {
+    const input = inputRef.current
+    if (!input) return
+    event.preventDefault()
+    input.focus()
+    const dotIndex = input.value.lastIndexOf(".")
+    if (dotIndex > 0) {
+      input.setSelectionRange(0, dotIndex, "backward")
+    } else {
+      input.select()
     }
-    if (!open) {
-      setNewName("")
-    }
-  }, [open, fileName])
+    input.scrollLeft = 0
+  }
 
   const newPath = useMemo(() => {
     const trimmed = newName.trim()
@@ -788,64 +767,17 @@ export const RenameTorrentFileDialog = memo(function RenameTorrentFileDialog({
     onConfirm({ oldPath: initialPath, newPath })
   }, [initialPath, newName, newPath, onConfirm])
 
-  const handleClose = useCallback((nextOpen: boolean) => {
-    if (!nextOpen) {
-      setNewName("")
-    }
-    onOpenChange(nextOpen)
-  }, [onOpenChange])
-
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="w-[calc(100vw-2.5rem)] max-w-md sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("dialogs.renameFile.title")}</DialogTitle>
-        </DialogHeader>
-        <div className="py-2 space-y-4">
-          {isLoading ? (
-            <div className="flex items-center justify-center py-8 text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin mr-2" />
-              {t("dialogs.renameFile.loading")}
-            </div>
-          ) : !initialPath || !fileExists ? (
-            <div className="rounded-md border border-dashed py-6 text-center text-sm text-muted-foreground">
-              {t("dialogs.renameFile.noFileSelected")}
-            </div>
-          ) : (
-            <>
-              {folderPath && (
-                <div className="space-y-1.5">
-                  <Label size="sm" className="text-muted-foreground">{t("dialogs.renameFile.location")}</Label>
-                  <div className="text-xs font-mono text-muted-foreground bg-muted/50 rounded px-2.5 py-1.5 break-all">
-                    {folderPath}/
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <Label htmlFor="fileName">{t("dialogs.renameFile.fileName")}</Label>
-                <Input
-                  ref={inputRef}
-                  id="fileName"
-                  value={newName}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setNewName(e.target.value)}
-                  placeholder={t("dialogs.renameFile.placeholder")}
-                  disabled={isPending}
-                  className="font-mono"
-                  onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-                    if (e.key === "Enter" && !isPending && newName.trim() && hasChanges) {
-                      e.preventDefault()
-                      handleConfirm()
-                    }
-                  }}
-                />
-              </div>
-
-            </>
-          )}
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => handleClose(false)} disabled={isPending}>
+    <ResponsiveDialog
+      kind="quick"
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissible={!isPending}
+      title={t("dialogs.renameFile.title")}
+      onOpenAutoFocus={selectBaseName}
+      footer={
+        <DialogActions>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
             {t("dialogs.renameFile.cancel")}
           </Button>
           <Button
@@ -855,9 +787,52 @@ export const RenameTorrentFileDialog = memo(function RenameTorrentFileDialog({
           >
             {t("dialogs.renameFile.confirm")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      }
+    >
+      <div className="space-y-4">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-8 text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin mr-2" />
+            {t("dialogs.renameFile.loading")}
+          </div>
+        ) : !initialPath || !fileExists ? (
+          <div className="rounded-md border border-dashed py-6 text-center text-sm text-muted-foreground">
+            {t("dialogs.renameFile.noFileSelected")}
+          </div>
+        ) : (
+          <>
+            {folderPath && (
+              <div className="space-y-1.5">
+                <Label size="sm" className="text-muted-foreground">{t("dialogs.renameFile.location")}</Label>
+                <div className="text-xs font-mono text-muted-foreground bg-muted/50 rounded px-2.5 py-1.5 break-all">
+                  {folderPath}/
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="fileName">{t("dialogs.renameFile.fileName")}</Label>
+              <Input
+                ref={inputRef}
+                id="fileName"
+                value={newName}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setNewName(e.target.value)}
+                placeholder={t("dialogs.renameFile.placeholder")}
+                disabled={isPending}
+                className="font-mono"
+                onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+                  if (e.key === "Enter" && !isPending && newName.trim() && hasChanges) {
+                    e.preventDefault()
+                    handleConfirm()
+                  }
+                }}
+              />
+            </div>
+          </>
+        )}
+      </div>
+    </ResponsiveDialog>
   )
 })
 
@@ -905,27 +880,15 @@ export const RenameTorrentFolderDialog = memo(function RenameTorrentFolderDialog
     return path ? folders.some(f => f.name === path) : false
   }, [folders, selectedPath, initialPath])
 
-  useEffect(() => {
-    if (open) {
-      const path = initialPath || sortedFolders[0]?.name || ""
-      setSelectedPath(path)
-      if (path) {
-        const segments = path.split("/")
-        const name = segments[segments.length - 1] || path
-        setNewName(name)
-        setTimeout(() => {
-          if (inputRef.current) {
-            inputRef.current.focus()
-            inputRef.current.select()
-          }
-        }, 50)
-      }
+  const openFor = open ? initialPath || sortedFolders[0]?.name || "" : null
+  const [shownFor, setShownFor] = useState<string | null>(null)
+  if (openFor !== shownFor) {
+    setShownFor(openFor)
+    if (openFor !== null) {
+      setSelectedPath(openFor)
+      setNewName(openFor.split("/").at(-1) || openFor)
     }
-    if (!open) {
-      setSelectedPath("")
-      setNewName("")
-    }
-  }, [open, initialPath, sortedFolders])
+  }
 
   const newPath = useMemo(() => {
     const trimmed = newName.trim()
@@ -947,89 +910,25 @@ export const RenameTorrentFolderDialog = memo(function RenameTorrentFolderDialog
     setNewName(segments[segments.length - 1] || value)
   }, [])
 
-  const handleClose = useCallback((nextOpen: boolean) => {
-    if (!nextOpen) {
-      setSelectedPath("")
-      setNewName("")
-    }
-    onOpenChange(nextOpen)
-  }, [onOpenChange])
-
   const showFolderSelector = !initialPath && sortedFolders.length > 1
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="w-[calc(100vw-2.5rem)] max-w-md sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("dialogs.renameFolder.title")}</DialogTitle>
-        </DialogHeader>
-        <div className="py-2 space-y-4 overflow-hidden">
-          {isLoading ? (
-            <div className="flex items-center justify-center py-8 text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin mr-2" />
-              {t("dialogs.renameFolder.loading")}
-            </div>
-          ) : sortedFolders.length === 0 ? (
-            <div className="rounded-md border border-dashed py-6 text-center text-sm text-muted-foreground">
-              {t("dialogs.renameFolder.noFoldersAvailable")}
-            </div>
-          ) : (
-            <>
-              {showFolderSelector && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="folderSelect">{t("dialogs.renameFolder.selectFolder")}</Label>
-                  <Select value={selectedPath} onValueChange={handleFolderSelect}>
-                    <SelectTrigger id="folderSelect" className="font-mono text-xs">
-                      <SelectValue placeholder={t("dialogs.renameFolder.chooseFolder")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {sortedFolders.map((folder) => (
-                        <SelectItem key={folder.name} value={folder.name} className="font-mono text-xs">
-                          {folder.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-
-              {parentPath && (
-                <div className="space-y-1.5">
-                  <Label size="sm" className="text-muted-foreground">{t("dialogs.renameFolder.location")}</Label>
-                  <div className="text-xs font-mono text-muted-foreground bg-muted/50 rounded px-2.5 py-1.5 break-all">
-                    {parentPath}/
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <Label htmlFor="folderName">{t("dialogs.renameFolder.folderName")}</Label>
-                <Input
-                  ref={inputRef}
-                  id="folderName"
-                  value={newName}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setNewName(e.target.value)}
-                  placeholder={t("dialogs.renameFolder.placeholder")}
-                  disabled={isPending}
-                  className="font-mono"
-                  onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-                    if (e.key === "Enter" && !isPending && newName.trim() && hasChanges) {
-                      e.preventDefault()
-                      handleConfirm()
-                    }
-                  }}
-                />
-              </div>
-
-
-              <p className="text-xs text-muted-foreground">
-                {t("dialogs.renameFolder.moveWarning")}
-              </p>
-            </>
-          )}
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => handleClose(false)} disabled={isPending}>
+    <ResponsiveDialog
+      kind="quick"
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissible={!isPending}
+      title={t("dialogs.renameFolder.title")}
+      onOpenAutoFocus={(event) => {
+        const input = inputRef.current
+        if (!input) return
+        event.preventDefault()
+        input.focus()
+        input.select()
+      }}
+      footer={
+        <DialogActions>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
             {t("dialogs.renameFolder.cancel")}
           </Button>
           <Button
@@ -1039,9 +938,74 @@ export const RenameTorrentFolderDialog = memo(function RenameTorrentFolderDialog
           >
             {t("dialogs.renameFolder.confirm")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      }
+    >
+      <div className="space-y-4">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-8 text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin mr-2" />
+            {t("dialogs.renameFolder.loading")}
+          </div>
+        ) : sortedFolders.length === 0 ? (
+          <div className="rounded-md border border-dashed py-6 text-center text-sm text-muted-foreground">
+            {t("dialogs.renameFolder.noFoldersAvailable")}
+          </div>
+        ) : (
+          <>
+            {showFolderSelector && (
+              <div className="space-y-1.5">
+                <Label htmlFor="folderSelect">{t("dialogs.renameFolder.selectFolder")}</Label>
+                <Select value={selectedPath} onValueChange={handleFolderSelect}>
+                  <SelectTrigger id="folderSelect" className="font-mono text-xs">
+                    <SelectValue placeholder={t("dialogs.renameFolder.chooseFolder")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sortedFolders.map((folder) => (
+                      <SelectItem key={folder.name} value={folder.name} className="font-mono text-xs">
+                        {folder.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {parentPath && (
+              <div className="space-y-1.5">
+                <Label size="sm" className="text-muted-foreground">{t("dialogs.renameFolder.location")}</Label>
+                <div className="text-xs font-mono text-muted-foreground bg-muted/50 rounded px-2.5 py-1.5 break-all">
+                  {parentPath}/
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="folderName">{t("dialogs.renameFolder.folderName")}</Label>
+              <Input
+                ref={inputRef}
+                id="folderName"
+                value={newName}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setNewName(e.target.value)}
+                placeholder={t("dialogs.renameFolder.placeholder")}
+                disabled={isPending}
+                className="font-mono"
+                onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+                  if (e.key === "Enter" && !isPending && newName.trim() && hasChanges) {
+                    e.preventDefault()
+                    handleConfirm()
+                  }
+                }}
+              />
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              {t("dialogs.renameFolder.moveWarning")}
+            </p>
+          </>
+        )}
+      </div>
+    </ResponsiveDialog>
   )
 })
 
@@ -1102,190 +1066,113 @@ export const SetCategoryDialog = memo(function SetCategoryDialog({
   const hiddenUnlistedCategory = incognito.on && choice.source === "list" && choice.category !== "" && !Object.hasOwn(dialogCategories, choice.category)
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("dialogs.setCategory.title", { count: hashCount })}</DialogTitle>
-          <DialogDescription>
-            {t("dialogs.setCategory.description")}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="py-4 space-y-4">
-          <div className={showSearch ? "space-y-2" : "hidden"} aria-hidden={!showSearch}>
-            {showSearch && (
-              <>
-                <Label htmlFor="categorySearch">{t("dialogs.setCategory.searchCategories")}</Label>
-                <Input
-                  id="categorySearch"
-                  placeholder={t("dialogs.setCategory.searchPlaceholder")}
-                  value={searchQuery}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
-                />
-              </>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label>{t("dialogs.setCategory.selectCategory")}</Label>
-            <div
-              ref={scrollContainerRef}
-              className="max-h-64 border rounded-md overflow-y-auto"
-            >
-              {showLoadingCategories ? (
-                <div className="p-3 flex items-center justify-center">
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span className="text-sm">{t("dialogs.setCategory.loadingCategories")}</span>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setChoice({ source: "list", category: "" })}
-                    className={`w-full text-left px-3 py-2 hover:bg-accent transition-colors ${
-                      choice.source === "list" && choice.category === "" ? "bg-accent" : ""
-                    }`}
-                  >
-                    <span className="text-sm text-muted-foreground italic">{t("dialogs.setCategory.noCategory")}</span>
-                  </button>
-
-                  <div>
-                    {filteredCategories.map((category) => (
-                      <Tooltip key={category.name} disabled={category.fullName === category.displayName}>
-                        <TooltipTrigger asChild openOnTap>
-                          <button
-                            type="button"
-                            onClick={() => setChoice({ source: "list", category: category.name })}
-                            className={`w-full text-left px-3 py-2 hover:bg-accent transition-colors ${
-                              choice.source === "list" && choice.category === category.name ? "bg-accent" : ""
-                            }`}
-                          >
-                            <span
-                              className="text-sm"
-                              style={category.level > 0 ? { paddingLeft: category.level * 12 } : undefined}
-                            >
-                              {category.displayName}
-                            </span>
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>{category.fullName}</TooltipContent>
-                      </Tooltip>
-                    ))}
-                  </div>
-
-                  {filteredCategories.length === 0 && searchQuery && (
-                    <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-                      {t("dialogs.setCategory.noCategoriesFound", { query: searchQuery })}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="newCategory">{t("dialogs.setCategory.createNew")}</Label>
-            <Input
-              id="newCategory"
-              placeholder={hiddenUnlistedCategory ? incognito.category(choice.category) : t("dialogs.setCategory.createPlaceholder")}
-              value={!hiddenUnlistedCategory && (choice.source === "typed" || !Object.hasOwn(dialogCategories, choice.category)) ? choice.category : ""}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setChoice({ source: e.target.value ? "typed" : "list", category: e.target.value })}
-              onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-                if (e.key === "Enter") {
-                  handleConfirm()
-                }
-              }}
-            />
-          </div>
-        </div>
-        <DialogFooter>
+    <ResponsiveDialog
+      kind="quick"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("dialogs.setCategory.title", { count: hashCount })}
+      description={t("dialogs.setCategory.description")}
+      footer={
+        <DialogActions>
           <Button variant="outline" onClick={handleCancel}>{t("dialogs.tagEditor.cancel")}</Button>
           <Button onClick={handleConfirm}>
             {t("dialogs.setCategory.confirmCount", { count: hashCount })}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-})
+        </DialogActions>
+      }
+    >
+      <div className="space-y-4">
+        <div className={showSearch ? "space-y-2" : "hidden"} aria-hidden={!showSearch}>
+          {showSearch && (
+            <>
+              <Label htmlFor="categorySearch">{t("dialogs.setCategory.searchCategories")}</Label>
+              <Input
+                id="categorySearch"
+                placeholder={t("dialogs.setCategory.searchPlaceholder")}
+                value={searchQuery}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
+              />
+            </>
+          )}
+        </div>
 
-interface CreateAndAssignCategoryDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  hashCount: number
-  onConfirm: (category: string) => void
-  isPending?: boolean
-}
+        <div className="space-y-2">
+          <Label>{t("dialogs.setCategory.selectCategory")}</Label>
+          <div
+            ref={scrollContainerRef}
+            className="max-h-64 border rounded-md overflow-y-auto"
+          >
+            {showLoadingCategories ? (
+              <div className="p-3 flex items-center justify-center">
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="text-sm">{t("dialogs.setCategory.loadingCategories")}</span>
+                </div>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setChoice({ source: "list", category: "" })}
+                  className={`w-full text-left px-3 py-2 hover:bg-accent transition-colors ${
+                    choice.source === "list" && choice.category === "" ? "bg-accent" : ""
+                  }`}
+                >
+                  <span className="text-sm text-muted-foreground italic">{t("dialogs.setCategory.noCategory")}</span>
+                </button>
 
-export const CreateAndAssignCategoryDialog = memo(function CreateAndAssignCategoryDialog({
-  open,
-  onOpenChange,
-  hashCount,
-  onConfirm,
-  isPending = false,
-}: CreateAndAssignCategoryDialogProps) {
-  const { t } = useTranslation("torrents")
-  const [categoryName, setCategoryName] = useState("")
-  const wasOpen = useRef(false)
+                <div>
+                  {filteredCategories.map((category) => (
+                    <Tooltip key={category.name} disabled={category.fullName === category.displayName}>
+                      <TooltipTrigger asChild openOnTap>
+                        <button
+                          type="button"
+                          onClick={() => setChoice({ source: "list", category: category.name })}
+                          className={`w-full text-left px-3 py-2 hover:bg-accent transition-colors ${
+                            choice.source === "list" && choice.category === category.name ? "bg-accent" : ""
+                          }`}
+                        >
+                          <span
+                            className="text-sm"
+                            style={category.level > 0 ? { paddingLeft: category.level * 12 } : undefined}
+                          >
+                            {category.displayName}
+                          </span>
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>{category.fullName}</TooltipContent>
+                    </Tooltip>
+                  ))}
+                </div>
 
-  useEffect(() => {
-    if (open && !wasOpen.current) {
-      setCategoryName("")
-    }
-    wasOpen.current = open
-  }, [open])
+                {filteredCategories.length === 0 && searchQuery && (
+                  <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+                    {t("dialogs.setCategory.noCategoriesFound", { query: searchQuery })}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
 
-  const handleConfirm = useCallback(() => {
-    if (categoryName.trim()) {
-      onConfirm(categoryName.trim())
-      setCategoryName("")
-    }
-  }, [categoryName, onConfirm])
-
-  const handleCancel = useCallback(() => {
-    setCategoryName("")
-    onOpenChange(false)
-  }, [onOpenChange])
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("dialogs.createAndAssignCategory.title")}</DialogTitle>
-          <DialogDescription>
-            {t("dialogs.createAndAssignCategory.description", { count: hashCount })}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="py-4 space-y-2">
-          <Label htmlFor="categoryName">{t("dialogs.createAndAssignCategory.categoryName")}</Label>
+        <div className="space-y-2">
+          <Label htmlFor="newCategory">{t("dialogs.setCategory.createNew")}</Label>
           <Input
-            id="categoryName"
-            placeholder={t("dialogs.createAndAssignCategory.placeholder")}
-            value={categoryName}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => setCategoryName(e.target.value)}
+            id="newCategory"
+            placeholder={hiddenUnlistedCategory ? incognito.category(choice.category) : t("dialogs.setCategory.createPlaceholder")}
+            value={!hiddenUnlistedCategory && (choice.source === "typed" || !Object.hasOwn(dialogCategories, choice.category)) ? choice.category : ""}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setChoice({ source: e.target.value ? "typed" : "list", category: e.target.value })}
             onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-              if (e.key === "Enter" && categoryName.trim()) {
+              if (e.key === "Enter") {
                 handleConfirm()
               }
             }}
-            autoFocus
           />
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={handleCancel}>{t("dialogs.createAndAssignCategory.cancel")}</Button>
-          <Button
-            onClick={handleConfirm}
-            disabled={isPending || !categoryName.trim()}
-          >
-            {t("dialogs.createAndAssignCategory.confirm")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </ResponsiveDialog>
   )
 })
-
 
 function isHttpsVersionOf(candidateURL: string, url: string): boolean {
   if (!candidateURL.startsWith("https://")) return false
@@ -1347,6 +1234,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
   const [oldURL, setOldURL] = useState("")
   const [newURL, setNewURL] = useState("")
   const wasOpen = useRef(false)
+  const cancelRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (open && !wasOpen.current) {
@@ -1375,8 +1263,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
     }
   }, [open, oldURL, trackerURLs])
 
-  const handleConfirm = useCallback((event: MouseEvent<HTMLButtonElement>): void => {
-    event.preventDefault()
+  const handleConfirm = useCallback((): void => {
     if (oldURL.trim() && newURL.trim()) {
       onConfirm(oldURL.trim(), newURL.trim())
     }
@@ -1398,104 +1285,21 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
   )
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="max-w-xl">
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("dialogs.editTracker.title")} - {shownTracker}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("dialogs.editTracker.description", { tracker: shownTracker })}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="oldURL">{t("dialogs.editTracker.currentUrl")}</Label>
-            {loadingURLs ? (
-              <div className="flex items-center justify-center py-3 text-sm text-muted-foreground">
-                <span className="animate-pulse">
-                  {scanProgress ? t("dialogs.editTracker.scanningProgress", { done: scanProgress.done, total: scanProgress.total }) : t("dialogs.editTracker.loadingUrls")}
-                </span>
-              </div>
-            ) : trackerURLs && trackerURLs.length > 1 ? (
-              <div className="space-y-2">
-                <select
-                  className="w-full px-3 py-2 text-sm font-mono border rounded-md bg-background"
-                  value={oldURL}
-                  onChange={(e) => setOldURL(e.target.value)}
-                >
-                  <option value="">{t("dialogs.editTracker.selectTrackerUrl")}</option>
-                  {trackerURLs.map((url) => (
-                    <option key={url} value={url}>
-                      {incognito.tracker(url)}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-muted-foreground">
-                  {t("dialogs.editTracker.multipleUrlsHelp")}
-                </p>
-              </div>
-            ) : (
-              <>
-                <Input
-                  id="oldURL"
-                  value={maskOldURL ? incognito.tracker(oldURL) : oldURL}
-                  onChange={(e) => setOldURL(e.target.value)}
-                  readOnly={maskOldURL}
-                  placeholder={trackerURLs.length === 0 ? t("dialogs.editTracker.currentUrlPlaceholder", { tracker: shownTracker }) : ""}
-                  className="font-mono text-sm"
-                />
-                {trackerURLs.length === 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("dialogs.editTracker.currentUrlNoDetectedHelp")}
-                  </p>
-                )}
-                {trackerURLs.length === 1 && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("dialogs.editTracker.currentUrlDetectedHelp")}
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="newURL">{t("dialogs.editTracker.newUrl")}</Label>
-            <Input
-              id="newURL"
-              value={newURL}
-              onChange={(e) => setNewURL(e.target.value)}
-              placeholder={t("dialogs.editTracker.newUrlPlaceholder", { tracker: shownTracker })}
-              className="font-mono text-sm"
-            />
-            <p className="text-xs text-muted-foreground">
-              {t("dialogs.editTracker.newUrlHelp")}
-            </p>
-          </div>
-          {isFilteredMode && (
-            <div className="bg-muted p-3 rounded-md">
-              <p className="text-sm text-muted-foreground">
-                <strong>{t("dialogs.editTracker.noteLabel")}</strong> {t("dialogs.editTracker.filteredModeNote")}
-              </p>
-            </div>
-          )}
-          {hasHttpUrls && onConvertHttpToHttps && (
-            <div className="pt-2 border-t">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onConvertHttpToHttps}
-                disabled={isConverting || loadingURLs || isPending}
-                className="w-full"
-              >
-                {!isConverting ? t("dialogs.editTracker.convertHttpToHttps") : convertProgress ? t("dialogs.editTracker.convertingProgress", { done: convertProgress.done, total: convertProgress.total }) : t("dialogs.editTracker.converting")}
-              </Button>
-              <p className="text-xs text-muted-foreground mt-1">
-                {t("dialogs.editTracker.convertHttpToHttpsHelp")}
-              </p>
-            </div>
-          )}
-        </div>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={handleCancel}>{t("dialogs.editTracker.cancel")}</AlertDialogCancel>
+    <ResponsiveDialog
+      kind="quick"
+      role="alertdialog"
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissible={!isPending}
+      title={<>{t("dialogs.editTracker.title")} - {shownTracker}</>}
+      description={t("dialogs.editTracker.description", { tracker: shownTracker })}
+      onOpenAutoFocus={(event) => {
+        event.preventDefault()
+        cancelRef.current?.focus({ preventScroll: true })
+      }}
+      footer={
+        <DialogActions>
+          <Button ref={cancelRef} variant="outline" onClick={handleCancel}>{t("dialogs.editTracker.cancel")}</Button>
           <Button
             onClick={handleConfirm}
             pending={isPending}
@@ -1503,9 +1307,98 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
           >
             {confirmCount ? t("dialogs.editTracker.confirmCount", { count: confirmCount }) : t("dialogs.editTracker.confirm")}
           </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </DialogActions>
+      }
+    >
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="oldURL">{t("dialogs.editTracker.currentUrl")}</Label>
+          {loadingURLs ? (
+            <div className="flex items-center justify-center py-3 text-sm text-muted-foreground">
+              <span className="animate-pulse">
+                {scanProgress ? t("dialogs.editTracker.scanningProgress", { done: scanProgress.done, total: scanProgress.total }) : t("dialogs.editTracker.loadingUrls")}
+              </span>
+            </div>
+          ) : trackerURLs && trackerURLs.length > 1 ? (
+            <div className="space-y-2">
+              <select
+                className="w-full px-3 py-2 text-sm font-mono border rounded-md bg-background"
+                value={oldURL}
+                onChange={(e) => setOldURL(e.target.value)}
+              >
+                <option value="">{t("dialogs.editTracker.selectTrackerUrl")}</option>
+                {trackerURLs.map((url) => (
+                  <option key={url} value={url}>
+                    {incognito.tracker(url)}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground">
+                {t("dialogs.editTracker.multipleUrlsHelp")}
+              </p>
+            </div>
+          ) : (
+            <>
+              <Input
+                id="oldURL"
+                value={maskOldURL ? incognito.tracker(oldURL) : oldURL}
+                onChange={(e) => setOldURL(e.target.value)}
+                readOnly={maskOldURL}
+                placeholder={trackerURLs.length === 0 ? t("dialogs.editTracker.currentUrlPlaceholder", { tracker: shownTracker }) : ""}
+                className="font-mono text-sm"
+              />
+              {trackerURLs.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {t("dialogs.editTracker.currentUrlNoDetectedHelp")}
+                </p>
+              )}
+              {trackerURLs.length === 1 && (
+                <p className="text-xs text-muted-foreground">
+                  {t("dialogs.editTracker.currentUrlDetectedHelp")}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="newURL">{t("dialogs.editTracker.newUrl")}</Label>
+          <Input
+            id="newURL"
+            value={newURL}
+            onChange={(e) => setNewURL(e.target.value)}
+            placeholder={t("dialogs.editTracker.newUrlPlaceholder", { tracker: shownTracker })}
+            className="font-mono text-sm"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("dialogs.editTracker.newUrlHelp")}
+          </p>
+        </div>
+        {isFilteredMode && (
+          <div className="bg-muted p-3 rounded-md">
+            <p className="text-sm text-muted-foreground">
+              <strong>{t("dialogs.editTracker.noteLabel")}</strong> {t("dialogs.editTracker.filteredModeNote")}
+            </p>
+          </div>
+        )}
+        {hasHttpUrls && onConvertHttpToHttps && (
+          <div className="pt-2 border-t">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onConvertHttpToHttps}
+              disabled={isConverting || loadingURLs || isPending}
+              className="w-full"
+            >
+              {!isConverting ? t("dialogs.editTracker.convertHttpToHttps") : convertProgress ? t("dialogs.editTracker.convertingProgress", { done: convertProgress.done, total: convertProgress.total }) : t("dialogs.editTracker.converting")}
+            </Button>
+            <p className="text-xs text-muted-foreground mt-1">
+              {t("dialogs.editTracker.convertHttpToHttpsHelp")}
+            </p>
+          </div>
+        )}
+      </div>
+    </ResponsiveDialog>
   )
 })
 
@@ -1526,26 +1419,19 @@ export const TmmConfirmDialog = memo(function TmmConfirmDialog({
 }: TmmConfirmDialogProps) {
   const { t } = useTranslation("torrents")
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-warning" />
-            {enable ? t("dialogs.tmm.enableTitle", { count }) : t("dialogs.tmm.disableTitle", { count })}
-          </DialogTitle>
-          <DialogDescription>
-            {enable ? t("dialogs.tmm.enableDescription") : t("dialogs.tmm.disableDescription")}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("dialogs.tmm.cancel")}
-          </Button>
-          <Button variant="destructive" onClick={onConfirm}>
-            {enable ? t("dialogs.tmm.enableCount", { count }) : t("dialogs.tmm.disableCount", { count })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={
+        <span className="flex items-center gap-2">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+          {enable ? t("dialogs.tmm.enableTitle", { count }) : t("dialogs.tmm.disableTitle", { count })}
+        </span>
+      }
+      description={enable ? t("dialogs.tmm.enableDescription") : t("dialogs.tmm.disableDescription")}
+      cancelLabel={t("dialogs.tmm.cancel")}
+      confirmLabel={enable ? t("dialogs.tmm.enableCount", { count }) : t("dialogs.tmm.disableCount", { count })}
+      onConfirm={onConfirm}
+    />
   )
 })

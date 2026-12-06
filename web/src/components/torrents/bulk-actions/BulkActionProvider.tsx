@@ -20,7 +20,7 @@ import { predictRowEdit, tagsPatch } from "@/lib/torrent-edit-predictions"
 import { actionTargetInstanceIds, actionTargetRequest, EMPTY_ACTION_TARGET, type ActionTarget } from "@/lib/torrent-selection"
 import { anyTorrentHasTag, getTorrentHashesWithTag } from "@/lib/torrent-utils"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type MouseEvent, type ReactNode } from "react"
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { TAG_BASELINE_KEY, tagSelectionRequest, warmTagBaseline } from "../tag-baseline"
@@ -266,8 +266,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
     mutateRename({ instanceId: getTorrentTargetInstanceId(torrent, instanceId), hash: torrent.hash, name: trimmed, editTargets: buildTorrentActionTargets([torrent], instanceId) })
   }
 
-  const confirmDelete = (event: MouseEvent) => {
-    event.preventDefault()
+  const confirmDelete = () => {
     if (!published || dialog.name !== "delete") return
     const { deleteCrossSeeds } = dialog
     const crossSeedTargets = deleteCrossSeeds ? buildTorrentActionTargets(crossSeedWarning.affectedTorrents, instanceId) : []

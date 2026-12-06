@@ -422,14 +422,6 @@
       "unresolvedMixed": "적용하기 전에 모든 혼합 필드의 값을 선택하세요",
       "cancel": "취소"
     },
-    "createAndAssignCategory": {
-      "title": "카테고리 생성 및 할당",
-      "description": "새 카테고리의 이름을 입력하세요. 카테고리가 생성되어 토렌트 {{count}}개에 할당됩니다.",
-      "categoryName": "카테고리 이름",
-      "placeholder": "카테고리 이름 입력",
-      "cancel": "취소",
-      "confirm": "생성 및 할당"
-    },
     "applyCount_one": "토렌트 {{count}}개에 적용",
     "applyCount_other": "토렌트 {{count}}개에 적용"
   },

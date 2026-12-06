@@ -1474,14 +1474,6 @@
       "unresolvedMixed": "Selecciona valors per a tots els camps mixtos abans d'aplicar-ho",
       "cancel": "Cancel·la"
     },
-    "createAndAssignCategory": {
-      "title": "Crea i assigna una categoria",
-      "description": "Introdueix un nom per a la categoria nova. Es crearà i s'assignarà a {{count}} torrent(s).",
-      "categoryName": "Nom de la categoria",
-      "placeholder": "Introdueix el nom de la categoria",
-      "cancel": "Cancel·la",
-      "confirm": "Crea i assigna"
-    },
     "applyCount_one": "Aplica a {{count}} torrent",
     "applyCount_other": "Aplica a {{count}} torrents"
   },

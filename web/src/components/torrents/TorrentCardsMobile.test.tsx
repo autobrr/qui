@@ -672,7 +672,7 @@ describe("TorrentCardsMobile Transfer and Share", () => {
     return sheet
   }
 
-  it("offers Transfer and Share for one selected torrent, and the pick reaches only that torrent", () => {
+  it("offers Transfer and Share for one selected torrent, and the pick reaches only that torrent", async () => {
     const view = renderCards(flatRows(3))
     longPress(cardOf(view.container, "Release 1"))
 
@@ -680,7 +680,7 @@ describe("TorrentCardsMobile Transfer and Share", () => {
     expect(sheet.getByRole("button", { name: "contextMenu.shareWithSomeone" })).toBeTruthy()
     fireEvent.click(sheet.getByRole("button", { name: "contextMenu.transferToInstance" }))
 
-    expect(picks.map(({ pick }) => pick)).toEqual([{ action: "transfer" }])
+    await waitFor(() => expect(picks.map(({ pick }) => pick)).toEqual([{ action: "transfer" }]))
     const target = picks[0].target
     expect(target?.kind === "ticks" ? target.hashes : undefined).toEqual(["hash-1"])
   })
