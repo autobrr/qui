@@ -515,4 +515,14 @@ describe("DashboardLayoutBoard", () => {
     })
     expect(allPlacedCards(saved)).toEqual(["speed-chart", "instances", "needs-attention", "storage", "top-trackers", "library"])
   })
+
+  it("offsets the layout dock above the mobile navbar and bottom safe area", () => {
+    stubDesktop(false)
+    render(<Harness />)
+    fireEvent.click(screen.getByText("toggle-edit"))
+
+    const dock = screen.getByRole("region", { name: "Dashboard layout controls" })
+    expect(dock.className).toContain("bottom-[calc(5rem+env(safe-area-inset-bottom))]")
+    expect(dock.className).toContain("lg:bottom-[calc(1rem+env(safe-area-inset-bottom))]")
+  })
 })

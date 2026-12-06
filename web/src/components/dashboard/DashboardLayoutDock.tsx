@@ -176,7 +176,7 @@ export function DashboardLayoutDock({
       ref={listenForEscape}
       role="region"
       aria-label={t("layout.dockLabel")}
-      className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-2xl flex-col gap-2 lg:bottom-4"
+      className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-2xl flex-col gap-2 lg:bottom-[calc(1rem+env(safe-area-inset-bottom))]"
     >
       {showCardShelf && (
         <div className="rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur-md">
