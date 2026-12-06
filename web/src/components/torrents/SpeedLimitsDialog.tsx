@@ -78,7 +78,7 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
         </DialogActions>
       }
     >
-      <div className="divide-y">
+      <div>
         {SPEED_LIMIT_FIELDS.map(({ key, labelKey }) => {
           const field = form[key]
           return (
@@ -104,7 +104,7 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
                   type="number"
                   inputMode="numeric"
                   min="0"
-                  className="h-10"
+                  className="max-sm:h-10"
                   aria-label={t(labelKey)}
                   value={field.limit}
                   onChange={(e) => updateField(key, { limit: parseInt(e.target.value) || 0, touched: true })}

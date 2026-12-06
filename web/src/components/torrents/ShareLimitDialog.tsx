@@ -133,7 +133,7 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
         value={isUnresolvedMixed(form[key]) ? "" : form[key].value}
         onValueChange={(value: string) => updateField(key, { value, touched: true })}
       >
-        <SelectTrigger className={cn("h-10 w-full", isUnresolvedMixed(form[key]) && "border-warning")}>
+        <SelectTrigger className={cn("w-full max-sm:h-10", isUnresolvedMixed(form[key]) && "border-warning")}>
           <SelectValue placeholder={t("shareLimits.selectValue")} />
         </SelectTrigger>
         <SelectContent>{items}</SelectContent>
@@ -148,7 +148,7 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
         <ChevronRight className={cn("h-4 w-4 transition-transform", showMore && "rotate-90")} />
         {t("dialogs.shareLimit.moreOptions")}
       </CollapsibleTrigger>
-      <CollapsibleContent className="divide-y">
+      <CollapsibleContent>
         {supportsShareLimitsAction && choiceRow("action", "shareLimits.whenLimitsReached", actionItems, "shareLimits.actionWhenReached")}
         {supportsShareLimitsMode && choiceRow("matchingMode", "shareLimits.limitsMatchingMode", matchingModeItems, "shareLimits.matchingModeHelp")}
       </CollapsibleContent>
@@ -164,11 +164,6 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
       onOpenChange={onOpenChange}
       title={t("dialogs.shareLimit.title", { count: hashCount })}
       description={t("dialogs.shareLimit.description")}
-      headerAction={
-        <Button variant="outline" size="sm" onClick={setAllGlobal}>
-          {t("dialogs.shareLimit.setAllGlobal")}
-        </Button>
-      }
       footer={
         <DialogActions note={hasUnresolvedMixed && <p className="text-xs text-warning">{t("dialogs.shareLimit.unresolvedMixed")}</p>}>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -180,7 +175,12 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
         </DialogActions>
       }
     >
-      <div className="divide-y">
+      <div className="flex justify-end">
+        <Button variant="outline" size="sm" onClick={setAllGlobal}>
+          {t("dialogs.shareLimit.setAllGlobal")}
+        </Button>
+      </div>
+      <div>
         {SHARE_LIMIT_FIELDS.map(({ key, labelKey, placeholderKey, helpKeys, step }) => {
           const field = form[key]
           const unresolved = isUnresolvedMixed(field)
@@ -197,7 +197,7 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
                   value={unresolved ? "" : field.mode}
                   onValueChange={(value: ShareLimitMode) => updateField(key, { mode: value, touched: true })}
                 >
-                  <SelectTrigger className={cn("h-10 w-[150px] shrink-0", unresolved && "border-warning")}>
+                  <SelectTrigger className={cn("w-[150px] shrink-0 max-sm:h-10", unresolved && "border-warning")}>
                     <SelectValue placeholder={t("dialogs.shareLimit.selectValue")} />
                   </SelectTrigger>
                   <SelectContent>{modeItems}</SelectContent>
@@ -209,7 +209,7 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
                   inputMode="decimal"
                   min="0"
                   step={step}
-                  className="h-10"
+                  className="max-sm:h-10"
                   value={field.customValue}
                   onChange={(e) => {
                     const val = key === "ratio" ? parseFloat(e.target.value) : parseInt(e.target.value, 10)
