@@ -8,9 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -20,40 +18,9 @@ import (
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/runhistory"
-	"github.com/autobrr/qui/internal/testutil/testdb"
 )
-
-type events struct {
-	mu   sync.Mutex
-	seen []activity.Event
-}
-
-func (e *events) Publish(ev activity.Event) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.seen = append(e.seen, ev)
-}
-
-func (e *events) all() []activity.Event {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return append([]activity.Event(nil), e.seen...)
-}
-
-func TestASavedBatchPublishesALiveEventThatNamesTheRun(t *testing.T) {
-	t.Parallel()
-	db := testdb.NewMigratedSQLite(t, "run-history-live")
-	published := &events{}
-	rig := &historyRig{t: t, ctx: t.Context(), db: db, history: runhistory.New(db, published)}
-	run := rig.rssRun(time.Now())
-
-	rig.record(runhistory.RSS, run, result(runresult.NoMatch, "Lantern.Coast.S02E04.1080p.WEB-DL-NOVA"))
-
-	require.Equal(t, []activity.Event{{Kind: activity.KindRunResults, ResourceID: "rss:" + strconv.FormatInt(run, 10)}}, published.all())
-}
 
 func TestALiveRunPublishesAtMostOnceASecond(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

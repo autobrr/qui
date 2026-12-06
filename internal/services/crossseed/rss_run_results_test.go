@@ -136,8 +136,13 @@ func (r *rssRunRig) runContext(runCtx context.Context, opts AutomationRunOptions
 	return list.Runs[0].CrossSeedRun
 }
 
-func (r *rssRunRig) watchLive(ctx context.Context, cancel context.CancelFunc, ready <-chan struct{}, filter models.CrossSeedRunFilter, done func(*AutomationRunList) bool) <-chan *AutomationRunList {
-	found := make(chan *AutomationRunList, 1)
+type liveSnapshot struct {
+	event activity.Event
+	list  *AutomationRunList
+}
+
+func (r *rssRunRig) watchLive(ctx context.Context, cancel context.CancelFunc, ready <-chan struct{}, filter models.CrossSeedRunFilter, done func(*AutomationRunList) bool) <-chan liveSnapshot {
+	found := make(chan liveSnapshot, 1)
 	go func() {
 		defer cancel()
 		select {
@@ -147,8 +152,9 @@ func (r *rssRunRig) watchLive(ctx context.Context, cancel context.CancelFunc, re
 		}
 		giveUp := time.After(10 * time.Second)
 		for {
+			var ev activity.Event
 			select {
-			case ev := <-r.live:
+			case ev = <-r.live:
 				if ev.Kind != activity.KindRunResults {
 					continue
 				}
@@ -159,7 +165,7 @@ func (r *rssRunRig) watchLive(ctx context.Context, cancel context.CancelFunc, re
 			}
 			list, err := r.service.ListAutomationRuns(r.t.Context(), filter, 1, 0)
 			if err == nil && done(list) {
-				found <- list
+				found <- liveSnapshot{event: ev, list: list}
 				return
 			}
 		}
@@ -314,40 +320,12 @@ func TestRSSRunCanceledDuringADownloadWritesCanceled(t *testing.T) {
 	require.Equal(t, 1, run.CandidatesFailed)
 }
 
-func TestARunningRSSRunShowsItsCountsSoFar(t *testing.T) {
-	const (
-		unmatched = "Lantern.Coast.S02E04.1080p.WEB-DL.H.264-NOVA"
-		matched   = "Amber.Lantern.S01E05.1080p.WEB-DL.H.265-KIRI"
-	)
-	local := qbt.Torrent{Hash: fakeHash("local"), Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1}
-	rig := newRSSRunRig(t, []string{unmatched, matched}, 0, local)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	running := rig.watchLive(ctx, cancel, rig.downloading, models.CrossSeedRunFilterAll, func(list *AutomationRunList) bool {
-		return len(list.Runs) == 1 && list.Runs[0].TotalFeedItems == 2
-	})
-
-	rig.runContext(ctx, AutomationRunOptions{})
-
-	var list *AutomationRunList
-	select {
-	case list = <-running:
-	default:
-		t.Fatal("the run published no live event with both items checked while it waited on the download")
-	}
-	require.Len(t, list.Runs, 1)
-	require.Equal(t, models.CrossSeedRunStatusRunning, list.Runs[0].Status)
-	require.Equal(t, 2, list.Runs[0].TotalFeedItems, "the checked count is saved with the results")
-	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1}, list.FilterCounts)
-	require.Equal(t, runhistory.ClassCounts{Skipped: 1}, list.Runs[0].Counts)
-}
-
-func TestARunningRSSRunCountsAStrandedAddAsAFailure(t *testing.T) {
+func TestARunningRSSRunSavesItsCountsSoFarAndCountsAStrandedAddAsAFailure(t *testing.T) {
 	local := []qbt.Torrent{
 		{Hash: fakeHash("amber"), Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1},
 		{Hash: fakeHash("cedar"), Name: "Cedar.Harbor.S01E01.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1},
 	}
-	rig := newRSSRunRig(t, []string{"Amber.Lantern.S01E05.1080p.WEB-DL.H.265-KIRI", "Cedar.Harbor.S01E01.1080p.WEB-DL.H.265-KIRI"}, http.StatusOK, local...)
+	rig := newRSSRunRig(t, []string{"Lantern.Coast.S02E04.1080p.WEB-DL.H.264-NOVA", "Amber.Lantern.S01E05.1080p.WEB-DL.H.265-KIRI", "Cedar.Harbor.S01E01.1080p.WEB-DL.H.265-KIRI"}, http.StatusOK, local...)
 	var calls atomic.Int32
 	waiting := make(chan struct{})
 	rig.service.injection = newInjectionStandIn(func(ctx context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
@@ -361,20 +339,22 @@ func TestARunningRSSRunCountsAStrandedAddAsAFailure(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	running := rig.watchLive(ctx, cancel, waiting, models.CrossSeedRunFilterFailed, func(list *AutomationRunList) bool {
-		return len(list.Runs) == 1
+		return len(list.Runs) == 1 && list.Runs[0].TotalFeedItems == 3
 	})
 
 	rig.runContext(ctx, AutomationRunOptions{})
 
-	var list *AutomationRunList
+	var live liveSnapshot
 	select {
-	case list = <-running:
+	case live = <-running:
 	default:
-		t.Fatal("the running run with a stranded add never showed in the Failed list")
+		t.Fatal("the running run never showed in the Failed list with all three items checked")
 	}
+	list := live.list
+	require.Equal(t, activity.Event{Kind: activity.KindRunResults, ResourceID: fmt.Sprintf("rss:%d", list.Runs[0].ID)}, live.event, "the live event names the run")
 	require.Equal(t, models.CrossSeedRunStatusRunning, list.Runs[0].Status)
-	require.Equal(t, runhistory.ClassCounts{Stranded: 1}, list.Runs[0].Counts)
-	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1, Failed: 1}, list.FilterCounts)
+	require.Equal(t, runhistory.ClassCounts{Skipped: 1, Stranded: 1}, list.Runs[0].Counts)
+	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1, Failed: 1}, list.FilterCounts, "a stranded add puts the running run in the Failed list")
 	require.Equal(t, 1, list.Summary.Failed7Days)
 }
 
