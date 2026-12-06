@@ -554,7 +554,6 @@
   "themes": {
     "selector": {
       "title": "Temes",
-      "loadingDescription": "S'estan carregant els temes disponibles...",
       "description": "Fes clic en un tema per fer-lo servir.",
       "verificationUnavailable": "La verificació de llicències no està disponible. El canvi a temes amb llicència està desactivat temporalment.",
       "notLoaded": "Els temes amb llicència no s'han carregat",

@@ -25,7 +25,7 @@ import { useInstances } from "@/hooks/useInstances"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { cn, formatErrorReason } from "@/lib/utils"
 import type { Instance, InstanceReannounceActivity, InstanceReannounceSettings } from "@/types"
-import { useQueries, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, Info, Loader2, Power, RefreshCcw, Search, Settings2 } from "lucide-react"
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react"
 import { Trans, useTranslation } from "react-i18next"
@@ -68,6 +68,7 @@ function computeStats(events: InstanceReannounceActivity[]): InstanceStats {
 }
 
 const ACTIVITY_PAGE_SIZE = 50
+const refreshActivityKey = ["reannounce-activity", "refresh"] as const
 
 function InstanceOutcomeFilter({ instanceId, children }: { instanceId: number; children: (outcome: ReannounceOutcomeFilterState) => ReactNode }) {
   const outcome = useReannounceOutcomeFilter(instanceId)
@@ -82,6 +83,11 @@ export function ReannounceOverview({
   const toggleMutation = useToggleReannounce()
   const toggling = usePendingIds(reannounceToggleKey)
   const queryClient = useQueryClient()
+  const refreshActivity = useMutation({
+    mutationKey: refreshActivityKey,
+    mutationFn: (instanceId: number) => queryClient.invalidateQueries({ queryKey: reannounceActivityQueryOptions(instanceId).queryKey }),
+  })
+  const refreshing = usePendingIds(refreshActivityKey)
   const { formatISOTimestamp } = useDateTimeFormatters()
 
   const translateReason = (reason: string | undefined) => {
@@ -350,16 +356,14 @@ export function ReannounceOverview({
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  disabled={activityQuery?.isFetching}
-                                  onClick={() => queryClient.invalidateQueries({
-                                    queryKey: reannounceActivityQueryOptions(instance.id).queryKey,
-                                  })}
+                                  disabled={refreshing.has(instance.id)}
+                                  onClick={() => refreshActivity.mutate(instance.id)}
                                   aria-label={t("preferences.reannounceOverview.form.refresh")}
                                   className="shrink-0"
                                 >
                                   <RefreshCcw className={cn(
                                     "h-3.5 w-3.5",
-                                    activityQuery?.isFetching && "animate-spin"
+                                    refreshing.has(instance.id) && "animate-spin"
                                   )} />
                                 </Button>
                               </TooltipTrigger>

@@ -25,7 +25,7 @@ import {
 import { buildCategorySelectOptions } from "@/lib/category-utils"
 import { changedSecret } from "@/lib/cross-seed-utils"
 import type { CrossSeedAutomationSettings, SeasonPackCategoryRule } from "@/types"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -79,10 +79,10 @@ export function SeasonPacksTab({ settings, unsavedRef }: { settings: CrossSeedAu
   const {
     data: seasonPackRuns = [],
     isLoading: seasonPackRunsLoading,
-    isFetching: seasonPackRunsFetching,
     error: seasonPackRunsError,
     refetch: refetchSeasonPackRuns,
   } = useQuery(seasonPackRunsQuery)
+  const refreshSeasonPackRuns = useMutation({ mutationFn: () => refetchSeasonPackRuns() })
 
   const fallbackCategorySelectOptions = useMemo(
     () => buildCategorySelectOptions(metadata?.categories ?? {}, form.seasonPackCategory ? [form.seasonPackCategory] : []),
@@ -279,9 +279,9 @@ export function SeasonPacksTab({ settings, unsavedRef }: { settings: CrossSeedAu
           <SeasonPackRunsPanel
             runs={seasonPackRuns}
             isLoading={seasonPackRunsLoading}
-            isFetching={seasonPackRunsFetching}
+            isRefreshing={refreshSeasonPackRuns.isPending}
             error={seasonPackRunsError}
-            onRefresh={() => { void refetchSeasonPackRuns() }}
+            onRefresh={() => refreshSeasonPackRuns.mutate()}
             formatDateValue={formatDateValue}
           />
         </CardContent>

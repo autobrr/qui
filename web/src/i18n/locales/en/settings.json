@@ -554,7 +554,6 @@
   "themes": {
     "selector": {
       "title": "Themes",
-      "loadingDescription": "Loading available themes...",
       "description": "Click a theme to use it.",
       "verificationUnavailable": "License verification unavailable. Switching to a licensed theme is temporarily disabled.",
       "notLoaded": "Licensed themes not loaded",

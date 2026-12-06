@@ -40,6 +40,7 @@ import {
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { MultiSelect, type Option } from "@/components/ui/multi-select"
 import {
   Select,
@@ -2343,7 +2344,8 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                       trackerDomains: next,
                       trackerMatchMode: prev.trackerMatchMode === "mixed" ? "include" : prev.trackerMatchMode,
                     }))}
-                    placeholder={trackersQuery.isLoading ? t("preferences.workflowDialog.trackersLoading") : t("preferences.workflowDialog.trackersPlaceholder")}
+                    placeholder={trackersQuery.isLoading ? <LoadingNote>{t("preferences.workflowDialog.trackersLoading")}</LoadingNote> : t("preferences.workflowDialog.trackersPlaceholder")}
+                    title={t("preferences.workflowDialog.trackersPlaceholder")}
                     creatable
                     onCreateOption={(value) => setFormState(prev => ({
                       ...prev,
@@ -3208,7 +3210,8 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                                         ...prev,
                                         exprTagActions: prev.exprTagActions.map((item, i) => i === index ? { ...item, tags: next } : item),
                                       }))}
-                                      placeholder={metadataLoading ? t("preferences.workflowDialog.tag.loadingTags") : t("preferences.workflowDialog.tag.selectTags")}
+                                      placeholder={metadataLoading ? <LoadingNote>{t("preferences.workflowDialog.tag.loadingTags")}</LoadingNote> : t("preferences.workflowDialog.tag.selectTags")}
+                                      title={t("preferences.workflowDialog.tag.selectTags")}
                                       creatable
                                       onCreateOption={(value) => setFormState(prev => ({
                                         ...prev,
@@ -3392,7 +3395,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                             >
                               <SelectTrigger className="w-fit min-w-[160px]">
                                 <Folder className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
-                                <SelectValue placeholder={metadataLoading ? t("preferences.workflowDialog.export.loadingCategories") : t("preferences.workflowDialog.category.selectCategory")} />
+                                <SelectValue placeholder={metadataLoading ? <LoadingNote>{t("preferences.workflowDialog.export.loadingCategories")}</LoadingNote> : t("preferences.workflowDialog.category.selectCategory")} />
                               </SelectTrigger>
                               <SelectContent>
                                 {categoryActionOptions.map(opt => (
@@ -3440,7 +3443,8 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                               options={categoryOptions}
                               selected={formState.exprBlockIfCrossSeedInCategories}
                               onChange={(next) => setFormState(prev => ({ ...prev, exprBlockIfCrossSeedInCategories: next }))}
-                              placeholder={metadataLoading ? t("preferences.workflowDialog.export.loadingCategories") : t("preferences.workflowDialog.category.selectCategories")}
+                              placeholder={metadataLoading ? <LoadingNote>{t("preferences.workflowDialog.export.loadingCategories")}</LoadingNote> : t("preferences.workflowDialog.category.selectCategories")}
+                              title={t("preferences.workflowDialog.category.selectCategories")}
                               creatable
                               onCreateOption={(value) => setFormState(prev => ({
                                 ...prev,
@@ -3538,10 +3542,10 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                         <div className="space-y-1">
                           <Label size="sm">{t("preferences.workflowDialog.externalProgram.program")}</Label>
                           {externalProgramsLoading ? (
-                            <div className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <LoadingNote className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
+                              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
                               {t("preferences.workflowDialog.externalProgram.loading")}
-                            </div>
+                            </LoadingNote>
                           ) : externalProgramsError ? (
                             <div className="text-sm text-destructive p-2 border border-destructive/50 rounded-md bg-destructive/10">
                               {t("preferences.workflowDialog.externalProgram.loadFailed")}
@@ -3619,10 +3623,10 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                         <div className="space-y-1">
                           <Label size="sm">{t("preferences.workflowDialog.export.targetInstance")}</Label>
                           {instancesLoading ? (
-                            <div className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <LoadingNote className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
+                              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
                               {t("preferences.workflowDialog.export.loadingInstances")}
-                            </div>
+                            </LoadingNote>
                           ) : instancesError ? (
                             <div className="text-sm text-destructive p-2 border border-destructive/50 rounded-md bg-destructive/5">
                               {t("preferences.workflowDialog.export.loadInstancesFailed")}
@@ -3688,10 +3692,10 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                               disabled
                             />
                           ) : targetMetadataLoading ? (
-                            <div className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <LoadingNote className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
+                              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
                               {t("preferences.workflowDialog.export.loadingCategories")}
-                            </div>
+                            </LoadingNote>
                           ) : targetCategories.length > 0 ? (
                             <Select
                               value={formState.exprExportCategory || "__none__"}

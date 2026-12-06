@@ -559,7 +559,6 @@
   "themes": {
     "selector": {
       "title": "Motivy",
-      "loadingDescription": "Načítám dostupné motivy...",
       "description": "Kliknutím na motiv ho použijete.",
       "verificationUnavailable": "Ověření licence není dostupné. Přepínání licencovaných motivů je dočasně nedostupné.",
       "notLoaded": "Licencované motivy nejsou načteny",

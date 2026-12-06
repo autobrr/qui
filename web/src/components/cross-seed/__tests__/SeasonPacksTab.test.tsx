@@ -76,8 +76,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-function renderTab() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderTab(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
@@ -115,6 +114,31 @@ const pickedTab = () => screen.getByRole("tab", { selected: true }).textContent
 const tabNames = () => screen.getAllByRole("tab").map(element => element.textContent)
 
 describe("SeasonPacksTab season pack runs", () => {
+  it("leaves Refresh in reach while the runs refresh on their own, and holds it back during a refresh that the user starts", async () => {
+    const runs = [makeRun(1, "applied")]
+    mocks.listRuns.mockResolvedValue(runs)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    renderTab(client)
+    await openRunsPanel()
+    await screen.findByText("Pack.applied.1")
+    const refresh = screen.getByRole<HTMLButtonElement>("button", { name: "seasonPackRuns.refresh" })
+    let answer: (runs: SeasonPackRun[]) => void = () => {}
+    const hold = () => mocks.listRuns.mockReturnValueOnce(new Promise<SeasonPackRun[]>((resolve) => { answer = resolve }))
+
+    hold()
+    void client.invalidateQueries()
+    await waitFor(() => expect(mocks.listRuns).toHaveBeenCalledTimes(2))
+    expect(refresh.disabled).toBe(false)
+    answer(runs)
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+
+    hold()
+    fireEvent.click(refresh)
+    await waitFor(() => expect(refresh.disabled).toBe(true))
+    answer(runs)
+    await waitFor(() => expect(refresh.disabled).toBe(false))
+  })
+
   it("opens on All with a count on each status, and one click on Failed shows only the failed runs", async () => {
     mocks.listRuns.mockResolvedValue([
       makeRun(1, "applied"),

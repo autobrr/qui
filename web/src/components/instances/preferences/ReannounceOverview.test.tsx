@@ -4,7 +4,9 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render as renderTree, screen, waitFor, within } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import type { ReactElement } from "react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import type { Instance, InstanceReannounceActivity, InstanceReannounceSettings } from "@/types"
@@ -41,9 +43,12 @@ vi.mock("@/components/instances/preferences/use-reannounce-settings", () => ({
   prefetchReannounceScope: () => {},
 }))
 
-vi.mock("@/components/kit/use-pending-ids", () => ({
-  usePendingIds: () => pending,
-}))
+vi.mock("@/components/kit/use-pending-ids", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/kit/use-pending-ids")>()
+  return {
+    usePendingIds: (key: readonly unknown[]) => key.includes("toggle") ? pending : actual.usePendingIds(key),
+  }
+})
 
 const { instancesQuery, activityQueries, queryClient, formatters } = vi.hoisted(() => {
   const settings = {
@@ -119,6 +124,10 @@ afterEach(() => {
   activityQueries.splice(0, activityQueries.length, ...baseActivityQueries)
 })
 
+function render(tree: ReactElement) {
+  return renderTree(<QueryClientProvider client={new QueryClient()}>{tree}</QueryClientProvider>)
+}
+
 function renderExpanded() {
   const view = render(
     <TooltipProvider>
@@ -182,6 +191,23 @@ describe("ReannounceOverview switch", () => {
     expect(toggle.mutate).toHaveBeenCalledTimes(1)
     fireEvent.click(other)
     expect(toggle.mutate).toHaveBeenLastCalledWith(expect.objectContaining({ id: 2 }), expect.anything())
+  })
+})
+
+describe("ReannounceOverview refresh", () => {
+  it("leaves Refresh in reach while the activity refreshes on its own, and holds it back during a refresh that the user starts", async () => {
+    activityQueries.splice(0, activityQueries.length, { ...baseActivityQueries[0], isFetching: true })
+    let finish = () => {}
+    queryClient.invalidateQueries.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve }))
+    renderExpanded()
+    const refresh = screen.getByRole<HTMLButtonElement>("button", { name: "preferences.reannounceOverview.form.refresh" })
+
+    expect(refresh.disabled).toBe(false)
+
+    fireEvent.click(refresh)
+    await waitFor(() => expect(refresh.disabled).toBe(true))
+    finish()
+    await waitFor(() => expect(refresh.disabled).toBe(false))
   })
 })
 

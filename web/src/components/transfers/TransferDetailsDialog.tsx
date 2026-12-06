@@ -8,6 +8,7 @@ import { Facts, type Fact } from "@/components/kit/Facts"
 import { FactsPlaceholder, ListPlaceholder } from "@/components/kit/Placeholder"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
@@ -72,7 +73,7 @@ export function TransferDetailsDialog({ transferId, onClose }: TransferDetailsDi
         <DialogHeader className="space-y-0 border-b px-6 pt-5 pb-4 pr-12 text-left max-md:px-4 max-md:pr-12">
           <DialogTitle>{t(row?.kind === "export" ? "details.exportTitle" : "details.title")}</DialogTitle>
           <DialogDescription className="[overflow-wrap:anywhere]">
-            <TruncatedText wrap className="line-clamp-2">{row ? incognito.torrentName(row) : t("details.loading")}</TruncatedText>
+            <TruncatedText wrap className="line-clamp-2">{row ? incognito.torrentName(row) : <LoadingNote>{t("details.loading")}</LoadingNote>}</TruncatedText>
           </DialogDescription>
           {row && (
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-1 text-xs text-muted-foreground">

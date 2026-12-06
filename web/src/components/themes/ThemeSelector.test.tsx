@@ -11,6 +11,8 @@ import { http, HttpResponse } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
+import { trackPageLoader } from "@/lib/loading-handoff"
+import { loadingClock } from "@/test/loadingClock"
 import { server } from "@/test/msw/server"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
@@ -51,7 +53,7 @@ const fixture = vi.hoisted(() => {
 })
 
 const allCustomThemes = fixture.customThemes
-const license = vi.hoisted(() => ({ hasPremiumAccess: true }))
+const license = vi.hoisted(() => ({ hasPremiumAccess: true, isLoading: false }))
 const themeUtils = vi.hoisted(() => ({
   paintCustomThemePreview: vi.fn(),
   endCustomThemePreview: vi.fn(() => Promise.resolve()),
@@ -59,6 +61,8 @@ const themeUtils = vi.hoisted(() => ({
 }))
 const customThemesHook = vi.hoisted(() => ({
   refreshCustomThemes: vi.fn<() => Promise<Array<{ id: string; filename: string; css: string }>>>(() => Promise.resolve([])),
+  isFetching: false,
+  refetch: vi.fn<() => Promise<void>>(() => Promise.resolve()),
 }))
 const themeHook = vi.hoisted(() => ({ theme: "free", mode: "dark", dark: true, setTheme: vi.fn(), setVariation: vi.fn() }))
 const clipboard = vi.hoisted(() => ({ copyTextToClipboard: vi.fn<(text: string) => Promise<void>>(() => Promise.resolve()) }))
@@ -72,7 +76,7 @@ vi.mock("@/config/themes", () => ({
 vi.mock("@/hooks/useLicense.ts", () => ({
   useHasPremiumAccess: () => ({
     hasPremiumAccess: license.hasPremiumAccess,
-    isLoading: false,
+    isLoading: license.isLoading,
     isError: false,
   }),
 }))
@@ -87,9 +91,9 @@ vi.mock("@/hooks/useCustomThemes", () => ({
     customThemes: fixture.customThemes,
     errors: [],
     directory: "/config/themes",
-    isFetching: false,
+    isFetching: customThemesHook.isFetching,
     isError: false,
-    refetch: vi.fn(),
+    refetch: customThemesHook.refetch,
   }),
   refreshCustomThemes: customThemesHook.refreshCustomThemes,
 }))
@@ -137,13 +141,16 @@ beforeEach(() => {
   localStorage.clear()
   _resetClientSettingsForTests()
   license.hasPremiumAccess = true
+  license.isLoading = false
   themeHook.theme = "free"
   fixture.customThemes = allCustomThemes
+  customThemesHook.isFetching = false
 })
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -451,6 +458,33 @@ describe("ThemeSelector", () => {
     for (const card of within(catalog).getAllByRole("listitem")) {
       expect(card.textContent).not.toMatch(/premium/i)
     }
+  })
+
+  it("goes on with the wait of the page loader before it while the license check runs", () => {
+    license.isLoading = true
+    const clock = loadingClock()
+    const hidePageLoader = trackPageLoader(document.body)
+    clock.after(900)
+
+    const { container } = render(<ThemeSelector />)
+    hidePageLoader?.()
+
+    expect(container.querySelector<HTMLElement>("[aria-busy=true]")?.style.getPropertyValue("--loading-age")).toBe("900ms")
+  })
+
+  it("leaves Refresh in reach while the theme files refresh on their own, and holds it back during a refresh that the user starts", async () => {
+    customThemesHook.isFetching = true
+    let finish = () => {}
+    customThemesHook.refetch.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve }))
+    render(<ThemeSelector />)
+    const refresh = screen.getByRole<HTMLButtonElement>("button", { name: "themes.custom.refresh" })
+
+    expect(refresh.disabled).toBe(false)
+
+    fireEvent.click(refresh)
+    await waitFor(() => expect(refresh.disabled).toBe(true))
+    finish()
+    await waitFor(() => expect(refresh.disabled).toBe(false))
   })
 })
 

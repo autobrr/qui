@@ -554,7 +554,6 @@
   "themes": {
     "selector": {
       "title": "Temi",
-      "loadingDescription": "Caricamento dei temi disponibili...",
       "description": "Fai clic su un tema per usarlo.",
       "verificationUnavailable": "Verifica della licenza non disponibile. Il passaggio a un tema con licenza è temporaneamente disabilitato.",
       "notLoaded": "Temi con licenza non caricati",

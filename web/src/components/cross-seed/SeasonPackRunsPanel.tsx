@@ -23,7 +23,7 @@ import { useTranslation } from "react-i18next"
 interface SeasonPackRunsPanelProps {
   runs: SeasonPackRun[]
   isLoading: boolean
-  isFetching: boolean
+  isRefreshing: boolean
   error: unknown
   onRefresh: () => void
   formatDateValue: (date: string | undefined) => string
@@ -78,7 +78,7 @@ function formatSeasonPackReason(run: SeasonPackRun): string | null {
 export function SeasonPackRunsPanel({
   runs,
   isLoading,
-  isFetching,
+  isRefreshing,
   error,
   onRefresh,
   formatDateValue,
@@ -146,8 +146,8 @@ export function SeasonPackRunsPanel({
               </div>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={isFetching} aria-label={t("seasonPackRuns.refresh")} className="shrink-0">
-                    <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+                  <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={isRefreshing} aria-label={t("seasonPackRuns.refresh")} className="shrink-0">
+                    <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>{t("seasonPackRuns.refresh")}</TooltipContent>

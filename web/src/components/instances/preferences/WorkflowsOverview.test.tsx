@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   pendingDeletes: { rules: [] } as PendingDeleteList,
   incognitoMode: [false, () => {}] as [boolean, () => void],
   nextPendingDeletes: null as Promise<PendingDeleteList> | null,
+  nextActivity: null as Promise<AutomationActivity[]> | null,
   updates: 0,
   rulesReads: 0,
 }))
@@ -40,7 +41,7 @@ vi.mock("@/lib/api", () => ({
       mocks.rulesReads++
       return Promise.resolve(mocks.rules)
     },
-    getAutomationActivity: (instanceId: number) => Promise.resolve(mocks.activity.filter(activity => activity.instanceId === instanceId)),
+    getAutomationActivity: (instanceId: number) => mocks.nextActivity ?? Promise.resolve(mocks.activity.filter(activity => activity.instanceId === instanceId)),
     getAutomationActivityRun: () => mocks.runError ? Promise.reject(mocks.runError) : Promise.resolve(mocks.run),
     getPendingDeletes: () => mocks.nextPendingDeletes ?? Promise.resolve(mocks.pendingDeletes),
     updateAutomation: () => {
@@ -66,6 +67,7 @@ afterEach(() => {
   mocks.pendingDeletes = { rules: [] }
   mocks.incognitoMode = [false, () => {}]
   mocks.nextPendingDeletes = null
+  mocks.nextActivity = null
   mocks.updates = 0
   mocks.rulesReads = 0
   mocks.instances.instances = [{ id: 1, name: "seedbox", isActive: true }]
@@ -87,9 +89,12 @@ function transferActivity(overrides: Partial<AutomationActivity>): AutomationAct
   }
 }
 
+let client: QueryClient
+
 async function renderOverview(...names: RegExp[]) {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <TooltipProvider>
         <WorkflowsOverview />
       </TooltipProvider>
@@ -112,6 +117,29 @@ function deleteRule(overrides: Partial<Automation>): Automation {
 }
 
 describe("WorkflowsOverview", () => {
+  it("leaves Refresh in reach while the activity refreshes on its own, and holds it back during a refresh that the user starts", async () => {
+    await renderOverview()
+    const refresh = await screen.findByRole<HTMLButtonElement>("button", { name: "Refresh" })
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+    let answer: (activity: AutomationActivity[]) => void = () => {}
+    const hold = () => {
+      mocks.nextActivity = new Promise<AutomationActivity[]>((resolve) => { answer = resolve })
+    }
+
+    hold()
+    void client.invalidateQueries({ queryKey: ["automation-activity"] })
+    await waitFor(() => expect(client.isFetching()).toBe(1))
+    expect(refresh.disabled).toBe(false)
+    answer([])
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+
+    hold()
+    fireEvent.click(refresh)
+    await waitFor(() => expect(refresh.disabled).toBe(true))
+    answer([])
+    await waitFor(() => expect(refresh.disabled).toBe(false))
+  })
+
   it("shows the count of waiting torrents only on the delete rule that has them", async () => {
     mocks.rules = [deleteRule({ id: 4 }), deleteRule({ id: 5, name: "Clean ratio", sortOrder: 2 })]
     mocks.pendingDeletes = { rules: [{ ruleId: 4, ruleName: "Clean unregistered", torrents: [

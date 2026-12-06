@@ -551,7 +551,6 @@
   "themes": {
     "selector": {
       "title": "主題",
-      "loadingDescription": "正在載入可用主題...",
       "description": "點擊主題即可使用。",
       "verificationUnavailable": "授權驗證不可用。切換到需要授權的主題暫時停用。",
       "notLoaded": "需要授權的主題未載入",

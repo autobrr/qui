@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { themes, getThemeById, type Theme } from "@/config/themes"
 import { useHasPremiumAccess } from "@/hooks/useLicense.ts"
@@ -31,6 +32,7 @@ import { CopyButton } from "@/components/ui/copy-button"
 import { api } from "@/lib/api"
 import { CUSTOM_THEME_PREFIX, type CustomThemeFile } from "@/lib/custom-themes"
 import { useDefaultThemeVisit } from "@/lib/theme-storage"
+import { useLoadingAge } from "@/lib/loading-handoff"
 import { buildThemePrompt } from "@/lib/theme-prompt"
 import { copyTextToClipboard } from "@/lib/utils"
 import { refreshCustomThemes } from "@/hooks/useCustomThemes"
@@ -63,6 +65,26 @@ function editorKey(target: CustomThemeEditorTarget): string {
   return target.kind === "edit" ? `edit:${target.id}` : "new"
 }
 
+function ThemesPlaceholder() {
+  return (
+    <div aria-busy="true" className="animate-appear space-y-4" style={useLoadingAge()}>
+      <div className="flex items-center gap-4">
+        <Skeleton className="aspect-[16/10] w-24 shrink-0 bg-muted sm:w-48" />
+        <div className="w-full max-w-64 space-y-2">
+          <Skeleton className="h-3 w-1/4 rounded bg-muted" />
+          <Skeleton className="h-5 w-1/2 rounded bg-muted" />
+          <Skeleton className="h-3 w-full rounded bg-muted" />
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2 border-t pt-4 sm:grid-cols-5 sm:gap-3">
+        {Array.from({ length: 10 }, (_, tile) => (
+          <Skeleton key={tile} className="aspect-[16/12] rounded-lg bg-muted max-sm:[&:nth-child(n+7)]:hidden" />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 interface ThemeSelectorProps {
   openMenu?: boolean
   onMenuOpened?: () => void
@@ -80,6 +102,7 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
     isError: customThemesError,
     refetch: refetchCustomThemes,
   } = useCustomThemes()
+  const reloadCustomThemes = useMutation({ mutationFn: () => refetchCustomThemes() })
   const builtins = useBuiltinThemes()
   const [visibility, setThemesShown, replaceThemeVisibility] = useThemeVisibility()
   const defaultThemeVisit = useDefaultThemeVisit()
@@ -202,22 +225,8 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
 
   if (isLoading) {
     return (
-      <Section title={t("themes.selector.title")} description={t("themes.selector.loadingDescription")}>
-        <div className="animate-pulse space-y-4">
-          <div className="flex items-center gap-4">
-            <div className="aspect-[16/10] w-24 shrink-0 rounded-md bg-muted sm:w-48" />
-            <div className="w-full max-w-64 space-y-2">
-              <div className="h-3 w-1/4 rounded bg-muted" />
-              <div className="h-5 w-1/2 rounded bg-muted" />
-              <div className="h-3 w-full rounded bg-muted" />
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-2 border-t pt-4 sm:grid-cols-5 sm:gap-3">
-            {[...Array(10)].map((_, i) => (
-              <div key={i} className="aspect-[16/12] rounded-lg bg-muted max-sm:[&:nth-child(n+7)]:hidden" />
-            ))}
-          </div>
-        </div>
+      <Section title={t("themes.selector.title")} description={t("themes.selector.description")}>
+        <ThemesPlaceholder />
       </Section>
     )
   }
@@ -408,10 +417,10 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
                   variant="ghost"
                   size="xs"
                   className="ml-auto shrink-0 max-sm:h-9"
-                  onClick={() => refetchCustomThemes()}
-                  disabled={customThemesFetching}
+                  onClick={() => reloadCustomThemes.mutate()}
+                  disabled={reloadCustomThemes.isPending}
                 >
-                  <RefreshCw className={customThemesFetching ? "animate-spin" : undefined} />
+                  <RefreshCw className={reloadCustomThemes.isPending ? "animate-spin" : undefined} />
                   {t("themes.custom.refresh")}
                 </Button>
               </div>
