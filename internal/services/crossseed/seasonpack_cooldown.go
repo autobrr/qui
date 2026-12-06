@@ -10,6 +10,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/releases"
 )
@@ -156,11 +157,13 @@ func (s *Service) seasonPackWaits(ctx context.Context, pack seasonPackIdentity, 
 	if s.seasonPackBlockedEverywhere(ctx, pack.eligible, pack.hash) {
 		log.Trace().Str("torrentName", pack.name).Msg("season pack: skipped, on the cross-seed blocklist of every instance")
 		response.seasonPackSkip = "Season pack " + pack.name + " is on the cross-seed blocklist of every instance"
+		response.seasonPackSkipReason = runresult.Blocked
 		return true
 	}
 	hold, waits := s.seasonPackWait(ctx, pack)
 	if waits {
 		response.seasonPackSkip = seasonPackWaitMessage(pack.name)
+		response.seasonPackSkipReason = runresult.SeasonPackCooldown
 	}
 	response.seasonPackHeldForGood = hold.forGood
 	return waits

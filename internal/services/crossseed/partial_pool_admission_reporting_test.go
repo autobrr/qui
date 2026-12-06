@@ -529,7 +529,7 @@ func TestExtractSuccessMessageFallbackAndFailureClassification(t *testing.T) {
 	require.Equal(t, "added via Indexer", extractSuccessMessage([]InstanceCrossSeedResult{{Success: true, Message: "ordinary add detail"}}, "Indexer"))
 	manual := "qBittorrent added torrent, but pooled registration failed; torrent remains stopped for manual intervention"
 	results := []InstanceCrossSeedResult{{Success: false, Status: runresult.PartialPoolRegistrationError, Message: manual}}
-	require.Equal(t, models.CrossSeedSearchResultStatusFailed, classifyFailedCrossSeedSearchResult(results))
+	require.Equal(t, runresult.PartialPoolRegistrationError, refusedReason(results))
 	require.Equal(t, manual, extractFailureMessage(results, "Indexer"))
 }
 

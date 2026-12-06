@@ -151,7 +151,7 @@ func TestAFailingProgressSaveWarnsOnceUntilItSucceedsAgain(t *testing.T) {
 	t.Cleanup(func() { log.Logger = previous })
 
 	synctest.Test(t, func(t *testing.T) {
-		outcomes := []error{errors.New("database is locked"), errors.New("database is locked"), nil, errors.New("database is locked"), errors.New("database is locked")}
+		outcomes := []error{errors.New("database is locked"), errors.New("database is locked"), nil, errors.New("database is locked"), errors.New("database is locked"), nil}
 		recorder := runhistory.RecordAnnounced(func(context.Context, int) error { return nil }, func() {}).
 			WithRowFacts(func(context.Context, runhistory.ClassCounts) error {
 				err := outcomes[0]
@@ -196,5 +196,26 @@ func TestAFailedProgressSaveIsTriedAgainWithoutNewProgress(t *testing.T) {
 		synctest.Wait()
 		require.Equal(t, int32(2), tries.Load(), "a saved run stops trying")
 		require.False(t, recorder.Ticking())
+	})
+}
+
+func TestTheLastProgressSaveOfARunIsTriedAgainWhenItFails(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var saved []runhistory.ClassCounts
+		tries := 0
+		recorder := runhistory.RecordAnnounced(func(context.Context, int) error { return nil }, func() {}).
+			WithRowFacts(func(_ context.Context, counts runhistory.ClassCounts) error {
+				tries++
+				if tries == 1 {
+					return errors.New("database is locked")
+				}
+				saved = append(saved, counts)
+				return nil
+			})
+
+		recorder.Add(t.Context(), result(runresult.DownloadFailed, "Cedar.Harbor.S01E01.1080p.WEB-DL-GRP"))
+		recorder.Close(t.Context())
+
+		require.Equal(t, []runhistory.ClassCounts{{Failed: 1}}, saved, "the failed count of a closed run reaches its row")
 	})
 }

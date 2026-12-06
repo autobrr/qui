@@ -39,8 +39,6 @@ const mocks = vi.hoisted(() => ({
   searchSettings: { ...defaultSearchSettings },
   searchStatus: { running: false } as Record<string, unknown>,
   instances: [{ id: 1, name: "main", isActive: true }],
-  searchRuns: [] as unknown[],
-  searchRunsResponse: null as (() => Promise<unknown[]>) | null,
   indexers: [] as { id: number; indexer_id: string; name: string; base_url: string; enabled: boolean }[],
   gazelleSites: [] as { site: string; name: string; shortName: string; indexerId: number; active: boolean; replacedIndexerIds: number[] }[],
   gazelleSitesResponse: null as (() => Promise<never>) | null,
@@ -72,6 +70,9 @@ vi.mock("react-i18next", async (importOriginal) => ({
   }),
 }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock("@/components/run-history/LibraryRunHistory", () => ({
+  LibraryRunHistory: ({ instanceId }: { instanceId: number }) => <p>{`library-runs:${instanceId}`}</p>,
+}))
 const incognitoState = vi.hoisted(() => ({ on: false }))
 vi.mock("@/lib/incognito/mode", () => {
   const off: [boolean, (value: boolean) => void] = [false, () => {}]
@@ -95,7 +96,6 @@ vi.mock("@/lib/api", async (importOriginal) => ({
     listTorznabIndexers: () => Promise.resolve(mocks.indexers),
     getCrossSeedGazelleSites: () => mocks.gazelleSitesResponse?.() ?? Promise.resolve(mocks.gazelleSites),
     getCrossSeedSearchStatus: () => Promise.resolve(mocks.searchStatus),
-    listCrossSeedSearchRuns: () => mocks.searchRunsResponse?.() ?? Promise.resolve(mocks.searchRuns),
     getCategories: () => Promise.resolve({}),
     getTags: () => Promise.resolve([]),
     patchCrossSeedSearchSettings: mocks.patchSearch,
@@ -124,8 +124,6 @@ afterEach(() => {
   mocks.indexers = []
   mocks.gazelleSites = []
   mocks.gazelleSitesResponse = null
-  mocks.searchRuns = []
-  mocks.searchRunsResponse = null
 })
 
 const redSite = { site: "redacted.sh", name: "Redacted (API)", shortName: "Redacted", indexerId: -1001 }
@@ -143,19 +141,10 @@ function renderTab() {
 }
 
 describe("LibraryTab recent runs", () => {
-  it("shows placeholder rows, not No runs yet, while the runs of the Source instance load", async () => {
-    let answer: (runs: unknown[]) => void = () => {}
-    mocks.searchRunsResponse = () => new Promise(resolve => { answer = resolve })
+  it("shows the run history of the Source instance", async () => {
     renderTab()
-    fireEvent.click(await screen.findByText("scan.recentRuns"))
 
-    expect(screen.queryByText("scan.noRunsYet")).toBeNull()
-    expect(screen.queryByText("scan.noSearchRunsRecorded")).toBeNull()
-    expect(document.querySelector("[aria-busy='true']")).not.toBeNull()
-
-    await act(async () => answer([]))
-    expect(await screen.findByText("scan.noRunsYet")).toBeTruthy()
-    expect(screen.getByText("scan.noSearchRunsRecorded")).toBeTruthy()
+    expect(await screen.findByText("library-runs:1")).toBeTruthy()
   })
 })
 
@@ -402,7 +391,7 @@ describe("LibraryTab interval of a RED/OPS-only pick", () => {
     Object.assign(mocks.settings, { gazelleEnabled: true, orpheusApiKey: "ops", redactedApiKey: "red" })
     mocks.gazelleSites = [{ ...redSite, active: true, replacedIndexerIds: [] }, { ...opsSite, active: true, replacedIndexerIds: [] }]
     mocks.searchSettings = { ...defaultSearchSettings, gazelleSites: [opsSite.site] }
-    mocks.searchStatus = { running: true, nextRunAt, secondsPerTorrent: 2, run: { ...runRecord([]), status: "running", totalTorrents: 100, processed: 0, intervalSeconds: 0 } }
+    mocks.searchStatus = { running: true, nextRunAt, secondsPerTorrent: 2, run: { ...runRecord(), status: "running", totalTorrents: 100, processed: 0, intervalSeconds: 0 } }
     renderTab()
 
     expect(await screen.findByText("scan.etaPace:100@2")).toBeTruthy()
@@ -613,7 +602,7 @@ describe("LibraryTab schedule controls", () => {
   })
 
   it("says that the active run is a scheduled run and offers Cancel", async () => {
-    mocks.searchStatus = { running: true, run: { ...runRecord([]), status: "running", kind: "scheduled" } }
+    mocks.searchStatus = { running: true, run: { ...runRecord(), status: "running", kind: "scheduled" } }
     renderTab()
 
     expect(await screen.findByText(/scan\.schedule\.scheduledRunActive/)).toBeTruthy()
@@ -624,7 +613,7 @@ describe("LibraryTab schedule controls", () => {
     { name: "a manual run", run: { kind: "manual" }, shown: true },
     { name: "a capped scheduled run", run: { kind: "scheduled", searchLimit: 400 }, shown: false },
   ])("shows a completion estimate for $name: $shown", async ({ run, shown }) => {
-    mocks.searchStatus = { running: true, run: { ...runRecord([]), ...run, status: "running", totalTorrents: 1000, processed: 10, intervalSeconds: 60 } }
+    mocks.searchStatus = { running: true, run: { ...runRecord(), ...run, status: "running", totalTorrents: 1000, processed: 10, intervalSeconds: 60 } }
     renderTab()
 
     await screen.findByText("scan.status")
@@ -632,104 +621,25 @@ describe("LibraryTab schedule controls", () => {
   })
 })
 
-function runRecord(results: unknown[]) {
+function runRecord() {
   return {
     id: 7, instanceId: 1, kind: "manual", status: "success", startedAt: "2026-01-01T00:00:00Z", totalTorrents: 1, processed: 1,
     torrentsWithCrossSeeds: 1, crossSeedsAdded: 1, torrentsFailed: 0, torrentsSkipped: 0, filters: { categories: [], tags: [] }, indexerIds: [],
-    createdAt: "2026-01-01T00:00:00Z", results,
+    createdAt: "2026-01-01T00:00:00Z", resultsKept: true, counts: { added: 1, exists: 0, skipped: 0, stranded: 0, failed: 0 }, reasonCounts: {},
   }
 }
 
-describe("LibraryTab run results", () => {
-  const run = runRecord
-  const result = { torrentHash: "abc", torrentName: "Cedar.Harbor.S01E01", indexerName: "alpha", releaseTitle: "Cedar.Harbor.S01E01", processedAt: "2026-01-01T00:00:00Z" }
-
-  async function openRun() {
-    renderTab()
-    fireEvent.click(await screen.findByText("scan.recentRuns"))
-    fireEvent.click(await screen.findByText("scan.torrentsCount"))
-  }
-
-  it("shows one RED/OPS summary line on the run", async () => {
-    mocks.searchRuns = [{
-      ...run([]),
-      gazelleSummary: [
-        { site: "redacted.sh", name: "Redacted", asked: 180, matched: 12, failed: 3, notAsked: { not_music: 20 } },
-        { site: "orpheus.network", name: "Orpheus", asked: 4, matched: 0, failed: 0 },
-      ],
-    }]
-    renderTab()
-    fireEvent.click(await screen.findByText("scan.recentRuns"))
-
-    expect(await screen.findByText(
-      "scan.gazelleSummary.line:scan.gazelleSummary.siteWithNotAsked:scan.gazelleSummary.site:Redacted 180/12/3 +20 " +
-      "(scan.gazelleSummary.reasonCount:20 scan.gazelleSummary.reasons.notMusic); scan.gazelleSummary.site:Orpheus 4/0/0"
-    )).toBeTruthy()
-  })
-
-  it("names the Cross-seed instance that received a routed add", async () => {
-    mocks.searchRuns = [run([{ ...result, status: "added", crossSeedInstanceId: 2, crossSeedInstanceName: "seeds" }])]
-    await openRun()
-
-    expect(await screen.findByText("crossseed:route.foundOnAddedTo:main->seeds")).toBeTruthy()
-  })
-
-  it("shows no instance on an add that is not routed", async () => {
-    mocks.searchRuns = [run([{ ...result, status: "added" }])]
-    await openRun()
-
-    expect(await screen.findByText("Cedar.Harbor.S01E01")).toBeTruthy()
-    expect(screen.queryByText(/route\./)).toBeNull()
-  })
-
-  it("labels a scheduled run, its cap and the filters it used", async () => {
-    mocks.searchRuns = [{
-      ...run([]),
-      kind: "scheduled",
-      searchLimit: 400,
-      waitingTorrents: 200,
-      filters: { categories: ["tv"], tags: [], excludeCategories: ["no-cs"], excludeTags: ["keep-out"] },
-    }]
-    renderTab()
-    fireEvent.click(await screen.findByText("scan.recentRuns"))
-
-    expect(await screen.findByText("scan.runKind.scheduled")).toBeTruthy()
-    expect(screen.getByText("scan.stoppedAtLimit:400/200")).toBeTruthy()
-    expect(screen.getByText("scan.runFilters.include:scan.runFilters.categories:tv")).toBeTruthy()
-    expect(screen.getByText("scan.runFilters.exclude:scan.runFilters.categories:no-cs; scan.runFilters.tags:keep-out")).toBeTruthy()
-  })
-
-  it("labels a manual run and shows no cap or filter line", async () => {
-    mocks.searchRuns = [run([])]
-    renderTab()
-    fireEvent.click(await screen.findByText("scan.recentRuns"))
-
-    expect(await screen.findByText("scan.runKind.manual")).toBeTruthy()
-    expect(screen.queryByText(/scan\.stoppedAtLimit|scan\.runFilters/)).toBeNull()
-  })
-
-  it("shows no planted torrent name, hash, indexer, category, tag or message on the runs and the active run in incognito mode", async () => {
+describe("LibraryTab incognito", () => {
+  it("shows no planted torrent name, hash, category, tag or message on the active run", async () => {
     incognitoState.on = true
-    const plantedResult = { torrentHash: planted.hash, torrentName: planted.name, indexerName: planted.indexer, releaseTitle: planted.name, processedAt: "2026-01-01T00:00:00Z", message: planted.message }
-    const plantedRun = {
-      ...run([{ ...plantedResult, status: "added" }, { ...plantedResult, status: "skipped" }, { ...plantedResult, status: "failed" }]),
-      errorMessage: planted.message,
-      filters: { categories: [planted.category], tags: [planted.tag], excludeCategories: [planted.category], excludeTags: [planted.tag] },
-      gazelleSummary: [{ site: "planted.example.invalid", name: planted.indexer, asked: 1, matched: 0, failed: 0 }],
-    }
-    mocks.searchRuns = [plantedRun]
     mocks.searchStatus = {
       running: true,
-      run: { ...plantedRun, status: "running" },
+      run: { ...runRecord(), status: "running", errorMessage: planted.message, filters: { categories: [planted.category], tags: [planted.tag] } },
       currentTorrent: { torrentHash: planted.hash, torrentName: planted.name, category: planted.category, tags: [planted.tag] },
     }
     renderTab()
-    await screen.findByText("scan.currentlyProcessing")
-    fireEvent.click(await screen.findByText("scan.recentRuns"))
-    fireEvent.click(await screen.findByText(/^scan\.torrentsCount/))
 
-    expect(await screen.findByText("scan.failed")).toBeTruthy()
-    expect(screen.getByText("scan.skippedLabel")).toBeTruthy()
+    await screen.findByText("scan.currentlyProcessing")
     expect(plantedValuesIn(document.body.textContent)).toEqual([])
   })
 

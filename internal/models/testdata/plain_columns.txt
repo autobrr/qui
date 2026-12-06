@@ -180,7 +180,8 @@ cross_seed_search_runs.interval_seconds
 cross_seed_search_runs.kind
 cross_seed_search_runs.message
 cross_seed_search_runs.processed
-cross_seed_search_runs.results_json
+cross_seed_search_runs.results_failed
+cross_seed_search_runs.results_kept
 cross_seed_search_runs.search_limit
 cross_seed_search_runs.started_at
 cross_seed_search_runs.status

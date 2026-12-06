@@ -900,7 +900,7 @@ func TestLibraryScanNeedsTheCrossSeedInstance(t *testing.T) {
 			if tt.wantInvalid {
 				require.ErrorIs(t, err, ErrInvalidRequest)
 			}
-			runs, err := store.ListSearchRuns(t.Context(), r.source.ID, 10, 0)
+			runs, err := store.ListSearchRuns(t.Context(), r.source.ID, models.CrossSeedRunFilterAll, 10, 0)
 			require.NoError(t, err)
 			assert.Empty(t, runs, "no run starts")
 		})

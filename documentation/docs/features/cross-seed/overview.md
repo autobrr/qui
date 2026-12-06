@@ -80,7 +80,13 @@ Library Scan searches other trackers for torrents you already seed. Configure it
 - **Max age for repeat searches**: An indexer that already searched a torrent does not search it again after this many days. 0 turns off this rule.
 - **Skip individual episodes**: The run does not search single TV episodes. If [automatic assembly](./season-packs.md#automatic-assembly) is on, groups of episodes still start season pack searches.
 
-The run details show a Skipped row with no cooldown if qBittorrent moves or checks a torrent at its turn. The same applies to a torrent that is not complete at its turn, and to a torrent with an error or missing files when error recovery is off.
+qui keeps each Library Scan run for 7 days, and always keeps the 10 newest runs of each instance; skipped results stay only for the 10 newest runs. A run from before this upgrade keeps its counts, and its dialog says "Results from before the upgrade were not kept".
+
+**Recent Library Scan runs** lists the runs of the picked **Source instance** newest first, with **All**, **Added**, and **Failed** filters; each row shows the time, the trigger (**Scheduled** or **Manual**), the outcome (for example "2 added · 1 failed", "Canceled", or "Running"), and how many search candidates it searched of the total (for example "240 of 1,200 searched"). Click a row to open its dialog, see any run error, filter results by class, search them, or click the skipped line to see why torrents were skipped. Each result leads with the release it is about, with "for" and the torrent you seed on the second line; a torrent with nothing found leads with its own name and "No match".
+
+A running run updates its row and open dialog while it goes, and new results in the dialog wait behind a bar such as "12 new results · Show".
+
+The run dialog shows a Skipped result with the reason "Torrent not ready" and records no cooldown if qBittorrent moves or checks a torrent at its turn. The same applies to a torrent that is not complete, and to a torrent with an error or missing files when error recovery is off.
 
 #### Library Scan schedule
 
@@ -94,7 +100,7 @@ A scheduled run uses the saved settings of the card, not the values on the card 
 
 When you turn the schedule on and click **Save**, the first scheduled run starts at once. This is also true when you turn the schedule off and on again. The card shows the time of the next scheduled run beside **Start**. **Run schedule now** starts a scheduled run with the saved settings at once and restarts the schedule clock. Only one Library Scan run can be active at a time. If a scheduled run comes due during a manual run, it starts when the manual run ends.
 
-When a scheduled run stops at the limit, the run history shows a message such as "Stopped at the limit of 400 searches. 200 torrents wait for the next run." Each row in the run history shows **Scheduled** or **Manual**, and the include and exclude filters of the run.
+When a scheduled run stops at the limit, the run dialog shows a message such as "Stopped at the limit of 400 searches. 200 torrents wait for the next run." Each row in **Recent Library Scan runs** shows **Scheduled** or **Manual**; open a run to see its include and exclude filters.
 
 #### How a down tracker gets a second chance
 

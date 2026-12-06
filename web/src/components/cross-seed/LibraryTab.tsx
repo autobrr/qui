@@ -11,23 +11,21 @@ import { RunFooter } from "@/components/cross-seed/RunFooter"
 import { AutoResumeSwitch, SourceFilterFields, SourceTagsField } from "@/components/cross-seed/SourceCardFields"
 import { sameForm, useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
 import { UnsavedMark } from "@/components/cross-seed/UnsavedMark"
-import { ListPlaceholder } from "@/components/kit/Placeholder"
+import { LibraryRunHistory } from "@/components/run-history/LibraryRunHistory"
+import { libraryRunNowKey } from "@/components/run-history/run-now"
 import { Section } from "@/components/kit/Section"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
 import { MultiSelect } from "@/components/ui/multi-select"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { TruncatedText } from "@/components/ui/truncated-text"
 import {
   CROSS_SEED_SEARCH_SETTINGS_KEY,
   CROSS_SEED_SETTINGS_KEY,
   CROSS_SEED_STATUS_KEY,
+  LIBRARY_RUN_LIST_KEY,
   useActiveInstances,
   useAggregatedInstanceMetadata,
   useCrossSeedSearchSettings,
@@ -37,26 +35,22 @@ import {
   useMissingIndexersToast
 } from "@/hooks/useCrossSeedSettings"
 import { APIError, api } from "@/lib/api"
-import { crossSeedRouteText, normalizeStringList, parseNonNegativeInt, searchRunEta } from "@/lib/cross-seed-utils"
+import { normalizeStringList, parseNonNegativeInt, searchRunEta } from "@/lib/cross-seed-utils"
 import { patchCache } from "@/lib/optimistic"
 import { cn } from "@/lib/utils"
 import { useIncognito } from "@/lib/incognito"
 import { libraryRunState } from "@/lib/run-state"
 import { redOpsOnlyPick, redOpsPickWithoutKey, sitePickChange, sitePickForSave, sitePickSelected, useSitePickOptions } from "@/lib/site-pick"
 import type {
-  CrossSeedGazelleLookupReason,
-  CrossSeedGazelleSiteSummary,
   CrossSeedAutomationSettings,
-  CrossSeedSearchFilters,
-  CrossSeedSearchResult,
   CrossSeedAutomationSettingsPatch,
   CrossSeedSearchSettings,
   CrossSeedSearchSettingsPatch,
   Instance
 } from "@/types"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { CalendarClock, CheckCircle2, ChevronDown, Clock, History, Loader2, Rocket, XCircle } from "lucide-react"
+import { CalendarClock, Rocket } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -64,46 +58,6 @@ import { toast } from "sonner"
 const MIN_SEEDED_SEARCH_INTERVAL_SECONDS = 60
 const MIN_SEEDED_SEARCH_COOLDOWN_MINUTES = 720
 const MIN_SCHEDULE_VALUE = 1
-
-const gazelleReasonKeys: Partial<Record<CrossSeedGazelleLookupReason, string>> = {
-  cooldown: "scan.gazelleSummary.reasons.cooldown",
-  source_site: "scan.gazelleSummary.reasons.sourceSite",
-  already_seeded: "scan.gazelleSummary.reasons.alreadySeeded",
-  not_music: "scan.gazelleSummary.reasons.notMusic",
-}
-
-function GazelleRunSummary({ summary }: { summary: CrossSeedGazelleSiteSummary[] }) {
-  const { t } = useTranslation("crossseed")
-  const incognito = useIncognito()
-  const sites = summary.map(site => {
-    const notAsked = Object.entries(site.notAsked ?? {}) as Array<[CrossSeedGazelleLookupReason, number]>
-    const notAskedTotal = notAsked.reduce((total, [, count]) => total + count, 0)
-    const reasons = notAsked
-      .map(([reason, count]) => t("scan.gazelleSummary.reasonCount", { count, reason: t(gazelleReasonKeys[reason] ?? "scan.gazelleSummary.reasons.other") }))
-      .join(", ")
-    const counts = t("scan.gazelleSummary.site", { name: incognito.tracker(site.name), asked: site.asked, matched: site.matched, failed: site.failed })
-    return notAskedTotal > 0 ? t("scan.gazelleSummary.siteWithNotAsked", { counts, notAsked: notAskedTotal, reasons }) : counts
-  })
-  return <p className="px-2 pt-0.5 text-[11px] text-muted-foreground">{t("scan.gazelleSummary.line", { sites: sites.join("; ") })}</p>
-}
-
-function RunFiltersLine({ filters }: { filters: CrossSeedSearchFilters }) {
-  const { t } = useTranslation("crossseed")
-  const incognito = useIncognito()
-  const describe = (categories?: string[] | null, tags?: string[] | null) => [
-    ...(categories?.length ? [t("scan.runFilters.categories", { list: categories.map(incognito.category).join(", ") })] : []),
-    ...(tags?.length ? [t("scan.runFilters.tags", { list: tags.map(incognito.tag).join(", ") })] : []),
-  ].join("; ")
-  const include = describe(filters.categories, filters.tags)
-  const exclude = describe(filters.excludeCategories, filters.excludeTags)
-  if (!include && !exclude) return null
-  return (
-    <p className="flex flex-wrap gap-x-4 px-2 pt-0.5 text-[11px] text-muted-foreground">
-      {include && <span>{t("scan.runFilters.include", { filters: include })}</span>}
-      {exclude && <span>{t("scan.runFilters.exclude", { filters: exclude })}</span>}
-    </p>
-  )
-}
 
 function NextScheduledRun({ at, running }: { at: string; running: boolean }) {
   const { t } = useTranslation("crossseed")
@@ -189,19 +143,10 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
   const dirty = !sameForm(form, libraryForm(searchSettings, settings, instances))
   useUnsavedMark(unsavedRef, dirty)
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({})
-  const [searchResultsOpen, setSearchResultsOpen] = useState(false)
 
   const { data: searchStatus, refetch: refetchSearchStatus } = useCrossSeedSearchStatus()
 
-  const searchRunsRefetchInterval =
-    searchStatus?.running && searchStatus.run?.instanceId === searchInstanceId ? 5_000 : false
-
-  const { data: searchRuns, isLoading: searchRunsLoading, refetch: refetchSearchRuns } = useQuery({
-    queryKey: ["cross-seed", "search-runs", searchInstanceId],
-    queryFn: () => searchInstanceId ? api.listCrossSeedSearchRuns(searchInstanceId, { limit: 10 }) : Promise.resolve([]),
-    enabled: !!searchInstanceId,
-    refetchInterval: searchRunsRefetchInterval,
-  })
+  const refreshRuns = () => queryClient.invalidateQueries({ queryKey: LIBRARY_RUN_LIST_KEY })
 
   const searchInstanceIds = useMemo(() => searchInstanceId ? [searchInstanceId] : [], [searchInstanceId])
   const { data: searchMetadata } = useAggregatedInstanceMetadata(searchInstanceIds)
@@ -235,11 +180,13 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
   })
 
   const startSearchRunMutation = useMutation({
+    mutationKey: libraryRunNowKey("manual"),
+    meta: { instanceId: searchInstanceId },
     mutationFn: (payload: Parameters<typeof api.startCrossSeedSearchRun>[0]) => api.startCrossSeedSearchRun(payload),
     onSuccess: () => {
       toast.success(t("toast.searchRunStarted"))
-      refetchSearchStatus()
-      refetchSearchRuns()
+      void refetchSearchStatus()
+      return refreshRuns()
     },
     onError: (error: Error) => {
       if (handleIndexerError(error, t("scan.searchNeedsTorznabUnlessGazelle"))) {
@@ -250,11 +197,13 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
   })
 
   const runScheduleNowMutation = useMutation({
+    mutationKey: libraryRunNowKey("scheduled"),
+    meta: { instanceId: searchSettings.instanceId },
     mutationFn: () => api.runCrossSeedSearchScheduleNow(),
     onSuccess: () => {
       toast.success(t("scan.schedule.runStarted"))
       void refetchSearchStatus()
-      void refetchSearchRuns()
+      return refreshRuns()
     },
     onError: (error: Error) => {
       if (error instanceof APIError && error.status === 409) {
@@ -270,8 +219,8 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
     mutationFn: () => api.cancelCrossSeedSearchRun(),
     onSuccess: () => {
       toast.success(t("toast.searchRunCanceled"))
-      refetchSearchStatus()
-      refetchSearchRuns()
+      void refetchSearchStatus()
+      void refreshRuns()
     },
     onError: (error: Error) => {
       toast.error(incognito.reason(error.message))
@@ -410,17 +359,6 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
       maxAddedAgeDays,
     })
   }
-
-  const searchRunStats = useMemo(() => {
-    if (!searchRuns || searchRuns.length === 0) {
-      return { totalAdded: 0, totalFailed: 0, totalRuns: 0 }
-    }
-    return {
-      totalAdded: searchRuns.reduce((sum, run) => sum + run.crossSeedsAdded, 0),
-      totalFailed: searchRuns.reduce((sum, run) => sum + run.torrentsFailed, 0),
-      totalRuns: searchRuns.length,
-    }
-  }, [searchRuns])
 
   return (
     <Card>
@@ -625,141 +563,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
         <Separator />
 
-        <Collapsible open={searchResultsOpen} onOpenChange={setSearchResultsOpen}>
-          <div className="rounded-xl border bg-card text-card-foreground shadow-sm">
-            <CollapsibleTrigger className="flex w-full items-center justify-between px-4 py-4 hover:cursor-pointer text-left hover:bg-muted/50 transition-colors rounded-xl">
-              <div className="flex items-center gap-2">
-                <History className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-medium">{t("scan.recentRuns")}</span>
-                {searchRunsLoading ? (
-                  <Skeleton className="h-4 w-24" />
-                ) : searchRunStats.totalRuns > 0 ? (
-                  <Badge variant="secondary">
-                    {searchRunStats.totalFailed > 0? t("scan.runSummaryWithFailures", { count: searchRunStats.totalRuns, added: searchRunStats.totalAdded, failed: searchRunStats.totalFailed }): t("scan.runSummary", { count: searchRunStats.totalRuns, added: searchRunStats.totalAdded })}
-                  </Badge>
-                ) : (
-                  <span className="text-xs text-muted-foreground">{t("scan.noRunsYet")}</span>
-                )}
-              </div>
-              <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${searchResultsOpen ? "rotate-180" : ""}`} />
-            </CollapsibleTrigger>
-
-            <CollapsibleContent>
-              <div className="px-4 pb-3 space-y-2">
-                {searchRunsLoading ? (
-                  <ListPlaceholder rows={3} />
-                ) : searchRuns && searchRuns.length > 0 ? (
-                  <div className="space-y-1">
-                    {searchRuns.map(run => {
-                      const sourceName = instances.find(instance => instance.id === run.instanceId)?.name ?? String(run.instanceId)
-                      const routeLabel = (result: CrossSeedSearchResult) => {
-                        if (!result.crossSeedInstanceName) return null
-                        const text = crossSeedRouteText(t, sourceName, result.crossSeedInstanceName, result.status === "added")
-                        return <TruncatedText className="min-w-0 text-muted-foreground/80">{text}</TruncatedText>
-                      }
-                      const successResults = run.results?.filter(r => r.status === "added") ?? []
-                      const failedResults = run.results?.filter(r => r.status === "failed") ?? []
-                      const skippedResults = run.results?.filter(r => r.status === "skipped") ?? []
-                      const hasResults = (run.results?.length ?? 0) > 0
-                      return (
-                        <Collapsible key={run.id}>
-                          <CollapsibleTrigger asChild disabled={!hasResults}>
-                            <div className={`flex items-center justify-between gap-2 p-2 rounded bg-muted/30 text-sm ${hasResults ? "hover:bg-muted/50 cursor-pointer" : ""}`}>
-                              <div className="flex items-center gap-2 min-w-0">
-                                {run.status === "success" && <CheckCircle2 className="h-3 w-3 text-primary shrink-0" />}
-                                {run.status === "running" && <Loader2 className="h-3 w-3 animate-spin text-info shrink-0" />}
-                                {run.status === "failed" && <XCircle className="h-3 w-3 text-destructive shrink-0" />}
-                                {run.status === "canceled" && <Clock className="h-3 w-3 text-muted-foreground shrink-0" />}
-                                <Badge variant="outline" size="sm" className="shrink-0">
-                                  {run.kind === "scheduled" ? t("scan.runKind.scheduled") : t("scan.runKind.manual")}
-                                </Badge>
-                                <span className="text-xs text-muted-foreground">
-                                  {t("scan.torrentsCount", { count: run.status === "running" ? `${run.processed}/${run.totalTorrents}` : run.totalTorrents })}
-                                </span>
-                                {run.errorMessage && (
-                                  <TruncatedText className="min-w-0 text-xs text-muted-foreground">
-                                    {t("scan.runError", { message: incognito.reason(run.errorMessage) })}
-                                  </TruncatedText>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <Badge variant="secondary">{t("scan.crossSeedsAddedBadge", { count: run.crossSeedsAdded })}</Badge>
-                                {run.torrentsFailed > 0 && (
-                                  <Badge variant="destructive">{t("scan.failedCount", { count: run.torrentsFailed })}</Badge>
-                                )}
-                                <span className="text-xs text-muted-foreground">{formatDateValue(run.startedAt)}</span>
-                                {hasResults && <ChevronDown className="h-3 w-3 text-muted-foreground" />}
-                              </div>
-                            </div>
-                          </CollapsibleTrigger>
-                          {(run.waitingTorrents ?? 0) > 0 && (
-                            <p className="px-2 pt-0.5 text-[11px] text-muted-foreground">
-                              {t("scan.stoppedAtLimit", { limit: run.searchLimit, count: run.waitingTorrents })}
-                            </p>
-                          )}
-                          <RunFiltersLine filters={run.filters} />
-                          {run.gazelleSummary && run.gazelleSummary.length > 0 && <GazelleRunSummary summary={run.gazelleSummary} />}
-                          {hasResults && (
-                            <CollapsibleContent>
-                              <div className="pl-5 pr-2 py-2 space-y-1 border-l-2 border-muted ml-1.5 mt-1 max-h-48 overflow-y-auto">
-                                {successResults.map((result, i) => (
-                                  <div key={`success-${result.torrentHash}-${i}`} className="flex items-center gap-2 text-xs">
-                                    <Badge variant="default" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName ? incognito.tracker(result.indexerName) : t("common:status.unknown")}</TruncatedText></Badge>
-                                    <TruncatedText className="min-w-0 text-muted-foreground">{incognito.torrentName({ hash: result.torrentHash, name: result.torrentName })}</TruncatedText>
-                                    {routeLabel(result)}
-                                  </div>
-                                ))}
-                                {successResults.length === 0 && failedResults.length === 0 && skippedResults.length === 0 && run.results && run.results.length > 0 && (
-                                  <span className="text-xs text-muted-foreground">{t("scan.noResultsWithDetails")}</span>
-                                )}
-                                {skippedResults.length > 0 && (
-                                  <div className="mt-2 pt-2 border-t border-border/50 space-y-1">
-                                    <span className="text-10 text-muted-foreground font-medium">{t("scan.skippedLabel")}</span>
-                                    {skippedResults.map((result, i) => (
-                                      <div key={`skipped-${result.torrentHash}-${i}`} className="flex flex-col gap-0.5 text-xs">
-                                        <div className="flex items-center gap-2">
-                                          <Badge variant="secondary" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName ? incognito.tracker(result.indexerName) : t("common:status.unknown")}</TruncatedText></Badge>
-                                          <TruncatedText className="min-w-0 text-muted-foreground">{incognito.torrentName({ hash: result.torrentHash, name: result.torrentName })}</TruncatedText>
-                                          {routeLabel(result)}
-                                        </div>
-                                        {result.message && (
-                                          <span className="text-muted-foreground/70 pl-[104px] text-10">{incognito.reason(result.message)}</span>
-                                        )}
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                                {failedResults.length > 0 && (
-                                  <div className="mt-2 pt-2 border-t border-border/50 space-y-1">
-                                    <span className="text-10 text-muted-foreground font-medium">{t("scan.failed")}</span>
-                                    {failedResults.map((result, i) => (
-                                      <div key={`failed-${result.torrentHash}-${i}`} className="flex flex-col gap-0.5 text-xs">
-                                        <div className="flex items-center gap-2">
-                                          <Badge variant="destructive" size="sm" className="shrink-0 w-24 justify-center"><TruncatedText>{result.indexerName ? incognito.tracker(result.indexerName) : t("common:status.unknown")}</TruncatedText></Badge>
-                                          <TruncatedText className="min-w-0 text-muted-foreground">{incognito.torrentName({ hash: result.torrentHash, name: result.torrentName })}</TruncatedText>
-                                          {routeLabel(result)}
-                                        </div>
-                                        <span className="text-muted-foreground/70 pl-[104px] text-10">{result.message ? incognito.reason(result.message) : t("scan.noMessageProvided")}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                            </CollapsibleContent>
-                          )}
-                        </Collapsible>
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <div className="text-center py-2 text-xs text-muted-foreground">
-                    {t("scan.noSearchRunsRecorded")}
-                  </div>
-                )}
-              </div>
-            </CollapsibleContent>
-          </div>
-        </Collapsible>
+        {searchInstanceId && <LibraryRunHistory instanceId={searchInstanceId} />}
       </CardContent>
       <RunFooter
         state={runState}

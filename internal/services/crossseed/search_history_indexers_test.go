@@ -229,6 +229,7 @@ func TestStaleSearchWork(t *testing.T) {
 				resolved = nil
 			}
 			state := &searchRunState{
+				history:                   &collectedResults{},
 				opts:                      opts,
 				resolvedTorznabIndexerIDs: resolved,
 				gazelleClients:            tt.gazelle,
@@ -255,6 +256,7 @@ func TestShouldSkipCandidatePseudoKeyKeepsWholeEntryGate(t *testing.T) {
 	require.NoError(t, env.store.UpsertSearchHistory(ctx, env.instanceID, pseudo, time.Now().UTC()))
 
 	state := &searchRunState{
+		history:                   &collectedResults{},
 		opts:                      SearchRunOptions{InstanceID: env.instanceID, CooldownMinutes: 720},
 		resolvedTorznabIndexerIDs: env.indexerIDs,
 		skipCache:                 map[string]bool{},
@@ -295,7 +297,8 @@ func TestPropagateDuplicateIndexerSearchHistory(t *testing.T) {
 	})
 
 	state := &searchRunState{
-		opts: SearchRunOptions{InstanceID: env.instanceID},
+		history: &collectedResults{},
+		opts:    SearchRunOptions{InstanceID: env.instanceID},
 		duplicateHashes: map[string][]string{
 			"rep-hash": {"dup-hash-a"},
 		},

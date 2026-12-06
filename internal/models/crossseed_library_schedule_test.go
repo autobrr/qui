@@ -91,7 +91,7 @@ func checkLibrarySchedule(t *testing.T, db *database.DB) {
 	manual, err := store.CreateSearchRun(ctx, &models.CrossSeedSearchRun{InstanceID: instance.ID, Status: models.CrossSeedSearchRunStatusRunning})
 	require.NoError(t, err)
 
-	runs, err := store.ListSearchRuns(ctx, instance.ID, 10, 0)
+	runs, err := store.ListSearchRuns(ctx, instance.ID, models.CrossSeedRunFilterAll, 10, 0)
 	require.NoError(t, err)
 	require.Len(t, runs, 2)
 	byID := map[int64]*models.CrossSeedSearchRun{runs[0].ID: runs[0], runs[1].ID: runs[1]}

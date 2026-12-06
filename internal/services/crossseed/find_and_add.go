@@ -117,7 +117,9 @@ func mergeCrossSeedResponses(destination, source *CrossSeedResponse) {
 	destination.Success = destination.Success || source.Success
 	destination.titleRescueUsed = destination.titleRescueUsed || source.titleRescueUsed
 	destination.seasonPackTried = destination.seasonPackTried || source.seasonPackTried
-	destination.seasonPackSkip = cmp.Or(destination.seasonPackSkip, source.seasonPackSkip)
+	if destination.seasonPackSkip == "" {
+		destination.seasonPackSkip, destination.seasonPackSkipReason = source.seasonPackSkip, source.seasonPackSkipReason
+	}
 	destination.seasonPackHeldForGood = destination.seasonPackHeldForGood || source.seasonPackHeldForGood
 	if destination.TorrentInfo == nil && source.TorrentInfo != nil {
 		destination.TorrentInfo = source.TorrentInfo
