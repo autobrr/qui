@@ -53,8 +53,9 @@ function withDisplacedRuns(filter: CrossSeedRunFilter, first: CrossSeedRunList, 
 export function runningRunHeadQuery(client: QueryClient, filter: CrossSeedRunFilter, runId: number | undefined) {
   return queryOptions({
     queryKey: [...CROSS_SEED_RUN_LIVE_KEY, runId ?? -1, "list", filter] as const,
-    queryFn: runId === undefined ? skipToken : async () => {
+    queryFn: runId === undefined ? skipToken : async ({ signal }) => {
       const first = await api.listCrossSeedRuns({ limit: FIRST_RUNS, offset: 0, filter })
+      if (signal.aborted) return first
       client.setQueryData(rssRunListQuery(filter).queryKey, data => data && { ...data, pages: [withDisplacedRuns(filter, first, data.pages[0]), ...data.pages.slice(1)] })
       return first
     },

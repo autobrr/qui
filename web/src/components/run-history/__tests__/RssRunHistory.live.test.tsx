@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
 import { invalidateForActivity } from "@/lib/activity-invalidation"
+import { api } from "@/lib/api"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import { server } from "@/test/msw/server"
 import type { CrossSeedResultClassCounts, CrossSeedRunList, CrossSeedRunListItem } from "@/types"
@@ -183,6 +184,47 @@ describe("A running run", () => {
     await waitFor(() => expect(rows()).toHaveLength(13))
     expect(rows()?.map(row => Number(row?.match(/(\d+) checked$/)?.[1]))).toEqual([99, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])
     expect(screen.queryByRole("button", { name: "Show older" })).toBeNull()
+  })
+
+  it("keeps the newer counts when an older refresh of the list answers last", async () => {
+    runList = list([run(7, { status: "running", totalFeedItems: 12 })])
+    let held: { answer: CrossSeedRunList; release: () => void } | undefined
+    let holdNext = false
+    server.use(http.get("*/api/cross-seed/runs", async ({ request }) => {
+      runRequests.push(new URL(request.url).searchParams)
+      const answer = runList
+      if (holdNext) {
+        holdNext = false
+        await new Promise<void>(resolve => { held = { answer, release: resolve } })
+      }
+      return HttpResponse.json(answer)
+    }))
+    const client = renderHistory()
+    fireEvent.click(await screen.findByRole("button", { name: /Recent RSS runs/ }))
+    await waitFor(() => expect(rows()).toEqual(["TIMEScheduledRunning12 checked"]))
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+
+    const original = api.listCrossSeedRuns.bind(api)
+    const calls: Promise<CrossSeedRunList>[] = []
+    vi.spyOn(api, "listCrossSeedRuns").mockImplementation(params => {
+      const call = original(params)
+      calls.push(call)
+      return call
+    })
+    holdNext = true
+    act(() => invalidateForActivity(client, { kind: "runhistory.results", resourceId: "rss:7", timestamp: "" }))
+    await waitFor(() => expect(held).toBeDefined())
+    const late = calls[0]
+    runList = list([run(7, { status: "running", totalFeedItems: 16 })])
+    act(() => invalidateForActivity(client, { kind: "runhistory.results", resourceId: "rss:7", timestamp: "" }))
+    await waitFor(() => expect(rows()).toEqual(["TIMEScheduledRunning16 checked"]))
+
+    await act(async () => {
+      held?.release()
+      await late
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+    expect(rows()).toEqual(["TIMEScheduledRunning16 checked"])
   })
 
   it("keeps the live counts of its row when Show older loads more runs", async () => {
