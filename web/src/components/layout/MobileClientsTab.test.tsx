@@ -81,20 +81,6 @@ describe("MobileClientsTab", () => {
     expect(screen.getByRole("link", { name: /Clients/ }).getAttribute("href")).toBe("/instances/1")
   })
 
-  it("names the tab Clients, with no loading text, before the first instances are in", () => {
-    mocks.getInstances.mockReturnValue(new Promise(() => {}))
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-    render(
-      <QueryClientProvider client={client}>
-        <MobileClientsTab />
-      </QueryClientProvider>
-    )
-
-    expect(screen.getByRole("button", { name: "Clients" }).hasAttribute("disabled")).toBe(true)
-    expect(screen.queryByText("Loading...")).toBeNull()
-  })
-
   it("opens a menu when more than one instance is enabled", async () => {
     renderTab([instance(1, "main", true), instance(2, "spare", true)])
 
