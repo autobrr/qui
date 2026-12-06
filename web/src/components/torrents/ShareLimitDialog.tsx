@@ -165,7 +165,14 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
       title={t("dialogs.shareLimit.title", { count: hashCount })}
       description={t("dialogs.shareLimit.description")}
       footer={
-        <DialogActions note={hasUnresolvedMixed && <p className="text-xs text-warning">{t("dialogs.shareLimit.unresolvedMixed")}</p>}>
+        <DialogActions
+          note={hasUnresolvedMixed && <p className="text-xs text-warning">{t("dialogs.shareLimit.unresolvedMixed")}</p>}
+          secondary={
+            <Button variant="outline" onClick={setAllGlobal}>
+              {t("dialogs.shareLimit.setAllGlobal")}
+            </Button>
+          }
+        >
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("dialogs.shareLimit.cancel")}
           </Button>
@@ -175,11 +182,6 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
         </DialogActions>
       }
     >
-      <div className="flex justify-end">
-        <Button variant="outline" size="sm" onClick={setAllGlobal}>
-          {t("dialogs.shareLimit.setAllGlobal")}
-        </Button>
-      </div>
       <div>
         {SHARE_LIMIT_FIELDS.map(({ key, labelKey, placeholderKey, helpKeys, step }) => {
           const field = form[key]
