@@ -6,6 +6,7 @@
 import { SpreadsheetFormulaBar } from "@/components/spreadsheet/SpreadsheetFormulaBar"
 import { SpreadsheetSheetTabs } from "@/components/spreadsheet/SpreadsheetSheetTabs"
 import { FilterSidebar } from "@/components/torrents/FilterSidebar"
+import { FilterSidebarSlot, PrototypeSwitcher, useSidebarVariant, type RenderSidebarOptions } from "@/components/torrents/FilterSidebarPrototype"
 import { TorrentCreationTasks } from "@/components/torrents/TorrentCreationTasks"
 import { TorrentCreatorDialog } from "@/components/torrents/TorrentCreatorDialog"
 import { TorrentDetailsPanel } from "@/components/torrents/TorrentDetailsPanel"
@@ -34,7 +35,6 @@ import { api } from "@/lib/api"
 import { ALL_INSTANCES_ID, isAllInstancesScope, normalizeUnifiedInstanceIds } from "@/lib/instances"
 import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
 import { hasSelection, selectionScope } from "@/lib/torrent-selection"
-import { cn } from "@/lib/utils"
 import type { Category, CrossInstanceTorrent, Torrent, TorrentCounts } from "@/types"
 import { InstanceDisabledNotice, InstanceLoading, InstanceNotFound } from "@/components/layout/InstanceRouteStates"
 import { getRouteApi, useNavigate, useSearch } from "@tanstack/react-router"
@@ -100,7 +100,9 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
   })
   usePageTitle({ detail: isAllInstances ? undefined : instanceName, speeds: titleBarSpeeds })
 
-  const sidebarWidth = viewMode === "dense" ? "260px" : "320px"
+  const sidebarWidth = viewMode === "dense" ? 260 : 320
+  const sidebarPrototype = useSidebarVariant()
+  const [listElement, setListElement] = useState<HTMLDivElement | null>(null)
   const [selectedTorrent, setSelectedTorrent] = useState<Torrent | null>(null)
   const [selectionInstanceId, setSelectionInstanceId] = useState(instanceId)
   if (selectionInstanceId !== instanceId) {
@@ -425,42 +427,42 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
     }
   }, [isMobile])
 
+  const renderDesktopSidebar = (options?: RenderSidebarOptions) => (
+    <FilterSidebar
+      key={`filter-sidebar-${instanceId}`}
+      className={options?.className}
+      headerActions={options?.headerActions}
+      instanceId={instanceId}
+      instanceIds={unifiedScopeInstanceIds}
+      readOnly={isAllInstances}
+      supportsTrackerHealth={isAllInstances ? supportsTrackerHealth : undefined}
+      selectedFilters={filters}
+      onFilterChange={setFilters}
+      torrentCounts={torrentCounts}
+      categorySizes={categorySizes}
+      tagSizes={tagSizes}
+      categories={categories}
+      tags={tags}
+      useSubcategories={useSubcategories}
+      isStaleData={lastInstanceId !== null && lastInstanceId !== instanceId}
+      isMobile={false}
+    />
+  )
+
   return (
     <div className="flex h-full relative">
-      <div
-        className={cn(
-          "hidden md:flex shrink-0 h-full overflow-hidden transition-[flex-basis,width] duration-300 ease-in-out",
-          filterSidebarCollapsed && "basis-0"
-        )}
-        style={{ flexBasis: filterSidebarCollapsed ? 0 : sidebarWidth }}
-        aria-hidden={filterSidebarCollapsed}
-      >
-        <div
-          className={cn(
-            "h-full overflow-hidden transition-[transform,opacity,width] duration-300 ease-in-out",
-            filterSidebarCollapsed ? "-translate-x-full opacity-0 pointer-events-none" : "translate-x-0 opacity-100"
-          )}
-          style={{ width: sidebarWidth }}
-        >
-          <FilterSidebar
-            key={`filter-sidebar-${instanceId}`}
-            instanceId={instanceId}
-            instanceIds={unifiedScopeInstanceIds}
-            readOnly={isAllInstances}
-            supportsTrackerHealth={isAllInstances ? supportsTrackerHealth : undefined}
-            selectedFilters={filters}
-            onFilterChange={setFilters}
-            torrentCounts={torrentCounts}
-            categorySizes={categorySizes}
-            tagSizes={tagSizes}
-            categories={categories}
-            tags={tags}
-            useSubcategories={useSubcategories}
-            isStaleData={lastInstanceId !== null && lastInstanceId !== instanceId}
-            isMobile={false}
-          />
-        </div>
-      </div>
+      <FilterSidebarSlot
+        variant={sidebarPrototype.variant}
+        instanceId={instanceId}
+        collapsed={filterSidebarCollapsed}
+        defaultWidth={sidebarWidth}
+        filters={filters}
+        onFilterChange={setFilters}
+        torrentCounts={torrentCounts}
+        categories={categories}
+        tags={tags}
+        renderSidebar={renderDesktopSidebar}
+      />
 
       <Sheet open={mobileFilterOpen} onOpenChange={setMobileFilterOpen}>
         <SheetContent
@@ -499,10 +501,17 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
         </SheetContent>
       </Sheet>
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div ref={setListElement} className="flex-1 flex flex-col min-w-0">
         {!isMobile && (
           <div className="flex flex-col h-full">
             {spreadsheetDisguise && <SpreadsheetFormulaBar />}
+            {sidebarPrototype.showSwitcher && (
+              <PrototypeSwitcher
+                variant={sidebarPrototype.variant}
+                onChange={sidebarPrototype.setVariant}
+                listElement={listElement}
+              />
+            )}
             <ResizablePanelGroup
               className="flex-1 min-h-0"
               direction="vertical"

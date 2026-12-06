@@ -49,7 +49,9 @@ import { useInstances } from "@/hooks/useInstances"
 import { useIsMobile } from "@/hooks/useMediaQuery"
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
 import { usePersistedFilterSidebarState } from "@/hooks/usePersistedFilterSidebarState"
+import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedInstanceFilter"
+import { hasSidebarFilters } from "@/lib/filter-views"
 import { api } from "@/lib/api"
 import {
   ALL_INSTANCES_ID,
@@ -238,6 +240,8 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
 
   const isGlobSearch = !!searchValue && /[*?]/.test(searchValue)
   const [filterSidebarCollapsed, setFilterSidebarCollapsed] = usePersistedFilterSidebarState(false)
+  const [persistedSidebarFilters] = usePersistedFilters(selectedInstanceId ?? ALL_INSTANCES_ID)
+  const hasActiveSidebarFilters = shouldShowInstanceControls && hasSidebarFilters(persistedSidebarFilters)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const lastFilterToggleRef = useRef(0)
 
@@ -248,8 +252,14 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
     }
 
     lastFilterToggleRef.current = now
+    if (filterSidebarCollapsed) {
+      const event = new CustomEvent("qui-prototype-filter-toggle", { cancelable: true })
+      if (!window.dispatchEvent(event)) {
+        return
+      }
+    }
     setFilterSidebarCollapsed((prev) => !prev)
-  }, [setFilterSidebarCollapsed])
+  }, [filterSidebarCollapsed, setFilterSidebarCollapsed])
 
   useHotkeys(
     ["/", "shift+/"],
@@ -349,13 +359,19 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                 <Button
                   variant="outline"
                   size="icon"
-                  className="hidden md:inline-flex"
+                  className="relative hidden md:inline-flex"
                   onClick={handleToggleFilters}
                 >
                   {filterSidebarCollapsed ? (
                     <FunnelPlus className="h-4 w-4" />
                   ) : (
                     <FunnelX className="h-4 w-4" />
+                  )}
+                  {filterSidebarCollapsed && hasActiveSidebarFilters && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary ring-2 ring-background"
+                    />
                   )}
                 </Button>
               </TooltipTrigger>

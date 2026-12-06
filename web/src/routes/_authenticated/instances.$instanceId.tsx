@@ -15,6 +15,7 @@ interface InstanceSearch {
   modal?: (typeof INSTANCE_MODALS)[number]
   torrent?: string
   tab?: string
+  variant?: string
 }
 
 function validateInstanceSearch(search: Record<string, unknown>): InstanceSearch {
@@ -25,6 +26,8 @@ function validateInstanceSearch(search: Record<string, unknown>): InstanceSearch
   if (modal !== undefined) out.modal = modal
   if (torrent !== undefined) out.torrent = torrent
   if (tab !== undefined) out.tab = tab
+  const variant = pickString(search.variant)
+  if (variant !== undefined) out.variant = variant
   return out
 }
 

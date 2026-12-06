@@ -117,7 +117,7 @@ export function FilterViewsSection({
 
   return (
     <>
-      <AccordionItem value="views" className="border rounded-lg">
+      <AccordionItem value="views" data-filter-section="views" className="border rounded-lg">
         <AccordionTrigger className={cn(triggerClassName, "hover:no-underline")}>
           <div className="flex min-w-0 items-center gap-2">
             <Bookmark className="h-4 w-4" />

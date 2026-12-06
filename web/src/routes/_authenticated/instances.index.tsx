@@ -16,6 +16,7 @@ interface UnifiedSearch {
   modal?: (typeof UNIFIED_MODALS)[number]
   torrent?: string
   tab?: string
+  variant?: string
   instance?: number
 }
 
@@ -28,6 +29,8 @@ function validateUnifiedSearch(search: Record<string, unknown>): UnifiedSearch {
   if (modal !== undefined) out.modal = modal
   if (torrent !== undefined) out.torrent = torrent
   if (tab !== undefined) out.tab = tab
+  const variant = pickString(search.variant)
+  if (variant !== undefined) out.variant = variant
   if (instance !== undefined) out.instance = instance
   return out
 }
