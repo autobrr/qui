@@ -145,7 +145,37 @@ The field **After the Transfer** has four values:
 
 With every value except **Keep seeding on the source**, qui stops the torrent on the source before it starts the torrent on the target. Thus, the private tracker does not see two seeding locations at the same time.
 
+To keep seeding on the source until a rule removes the torrent, see [Hand over seeding to another instance](#hand-over-seeding-to-another-instance).
+
 Seeding time and ratio start at zero on the target.
+
+## Hand over seeding to another instance
+
+Some trackers allow only one seeding location at a time. You can copy the files to the target now while the source keeps seeding. When a ratio or seeding-time rule removes the torrent from the source, an automation rule starts it on the target.
+
+1. Start a Transfer from the source to the target with these values:
+   - **After the Transfer**: **Keep seeding on the source**.
+   - **Leave the torrent stopped on the target**: on.
+   - **Tags**: `handover`.
+2. On the target, create an [automation](./automations.md) rule with these values:
+   - **Tracker**: `*`, or the tracker domain that allows one seeding location.
+   - **Condition**: **Tags** equals `handover` AND **Exists on Other Instance** is `False`.
+   - **Action**: **Resume**.
+3. Optional: to remove `handover` after the torrent starts, create a second automation rule on the target with these values:
+   - **Tracker**: `*`, or the same tracker domain.
+   - **Condition**: **Tags** equals `handover` AND **State** is `Running`.
+   - **Action**: **Tag** in **Remove only** mode for `handover`.
+
+Putting tag removal in a second rule keeps `handover` on the torrent if **Resume** fails. The second rule removes the tag on a later run after the torrent is running. Once the tag is gone, the first rule does not restart the torrent if you stop it later.
+
+When the Transfer finishes, the source keeps seeding and the target holds the stopped torrent with the `handover` tag.
+
+- While any matching torrent exists on another active instance, **Exists on Other Instance** is `True`, and the target stays stopped. This includes a stopped torrent, cross-seeds on the source, a torrent that restarts or moves, and a matching torrent on a third instance. It also works when qui has no local filesystem access to the source.
+- A rule on the source that only stops the torrent without removing it leaves the target stopped, because the torrent still exists on the source.
+- When no matching torrent exists on any other active instance, **Exists on Other Instance** becomes `False`. On the next run of the rule, qui starts the torrent on the target. Every other active instance must answer. If any other active instance is offline or unreachable, qui marks **Exists on Other Instance** as unknown and skips the rule.
+- Cross-instance checks read the last synced state of each instance. A change on the source takes one sync interval to appear. If a slow instance times out during sync, qui keeps its last synced snapshot until it answers or fails a health check.
+- Do not re-add a removed torrent on the source while the hand-over rule is on or after the target starts. Both instances can then seed at the same time. To seed on the source again, disable the hand-over rule and stop or remove the torrent on the target first.
+- Keep the source active in qui during the hand-over. If you disable the source in qui, cross-instance checks skip it, and the rule starts the torrent on the target.
 
 ## Files that stay on the source
 
