@@ -244,7 +244,7 @@ func TestFindMatchDeadlineBoundedFallback(t *testing.T) {
 		})
 	})
 
-	t.Run("Orpheus slot deadline after a browse returns no match", func(t *testing.T) {
+	t.Run("Orpheus contention pushing old-flag hash past deadline still fails", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			upload, _, _ := orpheusUpload(t)
 			slots := NewRequestSlots()
@@ -272,6 +272,39 @@ func TestFindMatchDeadlineBoundedFallback(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 			defer cancel()
 			match, err := FindMatch(ctx, client, upload, nil, 300, FindOptions{})
+			if match != nil || !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("match=%+v err=%v, want DeadlineExceeded", match, err)
+			}
+			<-blockersDone
+		})
+	})
+
+	t.Run("Orpheus slot deadline on fallback browse with no legacy hash returns no match", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			slots := NewRequestSlots()
+			var browseCount atomic.Int32
+			blockersDone := make(chan struct{})
+			var client *Client
+			handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if browseCount.Add(1) == 1 {
+					go func() {
+						defer close(blockersDone)
+						for range 4 {
+							_, _ = client.SearchByFilename(t.Context(), "other")
+						}
+					}()
+					synctest.Wait()
+				}
+				_, _ = w.Write([]byte(moreThanTwentyResults()))
+			})
+			client = NewClient(testSite(t, "orpheus.network"), "key", slots, Route{BaseURL: "http://gazelle.example.invalid", Transport: testutil.ServeInProcess(handler)})
+
+			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+			defer cancel()
+			match, err := FindMatch(ctx, client, nil, map[string]int64{
+				"01 - Common One.flac":       100,
+				"02 - Common Two Track.flac": 100,
+			}, 200, FindOptions{})
 			if match != nil || err != nil {
 				t.Fatalf("match=%+v err=%v, want nil, nil", match, err)
 			}

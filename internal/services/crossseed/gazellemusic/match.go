@@ -60,14 +60,11 @@ func FindMatch(ctx context.Context, c *Client, torrentBytes []byte, localFiles m
 	if files, err := torrentFileSizes(torrentBytes); err == nil {
 		searchFiles = files
 	}
-	match, decided, browsed, searchErr := findByFilename(ctx, c, searchFiles, totalSize, opts.MaxAutoResumeBytes)
+	match, decided, searchErr := findByFilename(ctx, c, searchFiles, totalSize, opts.MaxAutoResumeBytes)
 	if decided {
 		return match, searchErr
 	}
 	if match, err := findByHash(ctx, c, oldFlagHashes); match != nil || err != nil {
-		if err != nil && browsed && searchErr == nil && isSlotDeadline(err) {
-			return nil, nil
-		}
 		return match, err
 	}
 	return nil, searchErr
@@ -93,13 +90,14 @@ func findByHash(ctx context.Context, c *Client, hashes []infohash.Hash) (*Match,
 	return nil, nil
 }
 
-func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64, totalSize, maxAutoResumeBytes int64) (match *Match, decided, browsed bool, err error) {
+func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64, totalSize, maxAutoResumeBytes int64) (match *Match, decided bool, err error) {
 	hasAudio := hasAudioFile(localFiles)
 	reserve := c.browseFollowUpReserve()
+	var browsed bool
 	var lookupErr error
 	for _, fname := range selectSearchFilenames(localFiles, 5) {
 		if errors.Is(ctx.Err(), context.Canceled) {
-			return nil, true, browsed, ctx.Err()
+			return nil, true, ctx.Err()
 		}
 		if browsed && withinDeadlineReserve(ctx, reserve) {
 			break
@@ -110,17 +108,17 @@ func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64,
 				break
 			}
 			if isFatalFilenameError(err) {
-				return nil, true, browsed, err
+				return nil, true, err
 			}
 			lookupErr = err
 			continue
 		}
 		browsed = true
 		if match, decided, err := matchBrowseResults(ctx, c, fname, hasAudio, localFiles, totalSize, maxAutoResumeBytes, results, lookupErr); decided {
-			return match, true, true, err
+			return match, true, err
 		}
 	}
-	return nil, false, browsed, lookupErr
+	return nil, false, lookupErr
 }
 
 func hasAudioFile(files map[string]int64) bool {
