@@ -10,6 +10,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { ListPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
 import { AddStage } from "@/components/layout/AddRouteStates"
 import { SidebarNoInstances } from "@/components/layout/SidebarNoInstances"
+import { CopyGroupingNote } from "@/components/torrents/CopyGroupingNote"
 import { PieceBar } from "@/components/torrents/details/PieceBar"
 import { LoadingTorrents } from "@/components/torrents/table/LoadingTorrents"
 import { TorrentTableSkeleton } from "@/components/torrents/table/TorrentTableSkeleton"
@@ -35,6 +36,7 @@ const animatedPart: { name: string; loader: ReactNode; part: (container: HTMLEle
   { name: "a loading note", loader: <LoadingNote>Loading</LoadingNote>, part: (container) => container.firstElementChild },
   { name: "the instance rows of the sidebar", loader: <SidebarNoInstances pending hasInstances={false} iconOnly={false} />, part: (container) => container.firstElementChild },
   { name: "the piece bar", loader: <PieceBar pieceStates={undefined} isLoading />, part: (container) => container.firstElementChild },
+  { name: "the grouping note of the torrent list", loader: <CopyGroupingNote />, part: (container) => container.firstElementChild },
 ]
 
 it.each(animatedPart)("goes on with the wait of the page loader before it in $name", ({ loader, part }) => {

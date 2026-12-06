@@ -54,7 +54,6 @@ import {
   Hand,
   Folder,
   ListTodo,
-  Loader2,
   MoreVertical,
   Pause,
   Play,
@@ -70,6 +69,7 @@ import { AddTorrentDialog } from "./AddTorrentDialog"
 import { MobileTorrentActionsSheet } from "./mobile-actions/MobileTorrentActionsSheet"
 import type { BulkActionPick } from "./bulk-actions/bulk-action-state"
 import { useBulkActions } from "./bulk-actions/bulk-actions-context"
+import { CopyGroupingNote } from "./CopyGroupingNote"
 import { TorrentListEmptyState } from "./TorrentListEmptyState"
 import { TorrentCardsSkeleton } from "./TorrentCardsSkeleton"
 import { BusyMark } from "./table/BusyMark"
@@ -1157,10 +1157,7 @@ export function TorrentCardsMobile({
                   {showsPreviousScope && <BusyMark className="ml-1.5 align-middle" />}
                   {isLoadingMore && <span className="sr-only">{t("statusBar.loadingMore")}</span>}
                   {copyGroupsReady === false && (
-                    <span className="ml-1.5 inline-flex animate-appear items-center gap-1 align-middle">
-                      <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
-                      {t("copyGroups.grouping")}
-                    </span>
+                    <CopyGroupingNote className="ml-1.5 inline-flex align-middle" />
                   )}
                 </span>
               )}
