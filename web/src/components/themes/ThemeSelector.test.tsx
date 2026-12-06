@@ -62,7 +62,6 @@ const themeUtils = vi.hoisted(() => ({
 const customThemesHook = vi.hoisted(() => ({
   refreshCustomThemes: vi.fn<() => Promise<Array<{ id: string; filename: string; css: string }>>>(() => Promise.resolve([])),
   isFetching: false,
-  refetch: vi.fn<() => Promise<void>>(() => Promise.resolve()),
 }))
 const themeHook = vi.hoisted(() => ({ theme: "free", mode: "dark", dark: true, setTheme: vi.fn(), setVariation: vi.fn() }))
 const clipboard = vi.hoisted(() => ({ copyTextToClipboard: vi.fn<(text: string) => Promise<void>>(() => Promise.resolve()) }))
@@ -93,7 +92,6 @@ vi.mock("@/hooks/useCustomThemes", () => ({
     directory: "/config/themes",
     isFetching: customThemesHook.isFetching,
     isError: false,
-    refetch: customThemesHook.refetch,
   }),
   refreshCustomThemes: customThemesHook.refreshCustomThemes,
 }))
@@ -475,7 +473,7 @@ describe("ThemeSelector", () => {
   it("leaves Refresh in reach while the theme files refresh on their own, and holds it back during a refresh that the user starts", async () => {
     customThemesHook.isFetching = true
     let finish = () => {}
-    customThemesHook.refetch.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve }))
+    customThemesHook.refreshCustomThemes.mockReturnValueOnce(new Promise((resolve) => { finish = () => resolve([]) }))
     render(<ThemeSelector />)
     const refresh = screen.getByRole<HTMLButtonElement>("button", { name: "themes.custom.refresh" })
 

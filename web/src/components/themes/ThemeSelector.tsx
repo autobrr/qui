@@ -79,13 +79,12 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
     directory: customThemesDirectory,
     isFetching: customThemesFetching,
     isError: customThemesError,
-    refetch: refetchCustomThemes,
   } = useCustomThemes()
-  const reloadCustomThemes = useMutation({ mutationFn: () => refetchCustomThemes(), networkMode: "always" })
+  const queryClient = useQueryClient()
+  const reloadCustomThemes = useMutation({ mutationFn: () => refreshCustomThemes(queryClient), networkMode: "always" })
   const builtins = useBuiltinThemes()
   const [visibility, setThemesShown, replaceThemeVisibility] = useThemeVisibility()
   const defaultThemeVisit = useDefaultThemeVisit()
-  const queryClient = useQueryClient()
   const [query, setQuery] = useState("")
   const [editorTarget, setEditorTarget] = useState<CustomThemeEditorTarget | null>(null)
   const openEditor = (next: CustomThemeEditorTarget) =>
