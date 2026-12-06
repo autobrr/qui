@@ -5,7 +5,7 @@
     "endAtFirstDownload": "End at the first complete download",
     "endAtFirstDownloadDescription": "The Share ends as soon as one client has every file.",
     "firstDownloaderOnly": "Only the first downloader",
-    "firstDownloaderOnlyDescription": "The tracker gives your address to the first client that downloads, and to no other. This controls who learns your address from the tracker, not who can connect.",
+    "firstDownloaderOnlyDescription": "On: only the first address that downloads gets yours, so two clients behind it both do. Off: recipients also get each other's addresses and can download from each other.",
     "firstDownloaderOnlyUnavailable": "Not available with an outside tracker: qui sees no announces."
   },
   "settings": {
