@@ -422,14 +422,6 @@
       "unresolvedMixed": "請在應用之前為所有混合欄位選擇值",
       "cancel": "取消"
     },
-    "createAndAssignCategory": {
-      "title": "建立並分配分類",
-      "description": "輸入新分類的名稱。它將被建立並分配給 {{count}} 個種子。",
-      "categoryName": "分類名稱",
-      "placeholder": "輸入分類名稱",
-      "cancel": "取消",
-      "confirm": "建立並分配"
-    },
     "applyCount_one": "應用到 {{count}} 個種子",
     "applyCount_other": "應用到 {{count}} 個種子"
   },

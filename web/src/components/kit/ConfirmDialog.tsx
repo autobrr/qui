@@ -6,6 +6,7 @@
 import { useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { DialogActions } from "@/components/kit/DialogActions"
 import { ResponsiveDialog, type DesktopDialogSize } from "@/components/kit/ResponsiveDialog"
 import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { Button } from "@/components/ui/button"
@@ -72,14 +73,14 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
       onOpenAutoFocus={focusCancel}
       onCloseAutoFocus={returnFocus.restore}
       footer={
-        <div className="flex gap-2 sm:justify-end">
-          <Button ref={cancelRef} type="button" variant="outline" className="max-sm:h-11 max-sm:flex-1" disabled={pending} onClick={() => onOpenChange(false)}>
+        <DialogActions>
+          <Button ref={cancelRef} type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
             {cancelLabel ?? t("actions.cancel")}
           </Button>
-          <Button type="button" variant={reversible ? "default" : "destructive"} className="max-sm:h-11 max-sm:flex-1" pending={pending} disabled={confirmDisabled} onClick={() => void confirm()}>
+          <Button type="button" variant={reversible ? "default" : "destructive"} pending={pending} disabled={confirmDisabled} onClick={() => void confirm()}>
             {confirmLabel}
           </Button>
-        </div>
+        </DialogActions>
       }
     >
       {children}

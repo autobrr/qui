@@ -479,14 +479,6 @@
       "unresolvedMixed": "Selecione valores para todos os campos mistos antes de aplicar",
       "cancel": "Cancelar"
     },
-    "createAndAssignCategory": {
-      "title": "Criar e Atribuir Categoria",
-      "description": "Insira um nome para a nova categoria. Ela será criada e atribuída a {{count}} torrent(s).",
-      "categoryName": "Nome da Categoria",
-      "placeholder": "Insira o nome",
-      "cancel": "Cancelar",
-      "confirm": "Criar e Atribuir"
-    },
     "applyCount_one": "Aplicar a {{count}} torrent",
     "applyCount_other": "Aplicar a {{count}} torrents"
   },

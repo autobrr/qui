@@ -5,8 +5,9 @@
 
 import { _resetClientSettingsForTests, markClientSettingsUnavailable, readClientSetting } from "@/lib/client-settings"
 import { makeTorrent } from "@/test/mockTorrent"
-import { fireEvent, render, within } from "@testing-library/react"
-import type { ComponentProps } from "react"
+import { stubPhone } from "@/test/stubPhone"
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react"
+import { useState, type ComponentProps } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { MobileTorrentActionsSheet } from "./MobileTorrentActionsSheet"
 import { MOBILE_PINNED_ACTIONS_KEY, PINNED_MOBILE_ACTIONS_SETTING } from "./mobile-actions-state"
@@ -36,15 +37,20 @@ vi.mock("react-i18next", () => ({
   }),
 }))
 
-function renderSheet(overrides: Partial<ComponentProps<typeof MobileTorrentActionsSheet>> = {}) {
+type SheetProps = ComponentProps<typeof MobileTorrentActionsSheet>
+
+function renderSheet(overrides: Partial<SheetProps> = {}) {
   const torrent = makeTorrent({ hash: "hash-1", name: "Alpha", auto_tmm: true, force_start: false, seq_dl: false, progress: 1 })
+  const sheetShownAtPick: boolean[] = []
   const onOpenChange = vi.fn()
-  const onPickBulkAction = vi.fn()
+  const onPickBulkAction = vi.fn(() => {
+    sheetShownAtPick.push(document.querySelector("[role=dialog]") !== null)
+  })
   const onFilterCrossSeeds = vi.fn()
   const onCrossSeedSearch = vi.fn()
   const onManualCrossSeed = vi.fn()
 
-  const props: ComponentProps<typeof MobileTorrentActionsSheet> = {
+  const props: SheetProps = {
     open: true,
     onOpenChange,
     isAllSelected: false,
@@ -69,11 +75,32 @@ function renderSheet(overrides: Partial<ComponentProps<typeof MobileTorrentActio
     ...overrides,
   }
 
-  const view = render(<MobileTorrentActionsSheet {...props} />)
+  let setOpen: (open: boolean) => void = () => {}
+  function Harness() {
+    const [open, setShown] = useState(true)
+    setOpen = setShown
+    return (
+      <MobileTorrentActionsSheet
+        {...props}
+        open={open}
+        onOpenChange={(next) => {
+          onOpenChange(next)
+          setShown(next)
+        }}
+      />
+    )
+  }
+
+  const view = render(<Harness />)
   return {
     ...view,
     props,
+    sheetShownAtPick,
     dialog: () => within(view.getByRole("dialog")),
+    reopen: () => act(() => setOpen(true)),
+    picked: async (pick: Parameters<SheetProps["onPickBulkAction"]>[0]) => {
+      await waitFor(() => expect(onPickBulkAction).toHaveBeenLastCalledWith(pick))
+    },
   }
 }
 
@@ -85,8 +112,8 @@ beforeEach(() => {
 })
 
 describe("MobileTorrentActionsSheet", () => {
-  it("shows 6 groups, default thumb-zone pins, and Delete on the root view", () => {
-    const { dialog, props } = renderSheet()
+  it("shows 6 groups, default thumb-zone pins, and Delete on the root view", async () => {
+    const { dialog, picked, reopen } = renderSheet()
     const sheet = dialog()
 
     expect(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.control/ })).toBeTruthy()
@@ -99,14 +126,41 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.queryByRole("button", { name: "managementBar.topPriority" })).toBeNull()
 
     fireEvent.click(sheet.getByRole("button", { name: "managementBar.forceRecheck" }))
-    expect(props.onPickBulkAction).toHaveBeenCalledWith({ action: "recheck" })
+    await picked({ action: "recheck" })
 
-    fireEvent.click(sheet.getByRole("button", { name: "managementBar.delete" }))
-    expect(props.onPickBulkAction).toHaveBeenCalledWith({ action: "delete" })
+    reopen()
+    fireEvent.click(dialog().getByRole("button", { name: "managementBar.delete" }))
+    await picked({ action: "delete" })
   })
 
-  it("keeps Rename, Comment, and the Copy actions in the closed Edit & copy group", () => {
-    const { dialog, props } = renderSheet()
+  it.each(["upright", "tablet"] as const)("on a %s screen, closes before it hands a pick to the next panel", async (screenKind) => {
+    stubPhone(screenKind)
+    const { dialog, props, picked, sheetShownAtPick } = renderSheet()
+
+    fireEvent.click(dialog().getByRole("button", { name: "managementBar.delete" }))
+
+    expect(props.onOpenChange).toHaveBeenCalledWith(false)
+    await picked({ action: "delete" })
+    expect(sheetShownAtPick).toEqual([false])
+  })
+
+  it("hands a pick over only once, and a plain close picks nothing", async () => {
+    const { dialog, props, picked, reopen } = renderSheet()
+
+    fireEvent.click(dialog().getByRole("button", { name: "managementBar.reannounce" }))
+    await picked({ action: "reannounce" })
+
+    reopen()
+    fireEvent.click(dialog().getByRole("button", { name: "actions.close" }))
+    await waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull())
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+    expect(props.onPickBulkAction).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps Rename, Comment, and the Copy actions in the closed Edit & copy group", async () => {
+    const { dialog, picked } = renderSheet()
     const sheet = dialog()
     expect(sheet.queryByRole("button", { name: "renameSubmenu.renameTorrent" })).toBeNull()
     expect(sheet.queryByRole("button", { name: "contextMenu.copyName" })).toBeNull()
@@ -118,7 +172,7 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.getByRole("button", { name: "contextMenu.copyMagnetLink" })).toBeTruthy()
 
     fireEvent.click(sheet.getByRole("button", { name: "renameSubmenu.renameTorrent" }))
-    expect(props.onPickBulkAction).toHaveBeenCalledWith({ action: "renameTorrent" })
+    await picked({ action: "renameTorrent" })
   })
 
   it("copies the names of the picked torrents and closes the sheet", async () => {
@@ -157,7 +211,20 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.getByRole("button", { name: "contextMenu.copyName" })).toBeTruthy()
   })
 
+  it.each([
+    ["upright", "drawer"],
+    ["tablet", "dialog"],
+  ] as const)("on a %s screen, opens as a %s with a close button", (screenKind, shape) => {
+    stubPhone(screenKind)
+    const { dialog } = renderSheet()
+
+    expect(document.querySelector("[data-vaul-drawer]") !== null).toBe(shape === "drawer")
+    expect(document.querySelector("[data-slot=\"dialog-content\"]") !== null).toBe(shape === "dialog")
+    expect(dialog().getByRole("button", { name: "actions.close" })).toBeTruthy()
+  })
+
   it("swipes closed and shows a close button, and Back in a group returns to the group list", () => {
+    stubPhone("upright")
     const { dialog } = renderSheet()
     const sheet = dialog()
     expect(document.querySelector("[data-vaul-drawer]")).not.toBeNull()
@@ -211,17 +278,17 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.queryByText(/mobileCards\.actionsSheet\.pinned\.title/)).toBeNull()
   })
 
-  it("handles mixed flags both inside Control & Flags and from a pinned tile", () => {
+  it("handles mixed flags both inside Control & Flags and from a pinned tile", async () => {
     localStorage.setItem(MOBILE_PINNED_ACTIONS_KEY, JSON.stringify(["autoTmm"]))
     const first = makeTorrent({ hash: "h1", auto_tmm: true, force_start: true, seq_dl: false })
     const second = makeTorrent({ hash: "h2", auto_tmm: false, force_start: false, seq_dl: false })
 
-    const { dialog, props } = renderSheet({
+    const { dialog, picked, reopen } = renderSheet({
       effectiveSelectionCount: 2,
       selectedTorrents: [first, second],
       singleSelectedTorrent: first,
     })
-    const sheet = dialog()
+    let sheet = dialog()
 
     expect(sheet.getByText(/mobileCards\.actionsSheet\.summaries\.flagsMixed.*"count":2/)).toBeTruthy()
 
@@ -229,8 +296,10 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.getByText(/mobileCards\.actionsSheet\.flags\.flagMixedPrompt/)).toBeTruthy()
 
     fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.flags\.flagMixedPrompt.*mobileCards\.actionsSheet\.flags\.disableAll/ }))
-    expect(props.onPickBulkAction).toHaveBeenCalledWith({ action: "toggleAutoTMM", enable: false })
+    await picked({ action: "toggleAutoTMM", enable: false })
 
+    reopen()
+    sheet = dialog()
     fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.control/ }))
     const forceStartGroup = sheet.getByRole("group", { name: "contextMenu.forceStart" })
     const autoTmmGroup = sheet.getByRole("group", { name: "mobileCards.actionsSheet.flags.autoTmm" })
@@ -246,11 +315,13 @@ describe("MobileTorrentActionsSheet", () => {
     expect(autoTmmOff).toBeTruthy()
 
     fireEvent.click(forceStartOn)
-    expect(props.onPickBulkAction).toHaveBeenCalledWith({ action: "forceStart", enable: true })
+    await picked({ action: "forceStart", enable: true })
 
+    reopen()
+    sheet = dialog()
     fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.control/ }))
     fireEvent.click(sheet.getByRole("button", { name: "mobileCards.actionsSheet.flags.autoTmm mobileCards.actionsSheet.flags.off" }))
-    expect(props.onPickBulkAction).toHaveBeenLastCalledWith({ action: "toggleAutoTMM", enable: false })
+    await picked({ action: "toggleAutoTMM", enable: false })
   })
 
   it("keeps unavailable pins reachable in Edit mode so users can replace them", () => {

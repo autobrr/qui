@@ -26,7 +26,6 @@ import type { TagUpdatePlan } from "@/lib/tag-editor"
 import type { BulkDialog, BulkRequestValues } from "./bulk-action-state"
 import type { CrossSeedWarningResult } from "@/hooks/useCrossSeedWarning"
 import type { TagSelectionRequest } from "../tag-baseline"
-import type { MouseEvent } from "react"
 
 export interface BulkActionDialogsProps {
   dialog: BulkDialog
@@ -46,7 +45,7 @@ export interface BulkActionDialogsProps {
   setBlockCrossSeeds: (value: boolean) => void
   crossSeedWarning: CrossSeedWarningResult
   unregisteredWarning: { warning: UnregisteredDeleteWarning | null; isLoading: boolean }
-  confirmDelete: (event: MouseEvent) => void
+  confirmDelete: () => void
   actionTarget: ActionTarget
   previewTorrents: Torrent[]
   lists: {
@@ -115,23 +114,23 @@ export function BulkActionDialogs({
       <ConfirmDialog
         open={dialog.name === "recheck"}
         onOpenChange={close}
+        reversible
         title={t("recheckDialog.title", { count })}
         description={t("recheckDialog.description")}
         cancelLabel={t("recheckDialog.cancel")}
         confirmLabel={t("recheckDialog.confirm")}
         onConfirm={confirm}
-        reversible
       />
 
       <ConfirmDialog
         open={dialog.name === "reannounce"}
         onOpenChange={close}
+        reversible
         title={t("reannounceDialog.title", { count })}
         description={t("reannounceDialog.description")}
         cancelLabel={t("reannounceDialog.cancel")}
         confirmLabel={t("reannounceDialog.confirm")}
         onConfirm={confirm}
-        reversible
       />
 
       <TmmConfirmDialog
