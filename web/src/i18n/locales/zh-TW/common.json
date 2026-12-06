@@ -26,6 +26,30 @@
     "rssFeedsFailing_one": "{{count}} 個訂閱源更新失敗",
     "rssFeedsFailing_other": "{{count}} 個訂閱源更新失敗"
   },
+  "pages": {
+    "search": {
+      "title": "搜尋索引器",
+      "description": "搜尋您的索引器，並將釋出加入 qBittorrent。"
+    },
+    "crossSeed": {
+      "description": "識別相容的種子並在實例間自動輔種。"
+    },
+    "automations": {
+      "description": "由 qui 管理的實例級自動化服務。"
+    },
+    "transfers": {
+      "description": "查看 qui 在實例之間移動的內容，以及您與他人分享的內容。"
+    },
+    "backups": {
+      "description": "管理實例的種子備份"
+    },
+    "rss": {
+      "description": "管理 qBittorrent 原生 RSS 訂閱源和自動下載規則"
+    },
+    "settings": {
+      "description": "管理您的應用偏好和安全設定"
+    }
+  },
   "sidebar": {
     "instances": "實例",
     "allInstancesDisabled": "所有實例均已停用",
@@ -557,6 +581,11 @@
       "menuFix": "查看 qui 日誌"
     },
     "dismissFailed": "無法忽略此通知"
+  },
+  "passwordBanner": {
+    "title": "檢測到密碼問題",
+    "description": "部分實例無法解密其儲存的密碼，可能是配置變更所致。請重新輸入每個受影響實例的密碼。",
+    "openSettings": "重新輸入密碼"
   },
   "databaseShrink": {
     "done": "資料庫檔案已從 {{before}} 壓縮至 {{after}}",

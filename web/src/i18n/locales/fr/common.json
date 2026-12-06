@@ -27,6 +27,30 @@
     "rssFeedsFailing_one": "{{count}} flux n'a pas pu être mis à jour",
     "rssFeedsFailing_other": "{{count}} flux n'ont pas pu être mis à jour"
   },
+  "pages": {
+    "search": {
+      "title": "Indexeurs de Recherche",
+      "description": "Recherchez dans vos indexeurs et ajoutez une release à qBittorrent."
+    },
+    "crossSeed": {
+      "description": "Identifiez les torrents compatibles et automatisez le cross-seeding sur vos instances."
+    },
+    "automations": {
+      "description": "Services d'automatisation au niveau de l'instance gérés par qui."
+    },
+    "transfers": {
+      "description": "Suivez ce que qui déplace entre les instances et ce que vous partagez avec d'autres personnes."
+    },
+    "backups": {
+      "description": "Gérer les sauvegardes de torrents pour vos instances"
+    },
+    "rss": {
+      "description": "Gérer les flux RSS natifs de qBittorrent et les règles de téléchargement automatique"
+    },
+    "settings": {
+      "description": "Gérez vos préférences d'application et la sécurité"
+    }
+  },
   "sidebar": {
     "instances": "Instances",
     "allInstancesDisabled": "Toutes les instances sont désactivées",
@@ -566,6 +590,11 @@
       "menuFix": "Lisez le journal de qui"
     },
     "dismissFailed": "Impossible d'ignorer l'avis"
+  },
+  "passwordBanner": {
+    "title": "Problèmes de mot de passe détectés",
+    "description": "Certaines instances ne peuvent pas déchiffrer leurs mots de passe enregistrés, probablement après un changement de configuration. Ressaisissez le mot de passe de chaque instance concernée.",
+    "openSettings": "Ressaisir les mots de passe"
   },
   "databaseShrink": {
     "done": "Fichier de base de données réduit de {{before}} à {{after}}",

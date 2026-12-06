@@ -100,11 +100,6 @@
     "addDescription": "Configura una nuova istanza qBittorrent",
     "advancedConnection": "Opzioni di connessione avanzate"
   },
-  "passwordBanner": {
-    "title": "Rilevati problemi con le password",
-    "description": "Alcune istanze non riescono a decifrare le password salvate, probabilmente dopo una modifica della configurazione. Inserisci di nuovo la password di ogni istanza interessata.",
-    "openSettings": "Inserisci di nuovo le password"
-  },
   "preferences": {
     "dialog": {
       "title": "Impostazioni istanza",
@@ -2070,7 +2065,6 @@
   },
   "backups": {
     "pageTitle": "Backup",
-    "pageDescription": "Gestisci i backup dei torrent per le tue istanze",
     "selectInstancePlaceholder": "Seleziona istanza",
     "runKinds": {
       "manual": "Manuale",

@@ -1,6 +1,4 @@
 {
-  "pageTitle": "Пошук індексаторів",
-  "pageDescription": "Шукайте у своїх індексаторах і додавайте реліз до qBittorrent.",
   "indexerSheet": {
     "backend": {
       "prowlarr": "Prowlarr",

@@ -13,6 +13,10 @@ const VALUE_WIDTHS = ["w-40", "w-28", "w-52", "w-36", "w-44"] as const
 
 const pick = (widths: readonly string[], index: number) => widths[index % widths.length]
 
+export function LinePlaceholder({ index, className }: { index?: number; className?: string }) {
+  return <Skeleton className={cn("inline-block max-w-full align-middle", index !== undefined && pick(LABEL_WIDTHS, index), className)} />
+}
+
 export function ListPlaceholder({ rows = 3, className }: { rows?: number; className?: string }) {
   return (
     <div aria-busy="true" className={cn("animate-appear space-y-1.5", className)}>

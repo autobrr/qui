@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Automatitzacions",
-    "description": "Serveis d'automatització a escala d'instància gestionats per qui.",
     "noInstances": "Encara no hi ha cap instància configurada. Afegeix-ne una a Configuració per fer servir els serveis."
   },
   "tabs": {

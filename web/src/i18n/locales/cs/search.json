@@ -1,6 +1,4 @@
 {
-  "pageTitle": "Prohledat indexery",
-  "pageDescription": "Prohledávejte své indexery a přidejte release do qBittorrentu.",
   "indexerSheet": {
     "backend": {
       "prowlarr": "Prowlarr",

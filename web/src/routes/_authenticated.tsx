@@ -4,12 +4,13 @@
  */
 
 import { AppShellSkeleton } from "@/components/layout/AppShellSkeleton"
+import { RoutePending } from "@/components/layout/PagePending"
 import { ServerUnreachable } from "@/components/layout/ServerUnreachable"
 import { InShellNotFound } from "@/pages/NotFound"
 import { useAuth } from "@/hooks/useAuth"
 import { AppLayout } from "@/layouts/AppLayout"
 import { isDemo } from "@/lib/demo"
-import { createFileRoute, Navigate, redirect } from "@tanstack/react-router"
+import { createFileRoute, Navigate, redirect, useLocation } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/_authenticated")({
   staticData: { title: null },
@@ -24,9 +25,10 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthLayout() {
   const { isAuthenticated, isLoading, serverUnreachable, isCheckingAuth, retryAuthCheck } = useAuth()
+  const location = useLocation()
 
   if (isLoading) {
-    return <AppShellSkeleton />
+    return <AppShellSkeleton pathname={location.pathname} search={location.search}><RoutePending /></AppShellSkeleton>
   }
 
   if (serverUnreachable) {

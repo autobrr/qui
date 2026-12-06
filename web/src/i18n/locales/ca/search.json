@@ -1,6 +1,4 @@
 {
-  "pageTitle": "Cerca als indexadors",
-  "pageDescription": "Cerca als teus indexadors i afegeix una release a qBittorrent.",
   "indexerSheet": {
     "backend": {
       "prowlarr": "Prowlarr",

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { InstancePending } from "@/components/layout/PendingPages"
 import { lazyPage } from "@/lib/lazy-route"
 import { warmWhenSignedIn } from "@/lib/query-client"
 import { pickEnum, pickString } from "@/lib/search-params"
@@ -35,6 +36,7 @@ export const Route = createFileRoute("/_authenticated/instances/$instanceId")({
     void import("@/components/torrents/torrent-list-warm").then(m => m.warmTorrentList(client, id, m.routeQueryOf(deps.search)))
   }),
   component: lazyPage(() => import("@/pages/Torrents"), "InstanceTorrentsRoute", ["torrents", "instances"]),
+  pendingComponent: InstancePending,
   staticData: {
     title: { titleKey: "page.routeTitle", titleNs: "torrents" },
   },

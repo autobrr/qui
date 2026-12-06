@@ -5,7 +5,7 @@
 
 import { createRouter } from "@tanstack/react-router"
 import { routeTree } from "./routeTree.gen"
-import { PagePending } from "./components/layout/PageSkeleton"
+import { PagePending } from "./components/layout/PagePending"
 import { RouteError } from "./components/layout/RouteError"
 import { getBaseUrl } from "./lib/base-url"
 import { queryClient } from "./lib/query-client"
@@ -23,7 +23,7 @@ export const router = createRouter({
   context: { queryClient },
 })
 
-showPendingOnFirstLoadOnly(router)
+showPendingOnFirstLoadOnly(router, "/_authenticated")
 
 declare module "@tanstack/react-router" {
   interface Register {

@@ -100,11 +100,6 @@
     "addDescription": "Eine neue qBittorrent-Instanz konfigurieren",
     "advancedConnection": "Erweiterte Verbindungsoptionen"
   },
-  "passwordBanner": {
-    "title": "Passwort-Probleme erkannt",
-    "description": "Einige Instanzen können ihre gespeicherten Passwörter nicht entschlüsseln, vermutlich nach einer Konfigurationsänderung. Gib das Passwort jeder betroffenen Instanz erneut ein.",
-    "openSettings": "Passwörter erneut eingeben"
-  },
   "preferences": {
     "dialog": {
       "title": "Instanz-Einstellungen",
@@ -2070,7 +2065,6 @@
   },
   "backups": {
     "pageTitle": "Backups",
-    "pageDescription": "Torrent-Backups für Ihre Instanzen verwalten",
     "selectInstancePlaceholder": "Instanz auswählen",
     "statusLabels": {
       "pending": "Ausstehend",

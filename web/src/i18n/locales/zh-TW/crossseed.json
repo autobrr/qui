@@ -1,6 +1,5 @@
 {
   "pageTitle": "輔種",
-  "pageDescription": "識別相容的種子並在實例間自動輔種。",
   "indexersMissing": {
     "title": "缺少 Torznab 索引器",
     "description": "RSS 自動化需要至少一個已啟用的 Torznab 索引器。如果啟用了 Gazelle，做種搜尋仍可透過 Gazelle 執行 OPS/RED 匹配。",

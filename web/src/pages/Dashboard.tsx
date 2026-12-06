@@ -8,6 +8,7 @@ import { DashboardPlaceholder } from "@/components/dashboard/DashboardPlaceholde
 import { MigrationHint } from "@/components/instances/MigrationHint"
 import { PasswordIssuesBanner } from "@/components/instances/PasswordIssuesBanner"
 import { Page } from "@/components/layout/Page"
+import { PendingPage } from "@/components/layout/PagePending"
 import { MagnetHandlerBanner } from "@/components/MagnetHandlerBanner"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -27,7 +28,7 @@ import { usePersistedTitleBarSpeeds } from "@/hooks/usePersistedTitleBarSpeeds"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import { useTitleBarSpeeds } from "@/hooks/useTitleBarSpeeds"
 import { api } from "@/lib/api"
-import { readCachedDashboardStats, saveCachedDashboardStats, type CachedDashboardStatsMap } from "@/lib/boot-cache"
+import { readCachedDashboardStats, readCachedInstances, saveCachedDashboardStats, type CachedDashboardStatsMap } from "@/lib/boot-cache"
 import type { DashboardInstanceStats } from "@/lib/dashboard-overview"
 import {
   DASHBOARD_STATS_FALLBACK_ORDER,
@@ -700,6 +701,38 @@ function QuickActionsDropdown({ statsData }: { statsData: DashboardInstanceStats
   )
 }
 
+function AddInstanceIcon() {
+  return (
+    <span className="relative">
+      <HardDrive className="size-4" />
+      <Plus className="absolute -right-1.5 -top-1.5 size-3 rounded-full bg-background" strokeWidth={3} />
+    </span>
+  )
+}
+
+export function DashboardPending() {
+  const { t } = useTranslation("dashboard")
+  const [hasInstances] = useState(() => (readCachedInstances()?.length ?? 0) > 0)
+  return (
+    <PendingPage
+      title={t("title")}
+      description={t("description")}
+      phoneIncognito={hasInstances}
+      controls={hasInstances && (
+        <div inert className="contents">
+          <Button variant="outline" size="icon">
+            <Plus className="size-4" />
+          </Button>
+          <Button variant="outline" size="icon">
+            <AddInstanceIcon />
+          </Button>
+        </div>
+      )}
+    >
+      <DashboardPlaceholder />
+    </PendingPage>
+  )
+}
 
 export function Dashboard() {
   const { t } = useTranslation("dashboard")
@@ -773,10 +806,7 @@ export function Dashboard() {
             <TooltipTrigger asChild>
               <Link to="/settings" search={{ tab: "instances" as const, modal: "add-instance" }}>
                 <Button variant="outline" size="icon" aria-label={t("addInstance")}>
-                  <span className="relative">
-                    <HardDrive className="size-4" />
-                    <Plus className="absolute -right-1.5 -top-1.5 size-3 rounded-full bg-background" strokeWidth={3} />
-                  </span>
+                  <AddInstanceIcon />
                 </Button>
               </Link>
             </TooltipTrigger>

@@ -7,7 +7,7 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, lazyRo
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, expect, it } from "vitest"
 
-import { PagePending } from "@/components/layout/PageSkeleton"
+import { PagePending } from "@/components/layout/PagePending"
 import "@/i18n"
 import { showPendingOnFirstLoadOnly } from "./route-pending"
 
@@ -58,7 +58,7 @@ function renderApp(path: string) {
     history: createMemoryHistory({ initialEntries: [path] }),
     defaultPendingComponent: PagePending,
   })
-  showPendingOnFirstLoadOnly(router)
+  showPendingOnFirstLoadOnly(router, "/_authenticated")
   render(<RouterProvider router={router} />)
   return { router, first, next, outside }
 }
@@ -100,4 +100,21 @@ it("shows no page skeleton outside the shell", async () => {
 
   outside.arrive()
   expect(await screen.findByText("Sign in")).toBeTruthy()
+})
+
+it("shows the shell and a busy page area for the first page after the sign-in page", async () => {
+  const { router, first, outside } = renderApp("/login")
+  outside.arrive()
+  await screen.findByText("Sign in")
+
+  await act(async () => {
+    router.history.push("/first")
+    await first.started
+  })
+
+  await waitFor(() => expect(screen.getByRole("main").querySelector("[role=status][aria-busy=true]")).not.toBeNull(), { timeout: 300 })
+  expect(screen.queryByText("Sign in")).toBeNull()
+
+  first.arrive()
+  expect(await screen.findByText("First page")).toBeTruthy()
 })

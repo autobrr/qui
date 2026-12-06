@@ -100,11 +100,6 @@
     "addDescription": "Nastavte novou qBittorrent instanci",
     "advancedConnection": "Pokročilé možnosti připojení"
   },
-  "passwordBanner": {
-    "title": "Detekovány problémy s heslem",
-    "description": "Některé instance nemohou dešifrovat svá uložená hesla, pravděpodobně po změně konfigurace. Znovu zadejte heslo každé postižené instance.",
-    "openSettings": "Znovu zadat hesla"
-  },
   "preferences": {
     "dialog": {
       "title": "Nastavení instance",
@@ -2142,7 +2137,6 @@
   },
   "backups": {
     "pageTitle": "Zálohy",
-    "pageDescription": "Spravujte zálohy torrentů pro vaše instance",
     "selectInstancePlaceholder": "Vyberte instanci",
     "runKinds": {
       "manual": "Manuální",

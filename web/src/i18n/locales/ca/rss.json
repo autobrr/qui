@@ -1,6 +1,5 @@
 {
   "pageTitle": "RSS",
-  "pageDescription": "Gestiona els canals RSS natius de qBittorrent i les regles de baixada automàtica",
   "noInstances": {
     "title": "No hi ha cap instància disponible",
     "description": "Afegeix una instància de qBittorrent per gestionar els canals RSS i les regles de baixada automàtica."

@@ -1,6 +1,4 @@
 {
-  "pageTitle": "搜索索引器",
-  "pageDescription": "搜索你的索引器，并将发布添加到 qBittorrent。",
   "indexerSheet": {
     "backend": {
       "prowlarr": "Prowlarr",

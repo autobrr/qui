@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { StatisticsPending } from "@/components/layout/PendingPages"
 import { lazyPage } from "@/lib/lazy-route"
 import { warmWhenSignedIn } from "@/lib/query-client"
 import { pickEnum } from "@/lib/search-params"
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/statistics")({
     void warmStatistics(client, deps.period)
   }),
   component: lazyPage(() => import("@/pages/Statistics"), "StatisticsRoute", ["statistics"]),
+  pendingComponent: StatisticsPending,
   staticData: {
     title: { titleKey: "nav.statistics", titleNs: "common" },
   },

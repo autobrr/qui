@@ -26,6 +26,30 @@
     "rssFeedsFailing_one": "피드 {{count}}개를 업데이트하지 못했습니다",
     "rssFeedsFailing_other": "피드 {{count}}개를 업데이트하지 못했습니다"
   },
+  "pages": {
+    "search": {
+      "title": "인덱서 검색",
+      "description": "인덱서를 검색하고 릴리스를 qBittorrent에 추가하세요."
+    },
+    "crossSeed": {
+      "description": "호환되는 토렌트를 식별하고 인스턴스 전반에서 cross-seeding을 자동화합니다."
+    },
+    "automations": {
+      "description": "qui가 관리하는 인스턴스 수준 자동화 서비스입니다."
+    },
+    "transfers": {
+      "description": "qui가 인스턴스 사이에서 옮기는 항목과 다른 사람과 공유하는 항목을 확인합니다."
+    },
+    "backups": {
+      "description": "인스턴스의 토렌트 백업을 관리합니다"
+    },
+    "rss": {
+      "description": "qBittorrent의 기본 RSS 피드와 자동 다운로드 규칙을 관리합니다"
+    },
+    "settings": {
+      "description": "애플리케이션 환경설정 및 보안을 관리합니다"
+    }
+  },
   "sidebar": {
     "instances": "인스턴스",
     "allInstancesDisabled": "모든 인스턴스가 비활성화되어 있습니다",
@@ -557,6 +581,11 @@
       "menuFix": "qui 로그 확인"
     },
     "dismissFailed": "알림을 닫지 못했습니다"
+  },
+  "passwordBanner": {
+    "title": "비밀번호 문제 감지됨",
+    "description": "일부 인스턴스가 구성 변경 이후 저장된 비밀번호를 해독할 수 없습니다. 영향을 받는 각 인스턴스의 비밀번호를 다시 입력하세요.",
+    "openSettings": "비밀번호 다시 입력"
   },
   "databaseShrink": {
     "done": "데이터베이스 파일을 {{before}}에서 {{after}}(으)로 축소했습니다",

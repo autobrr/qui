@@ -16,6 +16,38 @@ import { useSupportReminder } from "./reminder"
 
 const WORD_QUERY = "(min-width: 1280px)"
 
+function SupportMark({ supporter, worded }: { supporter: boolean; worded: boolean }) {
+  const { t } = useTranslation("common")
+  if (worded) {
+    return (
+      <span className="flex h-7 items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/10 pr-3 pl-2.5 text-xs font-medium">
+        <Heart className="h-3.5 w-3.5 fill-current text-red-500" />
+        {t("support.supporter.badge")}
+      </span>
+    )
+  }
+  if (supporter) {
+    return (
+      <span className="relative flex">
+        <Heart className="h-4 w-4 fill-current text-red-500" />
+        <span className="absolute -right-1.5 -bottom-1.5 flex h-3 w-3 items-center justify-center rounded-full bg-foreground ring-2 ring-background">
+          <Check className="h-2 w-2 text-background" strokeWidth={4} />
+        </span>
+      </span>
+    )
+  }
+  return <Heart className="h-4 w-4 fill-current text-red-500" />
+}
+
+export function SupportButtonPlaceholder({ supporter }: { supporter: boolean }) {
+  const worded = useMediaQuery(WORD_QUERY) && supporter
+  return (
+    <div className={cn("flex h-9 shrink-0 items-center justify-center", worded ? "px-1" : "w-9")}>
+      <SupportMark supporter={supporter} worded={worded} />
+    </div>
+  )
+}
+
 export function SupportButton() {
   const { t } = useTranslation("common")
   const { isSupporter } = useHasPremiumAccess()
@@ -27,25 +59,6 @@ export function SupportButton() {
   const worded = isSupporter && wide
   const label = isSupporter ? t("support.supporter.title") : t("support.title")
 
-  let mark = <Heart className="h-4 w-4 fill-current text-red-500" />
-  if (worded) {
-    mark = (
-      <span className="flex h-7 items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/10 pr-3 pl-2.5 text-xs font-medium">
-        <Heart className="h-3.5 w-3.5 fill-current text-red-500" />
-        {t("support.supporter.badge")}
-      </span>
-    )
-  } else if (isSupporter) {
-    mark = (
-      <span className="relative flex">
-        <Heart className="h-4 w-4 fill-current text-red-500" />
-        <span className="absolute -right-1.5 -bottom-1.5 flex h-3 w-3 items-center justify-center rounded-full bg-foreground ring-2 ring-background">
-          <Check className="h-2 w-2 text-background" strokeWidth={4} />
-        </span>
-      </span>
-    )
-  }
-
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -56,7 +69,7 @@ export function SupportButton() {
           aria-label={label}
           onClick={openSupport}
         >
-          {mark}
+          <SupportMark supporter={isSupporter} worded={worded} />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>

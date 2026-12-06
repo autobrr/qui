@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { RssPending } from "@/components/layout/PendingPages"
 import { lazyPage } from "@/lib/lazy-route"
 import { warmWhenSignedIn } from "@/lib/query-client"
 import { pickEnum, pickString } from "@/lib/search-params"
@@ -36,4 +37,5 @@ export const Route = createFileRoute("/_authenticated/rss")({
     void import("@/components/layout/page-warm").then(m => m.warmRss(client))
   }),
   component: lazyPage(() => import("@/pages/RSSPage"), "RSSRoute", ["rss", "torrents"]),
+  pendingComponent: RssPending,
 })

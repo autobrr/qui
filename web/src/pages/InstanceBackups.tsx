@@ -828,7 +828,7 @@ export function InstanceBackups() {
     const selectionMessage = checking ? t("backups.selection.checkingDescription") : hasInstances ? t("backups.selection.noCompatibleDescription") : t("backups.selection.noInstancesDescription")
 
     return (
-      <Page title={t("backups.pageTitle")} description={t("backups.pageDescription")} controls={instancePicker}>
+      <Page title={t("backups.pageTitle")} description={t("common:pages.backups.description")} controls={instancePicker}>
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 space-y-4">
             <HardDrive className="h-16 w-16 text-muted-foreground/40" />
@@ -854,7 +854,7 @@ export function InstanceBackups() {
     const reportedVersion = versionRaw && versionRaw.length > 0 ? versionRaw : t("backups.unsupported.olderApiVersion")
 
     return (
-      <Page title={t("backups.pageTitle")} description={t("backups.pageDescription")} controls={instancePicker}>
+      <Page title={t("backups.pageTitle")} description={t("common:pages.backups.description")} controls={instancePicker}>
         <Alert variant="destructive">
           <AlertTitle>{t("backups.unsupported.title")}</AlertTitle>
           <AlertDescription>
@@ -875,7 +875,7 @@ export function InstanceBackups() {
   return (
     <Page
       title={t("backups.pageTitle")}
-      description={t("backups.pageDescription")}
+      description={t("common:pages.backups.description")}
       controls={instancePicker}
     >
       <Card>

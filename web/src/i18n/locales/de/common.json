@@ -27,6 +27,30 @@
     "rssFeedsFailing_one": "{{count}} Feed konnte nicht aktualisiert werden",
     "rssFeedsFailing_other": "{{count}} Feeds konnten nicht aktualisiert werden"
   },
+  "pages": {
+    "search": {
+      "title": "Indexer durchsuchen",
+      "description": "Durchsuche deine Indexer und füge ein Release zu qBittorrent hinzu."
+    },
+    "crossSeed": {
+      "description": "Finde kompatible Torrents und automatisiere Cross-Seeding über deine Instanzen hinweg."
+    },
+    "automations": {
+      "description": "Automatisierungsdienste auf Instanz-Ebene, verwaltet von qui."
+    },
+    "transfers": {
+      "description": "Verfolge, was qui zwischen Instanzen verschiebt und was du mit anderen teilst."
+    },
+    "backups": {
+      "description": "Torrent-Backups für Ihre Instanzen verwalten"
+    },
+    "rss": {
+      "description": "Verwalte die nativen RSS-Feeds und Auto-Download-Regeln von qBittorrent"
+    },
+    "settings": {
+      "description": "Verwalte deine App-Einstellungen und Sicherheit"
+    }
+  },
   "sidebar": {
     "instances": "Instanzen",
     "allInstancesDisabled": "Alle Instanzen sind deaktiviert",
@@ -566,6 +590,11 @@
       "menuFix": "qui-Log lesen"
     },
     "dismissFailed": "Hinweis konnte nicht ausgeblendet werden"
+  },
+  "passwordBanner": {
+    "title": "Passwort-Probleme erkannt",
+    "description": "Einige Instanzen können ihre gespeicherten Passwörter nicht entschlüsseln, vermutlich nach einer Konfigurationsänderung. Gib das Passwort jeder betroffenen Instanz erneut ein.",
+    "openSettings": "Passwörter erneut eingeben"
   },
   "databaseShrink": {
     "done": "Datenbankdatei von {{before}} auf {{after}} verkleinert",

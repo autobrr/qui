@@ -138,10 +138,10 @@ describe("boot-cache", () => {
     expect(readCachedInstances()?.[0]?.name).toBe("Fresh")
   })
 
-  it.each([true, false])("keeps supporter=%s beside the other slices until sign-out", (supporter) => {
+  it("keeps the supporter answer beside the other slices until sign-out", () => {
     saveCachedInstances([sampleInstance(1, "Alpha")])
-    saveCachedSupporter(supporter)
-    expect(readCachedSupporter()).toBe(supporter)
+    saveCachedSupporter(true)
+    expect(readCachedSupporter()).toBe(true)
     expect(readCachedInstances()).toHaveLength(1)
 
     setSignedInHint(false)

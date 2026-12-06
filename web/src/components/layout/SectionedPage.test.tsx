@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { useState, type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { MOBILE_QUERY, NARROW_PHONE_QUERY, SIDEWAYS_PHONE_QUERY } from "@/hooks/useMediaQuery"
@@ -56,6 +56,30 @@ function renderPage(section: Section | undefined, onSectionChange = vi.fn(), con
 }
 
 describe("SectionedPage", () => {
+  it.each([
+    { state: "a loaded page", loading: false, width: "desktop" as const, section: "a" as const, press: "entry", changes: 1 },
+    { state: "a loading page", loading: true, width: "desktop" as const, section: "a" as const, press: "entry", changes: 0 },
+    { state: "a loaded menu", loading: false, width: "phone" as const, section: undefined, press: "entry", changes: 1 },
+    { state: "a loading menu", loading: true, width: "phone" as const, section: undefined, press: "entry", changes: 0 },
+    { state: "a loaded section", loading: false, width: "phone" as const, section: "b" as const, press: "back", changes: 1 },
+    { state: "a loading section", loading: true, width: "phone" as const, section: "b" as const, press: "back", changes: 0 },
+  ])("changes the section from $state on a $width $changes time(s) when the user presses the $press", ({ loading, width, section, press, changes }) => {
+    stubWidth(width)
+    const onSectionChange = vi.fn()
+    render(
+      <main>
+        <SectionedPage loading={loading} title="Settings" groups={GROUPS} section={section} defaultSection="a" onSectionChange={onSectionChange}>
+          {(shown) => <p>content of {shown}</p>}
+        </SectionedPage>
+      </main>
+    )
+
+    const target = press === "back" ? screen.getByRole("button", { name: "Settings" }) : within(screen.getByRole("navigation", { name: "Settings", hidden: true })).getAllByRole("button", { hidden: true })[1]
+    fireEvent.click(target)
+
+    expect(onSectionChange).toHaveBeenCalledTimes(changes)
+  })
+
   it("shows the status of a section beside its label and tells the page when the user points at a section", () => {
     stubWidth("desktop")
     const onSectionIntent = vi.fn()

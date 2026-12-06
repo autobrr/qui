@@ -43,7 +43,7 @@ export function TransfersPage({ activeTab, onTabChange }: TransfersPageProps) {
   return (
     <SectionedPage
       title={t("page.title")}
-      description={t("page.description")}
+      description={t("common:pages.transfers.description")}
       badge={<BetaBadge />}
       groups={navGroups}
       section={activeTab}

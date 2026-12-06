@@ -27,6 +27,30 @@
     "rssFeedsFailing_one": "{{count}} canal no s'ha pogut actualitzar",
     "rssFeedsFailing_other": "{{count}} canals no s'han pogut actualitzar"
   },
+  "pages": {
+    "search": {
+      "title": "Cerca als indexadors",
+      "description": "Cerca als teus indexadors i afegeix una release a qBittorrent."
+    },
+    "crossSeed": {
+      "description": "Identifica torrents compatibles i automatitza el cross-seeding entre les teves instàncies."
+    },
+    "automations": {
+      "description": "Serveis d'automatització a escala d'instància gestionats per qui."
+    },
+    "transfers": {
+      "description": "Segueix el que qui mou entre instàncies i el que comparteixes amb altres persones."
+    },
+    "backups": {
+      "description": "Gestiona les còpies de seguretat dels torrents de les teves instàncies"
+    },
+    "rss": {
+      "description": "Gestiona els canals RSS natius de qBittorrent i les regles de baixada automàtica"
+    },
+    "settings": {
+      "description": "Gestiona les preferències i la seguretat de l'aplicació"
+    }
+  },
   "sidebar": {
     "instances": "Instàncies",
     "allInstancesDisabled": "Totes les instàncies estan desactivades",
@@ -566,6 +590,11 @@
       "menuFix": "Llegeix el registre de qui"
     },
     "dismissFailed": "No s'ha pogut descartar l'avís"
+  },
+  "passwordBanner": {
+    "title": "S'han detectat problemes amb les contrasenyes",
+    "description": "Hi ha instàncies que no poden desxifrar les contrasenyes desades, probablement després d'un canvi de configuració. Torna a introduir la contrasenya de cada instància afectada.",
+    "openSettings": "Torna a introduir les contrasenyes"
   },
   "databaseShrink": {
     "done": "Fitxer de la base de dades reduït de {{before}} a {{after}}",

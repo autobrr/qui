@@ -27,6 +27,30 @@
     "rssFeedsFailing_one": "{{count}} feed failed to update",
     "rssFeedsFailing_other": "{{count}} feeds failed to update"
   },
+  "pages": {
+    "search": {
+      "title": "Search Indexers",
+      "description": "Search your indexers and add a release to qBittorrent."
+    },
+    "crossSeed": {
+      "description": "Identify compatible torrents and automate cross-seeding across your instances."
+    },
+    "automations": {
+      "description": "Instance-level automation services managed by qui."
+    },
+    "transfers": {
+      "description": "Follow what qui moves between instances and what you share with other people."
+    },
+    "backups": {
+      "description": "Manage torrent backups for your instances"
+    },
+    "rss": {
+      "description": "Manage qBittorrent's native RSS feeds and auto-download rules"
+    },
+    "settings": {
+      "description": "Manage your application preferences and security"
+    }
+  },
   "sidebar": {
     "instances": "Instances",
     "allInstancesDisabled": "All instances are disabled",
@@ -566,6 +590,11 @@
       "menuFix": "Read the qui log"
     },
     "dismissFailed": "Couldn't dismiss the notice"
+  },
+  "passwordBanner": {
+    "title": "Password issues detected",
+    "description": "Some instances cannot decrypt their saved passwords, likely after a configuration change. Re-enter the password of each affected instance.",
+    "openSettings": "Re-enter passwords"
   },
   "databaseShrink": {
     "done": "Database file shrunk from {{before}} to {{after}}",

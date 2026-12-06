@@ -1,6 +1,5 @@
 {
   "title": "Configuració",
-  "description": "Gestiona les preferències i la seguretat de l'aplicació",
   "tabs": {
     "application": "Aplicació",
     "instances": "Instàncies",

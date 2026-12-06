@@ -152,13 +152,13 @@ export function useDestinations(close: () => void): PaletteGroup[] {
   const pageNotes: Record<string, string> = {
     dashboard: t("dashboard:description"),
     statistics: t("common:commandPalette.statisticsNote"),
-    search: t("search:pageDescription"),
-    "cross-seed": t("crossseed:pageDescription"),
-    automations: t("automations:page.description"),
-    transfers: t("transfers:page.description"),
-    backups: t("instances:backups.pageDescription"),
-    rss: t("rss:pageDescription"),
-    settings: t("settings:description"),
+    search: t("common:pages.search.description"),
+    "cross-seed": t("common:pages.crossSeed.description"),
+    automations: t("common:pages.automations.description"),
+    transfers: t("common:pages.transfers.description"),
+    backups: t("common:pages.backups.description"),
+    rss: t("common:pages.rss.description"),
+    settings: t("common:pages.settings.description"),
     logs: t("settings:logs.description"),
   }
   const pageSections: Record<string, PaletteGroup[]> = {
