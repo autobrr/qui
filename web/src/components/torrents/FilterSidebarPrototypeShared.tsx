@@ -7,7 +7,6 @@
 
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { TRACKER_HEALTH_DISPLAY } from "@/lib/torrent-table/row-display"
 import type { Category, TorrentFilters } from "@/types"
 import {
   Activity,
@@ -21,13 +20,16 @@ import {
   PlayCircle,
   RadioTower,
   RotateCw,
+  ServerCrash,
   StopCircle,
   Tag,
+  Unlink,
   Upload,
+  WifiOff,
   XCircle,
   type LucideIcon
 } from "lucide-react"
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react"
+import { useEffect, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react"
 
 export type SectionKey = "views" | "custom" | "status" | "categories" | "tags" | "trackers"
 export type TriState = "include" | "exclude" | "neutral"
@@ -61,7 +63,9 @@ export interface StatusMeta {
   shortLabel: string
   chipLabel: string
   icon: LucideIcon
+  toneClass?: string
   railPriority?: number
+  requiresTrackerHealth?: boolean
 }
 
 export const STATUS_ITEMS: StatusMeta[] = [
@@ -72,33 +76,23 @@ export const STATUS_ITEMS: StatusMeta[] = [
   { value: "active", labelKey: "filterSidebar.states.active", shortLabel: "Active", chipLabel: "Active", icon: PlayCircle },
   { value: "inactive", labelKey: "filterSidebar.states.inactive", shortLabel: "Inactive", chipLabel: "Idle", icon: StopCircle },
   { value: "running", labelKey: "filterSidebar.states.running", shortLabel: "Running", chipLabel: "Run", icon: PlayCircle },
-  { value: "stalled", labelKey: "filterSidebar.states.stalled", shortLabel: "Stalled", chipLabel: "Stall", icon: AlertCircle, railPriority: 3 },
-  { value: "stalled_uploading", labelKey: "filterSidebar.states.stalledUp", shortLabel: "Stalled ↑", chipLabel: "Stl ↑", icon: AlertCircle },
-  { value: "stalled_downloading", labelKey: "filterSidebar.states.stalledDown", shortLabel: "Stalled ↓", chipLabel: "Stl ↓", icon: AlertCircle },
-  { value: "errored", labelKey: "filterSidebar.states.errored", shortLabel: "Error", chipLabel: "Error", icon: XCircle, railPriority: 4 },
+  { value: "stalled", labelKey: "filterSidebar.states.stalled", shortLabel: "Stalled", chipLabel: "Stall", icon: AlertCircle, toneClass: "text-amber-500", railPriority: 3 },
+  { value: "stalled_uploading", labelKey: "filterSidebar.states.stalledUp", shortLabel: "Stalled ↑", chipLabel: "Stl ↑", icon: AlertCircle, toneClass: "text-amber-500" },
+  { value: "stalled_downloading", labelKey: "filterSidebar.states.stalledDown", shortLabel: "Stalled ↓", chipLabel: "Stl ↓", icon: AlertCircle, toneClass: "text-amber-500" },
+  { value: "errored", labelKey: "filterSidebar.states.errored", shortLabel: "Error", chipLabel: "Error", icon: XCircle, toneClass: "text-destructive", railPriority: 4 },
   { value: "checking", labelKey: "filterSidebar.states.checking", shortLabel: "Checking", chipLabel: "Check", icon: RotateCw },
   { value: "moving", labelKey: "filterSidebar.states.moving", shortLabel: "Moving", chipLabel: "Move", icon: MoveRight },
-  { value: "unregistered", labelKey: "filterSidebar.states.unregistered", shortLabel: "Unreg.", chipLabel: "Unreg", icon: TRACKER_HEALTH_DISPLAY.unregistered.icon, railPriority: 5 },
-  { value: "tracker_down", labelKey: "filterSidebar.states.trackerDown", shortLabel: "Tracker ↓", chipLabel: "Trk ↓", icon: TRACKER_HEALTH_DISPLAY.tracker_down.icon },
-  { value: "tracker_error", labelKey: "filterSidebar.states.trackerError", shortLabel: "Tracker !", chipLabel: "Trk !", icon: TRACKER_HEALTH_DISPLAY.tracker_error.icon },
-  { value: "cross-seeds", labelKey: "filterSidebar.states.crossSeeds", shortLabel: "Cross-seed", chipLabel: "Cross", icon: GitBranch },
+  { value: "unregistered", labelKey: "filterSidebar.states.unregistered", shortLabel: "Unreg.", chipLabel: "Unreg", icon: Unlink, toneClass: "text-rose-500", railPriority: 5, requiresTrackerHealth: true },
+  { value: "tracker_down", labelKey: "filterSidebar.states.trackerDown", shortLabel: "Tracker ↓", chipLabel: "Trk ↓", icon: WifiOff, toneClass: "text-amber-500", requiresTrackerHealth: true },
+  { value: "tracker_error", labelKey: "filterSidebar.states.trackerError", shortLabel: "Tracker !", chipLabel: "Trk !", icon: ServerCrash, toneClass: "text-purple-500", requiresTrackerHealth: true },
 ]
-
-export const ONLY_SECTION_CSS = [
-  "[data-prototype-only] [data-filter-header]{display:none}",
-  "[data-prototype-only] [data-filter-body]{padding:8px}",
-  "[data-prototype-only] [data-filter-section]{border:none;border-radius:0}",
-  "[data-prototype-only] [data-filter-section][data-state=\"open\"]>h3{display:none}",
-  "[data-prototype-only] [data-filter-section] [data-slot=\"accordion-content\"]>div{padding:0}",
-  "[data-prototype-only] [data-filter-section] .max-h-96{max-height:none}",
-  ...SECTIONS.map(({ key }) => `[data-prototype-only="${key}"] [data-filter-section]:not([data-filter-section="${key}"]){display:none}`),
-].join("\n")
 
 export const UNCAPPED = "xl:max-w-none!"
 
 export interface RenderSidebarOptions {
   className?: string
   headerActions?: ReactNode
+  forcedSection?: SectionKey
 }
 
 export interface HybridSidebarProps {
@@ -108,8 +102,13 @@ export interface HybridSidebarProps {
   filters: TorrentFilters
   onFilterChange: (filters: TorrentFilters) => void
   torrentCounts?: Record<string, number>
+  categorySizes?: Record<string, number>
+  tagSizes?: Record<string, number>
   categories?: Record<string, Category>
   tags?: string[]
+  useSubcategories?: boolean
+  supportsTrackerHealth?: boolean
+  isStaleData?: boolean
   renderSidebar: (options?: RenderSidebarOptions) => ReactNode
 }
 
@@ -173,15 +172,6 @@ export function writeStorage(storage: Storage, key: string, value: string | null
   }
 }
 
-export function revealSection(root: HTMLElement | null, section: SectionKey, scroll: boolean): void {
-  const item = root?.querySelector<HTMLElement>(`[data-filter-section="${section}"]`)
-  if (!item) return
-  if (item.dataset.state === "closed") {
-    item.querySelector<HTMLElement>("[data-slot=\"accordion-trigger\"]")?.click()
-  }
-  if (scroll) item.scrollIntoView({ block: "start" })
-}
-
 let currentModeLabel = "full"
 const modeListeners = new Set<(label: string) => void>()
 
@@ -200,6 +190,24 @@ export function usePrototypeModeLabel(): string {
     }
   }, [])
   return label
+}
+
+let hiddenFlyoutOpen = false
+const hiddenFlyoutListeners = new Set<() => void>()
+
+export function publishHiddenFlyoutOpen(open: boolean): void {
+  if (hiddenFlyoutOpen === open) return
+  hiddenFlyoutOpen = open
+  hiddenFlyoutListeners.forEach(listener => listener())
+}
+
+function subscribeHiddenFlyout(listener: () => void): () => void {
+  hiddenFlyoutListeners.add(listener)
+  return () => hiddenFlyoutListeners.delete(listener)
+}
+
+export function useHiddenFilterFlyoutOpen(): boolean {
+  return useSyncExternalStore(subscribeHiddenFlyout, () => hiddenFlyoutOpen, () => false)
 }
 
 export function FilterHeaderButton({

@@ -131,6 +131,7 @@ interface FilterSidebarProps {
   useSubcategories?: boolean
   className?: string
   headerActions?: ReactNode
+  forcedSection?: "views" | "custom" | "status" | "categories" | "tags" | "trackers"
   isStaleData?: boolean
   isMobile?: boolean
 }
@@ -206,6 +207,7 @@ const FilterSidebarComponent = ({
   useSubcategories = false,
   className = "",
   headerActions,
+  forcedSection,
   isStaleData = false,
   isMobile = false,
 }: FilterSidebarProps) => {
@@ -1751,7 +1753,7 @@ const FilterSidebarComponent = ({
         isStaleData ? "opacity-60 animate-stale" : ""
       }`}
     >
-      {headerActions && (
+      {headerActions && !forcedSection && (
         <div
           data-filter-header
           className={cn(
@@ -1782,9 +1784,9 @@ const FilterSidebarComponent = ({
           </div>
         </div>
       )}
-      <ScrollArea className={cn("flex-1 overscroll-contain select-none", headerActions ? "min-h-0" : "h-full")}>
-        <div data-filter-body className={viewMode === "dense" ? "px-3 py-2" : "p-4"}>
-          {!headerActions && (
+      <ScrollArea className={cn("flex-1 overscroll-contain select-none", headerActions || forcedSection ? "min-h-0" : "h-full")}>
+        <div data-filter-body className={forcedSection ? "p-2" : viewMode === "dense" ? "px-3 py-2" : "p-4"}>
+          {!headerActions && !forcedSection && (
             <div data-filter-header className={cn("flex items-center justify-between", viewMode === "dense" ? "mb-2" : "mb-4")}>
               <div className="flex items-center gap-2 min-w-0">
                 <h3 className="font-semibold">{t("filterSidebar.title")}</h3>
@@ -1824,20 +1826,25 @@ const FilterSidebarComponent = ({
 
           <Accordion
             type="multiple"
-            value={expandedItems}
-            onValueChange={setExpandedItems}
-            className={viewMode === "dense" ? "space-y-1" : "space-y-2"}
+            value={forcedSection ? [forcedSection] : expandedItems}
+            onValueChange={forcedSection ? undefined : setExpandedItems}
+            className={cn(
+              viewMode === "dense" ? "space-y-1" : "space-y-2",
+              forcedSection && "[&_[data-filter-section]]:border-0 [&_[data-filter-section]]:rounded-none [&_[data-filter-section]>h3]:hidden [&_[data-slot=accordion-content]>div]:p-0"
+            )}
           >
-            <FilterViewsSection
-              selectedFilters={selectedFilters}
-              onApply={applyFilterChange}
-              hasActiveFilters={hasActiveFilters}
-              triggerClassName={accordionTriggerClass}
-              contentClassName={accordionContentClass}
-              itemClassName={filterItemClass}
-            />
+            {(!forcedSection || forcedSection === "views") && (
+              <FilterViewsSection
+                selectedFilters={selectedFilters}
+                onApply={applyFilterChange}
+                hasActiveFilters={hasActiveFilters}
+                triggerClassName={accordionTriggerClass}
+                contentClassName={accordionContentClass}
+                itemClassName={filterItemClass}
+              />
+            )}
 
-            {selectedFilters.expr && (
+            {selectedFilters.expr && (!forcedSection || forcedSection === "custom") && (
               <AccordionItem value="custom" data-filter-section="custom" className="border rounded-lg">
                 <AccordionTrigger className={cn(accordionTriggerClass, "hover:no-underline")}>
                   <div className="flex items-center justify-between w-full">
@@ -1862,7 +1869,7 @@ const FilterSidebarComponent = ({
               </AccordionItem>
             )}
 
-            <AccordionItem value="status" data-filter-section="status" className="border rounded-lg">
+            <AccordionItem value="status" data-filter-section="status" className={cn("border rounded-lg", forcedSection && forcedSection !== "status" && "hidden")}>
               <AccordionTrigger className={cn(accordionTriggerClass, "hover:no-underline")}>
                 <div className="flex items-center justify-between w-full">
                   <span className="text-sm font-medium">{t("filterSidebar.status")}</span>
@@ -1964,7 +1971,7 @@ const FilterSidebarComponent = ({
               </AccordionContent>
             </AccordionItem>
 
-            <AccordionItem value="categories" data-filter-section="categories" className="border rounded-lg">
+            <AccordionItem value="categories" data-filter-section="categories" className={cn("border rounded-lg", forcedSection && forcedSection !== "categories" && "hidden")}>
               <AccordionTrigger className={cn(accordionTriggerClass, "hover:no-underline")}>
                 <div className="flex items-center justify-between w-full">
                   <span className="text-sm font-medium">{t("filterSidebar.categories")}</span>
@@ -2368,7 +2375,7 @@ const FilterSidebarComponent = ({
               </AccordionContent>
             </AccordionItem>
 
-            <AccordionItem value="tags" data-filter-section="tags" className="border rounded-lg">
+            <AccordionItem value="tags" data-filter-section="tags" className={cn("border rounded-lg", forcedSection && forcedSection !== "tags" && "hidden")}>
               <AccordionTrigger className={cn(accordionTriggerClass, "hover:no-underline")}>
                 <div className="flex items-center justify-between w-full">
                   <span className="text-sm font-medium">{t("filterSidebar.tags")}</span>
@@ -2689,7 +2696,7 @@ const FilterSidebarComponent = ({
               </AccordionContent>
             </AccordionItem>
 
-            <AccordionItem value="trackers" data-filter-section="trackers" className="border rounded-lg last:border-b">
+            <AccordionItem value="trackers" data-filter-section="trackers" className={cn("border rounded-lg last:border-b", forcedSection && forcedSection !== "trackers" && "hidden")}>
               <AccordionTrigger className={cn(accordionTriggerClass, "hover:no-underline")}>
                 <div className="flex items-center justify-between w-full">
                   <span className="text-sm font-medium">{t("filterSidebar.trackers")}</span>
@@ -3014,6 +3021,7 @@ export const FilterSidebar = memo(FilterSidebarComponent, (prevProps, nextProps)
   if (prevProps.instanceIds !== nextProps.instanceIds) return false
   if (prevProps.className !== nextProps.className) return false
   if (prevProps.headerActions !== nextProps.headerActions) return false
+  if (prevProps.forcedSection !== nextProps.forcedSection) return false
   if (prevProps.isStaleData !== nextProps.isStaleData) return false
   if (prevProps.isMobile !== nextProps.isMobile) return false
   if ((prevProps.readOnly ?? false) !== (nextProps.readOnly ?? false)) return false

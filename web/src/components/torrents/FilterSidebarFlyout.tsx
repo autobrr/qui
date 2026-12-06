@@ -5,7 +5,6 @@
 
 /* eslint-disable */
 
-import { FilterClearButton } from "@/components/torrents/FilterClearButton"
 import {
   FilterHeaderButton,
   SECTIONS,
@@ -16,7 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import type { TorrentFilters } from "@/types"
 import { PanelLeftClose, Pin, X } from "lucide-react"
-import type { RefObject, ReactNode } from "react"
+import { useEffect, useMemo, type ReactNode, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
 
 export type FlyoutState = { kind: "closed" } | { kind: "section"; section: SectionKey } | { kind: "hidden" }
@@ -24,47 +23,112 @@ export type FlyoutState = { kind: "closed" } | { kind: "section"; section: Secti
 interface FilterSidebarFlyoutProps {
   flyout: FlyoutState
   flyoutRef: RefObject<HTMLDivElement | null>
+  railRef: RefObject<HTMLDivElement | null>
+  returnFocusTo: RefObject<HTMLElement | null>
   focusedSection: boolean
   fromHidden: boolean
   left: number
   width: number
-  instanceId: number
   filters: TorrentFilters
-  totalActiveFilters: number
   renderSidebar: (options?: RenderSidebarOptions) => ReactNode
   onClose: () => void
+  onClearSection: (section: SectionKey) => void
   onDockIcons: () => void
   onPinFull: () => void
 }
 
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[tabindex]:not([tabindex=\"-1\"])",
+].join(",")
+
 export function FilterSidebarFlyout({
   flyout,
   flyoutRef,
+  railRef,
+  returnFocusTo,
   focusedSection,
   fromHidden,
   left,
   width,
-  instanceId,
   filters,
-  totalActiveFilters,
   renderSidebar,
   onClose,
+  onClearSection,
   onDockIcons,
   onPinFull,
 }: FilterSidebarFlyoutProps) {
   const { t } = useTranslation("torrents")
+  const isOpen = flyout.kind !== "closed"
+  const sectionKey = flyout.kind === "section" ? flyout.section : null
 
-  if (flyout.kind === "closed") return null
+  useEffect(() => {
+    if (!isOpen) return
+    const frame = requestAnimationFrame(() => {
+      const container = flyoutRef.current
+      if (!container) return
+      const searchInput = container.querySelector<HTMLInputElement>("input[type=\"search\"], input[type=\"text\"], input:not([type])")
+      if (searchInput && searchInput.offsetParent !== null) {
+        searchInput.focus()
+        return
+      }
+      container.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [flyoutRef, isOpen, sectionKey])
 
-  const activeSectionMeta = flyout.kind === "section"
-    ? SECTIONS.find(section => section.key === flyout.section) ?? null
-    : null
-  const activeSectionCount = activeSectionMeta ? activeSectionMeta.count(filters) : 0
+  useEffect(() => {
+    if (!isOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return
+      const target = event.target as HTMLElement | null
+      if (!target) return
+      if (flyoutRef.current?.contains(target)) return
+      if (railRef.current?.contains(target)) return
+      if (target.closest("[data-filter-header-trigger]")) return
+      if (target.closest("[data-radix-popper-content-wrapper], [role=\"dialog\"], [role=\"alertdialog\"]")) return
+      onClose()
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (document.querySelector("[role=\"menu\"], [role=\"listbox\"], [role=\"alertdialog\"], [role=\"dialog\"]:not([data-filter-flyout]), [data-slot=\"popover-content\"]")) {
+          return
+        }
+        event.stopPropagation()
+        onClose()
+        requestAnimationFrame(() => returnFocusTo.current?.focus())
+        return
+      }
+      if (event.key === "Tab" && flyoutRef.current) {
+        const nodes = Array.from(flyoutRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(el => el.offsetParent !== null)
+        if (nodes.length === 0) return
+        const first = nodes[0]
+        const last = nodes[nodes.length - 1]
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === flyoutRef.current)) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown, true)
+    window.addEventListener("keydown", onKeyDown, true)
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true)
+      window.removeEventListener("keydown", onKeyDown, true)
+    }
+  }, [flyoutRef, isOpen, onClose, railRef, returnFocusTo])
 
-  const fullHeaderActions = (
+  const fullHeaderActions = useMemo(() => (
     <>
       {fromHidden && (
-        <FilterHeaderButton label="Dock as icons" onClick={onDockIcons}>
+        <FilterHeaderButton label="Dock as live rail" onClick={onDockIcons}>
           <PanelLeftClose className="size-4" />
         </FilterHeaderButton>
       )}
@@ -72,18 +136,36 @@ export function FilterSidebarFlyout({
         <Pin className="size-4" />
       </FilterHeaderButton>
     </>
-  )
+  ), [fromHidden, onDockIcons, onPinFull])
+
+  if (!isOpen) return null
+
+  const activeSectionMeta = flyout.kind === "section"
+    ? SECTIONS.find(section => section.key === flyout.section) ?? null
+    : null
+  const activeSectionCount = activeSectionMeta ? activeSectionMeta.count(filters) : 0
+  const dialogLabel = activeSectionMeta ? t(activeSectionMeta.labelKey) : t("filterSidebar.title")
+
+  const handleCloseButton = () => {
+    onClose()
+    requestAnimationFrame(() => returnFocusTo.current?.focus())
+  }
 
   return (
     <>
       <div
+        aria-hidden="true"
         className="absolute inset-y-0 right-0 z-30 hidden bg-black/15 md:block"
         style={{ left }}
-        onPointerDown={onClose}
       />
       <div
         ref={flyoutRef}
-        className="absolute inset-y-0 z-40 hidden flex-col border-r bg-background shadow-xl md:flex"
+        role="dialog"
+        aria-modal="false"
+        aria-label={dialogLabel}
+        data-filter-flyout=""
+        tabIndex={-1}
+        className="absolute inset-y-0 z-40 hidden flex-col border-r bg-background shadow-xl outline-none md:flex"
         style={{ left, width }}
       >
         {flyout.kind === "section" && focusedSection && activeSectionMeta ? (
@@ -92,24 +174,34 @@ export function FilterSidebarFlyout({
               <div className="flex min-w-0 items-center gap-1.5">
                 <activeSectionMeta.icon className="size-4 shrink-0 text-muted-foreground" />
                 <h3 className="truncate text-sm font-semibold">{t(activeSectionMeta.labelKey)}</h3>
-                {activeSectionCount > 0 && <Badge variant="secondary" size="sm">{activeSectionCount}</Badge>}
+                {activeSectionCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onClearSection(activeSectionMeta.key)}
+                    aria-label={`Clear ${t(activeSectionMeta.labelKey)} filters`}
+                    className="inline-flex items-center"
+                  >
+                    <Badge variant="secondary" size="sm" className="gap-0.5 hover:bg-secondary/80">
+                      <X className="size-2.5" />
+                      {activeSectionCount}
+                    </Badge>
+                  </button>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-0.5">
                 <FilterHeaderButton label="Keep full sidebar open" onClick={onPinFull}>
                   <Pin className="size-4" />
                 </FilterHeaderButton>
-                <FilterHeaderButton label="Close" onClick={onClose}>
+                <FilterHeaderButton label="Close" onClick={handleCloseButton}>
                   <X className="size-4" />
                 </FilterHeaderButton>
               </div>
             </div>
-            {totalActiveFilters > 0 && (
-              <div className="flex shrink-0 items-center justify-end border-b border-border/40 px-3 py-1">
-                <FilterClearButton instanceId={instanceId} />
-              </div>
-            )}
-            <div data-prototype-only={flyout.section} className="min-h-0 flex-1 overflow-hidden">
-              {renderSidebar({ className: `${UNCAPPED} border-r-0! bg-transparent!` })}
+            <div className="min-h-0 flex-1 overflow-hidden">
+              {renderSidebar({
+                className: `${UNCAPPED} border-r-0! bg-transparent!`,
+                forcedSection: flyout.section,
+              })}
             </div>
           </>
         ) : (

@@ -5,14 +5,12 @@
 
 /* eslint-disable */
 
+import { useTriStateGesture, type useAdaptiveFilterData } from "@/components/torrents/FilterSidebarAdaptiveData"
 import {
   FilterHeaderButton,
   formatCompactCount,
-  getTriState,
   SECTIONS,
   stateButtonClass,
-  STATUS_ITEMS,
-  toggleTriState,
   type SectionKey
 } from "@/components/torrents/FilterSidebarPrototypeShared"
 import { Button } from "@/components/ui/button"
@@ -21,30 +19,35 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { useIncognito } from "@/lib/incognito"
+import { themeArea } from "@/lib/theme-areas"
 import { cn } from "@/lib/utils"
 import type { TorrentFilters } from "@/types"
-import { FilterX, PanelLeftDashed, PanelLeftOpen } from "lucide-react"
-import { useMemo } from "react"
+import { ChevronRight, FilterX, Minus, PanelLeftDashed, PanelLeftOpen } from "lucide-react"
+import { useMemo, type Ref } from "react"
 import { useTranslation } from "react-i18next"
 
+type AdaptiveData = ReturnType<typeof useAdaptiveFilterData>
+
 interface FilterIconRailProps {
+  railRef?: Ref<HTMLDivElement>
   live: boolean
   filters: TorrentFilters
-  onFilterChange: (filters: TorrentFilters) => void
-  torrentCounts?: Record<string, number>
+  data: AdaptiveData
+  isStaleData?: boolean
   openSection: SectionKey | null
   totalActiveFilters: number
   onExpand: () => void
   onHide: () => void
   onClearAll: () => void
-  onToggleSection: (section: SectionKey) => void
+  onToggleSection: (section: SectionKey, opener: HTMLElement | null) => void
 }
 
 export function FilterIconRail({
+  railRef,
   live,
   filters,
-  onFilterChange,
-  torrentCounts,
+  data,
+  isStaleData = false,
   openSection,
   totalActiveFilters,
   onExpand,
@@ -55,55 +58,31 @@ export function FilterIconRail({
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
   const { data: trackerIcons } = useTrackerIcons()
+  const gesture = useTriStateGesture()
   const visibleSections = SECTIONS.filter(section => !section.visible || section.visible(filters))
 
   const liveStatuses = useMemo(() => {
     if (!live) return []
-    const counts = torrentCounts ?? {}
-    return STATUS_ITEMS
-      .filter((item) => {
-        const active = getTriState(filters.status, filters.excludeStatus, item.value) !== "neutral"
-        if (active) return true
-        return item.railPriority !== undefined && (counts[`status:${item.value}`] ?? 0) > 0
-      })
-      .sort((a, b) => (a.railPriority ?? 99) - (b.railPriority ?? 99))
+    return data.statusEntries
+      .filter(entry => entry.state !== "neutral" || (entry.meta.railPriority !== undefined && entry.count > 0))
+      .sort((a, b) => Number(b.state !== "neutral") - Number(a.state !== "neutral") || (a.meta.railPriority ?? 99) - (b.meta.railPriority ?? 99))
       .slice(0, 5)
-  }, [filters.excludeStatus, filters.status, live, torrentCounts])
+  }, [data.statusEntries, live])
 
   const liveTrackers = useMemo(() => {
     if (!live) return []
-    const counts = torrentCounts ?? {}
-    const domains = new Set<string>()
-    for (const key of Object.keys(counts)) {
-      if (key.startsWith("tracker:")) {
-        const domain = key.slice("tracker:".length)
-        if (domain && (counts[key] ?? 0) > 0) domains.add(domain)
-      }
-    }
-    for (const domain of [...filters.trackers, ...filters.excludeTrackers]) {
-      if (domain) domains.add(domain)
-    }
-    return [...domains]
-      .map(domain => ({
-        domain,
-        count: counts[`tracker:${domain}`] ?? 0,
-        active: getTriState(filters.trackers, filters.excludeTrackers, domain) !== "neutral",
-      }))
-      .sort((a, b) => Number(b.active) - Number(a.active) || b.count - a.count)
+    return data.trackerGroups
+      .filter(group => group.key !== "")
+      .sort((a, b) => Number(b.state !== "neutral") - Number(a.state !== "neutral") || b.count - a.count)
       .slice(0, 4)
-  }, [filters.excludeTrackers, filters.trackers, live, torrentCounts])
-
-  const toggleStatus = (value: string, exclude: boolean) => {
-    const next = toggleTriState(filters.status, filters.excludeStatus, value, exclude)
-    onFilterChange({ ...filters, status: next.included, excludeStatus: next.excluded })
-  }
-  const toggleTracker = (value: string, exclude: boolean) => {
-    const next = toggleTriState(filters.trackers, filters.excludeTrackers, value, exclude)
-    onFilterChange({ ...filters, trackers: next.included, excludeTrackers: next.excluded })
-  }
+  }, [data.trackerGroups, live])
 
   return (
-    <div className="relative z-40 flex h-full w-full flex-col items-center py-1.5 select-none">
+    <div
+      ref={railRef}
+      {...themeArea("filter-sidebar")}
+      className={cn("relative z-40 flex h-full w-full flex-col items-center py-1.5 select-none", isStaleData && "opacity-60 animate-stale")}
+    >
       <FilterHeaderButton
         label="Expand filters"
         tooltipSide="right"
@@ -113,121 +92,146 @@ export function FilterIconRail({
       </FilterHeaderButton>
       <Separator className="my-1.5 w-6" />
 
-      <div className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto px-1 [scrollbar-width:none]">
+      <div
+        inert={isStaleData}
+        className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-1 pb-2 [mask-image:linear-gradient(to_bottom,black_calc(100%-14px),transparent)] [scrollbar-width:none]"
+      >
         {live && liveStatuses.length > 0 && (
-          <>
-            {liveStatuses.map((item) => {
-              const state = getTriState(filters.status, filters.excludeStatus, item.value)
-              const count = torrentCounts?.[`status:${item.value}`] ?? 0
-              const fullLabel = t(item.labelKey)
+          <div className="flex flex-col items-center gap-1">
+            {liveStatuses.map(({ meta, fullLabel, count, state }) => (
+              <Tooltip key={meta.value}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    {...gesture.bind(`rail-status:${meta.value}`, (exclude) => data.toggleStatus(meta.value, exclude))}
+                    aria-label={state === "exclude" ? `${fullLabel} (${count}, excluded)` : state === "include" ? `${fullLabel} (${count}, included)` : `${fullLabel} (${count})`}
+                    aria-pressed={state !== "neutral"}
+                    className={cn(
+                      "relative flex w-10 flex-col items-center justify-center gap-0.5 rounded-md py-1 transition-colors",
+                      stateButtonClass(state)
+                    )}
+                  >
+                    <meta.icon className={cn("size-3.5 shrink-0", state === "neutral" && meta.toneClass)} />
+                    <span className="text-10 font-medium leading-none tabular-nums opacity-75">
+                      {formatCompactCount(count)}
+                    </span>
+                    {state === "exclude" && (
+                      <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex size-3 items-center justify-center rounded-full bg-destructive text-destructive-foreground">
+                        <Minus className="size-2" />
+                      </span>
+                    )}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right" className="text-xs">
+                  {fullLabel} · {count}
+                  <span className="block opacity-70">Click to include · Ctrl/Cmd+click to exclude</span>
+                </TooltipContent>
+              </Tooltip>
+            ))}
+          </div>
+        )}
+
+        <div className={cn("flex flex-col items-center gap-0.5", live && "my-1 rounded-lg bg-muted/45 p-0.5 ring-1 ring-inset ring-border/40")}>
+          {visibleSections.map((section) => {
+            const count = section.count(filters)
+            const isActiveView = section.key === "views" && Boolean(data.activeView)
+            const label = t(section.labelKey)
+            const isOpen = openSection === section.key
+            return (
+              <Tooltip key={section.key}>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant={isOpen ? "secondary" : "ghost"}
+                    size="icon"
+                    className={cn("group relative size-8 shrink-0", (count > 0 || isActiveView) && "text-primary")}
+                    aria-label={isActiveView ? `${label}: ${data.activeView!.name}` : count > 0 ? `${label} (${count} active)` : label}
+                    aria-expanded={isOpen}
+                    aria-haspopup="dialog"
+                    onClick={(event) => onToggleSection(section.key, event.currentTarget)}
+                  >
+                    <section.icon className="size-4" />
+                    <ChevronRight
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute right-0.5 size-2.5 opacity-0 transition-opacity group-hover:opacity-60",
+                        isOpen && "opacity-75"
+                      )}
+                    />
+                    {count > 0 && (
+                      <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-10 font-medium leading-none text-primary-foreground">
+                        {count}
+                      </span>
+                    )}
+                    {isActiveView && (
+                      <span aria-hidden="true" className="absolute right-1 top-1 size-1.5 rounded-full bg-primary" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="right" className="text-xs">
+                  {label}
+                  {isActiveView && <span className="block opacity-70">{data.activeView!.name}</span>}
+                  {count > 0 && <span className="block opacity-70">{count} active</span>}
+                </TooltipContent>
+              </Tooltip>
+            )
+          })}
+        </div>
+
+        {live && liveTrackers.length > 0 && (
+          <div className="flex flex-col items-center gap-1 short:hidden">
+            {liveTrackers.map((group) => {
+              const display = incognito.tracker(group.displayName)
+              const iconName = incognito.on ? display : group.iconDomain
               return (
-                <Tooltip key={item.value} delayDuration={150}>
+                <Tooltip key={group.key}>
                   <TooltipTrigger asChild>
                     <button
                       type="button"
-                      onClick={(e) => toggleStatus(item.value, e.altKey)}
-                      onContextMenu={(e) => { e.preventDefault(); toggleStatus(item.value, true) }}
-                      aria-label={fullLabel}
-                      aria-pressed={state !== "neutral"}
+                      {...gesture.bind(`rail-tracker:${group.key}`, (exclude) => data.toggleTrackerGroup(group.domains, exclude))}
+                      aria-label={group.state === "exclude" ? `${display} (${group.count}, excluded)` : group.state === "include" ? `${display} (${group.count}, included)` : `${display} (${group.count})`}
+                      aria-pressed={group.state !== "neutral"}
                       className={cn(
-                        "flex w-10 flex-col items-center justify-center gap-0.5 rounded-md py-1 transition-colors",
-                        stateButtonClass(state)
+                        "relative flex w-10 flex-col items-center justify-center gap-0.5 rounded-md py-1 transition-colors",
+                        stateButtonClass(group.state)
                       )}
                     >
-                      <item.icon className="size-3.5 shrink-0" />
-                      <span className="text-10 font-medium leading-none tabular-nums opacity-75">
-                        {formatCompactCount(count)}
+                      <TrackerIconImage tracker={iconName} trackerIcons={trackerIcons} />
+                      <span className="text-10 leading-none tabular-nums opacity-70">
+                        {formatCompactCount(group.count)}
                       </span>
+                      {group.state === "exclude" && (
+                        <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex size-3 items-center justify-center rounded-full bg-destructive text-destructive-foreground">
+                          <Minus className="size-2" />
+                        </span>
+                      )}
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="right" className="text-xs">
-                    {fullLabel} · {count}
-                    <span className="block opacity-70">Click to filter · Right-click to exclude</span>
+                    {display} · {group.count}
+                    <span className="block opacity-70">Click to include · Ctrl/Cmd+click to exclude</span>
                   </TooltipContent>
                 </Tooltip>
               )
             })}
-            <Separator className="my-1 w-6" />
-          </>
-        )}
-
-        {visibleSections.map((section) => {
-          const count = section.count(filters)
-          const label = t(section.labelKey)
-          const isOpen = openSection === section.key
-          return (
-            <Tooltip key={section.key} delayDuration={150}>
-              <TooltipTrigger asChild>
-                <Button
-                  variant={isOpen ? "secondary" : "ghost"}
-                  size="icon"
-                  className={cn("relative size-8 shrink-0", count > 0 && "text-primary")}
-                  aria-label={label}
-                  aria-pressed={isOpen}
-                  onClick={() => onToggleSection(section.key)}
-                >
-                  <section.icon className="size-4" />
-                  {count > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-10 font-medium leading-none text-primary-foreground">
-                      {count}
-                    </span>
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="right" className="text-xs">
-                {label}
-                {count > 0 && <span className="block opacity-70">{count} active</span>}
-              </TooltipContent>
-            </Tooltip>
-          )
-        })}
-
-        {live && liveTrackers.length > 0 && (
-          <>
-            <Separator className="my-1 w-6" />
-            {liveTrackers.map(({ domain, count }) => {
-              const state = getTriState(filters.trackers, filters.excludeTrackers, domain)
-              const label = incognito.tracker(domain)
-              return (
-                <Tooltip key={domain} delayDuration={150}>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={(e) => toggleTracker(domain, e.altKey)}
-                      onContextMenu={(e) => { e.preventDefault(); toggleTracker(domain, true) }}
-                      aria-label={label}
-                      aria-pressed={state !== "neutral"}
-                      className={cn(
-                        "flex size-8 shrink-0 items-center justify-center rounded-md transition-colors",
-                        stateButtonClass(state)
-                      )}
-                    >
-                      <TrackerIconImage tracker={label} trackerIcons={trackerIcons} />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" className="text-xs">{label} · {count}</TooltipContent>
-                </Tooltip>
-              )
-            })}
-          </>
+          </div>
         )}
       </div>
 
-      <div className="mt-auto flex flex-col items-center gap-1 pt-1.5">
+      <div className="mt-auto flex flex-col items-center gap-1 pt-1">
         {totalActiveFilters > 0 && (
-          <Tooltip delayDuration={150}>
+          <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                aria-label="Clear sidebar filters"
+                aria-label={`Clear ${totalActiveFilters} sidebar filters`}
                 onClick={onClearAll}
               >
                 <FilterX className="size-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent side="right" className="text-xs">Clear sidebar filters</TooltipContent>
+            <TooltipContent side="right" className="text-xs">Clear {totalActiveFilters} sidebar filters</TooltipContent>
           </Tooltip>
         )}
         <Separator className="my-0.5 w-6" />

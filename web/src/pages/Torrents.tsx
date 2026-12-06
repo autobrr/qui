@@ -427,11 +427,14 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
     }
   }, [isMobile])
 
-  const renderDesktopSidebar = (options?: RenderSidebarOptions) => (
+  const isFilterDataStale = lastInstanceId !== null && lastInstanceId !== instanceId
+
+  const renderDesktopSidebar = useCallback((options?: RenderSidebarOptions) => (
     <FilterSidebar
       key={`filter-sidebar-${instanceId}`}
       className={options?.className}
       headerActions={options?.headerActions}
+      forcedSection={options?.forcedSection}
       instanceId={instanceId}
       instanceIds={unifiedScopeInstanceIds}
       readOnly={isAllInstances}
@@ -444,10 +447,24 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
       categories={categories}
       tags={tags}
       useSubcategories={useSubcategories}
-      isStaleData={lastInstanceId !== null && lastInstanceId !== instanceId}
+      isStaleData={isFilterDataStale}
       isMobile={false}
     />
-  )
+  ), [
+    categories,
+    categorySizes,
+    filters,
+    instanceId,
+    isAllInstances,
+    isFilterDataStale,
+    setFilters,
+    supportsTrackerHealth,
+    tagSizes,
+    tags,
+    torrentCounts,
+    unifiedScopeInstanceIds,
+    useSubcategories,
+  ])
 
   return (
     <div className="flex h-full relative">
@@ -459,8 +476,13 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
         filters={filters}
         onFilterChange={setFilters}
         torrentCounts={torrentCounts}
+        categorySizes={categorySizes}
+        tagSizes={tagSizes}
         categories={categories}
         tags={tags}
+        useSubcategories={useSubcategories}
+        supportsTrackerHealth={isAllInstances ? supportsTrackerHealth : undefined}
+        isStaleData={isFilterDataStale}
         renderSidebar={renderDesktopSidebar}
       />
 

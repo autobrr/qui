@@ -42,7 +42,7 @@ export function useSidebarVariant() {
   const fromUrl = pickEnum(search.variant, VARIANT_KEYS)
   const stored = pickEnum(readStorage(sessionStorage, VARIANT_STORAGE_KEY), VARIANT_KEYS)
   const showSwitcher = import.meta.env.DEV || fromUrl !== undefined || stored !== undefined
-  const variant: SidebarVariant = fromUrl ?? stored ?? (import.meta.env.DEV ? "AB1" : "current")
+  const variant: SidebarVariant = fromUrl ?? stored ?? (import.meta.env.DEV ? "AB2" : "current")
 
   useEffect(() => {
     if (fromUrl !== undefined) writeStorage(sessionStorage, VARIANT_STORAGE_KEY, fromUrl)

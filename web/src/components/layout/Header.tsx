@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog"
+import { useHiddenFilterFlyoutOpen } from "@/components/torrents/FilterSidebarPrototypeShared"
 import { TableActionsPlaceholder } from "@/components/torrents/TableActionsPlaceholder"
 import { TorrentManagementBar } from "@/components/torrents/TorrentManagementBar"
 import { themeArea } from "@/lib/theme-areas"
@@ -51,7 +52,7 @@ import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewSta
 import { usePersistedFilterSidebarState } from "@/hooks/usePersistedFilterSidebarState"
 import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedInstanceFilter"
-import { hasSidebarFilters } from "@/lib/filter-views"
+import { toViewFilters } from "@/lib/filter-views"
 import { api } from "@/lib/api"
 import {
   ALL_INSTANCES_ID,
@@ -241,7 +242,15 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
   const isGlobSearch = !!searchValue && /[*?]/.test(searchValue)
   const [filterSidebarCollapsed, setFilterSidebarCollapsed] = usePersistedFilterSidebarState(false)
   const [persistedSidebarFilters] = usePersistedFilters(selectedInstanceId ?? ALL_INSTANCES_ID)
-  const hasActiveSidebarFilters = shouldShowInstanceControls && hasSidebarFilters(persistedSidebarFilters)
+  const activeSidebarFilterCount = useMemo(() => {
+    if (!shouldShowInstanceControls) return 0
+    return Object.values(toViewFilters(persistedSidebarFilters)).reduce(
+      (sum, value) => sum + (Array.isArray(value) ? value.length : value ? 1 : 0),
+      0
+    )
+  }, [persistedSidebarFilters, shouldShowInstanceControls])
+  const hiddenFilterFlyoutOpen = useHiddenFilterFlyoutOpen()
+  const filterTriggerRef = useRef<HTMLButtonElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const lastFilterToggleRef = useRef(0)
 
@@ -253,7 +262,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
 
     lastFilterToggleRef.current = now
     if (filterSidebarCollapsed) {
-      const event = new CustomEvent("qui-prototype-filter-toggle", { cancelable: true })
+      const event = new CustomEvent("qui-prototype-filter-toggle", { cancelable: true, detail: filterTriggerRef.current })
       if (!window.dispatchEvent(event)) {
         return
       }
@@ -357,17 +366,26 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
+                  ref={filterTriggerRef}
+                  data-filter-header-trigger
                   variant="outline"
                   size="icon"
                   className="relative hidden md:inline-flex"
                   onClick={handleToggleFilters}
+                  aria-label={filterSidebarCollapsed && activeSidebarFilterCount > 0
+                    ? `${t("header.showFilters")} (${activeSidebarFilterCount})`
+                    : filterSidebarCollapsed
+                      ? t("header.showFilters")
+                      : t("header.hideFilters")}
+                  aria-expanded={filterSidebarCollapsed ? hiddenFilterFlyoutOpen : undefined}
+                  aria-haspopup={filterSidebarCollapsed ? "dialog" : undefined}
                 >
                   {filterSidebarCollapsed ? (
                     <FunnelPlus className="h-4 w-4" />
                   ) : (
                     <FunnelX className="h-4 w-4" />
                   )}
-                  {filterSidebarCollapsed && hasActiveSidebarFilters && (
+                  {filterSidebarCollapsed && activeSidebarFilterCount > 0 && (
                     <span
                       aria-hidden="true"
                       className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary ring-2 ring-background"
@@ -375,7 +393,12 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                   )}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{filterSidebarCollapsed ? t("header.showFilters") : t("header.hideFilters")}</TooltipContent>
+              <TooltipContent>
+                {filterSidebarCollapsed ? t("header.showFilters") : t("header.hideFilters")}
+                {filterSidebarCollapsed && activeSidebarFilterCount > 0 && (
+                  <span className="block opacity-70">{activeSidebarFilterCount}</span>
+                )}
+              </TooltipContent>
             </Tooltip>
             {isAllInstancesRoute && unifiedManageableInstances.length > 0 && (
               <>
