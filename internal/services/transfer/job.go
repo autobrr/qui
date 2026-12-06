@@ -575,7 +575,7 @@ func (j *job) release() {
 }
 
 func (j *job) giveBackSource(ctx context.Context) {
-	if !j.stoppedSource {
+	if !j.stoppedSource || j.reached(stepRemoveFromSource) {
 		return
 	}
 	for _, p := range j.parts {

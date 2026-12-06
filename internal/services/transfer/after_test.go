@@ -4,8 +4,10 @@
 package transfer_test
 
 import (
+	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -48,4 +50,36 @@ func TestTransferStopsTheTargetBeforeItStartsTheSourceAgain(t *testing.T) {
 				"the target stops before the source starts again")
 		})
 	}
+}
+
+func TestTransferKeepsTheTargetSeedingWhenTheRemovalFromTheSourceFails(t *testing.T) {
+	r := newRig(t)
+	s := newShow(t, showName)
+	r.seed(s)
+	rejected := false
+	r.src.SetOnWrite(func(endpoint string) {
+		r.src.Reject = 0
+		if endpoint == "torrents/delete" && !rejected {
+			rejected = true
+			r.src.Reject = http.StatusInternalServerError
+		}
+	})
+	req := r.request(s)
+	req.Options.After = transfer.AfterRemoveWithFiles
+
+	failed := r.run(req)
+
+	require.Equal(t, transfer.StateFailed, failed.State)
+	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
+	require.True(t, r.seeding(r.target.ID, s.hash), "the target seeds on")
+	require.True(t, r.src.Stopped(s.hash), "the source stays stopped until the removal ends")
+
+	r.setClock(clock.Add(time.Hour))
+	r.svc.Wake()
+	r.svc.Wait()
+
+	done := r.get(failed.ID)
+	require.Equal(t, transfer.StateDone, done.State, done.FailureReason)
+	require.False(t, r.src.Has(s.hash))
+	require.True(t, r.seeding(r.target.ID, s.hash), "the target seeds after the retry")
 }
