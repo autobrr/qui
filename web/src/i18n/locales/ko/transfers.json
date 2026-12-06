@@ -171,7 +171,8 @@
     "afterOptions": {
       "removeWithFiles": "원본에서 토렌트와 파일 제거",
       "keepFiles": "원본에서 토렌트만 제거하고 파일 유지",
-      "keepSeeding": "원본에서 계속 시딩"
+      "keepSeeding": "원본에서 계속 시딩",
+      "keepStopped": "원본에서 토렌트를 중지하고 유지"
     },
     "leaveStopped": "대상에서 토렌트를 중지된 상태로 두기",
     "way": "방식",

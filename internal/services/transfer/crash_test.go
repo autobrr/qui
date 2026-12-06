@@ -215,6 +215,70 @@ func TestTransferResumesAfterACrash(t *testing.T) {
 	}
 }
 
+func TestTransferKeepsTheSourceStoppedAfterARestart(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		at            string
+		killAtStartOn bool
+	}{
+		{name: "after the After step", at: "after:after"},
+		{name: "kill at the start on the target", killAtStartOn: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t)
+			s := newShow(t, showName)
+			r.seed(s)
+			req := r.request(s)
+			req.Options.After = transfer.AfterKeepStopped
+			child := newCrashChild()
+			r.dst.SetOnWrite(func(endpoint string) {
+				if tc.killAtStartOn && endpoint == "torrents/start" {
+					child.kill(t)
+				}
+			})
+			runCrashChild(t, crash{DB: r.dbPath, Request: req, At: tc.at}, child, tc.killAtStartOn)
+			r.dst.SetOnWrite(nil)
+
+			r.restart()
+			r.svc.Wait()
+
+			var id int64
+			require.NoError(t, r.db.QueryRowContext(t.Context(), `SELECT id FROM torrent_transfers`).Scan(&id))
+			record := r.get(id)
+			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+			require.True(t, r.src.Has(s.hash), "the source keeps the torrent")
+			require.True(t, r.src.Stopped(s.hash), "the torrent stays stopped on the source")
+			require.Zero(t, r.src.Writes("torrents/delete"))
+			require.Equal(t, contents(s, showName), tree(t, r.srcDir))
+			require.True(t, r.seeding(r.target.ID, s.hash), "the target seeds the torrent")
+		})
+	}
+}
+
+func TestTransferKeepsTheSourceForAnAfterChoiceThatItDoesNotKnow(t *testing.T) {
+	r := newRig(t)
+	s := newShow(t, showName)
+	r.seed(s)
+	runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: "after:prepare"}, newCrashChild(), false)
+	_, err := r.db.ExecContext(t.Context(), `UPDATE torrent_transfers SET options_json = json_set(options_json, '$.after', 'later')`)
+	require.NoError(t, err)
+
+	r.restart()
+	r.svc.Wait()
+
+	var id int64
+	require.NoError(t, r.db.QueryRowContext(t.Context(), `SELECT id FROM torrent_transfers`).Scan(&id))
+	record := r.get(id)
+	require.Equal(t, transfer.StateFailed, record.State)
+	require.Equal(t, transfer.FailurePermanent, record.FailureClass, record.FailureReason)
+	require.Contains(t, record.FailureReason, `does not know the choice "later"`)
+	require.True(t, r.src.Has(s.hash), "the source keeps the torrent")
+	require.False(t, r.src.Stopped(s.hash), "the source seeds on")
+	require.Zero(t, r.src.Writes("torrents/delete"))
+	require.Equal(t, contents(s, showName), tree(t, r.srcDir))
+	require.False(t, r.dst.Has(s.hash), "qui removes the torrent that it added")
+}
+
 func TestTransferCleanupKeepsTheHeadStartWhenTheResumeFails(t *testing.T) {
 	r := newRig(t)
 	s := newShow(t, showName)

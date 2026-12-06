@@ -183,7 +183,8 @@
     "afterOptions": {
       "removeWithFiles": "Elimina el torrent i els seus fitxers de l'origen",
       "keepFiles": "Elimina el torrent de l'origen i conserva'n els fitxers",
-      "keepSeeding": "Continua sembrant a l'origen"
+      "keepSeeding": "Continua sembrant a l'origen",
+      "keepStopped": "Atura el torrent a l'origen i conserva'l"
     },
     "leaveStopped": "Deixa el torrent aturat a la destinació",
     "way": "Mètode",

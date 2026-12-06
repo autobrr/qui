@@ -12,13 +12,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
-import type { InstanceResponse, TransferAfter, TransferWayChoice } from "@/types"
+import { TRANSFER_AFTER_VALUES, type InstanceResponse, type TransferAfter, type TransferWayChoice } from "@/types"
 import { ChevronDown, SlidersHorizontal } from "lucide-react"
 import { useId, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { countChangedOptions, type TransferFormValue } from "./transfer-form-value"
 
-const afterOptions: readonly TransferAfter[] = ["removeWithFiles", "keepFiles", "keepSeeding"]
 const wayOptions: readonly TransferWayChoice[] = ["auto", "copy", "bittorrent"]
 const noCategory = "none"
 const categoryPrefix = "category:"
@@ -76,7 +75,7 @@ export function TransferForm({ value, onChange, targets }: TransferFormProps) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {afterOptions.map(option => (
+              {TRANSFER_AFTER_VALUES.map(option => (
                 <SelectItem key={option} value={option}>{t(`form.afterOptions.${option}`)}</SelectItem>
               ))}
             </SelectContent>

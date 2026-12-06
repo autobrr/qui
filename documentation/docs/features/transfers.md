@@ -2,12 +2,12 @@
 sidebar_position: 15.6
 title: Move torrents and their files to another qBittorrent instance
 sidebar_label: Transfers
-description: "Transfer to Instance moves a torrent, its cross-seeds, and their files from one qBittorrent instance to another. qui copies the files, checks every piece, adds the torrents on the target, and then removes or keeps them on the source. The Transfers page shows each Transfer."
+description: "Transfer to Instance moves a torrent, its cross-seeds, and their files from one qBittorrent instance to another. qui copies the files, checks every piece, adds the torrents on the target, and then removes, stops, or keeps them on the source. The Transfers page shows each Transfer."
 ---
 
 # Transfers
 
-A Transfer moves a torrent and its files from one qBittorrent instance to another instance in qui. For example, you can move a torrent from a seedbox to a home server after 90 days. qui copies the files that the target does not have, checks every piece against the `.torrent`, and adds the torrent on the target. Then qui removes the torrent from the source, or keeps it, as you select.
+A Transfer moves a torrent and its files from one qBittorrent instance to another instance in qui. For example, you can move a torrent from a seedbox to a home server after 90 days. qui copies the files that the target does not have, checks every piece against the `.torrent`, and adds the torrent on the target. Then qui removes the torrent from the source, stops it there, or keeps it seeding, as you select.
 
 A Transfer also moves each torrent on the source instance that reads the same files, for example a cross-seed. A cross-seed that reads the files through hardlinks stays on the source in two cases. The first is a [Transfer torrent](#transfer-torrent). The second is a source whose files qui reaches [over SSH](#cross-seeds-on-hardlinks). The source is the instance that has the torrent now. The target is the instance that gets it.
 
@@ -31,7 +31,7 @@ The dialog and the action have the same fields:
 | Field | Description |
 | --- | --- |
 | **Target instance** | The instance that gets the torrent. It cannot be the source. |
-| **Save path** | The folder on the target. qui keeps the folders of the torrent and its cross-seeds below it. If you leave it empty, qui uses the save path that the target uses for the category. If you also leave the category empty, qui uses the default save path of the target. If you leave the save path empty and Automatic Torrent Management is the default mode of the target, qui turns it on for the torrent. If a cross-seed is in a folder below that save path, each torrent of the Transfer stays on manual management. If the way is **No copy** and the source keeps seeding, the torrent also stays on manual management. The two instances then read the same files, and the target must not move them. The action accepts the [save path templates](./automations.md#save-path-templates) of Export to Instance. |
+| **Save path** | The folder on the target. qui keeps the folders of the torrent and its cross-seeds below it. If you leave it empty, qui uses the save path that the target uses for the category. If you also leave the category empty, qui uses the default save path of the target. If you leave the save path empty and Automatic Torrent Management is the default mode of the target, qui turns it on for the torrent. If a cross-seed is in a folder below that save path, each torrent of the Transfer stays on manual management. If the way is **No copy** and the source keeps the torrent, seeding or stopped, the torrent also stays on manual management. The two instances then read the same files, and the target must not move them. The action accepts the [save path templates](./automations.md#save-path-templates) of Export to Instance. |
 | **Category** | The category on the target. |
 | **Tags** | The tags on the target. |
 | **After the Transfer** | What qui does with the torrent on the source when the target seeds it. See [After the Transfer](#after-the-transfer). |
@@ -49,7 +49,7 @@ You can move a torrent from one qBittorrent instance to another while its files 
 - Set **Save path** to the folder where the target sees the torrent's files now. With Docker, the path inside the target container can differ from the path on the source.
 - Set **After the Transfer** to **Remove the torrent from the source and keep its files**. The default, **Remove the torrent and its files from the source**, is also safe because qui keeps files that it did not copy. See [Files that stay on the source](#files-that-stay-on-the-source). The keep-files value says what you want.
 
-qui checks the files at that path against the `.torrent` and copies nothing. If qui has [file access](./instance-settings.md#local-filesystem-access) to the target and a file has the same name but other content, qui stops the Transfer and names the file. Without file access to the target, qBittorrent can replace such a file. With both Remove values, qui stops the torrent on the source before it starts the torrent on the target, so the tracker does not see two seeding locations.
+qui checks the files at that path against the `.torrent` and copies nothing. If qui has [file access](./instance-settings.md#local-filesystem-access) to the target and a file has the same name but other content, qui stops the Transfer and names the file. Without file access to the target, qBittorrent can replace such a file. With both Remove values and with **Stop the torrent on the source and keep it**, qui stops the torrent on the source before it starts the torrent on the target, so the tracker does not see two seeding locations.
 
 When qui reaches the files of both instances on its own disk and both point to the same files, the Transfers page shows the way as **No copy**. In other cases, the Transfers page shows another way, such as **Copy over SFTP** or **BitTorrent**, but no bytes move for files that are already there.
 
@@ -106,7 +106,7 @@ A Transfer torrent cannot make hardlinks on the target. Thus only the torrent th
 
 An automation can match several cross-seeds that have the same files through hardlinks. The rule then starts a Transfer for one of them. It skips the others while that Transfer is not complete, and while the target has one of them. A file such as an .nfo or a subtitle does not make two cross-seeds different. A cross-seed that has one more video file, for example a longer season pack, gets a Transfer of its own. The activity log of the rule does not show the torrents that the rule skips.
 
-With **Keep seeding on the source**, the files go to the target one time. With the other two values of **After the Transfer**, the moved torrent leaves the source. The next run of the rule then moves the next of these cross-seeds.
+With **Keep seeding on the source** or **Stop the torrent on the source and keep it**, the torrent stays on the source and the files go to the target one time. With the other two values of **After the Transfer**, the moved torrent leaves the source. The next run of the rule then moves the next of these cross-seeds.
 
 To move these cross-seeds too, give qui file access to the target, on qui's own disk or over SSH. You can also cross-seed again on the target.
 
@@ -136,13 +136,14 @@ If the target cannot confirm writes, qui first checks the partial files on the t
 
 ## After the Transfer
 
-The field **After the Transfer** has three values:
+The field **After the Transfer** has four values:
 
 - **Remove the torrent and its files from the source** (default).
 - **Remove the torrent from the source and keep its files**.
 - **Keep seeding on the source**. The torrent seeds on both instances.
+- **Stop the torrent on the source and keep it**. The torrent stays stopped in the torrent list of the source instance, with all its files. qui removes no torrent and no file on the source. The target seeds it unless **Leave the torrent stopped on the target** is on. You can start the torrent on the source again or remove it by hand later.
 
-With the first two values, qui stops the torrent on the source before it starts the torrent on the target. Thus, the private tracker does not see two seeding locations at the same time.
+With every value except **Keep seeding on the source**, qui stops the torrent on the source before it starts the torrent on the target. Thus, the private tracker does not see two seeding locations at the same time.
 
 Seeding time and ratio start at zero on the target.
 

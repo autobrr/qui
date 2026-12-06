@@ -68,13 +68,20 @@ func TestAutomationRuleWithATransferSaves(t *testing.T) {
 		Condition:        &models.RuleCondition{Field: models.FieldSeedingTime, Operator: models.OperatorGreaterThan, Value: "7776000"},
 	}, stored.Conditions.TransferToInstance)
 
+	rec = create(rule(action(target.ID, "keepStopped", "auto")))
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &created))
+	stored, err = store.Get(t.Context(), models.InstanceRuleOwner(source.ID), created.ID)
+	require.NoError(t, err)
+	require.Equal(t, "keepStopped", stored.Conditions.TransferToInstance.After)
+
 	for _, tc := range []struct {
 		name   string
 		action string
 		want   string
 	}{
 		{"unknown after and way", action(target.ID, "later", "rsync"),
-			`conditions.transferToInstance.after: after does not allow "later"; it allows removeWithFiles, keepFiles, keepSeeding` + "\n" +
+			`conditions.transferToInstance.after: after does not allow "later"; it allows removeWithFiles, keepFiles, keepSeeding, keepStopped` + "\n" +
 				`conditions.transferToInstance.way: way does not allow "rsync"; it allows auto, copy, bittorrent`},
 		{"missing target", action(target.ID+100, "", ""), "Target instance not found"},
 	} {

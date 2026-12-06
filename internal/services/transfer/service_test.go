@@ -584,33 +584,53 @@ func TestTransferFollowsTheAfterChoice(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
 		options       transfer.Options
-		sourceTorrent bool
 		sourceStopped bool
 		targetState   string
+		writes        []string
 	}{
-		{name: "keep seeding on both", options: transfer.Options{After: transfer.AfterKeepSeeding}, sourceTorrent: true, targetState: "stalledUP"},
+		{name: "keep seeding on both", options: transfer.Options{After: transfer.AfterKeepSeeding}, targetState: "stalledUP",
+			writes: []string{"homelab torrents/start"}},
 		{name: "leave stopped on the target", options: transfer.Options{After: transfer.AfterKeepSeeding, LeaveStopped: true},
-			sourceTorrent: true, targetState: "stoppedUP"},
+			targetState: "stoppedUP"},
+		{name: "keep the source stopped", options: transfer.Options{After: transfer.AfterKeepStopped}, sourceStopped: true, targetState: "stalledUP",
+			writes: []string{"seedbox torrents/stop", "homelab torrents/start"}},
+		{name: "keep the source stopped and leave the target stopped", options: transfer.Options{After: transfer.AfterKeepStopped, LeaveStopped: true},
+			sourceStopped: true, targetState: "stoppedUP", writes: []string{"seedbox torrents/stop"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRig(t)
 			s := newShow(t, showName)
 			r.seed(s)
+			var mu sync.Mutex
+			var writes []string
+			record := func(side string) func(string) {
+				return func(endpoint string) {
+					if endpoint == "torrents/stop" || endpoint == "torrents/start" {
+						mu.Lock()
+						writes = append(writes, side+" "+endpoint)
+						mu.Unlock()
+					}
+				}
+			}
+			r.src.SetOnWrite(record("seedbox"))
+			r.dst.SetOnWrite(record("homelab"))
 			req := r.request(s)
 			req.Options = tc.options
 
-			record := r.run(req)
+			done := r.run(req)
 
-			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+			require.Equal(t, transfer.StateDone, done.State, done.FailureReason)
 			require.Equal(t, contents(s, showName), tree(t, r.srcDir), "the source keeps its files")
-			require.Equal(t, tc.sourceTorrent, r.src.Has(s.hash))
-			if tc.sourceTorrent {
-				require.False(t, r.src.Stopped(s.hash), "the source seeds on")
-			}
+			require.True(t, r.src.Has(s.hash), "the source keeps the torrent")
+			require.Equal(t, tc.sourceStopped, r.src.Stopped(s.hash))
 			seeding, err := r.sync.GetTorrentRefsFresh(t.Context(), r.target.ID, qbittorrent.TorrentRefFilter{Hashes: infohash.ParseAll([]string{s.hash})})
 			require.NoError(t, err)
 			require.Len(t, seeding, 1)
 			require.Equal(t, tc.targetState, string(seeding[0].State))
+			mu.Lock()
+			defer mu.Unlock()
+			require.Equal(t, tc.writes, writes, "the source stops before the target starts")
+			require.Zero(t, r.src.Writes("torrents/delete"))
 		})
 	}
 }

@@ -972,7 +972,7 @@ type TransferToInstanceAction struct {
 	SavePath         string         `json:"savePath" doc:"The save path on the target instance. Supports Go templates, with the variables of 'exportToInstance.savePath'."`
 	Category         string         `json:"category,omitempty" doc:"The category on the target instance."`
 	Tags             []string       `json:"tags,omitempty" doc:"The tags on the target instance."`
-	After            string         `json:"after,omitempty" doc:"What happens on the source instance after the Transfer: 'removeWithFiles' removes the torrent and its files, 'keepFiles' removes the torrent and keeps the files, and 'keepSeeding' keeps the torrent seeding. Default 'removeWithFiles'."`
+	After            string         `json:"after,omitempty" doc:"What happens on the source instance after the Transfer: 'removeWithFiles' removes the torrent and its files, 'keepFiles' removes the torrent and keeps the files, 'keepSeeding' keeps the torrent seeding, and 'keepStopped' stops the torrent before the target starts it and keeps it with its files. Default 'removeWithFiles'."`
 	LeaveStopped     bool           `json:"leaveStopped,omitzero" doc:"Leave the torrent stopped on the target instance."`
 	Way              string         `json:"way,omitempty" doc:"How the files reach the target instance: 'copy' copies them through qui, 'bittorrent' lets the two qBittorrent instances pass them, and 'auto' lets qui choose. Default 'auto'."`
 	Condition        *RuleCondition `json:"condition,omitempty" doc:"Optional. When set, the action applies only to torrents that also match this condition. All running actions of a rule must have the same condition, or all must have none."`

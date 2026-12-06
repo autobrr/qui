@@ -187,7 +187,7 @@ This section lists every key of a rule as JSON, the condition fields and their o
 | `savePath` | string |  | The save path on the target instance. Supports Go templates, with the variables of `exportToInstance.savePath`. |
 | `category` | string |  | The category on the target instance. |
 | `tags` | array of string |  | The tags on the target instance. |
-| `after` | string | `removeWithFiles`, `keepFiles`, `keepSeeding` | What happens on the source instance after the Transfer: `removeWithFiles` removes the torrent and its files, `keepFiles` removes the torrent and keeps the files, and `keepSeeding` keeps the torrent seeding. Default `removeWithFiles`. |
+| `after` | string | `removeWithFiles`, `keepFiles`, `keepSeeding`, `keepStopped` | What happens on the source instance after the Transfer: `removeWithFiles` removes the torrent and its files, `keepFiles` removes the torrent and keeps the files, `keepSeeding` keeps the torrent seeding, and `keepStopped` stops the torrent before the target starts it and keeps it with its files. Default `removeWithFiles`. |
 | `leaveStopped` | boolean |  | Leave the torrent stopped on the target instance. |
 | `way` | string | `auto`, `copy`, `bittorrent` | How the files reach the target instance: `copy` copies them through qui, `bittorrent` lets the two qBittorrent instances pass them, and `auto` lets qui choose. Default `auto`. |
 | `condition` | condition |  | Optional. When set, the action applies only to torrents that also match this condition. All running actions of a rule must have the same condition, or all must have none. See Condition object. |

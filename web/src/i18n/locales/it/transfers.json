@@ -183,7 +183,8 @@
     "afterOptions": {
       "removeWithFiles": "Rimuovi il torrent e i suoi file dalla sorgente",
       "keepFiles": "Rimuovi il torrent dalla sorgente e mantieni i suoi file",
-      "keepSeeding": "Continua la distribuzione sulla sorgente"
+      "keepSeeding": "Continua la distribuzione sulla sorgente",
+      "keepStopped": "Ferma il torrent sulla sorgente e mantienilo"
     },
     "leaveStopped": "Lascia il torrent fermo sulla destinazione",
     "way": "Metodo",

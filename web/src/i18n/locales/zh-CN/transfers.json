@@ -171,7 +171,8 @@
     "afterOptions": {
       "removeWithFiles": "从来源移除种子及其文件",
       "keepFiles": "从来源移除种子但保留文件",
-      "keepSeeding": "在来源上继续做种"
+      "keepSeeding": "在来源上继续做种",
+      "keepStopped": "在来源上停止该种子并保留"
     },
     "leaveStopped": "在目标上保持种子停止",
     "way": "方式",

@@ -589,8 +589,17 @@ func (j *job) after(ctx context.Context) error {
 		return err
 	}
 	after := j.rec.Options.After
+	if !slices.Contains(Afters, after) {
+		return permanent("This qui does not know the choice %q for after the Transfer, so it keeps the torrent on %s. Start qui with the version that started the Transfer, or start the Transfer again.", after, j.source.Name)
+	}
+	stopSource := false
+	switch after {
+	case AfterRemoveWithFiles, AfterKeepFiles, AfterKeepStopped:
+		stopSource = true
+	case AfterKeepSeeding:
+	}
 	var detail []byte
-	if after != AfterKeepSeeding {
+	if stopSource {
 		running, err := j.running(ctx)
 		if err != nil {
 			return err
@@ -600,7 +609,7 @@ func (j *job) after(ctx context.Context) error {
 	if err := j.stepWith(ctx, StateFinishing, stepAfter, string(detail)); err != nil {
 		return err
 	}
-	if after != AfterKeepSeeding {
+	if stopSource {
 		if err := j.svc.deps.Sync.BulkAction(ctx, j.source.ID, j.hashes(), "pause"); err != nil {
 			return temporary("qui cannot stop %s on %s: %v", j.torrents("the"), j.source.Name, err)
 		}
@@ -616,18 +625,33 @@ func (j *job) after(ctx context.Context) error {
 	if !j.svc.commit(j.rec.ID) {
 		return errCancelled
 	}
-	if after == AfterKeepSeeding {
+	switch after {
+	case AfterKeepSeeding:
 		j.logf("%s seeds on %s and on %s.", j.torrents("The"), j.source.Name, j.target.Name)
 		return nil
+	case AfterKeepStopped:
+		j.stoppedSource = false
+		j.logf("%s stays stopped on %s with %s files.", j.torrents("The"), j.source.Name, j.its())
+		return nil
+	case AfterRemoveWithFiles, AfterKeepFiles:
 	}
 	keep := ""
-	if after == AfterRemoveWithFiles {
+	if j.removesFiles() {
 		keep = j.keepReason(ctx)
 	}
 	if err := j.stepWith(ctx, StateFinishing, stepRemoveFromSource, keep); err != nil {
 		return err
 	}
 	return j.removeFromSource(ctx, keep)
+}
+
+func (j *job) removesFiles() bool {
+	switch j.rec.Options.After {
+	case AfterRemoveWithFiles:
+		return true
+	case AfterKeepFiles, AfterKeepSeeding, AfterKeepStopped:
+	}
+	return false
 }
 
 func (j *job) running(ctx context.Context) ([]string, error) {
@@ -666,7 +690,7 @@ func (j *job) finishRemoval(ctx context.Context) error {
 			keep = step.Detail
 		}
 	}
-	if keep == "" && j.rec.Options.After == AfterRemoveWithFiles {
+	if keep == "" && j.removesFiles() {
 		keep = j.keepReason(ctx)
 	}
 	if err := j.stepWith(ctx, StateFinishing, stepRemoveFromSource, keep); err != nil {
@@ -680,7 +704,7 @@ func (j *job) removeFromSource(ctx context.Context, keep string) error {
 	if err != nil {
 		return temporary("qui cannot read the torrents of %s: %v", j.source.Name, err)
 	}
-	withFiles := j.srcFiles == nil && j.rec.Options.After == AfterRemoveWithFiles && keep == ""
+	withFiles := j.srcFiles == nil && j.removesFiles() && keep == ""
 	if len(present) > 0 {
 		hashes := make([]string, 0, len(present))
 		for _, t := range present {
@@ -692,7 +716,7 @@ func (j *job) removeFromSource(ctx context.Context, keep string) error {
 	}
 	j.stoppedSource = false
 	switch {
-	case j.rec.Options.After == AfterKeepFiles:
+	case !j.removesFiles():
 		j.logf("Removed %s from %s and kept %s files: %s stay in use.", j.torrents("the"), j.source.Name, j.its(), formatBytes(diskBytes(j.files)))
 	case keep != "":
 		j.logf("Removed %s from %s and kept %s files, because %s: %s stay in use.", j.torrents("the"), j.source.Name, j.its(), keep, formatBytes(diskBytes(j.files)))

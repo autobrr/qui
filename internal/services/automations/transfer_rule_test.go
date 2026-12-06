@@ -303,6 +303,27 @@ func TestTransferToInstanceDryRunListsWayAndSize(t *testing.T) {
 	}
 }
 
+func TestTransferToInstanceKeepsTheSourceStoppedInTheDryRunAndTheRun(t *testing.T) {
+	svc, db, runner, instanceIDs := transferRig(t, snapshotTorrent)
+	rules := []*models.Automation{transferRule(1, instanceIDs[1], models.TransferToInstanceAction{SavePath: "/archive", After: "keepStopped"})}
+
+	activities, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, true)
+	require.NoError(t, err)
+	require.Empty(t, runner.started, "a dry run starts no Transfer")
+	require.Len(t, runner.previews, 1)
+	require.Equal(t, transfer.AfterKeepStopped, runner.previews[0].Options.After)
+	views := transferActivities(t, svc, instanceIDs[0], activities)
+	require.Len(t, views, 1)
+	require.Equal(t, runningHash, views[0].Items[0].Hash)
+
+	_, err = svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
+	require.NoError(t, err)
+	require.Len(t, runner.started, 1)
+	require.Equal(t, transfer.AfterKeepStopped, runner.started[0].Options.After)
+	stored := storedTransferActivities(t, db, instanceIDs[0])
+	require.Equal(t, models.ActivityOutcomeSuccess, stored[len(stored)-1].Outcome)
+}
+
 func TestTransferToInstanceFollowsTheLastRuleForTorrentsThatShareFiles(t *testing.T) {
 	torrent := func(name string) string {
 		return `{"name":"` + name + `","state":"stalledUP","progress":1,"size":10,"tags":"","category":"","save_path":"/data","content_path":"/data/shared"}`
