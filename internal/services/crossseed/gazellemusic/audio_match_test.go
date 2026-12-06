@@ -4,6 +4,7 @@
 package gazellemusic
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestFindMatchAudioTracksFallback(t *testing.T) {
@@ -202,7 +204,9 @@ func TestFindMatchAudioTracksFallback(t *testing.T) {
 		t.Cleanup(server.Close)
 
 		client := fakeSiteClient(t, "redacted.sh", server.URL)
-		match, err := FindMatch(t.Context(), client, nil, map[string]int64{"Album/01 - Track.flac": 1_000_000}, 1_000_000, FindOptions{})
+		ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+		defer cancel()
+		match, err := FindMatch(ctx, client, nil, map[string]int64{"Album/01 - Track.flac": 1_000_000}, 1_000_000, FindOptions{})
 		if match != nil || err == nil || !IsRateLimited(err) {
 			t.Fatalf("match=%+v err=%v", match, err)
 		}

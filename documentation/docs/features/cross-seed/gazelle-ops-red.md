@@ -110,8 +110,8 @@ In order:
 
 1. Infohash match with the Gazelle-style `info["source"]` swap logic (see [nemorosa](https://github.com/KyokoMiki/nemorosa)). qui asks with the current source flag (`RED` or `OPS`).
 2. Filename search plus exact total size.
-3. For music albums only, when a filename search returns 20 results or fewer and no exact total size matches: a per-track audio check. qui narrows the search results to same-format near-size candidates, ranks them by closest total size (then closest file count), and fetches torrent details for at most 2 candidates through the site's Request slot without downloading any `.torrent` file. A candidate matches only when every audio track matches 1:1 by exact byte size on both sides and every difference is a non-audio, non-video, non-archive sidecar (such as cover art, `.log`, `.cue`, `.txt`, `.nfo`, or `.pdf`). Books stay exact-total-size only.
-4. Infohash match with the flag the site used before its rename (`PTH` or `APL`), which uploads from before the rename still carry. qui asks it only when the filename search cannot decide: no filename gives a usable search, or no search for a music file comes back with 20 results or fewer, because each one returns more or fails.
+3. For music albums only, when a filename search returns 20 release groups or fewer and no exact total size matches: a per-track audio check. qui narrows the search results to same-format near-size candidates, ranks them by closest total size (then closest file count), and fetches torrent details for at most 2 candidates through the site's Request slot without downloading any `.torrent` file. A candidate matches only when every audio track matches 1:1 by exact byte size on both sides and every difference is a non-audio, non-video, non-archive sidecar (such as cover art, `.log`, `.cue`, `.txt`, `.nfo`, or `.pdf`). Books stay exact-total-size only and stop after the first search that returns 20 release groups or fewer.
+4. Infohash match with the flag the site used before its rename (`PTH` or `APL`), which uploads from before the rename still carry. qui asks it only when the filename search cannot decide: no filename gives a usable search, or no decisive search comes back with 20 release groups or fewer.
 
 When a music album matches with differing sidecars:
 
@@ -178,18 +178,28 @@ For example, if you set only the RED key:
 
 ## Rate limiting
 
-Each RED and OPS site has one Request slot shared across the whole qui process. Every request to that site takes it: searches, `.torrent` downloads, and API key checks, across every trigger (completion search, manual search in the dialog, Library Scan) and every qBittorrent instance. Multiple instances do not multiply API pressure. The slot opens at the site's pace: 13 evenly spaced requests a minute on Orpheus (about one every 4.6 seconds), and 10 requests in 10 seconds on Redacted (one a second). Requests take turns in the order they arrive.
+Each RED and OPS site has one Request slot shared across the whole qui process. Every request to that site takes it: searches, `.torrent` downloads, and API key checks, across every trigger (completion search, manual search in the dialog, Library Scan) and every qBittorrent instance. Multiple instances do not multiply API pressure. Requests take turns in the order they arrive.
 
-When a site refuses a request for its rate limit (HTTP 429, or a response with the error "Rate limit exceeded"), qui puts the site in a Rate-limit cooldown and sends it nothing until the cooldown ends. The cooldown lasts as long as the site's response says (the `Retry-After` header, or Orpheus's `ttl`), or 1 minute when the response gives no time. The cooldown lives in memory only, so after a restart qui learns it again from the next refusal. During a cooldown:
+The slot opens at each site's pace. Redacted gets 10 requests in 10 seconds (one a second). Orpheus counts each kind of request with a different weight against a 60-second budget, so qui spaces the next request by what it just sent:
 
-- **Searches (completion search, manual search, Library Scan):** Each search has 45 seconds for its RED/OPS lookup. A lookup waits out a cooldown that ends within those 45 seconds, then asks. Otherwise it fails at once, and the search reports it as failed with the time the cooldown ends. A Library Scan first waits until no site that the next torrent asks is in a cooldown, so only a cooldown that starts during a lookup fails it.
-- **Match downloads (completion search, Library Scan):** When a completion search or Library Scan finds a match, downloading the `.torrent` waits out a cooldown of up to 60 seconds. A longer cooldown fails the add.
-- **Search dialog Add button and settings API key check:** Neither waits out a cooldown. During a cooldown, **Add** fails at once, and the API key check sends nothing and shows the "could not check the key" warning instead of a rejected key. Both still wait for their turn at the site's pace: about 4.6 seconds on Orpheus for each request ahead of them.
+| Orpheus request | Wait before the next request |
+| --- | --- |
+| Filename search | About 10.9 seconds |
+| `.torrent` download | About 3.3 seconds |
+| Hash lookup, torrent details, or API key check | 2 seconds |
+
+qui never sends Orpheus two requests less than 2 seconds apart (at most 5 requests in 10 seconds). It also keeps the total weight of every 60 seconds under Orpheus's budget, so a run of filename searches gets 5 of them a minute.
+
+When a site refuses a request for its rate limit (HTTP 429, or a response with the error "Rate limit exceeded"), qui puts the site in a Rate-limit cooldown at once and sends it nothing until the cooldown ends. The cooldown lasts as long as the site's response says (the `Retry-After` header, or Orpheus's `ttl`), or 1 minute when the response gives no time. The cooldown lives in memory only, so after a restart qui learns it again from the next refusal. For each refusal, qui writes a warning to its log with the site, the kind of request, the cooldown length, and the limiter numbers Orpheus sends (`ttl`, `balance`, `total`, `overshoot`), with no API key and no torrent name. On a refusal or during a cooldown:
+
+- **Searches (completion search, manual search, Library Scan):** Each search has 45 seconds for its RED/OPS lookup. When a cooldown ends within those 45 seconds, a waiting lookup waits it out and asks, and a refused request waits it out and sends the same request one more time. If the site refuses that second try too, the lookup fails. If the cooldown runs past those 45 seconds, the lookup fails at once, and the search reports it as failed with the time the cooldown ends. A Library Scan first waits until no site that the next torrent asks is in a cooldown, so only a cooldown that starts during a lookup can fail it.
+- **Match downloads (completion search, Library Scan):** When a completion search or Library Scan finds a match, downloading the `.torrent` waits out a cooldown of 60 seconds or less. A refused download with a cooldown of 60 seconds or less waits it out and sends the same request one more time. A second refusal or a longer cooldown fails the add.
+- **Search dialog Add button and settings API key check:** Neither waits out a cooldown or tries again, so a refusal fails at once. During a cooldown, **Add** fails at once, and the API key check sends nothing and shows the "could not check the key" warning instead of a rejected key. Both still wait for their turn at the site's pace: 2 to 11 seconds on Orpheus for each request ahead of them, depending on the kind of request.
 
 Gazelle and Torznab also differ in how qui applies time-based search constraints:
 
 - If a Library Scan asks Torznab indexers, it keeps the per-torrent interval floor of 60 seconds used for indexer searches.
-- If a Library Scan picks only OPS/RED sites, it has no interval between torrents. The Request slot of each site sets its pace, about 9 seconds a torrent on Orpheus.
+- If a Library Scan picks only OPS/RED sites, it has no interval between torrents. The Request slot of each site sets its pace: about 13 seconds a torrent on Orpheus for an album with no match (one hash lookup and one filename search).
 - Before a Library Scan searches its next torrent, it waits until no OPS/RED site that the torrent asks is in a Rate-limit cooldown.
 - qui stamps the Gazelle cooldown for a torrent when a Gazelle lookup completes, with or without a match. It also stamps it when Gazelle was enabled for the run but had nothing to look up for that torrent. Causes: the torrent failed the content gate, the local prefilter found the content, the target hash is already present, or a copy of the group seeds on each Gazelle site. A lookup that fails (tracker down, rate limited) does not stamp it, so the torrent stays eligible next run.
 - qui does not stamp the Gazelle cooldown when the API key for the target site is missing. If you add the key later, the next run searches the torrent on that site.
