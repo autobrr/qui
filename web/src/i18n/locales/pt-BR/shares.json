@@ -5,7 +5,7 @@
     "endAtFirstDownload": "Terminar no primeiro download completo",
     "endAtFirstDownloadDescription": "O Compartilhamento termina assim que um cliente tiver todos os arquivos.",
     "firstDownloaderOnly": "Somente o primeiro a baixar",
-    "firstDownloaderOnlyDescription": "Ativado: somente o primeiro endereço que baixar recebe o seu, então dois clientes atrás dele o recebem, ambos. Desativado: os destinatários também recebem os endereços uns dos outros e podem baixar entre si.",
+    "firstDownloaderOnlyDescription": "Ativado: somente o primeiro endereço que baixar recebe o seu, então dois clientes atrás do mesmo endereço o recebem, ambos. Desativado: os destinatários também recebem os endereços uns dos outros e podem baixar entre si.",
     "firstDownloaderOnlyUnavailable": "Indisponível com um tracker externo: o qui não vê nenhum anúncio."
   },
   "settings": {

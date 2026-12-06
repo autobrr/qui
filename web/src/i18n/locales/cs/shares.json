@@ -5,7 +5,7 @@
     "endAtFirstDownload": "Ukončit po prvním dokončeném stažení",
     "endAtFirstDownloadDescription": "Sdílení skončí, jakmile má jeden klient všechny soubory.",
     "firstDownloaderOnly": "Jen první stahující",
-    "firstDownloaderOnlyDescription": "Zapnuto: vaši adresu dostane jen první adresa, která stahuje, takže dva klienti za ní ji dostanou oba. Vypnuto: příjemci dostanou i adresy ostatních a mohou stahovat od sebe.",
+    "firstDownloaderOnlyDescription": "Zapnuto: vaši adresu dostane jen první adresa, která stahuje, takže dva klienti za stejnou adresou ji dostanou oba. Vypnuto: příjemci dostanou i adresy ostatních a mohou stahovat od sebe.",
     "firstDownloaderOnlyUnavailable": "S externím trackerem nedostupné: qui nevidí žádná ohlášení."
   },
   "settings": {

@@ -5,7 +5,7 @@
     "endAtFirstDownload": "Beim ersten vollständigen Download beenden",
     "endAtFirstDownloadDescription": "Die Freigabe endet, sobald ein Client alle Dateien hat.",
     "firstDownloaderOnly": "Nur der erste Downloader",
-    "firstDownloaderOnlyDescription": "An: Nur die erste Adresse, die herunterlädt, erhält deine, sodass zwei Clients dahinter sie beide bekommen. Aus: Empfänger erhalten auch die Adressen der anderen und können voneinander herunterladen.",
+    "firstDownloaderOnlyDescription": "An: Nur die erste Adresse, die herunterlädt, erhält deine, sodass zwei Clients hinter derselben Adresse sie beide bekommen. Aus: Empfänger erhalten auch die Adressen der anderen und können voneinander herunterladen.",
     "firstDownloaderOnlyUnavailable": "Mit einem externen Tracker nicht verfügbar: qui sieht keine Announces."
   },
   "settings": {

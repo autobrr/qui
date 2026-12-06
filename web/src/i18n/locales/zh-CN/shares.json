@@ -5,7 +5,7 @@
     "endAtFirstDownload": "首次完整下载后结束",
     "endAtFirstDownloadDescription": "一旦有客户端获得全部文件，分享即结束。",
     "firstDownloaderOnly": "仅限第一个下载者",
-    "firstDownloaderOnlyDescription": "开启：只有第一个下载的地址会获得你的地址，其后的两个客户端都会获得你的地址。关闭：接收者还会获得彼此的地址，从而可以互相下载。",
+    "firstDownloaderOnlyDescription": "开启：只有第一个下载的地址会获得你的地址，共用同一地址的两个客户端都会获得你的地址。关闭：接收者还会获得彼此的地址，从而可以互相下载。",
     "firstDownloaderOnlyUnavailable": "使用外部 Tracker 时不可用：qui 看不到汇报。"
   },
   "settings": {

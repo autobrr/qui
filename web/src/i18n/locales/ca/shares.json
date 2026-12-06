@@ -5,7 +5,7 @@
     "endAtFirstDownload": "Acaba a la primera baixada completa",
     "endAtFirstDownloadDescription": "La Compartició acaba tan bon punt un client té tots els fitxers.",
     "firstDownloaderOnly": "Només el primer que baixa",
-    "firstDownloaderOnlyDescription": "Activat: només la primera adreça que baixa rep la teva, així que dos clients darrere seu la reben tots dos. Desactivat: els destinataris també reben les adreces dels altres i poden baixar entre ells.",
+    "firstDownloaderOnlyDescription": "Activat: només la primera adreça que baixa rep la teva, així que dos clients darrere la mateixa adreça la reben tots dos. Desactivat: els destinataris també reben les adreces dels altres i poden baixar entre ells.",
     "firstDownloaderOnlyUnavailable": "No disponible amb un tracker extern: qui no veu cap anunci."
   },
   "settings": {
