@@ -391,7 +391,7 @@ func TestRetryKeepsTheCategoryOfTheTarget(t *testing.T) {
 	r.src.Edit(crossSeedHash, func(t *qbtstub.Torrent) { t.AddedOn = 100 })
 	r.src.Edit(s.hash, func(t *qbtstub.Torrent) { t.AddedOn = 200 })
 	req := r.request(s)
-	req.Placement.Category = "tv"
+	req.Placement.Category = transfer.Given("tv")
 	req.Options = transfer.Options{After: transfer.AfterKeepSeeding, LeaveStopped: true}
 	failed := r.run(req)
 	require.NoError(t, r.svc.Cancel(t.Context(), failed.ID))
@@ -436,7 +436,7 @@ func TestRetryUsesTheFolderOfTheCategoryAgain(t *testing.T) {
 			r.dst.Reject = http.StatusInternalServerError
 			failed := r.run(transfer.Request{
 				SourceInstanceID: r.source.ID, Hash: episodeHash, TargetInstanceID: r.target.ID,
-				Placement: transfer.PlacementRequest{Category: "archive"},
+				Placement: transfer.PlacementRequest{Category: transfer.Given("archive")},
 			})
 			require.NoError(t, r.svc.Cancel(t.Context(), failed.ID))
 			r.svc.Wait()
@@ -462,7 +462,7 @@ func TestRetryStartsFromTheRequestOfTheFirstStart(t *testing.T) {
 	r.seed(s)
 	r.dst.Reject = http.StatusInternalServerError
 	req := r.request(s)
-	req.Placement = transfer.PlacementRequest{Category: "tv", Tags: []string{"moved", "handover"}}
+	req.Placement = transfer.PlacementRequest{Category: transfer.Given("tv"), Tags: []string{"moved", "handover"}}
 	failed := r.run(req)
 	require.NoError(t, r.svc.Cancel(t.Context(), failed.ID))
 	r.svc.Wait()
@@ -498,7 +498,7 @@ func TestRetryRebuildsTheRequestOfARecordWithoutOne(t *testing.T) {
 			name: "a save path that the user gave",
 			start: func(r *rig, _ show) (transfer.PlacementRequest, func()) {
 				r.dst.Reject = http.StatusInternalServerError
-				return transfer.PlacementRequest{SavePath: filepath.Join(r.dstDir, "library"), Category: "tv", Tags: []string{"moved"}},
+				return transfer.PlacementRequest{SavePath: filepath.Join(r.dstDir, "library"), Category: transfer.Given("tv"), Tags: []string{"moved"}},
 					func() { r.dst.Reject = 0 }
 			},
 			folder: "library",
@@ -508,7 +508,7 @@ func TestRetryRebuildsTheRequestOfARecordWithoutOne(t *testing.T) {
 			start: func(r *rig, _ show) (transfer.PlacementRequest, func()) {
 				r.dst.AddCategory("tv", filepath.Join(r.dstDir, "tv"))
 				r.dst.Reject = http.StatusInternalServerError
-				return transfer.PlacementRequest{Category: "tv", Tags: []string{"moved"}}, func() { r.dst.Reject = 0 }
+				return transfer.PlacementRequest{Category: transfer.Given("tv"), Tags: []string{"moved"}}, func() { r.dst.Reject = 0 }
 			},
 			folder: "tv",
 		},
@@ -522,7 +522,7 @@ func TestRetryRebuildsTheRequestOfARecordWithoutOne(t *testing.T) {
 				r.src.Seed(crossSeed, r.srcPath())
 				r.src.Edit(crossSeedHash, func(t *qbtstub.Torrent) { t.AddedOn = 100 })
 				r.src.Edit(s.hash, func(t *qbtstub.Torrent) { t.AddedOn = 200 })
-				return transfer.PlacementRequest{Category: "tv", Tags: []string{"moved"}}, func() { cs.refuse = "" }
+				return transfer.PlacementRequest{Category: transfer.Given("tv"), Tags: []string{"moved"}}, func() { cs.refuse = "" }
 			},
 		},
 	} {

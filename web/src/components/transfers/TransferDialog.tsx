@@ -300,10 +300,19 @@ function SummaryTorrents({ state, hash }: { state: SummaryState; hash: string })
 
 function SummaryNotes({ state, className }: { state: SummaryState; className?: string }) {
   const { t } = useTranslation("transfers")
+  const instanceName = useInstanceName()
+  const incognito = useIncognito()
   const shown = state.kind === "summary" ? state.summary : null
-  if (!shown || (shown.freeKnown && shown.hints.length === 0)) return null
+  if (!shown || (shown.freeKnown && shown.hints.length === 0 && shown.newCategories.length === 0)) return null
   return (
     <div className={cn("space-y-1.5", className)}>
+      {shown.newCategories.length > 0 && state.kind === "summary" && (
+        <Note>{t("summary.newCategories", {
+          count: shown.newCategories.length,
+          instance: instanceName(state.targetInstanceId),
+          categories: shown.newCategories.map(incognito.category).join(", "),
+        })}</Note>
+      )}
       {!shown.freeKnown && <Note>{t("summary.freeUnknown")}</Note>}
       <TransferHints hints={shown.hints} />
     </div>

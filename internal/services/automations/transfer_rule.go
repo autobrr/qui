@@ -37,6 +37,7 @@ type pendingTransfer struct {
 	trackerDomain string
 	action        *models.TransferToInstanceAction
 	savePath      string
+	category      transfer.Part
 	rule          ruleRef
 	failureReason string
 	exportsToDo   map[infohash.Hash]int
@@ -74,6 +75,10 @@ func (s *Service) planTransfer(ctx context.Context, instanceID int, hash string,
 	}
 
 	pending := pendingTransfer{hash: parsed, torrent: torrent, action: action, rule: state.transferToInstanceRule}
+	var err error
+	if pending.category, err = transfer.ParseCategory(action.Category, action.CategoryFromSource); err != nil {
+		pending.failureReason = err.Error()
+	}
 	if action.SavePath != "" {
 		resolved, ok := renderExportSavePath(action.SavePath, torrent, state, evalCtx)
 		if !ok {
@@ -138,7 +143,7 @@ func (p pendingTransfer) request(instanceID int) transfer.Request {
 		SourceInstanceID: instanceID,
 		Hash:             p.hash.String(),
 		TargetInstanceID: p.action.TargetInstanceID,
-		Placement:        transfer.PlacementRequest{SavePath: p.savePath, Category: p.action.Category, Tags: p.action.Tags},
+		Placement:        transfer.PlacementRequest{SavePath: p.savePath, Category: p.category, Tags: p.action.Tags, TagsFromSource: p.action.TagsFromSource},
 		Options: transfer.Options{After: transfer.After(p.action.After), LeaveStopped: p.action.LeaveStopped,
 			ForcedWay: transfer.ForcedWays[p.action.Way]},
 		StartedBy: transfer.StartedByRule,

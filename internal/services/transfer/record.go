@@ -4,7 +4,13 @@
 package transfer
 
 import (
+	"encoding/json/v2"
+	"errors"
+	"slices"
+	"strings"
 	"time"
+
+	qbt "github.com/autobrr/go-qbittorrent"
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -112,9 +118,86 @@ type Choices struct {
 }
 
 type PlacementRequest struct {
-	SavePath string   `json:"savePath,omitempty"`
-	Category string   `json:"category,omitempty"`
-	Tags     []string `json:"tags,omitempty"`
+	SavePath       string
+	Category       Part
+	Tags           []string
+	TagsFromSource bool
+}
+
+type Part struct {
+	fromSource bool
+	value      string
+}
+
+func FromSource() Part { return Part{fromSource: true} }
+
+func Given(value string) Part { return Part{value: value} }
+
+var ErrCategoryTwice = errors.New("categoryFromSource and category cannot both be set")
+
+func ParseCategory(category string, fromSource bool) (Part, error) {
+	switch {
+	case fromSource && category != "":
+		return Part{}, ErrCategoryTwice
+	case fromSource:
+		return FromSource(), nil
+	}
+	return Given(category), nil
+}
+
+func (p Part) IsFromSource() bool { return p.fromSource }
+
+func (p Part) Value() string { return p.value }
+
+func (p Part) on(source string) string {
+	if p.fromSource {
+		return source
+	}
+	return p.value
+}
+
+type requestJSON struct {
+	SavePath           string   `json:"savePath,omitempty"`
+	Category           string   `json:"category,omitempty"`
+	CategoryFromSource bool     `json:"categoryFromSource,omitzero"`
+	Tags               []string `json:"tags,omitempty"`
+	TagsFromSource     bool     `json:"tagsFromSource,omitzero"`
+}
+
+func (p PlacementRequest) MarshalJSON() ([]byte, error) {
+	return json.Marshal(requestJSON{SavePath: p.SavePath, Category: p.Category.value, CategoryFromSource: p.Category.fromSource,
+		Tags: p.Tags, TagsFromSource: p.TagsFromSource})
+}
+
+func (p *PlacementRequest) UnmarshalJSON(data []byte) error {
+	var stored requestJSON
+	if err := json.Unmarshal(data, &stored); err != nil {
+		return err
+	}
+	category, err := ParseCategory(stored.Category, stored.CategoryFromSource)
+	if err != nil {
+		return err
+	}
+	*p = PlacementRequest{SavePath: stored.SavePath, Category: category, Tags: stored.Tags, TagsFromSource: stored.TagsFromSource}
+	return nil
+}
+
+func (p PlacementRequest) categoryAndTagsOf(torrent *qbt.Torrent) (category string, tags []string) {
+	category = p.Category.on(torrent.Category)
+	if !p.TagsFromSource {
+		return category, p.Tags
+	}
+	for tag := range strings.SplitSeq(torrent.Tags, ",") {
+		if tag = strings.TrimSpace(tag); tag != "" && !slices.Contains(tags, tag) {
+			tags = append(tags, tag)
+		}
+	}
+	for _, tag := range p.Tags {
+		if !slices.Contains(tags, tag) {
+			tags = append(tags, tag)
+		}
+	}
+	return category, tags
 }
 
 type Step struct {

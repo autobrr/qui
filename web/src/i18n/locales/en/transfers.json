@@ -176,8 +176,11 @@
     "savePathPlaceholderCategory": "Save path of the category",
     "category": "Category",
     "noCategory": "No category",
+    "sameAsSource": "Same as on the source",
     "tags": "Tags",
     "tagsPlaceholder": "tag1, tag2",
+    "extraTags": "Extra tags",
+    "tagsFromSource": "Keep the tags of the source",
     "after": "After the Transfer",
     "afterHelp": "What qui does with the torrent on the source once the target seeds it.",
     "afterOptions": {
@@ -194,7 +197,6 @@
       "copy": "Copy through qui",
       "bittorrent": "Transfer torrent"
     },
-    "categoryNeedsTarget": "Select a target instance first.",
     "moreOptions": "More options",
     "moreOptionsHint": "Save path, category, tags, way, target start",
     "changedCount_one": "{{count}} changed",
@@ -222,6 +224,8 @@
     "free": "Free on the target",
     "unknown": "Unknown",
     "freeUnknown": "Free space unknown: before qBittorrent 5.3, qBittorrent reports it only at its default save path.",
+    "newCategories_one": "New category on {{instance}}: {{categories}}",
+    "newCategories_other": "New categories on {{instance}}: {{categories}}",
     "notEnoughSpace": "The target has less free space than the Transfer needs.",
     "noFileAccess": "qui cannot see the files on {{instance}}, so a file with other content at the same path can be replaced.",
     "crossSeedsStay_one": "{{count}} cross-seed stays on {{source}}. It reads these files through hardlinks, and qui cannot make hardlinks on {{target}} without file access. To move it too, give qui file access to {{target}}, on qui's own disk or over SSH, or cross-seed again on {{target}}.",

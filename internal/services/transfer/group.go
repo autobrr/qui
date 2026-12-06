@@ -80,7 +80,8 @@ func stayLine(stay int, from, target *models.Instance) string {
 		`To move %s too, select the way "Auto" or "Copy through qui".`, who, from.Name, read, them)
 }
 
-func (s *Service) members(ctx context.Context, from, target *models.Instance, group []*source, placement Placement) ([]Member, error) {
+func (s *Service) members(ctx context.Context, from, target *models.Instance, group []*source, placement Placement, req PlacementRequest,
+	folderOf func(category string) string) ([]Member, error) {
 	backend, err := s.deps.Files.GetBackend(ctx, from.ID)
 	if err != nil {
 		return nil, fmt.Errorf("read the files of %s: %w", from.Name, err)
@@ -120,6 +121,10 @@ func (s *Service) members(ctx context.Context, from, target *models.Instance, gr
 			Placement:        placement,
 		}
 		m.Placement.SavePath = td.Join(placement.SavePath, td.FromSlash(d.ToSlash(rel)))
+		m.Placement.Category, m.Placement.Tags = req.categoryAndTagsOf(&src.torrent)
+		if folderOf != nil && td.Clean(folderOf(m.Placement.Category)) != m.Placement.SavePath {
+			m.Placement.AutoTMM = false
+		}
 		lands := target
 		if crossSeed != nil && src != representative {
 			lands = crossSeed

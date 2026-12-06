@@ -36,7 +36,7 @@ func TestTransferToInstanceStartsATransfer(t *testing.T) {
 		SourceInstanceID: instanceIDs[0],
 		Hash:             runningHash,
 		TargetInstanceID: instanceIDs[1],
-		Placement:        transfer.PlacementRequest{SavePath: "/archive/old", Category: "archive", Tags: []string{"moved"}},
+		Placement:        transfer.PlacementRequest{SavePath: "/archive/old", Category: transfer.Given("archive"), Tags: []string{"moved"}},
 		Options:          transfer.Options{After: transfer.AfterKeepFiles, LeaveStopped: true, ForcedWay: transfer.WayBitTorrent},
 		StartedBy:        transfer.StartedByRule,
 		RuleID:           new(1),
@@ -228,6 +228,24 @@ func TestTransferToInstanceKeepsTheSourceStoppedInTheDryRunAndTheRun(t *testing.
 	require.Equal(t, transfer.AfterKeepStopped, runner.started[0].Options.After)
 	stored := storedTransferActivities(t, db, instanceIDs[0])
 	require.Equal(t, models.ActivityOutcomeSuccess, stored[len(stored)-1].Outcome)
+}
+
+func TestTransferToInstanceTakesTheLabelsOfTheSourceInTheDryRunAndTheRun(t *testing.T) {
+	svc, _, runner, instanceIDs := transferRig(t, snapshotTorrent)
+	rules := []*models.Automation{transferRule(1, instanceIDs[1], models.TransferToInstanceAction{
+		CategoryFromSource: true, TagsFromSource: true, Tags: []string{"handover"},
+	})}
+	want := transfer.PlacementRequest{Category: transfer.FromSource(), TagsFromSource: true, Tags: []string{"handover"}}
+
+	_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, true)
+	require.NoError(t, err)
+	require.Len(t, runner.previews, 1)
+	require.Equal(t, want, runner.previews[0].Placement)
+
+	_, err = svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
+	require.NoError(t, err)
+	require.Len(t, runner.started, 1)
+	require.Equal(t, runner.previews[0], runner.started[0], "the dry run asks for the Transfer that the run starts")
 }
 
 func TestTransferToInstanceFollowsTheLastRuleForTorrentsThatShareFiles(t *testing.T) {

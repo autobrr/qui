@@ -94,7 +94,9 @@ export interface TransferRequest {
   targetInstanceId: number
   savePath: string
   category: string
+  categoryFromSource: boolean
   tags: string[]
+  tagsFromSource: boolean
   after: TransferAfter
   leaveStopped: boolean
   way: TransferWayChoice
@@ -120,6 +122,7 @@ export interface TransferSummary {
   noFileAccess: boolean
   stayOnSource: number
   hints: TransferHint[]
+  newCategories: TorrentCategory[]
 }
 
 export const transferPageSize = 50

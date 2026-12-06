@@ -168,7 +168,7 @@ func TestTransferWithNoCopyLeavesTheFilesToASourceThatKeepsTheTorrent(t *testing
 			s := newShow(t, showName)
 			r.seed(s)
 			req := r.request(s)
-			req.Placement.Category = "tv"
+			req.Placement.Category = transfer.Given("tv")
 			req.Options.After = tc.after
 
 			record := r.run(req)

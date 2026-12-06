@@ -176,8 +176,11 @@
     "savePathPlaceholderCategory": "Speicherpfad der Kategorie",
     "category": "Kategorie",
     "noCategory": "Keine Kategorie",
+    "sameAsSource": "Wie auf der Quelle",
     "tags": "Tags",
     "tagsPlaceholder": "tag1, tag2",
+    "extraTags": "Zusätzliche Tags",
+    "tagsFromSource": "Tags der Quelle behalten",
     "after": "Nach dem Transfer",
     "afterHelp": "Was qui mit dem Torrent auf der Quelle macht, sobald das Ziel ihn seedet.",
     "afterOptions": {
@@ -194,7 +197,6 @@
       "copy": "Über qui kopieren",
       "bittorrent": "Transfer-Torrent"
     },
-    "categoryNeedsTarget": "Wähle zuerst eine Zielinstanz.",
     "moreOptions": "Weitere Optionen",
     "moreOptionsHint": "Speicherpfad, Kategorie, Tags, Methode, gestoppt auf dem Ziel",
     "changedCount_one": "{{count}} geändert",
@@ -222,6 +224,8 @@
     "free": "Frei auf dem Ziel",
     "unknown": "Unbekannt",
     "freeUnknown": "Freier Speicher unbekannt: Vor qBittorrent 5.3 meldet qBittorrent ihn nur für seinen Standard-Speicherpfad.",
+    "newCategories_one": "Neue Kategorie auf {{instance}}: {{categories}}",
+    "newCategories_other": "Neue Kategorien auf {{instance}}: {{categories}}",
     "notEnoughSpace": "Das Ziel hat weniger freien Speicher, als der Transfer braucht.",
     "noFileAccess": "qui sieht die Dateien auf {{instance}} nicht, daher kann eine Datei mit anderem Inhalt am selben Pfad ersetzt werden.",
     "crossSeedsStay_one": "{{count}} Cross-Seed bleibt auf {{source}}. Er liest diese Dateien über Hardlinks, und qui kann auf {{target}} ohne Dateizugriff keine Hardlinks anlegen. Um ihn mit zu übertragen, gib qui Dateizugriff auf {{target}}, auf dem eigenen Datenträger von qui oder über SSH, oder führe Cross-Seed auf {{target}} erneut aus.",

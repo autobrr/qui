@@ -90,7 +90,7 @@ func (s *Service) groupPlacement(ctx context.Context, record *Record) (Placement
 	onTarget := record.Members[max(0, slices.IndexFunc(record.Members, func(m Member) bool {
 		return m.TargetInstanceID == record.TargetInstanceID
 	}))].Placement
-	placement := PlacementRequest{Category: onTarget.Category, Tags: onTarget.Tags}
+	placement := PlacementRequest{Category: Given(onTarget.Category), Tags: onTarget.Tags}
 	if !record.Members[0].Placement.SavePathOfTarget {
 		placement.SavePath = topFolder(pathsOf(target, targetFiles, saves[0]), saves)
 	}

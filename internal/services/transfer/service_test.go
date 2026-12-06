@@ -654,7 +654,7 @@ func TestTransferPutsATorrentAtTheSavePathOfItsCategory(t *testing.T) {
 			s := newShow(t, showName)
 			r.seed(s)
 			req := r.request(s)
-			req.Placement.Category = "archive"
+			req.Placement.Category = transfer.Given("archive")
 
 			record := r.run(req)
 
@@ -690,7 +690,7 @@ func TestTransferLeavesATorrentOnAutomaticManagement(t *testing.T) {
 			s := newShow(t, showName)
 			r.seed(s)
 			req := r.request(s)
-			req.Placement = transfer.PlacementRequest{Category: tc.category}
+			req.Placement = transfer.PlacementRequest{Category: transfer.Given(tc.category)}
 			if tc.savePath != "" {
 				req.Placement.SavePath = filepath.Join(r.dstDir, tc.savePath)
 			}
