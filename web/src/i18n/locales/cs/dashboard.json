@@ -222,5 +222,11 @@
       "storage": "Zobrazí se, když instance hlásí volné místo.",
       "top-trackers": "Zobrazí se, když je k dispozici 24h historie nahrávání."
     }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "Přizpůsobte si přehled",
+      "description": "Změňte pořadí karet, skryjte je a vyberte 1 až 3 sloupce. Každý profil zobrazení má vlastní rozvržení."
+    }
   }
 }

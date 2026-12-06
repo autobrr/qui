@@ -214,5 +214,11 @@
       "storage": "当实例上报剩余空间时显示。",
       "top-trackers": "当存在过去 24 小时上传记录时显示。"
     }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "自定义仪表盘",
+      "description": "重新排列或隐藏卡片，并选择 1 至 3 列布局。每个显示配置都会保留各自的布局。"
+    }
   }
 }

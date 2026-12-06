@@ -218,5 +218,11 @@
       "storage": "Shown when instances report free space.",
       "top-trackers": "Shown when 24 h upload history is available."
     }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "Customize your Dashboard",
+      "description": "Reorder or hide cards and pick 1 to 3 columns. Each Display profile keeps its own layout."
+    }
   }
 }

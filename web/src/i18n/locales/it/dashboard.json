@@ -218,5 +218,11 @@
       "storage": "Visibile quando le istanze riportano lo spazio libero.",
       "top-trackers": "Visibile quando è disponibile la cronologia di upload delle ultime 24 h."
     }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "Personalizza la dashboard",
+      "description": "Riordina o nascondi le schede e scegli da 1 a 3 colonne. Ogni profilo di visualizzazione mantiene il proprio layout."
+    }
   }
 }

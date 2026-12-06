@@ -201,6 +201,24 @@ describe("FeatureNotice", () => {
     expect(screen.queryByText("second.title")).not.toBeNull()
   })
 
+  it("shows a later notice when an earlier one is not mounted, and keeps it one per load", () => {
+    loadServerSnapshot()
+    renderNotice("second")
+    expect(screen.queryByText("second.title")).not.toBeNull()
+
+    renderNotice("first")
+    expect(bubbleShown()).toBe(false)
+
+    fireEvent.click(screen.getByRole("button", { name: "common:featureNotice.gotIt" }))
+    expect(screen.queryByText("second.title")).toBeNull()
+    expect(bubbleShown()).toBe(false)
+
+    cleanup()
+    _resetFeatureNoticesForTests()
+    renderNotice("first")
+    expect(bubbleShown()).toBe(true)
+  })
+
   it("shows nothing and stores nothing while the control is not in the page", () => {
     loadServerSnapshot()
     render(

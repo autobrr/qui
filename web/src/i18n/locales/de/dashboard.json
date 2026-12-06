@@ -218,5 +218,11 @@
       "storage": "Wird angezeigt, wenn Instanzen freien Speicherplatz melden.",
       "top-trackers": "Wird angezeigt, wenn ein 24-Std.-Upload-Verlauf vorliegt."
     }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "Dashboard anpassen",
+      "description": "Karten neu anordnen oder ausblenden und 1 bis 3 Spalten wählen. Jedes Anzeigeprofil behält sein eigenes Layout."
+    }
   }
 }

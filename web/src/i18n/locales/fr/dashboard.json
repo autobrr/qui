@@ -218,5 +218,11 @@
       "storage": "Affichée lorsque les instances signalent l'espace libre.",
       "top-trackers": "Affichée lorsqu'un historique d'envoi sur 24 h est disponible."
     }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "Personnalisez votre tableau de bord",
+      "description": "Réorganisez ou masquez des cartes et choisissez de 1 à 3 colonnes. Chaque profil d’affichage garde sa propre disposition."
+    }
   }
 }

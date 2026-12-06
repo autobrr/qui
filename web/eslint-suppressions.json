@@ -185,11 +185,6 @@
       "count": 1
     }
   },
-  "src/components/feature-notice/notices.ts": {
-    "qui/entry-files": {
-      "count": 1
-    }
-  },
   "src/components/indexers/AutodiscoveryDialog.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -1292,11 +1287,6 @@
   },
   "src/components/torrents/table/CompactRow.tsx": {
     "shadcn/require-static-classes": {
-      "count": 1
-    }
-  },
-  "src/components/torrents/table/GroupCopiesNoticePicture.tsx": {
-    "shadcn/no-arbitrary-values": {
       "count": 1
     }
   },

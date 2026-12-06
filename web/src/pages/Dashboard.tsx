@@ -6,6 +6,8 @@
 import { LazyDashboardLayoutEditor } from "@/components/dashboard/lazy-dashboard-layout-editor"
 import { DashboardOverview } from "@/components/dashboard/DashboardOverview"
 import { DashboardPlaceholder } from "@/components/dashboard/DashboardPlaceholder"
+import { markFeatureNoticeSeen } from "@/components/feature-notice/due-notice"
+import { FeatureNotice } from "@/components/feature-notice/FeatureNotice"
 import { MigrationHint } from "@/components/instances/MigrationHint"
 import { PasswordIssuesBanner } from "@/components/instances/PasswordIssuesBanner"
 import { Page, type PageUtilityVariant } from "@/components/layout/Page"
@@ -825,28 +827,40 @@ export function Dashboard() {
             <TooltipContent>{t("addInstance")}</TooltipContent>
           </Tooltip>
           {hasActiveInstances && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant={editMode ? "secondary" : variant}
-                  size="icon"
-                  className="shrink-0"
-                  aria-label={editMode ? t("layout.editing") : t("layout.edit")}
-                  aria-expanded={editMode}
-                  aria-disabled={!settingsSettled || undefined}
-                  onPointerEnter={() => void LazyDashboardLayoutEditor.preload()}
-                  onFocus={() => void LazyDashboardLayoutEditor.preload()}
-                  onTouchStart={() => void LazyDashboardLayoutEditor.preload()}
-                  onClick={() => {
-                    if (settingsSettled) {
-                      setEditingProfileId(current => current === activeProfile.id ? null : activeProfile.id)
-                    }
-                  }}
-                >
-                  <LayoutGrid className="size-4" aria-hidden="true" />
-                </Button>
-              </TooltipTrigger>
+            <Tooltip disableHoverableContent>
+              <FeatureNotice
+                id="dashboard-layout"
+                side="bottom"
+                onAction={() => {
+                  void LazyDashboardLayoutEditor.preload()
+                  if (settingsSettled) {
+                    setEditingProfileId(activeProfile.id)
+                  }
+                }}
+              >
+                <TooltipTrigger asChild onFocus={(event) => event.preventDefault()}>
+                  <Button
+                    type="button"
+                    variant={editMode ? "secondary" : variant}
+                    size="icon"
+                    className="shrink-0"
+                    aria-label={editMode ? t("layout.editing") : t("layout.edit")}
+                    aria-expanded={editMode}
+                    aria-disabled={!settingsSettled || undefined}
+                    onPointerEnter={() => void LazyDashboardLayoutEditor.preload()}
+                    onFocus={() => void LazyDashboardLayoutEditor.preload()}
+                    onTouchStart={() => void LazyDashboardLayoutEditor.preload()}
+                    onClick={() => {
+                      if (settingsSettled) {
+                        markFeatureNoticeSeen("dashboard-layout")
+                        setEditingProfileId(current => current === activeProfile.id ? null : activeProfile.id)
+                      }
+                    }}
+                  >
+                    <LayoutGrid className="size-4" aria-hidden="true" />
+                  </Button>
+                </TooltipTrigger>
+              </FeatureNotice>
               <TooltipContent>{editMode ? t("layout.editing") : t("layout.edit")}</TooltipContent>
             </Tooltip>
           )}

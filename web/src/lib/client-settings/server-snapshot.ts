@@ -49,6 +49,7 @@ const SYNCED_KEYS = new Set<string>([
   "qui-statistics-series-colors",
   "qui-statistics-period",
   "qui-dashboard-chart-view",
+  "qui-dashboard-layout",
   "qui-dashboard-open-instances",
   "qui-support-shortcut-hidden",
   "qui-support-reminder-off",

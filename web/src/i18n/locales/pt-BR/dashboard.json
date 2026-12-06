@@ -218,5 +218,11 @@
       "storage": "Exibido quando as instâncias informam espaço livre.",
       "top-trackers": "Exibido quando há histórico de envio das últimas 24 h."
     }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "Personalize o seu painel",
+      "description": "Reordene ou oculte cartões e escolha de 1 a 3 colunas. Cada perfil de exibição mantém o próprio layout."
+    }
   }
 }

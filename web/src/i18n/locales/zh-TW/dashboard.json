@@ -214,5 +214,11 @@
       "storage": "當實例回報剩餘空間時顯示。",
       "top-trackers": "當有過去 24 小時上傳紀錄時顯示。"
     }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "自訂儀表板",
+      "description": "重新排列或隱藏卡片，並選擇 1 至 3 欄配置。每個顯示設定檔都會保留各自的版面配置。"
+    }
   }
 }

@@ -218,5 +218,11 @@
       "storage": "Es mostra quan les instàncies informen de l'espai lliure.",
       "top-trackers": "Es mostra quan hi ha historial de pujada de les últimes 24 h."
     }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "Personalitza el tauler",
+      "description": "Reordena o amaga targetes i tria d’1 a 3 columnes. Cada perfil de visualització desa la seva pròpia disposició."
+    }
   }
 }
