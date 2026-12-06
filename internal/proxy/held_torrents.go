@@ -75,9 +75,17 @@ func (h *Handler) admitWrite(w http.ResponseWriter, r *http.Request, body []byte
 		change, changes, parseErr = parse(qbtForm(form))
 	}
 	if !readable || parseErr != nil {
+		_, release, err := h.syncManager.LockWrites(ctx, []int{instanceID})
+		if err != nil {
+			logger.Warn().Err(err).Msg("Refused a proxied write while it waited for the start of a Transfer or a Share")
+			http.Error(w, "qui cannot check whether a Transfer or a Share holds this torrent", http.StatusServiceUnavailable)
+			return write, false
+		}
 		if !h.syncManager.HasGateWork(instanceID) {
+			write.release = release
 			return write, true
 		}
+		release()
 		logger.Warn().Msg("Refused a proxied write that qui cannot read")
 		http.Error(w, "qui cannot read the torrents of this request", http.StatusBadRequest)
 		return write, false

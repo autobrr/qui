@@ -395,6 +395,7 @@ type SyncManager struct {
 	helperTorrents atomic.Pointer[HelperTorrents]
 	holds          atomic.Pointer[Holds]
 	shareEnder     atomic.Pointer[ShareEnder]
+	instanceLocks  instanceLocks
 
 	syncEventSinkMu sync.RWMutex
 	syncEventSink   SyncEventSink
@@ -1241,9 +1242,11 @@ func countListed(hashes []infohash.Hash) func(torrentIndex) (int, int) {
 }
 
 func (sm *SyncManager) editGated(ctx context.Context, instanceID int, hashes []string, operation string, change Change, actor Actor, call func(client *Client, ids []string) error) error {
-	if err := sm.passGate(ctx, instanceID, change.On(hashes), actor); err != nil {
+	release, err := sm.passGate(ctx, instanceID, change.On(hashes), actor)
+	if err != nil {
 		return err
 	}
+	defer release()
 	var cleanup *Change
 	if change.Kind.cleansFolders() {
 		cleanup = &change
@@ -3931,9 +3934,11 @@ func (sm *SyncManager) CreateCategory(ctx context.Context, instanceID int, name 
 
 func (sm *SyncManager) EditCategory(ctx context.Context, instanceID int, name string, path string, actor Actor) error {
 	change := Change{Kind: ChangeEditCategory, EditedCategory: name, Path: path, KeepDownloadPath: true}
-	if err := sm.passGate(ctx, instanceID, change, actor); err != nil {
+	release, err := sm.passGate(ctx, instanceID, change, actor)
+	if err != nil {
 		return err
 	}
+	defer release()
 
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
 	if err != nil {
@@ -3976,9 +3981,11 @@ func (sm *SyncManager) RemoveCategories(ctx context.Context, instanceID int, cat
 			return ErrInvalidCategoryName
 		}
 	}
-	if err := sm.passGate(ctx, instanceID, Change{Kind: ChangeRemoveCategories, Categories: categories}, actor); err != nil {
+	release, err := sm.passGate(ctx, instanceID, Change{Kind: ChangeRemoveCategories, Categories: categories}, actor)
+	if err != nil {
 		return err
 	}
+	defer release()
 
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
 	if err != nil {
@@ -4055,9 +4062,11 @@ func (sm *SyncManager) SetAppPreferences(ctx context.Context, instanceID int, pr
 		paths.TempPath = new(value)
 	}
 	if paths.set() {
-		if err := sm.passGate(ctx, instanceID, Change{Kind: ChangeSetPreferences, DefaultPaths: paths}, actor); err != nil {
+		release, err := sm.passGate(ctx, instanceID, Change{Kind: ChangeSetPreferences, DefaultPaths: paths}, actor)
+		if err != nil {
 			return err
 		}
+		defer release()
 	}
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
 	if err != nil {

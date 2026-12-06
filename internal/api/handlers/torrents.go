@@ -1323,9 +1323,18 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.Sort(targetInstanceIDs)
 
+	ctx := r.Context()
 	if change, gated := bulkActionChange(req); gated && len(targetInstanceIDs) > 1 {
+		lockedCtx, release, err := h.syncManager.LockWrites(ctx, targetInstanceIDs)
+		if err != nil {
+			log.Error().Err(err).Ints("instanceIDs", targetInstanceIDs).Str("action", req.Action).Msg("Failed to wait for the writes of the instances")
+			RespondError(w, http.StatusInternalServerError, "Failed to perform bulk action")
+			return
+		}
+		defer release()
+		ctx = lockedCtx
 		for _, targetInstanceID := range targetInstanceIDs {
-			err := h.syncManager.CheckChange(r.Context(), targetInstanceID, change.On(targetsByInstance[targetInstanceID]), userActor)
+			err := h.syncManager.CheckChange(ctx, targetInstanceID, change.On(targetsByInstance[targetInstanceID]), userActor)
 			if respondIfRefused(w, err, targetInstanceID, "torrents:holdCheck") {
 				return
 			}
@@ -1338,7 +1347,7 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		actionErr := h.executeBulkActionForInstance(r.Context(), targetInstanceID, req, hashes)
+		actionErr := h.executeBulkActionForInstance(ctx, targetInstanceID, req, hashes)
 		if respondIfRefused(w, actionErr, targetInstanceID, "torrents:holdCheck") {
 			return
 		}

@@ -86,16 +86,24 @@ func (sm *SyncManager) HasGateWork(instanceID int) bool {
 }
 
 func (sm *SyncManager) Admit(ctx context.Context, instanceID int, change Change, actor Actor) (release func(), err error) {
-	return func() {}, sm.passGate(ctx, instanceID, change, actor)
+	if release, err = sm.passGate(ctx, instanceID, change, actor); err != nil {
+		return func() {}, err
+	}
+	return release, nil
 }
 
-func (sm *SyncManager) passGate(ctx context.Context, instanceID int, change Change, actor Actor) error {
+func (sm *SyncManager) passGate(ctx context.Context, instanceID int, change Change, actor Actor) (release func(), err error) {
+	release, err = sm.lockWrite(ctx, instanceID, actor)
+	if err != nil {
+		return nil, err
+	}
 	admitted, err := sm.admit(ctx, instanceID, change, actor)
 	if err != nil {
-		return err
+		release()
+		return nil, err
 	}
 	sm.endShares(ctx, instanceID, change, admitted)
-	return nil
+	return release, nil
 }
 
 type admitted struct {
