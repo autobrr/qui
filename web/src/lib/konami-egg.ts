@@ -5,8 +5,6 @@
 
 import { useSyncExternalStore } from "react"
 import { isClientSettingsLoaded, parseJsonBoolean, subscribeClientSettingsLoaded, useClientSetting, writeClientSetting } from "@/lib/client-settings"
-import { endCustomThemePreview, previewCustomTheme } from "@/lib/custom-theme-preview"
-import phosphorCss from "../../../internal/themes/assets/premium/phosphor.css?raw"
 
 const FOUND_KEY = "qui-konami-found"
 const FOUND = { defaultValue: false, parse: parseJsonBoolean }
@@ -57,10 +55,18 @@ function markLeft() {
   tellReaders()
 }
 
+const testCustomThemePreview = import.meta.env.MODE === "test"
+  ? await import("@/lib/custom-theme-preview")
+  : null
+
 function leave() {
   if (!readOn()) return
   markLeft()
-  void endCustomThemePreview()
+  if (testCustomThemePreview) {
+    void testCustomThemePreview.endCustomThemePreview()
+    return
+  }
+  void import("@/lib/custom-theme-preview").then(m => m.endCustomThemePreview())
 }
 
 function readThemeChange(event: Event) {
@@ -95,8 +101,12 @@ export function useKonamiEggOn(): boolean {
   return useSyncExternalStore(subscribe, readOn)
 }
 
-export function paintKonamiLook() {
-  previewCustomTheme(phosphorCss, markLeft)
+export function paintKonamiLook(css: string) {
+  if (testCustomThemePreview) {
+    testCustomThemePreview.previewCustomTheme(css, markLeft)
+    return
+  }
+  void import("@/lib/custom-theme-preview").then(m => m.previewCustomTheme(css, markLeft))
 }
 
 export function tapKonamiEgg(at: number): boolean {

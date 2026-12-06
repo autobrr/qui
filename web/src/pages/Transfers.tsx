@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { getRouteApi } from "@tanstack/react-router"
 import { useListFilter } from "@/components/kit/use-list-filter"
 import { SectionedPage, type SectionNavGroup } from "@/components/layout/SectionedPage"
 import { SharesTab } from "@/components/shares/SharesTab"
@@ -58,4 +59,19 @@ export function TransfersPage({ activeTab, onTabChange }: TransfersPageProps) {
       )}
     </SectionedPage>
   )
+}
+
+export function TransfersRoute() {
+  const route = getRouteApi("/_authenticated/transfers")
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+
+  const handleTabChange = (tab: TransfersSection | undefined, { replace }: { replace: boolean }) => {
+    navigate({
+      search: { tab },
+      replace,
+    })
+  }
+
+  return <TransfersPage activeTab={search.tab} onTabChange={handleTabChange} />
 }

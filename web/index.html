@@ -5,67 +5,144 @@
     <link rel="icon" type="image/png" href="/favicon.png" data-dynamic-favicon="svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0a0a0a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>qui</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <script>
-      /* Anti-FOUC: Apply theme immediately before render */
       (function() {
-        // ?theme=default shows the default theme for this visit, so the stored theme caches are skipped.
+        var root = document.documentElement;
         var defaultThemeVisit = false;
         try {
           defaultThemeVisit = new URLSearchParams(window.location.search).get('theme') === 'default';
         } catch (e) {}
         try {
-          // Spreadsheet disguise: the static icon is the qui logo, so blank it until useDynamicFavicon draws the sheet grid.
           var cachedTheme = defaultThemeVisit ? null : JSON.parse(localStorage.getItem('theme-cache') || 'null');
           if (cachedTheme && (cachedTheme.id === 'spreadsheet' || cachedTheme.id === 'spreadsheet-classic')) {
-            document.querySelector('link[data-dynamic-favicon="svg"]').href = 'data:,';
+            var fav = document.querySelector('link[data-dynamic-favicon="svg"]');
+            if (fav) fav.href = 'data:,';
           }
         } catch (e) {}
+        var isDark = true;
+        var bg = 'oklch(0.1450 0 0)';
+        var bgHex = '#0a0a0a';
         try {
-          // Check if current theme is lightOnly (e.g., Napster)
           var isLightOnly = !defaultThemeVisit && localStorage.getItem('theme-light-only') === 'true';
           var isDarkOnly = !defaultThemeVisit && localStorage.getItem('theme-dark-only') === 'true';
-
-          // Get stored theme preferences
           var themeMode = localStorage.getItem('theme') || 'auto';
-          var isDark = !isLightOnly && (isDarkOnly || themeMode === 'dark' ||
-                       (themeMode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches));
+          isDark = !isLightOnly && (isDarkOnly || themeMode === 'dark' ||
+            (themeMode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches));
 
-          // Apply dark class if needed
           if (isDark) {
-            document.documentElement.classList.add('dark');
+            root.classList.add('dark');
           } else {
-            document.documentElement.classList.remove('dark');
+            root.classList.remove('dark');
           }
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+          bg = isDark ? 'oklch(0.1450 0 0)' : 'oklch(0.98 0 0)';
+          bgHex = isDark ? '#0a0a0a' : '#f8f8f8';
 
-          // Set immediate background to prevent flash
-          // Default to minimal theme dark background
-          document.documentElement.style.backgroundColor = isDark ? 'oklch(0.1450 0 0)' : 'oklch(0.98 0 0)';
-          document.body && (document.body.style.backgroundColor = isDark ? 'oklch(0.1450 0 0)' : 'oklch(0.98 0 0)');
-
-          // Check if we have stored critical theme vars for more accurate color
           var criticalVars = defaultThemeVisit ? null : localStorage.getItem('theme-critical-vars');
           if (criticalVars) {
             try {
-              var vars = JSON.parse(criticalVars);
-              if (vars.background) {
-                document.documentElement.style.backgroundColor = vars.background;
-                document.body && (document.body.style.backgroundColor = vars.background);
+              var parsed = JSON.parse(criticalVars);
+              if (parsed.background) bg = parsed.background;
+              if (parsed.bgHex) bgHex = parsed.bgHex;
+              if (parsed.vars && typeof parsed.vars === 'object') {
+                for (var k in parsed.vars) {
+                  if (Object.prototype.hasOwnProperty.call(parsed.vars, k)) {
+                    root.style.setProperty(k, parsed.vars[k]);
+                  }
+                }
               }
-            } catch(e) {}
+            } catch (e) {}
           }
+
+          root.style.setProperty('--boot-bg', bg);
+          root.style.backgroundColor = bg;
+          if (document.body) document.body.style.backgroundColor = bg;
+
+          var csMeta = document.querySelector('meta[name="color-scheme"]');
+          if (csMeta) csMeta.setAttribute('content', isDark ? 'dark' : 'light');
+          var tcMeta = document.querySelector('meta[name="theme-color"]');
+          if (tcMeta) tcMeta.setAttribute('content', bgHex);
+          var sbMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+          if (sbMeta) sbMeta.setAttribute('content', isDark ? 'black-translucent' : 'default');
         } catch (e) {
-          // Fallback to dark theme on error
-          document.documentElement.style.backgroundColor = 'oklch(0.1450 0 0)';
+          root.style.setProperty('--boot-bg', 'oklch(0.1450 0 0)');
+          root.style.backgroundColor = 'oklch(0.1450 0 0)';
         }
+
+        try {
+          if (navigator && navigator.standalone === false && window.screen) {
+            var writeStartup = function() {
+              try {
+                var sw = window.screen.width;
+                var sh = window.screen.height;
+                var dpr = window.devicePixelRatio || 1;
+                var minD = Math.min(sw, sh);
+                var maxD = Math.max(sw, sh);
+                var specs = [
+                  ['portrait', minD, maxD],
+                  ['landscape', maxD, minD]
+                ];
+                for (var i = 0; i < specs.length; i++) {
+                  var orient = specs[i][0];
+                  var w = specs[i][1];
+                  var h = specs[i][2];
+                  var c = document.createElement('canvas');
+                  c.width = Math.round(w * dpr);
+                  c.height = Math.round(h * dpr);
+                  var ctx = c.getContext && c.getContext('2d');
+                  if (!ctx) continue;
+                  ctx.fillStyle = bgHex;
+                  ctx.fillRect(0, 0, c.width, c.height);
+                  var link = document.createElement('link');
+                  link.rel = 'apple-touch-startup-image';
+                  link.setAttribute('data-orientation', orient);
+                  link.media = '(device-width: ' + minD + 'px) and (device-height: ' + maxD + 'px) and (-webkit-device-pixel-ratio: ' + dpr + ') and (orientation: ' + orient + ')';
+                  link.href = c.toDataURL('image/png');
+                  document.head.appendChild(link);
+                }
+              } catch (e) {}
+            };
+            if (typeof Promise !== 'undefined') Promise.resolve().then(writeStartup);
+            else writeStartup();
+          }
+        } catch (e) {}
+
+        try {
+          var path = window.location.pathname || '/';
+          var isAuthPath = /\/(login|setup)\/?$/.test(path);
+          if (!isAuthPath && typeof fetch === 'function' && !window.__QUI_DEMO__) {
+            var base = window.__QUI_BASE_URL__ || '/';
+            if (base.charAt(base.length - 1) !== '/') base += '/';
+            var apiBase = base.slice(0, -1) + '/api';
+            var boot = {};
+            var opts = { credentials: 'include', headers: { 'X-Requested-With': 'XMLHttpRequest' } };
+            var fire = function(ep) {
+              var u = apiBase + ep;
+              boot[u] = fetch(u, opts);
+            };
+            fire('/auth/me');
+            if (localStorage.getItem('qui-signed-in:' + base) === '1') {
+              fire('/instances');
+              fire('/client-settings');
+              var rel = path.indexOf(base) === 0 ? '/' + path.slice(base.length) : path;
+              if (rel === '/' || rel === '/dashboard' || rel === '/dashboard/') {
+                fire('/transfer-history/status');
+                fire('/live-samples');
+              }
+            }
+            window.__QUI_BOOT__ = boot;
+          }
+        } catch (e) {}
       })();
     </script>
     <style>
+      html, body { background-color: var(--boot-bg, var(--background, oklch(0.1450 0 0))); margin: 0; height: 100%; overflow: hidden; }
       #boot-shell { position: fixed; inset: 0; display: flex; color: oklch(0 0 0); animation: boot-shell-appear 0.2s ease-out 0.15s both; }
       html.dark #boot-shell { color: oklch(1 0 0); }
       #boot-shell i { display: block; border-radius: 0.375rem; background: currentColor; opacity: 0.07; }

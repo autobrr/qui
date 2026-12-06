@@ -3,15 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
 import { useTorrentSelectionContext, useTorrentSelectionSummary } from "@/contexts/TorrentSelectionContext"
 import { useCrossSeedBlocklistActions } from "@/hooks/useCrossSeedBlocklistActions"
 import { useCrossSeedWarning } from "@/hooks/useCrossSeedWarning"
@@ -27,30 +18,19 @@ import type { TagUpdatePlan } from "@/lib/tag-editor"
 import { buildTorrentActionTargets, getTorrentTargetInstanceId, type TorrentActionTarget } from "@/lib/torrent-action-targets"
 import { predictRowEdit, tagsPatch } from "@/lib/torrent-edit-predictions"
 import { actionTargetInstanceIds, actionTargetRequest, EMPTY_ACTION_TARGET, type ActionTarget } from "@/lib/torrent-selection"
-import { anyTorrentHasTag, getCommonCategory, getCommonSavePath, getTorrentHashesWithTag } from "@/lib/torrent-utils"
-import { formatBytes } from "@/lib/utils"
-import type { CrossInstanceTorrent } from "@/types"
+import { anyTorrentHasTag, getTorrentHashesWithTag } from "@/lib/torrent-utils"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type MouseEvent, type ReactNode } from "react"
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
-import { ShareDialog } from "@/components/shares/ShareDialog"
-import { TransferDialog } from "@/components/transfers/TransferDialog"
-import { DeleteTorrentDialog } from "../DeleteTorrentDialog"
 import { TAG_BASELINE_KEY, tagSelectionRequest, warmTagBaseline } from "../tag-baseline"
-import {
-  RenameTorrentDialog,
-  SetCategoryDialog,
-  SetCommentDialog,
-  SetLocationDialog,
-  ShareLimitDialog,
-  SpeedLimitsDialog,
-  TagEditorDialog,
-  TmmConfirmDialog
-} from "../TorrentDialogs"
 import { BulkActionCategoriesContext, BulkActionsContext } from "./bulk-actions-context"
 import { useBulkDelete } from "./useBulkDelete"
 import { bulkDialogReducer, bulkRequest, CLOSED_DIALOG, deleteRequests, deleteSize, dialogLists, dialogPick, editTargets, isConfirmationDialog, requestInstanceId, resolvePick, type BulkActionPick, type BulkRequestValues, type BulkWarmAction } from "./bulk-action-state"
+
+const BulkActionDialogsComponent = import.meta.env.MODE === "test"
+  ? (await import("./BulkActionDialogs")).BulkActionDialogs
+  : lazy(() => import("./BulkActionDialogs").then(m => ({ default: m.BulkActionDialogs })))
 
 type BulkRequest = ReturnType<typeof bulkRequest>
 
@@ -70,7 +50,8 @@ interface RenameRequest {
 }
 
 export function BulkActionProvider({ children }: { children: ReactNode }) {
-  const { t } = useTranslation("torrents")
+  const { t: translate } = useTranslation()
+  const t = useCallback((key: string, options?: Record<string, unknown>) => translate(key, { ns: "torrents", ...options }), [translate])
   const queryClient = useQueryClient()
   const { selection, dispatch: dispatchSelection } = useTorrentSelectionContext()
   const published = useTorrentSelectionSummary()
@@ -314,159 +295,44 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
         {children}
       </BulkActionCategoriesContext.Provider>
 
-      <Dialog open={dialog.name === "recheck"} onOpenChange={close}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("recheckDialog.title", { count })}</DialogTitle>
-            <DialogDescription>
-              {t("recheckDialog.description")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => close(false)}>
-              {t("recheckDialog.cancel")}
-            </Button>
-            <Button onClick={confirm}>
-              {t("recheckDialog.confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={dialog.name === "reannounce"} onOpenChange={close}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("reannounceDialog.title", { count })}</DialogTitle>
-            <DialogDescription>
-              {t("reannounceDialog.description")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => close(false)}>
-              {t("reannounceDialog.cancel")}
-            </Button>
-            <Button onClick={confirm}>
-              {t("reannounceDialog.confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <TmmConfirmDialog
-        open={dialog.name === "toggleAutoTMM"}
-        onOpenChange={close}
-        count={count}
-        enable={tmmEnable.current}
-        onConfirm={confirm}
-      />
-
-      <DeleteTorrentDialog
-        open={isDeleteOpen}
-        onOpenChange={close}
-        count={count}
-        totalSize={totalDeleteSize}
-        formattedSize={formatBytes(totalDeleteSize)}
-        deleteFiles={deleteFiles}
-        onDeleteFilesChange={setDeleteFiles}
-        isDeleteFilesLocked={isDeleteFilesLocked}
-        onToggleDeleteFilesLock={toggleDeleteFilesLock}
-        deleteCrossSeeds={isDeleteOpen && dialog.deleteCrossSeeds}
-        onDeleteCrossSeedsChange={(checked) => dispatch({ type: "deleteCrossSeeds", checked })}
-        showBlockCrossSeeds={hasCrossSeedTag}
-        blockCrossSeeds={blockCrossSeeds}
-        onBlockCrossSeedsChange={setBlockCrossSeeds}
-        crossSeedWarning={crossSeedWarning}
-        unregisteredWarning={unregisteredWarning.warning}
-        isUnregisteredWarningLoading={unregisteredWarning.isLoading}
-        onConfirm={confirmDelete}
-        isAllSelected={actionTarget.kind === "selectAll"}
-        previewTorrents={actionTarget.previewTorrents}
-      />
-
-      <TagEditorDialog
-        open={dialog.name === "setTags"}
-        onOpenChange={close}
-        availableTags={lists.tags}
-        selectedTorrents={previewTorrents}
-        hashCount={count}
-        selectionRequest={tagRequest}
-        onConfirm={confirmTags}
-        isLoadingTags={lists.isLoadingTags}
-      />
-
-      <SetCategoryDialog
-        open={dialog.name === "setCategory"}
-        onOpenChange={close}
-        availableCategories={lists.categories}
-        hashCount={count}
-        onConfirm={(category) => send({ action: "setCategory", category })}
-        initialCategory={getCommonCategory(previewTorrents)}
-        isLoadingCategories={lists.isLoadingCategories}
-        useSubcategories={allowSubcategories}
-      />
-
-      <SetLocationDialog
-        open={dialog.name === "setLocation"}
-        onOpenChange={close}
-        hashCount={count}
-        onConfirm={(location) => send({ action: "setLocation", location })}
-        isPending={isPending}
-        initialLocation={getCommonSavePath(previewTorrents)}
-        instanceId={instanceId}
-        capabilities={listFacts?.capabilities}
-      />
-
-      <ShareLimitDialog
-        open={dialog.name === "setShareLimit"}
-        onOpenChange={close}
-        hashCount={count}
-        torrents={previewTorrents}
-        onConfirm={(ratioLimit, seedingTimeLimit, inactiveSeedingTimeLimit, shareLimitAction, shareLimitsMode) => send({ action: "setShareLimit", ratioLimit, seedingTimeLimit, inactiveSeedingTimeLimit, shareLimitAction, shareLimitsMode })}
-        instanceIds={limitInstanceIds}
-      />
-
-      <SpeedLimitsDialog
-        open={dialog.name === "setSpeedLimits"}
-        onOpenChange={close}
-        hashCount={count}
-        torrents={previewTorrents}
-        onConfirm={confirmSpeedLimits}
-      />
-
-      <SetCommentDialog
-        open={dialog.name === "setComment"}
-        onOpenChange={close}
-        hashCount={count}
-        instanceId={(singleTorrent as CrossInstanceTorrent | undefined)?.instanceId ?? instanceId}
-        torrentHash={singleTorrent?.hash}
-        onConfirm={(comment) => send({ action: "setComment", comment })}
-      />
-
-      <RenameTorrentDialog
-        open={dialog.name === "renameTorrent"}
-        onOpenChange={close}
-        currentName={previewTorrents[0]?.name}
-        onConfirm={confirmRename}
-      />
-
-      {dialog.name === "transfer" && singleTorrent && (
-        <TransferDialog
-          open
-          onOpenChange={close}
-          onStarted={() => dispatchSelection({ type: "clear" })}
-          sourceInstanceId={(singleTorrent as CrossInstanceTorrent).instanceId ?? instanceId}
-          hash={singleTorrent.hash}
-          name={singleTorrent.name}
-        />
-      )}
-
-      {dialog.name === "share" && (
-        <ShareDialog
-          open
-          onOpenChange={close}
-          instanceId={(previewTorrents[0] as CrossInstanceTorrent | undefined)?.instanceId ?? instanceId}
-          torrents={previewTorrents.map(({ hash, name }) => ({ hash, name }))}
-        />
+      {dialog !== CLOSED_DIALOG && (
+        <Suspense fallback={null}>
+          <BulkActionDialogsComponent
+            dialog={dialog}
+            close={close}
+            confirm={confirm}
+            count={count}
+            tmmEnable={tmmEnable.current}
+            isDeleteOpen={isDeleteOpen}
+            totalDeleteSize={totalDeleteSize}
+            deleteFiles={deleteFiles}
+            setDeleteFiles={setDeleteFiles}
+            isDeleteFilesLocked={isDeleteFilesLocked}
+            toggleDeleteFilesLock={toggleDeleteFilesLock}
+            onDeleteCrossSeedsChange={(checked) => dispatch({ type: "deleteCrossSeeds", checked })}
+            hasCrossSeedTag={hasCrossSeedTag}
+            blockCrossSeeds={blockCrossSeeds}
+            setBlockCrossSeeds={setBlockCrossSeeds}
+            crossSeedWarning={crossSeedWarning}
+            unregisteredWarning={unregisteredWarning}
+            confirmDelete={confirmDelete}
+            actionTarget={actionTarget}
+            previewTorrents={previewTorrents}
+            lists={lists}
+            tagRequest={tagRequest}
+            confirmTags={confirmTags}
+            send={send}
+            allowSubcategories={allowSubcategories}
+            isPending={isPending}
+            instanceId={instanceId}
+            capabilities={listFacts?.capabilities}
+            limitInstanceIds={limitInstanceIds}
+            confirmSpeedLimits={confirmSpeedLimits}
+            singleTorrent={singleTorrent}
+            confirmRename={confirmRename}
+            onClearSelection={() => dispatchSelection({ type: "clear" })}
+          />
+        </Suspense>
       )}
     </BulkActionsContext.Provider>
   )

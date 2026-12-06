@@ -4,7 +4,6 @@
  */
 
 import * as TabsPrimitive from "@radix-ui/react-tabs"
-import { motion } from "motion/react"
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
@@ -28,7 +27,7 @@ function TabsList({
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List>) {
   const listRef = React.useRef<HTMLDivElement>(null)
-  const [indicatorStyle, setIndicatorStyle] = React.useState<{ x: number; width: number } | null>(null)
+  const [indicator, setIndicator] = React.useState<{ x: number; width: number; animate: boolean } | null>(null)
 
   const updateIndicator = React.useCallback(() => {
     const list = listRef.current
@@ -39,7 +38,10 @@ function TabsList({
 
     const x = activeTab.offsetLeft
     const width = activeTab.offsetWidth
-    setIndicatorStyle(prev => (prev && prev.x === x && prev.width === width ? prev : { x, width }))
+    setIndicator(prev => {
+      if (prev && prev.x === x && prev.width === width) return prev
+      return { x, width, animate: prev !== null }
+    })
   }, [])
 
   React.useLayoutEffect(() => {
@@ -77,12 +79,14 @@ function TabsList({
       )}
       {...props}
     >
-      {indicatorStyle && (
-        <motion.div
-          className="bg-background dark:bg-input/30 border border-muted-foreground/30 absolute left-0 top-0.75 bottom-0.75 rounded-md shadow-sm"
-          initial={false}
-          animate={{ x: indicatorStyle.x, width: indicatorStyle.width }}
-          transition={{ type: "spring", stiffness: 350, damping: 30 }}
+      {indicator && (
+        <div
+          aria-hidden="true"
+          className={cn(
+            "bg-background dark:bg-input/30 border border-muted-foreground/30 absolute left-0 top-0.75 bottom-0.75 rounded-md shadow-sm will-change-transform",
+            indicator.animate && "transition-[transform,width] duration-200 ease-out motion-reduce:transition-none"
+          )}
+          style={{ transform: `translateX(${indicator.x}px)`, width: indicator.width }}
         />
       )}
       {children}

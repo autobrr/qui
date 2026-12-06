@@ -9,6 +9,7 @@ import { useMemo } from "react"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { crossSeedSearchStatusQuery } from "@/hooks/useCrossSeedSettings"
 import { api } from "@/lib/api"
+import { useBootDeferred } from "@/lib/boot-defer"
 
 export type CrossSeedInstanceState = Record<number, {
   rssEnabled?: boolean
@@ -24,11 +25,13 @@ export type CrossSeedInstanceStateResult = {
 }
 
 export function useCrossSeedInstanceState(): CrossSeedInstanceStateResult {
+  const deferred = useBootDeferred()
   useActivityStream()
 
   const settingsQuery = useQuery({
     queryKey: ["cross-seed", "settings"],
     queryFn: () => api.getCrossSeedSettings(),
+    enabled: deferred,
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
   })
@@ -40,11 +43,12 @@ export function useCrossSeedInstanceState(): CrossSeedInstanceStateResult {
     queryFn: () => api.getCrossSeedStatus(),
     refetchInterval: false,
     staleTime: 10_000,
-    enabled: rssEnabled,
+    enabled: deferred && rssEnabled,
   })
 
   const searchStatusQuery = useQuery({
     ...crossSeedSearchStatusQuery,
+    enabled: deferred,
     staleTime: 3_000,
   })
 

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { getRouteApi, useRouter } from "@tanstack/react-router"
 import { DisplayProfilesSettings } from "@/components/display-profiles/DisplayProfilesSettings"
 import { IndexersPage } from "@/components/indexers/IndexersPage"
 import { ArrInstancesManager } from "@/components/settings/ArrInstancesManager"
@@ -167,4 +168,22 @@ export function Settings({ search, onSearchChange, tabHref }: SettingsProps) {
       )}
     </SectionedPage>
   )
+}
+
+export function SettingsRoute() {
+  const route = getRouteApi("/_authenticated/settings")
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+  const router = useRouter()
+
+  const handleSearchChange = (newSearch: SettingsSearch, options?: { replace: boolean }) => {
+    navigate({
+      search: newSearch,
+      replace: options?.replace ?? true,
+    })
+  }
+
+  const tabHref = (tab: SettingsTab) => router.history.createHref(router.buildLocation({ to: "/settings", search: { tab } }).publicHref)
+
+  return <Settings search={search} onSearchChange={handleSearchChange} tabHref={tabHref} />
 }

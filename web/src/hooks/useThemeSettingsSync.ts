@@ -6,6 +6,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/lib/api"
+import { useBootDeferred } from "@/lib/boot-defer"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useBuiltinThemes } from "@/hooks/useBuiltinThemes"
 import { useIsAuthed } from "@/hooks/useIsAuthed"
@@ -79,6 +80,7 @@ export function useThemeSettingsSync(): void {
   const localOnly = useThemeLocalOnly()
   const lastSynced = useRef<string | null>(null)
 
+  const deferred = useBootDeferred()
   const isAuthed = useIsAuthed()
 
   useActivityStream(isAuthed)
@@ -86,6 +88,7 @@ export function useThemeSettingsSync(): void {
   const { data } = useQuery({
     queryKey: ["theme-settings"],
     queryFn: () => api.getThemeSettings(),
+    enabled: deferred,
     refetchInterval: isAuthed ? false : 5_000,
     retry: false,
   })

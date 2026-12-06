@@ -28,5 +28,5 @@ func TestPageCarriesTheVersionAndCommitOfItsBuild(t *testing.T) {
 	page := httptest.NewRecorder()
 	router.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/dashboard", nil))
 
-	require.Contains(t, page.Body.String(), `window.__QUI_VERSION__="1.15.0";window.__QUI_COMMIT__="4f1c2ab9";`)
+	require.Contains(t, page.Body.String(), `<head><script>window.__QUI_BASE_URL__="/";window.__QUI_VERSION__="1.15.0";window.__QUI_COMMIT__="4f1c2ab9";</script></head>`)
 }

@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { RestartOverlay } from "@/components/settings/RestartOverlay"
+import { useBootDeferred } from "@/lib/boot-defer"
 import { DatabaseShrinkContext, databaseShrinkQuery, databaseShrinkQueryKey, type DatabaseShrinkContextValue } from "@/hooks/useDatabaseShrink"
 import { useSelfUpdate } from "@/hooks/useSelfUpdate"
 import { systemNoticesQueryKey } from "@/hooks/useSystemNotices"
@@ -18,7 +19,8 @@ export function DatabaseShrinkProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const { shrink, pending, overlay } = useSelfUpdate()
 
-  useQuery(databaseShrinkQuery)
+  const deferred = useBootDeferred()
+  useQuery({ ...databaseShrinkQuery, enabled: deferred })
 
   const value: DatabaseShrinkContextValue = {
     pending,

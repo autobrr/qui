@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { z } from "zod"
+import { tabSearchSchema } from "@/lib/search-params"
 
 // i18n-namespace: transfers
 
@@ -22,6 +22,4 @@ export const TRANSFERS_TABS = TRANSFERS_NAV_GROUPS.flatMap(group => group.tabs.m
 
 export const DEFAULT_TRANSFERS_TAB: TransfersTab = "transfers"
 
-export const transfersSearchSchema = z.object({
-  tab: z.enum(TRANSFERS_TABS).optional().catch(undefined),
-})
+export const transfersSearchSchema = tabSearchSchema(TRANSFERS_TABS)
