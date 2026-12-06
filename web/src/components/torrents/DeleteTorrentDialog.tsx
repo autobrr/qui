@@ -3,26 +3,13 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
-import { BottomSheet } from "@/components/kit/ResponsiveDialog"
-import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useIsMobile } from "@/hooks/useMediaQuery"
 import { CrossSeedWarning } from "./CrossSeedWarning"
 import { DeleteFilesPreference } from "./DeleteFilesPreference"
 import { RecentlyUnregisteredWarning } from "./RecentlyUnregisteredWarning"
 import type { CrossSeedWarningResult } from "@/hooks/useCrossSeedWarning"
 import { Checkbox } from "@/components/ui/checkbox"
-import { useRef, type MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { Torrent, UnregisteredDeleteWarning } from "@/types"
 import { AlertTriangle } from "lucide-react"
@@ -49,7 +36,7 @@ interface DeleteTorrentDialogProps {
   crossSeedWarning?: CrossSeedWarningResult | null
   unregisteredWarning?: UnregisteredDeleteWarning | null
   isUnregisteredWarningLoading?: boolean
-  onConfirm: (event: MouseEvent<HTMLButtonElement>) => void
+  onConfirm: () => void
   isAllSelected?: boolean
   previewTorrents?: Torrent[]
 }
@@ -83,8 +70,6 @@ export function DeleteTorrentDialog({
   const isLarge = isAllSelected || displayCount >= LARGE_DELETE
   const shown = previewTorrents.slice(0, 3)
   const notLoaded = Math.max(0, count - previewTorrents.length)
-  const isMobile = useIsMobile()
-  const cancelRef = useRef<HTMLButtonElement>(null)
 
   const title = isAllSelected ? t("deleteDialog.titleSelectAll", { count }) : t("deleteDialog.title", { count: displayCount })
   const description = (
@@ -161,55 +146,18 @@ export function DeleteTorrentDialog({
     </>
   )
 
-  if (isMobile) {
-    return (
-      <BottomSheet
-        open={open}
-        onOpenChange={onOpenChange}
-        title={title}
-        description={description}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          cancelRef.current?.focus({ preventScroll: true })
-        }}
-        footer={
-          <div className="grid grid-cols-2 gap-2">
-            <Button ref={cancelRef} variant="outline" className="h-11" onClick={() => onOpenChange(false)}>
-              {t("deleteDialog.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              className="h-11"
-              onClick={(event) => {
-                onConfirm(event)
-                if (!event.defaultPrevented) onOpenChange(false)
-              }}
-            >
-              {confirmLabel}
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4">{body}</div>
-      </BottomSheet>
-    )
-  }
-
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="sm:max-w-2xl max-h-[90dvh] flex flex-col">
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto">{body}</div>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("deleteDialog.cancel")}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={onConfirm}>
-            {confirmLabel}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      size="wide"
+      title={title}
+      description={description}
+      cancelLabel={t("deleteDialog.cancel")}
+      confirmLabel={confirmLabel}
+      onConfirm={onConfirm}
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">{body}</div>
+    </ConfirmDialog>
   )
 }

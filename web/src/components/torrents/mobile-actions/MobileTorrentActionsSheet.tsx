@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { BottomSheet } from "@/components/kit/ResponsiveDialog"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { useHandoff } from "@/components/kit/use-handoff"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
@@ -158,10 +159,10 @@ export function MobileTorrentActionsSheet({
     dispatch({ type: "reset" })
     onOpenChange(nextOpen)
   }
+  const handoff = useHandoff(handleOpenChange)
 
   const runBulk = (pick: BulkActionPick) => {
-    dispatch({ type: "reset" })
-    onPickBulkAction(pick)
+    handoff.handOff(() => onPickBulkAction(pick))
   }
 
   const handleActionIntent = (id: MobileActionId) => {
@@ -207,21 +208,15 @@ export function MobileTorrentActionsSheet({
         runBulk({ action: "bottomPriority" })
         return
       case "filterCrossSeeds":
-        dispatch({ type: "reset" })
-        onFilterCrossSeeds()
-        onOpenChange(false)
+        handoff.handOff(onFilterCrossSeeds)
         return
       case "searchCrossSeeds":
         if (!singleSelectedTorrent || !onCrossSeedSearch) return
-        dispatch({ type: "reset" })
-        onCrossSeedSearch(singleSelectedTorrent)
-        onOpenChange(false)
+        handoff.handOff(() => onCrossSeedSearch(singleSelectedTorrent))
         return
       case "manualCrossSeed":
         if (!singleSelectedTorrent || !onManualCrossSeed) return
-        dispatch({ type: "reset" })
-        onManualCrossSeed(singleSelectedTorrent)
-        onOpenChange(false)
+        handoff.handOff(() => onManualCrossSeed(singleSelectedTorrent))
         return
       case "setShareLimit":
         runBulk({ action: "setShareLimit" })
@@ -353,9 +348,13 @@ export function MobileTorrentActionsSheet({
   const editingPins = sheetState.view === "root" && sheetState.editingPins
 
   return (
-    <BottomSheet
+    <ResponsiveDialog
+      kind="quick"
+      size="sm"
+      closeButton
       open={open}
       onOpenChange={handleOpenChange}
+      onCloseAutoFocus={handoff.onCloseAutoFocus}
       title={activeGroup
         ? groupTitle(activeGroup.id, t)
         : isAllSelected
@@ -441,6 +440,6 @@ export function MobileTorrentActionsSheet({
           </Button>
         </div>
       )}
-    </BottomSheet>
+    </ResponsiveDialog>
   )
 }

@@ -79,7 +79,7 @@ describe("eslint.config.js override inheritance", () => {
         [
           JSON.stringify([
             "src/components/torrents/bulk-actions/**",
-            "src/components/torrents/{TorrentDialogs,DeleteTorrentDialog}.test.tsx",
+            "src/components/torrents/{TorrentDialogs,TorrentDialogs.panel,DeleteTorrentDialog}.test.tsx",
           ]),
           [
             "(^|/)(TorrentDialogs|DeleteTorrentDialog)$:CreateAndAssignCategoryDialog,DeleteTorrentDialog,LocationWarningDialog,RenameTorrentDialog,SetCategoryDialog,SetCommentDialog,SetLocationDialog,ShareLimitDialog,SpeedLimitsDialog,TagEditorDialog,TmmConfirmDialog",

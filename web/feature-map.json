@@ -834,36 +834,12 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/DeleteTorrentDialog.tsx#DeleteTorrentDialog": {
-      "routes": [
-        "/_authenticated",
-        "__root__"
-      ],
-      "steps": [
-        "Open /instances/<id>, right-click a torrent row, and click \"Delete\" at the bottom of the menu. The dialog asks \"Delete 1 torrent(s)?\".",
-        "Or tick the boxes of several rows and click the trash icon at the right end of the bar above the list. The title counts the ticked torrents.",
-        "Tick \"Also delete files from disk\" to remove the files too, then click \"Delete\". A toast confirms the delete. \"Cancel\" closes the dialog and keeps the torrents."
-      ]
-    },
     "web/src/components/torrents/FilterViewsSection.tsx#FilterViewsSection": {
       "routes": [
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId"
       ],
       "steps": []
-    },
-    "web/src/components/torrents/LimitSheet.tsx#LimitSheet": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId",
-        "__root__"
-      ],
-      "steps": [
-        "In a phone-width viewport, long-press a torrent card to enter selection mode, tap \"More\" in the bottom bar, tap \"Limits & Location\", then tap \"Set Share Limits…\" or \"Set Speed Limits…\". The sheet opens from the bottom.",
-        "Share limits: for \"Ratio limit\", \"Seeding time limit\", and \"Inactive seeding limit\", pick \"Use global\", \"Unlimited\", or \"Custom\" and type a value, or tap \"Set all to Global\". Speed limits: turn on the upload or the download switch and type a limit in KB/s.",
-        "Tap \"Apply to N torrents\". The sheet closes at once and a toast confirms the change. When the torrents have different limits, the button stays off until each mixed field has a value. \"Cancel\" or a swipe down closes the sheet and changes nothing."
-      ]
     },
     "web/src/components/torrents/ManualCrossSeedDialog.tsx#ManualCrossSeedDialog": {
       "routes": [
@@ -887,7 +863,8 @@
       "steps": [
         "Open /instances/<id>, right-click a torrent row, point at \"Limits\", and click \"Set Share Limits…\". The dialog \"Set Share Limits for 1 torrent(s)\" opens. With several rows ticked, the title counts them.",
         "For \"Ratio limit\", \"Seeding time limit\", and \"Inactive seeding limit\", pick \"Use global\", \"Unlimited\", or \"Custom\". \"Custom\" shows a field for the value. \"Set all to Global\" sets the three fields to \"Use global\".",
-        "Click \"Apply to 1 torrent\". The dialog closes at once and a toast says \"Set share limits for 1 torrent\". \"Cancel\" closes the dialog and changes nothing."
+        "Click \"Apply to 1 torrent\". The dialog closes at once and a toast says \"Set share limits for 1 torrent\". \"Cancel\" closes the dialog and changes nothing.",
+        "On a phone (390 px wide), long-press a torrent card, tap \"More\" in the bottom bar, tap \"Limits & Location\", then tap \"Set Share Limits…\". The panel rises from the bottom after the actions panel closes, and a swipe down closes it."
       ]
     },
     "web/src/components/torrents/SpeedLimitsDialog.tsx#SpeedLimitsDialog": {
@@ -900,7 +877,8 @@
       "steps": [
         "Open /instances/<id>, right-click a torrent row, point at \"Limits\", and click \"Set Speed Limits…\". The dialog \"Set Speed Limits for 1 torrent(s)\" opens.",
         "Turn on \"Set upload limit (KB/s)\" or \"Set download limit (KB/s)\" and type the limit. A switch that is off leaves that direction on the global limit.",
-        "Click \"Apply to 1 torrent\". The dialog closes at once and toasts say \"Set upload limit for 1 torrent\" and \"Set download limit for 1 torrent\". \"Cancel\" closes the dialog and changes nothing."
+        "Click \"Apply to 1 torrent\". The dialog closes at once and toasts say \"Set upload limit for 1 torrent\" and \"Set download limit for 1 torrent\". \"Cancel\" closes the dialog and changes nothing.",
+        "On a phone (390 px wide), long-press a torrent card, tap \"More\" in the bottom bar, tap \"Limits & Location\", then tap \"Set Speed Limits…\". The panel rises from the bottom after the actions panel closes, and a swipe down closes it."
       ]
     },
     "web/src/components/torrents/TagCategoryManagement.tsx#CreateCategoryDialog": {
@@ -965,15 +943,6 @@
       "routes": [
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TorrentDialogs.tsx#CreateAndAssignCategoryDialog": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId",
-        "__root__"
       ],
       "steps": []
     },
@@ -1049,15 +1018,6 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/TorrentDialogs.tsx#TmmConfirmDialog": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId",
-        "__root__"
-      ],
-      "steps": []
-    },
     "web/src/components/torrents/TorrentDiscReportDialog.tsx#TorrentDiscReportDialog": {
       "routes": [
         "/_authenticated/instances/",
@@ -1078,9 +1038,9 @@
         "/_authenticated/instances/$instanceId"
       ],
       "steps": [
-        "In a phone-width viewport, long-press a torrent card to enter selection mode, then tap \"More\" in the bottom bar.",
-        "Tap a group row to drill into its actions, tap a pin icon to pin or unpin up to 3 actions to the bottom tray, or tap a pinned action or \"Delete\" directly.",
-        "Swipe the sheet down to close it."
+        "In a phone-width viewport, long-press a torrent card to enter selection mode, then tap \"More\" in the bottom bar. On a phone the actions rise from the bottom; on a tablet 744 px wide or wider they open as a dialog.",
+        "Tap a group row to drill into its actions, tap a pin icon to pin or unpin up to 3 actions to the bottom tray, or tap a pinned action or \"Delete\" directly. The actions close first, then the panel of the action opens, such as the Delete question.",
+        "Swipe the panel down or tap the close button to close it."
       ]
     },
     "web/src/components/transfers/TransferDetailsDialog.tsx#TransferDetailsDialog": {
