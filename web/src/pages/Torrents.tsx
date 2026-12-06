@@ -457,7 +457,6 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
             tags={tags}
             useSubcategories={useSubcategories}
             isStaleData={lastInstanceId !== null && lastInstanceId !== instanceId}
-            isLoading={lastInstanceId !== null && lastInstanceId !== instanceId}
             isMobile={false}
           />
         </div>
@@ -494,7 +493,6 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
               tags={tags}
               useSubcategories={useSubcategories}
               isStaleData={lastInstanceId !== null && lastInstanceId !== instanceId}
-              isLoading={lastInstanceId !== null && lastInstanceId !== instanceId}
               isMobile={true}
             />
           </div>

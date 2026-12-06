@@ -8,6 +8,7 @@ import { InstanceMarkIcon } from "@/components/instances/marks/InstanceMarkIcon"
 import { StreamChart } from "@/components/dashboard/StreamChart"
 import { SizeCalculatingMark } from "@/components/dashboard/UniqueSize"
 import { Button } from "@/components/ui/button"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -131,7 +132,7 @@ function Swatch({ d, layer }: { d: DashboardInstanceStats; layer: number }) {
   const health = instanceHealth(d)
   const mark = pointed || undefined
   if (health === "offline") return <span data-pointed={mark} className="size-2.5 shrink-0 rounded-full bg-destructive" />
-  if (health === "loading") return <span data-pointed={mark} className="size-2.5 shrink-0 animate-pulse rounded-full bg-muted-foreground/50" />
+  if (health === "loading") return <LoadingNote pulse data-pointed={mark} className="size-2.5 shrink-0 rounded-full bg-muted-foreground/50" />
   return <span data-pointed={mark} className="size-2.5 shrink-0 rounded-[3px]" style={{ background: pointed ? "var(--primary)" : layerColor(layer) }} />
 }
 
@@ -233,10 +234,10 @@ function InstanceLines({ statsData, layerOf, onOpen }: { statsData: DashboardIns
                     <Speed value={up} unit={unit} direction="up" />
                     <Speed value={down} unit={unit} direction="down" />
                   </span>
+                ) : health === "offline" ? (
+                  <span className="block truncate text-xs text-destructive">{offlineText(d)}</span>
                 ) : (
-                  <span className={cn("block truncate text-xs", health === "offline" ? "text-destructive" : "animate-pulse text-muted-foreground")}>
-                    {health === "offline" ? offlineText(d) : t("instances.loading")}
-                  </span>
+                  <LoadingNote pulse className="block truncate text-xs text-muted-foreground">{t("instances.loading")}</LoadingNote>
                 )}
               </span>
               {health !== "loading" && <ChevronRight className="size-4 shrink-0 text-muted-foreground" />}
@@ -351,9 +352,11 @@ function InstanceTable({ statsData, layerOf, days, dayUploaded }: InstanceListPr
                 </>
               ) : (
                 <TableCell colSpan={columns - 1} className="max-w-0 pr-6">
-                  <span className={cn("block truncate text-sm", health === "offline" ? "text-destructive" : "animate-pulse text-muted-foreground")}>
-                    {health === "offline" ? offlineText(d) : t("instances.loading")}
-                  </span>
+                  {health === "offline" ? (
+                    <span className="block truncate text-sm text-destructive">{offlineText(d)}</span>
+                  ) : (
+                    <LoadingNote pulse className="block truncate text-sm text-muted-foreground">{t("instances.loading")}</LoadingNote>
+                  )}
                 </TableCell>
               )}
             </TableRow>,

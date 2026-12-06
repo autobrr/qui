@@ -66,9 +66,9 @@ export function MobileClientsTabPlaceholder({ instances, pathname }: { instances
   const { t } = useTranslation("common")
   if (!instances) {
     return (
-      <div className={cn(tabClass, "text-muted-foreground")}>
-        <HardDrive className="h-5 w-5 animate-pulse" />
-        <span className="block max-w-full truncate text-center">{t("mobileNav.loading")}</span>
+      <div className={cn(tabClass, "text-muted-foreground opacity-60 animate-stale")}>
+        <HardDrive className="h-5 w-5" />
+        <span className="block max-w-full truncate text-center">{t("mobileNav.clients")}</span>
       </div>
     )
   }
@@ -140,9 +140,9 @@ export function MobileClientsTab() {
   }, [activeInstanceIds, applyUnifiedScope])
   if (isLoadingInstances) {
     return (
-      <button className={cn(tabClass, "text-muted-foreground")} type="button" disabled>
-        <HardDrive className="h-5 w-5 animate-pulse" />
-        <span className="block max-w-full truncate text-center">{t("mobileNav.loading")}</span>
+      <button className={cn(tabClass, "text-muted-foreground opacity-60 animate-stale")} type="button" disabled aria-busy="true">
+        <HardDrive className="h-5 w-5" />
+        <span className="block max-w-full truncate text-center">{t("mobileNav.clients")}</span>
       </button>
     )
   }

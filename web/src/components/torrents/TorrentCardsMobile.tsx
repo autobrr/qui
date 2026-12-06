@@ -54,7 +54,6 @@ import {
   Hand,
   Folder,
   ListTodo,
-  Loader2,
   MoreVertical,
   Pause,
   Play,
@@ -70,6 +69,7 @@ import { AddTorrentDialog } from "./AddTorrentDialog"
 import { MobileTorrentActionsSheet } from "./mobile-actions/MobileTorrentActionsSheet"
 import type { BulkActionPick } from "./bulk-actions/bulk-action-state"
 import { useBulkActions } from "./bulk-actions/bulk-actions-context"
+import { CopyGroupingNote } from "./CopyGroupingNote"
 import { TorrentListEmptyState } from "./TorrentListEmptyState"
 import { TorrentCardsSkeleton } from "./TorrentCardsSkeleton"
 import { BusyMark } from "./table/BusyMark"
@@ -1151,22 +1151,15 @@ export function TorrentCardsMobile({
                 <LoadingTorrents />
               ) : totalCount === 0 ? (
                 t("mobileCards.noTorrentsFound")
-              ) : copyGroupsReady === false ? (
-                <span className="flex items-center gap-1">
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                  {t("copyGroups.grouping")}
-                </span>
               ) : (
-                <>
-                  {hasLoadedAll ? (
-                    t("statusBar.torrentCount", { count: torrents.length })
-                  ) : isLoadingMore ? (
-                    t("statusBar.loadingMore")
-                  ) : (
-                    t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })
+                <span>
+                  {hasLoadedAll ? t("statusBar.torrentCount", { count: torrents.length }) : t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })}
+                  {showsPreviousScope && <BusyMark className="ml-1.5 align-middle" />}
+                  {isLoadingMore && <span className="sr-only">{t("statusBar.loadingMore")}</span>}
+                  {copyGroupsReady === false && (
+                    <CopyGroupingNote className="ml-1.5 inline-flex align-middle" />
                   )}
-                  {showsPreviousScope && <BusyMark />}
-                </>
+                </span>
               )}
               {isStreamStatusDegraded(streamStatus) && (
                 <span className={cn("truncate", streamStatus.tone === "error" ? "text-destructive" : "text-warning")}>
@@ -1343,22 +1336,16 @@ export function TorrentCardsMobile({
           })}
         </div>
 
-        {hasMoreRows && !isLoadingMore && (
+        {(hasMoreRows || isLoadingMore) && (
           <div className="p-4 text-center">
             <Button
               variant="ghost"
+              pending={isLoadingMore}
               onClick={reportNearEnd}
               className="text-muted-foreground"
             >
               {t("mobileCards.loadMore")}
             </Button>
-          </div>
-        )}
-
-        {isLoadingMore && (
-          <div className="p-4 text-center text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin mx-auto mb-2" />
-            <p className="text-sm">{t("statusBar.loadingMore")}</p>
           </div>
         )}
       </div>

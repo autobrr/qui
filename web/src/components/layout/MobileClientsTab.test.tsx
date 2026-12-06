@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -84,8 +84,7 @@ describe("MobileClientsTab", () => {
   it("opens a menu when more than one instance is enabled", async () => {
     renderTab([instance(1, "main", true), instance(2, "spare", true)])
 
-    const tab = await screen.findByRole("button", { name: /Clients/ })
-    expect(tab.getAttribute("aria-haspopup")).toBe("menu")
+    await waitFor(() => expect(screen.getByRole("button", { name: /Clients/ }).getAttribute("aria-haspopup")).toBe("menu"))
     expect(screen.queryByRole("link")).toBeNull()
   })
 })

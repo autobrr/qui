@@ -8,6 +8,7 @@ import { SelectionBar } from "@/components/kit/SelectionBar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Progress } from "@/components/ui/progress"
 import { SortIcon } from "@/components/ui/sort-icon"
@@ -297,7 +298,7 @@ export const CrossSeedTable = memo(function CrossSeedTable({
           <span className="text-muted-foreground">
             {t("crossSeedTable.matchCount", { count: matches.length })}
           </span>
-          {loading && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+          {loading && <LoadingNote className="flex"><Loader2 aria-hidden="true" className="h-3 w-3 animate-spin text-muted-foreground" /></LoadingNote>}
         </div>
         <div className="flex items-center gap-1">
           {selectedTorrents.size < matches.length && (

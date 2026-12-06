@@ -42,6 +42,7 @@ import { toast } from "sonner"
 import { InstancePreferencesDialog } from "../instances/preferences/InstancePreferencesDialog"
 import { torrentTableFeatures, type TorrentRow, type TorrentTableColumnDef } from "./tanstackTableFeatures"
 import { type TableViewMode } from "./TorrentTableColumns"
+import { CopyGroupingNote } from "./CopyGroupingNote"
 import { TorrentListEmptyState } from "./TorrentListEmptyState"
 import { desktopListSort } from "./torrent-list-warm"
 import { type TorrentSortOptionValue } from "./torrentSortOptions"
@@ -1187,25 +1188,17 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                           emptyStateMessage
                         ) : (
                           <>
-                            {hasLoadedAll ? (
-                              t("statusBar.torrentCount", { count: torrents.length })
-                            ) : isLoadingMore ? (
-                              t("statusBar.loadingMore")
-                            ) : (
-                              t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })
-                            )}
+                            {hasLoadedAll ? t("statusBar.torrentCount", { count: torrents.length }) : t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })}
                             {hasLoadedAll && safeLoadedRows < rows.length && ` ${t("statusBar.scrollForMore")}`}
-                            {showsPreviousScope && <BusyMark className="ml-1.5 align-middle" />}
+                            {(showsPreviousScope || isLoadingMore) && <BusyMark className="ml-1.5 align-middle" />}
+                            {isLoadingMore && <span className="sr-only">{t("statusBar.loadingMore")}</span>}
                           </>
                         )}
                       </>
                     )}
                   </div>
                   {copyGroupsReady === false && (
-                    <span className="flex items-center gap-1 opacity-70">
-                      <Loader2 className="h-3 w-3 animate-spin"/>
-                      {t("copyGroups.grouping")}
-                    </span>
+                    <CopyGroupingNote className="flex" dim />
                   )}
                 </div>
 

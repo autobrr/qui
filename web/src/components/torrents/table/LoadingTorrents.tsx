@@ -3,16 +3,16 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useLoadingWait } from "@/lib/loading-handoff"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Loader2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 export function LoadingTorrents({ spinner = false }: { spinner?: boolean }) {
   const { t } = useTranslation("torrents")
   return (
-    <span {...useLoadingWait()} className="inline-flex items-center gap-1 animate-appear">
+    <LoadingNote className="inline-flex items-center gap-1">
       {spinner && <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />}
       {t("statusBar.loadingTorrents")}
-    </span>
+    </LoadingNote>
   )
 }
