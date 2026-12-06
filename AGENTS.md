@@ -34,7 +34,7 @@ Repo rules for AI agents working on qui.
 
 ## Code Review Rules
 
-Codex and other AI PR reviewers read this section. The other rules in this file and in the docs it points to (precommit, commit gate, PR body format) are for coding agents. Do not apply them to PR authors.
+Codex and other AI PR reviewers read this section. The other rules in this file and in the docs it points to (`make prepush`, the performance checks, PR body format) are for coding agents. Do not apply them to PR authors.
 
 - Report a defect only when the change makes qui crash or hang, lose or corrupt data, leak a secret, or show the user a wrong result, or when a rule below names the defect. Name the trigger and the result for the user. If you cannot name both, omit the finding.
 - Check the merge base, and leave out a problem that `develop` already has.
