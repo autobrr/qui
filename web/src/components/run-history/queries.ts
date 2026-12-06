@@ -42,12 +42,20 @@ export function rssRunListQuery(filter: CrossSeedRunFilter) {
   })
 }
 
+function withDisplacedRuns(filter: CrossSeedRunFilter, first: CrossSeedRunList, shown: CrossSeedRunList | undefined): CrossSeedRunList {
+  const listed = new Set(first.runs.map(run => run.id))
+  const displaced = shown?.runs.filter(run => !listed.has(run.id)) ?? []
+  if (displaced.length === 0) return first
+  const runs = [...first.runs, ...displaced]
+  return { ...first, runs, hasOlder: runs.length < first.filterCounts[filter] }
+}
+
 export function runningRunHeadQuery(client: QueryClient, filter: CrossSeedRunFilter, runId: number | undefined) {
   return queryOptions({
     queryKey: [...CROSS_SEED_RUN_LIVE_KEY, runId ?? -1, "list", filter] as const,
     queryFn: runId === undefined ? skipToken : async () => {
       const first = await api.listCrossSeedRuns({ limit: FIRST_RUNS, offset: 0, filter })
-      client.setQueryData(rssRunListQuery(filter).queryKey, data => data && { ...data, pages: [first, ...data.pages.slice(1)] })
+      client.setQueryData(rssRunListQuery(filter).queryKey, data => data && { ...data, pages: [withDisplacedRuns(filter, first, data.pages[0]), ...data.pages.slice(1)] })
       return first
     },
     staleTime: 0,

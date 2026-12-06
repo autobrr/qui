@@ -159,6 +159,32 @@ describe("A running run", () => {
     expect(screen.getByRole("tab", { name: /^Added/ }).textContent).toBe("Added 2")
   })
 
+  it("keeps every older run in the Added list when the running run joins it", async () => {
+    const added = (id: number) => run(id, { totalFeedItems: id, crossSeedsAdded: 1, counts: { ...noCounts, added: 1 } })
+    let all = [run(99, { status: "running", totalFeedItems: 99 }), ...Array.from({ length: 12 }, (_, index) => added(12 - index))]
+    server.use(http.get("*/api/cross-seed/runs", ({ request }) => {
+      const params = new URL(request.url).searchParams
+      runRequests.push(params)
+      const matching = params.get("filter") === "added" ? all.filter(item => item.counts.added > 0) : all
+      const offset = Number(params.get("offset"))
+      const runs = matching.slice(offset, offset + Number(params.get("limit")))
+      return HttpResponse.json({ ...list(all), runs, filterCounts: { all: all.length, added: all.filter(item => item.counts.added > 0).length, failed: 0 }, hasOlder: offset + runs.length < matching.length })
+    }))
+    const client = renderHistory()
+    fireEvent.click(await screen.findByRole("button", { name: /Recent RSS runs/ }))
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: /^Added/ }), { button: 0 })
+    await waitFor(() => expect(rows()).toHaveLength(10))
+    fireEvent.click(screen.getByRole("button", { name: "Show older" }))
+    await waitFor(() => expect(rows()).toHaveLength(12))
+
+    all = [run(99, { status: "running", totalFeedItems: 99, counts: { ...noCounts, added: 1 } }), ...all.slice(1)]
+    act(() => invalidateForActivity(client, { kind: "runhistory.results", resourceId: "rss:99", timestamp: "" }))
+
+    await waitFor(() => expect(rows()).toHaveLength(13))
+    expect(rows()?.map(row => Number(row?.match(/(\d+) checked$/)?.[1]))).toEqual([99, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])
+    expect(screen.queryByRole("button", { name: "Show older" })).toBeNull()
+  })
+
   it("keeps the live counts of its row when Show older loads more runs", async () => {
     const older = Array.from({ length: 9 }, (_, index) => run(index + 1))
     runList = { ...list([run(10, { status: "running", totalFeedItems: 12 }), ...older]), hasOlder: true }
