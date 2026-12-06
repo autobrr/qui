@@ -892,7 +892,10 @@
       "showAllSkipped": "Mostra tutti i motivi dei saltati",
       "empty": "Nessun risultato",
       "noMatches": "Nessun risultato corrisponde alla ricerca",
-      "showing": "{{shown, number}} di {{total, number}} mostrati"
+      "showing": "{{shown, number}} di {{total, number}} mostrati",
+      "newResults_one": "{{count, number}} nuovo risultato",
+      "newResults_other": "{{count, number}} nuovi risultati",
+      "showNew": "Mostra"
     },
     "detail": {
       "error": "Errore",

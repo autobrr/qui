@@ -18,6 +18,7 @@ const (
 	KindDiscScanRun        Kind = "discscan.run"
 	KindCrossSeedStatus    Kind = "crossseed.status"
 	KindCrossSeedSearch    Kind = "crossseed.search"
+	KindRunResults         Kind = "runhistory.results"
 	KindReannounceActivity Kind = "reannounce.activity"
 	KindAutomationActivity Kind = "automation.activity"
 	KindIndexerActivity    Kind = "indexer.activity"

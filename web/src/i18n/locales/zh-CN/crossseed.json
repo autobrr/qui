@@ -875,7 +875,9 @@
       "showAllSkipped": "显示所有跳过原因",
       "empty": "没有结果",
       "noMatches": "没有符合搜索的结果",
-      "showing": "显示 {{shown, number}} / {{total, number}}"
+      "showing": "显示 {{shown, number}} / {{total, number}}",
+      "newResults_other": "{{count, number}} 条新结果",
+      "showNew": "显示"
     },
     "detail": {
       "error": "错误",

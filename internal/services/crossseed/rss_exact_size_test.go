@@ -998,7 +998,7 @@ func TestAutomationRunRetriesStrandedAddOnNextPoll(t *testing.T) {
 			lower.Hash: {{Name: lower.Name + ".mkv", Size: size}},
 		}),
 		CrossSeedStore: store,
-		RunHistory:     runhistory.New(db),
+		RunHistory:     runhistory.New(db, nil),
 		Settings:       store,
 		Torznab: jackett.NewService(&gettableIndexerStore{indexers: []*models.TorznabIndexer{
 			{ID: indexerID, Name: "Indexer", Enabled: true, BaseURL: feed.URL, Backend: models.TorznabBackendNative},

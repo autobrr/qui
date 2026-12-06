@@ -13,14 +13,14 @@ import { Input } from "@/components/ui/input"
 import { useDebounce } from "@/hooks/useDebounce"
 import { useIncognito } from "@/lib/incognito"
 import type { CrossSeedResultClass, CrossSeedResultClassCounts, CrossSeedResultReasonCounts, CrossSeedRunResultsPage } from "@/types"
-import { useInfiniteQuery, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query"
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query"
 import { ChevronRight, X } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { runResultsQuery, shownResults, type ResultView } from "./queries"
+import { newResultCount, newResultsQuery, runResultsQuery, showNewResults, shownResults, type ResultView } from "./queries"
 import { ResultLine, ResultPlaceholder } from "./ResultLine"
-import { foldedCount, foldedReasons, shownResultClasses, unfoldedCount, wouldAddCount, type RunFacts } from "./run-facts"
+import { foldedCount, foldedReasons, isRunning, shownResultClasses, unfoldedCount, wouldAddCount, type RunFacts } from "./run-facts"
 import { useCountFormat, useRunText } from "./run-text"
 import { RunOutcome } from "./RunOutcome"
 
@@ -54,7 +54,18 @@ export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) 
   const unfoldedHint = unfoldedCount(facts.counts, facts.reasonCounts)
   const results = useInfiniteQuery({ ...runResultsQuery({ runId: facts.id, view, unfoldedHint }), enabled: open && facts.resultsKept })
 
-  const latest = results.data?.pages[0]
+  const client = useQueryClient()
+  const [watching] = useState(() => isRunning(facts))
+  const listTop = useRef<HTMLDivElement>(null)
+  const shown = results.isPlaceholderData ? undefined : results.data?.pages[0]
+  const live = useQuery({ ...newResultsQuery(facts.id, view, shown, results.dataUpdatedAt), enabled: open && watching && shown !== undefined })
+  const newCount = watching && shown && live.data ? newResultCount(view, shown.upTo, live.data) : 0
+  const showNew = () => {
+    listTop.current?.scrollIntoView({ block: "nearest" })
+    void showNewResults(client, { runId: facts.id, view })
+  }
+
+  const latest = live.data && live.dataUpdatedAt > results.dataUpdatedAt ? live.data : shown
   const [counts, setCounts] = useState<Counts>({ classes: facts.counts, reasons: facts.reasonCounts })
   if (latest && latest !== counts.page) {
     setCounts({ page: latest, classes: latest.classCounts, reasons: latest.reasonCounts })
@@ -86,22 +97,25 @@ export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) 
   }))
 
   const pinned = facts.resultsKept && (
-    <ListFilter filter={filter} label={t("runHistory.dialog.filterLabel")} options={options} phoneDropdown>
-      <Input
-        type="search"
-        value={search}
-        onChange={event => setSearch(event.target.value)}
-        placeholder={t("runHistory.dialog.search")}
-        aria-label={t("runHistory.dialog.search")}
-        className="min-w-0 flex-1 max-sm:min-h-11"
-      />
-      {reason && (
-        <Button variant="secondary" size="sm" className="max-sm:min-h-11" onClick={() => setReason(undefined)} aria-label={t("runHistory.dialog.showAllSkipped")}>
-          {t(runResultReasonKey({ class: "skipped", reason }))}
-          <X />
-        </Button>
-      )}
-    </ListFilter>
+    <>
+      <ListFilter filter={filter} label={t("runHistory.dialog.filterLabel")} options={options} phoneDropdown>
+        <Input
+          type="search"
+          value={search}
+          onChange={event => setSearch(event.target.value)}
+          placeholder={t("runHistory.dialog.search")}
+          aria-label={t("runHistory.dialog.search")}
+          className="min-w-0 flex-1 max-sm:min-h-11"
+        />
+        {reason && (
+          <Button variant="secondary" size="sm" className="max-sm:min-h-11" onClick={() => setReason(undefined)} aria-label={t("runHistory.dialog.showAllSkipped")}>
+            {t(runResultReasonKey({ class: "skipped", reason }))}
+            <X />
+          </Button>
+        )}
+      </ListFilter>
+      {watching && <NewResultsBar count={newCount} pending={results.isRefetching} onShow={showNew} />}
+    </>
   )
 
   return (
@@ -114,6 +128,7 @@ export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) 
       description={head}
       pinned={pinned}
     >
+      <div ref={listTop} />
       {facts.resultsKept ? (
         <ResultList
           view={view}
@@ -185,6 +200,23 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
       {body()}
       {wouldAddPruned && <p className="py-2 text-center text-sm text-muted-foreground">{t("runResult.skippedNotKept")}</p>}
       {folded > 0 && <FoldedLine count={folded} reasons={counts.reasons} onShow={onShowSkipped} />}
+    </div>
+  )
+}
+
+function NewResultsBar({ count, pending, onShow }: { count: number; pending: boolean; onShow: () => void }) {
+  const { t } = useTranslation("crossseed")
+  return (
+    <div role="status" className="flex h-9 items-center pt-1 text-sm text-muted-foreground max-sm:h-12">
+      {count > 0 && (
+        <>
+          <span className="tabular-nums">{t("runHistory.dialog.newResults", { count })}</span>
+          <span aria-hidden="true" className="pl-3">·</span>
+          <Button variant="link" size="sm" className="max-sm:min-h-11" pending={pending} onClick={onShow}>
+            {t("runHistory.dialog.showNew")}
+          </Button>
+        </>
+      )}
     </div>
   )
 }

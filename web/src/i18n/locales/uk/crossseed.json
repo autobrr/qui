@@ -934,7 +934,12 @@
       "showAllSkipped": "Показати всі причини пропуску",
       "empty": "Результатів немає",
       "noMatches": "Жоден результат не відповідає пошуку",
-      "showing": "Показано {{shown, number}} з {{total, number}}"
+      "showing": "Показано {{shown, number}} з {{total, number}}",
+      "newResults_one": "{{count, number}} новий результат",
+      "newResults_few": "{{count, number}} нові результати",
+      "newResults_many": "{{count, number}} нових результатів",
+      "newResults_other": "{{count, number}} нового результату",
+      "showNew": "Показати"
     },
     "detail": {
       "error": "Помилка",

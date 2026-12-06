@@ -59,6 +59,10 @@ function outcomeParts(facts: RunFacts): OutcomePart[] {
   return parts.filter(part => part.count > 0)
 }
 
+export function isRunning(facts: Pick<RunFacts, "status">): boolean {
+  return facts.status === "pending" || facts.status === "running"
+}
+
 export function runOutcome(facts: RunFacts): RunOutcome {
   const parts = outcomeParts(facts)
   switch (facts.status) {
@@ -79,6 +83,10 @@ export function isFolded(result: Pick<CrossSeedRunResult, "class" | "reason">): 
 
 export function foldedCount(counts: CrossSeedResultClassCounts, reasonCounts: CrossSeedResultReasonCounts): number {
   return Math.max(0, counts.skipped - wouldAddCount(reasonCounts))
+}
+
+export function foldedOf(reasonCounts: CrossSeedResultReasonCounts): number {
+  return foldedReasons(reasonCounts).reduce((sum, { count }) => sum + count, 0)
 }
 
 export function unfoldedCount(counts: CrossSeedResultClassCounts, reasonCounts: CrossSeedResultReasonCounts): number {

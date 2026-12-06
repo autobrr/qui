@@ -276,6 +276,7 @@ export interface CrossSeedRunResultsPage {
   skippedKept: boolean
   upTo: number
   newResults: number
+  newReasonCounts: CrossSeedResultReasonCounts
 }
 
 export type CrossSeedRunFilter = "all" | "added" | "failed"

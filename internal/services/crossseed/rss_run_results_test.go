@@ -19,6 +19,7 @@ import (
 
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/runhistory"
@@ -36,6 +37,16 @@ type rssRunRig struct {
 	downloading chan struct{}
 	feedReads   *atomic.Int32
 	feedRound   *atomic.Int32
+	live        chan activity.Event
+}
+
+type liveEvents chan activity.Event
+
+func (l liveEvents) Publish(ev activity.Event) {
+	select {
+	case l <- ev:
+	default:
+	}
 }
 
 func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt.Torrent) *rssRunRig {
@@ -91,17 +102,18 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 		files[torrent.Hash] = qbt.TorrentFiles{{Name: torrent.Name + ".mkv", Size: torrent.TotalSize}}
 	}
 	instance := &models.Instance{ID: instanceID, Name: "main", IsActive: true}
+	live := make(chan activity.Event, 16)
 	service := testService(t, Parts{
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
 		Sync:           newFakeSyncManager(instance, local, files),
 		CrossSeedStore: store,
-		RunHistory:     runhistory.New(db),
+		RunHistory:     runhistory.New(db, liveEvents(live)),
 		Settings:       store,
 		Torznab: jackett.NewService(&gettableIndexerStore{indexers: []*models.TorznabIndexer{
 			{ID: indexerID, Name: "Indexer", Enabled: true, BaseURL: feed.URL, Backend: models.TorznabBackendNative},
 		}}, jackett.WithMinRequestInterval(time.Millisecond)),
 	})
-	return &rssRunRig{t: t, db: db, service: service, store: store, feed: feed, indexer: indexerID, target: instanceID, downloading: downloading, feedReads: feedReads, feedRound: feedRound}
+	return &rssRunRig{t: t, db: db, service: service, store: store, feed: feed, indexer: indexerID, target: instanceID, downloading: downloading, feedReads: feedReads, feedRound: feedRound, live: live}
 }
 
 func (r *rssRunRig) run(opts AutomationRunOptions) *models.CrossSeedRun {
@@ -269,6 +281,45 @@ func TestRSSRunCanceledDuringADownloadWritesCanceled(t *testing.T) {
 
 	require.Equal(t, []rssRunRow{{Title: matched, Class: "failed", Reason: "canceled"}}, rig.rows(run))
 	require.Equal(t, 1, run.CandidatesFailed)
+}
+
+func TestARunningRSSRunShowsItsCountsSoFar(t *testing.T) {
+	const (
+		unmatched = "Lantern.Coast.S02E04.1080p.WEB-DL.H.264-NOVA"
+		matched   = "Amber.Lantern.S01E05.1080p.WEB-DL.H.265-KIRI"
+	)
+	local := qbt.Torrent{Hash: fakeHash("local"), Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1}
+	rig := newRSSRunRig(t, []string{unmatched, matched}, 0, local)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	running := make(chan *AutomationRunList, 1)
+	go func() {
+		defer cancel()
+		select {
+		case <-rig.live:
+		case <-ctx.Done():
+			return
+		}
+		list, err := rig.service.ListAutomationRuns(t.Context(), models.CrossSeedRunFilterAll, 1, 0)
+		if err == nil {
+			running <- list
+		}
+	}()
+
+	rig.runContext(ctx, AutomationRunOptions{})
+
+	var list *AutomationRunList
+	select {
+	case list = <-running:
+	default:
+		t.Fatal("the run published no live event while it waited on the download")
+	}
+	require.Len(t, list.Runs, 1)
+	require.Equal(t, models.CrossSeedRunStatusRunning, list.Runs[0].Status)
+	require.Equal(t, 2, list.Runs[0].TotalFeedItems, "the checked count is saved with the results")
+	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1}, list.FilterCounts)
+	require.Equal(t, runhistory.ClassCounts{Skipped: 1}, list.Runs[0].Counts)
 }
 
 func TestRSSRunListHoldsCountsAndNoResults(t *testing.T) {

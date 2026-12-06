@@ -32,7 +32,7 @@ func newCrossSeedRunsRig(t *testing.T) *crossSeedRunsRig {
 	run, err := store.CreateRun(ctx, &models.CrossSeedRun{TriggeredBy: "scheduler", Mode: models.CrossSeedRunModeAuto, Status: models.CrossSeedRunStatusRunning, StartedAt: time.Now().UTC()})
 	require.NoError(t, err)
 
-	recorder := runhistory.New(rig.authDB).Record(runhistory.RSS, run.ID)
+	recorder := runhistory.New(rig.authDB, nil).Record(runhistory.RSS, run.ID)
 	results := make([]runhistory.Result, 0, 130)
 	for i := range 128 {
 		results = append(results, runhistory.Result{Reason: runresult.NoMatch, ReleaseTitle: "Lantern.Coast.S02E" + strconv.Itoa(i) + ".1080p.WEB-DL-NOVA", IndexerName: "Indexer"})

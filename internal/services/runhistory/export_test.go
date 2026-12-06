@@ -10,12 +10,17 @@ import (
 )
 
 func RecordInto(save func(ctx context.Context, results int) error) *Recorder {
+	return RecordAnnounced(save, func() {})
+}
+
+func RecordAnnounced(save func(ctx context.Context, results int) error, publish func()) *Recorder {
 	return &Recorder{
 		kind:  RSS,
 		runID: 1,
 		save: func(ctx context.Context, rows []runresultstore.Row) error {
 			return save(ctx, len(rows))
 		},
-		prune: func(context.Context) error { return nil },
+		prune:   func(context.Context) error { return nil },
+		publish: publish,
 	}
 }
