@@ -9,7 +9,6 @@ import type { ComponentProps } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { instanceCapabilitiesQuery } from "@/hooks/useInstanceCapabilities"
 import { _resetClientSettingsForTests } from "@/lib/client-settings"
 import { makeFilters } from "@/test/mockFilters"
 
@@ -47,27 +46,15 @@ const lastInstance = {
   torrentCounts: { "category:movies": 3, "category:movies/hd": 2, "tag:keep": 2, "tracker:tracker.example.invalid": 5 },
 }
 
-const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-function clientWithSubcategoriesOn(...instanceIds: number[]) {
-  const client = newClient()
-  for (const instanceId of instanceIds) {
-    client.setQueryData(instanceCapabilitiesQuery(instanceId).queryKey, { supportsSubcategories: true, subcategoriesAlwaysEnabled: true })
-  }
-  return client
-}
-
-function sidebar(props: Partial<SidebarProps>, client = newClient()) {
+function sidebar(props: Partial<SidebarProps>) {
   return (
-    <QueryClientProvider client={client}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TooltipProvider>
         <FilterSidebar instanceId={2} selectedFilters={makeFilters()} onFilterChange={vi.fn()} {...lastInstance} {...props} />
       </TooltipProvider>
     </QueryClientProvider>
   )
 }
-
-const folded = (instanceId: number) => `qui-collapsed-categories-${instanceId}`
 
 beforeEach(() => {
   localStorage.clear()
@@ -78,7 +65,7 @@ afterEach(cleanup)
 
 describe("FilterSidebar while the next instance loads", () => {
   it("keeps the lists of the last instance on screen, out of reach", () => {
-    render(sidebar({ listsInstanceId: 1 }))
+    render(sidebar({ isStaleData: true }))
 
     for (const name of ["movies", "keep", "tracker.example.invalid"]) {
       expect(screen.getByText(name).closest("[inert]")).not.toBeNull()
@@ -87,7 +74,7 @@ describe("FilterSidebar while the next instance loads", () => {
   })
 
   it("leaves the status filters and the saved views in reach", () => {
-    render(sidebar({ listsInstanceId: 1 }))
+    render(sidebar({ isStaleData: true }))
 
     for (const name of ["filterSidebar.status", "filterSidebar.views.title"]) {
       expect(screen.getByText(name).closest("[inert]")).toBeNull()
@@ -95,7 +82,7 @@ describe("FilterSidebar while the next instance loads", () => {
   })
 
   it("leaves the lists in reach once the instance has loaded", () => {
-    render(sidebar({ listsInstanceId: 2 }))
+    render(sidebar({ isStaleData: false }))
 
     expect(screen.getByText("movies").closest("[inert]")).toBeNull()
     expect(screen.queryByText("filterSidebar.loading")).toBeNull()
@@ -103,60 +90,26 @@ describe("FilterSidebar while the next instance loads", () => {
 
   it("adds the subcategories of a picked category only from the lists of the instance on screen", () => {
     const onFilterChange = vi.fn()
-    const client = clientWithSubcategoriesOn(1, 2)
-    const props = { selectedFilters: makeFilters({ categories: ["movies"] }), onFilterChange }
-    const { rerender } = render(sidebar({ ...props, listsInstanceId: 1 }, client))
+    const props = { instanceId: 0, useSubcategories: true, selectedFilters: makeFilters({ categories: ["movies"] }), onFilterChange }
+    const { rerender } = render(sidebar({ ...props, isStaleData: true }))
 
     expect(onFilterChange).not.toHaveBeenCalled()
 
-    rerender(sidebar({ ...props, listsInstanceId: 2 }, client))
+    rerender(sidebar({ ...props, isStaleData: false }))
 
     expect(onFilterChange).toHaveBeenCalledWith(expect.objectContaining({ expandedCategories: ["movies", "movies/hd"] }))
   })
 
-  it("shows the lists of the last instance, not the cached lists of the next one", () => {
-    const client = newClient()
-    client.setQueryData(["instance-metadata", 2], { categories: { tv: { name: "tv", savePath: "" } }, tags: ["other"] })
-    render(sidebar({ listsInstanceId: 1 }, client))
+  it("drops a folded category that is gone only from the lists of the instance on screen", () => {
+    const folded = "qui-collapsed-categories-0"
+    localStorage.setItem(folded, JSON.stringify(["tv"]))
+    const props = { instanceId: 0, useSubcategories: true }
+    const { rerender } = render(sidebar({ ...props, isStaleData: true }))
 
-    expect(screen.getByText("movies")).not.toBeNull()
-    expect(screen.getByText("keep")).not.toBeNull()
-    expect(screen.queryByText("tv")).toBeNull()
-    expect(screen.queryByText("other")).toBeNull()
-  })
+    expect(localStorage.getItem(folded)).toBe(JSON.stringify(["tv"]))
 
-  it("keeps the category tree of the last instance until the next instance is in", () => {
-    const client = clientWithSubcategoriesOn(1)
-    const { rerender } = render(sidebar({ instanceId: 1 }, client))
+    rerender(sidebar({ ...props, isStaleData: false }))
 
-    expect(screen.getByText("hd")).not.toBeNull()
-
-    rerender(sidebar({ instanceId: 2, listsInstanceId: 1 }, client))
-
-    expect(screen.getByText("hd")).not.toBeNull()
-    expect(screen.queryByText("movies/hd")).toBeNull()
-  })
-
-  it("keeps the categories of the last instance folded until the next instance is in", () => {
-    localStorage.setItem(folded(1), JSON.stringify(["movies"]))
-    const client = clientWithSubcategoriesOn(1)
-    const { rerender } = render(sidebar({ instanceId: 1 }, client))
-
-    expect(screen.queryByText("hd")).toBeNull()
-
-    rerender(sidebar({ instanceId: 2, listsInstanceId: 1 }, client))
-
-    expect(screen.getByText("movies")).not.toBeNull()
-    expect(screen.queryByText("hd")).toBeNull()
-  })
-
-  it("keeps the folded categories that are stored for the next instance while it loads", () => {
-    localStorage.setItem(folded(2), JSON.stringify(["movies"]))
-    const client = clientWithSubcategoriesOn(1)
-    const { rerender } = render(sidebar({ instanceId: 1 }, client))
-
-    rerender(sidebar({ instanceId: 2, listsInstanceId: 1 }, client))
-
-    expect(localStorage.getItem(folded(2))).toBe(JSON.stringify(["movies"]))
+    expect(localStorage.getItem(folded)).toBe(JSON.stringify([]))
   })
 })
