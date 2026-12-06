@@ -73,7 +73,7 @@ export function TransferDetailsDialog({ transferId, onClose }: TransferDetailsDi
         <DialogHeader className="space-y-0 border-b px-6 pt-5 pb-4 pr-12 text-left max-md:px-4 max-md:pr-12">
           <DialogTitle>{t(row?.kind === "export" ? "details.exportTitle" : "details.title")}</DialogTitle>
           <DialogDescription className="[overflow-wrap:anywhere]">
-            <TruncatedText wrap className="line-clamp-2">{row ? incognito.torrentName(row) : <LoadingNote>{t("details.loading")}</LoadingNote>}</TruncatedText>
+            <TruncatedText wrap className="line-clamp-2">{row ? incognito.torrentName(row) : !detail.isError && <LoadingNote>{t("details.loading")}</LoadingNote>}</TruncatedText>
           </DialogDescription>
           {row && (
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-1 text-xs text-muted-foreground">

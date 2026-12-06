@@ -26,7 +26,7 @@ export function TorznabSearchCachePanel() {
   const { t } = useTranslation("settings")
   const { formatDate } = useDateTimeFormatters()
   const statsQuery = useQuery({ ...searchCacheStatsQuery, refetchInterval: 60_000 })
-  const refreshStats = useMutation({ mutationFn: () => statsQuery.refetch() })
+  const refreshStats = useMutation({ mutationFn: () => statsQuery.refetch(), networkMode: "always" })
   const stats = statsQuery.data
 
   const formatCacheTimestamp = (value?: string | null) => {

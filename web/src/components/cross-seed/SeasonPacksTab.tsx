@@ -82,7 +82,7 @@ export function SeasonPacksTab({ settings, unsavedRef }: { settings: CrossSeedAu
     error: seasonPackRunsError,
     refetch: refetchSeasonPackRuns,
   } = useQuery(seasonPackRunsQuery)
-  const refreshSeasonPackRuns = useMutation({ mutationFn: () => refetchSeasonPackRuns() })
+  const refreshSeasonPackRuns = useMutation({ mutationFn: () => refetchSeasonPackRuns(), networkMode: "always" })
 
   const fallbackCategorySelectOptions = useMemo(
     () => buildCategorySelectOptions(metadata?.categories ?? {}, form.seasonPackCategory ? [form.seasonPackCategory] : []),

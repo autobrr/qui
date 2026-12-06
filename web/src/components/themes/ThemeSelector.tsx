@@ -81,7 +81,7 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
     isError: customThemesError,
     refetch: refetchCustomThemes,
   } = useCustomThemes()
-  const reloadCustomThemes = useMutation({ mutationFn: () => refetchCustomThemes() })
+  const reloadCustomThemes = useMutation({ mutationFn: () => refetchCustomThemes(), networkMode: "always" })
   const builtins = useBuiltinThemes()
   const [visibility, setThemesShown, replaceThemeVisibility] = useThemeVisibility()
   const defaultThemeVisit = useDefaultThemeVisit()
