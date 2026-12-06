@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TapMenu } from "@/components/ui/tap-menu"
 import { Textarea } from "@/components/ui/textarea"
@@ -1001,7 +1002,7 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
                     title={t("detailsPanel.crossSeed.title")}
                     summary={selectedCrossSeedTorrents.size > 0 ? t("detailsPanel.crossSeed.selectedSummary", { selected: selectedCrossSeedTorrents.size, total: matchingTorrents.length }) : isLoadingMatches ? t("detailsPanel.crossSeed.loadingSummary", { count: matchingTorrents.length }) : t("detailsPanel.crossSeed.loadedSummary", { count: matchingTorrents.length })}
                   />
-                  {isLoadingMatches && <Loader2 className="size-3 animate-spin text-muted-foreground" />}
+                  {isLoadingMatches && <LoadingNote className="flex"><Loader2 aria-hidden="true" className="size-3 animate-spin text-muted-foreground" /></LoadingNote>}
                 </div>
               }
               footer={!matchesError && matchingTorrents.length > 0 && (

@@ -111,14 +111,6 @@ export function Login() {
     }
   }
 
-  if (oidcConfig === null) {
-    return (
-      <div {...themeArea("login")} className="flex h-screen items-center justify-center bg-background">
-        <div className="text-center">{t("login.loading")}</div>
-      </div>
-    )
-  }
-
   const callbackParams = new URLSearchParams(window.location.search)
   const finishingSignIn = Boolean(callbackParams.get("code") && callbackParams.get("state")) && !callbackFailed
   const waiting = finishingSignIn || oidcConfigPending || setupCheckPending || setupRequired === true

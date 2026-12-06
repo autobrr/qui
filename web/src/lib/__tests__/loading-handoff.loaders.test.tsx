@@ -9,8 +9,11 @@ import { afterEach, expect, it, vi } from "vitest"
 
 import { ListPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
 import { AddStage } from "@/components/layout/AddRouteStates"
+import { SidebarNoInstances } from "@/components/layout/SidebarNoInstances"
+import { PieceBar } from "@/components/torrents/details/PieceBar"
 import { LoadingTorrents } from "@/components/torrents/table/LoadingTorrents"
 import { TorrentTableSkeleton } from "@/components/torrents/table/TorrentTableSkeleton"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Skeleton } from "@/components/ui/skeleton"
 import "@/i18n"
 import { trackPageLoader } from "@/lib/loading-handoff"
@@ -29,6 +32,9 @@ const animatedPart: { name: string; loader: ReactNode; part: (container: HTMLEle
   { name: "a compact row of the torrent table skeleton", loader: <TorrentTableSkeleton columns={[]} viewMode="compact" minWidth={0} />, part: (container) => container.querySelector("[data-slot=skeleton]")?.parentElement },
   { name: "a step of the add page", loader: <AddStage label="Signing in" />, part: (container) => container.firstElementChild },
   { name: "the status text of the torrent list", loader: <LoadingTorrents />, part: (container) => container.firstElementChild },
+  { name: "a loading note", loader: <LoadingNote>Loading</LoadingNote>, part: (container) => container.firstElementChild },
+  { name: "the instance rows of the sidebar", loader: <SidebarNoInstances pending hasInstances={false} iconOnly={false} />, part: (container) => container.firstElementChild },
+  { name: "the piece bar", loader: <PieceBar pieceStates={undefined} isLoading />, part: (container) => container.firstElementChild },
 ]
 
 it.each(animatedPart)("goes on with the wait of the page loader before it in $name", ({ loader, part }) => {

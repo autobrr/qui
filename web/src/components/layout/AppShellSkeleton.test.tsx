@@ -91,6 +91,12 @@ it.each([
   expect(screen.queryAllByText("Unified")).toHaveLength(unified)
 })
 
+it("names the Clients tab before the first instances are in", () => {
+  render(<TooltipProvider><AppShellSkeleton pathname="/dashboard" /></TooltipProvider>)
+
+  expect(screen.queryAllByText("Clients")).toHaveLength(1)
+})
+
 function InstancePage({ instanceId }: { instanceId: number }) {
   useInstanceLayout(instanceId, true)
   return null

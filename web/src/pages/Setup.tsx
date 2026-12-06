@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Logo } from "@/components/ui/Logo"
 import { ShineBorder } from "@/components/magicui/shine-border"
 import { BlurFade } from "@/components/magicui/blur-fade"
@@ -72,7 +73,7 @@ export function Setup() {
             {setupCheck.isError ? (
               <SectionError queries={[setupCheck]} />
             ) : setupRequired !== true ? (
-              <p className="text-center text-sm text-muted-foreground">{t("login.loading")}</p>
+              <LoadingNote className="block text-center text-sm text-muted-foreground">{t("login.loading")}</LoadingNote>
             ) : (
               <form
                 onSubmit={(e) => {

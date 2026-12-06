@@ -37,6 +37,7 @@ const scenario = vi.hoisted(() => ({
   listOptions: undefined as { groupCopies?: boolean } | undefined,
   isDemo: false,
   showsPreviousScope: false,
+  isLoadingMore: false,
 }))
 const controller = vi.hoisted(() => ({ current: undefined as undefined | { loadedRows: number; reportNearEnd: () => void } }))
 
@@ -142,7 +143,7 @@ vi.mock("@/hooks/useTorrentsList", () => {
         useSubcategories: false,
         isLoading: false,
         get showsPreviousScope() { return scenario.showsPreviousScope },
-        isLoadingMore: false,
+        get isLoadingMore() { return scenario.isLoadingMore },
         get hasLoadedAll() { return scenario.hasLoadedAll },
         loadMore: vi.fn(),
         get copyGroupsReady() { return scenario.copyGroupsReady },
@@ -258,6 +259,7 @@ beforeEach(() => {
   scenario.listOptions = undefined
   scenario.isDemo = false
   scenario.showsPreviousScope = false
+  scenario.isLoadingMore = false
   picks.length = 0
 })
 
@@ -587,13 +589,21 @@ describe("TorrentCardsMobile count bar", () => {
     expect(container.textContent).toContain("statusBar.torrentsLoaded {\"loaded\":150,\"total\":500}")
   })
 
-  it("shows the Grouping hint in place of the count while the ready field is false", () => {
+  it("shows the Grouping hint beside the count while the ready field is false", () => {
     localStorage.setItem(GROUP_COPIES_KEY, "true")
     scenario.copyGroupsReady = false
     const { container } = renderCards(flatRows(3))
 
     expect(container.textContent).toContain("copyGroups.grouping")
-    expect(container.textContent).not.toContain("statusBar.torrentsLoaded")
+    expect(container.textContent).toContain("statusBar.torrentsLoaded {\"loaded\":3,\"total\":500}")
+  })
+
+  it("keeps the count and the Load more button while the next page loads", () => {
+    scenario.isLoadingMore = true
+    const view = renderCards(flatRows(150))
+
+    expect(view.container.textContent).toContain("statusBar.torrentsLoaded {\"loaded\":150,\"total\":500}")
+    expect(view.getByRole("button", { name: "mobileCards.loadMore" }).getAttribute("aria-busy")).toBe("true")
   })
 
   it("shows the count and no hint for a response with no ready field", () => {

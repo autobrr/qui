@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { computePieceBarColumns, computePieceBarFill } from "@/lib/piece-bar"
 import { memo, useEffect, useRef, type ReactNode } from "react"
@@ -132,10 +133,7 @@ export const PieceBar = memo(function PieceBar({
 
   if (isLoading || !pieceStates || pieceStates.length === 0) {
     return (
-      <div
-        ref={containerRef}
-        className="w-full h-3 rounded bg-muted animate-pulse"
-      />
+      <Skeleton ref={containerRef} className="h-3 w-full rounded bg-muted" />
     )
   }
 

@@ -15,6 +15,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Progress } from "@/components/ui/progress"
 import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -1151,21 +1152,17 @@ export function TorrentCardsMobile({
                 <LoadingTorrents />
               ) : totalCount === 0 ? (
                 t("mobileCards.noTorrentsFound")
-              ) : copyGroupsReady === false ? (
-                <span className="flex items-center gap-1">
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                  {t("copyGroups.grouping")}
-                </span>
               ) : (
                 <>
-                  {hasLoadedAll ? (
-                    t("statusBar.torrentCount", { count: torrents.length })
-                  ) : isLoadingMore ? (
-                    t("statusBar.loadingMore")
-                  ) : (
-                    t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })
+                  {hasLoadedAll ? t("statusBar.torrentCount", { count: torrents.length }) : t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })}
+                  {(showsPreviousScope || isLoadingMore) && <BusyMark />}
+                  {isLoadingMore && <span className="sr-only">{t("statusBar.loadingMore")}</span>}
+                  {copyGroupsReady === false && (
+                    <LoadingNote className="flex items-center gap-1">
+                      <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
+                      {t("copyGroups.grouping")}
+                    </LoadingNote>
                   )}
-                  {showsPreviousScope && <BusyMark />}
                 </>
               )}
               {isStreamStatusDegraded(streamStatus) && (
@@ -1343,22 +1340,16 @@ export function TorrentCardsMobile({
           })}
         </div>
 
-        {hasMoreRows && !isLoadingMore && (
+        {(hasMoreRows || isLoadingMore) && (
           <div className="p-4 text-center">
             <Button
               variant="ghost"
+              pending={isLoadingMore}
               onClick={reportNearEnd}
               className="text-muted-foreground"
             >
               {t("mobileCards.loadMore")}
             </Button>
-          </div>
-        )}
-
-        {isLoadingMore && (
-          <div className="p-4 text-center text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin mx-auto mb-2" />
-            <p className="text-sm">{t("statusBar.loadingMore")}</p>
           </div>
         )}
       </div>
