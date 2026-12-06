@@ -64,9 +64,9 @@ function triggerOf(key: readonly unknown[] | undefined): RunTrigger {
   return key?.at(-1) === "scheduled" ? "scheduled" : "manual"
 }
 
-export function usePendingLibraryRun(): RunFacts | undefined {
+export function usePendingLibraryRun(instanceId: number): RunFacts | undefined {
   const pending = useMutationState({
-    filters: { mutationKey: LIBRARY_RUN_NOW_KEY, status: "pending" },
+    filters: { mutationKey: LIBRARY_RUN_NOW_KEY, status: "pending", predicate: mutation => mutation.options.meta?.instanceId === instanceId },
     select: ({ state, options }) => startingRun(state.submittedAt, triggerOf(options.mutationKey), false, 0),
   })
   return pending.at(-1)

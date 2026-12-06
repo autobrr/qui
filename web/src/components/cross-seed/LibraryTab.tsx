@@ -181,6 +181,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
   const startSearchRunMutation = useMutation({
     mutationKey: libraryRunNowKey("manual"),
+    meta: { instanceId: searchInstanceId },
     mutationFn: (payload: Parameters<typeof api.startCrossSeedSearchRun>[0]) => api.startCrossSeedSearchRun(payload),
     onSuccess: () => {
       toast.success(t("toast.searchRunStarted"))
@@ -197,6 +198,7 @@ function LibraryCard({ settings, searchSettings, instances, unsavedRef }: Librar
 
   const runScheduleNowMutation = useMutation({
     mutationKey: libraryRunNowKey("scheduled"),
+    meta: { instanceId: searchSettings.instanceId },
     mutationFn: () => api.runCrossSeedSearchScheduleNow(),
     onSuccess: () => {
       toast.success(t("scan.schedule.runStarted"))

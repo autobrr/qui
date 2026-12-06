@@ -19,7 +19,7 @@ export function LibraryRunHistory({ instanceId }: { instanceId: number }) {
       source={source}
       title={t("runHistory.libraryTitle")}
       dialogTitle={time => t("runHistory.dialog.libraryTitle", { time })}
-      pendingRun={usePendingLibraryRun()}
+      pendingRun={usePendingLibraryRun(instanceId)}
     />
   )
 }

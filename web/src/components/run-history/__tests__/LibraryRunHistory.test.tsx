@@ -23,6 +23,7 @@ import { planted, plantedValuesIn } from "@/test/planted"
 import type { CrossSeedResultClassCounts, CrossSeedRunResult, CrossSeedRunResultsPage, LibraryRunList, LibraryRunListItem } from "@/types"
 
 import { LibraryRunHistory } from "../LibraryRunHistory"
+import { libraryRunNowKey } from "../run-now"
 
 const noCounts: CrossSeedResultClassCounts = { added: 0, exists: 0, skipped: 0, stranded: 0, failed: 0 }
 
@@ -70,8 +71,7 @@ function serveResults(answer: (params: URLSearchParams) => CrossSeedRunResultsPa
   }))
 }
 
-function renderHistory() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderHistory(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
@@ -124,6 +124,24 @@ describe("Library run list", () => {
     ])
     expect(runRequests[0].get("instanceId")).toBe("3")
     expect(runRequests[0].get("limit")).toBe("10")
+  })
+})
+
+describe("a Library run that is starting", () => {
+  it("shows a starting run only in the history of the instance that it runs on", async () => {
+    serveRuns(list([run(1)]))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const start = (instanceId: number) => client.getMutationCache()
+      .build(client, { mutationKey: libraryRunNowKey("manual"), meta: { instanceId }, mutationFn: () => new Promise<never>(() => {}) })
+      .execute(undefined)
+    void start(4)
+    renderHistory(client)
+    await openSection()
+    await waitFor(() => expect(rows()).toEqual(["TIMEScheduledNothing new1,200 of 1,200 searched"]))
+
+    void start(3)
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    expect(rows()[0]).toMatch(/^TIMEManualRunning/)
   })
 })
 
