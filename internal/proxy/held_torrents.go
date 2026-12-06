@@ -75,7 +75,7 @@ func (h *Handler) admitWrite(w http.ResponseWriter, r *http.Request, body []byte
 		change, changes, parseErr = parse(qbtForm(form))
 	}
 	if !readable || parseErr != nil {
-		_, release, err := h.syncManager.LockWrites(ctx, []int{instanceID})
+		_, release, err := h.syncManager.LockWrites(ctx, []int{instanceID}, qbittorrent.Actor{Kind: qbittorrent.ActorClientProxy, KeyName: keyName})
 		if err != nil {
 			logger.Warn().Err(err).Msg("Refused a proxied write while it waited for the start of a Transfer or a Share")
 			http.Error(w, "qui cannot check whether a Transfer or a Share holds this torrent", http.StatusServiceUnavailable)

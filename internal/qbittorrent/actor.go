@@ -25,6 +25,7 @@ type Actor struct {
 	RuleName string
 	KeyName  string
 	Owner    HoldOwner
+	locked   *lockedWrites
 }
 
 type HoldOwner struct {

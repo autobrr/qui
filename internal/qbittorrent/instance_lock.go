@@ -44,8 +44,6 @@ func (l *instanceLocks) of(instanceID int) *writeLock {
 	return lock
 }
 
-type lockedWritesKey struct{}
-
 type lockedWrites struct {
 	locks       *instanceLocks
 	instanceIDs []int
@@ -73,7 +71,7 @@ func (sm *SyncManager) TryRunAlone(instanceID int, run func() error) (ran bool, 
 	return true, run()
 }
 
-func (sm *SyncManager) LockWrites(ctx context.Context, instanceIDs []int) (context.Context, func(), error) {
+func (sm *SyncManager) LockWrites(ctx context.Context, instanceIDs []int, actor Actor) (Actor, func(), error) {
 	ids := slices.Compact(slices.Sorted(slices.Values(instanceIDs)))
 	acquired := make([]*writeLock, 0, len(ids))
 	release := func() {
@@ -85,19 +83,19 @@ func (sm *SyncManager) LockWrites(ctx context.Context, instanceIDs []int) (conte
 		lock := sm.instanceLocks.of(id)
 		if err := lock.sem.Acquire(ctx, 1); err != nil {
 			release()
-			return ctx, nil, err
+			return actor, nil, err
 		}
 		acquired = append(acquired, lock)
 	}
-	return context.WithValue(ctx, lockedWritesKey{}, lockedWrites{locks: &sm.instanceLocks, instanceIDs: ids}), sync.OnceFunc(release), nil
+	actor.locked = &lockedWrites{locks: &sm.instanceLocks, instanceIDs: ids}
+	return actor, sync.OnceFunc(release), nil
 }
 
 func (sm *SyncManager) lockWrite(ctx context.Context, instanceID int, actor Actor) (func(), error) {
 	if actor.Owner != (HoldOwner{}) {
 		return func() {}, nil
 	}
-	if locked, ok := ctx.Value(lockedWritesKey{}).(lockedWrites); ok && locked.locks == &sm.instanceLocks &&
-		slices.Contains(locked.instanceIDs, instanceID) {
+	if locked := actor.locked; locked != nil && locked.locks == &sm.instanceLocks && slices.Contains(locked.instanceIDs, instanceID) {
 		return func() {}, nil
 	}
 	lock := sm.instanceLocks.of(instanceID)

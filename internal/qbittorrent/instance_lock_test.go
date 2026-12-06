@@ -216,12 +216,12 @@ func TestTheWritesOfALockedBulkActionPassAWaitingStart(t *testing.T) {
 	r := newLockRig(t)
 	synctest.Test(t, func(t *testing.T) {
 		r.open(t)
-		ctx, release, err := r.sm.LockWrites(t.Context(), []int{1})
+		actor, release, err := r.sm.LockWrites(t.Context(), []int{1}, userActor)
 		require.NoError(t, err)
 		start := r.startTransfer(t.Context())
 		synctest.Wait()
 
-		require.NoError(t, <-r.setLocation(ctx, userActor))
+		require.NoError(t, <-r.setLocation(t.Context(), actor))
 		require.Equal(t, []string{"write torrents/setLocation"}, r.seen())
 
 		release()
