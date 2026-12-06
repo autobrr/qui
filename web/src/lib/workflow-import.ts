@@ -29,12 +29,27 @@ export interface RuleFilePart {
   source: string
   part: RulePart
   count: number
+  validWorkflows: ImportPayload[]
 }
 
 export interface ImportInputs {
   needsPlainTarget: boolean
+  plainWorkflows: ImportPayload[]
   hasRuleFile: boolean
   parts: RuleFilePart[]
+}
+
+export const EMPTY_IMPORT_INPUTS: ImportInputs = {
+  needsPlainTarget: false,
+  plainWorkflows: [],
+  hasRuleFile: false,
+  parts: [],
+}
+
+export interface ImportSelectionSummary {
+  workflowCount: number
+  singleTarget: ImportTarget | null
+  globalWorkflows: ImportPayload[]
 }
 
 export type ImportProblem = "unreadable" | "invalidJson" | "wrongShape" | "emptyList" | "notObject" | "missingName" | "missingConditions" | "newerVersion" | "notPart" | "globalNotList"
@@ -130,19 +145,100 @@ function partKey(source: string, part: RulePart): string {
   return JSON.stringify(part.kind === "global" ? [source, "global"] : [source, part.index, part.name])
 }
 
+function prepareWorkflow(workflow: ImportPayload): { payload: ImportPayload; notes: ImportNote[] } {
+  const payload: ImportPayload = { ...workflow }
+  const notes: ImportNote[] = []
+  for (const key of Object.keys(payload)) {
+    if (!key.startsWith("_")) continue
+    delete payload[key]
+    notes.push({ kind: "droppedKey", key })
+  }
+  delete payload.sortOrder
+  const turnedOff = turnOffTargetActions(payload.conditions)
+  payload.conditions = turnedOff.conditions
+  notes.push(...turnedOff.notes)
+  payload.enabled = false
+  return { payload, notes }
+}
+
+function validWorkflowsOf(items: unknown[]): ImportPayload[] {
+  const payloads: ImportPayload[] = []
+  for (const item of items) {
+    const workflow = readWorkflow(item)
+    if (workflow.ok) payloads.push(workflow.workflow)
+  }
+  return payloads
+}
+
 export function readImportInputs(sources: ImportSource[]): ImportInputs {
-  const inputs: ImportInputs = { needsPlainTarget: false, hasRuleFile: false, parts: [] }
+  const inputs: ImportInputs = { needsPlainTarget: false, plainWorkflows: [], hasRuleFile: false, parts: [] }
   for (const source of sources) {
     const read = readSource(source)
-    if (read.kind === "workflows") inputs.needsPlainTarget = true
+    if (read.kind === "workflows") {
+      inputs.plainWorkflows.push(...validWorkflowsOf(read.items))
+      continue
+    }
     if (read.kind !== "ruleFile") continue
     inputs.hasRuleFile = true
     for (const entry of read.entries) {
       if (entry.kind !== "part") continue
-      inputs.parts.push({ key: partKey(source.id, entry.part), source: source.label, part: entry.part, count: entry.items.length })
+      inputs.parts.push({
+        key: partKey(source.id, entry.part),
+        source: source.label,
+        part: entry.part,
+        count: entry.items.length,
+        validWorkflows: validWorkflowsOf(entry.items),
+      })
     }
   }
+  inputs.needsPlainTarget = inputs.plainWorkflows.length > 0
   return inputs
+}
+
+export function mergeImportInputs(left: ImportInputs, right: ImportInputs): ImportInputs {
+  if (left === EMPTY_IMPORT_INPUTS) return right
+  if (right === EMPTY_IMPORT_INPUTS) return left
+  const plainWorkflows = [...left.plainWorkflows, ...right.plainWorkflows]
+  return {
+    needsPlainTarget: plainWorkflows.length > 0,
+    plainWorkflows,
+    hasRuleFile: left.hasRuleFile || right.hasRuleFile,
+    parts: [...left.parts, ...right.parts],
+  }
+}
+
+export function summarizeImportSelection(
+  inputs: ImportInputs,
+  plainTarget: ImportTarget | null,
+  partTargets: Readonly<Record<string, PartTarget>>
+): ImportSelectionSummary {
+  let workflowCount = 0
+  const targets = new Set<ImportTarget>()
+  const globalWorkflows: ImportPayload[] = []
+
+  if (inputs.plainWorkflows.length > 0 && plainTarget !== null) {
+    workflowCount += inputs.plainWorkflows.length
+    targets.add(plainTarget)
+    if (plainTarget === "global") {
+      for (const workflow of inputs.plainWorkflows) globalWorkflows.push(prepareWorkflow(workflow).payload)
+    }
+  }
+
+  for (const part of inputs.parts) {
+    const target = partTargets[part.key] ?? "skip"
+    if (target === "skip" || part.validWorkflows.length === 0) continue
+    workflowCount += part.validWorkflows.length
+    targets.add(target)
+    if (target === "global") {
+      for (const workflow of part.validWorkflows) globalWorkflows.push(prepareWorkflow(workflow).payload)
+    }
+  }
+
+  return {
+    workflowCount,
+    singleTarget: targets.size === 1 ? [...targets][0] : null,
+    globalWorkflows,
+  }
 }
 
 export function defaultPartTarget(part: RulePart, instances: { id: number; name: string }[]): PartTarget {
@@ -151,24 +247,22 @@ export function defaultPartTarget(part: RulePart, instances: { id: number; name:
   return matches.length === 1 ? matches[0].id : "skip"
 }
 
+function planFailedItems(source: string, items: unknown[], listed: boolean): ImportStep[] {
+  const steps: ImportStep[] = []
+  items.forEach((value, index) => {
+    const workflow = readWorkflow(value)
+    if (!workflow.ok) steps.push({ kind: "failed", source, name: workflow.name, item: listed ? index + 1 : null, problem: workflow.problem })
+  })
+  return steps
+}
+
 function planItems(source: string, items: unknown[], listed: boolean, target: ImportTarget, taken: Set<string>): ImportStep[] {
   return items.map((value, index): ImportStep => {
     const item = listed ? index + 1 : null
     const workflow = readWorkflow(value)
     if (!workflow.ok) return { kind: "failed", source, name: workflow.name, item, problem: workflow.problem }
 
-    const payload: ImportPayload = { ...workflow.workflow }
-    const notes: ImportNote[] = []
-    for (const key of Object.keys(payload)) {
-      if (!key.startsWith("_")) continue
-      delete payload[key]
-      notes.push({ kind: "droppedKey", key })
-    }
-    delete payload.sortOrder
-    const turnedOff = turnOffTargetActions(payload.conditions)
-    payload.conditions = turnedOff.conditions
-    notes.push(...turnedOff.notes)
-    payload.enabled = false
+    const { payload, notes } = prepareWorkflow(workflow.workflow)
     payload.name = importedName(workflow.workflow.name, taken)
     taken.add(payload.name.toLowerCase())
 
@@ -194,6 +288,7 @@ export function planWorkflowImport(sources: ImportSource[], targets: ImportTarge
       steps.push({ kind: "failed", source: source.label, name: null, item: null, problem: read.problem, detail: read.detail })
     } else if (read.kind === "workflows") {
       if (targets.plain !== null) steps.push(...planItems(source.label, read.items, read.listed, targets.plain, takenOn(targets.plain)))
+      else steps.push(...planFailedItems(source.label, read.items, read.listed))
     } else {
       for (const entry of read.entries) {
         if (entry.kind === "unknownKey") {

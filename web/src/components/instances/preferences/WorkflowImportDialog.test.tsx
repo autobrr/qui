@@ -1,0 +1,272 @@
+/*
+ * Copyright (c) 2026, s0up and the autobrr contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { TooltipProvider } from "@/components/ui/tooltip"
+import "@/i18n"
+import { APIError } from "@/lib/api"
+import type { AutomationInput, GlobalCheckResult, InstanceResponse } from "@/types"
+
+import { WorkflowImportDialog } from "./WorkflowImportDialog"
+
+const mocks = vi.hoisted(() => ({
+  checks: [] as AutomationInput[],
+  checkResponse: ((): (payload: AutomationInput) => Promise<GlobalCheckResult> => () => Promise.resolve({ willNotRunOn: [] }))(),
+  creates: [] as { scope: string | number; payload: AutomationInput }[],
+}))
+
+vi.mock("@/components/ui/json-editor", () => ({
+  JsonEditor: ({ value, onChange, "aria-label": label }: { value: string; onChange: (value: string) => void; "aria-label": string }) => (
+    <textarea aria-label={label} value={value} onChange={event => onChange(event.target.value)} />
+  ),
+  preloadJsonEditor: () => Promise.resolve(),
+}))
+
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/api")>(),
+  api: {
+    listAutomations: () => Promise.resolve([]),
+    listGlobalAutomations: () => Promise.resolve([]),
+    checkGlobalAutomation: (payload: AutomationInput) => {
+      mocks.checks.push(payload)
+      return mocks.checkResponse(payload)
+    },
+    createAutomation: (instanceId: number, payload: AutomationInput) => {
+      mocks.creates.push({ scope: instanceId, payload })
+      return Promise.resolve({ ...payload, id: 1, instanceId })
+    },
+    createGlobalAutomation: (payload: AutomationInput) => {
+      mocks.creates.push({ scope: "global", payload })
+      return Promise.resolve({ ...payload, id: 1 })
+    },
+  },
+}))
+
+const seedbox = { id: 1, name: "seedbox", isActive: true, hasLocalFilesystemAccess: true } as InstanceResponse
+const remote = { id: 2, name: "remote", isActive: true, hasLocalFilesystemAccess: false } as InstanceResponse
+const twoInstances = [seedbox, remote]
+
+const hardlinkRule = {
+  name: "Remove unlinked",
+  trackerPattern: "*",
+  conditions: {
+    schemaVersion: "1",
+    delete: {
+      enabled: true,
+      mode: "deleteWithFilesPreserveCrossSeeds",
+      condition: { field: "HARDLINK_SCOPE", operator: "EQUAL", value: "outside_qbittorrent", negate: true },
+    },
+  },
+}
+
+const simpleRule = {
+  name: "Pause old",
+  trackerPattern: "*",
+  conditions: { schemaVersion: "1", pause: { enabled: true } },
+}
+
+function makeClient(staleTime = 0) {
+  return new QueryClient({ defaultOptions: { queries: { retry: false, staleTime } } })
+}
+
+function renderDialog(instances: InstanceResponse[] = twoInstances, client = makeClient()) {
+  const view = render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <WorkflowImportDialog instances={instances} onOpenChange={() => {}} />
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+  return {
+    ...view,
+    rerenderInstances: (next: InstanceResponse[]) => view.rerender(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <WorkflowImportDialog instances={next} onOpenChange={() => {}} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    ),
+  }
+}
+
+async function pickTarget(dialog: HTMLElement, optionName: string) {
+  fireEvent.keyDown(within(dialog).getByRole("combobox", { name: "Import into" }), { key: "Enter" })
+  fireEvent.keyDown(await screen.findByRole("option", { name: optionName }), { key: "Enter" })
+}
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = () => {}
+})
+
+afterEach(() => {
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView")
+  mocks.checks = []
+  mocks.checkResponse = () => Promise.resolve({ willNotRunOn: [] })
+  mocks.creates = []
+})
+
+describe("WorkflowImportDialog UX", () => {
+  it("hides Import into while empty or broken, reveals it for valid workflows with an inline hint, and names the target on the button", async () => {
+    renderDialog()
+    const dialog = screen.getByRole("dialog", { name: "Import workflows" })
+    const editor = within(dialog).getByRole("textbox", { name: "Paste JSON" })
+
+    expect(within(dialog).queryByRole("combobox", { name: "Import into" })).toBeNull()
+    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import" }).disabled).toBe(true)
+
+    fireEvent.change(editor, { target: { value: JSON.stringify({ name: "Missing conditions" }) } })
+    expect(within(dialog).queryByRole("combobox", { name: "Import into" })).toBeNull()
+    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import" }).disabled).toBe(false)
+
+    fireEvent.change(editor, { target: { value: JSON.stringify(hardlinkRule) } })
+    expect(within(dialog).getByRole("combobox", { name: "Import into" })).toBeTruthy()
+    expect(within(dialog).getByRole("status").textContent).toBe("Pick Global or an instance to import 1 workflow.")
+    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import" }).disabled).toBe(true)
+
+    await pickTarget(dialog, "Global")
+    await waitFor(() => {
+      expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import 1 workflow into Global" }).disabled).toBe(false)
+    })
+    expect(within(dialog).queryByRole("status")).toBeNull()
+
+    await pickTarget(dialog, "seedbox")
+    await waitFor(() => {
+      expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import 1 workflow into seedbox" }).disabled).toBe(false)
+    })
+  })
+
+  it("tells the user to pick Global when no active instances exist and skips Global capability checks", async () => {
+    renderDialog([])
+    const dialog = screen.getByRole("dialog", { name: "Import workflows" })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(hardlinkRule) } })
+
+    expect(within(dialog).getByRole("status").textContent).toBe("Pick Global to import 1 workflow.")
+    await pickTarget(dialog, "Global")
+    await waitFor(() => {
+      expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import 1 workflow into Global" }).disabled).toBe(false)
+    })
+    expect(mocks.checks).toEqual([])
+  })
+
+  it("names the total workflow count on the button for multi-target Rule files without showing Import into", () => {
+    renderDialog()
+    const dialog = screen.getByRole("dialog", { name: "Import workflows" })
+    const ruleFile = {
+      quiWorkflows: 1,
+      global: [hardlinkRule],
+      instances: [{ name: "seedbox", workflows: [simpleRule] }],
+    }
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
+
+    expect(within(dialog).queryByRole("combobox", { name: "Import into" })).toBeNull()
+    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import 2 workflows" }).disabled).toBe(false)
+  })
+
+  it("previews where a Global workflow won't run while keeping Import enabled, and clears when switched to an instance", async () => {
+    mocks.checkResponse = () => Promise.resolve({
+      willNotRunOn: [{ instanceId: 2, instanceName: "remote", field: "HARDLINK_SCOPE", requires: "local filesystem access" }],
+    })
+    renderDialog()
+    const dialog = screen.getByRole("dialog", { name: "Import workflows" })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(hardlinkRule) } })
+
+    await pickTarget(dialog, "Global")
+    const list = await within(dialog).findByRole("list", { name: "Where this workflow won't run" }, { timeout: 3000 })
+    expect(within(list).getAllByRole("listitem").map(item => item.textContent)).toEqual([
+      "remote: \"Hardlink scope\" needs local filesystem access.",
+    ])
+    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import 1 workflow into Global" }).disabled).toBe(false)
+
+    await pickTarget(dialog, "seedbox")
+    await waitFor(() => expect(within(dialog).queryByRole("list", { name: "Where this workflow won't run" })).toBeNull())
+  })
+
+  it("distinguishes sortingConfig differences and checks Global workflows past index 10", async () => {
+    const scoredRule = {
+      ...simpleRule,
+      name: "Scored missing",
+      sortingConfig: {
+        schemaVersion: "1",
+        type: "score",
+        direction: "DESC",
+        scoreRules: [{ type: "conditional", conditional: { condition: { field: "HAS_MISSING_FILES", operator: "EQUAL", value: "true" }, score: 1 } }],
+      },
+    }
+    mocks.checkResponse = (payload) => Promise.resolve({
+      willNotRunOn: payload.sortingConfig
+        ? [{ instanceId: 2, instanceName: "remote", field: "HAS_MISSING_FILES", requires: "filesystem access" }]
+        : payload.name === "Remove unlinked"
+          ? [{ instanceId: 2, instanceName: "remote", field: "HARDLINK_SCOPE", requires: "local filesystem access" }]
+          : [],
+    })
+    renderDialog()
+    const dialog = screen.getByRole("dialog", { name: "Import workflows" })
+    const batch = [...Array.from({ length: 10 }, (_, index) => ({ ...simpleRule, name: `Rule ${index + 1}` })), scoredRule, hardlinkRule]
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(batch) } })
+
+    await pickTarget(dialog, "Global")
+    const list = await within(dialog).findByRole("list", { name: "Where Global workflows won't run" }, { timeout: 3000 })
+    expect(within(list).getAllByRole("listitem").map(item => item.textContent)).toEqual([
+      "Scored missing — remote: \"Has Missing Files\" needs filesystem access.",
+      "Remove unlinked — remote: \"Hardlink scope\" needs local filesystem access.",
+    ])
+    expect(mocks.checks).toHaveLength(3)
+  })
+
+  it("refetches Global skips when active instances change while the dialog is open", async () => {
+    mocks.checkResponse = () => Promise.resolve({ willNotRunOn: [] })
+    const { rerenderInstances } = renderDialog([seedbox])
+    const dialog = screen.getByRole("dialog", { name: "Import workflows" })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(hardlinkRule) } })
+
+    await pickTarget(dialog, "Global")
+    await waitFor(() => expect(mocks.checks).toHaveLength(1), { timeout: 3000 })
+    expect(within(dialog).queryByRole("list", { name: "Where this workflow won't run" })).toBeNull()
+
+    mocks.checkResponse = () => Promise.resolve({
+      willNotRunOn: [{ instanceId: 2, instanceName: "remote", field: "HARDLINK_SCOPE", requires: "local filesystem access" }],
+    })
+    rerenderInstances([seedbox, remote])
+    const list = await within(dialog).findByRole("list", { name: "Where this workflow won't run" }, { timeout: 3000 })
+    expect(within(list).getAllByRole("listitem").map(item => item.textContent)).toEqual([
+      "remote: \"Hardlink scope\" needs local filesystem access.",
+    ])
+  })
+
+  it("keeps Import working on a Global skip check failure without caching transient 5xx errors as empty", async () => {
+    let calls = 0
+    mocks.checkResponse = () => {
+      calls++
+      if (calls === 1) return Promise.reject(new APIError("Automations service not available", 503))
+      return Promise.resolve({
+        willNotRunOn: [{ instanceId: 2, instanceName: "remote", field: "HARDLINK_SCOPE", requires: "local filesystem access" }],
+      })
+    }
+    renderDialog(twoInstances, makeClient(5000))
+    const dialog = screen.getByRole("dialog", { name: "Import workflows" })
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(hardlinkRule) } })
+
+    await pickTarget(dialog, "Global")
+    await waitFor(() => expect(mocks.checks).toHaveLength(1), { timeout: 3000 })
+    const btn = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import 1 workflow into Global" })
+    expect(btn.disabled).toBe(false)
+    expect(within(dialog).queryByRole("alert")).toBeNull()
+
+    await pickTarget(dialog, "seedbox")
+    await pickTarget(dialog, "Global")
+    const list = await within(dialog).findByRole("list", { name: "Where this workflow won't run" }, { timeout: 3000 })
+    expect(within(list).getAllByRole("listitem").map(item => item.textContent)).toEqual([
+      "remote: \"Hardlink scope\" needs local filesystem access.",
+    ])
+
+    fireEvent.click(btn)
+    await within(dialog).findByText("1 workflow imported into Global")
+    expect(mocks.creates).toHaveLength(1)
+    expect(mocks.checks).toHaveLength(2)
+  })
+})

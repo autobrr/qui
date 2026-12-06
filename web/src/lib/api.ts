@@ -2345,10 +2345,11 @@ class ApiClient {
     }
   }
 
-  async checkGlobalAutomation(payload: AutomationInput): Promise<GlobalCheckResult> {
+  async checkGlobalAutomation(payload: AutomationInput, signal?: AbortSignal): Promise<GlobalCheckResult> {
     return this.request<GlobalCheckResult>("/automations/global/check", {
       method: "POST",
       body: JSON.stringify(payload),
+      signal,
     })
   }
 

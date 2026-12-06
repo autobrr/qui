@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { getRuleSkipFieldLabel } from "@/components/query-builder/constants"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -15,11 +17,15 @@ import {
 import { JsonEditor } from "@/components/ui/json-editor"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { cn } from "@/lib/utils"
 import {
   defaultPartTarget,
+  EMPTY_IMPORT_INPUTS,
+  mergeImportInputs,
   planWorkflowImport,
   readImportInputs,
   sendWorkflowImport,
+  summarizeImportSelection,
   type ImportLine,
   type ImportSource,
   type ImportTarget,
@@ -30,9 +36,10 @@ import type { RulePart } from "@/lib/workflow-rule-file"
 import { createScopedRule, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRuleNames, rulesQueryKey, type WorkflowScope } from "@/lib/workflow-scope"
 import type { InstanceResponse } from "@/types"
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query"
-import { FileUp, Upload } from "lucide-react"
-import { useMemo, useRef, useState } from "react"
+import { AlertTriangle, FileUp, Upload } from "lucide-react"
+import { useId, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useGlobalImportSkips } from "./useGlobalRuleSkips"
 import { WorkflowImportResult } from "./WorkflowImportResult"
 
 interface WorkflowImportDialogProps {
@@ -78,6 +85,7 @@ function chosenTargets(chosen: ChosenTargets): ImportTarget[] {
 export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImportDialogProps) {
   const { t } = useTranslation("instances")
   const queryClient = useQueryClient()
+  const targetHintId = useId()
   const [files, setFiles] = useState<ImportSource[]>([])
   const filePicks = useRef(0)
   const [readingFiles, setReadingFiles] = useState(false)
@@ -90,13 +98,29 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
     () => (paste.trim() ? [...files, { id: "paste", label: pastedLabel, text: paste }] : files),
     [files, paste, pastedLabel]
   )
-  const inputs = useMemo(() => readImportInputs(sources), [sources])
-  const showPlainTarget = inputs.needsPlainTarget || !inputs.hasRuleFile
+  const fileInputs = useMemo(() => (files.length > 0 ? readImportInputs(files) : EMPTY_IMPORT_INPUTS), [files])
+  const pasteInputs = useMemo(
+    () => (paste.trim() ? readImportInputs([{ id: "paste", label: pastedLabel, text: paste }]) : EMPTY_IMPORT_INPUTS),
+    [paste, pastedLabel]
+  )
+  const inputs = useMemo(() => mergeImportInputs(fileInputs, pasteInputs), [fileInputs, pasteInputs])
+  const showPlainTarget = inputs.needsPlainTarget
+  const needsTarget = showPlainTarget && !target
   const severalSources = new Set(inputs.parts.map(part => part.source)).size > 1
   const partPick = (key: string, part: RulePart) => partPicks[key] ?? String(defaultPartTarget(part, instances))
   const globalName = t("preferences.workflowsOverview.workflowImport.global")
   const targetName = (target: ImportTarget) => target === "global" ? globalName : instances.find(instance => instance.id === target)?.name ?? null
   const partName = (part: RulePart) => part.kind === "global" ? globalName : part.name
+
+  const plainTarget = showPlainTarget && target ? targetOf(target) : null
+  const partTargets = useMemo(
+    () => Object.fromEntries(inputs.parts.map(part => [part.key, partTargetOf(partPicks[part.key] ?? String(defaultPartTarget(part.part, instances)))])),
+    [inputs.parts, partPicks, instances]
+  )
+  const selection = useMemo(
+    () => summarizeImportSelection(inputs, plainTarget, partTargets),
+    [inputs, plainTarget, partTargets]
+  )
 
   const runImport = useMutation({
     mutationFn: async ({ sources, ...chosen }: ImportRequest): Promise<ImportLine[]> => {
@@ -111,15 +135,30 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
     },
   })
 
+  const globalSkips = useGlobalImportSkips(selection.globalWorkflows, instances, !runImport.data)
   const usedTargets = runImport.variables ? chosenTargets(runImport.variables) : []
   const importedInto = usedTargets.length === 1 ? targetName(usedTargets[0]) : null
   const hasInput = files.length > 0 || paste.trim() !== ""
+  const singleTargetName = selection.singleTarget !== null ? targetName(selection.singleTarget) : null
+  const importButtonLabel = runImport.isPending
+    ? (progress.total > 0
+      ? t("preferences.workflowsOverview.workflowImport.importingCount", { done: progress.done, total: progress.total })
+      : t("preferences.workflowsOverview.workflowImport.importing"))
+    : selection.workflowCount > 0 && !needsTarget && !readingFiles
+      ? (singleTargetName !== null
+        ? t("preferences.workflowsOverview.workflowImport.importInto", { count: selection.workflowCount, target: singleTargetName })
+        : t("preferences.workflowsOverview.workflowImport.importCount", { count: selection.workflowCount }))
+      : t("preferences.workflowsOverview.workflowImport.import")
+  const multipleGlobalTargets = selection.globalWorkflows.length > 1
+  const globalSkipsTitle = multipleGlobalTargets
+    ? t("preferences.workflowsOverview.workflowImport.globalSkipsTitle")
+    : t("preferences.workflowDialog.global.willNotRunTitle")
 
   const startImport = () => {
     runImport.mutate({
       sources,
-      plain: showPlainTarget && target ? targetOf(target) : null,
-      parts: Object.fromEntries(inputs.parts.map(part => [part.key, partTargetOf(partPick(part.key, part.part))])),
+      plain: plainTarget,
+      parts: partTargets,
     })
   }
 
@@ -181,20 +220,26 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
               />
             </div>
 
-            {showPlainTarget && <div className="flex shrink-0 flex-col gap-2">
-              <Label htmlFor="workflow-import-target">{t("preferences.workflowsOverview.workflowImport.targetLabel")}</Label>
-              <Select value={target} onValueChange={setTarget} disabled={runImport.isPending}>
-                <SelectTrigger id="workflow-import-target" className="w-full">
-                  <SelectValue placeholder={t("preferences.workflowsOverview.workflowImport.targetPlaceholder")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="global">{globalName}</SelectItem>
-                  {instances.map(instance => (
-                    <SelectItem key={instance.id} value={String(instance.id)}>{instance.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>}
+            {showPlainTarget && (
+              <div className="flex shrink-0 flex-col gap-2">
+                <Label htmlFor="workflow-import-target">{t("preferences.workflowsOverview.workflowImport.targetLabel")}</Label>
+                <Select value={target} onValueChange={setTarget} disabled={runImport.isPending}>
+                  <SelectTrigger
+                    id="workflow-import-target"
+                    aria-describedby={needsTarget ? targetHintId : undefined}
+                    className={cn("w-full", needsTarget && "border-warning focus-visible:border-warning focus-visible:ring-warning/30")}
+                  >
+                    <SelectValue placeholder={t("preferences.workflowsOverview.workflowImport.targetPlaceholder")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="global">{globalName}</SelectItem>
+                    {instances.map(instance => (
+                      <SelectItem key={instance.id} value={String(instance.id)}>{instance.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {inputs.parts.length > 0 && (
               <div className="flex shrink-0 flex-col gap-2">
@@ -232,10 +277,48 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
               </div>
             )}
 
+            {globalSkips.length > 0 && (
+              <Alert variant="warning" className="shrink-0 max-h-36 overflow-y-auto">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>{globalSkipsTitle}</AlertTitle>
+                <AlertDescription>
+                  <ul aria-label={globalSkipsTitle} className="space-y-0.5">
+                    {globalSkips.flatMap((entry, entryIndex) => entry.skips.map(skip => (
+                      <li key={`${entryIndex}:${skip.instanceId}:${skip.field}`}>
+                        {multipleGlobalTargets
+                          ? t("preferences.workflowsOverview.workflowImport.globalSkipsLine", {
+                            name: entry.name,
+                            instance: skip.instanceName,
+                            field: getRuleSkipFieldLabel(skip.field, t),
+                            requires: skip.requires,
+                          })
+                          : t("preferences.workflowDialog.global.willNotRunLine", {
+                            instance: skip.instanceName,
+                            field: getRuleSkipFieldLabel(skip.field, t),
+                            requires: skip.requires,
+                          })}
+                      </li>
+                    )))}
+                  </ul>
+                </AlertDescription>
+              </Alert>
+            )}
+
             {runImport.error && (
               <p className="shrink-0 text-sm text-destructive">{runImport.error.message}</p>
             )}
           </div>
+        )}
+
+        {!runImport.data && needsTarget && !readingFiles && !runImport.isPending && (
+          <p id={targetHintId} role="status" className="shrink-0 text-sm text-warning">
+            {t(
+              instances.length > 0
+                ? "preferences.workflowsOverview.workflowImport.pickTargetHint"
+                : "preferences.workflowsOverview.workflowImport.pickGlobalHint",
+              { count: inputs.plainWorkflows.length }
+            )}
+          </p>
         )}
 
         <DialogFooter>
@@ -246,11 +329,14 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
               <Button variant="outline" onClick={() => onOpenChange(false)} disabled={runImport.isPending}>
                 {t("preferences.workflowsOverview.workflowImport.cancel")}
               </Button>
-              <Button onClick={startImport} disabled={(inputs.needsPlainTarget && !target) || !hasInput || readingFiles} pending={runImport.isPending}>
+              <Button
+                onClick={startImport}
+                disabled={needsTarget || !hasInput || readingFiles}
+                pending={runImport.isPending}
+                className="max-w-full overflow-hidden"
+              >
                 <Upload className="h-4 w-4 mr-2" />
-                {runImport.isPending && progress.total > 0
-                  ? t("preferences.workflowsOverview.workflowImport.importingCount", { done: progress.done, total: progress.total })
-                  : t(runImport.isPending ? "preferences.workflowsOverview.workflowImport.importing" : "preferences.workflowsOverview.workflowImport.import")}
+                <span className="truncate">{importButtonLabel}</span>
               </Button>
             </>
           )}
