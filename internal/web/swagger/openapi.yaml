@@ -13770,11 +13770,11 @@ components:
         classCounts:
           allOf:
             - $ref: '#/components/schemas/CrossSeedResultClassCounts'
-          description: The results of the whole run per Result class. With q, only the results that match the search, up to upTo. The class and reason filters do not narrow the counts.
+          description: The results of the whole run per Result class. With q, only the results that match the search. The class and reason filters do not narrow the counts.
         reasonCounts:
           allOf:
             - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
-          description: The results of the whole run per Result class and Result reason. The counts stay after the skipped results are pruned. With q, only the results that match the search, up to upTo.
+          description: The results of the whole run per Result class and Result reason. The counts stay after the skipped results are pruned. With q, only the results that match the search.
         resultsKept:
           type: boolean
           description: False for a run from before the run history. Its results were not kept.
@@ -13787,6 +13787,10 @@ components:
         newResults:
           type: integer
           description: The results that match the filter and arrived after upTo.
+        newReasonCounts:
+          allOf:
+            - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
+          description: The results that match the filter and arrived after upTo, per Result class and Result reason.
 
     CrossSeedRunListItem:
       allOf:

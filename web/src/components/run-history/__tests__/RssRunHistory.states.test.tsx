@@ -105,7 +105,7 @@ describe("RSS run list states", () => {
     serveRuns(() => list([run(7, added)]))
     server.use(http.get("*/api/cross-seed/runs/:runId/results", () => {
       resultRequests += 1
-      return HttpResponse.json({ results: [], total: 0, classCounts: added, reasonCounts: {}, resultsKept: true, skippedKept: true, upTo: 0, newResults: 0 })
+      return HttpResponse.json({ results: [], total: 0, classCounts: added, reasonCounts: {}, resultsKept: true, skippedKept: true, upTo: 0, newResults: 0, newReasonCounts: {} })
     }))
     const client = renderHistory()
     fireEvent.click(await header())
@@ -127,7 +127,7 @@ describe("RSS run list states", () => {
     serveRuns(() => list([run(7, added)]))
     server.use(http.get("*/api/cross-seed/runs/:runId/results", () => fail
       ? new HttpResponse("boom", { status: 500 })
-      : HttpResponse.json({ results, total: results.length, classCounts: added, reasonCounts: {}, resultsKept: true, skippedKept: true, upTo: results.length, newResults: 0 })))
+      : HttpResponse.json({ results, total: results.length, classCounts: added, reasonCounts: {}, resultsKept: true, skippedKept: true, upTo: results.length, newResults: 0, newReasonCounts: {} })))
     const client = renderHistory()
     fireEvent.click(await header())
     fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name: /1 added/ }))

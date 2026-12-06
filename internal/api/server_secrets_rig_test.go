@@ -307,7 +307,7 @@ func newSecretsRig(t *testing.T, setup ...func(*Dependencies)) *secretsRig {
 	rssRun, err := rssStore.CreateRun(ctx, &models.CrossSeedRun{TriggeredBy: "scheduler", Mode: models.CrossSeedRunModeAuto, Status: models.CrossSeedRunStatusSuccess, StartedAt: time.Now().UTC()})
 	require.NoError(t, err)
 	require.EqualValues(t, 1, rssRun.ID)
-	recorder := runhistory.New(db).Record(runhistory.RSS, rssRun.ID)
+	recorder := runhistory.New(db, nil).Record(runhistory.RSS, rssRun.ID)
 	recorder.Add(ctx, runhistory.Result{
 		Reason:       runresult.DownloadFailed,
 		ReleaseTitle: "Show.S01E01.1080p.WEB-DL-GRP",

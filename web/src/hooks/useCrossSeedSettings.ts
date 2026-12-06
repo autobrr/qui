@@ -24,6 +24,8 @@ export const CROSS_SEED_STATUS_KEY = ["cross-seed", "status"] as const
 export const CROSS_SEED_SEARCH_SETTINGS_KEY = ["cross-seed", "search", "settings"] as const
 
 export const CROSS_SEED_RUNS_KEY = ["cross-seed", "runs"] as const
+export const CROSS_SEED_RUN_LIST_KEY = [...CROSS_SEED_RUNS_KEY, "list"] as const
+export const CROSS_SEED_RUN_LIVE_KEY = [...CROSS_SEED_RUNS_KEY, "live"] as const
 
 export const crossSeedSettingsQuery = queryOptions({
   queryKey: CROSS_SEED_SETTINGS_KEY,
@@ -42,7 +44,9 @@ export const crossSeedStatusQuery = queryOptions({
     const wasRunning = client.getQueryData<CrossSeedAutomationStatus>(CROSS_SEED_STATUS_KEY)?.running ?? false
     const status = await api.getCrossSeedStatus()
     if (wasRunning && !status.running && !signal.aborted) {
-      void client.invalidateQueries({ queryKey: CROSS_SEED_RUNS_KEY })
+      void client.invalidateQueries({ queryKey: CROSS_SEED_RUNS_KEY, refetchType: "none" })
+      void client.invalidateQueries({ queryKey: CROSS_SEED_RUN_LIST_KEY })
+      void client.invalidateQueries({ queryKey: CROSS_SEED_RUN_LIVE_KEY })
     }
     return status
   },

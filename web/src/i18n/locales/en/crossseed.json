@@ -892,7 +892,10 @@
       "showAllSkipped": "Show every skipped reason",
       "empty": "No results",
       "noMatches": "No results match the search",
-      "showing": "Showing {{shown, number}} of {{total, number}}"
+      "showing": "Showing {{shown, number}} of {{total, number}}",
+      "newResults_one": "{{count, number}} new result",
+      "newResults_other": "{{count, number}} new results",
+      "showNew": "Show"
     },
     "detail": {
       "error": "Error",

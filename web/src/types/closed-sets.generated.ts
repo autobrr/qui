@@ -13,6 +13,7 @@ export const ACTIVITY_EVENT_KIND_VALUES = [
   "discscan.run",
   "crossseed.status",
   "crossseed.search",
+  "runhistory.results",
   "reannounce.activity",
   "automation.activity",
   "indexer.activity",

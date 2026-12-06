@@ -875,7 +875,9 @@
       "showAllSkipped": "顯示所有略過原因",
       "empty": "沒有結果",
       "noMatches": "沒有符合搜尋的結果",
-      "showing": "顯示 {{shown, number}} / {{total, number}}"
+      "showing": "顯示 {{shown, number}} / {{total, number}}",
+      "newResults_other": "{{count, number}} 筆新結果",
+      "showNew": "顯示"
     },
     "detail": {
       "error": "錯誤",
