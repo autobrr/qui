@@ -585,6 +585,7 @@ func (h *CrossSeedHandler) Routes(r chi.Router, authMiddleware func(http.Handler
 			r.With(crossSeed.Run).Post("/run/cancel", h.CancelSearchRun)
 			r.With(crossSeed.Run).Post("/schedule/run", h.RunSearchScheduleNow)
 			r.With(crossSeed.Read).Get("/runs", h.ListSearchRunHistory)
+			r.With(crossSeed.Read).Get("/runs/{runID}/results", h.ListSearchRunResults)
 		})
 		r.With(authMiddleware).Route("/manual", func(r chi.Router) {
 			r.With(crossSeed.Read).Post("/proposals", h.ManualMatchProposals)
@@ -1120,23 +1121,30 @@ func (h *CrossSeedHandler) GetAutomationStatus(w http.ResponseWriter, r *http.Re
 	RespondJSON(w, r, http.StatusOK, status)
 }
 
-func (h *CrossSeedHandler) ListAutomationRuns(w http.ResponseWriter, r *http.Request) {
+func runListQuery(w http.ResponseWriter, r *http.Request) (filter models.CrossSeedRunFilter, limit, offset int, ok bool) {
 	query := r.URL.Query()
-	limit := 25
+	limit = 25
 	if parsed, err := strconv.Atoi(query.Get("limit")); err == nil && parsed > 0 && parsed <= 200 {
 		limit = parsed
 	}
-	offset := 0
 	if parsed, err := strconv.Atoi(query.Get("offset")); err == nil && parsed >= 0 {
 		offset = parsed
 	}
-	filter := models.CrossSeedRunFilterAll
+	filter = models.CrossSeedRunFilterAll
 	switch value := models.CrossSeedRunFilter(query.Get("filter")); value {
 	case "", models.CrossSeedRunFilterAll:
 	case models.CrossSeedRunFilterAdded, models.CrossSeedRunFilterFailed:
 		filter = value
 	default:
 		RespondError(w, http.StatusBadRequest, "filter must be all, added, or failed")
+		return "", 0, 0, false
+	}
+	return filter, limit, offset, true
+}
+
+func (h *CrossSeedHandler) ListAutomationRuns(w http.ResponseWriter, r *http.Request) {
+	filter, limit, offset, ok := runListQuery(w, r)
+	if !ok {
 		return
 	}
 
@@ -1150,41 +1158,49 @@ func (h *CrossSeedHandler) ListAutomationRuns(w http.ResponseWriter, r *http.Req
 	RespondJSON(w, r, http.StatusOK, runs)
 }
 
-func (h *CrossSeedHandler) ListAutomationRunResults(w http.ResponseWriter, r *http.Request) {
+func runResultsQuery(w http.ResponseWriter, r *http.Request) (int64, runhistory.Query, bool) {
 	runID, err := strconv.ParseInt(chi.URLParam(r, "runID"), 10, 64)
 	if err != nil || runID <= 0 {
 		RespondError(w, http.StatusBadRequest, "runID must be a positive integer")
-		return
+		return 0, runhistory.Query{}, false
 	}
 	query := r.URL.Query()
 	limit, ok := queryIntInRange(w, query.Get("limit"), "limit", runhistory.DefaultPageLimit, 1, runhistory.MaxPageLimit)
 	if !ok {
-		return
+		return 0, runhistory.Query{}, false
 	}
 	offset, ok := queryIntInRange(w, query.Get("offset"), "offset", 0, 0, math.MaxInt32)
 	if !ok {
-		return
+		return 0, runhistory.Query{}, false
 	}
 	upTo, ok := queryIntInRange(w, query.Get("upTo"), "upTo", 0, 0, math.MaxInt32)
 	if !ok {
-		return
+		return 0, runhistory.Query{}, false
 	}
 	var class runresult.Class
 	if value := query.Get("class"); value != "" {
 		if class, ok = runhistory.ParseClass(value); !ok {
 			RespondError(w, http.StatusBadRequest, "class must be added, exists, skipped, stranded, or failed")
-			return
+			return 0, runhistory.Query{}, false
 		}
 	}
-
-	page, err := h.service.AutomationRunResults(r.Context(), runID, runhistory.Query{
+	return runID, runhistory.Query{
 		Class:  class,
 		Reason: strings.TrimSpace(query.Get("reason")),
 		Search: query.Get("q"),
 		Limit:  limit,
 		Offset: offset,
 		UpTo:   int64(upTo),
-	})
+	}, true
+}
+
+func (h *CrossSeedHandler) ListAutomationRunResults(w http.ResponseWriter, r *http.Request) {
+	runID, query, ok := runResultsQuery(w, r)
+	if !ok {
+		return
+	}
+
+	page, err := h.service.AutomationRunResults(r.Context(), runID, query)
 	if errors.Is(err, crossseed.ErrAutomationRunNotFound) {
 		RespondError(w, http.StatusNotFound, "Run not found")
 		return
@@ -1486,20 +1502,12 @@ func (h *CrossSeedHandler) ListSearchRunHistory(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	limit := 25
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if parsed, err := strconv.Atoi(v); err == nil && parsed > 0 && parsed <= 200 {
-			limit = parsed
-		}
-	}
-	offset := 0
-	if v := r.URL.Query().Get("offset"); v != "" {
-		if parsed, err := strconv.Atoi(v); err == nil && parsed >= 0 {
-			offset = parsed
-		}
+	filter, limit, offset, ok := runListQuery(w, r)
+	if !ok {
+		return
 	}
 
-	runs, err := h.service.ListSearchRuns(r.Context(), instanceID, limit, offset)
+	runs, err := h.service.ListSearchRuns(r.Context(), instanceID, filter, limit, offset)
 	if err != nil {
 		log.Error().
 			Err(err).
@@ -1512,6 +1520,26 @@ func (h *CrossSeedHandler) ListSearchRunHistory(w http.ResponseWriter, r *http.R
 	}
 
 	RespondJSON(w, r, http.StatusOK, runs)
+}
+
+func (h *CrossSeedHandler) ListSearchRunResults(w http.ResponseWriter, r *http.Request) {
+	runID, query, ok := runResultsQuery(w, r)
+	if !ok {
+		return
+	}
+
+	page, err := h.service.SearchRunResults(r.Context(), runID, query)
+	if errors.Is(err, crossseed.ErrSearchRunNotFound) {
+		RespondError(w, http.StatusNotFound, "Run not found")
+		return
+	}
+	if err != nil {
+		log.Error().Err(err).Int64("runID", runID).Msg("Failed to read library run results")
+		RespondError(w, http.StatusInternalServerError, "Failed to read run results")
+		return
+	}
+
+	RespondJSON(w, r, http.StatusOK, page)
 }
 
 func (h *CrossSeedHandler) GetCrossSeedStatus(w http.ResponseWriter, r *http.Request) {

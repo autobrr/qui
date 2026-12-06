@@ -18,6 +18,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/releases"
 )
@@ -180,7 +181,7 @@ func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *sea
 	}
 
 	if state.gazelleOnly() {
-		s.recordEnsembleOutcome(state, torrent, processedAt, models.CrossSeedSearchResultStatusSkipped, noEligibleIndexersSkipReason)
+		s.recordEnsembleOutcome(state, torrent, processedAt, runresult.NoSite, noEligibleIndexersSkipReason)
 		return false, nil
 	}
 
@@ -208,10 +209,10 @@ func (s *Service) processEnsembleSeasonCandidate(ctx context.Context, state *sea
 			return false, ctx.Err()
 		}
 		if errors.Is(err, errSearchTimedOut) {
-			s.recordEnsembleOutcome(state, torrent, processedAt, models.CrossSeedSearchResultStatusSkipped, "search timed out")
+			s.recordEnsembleOutcome(state, torrent, processedAt, runresult.SearchTimedOut, err.Error())
 			return true, nil
 		}
-		s.recordEnsembleOutcome(state, torrent, processedAt, models.CrossSeedSearchResultStatusFailed, fmt.Sprintf("search failed: %v", err))
+		s.recordEnsembleOutcome(state, torrent, processedAt, runresult.SearchFailed, err.Error())
 		return true, err
 	}
 	if answered {
@@ -292,7 +293,7 @@ func (s *Service) applyEnsembleSearchResults(ctx context.Context, state *searchR
 		Msg("[CROSSSEED-ENSEMBLE] Season pack search completed")
 
 	if admitted == 0 {
-		s.recordEnsembleOutcome(state, torrent, processedAt, models.CrossSeedSearchResultStatusSkipped, "no season pack candidates")
+		s.recordEnsembleOutcome(state, torrent, processedAt, runresult.NoMatch, "")
 		return
 	}
 	s.finishSearchCandidate(state, successCount, failedAttempt)
@@ -332,13 +333,7 @@ func (s *Service) ensemblePackAdmissible(title string, key ensembleGroupKey) boo
 		(key.season == 0 || candidate.Series == key.season)
 }
 
-func (s *Service) recordEnsembleOutcome(state *searchRunState, torrent *qbt.Torrent, processedAt time.Time, status models.CrossSeedSearchResultStatus, message string) {
-	s.appendSearchResult(state, models.CrossSeedSearchResult{
-		TorrentHash: torrent.Hash,
-		TorrentName: torrent.Name,
-		Status:      status,
-		Message:     message,
-		ProcessedAt: processedAt,
-	})
-	s.finishSearchCandidate(state, 0, status == models.CrossSeedSearchResultStatusFailed)
+func (s *Service) recordEnsembleOutcome(state *searchRunState, torrent *qbt.Torrent, processedAt time.Time, reason runresult.Reason, detail string) {
+	s.appendSearchResult(state, candidateResult(torrent, reason, detail, processedAt))
+	s.finishSearchCandidate(state, 0, reason.Class() == ClassFailed)
 }

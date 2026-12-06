@@ -1,0 +1,208 @@
+/*
+ * Copyright (c) 2026, s0up and the autobrr contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { HttpResponse, http } from "msw"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const incognitoState = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => {
+  const off: [boolean, (value: boolean) => void] = [false, () => {}]
+  const on: [boolean, (value: boolean) => void] = [true, () => {}]
+  return { useIncognitoMode: () => incognitoState.on ? on : off }
+})
+
+import "@/i18n"
+import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
+import { server } from "@/test/msw/server"
+import { planted, plantedValuesIn } from "@/test/planted"
+import type { CrossSeedResultClassCounts, CrossSeedRunResult, CrossSeedRunResultsPage, LibraryRunList, LibraryRunListItem } from "@/types"
+
+import { LibraryRunHistory } from "../LibraryRunHistory"
+
+const noCounts: CrossSeedResultClassCounts = { added: 0, exists: 0, skipped: 0, stranded: 0, failed: 0 }
+
+function run(id: number, overrides: Partial<LibraryRunListItem> = {}): LibraryRunListItem {
+  return {
+    id, instanceId: 3, kind: "scheduled", status: "success", startedAt: new Date().toISOString(),
+    totalTorrents: 1200, processed: 1200, torrentsWithCrossSeeds: 0, crossSeedsAdded: 0, torrentsFailed: 0, torrentsSkipped: 0,
+    filters: { categories: [], tags: [] }, indexerIds: [], intervalSeconds: 60, cooldownMinutes: 720,
+    resultsKept: true, counts: noCounts, reasonCounts: {}, createdAt: new Date().toISOString(),
+    ...overrides,
+  }
+}
+
+function list(runs: LibraryRunListItem[]): LibraryRunList {
+  return {
+    runs,
+    filterCounts: { all: runs.length, added: 0, failed: 0 },
+    summary: { lastRun: runs[0] ?? null, added7Days: 0, failed7Days: 0 },
+    hasOlder: false,
+  }
+}
+
+type ResultInput = Omit<CrossSeedRunResult, "seq" | "at">
+
+function page(inputs: readonly ResultInput[], overrides: Partial<CrossSeedRunResultsPage> = {}): CrossSeedRunResultsPage {
+  const results = inputs.map((result, index) => ({ ...result, seq: index + 1, at: "2026-12-05T00:00:00Z" }))
+  return { results, total: results.length, classCounts: noCounts, reasonCounts: {}, resultsKept: true, skippedKept: true, upTo: results.length, newResults: 0, newReasonCounts: {}, ...overrides }
+}
+
+const runRequests: URLSearchParams[] = []
+const resultRequests: Array<{ runId: string; params: URLSearchParams }> = []
+
+function serveRuns(answer: LibraryRunList) {
+  server.use(http.get("*/api/cross-seed/search/runs", ({ request }) => {
+    runRequests.push(new URL(request.url).searchParams)
+    return HttpResponse.json(answer)
+  }))
+}
+
+function serveResults(answer: (params: URLSearchParams) => CrossSeedRunResultsPage) {
+  server.use(http.get("*/api/cross-seed/search/runs/:runId/results", ({ request, params }) => {
+    const search = new URL(request.url).searchParams
+    resultRequests.push({ runId: String(params.runId), params: search })
+    return HttpResponse.json(answer(search))
+  }))
+}
+
+function renderHistory() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <LibraryRunHistory instanceId={3} />
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+}
+
+async function openSection() {
+  fireEvent.click(await screen.findByRole("button", { name: /Recent Library Scan runs/ }))
+}
+
+const rows = () => screen.getAllByRole("listitem").map(item => item.textContent?.replace(/^\d{2}:\d{2}/, "TIME"))
+
+beforeEach(() => {
+  localStorage.clear()
+  _resetClientSettingsForTests()
+  seedAndMarkReady({})
+  runRequests.length = 0
+  resultRequests.length = 0
+})
+
+afterEach(() => {
+  incognitoState.on = false
+})
+
+async function openRun(name: RegExp) {
+  renderHistory()
+  await openSection()
+  fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name }))
+  return screen.findByRole("dialog")
+}
+
+describe("Library run list", () => {
+  it("lists the runs of the picked instance with the trigger and how many Search candidates each run searched", async () => {
+    serveRuns(list([
+      run(3, { kind: "manual", status: "running", processed: 240, counts: { ...noCounts, added: 2 } }),
+      run(2, { status: "canceled", processed: 30, counts: { ...noCounts, added: 1 } }),
+      run(1),
+    ]))
+    renderHistory()
+    await openSection()
+
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    expect(rows()).toEqual([
+      "TIMEManualRunning · 2 added240 of 1,200 searched",
+      "TIMEScheduledCanceled · 1 added30 of 1,200 searched",
+      "TIMEScheduledNothing new1,200 of 1,200 searched",
+    ])
+    expect(runRequests[0].get("instanceId")).toBe("3")
+    expect(runRequests[0].get("limit")).toBe("10")
+  })
+})
+
+describe("Library run dialog", () => {
+  it("shows the filters and the RED and OPS lookups of the run in its head, and names the Search candidate of each result", async () => {
+    const counts = { ...noCounts, added: 1, skipped: 1 }
+    const reasonCounts = { added: { added: 1 }, skipped: { no_match: 1 } }
+    serveRuns(list([run(9, {
+      counts, reasonCounts, crossSeedsAdded: 1,
+      filters: { categories: ["music"], tags: [], excludeTags: ["seedonly"] },
+      gazelleSummary: [{ site: "redacted.sh", name: "RED", asked: 4, matched: 1, failed: 0 }],
+    })]))
+    serveResults(params => params.get("class") === "skipped"
+      ? page([{ class: "skipped", reason: "no_match", torrentName: "Quiet.Orchard.2024.FLAC-GRP", torrentHash: "b".repeat(40) }], { classCounts: counts, reasonCounts })
+      : page([{ class: "added", reason: "added", title: "Quiet.Fields.2024.FLAC-OTHER", torrentName: "Quiet.Fields.2024.FLAC-GRP", torrentHash: "a".repeat(40), indexerName: "RED" }], { classCounts: counts, reasonCounts, total: 2 }))
+    renderHistory()
+    await openSection()
+    fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name: /1 added/ }))
+    const dialog = await screen.findByRole("dialog")
+
+    expect(within(dialog).getByRole("heading").textContent).toMatch(/^Library Scan run /)
+    expect(within(dialog).getByText("Include: categories music")).toBeTruthy()
+    expect(within(dialog).getByText("Exclude: tags seedonly")).toBeTruthy()
+    expect(within(dialog).getByText("RED/OPS: RED: 4 asked, 1 matched, 0 failed")).toBeTruthy()
+    expect(within(dialog).queryByText(/Stopped at the limit/)).toBeNull()
+    expect(within(dialog).getByText("1,200 of 1,200 searched")).toBeTruthy()
+
+    const added = await within(dialog).findByRole("button", { name: /Quiet\.Fields\.2024\.FLAC-OTHER/ })
+    expect(added.textContent).toContain("for Quiet.Fields.2024.FLAC-GRP")
+    expect(resultRequests[0].runId).toBe("9")
+
+    fireEvent.click(within(dialog).getByRole("button", { name: /^No match/ }))
+    const noMatch = await within(dialog).findByRole("button", { name: /Quiet\.Orchard\.2024\.FLAC-GRP/ })
+    expect(noMatch.textContent).toContain("No match")
+    expect(noMatch.textContent).not.toContain("for ")
+  })
+
+  it("says that the results of a run from before the upgrade were not kept", async () => {
+    serveRuns(list([run(4, { resultsKept: false, counts: { ...noCounts, failed: 2 } })]))
+    renderHistory()
+    await openSection()
+    fireEvent.click(await within(await screen.findByRole("list")).findByRole("button", { name: /2 failed/ }))
+
+    expect(await within(await screen.findByRole("dialog")).findByText("Results from before the upgrade were not kept")).toBeTruthy()
+    expect(resultRequests).toHaveLength(0)
+  })
+
+  it("says where a scheduled run stopped at its limit, and names the Cross-seed instance of a routed add", async () => {
+    const counts = { ...noCounts, added: 1 }
+    serveRuns(list([run(5, { searchLimit: 400, waitingTorrents: 200, counts, reasonCounts: { added: { added: 1 } } })]))
+    serveResults(() => page([{
+      class: "added", reason: "added", title: "Cedar.Harbor.S01E01.1080p.WEB-DL-GRP", torrentName: "Cedar.Harbor.S01E01.1080p.WEB-DL-GRP",
+      instanceName: "main", crossSeedInstanceId: 2, crossSeedInstanceName: "seeds",
+    }], { classCounts: counts }))
+    const dialog = await openRun(/1 added/)
+
+    expect(within(dialog).getByText("Stopped at the limit of 400 searches. 200 torrents wait for the next run.")).toBeTruthy()
+    expect(within(dialog).queryByText(/^Include:|^Exclude:|^RED\/OPS:/)).toBeNull()
+    expect(await within(dialog).findByText("Found on main, added to seeds")).toBeTruthy()
+  })
+
+  it("shows no planted torrent name, hash, indexer, category, tag or message in incognito mode", async () => {
+    incognitoState.on = true
+    const counts = { ...noCounts, added: 1, failed: 1 }
+    const plantedResult = { title: planted.name, torrentName: planted.name, torrentHash: planted.hash, indexerName: planted.indexer, detail: planted.message }
+    serveRuns(list([run(6, {
+      counts, reasonCounts: { added: { added: 1 }, failed: { search_failed: 1 } }, errorMessage: planted.message,
+      filters: { categories: [planted.category], tags: [planted.tag], excludeCategories: [planted.category], excludeTags: [planted.tag] },
+      gazelleSummary: [{ site: "planted.example.invalid", name: planted.indexer, asked: 1, matched: 0, failed: 0 }],
+    })]))
+    serveResults(() => page([
+      { class: "added", reason: "added", ...plantedResult },
+      { class: "failed", reason: "search_failed", ...plantedResult },
+    ], { classCounts: counts }))
+    const dialog = await openRun(/1 added/)
+
+    await waitFor(() => expect(within(dialog).getAllByRole("listitem")).toHaveLength(2))
+    for (const line of within(dialog).getAllByRole("button", { expanded: false })) fireEvent.click(line)
+    expect(within(dialog).getAllByText("Search failed").length).toBeGreaterThan(0)
+    expect(plantedValuesIn(document.body.textContent)).toEqual([])
+  })
+})

@@ -19,8 +19,10 @@ import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { newResultCount, newResultsQuery, runResultsQuery, showNewResults, shownResults, type ResultView } from "./queries"
+import { LibraryRunHead } from "./LibraryRunHead"
 import { ResultLine, ResultPlaceholder } from "./ResultLine"
 import { foldedCount, foldedReasons, isRunning, shownResultClasses, unfoldedCount, wouldAddCount, type RunFacts } from "./run-facts"
+import type { RunKind, RunSource } from "./run-source"
 import { useCountFormat, useRunText } from "./run-text"
 import { RunOutcome } from "./RunOutcome"
 
@@ -28,6 +30,7 @@ const SEARCH_PAUSE_MS = 300
 const PLACEHOLDER_LINES = 6
 
 interface RunDialogProps {
+  source: RunSource
   facts: RunFacts
   title: string
   open: boolean
@@ -40,7 +43,7 @@ interface Counts {
   reasons: CrossSeedResultReasonCounts
 }
 
-export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) {
+export function RunDialog({ source, facts, title, open, onOpenChange }: RunDialogProps) {
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
   const text = useRunText()
@@ -53,16 +56,16 @@ export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) 
     : { kind: "class", resultClass: filter.value, reason, search: query }
   const unfoldedHint = unfoldedCount(facts.counts, facts.reasonCounts)
   const [watching] = useState(() => isRunning(facts))
-  const results = useInfiniteQuery({ ...runResultsQuery({ runId: facts.id, live: watching, view, unfoldedHint }), enabled: open && facts.resultsKept })
+  const results = useInfiniteQuery({ ...runResultsQuery({ source, runId: facts.id, live: watching, view, unfoldedHint }), enabled: open && facts.resultsKept })
 
   const client = useQueryClient()
   const listTop = useRef<HTMLDivElement>(null)
   const shown = results.isPlaceholderData ? undefined : results.data?.pages[0]
-  const live = useQuery({ ...newResultsQuery(facts.id, view, shown), enabled: open && watching && shown !== undefined })
+  const live = useQuery({ ...newResultsQuery(source, facts.id, view, shown), enabled: open && watching && shown !== undefined })
   const newCount = watching && shown && live.data ? newResultCount(view, shown.upTo, live.data) : 0
   const showNew = () => {
     listTop.current?.scrollIntoView({ block: "nearest" })
-    void showNewResults(client, { runId: facts.id, live: watching, view })
+    void showNewResults(client, { source, runId: facts.id, live: watching, view })
   }
 
   const latest = live.data ?? shown
@@ -87,6 +90,7 @@ export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) 
         <span className="tabular-nums">{text.checked(facts)}</span>
       </span>
       {facts.error && <span className="text-destructive [overflow-wrap:anywhere]">{t("automation.runError", { message: incognito.reason(facts.error) })}</span>}
+      {facts.library && <LibraryRunHead details={facts.library} />}
     </span>
   )
 
@@ -131,6 +135,7 @@ export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) 
       <div ref={listTop} />
       {facts.resultsKept ? (
         <ResultList
+          kind={source.kind}
           view={view}
           results={results}
           counts={counts}
@@ -145,6 +150,7 @@ export function RunDialog({ facts, title, open, onOpenChange }: RunDialogProps) 
 }
 
 interface ResultListProps {
+  kind: RunKind
   view: ResultView
   results: UseInfiniteQueryResult<InfiniteData<CrossSeedRunResultsPage>>
   counts: Counts
@@ -152,7 +158,7 @@ interface ResultListProps {
   onShowSkipped: (reason?: string) => void
 }
 
-function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: ResultListProps) {
+function ResultList({ kind, view, results, counts, placeholderLines, onShowSkipped }: ResultListProps) {
   const { t } = useTranslation("crossseed")
   const pages = results.data?.pages ?? []
   const first = pages.at(0)
@@ -179,7 +185,7 @@ function ResultList({ view, results, counts, placeholderLines, onShowSkipped }: 
     return (
       <>
         <ul className="-mx-2 divide-y divide-border/40">
-          {shown.map(result => <ResultLine key={result.seq} result={result} />)}
+          {shown.map(result => <ResultLine key={result.seq} kind={kind} result={result} />)}
         </ul>
         {results.hasNextPage && (
           <div className="flex flex-wrap items-center gap-3 py-3 text-xs text-muted-foreground">

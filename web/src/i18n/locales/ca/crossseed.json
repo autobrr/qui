@@ -134,30 +134,15 @@
     "results": "Resultats:",
     "resultsDetail": "{{added}} amb cross-seed / {{skipped}} omesos / {{failed}} fallits",
     "crossSeedsAdded": "Cross-seed afegits:",
-    "crossSeedsAddedBadge_one": "+{{count}} cross-seed",
-    "crossSeedsAddedBadge_other": "+{{count}} cross-seed",
     "dueCandidatesHelp": "Un candidat pendent és un torrent, o un grup de temporada, que encara necessita una cerca. El temps d'espera i l'historial de cerques de cada indexador van retirant candidats, de manera que els mateixos filtres donen un total més petit a cada execució posterior.",
     "started": "Iniciada:",
     "estCompletion": "Fi previst:",
     "etaDetail": "≈ {{remaining}} candidats restants a intervals de {{interval}} s",
     "etaPace": "≈ {{remaining}} candidats restants, uns {{seconds}} s cadascun",
-    "recentRuns": "Execucions recents",
-    "noRunsYet": "Encara no hi ha cap execució",
-    "noSearchRunsRecorded": "Encara no s'ha registrat cap execució de cerca.",
-    "noResultsWithDetails": "Cap resultat amb detalls",
-    "failed": "Fallits:",
-    "skippedLabel": "Omesos:",
     "startRun": "Inicia l'execució",
     "runningUpper": "EN EXECUCIÓ",
     "idleUpper": "INACTIVA",
-    "runSummary_one": "{{count}} execució • +{{added}} cross-seed",
-    "runSummary_other": "{{count}} execucions • +{{added}} cross-seed",
-    "runSummaryWithFailures_one": "{{count}} execució • +{{added}} cross-seed • {{failed}} fallits",
-    "runSummaryWithFailures_other": "{{count}} execucions • +{{added}} cross-seed • {{failed}} fallits",
     "searchNeedsTorznabUnlessGazelle": "La cerca de torrents sembrats necessita indexadors de Torznab (llevat que només exploris OPS/RED mitjançant Gazelle).",
-    "torrentsCount": "{{count}} candidats",
-    "failedCount": "{{count}} fallits",
-    "runError": "Error: {{message}}",
     "indexers": {
       "placeholderAllEnabled": "Tots els indexadors activats (deixa-ho buit per a tots)",
       "placeholderNoTorznabConfigured": "No hi ha cap indexador de Torznab configurat",
@@ -173,7 +158,6 @@
       "enabledRedMissingOps": "Gazelle: activat (clau de RED definida, falta la d'OPS)",
       "enabledKeysMissing": "Gazelle: activat (falten les claus)"
     },
-    "noMessageProvided": "No s'ha proporcionat cap missatge",
     "cancelDialog": {
       "title": "Vols cancel·lar l'exploració de la biblioteca?",
       "description": "Això atura l'exploració actual de la biblioteca. Els cross-seeds ja afegits es mantenen, però no se cerquen més torrents."
@@ -209,10 +193,6 @@
       "scheduledRunActive": "Hi ha una execució programada en curs.",
       "runNowHelp": "Inicia ara un escaneig amb la configuració de programació desada.",
       "runNowBusy": "Hi ha un escaneig en curs. Espera que acabi o cancel·la'l."
-    },
-    "runKind": {
-      "scheduled": "Programada",
-      "manual": "Manual"
     },
     "stoppedAtLimit_one": "Aturada al límit de {{limit}} cerques. {{count}} torrent espera la propera execució.",
     "stoppedAtLimit_other": "Aturada al límit de {{limit}} cerques. {{count}} torrents esperen la propera execució.",
@@ -795,9 +775,14 @@
       "lookupFailed": "Ha fallat la cerca de coincidències",
       "downloadFailed": "Ha fallat la baixada",
       "requestFailed": "Ha fallat la petició d'addició",
-      "canceled": "Cancel·lat"
+      "canceled": "Cancel·lat",
+      "searchTimedOut": "La cerca ha esgotat el temps",
+      "searchFailed": "Ha fallat la cerca",
+      "noSite": "Cap lloc on cercar",
+      "sourceRefused": "El torrent no està llest"
     },
     "matches": "coincideix amb {{name}}",
+    "for": "per a {{name}}",
     "loadFailed": "No s'han pogut carregar els resultats",
     "retry": "Torna-ho a provar",
     "showMore": "Mostra'n més",
@@ -851,6 +836,7 @@
   },
   "runHistory": {
     "title": "Execucions RSS recents",
+    "libraryTitle": "Exploracions de la biblioteca recents",
     "lastRun": "Darrera execució {{time}} · {{outcome}}",
     "addedInWeek_one": "{{count, number}} afegit en 7 dies",
     "addedInWeek_other": "{{count, number}} afegits en 7 dies",
@@ -872,6 +858,7 @@
       "nothingNew": "Res de nou",
       "failed": "Fallida",
       "running": "En curs",
+      "canceled": "Cancel·lat",
       "added_one": "{{count, number}} afegit",
       "added_other": "{{count, number}} afegits",
       "wouldAdd_one": "{{count, number}} s'afegiria",
@@ -883,8 +870,11 @@
     },
     "checked_one": "{{count, number}} comprovat",
     "checked_other": "{{count, number}} comprovats",
+    "searched_one": "{{searched, number}} de {{count, number}} cercat",
+    "searched_other": "{{searched, number}} de {{count, number}} cercats",
     "dialog": {
       "title": "Execució RSS {{time}}",
+      "libraryTitle": "Exploració de la biblioteca {{time}}",
       "filterLabel": "Resultats",
       "search": "Cerca releases i torrents",
       "skipped_one": "{{count, number}} omès",
@@ -901,7 +891,8 @@
       "error": "Error",
       "instance": "Instància",
       "route": "Ruta",
-      "matches": "Coincideix amb"
+      "matches": "Coincideix amb",
+      "for": "Per a"
     }
   }
 }

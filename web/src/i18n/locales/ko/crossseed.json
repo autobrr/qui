@@ -134,27 +134,15 @@
     "results": "결과:",
     "resultsDetail": "{{added}}개 크로스시드 있음 / {{skipped}}개 건너뜀 / {{failed}}개 실패",
     "crossSeedsAdded": "추가된 크로스시드:",
-    "crossSeedsAddedBadge_other": "+{{count}} 크로스시드",
     "dueCandidatesHelp": "대기 후보는 아직 검색이 필요한 토렌트 또는 시즌 그룹입니다. 쿨다운과 인덱서별 검색 기록이 후보를 제외하므로, 같은 필터로 실행할 때마다 총 개수가 줄어듭니다.",
     "started": "시작됨:",
     "estCompletion": "예상 완료:",
     "etaDetail": "≈ 남은 후보 {{remaining}}개 @ {{interval}}초 간격",
     "etaPace": "≈ 남은 후보 {{remaining}}개, 후보당 약 {{seconds}}초",
-    "recentRuns": "최근 실행",
-    "noRunsYet": "아직 실행 없음",
-    "noSearchRunsRecorded": "아직 기록된 검색 실행이 없습니다.",
-    "noResultsWithDetails": "세부 정보가 있는 결과 없음",
-    "failed": "실패:",
-    "skippedLabel": "건너뜀:",
     "startRun": "실행 시작",
     "runningUpper": "실행 중",
     "idleUpper": "대기",
-    "runSummary_other": "{{count}}회 실행 • +{{added}} 크로스시드",
-    "runSummaryWithFailures_other": "{{count}}회 실행 • +{{added}} 크로스시드 • {{failed}}개 실패",
     "searchNeedsTorznabUnlessGazelle": "시드 중인 토렌트 검색에는 Torznab 인덱서가 필요합니다(Gazelle을 통해 OPS/RED만 스캔하는 경우 제외).",
-    "torrentsCount": "후보 {{count}}개",
-    "failedCount": "실패 {{count}}개",
-    "runError": "오류: {{message}}",
     "indexers": {
       "placeholderAllEnabled": "활성화된 모든 인덱서(모두 선택 시 비워둠)",
       "placeholderNoTorznabConfigured": "구성된 Torznab 인덱서 없음",
@@ -169,7 +157,6 @@
       "enabledRedMissingOps": "Gazelle: 활성화됨(RED 키 설정됨, OPS 없음)",
       "enabledKeysMissing": "Gazelle: 활성화됨(키 없음)"
     },
-    "noMessageProvided": "제공된 메시지 없음",
     "cancelDialog": {
       "title": "라이브러리 스캔을 취소하시겠습니까?",
       "description": "현재 라이브러리 스캔을 중지합니다. 이미 추가된 크로스 시드는 유지되지만 더 이상 토렌트를 검색하지 않습니다."
@@ -205,10 +192,6 @@
       "scheduledRunActive": "예약 실행이 진행 중입니다.",
       "runNowHelp": "저장된 예약 설정으로 지금 스캔을 시작합니다.",
       "runNowBusy": "스캔이 실행 중입니다. 끝날 때까지 기다리거나 취소하세요."
-    },
-    "runKind": {
-      "scheduled": "예약",
-      "manual": "수동"
     },
     "stoppedAtLimit_other": "검색 한도 {{limit}}회에서 멈췄습니다. 토렌트 {{count}}개가 다음 실행을 기다립니다.",
     "runFilters": {
@@ -785,9 +768,14 @@
       "lookupFailed": "일치 항목 검색 실패",
       "downloadFailed": "다운로드 실패",
       "requestFailed": "추가 요청 실패",
-      "canceled": "취소됨"
+      "canceled": "취소됨",
+      "searchTimedOut": "검색 시간 초과",
+      "searchFailed": "검색 실패",
+      "noSite": "검색할 사이트 없음",
+      "sourceRefused": "토렌트 준비 안 됨"
     },
     "matches": "{{name}}와(과) 일치",
+    "for": "{{name}} 대상",
     "loadFailed": "결과를 불러오지 못했습니다",
     "retry": "다시 시도",
     "showMore": "더 보기",
@@ -841,6 +829,7 @@
   },
   "runHistory": {
     "title": "최근 RSS 실행",
+    "libraryTitle": "최근 라이브러리 스캔 실행",
     "lastRun": "마지막 실행 {{time}} · {{outcome}}",
     "addedInWeek_other": "7일 동안 {{count, number}}개 추가됨",
     "noRuns": "아직 실행 기록이 없습니다",
@@ -861,14 +850,17 @@
       "nothingNew": "새 항목 없음",
       "failed": "실패",
       "running": "실행 중",
+      "canceled": "취소됨",
       "added_other": "{{count, number}}개 추가됨",
       "wouldAdd_other": "{{count, number}}개 추가 예정",
       "failedCount_other": "{{count, number}}개 실패",
       "stranded_other": "{{count, number}}개 중단됨"
     },
     "checked_other": "{{count, number}}개 확인함",
+    "searched_other": "{{count, number}}개 중 {{searched, number}}개 검색함",
     "dialog": {
       "title": "RSS 실행 {{time}}",
+      "libraryTitle": "라이브러리 스캔 실행 {{time}}",
       "filterLabel": "결과",
       "search": "릴리스와 토렌트 검색",
       "skipped_other": "{{count, number}}개 건너뜀",
@@ -883,7 +875,8 @@
       "error": "오류",
       "instance": "인스턴스",
       "route": "경로",
-      "matches": "일치"
+      "matches": "일치",
+      "for": "대상"
     }
   }
 }

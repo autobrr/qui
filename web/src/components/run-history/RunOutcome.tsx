@@ -44,6 +44,14 @@ export function RunOutcome({ facts, className }: { facts: RunFacts; className?: 
           {parts(outcome.parts)}
         </span>
       )
+    case "canceled":
+      return (
+        <span className={cn("tabular-nums", className)}>
+          <span className="text-muted-foreground">{t("runHistory.outcome.canceled")}</span>
+          {outcome.parts.length > 0 && <Separator />}
+          {parts(outcome.parts)}
+        </span>
+      )
     case "counts":
       return <span className={cn("font-medium tabular-nums", className)}>{parts(outcome.parts)}</span>
   }

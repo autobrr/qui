@@ -305,7 +305,7 @@ func TestSearchRunLoop_StoresGazelleSummary(t *testing.T) {
 	stored, err := svc.automationStore.GetSearchRun(t.Context(), state.run.ID)
 	require.NoError(t, err)
 	require.Equal(t, want, stored.GazelleSummary)
-	for _, row := range state.run.Results {
+	for _, row := range searchResultsOf(state) {
 		require.NotContains(t, row.IndexerName, "(API)", "no match and not asked add no RED/OPS row")
 	}
 }

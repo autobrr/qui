@@ -19,6 +19,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
@@ -396,10 +397,11 @@ func TestSearchRunLoop_GazelleTimeoutStartsNoCooldown(t *testing.T) {
 
 	runSearchLoopToCompletion(t, svc, state)
 
-	require.Len(t, state.run.Results, 1, "a timeout is one row")
-	require.Equal(t, models.CrossSeedSearchResultStatusFailed, state.run.Results[0].Status)
-	require.Equal(t, "Orpheus (API)", state.run.Results[0].IndexerName)
-	require.Equal(t, "the site didn't answer and may be down", state.run.Results[0].Message)
+	results := searchResultsOf(state)
+	require.Len(t, results, 1, "a timeout is one row")
+	require.Equal(t, runresult.SearchFailed, results[0].Reason)
+	require.Equal(t, "Orpheus (API)", results[0].IndexerName)
+	require.Equal(t, "the site didn't answer and may be down", results[0].Detail)
 	_, found, err := svc.automationStore.GetSearchHistory(t.Context(), state.opts.InstanceID, torrent.Hash)
 	require.NoError(t, err)
 	require.False(t, found, "a RED/OPS timeout must start no cooldown")
@@ -493,8 +495,10 @@ func TestSearchRunLoop_MissingKeyWithoutSearchStartsNoGazelleCooldown(t *testing
 
 	runSearchLoopToCompletion(t, svc, state)
 
-	require.Len(t, state.run.Results, 1)
-	require.Equal(t, noGazelleKeySkipReason, state.run.Results[0].Message)
+	results := searchResultsOf(state)
+	require.Len(t, results, 1)
+	require.Equal(t, runresult.NoSite, results[0].Reason)
+	require.Equal(t, noGazelleKeySkipReason, results[0].Detail)
 	_, found, err := svc.automationStore.GetSearchHistory(t.Context(), state.opts.InstanceID, torrent.Hash)
 	require.NoError(t, err)
 	require.False(t, found, "an OPS key that the user adds later must work at the next run")
@@ -523,9 +527,9 @@ func TestSearchRunLoop_GazelleTimeoutBesideTorznabMatchIsRecorded(t *testing.T) 
 	runSearchLoopToCompletion(t, svc, state)
 
 	require.Equal(t, 1, state.run.TorrentsWithCrossSeeds, "the Torznab match must be added")
-	messages := make([]string, 0, len(state.run.Results))
-	for _, result := range state.run.Results {
-		messages = append(messages, result.Message)
+	messages := []string{}
+	for _, result := range searchResultsOf(state) {
+		messages = append(messages, result.Detail)
 	}
 	require.Contains(t, messages, "the site didn't answer and may be down")
 }

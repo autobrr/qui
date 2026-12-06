@@ -369,12 +369,12 @@ func TestRefreshSearchQueueCountsCooldownEligibleTorrents(t *testing.T) {
 		IndexerIDs:      []int{},
 		IntervalSeconds: 60,
 		CooldownMinutes: 720,
-		Results:         []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
 
 	state := &searchRunState{
-		run: run,
+		history: &collectedResults{},
+		run:     run,
 		opts: SearchRunOptions{
 			InstanceID:      rig.instanceID,
 			CooldownMinutes: 720,
@@ -427,12 +427,12 @@ func TestRefreshSearchQueue_TorznabDisabledCountsAllSources(t *testing.T) {
 		IndexerIDs:      []int{},
 		IntervalSeconds: 60,
 		CooldownMinutes: 0,
-		Results:         []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
 
 	state := &searchRunState{
-		run: run,
+		history: &collectedResults{},
+		run:     run,
 		opts: SearchRunOptions{
 			InstanceID: instance.ID,
 		},
@@ -512,12 +512,12 @@ func TestRefreshSearchQueue_TorznabDisabledSkipsAlreadyCrossSeeded(t *testing.T)
 		IndexerIDs:      []int{},
 		IntervalSeconds: 60,
 		CooldownMinutes: 0,
-		Results:         []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
 
 	state := &searchRunState{
-		run: run,
+		history: &collectedResults{},
+		run:     run,
 		opts: SearchRunOptions{
 			InstanceID: instance.ID,
 		},
@@ -555,6 +555,7 @@ func TestPropagateDuplicateSearchHistory(t *testing.T) {
 	})
 
 	state := &searchRunState{
+		history: &collectedResults{},
 		opts: SearchRunOptions{
 			InstanceID: instance.ID,
 		},
@@ -942,6 +943,7 @@ func TestGetSearchRunStatus_ReportsEffectiveInterval(t *testing.T) {
 
 	svc := testService(t, Parts{})
 	svc.searchState = &searchRunState{
+		history: &collectedResults{},
 		run: &models.CrossSeedSearchRun{
 			Status:          models.CrossSeedSearchRunStatusRunning,
 			IntervalSeconds: minSearchIntervalSecondsTorznab,
@@ -1721,12 +1723,12 @@ func TestSearchRunLoop_GazelleOnly_DoesNotSleepWhenLookupSkippedByLocalPrefilter
 		IndexerIDs:      []int{},
 		IntervalSeconds: 60,
 		CooldownMinutes: 0,
-		Results:         []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
 	state := &searchRunState{
-		run:  run,
-		opts: SearchRunOptions{InstanceID: instance.ID, IntervalSeconds: 60},
+		history: &collectedResults{},
+		run:     run,
+		opts:    SearchRunOptions{InstanceID: instance.ID, IntervalSeconds: 60},
 		queue: []*qbt.Torrent{
 			&sourceTorrent,
 		},
@@ -1844,12 +1846,12 @@ func TestSearchRunLoop_GazelleOnly_SleepsOnlyAfterLookupAttempted(t *testing.T) 
 		IndexerIDs:      []int{},
 		IntervalSeconds: 1,
 		CooldownMinutes: 0,
-		Results:         []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
 	state := &searchRunState{
-		run:  run,
-		opts: SearchRunOptions{InstanceID: instance.ID, IntervalSeconds: 1},
+		history: &collectedResults{},
+		run:     run,
+		opts:    SearchRunOptions{InstanceID: instance.ID, IntervalSeconds: 1},
 		queue: []*qbt.Torrent{
 			&sourceTorrent,
 		},
@@ -1935,7 +1937,6 @@ func TestSearchRunLoop_NoBackendDoesNotSleepWithoutLookupAttempt(t *testing.T) {
 		IndexerIDs:      []int{},
 		IntervalSeconds: 1,
 		CooldownMinutes: 0,
-		Results:         []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
 
@@ -1947,7 +1948,8 @@ func TestSearchRunLoop_NoBackendDoesNotSleepWithoutLookupAttempt(t *testing.T) {
 		Tracker:  "https://flacsfor.me/announce",
 	}
 	state := &searchRunState{
-		run: run,
+		history: &collectedResults{},
+		run:     run,
 		opts: SearchRunOptions{
 			InstanceID:      instance.ID,
 			IntervalSeconds: 1,
@@ -2022,7 +2024,6 @@ func TestSearchRunLoop_FilteredIndexersDoesNotSleepWithoutRemoteRequest(t *testi
 		IndexerIDs:      []int{},
 		IntervalSeconds: 1,
 		CooldownMinutes: 0,
-		Results:         []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
 
@@ -2034,7 +2035,8 @@ func TestSearchRunLoop_FilteredIndexersDoesNotSleepWithoutRemoteRequest(t *testi
 		Tracker:  "https://tracker.example/announce",
 	}
 	state := &searchRunState{
-		run: run,
+		history: &collectedResults{},
+		run:     run,
 		opts: SearchRunOptions{
 			InstanceID:      instance.ID,
 			IntervalSeconds: 1,

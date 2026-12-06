@@ -134,27 +134,15 @@
     "results": "結果：",
     "resultsDetail": "{{added}} 有交叉做種；{{skipped}} 已跳過；{{failed}} 失敗",
     "crossSeedsAdded": "已新增的交叉做種：",
-    "crossSeedsAddedBadge_other": "+{{count}} 個交叉做種",
     "dueCandidatesHelp": "待處理候選是仍需搜尋的種子或季組。冷卻時間和依索引器的搜尋歷史會移除候選，因此相同篩選條件在之後的每次執行中總數都會變小。",
     "started": "開始時間：",
     "estCompletion": "預計完成：",
     "etaDetail": "約 {{remaining}} 個候選待處理，間隔 {{interval}} 秒",
     "etaPace": "約 {{remaining}} 個候選待處理，每個約 {{seconds}} 秒",
-    "recentRuns": "最近的執行",
-    "noRunsYet": "尚無執行記錄",
-    "noSearchRunsRecorded": "尚無搜尋執行記錄。",
-    "noResultsWithDetails": "沒有包含詳情的結果",
-    "failed": "失敗：",
-    "skippedLabel": "已跳過：",
     "startRun": "開始執行",
     "runningUpper": "執行中",
     "idleUpper": "空閒",
-    "runSummary_other": "{{count}} 次執行 • +{{added}} 個交叉做種",
-    "runSummaryWithFailures_other": "{{count}} 次執行 • +{{added}} 個交叉做種 • {{failed}} 失敗",
     "searchNeedsTorznabUnlessGazelle": "做種搜尋需要 Torznab 索引器（除非您僅透過 Gazelle 掃描 OPS/RED）。",
-    "torrentsCount": "{{count}} 個候選",
-    "failedCount": "{{count}} 個失敗",
-    "runError": "錯誤：{{message}}",
     "indexers": {
       "placeholderAllEnabled": "所有已啟用的索引器（留空表示全部）",
       "placeholderNoTorznabConfigured": "未配置 Torznab 索引器",
@@ -169,7 +157,6 @@
       "enabledRedMissingOps": "Gazelle：已啟用（已設定 RED 金鑰，缺少 OPS）",
       "enabledKeysMissing": "Gazelle：已啟用（缺少金鑰）"
     },
-    "noMessageProvided": "未提供訊息",
     "cancelDialog": {
       "title": "取消做種庫掃描？",
       "description": "這會停止目前的做種庫掃描。已加入的交叉做種會保留，但不會再搜尋更多種子。"
@@ -205,10 +192,6 @@
       "scheduledRunActive": "排程執行正在進行。",
       "runNowHelp": "立即依已儲存的排程設定開始掃描。",
       "runNowBusy": "掃描正在執行。請等待其結束或將其取消。"
-    },
-    "runKind": {
-      "scheduled": "排程",
-      "manual": "手動"
     },
     "stoppedAtLimit_other": "已在 {{limit}} 次搜尋的上限處停止。{{count}} 個種子等待下一次執行。",
     "runFilters": {
@@ -785,9 +768,14 @@
       "lookupFailed": "相符搜尋失敗",
       "downloadFailed": "下載失敗",
       "requestFailed": "新增請求失敗",
-      "canceled": "已取消"
+      "canceled": "已取消",
+      "searchTimedOut": "搜尋逾時",
+      "searchFailed": "搜尋失敗",
+      "noSite": "沒有可搜尋的站點",
+      "sourceRefused": "種子尚未就緒"
     },
     "matches": "相符 {{name}}",
+    "for": "對應 {{name}}",
     "loadFailed": "無法載入結果",
     "retry": "重試",
     "showMore": "顯示更多",
@@ -841,6 +829,7 @@
   },
   "runHistory": {
     "title": "最近的 RSS 執行",
+    "libraryTitle": "最近的做種庫掃描執行",
     "lastRun": "上次執行 {{time}} · {{outcome}}",
     "addedInWeek_other": "7 天內新增 {{count, number}} 個",
     "noRuns": "尚無執行紀錄",
@@ -861,14 +850,17 @@
       "nothingNew": "沒有新內容",
       "failed": "失敗",
       "running": "執行中",
+      "canceled": "已取消",
       "added_other": "已新增 {{count, number}} 個",
       "wouldAdd_other": "將新增 {{count, number}} 個",
       "failedCount_other": "{{count, number}} 個失敗",
       "stranded_other": "{{count, number}} 個滯留"
     },
     "checked_other": "已檢查 {{count, number}} 個",
+    "searched_other": "已搜尋 {{searched, number}} / {{count, number}} 個",
     "dialog": {
       "title": "RSS 執行 {{time}}",
+      "libraryTitle": "做種庫掃描執行 {{time}}",
       "filterLabel": "結果",
       "search": "搜尋發布與種子",
       "skipped_other": "已略過 {{count, number}} 個",
@@ -883,7 +875,8 @@
       "error": "錯誤",
       "instance": "執行個體",
       "route": "路由",
-      "matches": "符合"
+      "matches": "符合",
+      "for": "對應"
     }
   }
 }

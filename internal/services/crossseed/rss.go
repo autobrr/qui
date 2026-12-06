@@ -352,15 +352,7 @@ func (s *Service) ListAutomationRuns(ctx context.Context, filter models.CrossSee
 		list.Summary.LastRun = &lastRun
 	}
 
-	total := list.FilterCounts.All
-	switch filter {
-	case models.CrossSeedRunFilterAdded:
-		total = list.FilterCounts.Added
-	case models.CrossSeedRunFilterFailed:
-		total = list.FilterCounts.Failed
-	case models.CrossSeedRunFilterAll:
-	}
-	list.HasOlder = max(offset, 0)+len(runs) < total
+	list.HasOlder = max(offset, 0)+len(runs) < list.FilterCounts.Of(filter)
 	return list, nil
 }
 

@@ -5,6 +5,7 @@
 
 import { Badge } from "@/components/ui/badge"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
+import { cn } from "@/lib/utils"
 import type { PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -35,7 +36,10 @@ export function RunRow({ facts, onOpen, onPreload }: RunRowProps) {
         onFocus={onPreload}
         onPointerEnter={preloadOn(["mouse"])}
         onPointerDown={preloadOn(["touch", "pen"])}
-        className="grid h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-3 rounded-md px-2 text-left text-sm transition-colors enabled:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @xl:h-11 @xl:grid-cols-[6.5rem_6rem_4.5rem_minmax(0,1fr)_8rem] @xl:grid-rows-1"
+        className={cn(
+          "grid h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-3 rounded-md px-2 text-left text-sm transition-colors enabled:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @xl:h-11 @xl:grid-rows-1",
+          facts.total === undefined ? "@xl:grid-cols-[6.5rem_6rem_4.5rem_minmax(0,1fr)_8rem]" : "@xl:grid-cols-[6.5rem_6rem_4.5rem_minmax(0,1fr)_12rem]"
+        )}
       >
         <span className="col-span-2 flex min-w-0 items-center gap-2 self-end @xl:contents">
           <span className="shrink-0 truncate tabular-nums text-foreground">{formatClockTime(new Date(facts.startedAt))}</span>

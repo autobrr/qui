@@ -270,10 +270,33 @@ func (f CrossSeedRunFilter) where() string {
 	return ""
 }
 
+func (f CrossSeedRunFilter) searchRunsWhere() string {
+	switch f {
+	case CrossSeedRunFilterAdded:
+		return " AND cross_seeds_added > 0"
+	case CrossSeedRunFilterFailed:
+		return " AND (results_failed > 0 OR status = 'failed')"
+	case CrossSeedRunFilterAll:
+		return ""
+	}
+	return ""
+}
+
 type CrossSeedRunFilterCounts struct {
 	All    int `json:"all"`
 	Added  int `json:"added"`
 	Failed int `json:"failed"`
+}
+
+func (c CrossSeedRunFilterCounts) Of(filter CrossSeedRunFilter) int {
+	switch filter {
+	case CrossSeedRunFilterAdded:
+		return c.Added
+	case CrossSeedRunFilterFailed:
+		return c.Failed
+	case CrossSeedRunFilterAll:
+	}
+	return c.All
 }
 
 type CrossSeedSearchRunStatus string
@@ -313,8 +336,11 @@ type CrossSeedSearchResult struct {
 	IndexerName           string                      `json:"indexerName"`
 	ReleaseTitle          string                      `json:"releaseTitle"`
 	Status                CrossSeedSearchResultStatus `json:"status"`
+	Reason                string                      `json:"reason,omitempty"`
 	Message               string                      `json:"message,omitempty"`
 	ProcessedAt           time.Time                   `json:"processedAt"`
+	InstanceID            int                         `json:"instanceId,omitzero"`
+	InstanceName          string                      `json:"instanceName,omitempty"`
 	CrossSeedInstanceID   int                         `json:"crossSeedInstanceId,omitzero"`
 	CrossSeedInstanceName string                      `json:"crossSeedInstanceName,omitempty"`
 }
@@ -338,7 +364,7 @@ type CrossSeedSearchRun struct {
 	IndexerIDs             []int                         `json:"indexerIds"`
 	IntervalSeconds        int                           `json:"intervalSeconds"`
 	CooldownMinutes        int                           `json:"cooldownMinutes"`
-	Results                []CrossSeedSearchResult       `json:"results"`
+	ResultsKept            bool                          `json:"resultsKept"`
 	GazelleSummary         []CrossSeedGazelleSiteSummary `json:"gazelleSummary,omitempty"`
 	SearchLimit            int                           `json:"searchLimit,omitzero"`
 	WaitingTorrents        int                           `json:"waitingTorrents,omitzero"`
@@ -1451,10 +1477,6 @@ func (s *CrossSeedStore) CreateSearchRun(ctx context.Context, run *CrossSeedSear
 	if err != nil {
 		return nil, fmt.Errorf("encode indexers: %w", err)
 	}
-	resultsJSON, err := encodeSearchResults(run.Results)
-	if err != nil {
-		return nil, fmt.Errorf("encode results: %w", err)
-	}
 	gazelleJSON, err := encodeGazelleSummary(run.GazelleSummary)
 	if err != nil {
 		return nil, fmt.Errorf("encode RED/OPS summary: %w", err)
@@ -1465,8 +1487,8 @@ func (s *CrossSeedStore) CreateSearchRun(ctx context.Context, run *CrossSeedSear
 			instance_id, kind, status, started_at, total_torrents, processed,
 			torrents_with_cross_seeds, cross_seeds_added, torrents_failed, torrents_skipped, message,
 			error_message, filters_json, indexer_ids_json, interval_seconds,
-			cooldown_minutes, results_json, gazelle_summary_json, search_limit, waiting_torrents
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			cooldown_minutes, results_kept, gazelle_summary_json, search_limit, waiting_torrents
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?, ?, ?)
 		RETURNING id
 	`
 
@@ -1488,26 +1510,12 @@ func (s *CrossSeedStore) CreateSearchRun(ctx context.Context, run *CrossSeedSear
 		indexersJSON,
 		run.IntervalSeconds,
 		run.CooldownMinutes,
-		resultsJSON,
 		gazelleJSON,
 		run.SearchLimit,
 		run.WaitingTorrents,
 	).Scan(&insertedID)
 	if err != nil {
 		return nil, fmt.Errorf("insert search run: %w", err)
-	}
-
-	const pruneQuery = `
-		DELETE FROM cross_seed_search_runs
-		WHERE instance_id = ? AND id NOT IN (
-			SELECT id FROM cross_seed_search_runs
-			WHERE instance_id = ?
-			ORDER BY started_at DESC
-			LIMIT 10
-		)
-	`
-	if _, err := s.db.ExecContext(ctx, pruneQuery, run.InstanceID, run.InstanceID); err != nil {
-		return nil, fmt.Errorf("prune old search runs: %w", err)
 	}
 
 	return s.GetSearchRun(ctx, insertedID)
@@ -1521,10 +1529,6 @@ func (s *CrossSeedStore) UpdateSearchRun(ctx context.Context, run *CrossSeedSear
 		return errors.New("run ID cannot be zero")
 	}
 
-	resultsJSON, err := encodeSearchResults(run.Results)
-	if err != nil {
-		return fmt.Errorf("encode results: %w", err)
-	}
 	filtersJSON, err := encodeSearchFilters(run.Filters)
 	if err != nil {
 		return fmt.Errorf("encode filters: %w", err)
@@ -1555,7 +1559,6 @@ func (s *CrossSeedStore) UpdateSearchRun(ctx context.Context, run *CrossSeedSear
 			indexer_ids_json = ?,
 			interval_seconds = ?,
 			cooldown_minutes = ?,
-			results_json = ?,
 			gazelle_summary_json = ?,
 			waiting_torrents = ?
 		WHERE id = ?
@@ -1582,7 +1585,6 @@ func (s *CrossSeedStore) UpdateSearchRun(ctx context.Context, run *CrossSeedSear
 		indexersJSON,
 		run.IntervalSeconds,
 		run.CooldownMinutes,
-		resultsJSON,
 		gazelleJSON,
 		run.WaitingTorrents,
 		run.ID,
@@ -1635,7 +1637,7 @@ func (s *CrossSeedStore) GetSearchRun(ctx context.Context, id int64) (*CrossSeed
 		       total_torrents, processed, torrents_with_cross_seeds, cross_seeds_added,
 		       torrents_failed, torrents_skipped, message, error_message, filters_json,
 		       indexer_ids_json, interval_seconds, cooldown_minutes,
-		       results_json, gazelle_summary_json, search_limit, waiting_torrents, created_at
+		       results_kept, gazelle_summary_json, search_limit, waiting_torrents, created_at
 		FROM cross_seed_search_runs
 		WHERE id = ?
 	`
@@ -1644,7 +1646,7 @@ func (s *CrossSeedStore) GetSearchRun(ctx context.Context, id int64) (*CrossSeed
 	return scanCrossSeedSearchRun(row)
 }
 
-func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, instanceID, limit, offset int) ([]*CrossSeedSearchRun, error) {
+func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, instanceID int, filter CrossSeedRunFilter, limit, offset int) ([]*CrossSeedSearchRun, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
@@ -1652,15 +1654,15 @@ func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, instanceID, limit, 
 		offset = 0
 	}
 
-	const query = `
+	query := `
 		SELECT id, instance_id, kind, status, started_at, completed_at,
 		       total_torrents, processed, torrents_with_cross_seeds, cross_seeds_added,
 		       torrents_failed, torrents_skipped, message, error_message, filters_json,
 		       indexer_ids_json, interval_seconds, cooldown_minutes,
-		       results_json, gazelle_summary_json, search_limit, waiting_torrents, created_at
+		       results_kept, gazelle_summary_json, search_limit, waiting_torrents, created_at
 		FROM cross_seed_search_runs
-		WHERE instance_id = ?
-		ORDER BY started_at DESC
+		WHERE instance_id = ?` + filter.searchRunsWhere() + `
+		ORDER BY started_at DESC, id DESC
 		LIMIT ? OFFSET ?
 	`
 
@@ -1670,7 +1672,7 @@ func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, instanceID, limit, 
 	}
 	defer rows.Close()
 
-	var runs []*CrossSeedSearchRun
+	runs := make([]*CrossSeedSearchRun, 0, limit)
 	for rows.Next() {
 		run, err := scanCrossSeedSearchRun(rows)
 		if err != nil {
@@ -1683,6 +1685,40 @@ func (s *CrossSeedStore) ListSearchRuns(ctx context.Context, instanceID, limit, 
 	}
 
 	return runs, nil
+}
+
+func (s *CrossSeedStore) CountSearchRuns(ctx context.Context, instanceID int) (CrossSeedRunFilterCounts, error) {
+	var counts CrossSeedRunFilterCounts
+	err := s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*),
+		       COALESCE(SUM(CASE WHEN cross_seeds_added > 0 THEN 1 ELSE 0 END), 0),
+		       COALESCE(SUM(CASE WHEN results_failed > 0 OR status = 'failed' THEN 1 ELSE 0 END), 0)
+		FROM cross_seed_search_runs
+		WHERE instance_id = ?
+	`, instanceID).Scan(&counts.All, &counts.Added, &counts.Failed)
+	if err != nil {
+		return counts, fmt.Errorf("count search runs: %w", err)
+	}
+	return counts, nil
+}
+
+func (s *CrossSeedStore) SearchRunTotalsSince(ctx context.Context, instanceID int, since time.Time) (added, failed int, err error) {
+	err = s.db.QueryRowContext(ctx, `
+		SELECT COALESCE(SUM(cross_seeds_added), 0), COALESCE(SUM(results_failed), 0)
+		FROM cross_seed_search_runs
+		WHERE instance_id = ? AND started_at >= ?
+	`, instanceID, since.UTC()).Scan(&added, &failed)
+	if err != nil {
+		return 0, 0, fmt.Errorf("sum recent search runs: %w", err)
+	}
+	return added, failed, nil
+}
+
+func (s *CrossSeedStore) SaveSearchRunFailedResults(ctx context.Context, runID int64, failed int) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE cross_seed_search_runs SET results_failed = ? WHERE id = ?`, failed, runID); err != nil {
+		return fmt.Errorf("save failed results of search run: %w", err)
+	}
+	return nil
 }
 
 func (s *CrossSeedStore) UpsertSearchHistory(ctx context.Context, instanceID int, torrentHash string, searchedAt time.Time) error {
@@ -1964,7 +2000,6 @@ func scanCrossSeedSearchRun(scanner interface {
 		completedAt  sql.NullTime
 		filtersJSON  sql.NullString
 		indexersJSON sql.NullString
-		resultsJSON  sql.NullString
 		gazelleJSON  sql.NullString
 	)
 
@@ -1987,7 +2022,7 @@ func scanCrossSeedSearchRun(scanner interface {
 		&indexersJSON,
 		&run.IntervalSeconds,
 		&run.CooldownMinutes,
-		&resultsJSON,
+		&run.ResultsKept,
 		&gazelleJSON,
 		&run.SearchLimit,
 		&run.WaitingTorrents,
@@ -2005,9 +2040,6 @@ func scanCrossSeedSearchRun(scanner interface {
 	}
 	if err := decodeIntSlice(indexersJSON, &run.IndexerIDs); err != nil {
 		return nil, fmt.Errorf("decode indexer IDs: %w", err)
-	}
-	if err := decodeSearchResults(resultsJSON, &run.Results); err != nil {
-		return nil, fmt.Errorf("decode search results: %w", err)
 	}
 	if gazelleJSON.Valid && gazelleJSON.String != "" {
 		if err := jsonv2.Unmarshal([]byte(gazelleJSON.String), &run.GazelleSummary); err != nil {
@@ -2155,92 +2187,3 @@ func decodeSearchFilters(src sql.NullString, dest *CrossSeedSearchFilters) error
 	return nil
 }
 
-func encodeSearchResults(results []CrossSeedSearchResult) (string, error) {
-	if results == nil {
-		results = []CrossSeedSearchResult{}
-	}
-	data, err := json.Marshal(results)
-	if err != nil {
-		return "", err
-	}
-	return string(data), nil
-}
-
-type crossSeedSearchResultPayload struct {
-	TorrentHash  string                      `json:"torrentHash"`
-	TorrentName  string                      `json:"torrentName"`
-	IndexerName  string                      `json:"indexerName"`
-	ReleaseTitle string                      `json:"releaseTitle"`
-	Added        *bool                       `json:"added,omitempty"`
-	Status       CrossSeedSearchResultStatus `json:"status,omitempty"`
-	Message      string                      `json:"message,omitempty"`
-	ProcessedAt  time.Time                   `json:"processedAt"`
-
-	CrossSeedInstanceID   int    `json:"crossSeedInstanceId,omitzero"`
-	CrossSeedInstanceName string `json:"crossSeedInstanceName,omitempty"`
-}
-
-func decodeSearchResults(src sql.NullString, dest *[]CrossSeedSearchResult) error {
-	if dest == nil {
-		return errors.New("destination cannot be nil")
-	}
-	if !src.Valid || src.String == "" {
-		*dest = []CrossSeedSearchResult{}
-		return nil
-	}
-	var payloads []crossSeedSearchResultPayload
-	if err := json.Unmarshal([]byte(src.String), &payloads); err != nil {
-		return err
-	}
-	results := make([]CrossSeedSearchResult, 0, len(payloads))
-	for _, payload := range payloads {
-		status := payload.Status
-		if status == "" {
-			status = legacyCrossSeedSearchResultStatus(payload.Added, payload.Message)
-		}
-		results = append(results, CrossSeedSearchResult{
-			TorrentHash:  payload.TorrentHash,
-			TorrentName:  payload.TorrentName,
-			IndexerName:  payload.IndexerName,
-			ReleaseTitle: payload.ReleaseTitle,
-			Status:       status,
-			Message:      payload.Message,
-			ProcessedAt:  payload.ProcessedAt,
-
-			CrossSeedInstanceID:   payload.CrossSeedInstanceID,
-			CrossSeedInstanceName: payload.CrossSeedInstanceName,
-		})
-	}
-	*dest = results
-	return nil
-}
-
-func legacyCrossSeedSearchResultStatus(added *bool, message string) CrossSeedSearchResultStatus {
-	if added == nil {
-		return ""
-	}
-	if *added {
-		return CrossSeedSearchResultStatusAdded
-	}
-	if isLegacyCrossSeedSearchFailure(message) {
-		return CrossSeedSearchResultStatusFailed
-	}
-	return CrossSeedSearchResultStatusSkipped
-}
-
-func isLegacyCrossSeedSearchFailure(message string) bool {
-	normalized := strings.ToLower(strings.TrimSpace(message))
-	failurePrefixes := []string{
-		"resolve indexers:",
-		"analyze torrent:",
-		"search failed:",
-		"download failed:",
-		"cross-seed failed:",
-	}
-	for _, prefix := range failurePrefixes {
-		if strings.HasPrefix(normalized, prefix) {
-			return true
-		}
-	}
-	return false
-}

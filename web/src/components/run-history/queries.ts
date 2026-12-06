@@ -3,37 +3,38 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { CROSS_SEED_RUN_LIST_KEY, CROSS_SEED_RUN_LIVE_KEY, CROSS_SEED_RUNS_KEY } from "@/hooks/useCrossSeedSettings"
-import { api } from "@/lib/api"
-import type { CrossSeedResultClass, CrossSeedRunFilter, CrossSeedRunList, CrossSeedRunResultsPage } from "@/types"
+import type { CrossSeedResultClass, CrossSeedRunFilter, CrossSeedRunResultsPage, RunList } from "@/types"
 import { readListFilter } from "@/components/kit/use-list-filter"
 import { infiniteQueryOptions, keepPreviousData, queryOptions, skipToken, type InfiniteData, type QueryClient } from "@tanstack/react-query"
 
-import { foldedOf, isFolded, unfoldedCount } from "./run-facts"
+import { foldedOf, isFolded, unfoldedCount, type RunFacts } from "./run-facts"
+import { RUN_FILTERS, rssRunSource, type RunSource } from "./run-source"
 
 export const FIRST_RUNS = 10
 export const OLDER_RUNS = 20
 export const RESULTS_PAGE = 100
 
-export const RSS_RUN_FILTER_ID = "cross-seed-rss-runs"
-export const RSS_RUN_FILTERS = ["added", "failed"] as const satisfies readonly CrossSeedRunFilter[]
-
 export const RSS_RUN_NOW_KEY = ["cross-seed", "run-now"] as const
+export const LIBRARY_RUN_NOW_KEY = ["cross-seed", "library-run-now"] as const
+
+export function invalidateRunList(client: QueryClient, source: RunSource) {
+  return client.invalidateQueries({ queryKey: source.listKey })
+}
 
 export function invalidateRssRunList(client: QueryClient) {
-  return client.invalidateQueries({ queryKey: CROSS_SEED_RUN_LIST_KEY })
+  return invalidateRunList(client, rssRunSource)
 }
 
 export function prefetchRssRunList(client: QueryClient) {
-  return client.prefetchInfiniteQuery(rssRunListQuery(readListFilter(RSS_RUN_FILTER_ID, RSS_RUN_FILTERS)))
+  return client.prefetchInfiniteQuery(runListQuery(rssRunSource, readListFilter(rssRunSource.filterId, RUN_FILTERS)))
 }
 
-export function rssRunListQuery(filter: CrossSeedRunFilter) {
+export function runListQuery(source: RunSource, filter: CrossSeedRunFilter) {
   return infiniteQueryOptions({
-    queryKey: [...CROSS_SEED_RUN_LIST_KEY, filter] as const,
-    queryFn: ({ pageParam }) => api.listCrossSeedRuns({ limit: pageParam === 0 ? FIRST_RUNS : OLDER_RUNS, offset: pageParam, filter }),
+    queryKey: [...source.listKey, filter] as const,
+    queryFn: ({ pageParam }) => source.listRuns({ limit: pageParam === 0 ? FIRST_RUNS : OLDER_RUNS, offset: pageParam, filter }),
     initialPageParam: 0,
-    getNextPageParam: (lastPage: CrossSeedRunList, pages: CrossSeedRunList[]) => {
+    getNextPageParam: (lastPage: RunList<RunFacts>, pages: RunList<RunFacts>[]) => {
       if (!lastPage.hasOlder) return undefined
       return pages.reduce((sum, page) => sum + page.runs.length, 0)
     },
@@ -42,7 +43,7 @@ export function rssRunListQuery(filter: CrossSeedRunFilter) {
   })
 }
 
-function withDisplacedRuns(filter: CrossSeedRunFilter, first: CrossSeedRunList, shown: CrossSeedRunList | undefined): CrossSeedRunList {
+function withDisplacedRuns(filter: CrossSeedRunFilter, first: RunList<RunFacts>, shown: RunList<RunFacts> | undefined): RunList<RunFacts> {
   const listed = new Set(first.runs.map(run => run.id))
   const displaced = shown?.runs.filter(run => !listed.has(run.id)) ?? []
   if (displaced.length === 0) return first
@@ -50,13 +51,13 @@ function withDisplacedRuns(filter: CrossSeedRunFilter, first: CrossSeedRunList, 
   return { ...first, runs, hasOlder: runs.length < first.filterCounts[filter] }
 }
 
-export function runningRunHeadQuery(client: QueryClient, filter: CrossSeedRunFilter, runId: number | undefined) {
+export function runningRunHeadQuery(client: QueryClient, source: RunSource, filter: CrossSeedRunFilter, runId: number | undefined) {
   return queryOptions({
-    queryKey: [...CROSS_SEED_RUN_LIVE_KEY, runId ?? -1, "list", filter] as const,
+    queryKey: [...source.liveKey, runId ?? -1, "list", ...source.scope, filter] as const,
     queryFn: runId === undefined ? skipToken : async ({ signal }) => {
-      const first = await api.listCrossSeedRuns({ limit: FIRST_RUNS, offset: 0, filter })
+      const first = await source.listRuns({ limit: FIRST_RUNS, offset: 0, filter })
       if (signal.aborted) return first
-      client.setQueryData(rssRunListQuery(filter).queryKey, data => data && { ...data, pages: [withDisplacedRuns(filter, first, data.pages[0]), ...data.pages.slice(1)] })
+      client.setQueryData(runListQuery(source, filter).queryKey, data => data && { ...data, pages: [withDisplacedRuns(filter, first, data.pages[0]), ...data.pages.slice(1)] })
       return first
     },
     staleTime: 0,
@@ -69,6 +70,7 @@ export type ResultView =
   | { kind: "class"; resultClass: CrossSeedResultClass; reason?: string; search: string }
 
 export interface RunResultsRequest {
+  source: RunSource
   runId: number
   live: boolean
   view: ResultView
@@ -108,17 +110,17 @@ function sameFilter(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.slice(0, -1).every((part, index) => part === b[index])
 }
 
-function resultsKey({ runId, live, view }: Pick<RunResultsRequest, "runId" | "live" | "view">) {
-  return [...CROSS_SEED_RUNS_KEY, runId, "results", live ? "live" : "done", ...viewKey(view)] as const
+function resultsKey({ source, runId, live, view }: Pick<RunResultsRequest, "source" | "runId" | "live" | "view">) {
+  return [...source.runsKey, runId, "results", live ? "live" : "done", ...viewKey(view)] as const
 }
 
 export function runResultsQuery(request: RunResultsRequest) {
-  const { runId, view } = request
+  const { source, runId, view } = request
   const first: Cursor = { offset: 0, limit: firstLimit(request) }
   const queryKey = resultsKey(request)
   return infiniteQueryOptions({
     queryKey,
-    queryFn: ({ pageParam }) => api.listCrossSeedRunResults(runId, {
+    queryFn: ({ pageParam }) => source.listResults(runId, {
       limit: pageParam.limit,
       offset: pageParam.offset,
       upTo: pageParam.upTo,
@@ -136,10 +138,10 @@ export function runResultsQuery(request: RunResultsRequest) {
   })
 }
 
-export function newResultsQuery(runId: number, view: ResultView, shown: CrossSeedRunResultsPage | undefined) {
+export function newResultsQuery(source: RunSource, runId: number, view: ResultView, shown: CrossSeedRunResultsPage | undefined) {
   return queryOptions({
-    queryKey: [...CROSS_SEED_RUN_LIVE_KEY, runId, ...viewKey(view), shown?.upTo ?? -1] as const,
-    queryFn: shown ? () => api.listCrossSeedRunResults(runId, {
+    queryKey: [...source.liveKey, runId, ...viewKey(view), shown?.upTo ?? -1] as const,
+    queryFn: shown ? () => source.listResults(runId, {
       limit: 1,
       upTo: shown.upTo || undefined,
       class: view.kind === "class" ? view.resultClass : undefined,
@@ -159,7 +161,7 @@ export function newResultCount(view: ResultView, shownUpTo: number, latest: Cros
   return view.kind === "unfolded" ? latest.newResults - foldedOf(latest.newReasonCounts) : latest.newResults
 }
 
-export function showNewResults(client: QueryClient, request: Pick<RunResultsRequest, "runId" | "live" | "view">) {
+export function showNewResults(client: QueryClient, request: Pick<RunResultsRequest, "source" | "runId" | "live" | "view">) {
   const queryKey = resultsKey(request)
   client.setQueryData<InfiniteData<CrossSeedRunResultsPage, Cursor>>(queryKey, data => data && {
     pages: data.pages.slice(0, 1),

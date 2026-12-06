@@ -422,7 +422,7 @@ describe("searchRunEta", () => {
     indexerIds: [],
     intervalSeconds: 30,
     cooldownMinutes: 720,
-    results: [],
+    resultsKept: true,
     createdAt: "2026-01-01T00:00:00Z",
   }
 

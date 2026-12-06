@@ -20,9 +20,11 @@ import (
 	"github.com/autobrr/qui/internal/services/externalprograms"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
+	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -64,6 +66,9 @@ func testService(tb testing.TB, p Parts) *Service {
 	}
 	if p.MetadataTransport == nil {
 		p.MetadataTransport = testutil.NoNetwork{}
+	}
+	if p.RunHistory == nil && p.CrossSeedStore != nil {
+		p.RunHistory = runhistory.New(testdb.NewMigratedSQLite(tb, "run-history"), nil)
 	}
 	if p.GazelleRoute == nil {
 		p.GazelleRoute = fakeGazelleRoute("http://gazelle.example.invalid", testutil.NoNetwork{})

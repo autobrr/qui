@@ -7,8 +7,8 @@ import { api } from "@/lib/api"
 import type { CrossSeedRun } from "@/types"
 import { useMutation, useMutationState, useQueryClient, type UseMutationOptions } from "@tanstack/react-query"
 
-import { invalidateRssRunList, RSS_RUN_NOW_KEY } from "./queries"
-import type { RunFacts } from "./run-facts"
+import { invalidateRssRunList, LIBRARY_RUN_NOW_KEY, RSS_RUN_NOW_KEY } from "./queries"
+import type { RunFacts, RunTrigger } from "./run-facts"
 
 export interface RunNowRequest {
   dryRun?: boolean
@@ -33,20 +33,41 @@ function asksDryRun(request: unknown): boolean {
   return typeof request === "object" && request !== null && "dryRun" in request && request.dryRun === true
 }
 
+function startingRun(submittedAt: number, trigger: RunTrigger, dryRun: boolean, total?: number): RunFacts {
+  return {
+    id: 0,
+    startedAt: new Date(submittedAt).toISOString(),
+    trigger,
+    dryRun,
+    status: "running",
+    counts: { added: 0, exists: 0, skipped: 0, stranded: 0, failed: 0 },
+    reasonCounts: {},
+    checked: 0,
+    total,
+    resultsKept: true,
+  }
+}
+
 export function usePendingRssRun(): RunFacts | undefined {
   const pending = useMutationState({
     filters: { mutationKey: RSS_RUN_NOW_KEY, status: "pending" },
-    select: ({ state }): RunFacts => ({
-      id: 0,
-      startedAt: new Date(state.submittedAt).toISOString(),
-      trigger: "manual",
-      dryRun: asksDryRun(state.variables),
-      status: "running",
-      counts: { added: 0, exists: 0, skipped: 0, stranded: 0, failed: 0 },
-      reasonCounts: {},
-      checked: 0,
-      resultsKept: true,
-    }),
+    select: ({ state }) => startingRun(state.submittedAt, "manual", asksDryRun(state.variables)),
+  })
+  return pending.at(-1)
+}
+
+export function libraryRunNowKey(trigger: RunTrigger) {
+  return [...LIBRARY_RUN_NOW_KEY, trigger] as const
+}
+
+function triggerOf(key: readonly unknown[] | undefined): RunTrigger {
+  return key?.at(-1) === "scheduled" ? "scheduled" : "manual"
+}
+
+export function usePendingLibraryRun(): RunFacts | undefined {
+  const pending = useMutationState({
+    filters: { mutationKey: LIBRARY_RUN_NOW_KEY, status: "pending" },
+    select: ({ state, options }) => startingRun(state.submittedAt, triggerOf(options.mutationKey), false, 0),
   })
   return pending.at(-1)
 }

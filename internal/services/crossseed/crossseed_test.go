@@ -2228,92 +2228,30 @@ func TestProcessAutomationCandidate_ProceedsOnHashCheckError(t *testing.T) {
 	assert.Equal(t, models.CrossSeedFeedItemStatusProcessed, status)
 }
 
-func TestClassifyFailedCrossSeedSearchResult(t *testing.T) {
+func TestRefusedReasonOfALibraryAttempt(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name    string
 		results []InstanceCrossSeedResult
-		want    models.CrossSeedSearchResultStatus
+		want    runresult.Reason
 	}{
-		{
-			name: "existing torrent is skipped",
-			results: []InstanceCrossSeedResult{{
-				Status: runresult.Exists,
-			}},
-			want: models.CrossSeedSearchResultStatusSkipped,
-		},
-		{
-			name: "no match is skipped",
-			results: []InstanceCrossSeedResult{{
-				Status: runresult.NoMatch,
-			}},
-			want: models.CrossSeedSearchResultStatusSkipped,
-		},
-		{
-			name: "below threshold is skipped",
-			results: []InstanceCrossSeedResult{{
-				Status: runresult.BelowThreshold,
-			}},
-			want: models.CrossSeedSearchResultStatusSkipped,
-		},
-		{
-			name: "requires hardlink or reflink is skipped",
-			results: []InstanceCrossSeedResult{{
-				Status: runresult.RequiresLinkMode,
-			}},
-			want: models.CrossSeedSearchResultStatusSkipped,
-		},
-		{
-			name: "hardlink error is failed",
-			results: []InstanceCrossSeedResult{{
-				Status: runresult.HardlinkError,
-			}},
-			want: models.CrossSeedSearchResultStatusFailed,
-		},
-		{
-			name: "content prefilter content mismatch is skipped",
-			results: []InstanceCrossSeedResult{{
-				Status: runresult.ContentMismatch,
-			}},
-			want: models.CrossSeedSearchResultStatusSkipped,
-		},
-		{
-			name: "content prefilter size mismatch is failed",
-			results: []InstanceCrossSeedResult{{
-				Status: runresult.SizeMismatch,
-			}},
-			want: models.CrossSeedSearchResultStatusFailed,
-		},
-		{
-			name: "mixed skip and hard failure is failed",
-			results: []InstanceCrossSeedResult{
-				{Status: runresult.Exists},
-				{Status: runresult.NoSavePath},
-			},
-			want: models.CrossSeedSearchResultStatusFailed,
-		},
-		{
-			name:    "empty instance results are failed",
-			results: nil,
-			want:    models.CrossSeedSearchResultStatusFailed,
-		},
-		{
-			name:    "empty slice instance results are failed",
-			results: []InstanceCrossSeedResult{},
-			want:    models.CrossSeedSearchResultStatusFailed,
-		},
+		{name: "existing torrent", results: []InstanceCrossSeedResult{{Status: runresult.Exists}}, want: runresult.Exists},
+		{name: "no match", results: []InstanceCrossSeedResult{{Status: runresult.NoMatch}}, want: runresult.NoMatch},
+		{name: "below threshold", results: []InstanceCrossSeedResult{{Status: runresult.BelowThreshold}}, want: runresult.BelowThreshold},
+		{name: "hardlink error", results: []InstanceCrossSeedResult{{Status: runresult.HardlinkError}}, want: runresult.HardlinkError},
+		{name: "mixed skip and hard failure names the failure", results: []InstanceCrossSeedResult{{Status: runresult.Exists}, {Status: runresult.NoSavePath}}, want: runresult.NoSavePath},
+		{name: "no instance answered", results: nil, want: runresult.NoInstance},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			require.Equal(t, tt.want, classifyFailedCrossSeedSearchResult(tt.results))
+			require.Equal(t, tt.want, refusedReason(tt.results))
 		})
 	}
 }
-
 func TestProcessAutomationCandidate_PropagatesContextCancellation(t *testing.T) {
 	t.Parallel()
 

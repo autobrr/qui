@@ -136,35 +136,15 @@
     "results": "Výsledky:",
     "resultsDetail": "{{added}} s cross-seedy / {{skipped}} přeskočeno / {{failed}} selhalo",
     "crossSeedsAdded": "Přidané cross-seedy:",
-    "crossSeedsAddedBadge_one": "+{{count}} cross-seed",
-    "crossSeedsAddedBadge_few": "+{{count}} cross-seedy",
-    "crossSeedsAddedBadge_other": "+{{count}} cross-seedů",
     "dueCandidatesHelp": "Čekající kandidát je torrent nebo skupina sezóny, která ještě potřebuje vyhledávání. Cooldown a historie vyhledávání podle indexeru kandidáty vyřazují, takže stejné filtry dávají při každém dalším běhu menší celkový počet.",
     "started": "Spuštěno:",
     "estCompletion": "Očekávané dokončení:",
     "etaDetail": "≈ {{remaining}} kandidátů zbývajících @ {{interval}}s intervalu",
     "etaPace": "≈ {{remaining}} kandidátů zbývá, asi {{seconds}}s na každý",
-    "recentRuns": "Nedávno spuštěná hledání",
-    "noRunsYet": "Žádné spuštění",
-    "noSearchRunsRecorded": "Žádné spuštěná hledání.",
-    "noResultsWithDetails": "Žádné detailní výsledky",
-    "failed": "Selhalo:",
-    "skippedLabel": "Přeskočeno:",
     "startRun": "Spustit hledání",
     "runningUpper": "BĚŽÍ",
     "idleUpper": "NEAKTIVNÍ",
-    "runSummary_one": "{{count}} běh • +{{added}} cross-seedů",
-    "runSummary_few": "{{count}} běhy • +{{added}} cross-seedů",
-    "runSummary_many": "{{count}} běhu • +{{added}} cross-seedů",
-    "runSummary_other": "{{count}} běhů • +{{added}} cross-seedů",
-    "runSummaryWithFailures_one": "{{count}} běh • +{{added}} cross-seedů • {{failed}} selhalo",
-    "runSummaryWithFailures_few": "{{count}} běhy • +{{added}} cross-seedů • {{failed}} selhalo",
-    "runSummaryWithFailures_many": "{{count}} běhu • +{{added}} cross-seedů • {{failed}} selhalo",
-    "runSummaryWithFailures_other": "{{count}} běhů • +{{added}} cross-seedů • {{failed}} selhalo",
     "searchNeedsTorznabUnlessGazelle": "Hledání seedovaných torrentů vyžaduje Torznab indexery (kromě případu, kdy skenujete pouze OPS/RED přes Gazelle).",
-    "torrentsCount": "{{count}} kandidátů",
-    "failedCount": "{{count}} selhalo",
-    "runError": "Chyba: {{message}}",
     "indexers": {
       "placeholderAllEnabled": "Všechny povolené indexery (pro všechny nechte prázdné)",
       "placeholderNoTorznabConfigured": "Nenakonfigurovány žádné indexery Torznab",
@@ -182,7 +162,6 @@
       "enabledRedMissingOps": "Gazelle: povoleno (nastaven klíč RED, OPS chybí)",
       "enabledKeysMissing": "Gazelle: povoleno (chybí klíče)"
     },
-    "noMessageProvided": "Nebyla poskytnuta žádná zpráva",
     "cancelDialog": {
       "title": "Zrušit hledání ve sdílených?",
       "description": "Tím se zastaví aktuální hledání ve sdílených. Již přidané cross-seedy zůstanou, ale další torrenty se už hledat nebudou."
@@ -218,10 +197,6 @@
       "scheduledRunActive": "Běží plánované hledání.",
       "runNowHelp": "Spustí prohledávání hned s uloženým nastavením plánu.",
       "runNowBusy": "Probíhá prohledávání. Počkejte, až skončí, nebo ho zrušte."
-    },
-    "runKind": {
-      "scheduled": "Plánované",
-      "manual": "Ruční"
     },
     "stoppedAtLimit_one": "Zastaveno na limitu {{limit}} hledání. {{count}} torrent čeká na další spuštění.",
     "stoppedAtLimit_few": "Zastaveno na limitu {{limit}} hledání. {{count}} torrenty čekají na další spuštění.",
@@ -816,9 +791,14 @@
       "lookupFailed": "Hledání shody selhalo",
       "downloadFailed": "Stažení selhalo",
       "requestFailed": "Požadavek na přidání selhal",
-      "canceled": "Zrušeno"
+      "canceled": "Zrušeno",
+      "searchTimedOut": "Hledání vypršelo",
+      "searchFailed": "Hledání selhalo",
+      "noSite": "Žádný web k hledání",
+      "sourceRefused": "Torrent není připraven"
     },
     "matches": "odpovídá {{name}}",
+    "for": "pro {{name}}",
     "loadFailed": "Výsledky se nepodařilo načíst",
     "retry": "Zkusit znovu",
     "showMore": "Zobrazit další",
@@ -874,6 +854,7 @@
   },
   "runHistory": {
     "title": "Nedávné běhy RSS",
+    "libraryTitle": "Nedávné běhy hledání ve sdílených",
     "lastRun": "Poslední běh {{time}} · {{outcome}}",
     "addedInWeek_one": "{{count, number}} přidán za 7 dní",
     "addedInWeek_few": "{{count, number}} přidány za 7 dní",
@@ -897,6 +878,7 @@
       "nothingNew": "Nic nového",
       "failed": "Selhal",
       "running": "Běží",
+      "canceled": "Zrušeno",
       "added_one": "{{count, number}} přidán",
       "added_few": "{{count, number}} přidány",
       "added_many": "{{count, number}} přidáno",
@@ -918,8 +900,13 @@
     "checked_few": "{{count, number}} zkontrolovány",
     "checked_many": "{{count, number}} zkontrolováno",
     "checked_other": "{{count, number}} zkontrolováno",
+    "searched_one": "{{searched, number}} z {{count, number}} prohledáno",
+    "searched_few": "{{searched, number}} z {{count, number}} prohledáno",
+    "searched_many": "{{searched, number}} z {{count, number}} prohledáno",
+    "searched_other": "{{searched, number}} z {{count, number}} prohledáno",
     "dialog": {
       "title": "Běh RSS {{time}}",
+      "libraryTitle": "Běh hledání ve sdílených {{time}}",
       "filterLabel": "Výsledky",
       "search": "Hledat releasy a torrenty",
       "skipped_one": "{{count, number}} přeskočen",
@@ -940,7 +927,8 @@
       "error": "Chyba",
       "instance": "Instance",
       "route": "Trasa",
-      "matches": "Odpovídá"
+      "matches": "Odpovídá",
+      "for": "Pro"
     }
   }
 }

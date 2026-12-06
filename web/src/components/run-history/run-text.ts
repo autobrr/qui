@@ -25,7 +25,9 @@ export function useRunText() {
   const part = (value: OutcomePart) => t(PART_KEY[value.kind], { count: value.count })
   return {
     trigger: (facts: RunFacts) => t(TRIGGER_KEY[facts.trigger]),
-    checked: (facts: RunFacts) => t("runHistory.checked", { count: facts.checked }),
+    checked: (facts: RunFacts) => facts.total === undefined
+      ? t("runHistory.checked", { count: facts.checked })
+      : t("runHistory.searched", { count: facts.total, searched: facts.checked }),
     part,
     outcome: (facts: RunFacts): string => {
       const outcome = runOutcome(facts)
@@ -36,6 +38,8 @@ export function useRunText() {
           return [t("runHistory.outcome.failed"), ...outcome.parts.map(part)].join(" · ")
         case "running":
           return [t("runHistory.outcome.running"), ...outcome.parts.map(part)].join(" · ")
+        case "canceled":
+          return [t("runHistory.outcome.canceled"), ...outcome.parts.map(part)].join(" · ")
         case "counts":
           return outcome.parts.map(part).join(" · ")
       }

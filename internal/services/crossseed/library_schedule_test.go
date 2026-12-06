@@ -27,6 +27,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/internal/testutil/testdb"
@@ -136,11 +137,11 @@ func (f *scheduledRunFixture) run(maxSearches, cooldownMinutes int) *searchRunSt
 		Kind:       models.CrossSeedSearchRunKindScheduled,
 		Status:     models.CrossSeedSearchRunStatusRunning,
 		StartedAt:  time.Now().UTC(),
-		Results:    []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
 	state := &searchRunState{
-		run: run,
+		history: &collectedResults{},
+		run:     run,
 		opts: SearchRunOptions{
 			InstanceID:          f.env.instanceID,
 			CooldownMinutes:     cooldownMinutes,
@@ -365,6 +366,7 @@ func newScheduleFixture(t *testing.T, dbName, indexerURL string, torrents ...qbt
 	f.svc = testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     runhistory.New(db, nil),
 		Settings:       store,
 		Sync:           f.qbt,
 		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{{
@@ -410,7 +412,7 @@ func (f *scheduleFixture) waitRunEnd(t *testing.T) {
 
 func (f *scheduleFixture) runs(t *testing.T) []*models.CrossSeedSearchRun {
 	t.Helper()
-	runs, err := f.store.ListSearchRuns(t.Context(), f.instanceID, 50, 0)
+	runs, err := f.store.ListSearchRuns(t.Context(), f.instanceID, models.CrossSeedRunFilterAll, 50, 0)
 	require.NoError(t, err)
 	return runs
 }

@@ -44,6 +44,10 @@ const reasonKeys = {
   download_failed: "crossseed:runResult.reasons.downloadFailed",
   request_failed: "crossseed:runResult.reasons.requestFailed",
   canceled: "crossseed:runResult.reasons.canceled",
+  search_timed_out: "crossseed:runResult.reasons.searchTimedOut",
+  search_failed: "crossseed:runResult.reasons.searchFailed",
+  no_site: "crossseed:runResult.reasons.noSite",
+  source_refused: "crossseed:runResult.reasons.sourceRefused",
 }
 
 function isKnownReason(reason: string): reason is keyof typeof reasonKeys {

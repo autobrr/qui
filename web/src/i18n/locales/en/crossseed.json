@@ -134,30 +134,15 @@
     "results": "Results:",
     "resultsDetail": "{{added}} with cross-seeds / {{skipped}} skipped / {{failed}} failed",
     "crossSeedsAdded": "Cross-seeds added:",
-    "crossSeedsAddedBadge_one": "+{{count}} cross-seed",
-    "crossSeedsAddedBadge_other": "+{{count}} cross-seeds",
     "dueCandidatesHelp": "A due candidate is a torrent, or a season group, that still needs a search. Cooldown and per-indexer search history retire candidates, so the same filters give a smaller total on each later run.",
     "started": "Started:",
     "estCompletion": "Est. completion:",
     "etaDetail": "≈ {{remaining}} candidates remaining @ {{interval}}s intervals",
     "etaPace": "≈ {{remaining}} candidates remaining at about {{seconds}}s each",
-    "recentRuns": "Recent runs",
-    "noRunsYet": "No runs yet",
-    "noSearchRunsRecorded": "No search runs recorded yet.",
-    "noResultsWithDetails": "No results with details",
-    "failed": "Failed:",
-    "skippedLabel": "Skipped:",
     "startRun": "Start run",
     "runningUpper": "RUNNING",
     "idleUpper": "IDLE",
-    "runSummary_one": "{{count}} run • +{{added}} cross-seeds",
-    "runSummary_other": "{{count}} runs • +{{added}} cross-seeds",
-    "runSummaryWithFailures_one": "{{count}} run • +{{added}} cross-seeds • {{failed}} failed",
-    "runSummaryWithFailures_other": "{{count}} runs • +{{added}} cross-seeds • {{failed}} failed",
     "searchNeedsTorznabUnlessGazelle": "Seeded Torrent Search needs Torznab indexers (unless you are only scanning OPS/RED via Gazelle).",
-    "torrentsCount": "{{count}} candidates",
-    "failedCount": "{{count}} failed",
-    "runError": "Error: {{message}}",
     "indexers": {
       "placeholderAllEnabled": "All enabled indexers (leave empty for all)",
       "placeholderNoTorznabConfigured": "No Torznab indexers configured",
@@ -173,7 +158,6 @@
       "enabledRedMissingOps": "Gazelle: enabled (RED key set, OPS missing)",
       "enabledKeysMissing": "Gazelle: enabled (keys missing)"
     },
-    "noMessageProvided": "No message provided",
     "cancelDialog": {
       "title": "Cancel Library Scan?",
       "description": "This stops the current library scan. Cross-seeds that were already added stay, but no more torrents are searched."
@@ -209,10 +193,6 @@
       "scheduledRunActive": "A scheduled run is active.",
       "runNowHelp": "Starts a scan now with the saved schedule settings.",
       "runNowBusy": "A scan is running. Wait for it to end or cancel it."
-    },
-    "runKind": {
-      "scheduled": "Scheduled",
-      "manual": "Manual"
     },
     "stoppedAtLimit_one": "Stopped at the limit of {{limit}} searches. {{count}} torrent waits for the next run.",
     "stoppedAtLimit_other": "Stopped at the limit of {{limit}} searches. {{count}} torrents wait for the next run.",
@@ -795,9 +775,14 @@
       "lookupFailed": "Match search failed",
       "downloadFailed": "Download failed",
       "requestFailed": "Add request failed",
-      "canceled": "Canceled"
+      "canceled": "Canceled",
+      "searchTimedOut": "Search timed out",
+      "searchFailed": "Search failed",
+      "noSite": "No site to search",
+      "sourceRefused": "Torrent not ready"
     },
     "matches": "matches {{name}}",
+    "for": "for {{name}}",
     "loadFailed": "Could not load results",
     "retry": "Retry",
     "showMore": "Show more",
@@ -851,6 +836,7 @@
   },
   "runHistory": {
     "title": "Recent RSS runs",
+    "libraryTitle": "Recent Library Scan runs",
     "lastRun": "Last run {{time}} · {{outcome}}",
     "addedInWeek_one": "{{count, number}} added in 7 days",
     "addedInWeek_other": "{{count, number}} added in 7 days",
@@ -872,6 +858,7 @@
       "nothingNew": "Nothing new",
       "failed": "Failed",
       "running": "Running",
+      "canceled": "Canceled",
       "added_one": "{{count, number}} added",
       "added_other": "{{count, number}} added",
       "wouldAdd_one": "{{count, number}} would be added",
@@ -883,8 +870,11 @@
     },
     "checked_one": "{{count, number}} checked",
     "checked_other": "{{count, number}} checked",
+    "searched_one": "{{searched, number}} of {{count, number}} searched",
+    "searched_other": "{{searched, number}} of {{count, number}} searched",
     "dialog": {
       "title": "RSS run {{time}}",
+      "libraryTitle": "Library Scan run {{time}}",
       "filterLabel": "Results",
       "search": "Search releases and torrents",
       "skipped_one": "{{count, number}} skipped",
@@ -901,7 +891,8 @@
       "error": "Error",
       "instance": "Instance",
       "route": "Route",
-      "matches": "Matches"
+      "matches": "Matches",
+      "for": "For"
     }
   }
 }

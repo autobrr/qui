@@ -489,7 +489,10 @@ var ErrAutomationRunning = errors.New("cross-seed automation already running")
 
 var ErrAutomationCooldownActive = errors.New("cross-seed automation cooldown active")
 
-var ErrAutomationRunNotFound = errors.New("cross-seed automation run not found")
+var (
+	ErrAutomationRunNotFound = errors.New("cross-seed automation run not found")
+	ErrSearchRunNotFound     = errors.New("library run not found")
+)
 
 var ErrSearchRunActive = errors.New("cross-seed search run already running")
 

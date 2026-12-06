@@ -113,12 +113,11 @@ func (r *cooldownRig) seasonGroupSearch(t *testing.T, results []jackett.SearchRe
 		IndexerIDs:      []int{},
 		IntervalSeconds: 60,
 		CooldownMinutes: 720,
-		Results:         []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
 	opts := SearchRunOptions{InstanceID: r.instance.ID, CooldownMinutes: 720, EnsembleSeasonSearch: true,
 		triggerDefaults: defaultsFor(triggerSeededSearch, r.settings)}
-	state := &searchRunState{run: run, opts: opts, resolvedTorznabIndexerIDs: []int{10}}
+	state := &searchRunState{history: &collectedResults{}, run: run, opts: opts, resolvedTorznabIndexerIDs: []int{10}}
 	key := ensembleGroupKey{normalizedTitle: stringutils.NewDefaultNormalizer().Normalize("Harbor Lights"), season: 2}
 	group := &qbt.Torrent{Hash: ensembleSeasonPseudoHash(key), Name: "Harbor Lights S02", Progress: 1}
 	r.svc.applyEnsembleSearchResults(t.Context(), state, group, key, "query", &jackett.SearchResponse{Results: results}, time.Now().UTC())

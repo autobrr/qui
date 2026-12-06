@@ -11,7 +11,7 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
@@ -51,7 +51,10 @@ func TestApplyEnsembleSearchResults_AddAfterFailureCountsAsAdded(t *testing.T) {
 	applies := 0
 	service.injection = newInjectionStandIn(func(context.Context, *CrossSeedRequest) (*CrossSeedResponse, error) {
 		applies++
-		return &CrossSeedResponse{Success: applies > 1}, nil
+		if applies == 1 {
+			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: runresult.Error, Message: "add failed"}}}, nil
+		}
+		return &CrossSeedResponse{Success: true}, nil
 	})
 
 	key := ensembleGroupKey{normalizedTitle: service.stringNormalizer.Normalize("Show Title"), season: 1}
@@ -71,9 +74,9 @@ func TestApplyEnsembleSearchResults_AddAfterFailureCountsAsAdded(t *testing.T) {
 	require.Equal(t, 0, run.TorrentsSkipped)
 	require.Equal(t, run.Processed, run.TorrentsWithCrossSeeds+run.TorrentsFailed+run.TorrentsSkipped)
 
-	statuses := make([]models.CrossSeedSearchResultStatus, 0, len(run.Results))
-	for _, r := range run.Results {
-		statuses = append(statuses, r.Status)
+	reasons := []runresult.Reason{}
+	for _, r := range searchResultsOf(state) {
+		reasons = append(reasons, r.Reason)
 	}
-	require.Equal(t, []models.CrossSeedSearchResultStatus{models.CrossSeedSearchResultStatusFailed, models.CrossSeedSearchResultStatusAdded}, statuses)
+	require.Equal(t, []runresult.Reason{runresult.Error, runresult.Added}, reasons)
 }
