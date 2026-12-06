@@ -4,6 +4,7 @@
 package crossseed
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -62,6 +63,7 @@ func (r *libraryRunListRig) runningState(t *testing.T) *searchRunState {
 	})
 	require.NoError(t, err)
 	state := &searchRunState{run: run, history: r.svc.libraryRunHistory(run.ID), opts: SearchRunOptions{InstanceID: r.instanceID}}
+	t.Cleanup(func() { state.history.Close(context.Background()) })
 	r.svc.searchMu.Lock()
 	r.svc.searchState = state
 	r.svc.searchMu.Unlock()
