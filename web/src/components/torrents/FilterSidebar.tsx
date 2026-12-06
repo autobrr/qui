@@ -130,7 +130,7 @@ interface FilterSidebarProps {
   tags?: string[]
   useSubcategories?: boolean
   className?: string
-  isStaleData?: boolean
+  listsInstanceId?: number
   isMobile?: boolean
 }
 
@@ -204,35 +204,30 @@ const FilterSidebarComponent = ({
   tags: propsTags,
   useSubcategories = false,
   className = "",
-  isStaleData = false,
+  listsInstanceId = instanceId,
   isMobile = false,
 }: FilterSidebarProps) => {
   const { t } = useTranslation("torrents")
   const isReadOnly = readOnly || instanceId <= 0
   const isConcreteInstanceScope = instanceId > 0
+  const isStaleData = listsInstanceId !== instanceId
+  const listsOfConcreteInstance = listsInstanceId > 0
   const { instances } = useInstances()
-  const instanceMeta = instances?.find(instance => instance.id === instanceId)
-  const isInstanceActive = !isConcreteInstanceScope || (instanceMeta?.isActive ?? true)
+  const isActive = (id: number) => id <= 0 || (instances?.find(instance => instance.id === id)?.isActive ?? true)
+  const isInstanceActive = isActive(instanceId)
+  const readListsInstance = { enabled: listsOfConcreteInstance && isActive(listsInstanceId) }
 
   const incognito = useIncognito()
   const { data: trackerIcons } = useTrackerIcons()
   const { data: trackerCustomizations } = useTrackerCustomizations()
-  const { data: capabilities } = useInstanceCapabilities(
-    instanceId,
-    { enabled: isConcreteInstanceScope && isInstanceActive }
-  )
+  const { data: capabilities } = useInstanceCapabilities(listsInstanceId, readListsInstance)
   const supportsTrackerHealth = supportsTrackerHealthProp ?? capabilities?.supportsTrackerHealth ?? false
   const supportsTrackerEditing = useInstancesSupport(
     isConcreteInstanceScope ? (isReadOnly || !isInstanceActive ? [] : [instanceId]) : instanceIds,
     "supportsTrackerEditing"
   )
-  const instanceSubcategoriesEnabled = useSubcategoriesEnabled(
-    instanceId,
-    capabilities,
-    useSubcategories,
-    { enabled: isConcreteInstanceScope && isInstanceActive }
-  )
-  const subcategoriesEnabled = isConcreteInstanceScope? instanceSubcategoriesEnabled: Boolean(useSubcategories)
+  const instanceSubcategoriesEnabled = useSubcategoriesEnabled(listsInstanceId, capabilities, useSubcategories, readListsInstance)
+  const subcategoriesEnabled = listsOfConcreteInstance ? instanceSubcategoriesEnabled : Boolean(useSubcategories)
 
   const { viewMode, cycleViewMode } = usePersistedCompactViewState(isMobile ? "mobile" : "desktop")
 
@@ -276,7 +271,7 @@ const FilterSidebarComponent = ({
   const [categoryToEdit, setCategoryToEdit] = useState<Category | null>(null)
   const [categoryToDelete, setCategoryToDelete] = useState("")
   const [parentCategoryForNew, setParentCategoryForNew] = useState<string | undefined>(undefined)
-  const [collapsedCategories, setCollapsedCategories] = usePersistedCollapsedCategories(instanceId)
+  const [collapsedCategories, setCollapsedCategories] = usePersistedCollapsedCategories(listsInstanceId)
 
   const [categorySearch, setCategorySearch] = useState("")
   const [tagSearch, setTagSearch] = useState("")
@@ -542,10 +537,10 @@ const FilterSidebarComponent = ({
   const debouncedTagSearch = useDebounce(tagSearch, 300)
   const debouncedTrackerSearch = useDebounce(trackerSearch, 300)
 
-  const { data: cachedMetadata } = useInstanceMetadata(isConcreteInstanceScope ? instanceId : 0, {
+  const { data: cachedMetadata } = useInstanceMetadata(listsOfConcreteInstance ? listsInstanceId : 0, {
     fallbackDelayMs: Number.POSITIVE_INFINITY,
   })
-  const liveMetadata = cachedMetadata?.placeholder || isStaleData ? undefined : cachedMetadata
+  const liveMetadata = cachedMetadata?.placeholder ? undefined : cachedMetadata
 
   const categories = useMemo(() => liveMetadata?.categories ?? propsCategories ?? {}, [liveMetadata, propsCategories])
 
@@ -1709,7 +1704,7 @@ const FilterSidebarComponent = ({
   }, [allowSubcategories, setCollapsedCategories])
 
   useEffect(() => {
-    if (isStaleData || !subcategoriesEnabled || collapsedCategories.size === 0) return
+    if (!subcategoriesEnabled || collapsedCategories.size === 0) return
     if (Object.keys(categories).length === 0) return
 
     const validCategoryNames = new Set(Object.keys(categories))
@@ -1728,7 +1723,7 @@ const FilterSidebarComponent = ({
         return filtered
       })
     }
-  }, [categories, collapsedCategories, isStaleData, subcategoriesEnabled, setCollapsedCategories])
+  }, [categories, collapsedCategories, subcategoriesEnabled, setCollapsedCategories])
 
   const hasActiveFilters = hasSidebarFilters(selectedFilters)
 
@@ -2978,7 +2973,7 @@ export const FilterSidebar = memo(FilterSidebarComponent, (prevProps, nextProps)
   if (prevProps.instanceId !== nextProps.instanceId) return false
   if (prevProps.instanceIds !== nextProps.instanceIds) return false
   if (prevProps.className !== nextProps.className) return false
-  if (prevProps.isStaleData !== nextProps.isStaleData) return false
+  if (prevProps.listsInstanceId !== nextProps.listsInstanceId) return false
   if (prevProps.isMobile !== nextProps.isMobile) return false
   if ((prevProps.readOnly ?? false) !== (nextProps.readOnly ?? false)) return false
   if ((prevProps.supportsTrackerHealth ?? false) !== (nextProps.supportsTrackerHealth ?? false)) return false
