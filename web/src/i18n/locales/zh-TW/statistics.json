@@ -2,7 +2,6 @@
   "title": "統計",
   "recordingSince": "自 {{date}} 起記錄",
   "notRecording": "qui 尚未記錄任何傳輸。",
-  "partial": "不完整的時段",
   "periods": {
     "24h": "24 小時",
     "7d": "7 天",
@@ -47,10 +46,8 @@
     "upload": "上傳",
     "download": "下載",
     "other": "其他",
-    "otherCount": "其他（{{groups}}）",
     "total": "合計",
     "gap": "包含 {{duration}} 的記錄空缺",
-    "gapLabel": "空缺 {{duration}}",
     "foldedDay": "（整天，UTC）",
     "weekOf": "{{date}} 起的一週",
     "empty": "此時段內沒有傳輸。"
@@ -69,10 +66,6 @@
     "weekends": "週末",
     "weekendsDetail": "的上傳發生在週六或週日",
     "months": "每月上傳，依 Tracker"
-  },
-  "groups": {
-    "public": "公開",
-    "noTracker": "無 Tracker"
   },
   "errors": {
     "load": "無法載入統計：{{message}}"
@@ -195,6 +188,5 @@
     "noValue": "無值",
     "empty": "qui 在此期間沒有儲存媒體庫大小。",
     "gapNote": "唯一大小線上的空缺表示當天沒有完成的副本群組計算。"
-  },
-  "partialHelp": "歷史記錄自 {{date}} 起才完整，因此此時段缺少該日期之前的資料。"
+  }
 }

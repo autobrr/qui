@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Automatizace",
-    "description": "Automatizace služeb spravovaných qui na úrovni instance.",
     "noInstances": "Žádné instance nejsou nakonfigurovány. Přidejte jednu v Nastavení pro použití služeb."
   },
   "tabs": {

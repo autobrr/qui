@@ -36,13 +36,14 @@ interface SectionProps {
   footer?: ReactNode
   queries?: readonly SectionQuery[]
   loadingShape?: PlaceholderShape
+  placeholder?: ReactNode
   id?: string
   children?: ReactNode
 }
 
 const PAD = "px-6 max-sm:px-4"
 
-export function Section({ title, description, help, actions, submit, footer, queries = [], loadingShape = "list", id, children }: SectionProps) {
+export function Section({ title, description, help, actions, submit, footer, queries = [], loadingShape = "list", placeholder, id, children }: SectionProps) {
   const { t } = useTranslation("common")
   const repeatsPageTitle = title === useShownSectionTitle()
   const failed = queries.filter((query) => query.isLoadingError)
@@ -53,7 +54,7 @@ export function Section({ title, description, help, actions, submit, footer, que
 
   const content = (children || queries.length > 0) && (
     <CardContent className={`space-y-6 ${PAD}`}>
-      {failed.length > 0 ? <SectionError queries={failed} /> : loading ? <Placeholder shape={loadingShape} /> : children}
+      {failed.length > 0 ? <SectionError queries={failed} /> : loading ? (placeholder ?? <Placeholder shape={loadingShape} />) : children}
       {stale.length > 0 && <SectionStale queries={stale} />}
     </CardContent>
   )

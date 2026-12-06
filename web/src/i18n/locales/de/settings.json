@@ -1,6 +1,5 @@
 {
   "title": "Einstellungen",
-  "description": "Verwalte deine App-Einstellungen und Sicherheit",
   "tabs": {
     "application": "Anwendung",
     "instances": "Instanzen",

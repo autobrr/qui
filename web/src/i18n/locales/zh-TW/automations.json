@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "自動化",
-    "description": "由 qui 管理的實例級自動化服務。",
     "noInstances": "尚未配置任何實例。請在設定中新增一個實例以使用服務。"
   },
   "tabs": {

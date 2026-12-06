@@ -1,7 +1,6 @@
 {
   "page": {
-    "title": "Transfers",
-    "description": "Follow what qui moves between instances and what you share with other people."
+    "title": "Transfers"
   },
   "tabs": {
     "transfers": "Transfers",

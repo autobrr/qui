@@ -1,7 +1,6 @@
 {
   "page": {
-    "title": "Transferts",
-    "description": "Suivez ce que qui déplace entre les instances et ce que vous partagez avec d'autres personnes."
+    "title": "Transferts"
   },
   "tabs": {
     "transfers": "Transferts",

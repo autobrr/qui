@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { TransfersPending } from "@/components/layout/PendingPages"
 import { transfersSearchSchema } from "@/components/transfers/tabs"
 import { lazyPage } from "@/lib/lazy-route"
 import { warmWhenSignedIn } from "@/lib/query-client"
@@ -18,4 +19,5 @@ export const Route = createFileRoute("/_authenticated/transfers")({
     void import("@/components/layout/page-warm").then(m => m.warmTransfers(client, deps.tab))
   }),
   component: lazyPage(() => import("@/pages/Transfers"), "TransfersRoute", ["transfers", "shares"]),
+  pendingComponent: TransfersPending,
 })

@@ -1,6 +1,5 @@
 {
   "title": "Settings",
-  "description": "Manage your application preferences and security",
   "tabs": {
     "application": "Application",
     "instances": "Instances",

@@ -10,8 +10,10 @@ import {
   getBootCacheGeneration,
   readCachedInstances,
   readCachedLiveSamples,
+  readCachedSupporter,
   saveCachedInstances,
-  saveCachedLiveSamples
+  saveCachedLiveSamples,
+  saveCachedSupporter
 } from "./boot-cache"
 import { consumeBootPrefetch, setSignedInHint } from "./boot-prefetch"
 
@@ -134,6 +136,23 @@ describe("boot-cache", () => {
     vi.advanceTimersByTime(2 * 60 * 60 * 1000)
     expect(readCachedLiveSamples()).toBeUndefined()
     expect(readCachedInstances()?.[0]?.name).toBe("Fresh")
+  })
+
+  it("keeps the supporter answer beside the other slices until sign-out", () => {
+    saveCachedInstances([sampleInstance(1, "Alpha")])
+    saveCachedSupporter(true)
+    expect(readCachedSupporter()).toBe(true)
+    expect(readCachedInstances()).toHaveLength(1)
+
+    setSignedInHint(false)
+    clearBootCache()
+    expect(readCachedSupporter()).toBeUndefined()
+  })
+
+  it("keeps a snapshot that holds only supporter=false", () => {
+    saveCachedSupporter(false)
+
+    expect(readCachedSupporter()).toBe(false)
   })
 
   it("drops unconsumed boot prefetch entries when signing out", () => {

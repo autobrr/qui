@@ -1,6 +1,4 @@
 {
-  "pageTitle": "Search Indexers",
-  "pageDescription": "Search your indexers and add a release to qBittorrent.",
   "indexerSheet": {
     "backend": {
       "prowlarr": "Prowlarr",

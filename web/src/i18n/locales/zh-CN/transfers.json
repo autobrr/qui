@@ -1,7 +1,6 @@
 {
   "page": {
-    "title": "传输",
-    "description": "查看 qui 在实例之间移动的内容，以及你与他人分享的内容。"
+    "title": "传输"
   },
   "tabs": {
     "transfers": "传输",

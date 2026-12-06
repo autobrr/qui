@@ -13,6 +13,29 @@ const VALUE_WIDTHS = ["w-40", "w-28", "w-52", "w-36", "w-44"] as const
 
 const pick = (widths: readonly string[], index: number) => widths[index % widths.length]
 
+export function LinePlaceholder({ index, className }: { index?: number; className?: string }) {
+  return <Skeleton className={cn("inline-block max-w-full align-middle", index !== undefined && pick(LABEL_WIDTHS, index), className)} />
+}
+
+export function TextPlaceholder({ chunks, className }: { chunks: number; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("block", className)}>
+      <Skeleton className="inline box-decoration-clone text-xs">
+        {Array.from({ length: chunks }, (_, chunk) => <span key={chunk} className="inline-block w-16" />)}
+      </Skeleton>
+    </span>
+  )
+}
+
+export function EmptyTilePlaceholder({ chunks }: { chunks: number }) {
+  return (
+    <div aria-busy="true" className="rounded-lg border border-dashed px-3 py-2.5">
+      <div className="flex h-5 items-center"><Skeleton className="h-3.5 w-28" /></div>
+      <TextPlaceholder chunks={chunks} className="text-xs" />
+    </div>
+  )
+}
+
 export function ListPlaceholder({ rows = 3, className }: { rows?: number; className?: string }) {
   return (
     <div aria-busy="true" className={cn("animate-appear space-y-1.5", className)}>
@@ -60,7 +83,7 @@ export function TablePlaceholder({ rows = 5, columns = 4, className }: { rows?: 
   return (
     <div aria-busy="true" className={cn("animate-appear divide-y", className)}>
       {Array.from({ length: rows }, (_, row) => (
-        <div key={row} className="flex h-11 items-center gap-4 px-4">
+        <div key={row} className="flex h-11 items-center gap-4 overflow-hidden px-4">
           {Array.from({ length: columns }, (_, column) => (
             <Skeleton key={column} className={cn("h-3.5", column === 0 ? "min-w-0 flex-1" : cn("shrink-0 max-sm:hidden", pick(LABEL_WIDTHS, row + column)))} />
           ))}

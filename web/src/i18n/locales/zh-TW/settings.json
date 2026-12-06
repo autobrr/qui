@@ -1,6 +1,5 @@
 {
   "title": "設定",
-  "description": "管理您的應用偏好和安全設定",
   "tabs": {
     "application": "應用",
     "instances": "實例",

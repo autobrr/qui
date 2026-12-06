@@ -100,11 +100,6 @@
     "addDescription": "Configurer une nouvelle instance qBittorrent",
     "advancedConnection": "Options de connexion avancées"
   },
-  "passwordBanner": {
-    "title": "Problèmes de mot de passe détectés",
-    "description": "Certaines instances ne peuvent pas déchiffrer leurs mots de passe enregistrés, probablement après un changement de configuration. Ressaisissez le mot de passe de chaque instance concernée.",
-    "openSettings": "Ressaisir les mots de passe"
-  },
   "preferences": {
     "dialog": {
       "title": "Paramètres de l'instance",
@@ -2070,7 +2065,6 @@
   },
   "backups": {
     "pageTitle": "Sauvegardes",
-    "pageDescription": "Gérer les sauvegardes de torrents pour vos instances",
     "selectInstancePlaceholder": "Sélectionner une instance",
     "statusLabels": {
       "pending": "En attente",
@@ -2088,11 +2082,9 @@
       "import": "Importer"
     },
     "selection": {
-      "checkingHeading": "Vérification de la compatibilité de l'instance",
       "noCompatibleHeading": "Aucune instance compatible trouvée",
       "connectHeading": "Connecter une instance qBittorrent",
       "noInstancesDescription": "Aucune instance qBittorrent configurée. Ajoutez d'abord une instance pour utiliser la fonctionnalité de sauvegarde.",
-      "checkingDescription": "Vérification de quelles instances supportent les sauvegardes de torrents.",
       "noCompatibleDescription": "Aucune de vos instances qBittorrent ne supporte encore les sauvegardes de torrents. Mettez à niveau vers qBittorrent 4.5.0+ (Web API 2.8.11+) pour activer cette fonctionnalité.",
       "goToInstances": "Aller aux Instances"
     },

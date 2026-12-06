@@ -1,6 +1,5 @@
 {
   "pageTitle": "Cross-Seed",
-  "pageDescription": "Identifiez les torrents compatibles et automatisez le cross-seeding sur vos instances.",
   "indexersMissing": {
     "title": "Indexeurs Torznab manquants",
     "description": "L'automatisation RSS nécessite au moins un indexeur Torznab activé. La recherche de torrents en seed peut toujours fonctionner pour OPS/RED via Gazelle si activée.",

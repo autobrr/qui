@@ -25,17 +25,22 @@ declare module "@tanstack/react-router" {
   }
 }
 
-export function useTabTitle() {
+export function useRouteTitle(): string | undefined {
   const { t } = useTranslation()
   const routeTitle = useRouterState({
     select: state => state.matches.some(match => match._notFound)
       ? null
       : state.matches.reduce<RouteTitle | null>((title, match) => match.staticData?.title ?? title, null),
   })
+  return routeTitle ? t(routeTitle.titleKey, { ns: routeTitle.titleNs }) : undefined
+}
+
+export function useTabTitle() {
+  const routeTitle = useRouteTitle()
   const page = useSyncExternalStore(subscribePageTitle, readPageTitle)
   const disguiseTitle = useSpreadsheetDocumentTitle()
 
-  const pageName = page.detail ?? (routeTitle ? t(routeTitle.titleKey, { ns: routeTitle.titleNs }) : undefined)
+  const pageName = page.detail ?? routeTitle
   const title = disguiseTitle ?? [page.speeds, pageName, APP_NAME].filter(Boolean).join(SEPARATOR)
 
   useEffect(() => {

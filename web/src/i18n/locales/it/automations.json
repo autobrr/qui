@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Automazioni",
-    "description": "Servizi di automazione a livello di istanza gestiti da qui.",
     "noInstances": "Nessuna istanza configurata. Aggiungine una in Impostazioni per usare i servizi."
   },
   "tabs": {

@@ -1,6 +1,5 @@
 {
   "pageTitle": "RSS",
-  "pageDescription": "Gerencie feeds RSS nativos e regras de download automático do qBittorrent",
   "noInstances": {
     "title": "Nenhuma Instância Disponível",
     "description": "Adicione uma instância do qBittorrent para gerenciar feeds RSS e regras de download automático."

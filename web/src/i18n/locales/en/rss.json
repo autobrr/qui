@@ -1,6 +1,5 @@
 {
   "pageTitle": "RSS",
-  "pageDescription": "Manage qBittorrent's native RSS feeds and auto-download rules",
   "noInstances": {
     "title": "No Instances Available",
     "description": "Add a qBittorrent instance to manage RSS feeds and auto-download rules."

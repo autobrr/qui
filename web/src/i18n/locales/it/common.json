@@ -27,6 +27,30 @@
     "rssFeedsFailing_one": "{{count}} feed non si è aggiornato",
     "rssFeedsFailing_other": "{{count}} feed non si sono aggiornati"
   },
+  "pages": {
+    "search": {
+      "title": "Cerca negli indexer",
+      "description": "Cerca nei tuoi indexer e aggiungi una release a qBittorrent."
+    },
+    "crossSeed": {
+      "description": "Identifica i torrent compatibili e automatizza il cross-seeding tra le tue istanze."
+    },
+    "automations": {
+      "description": "Servizi di automazione a livello di istanza gestiti da qui."
+    },
+    "transfers": {
+      "description": "Segui ciò che qui sposta tra le istanze e ciò che condividi con altre persone."
+    },
+    "backups": {
+      "description": "Gestisci i backup dei torrent per le tue istanze"
+    },
+    "rss": {
+      "description": "Gestisci i feed RSS nativi di qBittorrent e le regole di download automatico"
+    },
+    "settings": {
+      "description": "Gestisci le preferenze dell'applicazione e la sicurezza"
+    }
+  },
   "sidebar": {
     "instances": "Istanze",
     "allInstancesDisabled": "Tutte le istanze sono disabilitate",
@@ -567,6 +591,11 @@
     },
     "dismissFailed": "Impossibile ignorare l'avviso"
   },
+  "passwordBanner": {
+    "title": "Rilevati problemi con le password",
+    "description": "Alcune istanze non riescono a decifrare le password salvate, probabilmente dopo una modifica della configurazione. Inserisci di nuovo la password di ogni istanza interessata.",
+    "openSettings": "Inserisci di nuovo le password"
+  },
   "databaseShrink": {
     "done": "File del database ridotto da {{before}} a {{after}}",
     "nextStart": "La riduzione verrà eseguita al prossimo avvio di qui",
@@ -782,5 +811,17 @@
     "turnOff": "Disattiva la modalità incognito",
     "off": "Disattiva",
     "on": "Attiva"
+  },
+  "statistics": {
+    "partial": "Periodo parziale",
+    "partialHelp": "La cronologia è completa dal {{date}}, quindi in questo periodo mancano i dati precedenti.",
+    "chart": {
+      "gapLabel": "interruzione {{duration}}",
+      "otherCount": "Altri ({{groups}})"
+    },
+    "groups": {
+      "public": "Pubblico",
+      "noTracker": "Nessun tracker"
+    }
   }
 }

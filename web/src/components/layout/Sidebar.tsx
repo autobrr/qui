@@ -18,7 +18,9 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { LanguageMenuItems } from "@/components/layout/LanguageMenuItems"
+import { shellSkeletonAge } from "@/components/layout/loading-handoff"
 import { NAV_ITEMS } from "@/components/layout/navigation"
+import { sidebarIconOnlyRowClassName as iconOnlyRowClassName, sidebarRowClassName as rowClassName, sidebarRowStateClassName as rowStateClassName } from "@/components/layout/shell-classes"
 import { useNavStatuses } from "@/components/layout/nav-status"
 import { NavStatusMark } from "@/components/layout/NavStatusMark"
 import { SidebarNoInstances } from "@/components/layout/SidebarNoInstances"
@@ -40,11 +42,11 @@ import { WhatsNewIcon } from "@/components/whats-new/WhatsNewIcon"
 import { warmWhatsNew } from "@/components/whats-new/warm"
 import { useAuth } from "@/hooks/useAuth"
 import { useCrossSeedInstanceState } from "@/hooks/useCrossSeedInstanceState"
+import { instancesQuery } from "@/hooks/useInstances"
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
 import { useRunningRelease } from "@/hooks/useRunningRelease"
 import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedInstanceFilter"
 import { useTheme } from "@/hooks/useTheme"
-import { api } from "@/lib/api"
 import { useClientSettingsSettled } from "@/lib/client-settings"
 import { getVersionLabel } from "@/lib/build-info"
 import { tapKonamiEgg } from "@/lib/konami-egg"
@@ -73,9 +75,6 @@ import {
 import { useCallback, useMemo, useState, type MouseEvent, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-const rowClassName = "relative flex items-center gap-3 rounded-md px-3 py-1.5 text-sm font-medium short:py-1 short:text-13/5"
-const iconOnlyRowClassName = "overflow-hidden whitespace-nowrap"
-const rowStateClassName = (isActive: boolean) => isActive? "bg-sidebar-primary text-sidebar-primary-foreground": "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:transition-colors hover:duration-200 hover:ease-out"
 const footerButtonClassName = "h-6 w-6 text-sidebar-foreground/40 hover:text-sidebar-foreground"
 const versionClassName = "w-fit text-left font-medium whitespace-normal text-sidebar-foreground/50 [overflow-wrap:anywhere]"
 const versionLinkClassName = cn(versionClassName, "-mx-1 rounded-sm px-1 hover:text-sidebar-foreground")
@@ -99,7 +98,7 @@ interface SidebarMarkProps {
   problem?: boolean
 }
 
-function SidebarMark({ instanceId, autoLetters, iconOnly, isActive, problem }: SidebarMarkProps) {
+export function SidebarMark({ instanceId, autoLetters, iconOnly, isActive, problem }: SidebarMarkProps) {
   const [mark] = useInstanceMark(instanceId)
   const letters = findInstanceMarkIcon(mark.icon) || instanceMarkEmoji(mark) ? "" : mark.letters || autoLetters
   const showLetters = iconOnly && letters !== ""
@@ -121,7 +120,7 @@ interface SidebarProps {
   onPin?: () => void
 }
 
-function SidebarHeaderButton({ label, tooltipSide, onClick, disabled, className, children }: { label: string; tooltipSide: "right" | "bottom"; onClick?: (event: MouseEvent<HTMLButtonElement>) => void; disabled?: boolean; className?: string; children: ReactNode }) {
+export function SidebarHeaderButton({ label, tooltipSide, onClick, disabled, className, children }: { label: string; tooltipSide: "right" | "bottom"; onClick?: (event: MouseEvent<HTMLButtonElement>) => void; disabled?: boolean; className?: string; children: ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild onFocus={(event) => { if (!event.currentTarget.matches(":focus-visible")) event.preventDefault() }}>
@@ -129,8 +128,8 @@ function SidebarHeaderButton({ label, tooltipSide, onClick, disabled, className,
           variant="ghost"
           size="icon"
           className={cn("h-7 w-7 flex-shrink-0 bg-sidebar text-sidebar-foreground/50 hover:text-sidebar-foreground", className)}
-          onClick={onClick}
-          disabled={disabled}
+          onClick={disabled ? undefined : onClick}
+          aria-disabled={disabled || undefined}
           aria-label={label}
         >
           {children}
@@ -150,11 +149,11 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
   const { theme } = useTheme()
   const navStatuses = useNavStatuses()
   const settingsSettled = useClientSettingsSettled()
+  const [skeletonIconOnly, setSkeletonIconOnly] = useState<boolean | null>(() => (shellSkeletonAge() > 0 ? iconOnly : null))
+  if (skeletonIconOnly !== null && skeletonIconOnly !== iconOnly) setSkeletonIconOnly(null)
+  const replacesSkeleton = skeletonIconOnly !== null
 
-  const { data: instances, isPending: instancesPending } = useQuery({
-    queryKey: ["instances"],
-    queryFn: () => api.getInstances(),
-  })
+  const { data: instances, isPending: instancesPending } = useQuery(instancesQuery)
   const activeInstances = useMemo(
     () => (instances ?? []).filter(instance => instance.isActive),
     [instances]
@@ -260,7 +259,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
                   tooltipSide="bottom"
                   onClick={onHide}
                   disabled={!settingsSettled}
-                  className="transition-[opacity,visibility] delay-300 duration-150 starting:invisible starting:opacity-0 motion-reduce:transition-none motion-reduce:delay-0"
+                  className={replacesSkeleton ? undefined : "transition-[opacity,visibility] delay-300 duration-150 starting:invisible starting:opacity-0 motion-reduce:transition-none motion-reduce:delay-0"}
                 >
                   <PanelLeftDashed className="h-4 w-4" />
                 </SidebarHeaderButton>
@@ -366,6 +365,7 @@ export function Sidebar({ iconOnly, onToggleIconOnly, onHide, flyout = false, on
                   onToggleUnifiedScopeInstance={toggleUnifiedScopeInstance}
                   scopeKeyPrefix="sidebar-scope"
                   variant="sidebar"
+                  enterAnimation={!replacesSkeleton}
                 />
               )}
               <Separator className="my-1" />

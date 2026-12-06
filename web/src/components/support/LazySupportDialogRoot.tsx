@@ -3,18 +3,17 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { lazy, Suspense } from "react"
+import { useBootDeferred } from "@/lib/boot-defer"
+import { preloadable } from "@/lib/preloadable"
 import { setSupportOpen, useSupportOpen } from "./open"
 
-const LazySupportDialog = lazy(() => import("./SupportDialog").then(m => ({ default: m.SupportDialog })))
+const SupportDialog = preloadable(() => import("./SupportDialog").then(m => m.SupportDialog))
 
 export function LazySupportDialogRoot() {
   const open = useSupportOpen()
-  if (!open) return null
+  const loaded = SupportDialog.useLoaded()
+  if (useBootDeferred()) void SupportDialog.preload()
+  if (!open && !loaded) return null
 
-  return (
-    <Suspense fallback={null}>
-      <LazySupportDialog open onOpenChange={setSupportOpen} />
-    </Suspense>
-  )
+  return <SupportDialog open={open} onOpenChange={setSupportOpen} />
 }

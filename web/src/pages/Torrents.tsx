@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useTorrentSelectionContext } from "@/contexts/TorrentSelectionContext"
+import { useInstanceLayout } from "@/hooks/useInstanceLayout"
 import { useInstances } from "@/hooks/useInstances"
 import { useIsMobile } from "@/hooks/useMediaQuery"
 import { useMobileDetailsHistory } from "@/hooks/useMobileDetailsHistory"
@@ -36,9 +37,8 @@ import { hasSelection, selectionScope } from "@/lib/torrent-selection"
 import { cn } from "@/lib/utils"
 import type { Category, CrossInstanceTorrent, Torrent, TorrentCounts } from "@/types"
 import { InstanceDisabledNotice, InstanceLoading, InstanceNotFound } from "@/components/layout/InstanceRouteStates"
-import { useLayoutRoute } from "@/contexts/LayoutRouteContext"
 import { getRouteApi, useNavigate, useSearch } from "@tanstack/react-router"
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels"
 
@@ -654,18 +654,7 @@ export function UnifiedInstanceTorrentsRoute() {
   const { t } = useTranslation("common")
   const search = route.useSearch()
   const navigate = route.useNavigate()
-  const { setLayoutRouteState, resetLayoutRouteState } = useLayoutRoute()
-
-  useLayoutEffect(() => {
-    setLayoutRouteState({
-      showInstanceControls: true,
-      instanceId: ALL_INSTANCES_ID,
-    })
-
-    return () => {
-      resetLayoutRouteState()
-    }
-  }, [resetLayoutRouteState, setLayoutRouteState])
+  useInstanceLayout(ALL_INSTANCES_ID, true)
 
   const handleSearchChange = (newSearch: TorrentsSearch) => {
     navigate({
@@ -690,27 +679,10 @@ export function InstanceTorrentsRoute() {
   const { instanceId } = route.useParams()
   const search = route.useSearch()
   const navigate = route.useNavigate()
-  const { setLayoutRouteState, resetLayoutRouteState } = useLayoutRoute()
   const { instances, isLoading, isFetching } = useInstances()
   const instanceIdNumber = Number.parseInt(instanceId, 10)
   const instance = instances?.find(i => i.id === instanceIdNumber)
-  const shouldShowInstanceControls = instance?.isActive ?? false
-
-  useLayoutEffect(() => {
-    if (!Number.isFinite(instanceIdNumber)) {
-      resetLayoutRouteState()
-      return
-    }
-
-    setLayoutRouteState({
-      showInstanceControls: shouldShowInstanceControls,
-      instanceId: instanceIdNumber,
-    })
-
-    return () => {
-      resetLayoutRouteState()
-    }
-  }, [instanceIdNumber, resetLayoutRouteState, setLayoutRouteState, shouldShowInstanceControls])
+  useInstanceLayout(Number.isFinite(instanceIdNumber) ? instanceIdNumber : null, instance?.isActive ?? false)
 
   const handleSearchChange = (newSearch: {
     modal?: "add-torrent" | "create-torrent" | "tasks" | undefined

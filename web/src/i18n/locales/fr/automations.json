@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Automatisations",
-    "description": "Services d'automatisation au niveau de l'instance gérés par qui.",
     "noInstances": "Aucune instance configurée. Ajoutez-en une dans les Paramètres pour utiliser les services."
   },
   "tabs": {

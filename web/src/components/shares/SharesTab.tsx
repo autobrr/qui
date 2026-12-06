@@ -6,6 +6,7 @@
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { EmptyTile } from "@/components/kit/EmptyTile"
 import { Section } from "@/components/kit/Section"
+import { SharesPlaceholder } from "@/components/shares/SharesPlaceholder"
 import { RowActions, type RowAction } from "@/components/transfers/RowActions"
 import { Progress } from "@/components/ui/progress"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -53,6 +54,7 @@ export function SharesTab() {
       description={t("tab.description")}
       footer={shares.some((share) => share.state === "ended") ? t("tab.endedStay") : undefined}
       queries={[query]}
+      placeholder={<SharesPlaceholder />}
     >
       {shares.length === 0 ? (
         <EmptyTile title={t("tab.empty")} description={t("tab.emptyHow")} />

@@ -52,7 +52,7 @@ export function Automations({ activeTab, onTabChange }: AutomationsProps) {
     <>
       <SectionedPage
         title={t("page.title")}
-        description={t("page.description")}
+        description={t("common:pages.automations.description")}
         notice={instances && instances.length === 0 && (
           <p className="text-sm text-muted-foreground">
             {t("page.noInstances")}

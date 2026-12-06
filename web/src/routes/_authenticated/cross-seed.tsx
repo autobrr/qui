@@ -4,6 +4,7 @@
  */
 
 import { crossSeedSearchSchema } from "@/components/cross-seed/tabs"
+import { CrossSeedPending } from "@/components/layout/PendingPages"
 import { lazyPage } from "@/lib/lazy-route"
 import { warmWhenSignedIn } from "@/lib/query-client"
 import { createFileRoute } from "@tanstack/react-router"
@@ -22,4 +23,5 @@ export const Route = createFileRoute("/_authenticated/cross-seed")({
     }
   }),
   component: lazyPage(() => import("@/pages/CrossSeedPage"), "CrossSeedRoute", ["crossseed", "instances"]),
+  pendingComponent: CrossSeedPending,
 })

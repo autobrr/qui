@@ -1,6 +1,5 @@
 {
   "title": "Impostazioni",
-  "description": "Gestisci le preferenze dell'applicazione e la sicurezza",
   "tabs": {
     "application": "Applicazione",
     "instances": "Istanze",

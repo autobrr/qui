@@ -71,7 +71,7 @@ export function Settings({ search, onSearchChange, tabHref }: SettingsProps) {
   return (
     <SectionedPage
       title={t("title")}
-      description={t("description")}
+      description={t("common:pages.settings.description")}
       groups={navGroups}
       section={search.tab}
       defaultSection={DEFAULT_SETTINGS_TAB}

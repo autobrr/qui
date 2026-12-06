@@ -95,3 +95,15 @@ export const NAV_ITEMS: NavItem[] = [
     isActive: (pathname, search) => pathname === "/settings" && search?.tab === "logs",
   },
 ]
+
+const MORE_PAGE_IDS = ["search", "cross-seed", "automations", "transfers", "backups", "rss"]
+export const MORE_PAGES = NAV_ITEMS.filter((item) => MORE_PAGE_IDS.includes(item.id))
+const MORE_PATHS = [...MORE_PAGES.map((item) => item.href), "/settings"]
+
+export function isMorePage(pathname: string): boolean {
+  return MORE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+}
+
+export function isInstancePage(pathname: string): boolean {
+  return pathname === "/instances" || pathname.startsWith("/instances/")
+}

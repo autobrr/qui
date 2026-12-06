@@ -100,11 +100,6 @@
     "addDescription": "Configure a new qBittorrent instance",
     "advancedConnection": "Advanced connection options"
   },
-  "passwordBanner": {
-    "title": "Password issues detected",
-    "description": "Some instances cannot decrypt their saved passwords, likely after a configuration change. Re-enter the password of each affected instance.",
-    "openSettings": "Re-enter passwords"
-  },
   "preferences": {
     "dialog": {
       "title": "Instance Settings",
@@ -2070,7 +2065,6 @@
   },
   "backups": {
     "pageTitle": "Backups",
-    "pageDescription": "Manage torrent backups for your instances",
     "selectInstancePlaceholder": "Select an instance",
     "statusLabels": {
       "pending": "Pending",
@@ -2088,11 +2082,9 @@
       "import": "Import"
     },
     "selection": {
-      "checkingHeading": "Checking instance compatibility",
       "noCompatibleHeading": "No compatible instances found",
       "connectHeading": "Connect a qBittorrent instance",
       "noInstancesDescription": "No qBittorrent instances configured. Add an instance first to use the backup feature.",
-      "checkingDescription": "Checking which instances support torrent backups.",
       "noCompatibleDescription": "None of your qBittorrent instances support torrent backups yet. Upgrade to qBittorrent 4.5.0+ (Web API 2.8.11+) to enable this feature.",
       "goToInstances": "Go to Instances"
     },

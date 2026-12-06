@@ -218,7 +218,7 @@ export function Search() {
   }
 
   return (
-    <Page title={t("pageTitle")} description={t("pageDescription")}>
+    <Page title={t("common:pages.search.title")} description={t("common:pages.search.description")}>
       {indexersQuery.isLoadingError ? (
         <ErrorCard title={t("form.indexersFailed")} message={indexersQuery.error.message} retrying={indexersQuery.isFetching} onRetry={() => void indexersQuery.refetch()} />
       ) : noIndexers ? (

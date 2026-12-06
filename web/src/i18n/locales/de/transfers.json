@@ -1,7 +1,6 @@
 {
   "page": {
-    "title": "Transfers",
-    "description": "Verfolge, was qui zwischen Instanzen verschiebt und was du mit anderen teilst."
+    "title": "Transfers"
   },
   "tabs": {
     "transfers": "Transfers",

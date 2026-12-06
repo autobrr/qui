@@ -1,7 +1,6 @@
 {
   "page": {
-    "title": "전송",
-    "description": "qui가 인스턴스 사이에서 옮기는 항목과 다른 사람과 공유하는 항목을 확인합니다."
+    "title": "전송"
   },
   "tabs": {
     "transfers": "전송",

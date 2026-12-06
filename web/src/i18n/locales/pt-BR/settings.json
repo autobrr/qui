@@ -1,6 +1,5 @@
 {
   "title": "Configurações",
-  "description": "Gerencie suas preferências e segurança do aplicativo",
   "tabs": {
     "application": "Aplicativo",
     "instances": "Instâncias",

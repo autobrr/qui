@@ -36,7 +36,7 @@ export function TopTrackerGroups({ shares, className }: { shares: TrackerGroupSh
       uploaded: share.uploaded,
       style: { "--series-light": colors.light[index], "--series-dark": colors.dark[index], background: "var(--series)" } as CSSProperties,
     })),
-    ...(shares.other ? [{ key: "", name: t("statistics:chart.otherCount", { groups: shares.other.groups }), icon: undefined, uploaded: shares.other.uploaded, style: { background: OTHER_COLOR } }] : []),
+    ...(shares.other ? [{ key: "", name: t("common:statistics.chart.otherCount", { groups: shares.other.groups }), icon: undefined, uploaded: shares.other.uploaded, style: { background: OTHER_COLOR } }] : []),
   ]
 
   return (

@@ -100,11 +100,6 @@
     "addDescription": "Configurar uma nova instância do qBittorrent",
     "advancedConnection": "Opções avançadas de conexão"
   },
-  "passwordBanner": {
-    "title": "Problemas de Senha Detectados",
-    "description": "Algumas instâncias não conseguem descriptografar as senhas salvas, provavelmente após uma mudança de configuração. Digite novamente a senha de cada instância afetada.",
-    "openSettings": "Digitar as senhas novamente"
-  },
   "preferences": {
     "dialog": {
       "title": "Configurações da Instância",
@@ -2070,7 +2065,6 @@
   },
   "backups": {
     "pageTitle": "Backups",
-    "pageDescription": "Gerencie backups de torrents para suas instâncias",
     "selectInstancePlaceholder": "Selecione uma instância",
     "statusLabels": {
       "pending": "Pendente",
@@ -2088,11 +2082,9 @@
       "import": "Importação"
     },
     "selection": {
-      "checkingHeading": "Verificando compatibilidade da instância",
       "noCompatibleHeading": "Nenhuma instância compatível encontrada",
       "connectHeading": "Conecte uma instância do qBittorrent",
       "noInstancesDescription": "Nenhuma instância do qBittorrent configurada. Adicione uma instância primeiro para usar os backups.",
-      "checkingDescription": "Verificando quais instâncias suportam backups de torrent.",
       "noCompatibleDescription": "Nenhuma de suas instâncias do qBittorrent suporta backups de torrent ainda. Atualize para o qBittorrent 4.5.0+ (Web API 2.8.11+) para ativar este recurso.",
       "goToInstances": "Ir para Instâncias"
     },

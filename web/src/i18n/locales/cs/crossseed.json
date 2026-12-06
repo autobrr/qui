@@ -1,6 +1,5 @@
 {
   "pageTitle": "Křížové sdílení",
-  "pageDescription": "Identifikuj kompatibilní torrenty a automatizuj křížové sdílení napříč vašimi instancemi.",
   "indexersMissing": {
     "title": "Chybějící Torznab indexery",
     "description": "Automatizace RSS vyžaduje alespoň jeden zapnutý Torznab indexer. Sdílený torrent vyhledávač může i tak spouštět OPS/RED shody přes Gazelle, pokud je to zapnuto.",

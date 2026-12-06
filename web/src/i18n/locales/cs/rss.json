@@ -1,6 +1,5 @@
 {
   "pageTitle": "RSS",
-  "pageDescription": "Spravujte nativní RSS vlákna a pravidla automatického stahování v qBittorrentu",
   "noInstances": {
     "title": "Žádné instance nejsou k dispozici",
     "description": "Přidejte instanci qBittorrentu pro správu RSS vláken a pravidel automatického stahování."

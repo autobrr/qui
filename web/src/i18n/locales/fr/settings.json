@@ -1,6 +1,5 @@
 {
   "title": "Paramètres",
-  "description": "Gérez vos préférences d'application et la sécurité",
   "tabs": {
     "application": "Application",
     "instances": "Instances",

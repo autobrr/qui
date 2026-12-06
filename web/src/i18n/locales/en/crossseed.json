@@ -1,6 +1,5 @@
 {
   "pageTitle": "Cross-Seed",
-  "pageDescription": "Identify compatible torrents and automate cross-seeding across your instances.",
   "indexersMissing": {
     "title": "Torznab indexers missing",
     "description": "RSS automation needs at least one enabled Torznab indexer. Seeded Torrent Search can still run OPS/RED matches via Gazelle if enabled.",

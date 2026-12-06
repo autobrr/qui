@@ -4,6 +4,7 @@
  */
 
 import { InstanceMarkIcon } from "@/components/instances/marks/InstanceMarkIcon"
+import { isInstancePage } from "@/components/layout/navigation"
 import { UnifiedScopeDropdownSection } from "@/components/layout/UnifiedScopeDropdownSection"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -17,11 +18,12 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useCrossSeedInstanceState } from "@/hooks/useCrossSeedInstanceState"
+import { instancesQuery } from "@/hooks/useInstances"
 import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedInstanceFilter"
-import { api } from "@/lib/api"
 import { normalizeUnifiedInstanceIds } from "@/lib/instances"
 import { navigateWithSearch } from "@/lib/router-search"
 import { cn } from "@/lib/utils"
+import type { InstanceResponse } from "@/types"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router"
 import { HardDrive, Loader2, Rss, SearchCode } from "lucide-react"
@@ -29,6 +31,61 @@ import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 const tabClass = "flex flex-col items-center justify-center gap-1 px-0.5 py-2 text-xs font-medium min-w-0 flex-1"
+const activeTabClassName = (onInstancePage: boolean) => cn(tabClass, "transition-colors hover:cursor-pointer", onInstancePage ? "text-primary" : "text-muted-foreground hover:text-foreground")
+const isAllInstancesPage = (pathname: string) => pathname === "/instances" || pathname === "/instances/"
+
+function ClientsTabFace({ instances, pathname }: { instances: InstanceResponse[]; pathname: string }) {
+  const { t } = useTranslation("common")
+  const activeInstances = instances.filter((instance) => instance.isActive)
+  const disconnectedCount = activeInstances.filter((instance) => !instance.connected).length
+  const onAllInstancesPage = isAllInstancesPage(pathname)
+  const currentInstanceId = !onAllInstancesPage && pathname.startsWith("/instances/") ? pathname.split("/")[2] : null
+  const currentInstance = instances.find((instance) => instance.id.toString() === currentInstanceId)
+  const unifiedLabel = activeInstances.length > 1 ? t("header.unified") : activeInstances[0]?.name
+  const currentLabel = onAllInstancesPage ? unifiedLabel : currentInstance?.isActive ? currentInstance.name : undefined
+  return (
+    <>
+      <div className="relative">
+        <HardDrive className={cn("h-5 w-5", isInstancePage(pathname) && "text-primary")} />
+        <Badge
+          className="absolute -top-1 -right-2 h-4 w-4 p-0 flex items-center justify-center text-[9px]"
+          variant={disconnectedCount > 0 ? "destructive" : "default"}
+        >
+          <span aria-hidden="true">{activeInstances.length}</span>
+          {disconnectedCount > 0 && <span className="sr-only">{t("mobileNav.disconnectedCount", { count: disconnectedCount })}</span>}
+        </Badge>
+      </div>
+      <TruncatedText className="block max-w-full text-center" openOnTap={false}>
+        {currentLabel ?? t("mobileNav.clients")}
+      </TruncatedText>
+    </>
+  )
+}
+
+export function MobileClientsTabPlaceholder({ instances, pathname }: { instances: InstanceResponse[] | undefined; pathname: string }) {
+  const { t } = useTranslation("common")
+  if (!instances) {
+    return (
+      <div className={cn(tabClass, "text-muted-foreground")}>
+        <HardDrive className="h-5 w-5 animate-pulse" />
+        <span className="block max-w-full truncate text-center">{t("mobileNav.loading")}</span>
+      </div>
+    )
+  }
+  if (!instances.some((instance) => instance.isActive)) {
+    return (
+      <div className={cn(tabClass, "text-muted-foreground")}>
+        <HardDrive className="h-5 w-5" />
+        <span className="block max-w-full truncate text-center">{instances.length > 0 ? t("mobileNav.enableInstance") : t("mobileNav.addInstance")}</span>
+      </div>
+    )
+  }
+  return (
+    <div className={activeTabClassName(isInstancePage(pathname))}>
+      <ClientsTabFace instances={instances} pathname={pathname} />
+    </div>
+  )
+}
 
 export function MobileClientsTab() {
   const { t } = useTranslation("common")
@@ -36,10 +93,7 @@ export function MobileClientsTab() {
   const navigate = useNavigate()
   const routeSearch = useSearch({ strict: false }) as Record<string, unknown> | undefined
 
-  const { data: instances, isPending: isLoadingInstances } = useQuery({
-    queryKey: ["instances"],
-    queryFn: () => api.getInstances(),
-  })
+  const { data: instances, isPending: isLoadingInstances } = useQuery(instancesQuery)
   const activeInstances = useMemo(
     () => (instances ?? []).filter(instance => instance.isActive),
     [instances]
@@ -50,8 +104,8 @@ export function MobileClientsTab() {
   )
 
   const { state: crossSeedInstanceState } = useCrossSeedInstanceState()
-  const isOnAllInstancesPage = location.pathname === "/instances" || location.pathname === "/instances/"
-  const isOnInstancePage = isOnAllInstancesPage || location.pathname.startsWith("/instances/")
+  const isOnAllInstancesPage = isAllInstancesPage(location.pathname)
+  const isOnInstancePage = isInstancePage(location.pathname)
   const [persistedUnifiedFilter, saveUnifiedFilter] = usePersistedUnifiedInstanceFilter()
   const normalizedUnifiedInstanceIds = useMemo(
     () => normalizeUnifiedInstanceIds(persistedUnifiedFilter, activeInstanceIds),
@@ -84,10 +138,6 @@ export function MobileClientsTab() {
   const resetUnifiedScope = useCallback(() => {
     applyUnifiedScope(activeInstanceIds)
   }, [activeInstanceIds, applyUnifiedScope])
-  const currentInstanceId = !isOnAllInstancesPage && location.pathname.startsWith("/instances/") ? location.pathname.split("/")[2] : null
-  const currentInstance = instances?.find(i => i.id.toString() === currentInstanceId)
-  const currentInstanceLabel = isOnAllInstancesPage? (hasMultipleActiveInstances ? t("header.unified") : (activeInstances[0]?.name ?? null)): (currentInstance && currentInstance.isActive ? currentInstance.name : null)
-
   if (isLoadingInstances) {
     return (
       <button className={cn(tabClass, "text-muted-foreground")} type="button" disabled>
@@ -113,30 +163,8 @@ export function MobileClientsTab() {
     )
   }
 
-  const disconnectedCount = activeInstances.filter((instance) => !instance.connected).length
-
-  const activeTabClass = cn(
-    tabClass,
-    "transition-colors hover:cursor-pointer",
-    isOnInstancePage ? "text-primary" : "text-muted-foreground hover:text-foreground"
-  )
-  const tabContent = (
-    <>
-      <div className="relative">
-        <HardDrive className={cn("h-5 w-5", isOnInstancePage && "text-primary")} />
-        <Badge
-          className="absolute -top-1 -right-2 h-4 w-4 p-0 flex items-center justify-center text-[9px]"
-          variant={disconnectedCount > 0 ? "destructive" : "default"}
-        >
-          <span aria-hidden="true">{activeInstances.length}</span>
-          {disconnectedCount > 0 && <span className="sr-only">{t("mobileNav.disconnectedCount", { count: disconnectedCount })}</span>}
-        </Badge>
-      </div>
-      <TruncatedText className="block max-w-full text-center" openOnTap={false}>
-        {currentInstanceLabel ?? t("mobileNav.clients")}
-      </TruncatedText>
-    </>
-  )
+  const activeTabClass = activeTabClassName(isOnInstancePage)
+  const tabContent = <ClientsTabFace instances={instances ?? []} pathname={location.pathname} />
 
   if (!hasMultipleActiveInstances) {
     return (

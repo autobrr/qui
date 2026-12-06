@@ -26,6 +26,30 @@
     "rssFeedsFailing_one": "{{count}} 个订阅源更新失败",
     "rssFeedsFailing_other": "{{count}} 个订阅源更新失败"
   },
+  "pages": {
+    "search": {
+      "title": "搜索索引器",
+      "description": "搜索你的索引器，并将发布添加到 qBittorrent。"
+    },
+    "crossSeed": {
+      "description": "识别兼容的种子并在实例间自动辅种。"
+    },
+    "automations": {
+      "description": "由 qui 管理的实例级自动化服务。"
+    },
+    "transfers": {
+      "description": "查看 qui 在实例之间移动的内容，以及你与他人分享的内容。"
+    },
+    "backups": {
+      "description": "管理实例的种子备份"
+    },
+    "rss": {
+      "description": "管理 qBittorrent 原生 RSS 订阅源和自动下载规则"
+    },
+    "settings": {
+      "description": "管理您的应用偏好和安全设置"
+    }
+  },
   "sidebar": {
     "instances": "实例",
     "allInstancesDisabled": "所有实例均已禁用",
@@ -558,6 +582,11 @@
     },
     "dismissFailed": "无法忽略此通知"
   },
+  "passwordBanner": {
+    "title": "检测到密码问题",
+    "description": "部分实例无法解密其保存的密码，可能是配置变更所致。请重新输入每个受影响实例的密码。",
+    "openSettings": "重新输入密码"
+  },
   "databaseShrink": {
     "done": "数据库文件已从 {{before}} 压缩到 {{after}}",
     "nextStart": "压缩将在 qui 下次启动时执行",
@@ -763,5 +792,17 @@
     "turnOff": "关闭隐身模式",
     "off": "关闭",
     "on": "开启"
+  },
+  "statistics": {
+    "partial": "不完整的时段",
+    "partialHelp": "历史记录自 {{date}} 起才完整，因此此时段缺少该日期之前的数据。",
+    "chart": {
+      "gapLabel": "空缺 {{duration}}",
+      "otherCount": "其他（{{groups}}）"
+    },
+    "groups": {
+      "public": "公开",
+      "noTracker": "无 Tracker"
+    }
   }
 }

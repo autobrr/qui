@@ -1,6 +1,4 @@
 {
-  "pageTitle": "인덱서 검색",
-  "pageDescription": "인덱서를 검색하고 릴리스를 qBittorrent에 추가하세요.",
   "indexerSheet": {
     "backend": {
       "prowlarr": "Prowlarr",

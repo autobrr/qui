@@ -7,8 +7,6 @@
   --animate-accordion-down: accordion-down 0.1s ease-out;
   --animate-accordion-up: accordion-up 0.1s ease-out;
   --animate-feature-notice-pulse: feature-notice-pulse 1.6s ease-out infinite;
-  --animate-appear: appear 0.2s ease-out 0.15s both;
-  --animate-skeleton: appear 0.2s ease-out 0.15s both, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 0.35s infinite;
   --animate-pending-spinner: pending-spinner 0s linear 0.15s backwards, spin 1s linear infinite;
   --animate-pending-icon: pending-icon 0s linear 0.15s backwards;
 
@@ -196,6 +194,8 @@
 }
 
 @theme inline {
+  --animate-appear: appear 0.2s ease-out calc(0.15s - var(--loading-age, 0s)) both;
+  --animate-skeleton: appear 0.2s ease-out calc(0.15s - var(--loading-age, 0s)) both, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) calc(0.35s - var(--loading-age, 0s)) infinite;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -291,6 +291,7 @@
   :root {
     --app-inset-top: env(safe-area-inset-top);
     --app-fade-gap: 0px;
+    --app-page-gap: max(0px, calc(var(--app-fade-gap) - 0.5rem));
   }
 
   /* iOS 26.1+ Home Screen web apps fade the content below the status bar (autobrr/qui#2520); the top inset can be 0 there, so the gap is fixed. */

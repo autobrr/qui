@@ -6,7 +6,8 @@
 import { openCommandPalette, preloadCommandPalette } from "@/components/command-palette/open"
 import { LanguageMenuItems } from "@/components/layout/LanguageMenuItems"
 import { MobileClientsTab } from "@/components/layout/MobileClientsTab"
-import { NAV_ITEMS } from "@/components/layout/navigation"
+import { isInstancePage, isMorePage, MORE_PAGES } from "@/components/layout/navigation"
+import { phoneTabClassName as tabClassName, phoneTabStateClassName as tabStateClassName } from "@/components/layout/shell-classes"
 import { groupStatus, useNavStatuses } from "@/components/layout/nav-status"
 import { NavStatusMark } from "@/components/layout/NavStatusMark"
 import { SystemNoticeMenuItems } from "@/components/layout/SystemNoticeMenuItems"
@@ -77,12 +78,6 @@ const LazyMobileAppearanceDialog = lazy(async () => {
 
 const LazySystemNoticeDialog = lazy(() => import("@/components/ui/SystemNotice").then(m => ({ default: m.SystemNoticeDialog })))
 
-const MORE_PAGE_IDS = ["search", "cross-seed", "automations", "transfers", "backups", "rss"]
-const MORE_PAGES = NAV_ITEMS.filter((item) => MORE_PAGE_IDS.includes(item.id))
-const MORE_PATHS = [...MORE_PAGES.map((item) => item.href), "/settings"]
-
-const tabClassName = "flex flex-col items-center justify-center gap-1 px-0.5 py-2 text-xs font-medium transition-colors min-w-0 flex-1"
-const tabStateClassName = (active: boolean) => active ? "text-primary" : "text-muted-foreground hover:text-foreground"
 const groupLabelClassName = "text-xs font-normal text-muted-foreground"
 
 export function MobileFooterNav() {
@@ -112,8 +107,8 @@ export function MobileFooterNav() {
   const openSystemNotice = useOpenSystemNotice(systemNotices)
   const warmProblemReport = useWarmProblemReport()
 
-  const isOnInstancePage = location.pathname === "/instances" || location.pathname.startsWith("/instances/")
-  const isOnMorePage = MORE_PATHS.some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`))
+  const isOnInstancePage = isInstancePage(location.pathname)
+  const isOnMorePage = isMorePage(location.pathname)
   const moreStatus = groupStatus(MORE_PAGES.map((item) => navStatuses[item.id]))
 
   if (isSelectionMode) {
