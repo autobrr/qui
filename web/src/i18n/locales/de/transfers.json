@@ -183,7 +183,8 @@
     "afterOptions": {
       "removeWithFiles": "Torrent und seine Dateien von der Quelle entfernen",
       "keepFiles": "Torrent von der Quelle entfernen und seine Dateien behalten",
-      "keepSeeding": "Auf der Quelle weiter seeden"
+      "keepSeeding": "Auf der Quelle weiter seeden",
+      "keepStopped": "Torrent auf der Quelle stoppen und behalten"
     },
     "leaveStopped": "Torrent auf dem Ziel gestoppt lassen",
     "way": "Methode",
@@ -195,7 +196,7 @@
     },
     "categoryNeedsTarget": "Wähle zuerst eine Zielinstanz.",
     "moreOptions": "Weitere Optionen",
-    "moreOptionsHint": "Speicherpfad, Kategorie, Tags, Methode, gestoppt lassen",
+    "moreOptionsHint": "Speicherpfad, Kategorie, Tags, Methode, gestoppt auf dem Ziel",
     "changedCount_one": "{{count}} geändert",
     "changedCount_other": "{{count}} geändert"
   },

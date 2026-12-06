@@ -197,7 +197,8 @@
     "afterOptions": {
       "removeWithFiles": "Odstranit torrent i jeho soubory ze zdroje",
       "keepFiles": "Odstranit torrent ze zdroje a ponechat jeho soubory",
-      "keepSeeding": "Dál seedovat ve zdroji"
+      "keepSeeding": "Dál seedovat ve zdroji",
+      "keepStopped": "Zastavit torrent ve zdroji a ponechat ho"
     },
     "leaveStopped": "Nechat torrent v cíli zastavený",
     "way": "Způsob",
@@ -209,7 +210,7 @@
     },
     "categoryNeedsTarget": "Nejprve vyberte cílovou instanci.",
     "moreOptions": "Další možnosti",
-    "moreOptionsHint": "Cesta uložení, kategorie, tagy, způsob, nechat zastavený",
+    "moreOptionsHint": "Cesta uložení, kategorie, tagy, způsob, zastavený v cíli",
     "changedCount_one": "{{count}} změněna",
     "changedCount_few": "{{count}} změněny",
     "changedCount_other": "{{count}} změněno"

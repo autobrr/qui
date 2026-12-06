@@ -68,7 +68,10 @@ const (
 	AfterRemoveWithFiles After = "removeWithFiles"
 	AfterKeepFiles       After = "keepFiles"
 	AfterKeepSeeding     After = "keepSeeding"
+	AfterKeepStopped     After = "keepStopped"
 )
+
+var Afters = []After{AfterRemoveWithFiles, AfterKeepFiles, AfterKeepSeeding, AfterKeepStopped}
 
 type Record struct {
 	ID               int64

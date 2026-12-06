@@ -285,6 +285,10 @@ func (s *Server) start(t *Torrent, forced bool) {
 		return
 	}
 	t.add.stopped, t.add.forced = false, forced
+	if s.CheckOnStart && t.add.checked {
+		t.add.checked = false
+		s.startCheck(t)
+	}
 	s.run(t)
 }
 

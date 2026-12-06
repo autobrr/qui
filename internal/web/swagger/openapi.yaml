@@ -11236,10 +11236,12 @@ components:
             - removeWithFiles
             - keepFiles
             - keepSeeding
+            - keepStopped
           default: removeWithFiles
           description: >-
             What happens to the torrent on the source after the Transfer. removeWithFiles keeps a file that
-            another torrent reads.
+            another torrent reads. keepStopped stops the torrent on the source before the target starts it, and
+            keeps it there with its files.
         leaveStopped:
           type: boolean
           description: Keep the torrent stopped on the target
@@ -11422,6 +11424,11 @@ components:
           description: The size of the torrent of the request at the start of the Transfer, in bytes
         after:
           type: string
+          enum:
+            - removeWithFiles
+            - keepFiles
+            - keepSeeding
+            - keepStopped
         leaveStopped:
           type: boolean
         retryAt:

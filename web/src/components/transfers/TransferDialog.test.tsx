@@ -163,6 +163,24 @@ describe("the Transfer dialog", () => {
     expect(navigate).toHaveBeenCalledWith({ to: "/transfers" })
   })
 
+  it("offers each choice of After the Transfer, and starts the Transfer with the source kept stopped", async () => {
+    renderDialog()
+    await pickTarget("homelab")
+    fireEvent.keyDown(screen.getByRole("combobox", { name: /After the Transfer/ }), { key: "Enter" })
+    expect((await screen.findAllByRole("option")).map(option => option.textContent)).toEqual([
+      "Remove the torrent and its files from the source",
+      "Remove the torrent from the source and keep its files",
+      "Keep seeding on the source",
+      "Stop the torrent on the source and keep it",
+    ])
+    fireEvent.click(screen.getByRole("option", { name: "Stop the torrent on the source and keep it" }))
+
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts).toHaveLength(1))
+    expect(starts[0]).toMatchObject({ after: "keepStopped", leaveStopped: false })
+  })
+
   it("warns about free space and a target without file access next to Start, and hints at TCP and μTP", async () => {
     summary = { ...summary, way: "bittorrent", free: 1 * GiB, noFileAccess: true, stayOnSource: 2, hints: [{ kind: "tcpAndUtp", instanceId: 2 }] }
     renderDialog()

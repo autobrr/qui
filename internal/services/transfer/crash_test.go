@@ -5,49 +5,20 @@ package transfer_test
 
 import (
 	"bytes"
-	"context"
-	"database/sql"
-	"encoding/json/v2"
-	"errors"
 	"maps"
 	"net/http"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
-	"sync"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/dbinterface"
-	"github.com/autobrr/qui/internal/fsops/local"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/notifications"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
-
-const (
-	crashEnv = "QUI_TRANSFER_CRASH"
-	crashed  = 3
-)
-
-type crash struct {
-	DB          string
-	Request     transfer.Request
-	Export      *transfer.ExportRequest
-	At          string
-	Unconfirmed bool
-	Damage      map[string]int64
-	InTheWay    string
-	Cancel      bool
-	FailSave    string
-	Resume      bool
-}
 
 func TestTransferResumesAfterACrash(t *testing.T) {
 	const episode1, episode2 = "Show.S01E01.mkv", "Show.S01E02.mkv"
@@ -213,6 +184,70 @@ func TestTransferResumesAfterACrash(t *testing.T) {
 			require.Len(t, notified.events, sends)
 		})
 	}
+}
+
+func TestTransferKeepsTheSourceStoppedAfterARestart(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		at            string
+		killAtStartOn bool
+	}{
+		{name: "after the After step", at: "after:after"},
+		{name: "kill at the start on the target", killAtStartOn: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t)
+			s := newShow(t, showName)
+			r.seed(s)
+			req := r.request(s)
+			req.Options.After = transfer.AfterKeepStopped
+			child := newCrashChild()
+			r.dst.SetOnWrite(func(endpoint string) {
+				if tc.killAtStartOn && endpoint == "torrents/start" {
+					child.kill(t)
+				}
+			})
+			runCrashChild(t, crash{DB: r.dbPath, Request: req, At: tc.at}, child, tc.killAtStartOn)
+			r.dst.SetOnWrite(nil)
+
+			r.restart()
+			r.svc.Wait()
+
+			var id int64
+			require.NoError(t, r.db.QueryRowContext(t.Context(), `SELECT id FROM torrent_transfers`).Scan(&id))
+			record := r.get(id)
+			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+			require.True(t, r.src.Has(s.hash), "the source keeps the torrent")
+			require.True(t, r.src.Stopped(s.hash), "the torrent stays stopped on the source")
+			require.Zero(t, r.src.Writes("torrents/delete"))
+			require.Equal(t, contents(s, showName), tree(t, r.srcDir))
+			require.True(t, r.seeding(r.target.ID, s.hash), "the target seeds the torrent")
+		})
+	}
+}
+
+func TestTransferKeepsTheSourceForAnAfterChoiceThatItDoesNotKnow(t *testing.T) {
+	r := newRig(t)
+	s := newShow(t, showName)
+	r.seed(s)
+	runCrashChild(t, crash{DB: r.dbPath, Request: r.request(s), At: "after:prepare"}, newCrashChild(), false)
+	_, err := r.db.ExecContext(t.Context(), `UPDATE torrent_transfers SET options_json = json_set(options_json, '$.after', 'later')`)
+	require.NoError(t, err)
+
+	r.restart()
+	r.svc.Wait()
+
+	var id int64
+	require.NoError(t, r.db.QueryRowContext(t.Context(), `SELECT id FROM torrent_transfers`).Scan(&id))
+	record := r.get(id)
+	require.Equal(t, transfer.StateFailed, record.State)
+	require.Equal(t, transfer.FailurePermanent, record.FailureClass, record.FailureReason)
+	require.Contains(t, record.FailureReason, `does not know the choice "later"`)
+	require.True(t, r.src.Has(s.hash), "the source keeps the torrent")
+	require.False(t, r.src.Stopped(s.hash), "the source seeds on")
+	require.Zero(t, r.src.Writes("torrents/delete"))
+	require.Equal(t, contents(s, showName), tree(t, r.srcDir))
+	require.False(t, r.dst.Has(s.hash), "qui removes the torrent that it added")
 }
 
 func TestTransferCleanupKeepsTheHeadStartWhenTheResumeFails(t *testing.T) {
@@ -429,133 +464,6 @@ func TestTransferCleanupKeepsAFileInTheWayAfterACrash(t *testing.T) {
 			require.Equal(t, contents(s, showName), tree(t, r.srcDir))
 		})
 	}
-}
-
-type crashChild struct {
-	process chan *os.Process
-	exited  chan struct{}
-}
-
-func newCrashChild() *crashChild {
-	return &crashChild{process: make(chan *os.Process, 1), exited: make(chan struct{})}
-}
-
-func (c *crashChild) kill(t *testing.T) {
-	require.NoError(t, (<-c.process).Kill())
-	<-c.exited
-}
-
-func runCrashChild(t *testing.T, plan crash, child *crashChild, killed bool) {
-	t.Helper()
-	env, err := json.Marshal(plan)
-	require.NoError(t, err)
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestTransferCrashChild$", "-test.count=1", "-test.timeout=60s")
-	cmd.Env = append(os.Environ(), crashEnv+"="+string(env))
-	var output strings.Builder
-	cmd.Stdout, cmd.Stderr = &output, &output
-	require.NoError(t, cmd.Start())
-	child.process <- cmd.Process
-	err = cmd.Wait()
-	close(child.exited)
-
-	exit, ok := errors.AsType[*exec.ExitError](err)
-	require.True(t, ok, "qui never reached the crash point:\n%s", output.String())
-	if killed {
-		require.Empty(t, child.process, "the parent kills qui:\n%s", output.String())
-		return
-	}
-	require.Equal(t, crashed, exit.ExitCode(), output.String())
-}
-
-func TestTransferCrashChild(t *testing.T) {
-	env := os.Getenv(crashEnv)
-	if env == "" {
-		t.Skip("runs only as the child of TestTransferResumesAfterACrash")
-	}
-	var plan crash
-	require.NoError(t, json.Unmarshal([]byte(env), &plan))
-	db := openDB(t, plan.DB)
-	d := &disk{Backend: local.NewBackend(), unconfirmed: plan.Unconfirmed, damage: plan.Damage}
-	deps, _, _ := wire(t, db, d, func() time.Time { return clock })
-	at := crashAt{Querier: db, fail: plan.FailSave}
-	switch kind, value, _ := strings.Cut(plan.At, ":"); kind {
-	case "before":
-		at.before = value
-	case "after":
-		at.after = value
-	case "write":
-		n, err := strconv.Atoi(value)
-		require.NoError(t, err)
-		writes := 0
-		d.onWrite = func(string) {
-			if writes++; writes == n {
-				os.Exit(crashed)
-			}
-		}
-	}
-	if plan.InTheWay != "" {
-		put := sync.OnceFunc(func() { require.NoError(t, os.WriteFile(plan.InTheWay, []byte("theirs"), 0o600)) })
-		d.onWrite = func(string) { put() }
-	}
-	store, err := transfer.NewStore(t.Context(), at)
-	require.NoError(t, err)
-	deps.Store = store
-	exportPolls(&deps.Config)
-
-	svc := transfer.NewService(t.Context(), deps)
-	t.Cleanup(func() { closeService(t, svc) })
-	ids := make(chan int64, 1)
-	if plan.Cancel {
-		cancel := sync.OnceFunc(func() { require.NoError(t, svc.Cancel(t.Context(), <-ids)) })
-		d.onWrite = func(string) { cancel() }
-	}
-	switch {
-	case plan.Export != nil:
-		_, _, err = svc.Export(t.Context(), *plan.Export)
-	case !plan.Resume:
-		var id int64
-		id, err = svc.Start(t.Context(), plan.Request)
-		ids <- id
-	}
-	require.NoError(t, err)
-	svc.Wait()
-}
-
-type crashAt struct {
-	dbinterface.Querier
-	before, after, fail string
-}
-
-func (c crashAt) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
-	last := lastStep(query, args)
-	if last != "" && last == c.before {
-		os.Exit(crashed)
-	}
-	if last != "" && last == c.fail {
-		return nil, errors.New("the database is locked")
-	}
-	res, err := c.Querier.ExecContext(ctx, query, args...)
-	if last != "" && last == c.after {
-		os.Exit(crashed)
-	}
-	return res, err
-}
-
-func lastStep(query string, args []any) string {
-	if !strings.Contains(query, "steps_json") || len(args) < 2 {
-		return ""
-	}
-	text, ok := args[1].(string)
-	if !ok {
-		return ""
-	}
-	var steps []transfer.Step
-	if err := json.Unmarshal([]byte(text), &steps); err != nil || len(steps) == 0 {
-		return ""
-	}
-	return steps[len(steps)-1].Name
 }
 
 func countSteps(record *transfer.Record, name string) int {

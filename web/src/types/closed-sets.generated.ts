@@ -268,6 +268,7 @@ export const TRANSFER_AFTER_VALUES = [
   "removeWithFiles",
   "keepFiles",
   "keepSeeding",
+  "keepStopped",
 ] as const
 export type TransferAfter = (typeof TRANSFER_AFTER_VALUES)[number]
 

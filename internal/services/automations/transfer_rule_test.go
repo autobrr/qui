@@ -4,14 +4,12 @@
 package automations
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strconv"
-	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -19,102 +17,10 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
-	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/pkg/infohash"
 )
-
-type transfers struct {
-	mu         sync.Mutex
-	started    []transfer.Request
-	previews   []transfer.Request
-	startErr   map[string]error
-	previewErr map[string]error
-	preview    map[string]*transfer.Preview
-	onStart    func()
-}
-
-func (f *transfers) Start(ctx context.Context, req transfer.Request) (int64, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.started = append(f.started, req)
-	if f.onStart != nil {
-		f.onStart()
-	}
-	if err := ctx.Err(); err != nil {
-		return 0, err
-	}
-	if err := f.startErr[req.Hash]; err != nil {
-		return 0, err
-	}
-	return int64(len(f.started)), nil
-}
-
-func (f *transfers) Preview(_ context.Context, req transfer.Request) (*transfer.Preview, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.previews = append(f.previews, req)
-	if err := cmp.Or(f.startErr[req.Hash], f.previewErr[req.Hash]); err != nil {
-		return nil, err
-	}
-	if preview, ok := f.preview[req.Hash]; ok {
-		return preview, nil
-	}
-	way := req.Options.ForcedWay
-	if way == "" {
-		way = transfer.WaySFTP
-	}
-	return &transfer.Preview{Way: way, Bytes: 10, Members: members(req.Hash)}, nil
-}
-
-func (f *transfers) hashes() []string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := make([]string, 0, len(f.started))
-	for _, req := range f.started {
-		out = append(out, req.Hash)
-	}
-	slices.Sort(out)
-	return out
-}
-
-func transferRig(t *testing.T, torrents string) (*Service, *database.DB, *transfers, []int) {
-	t.Helper()
-	svc, db, instanceIDs := newStubService(t, nil, newStubQbt(t, torrents), newStubQbt(t, `{}`))
-	runner := &transfers{}
-	svc.SetTransferRunner(runner)
-	return svc, db, runner, instanceIDs
-}
-
-func transferRule(id, target int, action models.TransferToInstanceAction) *models.Automation {
-	action.Enabled, action.TargetInstanceID = true, target
-	return &models.Automation{ID: id, Name: "move old seeds", TrackerPattern: "*", Enabled: true, SortOrder: id,
-		Conditions: &models.ActionConditions{TransferToInstance: &action}}
-}
-
-func transferActivities(t *testing.T, svc *Service, instanceID int, activities []*models.AutomationActivity) []stepActivityView {
-	t.Helper()
-	return viewActivities(t, svc, instanceID, slices.DeleteFunc(slices.Clone(activities), func(a *models.AutomationActivity) bool {
-		return a.Action != models.ActivityActionTransferredToInstance
-	}))
-}
-
-func storedTransferActivities(t *testing.T, db *database.DB, instanceID int) []models.AutomationActivity {
-	t.Helper()
-	rows, err := db.QueryContext(t.Context(), `SELECT hash, torrent_name, rule_id, rule_name, outcome, reason FROM automation_activity
-		WHERE instance_id = ? AND action = ? ORDER BY id`, instanceID, models.ActivityActionTransferredToInstance)
-	require.NoError(t, err)
-	defer rows.Close()
-	var out []models.AutomationActivity
-	for rows.Next() {
-		var a models.AutomationActivity
-		require.NoError(t, rows.Scan(&a.Hash, &a.TorrentName, &a.RuleID, &a.RuleName, &a.Outcome, &a.Reason))
-		out = append(out, a)
-	}
-	require.NoError(t, rows.Err())
-	return out
-}
 
 func TestTransferToInstanceStartsATransfer(t *testing.T) {
 	svc, db, runner, instanceIDs := transferRig(t, snapshotTorrent)
@@ -303,6 +209,27 @@ func TestTransferToInstanceDryRunListsWayAndSize(t *testing.T) {
 	}
 }
 
+func TestTransferToInstanceKeepsTheSourceStoppedInTheDryRunAndTheRun(t *testing.T) {
+	svc, db, runner, instanceIDs := transferRig(t, snapshotTorrent)
+	rules := []*models.Automation{transferRule(1, instanceIDs[1], models.TransferToInstanceAction{SavePath: "/archive", After: "keepStopped"})}
+
+	activities, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, true)
+	require.NoError(t, err)
+	require.Empty(t, runner.started, "a dry run starts no Transfer")
+	require.Len(t, runner.previews, 1)
+	require.Equal(t, transfer.AfterKeepStopped, runner.previews[0].Options.After)
+	views := transferActivities(t, svc, instanceIDs[0], activities)
+	require.Len(t, views, 1)
+	require.Equal(t, runningHash, views[0].Items[0].Hash)
+
+	_, err = svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
+	require.NoError(t, err)
+	require.Len(t, runner.started, 1)
+	require.Equal(t, transfer.AfterKeepStopped, runner.started[0].Options.After)
+	stored := storedTransferActivities(t, db, instanceIDs[0])
+	require.Equal(t, models.ActivityOutcomeSuccess, stored[len(stored)-1].Outcome)
+}
+
 func TestTransferToInstanceFollowsTheLastRuleForTorrentsThatShareFiles(t *testing.T) {
 	torrent := func(name string) string {
 		return `{"name":"` + name + `","state":"stalledUP","progress":1,"size":10,"tags":"","category":"","save_path":"/data","content_path":"/data/shared"}`
@@ -465,30 +392,4 @@ func TestTransferToInstanceWaitsForASlowTargetOncePerRun(t *testing.T) {
 			})
 		})
 	}
-}
-
-func count(hashes []string, hash string) int {
-	n := 0
-	for _, h := range hashes {
-		if h == hash {
-			n++
-		}
-	}
-	return n
-}
-
-func mustHash(s string) infohash.Hash {
-	hash, err := infohash.Parse(s)
-	if err != nil {
-		panic(err)
-	}
-	return hash
-}
-
-func members(hashes ...string) []transfer.Member {
-	out := make([]transfer.Member, len(hashes))
-	for i, hash := range hashes {
-		out[i].Hash = mustHash(hash)
-	}
-	return out
 }

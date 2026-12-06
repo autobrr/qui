@@ -147,7 +147,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if options.After == "" {
 		options.After = AfterRemoveWithFiles
 	}
-	if !slices.Contains([]After{AfterRemoveWithFiles, AfterKeepFiles, AfterKeepSeeding}, options.After) {
+	if !slices.Contains(Afters, options.After) {
 		return nil, refuse("Unknown choice for after the transfer: %q.", options.After)
 	}
 	options.Choices = &req.Choices
@@ -179,7 +179,12 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 }
 
 func leaveFilesToSource(members []Member, way Way, after After) {
-	if way != WayNone || after != AfterKeepSeeding {
+	switch after {
+	case AfterKeepSeeding, AfterKeepStopped:
+	case AfterRemoveWithFiles, AfterKeepFiles:
+		return
+	}
+	if way != WayNone {
 		return
 	}
 	for i := range members {
