@@ -46,11 +46,22 @@ export function PanelPlaceholder({ shape = "form", description = <LinePlaceholde
   )
 }
 
-export function PendingPage({ title, description, controls, children, ...page }: Partial<ComponentProps<typeof Page>>) {
+export function PendingPage({ title, description, controls, utilityControls, children, ...page }: Partial<ComponentProps<typeof Page>>) {
   const routeTitle = useRouteTitle()
+  const agedUtilityControls = utilityControls
+    ? typeof utilityControls === "function"
+      ? (variant: "ghost" | "outline") => <Aged>{utilityControls(variant)}</Aged>
+      : <Aged>{utilityControls}</Aged>
+    : undefined
   return (
     <PendingStatus>
-      <Page title={title ?? routeTitle ?? <Aged><LinePlaceholder className="h-5 w-32" /></Aged>} description={description && <Aged>{description}</Aged>} controls={controls && <Aged>{controls}</Aged>} {...page}>
+      <Page
+        title={title ?? routeTitle ?? <Aged><LinePlaceholder className="h-5 w-32" /></Aged>}
+        description={description && <Aged>{description}</Aged>}
+        controls={controls && <Aged>{controls}</Aged>}
+        utilityControls={agedUtilityControls}
+        {...page}
+      >
         {children ?? <PanelPlaceholder />}
       </Page>
     </PendingStatus>

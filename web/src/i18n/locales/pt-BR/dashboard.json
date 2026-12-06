@@ -134,5 +134,89 @@
     "allDisabled": "Todas as instâncias estão desativadas",
     "enableInstance": "Ative uma instância em Configurações → Instâncias para ver as estatísticas do painel.",
     "enableAction": "Abrir configurações da instância"
+  },
+  "layout": {
+    "edit": "Editar layout",
+    "editing": "Editando layout",
+    "dockLabel": "Controles de layout do painel",
+    "columnsLabel": "Layout de colunas",
+    "columns": {
+      "one": "1 col.",
+      "two": "2 col.",
+      "three": "3 col."
+    },
+    "presets": {
+      "button": "Predefinições",
+      "title": "Layouts iniciais",
+      "default": {
+        "title": "Padrão",
+        "description": "Cartões principais à esquerda, painéis laterais compactados à direita"
+      },
+      "instancesFirst": {
+        "title": "Instâncias primeiro",
+        "description": "Alertas e instâncias em largura total no topo, estatísticas divididas abaixo"
+      },
+      "threeColumn": {
+        "title": "Visão em 3 colunas",
+        "description": "Faixa da Biblioteca no topo com três colunas abaixo"
+      },
+      "calmFocus": {
+        "title": "Foco mínimo",
+        "description": "Coluna única com apenas velocidade e instâncias"
+      }
+    },
+    "cardsButton": "Cartões",
+    "newCard": "Novo",
+    "shelfTitle": "Selecione um cartão para adicioná-lo de volta",
+    "shelfAllPlaced": "Todos os cartões estão no seu painel",
+    "shelfEmptyHint": "Oculte qualquer cartão pela barra de título. Novos cartões adicionados em futuras atualizações aparecerão aqui.",
+    "closeShelf": "Fechar bandeja de cartões",
+    "emptySaveHint": "Adicione pelo menos um cartão para salvar o layout.",
+    "reset": "Restaurar padrão",
+    "cancel": "Cancelar",
+    "done": "Concluir",
+    "savedToast": "Layout do painel salvo",
+    "resizeSplit": "Redimensionar divisão das colunas",
+    "autoHides": "Oculta quando vazio",
+    "dragCard": "Arrastar {{card}}",
+    "moveToZone": "Mover {{card}} para outra seção",
+    "moveToZoneShort": "Mover para seção",
+    "moveUp": "Mover {{card}} para cima",
+    "moveDown": "Mover {{card}} para baixo",
+    "hideCard": "Ocultar {{card}}",
+    "hideCardShort": "Ocultar cartão",
+    "chartHeight": {
+      "label": "Altura do gráfico",
+      "compact": "P",
+      "standard": "M",
+      "tall": "G"
+    },
+    "cards": {
+      "speed-chart": "Velocidade e gráfico",
+      "instances": "Instâncias",
+      "top-trackers": "Principais trackers, últimas 24 h",
+      "needs-attention": "Requer atenção",
+      "storage": "Armazenamento",
+      "library": "Biblioteca"
+    },
+    "zones": {
+      "top": "Topo, largura total",
+      "col1": "Coluna principal",
+      "col2": "Coluna lateral",
+      "col3": "Terceira coluna",
+      "bottom": "Base, largura total"
+    },
+    "emptyZone": {
+      "top": "Solte um cartão aqui para uma seção superior em largura total",
+      "col1": "Solte cartões na coluna principal",
+      "col2": "Solte cartões na coluna lateral",
+      "col3": "Solte cartões na terceira coluna",
+      "bottom": "Solte um cartão aqui para uma seção inferior em largura total"
+    },
+    "emptyHints": {
+      "needs-attention": "Tudo certo no momento. Exibido apenas quando há alertas.",
+      "storage": "Exibido quando as instâncias informam espaço livre.",
+      "top-trackers": "Exibido quando há histórico de envio das últimas 24 h."
+    }
   }
 }

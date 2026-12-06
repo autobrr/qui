@@ -134,5 +134,89 @@
     "allDisabled": "Toutes les instances sont désactivées",
     "enableInstance": "Activez une instance depuis Paramètres → Instances pour voir les statistiques du tableau de bord.",
     "enableAction": "Ouvrir les paramètres de l'instance"
+  },
+  "layout": {
+    "edit": "Modifier la disposition",
+    "editing": "Modification de la disposition",
+    "dockLabel": "Contrôles de disposition du tableau de bord",
+    "columnsLabel": "Disposition en colonnes",
+    "columns": {
+      "one": "1 col.",
+      "two": "2 col.",
+      "three": "3 col."
+    },
+    "presets": {
+      "button": "Préréglages",
+      "title": "Dispositions de départ",
+      "default": {
+        "title": "Par défaut",
+        "description": "Cartes principales à gauche, panneaux latéraux regroupés à droite"
+      },
+      "instancesFirst": {
+        "title": "Instances en premier",
+        "description": "Alertes et instances en pleine largeur en haut, statistiques partagées dessous"
+      },
+      "threeColumn": {
+        "title": "Vue en 3 colonnes",
+        "description": "Bandeau Bibliothèque en haut avec trois colonnes dessous"
+      },
+      "calmFocus": {
+        "title": "Mode épuré",
+        "description": "Une seule colonne avec uniquement la vitesse et les instances"
+      }
+    },
+    "cardsButton": "Cartes",
+    "newCard": "Nouveau",
+    "shelfTitle": "Sélectionnez une carte pour la réafficher",
+    "shelfAllPlaced": "Toutes les cartes sont sur votre tableau de bord",
+    "shelfEmptyHint": "Masquez une carte depuis sa barre d'en-tête. Les nouvelles cartes ajoutées lors des prochaines mises à jour apparaîtront ici.",
+    "closeShelf": "Fermer le tiroir de cartes",
+    "emptySaveHint": "Ajoutez au moins une carte pour enregistrer votre disposition.",
+    "reset": "Réinitialiser par défaut",
+    "cancel": "Annuler",
+    "done": "Terminé",
+    "savedToast": "Disposition du tableau de bord enregistrée",
+    "resizeSplit": "Redimensionner la séparation des colonnes",
+    "autoHides": "Masquée si vide",
+    "dragCard": "Déplacer {{card}}",
+    "moveToZone": "Déplacer {{card}} vers une autre section",
+    "moveToZoneShort": "Déplacer vers la section",
+    "moveUp": "Monter {{card}}",
+    "moveDown": "Descendre {{card}}",
+    "hideCard": "Masquer {{card}}",
+    "hideCardShort": "Masquer la carte",
+    "chartHeight": {
+      "label": "Hauteur du graphique",
+      "compact": "P",
+      "standard": "M",
+      "tall": "G"
+    },
+    "cards": {
+      "speed-chart": "Vitesse et graphique",
+      "instances": "Instances",
+      "top-trackers": "Meilleurs trackers, 24 dernières heures",
+      "needs-attention": "Requiert votre attention",
+      "storage": "Stockage",
+      "library": "Bibliothèque"
+    },
+    "zones": {
+      "top": "Haut, pleine largeur",
+      "col1": "Colonne principale",
+      "col2": "Colonne latérale",
+      "col3": "Troisième colonne",
+      "bottom": "Bas, pleine largeur"
+    },
+    "emptyZone": {
+      "top": "Déposez une carte ici pour une section supérieure pleine largeur",
+      "col1": "Déposez des cartes dans la colonne principale",
+      "col2": "Déposez des cartes dans la colonne latérale",
+      "col3": "Déposez des cartes dans la troisième colonne",
+      "bottom": "Déposez une carte ici pour une section inférieure pleine largeur"
+    },
+    "emptyHints": {
+      "needs-attention": "Tout est en ordre pour le moment. Affichée uniquement en cas d'alerte.",
+      "storage": "Affichée lorsque les instances signalent l'espace libre.",
+      "top-trackers": "Affichée lorsqu'un historique d'envoi sur 24 h est disponible."
+    }
   }
 }

@@ -134,5 +134,89 @@
     "allDisabled": "Tutte le istanze sono disabilitate",
     "enableInstance": "Abilita un'istanza da Impostazioni → Istanze per vedere le statistiche della dashboard.",
     "enableAction": "Apri le impostazioni dell'istanza"
+  },
+  "layout": {
+    "edit": "Modifica layout",
+    "editing": "Modifica layout in corso",
+    "dockLabel": "Controlli layout dashboard",
+    "columnsLabel": "Disposizione colonne",
+    "columns": {
+      "one": "1 col.",
+      "two": "2 col.",
+      "three": "3 col."
+    },
+    "presets": {
+      "button": "Predefiniti",
+      "title": "Layout iniziali",
+      "default": {
+        "title": "Predefinito",
+        "description": "Schede principali a sinistra, pannelli laterali compatti a destra"
+      },
+      "instancesFirst": {
+        "title": "Istanze in primo piano",
+        "description": "Avvisi e istanze a tutta larghezza in alto, statistiche divise sotto"
+      },
+      "threeColumn": {
+        "title": "Panoramica a 3 colonne",
+        "description": "Barra Libreria in alto con tre colonne sotto"
+      },
+      "calmFocus": {
+        "title": "Vista essenziale",
+        "description": "Colonna singola con solo velocità e istanze"
+      }
+    },
+    "cardsButton": "Schede",
+    "newCard": "Nuova",
+    "shelfTitle": "Seleziona una scheda per aggiungerla di nuovo",
+    "shelfAllPlaced": "Tutte le schede sono nella dashboard",
+    "shelfEmptyHint": "Nascondi qualsiasi scheda dalla sua intestazione. Le nuove schede dei futuri aggiornamenti compariranno qui.",
+    "closeShelf": "Chiudi pannello schede",
+    "emptySaveHint": "Aggiungi almeno una scheda per salvare il layout.",
+    "reset": "Ripristina predefinito",
+    "cancel": "Annulla",
+    "done": "Fatto",
+    "savedToast": "Layout della dashboard salvato",
+    "resizeSplit": "Ridimensiona divisione colonne",
+    "autoHides": "Si nasconde se vuota",
+    "dragCard": "Trascina {{card}}",
+    "moveToZone": "Sposta {{card}} in un'altra sezione",
+    "moveToZoneShort": "Sposta nella sezione",
+    "moveUp": "Sposta {{card}} in alto",
+    "moveDown": "Sposta {{card}} in basso",
+    "hideCard": "Nascondi {{card}}",
+    "hideCardShort": "Nascondi scheda",
+    "chartHeight": {
+      "label": "Altezza grafico",
+      "compact": "S",
+      "standard": "M",
+      "tall": "L"
+    },
+    "cards": {
+      "speed-chart": "Velocità e grafico",
+      "instances": "Istanze",
+      "top-trackers": "Tracker principali, ultime 24 h",
+      "needs-attention": "Richiede attenzione",
+      "storage": "Archiviazione",
+      "library": "Libreria"
+    },
+    "zones": {
+      "top": "In alto, larghezza intera",
+      "col1": "Colonna principale",
+      "col2": "Colonna laterale",
+      "col3": "Terza colonna",
+      "bottom": "In basso, larghezza intera"
+    },
+    "emptyZone": {
+      "top": "Rilascia qui una scheda per una sezione superiore a tutta larghezza",
+      "col1": "Rilascia schede nella colonna principale",
+      "col2": "Rilascia schede nella colonna laterale",
+      "col3": "Rilascia schede nella terza colonna",
+      "bottom": "Rilascia qui una scheda per una sezione inferiore a tutta larghezza"
+    },
+    "emptyHints": {
+      "needs-attention": "Tutto regolare al momento. Visibile solo in presenza di avvisi.",
+      "storage": "Visibile quando le istanze riportano lo spazio libero.",
+      "top-trackers": "Visibile quando è disponibile la cronologia di upload delle ultime 24 h."
+    }
   }
 }

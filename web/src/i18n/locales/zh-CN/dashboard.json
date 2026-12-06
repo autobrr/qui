@@ -130,5 +130,89 @@
     "allDisabled": "所有实例均已禁用",
     "enableInstance": "在设置 > 实例中启用实例以查看仪表盘统计数据。",
     "enableAction": "打开实例设置"
+  },
+  "layout": {
+    "edit": "编辑布局",
+    "editing": "正在编辑布局",
+    "dockLabel": "仪表盘布局控制",
+    "columnsLabel": "列布局",
+    "columns": {
+      "one": "1 列",
+      "two": "2 列",
+      "three": "3 列"
+    },
+    "presets": {
+      "button": "预设",
+      "title": "初始布局",
+      "default": {
+        "title": "默认",
+        "description": "主卡片在左侧，侧栏面板紧凑排列在右侧"
+      },
+      "instancesFirst": {
+        "title": "实例优先",
+        "description": "提醒与实例置顶通栏显示，统计信息在下方分列"
+      },
+      "threeColumn": {
+        "title": "三列概览",
+        "description": "媒体库横幅置顶，下方分为三列"
+      },
+      "calmFocus": {
+        "title": "极简专注",
+        "description": "单列布局，仅保留速度图表与实例列表"
+      }
+    },
+    "cardsButton": "卡片",
+    "newCard": "新",
+    "shelfTitle": "选择要重新添加的卡片",
+    "shelfAllPlaced": "所有卡片都已显示在仪表盘上",
+    "shelfEmptyHint": "可在任意卡片的标题栏将其隐藏。后续更新新增的仪表盘卡片也会出现在这里。",
+    "closeShelf": "关闭卡片栏",
+    "emptySaveHint": "请至少保留一张卡片再保存布局。",
+    "reset": "恢复默认",
+    "cancel": "取消",
+    "done": "完成",
+    "savedToast": "仪表盘布局已保存",
+    "resizeSplit": "调整分列比例",
+    "autoHides": "为空时自动隐藏",
+    "dragCard": "拖动{{card}}",
+    "moveToZone": "将{{card}}移动到其他区域",
+    "moveToZoneShort": "移动到区域",
+    "moveUp": "上移{{card}}",
+    "moveDown": "下移{{card}}",
+    "hideCard": "隐藏{{card}}",
+    "hideCardShort": "隐藏卡片",
+    "chartHeight": {
+      "label": "图表高度",
+      "compact": "小",
+      "standard": "中",
+      "tall": "大"
+    },
+    "cards": {
+      "speed-chart": "速度与图表",
+      "instances": "实例",
+      "top-trackers": "热门 Tracker（过去 24 小时）",
+      "needs-attention": "需要注意",
+      "storage": "存储",
+      "library": "媒体库"
+    },
+    "zones": {
+      "top": "顶部通栏",
+      "col1": "主列",
+      "col2": "侧列",
+      "col3": "第三列",
+      "bottom": "底部通栏"
+    },
+    "emptyZone": {
+      "top": "将卡片拖放到此处以顶部通栏显示",
+      "col1": "将卡片拖放到主列",
+      "col2": "将卡片拖放到侧列",
+      "col3": "将卡片拖放到第三列",
+      "bottom": "将卡片拖放到此处以底部通栏显示"
+    },
+    "emptyHints": {
+      "needs-attention": "目前一切正常，仅在出现提醒时显示。",
+      "storage": "当实例上报剩余空间时显示。",
+      "top-trackers": "当存在过去 24 小时上传记录时显示。"
+    }
   }
 }

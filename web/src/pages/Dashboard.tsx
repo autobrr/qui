@@ -7,7 +7,7 @@ import { DashboardOverview } from "@/components/dashboard/DashboardOverview"
 import { DashboardPlaceholder } from "@/components/dashboard/DashboardPlaceholder"
 import { MigrationHint } from "@/components/instances/MigrationHint"
 import { PasswordIssuesBanner } from "@/components/instances/PasswordIssuesBanner"
-import { Page } from "@/components/layout/Page"
+import { Page, type PageUtilityVariant } from "@/components/layout/Page"
 import { PendingPage } from "@/components/layout/PagePending"
 import { MagnetHandlerBanner } from "@/components/MagnetHandlerBanner"
 import { Button } from "@/components/ui/button"
@@ -56,7 +56,7 @@ import type {
 } from "@/types"
 import { useQueries, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { HardDrive, Plus } from "lucide-react"
+import { HardDrive, LayoutGrid, Plus } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -658,7 +658,7 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
 }
 
 
-function QuickActionsDropdown({ statsData }: { statsData: DashboardInstanceStats[] }) {
+function QuickActionsDropdown({ statsData, variant = "ghost" }: { statsData: DashboardInstanceStats[]; variant?: PageUtilityVariant }) {
   const { t } = useTranslation("dashboard")
   const connectedInstances = statsData
     .filter(({ instance }) => instance?.connected)
@@ -673,7 +673,7 @@ function QuickActionsDropdown({ statsData }: { statsData: DashboardInstanceStats
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" aria-label={t("quickActions.addTorrent")}>
+            <Button variant={variant} size="icon" className="shrink-0" aria-label={t("quickActions.addTorrent")}>
               <Plus className="size-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -718,16 +718,19 @@ export function DashboardPending() {
       title={t("title")}
       description={t("description")}
       phoneIncognito={hasInstances}
-      controls={hasInstances && (
+      utilityControls={hasInstances ? (variant) => (
         <div inert className="contents">
-          <Button variant="outline" size="icon">
+          <Button variant={variant} size="icon" className="shrink-0">
             <Plus className="size-4" />
           </Button>
-          <Button variant="outline" size="icon">
+          <Button variant={variant} size="icon" className="shrink-0">
             <AddInstanceIcon />
           </Button>
+          <Button variant={variant} size="icon" className="shrink-0">
+            <LayoutGrid className="size-4" />
+          </Button>
         </div>
-      )}
+      ) : undefined}
     >
       <DashboardPlaceholder />
     </PendingPage>
@@ -749,6 +752,7 @@ export function Dashboard() {
   const hasActiveInstances = activeInstances.length > 0
   const { isHiddenDelayed } = useDelayedVisibility(3000)
   const [titleBarSpeedsEnabled] = usePersistedTitleBarSpeeds(false)
+  const [editMode, setEditMode] = useState(false)
 
   const statsData = useAllInstanceStats(activeInstances, { enabled: !isHiddenDelayed })
   const transferInfoQueries = useQueries({
@@ -799,21 +803,39 @@ export function Dashboard() {
       title={t("title")}
       description={t("description")}
       phoneIncognito={hasInstances}
-      controls={hasInstances && (
+      utilityControls={hasInstances ? (variant) => (
         <>
-          <QuickActionsDropdown statsData={statsData} />
+          <QuickActionsDropdown statsData={statsData} variant={variant} />
           <Tooltip>
             <TooltipTrigger asChild>
               <Link to="/settings" search={{ tab: "instances" as const, modal: "add-instance" }}>
-                <Button variant="outline" size="icon" aria-label={t("addInstance")}>
+                <Button variant={variant} size="icon" className="shrink-0" aria-label={t("addInstance")}>
                   <AddInstanceIcon />
                 </Button>
               </Link>
             </TooltipTrigger>
             <TooltipContent>{t("addInstance")}</TooltipContent>
           </Tooltip>
+          {hasActiveInstances && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant={editMode ? "secondary" : variant}
+                  size="icon"
+                  className="shrink-0"
+                  aria-label={editMode ? t("layout.editing") : t("layout.edit")}
+                  aria-expanded={editMode}
+                  onClick={() => setEditMode(value => !value)}
+                >
+                  <LayoutGrid className="size-4" aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{editMode ? t("layout.editing") : t("layout.edit")}</TooltipContent>
+            </Tooltip>
+          )}
         </>
-      )}
+      ) : undefined}
     >
       <PasswordIssuesBanner instances={instances || []} />
 
@@ -821,7 +843,7 @@ export function Dashboard() {
 
       {hasInstances ? (
         hasActiveInstances ? (
-          <DashboardOverview statsData={statsData} />
+          <DashboardOverview statsData={statsData} editMode={editMode} onEditModeChange={setEditMode} />
         ) : (
           <Card {...themeArea("dashboard-card")} className="p-8 text-center">
             <div className="space-y-3">

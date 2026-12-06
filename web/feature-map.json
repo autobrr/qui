@@ -82,6 +82,7 @@
         "Click the name of an instance in the \"Instances\" table. qui opens its torrents at /instances/<id>.",
         "Click \"Add Torrent\", then \"Add to <instance>\". qui opens /instances/<id>?modal=add-torrent.",
         "Click \"Add Instance\". qui opens /settings?tab=instances&modal=add-instance.",
+        "Click \"Edit layout\" next to the search bar to enter Edit Mode, rearrange or hide cards, pick a column count or preset, and click \"Done\" to save the layout to the active Display profile.",
         "With no instance, the page says \"No instances configured\" and shows only \"Add Instance\"."
       ]
     },

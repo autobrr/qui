@@ -4,7 +4,7 @@
  */
 
 import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
-import { useIsDesktopHeaderVisible, usePageHeaderSlot } from "@/components/layout/page-header-slot"
+import { useIsDesktopHeaderVisible, usePageHeaderSlot, usePageHeaderUtilitySlot } from "@/components/layout/page-header-slot"
 import { useTopBarTitleClassName } from "@/components/layout/top-bar-title"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { cn } from "@/lib/utils"
@@ -12,11 +12,14 @@ import { ChevronLeft } from "lucide-react"
 import type { ReactNode } from "react"
 import { createPortal } from "react-dom"
 
+export type PageUtilityVariant = "ghost" | "outline"
+
 interface PageProps {
   title: ReactNode
   description?: ReactNode
   badge?: ReactNode
   controls?: ReactNode
+  utilityControls?: ReactNode | ((variant: PageUtilityVariant) => ReactNode)
   toolbar?: ReactNode
   phoneIncognito?: boolean
   fill?: boolean
@@ -24,8 +27,9 @@ interface PageProps {
   children: ReactNode
 }
 
-export function Page({ title, description, badge, controls, toolbar, phoneIncognito = false, fill = false, back, children }: PageProps) {
+export function Page({ title, description, badge, controls, utilityControls, toolbar, phoneIncognito = false, fill = false, back, children }: PageProps) {
   const slot = usePageHeaderSlot()
+  const utilitySlot = usePageHeaderUtilitySlot()
   const desktopHeader = useIsDesktopHeaderVisible()
   const topBarTitleClassName = useTopBarTitleClassName()
   const docked = slot !== null && desktopHeader && !back
@@ -56,9 +60,19 @@ export function Page({ title, description, badge, controls, toolbar, phoneIncogn
     slot
   )
 
+  const resolvedUtilityControls = typeof utilityControls === "function"
+    ? utilityControls(docked ? "ghost" : "outline")
+    : utilityControls
+
+  const dockedUtility = docked && utilitySlot !== null && resolvedUtilityControls && createPortal(
+    resolvedUtilityControls,
+    utilitySlot
+  )
+
   return (
     <div className={cn("p-4 lg:p-6", fill && "lg:flex lg:h-full lg:flex-col lg:overflow-hidden")}>
       {dockedHeader}
+      {dockedUtility}
       {!docked && (
         <div className="mb-6 flex shrink-0 flex-wrap items-start gap-x-4 gap-y-3">
           <div className="min-w-0 flex-auto space-y-1">
@@ -78,10 +92,11 @@ export function Page({ title, description, badge, controls, toolbar, phoneIncogn
             </div>
             {description && <p className="text-sm text-muted-foreground">{description}</p>}
           </div>
-          {(toolbar || controls || showInlineIncognito) && (
+          {(toolbar || controls || resolvedUtilityControls || showInlineIncognito) && (
             <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 empty:hidden max-sm:w-full max-sm:flex-nowrap sm:gap-2">
               {toolbar}
               {controls}
+              {resolvedUtilityControls}
               {showInlineIncognito && <IncognitoToggle keepOnPhone={phoneIncognito} />}
             </div>
           )}
