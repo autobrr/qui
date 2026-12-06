@@ -104,7 +104,7 @@ func findByFilename(ctx context.Context, c *Client, localFiles map[string]int64,
 		}
 		results, err := c.SearchByFilename(ctx, makeSearchQuery(fname))
 		if err != nil {
-			if isSlotDeadline(err) && browsed && lookupErr == nil {
+			if isSlotDeadline(err) && browsed {
 				break
 			}
 			if isFatalFilenameError(err) {

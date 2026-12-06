@@ -282,17 +282,17 @@ func TestFindMatchDeadlineBoundedFallback(t *testing.T) {
 	t.Run("Orpheus slot deadline on fallback browse with no legacy hash returns no match", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			slots := NewRequestSlots()
+			blockerCtx, cancelBlockers := context.WithCancel(t.Context())
+			var blockers sync.WaitGroup
 			var browseCount atomic.Int32
-			blockersDone := make(chan struct{})
 			var client *Client
 			handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				if browseCount.Add(1) == 1 {
-					go func() {
-						defer close(blockersDone)
-						for range 4 {
-							_, _ = client.SearchByFilename(t.Context(), "other")
-						}
-					}()
+					for range 4 {
+						blockers.Go(func() {
+							_, _ = client.SearchByFilename(blockerCtx, "other")
+						})
+					}
 					synctest.Wait()
 				}
 				_, _ = w.Write([]byte(moreThanTwentyResults()))
@@ -305,10 +305,14 @@ func TestFindMatchDeadlineBoundedFallback(t *testing.T) {
 				"01 - Common One.flac":       100,
 				"02 - Common Two Track.flac": 100,
 			}, 200, FindOptions{})
+			cancelBlockers()
+			blockers.Wait()
 			if match != nil || err != nil {
 				t.Fatalf("match=%+v err=%v, want nil, nil", match, err)
 			}
-			<-blockersDone
+			if browseCount.Load() != 1 {
+				t.Fatalf("browseCount=%d, want 1", browseCount.Load())
+			}
 		})
 	})
 
