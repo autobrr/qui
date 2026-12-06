@@ -99,11 +99,22 @@ type Record struct {
 }
 
 type Options struct {
-	After        After `json:"after"`
-	LeaveStopped bool  `json:"leaveStopped"`
-	ForcedWay    Way   `json:"forcedWay"`
-	Paused       bool  `json:"paused"`
-	SkipChecking *bool `json:"skipChecking"`
+	After        After    `json:"after"`
+	LeaveStopped bool     `json:"leaveStopped"`
+	ForcedWay    Way      `json:"forcedWay"`
+	Paused       bool     `json:"paused"`
+	SkipChecking *bool    `json:"skipChecking"`
+	Choices      *Choices `json:"choices,omitzero"`
+}
+
+type Choices struct {
+	Placement PlacementRequest `json:"placement"`
+}
+
+type PlacementRequest struct {
+	SavePath string   `json:"savePath,omitempty"`
+	Category string   `json:"category,omitempty"`
+	Tags     []string `json:"tags,omitempty"`
 }
 
 type Step struct {

@@ -690,7 +690,7 @@ func TestTransferLeavesATorrentOnAutomaticManagement(t *testing.T) {
 			s := newShow(t, showName)
 			r.seed(s)
 			req := r.request(s)
-			req.Placement = transfer.Placement{Category: tc.category}
+			req.Placement = transfer.PlacementRequest{Category: tc.category}
 			if tc.savePath != "" {
 				req.Placement.SavePath = filepath.Join(r.dstDir, tc.savePath)
 			}

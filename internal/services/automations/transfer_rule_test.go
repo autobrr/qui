@@ -130,7 +130,7 @@ func TestTransferToInstanceStartsATransfer(t *testing.T) {
 		SourceInstanceID: instanceIDs[0],
 		Hash:             runningHash,
 		TargetInstanceID: instanceIDs[1],
-		Placement:        transfer.Placement{SavePath: "/archive/old", Category: "archive", Tags: []string{"moved"}},
+		Placement:        transfer.PlacementRequest{SavePath: "/archive/old", Category: "archive", Tags: []string{"moved"}},
 		Options:          transfer.Options{After: transfer.AfterKeepFiles, LeaveStopped: true, ForcedWay: transfer.WayBitTorrent},
 		StartedBy:        transfer.StartedByRule,
 		RuleID:           new(1),
