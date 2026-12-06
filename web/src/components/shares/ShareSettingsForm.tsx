@@ -7,6 +7,7 @@ import { Field } from "@/components/kit/Field"
 import { Section } from "@/components/kit/Section"
 import { ShareOptionFields } from "@/components/shares/ShareOptionFields"
 import { shareSettingsQueryOptions } from "@/components/shares/share-settings-query"
+import { ShareSettingsPlaceholder } from "@/components/shares/SharesPlaceholder"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -83,7 +84,7 @@ export function ShareSettingsForm() {
   const query = useQuery(shareSettingsQueryOptions)
 
   if (!query.data) {
-    return <Section title={t("settings.title")} description={t("settings.description")} queries={[query]} loadingShape="form" />
+    return <Section title={t("settings.title")} description={t("settings.description")} queries={[query]} placeholder={<ShareSettingsPlaceholder />} />
   }
   return <SettingsSection saved={query.data} query={query} />
 }

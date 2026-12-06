@@ -2039,11 +2039,9 @@
       "import": "匯入"
     },
     "selection": {
-      "checkingHeading": "正在檢查實例相容性",
       "noCompatibleHeading": "未找到相容的實例",
       "connectHeading": "連線 qBittorrent 實例",
       "noInstancesDescription": "未配置 qBittorrent 實例。請先新增實例以使用備份功能。",
-      "checkingDescription": "正在檢查哪些實例支援種子備份。",
       "noCompatibleDescription": "您的 qBittorrent 實例尚不支援種子備份。升級到 qBittorrent 4.5.0+（Web API 2.8.11+）以啟用此功能。",
       "goToInstances": "前往實例"
     },

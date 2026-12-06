@@ -2082,11 +2082,9 @@
       "import": "Importer"
     },
     "selection": {
-      "checkingHeading": "Vérification de la compatibilité de l'instance",
       "noCompatibleHeading": "Aucune instance compatible trouvée",
       "connectHeading": "Connecter une instance qBittorrent",
       "noInstancesDescription": "Aucune instance qBittorrent configurée. Ajoutez d'abord une instance pour utiliser la fonctionnalité de sauvegarde.",
-      "checkingDescription": "Vérification de quelles instances supportent les sauvegardes de torrents.",
       "noCompatibleDescription": "Aucune de vos instances qBittorrent ne supporte encore les sauvegardes de torrents. Mettez à niveau vers qBittorrent 4.5.0+ (Web API 2.8.11+) pour activer cette fonctionnalité.",
       "goToInstances": "Aller aux Instances"
     },

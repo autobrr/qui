@@ -12,7 +12,7 @@ import { Check, Heart } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { openSupport } from "./open"
 import { ReminderPill } from "./SupportReminder"
-import { useSupportReminder } from "./reminder"
+import { useSupportReminder, useSupportShortcutHidden } from "./reminder"
 
 const WORD_QUERY = "(min-width: 1280px)"
 
@@ -41,6 +41,7 @@ function SupportMark({ supporter, worded }: { supporter: boolean; worded: boolea
 
 export function SupportButtonPlaceholder({ supporter }: { supporter: boolean }) {
   const worded = useMediaQuery(WORD_QUERY) && supporter
+  if (useSupportShortcutHidden()) return null
   return (
     <div className={cn("flex h-9 shrink-0 items-center justify-center", worded ? "px-1" : "w-9")}>
       <SupportMark supporter={supporter} worded={worded} />

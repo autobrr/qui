@@ -29,8 +29,10 @@ export function IncognitoToggle({ keepOnPhone = false, variant = "outline" }: { 
           className="shrink-0"
           aria-label={label}
           aria-pressed={incognitoMode}
-          disabled={!settled}
-          onClick={() => setIncognitoMode(!incognitoMode)}
+          aria-disabled={!settled || undefined}
+          onClick={() => {
+            if (settled) setIncognitoMode(!incognitoMode)
+          }}
         >
           {incognitoMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </Button>

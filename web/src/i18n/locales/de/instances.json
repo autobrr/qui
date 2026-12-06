@@ -2082,11 +2082,9 @@
       "import": "Import"
     },
     "selection": {
-      "checkingHeading": "Instanz-Kompatibilität wird geprüft",
       "noCompatibleHeading": "Keine kompatiblen Instanzen gefunden",
       "connectHeading": "Verbinde eine qBittorrent-Instanz",
       "noInstancesDescription": "Keine qBittorrent-Instanzen konfiguriert. Füge zuerst eine Instanz hinzu, um die Backup-Funktion zu nutzen.",
-      "checkingDescription": "Es wird geprüft, welche Instanzen Torrent-Backups unterstützen.",
       "noCompatibleDescription": "Keine deiner qBittorrent-Instanzen unterstützt bisher Torrent-Backups. Aktualisiere auf qBittorrent 4.5.0+ (Web API 2.8.11+), um diese Funktion zu aktivieren.",
       "goToInstances": "Zu den Instanzen"
     },

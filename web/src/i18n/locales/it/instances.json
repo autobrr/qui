@@ -2075,11 +2075,9 @@
       "import": "Importa"
     },
     "selection": {
-      "checkingHeading": "Verifica della compatibilità dell'istanza",
       "noCompatibleHeading": "Nessuna istanza compatibile trovata",
       "connectHeading": "Connetti un'istanza qBittorrent",
       "noInstancesDescription": "Nessuna istanza qBittorrent configurata. Aggiungi prima un'istanza per usare la funzionalità di backup.",
-      "checkingDescription": "Verifica di quali istanze supportano i backup dei torrent.",
       "noCompatibleDescription": "Nessuna delle tue istanze qBittorrent supporta ancora i backup dei torrent. Aggiorna a qBittorrent 4.5.0+ (Web API 2.8.11+) per abilitare questa funzionalità.",
       "goToInstances": "Vai alle Istanze"
     },

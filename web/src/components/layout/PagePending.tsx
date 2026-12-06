@@ -3,20 +3,28 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { FormPlaceholder, LinePlaceholder, ListPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
+import { FormPlaceholder, LinePlaceholder, ListPlaceholder } from "@/components/kit/Placeholder"
 import { Section } from "@/components/kit/Section"
 import { shellSkeletonAge } from "@/components/layout/loading-handoff"
 import { Page } from "@/components/layout/Page"
 import { SectionedPage } from "@/components/layout/SectionedPage"
 import { useShownSectionTitle } from "@/components/layout/shown-section"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useRouteTitle } from "@/hooks/useTabTitle"
 import { useMatch, useRouter, useRouterState, useSearch, type AnyRoute } from "@tanstack/react-router"
 import { useState, type ComponentProps, type CSSProperties, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+const loadingAge = (): CSSProperties & Record<"--loading-age", string> => ({ "--loading-age": `${shellSkeletonAge()}ms` })
+
+function Aged({ children }: { children: ReactNode }) {
+  const [style] = useState(loadingAge)
+  return <span className="contents" style={style}>{children}</span>
+}
+
 export function PendingStatus({ children }: { children: ReactNode }) {
   const { t } = useTranslation("common")
-  const [style] = useState((): CSSProperties & Record<"--loading-age", string> => ({ "--loading-age": `${shellSkeletonAge()}ms` }))
+  const [style] = useState(loadingAge)
   return (
     <div role="status" aria-busy="true" className="contents" style={style}>
       <span className="sr-only">{t("mobileNav.loading")}</span>
@@ -25,24 +33,28 @@ export function PendingStatus({ children }: { children: ReactNode }) {
   )
 }
 
-type PanelShape = "form" | "list" | "table"
+type PanelShape = "form" | "list"
 
-export function PanelPlaceholder({ shape = "form", fields }: { shape?: PanelShape; fields?: number }) {
+interface PanelPlaceholderProps {
+  shape?: PanelShape
+  description?: ReactNode
+  children?: ReactNode
+}
+
+export function PanelPlaceholder({ shape = "form", description = <LinePlaceholder className="h-3.5 w-72" />, children }: PanelPlaceholderProps) {
   const shownTitle = useShownSectionTitle()
   return (
-    <Section title={shownTitle ?? <LinePlaceholder className="h-4 w-40" />} description={<LinePlaceholder className="h-3.5 w-72" />}>
-      {shape === "form" && <FormPlaceholder fields={fields} />}
-      {shape === "list" && <ListPlaceholder />}
-      {shape === "table" && <TablePlaceholder className="-mx-6 max-sm:-mx-4" />}
+    <Section title={shownTitle ?? <Skeleton className="h-4 w-40" />} description={description}>
+      {children ?? (shape === "form" ? <FormPlaceholder /> : <ListPlaceholder />)}
     </Section>
   )
 }
 
-export function PendingPage({ title, children, ...page }: Partial<ComponentProps<typeof Page>>) {
+export function PendingPage({ title, description, controls, children, ...page }: Partial<ComponentProps<typeof Page>>) {
   const routeTitle = useRouteTitle()
   return (
     <PendingStatus>
-      <Page title={title ?? routeTitle ?? <LinePlaceholder className="h-5 w-32" />} {...page}>
+      <Page title={title ?? routeTitle ?? <Aged><LinePlaceholder className="h-5 w-32" /></Aged>} description={description && <Aged>{description}</Aged>} controls={controls && <Aged>{controls}</Aged>} {...page}>
         {children ?? <PanelPlaceholder />}
       </Page>
     </PendingStatus>
@@ -60,11 +72,12 @@ interface SectionedPagePendingProps {
   description?: ReactNode
   badge?: ReactNode
   shape?: PanelShape
+  panel?: ReactNode
 }
 
 const noop = () => {}
 
-export function SectionedPagePending({ groups, defaultSection, description, badge, shape }: SectionedPagePendingProps) {
+export function SectionedPagePending({ groups, defaultSection, description, badge, shape, panel }: SectionedPagePendingProps) {
   const title = useRouteTitle() ?? ""
   const { tab } = useSearch({ strict: false })
   const navGroups = groups.map((group) => ({
@@ -76,7 +89,7 @@ export function SectionedPagePending({ groups, defaultSection, description, badg
   return (
     <PendingStatus>
       <SectionedPage loading title={title} description={description} badge={badge} groups={navGroups} section={section} defaultSection={defaultSection} onSectionChange={noop}>
-        {() => <PanelPlaceholder shape={shape} />}
+        {() => panel ?? <PanelPlaceholder shape={shape} />}
       </SectionedPage>
     </PendingStatus>
   )

@@ -2147,11 +2147,9 @@
       "import": "Importovat"
     },
     "selection": {
-      "checkingHeading": "Kontrola kompatibility instance",
       "noCompatibleHeading": "Nebyly nalezeny kompatibilní instance",
       "connectHeading": "Připojte qBittorrent instanci",
       "noInstancesDescription": "Nejsou nakonfigurované žádné qBittorrent instance. Nejprve přidejte instanci pro použití funkce zálohování.",
-      "checkingDescription": "Kontroluji, které instance podporují zálohování torrentů.",
       "noCompatibleDescription": "Žádná z vašich qBittorrent instance nepodporuje zálohování torrentů. Upgradujte na qBittorrent 4.5.0+ (Web API 2.8.11+) pro povolení této funkce.",
       "goToInstances": "Přejít k instancím"
     },

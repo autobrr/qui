@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog"
+import { TableActionsPlaceholder } from "@/components/torrents/TableActionsPlaceholder"
 import { TorrentManagementBar } from "@/components/torrents/TorrentManagementBar"
 import { themeArea } from "@/lib/theme-areas"
 import { Badge } from "@/components/ui/badge"
@@ -579,7 +580,8 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                 </Tooltip>
               </div>
             </div>
-            <span id="header-search-actions" className={cn("flex items-center gap-1", showsSelectionBar && "lg:@max-[82rem]/header:hidden")} />
+            <span id="header-search-actions" className={cn("peer flex items-center gap-1 empty:hidden", showsSelectionBar && "lg:@max-[82rem]/header:hidden")} />
+            {selectedInstanceId !== null && <TableActionsPlaceholder instanceId={selectedInstanceId} className="hidden peer-empty:flex" />}
           </div>
         </div>
       )}

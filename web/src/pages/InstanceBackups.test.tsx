@@ -78,7 +78,7 @@ const settings = (instanceId: number) => ({
 })
 
 describe("InstanceBackups", () => {
-  it("says it is checking until the instance list is in, then opens the instance that the route warms", async () => {
+  it("shows the loading page until the instance list is in, then opens the instance that the route warms", async () => {
     stubs.savedInstance = undefined
     let answer: () => void = () => {}
     const listed = new Promise<void>(resolve => { answer = resolve })
@@ -96,12 +96,13 @@ describe("InstanceBackups", () => {
     )
     renderPage()
 
-    expect(screen.getByText("backups.selection.checkingHeading")).toBeTruthy()
+    expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true")
     expect(screen.queryByText("backups.selection.connectHeading")).toBeNull()
     expect(screen.queryByRole("link", { name: "backups.selection.goToInstances" })).toBeNull()
 
     answer()
     await waitFor(() => expect(screen.getByRole("combobox").textContent).toContain("B"))
+    expect(screen.queryByRole("status")).toBeNull()
   })
 
   it("keeps Execute restore off when the plan of a newly picked mode fails to load", async () => {

@@ -7,9 +7,11 @@ import { cleanup, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
+import { SHORTCUT_HIDDEN_KEY } from "@/components/support/reminder"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { useInstanceLayout } from "@/hooks/useInstanceLayout"
 import "@/i18n"
-import { clearBootCache, saveCachedInstances } from "@/lib/boot-cache"
+import { clearBootCache, saveCachedInstances, saveCachedSupporter } from "@/lib/boot-cache"
 import { setSignedInHint } from "@/lib/boot-prefetch"
 import type { InstanceResponse } from "@/types"
 
@@ -70,4 +72,36 @@ it.each([
   expect(screen.queryAllByText("main")).toHaveLength(main)
   expect(screen.queryAllByText("spare")).toHaveLength(spare)
   expect(screen.queryAllByText("Unified")).toHaveLength(unified)
+})
+
+function InstancePage({ instanceId }: { instanceId: number }) {
+  useInstanceLayout(instanceId, true)
+  return null
+}
+
+it.each([
+  { name: "a page of the app", page: null, toolbar: false },
+  { name: "the page of an instance", page: <InstancePage instanceId={1} />, toolbar: true },
+])("shows the search box of the torrent list in place of the search of the app only for $name", ({ page, toolbar }) => {
+  setSignedInHint(true)
+  saveCachedInstances(two)
+
+  render(<TooltipProvider><AppShellSkeleton pathname="/instances/1">{page}</AppShellSkeleton></TooltipProvider>)
+
+  expect(screen.queryByPlaceholderText("Search name, category, tag…") !== null).toBe(toolbar)
+  expect(screen.queryByText("Search pages, settings and torrents...") === null).toBe(toolbar)
+})
+
+it.each([
+  { name: "showed the support button", saved: undefined, badges: 1 },
+  { name: "had hidden the support button", saved: "true", badges: 0 },
+])("shows the badge of a supporter only when the last visit $name", ({ saved, badges }) => {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(min-width: 1280px)", media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+  setSignedInHint(true)
+  saveCachedSupporter(true)
+  if (saved) localStorage.setItem(SHORTCUT_HIDDEN_KEY, saved)
+
+  render(<TooltipProvider><AppShellSkeleton /></TooltipProvider>)
+
+  expect(screen.queryAllByText("Supporter")).toHaveLength(badges)
 })

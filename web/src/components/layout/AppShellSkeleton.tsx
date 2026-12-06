@@ -5,6 +5,7 @@
 
 import { PaletteTrigger } from "@/components/command-palette/PaletteTrigger"
 import { BrandLogo, ThemeLogo } from "@/components/layout/HeaderBrand"
+import { HeaderInstanceTitle } from "@/components/layout/HeaderInstanceTitle"
 import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { trackShellSkeleton } from "@/components/layout/loading-handoff"
 import { MobileClientsTabPlaceholder } from "@/components/layout/MobileClientsTab"
@@ -15,10 +16,15 @@ import { SidebarMark } from "@/components/layout/Sidebar"
 import { SidebarNoInstances } from "@/components/layout/SidebarNoInstances"
 import { UnifiedScopeDropdownSection } from "@/components/layout/UnifiedScopeDropdownSection"
 import { SupportButtonPlaceholder } from "@/components/support/SupportButton"
+import { TableActionsPlaceholder } from "@/components/torrents/TableActionsPlaceholder"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { LayoutRouteProvider, useLayoutRoute } from "@/contexts/LayoutRouteContext"
 import { BELOW_LG_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
+import { usePersistedFilterSidebarState } from "@/hooks/usePersistedFilterSidebarState"
 import { usePersistedSidebarHidden, usePersistedSidebarIconOnly } from "@/hooks/usePersistedSidebarState"
 import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedInstanceFilter"
 import { readCachedInstances, readCachedSupporter } from "@/lib/boot-cache"
@@ -27,7 +33,7 @@ import { demoLinks, isDemo } from "@/lib/demo"
 import { ALL_INSTANCES_ID, instanceInitials, normalizeUnifiedInstanceIds } from "@/lib/instances"
 import { cn } from "@/lib/utils"
 import type { InstanceResponse } from "@/types"
-import { ChartColumn, Code, Copyright, Ellipsis, Globe, Home, LogOut, Menu, Palette, PanelLeftClose, PanelLeftDashed, PanelLeftOpen, Search, type LucideIcon } from "lucide-react"
+import { ChartColumn, Code, Cog, Copyright, Ellipsis, FileEdit, FunnelPlus, FunnelX, Globe, Home, Info, ListTodo, LogOut, Menu, Palette, PanelLeftClose, PanelLeftDashed, PanelLeftOpen, Plus, Search, type LucideIcon } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { isInstancePage, isMorePage, NAV_ITEMS } from "./navigation"
@@ -40,9 +46,11 @@ interface AppShellSkeletonProps {
 
 export function AppShellSkeleton(props: AppShellSkeletonProps) {
   return (
-    <PageHeaderSlotProvider>
-      <ShellSkeleton {...props} />
-    </PageHeaderSlotProvider>
+    <LayoutRouteProvider>
+      <PageHeaderSlotProvider>
+        <ShellSkeleton {...props} />
+      </PageHeaderSlotProvider>
+    </LayoutRouteProvider>
   )
 }
 
@@ -67,7 +75,7 @@ function SidebarRow({ icon, active, iconOnly, wide = false, children }: { icon: 
 
 function SidebarButton({ icon: Icon }: { icon: LucideIcon }) {
   return (
-    <div className="grid size-7 shrink-0 place-items-center text-sidebar-foreground/50 opacity-50">
+    <div className="grid size-7 shrink-0 place-items-center text-sidebar-foreground/50">
       <Icon className="size-4" />
     </div>
   )
@@ -192,9 +200,87 @@ function SidebarSkeleton({ pathname, search, instances, iconOnly, barHeight }: S
   )
 }
 
+interface InstanceHeaderProps {
+  instanceId: number
+  controls: boolean
+  instances: InstanceResponse[] | undefined
+  search?: Record<string, unknown>
+  dense: boolean
+  brand: ReactNode
+  brandClassName?: string
+  actions: ReactNode
+}
+
+function InstanceHeader({ instanceId, controls, instances, search, dense, brand, brandClassName, actions }: InstanceHeaderProps) {
+  const { t } = useTranslation("common")
+  const [savedUnifiedIds] = usePersistedUnifiedInstanceFilter()
+  const [filtersCollapsed] = usePersistedFilterSidebarState(false)
+  const active = instances?.filter((instance) => instance.isActive) ?? []
+  const activeIds = active.map((instance) => instance.id)
+  const savedIds = normalizeUnifiedInstanceIds(savedUnifiedIds, activeIds)
+  const unifiedIds = savedIds.length > 0 ? savedIds : activeIds
+  const unified = instanceId === ALL_INSTANCES_ID
+  const name = unified ? (active.length > 1 ? t("header.unified") : (active[0]?.name ?? null)) : (instances?.find((instance) => instance.id === instanceId)?.name ?? null)
+  const manages = unified ? unifiedIds.some((id) => id > 0) : instanceId > 0
+  const rowHeight = dense ? "h-10 lg:h-auto" : "h-12 lg:h-auto"
+  const wideRowHeight = dense ? "sm:h-10 lg:h-auto" : "sm:h-12 lg:h-auto"
+
+  return (
+    <div className={cn("@container/header hidden shrink-0 flex-wrap items-start justify-between border-b py-2 pr-4 pl-2 md:flex md:pl-4 lg:flex-nowrap lg:items-center lg:py-0 lg:pl-2", dense ? "lg:h-12" : "lg:h-16")}>
+      {brand && (
+        <div className={cn("order-1 mr-2 flex items-center gap-2 lg:order-none", brandClassName, rowHeight)}>
+          {brand}
+          <HeaderInstanceTitle
+            instanceName={name}
+            activeInstances={active}
+            selectedInstanceId={instanceId}
+            isAllInstancesRoute={unified}
+            effectiveUnifiedInstanceIds={unifiedIds}
+            onResetUnifiedScope={noop}
+            onToggleUnifiedScopeInstance={noop}
+          />
+        </div>
+      )}
+      {controls ? (
+        <>
+          <div className={cn("order-2 hidden items-center gap-2 md:flex lg:order-none lg:ml-2", rowHeight)}>
+            {[filtersCollapsed ? FunnelPlus : FunnelX, ...(manages ? [Plus, FileEdit, ListTodo, Cog] : [])].map((Icon, button) => (
+              <Button key={button} variant="outline" size="icon" className="hidden md:inline-flex"><Icon /></Button>
+            ))}
+          </div>
+          <div className={cn("flex min-w-0 flex-1 items-center gap-2 sm:order-3 lg:order-none", wideRowHeight)}>
+            <div className="mr-2 flex min-w-0 flex-1 items-center justify-end gap-2">
+              <div className="relative hidden w-full max-w-md min-w-20 md:block md:w-72">
+                <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input readOnly value={typeof search?.q === "string" ? search.q : ""} placeholder={t("header.searchTorrents")} className="w-full pr-9 pl-9 text-xs" />
+                <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
+                  <span className="hidden p-1 sm:block"><Info className="size-3.5 text-muted-foreground" /></span>
+                </div>
+              </div>
+              <TableActionsPlaceholder instanceId={instanceId} className="flex" />
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="hidden min-w-0 flex-1 items-center gap-3 md:flex lg:first:ml-4" />
+      )}
+      <div className={cn("flex shrink-0 items-center gap-1 sm:order-4 lg:order-none", wideRowHeight)}>
+        {!controls && (
+          <>
+            <PaletteTrigger className="mr-1" />
+            <IncognitoToggle variant="ghost" />
+          </>
+        )}
+        {actions}
+      </div>
+    </div>
+  )
+}
+
 function ShellSkeleton({ pathname = "", search, children }: AppShellSkeletonProps) {
   const { t } = useTranslation("common")
   const setPageHeaderSlot = useSetPageHeaderSlot()
+  const { instanceId, showInstanceControls } = useLayoutRoute().state
   const [sidebarIconOnly] = usePersistedSidebarIconOnly()
   const [sidebarHidden] = usePersistedSidebarHidden()
   const { viewMode } = usePersistedCompactViewState("desktop")
@@ -208,11 +294,17 @@ function ShellSkeleton({ pathname = "", search, children }: AppShellSkeletonProp
     { icon: Search, label: t("mobileNav.find"), active: false, shown: true },
   ]
   const brand = (!sidebarDocks || sidebarHidden || sidebarIconOnly) && (
-    <div className={cn("flex shrink-0 items-center gap-2", sidebarDocks && !sidebarHidden && "ml-2")}>
+    <>
       {sidebarDocks && sidebarHidden && <HeaderIcon muted icon={PanelLeftOpen} />}
       <BrandLogo />
-      <div className="ml-1 h-5 w-px bg-border" />
-    </div>
+    </>
+  )
+  const brandClassName = sidebarDocks && !sidebarHidden ? "ml-2" : undefined
+  const actions = (
+    <>
+      <SupportButtonPlaceholder supporter={supporter} />
+      <HeaderIcon icon={Palette} />
+    </>
   )
 
   return (
@@ -221,16 +313,33 @@ function ShellSkeleton({ pathname = "", search, children }: AppShellSkeletonProp
       <div aria-hidden="true" inert className="flex min-w-0 flex-1 animate-appear">
         {!sidebarHidden && <SidebarSkeleton pathname={pathname} search={search} instances={instances} iconOnly={sidebarIconOnly} barHeight={barHeight} />}
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className={cn("@container/header hidden shrink-0 flex-nowrap items-center justify-between gap-3 border-b px-4 md:flex lg:pr-6 lg:pl-2 sideways:hidden", barHeight)}>
-            {brand}
-            <div ref={setPageHeaderSlot} className="hidden min-w-0 flex-1 items-center gap-3 md:flex lg:first:ml-4" />
-            <div className="flex shrink-0 items-center gap-1">
-              <PaletteTrigger className="mr-1" />
-              <IncognitoToggle variant="ghost" />
-              <SupportButtonPlaceholder supporter={supporter} />
-              <HeaderIcon icon={Palette} />
+          {instanceId === null ? (
+            <div className={cn("@container/header hidden shrink-0 flex-nowrap items-center justify-between gap-3 border-b px-4 md:flex lg:pr-6 lg:pl-2 sideways:hidden", barHeight)}>
+              {brand && (
+                <div className={cn("flex shrink-0 items-center gap-2", brandClassName)}>
+                  {brand}
+                  <div className="ml-1 h-5 w-px bg-border" />
+                </div>
+              )}
+              <div ref={setPageHeaderSlot} className="hidden min-w-0 flex-1 items-center gap-3 md:flex lg:first:ml-4" />
+              <div className="flex shrink-0 items-center gap-1">
+                <PaletteTrigger className="mr-1" />
+                <IncognitoToggle variant="ghost" />
+                {actions}
+              </div>
             </div>
-          </div>
+          ) : (
+            <InstanceHeader
+              instanceId={instanceId}
+              controls={showInstanceControls}
+              instances={instances}
+              search={search}
+              dense={viewMode === "dense"}
+              brand={brand}
+              brandClassName={brandClassName}
+              actions={actions}
+            />
+          )}
           <div className={cn("min-h-0 flex-1 overflow-hidden", isInstancePage(pathname) ? "max-md:pt-(--app-fade-gap)" : "max-md:pt-(--app-page-gap)")}>
             {children}
           </div>
