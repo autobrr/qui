@@ -4,6 +4,7 @@
  */
 
 import { EditTrackerDialog, RenameTorrentDialog, RenameTorrentFileDialog, RenameTorrentFolderDialog, SetCategoryDialog, SetCommentDialog, SetLocationDialog, ShareLimitDialog, SpeedLimitsDialog, TagEditorDialog } from "@/components/torrents/TorrentDialogs"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useIncognito } from "@/lib/incognito"
 import { makeFilters } from "@/test/mockFilters"
@@ -12,7 +13,7 @@ import { stubPhone } from "@/test/stubPhone"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -89,10 +90,38 @@ describe("RenameTorrentFileDialog", () => {
     expect(scrolls.filter(([element]) => element === input).at(-1)?.[1]).toBe(0)
   })
 
+  it("keeps the extension out of the selection when a menu item opens the dialog", async () => {
+    const name = "Example.Show.S01E01.1080p.WEB-DL-GROUP.mkv"
+    function FileMenu() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button">Row actions</button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem onSelect={() => setOpen(true)}>Rename</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <RenameTorrentFileDialog open={open} onOpenChange={setOpen} files={[{ name: `folder/${name}` }]} onConfirm={() => {}} initialPath={`folder/${name}`} />
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    render(<FileMenu />)
+
+    await user.click(screen.getByRole("button", { name: "Row actions" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Rename" }))
+    const input = await waitFor(() => document.getElementById("fileName") as HTMLInputElement)
+
+    await waitFor(() => expect([input.selectionStart, input.selectionEnd]).toEqual([0, name.lastIndexOf(".")]))
+    expect(document.activeElement).toBe(input)
+  })
+
   it("selects the whole name when there is no extension", async () => {
     const input = renderDialog("folder/NoExtensionFile")
-    await waitFor(() => expect(input.selectionEnd).toBe("NoExtensionFile".length))
-    expect(input.selectionStart).toBe(0)
+    await waitFor(() => expect([input.selectionStart, input.selectionEnd]).toEqual([0, "NoExtensionFile".length]))
   })
 })
 

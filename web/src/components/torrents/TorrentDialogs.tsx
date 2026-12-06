@@ -745,13 +745,16 @@ export const RenameTorrentFileDialog = memo(function RenameTorrentFileDialog({
     if (!input) return
     event.preventDefault()
     input.focus()
-    const dotIndex = input.value.lastIndexOf(".")
-    if (dotIndex > 0) {
-      input.setSelectionRange(0, dotIndex, "backward")
-    } else {
-      input.select()
-    }
-    input.scrollLeft = 0
+    setTimeout(() => {
+      if (document.activeElement !== input) return
+      const dotIndex = input.value.lastIndexOf(".")
+      if (dotIndex > 0) {
+        input.setSelectionRange(0, dotIndex, "backward")
+      } else {
+        input.select()
+      }
+      input.scrollLeft = 0
+    }, 50)
   }
 
   const newPath = useMemo(() => {
