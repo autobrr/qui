@@ -5,10 +5,10 @@
 
 import type { ComponentProps } from "react"
 
-import { useLoadingAge } from "@/lib/loading-handoff"
+import { useLoadingWait } from "@/lib/loading-handoff"
 import { cn } from "@/lib/utils"
 
 export function LoadingNote({ pulse = false, className, style, ...props }: ComponentProps<"span"> & { pulse?: boolean }) {
-  const loadingAge = useLoadingAge()
-  return <span data-slot="loading-note" className={cn(pulse ? "animate-skeleton" : "animate-appear", className)} style={{ ...loadingAge, ...style }} {...props} />
+  const loadingWait = useLoadingWait()
+  return <span ref={loadingWait.ref} data-slot="loading-note" className={cn(pulse ? "animate-skeleton" : "animate-appear", className)} style={{ ...loadingWait.style, ...style }} {...props} />
 }
