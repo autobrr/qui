@@ -88,6 +88,8 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 ## Themes
 
 - **Layout**: The form of the UI that qui shows for the current viewport width: the *mobile layout* when the viewport is less than 768 px wide, or the *desktop layout*. It is not the device type. _Avoid_: device, platform.
+- **Quick drawer**: A short bottom drawer that the user swipes down, shown on a phone (less than 640 px wide, or a phone turned sideways) for an action, a picker, a question, or one field. Distinct from the **Layout**, which changes at 768 px. _Avoid_: bottom sheet, action sheet.
+- **Form sheet**: A tall sheet that does not swipe, shown on a phone for a form with several fields. Its top stays put, and it fits the part of the screen above the keyboard, so the field in use and the buttons at its foot stay in view. _Avoid_: full-screen dialog, modal page.
 - **List filter**: The bar above one list that shows one value of one field (a status, an outcome, or a kind) or All, with a count on each. _Avoid_: filter pills, chips, status tabs, segmented control.
 - **Theme slot**: One stored theme selection (theme, mode, variation) on the server. There is a default slot and an optional mobile slot. A theme that a browser keeps local is not a slot, because it never reaches the server.
 - **Free theme**: A theme that qui ships built in and that needs no license.

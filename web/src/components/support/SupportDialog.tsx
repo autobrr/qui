@@ -60,6 +60,7 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
       <BottomSheet
         open={open}
         onOpenChange={onOpenChange}
+        closeButton={false}
         titleHidden
         title={t("support.title")}
         description={t("support.description")}

@@ -157,10 +157,11 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.getByRole("button", { name: "contextMenu.copyName" })).toBeTruthy()
   })
 
-  it("shows no close button, and Back in a group returns to the group list", () => {
+  it("swipes closed and shows a close button, and Back in a group returns to the group list", () => {
     const { dialog } = renderSheet()
     const sheet = dialog()
-    expect(sheet.queryByRole("button", { name: /close/i })).toBeNull()
+    expect(document.querySelector("[data-vaul-drawer]")).not.toBeNull()
+    expect(sheet.getByRole("button", { name: "actions.close" })).toBeTruthy()
 
     fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.limits/ }))
     const back = sheet.getByRole("button", { name: "mobileCards.actionsSheet.back" })

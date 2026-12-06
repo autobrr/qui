@@ -6,7 +6,7 @@
 import { useId, type FormEvent, type ReactNode, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
 
-import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { ResponsiveDialog, type DesktopDialogSize } from "@/components/kit/ResponsiveDialog"
 import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { Button } from "@/components/ui/button"
 import { useIsPhone } from "@/hooks/useMediaQuery"
@@ -29,7 +29,7 @@ type EditorProps = EditorSubmit & {
   submitDisabled?: boolean
   error?: ReactNode
   secondaryActions?: ReactNode
-  size?: "default" | "wide"
+  size?: DesktopDialogSize
   returnFocusTo?: RefObject<HTMLElement | null>
   initialFocus?: string
   pinned?: ReactNode
@@ -77,8 +77,8 @@ export function Editor({ open, onOpenChange, title, description, submitLabel, pe
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
+      kind="form"
       dismissible={!pending}
-      closeButton
       size={size}
       title={title}
       description={description}

@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
 import { useDebounce } from "@/hooks/useDebounce"
-import { useIsMobile } from "@/hooks/useMediaQuery"
+import { focusPanelOnTouch, useIsMobile } from "@/hooks/useMediaQuery"
 import { refreshCustomThemes } from "@/hooks/useCustomThemes"
 import { APIError, api } from "@/lib/api"
 import { readThemeName, themeIdFromName, writeThemeName } from "@/lib/custom-theme-editor"
@@ -174,6 +174,7 @@ export function CustomThemeEditor({ target, onClose }: CustomThemeEditorProps) {
           side={isMobile ? "bottom" : "right"}
           className={isMobile ? "h-[85dvh] gap-3" : "w-full gap-3 sm:max-w-xl"}
           onInteractOutside={(event) => event.preventDefault()}
+          onOpenAutoFocus={focusPanelOnTouch}
         >
           <SheetHeader className="pb-0">
             <SheetTitle>
