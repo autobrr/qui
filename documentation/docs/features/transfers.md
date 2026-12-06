@@ -145,7 +145,30 @@ The field **After the Transfer** has four values:
 
 With every value except **Keep seeding on the source**, qui stops the torrent on the source before it starts the torrent on the target. Thus, the private tracker does not see two seeding locations at the same time.
 
+To keep seeding on the source until it stops or removes the torrent, see [Hand over seeding to another instance](#hand-over-seeding-to-another-instance).
+
 Seeding time and ratio start at zero on the target.
+
+## Hand over seeding to another instance
+
+Some trackers allow only one seeding location at a time. You can copy the files to the target now while the source keeps seeding. When a ratio or seeding-time rule stops or deletes the torrent on the source, an automation rule starts it on the target.
+
+1. Start a Transfer from the source to the target with these values:
+   - **After the Transfer**: **Keep seeding on the source**.
+   - **Leave the torrent stopped on the target**: on.
+   - **Tags**: `handover`.
+2. On the target, create an [automation](./automations.md) rule with these values:
+   - **Tracker**: `*`, or the tracker domain that allows one seeding location.
+   - **Condition**: **Tags** equals `handover` AND **Seeding on Other Instance** is `False`.
+   - **Action**: **Resume**.
+   - Optional: add a **Tag** action in **Remove only** mode for `handover` in the same rule. This removes `handover` when the torrent starts, so the rule does not restart it if you stop it later.
+
+When the Transfer finishes, the source keeps seeding and the target holds the stopped torrent with the `handover` tag.
+
+- While any matching torrent seeds on another active instance, **Seeding on Other Instance** is `True`, and the target stays stopped. This includes cross-seeds that still seed on the source and matching torrents on a third instance. This also works when qui has no local filesystem access to the source.
+- When no matching torrent seeds on another active instance, **Seeding on Other Instance** becomes `False`. On the next run of the rule, qui starts the torrent on the target.
+- If the source goes offline or cannot answer, qui treats **Seeding on Other Instance** as unknown and does not match the condition. The rule leaves the torrent stopped on the target until the source answers again.
+- Keep the source active in qui during the hand-over. If you disable the source in qui, cross-instance checks skip it, and the rule starts the torrent on the target.
 
 ## Files that stay on the source
 
