@@ -275,18 +275,18 @@ describe("bulk action module - confirmations", () => {
 
     act(() => result.current.pick({ action: "recheck" }))
     await flush()
-    expect(dialogTitle()).toBe("recheckDialog.title/2")
+    expect(alertTitle()).toBe("recheckDialog.title/2")
     expect(mockedApi.bulkAction).not.toHaveBeenCalled()
 
     clickButton("recheckDialog.confirm")
     await flush()
     expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action: "recheck", hashes: ["h1", "h2"] })]])
-    expect(dialogTitle()).toBeNull()
+    expect(alertTitle()).toBeNull()
 
     publish({ actionTarget: ticks("solo") })
     act(() => result.current.pick({ action: "reannounce" }))
     await flush()
-    expect(dialogTitle()).toBeNull()
+    expect(alertTitle()).toBeNull()
     expect(mockedApi.bulkAction.mock.calls[1]).toEqual([INSTANCE_ID, expect.objectContaining({ action: "reannounce", hashes: ["solo"] })])
   })
 
@@ -317,7 +317,7 @@ describe("bulk action module - confirmations", () => {
 
     act(() => result.current.pick({ action: "reannounce" }))
     publish({ actionTarget: ticks("h1", "h2", "h3") })
-    expect(dialogTitle()).toBe("reannounceDialog.title/3")
+    expect(alertTitle()).toBe("reannounceDialog.title/3")
 
     clickButton("reannounceDialog.confirm")
     await flush()
@@ -333,7 +333,7 @@ describe("bulk action module - confirmations", () => {
     clickButton("recheckDialog.confirm")
     await flush()
 
-    expect(dialogTitle()).toBeNull()
+    expect(alertTitle()).toBeNull()
     expect(shownRows("h1", "h2", "h3").map(row => row.state)).toEqual(["checkingUP", "checkingUP", "uploading"])
 
     request.reject(new Error("qbit down"))
@@ -347,20 +347,20 @@ describe("bulk action module - confirmations", () => {
     const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
 
     act(() => result.current.pick({ action: "recheck" }))
-    expect(dialogTitle()).toBe("recheckDialog.title/2")
+    expect(alertTitle()).toBe("recheckDialog.title/2")
 
     act(() => result.current.publish(null))
-    expect(dialogTitle()).toBeNull()
+    expect(alertTitle()).toBeNull()
   })
 
   it("closes an open confirmation when the selection becomes empty", () => {
     const { result, publish } = renderModule({ actionTarget: ticks("h1", "h2") })
 
     act(() => result.current.pick({ action: "recheck" }))
-    expect(dialogTitle()).toBe("recheckDialog.title/2")
+    expect(alertTitle()).toBe("recheckDialog.title/2")
 
     publish({ actionTarget: EMPTY_ACTION_TARGET })
-    expect(dialogTitle()).toBeNull()
+    expect(alertTitle()).toBeNull()
   })
 
   it("sends a select-all request with the scope and the Exclusions", async () => {
@@ -369,7 +369,7 @@ describe("bulk action module - confirmations", () => {
     const { result } = renderModule({ actionTarget })
 
     act(() => result.current.pick({ action: "recheck" }))
-    expect(dialogTitle()).toBe("recheckDialog.title/40")
+    expect(alertTitle()).toBe("recheckDialog.title/40")
     clickButton("recheckDialog.confirm")
     await flush()
 
@@ -378,7 +378,7 @@ describe("bulk action module - confirmations", () => {
   })
 })
 
-function deleteTitle() {
+function alertTitle() {
   return document.body.querySelector("[role=\"alertdialog\"] h2")?.textContent ?? null
 }
 
@@ -442,7 +442,7 @@ describe("bulk action module - delete", () => {
     })
 
     act(() => result.current.pick({ action: "delete" }))
-    expect(deleteTitle()).toBe("deleteDialog.title/2")
+    expect(alertTitle()).toBe("deleteDialog.title/2")
     await confirmDelete()
 
     expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action: "delete", hashes: ["h1", "h2"], selectAll: false, deleteFiles: false })]])
@@ -452,7 +452,7 @@ describe("bulk action module - delete", () => {
     expect(cache.totalCount).toBe(8)
     expect(mockedToast.success).toHaveBeenCalledWith("actionToasts.success.delete/2")
     expect(hasSelection(result.current.selection)).toBe(false)
-    expect(deleteTitle()).toBeNull()
+    expect(alertTitle()).toBeNull()
   })
 
   it("sends the Select all scope with the filters, and removes the loaded rows of the target", async () => {
@@ -465,7 +465,7 @@ describe("bulk action module - delete", () => {
     })
 
     act(() => result.current.pick({ action: "delete" }))
-    expect(deleteTitle()).toBe("deleteDialog.titleSelectAll/100")
+    expect(alertTitle()).toBe("deleteDialog.titleSelectAll/100")
     await confirmDelete("deleteDialog.deleteCount/100")
 
     const [, body] = mockedApi.bulkAction.mock.calls[0]
@@ -541,7 +541,7 @@ describe("bulk action module - delete", () => {
     expect((queryClient.getQueryData(TORRENTS_LIST_KEY) as CachedList).torrents.map(t => t.hash)).toEqual(["h1", "h2"])
     expect(shownRows("h1", "h2").map(row => row.hash)).toEqual(["h1", "h2"])
     expect(hasSelection(result.current.selection)).toBe(true)
-    expect(deleteTitle()).toBeNull()
+    expect(alertTitle()).toBeNull()
   })
 
   it("keeps the Delete dialog of a swiped card on its card when an earlier delete fails", async () => {
@@ -561,7 +561,7 @@ describe("bulk action module - delete", () => {
 
     expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.delete/2", { description: "boom" })
     expect(hasSelection(result.current.selection)).toBe(false)
-    expect(deleteTitle()).toBe("deleteDialog.title/1")
+    expect(alertTitle()).toBe("deleteDialog.title/1")
   })
 
   it("closes the dialog and hides the rows at once when the files stay, and keeps them hidden after the server answers", async () => {
@@ -573,7 +573,7 @@ describe("bulk action module - delete", () => {
     act(() => result.current.pick({ action: "delete" }))
     clickDeleteConfirm()
 
-    expect(deleteTitle()).toBeNull()
+    expect(alertTitle()).toBeNull()
     expect(hasSelection(result.current.selection)).toBe(false)
     expect(shownRows("h1", "h2").map(row => row.hash)).toEqual(["h2"])
 
@@ -592,7 +592,7 @@ describe("bulk action module - delete", () => {
     fireEvent.click(checkbox("deleteFiles"))
     clickButton("deleteDialog.deleteCountWithFiles/1")
 
-    expect(deleteTitle()).toBeNull()
+    expect(alertTitle()).toBeNull()
     expect(shownRows("h1", "h2").map(row => row.hash)).toEqual(["h1", "h2"])
 
     request.resolve()
@@ -694,7 +694,7 @@ describe("bulk action module - delete", () => {
     expect(mockedToast.error).toHaveBeenCalledTimes(1)
     expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.delete/1", { description: "boom" })
     expect(hasSelection(result.current.selection)).toBe(false)
-    expect(deleteTitle()).toBeNull()
+    expect(alertTitle()).toBeNull()
   })
 
   it("closes the dialog and clears the selection when a Select all delete fails in the Unified view", async () => {
@@ -708,7 +708,7 @@ describe("bulk action module - delete", () => {
     expect(mockedApi.bulkAction.mock.calls[0][0]).toBe(ALL_INSTANCES_ID)
     expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.delete/1", { description: "boom" })
     expect(hasSelection(result.current.selection)).toBe(false)
-    expect(deleteTitle()).toBeNull()
+    expect(alertTitle()).toBeNull()
   })
 
   it("refetches the list when a delete fails in the Unified view, for Select all and for ticked torrents", async () => {
@@ -1278,9 +1278,9 @@ describe("bulk action module - renders", () => {
     const rendersBefore = surfaceRenders
 
     act(() => picks[0]({ action: "recheck" }))
-    expect(dialogTitle()).toBe("recheckDialog.title/2")
+    expect(alertTitle()).toBe("recheckDialog.title/2")
     clickButton("recheckDialog.cancel")
-    expect(dialogTitle()).toBeNull()
+    expect(alertTitle()).toBeNull()
 
     expect(surfaceRenders).toBe(rendersBefore)
     expect(new Set(picks).size).toBe(1)

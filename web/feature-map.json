@@ -1071,13 +1071,6 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/bulk-actions/BulkActionDialogs.tsx#BulkActionDialogs": {
-      "routes": [
-        "/_authenticated",
-        "__root__"
-      ],
-      "steps": []
-    },
     "web/src/components/torrents/mobile-actions/MobileTorrentActionsSheet.tsx#MobileTorrentActionsSheet": {
       "routes": [
         "/_authenticated/instances/",
