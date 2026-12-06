@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
@@ -28,6 +29,7 @@ func TestLibraryScanSourceWaitsOutAnRSSCooldown(t *testing.T) {
 	require.Equal(t, 1, r.tries(), "the Trigger waits out the cooldown that RSS started")
 	require.Equal(t, models.CrossSeedSearchResultStatusSkipped, waited.Status, "a pack that waits is a skip, not a failure")
 	require.Equal(t, seasonPackWaitMessage(restyled), waited.Message)
+	require.Equal(t, runresult.SeasonPackCooldown.String(), waited.Reason, "the run dialog says the pack waits for its cooldown")
 
 	r.age(t, 12*time.Hour+time.Minute)
 	r.sourceSearch(t, triggerSeededSearch, restyled, cooldownPackTorrent(t, restyled, 2*cooldownPiece))

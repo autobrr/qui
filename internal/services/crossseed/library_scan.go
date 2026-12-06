@@ -1524,7 +1524,7 @@ func (s *Service) crossSeedSearchAttempt(ctx context.Context, instanceID int, de
 		return result, resp, nil
 	}
 	if resp.seasonPackSkip != "" {
-		setSearchResultReason(result, runresult.NoInstance, resp.seasonPackSkip)
+		setSearchResultReason(result, resp.seasonPackSkipReason, resp.seasonPackSkip)
 		return result, resp, nil
 	}
 
