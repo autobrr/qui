@@ -10,19 +10,19 @@ import { SectionedPage } from "@/components/layout/SectionedPage"
 import { useShownSectionTitle } from "@/components/layout/shown-section"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useRouteTitle } from "@/hooks/useTabTitle"
-import { trackPageLoader, useLoadingAge } from "@/lib/loading-handoff"
+import { trackPageLoader, useLoadingWait } from "@/lib/loading-handoff"
 import { useMatch, useRouter, useRouterState, useSearch, type AnyRoute } from "@tanstack/react-router"
 import type { ComponentProps, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 function Aged({ children }: { children: ReactNode }) {
-  return <span className="contents" style={useLoadingAge()}>{children}</span>
+  return <span {...useLoadingWait()} className="contents">{children}</span>
 }
 
 export function PendingStatus({ children }: { children: ReactNode }) {
   const { t } = useTranslation("common")
   return (
-    <div ref={trackPageLoader} role="status" aria-busy="true" className="contents" style={useLoadingAge()}>
+    <div ref={trackPageLoader} role="status" aria-busy="true" className="contents" style={useLoadingWait().style}>
       <span className="sr-only">{t("mobileNav.loading")}</span>
       {children}
     </div>

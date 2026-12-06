@@ -42,6 +42,31 @@ it.each(animatedPart)("goes on with the wait of the page loader before it in $na
   expect((part(container) as HTMLElement).style.getPropertyValue("--loading-age")).toBe("900ms")
 })
 
+it("goes on with the wait in a placeholder that takes the place of another one after the page loader left", () => {
+  const clock = loadingClock()
+  const hidePageLoader = trackPageLoader(document.body)
+  clock.after(200)
+  const { container, rerender } = render(<ListPlaceholder />)
+  hidePageLoader?.()
+  clock.after(2000)
+
+  rerender(<TablePlaceholder />)
+
+  expect((container.firstElementChild as HTMLElement).style.getPropertyValue("--loading-age")).toBe("2000ms")
+})
+
+it("starts its own wait in a bar that follows the last placeholder by more than the handoff time", () => {
+  const clock = loadingClock()
+  const first = render(<ListPlaceholder />)
+  clock.after(2000)
+  first.unmount()
+  clock.after(2400)
+
+  const { container } = render(<Skeleton />)
+
+  expect(container.firstElementChild?.hasAttribute("style")).toBe(false)
+})
+
 it("starts its own wait in a bar that follows no page loader", () => {
   loadingClock()
 
