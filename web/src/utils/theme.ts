@@ -166,7 +166,7 @@ const applyTheme = async (theme: Theme, variation: string | null, isDark: boolea
 
   root.setAttribute("data-theme", theme.id);
   applyCriticalBackground(root, cssVars);
-  cacheAppliedTheme(theme, cssVars);
+  cacheAppliedTheme(theme);
   paintPreview(isDark);
 
   if (ENABLE_THEME_TRANSITIONS && withTransition) {
@@ -176,13 +176,34 @@ const applyTheme = async (theme: Theme, variation: string | null, isDark: boolea
   }
 };
 
-const handleSystemThemeChange = async (event: MediaQueryListEvent): Promise<void> => {
-  if (getCurrentThemeMode() === THEME_AUTO) {
-    const theme = getCurrentTheme();
-    const variation = getThemeVariation(theme.id);
-    await applyTheme(theme, variation, event.matches, true);
-    dispatchThemeChange(THEME_AUTO, theme, true, variation);
+const syncSystemTheme = async (matches: boolean): Promise<void> => {
+  if (getCurrentThemeMode() !== THEME_AUTO) {
+    return;
   }
+  const theme = getCurrentTheme();
+  const variation = getThemeVariation(theme.id);
+  await applyTheme(theme, variation, matches, true);
+  dispatchThemeChange(THEME_AUTO, theme, true, variation);
+};
+
+const handleSystemThemeChange = async (event: MediaQueryListEvent): Promise<void> => {
+  if (getCurrentThemeMode() !== THEME_AUTO || document.hidden) {
+    return;
+  }
+  await syncSystemTheme(event.matches);
+};
+
+const handleVisibilityChange = async (): Promise<void> => {
+  if (document.hidden || getCurrentThemeMode() !== THEME_AUTO) {
+    return;
+  }
+  const matches = getSystemPreference().matches;
+  const theme = getCurrentTheme();
+  const expectedDark = themeLook(theme, matches).dark;
+  if (!preview && document.documentElement.classList.contains(THEME_DARK) === expectedDark) {
+    return;
+  }
+  await syncSystemTheme(matches);
 };
 
 const injectThemeStyles = (): void => {
@@ -336,6 +357,8 @@ export const initializeTheme = async (): Promise<void> => {
   await applyTheme(theme, variation, isDark, false);
 
   addMediaQueryListener(systemPreference, handleSystemThemeChange);
+  document.removeEventListener("visibilitychange", handleVisibilityChange);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
 };
 
 export const setThemeVariation = async (variation: string): Promise<void> => {
