@@ -645,22 +645,12 @@
       "count": 1
     }
   },
-  "src/components/search/SearchForm.test.tsx": {
-    "qui/no-partial-media-query-mock": {
-      "count": 1
-    }
-  },
   "src/components/search/SearchForm.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     },
     "shadcn/no-restyle": {
       "count": 5
-    }
-  },
-  "src/components/search/SearchResults.test.tsx": {
-    "qui/no-partial-media-query-mock": {
-      "count": 1
     }
   },
   "src/components/search/SearchResults.tsx": {
@@ -768,11 +758,6 @@
       "count": 1
     }
   },
-  "src/components/shares/SharesTab.test.tsx": {
-    "qui/no-partial-media-query-mock": {
-      "count": 1
-    }
-  },
   "src/components/spreadsheet/SpreadsheetFormulaBar.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -875,11 +860,6 @@
       "count": 5
     }
   },
-  "src/components/support/SupportDialog.test.tsx": {
-    "qui/no-partial-media-query-mock": {
-      "count": 1
-    }
-  },
   "src/components/support/SupportDialog.tsx": {
     "qui/button-icon-size": {
       "count": 1
@@ -915,11 +895,6 @@
       "count": 1
     }
   },
-  "src/components/themes/CustomThemeEditor.test.tsx": {
-    "qui/no-partial-media-query-mock": {
-      "count": 1
-    }
-  },
   "src/components/themes/CustomThemeEditor.tsx": {
     "qui/button-icon-size": {
       "count": 1
@@ -928,11 +903,6 @@
       "count": 2
     },
     "shadcn/no-arbitrary-values": {
-      "count": 1
-    }
-  },
-  "src/components/themes/CustomThemeEditor.visit.test.tsx": {
-    "qui/no-partial-media-query-mock": {
       "count": 1
     }
   },
@@ -1413,11 +1383,6 @@
   "src/components/transfers/TransferSelectionBar.tsx": {
     "shadcn/no-restyle": {
       "count": 4
-    }
-  },
-  "src/components/transfers/TransfersTab.test.tsx": {
-    "qui/no-partial-media-query-mock": {
-      "count": 1
     }
   },
   "src/components/transfers/TransfersTab.tsx": {

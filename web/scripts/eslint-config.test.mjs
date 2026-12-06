@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, it } from "node:test"
 import { ESLint } from "eslint"
@@ -7,7 +8,7 @@ import config from "../eslint.config.js"
 import { bottomBarAllowlist, bottomBarSelectors } from "./bottom-bar-guard.mjs"
 import { listFilterAllowlist, listFilterSelectors } from "./list-filter-guard.mjs"
 import { headerBrandGuardedFiles, pageHeaderInternalImportPattern, pageHeaderOwnerFiles } from "./page-shell-guard.mjs"
-import { bottomSheetSelector, drawerImportPatterns, phonePanelAllowlist } from "./phone-panel-guard.mjs"
+import { bottomSheetSelector, modalExemptFiles, modalImportPatterns, modalLifts, modalMigrationAllowlist, modalPermanentExceptions } from "./modal-guard.mjs"
 
 const webRoot = path.resolve(import.meta.dirname, "..")
 
@@ -50,22 +51,16 @@ describe("eslint.config.js override inheritance", () => {
     assert.ok(base, "expected base no-restricted-imports block")
     const baseKeys = base.rules["no-restricted-imports"][1].patterns.map(importPatternKey)
 
-    const phoneFiles = new Set(Object.keys(phonePanelAllowlist))
     const pageHeaderFiles = new Set([...pageHeaderOwnerFiles, ...headerBrandGuardedFiles])
-    const drawerKeys = drawerImportPatterns.map(importPatternKey)
+    const modalKeys = modalImportPatterns.map(importPatternKey)
     const pageHeaderKey = importPatternKey(pageHeaderInternalImportPattern)
+    const blocks = config.filter(block => !block.name?.startsWith("modal-guard/"))
 
     const allowedForBlock = (block) => {
       const files = block.files ?? []
       if (files.length === 0) return undefined
-      if (files.every(file => phoneFiles.has(file))) return drawerKeys
       if (files.every(file => pageHeaderFiles.has(file))) return [pageHeaderKey]
-      if (files.includes("src/pages/Settings.tsx")) {
-        const blockPatterns = block.rules["no-restricted-imports"][1].patterns
-        const coversDrawer = blockPatterns.some(pattern => new RegExp(pattern.regex).test("@/components/ui/drawer"))
-        assert.ok(coversDrawer, "settings override must still restrict ui/drawer")
-        return ["(^|/)ui/drawer$"]
-      }
+      if (files.includes("src/pages/Settings.tsx")) return []
 
       const key = JSON.stringify(files)
       const byFiles = new Map([
@@ -115,9 +110,16 @@ describe("eslint.config.js override inheritance", () => {
     }
 
     let overrideCount = 0
-    for (const block of config) {
+    for (const block of blocks) {
       if (block === base || !block.rules?.["no-restricted-imports"]) continue
       overrideCount += 1
+      for (let index = config.indexOf(block) + 1; config[index]?.name?.startsWith("modal-guard/"); index += 1) {
+        const twin = config[index]
+        if (!twin.rules["no-restricted-imports"]) continue
+        const twinPatterns = new Set(twin.rules["no-restricted-imports"][1].patterns.map(importPatternKey))
+        const twinDropped = block.rules["no-restricted-imports"][1].patterns.map(importPatternKey).filter(pattern => !twinPatterns.has(pattern))
+        assert.ok(twinDropped.length > 0 && twinDropped.every(key => modalKeys.includes(key)), `${twin.name} after ${JSON.stringify(block.files)} must drop only modal patterns, dropped ${JSON.stringify(twinDropped)}`)
+      }
       const patterns = new Set(block.rules["no-restricted-imports"][1].patterns.map(importPatternKey))
       const dropped = baseKeys.filter(pattern => !patterns.has(pattern)).sort()
       const allowed = allowedForBlock(block)
@@ -180,9 +182,7 @@ describe("eslint.config.js override inheritance", () => {
     const tooltipDelay = baseSelectors.filter(selector => selector.includes("delayDuration"))
     const tooltipProvider = baseSelectors.filter(selector => selector.includes("TooltipProvider"))
     const bottomSheet = [bottomSheetSelector.selector]
-    const uiExempt = [...rawText, ...bottomBar, ...listFilter, ...bottomSheet]
-
-    const phoneFiles = new Set(Object.keys(phonePanelAllowlist))
+    const uiExempt = [...rawText, ...bottomBar, ...listFilter]
     const bottomBarFiles = new Set(Object.keys(bottomBarAllowlist))
     const listFilterFiles = new Set(Object.keys(listFilterAllowlist))
 
@@ -199,7 +199,6 @@ describe("eslint.config.js override inheritance", () => {
         return [...uiExempt, ...tooltipDelay]
       }
       if (files.length === 1 && files[0] === "src/pages/*.tsx") return []
-      if (files.every(file => phoneFiles.has(file))) return bottomSheet
       if (files.every(file => listFilterFiles.has(file))) {
         return files.every(file => bottomBarFiles.has(file)) ? [...bottomBar, ...listFilter] : listFilter
       }
@@ -210,6 +209,15 @@ describe("eslint.config.js override inheritance", () => {
     let overrideCount = 0
     for (const block of config) {
       if (block === base || !block.rules?.["no-restricted-syntax"]) continue
+      if (block.name?.startsWith("modal-guard/")) {
+        let parentIndex = config.indexOf(block) - 1
+        while (config[parentIndex].name?.startsWith("modal-guard/")) parentIndex -= 1
+        const before = config[parentIndex]
+        const kept = new Set(block.rules["no-restricted-syntax"].slice(1).map(entry => entry.selector))
+        const dropped = before.rules["no-restricted-syntax"].slice(1).map(entry => entry.selector).filter(selector => !kept.has(selector))
+        assert.deepEqual(dropped, bottomSheet, `the modal exemption after ${JSON.stringify(before.files)} must drop only the bottom sheet selector`)
+        continue
+      }
       overrideCount += 1
       const selectors = new Set(block.rules["no-restricted-syntax"].slice(1).map(entry => entry.selector))
       const dropped = baseSelectors.filter(selector => !selectors.has(selector)).sort()
@@ -290,6 +298,108 @@ describe("eslint.config.js override inheritance", () => {
       )
       const syntaxHits = ids.filter(id => id === "no-restricted-syntax")
       assert.equal(syntaxHits.length, 2, `expected 2 syntax errors in ${filePath}, got ${JSON.stringify(ids)}`)
+    }
+  })
+})
+
+describe("modal guard", () => {
+  const modalKeys = modalImportPatterns.map(importPatternKey)
+  const representativeFiles = [
+    "src/components/torrents/NewPanel.tsx",
+    "src/hooks/useTorrentListController.ts",
+    "src/components/torrents/bulk-actions/NewAction.tsx",
+    "src/hooks/useCopyGroupRows.ts",
+    "src/components/ui/sonner.tsx",
+    "src/components/ui/NewPart.tsx",
+    "src/components/ui/tooltip.tsx",
+    "src/components/ui/SystemNoticeList.tsx",
+    "src/lib/incognito/index.ts",
+    "src/components/settings/NewTab.tsx",
+    "src/components/themes/NewThemePart.tsx",
+    "src/components/layout/NewBar.tsx",
+    "src/components/layout/HeaderInstanceTitle.tsx",
+    "src/layouts/AppLayout.tsx",
+    "src/pages/NewPage.tsx",
+    "src/App.tsx",
+    "src/components/layout/Sidebar.tsx",
+    ...Object.keys(bottomBarAllowlist),
+    ...Object.keys(listFilterAllowlist),
+  ].filter(file => !modalExemptFiles.includes(file))
+
+  async function effective(file) {
+    const resolved = await lintWithoutTypeInfo().calculateConfigForFile(path.join(webRoot, file))
+    const imports = resolved.rules["no-restricted-imports"]?.[1]?.patterns?.map(importPatternKey) ?? []
+    const syntax = (resolved.rules["no-restricted-syntax"] ?? []).slice(1).map(entry => entry.selector)
+    return { imports, syntax }
+  }
+
+  it("bans every raw modal import in a file of every override block", async () => {
+    for (const file of representativeFiles) {
+      const { imports } = await effective(file)
+      for (const key of modalKeys) assert.ok(imports.includes(key), `${file} must ban ${key}`)
+    }
+  })
+
+  it("bans a bottom sheet in a file of every override block", async () => {
+    for (const file of representativeFiles) {
+      const { syntax } = await effective(file)
+      assert.ok(syntax.includes(bottomSheetSelector.selector), `${file} must ban a bottom SheetContent`)
+    }
+  })
+
+  it("lifts only the bans that a listed file needs, and keeps the other bans of its blocks", async () => {
+    const dialogKeys = modalKeys.filter(key => /dialog|command/.test(key))
+    const drawerKeys = modalKeys.filter(key => !dialogKeys.includes(key))
+    for (const file of modalExemptFiles) {
+      const lifted = modalLifts(file)
+      const { imports, syntax } = await effective(file)
+      for (const key of dialogKeys) assert.equal(!imports.includes(key), lifted.includes("dialog"), `${file}: ${key}`)
+      for (const key of drawerKeys) assert.equal(!imports.includes(key), lifted.includes("drawer"), `${file}: ${key}`)
+      if (!file.endsWith(".test.tsx")) assert.equal(!syntax.includes(bottomSheetSelector.selector), lifted.includes("drawer"), `${file}: a bottom SheetContent`)
+      assert.ok(imports.includes("^@radix-ui/react-(alert-)?dialog$") || file.startsWith("src/components/ui/"), `${file} keeps the Radix dialog ban`)
+    }
+    const header = await effective("src/components/layout/Header.tsx")
+    assert.ok(header.imports.some(key => key.includes("usePersistedSidebarState")), "Header.tsx keeps the header brand ban")
+  })
+
+  it("reports raw modals in code and leaves side panels alone", async () => {
+    const eslint = lintWithoutTypeInfo()
+    const banned = [
+      ["import { Dialog } from \"@/components/ui/dialog\"\nexport const x = Dialog\n", "src/components/torrents/NewPanel.tsx"],
+      ["import { AlertDialog } from \"../ui/alert-dialog\"\nexport const x = AlertDialog\n", "src/components/settings/NewTab.tsx"],
+      ["import { Drawer } from \"vaul\"\nexport const x = Drawer\n", "src/components/torrents/bulk-actions/NewAction.tsx"],
+      ["import { CommandDialog } from \"@/components/ui/command\"\nexport const x = CommandDialog\n", "src/pages/NewPage.tsx"],
+      ["import { Dialog } from \"@/components/ui/dialog\"\nexport const x = Dialog\n", "src/components/layout/NewBar.tsx"],
+    ]
+    for (const [code, file] of banned) {
+      const ids = await ruleIds(eslint, code, file)
+      assert.ok(ids.includes("no-restricted-imports"), `expected ${file} to reject a raw modal, got ${JSON.stringify(ids)}`)
+    }
+
+    const command = await ruleIds(eslint, "import { Command } from \"@/components/ui/command\"\nexport const x = Command\n", "src/components/torrents/NewPanel.tsx")
+    assert.ok(!command.includes("no-restricted-imports"))
+
+    const drawerInMigration = await ruleIds(eslint, "import { Drawer } from \"vaul\"\nexport const x = Drawer\n", "src/components/layout/Header.tsx")
+    assert.ok(drawerInMigration.includes("no-restricted-imports"), "a file on the migration allowlist may keep its dialog, not add a drawer")
+
+    const sheet = (side) => `import { Sheet, SheetContent } from "@/components/ui/sheet"\nexport function Panel() { return <Sheet><SheetContent side="${side}" /></Sheet> }\n`
+    assert.ok(!(await ruleIds(eslint, sheet("left"), "src/components/torrents/NewPanel.tsx")).includes("no-restricted-syntax"))
+    assert.ok(!(await ruleIds(eslint, sheet("right"), "src/components/torrents/NewPanel.tsx")).includes("no-restricted-syntax"))
+    assert.ok((await ruleIds(eslint, sheet("bottom"), "src/components/torrents/NewPanel.tsx")).includes("no-restricted-syntax"))
+
+    const allowed = await ruleIds(eslint, "import { Dialog } from \"@/components/ui/dialog\"\nexport const x = Dialog\n", "src/components/layout/Header.tsx")
+    assert.ok(!allowed.includes("no-restricted-imports"), `Header.tsx is on the migration allowlist, got ${JSON.stringify(allowed)}`)
+  })
+
+  it("lists each file once, and only files that still import a raw modal", () => {
+    const permanent = Object.keys(modalPermanentExceptions)
+    for (const file of Object.keys(modalMigrationAllowlist)) {
+      assert.ok(!permanent.includes(file), `${file} is on both lists`)
+      const source = readFileSync(path.join(webRoot, file), "utf8")
+      const imports = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map(match => match[1])
+      const raw = imports.some(specifier => modalImportPatterns.some(pattern => !pattern.importNames && new RegExp(pattern.regex).test(specifier)))
+      assert.ok(raw, `${file} no longer imports a raw dialog, alert dialog, or drawer. Delete it from scripts/modal-migration-allowlist.json.`)
+      assert.ok(modalMigrationAllowlist[file].trim().length > 0, `${file} needs a reason`)
     }
   })
 })

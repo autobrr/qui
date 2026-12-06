@@ -24,7 +24,7 @@ import { noNativeTitle } from './scripts/no-native-title-rule.mjs'
 import { noPartialMediaQueryMock } from './scripts/no-partial-media-query-mock-rule.mjs'
 import { noRawTable } from './scripts/no-raw-table-rule.mjs'
 import { headerBrandGuardedFiles, headerBrandImportPattern, pageHeaderInternalImportPattern, pageHeaderOwnerFiles, pageShellSelectors } from './scripts/page-shell-guard.mjs'
-import { bottomSheetSelector, drawerImportPatterns, phonePanelExemptions } from './scripts/phone-panel-guard.mjs'
+import { bottomSheetSelector, modalImportPatterns, withModalGuard } from './scripts/modal-guard.mjs'
 import { themeLook } from './scripts/theme-look-rule.mjs'
 
 const copyGroupImportPattern = {
@@ -124,16 +124,8 @@ const gazelleSiteSelectors = [
 const settingsKitMessage = 'Settings builds on the kit in @/components/kit: Section for a card, Editor for a form in a dialog or a sheet, ConfirmDialog for a question before a step. Read src/components/kit/AGENTS.md.'
 
 const settingsKitImportPatterns = [{
-  regex: '(^|/)ui/(card|dialog|alert-dialog|sheet|drawer)$',
+  regex: '(^|/)ui/(card|sheet)$',
   allowTypeImports: true,
-  message: settingsKitMessage,
-}, {
-  regex: '^vaul$',
-  allowTypeImports: true,
-  message: settingsKitMessage,
-}, {
-  regex: '(^|/)ui/command$',
-  importNames: ['CommandDialog'],
   message: settingsKitMessage,
 }]
 
@@ -175,10 +167,10 @@ const tooltipProviderSelector = {
 
 const without = (items, excluded) => items.filter(item => !excluded.includes(item))
 
-const allImportPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern, ...drawerImportPatterns, ...runHistoryImportPatterns]
+const allImportPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern, ...modalImportPatterns, ...runHistoryImportPatterns]
 const allPropertyRestrictions = [bulkActionRestriction, tabTitleRestriction, ...runResultsRestrictions, ...sitePickRestrictions]
 const allSyntaxSelectors = [...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors, tooltipDelaySelector, tooltipProviderSelector, bottomSheetSelector]
-const uiSyntaxExcluded = [...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors, bottomSheetSelector]
+const uiSyntaxExcluded = [...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors]
 const bottomBarExemptSelectors = without(allSyntaxSelectors, bottomBarSelectors)
 const pageSelectors = [
   ...allSyntaxSelectors,
@@ -196,7 +188,7 @@ const effectHooks = {
   'src/hooks/useTabTitle.ts': 'Writes the browser tab title.',
 }
 
-export default tseslint.config([
+export default withModalGuard(tseslint.config([
   globalIgnores(['dist', '@web/pnpm-lock.yaml', 'vite.config.ts']),
   {
     files: ['**/*.{ts,tsx}'],
@@ -321,7 +313,6 @@ export default tseslint.config([
       'no-restricted-syntax': ['error', ...allSyntaxSelectors],
     },
   },
-  ...phonePanelExemptions(allImportPatterns, allSyntaxSelectors),
   {
     files: ['src/components/ui/**'],
     ignores: ['**/*.test.{ts,tsx}'],
@@ -364,7 +355,7 @@ export default tseslint.config([
     ignores: settingsKitAllowlist,
     rules: {
       'no-restricted-imports': ['error', {
-        patterns: [...without(allImportPatterns, drawerImportPatterns), ...settingsKitImportPatterns],
+        patterns: [...allImportPatterns, ...settingsKitImportPatterns],
       }],
     },
   },
@@ -507,4 +498,4 @@ export default tseslint.config([
       'shadcn/no-raw-colors': 'off',
     },
   },
-])
+]))
