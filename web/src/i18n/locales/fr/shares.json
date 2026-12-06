@@ -5,7 +5,7 @@
     "endAtFirstDownload": "Terminer au premier téléchargement complet",
     "endAtFirstDownloadDescription": "Le Partage se termine dès qu'un client possède tous les fichiers.",
     "firstDownloaderOnly": "Premier téléchargeur uniquement",
-    "firstDownloaderOnlyDescription": "Quand cette option est activée, le tracker donne votre adresse uniquement à la première adresse qui télécharge, donc deux clients derrière une même adresse la reçoivent tous les deux. Quand elle est désactivée, chaque client qui possède le .torrent reçoit votre adresse et les adresses des autres destinataires, afin qu'ils puissent télécharger les uns des autres. Cela contrôle qui apprend votre adresse par le tracker, pas qui peut se connecter.",
+    "firstDownloaderOnlyDescription": "Activé : seule la première adresse qui télécharge reçoit la vôtre, donc deux clients derrière elle la reçoivent tous les deux. Désactivé : les destinataires reçoivent aussi leurs adresses mutuelles et peuvent télécharger les uns des autres.",
     "firstDownloaderOnlyUnavailable": "Indisponible avec un tracker externe : qui ne voit aucune annonce."
   },
   "settings": {
