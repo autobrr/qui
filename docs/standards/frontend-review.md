@@ -2,7 +2,6 @@
 
 ## React Effects
 
-- ESLint reports a second effect, or an effect that returns no cleanup, in a hook of `effectHooks` in `web/eslint.config.js` as `qui/effect-hook-shape`. ADR 0083 has the reason.
 - A fetch in a hook of `effectHooks` drops a stale response.
 - Reference: https://react.dev/learn/you-might-not-need-an-effect
 
