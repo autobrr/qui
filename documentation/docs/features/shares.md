@@ -40,7 +40,7 @@ If you turned off authentication for listed networks with `QUI__AUTH_DISABLED` a
 3. Set the three fields. They start with the defaults from **Settings → Shares**:
    - **Days until a Share ends**: 7 by default, 365 at most.
    - **End at the first complete download**: the Share ends when one client has every file. On by default.
-   - **Only the first downloader**: the tracker gives your address to the first client that downloads, and to no other client. On by default. This controls who learns your address from the tracker. It does not control who can connect to your client.
+   - **Only the first downloader**: when on, the tracker gives your address only to the first address that downloads, so two clients behind one address both get it. When off, each client that has the `.torrent` gets your address and the addresses of the other recipients, so they can download from each other. On by default. This controls who learns your address from the tracker. It does not control who can connect to your client.
 4. Click **Create**.
 5. Click **.torrent** to download the file, and click **Copy message** to copy the message.
 6. Send the `.torrent` and the message to your friend.

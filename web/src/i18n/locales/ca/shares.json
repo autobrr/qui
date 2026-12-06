@@ -5,7 +5,7 @@
     "endAtFirstDownload": "Acaba a la primera baixada completa",
     "endAtFirstDownloadDescription": "La Compartició acaba tan bon punt un client té tots els fitxers.",
     "firstDownloaderOnly": "Només el primer que baixa",
-    "firstDownloaderOnlyDescription": "El tracker dona la teva adreça al primer client que baixa, i a cap altre. Això controla qui coneix la teva adreça a través del tracker, no qui s'hi pot connectar.",
+    "firstDownloaderOnlyDescription": "Quan aquesta opció està activada, el tracker dona la teva adreça només a la primera adreça que baixa, de manera que dos clients darrere d'una mateixa adreça la reben tots dos. Quan està desactivada, cada client que té el .torrent rep la teva adreça i les adreces dels altres destinataris, perquè puguin baixar els uns dels altres. Això controla qui coneix la teva adreça a través del tracker, no qui s'hi pot connectar.",
     "firstDownloaderOnlyUnavailable": "No disponible amb un tracker extern: qui no veu cap anunci."
   },
   "settings": {

@@ -5,7 +5,7 @@
     "endAtFirstDownload": "Ukončit po prvním dokončeném stažení",
     "endAtFirstDownloadDescription": "Sdílení skončí, jakmile má jeden klient všechny soubory.",
     "firstDownloaderOnly": "Jen první stahující",
-    "firstDownloaderOnlyDescription": "Tracker předá vaši adresu prvnímu klientovi, který začne stahovat, a nikomu jinému. Určuje to, kdo se od trackeru dozví vaši adresu, ne kdo se může připojit.",
+    "firstDownloaderOnlyDescription": "Když je zapnuto, tracker předá vaši adresu jen první adrese, která stahuje, takže dva klienti za jednou adresou ji dostanou oba. Když je vypnuto, každý klient, který má .torrent, dostane vaši adresu i adresy ostatních příjemců, aby mohli stahovat jeden od druhého. Určuje to, kdo se od trackeru dozví vaši adresu, ne kdo se může připojit.",
     "firstDownloaderOnlyUnavailable": "S externím trackerem nedostupné: qui nevidí žádná ohlášení."
   },
   "settings": {
