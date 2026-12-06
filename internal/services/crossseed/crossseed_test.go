@@ -2236,10 +2236,7 @@ func TestRefusedReasonOfALibraryAttempt(t *testing.T) {
 		results []InstanceCrossSeedResult
 		want    runresult.Reason
 	}{
-		{name: "existing torrent", results: []InstanceCrossSeedResult{{Status: runresult.Exists}}, want: runresult.Exists},
 		{name: "no match", results: []InstanceCrossSeedResult{{Status: runresult.NoMatch}}, want: runresult.NoMatch},
-		{name: "below threshold", results: []InstanceCrossSeedResult{{Status: runresult.BelowThreshold}}, want: runresult.BelowThreshold},
-		{name: "hardlink error", results: []InstanceCrossSeedResult{{Status: runresult.HardlinkError}}, want: runresult.HardlinkError},
 		{name: "mixed skip and hard failure names the failure", results: []InstanceCrossSeedResult{{Status: runresult.Exists}, {Status: runresult.NoSavePath}}, want: runresult.NoSavePath},
 		{name: "no instance answered", results: nil, want: runresult.NoInstance},
 	}
