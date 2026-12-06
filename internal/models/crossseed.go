@@ -2186,4 +2186,3 @@ func decodeSearchFilters(src sql.NullString, dest *CrossSeedSearchFilters) error
 	*dest = tmp
 	return nil
 }
-
