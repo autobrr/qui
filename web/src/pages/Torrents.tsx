@@ -6,6 +6,7 @@
 import { SpreadsheetFormulaBar } from "@/components/spreadsheet/SpreadsheetFormulaBar"
 import { SpreadsheetSheetTabs } from "@/components/spreadsheet/SpreadsheetSheetTabs"
 import { FilterSidebar } from "@/components/torrents/FilterSidebar"
+import { FilterSidebarDock } from "@/components/torrents/FilterSidebarDock"
 import { TorrentCreationTasks } from "@/components/torrents/TorrentCreationTasks"
 import { TorrentCreatorDialog } from "@/components/torrents/TorrentCreatorDialog"
 import { TorrentDetailsPanel } from "@/components/torrents/TorrentDetailsPanel"
@@ -22,7 +23,6 @@ import { useMobileDetailsHistory } from "@/hooks/useMobileDetailsHistory"
 import { usePersistedColumnFilters } from "@/hooks/usePersistedColumnFilters"
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
 import { usePersistedFilters } from "@/hooks/usePersistedFilters"
-import { usePersistedFilterSidebarState } from "@/hooks/usePersistedFilterSidebarState"
 import { usePersistedTitleBarSpeeds } from "@/hooks/usePersistedTitleBarSpeeds"
 import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedInstanceFilter"
 import { useSwipeToClose } from "@/hooks/useSwipeToClose"
@@ -34,7 +34,6 @@ import { api } from "@/lib/api"
 import { ALL_INSTANCES_ID, isAllInstancesScope, normalizeUnifiedInstanceIds } from "@/lib/instances"
 import { useSpreadsheetDisguise } from "@/lib/spreadsheet-disguise"
 import { hasSelection, selectionScope } from "@/lib/torrent-selection"
-import { cn } from "@/lib/utils"
 import type { Category, CrossInstanceTorrent, Torrent, TorrentCounts } from "@/types"
 import { InstanceDisabledNotice, InstanceLoading, InstanceNotFound } from "@/components/layout/InstanceRouteStates"
 import { getRouteApi, useNavigate, useSearch } from "@tanstack/react-router"
@@ -63,7 +62,6 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
   const { t } = useTranslation("torrents")
   const isAllInstances = isAllInstancesView || isAllInstancesScope(instanceId)
   const [filters, setFilters] = usePersistedFilters(instanceId)
-  const [filterSidebarCollapsed] = usePersistedFilterSidebarState(false)
   const { viewMode } = usePersistedCompactViewState("desktop")
   const { selection, dispatch: dispatchSelection } = useTorrentSelectionContext()
   const routeSearch = useSearch({ strict: false }) as { q?: string }
@@ -100,7 +98,6 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
   })
   usePageTitle({ detail: isAllInstances ? undefined : instanceName, speeds: titleBarSpeeds })
 
-  const sidebarWidth = viewMode === "dense" ? "260px" : "320px"
   const [selectedTorrent, setSelectedTorrent] = useState<Torrent | null>(null)
   const [selectionInstanceId, setSelectionInstanceId] = useState(instanceId)
   if (selectionInstanceId !== instanceId) {
@@ -425,42 +422,66 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
     }
   }, [isMobile])
 
+  const isFilterDataStale = lastInstanceId !== null && lastInstanceId !== instanceId
+
+  const renderDesktopSidebar = useCallback((options?: {
+    embedded?: boolean
+    headerActions?: React.ReactNode
+    forcedSection?: "views" | "status" | "categories" | "tags" | "trackers" | "custom"
+  }) => (
+    <FilterSidebar
+      key={`filter-sidebar-${instanceId}`}
+      embedded={options?.embedded}
+      headerActions={options?.headerActions}
+      forcedSection={options?.forcedSection}
+      instanceId={instanceId}
+      instanceIds={unifiedScopeInstanceIds}
+      readOnly={isAllInstances}
+      supportsTrackerHealth={isAllInstances ? supportsTrackerHealth : undefined}
+      selectedFilters={filters}
+      onFilterChange={setFilters}
+      torrentCounts={torrentCounts}
+      categorySizes={categorySizes}
+      tagSizes={tagSizes}
+      categories={categories}
+      tags={tags}
+      useSubcategories={useSubcategories}
+      isStaleData={isFilterDataStale}
+      isMobile={false}
+    />
+  ), [
+    categories,
+    categorySizes,
+    filters,
+    instanceId,
+    isAllInstances,
+    isFilterDataStale,
+    setFilters,
+    supportsTrackerHealth,
+    tagSizes,
+    tags,
+    torrentCounts,
+    unifiedScopeInstanceIds,
+    useSubcategories,
+  ])
+
   return (
     <div className="flex h-full relative">
-      <div
-        className={cn(
-          "hidden md:flex shrink-0 h-full overflow-hidden transition-[flex-basis,width] duration-300 ease-in-out",
-          filterSidebarCollapsed && "basis-0"
-        )}
-        style={{ flexBasis: filterSidebarCollapsed ? 0 : sidebarWidth }}
-        aria-hidden={filterSidebarCollapsed}
-      >
-        <div
-          className={cn(
-            "h-full overflow-hidden transition-[transform,opacity,width] duration-300 ease-in-out",
-            filterSidebarCollapsed ? "-translate-x-full opacity-0 pointer-events-none" : "translate-x-0 opacity-100"
-          )}
-          style={{ width: sidebarWidth }}
-        >
-          <FilterSidebar
-            key={`filter-sidebar-${instanceId}`}
-            instanceId={instanceId}
-            instanceIds={unifiedScopeInstanceIds}
-            readOnly={isAllInstances}
-            supportsTrackerHealth={isAllInstances ? supportsTrackerHealth : undefined}
-            selectedFilters={filters}
-            onFilterChange={setFilters}
-            torrentCounts={torrentCounts}
-            categorySizes={categorySizes}
-            tagSizes={tagSizes}
-            categories={categories}
-            tags={tags}
-            useSubcategories={useSubcategories}
-            isStaleData={lastInstanceId !== null && lastInstanceId !== instanceId}
-            isMobile={false}
-          />
-        </div>
-      </div>
+      <FilterSidebarDock
+        instanceId={instanceId}
+        viewMode={viewMode}
+        filters={filters}
+        onFilterChange={setFilters}
+        torrentCounts={torrentCounts}
+        categorySizes={categorySizes}
+        tagSizes={tagSizes}
+        categories={categories}
+        tags={tags}
+        useSubcategories={useSubcategories}
+        supportsTrackerHealth={isAllInstances ? supportsTrackerHealth : undefined}
+        isStaleData={isFilterDataStale}
+        renderSidebar={renderDesktopSidebar}
+      />
 
       <Sheet open={mobileFilterOpen} onOpenChange={setMobileFilterOpen}>
         <SheetContent

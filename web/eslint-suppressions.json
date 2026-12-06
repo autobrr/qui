@@ -444,7 +444,7 @@
       "count": 1
     },
     "qui/button-icon-size": {
-      "count": 6
+      "count": 4
     },
     "qui/disable-reason": {
       "count": 1
@@ -2211,9 +2211,6 @@
     },
     "qui/no-direct-effect": {
       "count": 7
-    },
-    "shadcn/no-arbitrary-values": {
-      "count": 2
     }
   },
   "src/routes/add.tsx": {

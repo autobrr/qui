@@ -45,6 +45,7 @@ interface FilterViewsSectionProps {
   selectedFilters: TorrentFilters
   onApply: (filters: TorrentFilters) => void
   hasActiveFilters: boolean
+  accordionItemClassName?: string
   triggerClassName: string
   contentClassName: string
   itemClassName: string
@@ -54,6 +55,7 @@ export function FilterViewsSection({
   selectedFilters,
   onApply,
   hasActiveFilters,
+  accordionItemClassName = "border rounded-lg",
   triggerClassName,
   contentClassName,
   itemClassName,
@@ -117,7 +119,7 @@ export function FilterViewsSection({
 
   return (
     <>
-      <AccordionItem value="views" className="border rounded-lg">
+      <AccordionItem value="views" className={accordionItemClassName}>
         <AccordionTrigger className={cn(triggerClassName, "hover:no-underline")}>
           <div className="flex min-w-0 items-center gap-2">
             <Bookmark className="h-4 w-4" />

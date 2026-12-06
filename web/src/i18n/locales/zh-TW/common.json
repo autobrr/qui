@@ -252,6 +252,8 @@
     "disconnected": "已斷開",
     "showFilters": "顯示篩選器",
     "hideFilters": "隱藏篩選器",
+    "showFiltersWithCount_other": "顯示篩選器（{{count}} 項已啟用）",
+    "activeFiltersCount_other": "已啟用 {{count}} 項篩選",
     "addTorrent": "新增種子",
     "createTorrent": "建立種子",
     "torrentCreationTasks": "種子建立任務",

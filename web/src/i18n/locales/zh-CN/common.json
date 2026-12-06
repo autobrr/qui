@@ -252,6 +252,8 @@
     "disconnected": "已断开",
     "showFilters": "显示筛选器",
     "hideFilters": "隐藏筛选器",
+    "showFiltersWithCount_other": "显示筛选器（{{count}} 项已启用）",
+    "activeFiltersCount_other": "已启用 {{count}} 项筛选",
     "addTorrent": "添加种子",
     "createTorrent": "创建种子",
     "torrentCreationTasks": "种子创建任务",

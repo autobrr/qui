@@ -993,7 +993,35 @@
       "trackerError": "트래커 오류"
     },
     "showEmptyCount_one": "빈 항목 {{count}}개 표시",
-    "showEmptyCount_other": "빈 항목 {{count}}개 표시"
+    "showEmptyCount_other": "빈 항목 {{count}}개 표시",
+    "adaptive": {
+      "collapseToLiveRail": "라이브 레일로 접기",
+      "expandFilters": "필터 펼치기",
+      "dockAsLiveRail": "라이브 레일로 고정",
+      "keepOpen": "필터 열어 두기",
+      "keepFullOpen": "전체 사이드바 열어 두기",
+      "close": "닫기",
+      "resizeSidebar": "필터 사이드바 너비 조절",
+      "tierFull": "전체",
+      "tierCompact": "컴팩트",
+      "widthBadge": "{{width}} px · {{tier}}",
+      "releaseToHide": "놓아서 숨기기",
+      "releaseForLiveRail": "놓아서 라이브 레일로 전환",
+      "searchAndBrowse": "{{section}} 검색 및 찾아보기",
+      "clearSectionFilters": "{{section}} 필터 지우기",
+      "clearActiveCount_other": "활성 필터 {{count}}개 지우기",
+      "activeCount_other": "{{count}}개 활성",
+      "sectionActiveCount_other": "{{section}} ({{count}}개 활성)",
+      "sectionWithView": "{{section}}: {{view}}",
+      "moreStatuses_other": "상태 {{count}}개 더 보기",
+      "showFewerStatuses": "상태 접기",
+      "moreItems_other": "{{count}}개 더 보기…",
+      "railItemSummary": "{{name}} · {{total}}",
+      "railToggleHint": "선택하여 포함 · Cmd/Ctrl 또는 길게 눌러 제외",
+      "rowIncluded": "{{name}} ({{total}}, 포함됨)",
+      "rowExcluded": "{{name}} ({{total}}, 제외됨)",
+      "rowNeutral": "{{name}} ({{total}})"
+    }
   },
   "statusBar": {
     "selected": "{{count}}개 선택됨",
@@ -1821,8 +1849,10 @@
         "dense": "조밀한 행",
         "stacked": "스택 카드"
       },
-      "filterSidebarOpen": "필터 사이드바 열림",
-      "filterSidebarClosed": "필터 사이드바 닫힘",
+      "filterSidebarFull": "필터 사이드바 전체",
+      "filterSidebarCompact": "필터 사이드바 컴팩트",
+      "filterSidebarRail": "필터 사이드바 레일",
+      "filterSidebarHidden": "필터 사이드바 숨김",
       "deleted": "{{name}}을(를) 삭제했습니다",
       "selectToUse": "선택하여 이 브라우저에서 사용"
     },
