@@ -188,8 +188,8 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
           const unresolved = isUnresolvedMixed(field)
           return (
             <div key={key} className="space-y-2 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+                <div className="min-w-0 sm:w-44 sm:shrink-0">
                   <Label>{t(labelKey)}</Label>
                   {field.isMixed && field.touched && (
                     <p className="text-xs text-muted-foreground">{t("dialogs.shareLimit.wasMixed")}</p>
@@ -199,7 +199,7 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
                   value={unresolved ? "" : field.mode}
                   onValueChange={(value: ShareLimitMode) => updateField(key, { mode: value, touched: true })}
                 >
-                  <SelectTrigger className={cn("w-[150px] shrink-0 max-sm:h-10", unresolved && "border-warning")}>
+                  <SelectTrigger className={cn("w-full max-sm:h-10 sm:w-44", unresolved && "border-warning")}>
                     <SelectValue placeholder={t("dialogs.shareLimit.selectValue")} />
                   </SelectTrigger>
                   <SelectContent>{modeItems}</SelectContent>
@@ -211,7 +211,7 @@ export const ShareLimitDialog = memo(function ShareLimitDialog({
                   inputMode="decimal"
                   min="0"
                   step={step}
-                  className="max-sm:h-10"
+                  className="max-sm:h-10 sm:ml-48 sm:w-44"
                   value={field.customValue}
                   onChange={(e) => {
                     const val = key === "ratio" ? parseFloat(e.target.value) : parseInt(e.target.value, 10)

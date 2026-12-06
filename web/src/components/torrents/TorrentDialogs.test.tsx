@@ -408,6 +408,27 @@ const OTHER_DIALOGS = {
   "Speed limits": () => <SpeedLimitsDialog open onOpenChange={() => {}} hashCount={1} torrents={[]} onConfirm={() => {}} />,
 }
 
+const LOCKED_DIALOGS = {
+  "Set location": (onOpenChange: (open: boolean) => void) => <SetLocationDialog open onOpenChange={onOpenChange} hashCount={1} onConfirm={() => {}} initialLocation="/srv/data" isPending />,
+  "Rename file": (onOpenChange: (open: boolean) => void) => <RenameTorrentFileDialog open onOpenChange={onOpenChange} files={[{ name: "dir/file.mkv" }]} onConfirm={() => {}} initialPath="dir/file.mkv" isPending />,
+  "Rename folder": (onOpenChange: (open: boolean) => void) => <RenameTorrentFolderDialog open onOpenChange={onOpenChange} folders={[{ name: "dir/sub" }]} onConfirm={() => {}} initialPath="dir/sub" isPending />,
+  "Edit tracker": (onOpenChange: (open: boolean) => void) => <EditTrackerDialog open onOpenChange={onOpenChange} instanceId={1} tracker="tracker.example.invalid" trackerURLs={["https://tracker.example.invalid/announce"]} selectedHashes={["hash-1"]} onConfirm={() => {}} isPending />,
+}
+
+describe("a dialog while its change runs", () => {
+  it.each(Object.keys(LOCKED_DIALOGS))("%s stays open on Cancel and Escape", async (name) => {
+    stubPhone("desktop")
+    const onOpenChange = vi.fn()
+    render(<>{LOCKED_DIALOGS[name as keyof typeof LOCKED_DIALOGS](onOpenChange)}</>, { wrapper: withQueryClient() })
+    const dialog = await screen.findByRole(name === "Edit tracker" ? "alertdialog" : "dialog")
+
+    fireEvent.click(screen.getByRole("button", { name: /cancel/i }))
+    fireEvent.keyDown(dialog, { key: "Escape" })
+
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+})
+
 function focusedTextField() {
   const active = document.activeElement
   return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? active : null

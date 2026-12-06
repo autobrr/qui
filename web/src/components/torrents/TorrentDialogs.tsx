@@ -1289,7 +1289,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
 
   return (
     <ResponsiveDialog
-      kind="quick"
+      kind="form"
       role="alertdialog"
       open={open}
       onOpenChange={onOpenChange}
@@ -1302,7 +1302,7 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
       }}
       footer={
         <DialogActions>
-          <Button ref={cancelRef} variant="outline" onClick={handleCancel}>{t("dialogs.editTracker.cancel")}</Button>
+          <Button ref={cancelRef} variant="outline" onClick={handleCancel} disabled={isPending}>{t("dialogs.editTracker.cancel")}</Button>
           <Button
             onClick={handleConfirm}
             pending={isPending}
