@@ -63,6 +63,7 @@ const (
 	VerifyTitleRescue
 	VerifyRelaxed
 	VerifyManual
+	VerifyFixTag
 )
 
 type AddFacts struct {
@@ -72,12 +73,14 @@ type AddFacts struct {
 	RenameOnly           bool
 	DiscMarker           string
 	Verify               VerifyReason
+	SizeOnlyAlbum        bool
 	ExactMatch           bool
 	UnvalidatedManual    bool
 	SizeMismatch         bool
 	UnsafePieces         bool
 	UnsafeFallbackPieces bool
 	FolderToRootless     bool
+	PendingFileCollision bool
 	ReflinkAdd           bool
 	LinkFallback         bool
 	LinkFallbackRecheck  bool
@@ -101,6 +104,9 @@ const (
 	unsafePiecesMessage         = "Skipped: extra files share pieces with content. Disable 'Piece boundary safety check' in Cross-Seed settings to allow"
 	unsafeFallbackPiecesMessage = "Skipped: link-mode fallback files share pieces with unmaterialized files"
 	folderToRootlessMessage     = "Skipped: cross-seed with extra files and rootless content requires hardlink or reflink mode to avoid scattering files in base directory"
+	pendingFileCollisionMessage = "Skipped: a pending file collides with an existing file or cannot be verified safely; enable hardlink or reflink mode to cross-seed safely"
+	skippedFixTagMessage        = "Skipped: the REPACK, PROPER, RERIP or version tag differs, so the files need a recheck. Disable 'Skip recheck' in Cross-Seed settings to allow"
+	fixTagRecheckMessage        = " - REPACK, PROPER, RERIP or version tag differs, full recheck required"
 )
 
 func refuseAdd(status runresult.Reason, message string) AddVerdict {
@@ -115,6 +121,7 @@ type AddVerdict struct {
 	paused       bool
 	skipChecking bool
 	settle       bool
+	verify       bool
 	gate         SettleGate
 	linkRecheck  bool
 }
@@ -136,6 +143,7 @@ func (f AddFacts) Verdict() AddVerdict {
 	}
 	alignRecheck := (f.Align || f.PendingFiles) && (!f.SkipRecheck || !f.RenameOnly)
 	verify := f.Verify != VerifyNone
+	sizeOnlyAlbum := f.SizeOnlyAlbum && !f.PendingFiles
 	dirScanPendingTree := f.DirScan && f.LinkTree && f.PendingFiles
 
 	switch {
@@ -145,40 +153,49 @@ func (f AddFacts) Verdict() AddVerdict {
 		return refuseAdd(runresult.UnsafePieces, unsafePiecesMessage)
 	case f.UnsafeFallbackPieces && f.LinkFallback && !exactInPlace:
 		return refuseAdd(runresult.UnsafePieces, unsafeFallbackPiecesMessage)
-	case f.SkipRecheck && !f.ManualAssembly && (verify || alignRecheck || disc || linkRecheck):
+	case f.SkipRecheck && !f.ManualAssembly && !sizeOnlyAlbum && f.Verify == VerifyFixTag:
+		return refuseAdd(runresult.SkippedRecheckFixTag, skippedFixTagMessage)
+	case f.SkipRecheck && !f.ManualAssembly && !sizeOnlyAlbum && (verify || alignRecheck || disc || linkRecheck):
 		return refuseAdd(runresult.SkippedRecheck, skippedRecheckMessage)
 	case f.FolderToRootless && !f.UnvalidatedManual:
 		return refuseAdd(runresult.RequiresLinkMode, folderToRootlessMessage)
+	case f.PendingFileCollision && !f.UnvalidatedManual:
+		return refuseAdd(runresult.RequiresLinkMode, pendingFileCollisionMessage)
 	}
 
 	v := AddVerdict{
-		paused:       !f.StartRunning || verify || disc || linkRecheck || f.alignmentPauses(),
-		skipChecking: !f.PendingFiles || f.Align,
-		settle:       verify || disc || linkRecheck || alignRecheck || f.ManualAssembly,
+		paused:       !f.StartRunning || verify || disc || linkRecheck || sizeOnlyAlbum || f.alignmentPauses() || (f.MappedFiles && f.PendingFiles),
+		skipChecking: (!f.PendingFiles || f.Align) && !sizeOnlyAlbum && !verify,
+		settle:       verify || disc || linkRecheck || alignRecheck || sizeOnlyAlbum || f.ManualAssembly,
+		verify:       verify,
 		linkRecheck:  linkRecheck,
 	}
 	if f.LinkTree {
-		v.skipChecking = !f.ManualAssembly && !dirScanPendingTree
+		v.skipChecking = !f.ManualAssembly && !dirScanPendingTree && !sizeOnlyAlbum && !verify
 		v.paused = f.SkipAutoResume || v.settle
 	}
 	if f.PoolMember {
 		v.paused, v.settle = true, false
 	}
+	v.gate = f.settleGate(verify, disc, linkRecheck, sizeOnlyAlbum, dirScanPendingTree)
+	return v
+}
+
+func (f AddFacts) settleGate(verify, disc, linkRecheck, sizeOnlyAlbum, dirScanPendingTree bool) SettleGate {
 	switch {
 	case f.SeasonPackLinked > 0:
-		v.gate = GateThreshold
+		return GateThreshold
 	case f.SkipAutoResume && f.Verify == VerifyTitleRescue:
-		v.gate = GateMonitor
-	case verify:
-		v.gate = GateVerify
+		return GateMonitor
 	case dirScanPendingTree:
-		v.gate = GateAfterRecheck
-	case disc || linkRecheck || f.DirScan || (f.MappedFiles && !f.LinkTree && !f.ReflinkAdd):
-		v.gate = GateComplete
+		return GateAfterRecheck
+	case verify:
+		return GateVerify
+	case disc || linkRecheck || f.DirScan || sizeOnlyAlbum || (f.MappedFiles && !f.PendingFiles && !f.LinkTree && !f.ReflinkAdd):
+		return GateComplete
 	default:
-		v.gate = GateBudget
+		return GateBudget
 	}
-	return v
 }
 
 type PreAddCheck struct {
@@ -328,6 +345,9 @@ func (a *Adder) Add(ctx context.Context, req AddRequest) AddResult {
 	if v.linkRecheck {
 		message += " - link-mode filesystem fallback, full recheck required"
 	}
+	if req.Facts.Verify == VerifyFixTag {
+		message += fixTagRecheckMessage
+	}
 
 	hash := req.Check.hashes[0].String()
 	if req.AfterAdd != nil {
@@ -355,6 +375,7 @@ func (a *Adder) Add(ctx context.Context, req AddRequest) AddResult {
 			Hashes:              infohash.NewSet(append(infohash.ParseAll([]string{hash}), req.Check.hashes...)...).Hashes(),
 			LinkedPaths:         req.Facts.LinkedPaths,
 			Gate:                v.gate,
+			Verify:              v.verify,
 			SkipAutoResume:      req.Facts.SkipAutoResume,
 			RecoverMissingFiles: req.Facts.RecoverMissingFiles,
 			Threshold:           req.Facts.SeasonPackLinked * seasonPackResumeSlack,

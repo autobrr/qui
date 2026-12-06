@@ -19,45 +19,121 @@ type RequestSlots struct {
 }
 
 type siteSlot struct {
-	name     string
-	interval time.Duration
+	name string
+	pace requestPace
 
 	mu          sync.Mutex
-	queue       []uint64
+	queue       []slotTicket
 	issued      uint64
-	lastSent    time.Time
+	sent        []sentRequest
 	cooldownEnd time.Time
 	changed     chan struct{}
 }
 
-func NewRequestSlots() *RequestSlots {
-	return newRequestSlots(Site.RequestInterval)
+type slotTicket struct {
+	id   uint64
+	cost int64
 }
 
-func (site Site) RequestInterval() time.Duration {
-	period := time.Duration(site.RatePeriod) * time.Second
-	limit := time.Duration(site.RateLimit)
-	return (period + limit - 1) / limit
+type sentRequest struct {
+	at   time.Time
+	cost int64
+}
+
+type requestPace struct {
+	interval time.Duration
+	budget   *weightedBudget
+}
+
+type weightedBudget struct {
+	period      time.Duration
+	arrivalSkew time.Duration
+	units       int64
+	weight      func(apiAction) int64
+}
+
+func (b *weightedBudget) freedAt(request sentRequest) time.Time {
+	return request.at.Add(b.period + b.arrivalSkew)
+}
+
+func (p requestPace) cost(action apiAction) int64 {
+	if p.budget == nil {
+		return 0
+	}
+	return p.budget.weight(action)
+}
+
+func (p requestPace) waitAfter(cost int64) time.Duration {
+	if p.budget == nil {
+		return p.interval
+	}
+	return max(p.interval, time.Duration((int64(p.budget.period)*cost+p.budget.units-1)/p.budget.units))
+}
+
+func (p requestPace) inBudgetPeriod(sent []sentRequest, at time.Time) []sentRequest {
+	if p.budget == nil {
+		return sent[:0]
+	}
+	for len(sent) > 0 && !p.budget.freedAt(sent[0]).After(at) {
+		sent = sent[1:]
+	}
+	return sent
+}
+
+func (p requestPace) turnOfLast(sent []sentRequest, queue []slotTicket, from time.Time) time.Time {
+	sent = slices.Clone(sent)
+	at := from
+	for _, next := range queue {
+		if n := len(sent); n > 0 {
+			at = later(at, sent[n-1].at.Add(p.waitAfter(sent[n-1].cost)))
+		}
+		for {
+			sent = p.inBudgetPeriod(sent, at)
+			spent := next.cost
+			for _, request := range sent {
+				spent += request.cost
+			}
+			if len(sent) == 0 || spent <= p.budget.units {
+				break
+			}
+			at = p.budget.freedAt(sent[0])
+		}
+		sent = append(sent, sentRequest{at: at, cost: next.cost})
+	}
+	return at
+}
+
+func NewRequestSlots() *RequestSlots {
+	return newRequestSlots(func(site Site) requestPace { return site.pace })
+}
+
+func (site Site) LookupPace() time.Duration {
+	return site.pace.waitAfter(site.pace.cost(actionTorrent)) + site.pace.waitAfter(site.pace.cost(actionBrowse))
 }
 
 func NewUnpacedRequestSlots() *RequestSlots {
-	return newRequestSlots(func(Site) time.Duration { return 0 })
+	return newRequestSlots(func(Site) requestPace { return requestPace{} })
 }
 
 func NewRequestSlotsEvery(interval time.Duration) *RequestSlots {
-	return newRequestSlots(func(Site) time.Duration { return interval })
+	return newRequestSlots(func(Site) requestPace { return requestPace{interval: interval} })
 }
 
-func newRequestSlots(interval func(Site) time.Duration) *RequestSlots {
+func newRequestSlots(pace func(Site) requestPace) *RequestSlots {
 	slots := &RequestSlots{bySite: map[string]*siteSlot{}}
 	for _, site := range Sites() {
-		slots.bySite[site.Host] = &siteSlot{name: site.ShortName, interval: interval(site), changed: make(chan struct{})}
+		slots.bySite[site.Host] = &siteSlot{name: site.ShortName, pace: pace(site), changed: make(chan struct{})}
 	}
 	return slots
 }
 
-func (s *RequestSlots) take(ctx context.Context, host string, cooldownWait time.Duration) error {
-	return s.bySite[host].take(ctx, cooldownWait)
+func (s *RequestSlots) take(ctx context.Context, host string, action apiAction, cooldownWait time.Duration) error {
+	return s.bySite[host].take(ctx, action, cooldownWait)
+}
+
+func (s *RequestSlots) browseFollowUpReserve(host string) time.Duration {
+	slot := s.bySite[host]
+	return 2*slot.pace.waitAfter(slot.pace.cost(actionBrowse)) + slot.pace.waitAfter(slot.pace.cost(actionTorrent))
 }
 
 func (s *RequestSlots) CooldownEnd(hosts []string) time.Time {
@@ -75,25 +151,25 @@ func (s *RequestSlots) refuse(host string, cooldown time.Duration) *RateLimitedE
 	return s.bySite[host].refuse(cooldown)
 }
 
-func (s *siteSlot) take(ctx context.Context, cooldownWait time.Duration) error {
+func (s *siteSlot) take(ctx context.Context, action apiAction, cooldownWait time.Duration) error {
 	s.mu.Lock()
 	s.issued++
-	ticket := s.issued
+	ticket := slotTicket{id: s.issued, cost: s.pace.cost(action)}
 	s.queue = append(s.queue, ticket)
 	s.mu.Unlock()
 	for {
 		s.mu.Lock()
-		turn, err := s.turn(ctx, ticket, cooldownWait)
+		turn, err := s.turn(ctx, ticket.id, cooldownWait)
 		if err != nil {
-			s.leave(ticket)
+			s.leave(ticket.id)
 			s.mu.Unlock()
 			return err
 		}
 		now := time.Now()
-		head := s.queue[0] == ticket
+		head := s.queue[0].id == ticket.id
 		if head && !turn.After(now) {
-			s.lastSent = now
-			s.leave(ticket)
+			s.sent = append(s.pace.inBudgetPeriod(s.sent, now), sentRequest{at: now, cost: ticket.cost})
+			s.leave(ticket.id)
 			s.mu.Unlock()
 			return nil
 		}
@@ -109,7 +185,7 @@ func (s *siteSlot) take(ctx context.Context, cooldownWait time.Duration) error {
 		select {
 		case <-ctx.Done():
 			s.mu.Lock()
-			s.leave(ticket)
+			s.leave(ticket.id)
 			s.mu.Unlock()
 			return fmt.Errorf("rate limit wait failed: %w", ctx.Err())
 		case <-changed:
@@ -124,12 +200,14 @@ func (s *siteSlot) take(ctx context.Context, cooldownWait time.Duration) error {
 func (s *siteSlot) turn(ctx context.Context, ticket uint64, cooldownWait time.Duration) (time.Time, error) {
 	now := time.Now()
 	deadline, hasDeadline := ctx.Deadline()
-	ahead := time.Duration(slices.Index(s.queue, ticket)) * s.interval
-	start := later(now, s.lastSent.Add(s.interval))
-	if s.cooldownEnd.After(start.Add(ahead)) && (s.cooldownEnd.Sub(now) > cooldownWait || (hasDeadline && !s.cooldownEnd.Before(deadline))) {
+	upToTicket := s.queue[:slices.IndexFunc(s.queue, func(t slotTicket) bool { return t.id == ticket })+1]
+	turn := s.pace.turnOfLast(s.sent, upToTicket, now)
+	if s.cooldownEnd.After(turn) && (s.cooldownEnd.Sub(now) > cooldownWait || (hasDeadline && !s.cooldownEnd.Before(deadline))) {
 		return time.Time{}, &RateLimitedError{Site: s.name, Until: s.cooldownEnd}
 	}
-	turn := later(start, s.cooldownEnd).Add(ahead)
+	if s.cooldownEnd.After(now) {
+		turn = s.pace.turnOfLast(s.sent, upToTicket, s.cooldownEnd)
+	}
 	if hasDeadline && turn.After(deadline) {
 		return time.Time{}, fmt.Errorf("rate limit wait failed: %w: the turn at %s comes after the deadline", context.DeadlineExceeded, turn.Format(time.RFC3339))
 	}
@@ -137,7 +215,7 @@ func (s *siteSlot) turn(ctx context.Context, ticket uint64, cooldownWait time.Du
 }
 
 func (s *siteSlot) leave(ticket uint64) {
-	s.queue = slices.DeleteFunc(s.queue, func(t uint64) bool { return t == ticket })
+	s.queue = slices.DeleteFunc(s.queue, func(t slotTicket) bool { return t.id == ticket })
 	s.notify()
 }
 

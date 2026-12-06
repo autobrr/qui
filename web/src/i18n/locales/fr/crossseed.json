@@ -78,25 +78,13 @@
     "excludeTags": "Exclure les tags",
     "noTagsExcluded": "Aucun tag exclu.",
     "tagsSkipped": "{{count}} tag(s) sera/seront ignoré(s).",
-    "recentRssRuns": "Exécutions RSS récentes",
-    "noRunsYet": "Aucune exécution",
-    "noRunsRecorded": "Aucune exécution d'automatisation RSS enregistrée.",
-    "scheduled": "Planifié",
-    "manual": "Manuel",
-    "other": "Autre",
     "dryRun": "Simulation",
     "stopping": "Arrêt en cours...",
     "cancel": "Annuler",
     "runNow": "Exécuter maintenant",
     "saveSettings": "Sauvegarder les paramètres d'automatisation RSS",
     "requiresTorznabIndexer": "L'automatisation RSS nécessite au moins un indexeur Torznab.",
-    "items": "{{count}} éléments",
-    "failedCount": "{{count}} échec(s)",
     "runError": "Erreur : {{message}}",
-    "runSummary_one": "{{count}} exécution • +{{added}}",
-    "runSummary_other": "{{count}} exécutions • +{{added}}",
-    "runSummaryWithFailures_one": "{{count}} exécution • +{{added}} • {{failed}} échec(s)",
-    "runSummaryWithFailures_other": "{{count}} exécutions • +{{added}} • {{failed}} échec(s)",
     "runDisabledCooldown": "Les exécutions manuelles sont limitées à un intervalle de {{minutes}} minutes. Réessayez dans {{remaining}}."
   },
   "webhook": {
@@ -329,7 +317,7 @@
       "rescueTitleMismatches": "Récupérer les titres différents",
       "rescueTitleMismatchesDescription": "Essayez au total jusqu’à trois résultats de taille exacte par recherche source, tous indexeurs confondus. qui vérifie toutes les données avant de démarrer le torrent. Ignorer la revérification désactive cette règle.",
       "skipRecheck": "Ignorer les correspondances nécessitant une revérification",
-      "skipRecheckDescription": "Ignorer les correspondances qui nécessitent une revérification en raison de chemins renommés, de fichiers supplémentaires ou manquants, d’un repli du mode hardlink/reflink ou de structures de disque (BDMV/VIDEO_TS). Cela ignore aussi les correspondances de taille exacte qui reposent sur des informations différentes de saison, d’épisode ou de groupe de release. Une correspondance complète, où chaque fichier a un fichier de même taille, sans fichier supplémentaire, et où seuls les chemins peuvent différer, est quand même ajoutée sans revérification. Un épisode d’un pack de saison, une structure de disque, une correspondance de taille exacte avec des informations différentes, des fichiers de même taille aux noms ambigus et un fichier .nfo ou de sous-titres renommé ne sont jamais des correspondances complètes. Lorsque cette option est désactivée, qui ajoute ces correspondances en pause et les revérifie.",
+      "skipRecheckDescription": "Ignorer les correspondances qui nécessitent une revérification en raison de chemins renommés, de fichiers supplémentaires ou manquants, d’un repli du mode hardlink/reflink ou de structures de disque (BDMV/VIDEO_TS). Cela ignore aussi les correspondances de taille exacte qui reposent sur des informations différentes de saison, d’épisode ou de groupe de release. Une correspondance complète, où chaque fichier a un fichier de même taille, sans fichier supplémentaire, et où seuls les chemins peuvent différer, est quand même ajoutée sans revérification. Un épisode d’un pack de saison, une structure de disque, une correspondance de taille exacte avec des informations différentes, des fichiers de même taille aux noms ambigus et un fichier .nfo ou de sous-titres renommé ne sont jamais des correspondances complètes. Lorsque cette option est désactivée, qui ajoute ces correspondances en pause et les revérifie. Les albums de RED et OPS mis en correspondance uniquement par taille et sans rien à télécharger sont quand même ajoutés en pause et vérifiés jusqu’à 100 %, même lorsque cette option est activée.",
       "pieceBoundaryDisabled": "Vérification de sécurité des limites de pièces actuellement désactivée",
       "pieceBoundaryEnabled": "Vérification de sécurité des limites de pièces activée",
       "pieceBoundaryDisabledDescription": "Autoriser les correspondances même si des fichiers supplémentaires partagent des pièces avec le contenu. Peut corrompre les fichiers existants si le contenu diffère. Envisagez plutôt le mode reflink.",
@@ -787,6 +775,7 @@
       "requiresLinkMode": "Requiert le mode lien physique ou reflink",
       "belowThreshold": "Trop peu de fichiers correspondants",
       "skippedRecheck": "Requiert une revérification",
+      "skippedRecheckFixTag": "Requiert une revérification : tag de correctif différent",
       "unsafePieces": "Des fichiers en plus partagent des pièces",
       "contentMismatch": "Le contenu diffère",
       "seasonPackCooldown": "Attend le délai du pack de saison",
@@ -808,14 +797,10 @@
       "requestFailed": "Échec de la demande d'ajout",
       "canceled": "Annulé"
     },
-    "indexerLabel": "Indexeur",
-    "instanceLabel": "Instance",
     "matches": "correspond à {{name}}",
-    "loading": "Chargement des résultats",
     "loadFailed": "Impossible de charger les résultats",
     "retry": "Réessayer",
     "showMore": "Afficher plus",
-    "showing": "Affichage de {{shown}} sur {{total}}",
     "notKept": "Les résultats d'avant la mise à jour n'ont pas été conservés",
     "skippedNotKept": "Les résultats ignorés sont conservés pour les 10 exécutions les plus récentes"
   },
@@ -863,5 +848,60 @@
     "noneSet": "Toutes les catégories et étiquettes, aucune exclue",
     "someSet_one": "{{count}} filtre défini",
     "someSet_other": "{{count}} filtres définis"
+  },
+  "runHistory": {
+    "title": "Exécutions RSS récentes",
+    "lastRun": "Dernière exécution {{time}} · {{outcome}}",
+    "addedInWeek_one": "{{count, number}} ajouté en 7 jours",
+    "addedInWeek_other": "{{count, number}} ajoutés en 7 jours",
+    "noRuns": "Aucune exécution pour l'instant",
+    "noRunsInFilter": "Aucune exécution ne correspond à ce filtre",
+    "filterLabel": "Exécutions",
+    "filters": {
+      "added": "Ajoutés",
+      "failed": "Échoués"
+    },
+    "showOlder": "Afficher les plus anciennes",
+    "loadFailed": "Impossible de charger les exécutions",
+    "trigger": {
+      "scheduled": "Planifiée",
+      "manual": "Manuelle"
+    },
+    "dryRun": "Simulation",
+    "outcome": {
+      "nothingNew": "Rien de nouveau",
+      "failed": "Échec",
+      "running": "En cours",
+      "added_one": "{{count, number}} ajouté",
+      "added_other": "{{count, number}} ajoutés",
+      "wouldAdd_one": "{{count, number}} serait ajouté",
+      "wouldAdd_other": "{{count, number}} seraient ajoutés",
+      "failedCount_one": "{{count, number}} échoué",
+      "failedCount_other": "{{count, number}} échoués",
+      "stranded_one": "{{count, number}} bloqué",
+      "stranded_other": "{{count, number}} bloqués"
+    },
+    "checked_one": "{{count, number}} vérifié",
+    "checked_other": "{{count, number}} vérifiés",
+    "dialog": {
+      "title": "Exécution RSS {{time}}",
+      "filterLabel": "Résultats",
+      "search": "Rechercher des releases et des torrents",
+      "skipped_one": "{{count, number}} ignoré",
+      "skipped_other": "{{count, number}} ignorés",
+      "showAllSkipped": "Afficher toutes les raisons des ignorés",
+      "empty": "Aucun résultat",
+      "noMatches": "Aucun résultat ne correspond à la recherche",
+      "showing": "{{shown, number}} sur {{total, number}} affichés",
+      "newResults_one": "{{count, number}} nouveau résultat",
+      "newResults_other": "{{count, number}} nouveaux résultats",
+      "showNew": "Afficher"
+    },
+    "detail": {
+      "error": "Erreur",
+      "instance": "Instance",
+      "route": "Route",
+      "matches": "Correspond à"
+    }
   }
 }

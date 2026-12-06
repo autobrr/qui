@@ -120,6 +120,8 @@ type InjectRequest struct {
 	StartPaused bool
 
 	DownloadMissingFiles bool
+
+	FixTag bool
 }
 
 type InjectResult struct {
@@ -199,6 +201,11 @@ func (i *Injector) Inject(ctx context.Context, req *InjectRequest) (*InjectResul
 		}
 	}
 
+	verify := crossseed.VerifyNone
+	if req.FixTag {
+		verify = crossseed.VerifyFixTag
+	}
+
 	added := i.adder.Add(ctx, crossseed.AddRequest{
 		Check:   req.Check,
 		Torrent: req.TorrentBytes,
@@ -207,6 +214,7 @@ func (i *Injector) Inject(ctx context.Context, req *InjectRequest) (*InjectResul
 			PendingFiles:   hasUnmatchedFiles,
 			Align:          alignmentNeeded,
 			DiscMarker:     discMarker(req.ParsedTorrent),
+			Verify:         verify,
 			LinkedPaths:    linkedTorrentPaths(req, addMode),
 			SkipAutoResume: req.StartPaused,
 			StartRunning:   !req.StartPaused,
@@ -238,7 +246,7 @@ func isLinkTreeMode(mode string) bool {
 }
 
 func linkedTorrentPaths(req *InjectRequest, addMode string) map[string]struct{} {
-	if addMode != injectModeHardlink {
+	if addMode != injectModeHardlink && !req.FixTag {
 		return nil
 	}
 	linked := make(map[string]struct{}, len(req.MatchResult.MatchedFiles))

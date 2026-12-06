@@ -1282,6 +1282,15 @@ func (s *CrossSeedStore) CreateRun(ctx context.Context, run *CrossSeedRun) (*Cro
 	return s.GetRun(ctx, runID)
 }
 
+func (s *CrossSeedStore) SaveRunProgress(ctx context.Context, runID int64, checked, added, failed int) error {
+	if _, err := s.db.ExecContext(ctx, `
+		UPDATE cross_seed_runs SET total_feed_items = ?, cross_seeds_added = ?, candidates_failed = ?
+		WHERE id = ?`, checked, added, failed, runID); err != nil {
+		return fmt.Errorf("save progress of run %d: %w", runID, err)
+	}
+	return nil
+}
+
 func (s *CrossSeedStore) UpdateRun(ctx context.Context, run *CrossSeedRun) (*CrossSeedRun, error) {
 	if run == nil {
 		return nil, errors.New("run cannot be nil")

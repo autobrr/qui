@@ -265,21 +265,25 @@ export interface CrossSeedRunResult {
 
 export type CrossSeedResultClassCounts = Record<CrossSeedResultClass, number>
 
+export type CrossSeedResultReasonCounts = Partial<Record<CrossSeedResultClass, Record<string, number>>>
+
 export interface CrossSeedRunResultsPage {
   results: CrossSeedRunResult[]
   total: number
   classCounts: CrossSeedResultClassCounts
-  reasonCounts: Record<string, number>
+  reasonCounts: CrossSeedResultReasonCounts
   resultsKept: boolean
   skippedKept: boolean
   upTo: number
   newResults: number
+  newReasonCounts: CrossSeedResultReasonCounts
 }
 
 export type CrossSeedRunFilter = "all" | "added" | "failed"
 
 export interface CrossSeedRunListItem extends CrossSeedRun {
   counts: CrossSeedResultClassCounts
+  reasonCounts: CrossSeedResultReasonCounts
 }
 
 export interface CrossSeedRunList {

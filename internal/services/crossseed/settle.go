@@ -86,6 +86,7 @@ type AddedTorrent struct {
 	Hashes              []infohash.Hash
 	LinkedPaths         map[string]struct{}
 	Gate                SettleGate
+	Verify              bool
 	Budget              int64
 	Threshold           float64
 	SkipAutoResume      bool
@@ -154,12 +155,13 @@ func (s *Settler) Settle(ctx context.Context, added AddedTorrent) SettleOutcome 
 
 func (added AddedTorrent) pendingResume(recheckFailed bool) *pendingResume {
 	req := &pendingResume{
-		instanceID:     added.InstanceID,
-		hash:           added.Hashes[0],
-		gate:           added.Gate,
-		recheckPending: recheckFailed,
-		linkedPaths:    added.LinkedPaths,
-		blockedRun:     added.SeasonPackRun,
+		instanceID:           added.InstanceID,
+		hash:                 added.Hashes[0],
+		gate:                 added.Gate,
+		recheckPending:       recheckFailed,
+		verificationRequired: added.Verify,
+		linkedPaths:          added.LinkedPaths,
+		blockedRun:           added.SeasonPackRun,
 	}
 	switch added.Gate {
 	case GateBudget:

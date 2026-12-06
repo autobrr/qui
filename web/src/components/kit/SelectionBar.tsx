@@ -5,7 +5,7 @@
 
 import { Button } from "@/components/ui/button"
 import { ListX } from "lucide-react"
-import { Children, type ReactNode, useEffect, useEffectEvent } from "react"
+import { Children, type ReactNode, useCallback } from "react"
 import { useTranslation } from "react-i18next"
 
 interface SelectionBarProps {
@@ -29,18 +29,17 @@ function keyBelongsElsewhere(event: KeyboardEvent) {
 
 export function SelectionBar({ label, summary, extra, children, onClear }: SelectionBarProps) {
   const { t } = useTranslation("common")
-  const clearOnEscape = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key === "Escape" && !keyBelongsElsewhere(event)) onClear()
-  })
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => clearOnEscape(event)
+  const listenForEscape = useCallback(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !keyBelongsElsewhere(event)) onClear()
+    }
     document.addEventListener("keydown", onKeyDown)
     return () => document.removeEventListener("keydown", onKeyDown)
-  }, [])
+  }, [onClear])
 
   return (
     <div
+      ref={listenForEscape}
       role="region"
       aria-label={label}
       className="sticky bottom-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-t bg-card px-4 py-2 shadow-[0_-8px_16px_-12px_rgb(0_0_0/0.5)] sm:pr-5 sm:pl-6"
