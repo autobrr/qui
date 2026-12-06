@@ -173,7 +173,8 @@ When the Transfer finishes, the source keeps seeding and the target holds the st
 - While any matching torrent exists on another active instance, **Exists on Other Instance** is `True`, and the target stays stopped. This includes a stopped torrent, cross-seeds on the source, a torrent that restarts or moves, and a matching torrent on a third instance. It also works when qui has no local filesystem access to the source.
 - A rule on the source that only stops the torrent without removing it leaves the target stopped, because the torrent still exists on the source.
 - When no matching torrent exists on any other active instance, **Exists on Other Instance** becomes `False`. On the next run of the rule, qui starts the torrent on the target. Every other active instance must answer. If any other active instance is offline or unreachable, qui marks **Exists on Other Instance** as unknown and skips the rule.
-- Cross-instance checks read the last synced state of each instance. A change on the source takes one sync interval to appear. If a slow instance times out during sync, qui keeps its last synced snapshot until it answers or fails a health check. Wait for a fresh sync before you re-add a deleted torrent on the source.
+- Cross-instance checks read the last synced state of each instance. A change on the source takes one sync interval to appear. If a slow instance times out during sync, qui keeps its last synced snapshot until it answers or fails a health check.
+- Do not re-add a removed torrent on the source while the hand-over rule is on or after the target starts. Both instances can then seed at the same time. To seed on the source again, disable the hand-over rule and stop or remove the torrent on the target first.
 - Keep the source active in qui during the hand-over. If you disable the source in qui, cross-instance checks skip it, and the rule starts the torrent on the target.
 
 ## Files that stay on the source
