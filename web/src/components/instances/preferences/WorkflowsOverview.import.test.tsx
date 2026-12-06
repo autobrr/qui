@@ -47,6 +47,7 @@ vi.mock("@/lib/api", () => ({
     listGlobalAutomations: () => Promise.resolve(mocks.globalRules),
     getAutomationActivity: () => Promise.resolve([]),
     getPendingDeletes: () => Promise.resolve({ rules: [] }),
+    checkGlobalAutomation: () => Promise.resolve({ willNotRunOn: [] }),
     createAutomation: async (instanceId: number, payload: AutomationInput) => {
       await mocks.create(instanceId, payload)
       return { ...payload, id: mocks.creates.length, instanceId }
@@ -129,7 +130,7 @@ describe("WorkflowsOverview Import", () => {
     fireEvent.change(within(dialog).getByLabelText("Choose files"), { target: { files: [file] } })
     await within(dialog).findByText("pack.json")
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify({ name: "Refused", conditions: { schemaVersion: "1" }, enabled: true }) } })
-    fireEvent.click(within(dialog).getByRole("button", { name: "Import" }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import 3 workflows into seedbox" }))
 
     await within(dialog).findByText("2 workflows imported into seedbox")
     expect(within(dialog).getByText("1 failed")).toBeTruthy()
@@ -185,7 +186,7 @@ describe("WorkflowsOverview Import", () => {
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify({ name: "One", conditions: { schemaVersion: "1" } }) } })
     fireEvent.keyDown(within(dialog).getByRole("combobox", { name: "Import into" }), { key: "Enter" })
     fireEvent.keyDown(await screen.findByRole("option", { name: "seedbox" }), { key: "Enter" })
-    const importButton = within(dialog).getByRole("button", { name: "Import" })
+    const importButton = await within(dialog).findByRole("button", { name: "Import 1 workflow into seedbox" })
     await waitFor(() => expect(importButton.hasAttribute("disabled")).toBe(false))
     fireEvent.click(importButton)
     await waitFor(() => expect(mocks.creates).toHaveLength(1))
@@ -267,7 +268,7 @@ describe("WorkflowsOverview Import", () => {
     await waitFor(() => expect(importButton.hasAttribute("disabled")).toBe(false))
     fireEvent.click(importButton)
 
-    await within(dialog).findByText("0 workflows imported into seedbox")
+    await within(dialog).findByText("0 workflows imported")
     expect(within(dialog).getByText("1 failed")).toBeTruthy()
     expect(within(dialog).getByText("Could not read the file: The file could not be read")).toBeTruthy()
     expect(mocks.creates).toEqual([])
@@ -291,7 +292,7 @@ describe("WorkflowsOverview Import", () => {
     expect(within(within(dialog).getByRole("combobox", { name: "Import SEEDBOX into" })).getByText("seedbox")).toBeTruthy()
     expect(within(within(dialog).getByRole("combobox", { name: "Import old box into" })).getByText("Skip")).toBeTruthy()
     expect(within(dialog).queryByRole("combobox", { name: "Import into" })).toBeNull()
-    fireEvent.click(within(dialog).getByRole("button", { name: "Import" }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import 1 workflow into seedbox" }))
 
     await within(dialog).findByText("1 workflow imported into seedbox")
     expect(within(dialog).getByText("1 skipped")).toBeTruthy()
@@ -315,7 +316,7 @@ describe("WorkflowsOverview Import", () => {
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
 
     expect(within(within(dialog).getByRole("combobox", { name: "Import Global into" })).getByText("Global")).toBeTruthy()
-    fireEvent.click(within(dialog).getByRole("button", { name: "Import" }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import 3 workflows" }))
 
     await within(dialog).findByText("3 workflows imported")
     expect(mocks.creates.map(create => [create.target, create.payload.name, create.payload.enabled])).toEqual([
@@ -343,7 +344,7 @@ describe("WorkflowsOverview Import", () => {
       instances: [{ name: "seedbox", workflows: [{ name: "Tidy", conditions: { schemaVersion: "1" } }] }],
     }
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(ruleFile) } })
-    fireEvent.click(within(dialog).getByRole("button", { name: "Import" }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 workflows" }))
 
     await within(dialog).findByText("2 workflows imported")
     expect(mocks.creates.map(create => [create.target, create.payload.name])).toEqual([["global", "Clean (imported)"], [1, "Tidy (imported)"]])
