@@ -224,13 +224,35 @@ func TestRetryOfATemporaryFailureLandsTheCategoryAndTagsThatTheSourceHasAtTheRet
 }
 
 func TestTransferRefusesACategoryWithAFolderThatLeadsOutOfTheSaveFolder(t *testing.T) {
-	for _, category := range []string{"../../x", `..\..\x`, "tv/ ../x"} {
-		t.Run(category, func(t *testing.T) {
+	for _, tc := range []struct {
+		name, category string
+		crossSeed      bool
+		routed         bool
+	}{
+		{name: "the picked torrent", category: "../../x"},
+		{name: "the picked torrent, Windows form", category: `..\..\x`},
+		{name: "the picked torrent, a folder of spaces and dots", category: "tv/ ../x"},
+		{name: "a cross-seed on the target", category: `..\..\x`, crossSeed: true},
+		{name: "the picked torrent on the Cross-seed instance, because its category picks the folder", category: "../../x", routed: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			r := newRig(t)
-			r.dst.AutoManagement = true
 			s := newShow(t, showName)
 			r.seed(s)
-			r.categoryAndTags(s.hash, category)
+			bad := s.hash
+			if tc.crossSeed || tc.routed {
+				crossSeed, crossSeedHash := crossSeedOf(t, s)
+				r.src.Seed(crossSeed, r.srcPath())
+				r.categoryAndTags(s.hash, "tv")
+				if tc.crossSeed {
+					bad = crossSeedHash
+				}
+			}
+			if tc.routed {
+				r.withCrossSeedInstance()
+				r.src.Edit(s.hash, func(t *qbtstub.Torrent) { t.AddedOn = 300 })
+			}
+			r.categoryAndTags(bad, tc.category)
 			req := r.request(s)
 			req.Placement = fromSource
 
@@ -378,44 +400,4 @@ func TestRetrySavesTheLabelsOfTheWholeGroupOrNone(t *testing.T) {
 	for _, m := range record.Members {
 		require.False(t, m.Placement.AutoTMM, "the details of %s show what the target has", m.Name)
 	}
-}
-
-func TestTransferRefusesThePickedTorrentOnTheCrossSeedInstanceWhenItsCategoryPicksAFolderOutOfTheSaveFolder(t *testing.T) {
-	r := newRig(t)
-	r.withCrossSeedInstance()
-	s := newShow(t, showName)
-	r.seed(s)
-	crossSeed, crossSeedHash := crossSeedOf(t, s)
-	r.src.Seed(crossSeed, r.srcPath())
-	r.src.Edit(s.hash, func(t *qbtstub.Torrent) { t.AddedOn = 300 })
-	r.src.Edit(crossSeedHash, func(t *qbtstub.Torrent) { t.AddedOn = 200 })
-	r.categoryAndTags(s.hash, "../../x")
-	req := r.request(s)
-	req.Placement = fromSource
-
-	_, err := r.svc.Start(t.Context(), req)
-
-	var refusal *transfer.RefusalError
-	require.ErrorAs(t, err, &refusal)
-	require.Contains(t, refusal.Reason, "has a folder named . or ..")
-	require.Zero(t, r.dst.Writes("torrents/add"))
-}
-
-func TestTransferRefusesACrossSeedOnTheTargetWithACategoryThatLeadsOutOfTheSaveFolder(t *testing.T) {
-	r := newRig(t)
-	s := newShow(t, showName)
-	r.seed(s)
-	crossSeed, crossSeedHash := crossSeedOf(t, s)
-	r.src.Seed(crossSeed, r.srcPath())
-	r.categoryAndTags(s.hash, "tv")
-	r.categoryAndTags(crossSeedHash, `..\..\x`)
-	req := r.request(s)
-	req.Placement = fromSource
-
-	_, err := r.svc.Start(t.Context(), req)
-
-	var refusal *transfer.RefusalError
-	require.ErrorAs(t, err, &refusal)
-	require.Contains(t, refusal.Reason, "has a folder named . or ..")
-	require.Zero(t, r.dst.Writes("torrents/add"))
 }
