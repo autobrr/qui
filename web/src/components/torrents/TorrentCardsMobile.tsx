@@ -1154,7 +1154,7 @@ export function TorrentCardsMobile({
               ) : (
                 <span>
                   {hasLoadedAll ? t("statusBar.torrentCount", { count: torrents.length }) : t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })}
-                  {(showsPreviousScope || isLoadingMore) && <BusyMark className="ml-1.5 align-middle" />}
+                  {showsPreviousScope && <BusyMark className="ml-1.5 align-middle" />}
                   {isLoadingMore && <span className="sr-only">{t("statusBar.loadingMore")}</span>}
                   {copyGroupsReady === false && (
                     <span className="ml-1.5 inline-flex animate-appear items-center gap-1 align-middle">
