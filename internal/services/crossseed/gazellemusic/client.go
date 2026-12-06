@@ -220,7 +220,7 @@ func (c *Client) request(ctx context.Context, cooldownWait time.Duration, action
 	}
 	if err := c.slots.take(ctx, c.host, action, cooldownWait); err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
-			return nil, refused
+			return nil, &RateLimitedError{Site: refused.Site, Until: c.slots.CooldownEnd([]string{c.host})}
 		}
 		return nil, err
 	}

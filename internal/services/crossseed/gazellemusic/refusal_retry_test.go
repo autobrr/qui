@@ -5,6 +5,7 @@ package gazellemusic
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -122,6 +123,44 @@ func TestRefusedLookupWhoseRetryTurnComesAfterItsDeadlineStaysRateLimited(t *tes
 		}
 		if sent := site.sentAt(); len(sent) != 1 {
 			t.Fatalf("the site got %d requests, want only the refused one", len(sent))
+		}
+	})
+}
+
+func TestRefusedLookupWhoseRetryMissesItsDeadlineNamesTheCooldownAsItStandsThen(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		releaseLookup, releaseKeyCheck := make(chan struct{}), make(chan struct{})
+		site := newFakeGazelleSite(t,
+			gazelleAnswer{status: http.StatusTooManyRequests, retryAfter: "6", release: releaseLookup},
+			gazelleAnswer{status: http.StatusTooManyRequests, retryAfter: "9", release: releaseKeyCheck},
+		)
+		client := site.client("orpheus.network", NewRequestSlots())
+		lookupCtx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+		defer cancel()
+		lookupErr := make(chan error, 1)
+		go func() { lookupErr <- hashLookupOf(testHash(t))(lookupCtx, client) }()
+		synctest.Wait()
+		keyCheckErr := make(chan error, 1)
+		go func() { keyCheckErr <- client.CheckKey(t.Context()) }()
+		time.Sleep(afterOrpheusLookup)
+		synctest.Wait()
+		searchErr := make(chan error, 1)
+		go func() { searchErr <- filenameSearch(t.Context(), client) }()
+		synctest.Wait()
+
+		close(releaseLookup)
+		synctest.Wait()
+		close(releaseKeyCheck)
+
+		requireRateLimited(t, <-keyCheckErr, "Orpheus", start.Add(11*time.Second))
+		requireRateLimited(t, <-lookupErr, "Orpheus", start.Add(11*time.Second))
+		if err := <-searchErr; err != nil {
+			t.Fatalf("the filename search that waits out the cooldown: %v", err)
+		}
+		want := []time.Duration{0, afterOrpheusLookup, 11 * time.Second}
+		if sent := site.sentAt(); !slices.Equal(sent, want) {
+			t.Fatalf("the site got requests at %v, want %v", sent, want)
 		}
 	})
 }
