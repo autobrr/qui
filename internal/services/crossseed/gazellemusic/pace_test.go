@@ -116,6 +116,17 @@ func TestOrpheusStreamsStayUnderItsBudgetAndItsFiveRequestsInTenSeconds(t *testi
 			wantFirst: []time.Duration{0, afterOrpheusLookup, afterOrpheusLookup + afterOrpheusBrowse},
 		},
 		{
+			name:   "a request that fills the budget to the last unit",
+			album:  append(slices.Repeat([]clientRequest{hashLookup}, 10), slices.Repeat([]clientRequest{filenameSearch}, 4)...),
+			albums: 1,
+			wantFirst: []time.Duration{
+				0, afterOrpheusLookup, 2 * afterOrpheusLookup, 3 * afterOrpheusLookup, 4 * afterOrpheusLookup,
+				5 * afterOrpheusLookup, 6 * afterOrpheusLookup, 7 * afterOrpheusLookup, 8 * afterOrpheusLookup, 9 * afterOrpheusLookup,
+				10 * afterOrpheusLookup, 10*afterOrpheusLookup + afterOrpheusBrowse,
+				10*afterOrpheusLookup + 2*afterOrpheusBrowse, 10*afterOrpheusLookup + 3*afterOrpheusBrowse,
+			},
+		},
+		{
 			name:      "hash lookups only",
 			album:     []clientRequest{hashLookup},
 			albums:    60,
