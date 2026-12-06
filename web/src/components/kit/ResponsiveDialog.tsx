@@ -275,7 +275,7 @@ export function ResponsiveDialog({ kind, size = "default", role = "dialog", clos
   const contentProps = {
     "data-viewport-reveal": "",
     className: cn(
-      "flex max-h-[85dvh] flex-col gap-0 p-0",
+      "flex max-h-[85dvh] flex-col gap-0 p-0 outline-none",
       DIALOG_WIDTH[size],
       kind === "form" && "top-[7.5dvh] translate-y-0",
       capped && viewport.animateResize && VIEWPORT_GLIDE
