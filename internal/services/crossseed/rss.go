@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -207,6 +208,7 @@ func (s *Service) RunAutomation(ctx context.Context, opts AutomationRunOptions) 
 	if err != nil {
 		return nil, err
 	}
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedStatus})
 
 	finalRun, execErr := s.executeAutomationRun(runCtx, storedRun, settings, opts)
 	if execErr != nil {
@@ -509,7 +511,11 @@ func (s *Service) executeAutomationRun(ctx context.Context, run *models.CrossSee
 	defer func() {
 		s.notifyAutomationRun(context.WithoutCancel(ctx), run, feed.Results, runErr)
 	}()
-	recorder := s.runHistory.Record(runhistory.RSS, run.ID)
+	runID := run.ID
+	var checked atomic.Int64
+	recorder := s.runHistory.Record(runhistory.RSS, runID).WithRowFacts(func(ctx context.Context, saved runhistory.ClassCounts) error {
+		return s.automationStore.SaveRunProgress(ctx, runID, int(checked.Load()), saved.Added, saved.Failed+saved.Stranded)
+	})
 	defer recorder.Close(context.WithoutCancel(ctx))
 
 	searchCtx := jackett.WithSearchPriority(ctx, jackett.RateLimitPriorityRSS)
@@ -641,6 +647,8 @@ func (s *Service) executeAutomationRun(ctx context.Context, run *models.CrossSee
 		}
 
 		run.TotalFeedItems++
+		checked.Store(int64(run.TotalFeedItems))
+		recorder.Progressed(ctx)
 
 		if alreadyHandled && lastStatus == models.CrossSeedFeedItemStatusProcessed {
 			s.markFeedItem(ctx, result, lastStatus, lastStatus, nil)

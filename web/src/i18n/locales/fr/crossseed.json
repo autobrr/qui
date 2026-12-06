@@ -893,7 +893,10 @@
       "showAllSkipped": "Afficher toutes les raisons des ignorés",
       "empty": "Aucun résultat",
       "noMatches": "Aucun résultat ne correspond à la recherche",
-      "showing": "{{shown, number}} sur {{total, number}} affichés"
+      "showing": "{{shown, number}} sur {{total, number}} affichés",
+      "newResults_one": "{{count, number}} nouveau résultat",
+      "newResults_other": "{{count, number}} nouveaux résultats",
+      "showNew": "Afficher"
     },
     "detail": {
       "error": "Erreur",

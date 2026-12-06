@@ -893,7 +893,10 @@
       "showAllSkipped": "Mostra tots els motius dels omesos",
       "empty": "Cap resultat",
       "noMatches": "Cap resultat coincideix amb la cerca",
-      "showing": "Es mostren {{shown, number}} de {{total, number}}"
+      "showing": "Es mostren {{shown, number}} de {{total, number}}",
+      "newResults_one": "{{count, number}} resultat nou",
+      "newResults_other": "{{count, number}} resultats nous",
+      "showNew": "Mostra"
     },
     "detail": {
       "error": "Error",

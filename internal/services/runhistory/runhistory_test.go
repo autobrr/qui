@@ -30,13 +30,13 @@ type historyRig struct {
 func newSQLiteRig(t *testing.T) *historyRig {
 	t.Helper()
 	db := testdb.NewMigratedSQLite(t, "run-history")
-	return &historyRig{t: t, ctx: t.Context(), db: db, history: runhistory.New(db)}
+	return &historyRig{t: t, ctx: t.Context(), db: db, history: runhistory.New(db, nil)}
 }
 
 func newPostgresRig(t *testing.T) *historyRig {
 	t.Helper()
 	db := testdb.NewMigratedPostgres(t, "run_history")
-	return &historyRig{t: t, ctx: t.Context(), db: db, history: runhistory.New(db)}
+	return &historyRig{t: t, ctx: t.Context(), db: db, history: runhistory.New(db, nil)}
 }
 
 func (r *historyRig) rssRun(startedAt time.Time) int64 {

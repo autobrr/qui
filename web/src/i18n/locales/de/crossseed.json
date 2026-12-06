@@ -893,7 +893,10 @@
       "showAllSkipped": "Alle Gründe für übersprungene anzeigen",
       "empty": "Keine Ergebnisse",
       "noMatches": "Keine Ergebnisse passen zur Suche",
-      "showing": "{{shown, number}} von {{total, number}} angezeigt"
+      "showing": "{{shown, number}} von {{total, number}} angezeigt",
+      "newResults_one": "{{count, number}} neues Ergebnis",
+      "newResults_other": "{{count, number}} neue Ergebnisse",
+      "showNew": "Anzeigen"
     },
     "detail": {
       "error": "Fehler",

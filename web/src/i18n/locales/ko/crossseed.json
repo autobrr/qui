@@ -876,7 +876,9 @@
       "showAllSkipped": "건너뛴 모든 사유 보기",
       "empty": "결과 없음",
       "noMatches": "검색과 일치하는 결과가 없습니다",
-      "showing": "{{total, number}}개 중 {{shown, number}}개 표시"
+      "showing": "{{total, number}}개 중 {{shown, number}}개 표시",
+      "newResults_other": "새 결과 {{count, number}}개",
+      "showNew": "보기"
     },
     "detail": {
       "error": "오류",
