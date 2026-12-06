@@ -764,6 +764,7 @@
       "noSavePath": "无保存路径",
       "invalidContentPath": "无效路径",
       "skippedRecheck": "已跳过 - 需要重新校验",
+      "skippedRecheckFixTag": "已跳过 - 修复标签不同，需要重新校验",
       "skippedUnsafePieces": "已跳过 - 不安全的分块",
       "requiresHardlinkReflink": "已跳过 - 需要硬链接/引用链接模式",
       "error": "错误",

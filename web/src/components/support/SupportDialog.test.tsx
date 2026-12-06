@@ -20,7 +20,8 @@ vi.mock("@/hooks/useLicense", () => ({
   useLicenseDetails: () => licenses,
 }))
 
-vi.mock("@/hooks/useMediaQuery", () => ({ useIsPhone: () => false }))
+const screenSize = vi.hoisted(() => ({ phone: false }))
+vi.mock("@/hooks/useMediaQuery", async (importOriginal) => ({ ...await importOriginal<typeof import("@/hooks/useMediaQuery")>(), useIsPhone: () => screenSize.phone }))
 
 const reminder = vi.hoisted(() => ({ due: false, days: 0, settled: true, isSupporter: false, shortcutHidden: false, reminderOff: false }))
 const answerReminder = vi.hoisted(() => vi.fn())
@@ -52,6 +53,7 @@ afterEach(() => {
   licenses.data = []
   activation.isPending = false
   reminder.due = false
+  screenSize.phone = false
 })
 
 describe("SupportDialog", () => {
@@ -124,6 +126,18 @@ describe("SupportDialog", () => {
     rerender(<SupportDialog open onOpenChange={() => {}} />)
 
     expect(screen.getByText("support.key.back").closest("button")?.disabled).toBe(true)
+  })
+
+  it("gives a supporter on a phone one close button, which closes the drawer", () => {
+    screenSize.phone = true
+    access.isSupporter = true
+    const onOpenChange = vi.fn()
+    render(<SupportDialog open onOpenChange={onOpenChange} />)
+
+    const close = screen.getAllByRole("button", { name: "actions.close" })
+    expect(close).toHaveLength(1)
+    fireEvent.click(close[0])
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
   it("thanks a supporter, and offers no plan", () => {

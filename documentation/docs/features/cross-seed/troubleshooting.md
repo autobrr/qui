@@ -64,6 +64,7 @@ Library scan and completion search rows use **added**, **skipped**, or **failed*
 | `no_match` | Skipped | qui searched but did not find an existing local torrent with the required files. | Review [release matching](#release-didnt-match), source filters, and the discovery method in [Library Scan](./overview.md#library-scan) or [Auto-Search on Completion](./overview.md#auto-search-on-completion). |
 | `blocked` | Skipped | The candidate infohash is on the cross-seed blocklist. | If you want qui to try it again, remove it from **Cross-Seed > Blocklist**. See [Blocklist](./overview.md#blocklist). |
 | `skipped_recheck` | Skipped | The match requires a recheck, but **Skip recheck** is enabled. | See [When Rechecks Are Required](#when-rechecks-are-required-reuse-mode) and [Matching rules](./rules.md#matching). |
+| `skipped_recheck_fix_tag` | Skipped | The match differs on a REPACK, PROPER, RERIP, or version tag and requires a recheck, but **Skip recheck** is enabled. | See [REPACK, PROPER, RERIP, or version differences](#6-repack-proper-rerip-or-version-differences) and [Matching rules](./rules.md#matching). |
 | `skipped_unsafe_pieces` | Skipped | The incoming torrent has missing or extra files whose pieces overlap existing content, or a link-mode fallback leaves unsafe unmaterialized pieces. qui skips the match before adding to protect existing data. | See [Cross-seed skipped: "extra files share pieces with content"](#cross-seed-skipped-extra-files-share-pieces-with-content) and [Reflink Mode](./hardlink-mode.md#reflink-mode-alternative). |
 | `below_threshold` | Skipped | The matched local files cover less than 95% of the release in hardlink or reflink mode. qui skips the match before it adds the torrent. | See [release matching](#release-didnt-match) and [Hardlink Mode](./hardlink-mode.md). This limit is fixed and is not a setting. |
 | `requires_hardlink_reflink` | Skipped | The torrent layout scatters rootless or extra files in regular reuse mode. | Enable [Hardlink Mode](./hardlink-mode.md) or [Reflink Mode](./hardlink-mode.md#reflink-mode-alternative), or download the torrent normally. |
@@ -188,12 +189,20 @@ Soft differences, such as codec, source, HDR, edition, or a year that only one n
 
 If you enable **Skip recheck**, qui skips only decisions that require verification. RSS and autobrr reject these decisions before their planned download.
 
+### 5. Size-only RED/OPS music album matches
+
+When qui matches an album from RED or OPS by size alone (exact total size, or audio tracks with nothing to download), it adds the torrent paused without skipping the hash check and resumes it only after a recheck reaches 100%, in both regular and Link modes. **Skip recheck** does not skip these album checks. Albums matched by infohash still skip the hash check and start right away, and matches with files still to download still obey **Skip recheck**.
+
+### 6. REPACK, PROPER, RERIP, or version differences
+
+When a local torrent or file and the torrent qui would add differ on `REPACK` (including `REREPACK` and `REPACK2` through `REPACK10`), `PROPER`, `RERIP`, or a version tag (`v2`, `v3`, and higher; `v1` counts as no tag), qui does not skip the hash check, even when every file has the same size. Same-size files can still hold different bytes, for example after an MKV header edit, so qui adds the torrent paused in regular, hardlink, and reflink modes across normal cross-seeds, season packs, and Dir Scan. qui resumes it only after the recheck runs and passes. Normal cross-seeds and full Dir Scan matches must reach 100%. Season packs resume at their usual threshold. Dir Scan trees with files still to download resume after the recheck, however much is left to download. Both resume only when no linked file fails a piece that it does not share with a pending file, in hardlink and reflink mode alike (see [Linked files that fail a recheck](./hardlink-mode.md#linked-files-that-fail-a-recheck)). If the check fails, the torrent stays paused for manual review, and existing files are not changed. With **Skip recheck** on, normal cross-seeds and season packs skip these matches instead of adding them unchecked (`skipped_recheck_fix_tag`), except for manual season-pack assemblies and size-only RED/OPS album matches, which always recheck. Dir Scan does not use **Skip recheck**, so it always rechecks these matches.
+
 ### Auto-resume behavior
 
 - If missing data is at or below **Max auto-start download** (default: 50 MiB), qui auto-resumes after the recheck
 - If only ignorable files are missing (samples, `.nfo`, subtitles), qui auto-resumes up to 200 MiB
 - Torrents that miss more data stay paused for manual investigation
-- Filesystem fallback, disc-layout, title-rescue, and exact-size identity matches require 100% completion before auto-resume. With **Skip recheck** and **Auto-resume after injection** on, a byte-complete filesystem fallback resumes without a recheck
+- Filesystem fallback, disc-layout, title-rescue, exact-size identity matches, REPACK/PROPER/RERIP/version matches (except season packs and Dir Scan trees with files to download, described in [section 6](#6-repack-proper-rerip-or-version-differences)), and size-only RED/OPS music album matches with nothing to download require 100% completion before auto-resume. With **Skip recheck** and **Auto-resume after injection** on, a byte-complete filesystem fallback resumes without a recheck; size-only RED/OPS album matches still recheck to 100%
 - Configure this limit with **Max auto-start download** in Cross-Seed > After injection
 - In hardlink mode, a linked file that fails its recheck on a piece it does not share with a pending file blocks the auto-resume regardless of the limit. See [Linked files that fail a recheck](./hardlink-mode.md#linked-files-that-fail-a-recheck).
 

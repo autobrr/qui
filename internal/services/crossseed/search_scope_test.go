@@ -343,7 +343,7 @@ func TestSearchRunLoop_FailedMusicCheckStartsGazelleCooldown(t *testing.T) {
 		filesByHash: map[string]qbt.TorrentFiles{torrent.Hash: {{Name: name + "/movie.mkv", Size: 8_000}}},
 	})
 	var lookups atomic.Int32
-	findGazelleMatch = func(context.Context, *gazellemusic.Client, []byte, map[string]int64, int64) (*gazellemusic.Match, error) {
+	findGazelleMatch = func(context.Context, *gazellemusic.Client, []byte, map[string]int64, int64, gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		lookups.Add(1)
 		return nil, nil
 	}
@@ -369,7 +369,7 @@ func TestSearchRunLoop_DuplicateGroupWithREDCopyAsksOPS(t *testing.T) {
 		},
 	})
 	var lookupHosts []string
-	findGazelleMatch = func(_ context.Context, client *gazellemusic.Client, _ []byte, _ map[string]int64, _ int64) (*gazellemusic.Match, error) {
+	findGazelleMatch = func(_ context.Context, client *gazellemusic.Client, _ []byte, _ map[string]int64, _ int64, _ gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		lookupHosts = append(lookupHosts, client.Host())
 		return nil, nil
 	}
@@ -538,7 +538,7 @@ func TestSearchRunLoop_TorznabSearchFailureIsReported(t *testing.T) {
 	}))
 	t.Cleanup(downedTracker.Close)
 	svc, state := newTorznabSearchRunFixture(t, "crossseed-runloop-torznab-search-failure", downedTracker.URL, torrent, qbt.TorrentFiles{{Name: name + "/01 - Track.flac", Size: 123}})
-	findGazelleMatch = func(context.Context, *gazellemusic.Client, []byte, map[string]int64, int64) (*gazellemusic.Match, error) {
+	findGazelleMatch = func(context.Context, *gazellemusic.Client, []byte, map[string]int64, int64, gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		return &gazellemusic.Match{TorrentID: 4242, Title: name, Size: 123, Kind: gazellemusic.MatchHash, Host: "orpheus.network", TargetHash: mustParseHash(t, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), QueriedHash: mustParseHash(t, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")}, nil
 	}
 

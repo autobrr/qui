@@ -831,6 +831,7 @@
       "noSavePath": "Pas de chemin de sauvegarde",
       "invalidContentPath": "Chemin invalide",
       "skippedRecheck": "Ignoré - revérification requise",
+      "skippedRecheckFixTag": "Ignoré - tag de correctif différent, revérification requise",
       "skippedUnsafePieces": "Ignoré - pièces non sécurisées",
       "requiresHardlinkReflink": "Ignoré - Nécessite le mode Hardlink/Reflink",
       "error": "Erreur",

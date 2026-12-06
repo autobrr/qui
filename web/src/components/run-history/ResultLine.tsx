@@ -1,0 +1,97 @@
+/*
+ * Copyright (c) 2026, s0up and the autobrr contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+import { runResultReasonKey, runResultShowsDetail, runResultShowsInstance } from "@/components/cross-seed/run-result"
+import { Skeleton } from "@/components/ui/skeleton"
+import { crossSeedRouteText } from "@/lib/cross-seed-utils"
+import { useIncognito } from "@/lib/incognito"
+import { cn } from "@/lib/utils"
+import type { CrossSeedResultClass, CrossSeedRunResult } from "@/types"
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
+
+const REASON_TONE: Record<CrossSeedResultClass, string> = {
+  failed: "font-medium text-destructive",
+  stranded: "font-medium text-warning",
+  added: "font-medium text-success",
+  exists: "text-muted-foreground",
+  skipped: "text-muted-foreground",
+}
+
+export function ResultLine({ result }: { result: CrossSeedRunResult }) {
+  const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
+  const [open, setOpen] = useState(false)
+
+  const release = result.title ? incognito.torrentName({ hash: "", name: result.title }) : ""
+  const local = result.torrentName ? incognito.torrentName({ hash: result.torrentHash ?? "", name: result.torrentName }) : ""
+  const lead = release || local
+  const matches = release && local && release !== local ? t("runResult.matches", { name: local }) : ""
+  const indexer = result.indexerName ? incognito.tracker(result.indexerName) : ""
+  const reason = t(runResultReasonKey(result))
+  const showInstance = runResultShowsInstance(result.class)
+  const route = showInstance && result.crossSeedInstanceName
+    ? crossSeedRouteText(t, result.instanceName ?? "", result.crossSeedInstanceName, result.class === "added")
+    : ""
+  const instance = showInstance && !route ? result.instanceName ?? "" : ""
+  const error = result.detail && runResultShowsDetail(result.class) ? incognito.reason(result.detail) : ""
+  const place = route || instance
+  const detailed = Boolean(error || place)
+
+  return (
+    <li>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(value => !value)}
+        className="flex w-full min-w-0 flex-col gap-0.5 rounded-md px-2 py-2 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11"
+      >
+        <span className="flex w-full min-w-0 items-baseline gap-2">
+          <span className={cn("min-w-0 flex-1 font-medium text-foreground", open ? "[overflow-wrap:anywhere]" : "truncate")}>{lead}</span>
+          {indexer && <span className="max-w-40 shrink-0 truncate text-xs text-muted-foreground max-sm:hidden">{indexer}</span>}
+          <span className={cn("shrink-0 text-xs max-sm:hidden", REASON_TONE[result.class])}>{reason}</span>
+        </span>
+        <span className="flex w-full min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
+          <span className={cn("min-w-0 flex-1 sm:hidden", open ? "[overflow-wrap:anywhere]" : "truncate")}>
+            {indexer && <>{indexer}<span aria-hidden="true"> · </span></>}
+            <span className={REASON_TONE[result.class]}>{reason}</span>
+          </span>
+          <span className={cn("min-w-0 flex-1 max-sm:hidden", open ? "[overflow-wrap:anywhere]" : "truncate")}>{matches}</span>
+          {place && <span className="max-w-64 shrink-0 truncate max-sm:hidden">{place}</span>}
+        </span>
+      </button>
+      {open && (matches || detailed) && (
+        <dl className={cn("mx-2 mb-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-md bg-muted/40 px-3 py-2 text-xs", !detailed && "sm:hidden")}>
+          {matches && <DetailRow label={t("runHistory.detail.matches")} value={local} phoneOnly />}
+          {error && <DetailRow label={t("runHistory.detail.error")} value={error} />}
+          {instance && <DetailRow label={t("runHistory.detail.instance")} value={instance} />}
+          {route && <DetailRow label={t("runHistory.detail.route")} value={route} />}
+        </dl>
+      )}
+    </li>
+  )
+}
+
+function DetailRow({ label, value, phoneOnly = false }: { label: string; value: string; phoneOnly?: boolean }) {
+  return (
+    <>
+      <dt className={cn("text-muted-foreground", phoneOnly && "sm:hidden")}>{label}</dt>
+      <dd className={cn("text-foreground [overflow-wrap:anywhere]", phoneOnly && "sm:hidden")}>{value}</dd>
+    </>
+  )
+}
+
+export function ResultPlaceholder({ lines }: { lines: number }) {
+  return (
+    <div aria-busy="true" className="-mx-2 animate-appear">
+      {Array.from({ length: lines }, (_, line) => (
+        <div key={line} className="flex flex-col gap-1.5 px-2 py-2.5 max-sm:min-h-11">
+          <Skeleton className={cn("h-3.5", line % 2 === 0 ? "w-3/4" : "w-2/3")} />
+          <Skeleton className={cn("h-2.5", line % 3 === 0 ? "w-1/3" : "w-2/5")} />
+        </div>
+      ))}
+    </div>
+  )
+}

@@ -1932,6 +1932,7 @@ func (s *Service) tryMatchAndInject(
 		Tags:                 tags,
 		StartPaused:          settings.StartPaused,
 		DownloadMissingFiles: settings.DownloadMissingFiles,
+		FixTag:               s.crossesFixTag(searchee, searcheeMeta, parsed, matchResult),
 	}
 
 	trackerDomain := crossseed.ParseTorrentAnnounceDomain(torrentData)
@@ -1948,7 +1949,7 @@ func (s *Service) tryMatchAndInject(
 	if err != nil {
 		l.Warn().Err(err).Str("name", searchee.Name).Msg("dirscan: failed to inject torrent")
 	} else {
-		l.Info().Str("name", searchee.Name).Bool("success", injectResult.Success).Msg("dirscan: injected torrent")
+		l.Info().Str("name", searchee.Name).Bool("success", injectResult.Success).Bool("fixTagRecheck", injectReq.FixTag).Msg("dirscan: injected torrent")
 	}
 
 	s.recordRunInjection(ctx, dir, runID, searchee, parsed, contentType, result, injectReq.Category, injectReq.Tags, trackerDomain, injectResult, err)

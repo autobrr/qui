@@ -48,12 +48,20 @@ describe("activityQueryKeys", () => {
   })
 
   it("uses global prefixes for global feeds", () => {
-    expect(activityQueryKeys(ev({ kind: "crossseed.status" }))).toEqual([["cross-seed", "status"], ["cross-seed", "runs"]])
+    expect(activityQueryKeys(ev({ kind: "crossseed.status" }))).toEqual([["cross-seed", "status"], ["cross-seed", "runs", "list"], ["cross-seed", "runs", "live"]])
     expect(activityQueryKeys(ev({ kind: "search.history" }))).toEqual([["searchHistory"]])
     expect(activityQueryKeys(ev({ kind: "indexer.activity" }))).toEqual([["indexer-activity"]])
     expect(activityQueryKeys(ev({ kind: "tracker.icons" }))).toEqual([["tracker-icons"]])
     expect(activityQueryKeys(ev({ kind: "theme.settings" }))).toEqual([["theme-settings"]])
     expect(activityQueryKeys(ev({ kind: "theme.custom" }))).toEqual([["custom-themes"]])
+  })
+
+  it("loads again only the live queries of the one run that a run history event names, and never its shown results", () => {
+    expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "rss:42" }))).toEqual([["cross-seed", "runs", "live", 42]])
+    expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "rss:x" }))).toEqual([
+      ["cross-seed", "runs", "list"],
+      ["cross-seed", "runs", "live"],
+    ])
   })
 
   it("returns nothing for an unknown kind", () => {

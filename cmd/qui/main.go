@@ -791,7 +791,7 @@ func (app *Application) runServer() {
 		Sync:                   syncManager,
 		FilesManager:           filesManagerService,
 		CrossSeedStore:         crossSeedStore,
-		RunHistory:             runhistory.New(db),
+		RunHistory:             runhistory.New(db, activityHub),
 		Settings:               crossSeedStore,
 		Blocklist:              crossSeedBlocklistStore,
 		Torznab:                jackettService,

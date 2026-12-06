@@ -7,6 +7,7 @@ import { renderHook } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
+  COARSE_POINTER_QUERY,
   MOBILE_QUERY,
   NARROW_PHONE_QUERY,
   SIDEWAYS_PHONE_QUERY,
@@ -39,6 +40,14 @@ describe("stubPhone", () => {
     expect(renderHook(() => useMediaQuery(MOBILE_QUERY)).result.current).toBe(false)
     expect(renderHook(() => useIsPhone()).result.current).toBe(true)
     expect(renderHook(() => useIsMobile()).result.current).toBe(false)
+  })
+
+  it("iPad mini upright matches mobile and a coarse pointer but not phone", () => {
+    stubPhone("tablet")
+
+    expect(renderHook(() => useMediaQuery(COARSE_POINTER_QUERY)).result.current).toBe(true)
+    expect(renderHook(() => useIsPhone()).result.current).toBe(false)
+    expect(renderHook(() => useIsMobile()).result.current).toBe(true)
   })
 
   it("desktop matches neither phone nor mobile breakpoints", () => {

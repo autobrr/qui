@@ -11,6 +11,7 @@ import (
 	"github.com/autobrr/rls"
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -32,15 +33,24 @@ func (s *Service) catalogAddPlan(candidate CrossSeedCandidate, incomingRelease *
 		return nil, err.Error()
 	}
 	incomingRoot := detectCommonRoot(incoming)
-	pairs, err := completeCatalogPairing(incoming, files, incomingRoot, detectCommonRoot(files))
+	var pairs []catalogFilePair
+	if p.Catalog.Kind == gazellemusic.MatchAudio {
+		pairs, err = partialMusicCatalogPairing(incoming, files)
+	} else {
+		pairs, err = completeCatalogPairing(incoming, files, incomingRoot, detectCommonRoot(files))
+	}
 	if err != nil {
 		return nil, err.Error()
 	}
 	matchType := "exact"
-	for _, pair := range pairs {
-		if pair.sourcePath != pair.candidatePath {
-			matchType = "size"
-			break
+	if len(pairs) < len(incoming) {
+		matchType = "size"
+	} else {
+		for _, pair := range pairs {
+			if pair.sourcePath != pair.candidatePath {
+				matchType = "size"
+				break
+			}
 		}
 	}
 	plan := buildCrossSeedAddPlan(*torrent, files, matchType, incomingRelease, read.release, incoming)
@@ -67,7 +77,7 @@ func (s *Service) alignCatalogFiles(ctx context.Context, instanceID int, hash, h
 }
 
 func catalogAlignment(plan *crossSeedAddPlan, visible qbt.TorrentFiles) (AlignmentPlan, error) {
-	if len(visible) != len(plan.filePairs) {
+	if len(visible) != len(plan.sourceFiles) {
 		return AlignmentPlan{}, errors.New("added file count changed")
 	}
 	byIndex := make(map[int]qbt.TorrentFile, len(visible))
@@ -77,10 +87,18 @@ func catalogAlignment(plan *crossSeedAddPlan, visible qbt.TorrentFiles) (Alignme
 		}
 		byIndex[file.Index] = file
 	}
+	for _, expected := range plan.sourceFiles {
+		file, ok := byIndex[expected.Index]
+		if !ok || file.Size != expected.Size || file.Name != expected.Name {
+			return AlignmentPlan{}, errors.New("added file identity changed")
+		}
+	}
 	var alignment AlignmentPlan
 	sourceRoot, targetRoot := detectCommonRoot(visible), detectCommonRoot(plan.files)
 	rootOnly := sourceRoot != "" && targetRoot != "" && sourceRoot != targetRoot
+	paired := make([]bool, len(plan.sourceFiles))
 	for _, pair := range plan.filePairs {
+		paired[pair.sourceIndex] = true
 		expected := plan.sourceFiles[pair.sourceIndex]
 		file, ok := byIndex[expected.Index]
 		if !ok || file.Size != expected.Size || file.Name != pair.sourcePath {
@@ -96,5 +114,24 @@ func catalogAlignment(plan *crossSeedAddPlan, visible qbt.TorrentFiles) (Alignme
 	if rootOnly {
 		return AlignmentPlan{FolderFrom: sourceRoot, FolderTo: targetRoot}, nil
 	}
+	appendPendingCatalogRenames(&alignment, plan.sourceFiles, paired, sourceRoot, targetRoot)
 	return alignment, nil
+}
+
+func appendPendingCatalogRenames(alignment *AlignmentPlan, files qbt.TorrentFiles, paired []bool, sourceRoot, targetRoot string) {
+	if targetRoot == "" || sourceRoot == targetRoot {
+		return
+	}
+	for i, expected := range files {
+		if paired[i] {
+			continue
+		}
+		newPath := targetRoot + "/" + expected.Name
+		if sourceRoot != "" {
+			newPath = adjustPathForRootRename(expected.Name, sourceRoot, targetRoot)
+		}
+		if expected.Name != newPath {
+			alignment.Files = append(alignment.Files, FileRename{OldPath: expected.Name, NewPath: newPath})
+		}
+	}
 }

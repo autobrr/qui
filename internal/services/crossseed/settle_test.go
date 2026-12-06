@@ -581,6 +581,24 @@ func TestSettle(t *testing.T) {
 		},
 
 		{
+			name:        "threshold resumes at a pre-check 100%",
+			added:       threshold(1),
+			fake:        &settleFake{polls: polls(pausedFull, pausedFull, uploading, uploading)},
+			wantActions: []string{"recheck:" + hash1, "resume:" + hash1},
+		},
+		{
+			name:        "verified threshold ignores a pre-check 100%",
+			added:       AddedTorrent{Gate: GateThreshold, Threshold: 1, Verify: true},
+			fake:        &settleFake{polls: polls(pausedFull, pausedFull, pausedFull)},
+			wantActions: []string{"recheck:" + hash1},
+		},
+		{
+			name:        "verified threshold resumes after an observed check",
+			added:       AddedTorrent{Gate: GateThreshold, Threshold: 1, Verify: true},
+			fake:        &settleFake{polls: polls(checkingUp, pausedFull, uploading, uploading)},
+			wantActions: []string{"recheck:" + hash1, "resume:" + hash1},
+		},
+		{
 			name:        "verify resumes after an observed full check",
 			added:       AddedTorrent{Gate: GateVerify},
 			fake:        &settleFake{polls: polls(checkingUp, pausedFull, uploading, uploading)},

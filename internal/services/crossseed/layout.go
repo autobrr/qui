@@ -4,12 +4,12 @@
 package crossseed
 
 import (
-	"path"
 	"regexp"
 	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 
+	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
 
@@ -50,26 +50,5 @@ func classifyTorrentLayout(files qbt.TorrentFiles, normalizer *stringutils.Norma
 }
 
 func isArchiveFilename(nameLower string) bool {
-	if rarVolumeSuffix.MatchString(nameLower) {
-		return true
-	}
-
-	archiveSuffixes := []string{
-		".tar.gz",
-		".tar.xz",
-		".tar.bz2",
-		".tar",
-	}
-	for _, suffix := range archiveSuffixes {
-		if strings.HasSuffix(nameLower, suffix) {
-			return true
-		}
-	}
-
-	switch path.Ext(nameLower) {
-	case ".rar", ".zip", ".7z":
-		return true
-	}
-
-	return false
+	return gazellemusic.IsArchiveFilename(nameLower)
 }

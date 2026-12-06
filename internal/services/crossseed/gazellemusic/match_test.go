@@ -2,6 +2,7 @@ package gazellemusic
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -12,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestFindMatchBroadFilenameFallback(t *testing.T) {
@@ -32,23 +34,23 @@ func TestFindMatchBroadFilenameFallback(t *testing.T) {
 				switch r.URL.Query().Get("action") {
 				case "browse":
 					browseCalls.Add(1)
-					results := make([]string, tt.count)
-					for i := range results {
-						results[i] = fmt.Sprintf(`{"torrentId":%d,"size":1000}`, 100+i)
+					groups := make([]string, tt.count)
+					for i := range groups {
+						groups[i] = fmt.Sprintf(`{"groupId":%d,"groupName":"Synthetic Album %d","torrents":[{"torrentId":%d,"size":1000}]}`, i+1, i+1, 100+i)
 					}
 					if tt.firstExact {
-						results[len(results)-1] = `{"torrentId":7,"size":300}`
+						groups[len(groups)-1] = `{"groupId":999,"groupName":"Synthetic Album","torrents":[{"torrentId":7,"size":300}]}`
 					} else if r.URL.Query().Get("filelist") == "02 - Brief" {
-						results = []string{`{"torrentId":7,"size":300}`}
+						groups = []string{`{"groupId":999,"groupName":"Synthetic Album","torrents":[{"torrentId":7,"size":300}]}`}
 					}
-					_, _ = fmt.Fprintf(w, `{"status":"success","response":{"results":[{"groupId":3,"groupName":"Synthetic Album","torrents":[%s]}]}}`, strings.Join(results, ","))
+					_, _ = fmt.Fprintf(w, `{"status":"success","response":{"results":[%s]}}`, strings.Join(groups, ","))
 				default:
 					t.Errorf("unexpected request: %s", r.URL.RawQuery)
 				}
 			}))
 			t.Cleanup(server.Close)
 			client := fakeSiteClient(t, "orpheus.network", server.URL)
-			match, err := FindMatch(t.Context(), client, nil, map[string]int64{"Album/01 - A distinctive longer song.flac": 100, "Album/02 - Brief.flac": 200}, 300)
+			match, err := FindMatch(t.Context(), client, nil, map[string]int64{"Album/01 - A distinctive longer song.flac": 100, "Album/02 - Brief.flac": 200}, 300, FindOptions{})
 			if err != nil || (match != nil) != tt.wantMatch {
 				t.Fatalf("match=%+v err=%v, wantMatch=%v", match, err, tt.wantMatch)
 			}
@@ -70,7 +72,7 @@ func TestFindMatchEqualTotalNeedsNoMetadata(t *testing.T) {
 	}{
 		{"equal total", 123, 123, true},
 		{"unknown local total", 0, 0, false},
-		{"unequal total", 123, 124, false},
+		{"unequal total outside window", 123, 999, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +84,7 @@ func TestFindMatchEqualTotalNeedsNoMetadata(t *testing.T) {
 			}))
 			defer server.Close()
 			client := fakeSiteClient(t, "orpheus.network", server.URL)
-			match, err := FindMatch(t.Context(), client, nil, map[string]int64{"01 - Synthetic Track.flac": tt.total}, tt.total)
+			match, err := FindMatch(t.Context(), client, nil, map[string]int64{"01 - Synthetic Track.flac": tt.total}, tt.total, FindOptions{})
 			if err != nil || (match != nil) != tt.wantMatch {
 				t.Fatalf("match=%+v err=%v", match, err)
 			}
@@ -120,7 +122,11 @@ func browseAnswer(sizes ...int64) string {
 }
 
 func moreThanTwentyResults() string {
-	return browseAnswer(slices.Repeat([]int64{1000}, maxSearchResults+1)...)
+	groups := make([]string, maxSearchGroups+1)
+	for i := range groups {
+		groups[i] = fmt.Sprintf(`{"groupId":%d,"groupName":"Synthetic Album %d","torrents":[{"torrentId":%d,"size":1000}]}`, i+1, i+1, 7+i)
+	}
+	return `{"status":"success","response":{"results":[` + strings.Join(groups, ",") + `]}}`
 }
 
 func lookupSite(t *testing.T, answer func(action, value string) (int, string)) (*Client, func() []string) {
@@ -180,7 +186,7 @@ func TestFindMatchDecisiveMissSendsTwoRequests(t *testing.T) {
 		return http.StatusOK, browseAnswer(999)
 	})
 
-	match, err := FindMatch(t.Context(), client, upload, nil, 128)
+	match, err := FindMatch(t.Context(), client, upload, nil, 128, FindOptions{})
 
 	if match != nil || err != nil {
 		t.Fatalf("expected no match and no error, got %+v, %v", match, err)
@@ -202,7 +208,7 @@ func TestFindMatchFileNameSearchFindsOldFlagUpload(t *testing.T) {
 		return http.StatusOK, browseAnswer(123)
 	})
 
-	match, err := FindMatch(t.Context(), client, legacyFlagTorrent(t), map[string]int64{"test.flac": 123}, 123)
+	match, err := FindMatch(t.Context(), client, legacyFlagTorrent(t), map[string]int64{"test.flac": 123}, 123, FindOptions{})
 
 	if err != nil {
 		t.Fatalf("FindMatch: %v", err)
@@ -230,7 +236,7 @@ func TestFindMatchSearchesTheFileNamesOfTheTorrentAfterALocalRename(t *testing.T
 		return http.StatusOK, browseAnswer()
 	})
 
-	match, err := FindMatch(t.Context(), client, upload, map[string]int64{"Album/01 - Renamed In The Client.flac": 123}, 123)
+	match, err := FindMatch(t.Context(), client, upload, map[string]int64{"Album/01 - Renamed In The Client.flac": 123}, 123, FindOptions{})
 
 	if err != nil {
 		t.Fatalf("FindMatch: %v", err)
@@ -270,7 +276,7 @@ func TestFindMatchAsksTheOldFlagHashWhenTheFileNameSearchCannotDecide(t *testing
 				return http.StatusOK, moreThanTwentyResults()
 			})
 
-			match, err := FindMatch(t.Context(), client, legacyFlagTorrent(t), tc.files, 123)
+			match, err := FindMatch(t.Context(), client, legacyFlagTorrent(t), tc.files, 123, FindOptions{})
 
 			if want := tc.wantRequests; !slices.Equal(requests(), want) {
 				t.Fatalf("the site got %q, want %q", requests(), want)
@@ -301,7 +307,7 @@ func TestFindMatchAsksTheOldFlagHashWhenNoFileNameGivesAQuery(t *testing.T) {
 		return http.StatusOK, noHashMatch
 	})
 
-	match, err := FindMatch(t.Context(), client, upload, nil, 123)
+	match, err := FindMatch(t.Context(), client, upload, nil, 123, FindOptions{})
 
 	if err != nil || match == nil || match.Kind != MatchHash || match.TargetHash.Upper() != old {
 		t.Fatalf("expected the old-flag upload as a hash match, got %+v, %v", match, err)
@@ -320,7 +326,7 @@ func TestFindMatchReturnsTheFileNameSearchErrorAfterAnOldFlagMiss(t *testing.T) 
 		return http.StatusInternalServerError, "boom"
 	})
 
-	match, err := FindMatch(t.Context(), client, legacyFlagTorrent(t), map[string]int64{"test.flac": 123}, 123)
+	match, err := FindMatch(t.Context(), client, legacyFlagTorrent(t), map[string]int64{"test.flac": 123}, 123, FindOptions{})
 
 	if serverErr, ok := errors.AsType[*ServerError](err); match != nil || !ok || serverErr.Status != http.StatusInternalServerError {
 		t.Fatalf("expected the file-name search error, got %+v, %v", match, err)
@@ -362,7 +368,9 @@ func TestFindMatch_FailedLookupIsAnErrorNotAMiss(t *testing.T) {
 
 			client := fakeSiteClient(t, "redacted.sh", server.URL)
 
-			match, err := FindMatch(t.Context(), client, tt.torrentBytes, map[string]int64{"test.flac": 123}, 123)
+			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+			defer cancel()
+			match, err := FindMatch(ctx, client, tt.torrentBytes, map[string]int64{"test.flac": 123}, 123, FindOptions{})
 			if err == nil {
 				t.Fatalf("expected an error, got match %+v", match)
 			}

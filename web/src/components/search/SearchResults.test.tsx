@@ -19,7 +19,8 @@ import type { InstanceResponse, PreferenceField, TorznabSearchResult } from "@/t
 import { RefreshButton, SearchResults } from "./SearchResults"
 
 const screenSize = vi.hoisted(() => ({ phone: false, wide: false }))
-vi.mock("@/hooks/useMediaQuery", () => ({
+vi.mock("@/hooks/useMediaQuery", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/hooks/useMediaQuery")>(),
   useIsPhone: () => screenSize.phone,
   useIsMobile: () => screenSize.phone,
   useMediaQuery: (query: string) => query === "(min-width: 1440px)" && screenSize.wide,

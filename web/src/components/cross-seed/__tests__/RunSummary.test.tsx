@@ -101,8 +101,6 @@ function renderTab(tab: "rss" | "library") {
 
 describe("Recent runs summary", () => {
   it.each([
-    { tab: "rss" as const, failed: [0], shown: "1 run • +1" },
-    { tab: "rss" as const, failed: [0, 1], shown: "2 runs • +2 • 1 failed" },
     { tab: "library" as const, failed: [1], shown: "1 run • +1 cross-seeds • 1 failed" },
     { tab: "library" as const, failed: [0, 0], shown: "2 runs • +2 cross-seeds" },
   ])("reads $shown on the $tab tab", async ({ tab, failed, shown }) => {

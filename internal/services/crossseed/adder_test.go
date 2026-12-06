@@ -244,15 +244,15 @@ func TestAdderAdd(t *testing.T) {
 			name:        "title rescue with auto-resume off is monitored",
 			facts:       AddFacts{Verify: VerifyTitleRescue, SkipAutoResume: true, StartRunning: true},
 			wantOutcome: AddSettling,
-			wantOptions: addOptions(true, true),
+			wantOptions: addOptions(true, false),
 			wantGate:    settle(GateMonitor),
 			wantMessage: " - auto-resume skipped per settings",
 		},
 		{
-			name:        "relaxed match waits for a verified recheck",
+			name:        "relaxed match is checked on add and waits for a verified recheck",
 			facts:       AddFacts{Verify: VerifyRelaxed, StartRunning: true},
 			wantOutcome: AddSettling,
-			wantOptions: addOptions(true, true),
+			wantOptions: addOptions(true, false),
 			wantGate:    settle(GateVerify),
 		},
 		{
@@ -293,6 +293,13 @@ func TestAdderAdd(t *testing.T) {
 			wantGate:    settle(GateComplete),
 		},
 		{
+			name:        "mapped partial regular add starts paused and rechecks within download budget",
+			facts:       AddFacts{MappedFiles: true, PendingFiles: true, StartRunning: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateBudget),
+		},
+		{
 			name:        "mapped reflink alignment keeps the download budget",
 			facts:       AddFacts{MappedFiles: true, ReflinkAdd: true, LinkTree: true, Align: true, RenameOnly: true},
 			wantOutcome: AddSettling,
@@ -305,6 +312,32 @@ func TestAdderAdd(t *testing.T) {
 			wantOutcome: AddSettling,
 			wantOptions: addOptions(true, true),
 			wantGate:    settle(GateBudget),
+		},
+		{
+			name:        "size-only album with nothing to download checks without skip checking and waits for 100%",
+			facts:       AddFacts{SizeOnlyAlbum: true, StartRunning: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateComplete),
+		},
+		{
+			name:        "size-only album with alignment is not refused by skip recheck",
+			facts:       AddFacts{SizeOnlyAlbum: true, Align: true, SkipRecheck: true, StartRunning: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateComplete),
+		},
+		{
+			name:        "size-only album in link mode checks without skip checking under skip recheck",
+			facts:       AddFacts{SizeOnlyAlbum: true, LinkTree: true, SkipRecheck: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateComplete),
+		},
+		{
+			name:       "size-only album with pending files is still refused by skip recheck",
+			facts:      AddFacts{SizeOnlyAlbum: true, PendingFiles: true, SkipRecheck: true},
+			wantStatus: "skipped_recheck",
 		},
 		{
 			name:        "complete add starts at once",
@@ -353,17 +386,17 @@ func TestAdderAdd(t *testing.T) {
 			wantGate:    settle(GateBudget),
 		},
 		{
-			name:        "link tree of a relaxed match waits for a verified recheck",
+			name:        "link tree of a relaxed match is checked on add and waits for a verified recheck",
 			facts:       AddFacts{LinkTree: true, Verify: VerifyRelaxed},
 			wantOutcome: AddSettling,
-			wantOptions: addOptions(true, true),
+			wantOptions: addOptions(true, false),
 			wantGate:    settle(GateVerify),
 		},
 		{
 			name:        "link tree verification wins over the download budget",
 			facts:       AddFacts{LinkTree: true, PendingFiles: true, Verify: VerifyRelaxed},
 			wantOutcome: AddSettling,
-			wantOptions: addOptions(true, true),
+			wantOptions: addOptions(true, false),
 			wantGate:    settle(GateVerify),
 		},
 		{
@@ -475,6 +508,76 @@ func TestAdderAdd(t *testing.T) {
 			wantMessage: " - disc layout detected (BDMV), full recheck required",
 		},
 		{
+			name:        "skip recheck refuses a fix tag match",
+			facts:       AddFacts{SkipRecheck: true, StartRunning: true, Verify: VerifyFixTag},
+			wantStatus:  "skipped_recheck_fix_tag",
+			wantMessage: skippedFixTagMessage,
+		},
+		{
+			name:        "skip recheck names the fix tag before the pending files",
+			facts:       AddFacts{SkipRecheck: true, PendingFiles: true, Verify: VerifyFixTag},
+			wantStatus:  "skipped_recheck_fix_tag",
+			wantMessage: skippedFixTagMessage,
+		},
+		{
+			name:        "fix tag match is checked on add and waits for a verified recheck",
+			facts:       AddFacts{Verify: VerifyFixTag, ExactMatch: true, StartRunning: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateVerify),
+			wantMessage: fixTagRecheckMessage,
+		},
+		{
+			name:        "fix tag match with auto-resume off is checked and left paused",
+			facts:       AddFacts{Verify: VerifyFixTag, SkipAutoResume: true},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantMessage: fixTagRecheckMessage + " - auto-resume skipped per settings",
+		},
+		{
+			name:        "complete link tree that crosses a fix tag is checked on add",
+			facts:       AddFacts{LinkTree: true, Verify: VerifyFixTag, LinkedPaths: map[string]struct{}{"Movie/movie.mkv": {}}},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateVerify),
+			wantMessage: fixTagRecheckMessage,
+		},
+		{
+			name: "complete season pack that crosses a fix tag is checked on add and waits for a verified linked fraction",
+			facts: AddFacts{
+				LinkTree: true, SeasonPackLinked: 1, Verify: VerifyFixTag,
+				LinkedPaths: map[string]struct{}{"Show.S01/e01.mkv": {}}, SeasonPackRun: packRun,
+			},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateThreshold),
+			wantMessage: fixTagRecheckMessage,
+		},
+		{
+			name:        "skip recheck adds a manual assembly that crosses a fix tag",
+			facts:       AddFacts{SkipRecheck: true, LinkTree: true, ManualAssembly: true, SeasonPackLinked: 1, Verify: VerifyFixTag},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateThreshold),
+			wantMessage: fixTagRecheckMessage,
+		},
+		{
+			name:        "size-only album that crosses a fix tag is not refused by skip recheck",
+			facts:       AddFacts{SizeOnlyAlbum: true, SkipRecheck: true, StartRunning: true, Verify: VerifyFixTag},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateVerify),
+			wantMessage: fixTagRecheckMessage,
+		},
+		{
+			name:        "dir scan link tree with pending files that crosses a fix tag resumes after a verified recheck",
+			facts:       AddFacts{DirScan: true, LinkTree: true, PendingFiles: true, StartRunning: true, Verify: VerifyFixTag, LinkedPaths: map[string]struct{}{"Movie/movie.mkv": {}}},
+			wantOutcome: AddSettling,
+			wantOptions: addOptions(true, false),
+			wantGate:    settle(GateAfterRecheck),
+			wantMessage: fixTagRecheckMessage,
+		},
+		{
 			name:          "failed alignment pauses a running add",
 			facts:         AddFacts{StartRunning: true, Align: true},
 			afterAddFails: true,
@@ -526,6 +629,7 @@ func TestAdderAdd(t *testing.T) {
 				require.Equal(t, tt.facts.LinkedPaths, queued.linkedPaths)
 				require.Equal(t, tt.facts.RecoverMissingFiles, queued.recoverMissingFilesWithResume)
 				require.Equal(t, tt.facts.SeasonPackRun, queued.blockedRun)
+				require.Equal(t, tt.facts.Verify != VerifyNone, queued.verificationRequired)
 				if *tt.wantGate == GateBudget {
 					require.Equal(t, adderBudget, *queued.budgetBytes)
 				}

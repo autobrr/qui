@@ -29,13 +29,14 @@ func TestCatalogApplyObligations(t *testing.T) {
 		listing     string
 		wantCheck   bool
 		failedCheck bool
+		book        bool
 		kind        gazellemusic.MatchKind
 		mutate      func(*catalogReplaySync, *CrossSeedRequest)
 		wantAdd     bool
 		wantErr     string
 	}{
-		{name: "full size evidence", kind: gazellemusic.MatchSize, wantAdd: true},
-		{name: "exact files ignore listing group", listing: "Artist-Album-FLAC-2024-SECOND", kind: gazellemusic.MatchSize, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.SkipRecheck = true }, wantAdd: true},
+		{name: "full size evidence", kind: gazellemusic.MatchSize, wantCheck: true, wantAdd: true},
+		{name: "exact files ignore listing group", listing: "Artist-Album-FLAC-2024-SECOND", kind: gazellemusic.MatchSize, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.SkipRecheck = true }, wantCheck: true, wantAdd: true},
 		{name: "missing source", kind: gazellemusic.MatchSize, mutate: func(m *catalogReplaySync, _ *CrossSeedRequest) { m.source.Hash = "other" }, wantErr: "bound source unavailable"},
 		{name: "incomplete source", kind: gazellemusic.MatchSize, mutate: func(m *catalogReplaySync, _ *CrossSeedRequest) { m.source.Progress = 0.5 }, wantErr: "bound source incomplete or ineligible"},
 		{name: "unwanted incomplete file", kind: gazellemusic.MatchSize, mutate: func(m *catalogReplaySync, _ *CrossSeedRequest) { m.files[m.source.Hash][0].Progress = 0.5 }, wantErr: "bound source has incomplete full-torrent files"},
@@ -48,10 +49,12 @@ func TestCatalogApplyObligations(t *testing.T) {
 		}, wantErr: "selected target hash or full size changed"},
 		{name: "unbound source instance", kind: gazellemusic.MatchSize, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.SearchDecision.SourceInstanceID = 0 }, wantErr: "incomplete file-evidence decision"},
 		{name: "targets leave out the source instance", kind: gazellemusic.MatchSize, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.TargetInstanceIDs = []int{2} }, wantErr: "file-evidence source binding mismatch"},
-		{name: "no target instance list", kind: gazellemusic.MatchSize, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.TargetInstanceIDs = nil }, wantAdd: true},
-		{name: "size exact path skips check", kind: gazellemusic.MatchSize, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.SkipRecheck = true }, wantAdd: true},
+		{name: "no target instance list", kind: gazellemusic.MatchSize, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.TargetInstanceIDs = nil }, wantCheck: true, wantAdd: true},
+		{name: "size exact path checks even with skip recheck", kind: gazellemusic.MatchSize, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.SkipRecheck = true }, wantCheck: true, wantAdd: true},
+		{name: "size exact path below 100% stays paused", kind: gazellemusic.MatchSize, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.SkipRecheck = true }, wantCheck: true, failedCheck: true, wantAdd: true},
+		{name: "book size match keeps skip checking", kind: gazellemusic.MatchSize, book: true, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.SkipRecheck = true }, wantAdd: true},
 		{name: "hash exact path exemption", kind: gazellemusic.MatchHash, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.SkipRecheck = true }, wantAdd: true},
-		{name: "renames honor skip recheck", kind: gazellemusic.MatchSize, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.SkipRecheck = true }, wantAdd: true},
+		{name: "renames on size match still check under skip recheck", kind: gazellemusic.MatchSize, mutate: func(_ *catalogReplaySync, r *CrossSeedRequest) { r.SkipRecheck = true }, wantCheck: true, wantAdd: true},
 		{name: "renames require check", kind: gazellemusic.MatchSize, wantCheck: true, wantAdd: true},
 		{name: "renames failed check protects reused files", kind: gazellemusic.MatchSize, wantCheck: true, failedCheck: true, wantAdd: true},
 	} {
@@ -61,6 +64,12 @@ func TestCatalogApplyObligations(t *testing.T) {
 				name = "Artist-Album-FLAC-2024-FIRST"
 			}
 			data := catalogTorrent(t, name, "OPS", false)
+			if tt.book {
+				piece := sha1.Sum([]byte(strings.Repeat("b", 110)))
+				var marshalErr error
+				data, marshalErr = bencode.Marshal(map[string]any{"announce": "https://tracker.example.invalid/announce", "info": map[string]any{"name": "Mira Calder - Field Guide (2004)", "source": "OPS", "piece length": int64(16384), "pieces": string(piece[:]), "files": []map[string]any{{"length": int64(110), "path": []string{"guide.epub"}}}}})
+				require.NoError(t, marshalErr)
+			}
 			meta, err := ParseTorrentMetadataWithInfo(data)
 			require.NoError(t, err)
 			files := append(qbt.TorrentFiles(nil), meta.Files...)
@@ -104,9 +113,12 @@ func TestCatalogApplyObligations(t *testing.T) {
 				require.ErrorContains(t, err, tt.wantErr)
 			}
 			if tt.wantCheck {
+				require.Equal(t, "true", sync.addTorrentOpts["paused"])
+				require.NotContains(t, sync.addTorrentOpts, "skip_checking")
 				require.Len(t, svc.settler.queue, 1)
 				require.Contains(t, sync.bulkActions, "recheck:"+meta.HashV1.String())
 				pending := <-svc.settler.queue
+				require.Equal(t, GateComplete, pending.gate)
 				pending.addedAt = time.Now().Add(-time.Minute)
 				if tt.failedCheck {
 					checking := qbt.Torrent{Hash: meta.HashV1.String(), State: qbt.TorrentStateCheckingDl}

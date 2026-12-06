@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -207,6 +208,7 @@ func (s *Service) RunAutomation(ctx context.Context, opts AutomationRunOptions) 
 	if err != nil {
 		return nil, err
 	}
+	s.activityPublisher.Publish(activity.Event{Kind: activity.KindCrossSeedStatus})
 
 	finalRun, execErr := s.executeAutomationRun(runCtx, storedRun, settings, opts)
 	if execErr != nil {
@@ -291,7 +293,8 @@ func (s *Service) GetAutomationStatus(ctx context.Context) (*AutomationStatus, e
 
 type AutomationRun struct {
 	*models.CrossSeedRun
-	Counts runhistory.ClassCounts `json:"counts"`
+	Counts       runhistory.ClassCounts  `json:"counts"`
+	ReasonCounts runhistory.ReasonCounts `json:"reasonCounts"`
 }
 
 type AutomationRunSummary struct {
@@ -331,15 +334,15 @@ func (s *Service) ListAutomationRuns(ctx context.Context, filter models.CrossSee
 	for _, run := range slices.Concat(runs, latest) {
 		ids = append(ids, run.ID)
 	}
-	counts, err := s.runHistory.ClassCounts(ctx, runhistory.RSS, ids)
+	counts, err := s.runHistory.RunCounts(ctx, runhistory.RSS, ids)
 	if err != nil {
 		return nil, fmt.Errorf("count automation run results: %w", err)
 	}
 	withCounts := func(run *models.CrossSeedRun) AutomationRun {
 		if !run.ResultsKept {
-			return AutomationRun{CrossSeedRun: run, Counts: runhistory.ClassCounts{Added: run.CrossSeedsAdded, Failed: run.CandidatesFailed, Skipped: run.CandidatesSkipped}}
+			return AutomationRun{CrossSeedRun: run, Counts: runhistory.ClassCounts{Added: run.CrossSeedsAdded, Failed: run.CandidatesFailed, Skipped: run.CandidatesSkipped}, ReasonCounts: runhistory.ReasonCounts{}}
 		}
-		return AutomationRun{CrossSeedRun: run, Counts: counts[run.ID]}
+		return AutomationRun{CrossSeedRun: run, Counts: counts[run.ID].Classes, ReasonCounts: counts[run.ID].Reasons}
 	}
 	for _, run := range runs {
 		list.Runs = append(list.Runs, withCounts(run))
@@ -508,7 +511,11 @@ func (s *Service) executeAutomationRun(ctx context.Context, run *models.CrossSee
 	defer func() {
 		s.notifyAutomationRun(context.WithoutCancel(ctx), run, feed.Results, runErr)
 	}()
-	recorder := s.runHistory.Record(runhistory.RSS, run.ID)
+	runID := run.ID
+	var checked atomic.Int64
+	recorder := s.runHistory.Record(runhistory.RSS, runID).WithRowFacts(func(ctx context.Context, saved runhistory.ClassCounts) error {
+		return s.automationStore.SaveRunProgress(ctx, runID, int(checked.Load()), saved.Added, saved.Failed+saved.Stranded)
+	})
 	defer recorder.Close(context.WithoutCancel(ctx))
 
 	searchCtx := jackett.WithSearchPriority(ctx, jackett.RateLimitPriorityRSS)
@@ -640,6 +647,8 @@ func (s *Service) executeAutomationRun(ctx context.Context, run *models.CrossSee
 		}
 
 		run.TotalFeedItems++
+		checked.Store(int64(run.TotalFeedItems))
+		recorder.Progressed(ctx)
 
 		if alreadyHandled && lastStatus == models.CrossSeedFeedItemStatusProcessed {
 			s.markFeedItem(ctx, result, lastStatus, lastStatus, nil)
@@ -746,17 +755,21 @@ func (s *Service) processAutomationCandidate(ctx context.Context, run *rssRun, s
 		return models.CrossSeedFeedItemStatusSkipped, nil, nil
 	}
 	if settings.SkipRecheck && len(boundMatches) > 0 {
+		reason, message := runresult.SkippedRecheck, ""
 		allowed := boundMatches[:0]
 		for _, match := range boundMatches {
-			if !searchDecisionRequiresVerification(match.decision) {
+			switch {
+			case !searchDecisionRequiresVerification(match.decision):
 				allowed = append(allowed, match)
+			case match.decision.FixTag:
+				reason, message = runresult.SkippedRecheckFixTag, skippedFixTagMessage
 			}
 		}
 		boundMatches = allowed
 		candidateCount = len(boundMatches)
 		if candidateCount == 0 {
 			run.CandidatesSkipped++
-			run.Results = append(run.Results, rssResult(result, runresult.SkippedRecheck, ""))
+			run.Results = append(run.Results, rssResult(result, reason, message))
 			return models.CrossSeedFeedItemStatusSkipped, nil, nil
 		}
 	}

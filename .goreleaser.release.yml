@@ -134,14 +134,27 @@ checksum:
   name_template: "checksums.txt"
 
 signs:
-  - artifacts: checksum
+  - id: p384
+    artifacts: checksum
+    cmd: openssl
+    signature: "${artifact}.p384.sig"
+    args:
+      - "dgst"
+      - "-sha256"
+      - "-sign"
+      - "{{ .Env.RELEASE_SIGNING_KEY_FILE }}"
+      - "-out"
+      - "${signature}"
+      - "${artifact}"
+  - id: legacy
+    artifacts: checksum
     cmd: openssl
     signature: "${artifact}.sig"
     args:
       - "dgst"
       - "-sha256"
       - "-sign"
-      - "{{ .Env.RELEASE_SIGNING_KEY_FILE }}"
+      - "{{ .Env.RELEASE_SIGNING_LEGACY_KEY_FILE }}"
       - "-out"
       - "${signature}"
       - "${artifact}"

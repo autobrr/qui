@@ -50,6 +50,8 @@ var errUnsafePieceBoundary = fmt.Errorf("%w: unsafe piece boundary with pending 
 
 var errSkippedRecheck = errors.New("skipped_recheck")
 
+var errSkippedRecheckFixTag = errors.New("skipped_recheck_fix_tag")
+
 var errCoverageDrifted = errors.New("coverage_drifted")
 
 const seasonPackResumeSlack = 0.98
@@ -83,6 +85,7 @@ type seasonPackLocalFile struct {
 	size       int64
 	release    *rls.Release
 	packFile   string
+	fixTag     bool
 }
 
 type seasonPackPlanBuild struct {
@@ -94,6 +97,7 @@ type seasonPackPlanBuild struct {
 	linkedBytes       int64
 	totalBytes        int64
 	totalFiles        int
+	fixTag            bool
 }
 
 type seasonPackMatchOptions struct {
@@ -485,8 +489,10 @@ func (s *Service) addSeasonPack(
 	}
 
 	facts := seasonPackFacts(prep, planBuild)
-	if linkMode == "hardlink" {
+	if linkMode == "hardlink" || facts.Verify != VerifyNone {
 		facts.LinkedPaths = planBuild.materializedPaths
+	}
+	if linkMode == "hardlink" {
 		facts.SeasonPackRun = &models.SeasonPackRun{
 			TorrentName:     torrentName,
 			Phase:           "resume",
@@ -529,6 +535,9 @@ func (s *Service) addSeasonPack(
 		default:
 			message = "torrent added paused; recheck queued"
 		}
+		if facts.Verify == VerifyFixTag {
+			message += "; a linked episode has a different REPACK, PROPER, RERIP or version tag than the season pack"
+		}
 	}
 
 	matched := len(episodes)
@@ -548,8 +557,13 @@ func (s *Service) addSeasonPack(
 }
 
 func seasonPackFacts(prep *seasonPackPrep, planBuild *seasonPackPlanBuild) AddFacts {
+	verify := VerifyNone
+	if planBuild.fixTag {
+		verify = VerifyFixTag
+	}
 	return AddFacts{
 		LinkTree:         true,
+		Verify:           verify,
 		PendingFiles:     planBuild.hasPendingFiles(),
 		ManualAssembly:   prep.manual,
 		SeasonPackLinked: float64(planBuild.linkedBytes) / float64(planBuild.totalBytes),
@@ -656,7 +670,10 @@ func (s *Service) planSeasonPack(
 		return nil, nil, seasonPackPlanError(err)
 	}
 	facts := seasonPackFacts(prep, planBuild)
-	if facts.Verdict().Refused {
+	if v := facts.Verdict(); v.Refused {
+		if v.Status == runresult.SkippedRecheckFixTag {
+			return nil, nil, fmt.Errorf("%w: a linked episode has a different REPACK, PROPER, RERIP or version tag than the season pack and needs a recheck, but Skip Recheck is enabled", errSkippedRecheckFixTag)
+		}
 		return nil, nil, fmt.Errorf("%w: incomplete season pack requires recheck, but Skip Recheck is enabled", errSkippedRecheck)
 	}
 
@@ -717,6 +734,8 @@ func (s *Service) failApply(
 		reason = "layout_mismatch"
 	} else if errors.Is(err, errSkippedRecheck) {
 		reason = "skipped_recheck"
+	} else if errors.Is(err, errSkippedRecheckFixTag) {
+		reason = "skipped_recheck_fix_tag"
 	} else if errors.Is(err, errCoverageDrifted) {
 		reason = "drifted"
 	}
@@ -1234,10 +1253,12 @@ func (s *Service) resolveSeasonPackLocalFilesForCandidates(
 				lastErr = fmt.Errorf("%w: file size mismatch for %s: pack declares %d bytes, local file is %d bytes", errLayoutMismatch, expectedFile.file.Name, expectedFile.file.Size, localFile.size)
 				continue
 			}
+			localFile.fixTag = FixTagsOf(localFile.release, candidate.release) != FixTagsOf(expectedFile.release, packRelease)
 			if !candidate.manual {
+				local, pack := namedRelease{release: localFile.release, rawName: candidate.name}, namedRelease{release: expectedFile.release, rawName: packName}
 				verdict := m.matchVerdict(
-					namedRelease{release: localFile.release, rawName: candidate.name},
-					namedRelease{release: expectedFile.release, rawName: packName},
+					local,
+					pack,
 					matchEvidence{
 						SourceFiles:     qbt.TorrentFiles{{Name: localFile.sourcePath, Size: localFile.size}},
 						CandidateFiles:  qbt.TorrentFiles{expectedFile.file},
@@ -1251,6 +1272,7 @@ func (s *Service) resolveSeasonPackLocalFilesForCandidates(
 					lastErr = fmt.Errorf("%w: release mismatch for %s: %s", errLayoutMismatch, expectedFile.file.Name, verdict.RejectReason)
 					continue
 				}
+				localFile.fixTag = localFile.fixTag || m.pairCrossesFixTag(local, pack)
 			}
 
 			localFile.packFile = expectedFile.file.Name
@@ -1426,6 +1448,7 @@ func (m matcher) buildSeasonPackPlan(d fsops.PathDialect, packFiles qbt.TorrentF
 		build.links = append(build.links, linktree.Link{TorrentPath: pf.Name, SourcePath: localFile.sourcePath})
 		build.materializedPaths[pf.Name] = struct{}{}
 		build.linkedBytes += pf.Size
+		build.fixTag = build.fixTag || localFile.fixTag
 	}
 
 	if len(build.links) == 0 {
@@ -1610,7 +1633,7 @@ func (s *Service) recordApplyRun(
 	switch reason {
 	case "applied":
 		run.Status = "applied"
-	case "already_exists", "blocked", "skipped_recheck":
+	case "already_exists", "blocked", "skipped_recheck", "skipped_recheck_fix_tag":
 		run.Status = "skipped"
 	default:
 		run.Status = "failed"

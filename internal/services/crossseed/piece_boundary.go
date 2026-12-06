@@ -194,3 +194,39 @@ func HasUnsafeUnmaterializedSourcePieces(
 		return unmaterialized[path]
 	})
 }
+
+func hasUnsafeUnmaterializedPieces(
+	info *metainfo.Info,
+	sourceFiles,
+	candidateFiles qbt.TorrentFiles,
+	pairs []catalogFilePair,
+) (unsafe bool, result PieceBoundarySafetyResult) {
+	if len(pairs) > 0 {
+		return HasUnsafeUnmaterializedPairs(info, sourceFiles, pairs)
+	}
+	return HasUnsafeUnmaterializedSourcePieces(info, sourceFiles, candidateFiles)
+}
+
+func HasUnsafeUnmaterializedPairs(
+	info *metainfo.Info,
+	sourceFiles qbt.TorrentFiles,
+	pairs []catalogFilePair,
+) (unsafe bool, result PieceBoundarySafetyResult) {
+	materialized := make(map[string]bool, len(pairs))
+	for _, pair := range pairs {
+		materialized[pair.sourcePath] = true
+	}
+	unmaterialized := make(map[string]bool)
+	for _, file := range sourceFiles {
+		if !materialized[file.Name] {
+			unmaterialized[file.Name] = true
+		}
+	}
+	if len(unmaterialized) == 0 {
+		return false, PieceBoundarySafetyResult{Safe: true, Reason: "no unmaterialized files"}
+	}
+
+	return HasUnsafeIgnoredExtras(info, func(path string) bool {
+		return unmaterialized[path]
+	})
+}

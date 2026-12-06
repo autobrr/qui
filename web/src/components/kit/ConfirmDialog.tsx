@@ -3,19 +3,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { ResponsiveDialog, type DesktopDialogSize } from "@/components/kit/ResponsiveDialog"
 import { useReturnFocus } from "@/components/kit/use-return-focus"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 
 interface ConfirmDialogProps {
@@ -29,13 +21,15 @@ interface ConfirmDialogProps {
   reversible?: boolean
   confirmDisabled?: boolean
   closeAtOnce?: boolean
+  size?: DesktopDialogSize
   children?: ReactNode
 }
 
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel, onConfirm, reversible = false, confirmDisabled = false, closeAtOnce = false, children }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel, onConfirm, reversible = false, confirmDisabled = false, closeAtOnce = false, size = "sm", children }: ConfirmDialogProps) {
   const { t } = useTranslation("common")
   const [pending, setPending] = useState(false)
   const returnFocus = useReturnFocus()
+  const cancelRef = useRef<HTMLButtonElement>(null)
 
   const confirm = async () => {
     const result = onConfirm()
@@ -59,21 +53,36 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
     }
   }
 
+  const focusCancel = (event: Event) => {
+    event.preventDefault()
+    returnFocus.remember()
+    cancelRef.current?.focus()
+  }
+
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
-      <AlertDialogContent onOpenAutoFocus={returnFocus.remember} onCloseAutoFocus={returnFocus.restore}>
-        <AlertDialogHeader className="text-left">
-          <AlertDialogTitle className="[overflow-wrap:anywhere]">{title}</AlertDialogTitle>
-          <AlertDialogDescription className="[overflow-wrap:anywhere]">{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        {children}
-        <AlertDialogFooter>
-          <AlertDialogCancel className="max-sm:h-11" disabled={pending}>{cancelLabel ?? t("actions.cancel")}</AlertDialogCancel>
-          <Button variant={reversible ? "default" : "destructive"} className="max-sm:h-11" pending={pending} disabled={confirmDisabled} onClick={() => void confirm()}>
+    <ResponsiveDialog
+      kind="quick"
+      role="alertdialog"
+      size={size}
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissible={!pending}
+      title={title}
+      description={description}
+      onOpenAutoFocus={focusCancel}
+      onCloseAutoFocus={returnFocus.restore}
+      footer={
+        <div className="flex gap-2 sm:justify-end">
+          <Button ref={cancelRef} type="button" variant="outline" className="max-sm:h-11 max-sm:flex-1" disabled={pending} onClick={() => onOpenChange(false)}>
+            {cancelLabel ?? t("actions.cancel")}
+          </Button>
+          <Button type="button" variant={reversible ? "default" : "destructive"} className="max-sm:h-11 max-sm:flex-1" pending={pending} disabled={confirmDisabled} onClick={() => void confirm()}>
             {confirmLabel}
           </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </div>
+      }
+    >
+      {children}
+    </ResponsiveDialog>
   )
 }

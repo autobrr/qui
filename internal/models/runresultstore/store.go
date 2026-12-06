@@ -396,3 +396,29 @@ func idList(kind Kind, ids []int64) (string, []any) {
 	}
 	return placeholders(len(ids)), args
 }
+
+func (s *Store) MatchCounts(ctx context.Context, kind Kind, runID int64, filter Filter) ([]ReasonCount, error) {
+	where, args := filterClause(kind, runID, filter)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT reason, result_class, COUNT(*)
+		FROM run_results
+		WHERE `+where+`
+		GROUP BY reason, result_class
+		ORDER BY reason`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("count matching run results: %w", err)
+	}
+	defer rows.Close()
+	var out []ReasonCount
+	for rows.Next() {
+		var count ReasonCount
+		if err := rows.Scan(&count.Reason, &count.Class, &count.Count); err != nil {
+			return nil, fmt.Errorf("scan matching run result count: %w", err)
+		}
+		out = append(out, count)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate matching run result counts: %w", err)
+	}
+	return out, nil
+}
