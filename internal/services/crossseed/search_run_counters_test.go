@@ -74,8 +74,9 @@ func TestApplyEnsembleSearchResults_AddAfterFailureCountsAsAdded(t *testing.T) {
 	require.Equal(t, 0, run.TorrentsSkipped)
 	require.Equal(t, run.Processed, run.TorrentsWithCrossSeeds+run.TorrentsFailed+run.TorrentsSkipped)
 
-	reasons := []runresult.Reason{}
-	for _, r := range searchResultsOf(state) {
+	recorded := searchResultsOf(state)
+	reasons := make([]runresult.Reason, 0, len(recorded))
+	for _, r := range recorded {
 		reasons = append(reasons, r.Reason)
 	}
 	require.Equal(t, []runresult.Reason{runresult.Error, runresult.Added}, reasons)

@@ -527,8 +527,9 @@ func TestSearchRunLoop_GazelleTimeoutBesideTorznabMatchIsRecorded(t *testing.T) 
 	runSearchLoopToCompletion(t, svc, state)
 
 	require.Equal(t, 1, state.run.TorrentsWithCrossSeeds, "the Torznab match must be added")
-	messages := []string{}
-	for _, result := range searchResultsOf(state) {
+	results := searchResultsOf(state)
+	messages := make([]string, 0, len(results))
+	for _, result := range results {
 		messages = append(messages, result.Detail)
 	}
 	require.Contains(t, messages, "the site didn't answer and may be down")
