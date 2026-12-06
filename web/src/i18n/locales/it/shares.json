@@ -5,7 +5,7 @@
     "endAtFirstDownload": "Termina al primo download completo",
     "endAtFirstDownloadDescription": "La Condivisione termina appena un client ha tutti i file.",
     "firstDownloaderOnly": "Solo il primo che scarica",
-    "firstDownloaderOnlyDescription": "Il tracker dà il tuo indirizzo al primo client che scarica, e a nessun altro. Questo controlla chi scopre il tuo indirizzo dal tracker, non chi può connettersi.",
+    "firstDownloaderOnlyDescription": "Attivo: solo il primo indirizzo che scarica riceve il tuo, quindi due client dietro lo stesso indirizzo lo ricevono entrambi. Disattivo: i destinatari ricevono anche gli indirizzi degli altri e possono scaricare l'uno dall'altro.",
     "firstDownloaderOnlyUnavailable": "Non disponibile con un tracker esterno: qui non vede gli annunci."
   },
   "settings": {

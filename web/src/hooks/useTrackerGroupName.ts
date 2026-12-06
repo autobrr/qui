@@ -14,11 +14,11 @@ const PUBLIC_GROUP = "Public"
 const NO_TRACKER_GROUP = "No tracker"
 
 export function useTrackerGroupName(): (group: string) => string {
-  const { t } = useTranslation("statistics")
+  const { t } = useTranslation("common")
   const incognito = useIncognito()
   return useCallback((group: string) => {
-    if (group === PUBLIC_GROUP) return t("groups.public")
-    if (group === NO_TRACKER_GROUP) return t("groups.noTracker")
+    if (group === PUBLIC_GROUP) return t("statistics.groups.public")
+    if (group === NO_TRACKER_GROUP) return t("statistics.groups.noTracker")
     return incognito.tracker(group)
   }, [incognito, t])
 }

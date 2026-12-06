@@ -57,7 +57,7 @@ export function RSSPage(props: RSSPageProps) {
 
   if (instancesLoading) {
     return (
-      <Page fill title={t("pageTitle")} description={t("pageDescription")} controls={<InstanceControlsPlaceholder />}>
+      <Page fill title={t("pageTitle")} description={t("common:pages.rss.description")} controls={<InstanceControlsPlaceholder />}>
         <Tabs value={activeTab} onValueChange={pickTab} className="flex min-h-0 flex-1 flex-col">
           <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-2">
             <RSSTabsList unread={0} rulesOn={0} rulesTotal={0} />
@@ -76,7 +76,7 @@ export function RSSPage(props: RSSPageProps) {
 
   if (!instances || instances.length === 0) {
     return (
-      <Page title={t("pageTitle")} description={t("pageDescription")}>
+      <Page title={t("pageTitle")} description={t("common:pages.rss.description")}>
         <div className="flex justify-center">
           <Card className="w-full max-w-md">
             <CardHeader className="text-center">
@@ -141,7 +141,7 @@ function RSSInstancePage({
     <Page
       fill
       title={t("pageTitle")}
-      description={t("pageDescription")}
+      description={t("common:pages.rss.description")}
       controls={<InstancePicker instances={instances} instanceId={instanceId} onPick={onPick} />}
     >
 

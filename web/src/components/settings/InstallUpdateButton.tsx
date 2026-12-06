@@ -18,6 +18,7 @@ import {
 import { Elapsed } from "@/components/settings/Elapsed"
 import { useUpdateGuidance } from "@/components/settings/update-guidance"
 import { Button } from "@/components/ui/button"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Progress } from "@/components/ui/progress"
 import type { SelfUpdate } from "@/hooks/useSelfUpdate"
 
@@ -54,7 +55,7 @@ export function InstallUpdateButton({ selfUpdate, release, className, onShowNote
           <AlertDialogHeader>
             <AlertDialogTitle>
               {supportChecking ? (
-                <span className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />{t("application.update.support.checkingTitle")}</span>
+                <span className="flex items-center gap-2"><LoadingNote className="flex"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /></LoadingNote>{t("application.update.support.checkingTitle")}</span>
               ) : supportCheckFailed ? t("application.update.support.failedTitle") : supported ? t("application.update.confirmTitle") : t("application.update.button")}
             </AlertDialogTitle>
             <AlertDialogDescription>

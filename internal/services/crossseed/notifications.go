@@ -142,8 +142,8 @@ func (s *Service) notifySearchRun(ctx context.Context, state *searchRunState, ca
 	}
 
 	results := state.recentResults
-	if len(results) == 0 && state.run != nil {
-		results = state.run.Results
+	if len(results) == 0 {
+		results = state.added
 	}
 	samples := collectSearchResultSamples(results, 0)
 	if sampleText := formatSamplesForMessage(samples, 3); sampleText != "" {

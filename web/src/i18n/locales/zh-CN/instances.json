@@ -100,11 +100,6 @@
     "addDescription": "配置一个新的 qBittorrent 实例",
     "advancedConnection": "高级连接选项"
   },
-  "passwordBanner": {
-    "title": "检测到密码问题",
-    "description": "部分实例无法解密其保存的密码，可能是配置变更所致。请重新输入每个受影响实例的密码。",
-    "openSettings": "重新输入密码"
-  },
   "preferences": {
     "dialog": {
       "title": "实例设置",
@@ -2027,7 +2022,6 @@
   },
   "backups": {
     "pageTitle": "备份",
-    "pageDescription": "管理实例的种子备份",
     "selectInstancePlaceholder": "选择实例",
     "statusLabels": {
       "pending": "等待中",
@@ -2045,11 +2039,9 @@
       "import": "导入"
     },
     "selection": {
-      "checkingHeading": "正在检查实例兼容性",
       "noCompatibleHeading": "未找到兼容的实例",
       "connectHeading": "连接 qBittorrent 实例",
       "noInstancesDescription": "未配置 qBittorrent 实例。请先添加实例以使用备份功能。",
-      "checkingDescription": "正在检查哪些实例支持种子备份。",
       "noCompatibleDescription": "你的 qBittorrent 实例尚不支持种子备份。升级到 qBittorrent 4.5.0+（Web API 2.8.11+）以启用此功能。",
       "goToInstances": "前往实例"
     },

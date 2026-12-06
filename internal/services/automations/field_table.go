@@ -135,7 +135,13 @@ func positive(v int64) float64 { return float64(max(v, 0)) }
 
 var ContentLayouts = []string{"Original", "Subfolder", "NoSubfolder"}
 
-var TransferAfters = []string{string(transfer.AfterRemoveWithFiles), string(transfer.AfterKeepFiles), string(transfer.AfterKeepSeeding)}
+var TransferAfters = func() []string {
+	values := make([]string, 0, len(transfer.Afters))
+	for _, after := range transfer.Afters {
+		values = append(values, string(after))
+	}
+	return values
+}()
 
 var TransferWays = []string{"auto", "copy", "bittorrent"}
 

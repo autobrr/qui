@@ -28,6 +28,7 @@ import { fits, fittingIds, noSelection, offeredActions, tickRow, type Selection 
 import { TransferDetailsDialog } from "./TransferDetailsDialog"
 import { TransferHints } from "./TransferHints"
 import { TransferSelectionBar } from "./TransferSelectionBar"
+import { TransfersPlaceholder } from "./TransfersPlaceholder"
 import { StartedBy, StateDetail, StateLabel, StepNote } from "./TransferState"
 import { useInstanceName } from "./use-instance-name"
 import { useTransferActions, type RowStep } from "./use-transfer-actions"
@@ -112,6 +113,7 @@ export function TransfersTab({ pageSize = transferPageSize }: { pageSize?: numbe
         title={t("tabs.transfers")}
         description={t("list.description")}
         queries={[list]}
+        placeholder={<TransfersPlaceholder />}
       >
         <div className="space-y-4">
           <div ref={top}>

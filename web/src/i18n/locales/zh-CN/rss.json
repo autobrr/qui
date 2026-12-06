@@ -1,6 +1,5 @@
 {
   "pageTitle": "RSS",
-  "pageDescription": "管理 qBittorrent 原生 RSS 订阅源和自动下载规则",
   "noInstances": {
     "title": "无可用实例",
     "description": "添加 qBittorrent 实例以管理 RSS 订阅源和自动下载规则。"

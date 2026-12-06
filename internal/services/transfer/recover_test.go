@@ -630,29 +630,33 @@ func TestTransferCancel(t *testing.T) {
 		require.False(t, r.src.Stopped(s.hash))
 		require.Zero(t, r.dst.Writes("torrents/add"))
 	})
-	t.Run("before the removal from the source", func(t *testing.T) {
-		r := newRig(t)
-		s := newShow(t, showName)
-		r.seed(s)
-		ids := make(chan int64, 1)
-		r.src.OnWrite = func(endpoint string) {
-			if endpoint == "torrents/stop" {
-				require.NoError(t, r.svc.Cancel(t.Context(), <-ids))
+	for _, after := range []transfer.After{transfer.AfterRemoveWithFiles, transfer.AfterKeepStopped} {
+		t.Run("before the commit, "+string(after), func(t *testing.T) {
+			r := newRig(t)
+			s := newShow(t, showName)
+			r.seed(s)
+			ids := make(chan int64, 1)
+			r.src.OnWrite = func(endpoint string) {
+				if endpoint == "torrents/stop" {
+					require.NoError(t, r.svc.Cancel(t.Context(), <-ids))
+				}
 			}
-		}
-		id, err := r.svc.Start(t.Context(), r.request(s))
-		require.NoError(t, err)
-		ids <- id
-		r.svc.Wait()
+			req := r.request(s)
+			req.Options.After = after
+			id, err := r.svc.Start(t.Context(), req)
+			require.NoError(t, err)
+			ids <- id
+			r.svc.Wait()
 
-		record := r.get(id)
-		require.Equal(t, transfer.StateCancelled, record.State, record.FailureReason)
-		require.False(t, r.dst.Has(s.hash), "qui removes the torrent that it added")
-		require.Empty(t, tree(t, r.dstDir))
-		require.True(t, r.src.Has(s.hash))
-		require.False(t, r.src.Stopped(s.hash), "qui starts the source again")
-		require.Equal(t, contents(s, showName), tree(t, r.srcDir))
-	})
+			record := r.get(id)
+			require.Equal(t, transfer.StateCancelled, record.State, record.FailureReason)
+			require.False(t, r.dst.Has(s.hash), "qui removes the torrent that it added")
+			require.Empty(t, tree(t, r.dstDir))
+			require.True(t, r.src.Has(s.hash))
+			require.False(t, r.src.Stopped(s.hash), "qui starts the source again")
+			require.Equal(t, contents(s, showName), tree(t, r.srcDir))
+		})
+	}
 	t.Run("after the removal from the source started", func(t *testing.T) {
 		r := newRig(t)
 		s := newShow(t, showName)

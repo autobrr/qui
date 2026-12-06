@@ -25,6 +25,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger
 } from "@/components/ui/alert-dialog"
+import { BackupSettingsPlaceholder } from "@/components/backups/BackupsPlaceholder"
 import { ExpandableBadges } from "@/components/backups/ExpandableBadges"
 import { RestoreConfirmDialog } from "@/components/backups/RestoreConfirmDialog"
 import { RestorePlanGroup } from "@/components/backups/RestorePlanGroup"
@@ -32,6 +33,7 @@ import { RestoreProgressStatus } from "@/components/backups/RestoreProgressStatu
 import { ListPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
 import { usePendingIds } from "@/components/kit/use-pending-ids"
 import { Page } from "@/components/layout/Page"
+import { BackupsPending } from "@/components/layout/PendingPages"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -60,7 +62,6 @@ import {
   SelectValue
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import {
   Table,
@@ -822,13 +823,12 @@ export function InstanceBackups() {
   )
 
   if (!instanceId) {
-    const checking = instancesLoading || instanceCapabilitiesPending
-    const selectionHeading = checking ? t("backups.selection.checkingHeading") : hasInstances ? t("backups.selection.noCompatibleHeading") : t("backups.selection.connectHeading")
-
-    const selectionMessage = checking ? t("backups.selection.checkingDescription") : hasInstances ? t("backups.selection.noCompatibleDescription") : t("backups.selection.noInstancesDescription")
+    if (instancesLoading || instanceCapabilitiesPending) return <BackupsPending />
+    const selectionHeading = hasInstances ? t("backups.selection.noCompatibleHeading") : t("backups.selection.connectHeading")
+    const selectionMessage = hasInstances ? t("backups.selection.noCompatibleDescription") : t("backups.selection.noInstancesDescription")
 
     return (
-      <Page title={t("backups.pageTitle")} description={t("backups.pageDescription")} controls={instancePicker}>
+      <Page title={t("backups.pageTitle")} description={t("common:pages.backups.description")} controls={instancePicker}>
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 space-y-4">
             <HardDrive className="h-16 w-16 text-muted-foreground/40" />
@@ -836,7 +836,7 @@ export function InstanceBackups() {
               <p className="text-lg font-medium">{selectionHeading}</p>
               <p className="text-sm text-muted-foreground max-w-md">{selectionMessage}</p>
             </div>
-            {!hasSupportedInstances && !checking && (
+            {!hasSupportedInstances && (
               <Button variant="outline" asChild>
                 <Link to="/instances">
                   {t("backups.selection.goToInstances")}
@@ -854,7 +854,7 @@ export function InstanceBackups() {
     const reportedVersion = versionRaw && versionRaw.length > 0 ? versionRaw : t("backups.unsupported.olderApiVersion")
 
     return (
-      <Page title={t("backups.pageTitle")} description={t("backups.pageDescription")} controls={instancePicker}>
+      <Page title={t("backups.pageTitle")} description={t("common:pages.backups.description")} controls={instancePicker}>
         <Alert variant="destructive">
           <AlertTitle>{t("backups.unsupported.title")}</AlertTitle>
           <AlertDescription>
@@ -875,7 +875,7 @@ export function InstanceBackups() {
   return (
     <Page
       title={t("backups.pageTitle")}
-      description={t("backups.pageDescription")}
+      description={t("common:pages.backups.description")}
       controls={instancePicker}
     >
       <Card>
@@ -906,14 +906,7 @@ export function InstanceBackups() {
         </CardHeader>
         <CardContent className="space-y-6">
           {settingsLoading || !formState ? (
-            <div aria-busy="true" className="grid gap-x-10 gap-y-4 md:grid-cols-2">
-              {SETTING_TOGGLES.map(({ field }) => (
-                <div key={field} className="flex h-5 items-center justify-between gap-3">
-                  <Skeleton className="h-3.5 w-36" />
-                  <Skeleton className="h-5 w-9 rounded-full" />
-                </div>
-              ))}
-            </div>
+            <BackupSettingsPlaceholder />
           ) : (
             <>
               <div className="grid gap-x-10 gap-y-4 md:grid-cols-2">

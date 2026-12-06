@@ -1,6 +1,5 @@
 {
   "title": "설정",
-  "description": "애플리케이션 환경설정 및 보안을 관리합니다",
   "tabs": {
     "application": "애플리케이션",
     "instances": "인스턴스",
@@ -552,7 +551,6 @@
   "themes": {
     "selector": {
       "title": "테마",
-      "loadingDescription": "사용 가능한 테마 불러오는 중...",
       "description": "테마를 클릭하면 적용됩니다.",
       "verificationUnavailable": "라이선스 확인을 사용할 수 없습니다. 라이선스 테마로의 전환이 일시적으로 비활성화되었습니다.",
       "notLoaded": "라이선스 테마가 로드되지 않음",

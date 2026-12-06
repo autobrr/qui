@@ -1,6 +1,5 @@
 {
   "pageTitle": "RSS",
-  "pageDescription": "qBittorrent의 기본 RSS 피드와 자동 다운로드 규칙을 관리합니다",
   "noInstances": {
     "title": "사용 가능한 인스턴스 없음",
     "description": "RSS 피드와 자동 다운로드 규칙을 관리하려면 qBittorrent 인스턴스를 추가하세요."

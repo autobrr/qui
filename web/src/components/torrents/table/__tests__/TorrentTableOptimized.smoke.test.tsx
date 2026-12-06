@@ -38,6 +38,8 @@ const scenario = vi.hoisted(() => ({
   streamError: null as string | null,
   streamRetrying: false,
   showsPreviousScope: false,
+  isLoadingMore: false,
+  hasLoadedAll: true,
 }))
 const controller = vi.hoisted(() => ({ current: undefined as undefined | { loadedRows: number; reportNearEnd: () => void } }))
 
@@ -171,8 +173,8 @@ vi.mock("@/hooks/useTorrentsList", () => {
         get showsPreviousScope() { return scenario.showsPreviousScope },
         isCachedData: false,
         isStaleData: false,
-        isLoadingMore: false,
-        hasLoadedAll: true,
+        get isLoadingMore() { return scenario.isLoadingMore },
+        get hasLoadedAll() { return scenario.hasLoadedAll },
         loadMore: vi.fn(),
         streamConnected: false,
         streamMeta: undefined,
@@ -847,8 +849,13 @@ describe("TorrentTableOptimized stream status", () => {
     scenario.streamRetrying = false
   })
 
-  it("shows only the dot while the stream connects, and names the dot and the tooltip with the label", async () => {
-    const { getByRole, queryByText, findByRole } = renderTable()
+  it("shows only the dot once the stream connects past the grace window, and names the dot and the tooltip with the label", async () => {
+    vi.useFakeTimers()
+    const { getByRole, queryByRole, queryByText, findByRole } = renderTable()
+
+    expect(queryByRole("img", { name: "statusBar.streamStatus.connecting.label" })).toBeNull()
+    act(() => vi.advanceTimersByTime(800))
+    vi.useRealTimers()
 
     expect(queryByText("statusBar.streamStatus.connecting.label")).toBeNull()
     const dot = getByRole("img", { name: "statusBar.streamStatus.connecting.label" })
@@ -869,6 +876,28 @@ describe("TorrentTableOptimized stream status", () => {
     const { getByText } = renderTable()
 
     expect(getByText(label)).toBeTruthy()
+  })
+})
+
+describe("TorrentTableOptimized while the next page loads", () => {
+  const loaded = { totalCount: scenario.totalCount, hasLoadedAll: scenario.hasLoadedAll, isLoadingMore: scenario.isLoadingMore }
+
+  beforeEach(() => {
+    localStorage.clear()
+    _resetClientSettingsForTests()
+    scenario.rows = undefined
+    Object.assign(scenario, { totalCount: 500, hasLoadedAll: false, isLoadingMore: true })
+  })
+
+  afterEach(() => {
+    Object.assign(scenario, loaded)
+  })
+
+  it("keeps the count of the loaded torrents in the status bar, with a busy mark", () => {
+    const { container } = renderTable()
+
+    const status = within(container).getByText(/statusBar\.torrentsLoaded/)
+    expect(status.querySelector("[data-busy-mark]")).not.toBeNull()
   })
 })
 

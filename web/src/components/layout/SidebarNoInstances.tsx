@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { Skeleton } from "@/components/ui/skeleton"
 import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
@@ -13,7 +14,7 @@ export function SidebarNoInstances({ pending, hasInstances, iconOnly }: { pendin
 
   if (pending) {
     return Array.from({ length: 3 }, (_, row) => (
-      <div key={row} aria-hidden="true" className="h-7 animate-pulse rounded-md bg-sidebar-accent/50 motion-reduce:animate-none" />
+      <Skeleton key={row} className="h-7 bg-sidebar-accent/50 motion-reduce:animate-appear" />
     ))
   }
 

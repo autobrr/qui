@@ -5,7 +5,7 @@
 
 import { warmWhenSignedIn } from "@/lib/query-client"
 import { warmLastDay } from "@/lib/statistics-queries"
-import { Dashboard } from "@/pages/Dashboard"
+import { Dashboard, DashboardPending } from "@/pages/Dashboard"
 import { createFileRoute } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -13,6 +13,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     void warmLastDay(client)
   }),
   component: Dashboard,
+  pendingComponent: DashboardPending,
   staticData: {
     title: { titleKey: "nav.dashboard", titleNs: "common" },
   },

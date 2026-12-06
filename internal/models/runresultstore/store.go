@@ -351,14 +351,20 @@ func (s *Store) Prune(ctx context.Context, kind Kind, dropRuns, dropSkipped []in
 	if err != nil {
 		return err
 	}
-	if len(dropRuns) == 0 && len(dropSkipped) == 0 {
-		return nil
-	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin run history prune: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	for _, query := range []string{
+		`DELETE FROM run_results WHERE run_kind = ? AND run_id NOT IN (SELECT id FROM ` + table.name + `)`,
+		`DELETE FROM run_result_counts WHERE run_kind = ? AND run_id NOT IN (SELECT id FROM ` + table.name + `)`,
+	} {
+		if _, err := tx.ExecContext(ctx, query, string(kind)); err != nil {
+			return fmt.Errorf("prune %s results without a run: %w", kind, err)
+		}
+	}
 
 	for start := 0; start < len(dropRuns); start += deleteChunk {
 		chunk := dropRuns[start:min(start+deleteChunk, len(dropRuns))]

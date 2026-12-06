@@ -22,6 +22,7 @@ interface UnifiedScopeDropdownSectionProps {
   onToggleUnifiedScopeInstance: (instanceId: number) => void
   scopeKeyPrefix: string
   variant?: "dropdown" | "sidebar"
+  enterAnimation?: boolean
 }
 
 export function UnifiedScopeDropdownSection({
@@ -32,6 +33,7 @@ export function UnifiedScopeDropdownSection({
   onToggleUnifiedScopeInstance,
   scopeKeyPrefix,
   variant = "dropdown",
+  enterAnimation = true,
 }: UnifiedScopeDropdownSectionProps) {
   const { t } = useTranslation("common")
   const [isExpanded, setIsExpanded] = useState(false)
@@ -64,7 +66,7 @@ export function UnifiedScopeDropdownSection({
   )
 
   const dropdownHeaderItemClassName = "cursor-pointer p-0"
-  const sidebarTextEnterClassName = "animate-in fade-in-0 duration-200 motion-reduce:animate-none"
+  const sidebarTextEnterClassName = enterAnimation && "animate-in fade-in-0 duration-200 motion-reduce:animate-none"
 
   const contentClassName = cn(
     "overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down",

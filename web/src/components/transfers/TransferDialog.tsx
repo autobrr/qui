@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { LoadingNote } from "@/components/ui/loading-note"
+import { Skeleton } from "@/components/ui/skeleton"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useDebounce } from "@/hooks/useDebounce"
 import { useInstances } from "@/hooks/useInstances"
@@ -219,9 +221,9 @@ function SummaryPanel({ state, hash, className }: { state: SummaryState; hash: s
       >
         {state.kind === "pickTarget" && <p className="text-muted-foreground">{t("summary.pickTarget")}</p>}
         {state.kind === "loading" && (
-          <div className="space-y-2" aria-hidden>
-            <span className="block h-4 w-4/5 animate-pulse rounded bg-muted" />
-            <span className="block h-4 w-3/5 animate-pulse rounded bg-muted" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-4/5 rounded bg-muted" />
+            <Skeleton className="h-4 w-3/5 rounded bg-muted" />
           </div>
         )}
         {state.kind === "refused" && <p role="alert" className="text-destructive">{t("summary.refused", { message: state.message })}</p>}
@@ -283,7 +285,7 @@ function SummaryTorrents({ state, hash }: { state: SummaryState; hash: string })
       >
         <span className="font-medium">{t("summary.torrents")}</span>
         <span className="flex items-center gap-2 tabular-nums text-muted-foreground">
-          {state.kind === "loading" ? <span className="block h-4 w-6 animate-pulse rounded bg-muted" /> : count ?? "—"}
+          {state.kind === "loading" ? <LoadingNote pulse aria-hidden="true" className="block h-4 w-6 rounded bg-muted" /> : count ?? "—"}
           <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && shown && "rotate-180")} />
         </span>
       </button>
@@ -329,17 +331,17 @@ function MemberList({ summary, hash, targetInstanceId }: { summary: TransferSumm
 }
 
 function FigureValue({ state, text, skeleton }: { state: SummaryState; text?: string; skeleton: string }) {
-  if (state.kind === "loading") return <span className={cn("animate-pulse rounded bg-muted", skeleton)} />
+  if (state.kind === "loading") return <span aria-hidden="true" className={skeleton}><LoadingNote pulse className="block size-full rounded bg-muted" /></span>
   return text ?? <span className="text-muted-foreground">—</span>
 }
 
 function Planning() {
   const { t } = useTranslation("transfers")
   return (
-    <span role="status" className="flex shrink-0 items-center text-muted-foreground">
+    <LoadingNote role="status" className="flex shrink-0 items-center text-muted-foreground">
       <Loader2 className="size-3.5 animate-spin" aria-hidden />
       <span className="sr-only">{t("summary.loading")}</span>
-    </span>
+    </LoadingNote>
   )
 }
 

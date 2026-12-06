@@ -1,7 +1,6 @@
 {
   "page": {
-    "title": "Transferências",
-    "description": "Acompanhe o que o qui move entre instâncias e o que você compartilha com outras pessoas."
+    "title": "Transferências"
   },
   "tabs": {
     "transfers": "Transferências",
@@ -184,7 +183,8 @@
     "afterOptions": {
       "removeWithFiles": "Remover o torrent e seus arquivos da origem",
       "keepFiles": "Remover o torrent da origem e manter seus arquivos",
-      "keepSeeding": "Continuar semeando na origem"
+      "keepSeeding": "Continuar semeando na origem",
+      "keepStopped": "Parar o torrent na origem e mantê-lo"
     },
     "leaveStopped": "Deixar o torrent parado no destino",
     "way": "Modo",
@@ -196,7 +196,7 @@
     },
     "categoryNeedsTarget": "Selecione primeiro uma instância de destino.",
     "moreOptions": "Mais opções",
-    "moreOptionsHint": "Caminho de salvamento, categoria, tags, modo, deixar parado",
+    "moreOptionsHint": "Caminho de salvamento, categoria, tags, modo, parado no destino",
     "changedCount_one": "{{count}} alterada",
     "changedCount_other": "{{count}} alteradas"
   },

@@ -848,6 +848,18 @@ func TestMergeCrossSeedResponsesPreservesAggregateSuccess(t *testing.T) {
 	require.True(t, destination.titleRescueUsed)
 }
 
+func TestMergeCrossSeedResponsesKeepsTheFirstSeasonPackSkipWithItsReason(t *testing.T) {
+	waits := &CrossSeedResponse{seasonPackSkip: seasonPackWaitMessage("Harbor Lights S02"), seasonPackSkipReason: runresult.SeasonPackCooldown}
+	blocked := &CrossSeedResponse{seasonPackSkip: "Season pack Harbor Lights S02 is on the cross-seed blocklist of every instance", seasonPackSkipReason: runresult.Blocked}
+
+	merged := &CrossSeedResponse{}
+	mergeCrossSeedResponses(merged, waits)
+	mergeCrossSeedResponses(merged, blocked)
+
+	require.Equal(t, waits.seasonPackSkip, merged.seasonPackSkip)
+	require.Equal(t, runresult.SeasonPackCooldown, merged.seasonPackSkipReason)
+}
+
 func TestFindRSSAnnouncementMatchesARRAlternateTitles(t *testing.T) {
 	t.Parallel()
 

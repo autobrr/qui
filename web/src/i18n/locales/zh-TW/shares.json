@@ -5,7 +5,7 @@
     "endAtFirstDownload": "首次完整下載後結束",
     "endAtFirstDownloadDescription": "一旦有用戶端取得全部檔案，分享即結束。",
     "firstDownloaderOnly": "僅限第一個下載者",
-    "firstDownloaderOnlyDescription": "Tracker 只會把您的位址提供給第一個下載的用戶端，不會提供給其他用戶端。這控制的是誰能從 Tracker 得知您的位址，而不是誰能連線。",
+    "firstDownloaderOnlyDescription": "開啟：只有第一個下載的位址會取得您的位址，共用同一位址的兩個用戶端都會取得您的位址。關閉：接收者還會取得彼此的位址，進而可以互相下載。",
     "firstDownloaderOnlyUnavailable": "使用外部 Tracker 時無法使用：qui 看不到通報。"
   },
   "settings": {

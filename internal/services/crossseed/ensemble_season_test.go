@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/stringutils"
@@ -241,12 +242,12 @@ func newEnsembleSearchState(t *testing.T, torrents []qbtstub.Torrent, ensemble b
 		IndexerIDs:      []int{},
 		IntervalSeconds: 60,
 		CooldownMinutes: 720,
-		Results:         []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
 
 	state := &searchRunState{
-		run: run,
+		history: &collectedResults{},
+		run:     run,
 		opts: SearchRunOptions{
 			InstanceID:           rig.instanceID,
 			CooldownMinutes:      720,
@@ -359,8 +360,10 @@ func TestProcessEnsembleSeasonCandidate_NoIndexers(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, delay)
 	require.Equal(t, 1, state.run.TorrentsSkipped)
-	require.NotEmpty(t, state.run.Results)
-	require.Equal(t, "no eligible indexers", state.run.Results[len(state.run.Results)-1].Message)
+	results := searchResultsOf(state)
+	require.NotEmpty(t, results)
+	require.Equal(t, runresult.NoSite, results[len(results)-1].Reason)
+	require.Equal(t, "no eligible indexers", results[len(results)-1].Detail)
 }
 
 func TestProcessEnsembleSeasonCandidate_FailedSearchIsNotTorznabSearch(t *testing.T) {
@@ -457,7 +460,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 		wantAdded     int
 		wantFailed    int
 		wantSkipped   int
-		wantMessage   string
+		wantReason    runresult.Reason
 	}{
 		{
 			name: "admits only same-title same-season packs",
@@ -518,7 +521,7 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 				packSearchResult("Show.Title.S01-S05.1080p.WEB.H264-GRP", "range"),
 			},
 			wantSkipped: 1,
-			wantMessage: "no season pack candidates",
+			wantReason:  runresult.NoMatch,
 		},
 		{
 			name:          "seasonless group admits any season pack",
@@ -540,14 +543,14 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			},
 			existingHash: "deadbeef00000000000000000000000000000000",
 			wantSkipped:  1,
-			wantMessage:  "no season pack candidates",
+			wantReason:   runresult.NoMatch,
 		},
 		{
 			name:        "no admissible results records a skip",
 			key:         key,
 			results:     []jackett.SearchResult{{Indexer: "Example", IndexerID: 10, Title: "Some.Movie.2024.1080p.BluRay.x264-GRP", GUID: "movie"}},
 			wantSkipped: 1,
-			wantMessage: "no season pack candidates",
+			wantReason:  runresult.NoMatch,
 		},
 	}
 
@@ -565,7 +568,10 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			service.jackettService = torznab.jackett
 			service.injection = newInjectionStandIn(func(_ context.Context, req *CrossSeedRequest) (*CrossSeedResponse, error) {
 				require.NotEmpty(t, req.TorrentData)
-				return &CrossSeedResponse{Success: tt.applySuccess}, nil
+				if !tt.applySuccess {
+					return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{Status: runresult.Error, Message: "add failed"}}}, nil
+				}
+				return &CrossSeedResponse{Success: true}, nil
 			})
 
 			groupTorrent := &qbt.Torrent{Hash: ensembleSeasonPseudoHash(tt.key), Name: torrent.Name, Progress: 1.0}
@@ -575,9 +581,10 @@ func TestApplyEnsembleSearchResults(t *testing.T) {
 			require.Equal(t, tt.wantAdded, state.run.CrossSeedsAdded)
 			require.Equal(t, tt.wantFailed, state.run.TorrentsFailed)
 			require.Equal(t, tt.wantSkipped, state.run.TorrentsSkipped)
-			if tt.wantMessage != "" {
-				require.NotEmpty(t, state.run.Results)
-				require.Equal(t, tt.wantMessage, state.run.Results[len(state.run.Results)-1].Message)
+			if tt.wantReason != (runresult.Reason{}) {
+				results := searchResultsOf(state)
+				require.NotEmpty(t, results)
+				require.Equal(t, tt.wantReason, results[len(results)-1].Reason)
 			}
 		})
 	}

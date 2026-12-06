@@ -218,11 +218,11 @@ window.addEventListener("themechange", () => {
 function routeNamespacesForPath(pathname: string): string[] {
   const base = ["common", "dashboard", "auth"]
   if (pathname.includes("/instances") || pathname.includes("/add")) return [...base, "torrents", "instances"]
-  if (pathname.includes("/settings")) return [...base, "settings", "instances"]
+  if (pathname.includes("/settings")) return [...base, "settings", "instances", "torrents", "shares"]
   if (pathname.includes("/automations")) return [...base, "automations", "torrents", "instances"]
   if (pathname.includes("/cross-seed")) return [...base, "crossseed", "instances"]
-  if (pathname.includes("/rss")) return [...base, "rss"]
-  if (pathname.includes("/search")) return [...base, "search"]
+  if (pathname.includes("/rss")) return [...base, "rss", "torrents"]
+  if (pathname.includes("/search")) return [...base, "search", "torrents"]
   if (pathname.includes("/transfers")) return [...base, "transfers", "shares"]
   if (pathname.includes("/backups")) return [...base, "instances"]
   return base

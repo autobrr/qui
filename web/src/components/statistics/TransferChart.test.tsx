@@ -68,7 +68,7 @@ describe("TransferChart", () => {
     ]
     const { container } = render(<TransferChart bars={bars} groups={["a.test"]} metric="uploaded" unit="hour" displayName={group => group} />)
 
-    expect(container.textContent).toContain("chart.otherCount groups=2")
+    expect(container.textContent).toContain("common:statistics.chart.otherCount groups=2")
   })
 
   it("shows the tracker icon of each Tracker group in the legend, and none for Other", () => {
@@ -81,7 +81,7 @@ describe("TransferChart", () => {
     const legend = (name: string) => [...container.querySelectorAll(".recharts-legend-wrapper span.inline-flex")].find(item => item.textContent?.endsWith(name))
     expect(legend("a.test")?.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,YQ==")
     expect(legend("b.test")?.querySelector("span[aria-hidden=true]")?.textContent).toBe("B")
-    expect(legend("chart.otherCount groups=1")?.querySelector("img, span[aria-hidden=true]")).toBeNull()
+    expect(legend("common:statistics.chart.otherCount groups=1")?.querySelector("img, span[aria-hidden=true]")).toBeNull()
   })
 
   it("shows the tracker icon of each Tracker group in the tooltip of a bar, and none for Other", async () => {

@@ -5,7 +5,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { endCustomThemePreview, previewCustomTheme } from "@/lib/custom-theme-preview"
-import { getAppliedCustomThemeCss, setTheme, setThemeMode } from "./theme"
+import { getAppliedCustomThemeCss, initializeTheme, setTheme, setThemeMode } from "./theme"
 import { parseCachedTheme, registerBuiltinThemes, registerCustomThemes } from "@/config/themes"
 import { getStoredVariation } from "@/hooks/usePersistedThemeVariation"
 import { themeLook } from "./themeLook"
@@ -331,5 +331,109 @@ describe("status colors", () => {
     await setTheme("minimal")
 
     expect(statusColors()).toEqual(STANDARD_STATUS.light)
+  })
+})
+
+describe("system theme changes while hidden", () => {
+  function mockSystemDark(initial: boolean) {
+    let matches = initial
+    const listeners = new Set<(event: MediaQueryListEvent) => void>()
+    vi.stubGlobal("matchMedia", vi.fn(() => ({
+      get matches() {
+        return matches
+      },
+      addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        listeners.add(listener)
+      },
+      removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        listeners.delete(listener)
+      },
+    })))
+    return {
+      setMatches(next: boolean, dispatch = true) {
+        matches = next
+        if (dispatch) {
+          listeners.forEach(listener => listener({ matches: next } as MediaQueryListEvent))
+        }
+      },
+    }
+  }
+
+  function setDocumentHidden(hidden: boolean) {
+    Object.defineProperty(document, "hidden", { value: hidden, configurable: true })
+  }
+
+  afterEach(() => {
+    setDocumentHidden(false)
+  })
+
+  it("ignores transient prefers-color-scheme changes while hidden and does not repaint when visible again in the same scheme", async () => {
+    const sys = mockSystemDark(true)
+    setDocumentHidden(false)
+    localStorage.setItem("theme", "auto")
+    await initializeTheme()
+
+    expect(document.documentElement.classList.contains("dark")).toBe(true)
+    expect(document.documentElement.style.backgroundColor).toBe("black")
+
+    const events: Event[] = []
+    const listener = (event: Event) => events.push(event)
+    window.addEventListener("themechange", listener)
+
+    setDocumentHidden(true)
+    sys.setMatches(false)
+    await Promise.resolve()
+
+    expect(document.documentElement.classList.contains("dark")).toBe(true)
+    expect(document.documentElement.style.backgroundColor).toBe("black")
+    expect(events).toEqual([])
+
+    sys.setMatches(true, false)
+    setDocumentHidden(false)
+    document.dispatchEvent(new Event("visibilitychange"))
+    await Promise.resolve()
+
+    window.removeEventListener("themechange", listener)
+    expect(document.documentElement.classList.contains("dark")).toBe(true)
+    expect(document.documentElement.style.backgroundColor).toBe("black")
+    expect(events).toEqual([])
+  })
+
+  it("syncs to the live system preference when becoming visible after a real OS change while hidden", async () => {
+    const sys = mockSystemDark(true)
+    setDocumentHidden(false)
+    localStorage.setItem("theme", "auto")
+    await initializeTheme()
+
+    const events: Event[] = []
+    const listener = (event: Event) => events.push(event)
+    window.addEventListener("themechange", listener)
+
+    setDocumentHidden(true)
+    sys.setMatches(false)
+    await Promise.resolve()
+    expect(document.documentElement.classList.contains("dark")).toBe(true)
+
+    setDocumentHidden(false)
+    document.dispatchEvent(new Event("visibilitychange"))
+    await Promise.resolve()
+
+    window.removeEventListener("themechange", listener)
+    expect(document.documentElement.classList.contains("dark")).toBe(false)
+    expect(document.documentElement.style.backgroundColor).toBe("white")
+    expect(events).toHaveLength(1)
+  })
+
+  it("applies system preference changes immediately while visible", async () => {
+    const sys = mockSystemDark(true)
+    setDocumentHidden(false)
+    localStorage.setItem("theme", "auto")
+    await initializeTheme()
+
+    sys.setMatches(false)
+    await Promise.resolve()
+
+    expect(document.documentElement.classList.contains("dark")).toBe(false)
+    expect(document.documentElement.style.backgroundColor).toBe("white")
   })
 })

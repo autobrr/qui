@@ -73,7 +73,7 @@ export function CrossSeedPage({ activeTab, onTabChange }: CrossSeedPageProps) {
   return (
     <SectionedPage
       title={t("pageTitle")}
-      description={t("pageDescription")}
+      description={t("common:pages.crossSeed.description")}
       notice={!hasEnabledIndexers && (
         <Alert className="border-border rounded-xl bg-card [&>svg]:text-warning">
           <AlertTriangle className="h-4 w-4" />

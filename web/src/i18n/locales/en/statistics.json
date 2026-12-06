@@ -2,7 +2,6 @@
   "title": "Statistics",
   "recordingSince": "Recording since {{date}}",
   "notRecording": "qui has not recorded any transfer yet.",
-  "partial": "Partial period",
   "periods": {
     "24h": "24 hours",
     "7d": "7 days",
@@ -48,10 +47,8 @@
     "upload": "Upload",
     "download": "Download",
     "other": "Other",
-    "otherCount": "Other ({{groups}})",
     "total": "Total",
     "gap": "Includes a recording gap of {{duration}}",
-    "gapLabel": "gap {{duration}}",
     "foldedDay": "(whole day, UTC)",
     "weekOf": "Week of {{date}}",
     "empty": "No transfer in this period."
@@ -70,10 +67,6 @@
     "weekends": "Weekends",
     "weekendsDetail": "of the upload moved on a Saturday or a Sunday",
     "months": "Upload per month, by tracker"
-  },
-  "groups": {
-    "public": "Public",
-    "noTracker": "No tracker"
   },
   "errors": {
     "load": "Could not load the statistics: {{message}}"
@@ -196,6 +189,5 @@
     "noValue": "No value",
     "empty": "qui stored no library size in this period.",
     "gapNote": "A gap in the Unique size line is a day without a completed Copy groups build."
-  },
-  "partialHelp": "History is complete from {{date}}, so this period is missing data before then."
+  }
 }

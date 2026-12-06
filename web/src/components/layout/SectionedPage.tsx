@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { LinePlaceholder } from "@/components/kit/Placeholder"
 import { Page } from "@/components/layout/Page"
 import { ShownSectionContext } from "@/components/layout/shown-section"
 import { SIDEWAYS_PHONE_QUERY, useIsMobile, useMediaQuery } from "@/hooks/useMediaQuery"
@@ -67,10 +68,11 @@ interface SectionedPageProps<S extends string> {
   onSectionIntent?: (section: S) => void
   sectionHref?: (section: S) => string
   confirmLeave?: (leave: () => void) => void
+  loading?: boolean
   children: (section: S) => ReactNode
 }
 
-export function SectionedPage<S extends string>({ title, description, badge, controls, notice, groups, section, defaultSection, onSectionChange, onSectionIntent, sectionHref, confirmLeave, children }: SectionedPageProps<S>) {
+export function SectionedPage<S extends string>({ title, description, badge, controls, notice, groups, section, defaultSection, onSectionChange, onSectionIntent, sectionHref, confirmLeave, loading = false, children }: SectionedPageProps<S>) {
   const rootRef = useRef<HTMLDivElement>(null)
   const sideways = useMediaQuery(SIDEWAYS_PHONE_QUERY)
   const phone = useIsMobile() || sideways
@@ -92,6 +94,7 @@ export function SectionedPage<S extends string>({ title, description, badge, con
   }
 
   const openSection = (next: S, fromMenu: boolean) => {
+    if (loading) return
     const open = () => {
       const main = scroller()
       if (main) {
@@ -106,6 +109,7 @@ export function SectionedPage<S extends string>({ title, description, badge, con
   }
 
   const backToMenu = () => leaveWith(() => {
+    if (loading) return
     if (section !== undefined && menuTap.tapped === section) {
       window.history.back()
     } else {
@@ -118,7 +122,7 @@ export function SectionedPage<S extends string>({ title, description, badge, con
       <Page title={title} description={description} badge={badge} controls={controls}>
         <div ref={rootRef} className="space-y-6">
           {notice}
-          <PhoneMenu label={title} groups={groups} onSelect={(next) => openSection(next, true)} onIntent={onSectionIntent} sectionHref={sectionHref} />
+          <PhoneMenu label={title} groups={groups} loading={loading} onSelect={(next) => openSection(next, true)} onIntent={onSectionIntent} sectionHref={sectionHref} />
         </div>
       </Page>
     )
@@ -126,18 +130,18 @@ export function SectionedPage<S extends string>({ title, description, badge, con
 
   const shown = section ?? defaultSection
   const sectionLabel = groups.flatMap((group) => group.sections).find((entry) => entry.value === shown)?.label ?? title
-  const header = phone ? { title: sectionLabel, back: { label: title, onClick: backToMenu } } : { title, description, badge }
+  const header = phone ? { title: loading ? <LinePlaceholder index={1} className="h-6" /> : sectionLabel, back: { label: title, onClick: backToMenu } } : { title, description, badge }
 
   return (
     <Page {...header} controls={controls}>
       {notice}
       <div ref={rootRef} className={cn(!phone && "flex items-start gap-6")}>
         {!phone && (
-          <nav className="sticky top-4 max-h-[calc(100dvh-7rem)] w-56 shrink-0 space-y-5 overflow-y-auto lg:top-6" aria-label={title}>
-            {groups.map((group) => (
+          <nav inert={loading} className="sticky top-4 max-h-[calc(100dvh-7rem)] w-56 shrink-0 space-y-5 overflow-y-auto lg:top-6" aria-label={title}>
+            {groups.map((group, groupIndex) => (
               <div key={group.sections[0].value} className="space-y-1">
-                {group.label && <p className="px-3 pb-1 text-sm font-semibold text-foreground">{group.label}</p>}
-                {group.sections.map((entry) => (
+                {(loading ? group.label !== undefined : group.label) && <p className="px-3 pb-1 text-sm font-semibold text-foreground">{loading ? <LinePlaceholder index={groupIndex + 2} className="h-3.5" /> : group.label}</p>}
+                {group.sections.map((entry, entryIndex) => (
                   <SectionEntry
                     key={entry.value}
                     href={sectionHref?.(entry.value)}
@@ -149,7 +153,7 @@ export function SectionedPage<S extends string>({ title, description, badge, con
                       shown === entry.value ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground"
                     )}
                   >
-                    <span className="min-w-0 flex-1">{entry.label}</span>
+                    <span className="min-w-0 flex-1">{loading ? <LinePlaceholder index={groupIndex + entryIndex} className="h-3.5" /> : entry.label}</span>
                     {entry.status && <span className="flex shrink-0 items-center">{entry.status}</span>}
                   </SectionEntry>
                 ))}
@@ -166,14 +170,14 @@ export function SectionedPage<S extends string>({ title, description, badge, con
   )
 }
 
-function PhoneMenu<S extends string>({ label, groups, onSelect, onIntent, sectionHref }: { label: string; groups: readonly SectionNavGroup<S>[]; onSelect: (section: S) => void; onIntent?: (section: S) => void; sectionHref?: (section: S) => string }) {
+function PhoneMenu<S extends string>({ label, groups, loading, onSelect, onIntent, sectionHref }: { label: string; groups: readonly SectionNavGroup<S>[]; loading: boolean; onSelect: (section: S) => void; onIntent?: (section: S) => void; sectionHref?: (section: S) => string }) {
   return (
-    <nav aria-label={label} className="space-y-6">
-      {groups.map((group) => (
+    <nav inert={loading} aria-label={label} className="space-y-6">
+      {groups.map((group, groupIndex) => (
         <div key={group.sections[0].value} className="space-y-2">
-          {group.label && <h2 className="px-1 text-sm font-medium text-muted-foreground">{group.label}</h2>}
+          {(loading ? group.label !== undefined : group.label) && <h2 className="px-1 text-sm font-medium text-muted-foreground">{loading ? <LinePlaceholder index={groupIndex + 2} className="h-3.5" /> : group.label}</h2>}
           <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-            {group.sections.map((entry) => (
+            {group.sections.map((entry, entryIndex) => (
               <li key={entry.value}>
                 <SectionEntry
                   href={sectionHref?.(entry.value)}
@@ -183,8 +187,8 @@ function PhoneMenu<S extends string>({ label, groups, onSelect, onIntent, sectio
                   className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-[15px] font-medium outline-none transition-colors active:bg-accent hover:bg-accent/50 focus-visible:bg-accent/50"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block">{entry.label}</span>
-                    {entry.hint && <span className="block text-xs font-normal text-muted-foreground">{entry.hint}</span>}
+                    <span className="block">{loading ? <LinePlaceholder index={groupIndex + entryIndex} className="h-3.5" /> : entry.label}</span>
+                    {(loading ? entry.hint !== undefined : entry.hint) && <span className="block text-xs font-normal text-muted-foreground">{loading ? <LinePlaceholder className="h-2.5 w-40" /> : entry.hint}</span>}
                   </span>
                   {entry.status && <span className="flex shrink-0 items-center">{entry.status}</span>}
                   <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

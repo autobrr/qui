@@ -9,11 +9,26 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { isDemo } from "@/lib/demo"
 import { cn } from "@/lib/utils"
 import { Group, Ungroup } from "lucide-react"
+import type { ComponentProps } from "react"
 import { useTranslation } from "react-i18next"
 
 interface GroupCopiesToolbarProps {
   groupCopies: boolean
   onToggleGroupCopies: () => void
+}
+
+export function GroupCopiesButton({ groupCopies, ...button }: { groupCopies: boolean } & Omit<ComponentProps<typeof Button>, "variant" | "size" | "className" | "children">) {
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      aria-pressed={groupCopies}
+      className={cn(groupCopies && "border-primary/50 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary")}
+      {...button}
+    >
+      {groupCopies ? <Group className="h-4 w-4" /> : <Ungroup className="h-4 w-4" />}
+    </Button>
+  )
 }
 
 export function GroupCopiesToolbar({ groupCopies, onToggleGroupCopies }: GroupCopiesToolbarProps) {
@@ -23,16 +38,7 @@ export function GroupCopiesToolbar({ groupCopies, onToggleGroupCopies }: GroupCo
     <Tooltip disableHoverableContent={true}>
       <FeatureNotice id="group-copies" onAction={onToggleGroupCopies}>
         <TooltipTrigger asChild onFocus={(e) => e.preventDefault()}>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-pressed={groupCopies}
-            aria-label={t("copyGroups.groupCopies")}
-            className={cn(groupCopies && "border-primary/50 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary")}
-            onClick={onToggleGroupCopies}
-          >
-            {groupCopies ? <Group className="h-4 w-4" /> : <Ungroup className="h-4 w-4" />}
-          </Button>
+          <GroupCopiesButton groupCopies={groupCopies} aria-label={t("copyGroups.groupCopies")} onClick={onToggleGroupCopies} />
         </TooltipTrigger>
       </FeatureNotice>
       <TooltipContent>{groupCopies ? t("copyGroups.ungroupCopies") : t("copyGroups.groupCopies")}</TooltipContent>

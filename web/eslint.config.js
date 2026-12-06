@@ -79,12 +79,12 @@ const bulkActionDialogImportPattern = {
   message: bulkActionModuleMessage,
 }
 
-const runHistoryMessage = 'Only @/components/run-history shows runs and asks for Run results. Use its run history component, such as RssRunHistory.'
+const runHistoryMessage = 'Only @/components/run-history shows runs and asks for Run results.'
 const runHistoryImportPatterns = [
   { regex: '(^|/)run-history/(RunRow|RunDialog)$', message: runHistoryMessage },
   { regex: '(^|/)run-history/queries$', importNames: ['runResultsQuery'], message: runHistoryMessage },
 ]
-const runResultsRestriction = { object: 'api', property: 'listCrossSeedRunResults', message: runHistoryMessage }
+const runResultsRestrictions = ['listCrossSeedRunResults', 'listCrossSeedSearchRunResults'].map(property => ({ object: 'api', property, message: runHistoryMessage }))
 
 const bulkActionModuleFiles = ['src/components/torrents/bulk-actions/**']
 const bulkActionCallerFiles = [
@@ -168,7 +168,7 @@ const tooltipProviderSelector = {
 const without = (items, excluded) => items.filter(item => !excluded.includes(item))
 
 const allImportPatterns = [...torrentListImportPatterns, radixDialogImportPattern, bulkActionDialogImportPattern, incognitoFakeValuesImportPattern, toasterImportPattern, pageHeaderInternalImportPattern, ...modalImportPatterns, ...runHistoryImportPatterns]
-const allPropertyRestrictions = [bulkActionRestriction, tabTitleRestriction, runResultsRestriction, ...sitePickRestrictions]
+const allPropertyRestrictions = [bulkActionRestriction, tabTitleRestriction, ...runResultsRestrictions, ...sitePickRestrictions]
 const allSyntaxSelectors = [...gazelleSiteSelectors, ...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors, tooltipDelaySelector, tooltipProviderSelector, bottomSheetSelector]
 const uiSyntaxExcluded = [...rawTextFieldSelectors, ...bottomBarSelectors, ...listFilterSelectors]
 const bottomBarExemptSelectors = without(allSyntaxSelectors, bottomBarSelectors)
@@ -182,6 +182,7 @@ const layers = ['types', 'utils', 'config', 'i18n', 'lib', 'contexts', 'hooks', 
 const effectHooks = {
   'src/hooks/useDebounce.ts': 'Gives a value after it has stayed the same for a delay.',
   'src/hooks/useDelayedVisibility.ts': 'Says when the tab has been hidden for a delay.',
+  'src/hooks/useInstanceLayout.ts': 'Tells the app shell which instance the open page shows.',
   'src/hooks/useLastDayPeriod.ts': 'Gives the last 24 hours, and moves them on after each history write while the tab is visible.',
   'src/hooks/useNow.ts': 'Gives the time, and renders again each minute.',
   'src/hooks/usePageTitle.ts': 'Passes the title detail and the speeds of the open page to the tab title.',
@@ -278,7 +279,7 @@ export default withModalGuard(tseslint.config([
   {
     files: ['src/components/run-history/**'],
     rules: {
-      'no-restricted-properties': ['error', ...without(allPropertyRestrictions, [runResultsRestriction])],
+      'no-restricted-properties': ['error', ...without(allPropertyRestrictions, runResultsRestrictions)],
       'no-restricted-imports': ['error', { patterns: without(allImportPatterns, runHistoryImportPatterns) }],
     },
   },

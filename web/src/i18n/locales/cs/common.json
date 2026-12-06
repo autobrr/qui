@@ -32,6 +32,30 @@
     "rssFeedsFailing_few": "{{count}} kanály se nepodařilo aktualizovat",
     "rssFeedsFailing_other": "{{count}} kanálů se nepodařilo aktualizovat"
   },
+  "pages": {
+    "search": {
+      "title": "Prohledat indexery",
+      "description": "Prohledávejte své indexery a přidejte release do qBittorrentu."
+    },
+    "crossSeed": {
+      "description": "Identifikuj kompatibilní torrenty a automatizuj křížové sdílení napříč vašimi instancemi."
+    },
+    "automations": {
+      "description": "Automatizace služeb spravovaných qui na úrovni instance."
+    },
+    "transfers": {
+      "description": "Sledujte, co qui přesouvá mezi instancemi a co sdílíte s ostatními."
+    },
+    "backups": {
+      "description": "Spravujte zálohy torrentů pro vaše instance"
+    },
+    "rss": {
+      "description": "Spravujte nativní RSS vlákna a pravidla automatického stahování v qBittorrentu"
+    },
+    "settings": {
+      "description": "Spravujte své předvolby aplikace a bezpečnost"
+    }
+  },
   "sidebar": {
     "instances": "Instance",
     "allInstancesDisabled": "Všechny instance jsou zakázány",
@@ -582,6 +606,11 @@
     },
     "dismissFailed": "Upozornění se nepodařilo zavřít"
   },
+  "passwordBanner": {
+    "title": "Detekovány problémy s heslem",
+    "description": "Některé instance nemohou dešifrovat svá uložená hesla, pravděpodobně po změně konfigurace. Znovu zadejte heslo každé postižené instance.",
+    "openSettings": "Znovu zadat hesla"
+  },
   "databaseShrink": {
     "done": "Soubor databáze zmenšen z {{before}} na {{after}}",
     "nextStart": "Zmenšení proběhne při příštím spuštění qui",
@@ -807,5 +836,17 @@
     "turnOff": "Vypnout anonymní režim",
     "off": "Vypnuto",
     "on": "Zapnuto"
+  },
+  "statistics": {
+    "partial": "Neúplné období",
+    "partialHelp": "Historie je úplná od {{date}}, takže tomuto období chybí data z doby před tímto datem.",
+    "chart": {
+      "gapLabel": "mezera {{duration}}",
+      "otherCount": "Ostatní ({{groups}})"
+    },
+    "groups": {
+      "public": "Veřejné",
+      "noTracker": "Bez trackeru"
+    }
   }
 }

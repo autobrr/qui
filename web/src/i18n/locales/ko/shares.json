@@ -5,7 +5,7 @@
     "endAtFirstDownload": "첫 다운로드 완료 시 종료",
     "endAtFirstDownloadDescription": "한 클라이언트가 모든 파일을 받으면 즉시 공유가 종료됩니다.",
     "firstDownloaderOnly": "첫 다운로더만",
-    "firstDownloaderOnlyDescription": "트래커는 처음 다운로드하는 클라이언트에게만 내 주소를 알려 주고, 다른 클라이언트에게는 알려 주지 않습니다. 이 옵션은 트래커를 통해 주소를 알게 되는 대상을 제어하며, 연결할 수 있는 대상은 제어하지 않습니다.",
+    "firstDownloaderOnlyDescription": "켜기: 처음 다운로드하는 주소만 내 주소를 받으므로, 같은 주소 뒤에 있는 두 클라이언트 모두 받습니다. 끄기: 받는 사람들은 서로의 주소도 함께 받아 서로 다운로드할 수 있습니다.",
     "firstDownloaderOnlyUnavailable": "외부 트래커에서는 사용할 수 없습니다. qui가 트래커 요청을 볼 수 없습니다."
   },
   "settings": {

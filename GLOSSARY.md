@@ -196,6 +196,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Dir Scan**: The cross-seed search that reads content from folders on disk and searches indexers for releases that match it. It needs no torrent in qBittorrent. _Avoid_: Directory scan (outside UI copy), dirscan.
 - **Library Scan**: The cross-seed search that goes through the torrents an instance already seeds and searches indexers for each one. _Avoid_: Seeded search, search run.
 - **Library Scan schedule**: The setting that starts a Library Scan run every few hours with the saved Library settings. It searches only recently added torrents, up to a set number of searches. Torrents that an indexer never searched go first, and each group goes newest first. _Avoid_: auto search, daily search, seeded search.
+- **Library Scan run**: One pass of a Library Scan over the Search candidates of one instance. _Avoid_: search run, seeded search run.
 - **RSS run**: One pass of RSS over the feeds of the enabled indexers, started by the schedule or by Run now. _Avoid_: automation run, feed run.
 - **Feed item**: One release in the RSS feed of an indexer. _Avoid_: item (alone), announce.
 - **Run result**: One release that an RSS run or a Library Scan run added, found already there, skipped, or failed on, or one Feed item or Search candidate that gave no release to try. It has a Result class and a Result reason. One Feed item or Search candidate can give several. _Avoid_: item, log line, run item.
@@ -364,7 +365,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Transfer and Share
 
-- **Transfer**: The move of a torrent, together with each torrent that shares its files, and of those files, from one instance to another. It copies the missing files, adds the torrents on the target, proves the copy, and then removes or keeps the torrents on the source. _Avoid_: Move (that changes the save path inside one instance), migration, export, transfer history (that is the bytes on the Statistics page).
+- **Transfer**: The move of a torrent, together with each torrent that shares its files, and of those files, from one instance to another. It copies the missing files, adds the torrents on the target, proves the copy, and then removes, stops, or keeps the torrents on the source. _Avoid_: Move (that changes the save path inside one instance), migration, export, transfer history (that is the bytes on the Statistics page).
 - **Transfer to Instance**: The Action that starts a Transfer. _Avoid_: Export to Instance (that adds a torrent whose files are already on the target).
 - **Transfer source** / **Transfer target**: The two instances of a Transfer. _Avoid_: Source instance and Cross-seed instance (cross-seed terms), destination.
 - **Proven piece**: A piece of a torrent in a Transfer that qui checked against the .torrent, and whose bytes the target confirmed on disk. A Transfer resumes from its Proven pieces. _Avoid_: resume point, offset, checkpoint.

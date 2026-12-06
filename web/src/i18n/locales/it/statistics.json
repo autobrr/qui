@@ -2,7 +2,6 @@
   "title": "Statistiche",
   "recordingSince": "Registrazione dal {{date}}",
   "notRecording": "qui non ha ancora registrato alcun trasferimento.",
-  "partial": "Periodo parziale",
   "periods": {
     "24h": "24 ore",
     "7d": "7 giorni",
@@ -48,10 +47,8 @@
     "upload": "Upload",
     "download": "Download",
     "other": "Altri",
-    "otherCount": "Altri ({{groups}})",
     "total": "Totale",
     "gap": "Include un’interruzione della registrazione di {{duration}}",
-    "gapLabel": "interruzione {{duration}}",
     "foldedDay": "(giorno intero, UTC)",
     "weekOf": "Settimana dal {{date}}",
     "empty": "Nessun trasferimento in questo periodo."
@@ -70,10 +67,6 @@
     "weekends": "Fine settimana",
     "weekendsDetail": "dell'upload è avvenuto di sabato o di domenica",
     "months": "Upload per mese, per tracker"
-  },
-  "groups": {
-    "public": "Pubblico",
-    "noTracker": "Nessun tracker"
   },
   "errors": {
     "load": "Impossibile caricare le statistiche: {{message}}"
@@ -196,6 +189,5 @@
     "noValue": "Nessun valore",
     "empty": "qui non ha salvato alcuna dimensione della libreria in questo periodo.",
     "gapNote": "Un vuoto nella linea della dimensione unica è un giorno senza un calcolo completo dei gruppi di copie."
-  },
-  "partialHelp": "La cronologia è completa dal {{date}}, quindi in questo periodo mancano i dati precedenti."
+  }
 }

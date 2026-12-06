@@ -1,6 +1,5 @@
 {
   "pageTitle": "辅种",
-  "pageDescription": "识别兼容的种子并在实例间自动辅种。",
   "indexersMissing": {
     "title": "缺少 Torznab 索引器",
     "description": "RSS 自动化需要至少一个已启用的 Torznab 索引器。如果启用了 Gazelle，做种搜索仍可通过 Gazelle 运行 OPS/RED 匹配。",
@@ -134,27 +133,15 @@
     "results": "结果：",
     "resultsDetail": "{{added}} 有交叉做种；{{skipped}} 已跳过；{{failed}} 失败",
     "crossSeedsAdded": "已添加的交叉做种：",
-    "crossSeedsAddedBadge_other": "+{{count}} 个交叉做种",
     "dueCandidatesHelp": "待处理候选是仍需搜索的种子或季组。冷却时间和按索引器的搜索历史会移除候选，因此相同筛选条件在之后的每次运行中总数都会变小。",
     "started": "开始时间：",
     "estCompletion": "预计完成：",
     "etaDetail": "约 {{remaining}} 个候选待处理，间隔 {{interval}} 秒",
     "etaPace": "约 {{remaining}} 个候选待处理，每个约 {{seconds}} 秒",
-    "recentRuns": "最近的运行",
-    "noRunsYet": "尚无运行记录",
-    "noSearchRunsRecorded": "尚无搜索运行记录。",
-    "noResultsWithDetails": "没有包含详情的结果",
-    "failed": "失败：",
-    "skippedLabel": "已跳过：",
     "startRun": "开始运行",
     "runningUpper": "运行中",
     "idleUpper": "空闲",
-    "runSummary_other": "{{count}} 次运行 • +{{added}} 个交叉做种",
-    "runSummaryWithFailures_other": "{{count}} 次运行 • +{{added}} 个交叉做种 • {{failed}} 失败",
     "searchNeedsTorznabUnlessGazelle": "做种搜索需要 Torznab 索引器（除非你仅通过 Gazelle 扫描 OPS/RED）。",
-    "torrentsCount": "{{count}} 个候选",
-    "failedCount": "{{count}} 个失败",
-    "runError": "错误：{{message}}",
     "indexers": {
       "placeholderAllEnabled": "所有已启用的索引器（留空表示全部）",
       "placeholderNoTorznabConfigured": "未配置 Torznab 索引器",
@@ -169,7 +156,6 @@
       "enabledRedMissingOps": "Gazelle：已启用（已设置 RED 密钥，缺少 OPS）",
       "enabledKeysMissing": "Gazelle：已启用（缺少密钥）"
     },
-    "noMessageProvided": "未提供消息",
     "cancelDialog": {
       "title": "取消做种库扫描？",
       "description": "这会停止当前的做种库扫描。已添加的交叉做种会保留，但不会再搜索更多种子。"
@@ -205,10 +191,6 @@
       "scheduledRunActive": "计划运行正在进行。",
       "runNowHelp": "立即按已保存的计划设置开始扫描。",
       "runNowBusy": "扫描正在运行。请等待其结束或将其取消。"
-    },
-    "runKind": {
-      "scheduled": "计划",
-      "manual": "手动"
     },
     "stoppedAtLimit_other": "已在 {{limit}} 次搜索的上限处停止。{{count}} 个种子等待下一次运行。",
     "runFilters": {
@@ -786,9 +768,14 @@
       "lookupFailed": "匹配搜索失败",
       "downloadFailed": "下载失败",
       "requestFailed": "添加请求失败",
-      "canceled": "已取消"
+      "canceled": "已取消",
+      "searchTimedOut": "搜索超时",
+      "searchFailed": "搜索失败",
+      "noSite": "没有可搜索的站点",
+      "sourceRefused": "种子未就绪"
     },
     "matches": "匹配 {{name}}",
+    "for": "对应 {{name}}",
     "loadFailed": "无法加载结果",
     "retry": "重试",
     "showMore": "显示更多",
@@ -842,6 +829,7 @@
   },
   "runHistory": {
     "title": "最近的 RSS 运行",
+    "libraryTitle": "最近的做种库扫描运行",
     "lastRun": "上次运行 {{time}} · {{outcome}}",
     "addedInWeek_other": "7 天内添加 {{count, number}} 个",
     "noRuns": "暂无运行记录",
@@ -862,14 +850,17 @@
       "nothingNew": "无新内容",
       "failed": "失败",
       "running": "运行中",
+      "canceled": "已取消",
       "added_other": "已添加 {{count, number}} 个",
       "wouldAdd_other": "将添加 {{count, number}} 个",
       "failedCount_other": "{{count, number}} 个失败",
       "stranded_other": "{{count, number}} 个滞留"
     },
     "checked_other": "已检查 {{count, number}} 个",
+    "searched_other": "已搜索 {{searched, number}} / {{count, number}} 个",
     "dialog": {
       "title": "RSS 运行 {{time}}",
+      "libraryTitle": "做种库扫描运行 {{time}}",
       "filterLabel": "结果",
       "search": "搜索发布和种子",
       "skipped_other": "已跳过 {{count, number}} 个",
@@ -884,7 +875,8 @@
       "error": "错误",
       "instance": "实例",
       "route": "路由",
-      "matches": "匹配"
+      "matches": "匹配",
+      "for": "对应"
     }
   }
 }

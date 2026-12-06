@@ -27,6 +27,30 @@
     "rssFeedsFailing_one": "{{count}} feed não foi atualizado",
     "rssFeedsFailing_other": "{{count}} feeds não foram atualizados"
   },
+  "pages": {
+    "search": {
+      "title": "Buscar Indexadores",
+      "description": "Busque nos seus indexadores e adicione um release ao qBittorrent."
+    },
+    "crossSeed": {
+      "description": "Identifique torrents compatíveis e automatize o cross-seeding em suas instâncias."
+    },
+    "automations": {
+      "description": "Serviços de automação por instância gerenciados pelo qui."
+    },
+    "transfers": {
+      "description": "Acompanhe o que o qui move entre instâncias e o que você compartilha com outras pessoas."
+    },
+    "backups": {
+      "description": "Gerencie backups de torrents para suas instâncias"
+    },
+    "rss": {
+      "description": "Gerencie feeds RSS nativos e regras de download automático do qBittorrent"
+    },
+    "settings": {
+      "description": "Gerencie suas preferências e segurança do aplicativo"
+    }
+  },
   "sidebar": {
     "instances": "Instâncias",
     "allInstancesDisabled": "Todas as instâncias estão desativadas",
@@ -567,6 +591,11 @@
     },
     "dismissFailed": "Não foi possível dispensar o aviso"
   },
+  "passwordBanner": {
+    "title": "Problemas de Senha Detectados",
+    "description": "Algumas instâncias não conseguem descriptografar as senhas salvas, provavelmente após uma mudança de configuração. Digite novamente a senha de cada instância afetada.",
+    "openSettings": "Digitar as senhas novamente"
+  },
   "databaseShrink": {
     "done": "Arquivo do banco de dados reduzido de {{before}} para {{after}}",
     "nextStart": "A redução será executada na próxima inicialização do qui",
@@ -782,5 +811,17 @@
     "turnOff": "Desligar o modo anônimo",
     "off": "Desligado",
     "on": "Ligado"
+  },
+  "statistics": {
+    "partial": "Período parcial",
+    "partialHelp": "O histórico está completo desde {{date}}, então faltam dados deste período antes dessa data.",
+    "chart": {
+      "gapLabel": "lacuna {{duration}}",
+      "otherCount": "Outros ({{groups}})"
+    },
+    "groups": {
+      "public": "Público",
+      "noTracker": "Sem tracker"
+    }
   }
 }

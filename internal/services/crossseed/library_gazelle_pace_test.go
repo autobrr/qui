@@ -15,6 +15,8 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/testutil"
 )
 
@@ -100,14 +102,11 @@ func (r *gazellePaceRig) finishedRun(t *testing.T, id int64) *models.CrossSeedSe
 	return run
 }
 
-func failedResults(run *models.CrossSeedSearchRun) []models.CrossSeedSearchResult {
-	var failed []models.CrossSeedSearchResult
-	for _, result := range run.Results {
-		if result.Status == models.CrossSeedSearchResultStatusFailed {
-			failed = append(failed, result)
-		}
-	}
-	return failed
+func (r *gazellePaceRig) failedResults(t *testing.T, run *models.CrossSeedSearchRun) []runhistory.Line {
+	t.Helper()
+	page, err := r.f.svc.SearchRunResults(t.Context(), run.ID, runhistory.Query{Class: runresult.ClassFailed})
+	require.NoError(t, err)
+	return page.Results
 }
 
 func TestLibraryScan_GazelleOnlyRunDoesNotSleepBetweenTorrents(t *testing.T) {
@@ -153,7 +152,7 @@ func TestLibraryScan_WaitsOutARedOpsCooldownBeforeTheNextTorrent(t *testing.T) {
 
 	run := rig.finishedRun(t, rig.startManual(t).ID)
 
-	failed := failedResults(run)
+	failed := rig.failedResults(t, run)
 	require.Len(t, failed, 1, "only the refused lookup fails")
 	requests := ops.seen()
 	require.Len(t, requests, 2, "the refused torrent stops at the refusal, and the next torrent asks once")
@@ -177,7 +176,7 @@ func TestLibraryScan_LookupRefusedForAShortCooldownIsAskedAgainAndCompletes(t *t
 	run := rig.finishedRun(t, rig.startManual(t).ID)
 
 	require.Equal(t, models.CrossSeedSearchRunStatusSuccess, run.Status)
-	require.Empty(t, failedResults(run), "the refused lookup is asked again, so no lookup fails")
+	require.Empty(t, rig.failedResults(t, run), "the refused lookup is asked again, so no lookup fails")
 	requests := ops.seen()
 	require.Len(t, requests, 3, "the refused lookup, the same lookup again, and the next torrent")
 	require.Equal(t, requests[0].query, requests[1].query, "the lookup that Orpheus refused is the one asked again")
@@ -196,7 +195,7 @@ func TestLibraryScan_DoesNotWaitOnACooldownOutsideItsScope(t *testing.T) {
 
 	run := rig.finishedRun(t, rig.startManual(t).ID)
 
-	require.Empty(t, failedResults(run))
+	require.Empty(t, rig.failedResults(t, run))
 	require.Len(t, requestsOf(red.seen(), "browse"), 2, "the Redacted-only scan asks Redacted for each torrent")
 	require.Len(t, ops.seen(), 1, "the scan sends Orpheus nothing")
 }

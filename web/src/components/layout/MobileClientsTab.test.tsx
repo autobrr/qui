@@ -4,11 +4,13 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
+import { clearBootCache, saveCachedInstances } from "@/lib/boot-cache"
+import { setSignedInHint } from "@/lib/boot-prefetch"
 import type { InstanceResponse } from "@/types"
 
 const mocks = vi.hoisted(() => ({
@@ -51,6 +53,8 @@ function renderTab(instances: InstanceResponse[]) {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  clearBootCache()
+  setSignedInHint(false)
 })
 
 describe("MobileClientsTab", () => {
@@ -62,11 +66,25 @@ describe("MobileClientsTab", () => {
     expect(container.querySelector("[aria-haspopup]")).toBeNull()
   })
 
+  it("shows the instances of the last visit while the first request is on its way", () => {
+    setSignedInHint(true)
+    saveCachedInstances([instance(1, "main", true)])
+    mocks.getInstances.mockReturnValue(new Promise(() => {}))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(
+      <QueryClientProvider client={client}>
+        <MobileClientsTab />
+      </QueryClientProvider>
+    )
+
+    expect(screen.getByRole("link", { name: /Clients/ }).getAttribute("href")).toBe("/instances/1")
+  })
+
   it("opens a menu when more than one instance is enabled", async () => {
     renderTab([instance(1, "main", true), instance(2, "spare", true)])
 
-    const tab = await screen.findByRole("button", { name: /Clients/ })
-    expect(tab.getAttribute("aria-haspopup")).toBe("menu")
+    await waitFor(() => expect(screen.getByRole("button", { name: /Clients/ }).getAttribute("aria-haspopup")).toBe("menu"))
     expect(screen.queryByRole("link")).toBeNull()
   })
 })

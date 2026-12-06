@@ -1,6 +1,5 @@
 {
   "title": "Configurações",
-  "description": "Gerencie suas preferências e segurança do aplicativo",
   "tabs": {
     "application": "Aplicativo",
     "instances": "Instâncias",
@@ -555,7 +554,6 @@
   "themes": {
     "selector": {
       "title": "Temas",
-      "loadingDescription": "Carregando temas disponíveis...",
       "description": "Clique em um tema para usá-lo.",
       "verificationUnavailable": "Verificação de licença indisponível. A troca para um tema licenciado está temporariamente desativada.",
       "notLoaded": "Temas licenciados não carregados",

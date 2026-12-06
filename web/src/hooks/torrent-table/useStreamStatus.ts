@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next"
 
 const STREAM_STATUS_TRANSITION_DELAY_MS = 800
 
-type StreamPhase = "connecting" | "healthy" | "reconnecting" | "fallback"
+type StreamPhase = "pending" | "connecting" | "healthy" | "reconnecting" | "fallback"
 
 export type StreamStatusTone = "success" | "warning" | "error" | "muted"
 
@@ -66,9 +66,10 @@ export function useStreamStatus({
     derivedPhase = "healthy"
   }
 
-  const stablePhase = useDebounce(
+  const stablePhase = useDebounce<StreamPhase>(
     derivedPhase,
-    derivedPhase === "healthy" || derivedPhase === "fallback" ? 0 : STREAM_STATUS_TRANSITION_DELAY_MS
+    derivedPhase === "healthy" || derivedPhase === "fallback" ? 0 : STREAM_STATUS_TRANSITION_DELAY_MS,
+    derivedPhase === "connecting" ? "pending" : derivedPhase
   )
 
   return useMemo<StreamStatus>(() => {
@@ -133,6 +134,15 @@ export function useStreamStatus({
           animate: false,
         }
       }
+      case "pending":
+        return {
+          label: "",
+          message: null,
+          secondary: null,
+          dataAge: null,
+          tone: "muted",
+          animate: false,
+        }
       case "healthy":
         return {
           label: "",
@@ -148,7 +158,7 @@ export function useStreamStatus({
           message: t("statusBar.streamStatus.connecting.message", { seconds: TORRENT_STREAM_POLL_INTERVAL_SECONDS }),
           secondary: t("statusBar.streamStatus.connecting.secondary", { seconds: TORRENT_STREAM_POLL_INTERVAL_SECONDS }),
           dataAge: null,
-          tone: streamConnected ? "warning" : "muted",
+          tone: "muted",
           animate: !streamConnected,
           dotOnly: true,
         }

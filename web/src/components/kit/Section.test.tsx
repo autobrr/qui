@@ -40,6 +40,23 @@ describe("Section", () => {
     expect(save.disabled).toBe(true)
   })
 
+  it("shows a placeholder of its own while a query loads, and the content after the load", () => {
+    const section = (loading: boolean) => (
+      <Section title="Shares" queries={[query({ isLoading: loading })]} placeholder={<p>the shape of the list</p>}>
+        <p>the list</p>
+      </Section>
+    )
+    const { rerender } = render(section(true))
+
+    expect(screen.getByText("the shape of the list")).toBeTruthy()
+    expect(screen.queryByText("the list")).toBeNull()
+
+    rerender(section(false))
+
+    expect(screen.queryByText("the shape of the list")).toBeNull()
+    expect(screen.getByText("the list")).toBeTruthy()
+  })
+
   it("shows the error of a failed first load and loads again on Try again", () => {
     const failed = query({ isLoadingError: true, error: new Error("connection refused") })
     render(

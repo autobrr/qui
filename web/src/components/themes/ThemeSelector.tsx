@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { ThemesPlaceholder } from "@/components/themes/ThemesPlaceholder"
 import { themes, getThemeById, type Theme } from "@/config/themes"
 import { useHasPremiumAccess } from "@/hooks/useLicense.ts"
 import { useBuiltinThemes } from "@/hooks/useBuiltinThemes"
@@ -78,12 +79,12 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
     directory: customThemesDirectory,
     isFetching: customThemesFetching,
     isError: customThemesError,
-    refetch: refetchCustomThemes,
   } = useCustomThemes()
+  const queryClient = useQueryClient()
+  const reloadCustomThemes = useMutation({ mutationFn: () => refreshCustomThemes(queryClient), networkMode: "always" })
   const builtins = useBuiltinThemes()
   const [visibility, setThemesShown, replaceThemeVisibility] = useThemeVisibility()
   const defaultThemeVisit = useDefaultThemeVisit()
-  const queryClient = useQueryClient()
   const [query, setQuery] = useState("")
   const [editorTarget, setEditorTarget] = useState<CustomThemeEditorTarget | null>(null)
   const openEditor = (next: CustomThemeEditorTarget) =>
@@ -202,22 +203,8 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
 
   if (isLoading) {
     return (
-      <Section title={t("themes.selector.title")} description={t("themes.selector.loadingDescription")}>
-        <div className="animate-pulse space-y-4">
-          <div className="flex items-center gap-4">
-            <div className="aspect-[16/10] w-24 shrink-0 rounded-md bg-muted sm:w-48" />
-            <div className="w-full max-w-64 space-y-2">
-              <div className="h-3 w-1/4 rounded bg-muted" />
-              <div className="h-5 w-1/2 rounded bg-muted" />
-              <div className="h-3 w-full rounded bg-muted" />
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-2 border-t pt-4 sm:grid-cols-5 sm:gap-3">
-            {[...Array(10)].map((_, i) => (
-              <div key={i} className="aspect-[16/12] rounded-lg bg-muted max-sm:[&:nth-child(n+7)]:hidden" />
-            ))}
-          </div>
-        </div>
+      <Section title={t("themes.selector.title")} description={t("themes.selector.description")}>
+        <ThemesPlaceholder />
       </Section>
     )
   }
@@ -408,10 +395,10 @@ export function ThemeSelector({ openMenu = false, onMenuOpened }: ThemeSelectorP
                   variant="ghost"
                   size="xs"
                   className="ml-auto shrink-0 max-sm:h-9"
-                  onClick={() => refetchCustomThemes()}
-                  disabled={customThemesFetching}
+                  onClick={() => reloadCustomThemes.mutate()}
+                  disabled={reloadCustomThemes.isPending}
                 >
-                  <RefreshCw className={customThemesFetching ? "animate-spin" : undefined} />
+                  <RefreshCw className={reloadCustomThemes.isPending ? "animate-spin" : undefined} />
                   {t("themes.custom.refresh")}
                 </Button>
               </div>

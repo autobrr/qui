@@ -17,15 +17,18 @@ export const systemNoticesQueryKey = ["system-notices"]
 
 const noNotices: SystemNotice[] = []
 
-export function useSystemNotices(): SystemNotice[] {
+export function useSystemNoticesQuery() {
   const deferred = useBootDeferred()
-  const { data } = useQuery({
+  return useQuery({
     queryKey: systemNoticesQueryKey,
     queryFn: () => api.getSystemNotices(),
     enabled: deferred,
     refetchInterval: 60 * 1000,
   })
-  return data ?? noNotices
+}
+
+export function useSystemNotices(): SystemNotice[] {
+  return useSystemNoticesQuery().data ?? noNotices
 }
 
 export function useOpenSystemNotice(notices: SystemNotice[]) {

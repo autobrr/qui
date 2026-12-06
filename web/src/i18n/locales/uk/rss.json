@@ -1,6 +1,5 @@
 {
   "pageTitle": "RSS",
-  "pageDescription": "Керування нативними RSS-стрічками та правилами автозавантаження qBittorrent",
   "noInstances": {
     "title": "Немає доступних екземплярів",
     "description": "Додайте екземпляр qBittorrent для керування RSS-стрічками та правилами автозавантаження."

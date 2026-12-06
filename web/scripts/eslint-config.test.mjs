@@ -147,7 +147,7 @@ describe("eslint.config.js override inheritance", () => {
       if (files.includes("src/components/torrents/bulk-actions/**")) return ["api.bulkAction"]
       if (files.includes("src/lib/site-pick.ts")) return ["api.getCrossSeedGazelleSites", "api.listTorznabIndexers"]
       if (files.includes("src/hooks/useTabTitle.ts")) return ["document.title"]
-      if (files.includes("src/components/run-history/**")) return ["api.listCrossSeedRunResults"]
+      if (files.includes("src/components/run-history/**")) return ["api.listCrossSeedRunResults", "api.listCrossSeedSearchRunResults"]
       return undefined
     }
 

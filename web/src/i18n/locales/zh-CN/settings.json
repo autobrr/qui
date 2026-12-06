@@ -1,6 +1,5 @@
 {
   "title": "设置",
-  "description": "管理您的应用偏好和安全设置",
   "tabs": {
     "application": "应用",
     "instances": "实例",
@@ -552,7 +551,6 @@
   "themes": {
     "selector": {
       "title": "主题",
-      "loadingDescription": "正在加载可用主题...",
       "description": "点击主题即可使用。",
       "verificationUnavailable": "许可证验证不可用。切换到需要许可证的主题暂时禁用。",
       "notLoaded": "需要许可证的主题未加载",

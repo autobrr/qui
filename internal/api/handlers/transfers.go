@@ -99,7 +99,7 @@ func readTransferRequest(w http.ResponseWriter, r *http.Request) (transfer.Reque
 		SourceInstanceID: req.SourceInstanceID,
 		Hash:             req.Hash,
 		TargetInstanceID: req.TargetInstanceID,
-		Placement:        transfer.Placement{SavePath: req.SavePath, Category: req.Category, Tags: req.Tags},
+		Placement:        transfer.PlacementRequest{SavePath: req.SavePath, Category: req.Category, Tags: req.Tags},
 		Options:          transfer.Options{After: req.After, LeaveStopped: req.LeaveStopped, ForcedWay: way},
 		StartedBy:        transfer.StartedByUser,
 	}, true

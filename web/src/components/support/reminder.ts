@@ -9,7 +9,7 @@ import { useEffect } from "react"
 import { toast } from "sonner"
 
 import { useHasPremiumAccess } from "@/hooks/useLicense"
-import { useSystemNotices } from "@/hooks/useSystemNotices"
+import { useSystemNoticesQuery } from "@/hooks/useSystemNotices"
 import { api } from "@/lib/api"
 import {
   parseJsonBoolean,
@@ -66,8 +66,8 @@ export function useSupportReminder() {
   const [reminderOff] = useClientSetting(REMINDER_OFF_KEY, FLAG)
   const [dueAt] = useClientSetting(REMINDER_DUE_KEY, DUE_TIME)
   const { isSupporter, setupAt: setupTime } = useHasPremiumAccess()
-  const notices = useSystemNotices()
-  const { data: update } = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
+  const { data: notices, isPending: noticesPending } = useSystemNoticesQuery()
+  const { data: update, isPending: updatePending } = useQuery({ queryKey: ["latest-version"], queryFn: () => api.getLatestVersion(), enabled: false })
   const setupAt = setupTime ? Date.parse(setupTime) : null
 
   useEffect(() => {
@@ -76,14 +76,14 @@ export function useSupportReminder() {
   }, [loaded, setupAt])
 
   const now = Date.now()
-  const due = !isDemo && settled && isReminderDue({
+  const due = !isDemo && settled && !noticesPending && !updatePending && isReminderDue({
     now,
     dueAt,
     setupAt,
     isSupporter,
     shortcutHidden,
     reminderOff,
-    appNotice: Boolean(update) || notices.length > 0,
+    appNotice: Boolean(update) || (notices?.length ?? 0) > 0,
   })
 
   return { due, days: setupAt === null ? 0 : daysOnServer(now, setupAt), settled, isSupporter, shortcutHidden, reminderOff }

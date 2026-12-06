@@ -151,13 +151,14 @@ func TestTransferWithNoCopy(t *testing.T) {
 	require.False(t, r.src.Has(s.hash))
 }
 
-func TestTransferWithNoCopyLeavesTheFilesToASourceThatKeepsSeeding(t *testing.T) {
+func TestTransferWithNoCopyLeavesTheFilesToASourceThatKeepsTheTorrent(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		after transfer.After
 		moved bool
 	}{
 		{name: "the source keeps seeding", after: transfer.AfterKeepSeeding},
+		{name: "the source keeps the torrent stopped", after: transfer.AfterKeepStopped},
 		{name: "the source gives the torrent up", after: transfer.AfterKeepFiles, moved: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

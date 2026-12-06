@@ -4,10 +4,12 @@
  */
 
 import { api } from "@/lib/api"
+import { getBootCacheGeneration, readCachedSupporter, saveCachedSupporter } from "@/lib/boot-cache"
 import { useBootDeferred } from "@/lib/boot-defer"
 import { LICENSE_PORTAL_URL, SUPPORTER_PRODUCT_NAME } from "@/lib/dodo-constants"
 import { getLicenseErrorKey } from "@/lib/license-errors.ts"
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -33,7 +35,12 @@ export const usePremiumAccess = () => {
   const deferred = useBootDeferred()
   const query = useQuery({
     queryKey: PREMIUM_KEY,
-    queryFn: () => api.getLicensedThemes(),
+    queryFn: async () => {
+      const generation = getBootCacheGeneration()
+      const access = await api.getLicensedThemes()
+      saveCachedSupporter(access.isSupporter, generation)
+      return access
+    },
     enabled: deferred,
     staleTime: 60 * 60 * 1000,
     refetchInterval: 60 * 60 * 1000,
@@ -104,10 +111,11 @@ export const useDeleteLicense = () => {
 
 export const useHasPremiumAccess = () => {
   const { data, isPending, isError } = usePremiumAccess()
+  const [supporterAtLastVisit] = useState(readCachedSupporter)
 
   return {
     hasPremiumAccess: data?.hasPremiumAccess ?? false,
-    isSupporter: data?.isSupporter ?? false,
+    isSupporter: data?.isSupporter ?? supporterAtLastVisit ?? false,
     setupAt: data?.setupAt,
     isLoading: isPending,
     isError,

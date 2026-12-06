@@ -1,6 +1,5 @@
 {
   "pageTitle": "RSS",
-  "pageDescription": "Gérer les flux RSS natifs de qBittorrent et les règles de téléchargement automatique",
   "noInstances": {
     "title": "Aucune instance disponible",
     "description": "Ajoutez une instance qBittorrent pour gérer les flux RSS et les règles de téléchargement automatique."

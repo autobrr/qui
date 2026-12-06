@@ -48,6 +48,7 @@ type CrossSeedResponse struct {
 	titleRescueUsed       bool
 	seasonPackTried       bool
 	seasonPackSkip        string
+	seasonPackSkipReason  runresult.Reason
 	seasonPackHeldForGood bool
 }
 

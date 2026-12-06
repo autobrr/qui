@@ -10,13 +10,25 @@ import { formatErrorMessage } from "@/lib/format-error-message"
 import { connectionTestReason, markInstanceConnected } from "@/lib/instances"
 import { patchCache } from "@/lib/optimistic"
 import type { InstanceFormData, InstanceResponse } from "@/types"
-import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query"
 import i18n from "@/i18n"
 import { toast } from "sonner"
 
 export const instancesKey = ["instances"] as const
 export const instanceStatusKey = ["instances", "status"] as const
 export const instanceTestKey = ["instances", "test"] as const
+
+export const instancesQuery = queryOptions({
+  queryKey: instancesKey,
+  queryFn: async () => {
+    const generation = getBootCacheGeneration()
+    const data = await api.getInstances()
+    saveCachedInstances(data, generation)
+    return data
+  },
+  initialData: () => readCachedInstances(),
+  initialDataUpdatedAt: 0,
+})
 
 interface ConnectionTest {
   id: number
@@ -35,18 +47,7 @@ export function useInstances() {
   const queryClient = useQueryClient()
   const t = (key: string) => i18n.t(key, { ns: "instances" })
 
-  const { data: instances, isLoading, isFetching, error } = useQuery({
-    queryKey: instancesKey,
-    queryFn: async () => {
-      const generation = getBootCacheGeneration()
-      const data = await api.getInstances()
-      saveCachedInstances(data, generation)
-      return data
-    },
-    initialData: () => readCachedInstances(),
-    initialDataUpdatedAt: 0,
-    refetchInterval: 2 * 60 * 1000,
-  })
+  const { data: instances, isLoading, isFetching, error } = useQuery({ ...instancesQuery, refetchInterval: 2 * 60 * 1000 })
 
   const writeConnected = async (id: number, connected: boolean) => {
     await queryClient.cancelQueries({ queryKey: instancesKey, exact: true })

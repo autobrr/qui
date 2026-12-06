@@ -63,6 +63,19 @@ describe("IncognitoModePicker", () => {
     expect(onButton().getAttribute("aria-pressed")).toBe("true")
   })
 
+  it("shows the header toggle as a live button before the first read of the server ends, and takes a press only after it", () => {
+    _resetClientSettingsForTests()
+    renderBoth()
+
+    expect(headerToggle("Turn on incognito mode").hasAttribute("disabled")).toBe(false)
+    act(() => fireEvent.click(headerToggle("Turn on incognito mode")))
+    expect(onButton().getAttribute("aria-pressed")).toBe("false")
+
+    act(() => markClientSettingsUnavailable())
+    act(() => fireEvent.click(headerToggle("Turn on incognito mode")))
+    expect(onButton().getAttribute("aria-pressed")).toBe("true")
+  })
+
   it("writes nothing when tapping the active option before a server value arrives", () => {
     renderBoth()
 

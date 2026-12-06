@@ -100,11 +100,6 @@
     "addDescription": "Configura una instància nova de qBittorrent",
     "advancedConnection": "Opcions avançades de connexió"
   },
-  "passwordBanner": {
-    "title": "S'han detectat problemes amb les contrasenyes",
-    "description": "Hi ha instàncies que no poden desxifrar les contrasenyes desades, probablement després d'un canvi de configuració. Torna a introduir la contrasenya de cada instància afectada.",
-    "openSettings": "Torna a introduir les contrasenyes"
-  },
   "preferences": {
     "dialog": {
       "title": "Configuració de la instància",
@@ -2070,7 +2065,6 @@
   },
   "backups": {
     "pageTitle": "Còpies de seguretat",
-    "pageDescription": "Gestiona les còpies de seguretat dels torrents de les teves instàncies",
     "selectInstancePlaceholder": "Selecciona una instància",
     "statusLabels": {
       "pending": "Pendent",
@@ -2088,11 +2082,9 @@
       "import": "Importació"
     },
     "selection": {
-      "checkingHeading": "S'està comprovant la compatibilitat de la instància",
       "noCompatibleHeading": "No s'ha trobat cap instància compatible",
       "connectHeading": "Connecta una instància de qBittorrent",
       "noInstancesDescription": "No hi ha cap instància de qBittorrent configurada. Afegeix-ne una per fer servir les còpies de seguretat.",
-      "checkingDescription": "S'està comprovant quines instàncies admeten còpies de seguretat dels torrents.",
       "noCompatibleDescription": "Cap de les teves instàncies de qBittorrent no admet encara les còpies de seguretat dels torrents. Actualitza a qBittorrent 4.5.0 o superior (API web 2.8.11 o superior) per activar aquesta funció.",
       "goToInstances": "Vés a les instàncies"
     },

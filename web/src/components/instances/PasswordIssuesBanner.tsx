@@ -18,7 +18,7 @@ interface PasswordIssuesBannerProps {
 }
 
 export function PasswordIssuesBanner({ instances, className, settingsLink = true }: PasswordIssuesBannerProps) {
-  const { t } = useTranslation("instances")
+  const { t } = useTranslation("common")
   const hasDecryptionErrors = instances.some(instance => instance.hasDecryptionError)
 
   if (!hasDecryptionErrors) {

@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Automações",
-    "description": "Serviços de automação por instância gerenciados pelo qui.",
     "noInstances": "Nenhuma instância configurada ainda. Adicione uma nas Configurações para usar os serviços."
   },
   "tabs": {

@@ -26,6 +26,7 @@ export function TorznabSearchCachePanel() {
   const { t } = useTranslation("settings")
   const { formatDate } = useDateTimeFormatters()
   const statsQuery = useQuery({ ...searchCacheStatsQuery, refetchInterval: 60_000 })
+  const refreshStats = useMutation({ mutationFn: () => statsQuery.refetch(), networkMode: "always" })
   const stats = statsQuery.data
 
   const formatCacheTimestamp = (value?: string | null) => {
@@ -40,8 +41,8 @@ export function TorznabSearchCachePanel() {
         description={t("searchCache.description")}
         queries={[statsQuery]}
         actions={
-          <Button variant="outline" size="sm" disabled={statsQuery.isFetching} onClick={() => void statsQuery.refetch()}>
-            <RefreshCw className={cn(statsQuery.isFetching && "animate-spin")} />
+          <Button variant="outline" size="sm" disabled={refreshStats.isPending} onClick={() => refreshStats.mutate()}>
+            <RefreshCw className={cn(refreshStats.isPending && "animate-spin")} />
             {t("searchCache.refreshStats")}
           </Button>
         }

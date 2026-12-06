@@ -2,7 +2,6 @@
   "title": "Estatísticas",
   "recordingSince": "Gravando desde {{date}}",
   "notRecording": "O qui ainda não gravou nenhuma transferência.",
-  "partial": "Período parcial",
   "periods": {
     "24h": "24 horas",
     "7d": "7 dias",
@@ -48,10 +47,8 @@
     "upload": "Envio",
     "download": "Download",
     "other": "Outros",
-    "otherCount": "Outros ({{groups}})",
     "total": "Total",
     "gap": "Inclui uma lacuna de gravação de {{duration}}",
-    "gapLabel": "lacuna {{duration}}",
     "foldedDay": "(dia inteiro, UTC)",
     "weekOf": "Semana de {{date}}",
     "empty": "Nenhuma transferência neste período."
@@ -70,10 +67,6 @@
     "weekends": "Fins de semana",
     "weekendsDetail": "do envio ocorreu em um sábado ou domingo",
     "months": "Envio por mês, por tracker"
-  },
-  "groups": {
-    "public": "Público",
-    "noTracker": "Sem tracker"
   },
   "errors": {
     "load": "Não foi possível carregar as estatísticas: {{message}}"
@@ -196,6 +189,5 @@
     "noValue": "Sem valor",
     "empty": "O qui não salvou nenhum tamanho da biblioteca neste período.",
     "gapNote": "Uma lacuna na linha do tamanho único é um dia sem um cálculo concluído dos grupos de cópias."
-  },
-  "partialHelp": "O histórico está completo desde {{date}}, então faltam dados deste período antes dessa data."
+  }
 }

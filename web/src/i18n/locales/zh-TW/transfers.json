@@ -1,7 +1,6 @@
 {
   "page": {
-    "title": "傳輸",
-    "description": "查看 qui 在實例之間移動的內容，以及您與他人分享的內容。"
+    "title": "傳輸"
   },
   "tabs": {
     "transfers": "傳輸",
@@ -172,7 +171,8 @@
     "afterOptions": {
       "removeWithFiles": "從來源移除種子及其檔案",
       "keepFiles": "從來源移除種子但保留檔案",
-      "keepSeeding": "在來源上繼續做種"
+      "keepSeeding": "在來源上繼續做種",
+      "keepStopped": "在來源上停止該種子並保留"
     },
     "leaveStopped": "在目標上保持種子停止",
     "way": "方式",
@@ -184,7 +184,7 @@
     },
     "categoryNeedsTarget": "請先選擇目標實例。",
     "moreOptions": "更多選項",
-    "moreOptionsHint": "儲存路徑、分類、標籤、方式、保持停止",
+    "moreOptionsHint": "儲存路徑、分類、標籤、方式、在目標上保持停止",
     "changedCount_one": "已變更 {{count}} 項",
     "changedCount_other": "已變更 {{count}} 項"
   },

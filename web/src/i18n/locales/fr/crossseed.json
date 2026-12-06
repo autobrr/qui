@@ -1,6 +1,5 @@
 {
   "pageTitle": "Cross-Seed",
-  "pageDescription": "Identifiez les torrents compatibles et automatisez le cross-seeding sur vos instances.",
   "indexersMissing": {
     "title": "Indexeurs Torznab manquants",
     "description": "L'automatisation RSS nécessite au moins un indexeur Torznab activé. La recherche de torrents en seed peut toujours fonctionner pour OPS/RED via Gazelle si activée.",
@@ -134,30 +133,15 @@
     "results": "Résultats :",
     "resultsDetail": "{{added}} avec cross-seeds / {{skipped}} ignoré(s) / {{failed}} échec(s)",
     "crossSeedsAdded": "Cross-seeds ajoutés :",
-    "crossSeedsAddedBadge_one": "+{{count}} cross-seed",
-    "crossSeedsAddedBadge_other": "+{{count}} cross-seeds",
     "dueCandidatesHelp": "Un candidat à traiter est un torrent, ou un groupe de saison, qui a encore besoin d'une recherche. Le délai de répétition et l'historique de recherche par indexeur retirent des candidats, donc les mêmes filtres donnent un total plus petit à chaque exécution suivante.",
     "started": "Démarré :",
     "estCompletion": "Fin estimée :",
     "etaDetail": "≈ {{remaining}} candidats restants à {{interval}}s d'intervalle",
     "etaPace": "≈ {{remaining}} candidats restants, environ {{seconds}}s chacun",
-    "recentRuns": "Exécutions récentes",
-    "noRunsYet": "Aucune exécution",
-    "noSearchRunsRecorded": "Aucune recherche enregistrée pour le moment.",
-    "noResultsWithDetails": "Aucun résultat avec détails",
-    "failed": "Échoué :",
-    "skippedLabel": "Ignoré :",
     "startRun": "Démarrer l'exécution",
     "runningUpper": "EN COURS",
     "idleUpper": "INACTIF",
-    "runSummary_one": "{{count}} exécution • +{{added}} cross-seeds",
-    "runSummary_other": "{{count}} exécutions • +{{added}} cross-seeds",
-    "runSummaryWithFailures_one": "{{count}} exécution • +{{added}} cross-seeds • {{failed}} échec(s)",
-    "runSummaryWithFailures_other": "{{count}} exécutions • +{{added}} cross-seeds • {{failed}} échec(s)",
     "searchNeedsTorznabUnlessGazelle": "La recherche de torrents en seed nécessite des indexeurs Torznab (sauf si vous analysez uniquement OPS/RED via Gazelle).",
-    "torrentsCount": "{{count}} candidats",
-    "failedCount": "{{count}} échec(s)",
-    "runError": "Erreur : {{message}}",
     "indexers": {
       "placeholderAllEnabled": "Tous les indexeurs activés (laisser vide pour tous)",
       "placeholderNoTorznabConfigured": "Aucun indexeur Torznab configuré",
@@ -173,7 +157,6 @@
       "enabledRedMissingOps": "Gazelle : activé (clé RED configurée, OPS manquante)",
       "enabledKeysMissing": "Gazelle : activé (clés manquantes)"
     },
-    "noMessageProvided": "Aucun message fourni",
     "cancelDialog": {
       "title": "Annuler l'analyse de la bibliothèque ?",
       "description": "Cela arrête l'analyse en cours de la bibliothèque. Les cross-seeds déjà ajoutés restent, mais aucun autre torrent n'est recherché."
@@ -209,10 +192,6 @@
       "scheduledRunActive": "Une exécution planifiée est en cours.",
       "runNowHelp": "Lance une analyse maintenant avec les paramètres de planification enregistrés.",
       "runNowBusy": "Une analyse est en cours. Attendez qu'elle se termine ou annulez-la."
-    },
-    "runKind": {
-      "scheduled": "Planifiée",
-      "manual": "Manuelle"
     },
     "stoppedAtLimit_one": "Arrêtée à la limite de {{limit}} recherches. {{count}} torrent attend la prochaine exécution.",
     "stoppedAtLimit_other": "Arrêtée à la limite de {{limit}} recherches. {{count}} torrents attendent la prochaine exécution.",
@@ -796,9 +775,14 @@
       "lookupFailed": "Échec de la recherche de correspondances",
       "downloadFailed": "Échec du téléchargement",
       "requestFailed": "Échec de la demande d'ajout",
-      "canceled": "Annulé"
+      "canceled": "Annulé",
+      "searchTimedOut": "Délai de recherche dépassé",
+      "searchFailed": "Échec de la recherche",
+      "noSite": "Aucun site à interroger",
+      "sourceRefused": "Torrent pas prêt"
     },
     "matches": "correspond à {{name}}",
+    "for": "pour {{name}}",
     "loadFailed": "Impossible de charger les résultats",
     "retry": "Réessayer",
     "showMore": "Afficher plus",
@@ -852,6 +836,7 @@
   },
   "runHistory": {
     "title": "Exécutions RSS récentes",
+    "libraryTitle": "Analyses de la bibliothèque récentes",
     "lastRun": "Dernière exécution {{time}} · {{outcome}}",
     "addedInWeek_one": "{{count, number}} ajouté en 7 jours",
     "addedInWeek_other": "{{count, number}} ajoutés en 7 jours",
@@ -873,6 +858,7 @@
       "nothingNew": "Rien de nouveau",
       "failed": "Échec",
       "running": "En cours",
+      "canceled": "Annulé",
       "added_one": "{{count, number}} ajouté",
       "added_other": "{{count, number}} ajoutés",
       "wouldAdd_one": "{{count, number}} serait ajouté",
@@ -884,8 +870,11 @@
     },
     "checked_one": "{{count, number}} vérifié",
     "checked_other": "{{count, number}} vérifiés",
+    "searched_one": "{{searched, number}} sur {{count, number}} recherché",
+    "searched_other": "{{searched, number}} sur {{count, number}} recherchés",
     "dialog": {
       "title": "Exécution RSS {{time}}",
+      "libraryTitle": "Analyse de la bibliothèque {{time}}",
       "filterLabel": "Résultats",
       "search": "Rechercher des releases et des torrents",
       "skipped_one": "{{count, number}} ignoré",
@@ -902,7 +891,8 @@
       "error": "Erreur",
       "instance": "Instance",
       "route": "Route",
-      "matches": "Correspond à"
+      "matches": "Correspond à",
+      "for": "Pour"
     }
   }
 }

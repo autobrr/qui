@@ -99,10 +99,54 @@ const BOOT_VAR_NAMES = [
   "--sidebar-border",
 ] as const
 
-export function cacheAppliedTheme(theme: Theme, cssVars: Record<string, string>): void {
+interface CriticalThemeLook {
+  background: string
+  foreground: string
+  bgHex?: string
+  vars: Record<string, string>
+}
+
+interface StoredCriticalVars {
+  light?: CriticalThemeLook
+  dark?: CriticalThemeLook
+  background?: string
+  foreground?: string
+  bgHex?: string
+  vars?: Record<string, string>
+}
+
+function buildCriticalLook(cssVars: Record<string, string>): CriticalThemeLook | undefined {
+  const background = cssVars["--background"]
+  if (!background) return undefined
+  const vars: Record<string, string> = {}
+  for (const name of BOOT_VAR_NAMES) {
+    if (cssVars[name]) vars[name] = cssVars[name]
+  }
+  const bgHex = background.includes("oklch") || background.startsWith("#") || background.startsWith("rgb")
+    ? oklchToHex(background)
+    : undefined
+  return {
+    background,
+    foreground: cssVars["--foreground"] || "",
+    ...(bgHex ? { bgHex } : {}),
+    vars,
+  }
+}
+
+function hexIsDark(hex: string | undefined): boolean | null {
+  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return null
+  const r = parseInt(hex.slice(1, 3), 16)
+  const g = parseInt(hex.slice(3, 5), 16)
+  const b = parseInt(hex.slice(5, 7), 16)
+  return (r * 299 + g * 587 + b * 114) < 128000
+}
+
+export function cacheAppliedTheme(theme: Theme): void {
   if (visitActive) return
-  write(LIGHT_ONLY_KEY, themeLook(theme, true).dark ? null : "true")
-  write(DARK_ONLY_KEY, themeLook(theme, false).dark ? "true" : null)
+  const lightLook = themeLook(theme, false)
+  const darkLook = themeLook(theme, true)
+  write(LIGHT_ONLY_KEY, darkLook.dark ? null : "true")
+  write(DARK_ONLY_KEY, lightLook.dark ? "true" : null)
   write(THEME_CACHE_KEY, JSON.stringify({
     id: theme.id,
     name: theme.name,
@@ -113,33 +157,35 @@ export function cacheAppliedTheme(theme: Theme, cssVars: Record<string, string>)
     isCustom: theme.isCustom,
     rawCss: theme.rawCss,
   }))
-  const background = cssVars["--background"]
-  if (background) {
-    const vars: Record<string, string> = {}
-    for (const name of BOOT_VAR_NAMES) {
-      if (cssVars[name]) vars[name] = cssVars[name]
-    }
-    const bgHex = background.includes("oklch") || background.startsWith("#") || background.startsWith("rgb")
-      ? oklchToHex(background)
-      : undefined
-    write(CRITICAL_VARS_KEY, JSON.stringify({
-      background,
-      foreground: cssVars["--foreground"] || "",
-      ...(bgHex ? { bgHex } : {}),
-      vars,
-    }))
-  }
+  const light = buildCriticalLook(lightLook.cssVars)
+  const dark = buildCriticalLook(darkLook.cssVars)
+  write(
+    CRITICAL_VARS_KEY,
+    light || dark
+      ? JSON.stringify({
+        ...(light ? { light } : {}),
+        ...(dark ? { dark } : {}),
+      })
+      : null
+  )
 }
 
 export function cachedThemeJson(): string | null {
   return visitActive ? null : read(THEME_CACHE_KEY)
 }
 
-export function cachedBackground(): string {
+export function cachedBackground(isDark?: boolean): string {
   const raw = visitActive ? null : read(CRITICAL_VARS_KEY)
   try {
-    const vars = raw ? JSON.parse(raw) as { background?: string } : null
-    return (vars?.background ?? "").trim()
+    const parsed = raw ? JSON.parse(raw) as StoredCriticalVars : null
+    if (!parsed) return ""
+    const dark = isDark ?? (typeof document !== "undefined" && document.documentElement.classList.contains("dark"))
+    if (parsed.light || parsed.dark) {
+      return (parsed[dark ? "dark" : "light"]?.background ?? "").trim()
+    }
+    const legacyDark = hexIsDark(parsed.bgHex)
+    if (legacyDark !== null && legacyDark !== dark) return ""
+    return (parsed.background ?? "").trim()
   } catch {
     return ""
   }

@@ -21,6 +21,7 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger
 } from "@/components/ui/context-menu"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { SearchInput } from "@/components/ui/SearchInput"
 import {
@@ -130,7 +131,6 @@ interface FilterSidebarProps {
   useSubcategories?: boolean
   className?: string
   isStaleData?: boolean
-  isLoading?: boolean
   isMobile?: boolean
 }
 
@@ -205,7 +205,6 @@ const FilterSidebarComponent = ({
   useSubcategories = false,
   className = "",
   isStaleData = false,
-  isLoading = false,
   isMobile = false,
 }: FilterSidebarProps) => {
   const { t } = useTranslation("torrents")
@@ -238,30 +237,30 @@ const FilterSidebarComponent = ({
   const { viewMode, cycleViewMode } = usePersistedCompactViewState(isMobile ? "mobile" : "desktop")
 
   const getDisplayCount = useCallback((key: string): string => {
-    if (isLoading || !torrentCounts) {
+    if (!torrentCounts) {
       return "..."
     }
 
     return (torrentCounts[key] || 0).toString()
-  }, [isLoading, torrentCounts])
+  }, [torrentCounts])
 
   const getCategorySize = useCallback((categoryName: string): string | null => {
-    if (isLoading || !categorySizes) {
+    if (!categorySizes) {
       return null
     }
     const size = categorySizes[categoryName]
     if (!size) return null
     return formatBytes(size)
-  }, [isLoading, categorySizes])
+  }, [categorySizes])
 
   const getTagSize = useCallback((tagName: string): string | null => {
-    if (isLoading || !tagSizes) {
+    if (!tagSizes) {
       return null
     }
     const size = tagSizes[tagName]
     if (!size) return null
     return formatBytes(size)
-  }, [isLoading, tagSizes])
+  }, [tagSizes])
 
   const [expandedItems, setExpandedItems] = usePersistedAccordion()
 
@@ -546,25 +545,15 @@ const FilterSidebarComponent = ({
   const { data: cachedMetadata } = useInstanceMetadata(isConcreteInstanceScope ? instanceId : 0, {
     fallbackDelayMs: Number.POSITIVE_INFINITY,
   })
-  const liveMetadata = cachedMetadata?.placeholder ? undefined : cachedMetadata
+  const liveMetadata = cachedMetadata?.placeholder || isStaleData ? undefined : cachedMetadata
 
-  const categories = useMemo(() => {
-    if (isLoading || isStaleData) return {}
-    return liveMetadata?.categories ?? propsCategories ?? {}
-  }, [liveMetadata, propsCategories, isLoading, isStaleData])
+  const categories = useMemo(() => liveMetadata?.categories ?? propsCategories ?? {}, [liveMetadata, propsCategories])
 
-  const tags = useMemo(() => {
-    if (isLoading || isStaleData) return []
-    return liveMetadata?.tags ?? propsTags ?? []
-  }, [liveMetadata, propsTags, isLoading, isStaleData])
+  const tags = useMemo(() => liveMetadata?.tags ?? propsTags ?? [], [liveMetadata, propsTags])
 
-  const hasReceivedData = useCallback((data: unknown) => {
-    return !isLoading && !isStaleData && data !== undefined
-  }, [isLoading, isStaleData])
-
-  const hasReceivedCategoriesData = hasReceivedData(propsCategories)
-  const hasReceivedTagsData = hasReceivedData(propsTags)
-  const hasReceivedCountsData = hasReceivedData(torrentCounts)
+  const hasReceivedCategoriesData = propsCategories !== undefined
+  const hasReceivedTagsData = propsTags !== undefined
+  const hasReceivedCountsData = torrentCounts !== undefined
   const hasReceivedTrackersData = hasReceivedCountsData
 
   const getRawCount = useCallback((key: string): number => {
@@ -639,7 +628,7 @@ const FilterSidebarComponent = ({
 
   const hiddenCategoryCount = categoryPartition.empty.length
 
-  const allowSubcategories = subcategoriesEnabled
+  const allowSubcategories = subcategoriesEnabled && !isStaleData
 
   const getCategoryCountForTree = useCallback((categoryName: string) => {
     const key = categoryName ? `category:${categoryName}` : "category:"
@@ -698,6 +687,8 @@ const FilterSidebarComponent = ({
   const selectedExpandedExcludeCategories = selectedFilters.expandedExcludeCategories
 
   useEffect(() => {
+    if (isStaleData) return
+
     if (!allowSubcategories) {
       if ((selectedExpandedCategories?.length ?? 0) > 0 || (selectedExpandedExcludeCategories?.length ?? 0) > 0) {
         applyFilterChange({
@@ -726,6 +717,7 @@ const FilterSidebarComponent = ({
     allowSubcategories,
     applyFilterChange,
     expandCategoryList,
+    isStaleData,
     selectedExcludeCategories,
     selectedExpandedCategories,
     selectedExpandedExcludeCategories,
@@ -758,8 +750,6 @@ const FilterSidebarComponent = ({
   const hiddenStatusCount = statusPartition.empty.length
 
   const trackers = useMemo(() => {
-    if (isLoading || isStaleData) return []
-
     const realTrackers = torrentCounts ? Object.keys(torrentCounts)
       .filter(key => key.startsWith("tracker:"))
       .map(key => key.replace("tracker:", ""))
@@ -767,7 +757,7 @@ const FilterSidebarComponent = ({
       .sort() : []
 
     return realTrackers
-  }, [torrentCounts, isLoading, isStaleData])
+  }, [torrentCounts])
 
   const trackerCustomizationMaps = useMemo(
     () => buildTrackerCustomizationMaps(trackerCustomizations),
@@ -820,13 +810,13 @@ const FilterSidebarComponent = ({
   }, [trackers, trackerCustomizationMaps])
 
   const getTrackerGroupCount = useCallback((domains: string[]): string => {
-    if (isLoading || !torrentCounts) {
+    if (!torrentCounts) {
       return "..."
     }
 
     const maxCount = Math.max(0, ...domains.map(d => torrentCounts[`tracker:${d}`] || 0))
     return maxCount.toString()
-  }, [isLoading, torrentCounts])
+  }, [torrentCounts])
 
   const VIRTUAL_THRESHOLD = 250
 
@@ -1719,7 +1709,7 @@ const FilterSidebarComponent = ({
   }, [allowSubcategories, setCollapsedCategories])
 
   useEffect(() => {
-    if (!subcategoriesEnabled || collapsedCategories.size === 0) return
+    if (isStaleData || !subcategoriesEnabled || collapsedCategories.size === 0) return
     if (Object.keys(categories).length === 0) return
 
     const validCategoryNames = new Set(Object.keys(categories))
@@ -1738,7 +1728,7 @@ const FilterSidebarComponent = ({
         return filtered
       })
     }
-  }, [categories, collapsedCategories, subcategoriesEnabled, setCollapsedCategories])
+  }, [categories, collapsedCategories, isStaleData, subcategoriesEnabled, setCollapsedCategories])
 
   const hasActiveFilters = hasSidebarFilters(selectedFilters)
 
@@ -1756,7 +1746,7 @@ const FilterSidebarComponent = ({
     <div
       {...themeArea("filter-sidebar")}
       className={`${className} h-full w-full ${sidebarMaxWidth} flex flex-col xl:flex-shrink-0 xl:border-r xl:bg-muted/10 ${
-        isStaleData ? "opacity-75 transition-opacity duration-200" : ""
+        isStaleData ? "opacity-60 animate-stale" : ""
       }`}
     >
       <ScrollArea className="h-full flex-1 overscroll-contain select-none">
@@ -1775,9 +1765,7 @@ const FilterSidebarComponent = ({
                   {t("filterSidebar.filterTips")}
                 </TooltipContent>
               </Tooltip>
-              {(isLoading || isStaleData) && (
-                <span className="text-xs text-muted-foreground animate-pulse">{t("filterSidebar.loading")}</span>
-              )}
+              {isStaleData && <LoadingNote pulse className="text-xs text-muted-foreground">{t("filterSidebar.loading")}</LoadingNote>}
             </div>
             <FilterClearButton instanceId={instanceId} />
           </div>
@@ -1953,7 +1941,7 @@ const FilterSidebarComponent = ({
                   )}
                 </div>
               </AccordionTrigger>
-              <AccordionContent className={accordionContentClass}>
+              <AccordionContent inert={isStaleData} className={accordionContentClass}>
                 <div className="flex flex-col gap-0">
                   <div className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", filterItemClass)}>
                     <Tooltip disabled={!isReadOnly}>
@@ -2357,7 +2345,7 @@ const FilterSidebarComponent = ({
                   )}
                 </div>
               </AccordionTrigger>
-              <AccordionContent className={accordionContentClass}>
+              <AccordionContent inert={isStaleData} className={accordionContentClass}>
                 <div className="flex flex-col gap-0">
                   <div className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", filterItemClass)}>
                     <Tooltip disabled={!isReadOnly}>
@@ -2678,7 +2666,7 @@ const FilterSidebarComponent = ({
                   )}
                 </div>
               </AccordionTrigger>
-              <AccordionContent className={accordionContentClass}>
+              <AccordionContent inert={isStaleData} className={accordionContentClass}>
                 <div className="flex flex-col gap-0">
                   <div className={viewMode === "dense" ? "mb-1" : "mb-2"}>
                     <SearchInput
@@ -2991,7 +2979,6 @@ export const FilterSidebar = memo(FilterSidebarComponent, (prevProps, nextProps)
   if (prevProps.instanceIds !== nextProps.instanceIds) return false
   if (prevProps.className !== nextProps.className) return false
   if (prevProps.isStaleData !== nextProps.isStaleData) return false
-  if (prevProps.isLoading !== nextProps.isLoading) return false
   if (prevProps.isMobile !== nextProps.isMobile) return false
   if ((prevProps.readOnly ?? false) !== (nextProps.readOnly ?? false)) return false
   if ((prevProps.supportsTrackerHealth ?? false) !== (nextProps.supportsTrackerHealth ?? false)) return false

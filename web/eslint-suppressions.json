@@ -93,14 +93,8 @@
     }
   },
   "src/components/cross-seed/LibraryTab.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
     "qui/button-icon-size": {
       "count": 1
-    },
-    "shadcn/no-arbitrary-values": {
-      "count": 5
     }
   },
   "src/components/cross-seed/MatchingTab.tsx": {
@@ -2216,15 +2210,10 @@
       "count": 7
     },
     "qui/no-direct-effect": {
-      "count": 9
+      "count": 7
     },
     "shadcn/no-arbitrary-values": {
       "count": 2
-    }
-  },
-  "src/routes/_authenticated.tsx": {
-    "react-refresh/only-export-components": {
-      "count": 1
     }
   },
   "src/routes/add.tsx": {

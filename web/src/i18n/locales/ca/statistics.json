@@ -2,7 +2,6 @@
   "title": "Estadístiques",
   "recordingSince": "Enregistrant des del {{date}}",
   "notRecording": "qui encara no ha enregistrat cap transferència.",
-  "partial": "Període parcial",
   "periods": {
     "24h": "24 hores",
     "7d": "7 dies",
@@ -48,10 +47,8 @@
     "upload": "Pujada",
     "download": "Baixada",
     "other": "Altres",
-    "otherCount": "Altres ({{groups}})",
     "total": "Total",
     "gap": "Inclou un buit d’enregistrament de {{duration}}",
-    "gapLabel": "buit {{duration}}",
     "foldedDay": "(dia sencer, UTC)",
     "weekOf": "Setmana del {{date}}",
     "empty": "No hi ha transferència en aquest període."
@@ -70,10 +67,6 @@
     "weekends": "Caps de setmana",
     "weekendsDetail": "de la pujada es va moure un dissabte o un diumenge",
     "months": "Pujada per mes, per tracker"
-  },
-  "groups": {
-    "public": "Públic",
-    "noTracker": "Sense tracker"
   },
   "errors": {
     "load": "No s’han pogut carregar les estadístiques: {{message}}"
@@ -196,6 +189,5 @@
     "noValue": "Sense valor",
     "empty": "qui no ha desat cap mida de biblioteca en aquest període.",
     "gapNote": "Un buit a la línia de la mida única és un dia sense cap càlcul complet dels grups de còpies."
-  },
-  "partialHelp": "L'historial és complet des del {{date}}, així que a aquest període li falten dades d'abans d'aquesta data."
+  }
 }

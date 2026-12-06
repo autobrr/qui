@@ -315,6 +315,17 @@ func newSecretsRig(t *testing.T, setup ...func(*Dependencies)) *secretsRig {
 	})
 	recorder.Close(ctx)
 
+	libraryRun, err := rssStore.CreateSearchRun(ctx, &models.CrossSeedSearchRun{InstanceID: instance.ID, Status: models.CrossSeedSearchRunStatusSuccess, StartedAt: time.Now().UTC()})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, libraryRun.ID)
+	libraryRecorder := runhistory.New(db, nil).Record(runhistory.Library, libraryRun.ID)
+	libraryRecorder.Add(ctx, runhistory.Result{
+		Reason:      runresult.SearchFailed,
+		TorrentName: "Show.S01E02.1080p.WEB-DL-GRP",
+		Detail:      "GET https://tracker.example.invalid/api?apikey=" + rig.plant("Library run result indexer key", shownToNobody) + ": HTTP 500",
+	})
+	libraryRecorder.Close(ctx)
+
 	backupStore := models.NewBackupStore(db)
 	run := &models.BackupRun{InstanceID: instance.ID, Kind: models.BackupRunKindManual, Status: models.BackupRunStatusSuccess, RequestedBy: "test", RequestedAt: time.Now()}
 	require.NoError(t, backupStore.CreateRun(ctx, run))

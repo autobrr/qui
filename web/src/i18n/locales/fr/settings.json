@@ -1,6 +1,5 @@
 {
   "title": "Paramètres",
-  "description": "Gérez vos préférences d'application et la sécurité",
   "tabs": {
     "application": "Application",
     "instances": "Instances",
@@ -555,7 +554,6 @@
   "themes": {
     "selector": {
       "title": "Thèmes",
-      "loadingDescription": "Chargement des thèmes disponibles...",
       "description": "Cliquez sur un thème pour l'utiliser.",
       "verificationUnavailable": "Vérification de licence indisponible. Le passage à un thème sous licence est temporairement désactivé.",
       "notLoaded": "Thèmes sous licence non chargés",

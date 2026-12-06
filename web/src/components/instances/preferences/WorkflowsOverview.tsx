@@ -299,6 +299,7 @@ function InstanceOutcomeFilter({ instanceId, children }: { instanceId: number; c
   return children(outcome)
 }
 
+const REFRESH_ACTIVITY_MUTATION_KEY = ["automation-activity", "refresh"] as const
 const EXPANDED_SETTING_KEY = "qui-workflows-open-instances"
 
 function parseExpanded(raw: string): string[] | null {
@@ -447,6 +448,11 @@ export function WorkflowsOverview() {
   const { toggle: toggleEnabled, remove: deleteRule, duplicate: duplicateRule, clearActivity, takeTempId } = useWorkflowRuleMutations()
   const togglingIds = usePendingIds(TOGGLE_RULE_MUTATION_KEY)
   const runningIds = usePendingIds(RUN_RULE_MUTATION_KEY)
+  const refreshingIds = usePendingIds(REFRESH_ACTIVITY_MUTATION_KEY)
+  const refreshActivity = useMutation({
+    mutationKey: REFRESH_ACTIVITY_MUTATION_KEY,
+    mutationFn: (instanceId: number) => queryClient.invalidateQueries({ queryKey: instanceActivityQueryOptions(instanceId).queryKey }),
+  })
 
   const showResultAction = (instanceId: number, activities: AutomationActivity[] | undefined) => {
     const activity = runResultActivity(activities)
@@ -1028,16 +1034,14 @@ export function WorkflowsOverview() {
                               type="button"
                               size="sm"
                               variant="outline"
-                              disabled={activityQuery?.isFetching}
-                              onClick={() => queryClient.invalidateQueries({
-                                queryKey: ["automation-activity", instance.id],
-                              })}
+                              disabled={refreshingIds.has(instance.id)}
+                              onClick={() => refreshActivity.mutate(instance.id)}
                               aria-label={t("preferences.workflowsOverview.refresh")}
                               className="shrink-0"
                             >
                               <RefreshCcw className={cn(
                                 "h-3.5 w-3.5",
-                                activityQuery?.isFetching && "animate-spin"
+                                refreshingIds.has(instance.id) && "animate-spin"
                               )} />
                             </Button>
                           </TooltipTrigger>

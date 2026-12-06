@@ -22,13 +22,13 @@ function running(instanceId: number): CrossSeedSearchStatus {
 const idle = { running: false } as CrossSeedSearchStatus
 
 function runsInvalidated(client: QueryClient, instanceId: number): boolean | undefined {
-  return client.getQueryState(["cross-seed", "search-runs", instanceId])?.isInvalidated
+  return client.getQueryState(["cross-seed", "search-runs", "list", instanceId, "all"])?.isInvalidated
 }
 
 async function poll(before: CrossSeedSearchStatus | undefined, after: CrossSeedSearchStatus): Promise<QueryClient> {
   const client = new QueryClient()
-  client.setQueryData(["cross-seed", "search-runs", 1], [])
-  client.setQueryData(["cross-seed", "search-runs", 2], [])
+  client.setQueryData(["cross-seed", "search-runs", "list", 1, "all"], [])
+  client.setQueryData(["cross-seed", "search-runs", "list", 2, "all"], [])
   if (before) client.setQueryData(crossSeedSearchStatusQuery.queryKey, before)
   mocks.getCrossSeedSearchStatus.mockResolvedValue(after)
   await client.fetchQuery(crossSeedSearchStatusQuery)

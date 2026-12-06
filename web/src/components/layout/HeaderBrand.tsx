@@ -63,8 +63,14 @@ function Brand({ lead, className, children }: { lead?: ReactNode; className?: st
   )
 }
 
-function BrandLogo() {
+export function ThemeLogo() {
   const { theme } = useTheme()
+  if (theme === "swizzin") return <SwizzinLogo className="h-5 w-5" />
+  if (theme === "napster") return <NapsterLogo className="h-5 w-5" />
+  return <Logo className="h-5 w-5" />
+}
+
+export function BrandLogo() {
   return (
     <span
       data-testid="header-logo"
@@ -73,13 +79,7 @@ function BrandLogo() {
         tapKonamiEgg(event.timeStamp)
       }}
     >
-      {theme === "swizzin" ? (
-        <SwizzinLogo className="h-5 w-5" />
-      ) : theme === "napster" ? (
-        <NapsterLogo className="h-5 w-5" />
-      ) : (
-        <Logo className="h-5 w-5" />
-      )}
+      <ThemeLogo />
     </span>
   )
 }

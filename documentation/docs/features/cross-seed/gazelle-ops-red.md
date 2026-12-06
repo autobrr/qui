@@ -67,7 +67,7 @@ The search report that you copy from the dialog has a `RED/OPS:` section with on
 
 ### Library Scan
 
-Each run in **Recent runs** shows one RED/OPS line for the sites that have an API key, for example "RED/OPS: Redacted: 180 asked, 12 matched, 3 failed, 20 not asked (20 not music)". A run shows no RED/OPS line when Gazelle matching is off or no site has an API key. The run adds a row for each Gazelle match and for each failed lookup, with the name of the site. A site that found no match, or that the run did not ask, adds no row.
+Open a run in **Recent Library Scan runs** to see one RED/OPS line for the sites that have an API key, for example "RED/OPS: Redacted: 180 asked, 12 matched, 3 failed, 20 not asked (20 not music)". The run dialog shows no RED/OPS line when Gazelle matching is off or no site has an API key. The run adds a result for each Gazelle match and for each failed lookup, with the name of the site as the indexer. A site that found no match, or that the run did not ask, adds no result.
 
 ### Completion search
 

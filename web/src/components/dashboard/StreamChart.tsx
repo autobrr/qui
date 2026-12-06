@@ -64,7 +64,7 @@ export interface StreamChartProps {
 }
 
 export function StreamChart({ layers, kind, gaps, slots = 0, label, className, pointed, onPoint }: StreamChartProps) {
-  const { t, i18n } = useTranslation("statistics")
+  const { t, i18n } = useTranslation("common")
   const locale = i18n.resolvedLanguage ?? i18n.language
   const bars = kind === "bars"
   const zero = layers.some(layer => layer.down.some(Boolean)) ? H - DOWN_H : H
@@ -135,7 +135,7 @@ export function StreamChart({ layers, kind, gaps, slots = 0, label, className, p
           className="absolute top-0 -translate-x-1/2 whitespace-nowrap text-10 text-warning"
           style={{ left: `${center(index)}%` }}
         >
-          {t("chart.gapLabel", { duration: formatGapLength(gaps![index], locale) })}
+          {t("statistics.chart.gapLabel", { duration: formatGapLength(gaps![index], locale) })}
         </span>
       ))}
     </div>
