@@ -24,6 +24,7 @@ const MAX_INLINE_ROWS = 10
 interface FilterCompactPanelProps {
   data: AdaptiveFilterData
   isStaleData?: boolean
+  settingsSettled: boolean
   headerActions: ReactNode
   onClearAll: () => void
   onClearSection: (section: FilterSidebarSectionKey) => void
@@ -33,6 +34,7 @@ interface FilterCompactPanelProps {
 export function FilterCompactPanel({
   data,
   isStaleData = false,
+  settingsSettled,
   headerActions,
   onClearAll,
   onClearSection,
@@ -46,6 +48,7 @@ export function FilterCompactPanel({
   const [showAllStatuses, setShowAllStatuses] = useState(false)
 
   const toggleSection = (key: string) => {
+    if (!settingsSettled) return
     setExpandedItems((prev) => (prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]))
   }
 
@@ -124,7 +127,7 @@ export function FilterCompactPanel({
         </div>
       </div>
 
-      <div inert={isStaleData} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+      <div ref={gesture.ref} inert={isStaleData} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
         <div className="w-full divide-y divide-border/50 px-2 py-1">
           {data.customExpr && (
             <div className="py-1">
@@ -175,6 +178,7 @@ export function FilterCompactPanel({
               title={t("filterSidebar.status")}
               activeCount={statusActiveCount}
               collapsed={!statusOpen}
+              toggleDisabled={!settingsSettled}
               onToggleCollapse={() => toggleSection("status")}
               onSearch={(opener) => onOpenSectionFlyout("status", opener)}
             />
@@ -195,6 +199,7 @@ export function FilterCompactPanel({
               title={t("filterSidebar.categories")}
               activeCount={categoryActiveCount}
               collapsed={!categoriesOpen}
+              toggleDisabled={!settingsSettled}
               onToggleCollapse={() => toggleSection("categories")}
               onSearch={(opener) => onOpenSectionFlyout("categories", opener)}
             />
@@ -243,6 +248,7 @@ export function FilterCompactPanel({
               title={t("filterSidebar.tags")}
               activeCount={tagActiveCount}
               collapsed={!tagsOpen}
+              toggleDisabled={!settingsSettled}
               onToggleCollapse={() => toggleSection("tags")}
               onSearch={(opener) => onOpenSectionFlyout("tags", opener)}
             />
@@ -290,6 +296,7 @@ export function FilterCompactPanel({
               title={t("filterSidebar.trackers")}
               activeCount={trackerActiveCount}
               collapsed={!trackersOpen}
+              toggleDisabled={!settingsSettled}
               onToggleCollapse={() => toggleSection("trackers")}
               onSearch={(opener) => onOpenSectionFlyout("trackers", opener)}
             />

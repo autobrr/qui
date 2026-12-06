@@ -89,7 +89,8 @@ export function FilterSidebarFlyout({
       if (node.contains(target)) return
       if (railRef.current?.contains(target)) return
       if (target.closest("[data-filter-header-trigger]")) return
-      if (target.closest("[data-radix-popper-content-wrapper], [role=\"dialog\"], [role=\"alertdialog\"]")) return
+      if (document.querySelector(NESTED_OVERLAY_SELECTOR)) return
+      if (target.closest("[data-radix-popper-content-wrapper], [role=\"dialog\"], [role=\"alertdialog\"], [data-slot=\"alert-dialog-overlay\"], [data-slot=\"dialog-overlay\"], [data-slot=\"sheet-overlay\"]")) return
       onCloseRef.current()
     }
 

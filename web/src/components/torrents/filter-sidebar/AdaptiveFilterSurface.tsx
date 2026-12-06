@@ -76,6 +76,7 @@ export function AdaptiveFilterSurface({
       <FilterCompactPanel
         data={adaptiveData}
         isStaleData={isStaleData}
+        settingsSettled={settingsSettled}
         headerActions={headerActions}
         onClearAll={onClearAll}
         onClearSection={onClearSection}

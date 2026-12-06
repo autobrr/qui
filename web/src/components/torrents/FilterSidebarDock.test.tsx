@@ -383,4 +383,25 @@ describe("FilterSidebarDock", () => {
       }))
     })
   })
+
+  it("cancels an in-progress resize drag when the active Display Profile changes", () => {
+    writeClientSetting(FILTER_SIDEBAR_WIDTH_KEY, "200", String)
+    const laptopId = createDisplayProfile("Laptop")
+    writeClientSetting(FILTER_SIDEBAR_WIDTH_KEY, "300", String)
+
+    renderDock()
+
+    const handle = screen.getByRole("separator", { name: "Resize filter sidebar" })
+    handle.setPointerCapture = vi.fn()
+
+    fireEvent.pointerDown(handle, { button: 0, clientX: 300, pointerId: 1 })
+    fireEvent.pointerMove(handle, { clientX: 380, pointerId: 1 })
+
+    act(() => {
+      applyServerSettings({ [`qui-display-profile-deleted:${laptopId}`]: "1" })
+    })
+
+    fireEvent.pointerUp(handle, { clientX: 380, pointerId: 1 })
+    expect(readRaw(FILTER_SIDEBAR_WIDTH_KEY)).toBe("200")
+  })
 })

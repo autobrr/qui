@@ -75,7 +75,7 @@ export function resolveFilterSidebarMode({
 
 export type FilterSidebarDragState =
   | { kind: "idle" }
-  | { kind: "armed"; from: "docked" | "rail"; startX: number; startWidth: number; tier: FilterSidebarDockTier }
+  | { kind: "armed"; from: "docked" | "rail"; startX: number; startWidth: number; tier: FilterSidebarDockTier; profileId: string }
   | {
     kind: "resizing"
     from: "docked" | "rail"
@@ -84,10 +84,11 @@ export type FilterSidebarDragState =
     width: number
     tier: FilterSidebarDockTier
     snap: FilterSidebarSnapIntent
+    profileId: string
   }
 
 export type FilterSidebarDragAction =
-  | { type: "arm"; from: "docked" | "rail"; startX: number; startWidth: number; tier: FilterSidebarDockTier }
+  | { type: "arm"; from: "docked" | "rail"; startX: number; startWidth: number; tier: FilterSidebarDockTier; profileId: string }
   | { type: "update"; width: number; tier: FilterSidebarDockTier; snap: FilterSidebarSnapIntent }
   | { type: "reset" }
 
@@ -105,6 +106,7 @@ export function filterSidebarDragReducer(
         startX: action.startX,
         startWidth: action.startWidth,
         tier: action.tier,
+        profileId: action.profileId,
       }
     case "update":
       if (state.kind === "idle") return state
@@ -124,6 +126,7 @@ export function filterSidebarDragReducer(
         width: action.width,
         tier: action.tier,
         snap: action.snap,
+        profileId: state.profileId,
       }
     default:
       return action satisfies never

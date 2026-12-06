@@ -88,6 +88,7 @@ export function FilterLiveRail({
       <Separator className="my-1.5 w-6" />
 
       <div
+        ref={gesture.ref}
         inert={isStaleData}
         style={RAIL_SCROLL_STYLE}
         className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-1 pb-2"

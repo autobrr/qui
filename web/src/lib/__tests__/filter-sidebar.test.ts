@@ -76,8 +76,9 @@ describe("tier hysteresis and drag reducer", () => {
       startX: 300,
       startWidth: 300,
       tier: "full",
+      profileId: "default",
     })
-    expect(armed).toEqual({ kind: "armed", from: "docked", startX: 300, startWidth: 300, tier: "full" })
+    expect(armed).toEqual({ kind: "armed", from: "docked", startX: 300, startWidth: 300, tier: "full", profileId: "default" })
 
     const resizing = filterSidebarDragReducer(armed, {
       type: "update",
@@ -93,6 +94,7 @@ describe("tier hysteresis and drag reducer", () => {
       width: 210,
       tier: "compact",
       snap: "none",
+      profileId: "default",
     })
 
     const unchanged = filterSidebarDragReducer(resizing, {

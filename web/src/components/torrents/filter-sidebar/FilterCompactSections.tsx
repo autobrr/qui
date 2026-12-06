@@ -15,6 +15,7 @@ interface CompactSectionHeadingProps {
   title: string
   activeCount: number
   collapsed: boolean
+  toggleDisabled?: boolean
   onToggleCollapse: () => void
   onSearch: (opener: HTMLElement) => void
 }
@@ -23,6 +24,7 @@ export function CompactSectionHeading({
   title,
   activeCount,
   collapsed,
+  toggleDisabled = false,
   onToggleCollapse,
   onSearch,
 }: CompactSectionHeadingProps) {
@@ -32,9 +34,10 @@ export function CompactSectionHeading({
     <div className="mb-1 flex items-center justify-between gap-1 px-0.5">
       <button
         type="button"
+        disabled={toggleDisabled}
         onClick={onToggleCollapse}
         aria-expanded={!collapsed}
-        className="flex min-w-0 flex-1 items-center gap-1 rounded px-1 py-0.5 text-left text-10 font-semibold uppercase tracking-wider text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 flex-1 items-center gap-1 rounded px-1 py-0.5 text-left text-10 font-semibold uppercase tracking-wider text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
       >
         {collapsed ? <ChevronRight className="size-3 shrink-0" /> : <ChevronDown className="size-3 shrink-0" />}
         <span className="truncate">{title}</span>

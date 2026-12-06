@@ -88,6 +88,7 @@ export interface AdaptiveFilterDataInput {
 }
 
 export interface TriStateGestureBinder {
+  ref: (node: HTMLElement | null) => (() => void) | void
   bind: (id: string, onToggle: (exclude: boolean) => void) => {
     onPointerDown: (event: PointerEvent<HTMLElement>) => void
     onPointerUp: () => void
@@ -108,9 +109,15 @@ export function useTriStateGesture(): TriStateGestureBinder {
     }
   }, [])
 
+  const ref = useCallback((node: HTMLElement | null) => {
+    if (!node) return
+    return cancel
+  }, [cancel])
+
   const bind = useCallback((id: string, onToggle: (exclude: boolean) => void) => ({
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
       cancel()
+      skipClickRef.current = null
       if (event.pointerType === "touch" || event.pointerType === "pen") {
         timerRef.current = window.setTimeout(() => {
           timerRef.current = null
@@ -121,7 +128,10 @@ export function useTriStateGesture(): TriStateGestureBinder {
     },
     onPointerUp: cancel,
     onPointerLeave: cancel,
-    onPointerCancel: cancel,
+    onPointerCancel: () => {
+      cancel()
+      skipClickRef.current = null
+    },
     onClick: (event: MouseEvent<HTMLElement>) => {
       if (skipClickRef.current === id) {
         skipClickRef.current = null
@@ -132,7 +142,7 @@ export function useTriStateGesture(): TriStateGestureBinder {
     },
   }), [cancel])
 
-  return useMemo(() => ({ bind }), [bind])
+  return useMemo(() => ({ ref, bind }), [ref, bind])
 }
 
 export function selectVisibleCategories(

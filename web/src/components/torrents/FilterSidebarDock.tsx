@@ -9,7 +9,7 @@ import {
   usePersistedFilterSidebarState,
   usePersistedFilterSidebarWidth
 } from "@/hooks/usePersistedFilterSidebarState"
-import { useClientSettingsSettled } from "@/lib/client-settings"
+import { getDisplayProfiles, useClientSettingsSettled, useDisplayProfiles } from "@/lib/client-settings"
 import { EMPTY_SIDEBAR_FILTERS } from "@/lib/filter-views"
 import {
   baseTierForWidth,
@@ -31,6 +31,7 @@ import {
   resolveFilterSidebarMode,
   setHiddenFilterFlyoutOpen,
   type FilterSidebarDockTier,
+  type FilterSidebarDragState,
   type FilterSidebarSectionKey,
   type FilterSidebarSnapIntent
 } from "@/lib/filter-sidebar"
@@ -54,6 +55,7 @@ import { FilterSidebarFlyout } from "./filter-sidebar/FilterSidebarFlyout"
 import type { FilterSidebarFlyoutState, RenderSidebarOptions } from "./filter-sidebar/metadata"
 
 const CLOSED_FLYOUT: FilterSidebarFlyoutState = { kind: "closed" }
+const IDLE_DRAG: FilterSidebarDragState = { kind: "idle" }
 const FALLBACK_CONTAINER_WIDTH = 1920
 
 export interface FilterSidebarDockProps {
@@ -93,6 +95,7 @@ export function FilterSidebarDock({
   const [rail, setRail] = usePersistedFilterSidebarRail()
   const [storedWidth, setStoredWidth] = usePersistedFilterSidebarWidth()
   const settingsSettled = useClientSettingsSettled()
+  const { active: activeProfile } = useDisplayProfiles()
 
   const outerNodeRef = useRef<HTMLDivElement | null>(null)
   const railRef = useRef<HTMLDivElement | null>(null)
@@ -108,7 +111,7 @@ export function FilterSidebarDock({
 
   const [flyout, setFlyout] = useState<FilterSidebarFlyoutState>(CLOSED_FLYOUT)
   const [pinning, setPinning] = useState(false)
-  const [drag, dispatchDrag] = useReducer(filterSidebarDragReducer, { kind: "idle" })
+  const [drag, dispatchDrag] = useReducer(filterSidebarDragReducer, IDLE_DRAG)
 
   const clearAllFilters = useCallback(() => {
     if (isStaleData) return
@@ -134,10 +137,11 @@ export function FilterSidebarDock({
   const width = clampDocked(storedWidth ?? defaultWidth)
   const mode = resolveFilterSidebarMode({ collapsed, rail, width, defaultWidth })
 
-  const isResizing = drag.kind === "resizing"
-  const activeTier: FilterSidebarDockTier = isResizing ? drag.tier : baseTierForWidth(width)
-  const snapIntent: FilterSidebarSnapIntent = isResizing ? drag.snap : "none"
-  const pullingOpen = isResizing && drag.from === "rail" && drag.snap === "expand"
+  const activeDrag = drag.kind !== "idle" && drag.profileId === activeProfile.id ? drag : IDLE_DRAG
+  const isResizing = activeDrag.kind === "resizing"
+  const activeTier: FilterSidebarDockTier = isResizing ? activeDrag.tier : baseTierForWidth(width)
+  const snapIntent: FilterSidebarSnapIntent = isResizing ? activeDrag.snap : "none"
+  const pullingOpen = isResizing && activeDrag.from === "rail" && activeDrag.snap === "expand"
 
   const effectiveFlyout: FilterSidebarFlyoutState =
     flyout.kind !== "closed" &&
@@ -207,11 +211,15 @@ export function FilterSidebarDock({
     const from = mode === "rail" ? "rail" : "docked"
     const startWidth = from === "rail" ? FILTER_SIDEBAR_RAIL_WIDTH : width
     const initialTier = baseTierForWidth(from === "rail" ? FILTER_SIDEBAR_MIN_WIDTH : startWidth)
-    dispatchDrag({ type: "arm", from, startX: event.clientX, startWidth, tier: initialTier })
+    dispatchDrag({ type: "arm", from, startX: event.clientX, startWidth, tier: initialTier, profileId: getDisplayProfiles().active.id })
   }
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (drag.kind === "idle") return
+    if (drag.profileId !== getDisplayProfiles().active.id) {
+      dispatchDrag({ type: "reset" })
+      return
+    }
     const dx = event.clientX - drag.startX
     if (drag.kind === "armed" && Math.abs(dx) < FILTER_SIDEBAR_DRAG_DEADZONE) return
     const raw = drag.startWidth + dx
@@ -246,7 +254,7 @@ export function FilterSidebarDock({
     if (drag.kind === "idle") return
     const finalDrag = drag
     dispatchDrag({ type: "reset" })
-    if (cancelled || finalDrag.kind !== "resizing") return
+    if (cancelled || finalDrag.kind !== "resizing" || finalDrag.profileId !== getDisplayProfiles().active.id) return
 
     if (finalDrag.snap === "hide") {
       hideSidebar()
@@ -304,7 +312,7 @@ export function FilterSidebarDock({
   }
 
   const liveDockedWidth = isResizing
-    ? (drag.from === "rail" ? (drag.snap === "expand" ? drag.width : FILTER_SIDEBAR_RAIL_WIDTH) : drag.width)
+    ? (activeDrag.from === "rail" ? (activeDrag.snap === "expand" ? activeDrag.width : FILTER_SIDEBAR_RAIL_WIDTH) : activeDrag.width)
     : (mode === "hidden" ? 0 : mode === "rail" ? FILTER_SIDEBAR_RAIL_WIDTH : width)
 
   const showDockedPanel = mode === "full" || mode === "compact" || pullingOpen || (mode === "hidden" && !rail)
@@ -340,7 +348,7 @@ export function FilterSidebarDock({
     </>
   ), [hideSidebar, setRail, settingsSettled, t, tCommon])
 
-  const showWidthBadge = isResizing && ((drag.from === "docked" && snapIntent === "none") || (drag.from === "rail" && snapIntent === "expand"))
+  const showWidthBadge = isResizing && ((activeDrag.from === "docked" && snapIntent === "none") || (activeDrag.from === "rail" && snapIntent === "expand"))
   const tierName = activeTier === "full"
     ? t("filterSidebar.adaptive.tierFull")
     : t("filterSidebar.adaptive.tierCompact")
