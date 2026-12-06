@@ -1746,7 +1746,7 @@ const FilterSidebarComponent = ({
     <div
       {...themeArea("filter-sidebar")}
       className={`${className} h-full w-full ${sidebarMaxWidth} flex flex-col xl:flex-shrink-0 xl:border-r xl:bg-muted/10 ${
-        isStaleData ? "opacity-75 transition-opacity duration-200" : ""
+        isStaleData ? "opacity-60 animate-stale" : ""
       }`}
     >
       <ScrollArea className="h-full flex-1 overscroll-contain select-none">

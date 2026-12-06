@@ -9,6 +9,7 @@
   --animate-feature-notice-pulse: feature-notice-pulse 1.6s ease-out infinite;
   --animate-pending-spinner: pending-spinner 0s linear var(--loading-delay) backwards, spin 1s linear infinite;
   --animate-pending-icon: pending-icon 0s linear var(--loading-delay) backwards;
+  --animate-stale: stale 0.2s ease-out var(--loading-delay) backwards;
 
   @keyframes appear {
     from {
@@ -28,6 +29,12 @@
   @keyframes pending-icon {
     from {
       display: block;
+    }
+  }
+
+  @keyframes stale {
+    from {
+      opacity: 1;
     }
   }
 
