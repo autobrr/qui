@@ -8,10 +8,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import { useIsPhone } from "@/hooks/useMediaQuery"
 import { memo, useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { DialogActions } from "./DialogActions"
+import { DialogActions } from "@/components/kit/DialogActions"
 import {
   buildSpeedLimitFormState,
   isUnresolvedMixed,
@@ -61,7 +60,6 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
     onConfirm(values.uploadLimit, values.downloadLimit)
   }, [form, onConfirm])
 
-  const phone = useIsPhone()
   return (
     <ResponsiveDialog
       kind="quick"
@@ -80,100 +78,43 @@ export const SpeedLimitsDialog = memo(function SpeedLimitsDialog({
         </DialogActions>
       }
     >
-      {phone ? (
-        <div className="divide-y">
-          {SPEED_LIMIT_FIELDS.map(({ key, labelKey }) => {
-            const field = form[key]
-            return (
-              <div key={key} className="space-y-2 py-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <Label htmlFor={`${key}EnabledSheet`}>{t(labelKey)}</Label>
-                    {isUnresolvedMixed(field) && (
-                      <p className="text-xs text-warning">{t("dialogs.speedLimits.selectValue")}</p>
-                    )}
-                    {field.isMixed && field.touched && (
-                      <p className="text-xs text-muted-foreground">{t("dialogs.speedLimits.wasMixed")}</p>
-                    )}
-                  </div>
-                  <Switch
-                    id={`${key}EnabledSheet`}
-                    checked={field.enabled}
-                    onCheckedChange={(enabled) => updateField(key, { enabled, touched: true })}
-                  />
+      <div className="divide-y">
+        {SPEED_LIMIT_FIELDS.map(({ key, labelKey }) => {
+          const field = form[key]
+          return (
+            <div key={key} className="space-y-2 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <Label htmlFor={`${key}Enabled`}>{t(labelKey)}</Label>
+                  {isUnresolvedMixed(field) && (
+                    <p className="text-xs text-warning">{t("dialogs.speedLimits.selectValue")}</p>
+                  )}
+                  {field.isMixed && field.touched && (
+                    <p className="text-xs text-muted-foreground">{t("dialogs.speedLimits.wasMixed")}</p>
+                  )}
                 </div>
-                {field.enabled && (
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    className="h-10"
-                    value={field.limit}
-                    onChange={(e) => updateField(key, { limit: parseInt(e.target.value) || 0, touched: true })}
-                    placeholder="0"
-                  />
-                )}
-              </div>
-            )
-          })}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
                 <Switch
-                  id="uploadEnabled"
-                  checked={form.upload.enabled}
-                  onCheckedChange={(enabled) => updateField("upload", { enabled, touched: true })}
+                  id={`${key}Enabled`}
+                  checked={field.enabled}
+                  onCheckedChange={(enabled) => updateField(key, { enabled, touched: true })}
                 />
-                <Label htmlFor="uploadEnabled">{t("dialogs.speedLimits.uploadLimit")}</Label>
               </div>
-              {isUnresolvedMixed(form.upload) && (
-                <span className="text-xs text-warning">{t("dialogs.speedLimits.selectValue")}</span>
-              )}
-              {form.upload.isMixed && form.upload.touched && (
-                <span className="text-xs text-muted-foreground">{t("dialogs.speedLimits.wasMixed")}</span>
+              {field.enabled && (
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  className="h-10"
+                  aria-label={t(labelKey)}
+                  value={field.limit}
+                  onChange={(e) => updateField(key, { limit: parseInt(e.target.value) || 0, touched: true })}
+                  placeholder="0"
+                />
               )}
             </div>
-            <Input
-              type="number"
-              min="0"
-              value={form.upload.limit}
-              disabled={!form.upload.enabled}
-              onChange={(e) => updateField("upload", { limit: parseInt(e.target.value) || 0, touched: true })}
-              placeholder="0"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Switch
-                  id="downloadEnabled"
-                  checked={form.download.enabled}
-                  onCheckedChange={(enabled) => updateField("download", { enabled, touched: true })}
-                />
-                <Label htmlFor="downloadEnabled">{t("dialogs.speedLimits.downloadLimit")}</Label>
-              </div>
-              {isUnresolvedMixed(form.download) && (
-                <span className="text-xs text-warning">{t("dialogs.speedLimits.selectValue")}</span>
-              )}
-              {form.download.isMixed && form.download.touched && (
-                <span className="text-xs text-muted-foreground">{t("dialogs.speedLimits.wasMixed")}</span>
-              )}
-            </div>
-            <Input
-              type="number"
-              min="0"
-              value={form.download.limit}
-              disabled={!form.download.enabled}
-              onChange={(e) => updateField("download", { limit: parseInt(e.target.value) || 0, touched: true })}
-              placeholder="0"
-            />
-          </div>
-        </div>
-      )}
+          )
+        })}
+      </div>
     </ResponsiveDialog>
   )
 })

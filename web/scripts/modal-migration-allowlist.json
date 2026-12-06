@@ -23,7 +23,7 @@
   "src/components/instances/preferences/WorkflowPreviewDialog.tsx": "Moves to ResponsiveDialog in #5071.",
   "src/components/instances/preferences/WorkflowsOverview.tsx": "Moves to ConfirmDialog in #5071.",
   "src/components/layout/Header.tsx": "The Tasks dialog moves to a shared ResponsiveDialog in #5070.",
-  "src/components/layout/MobileAppearanceDialog.tsx": "Moves to ResponsiveDialog in #5068.",
+  "src/components/layout/MobileFooterNav.tsx": "Mobile Appearance moves to ResponsiveDialog in #5068.",
   "src/components/problem-reports/ProblemReportDialog.tsx": "Moves to ResponsiveDialog in #5068.",
   "src/components/problem-reports/SentReports.tsx": "Moves to ResponsiveDialog in #5068.",
   "src/components/rss/FeedAddDialogs.tsx": "Moves to ResponsiveDialog in #5073.",

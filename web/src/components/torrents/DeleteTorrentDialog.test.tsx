@@ -20,7 +20,6 @@ vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, 
 afterEach(() => {
   cleanup()
   incognito.on = false
-  vi.unstubAllGlobals()
 })
 
 const torrents = ["Alpha", "Bravo", "Charlie", "Delta"].map(name => makeTorrent({ hash: `hash-${name}`, name }))

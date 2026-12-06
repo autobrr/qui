@@ -81,13 +81,12 @@ describe("RenameTorrentFileDialog", () => {
   it("scrolls the input back to the start so the unselected extension is not hidden off-screen (#2107)", async () => {
     const name = "Movie.Name.2023.UHD.BluRay.2160p.DTS-HD.MA.5.1.HEVC.REMUX-GROUP.mkv"
     const scrolls: [Element, number][] = []
-    const setScrollLeft = vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation(function (this: Element, value: number) {
+    vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation(function (this: Element, value: number) {
       scrolls.push([this, value])
     })
     const input = renderDialog(`folder/${name}`)
     await waitFor(() => expect(input.selectionEnd).toBe(name.lastIndexOf(".")))
     expect(scrolls.filter(([element]) => element === input).at(-1)?.[1]).toBe(0)
-    setScrollLeft.mockRestore()
   })
 
   it("selects the whole name when there is no extension", async () => {
@@ -386,10 +385,6 @@ function focusedTextField() {
 }
 
 describe("the keyboard on open", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
   it.each(Object.keys({ ...FIELD_DIALOGS, ...OTHER_DIALOGS }).flatMap(name => (["upright", "tablet"] as const).map(screenKind => [name, screenKind] as const)))(
     "%s focuses no text field on a %s touch screen",
     async (name, screenKind) => {

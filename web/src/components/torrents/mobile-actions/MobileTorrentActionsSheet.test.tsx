@@ -8,7 +8,7 @@ import { makeTorrent } from "@/test/mockTorrent"
 import { stubPhone } from "@/test/stubPhone"
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react"
 import { useState, type ComponentProps } from "react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { MobileTorrentActionsSheet } from "./MobileTorrentActionsSheet"
 import { MOBILE_PINNED_ACTIONS_KEY, PINNED_MOBILE_ACTIONS_SETTING } from "./mobile-actions-state"
 
@@ -103,10 +103,6 @@ function renderSheet(overrides: Partial<SheetProps> = {}) {
     },
   }
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 beforeEach(() => {
   localStorage.clear()
@@ -213,6 +209,18 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.queryByRole("button", { name: "renameSubmenu.renameTorrent" })).toBeNull()
     expect(sheet.queryByRole("button", { name: "contextMenu.setComment" })).toBeNull()
     expect(sheet.getByRole("button", { name: "contextMenu.copyName" })).toBeTruthy()
+  })
+
+  it.each([
+    ["upright", "drawer"],
+    ["tablet", "dialog"],
+  ] as const)("on a %s screen, opens as a %s with a close button", (screenKind, shape) => {
+    stubPhone(screenKind)
+    const { dialog } = renderSheet()
+
+    expect(document.querySelector("[data-vaul-drawer]") !== null).toBe(shape === "drawer")
+    expect(document.querySelector("[data-slot=\"dialog-content\"]") !== null).toBe(shape === "dialog")
+    expect(dialog().getByRole("button", { name: "actions.close" })).toBeTruthy()
   })
 
   it("swipes closed and shows a close button, and Back in a group returns to the group list", () => {

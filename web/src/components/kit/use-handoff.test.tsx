@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useState } from "react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import "@/i18n"
 
@@ -13,11 +13,6 @@ import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { useHandoff } from "@/components/kit/use-handoff"
 import { Button } from "@/components/ui/button"
 import { stubPhone } from "@/test/stubPhone"
-
-afterEach(() => {
-  cleanup()
-  vi.unstubAllGlobals()
-})
 
 function MenuThenPanel() {
   const [menu, setMenu] = useState(true)
