@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { LazyDashboardLayoutEditor } from "@/components/dashboard/lazy-dashboard-layout-editor"
 import { DashboardOverview } from "@/components/dashboard/DashboardOverview"
 import { DashboardPlaceholder } from "@/components/dashboard/DashboardPlaceholder"
 import { MigrationHint } from "@/components/instances/MigrationHint"
@@ -826,6 +827,9 @@ export function Dashboard() {
                   className="shrink-0"
                   aria-label={editMode ? t("layout.editing") : t("layout.edit")}
                   aria-expanded={editMode}
+                  onPointerEnter={() => void LazyDashboardLayoutEditor.preload()}
+                  onFocus={() => void LazyDashboardLayoutEditor.preload()}
+                  onTouchStart={() => void LazyDashboardLayoutEditor.preload()}
                   onClick={() => setEditMode(value => !value)}
                 >
                   <LayoutGrid className="size-4" aria-hidden="true" />

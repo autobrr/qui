@@ -5,6 +5,7 @@
 
 import "@/i18n"
 import { DashboardLayoutBoard } from "@/components/dashboard/DashboardLayoutBoard"
+import { LazyDashboardLayoutEditor } from "@/components/dashboard/lazy-dashboard-layout-editor"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   _resetClientSettingsForTests,
@@ -58,11 +59,12 @@ function Harness({ emptyCards = [] }: { emptyCards?: DashboardCardId[] }) {
   )
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear()
   _resetClientSettingsForTests()
   seedAndMarkReady({})
   stubDesktop(true)
+  await LazyDashboardLayoutEditor.preload()
 })
 
 afterEach(() => {
@@ -143,5 +145,28 @@ describe("DashboardLayoutBoard", () => {
       parse: parseDashboardLayout,
     })
     expect(defaultLayout.zones.col2).toContain("storage")
+  })
+
+  it("exposes split divider ARIA attributes and supports keyboard resizing", () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByText("toggle-edit"))
+
+    const divider = screen.getByRole("separator", { name: "Resize column split" })
+    expect(divider.getAttribute("tabindex")).toBe("0")
+    expect(divider.getAttribute("aria-valuenow")).toBe("72")
+    expect(divider.getAttribute("aria-valuemin")).toBe("35")
+    expect(divider.getAttribute("aria-valuemax")).toBe("78")
+
+    fireEvent.keyDown(divider, { key: "ArrowLeft" })
+    expect(divider.getAttribute("aria-valuenow")).toBe("70")
+
+    fireEvent.keyDown(divider, { key: "Home" })
+    expect(divider.getAttribute("aria-valuenow")).toBe("35")
+
+    fireEvent.keyDown(divider, { key: "End" })
+    expect(divider.getAttribute("aria-valuenow")).toBe("78")
+
+    fireEvent.keyDown(divider, { key: "Enter" })
+    expect(divider.getAttribute("aria-valuenow")).toBe("72")
   })
 })

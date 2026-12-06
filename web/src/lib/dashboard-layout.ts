@@ -3,8 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { z } from "zod"
-
 export const DASHBOARD_LAYOUT_SETTING_KEY = "qui-dashboard-layout"
 
 export const DASHBOARD_CARD_IDS = [
@@ -371,22 +369,21 @@ export function isDashboardLayoutEqual(a: DashboardLayout, b: DashboardLayout): 
   return true
 }
 
-const rawCardListSchema = z.array(z.unknown()).transform(list => list.filter(isDashboardCardId))
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
 
-const rawDashboardLayoutSchema = z.object({
-  version: z.literal(1).optional(),
-  columnMode: z.enum(DASHBOARD_COLUMN_MODES).catch("2-col"),
-  splitPercent: z.number().catch(DEFAULT_SPLIT_PERCENT),
-  chartHeight: z.enum(DASHBOARD_CHART_HEIGHTS).catch("standard"),
-  zones: z.object({
-    top: rawCardListSchema.catch([]),
-    col1: rawCardListSchema.catch([]),
-    col2: rawCardListSchema.catch([]),
-    col3: rawCardListSchema.catch([]),
-    bottom: rawCardListSchema.catch([]),
-  }),
-  knownCards: rawCardListSchema.optional(),
-})
+function isColumnMode(value: unknown): value is DashboardColumnMode {
+  return value === "1-col" || value === "2-col" || value === "3-col"
+}
+
+function isChartHeight(value: unknown): value is DashboardChartHeight {
+  return value === "compact" || value === "standard" || value === "tall"
+}
+
+function parseCardList(value: unknown): DashboardCardId[] {
+  return Array.isArray(value) ? value.filter(isDashboardCardId) : []
+}
 
 export function parseDashboardLayout(raw: string): DashboardLayout {
   let parsedJson: unknown
@@ -395,10 +392,25 @@ export function parseDashboardLayout(raw: string): DashboardLayout {
   } catch {
     return cloneDashboardLayout(DEFAULT_DASHBOARD_LAYOUT)
   }
-  const parsed = rawDashboardLayoutSchema.safeParse(parsedJson)
-  if (!parsed.success) return cloneDashboardLayout(DEFAULT_DASHBOARD_LAYOUT)
+  if (!isRecord(parsedJson)) return cloneDashboardLayout(DEFAULT_DASHBOARD_LAYOUT)
+  if (parsedJson.version !== undefined && parsedJson.version !== 1) {
+    return cloneDashboardLayout(DEFAULT_DASHBOARD_LAYOUT)
+  }
+  if (!isRecord(parsedJson.zones)) return cloneDashboardLayout(DEFAULT_DASHBOARD_LAYOUT)
 
-  const zones = normalizeZonesForMode(parsed.data.zones, parsed.data.columnMode)
+  const columnMode: DashboardColumnMode = isColumnMode(parsedJson.columnMode) ? parsedJson.columnMode : "2-col"
+  const splitPercent = typeof parsedJson.splitPercent === "number" ? clampSplitPercent(parsedJson.splitPercent) : DEFAULT_SPLIT_PERCENT
+  const chartHeight: DashboardChartHeight = isChartHeight(parsedJson.chartHeight) ? parsedJson.chartHeight : "standard"
+
+  const rawZones: DashboardZones = {
+    top: parseCardList(parsedJson.zones.top),
+    col1: parseCardList(parsedJson.zones.col1),
+    col2: parseCardList(parsedJson.zones.col2),
+    col3: parseCardList(parsedJson.zones.col3),
+    bottom: parseCardList(parsedJson.zones.bottom),
+  }
+
+  const zones = normalizeZonesForMode(rawZones, columnMode)
   const placedCount =
     zones.top.length +
     zones.col1.length +
@@ -408,15 +420,14 @@ export function parseDashboardLayout(raw: string): DashboardLayout {
 
   if (placedCount === 0) return cloneDashboardLayout(DEFAULT_DASHBOARD_LAYOUT)
 
-  const knownCards = parsed.data.knownCards && parsed.data.knownCards.length > 0
-    ? [...new Set(parsed.data.knownCards)]
-    : [...DASHBOARD_CARD_IDS]
+  const parsedKnown = parseCardList(parsedJson.knownCards)
+  const knownCards = parsedKnown.length > 0 ? [...new Set(parsedKnown)] : [...DASHBOARD_CARD_IDS]
 
   return {
     version: 1,
-    columnMode: parsed.data.columnMode,
-    splitPercent: clampSplitPercent(parsed.data.splitPercent),
-    chartHeight: parsed.data.chartHeight,
+    columnMode,
+    splitPercent,
+    chartHeight,
     zones,
     knownCards,
   }
