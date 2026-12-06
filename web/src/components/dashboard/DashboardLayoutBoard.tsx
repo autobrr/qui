@@ -6,11 +6,12 @@
 import { LazyDashboardLayoutEditor } from "@/components/dashboard/lazy-dashboard-layout-editor"
 import { useDashboardLayout } from "@/hooks/useDashboardLayout"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
-import { useClientSettingsSettled } from "@/lib/client-settings"
+import { getDisplayProfiles, useClientSettingsSettled, useDisplayProfiles } from "@/lib/client-settings"
 import {
   allPlacedCards,
   type DashboardCardId,
-  type DashboardChartHeight
+  type DashboardChartHeight,
+  type DashboardLayout
 } from "@/lib/dashboard-layout"
 import { cn } from "@/lib/utils"
 import { useMemo, type ReactNode } from "react"
@@ -57,18 +58,25 @@ export function DashboardLayoutBoard({
   renderCard,
 }: DashboardLayoutBoardProps) {
   const isDesktop = useMediaQuery("(min-width: 1024px)")
+  const { active: activeProfile } = useDisplayProfiles()
   const [savedLayout, setSavedLayout] = useDashboardLayout()
   const settingsSettled = useClientSettingsSettled()
   const editorLoaded = LazyDashboardLayoutEditor.useLoaded()
   const placed = useMemo(() => allPlacedCards(savedLayout), [savedLayout])
   const canEdit = editMode && settingsSettled
+  const handleSaveLayout = (layout: DashboardLayout) => {
+    if (getDisplayProfiles().active.id !== activeProfile.id) return false
+    setSavedLayout(layout)
+    return true
+  }
 
   if (canEdit && editorLoaded) {
     return (
       <LazyDashboardLayoutEditor
+        key={activeProfile.id}
         savedLayout={savedLayout}
         isDesktop={isDesktop}
-        onSaveLayout={setSavedLayout}
+        onSaveLayout={handleSaveLayout}
         onClose={() => onEditModeChange?.(false)}
         hasVisibleCard={hasVisibleCard}
         renderCard={renderCard}
@@ -92,9 +100,10 @@ export function DashboardLayoutBoard({
     <div className="space-y-6">
       {canEdit && (
         <LazyDashboardLayoutEditor
+          key={activeProfile.id}
           savedLayout={savedLayout}
           isDesktop={isDesktop}
-          onSaveLayout={setSavedLayout}
+          onSaveLayout={handleSaveLayout}
           onClose={() => onEditModeChange?.(false)}
           hasVisibleCard={hasVisibleCard}
           renderCard={renderCard}

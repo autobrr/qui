@@ -61,7 +61,7 @@ import { toast } from "sonner"
 export interface DashboardLayoutEditorProps {
   savedLayout: DashboardLayout
   isDesktop: boolean
-  onSaveLayout: (layout: DashboardLayout) => void
+  onSaveLayout: (layout: DashboardLayout) => boolean | void
   onClose: () => void
   hasVisibleCard: (id: DashboardCardId) => boolean
   renderCard: (id: DashboardCardId, chartHeight: DashboardChartHeight) => ReactNode
@@ -173,9 +173,9 @@ export function DashboardLayoutEditor({
 
   const handleSave = () => {
     if (placed.length === 0) return
-    onSaveLayout(acknowledgeKnownCards(draftLayout))
+    const saved = onSaveLayout(acknowledgeKnownCards(draftLayout))
     onClose()
-    if (typeof toast.success === "function") {
+    if (saved !== false && typeof toast.success === "function") {
       toast.success(t("layout.savedToast"))
     }
   }
@@ -293,7 +293,7 @@ export function DashboardLayoutEditor({
                   aria-valuetext={`${splitPercent}% / ${100 - splitPercent}%`}
                   onPointerDown={startSplitDrag}
                   onKeyDown={handleSplitKeyDown}
-                  className="group relative flex h-full min-h-40 cursor-col-resize items-center justify-center self-stretch rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                  className="group relative flex h-full min-h-40 cursor-col-resize touch-none items-center justify-center self-stretch rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 >
                   <div className={cn("h-full w-0.5 rounded-full bg-border transition-colors group-hover:bg-primary group-focus-visible:bg-primary", draggingSplit !== null && "w-1 bg-primary")} />
                   <span
@@ -348,7 +348,7 @@ export function DashboardLayoutEditor({
 
         <DragOverlay>
           {activeDragId && (
-            <div className="rounded-xl opacity-95 shadow-2xl ring-2 ring-primary">
+            <div inert aria-hidden="true" className="pointer-events-none select-none rounded-xl opacity-95 shadow-2xl ring-2 ring-primary">
               {renderCardWithHeight(activeDragId) ?? <ConditionalCardPlaceholder id={activeDragId} />}
             </div>
           )}

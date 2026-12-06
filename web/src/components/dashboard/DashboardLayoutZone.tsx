@@ -151,7 +151,7 @@ export function DashboardCardSlot({
             {...attributes}
             {...listeners}
             aria-label={t("layout.dragCard", { card: cardLabel })}
-            className="flex min-w-0 cursor-grab items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-foreground hover:bg-background/80 active:cursor-grabbing"
+            className="flex min-w-0 cursor-grab touch-none items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-foreground hover:bg-background/80 active:cursor-grabbing"
           >
             <GripVertical className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="truncate">{cardLabel}</span>
@@ -248,7 +248,7 @@ export function DashboardCardSlot({
           </div>
         </div>
 
-        <div className="pointer-events-none select-none [&>div]:rounded-t-none [&>div]:border-0 [&>div]:shadow-none">
+        <div inert className="pointer-events-none select-none [&>div]:rounded-t-none [&>div]:border-0 [&>div]:shadow-none">
           {content ?? <ConditionalCardPlaceholder id={id} />}
         </div>
       </div>

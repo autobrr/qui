@@ -15,7 +15,8 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import type { StreamState } from "@/contexts/SyncStreamContext"
 import { readCachedDashboardStats, saveCachedDashboardStats } from "@/lib/boot-cache"
 import { setSignedInHint } from "@/lib/boot-prefetch"
-import { _resetClientSettingsForTests, applyServerSettings, readClientSetting, readRaw, seedAndMarkReady } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, applyServerSettings, createDisplayProfile, pickDisplayProfile, readClientSetting, readRaw, seedAndMarkReady } from "@/lib/client-settings"
+import { DEFAULT_DISPLAY_PROFILE_ID } from "@/lib/display-profiles"
 import {
   cloneDashboardLayout,
   DASHBOARD_LAYOUT_SETTING_KEY,
@@ -229,6 +230,57 @@ describe("Dashboard header", () => {
       parse: parseDashboardLayout,
     })
     expect(saved.zones.col2).not.toContain("storage")
+    client.clear()
+    vi.unstubAllGlobals()
+  })
+
+  it("closes Edit Mode when the active Display profile changes in another tab", async () => {
+    stubPhone("desktop")
+    _resetClientSettingsForTests()
+    seedAndMarkReady({})
+    const laptopId = createDisplayProfile("Laptop")
+    pickDisplayProfile(DEFAULT_DISPLAY_PROFILE_ID)
+    await LazyDashboardLayoutEditor.preload()
+    mocks.state = healthy
+    mocks.instances = instances
+    mocks.getTorrents.mockResolvedValue({ torrents: [], total: 0 })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+    render(
+      <RouterContextProvider router={router}>
+        <QueryClientProvider client={client}>
+          <TooltipProvider>
+            <Dashboard />
+          </TooltipProvider>
+        </QueryClientProvider>
+      </RouterContextProvider>
+    )
+
+    const editButton = screen.getByRole("button", { name: "Edit layout" })
+    fireEvent.click(editButton)
+    expect(screen.getByRole("region", { name: "Dashboard layout controls" })).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Hide Library" }))
+
+    act(() => {
+      localStorage.setItem("qui-display-profile-active", laptopId)
+      window.dispatchEvent(new StorageEvent("storage", { key: "qui-display-profile-active", newValue: laptopId }))
+    })
+
+    expect(screen.queryByRole("region", { name: "Dashboard layout controls" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Edit layout" }).getAttribute("aria-expanded")).toBe("false")
+
+    const laptopLayout = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(laptopLayout.zones.col2).toContain("library")
+
+    act(() => {
+      localStorage.setItem("qui-display-profile-active", DEFAULT_DISPLAY_PROFILE_ID)
+      window.dispatchEvent(new StorageEvent("storage", { key: "qui-display-profile-active", newValue: DEFAULT_DISPLAY_PROFILE_ID }))
+    })
+    expect(screen.queryByRole("region", { name: "Dashboard layout controls" })).toBeNull()
+
     client.clear()
     vi.unstubAllGlobals()
   })

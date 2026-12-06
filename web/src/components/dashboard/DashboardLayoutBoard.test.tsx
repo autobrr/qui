@@ -13,7 +13,8 @@ import {
   createDisplayProfile,
   pickDisplayProfile,
   readClientSetting,
-  seedAndMarkReady
+  seedAndMarkReady,
+  writeClientSetting
 } from "@/lib/client-settings"
 import {
   cloneDashboardLayout,
@@ -377,5 +378,68 @@ describe("DashboardLayoutBoard", () => {
       parse: parseDashboardLayout,
     })
     expect(saved.zones.col2).not.toContain("storage")
+  })
+
+  it("resets the draft when the active Display profile changes while editing", () => {
+    const laptopId = createDisplayProfile("Laptop")
+    const laptopSaved = hideCard(cloneDashboardLayout(DEFAULT_DASHBOARD_LAYOUT), "library")
+    writeClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, laptopSaved)
+    pickDisplayProfile(DEFAULT_DISPLAY_PROFILE_ID)
+
+    render(<Harness />)
+    fireEvent.click(screen.getByText("toggle-edit"))
+    fireEvent.click(screen.getByRole("button", { name: "Hide Storage" }))
+    expect(screen.queryByTestId("card-storage")).toBeNull()
+
+    act(() => {
+      localStorage.setItem("qui-display-profile-active", laptopId)
+      window.dispatchEvent(new StorageEvent("storage", { key: "qui-display-profile-active", newValue: laptopId }))
+    })
+
+    expect(screen.getByTestId("card-storage")).toBeTruthy()
+    expect(screen.queryByTestId("card-library")).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+    const laptopAfter = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(laptopAfter.zones.col2).toContain("storage")
+    expect(laptopAfter.zones.col2).not.toContain("library")
+  })
+
+  it("makes card and drag previews inert in Edit Mode while keeping layout controls interactive", () => {
+    function InteractiveHarness() {
+      const [editMode, setEditMode] = useState(false)
+      return (
+        <TooltipProvider>
+          <button type="button" onClick={() => setEditMode(v => !v)}>toggle-edit</button>
+          <DashboardLayoutBoard
+            editMode={editMode}
+            onEditModeChange={setEditMode}
+            hasVisibleCard={() => true}
+            renderCard={(id) => (
+              <div data-testid={`card-${id}`}>
+                <a href={`#${id}`}>open-{id}</a>
+              </div>
+            )}
+          />
+        </TooltipProvider>
+      )
+    }
+
+    render(<InteractiveHarness />)
+    expect(screen.getByRole("link", { name: "open-instances" }).closest("[inert]")).toBeNull()
+
+    fireEvent.click(screen.getByText("toggle-edit"))
+    expect(screen.getByRole("link", { name: "open-instances" }).closest("[inert]")).not.toBeNull()
+    expect(screen.getByRole("button", { name: "Drag Instances" }).closest("[inert]")).toBeNull()
+    expect(screen.getByRole("button", { name: "Hide Instances" }).closest("[inert]")).toBeNull()
+
+    dragStart("instances")
+    const overlay = screen.getByTestId("drag-overlay")
+    const overlayLink = overlay.querySelector("a")
+    expect(overlayLink).not.toBeNull()
+    expect(overlayLink?.closest("[inert]")).not.toBeNull()
   })
 })

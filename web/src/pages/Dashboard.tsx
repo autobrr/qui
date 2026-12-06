@@ -30,7 +30,7 @@ import { usePageTitle } from "@/hooks/usePageTitle"
 import { useTitleBarSpeeds } from "@/hooks/useTitleBarSpeeds"
 import { api } from "@/lib/api"
 import { readCachedDashboardStats, readCachedInstances, saveCachedDashboardStats, type CachedDashboardStatsMap } from "@/lib/boot-cache"
-import { useClientSettingsSettled } from "@/lib/client-settings"
+import { useClientSettingsSettled, useDisplayProfiles } from "@/lib/client-settings"
 import type { DashboardInstanceStats } from "@/lib/dashboard-overview"
 import {
   DASHBOARD_STATS_FALLBACK_ORDER,
@@ -755,7 +755,12 @@ export function Dashboard() {
   const { isHiddenDelayed } = useDelayedVisibility(3000)
   const [titleBarSpeedsEnabled] = usePersistedTitleBarSpeeds(false)
   const settingsSettled = useClientSettingsSettled()
-  const [editMode, setEditMode] = useState(false)
+  const { active: activeProfile } = useDisplayProfiles()
+  const [editingProfileId, setEditingProfileId] = useState<string | null>(null)
+  if (editingProfileId !== null && editingProfileId !== activeProfile.id) {
+    setEditingProfileId(null)
+  }
+  const editMode = editingProfileId !== null && editingProfileId === activeProfile.id
 
   const statsData = useAllInstanceStats(activeInstances, { enabled: !isHiddenDelayed })
   const transferInfoQueries = useQueries({
@@ -834,7 +839,9 @@ export function Dashboard() {
                   onFocus={() => void LazyDashboardLayoutEditor.preload()}
                   onTouchStart={() => void LazyDashboardLayoutEditor.preload()}
                   onClick={() => {
-                    if (settingsSettled) setEditMode(value => !value)
+                    if (settingsSettled) {
+                      setEditingProfileId(current => current === activeProfile.id ? null : activeProfile.id)
+                    }
                   }}
                 >
                   <LayoutGrid className="size-4" aria-hidden="true" />
@@ -852,7 +859,11 @@ export function Dashboard() {
 
       {hasInstances ? (
         hasActiveInstances ? (
-          <DashboardOverview statsData={statsData} editMode={editMode} onEditModeChange={setEditMode} />
+          <DashboardOverview
+            statsData={statsData}
+            editMode={editMode}
+            onEditModeChange={next => setEditingProfileId(next ? activeProfile.id : null)}
+          />
         ) : (
           <Card {...themeArea("dashboard-card")} className="p-8 text-center">
             <div className="space-y-3">
