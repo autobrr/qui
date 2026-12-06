@@ -25,6 +25,7 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 		episodeFile     string
 		skipRecheck     bool
 		reflink         bool
+		partial         bool
 		wantApplied     bool
 		wantChecked     bool
 		wantMessagePart string
@@ -33,11 +34,15 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 		{name: "a repack episode is checked on add", episode: "Cool.Show.S01E02.REPACK.1080p.WEB.x264-GRP", wantApplied: true, wantChecked: true, wantMessagePart: "recheck queued; a linked episode has a different REPACK"},
 		{name: "a repack torrent with an untagged file is checked on add", episode: "Cool.Show.S01E02.REPACK.1080p.WEB.x264-GRP", episodeFile: "Cool.Show.S01E02.1080p.WEB.x264-GRP", wantApplied: true, wantChecked: true, wantMessagePart: "a linked episode has a different REPACK"},
 		{name: "a reflink repack episode keeps the linked-file check", episode: "Cool.Show.S01E02.REPACK.1080p.WEB.x264-GRP", reflink: true, wantApplied: true, wantChecked: true, wantMessagePart: "a linked episode has a different REPACK"},
+		{name: "a partial hardlink pack keeps the linked-file check", episode: "Cool.Show.S01E02.1080p.WEB.x264-GRP", partial: true, wantApplied: true, wantChecked: true},
 		{name: "skip recheck names the repack, not an incomplete pack", episode: "Cool.Show.S01E02.REPACK.1080p.WEB.x264-GRP", skipRecheck: true, wantMessagePart: "a linked episode has a different REPACK"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fix := newSeasonPackFixture(t)
+			if tt.partial {
+				fix = alignedSeasonPackFixture(t)
+			}
 			store := &stubSeasonPackRunStore{}
 			mediaDir := t.TempDir()
 			inst := &models.Instance{
@@ -48,6 +53,9 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 				HardlinkBaseDir:          t.TempDir(),
 			}
 			names := []string{"Cool.Show.S01E01.1080p.WEB.x264-GRP", tt.episode, "Cool.Show.S01E03.1080p.WEB.x264-GRP", "Cool.Show.S01E04.1080p.WEB.x264-GRP"}
+			if tt.partial {
+				names = names[:3]
+			}
 			episodes := make([]qbt.Torrent, len(names))
 			hashes := make([]string, len(names))
 			for i, name := range names {
@@ -93,7 +101,7 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 
 			require.Len(t, adds.added, 1)
 			_, skipChecking := adds.added[0]["skip_checking"]
-			require.Equal(t, !tt.wantChecked, skipChecking)
+			require.Equal(t, !tt.wantChecked || tt.partial, skipChecking, "a partial pack is checked after the add")
 			require.Equal(t, tt.wantChecked, adds.added[0]["stopped"] == "true")
 			if tt.wantChecked {
 				var queued *pendingResume
@@ -103,7 +111,7 @@ func TestACompleteSeasonPackAcrossAFixTagIsChecked(t *testing.T) {
 				}
 				require.NotNil(t, queued)
 				require.Equal(t, GateThreshold, queued.gate)
-				require.True(t, queued.verificationRequired)
+				require.Equal(t, !tt.partial, queued.verificationRequired)
 				require.Len(t, queued.linkedPaths, len(names))
 			}
 		})
