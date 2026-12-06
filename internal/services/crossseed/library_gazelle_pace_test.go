@@ -176,7 +176,7 @@ func TestLibraryScan_LookupRefusedForAShortCooldownIsAskedAgainAndCompletes(t *t
 	run := rig.finishedRun(t, rig.startManual(t).ID)
 
 	require.Equal(t, models.CrossSeedSearchRunStatusSuccess, run.Status)
-	require.Empty(t, failedResults(run), "the refused lookup is asked again, so no lookup fails")
+	require.Empty(t, rig.failedResults(t, run), "the refused lookup is asked again, so no lookup fails")
 	requests := ops.seen()
 	require.Len(t, requests, 3, "the refused lookup, the same lookup again, and the next torrent")
 	require.Equal(t, requests[0].query, requests[1].query, "the lookup that Orpheus refused is the one asked again")
