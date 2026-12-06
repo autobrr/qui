@@ -114,6 +114,7 @@ import { AddTorrentDialog, type AddTorrentDropPayload } from "./AddTorrentDialog
 import { SelectAllHotkey } from "./SelectAllHotkey"
 import { TorrentDropZone } from "./TorrentDropZone"
 import { BusyMark } from "./table/BusyMark"
+import { LoadingTorrents } from "./table/LoadingTorrents"
 import { TableColumnHeader } from "./table/TableColumnHeader"
 import { TorrentTableSkeleton } from "./table/TorrentTableSkeleton"
 import { ColumnOrderMenu } from "./ColumnOrderMenu"
@@ -1181,10 +1182,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                     ) : (
                       <>
                         {isLoading && !isCachedData && !isStaleData && torrents.length === 0 ? (
-                          <span className="inline-flex items-center gap-1 animate-appear">
-                            <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin"/>
-                            {t("statusBar.loadingTorrents")}
-                          </span>
+                          <LoadingTorrents spinner />
                         ) : totalCount === 0 ? (
                           emptyStateMessage
                         ) : (

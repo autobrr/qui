@@ -5,6 +5,7 @@
 
 import { Skeleton } from "@/components/ui/skeleton"
 import type { ViewMode } from "@/hooks/usePersistedCompactViewState"
+import { useLoadingAge } from "@/lib/loading-handoff"
 import { viewModeRowHeight } from "@/lib/torrent-table/row-height"
 import { memo } from "react"
 
@@ -43,19 +44,20 @@ function sameSkeleton(prev: TorrentTableSkeletonProps, next: TorrentTableSkeleto
 export const TorrentTableSkeleton = memo(function TorrentTableSkeleton({ columns, viewMode, minWidth }: TorrentTableSkeletonProps) {
   const height = viewModeRowHeight(viewMode)
   const padding = viewMode === "dense" ? 8 : 12
+  const loadingAge = useLoadingAge()
 
   return (
     <div aria-hidden="true" style={{ minWidth: viewMode === "compact" ? undefined : `${minWidth}px` }}>
       {Array.from({ length: ROWS }, (_, row) => (
         <div key={row} className="border-b border-border/40" style={{ height: `${height}px` }}>
           {viewMode === "compact" ? (
-            <div className="flex h-full min-w-0 animate-skeleton flex-col justify-center gap-2 px-3">
+            <div className="flex h-full min-w-0 animate-skeleton flex-col justify-center gap-2 px-3" style={loadingAge}>
               <Skeleton still className="h-3.5" style={{ width: `${fill(row) * 100}%` }} />
               <Skeleton still className="h-2.5" style={{ width: `${fill(row + 2) * 100}%` }} />
               <Skeleton still className="h-2.5" style={{ width: `${fill(row + 3) * 100}%` }} />
             </div>
           ) : (
-            <div className="flex h-full animate-skeleton items-center">
+            <div className="flex h-full animate-skeleton items-center" style={loadingAge}>
               {columns.map((column, index) => (
                 ICON_COLUMNS.has(column.id)
                   ? <Skeleton still key={column.id} className="h-3.5 shrink-0" style={barBox(column, padding, row + index)} />

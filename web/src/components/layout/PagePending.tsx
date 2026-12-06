@@ -5,28 +5,24 @@
 
 import { FormPlaceholder, LinePlaceholder, ListPlaceholder } from "@/components/kit/Placeholder"
 import { Section } from "@/components/kit/Section"
-import { shellSkeletonAge } from "@/components/layout/loading-handoff"
 import { Page } from "@/components/layout/Page"
 import { SectionedPage } from "@/components/layout/SectionedPage"
 import { useShownSectionTitle } from "@/components/layout/shown-section"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useRouteTitle } from "@/hooks/useTabTitle"
+import { trackPageLoader, useLoadingAge } from "@/lib/loading-handoff"
 import { useMatch, useRouter, useRouterState, useSearch, type AnyRoute } from "@tanstack/react-router"
-import { useState, type ComponentProps, type CSSProperties, type ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-const loadingAge = (): CSSProperties & Record<"--loading-age", string> => ({ "--loading-age": `${shellSkeletonAge()}ms` })
-
 function Aged({ children }: { children: ReactNode }) {
-  const [style] = useState(loadingAge)
-  return <span className="contents" style={style}>{children}</span>
+  return <span className="contents" style={useLoadingAge()}>{children}</span>
 }
 
 export function PendingStatus({ children }: { children: ReactNode }) {
   const { t } = useTranslation("common")
-  const [style] = useState(loadingAge)
   return (
-    <div role="status" aria-busy="true" className="contents" style={style}>
+    <div ref={trackPageLoader} role="status" aria-busy="true" className="contents" style={useLoadingAge()}>
       <span className="sr-only">{t("mobileNav.loading")}</span>
       {children}
     </div>

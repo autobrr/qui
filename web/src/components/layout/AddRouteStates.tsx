@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useInstances } from "@/hooks/useInstances"
 import { formatErrorMessage } from "@/lib/format-error-message"
+import { useLoadingAge } from "@/lib/loading-handoff"
 import type { InstanceResponse } from "@/types"
 import { Loader2, Plus, Power } from "lucide-react"
 import { useState } from "react"
@@ -18,7 +19,7 @@ export function AddStage({ label }: { label: string }) {
   const { t } = useTranslation("common")
 
   return (
-    <div className="flex h-screen animate-appear items-center justify-center bg-background p-4">
+    <div className="flex h-screen animate-appear items-center justify-center bg-background p-4" style={useLoadingAge()}>
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>{t("header.addTorrent")}</CardTitle>

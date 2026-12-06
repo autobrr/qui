@@ -7,8 +7,8 @@
   --animate-accordion-down: accordion-down 0.1s ease-out;
   --animate-accordion-up: accordion-up 0.1s ease-out;
   --animate-feature-notice-pulse: feature-notice-pulse 1.6s ease-out infinite;
-  --animate-pending-spinner: pending-spinner 0s linear 0.15s backwards, spin 1s linear infinite;
-  --animate-pending-icon: pending-icon 0s linear 0.15s backwards;
+  --animate-pending-spinner: pending-spinner 0s linear var(--loading-delay) backwards, spin 1s linear infinite;
+  --animate-pending-icon: pending-icon 0s linear var(--loading-delay) backwards;
 
   @keyframes appear {
     from {
@@ -84,6 +84,7 @@
 @custom-variant short (@media (max-height: 760px));
 
 :root {
+  --loading-delay: 400ms;
   --background: oklch(1 0 0);
   --foreground: oklch(0.1450 0 0);
   --card: oklch(1 0 0);
@@ -194,8 +195,8 @@
 }
 
 @theme inline {
-  --animate-appear: appear 0.2s ease-out calc(0.15s - var(--loading-age, 0s)) both;
-  --animate-skeleton: appear 0.2s ease-out calc(0.15s - var(--loading-age, 0s)) both, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) calc(0.35s - var(--loading-age, 0s)) infinite;
+  --animate-appear: appear 0.2s ease-out calc(var(--loading-delay) - var(--loading-age, 0s)) both;
+  --animate-skeleton: appear 0.2s ease-out calc(var(--loading-delay) - var(--loading-age, 0s)) both, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) calc(var(--loading-delay) + 0.2s - var(--loading-age, 0s)) infinite;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
