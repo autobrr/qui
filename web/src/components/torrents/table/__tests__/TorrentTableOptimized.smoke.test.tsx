@@ -849,8 +849,13 @@ describe("TorrentTableOptimized stream status", () => {
     scenario.streamRetrying = false
   })
 
-  it("shows only the dot while the stream connects, and names the dot and the tooltip with the label", async () => {
-    const { getByRole, queryByText, findByRole } = renderTable()
+  it("shows only the dot once the stream connects past the grace window, and names the dot and the tooltip with the label", async () => {
+    vi.useFakeTimers()
+    const { getByRole, queryByRole, queryByText, findByRole } = renderTable()
+
+    expect(queryByRole("img", { name: "statusBar.streamStatus.connecting.label" })).toBeNull()
+    act(() => vi.advanceTimersByTime(800))
+    vi.useRealTimers()
 
     expect(queryByText("statusBar.streamStatus.connecting.label")).toBeNull()
     const dot = getByRole("img", { name: "statusBar.streamStatus.connecting.label" })
