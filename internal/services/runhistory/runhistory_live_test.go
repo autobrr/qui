@@ -170,3 +170,31 @@ func TestAFailingProgressSaveWarnsOnceUntilItSucceedsAgain(t *testing.T) {
 
 	require.Equal(t, 2, strings.Count(out.String(), "Failed to save the progress of a run"), out.String())
 }
+
+func TestAFailedProgressSaveIsTriedAgainWithoutNewProgress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var tries atomic.Int32
+		recorder := runhistory.RecordAnnounced(func(context.Context, int) error { return nil }, func() {}).
+			WithRowFacts(func(context.Context, runhistory.ClassCounts) error {
+				if tries.Add(1) == 1 {
+					return errors.New("database is locked")
+				}
+				return nil
+			})
+		defer recorder.Close(t.Context())
+
+		recorder.Progressed(t.Context())
+		time.Sleep(time.Second)
+		synctest.Wait()
+		require.Equal(t, int32(1), tries.Load())
+
+		time.Sleep(time.Second)
+		synctest.Wait()
+		require.Equal(t, int32(2), tries.Load(), "the save runs again a second later while the run waits on an item")
+
+		time.Sleep(5 * time.Second)
+		synctest.Wait()
+		require.Equal(t, int32(2), tries.Load(), "a saved run stops trying")
+		require.False(t, recorder.Ticking())
+	})
+}

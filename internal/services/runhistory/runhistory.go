@@ -184,6 +184,7 @@ func (r *Recorder) announce(ctx context.Context) {
 			log.Warn().Err(err).Str("kind", string(r.kind)).Int64("runID", r.runID).Msg("Failed to save the progress of a run, will retry with the next results")
 		}
 		r.factsFailing = err != nil
+		r.unpublished = r.factsFailing
 	}
 	r.publish()
 }
