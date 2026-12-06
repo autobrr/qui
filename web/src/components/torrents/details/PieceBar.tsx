@@ -133,7 +133,7 @@ export const PieceBar = memo(function PieceBar({
 
   if (isLoading || !pieceStates || pieceStates.length === 0) {
     return (
-      <Skeleton ref={containerRef} className="h-3 w-full rounded bg-muted" />
+      <Skeleton className="h-3 w-full rounded bg-muted" />
     )
   }
 

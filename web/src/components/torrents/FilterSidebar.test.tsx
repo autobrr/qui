@@ -9,6 +9,7 @@ import type { ComponentProps } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { instanceCapabilitiesQuery } from "@/hooks/useInstanceCapabilities"
 import { _resetClientSettingsForTests } from "@/lib/client-settings"
 import { makeFilters } from "@/test/mockFilters"
 
@@ -124,5 +125,15 @@ describe("FilterSidebar while the next instance loads", () => {
     expect(screen.getByText("keep")).not.toBeNull()
     expect(screen.queryByText("tv")).toBeNull()
     expect(screen.queryByText("other")).toBeNull()
+  })
+
+  it("lists the categories of the last instance by their full names, apart from the folds of the next instance", () => {
+    localStorage.setItem("qui-collapsed-categories-2", JSON.stringify(["movies"]))
+    const client = newClient()
+    client.setQueryData(instanceCapabilitiesQuery(2).queryKey, { supportsSubcategories: true, subcategoriesAlwaysEnabled: true })
+    render(sidebar({ isStaleData: true }, client))
+
+    expect(screen.getByText("movies")).not.toBeNull()
+    expect(screen.getByText("movies/hd")).not.toBeNull()
   })
 })
