@@ -11,7 +11,7 @@ import { instanceTrackersQueryOptions } from "@/hooks/useInstanceTrackers"
 import { type DockedSidebar, HeaderBrand } from "@/components/layout/HeaderBrand"
 import { HeaderInstanceTitle } from "@/components/layout/HeaderInstanceTitle"
 import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
-import { useSetPageHeaderSlot } from "@/components/layout/page-header-slot"
+import { useSetPageHeaderSlot, useSetPageHeaderUtilitySlot } from "@/components/layout/page-header-slot"
 import { SpreadsheetRibbonTabs } from "@/components/spreadsheet/SpreadsheetRibbonTabs"
 import {
   Dialog,
@@ -140,6 +140,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
   const selectionSummary = useTorrentSelectionSummary()
   const isMobile = useIsMobile()
   const setPageHeaderSlot = useSetPageHeaderSlot()
+  const setPageUtilitySlot = useSetPageHeaderUtilitySlot()
 
   const selectedInstanceId = layoutRouteState.instanceId
   const isInstanceRoute = selectedInstanceId !== null
@@ -598,6 +599,8 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
         {!shouldShowInstanceControls && (
           <>
             <PaletteTrigger className="mr-1" />
+            <div ref={isInstanceRoute ? undefined : setPageUtilitySlot} className="peer flex items-center gap-1 empty:hidden" />
+            <div aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border peer-empty:hidden" />
             <IncognitoToggle variant="ghost" />
           </>
         )}

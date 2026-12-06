@@ -5,16 +5,26 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from "@tanstack/react-router"
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
+import { LazyDashboardLayoutEditor } from "@/components/dashboard/lazy-dashboard-layout-editor"
+import { _resetFeatureNoticesForTests, seenKey } from "@/components/feature-notice/due-notice"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { StreamState } from "@/contexts/SyncStreamContext"
 import { readCachedDashboardStats, saveCachedDashboardStats } from "@/lib/boot-cache"
 import { setSignedInHint } from "@/lib/boot-prefetch"
-import { _resetClientSettingsForTests, readRaw, seedAndMarkReady } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, applyServerSettings, createDisplayProfile, pickDisplayProfile, readClientSetting, readRaw, seedAndMarkReady } from "@/lib/client-settings"
+import { DEFAULT_DISPLAY_PROFILE_ID } from "@/lib/display-profiles"
+import {
+  cloneDashboardLayout,
+  DASHBOARD_LAYOUT_SETTING_KEY,
+  DEFAULT_DASHBOARD_LAYOUT,
+  hideCard,
+  parseDashboardLayout
+} from "@/lib/dashboard-layout"
 import { stubPhone } from "@/test/stubPhone"
 import { createDashboardStatsFallbackQueryKey } from "@/lib/dashboard-stream"
 import { STREAM_ERROR_DISCONNECTED } from "@/lib/sync-stream-state"
@@ -51,6 +61,7 @@ const instances = [{ id: 1, name: "Example", isActive: true }] as InstanceRespon
 
 afterEach(() => {
   cleanup()
+  _resetFeatureNoticesForTests()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   mocks.getTorrents.mockReset()
@@ -177,6 +188,106 @@ describe("Dashboard header", () => {
     client.clear()
     vi.unstubAllGlobals()
   })
+
+  it("waits for client settings to settle before enabling layout editing", async () => {
+    stubPhone("desktop")
+    _resetClientSettingsForTests()
+    await LazyDashboardLayoutEditor.preload()
+    mocks.state = healthy
+    mocks.instances = instances
+    mocks.getTorrents.mockResolvedValue({ torrents: [], total: 0 })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+    render(
+      <RouterContextProvider router={router}>
+        <QueryClientProvider client={client}>
+          <TooltipProvider>
+            <Dashboard />
+          </TooltipProvider>
+        </QueryClientProvider>
+      </RouterContextProvider>
+    )
+
+    const editButton = screen.getByRole("button", { name: "Edit layout" })
+    expect(editButton.getAttribute("aria-disabled")).toBe("true")
+    fireEvent.click(editButton)
+    expect(editButton.getAttribute("aria-expanded")).toBe("false")
+    expect(screen.queryByRole("region", { name: "Dashboard layout controls" })).toBeNull()
+
+    const serverLayout = hideCard(cloneDashboardLayout(DEFAULT_DASHBOARD_LAYOUT), "storage")
+    const serverSettings = { [DASHBOARD_LAYOUT_SETTING_KEY]: JSON.stringify(serverLayout) }
+    act(() => {
+      applyServerSettings(serverSettings)
+      seedAndMarkReady(serverSettings)
+    })
+
+    expect(editButton.getAttribute("aria-disabled")).toBeNull()
+    fireEvent.click(editButton)
+    expect(screen.getByRole("region", { name: "Dashboard layout controls" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Hide Storage" })).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+    const saved = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(saved.zones.col2).not.toContain("storage")
+    client.clear()
+    vi.unstubAllGlobals()
+  })
+
+  it("closes Edit Mode when the active Display profile changes in another tab", async () => {
+    stubPhone("desktop")
+    _resetClientSettingsForTests()
+    const seen = { [seenKey("dashboard-layout")]: "true" }
+    applyServerSettings(seen)
+    seedAndMarkReady(seen)
+    const laptopId = createDisplayProfile("Laptop")
+    pickDisplayProfile(DEFAULT_DISPLAY_PROFILE_ID)
+    await LazyDashboardLayoutEditor.preload()
+    mocks.state = healthy
+    mocks.instances = instances
+    mocks.getTorrents.mockResolvedValue({ torrents: [], total: 0 })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+    render(
+      <RouterContextProvider router={router}>
+        <QueryClientProvider client={client}>
+          <TooltipProvider>
+            <Dashboard />
+          </TooltipProvider>
+        </QueryClientProvider>
+      </RouterContextProvider>
+    )
+
+    const editButton = screen.getByRole("button", { name: "Edit layout" })
+    fireEvent.click(editButton)
+    expect(screen.getByRole("region", { name: "Dashboard layout controls" })).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Hide Library" }))
+
+    act(() => {
+      localStorage.setItem("qui-display-profile-active", laptopId)
+      window.dispatchEvent(new StorageEvent("storage", { key: "qui-display-profile-active", newValue: laptopId }))
+    })
+
+    expect(screen.queryByRole("region", { name: "Dashboard layout controls" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Edit layout" }).getAttribute("aria-expanded")).toBe("false")
+
+    const laptopLayout = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(laptopLayout.zones.col2).toContain("library")
+
+    act(() => {
+      localStorage.setItem("qui-display-profile-active", DEFAULT_DISPLAY_PROFILE_ID)
+      window.dispatchEvent(new StorageEvent("storage", { key: "qui-display-profile-active", newValue: DEFAULT_DISPLAY_PROFILE_ID }))
+    })
+    expect(screen.queryByRole("region", { name: "Dashboard layout controls" })).toBeNull()
+
+    client.clear()
+    vi.unstubAllGlobals()
+  })
 })
 
 describe("Dashboard boot-cache hydration", () => {
@@ -234,5 +345,85 @@ describe("Dashboard boot-cache hydration", () => {
 
     client.clear()
     vi.unstubAllGlobals()
+  })
+})
+
+describe("Dashboard layout Feature notice", () => {
+  const NOTICE_TITLE = "Customize your Dashboard"
+
+  function renderDashboard() {
+    mocks.state = healthy
+    mocks.instances = instances
+    mocks.getTorrents.mockResolvedValue({ torrents: [], total: 0 })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+    render(
+      <RouterContextProvider router={router}>
+        <QueryClientProvider client={client}>
+          <TooltipProvider>
+            <Dashboard />
+          </TooltipProvider>
+        </QueryClientProvider>
+      </RouterContextProvider>
+    )
+    return client
+  }
+
+  it("opens Edit Mode from the notice action and marks the notice seen", async () => {
+    stubPhone("desktop")
+    _resetClientSettingsForTests()
+    await LazyDashboardLayoutEditor.preload()
+    const client = renderDashboard()
+
+    expect(screen.queryByRole("region", { name: NOTICE_TITLE })).toBeNull()
+
+    act(() => {
+      applyServerSettings({})
+      seedAndMarkReady({})
+    })
+
+    const bubble = screen.getByRole("region", { name: NOTICE_TITLE })
+    fireEvent.click(within(bubble).getByRole("button", { name: "Edit layout" }))
+
+    expect(screen.queryByRole("region", { name: NOTICE_TITLE })).toBeNull()
+    expect(readRaw(seenKey("dashboard-layout"))).toBe("true")
+    expect(screen.getByRole("region", { name: "Dashboard layout controls" })).toBeTruthy()
+    client.clear()
+  })
+
+  it("hides the notice for good when the Edit layout button is used directly", async () => {
+    stubPhone("desktop")
+    _resetClientSettingsForTests()
+    await LazyDashboardLayoutEditor.preload()
+    act(() => {
+      applyServerSettings({})
+      seedAndMarkReady({})
+    })
+    const client = renderDashboard()
+
+    expect(screen.getByRole("region", { name: NOTICE_TITLE })).toBeTruthy()
+    const [headerEditButton] = screen.getAllByRole("button", { name: "Edit layout" })
+    fireEvent.click(headerEditButton)
+
+    expect(screen.queryByRole("region", { name: NOTICE_TITLE })).toBeNull()
+    expect(readRaw(seenKey("dashboard-layout"))).toBe("true")
+    expect(screen.getByRole("region", { name: "Dashboard layout controls" })).toBeTruthy()
+    client.clear()
+  })
+
+  it("suppresses the notice and marks it seen when a custom layout is already saved", () => {
+    stubPhone("desktop")
+    _resetClientSettingsForTests()
+    const custom = hideCard(cloneDashboardLayout(DEFAULT_DASHBOARD_LAYOUT), "library")
+    const serverSettings = { [DASHBOARD_LAYOUT_SETTING_KEY]: JSON.stringify(custom) }
+    act(() => {
+      applyServerSettings(serverSettings)
+      seedAndMarkReady(serverSettings)
+    })
+    const client = renderDashboard()
+
+    expect(screen.queryByRole("region", { name: NOTICE_TITLE })).toBeNull()
+    expect(readRaw(seenKey("dashboard-layout"))).toBe("true")
+    client.clear()
   })
 })

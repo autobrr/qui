@@ -130,5 +130,95 @@
     "allDisabled": "所有實例均已停用",
     "enableInstance": "在設定 > 實例中啟用實例以檢視儀表板統計資料。",
     "enableAction": "開啟實例設定"
+  },
+  "layout": {
+    "edit": "編輯版面配置",
+    "editing": "正在編輯版面配置",
+    "dockLabel": "儀表板版面控制項",
+    "columnsLabel": "欄位配置",
+    "columns": {
+      "one": "1 欄",
+      "two": "2 欄",
+      "three": "3 欄"
+    },
+    "presets": {
+      "button": "預設配置",
+      "title": "範本配置",
+      "default": {
+        "title": "預設",
+        "description": "主要卡片在左側，側邊面板緊密排列在右側"
+      },
+      "instancesFirst": {
+        "title": "實例優先",
+        "description": "警示與實例置頂滿版顯示，統計資料在下方分欄"
+      },
+      "threeColumn": {
+        "title": "三欄總覽",
+        "description": "媒體庫橫幅置頂，下方分為三欄"
+      },
+      "calmFocus": {
+        "title": "極簡專注",
+        "description": "單欄配置，僅顯示速度圖表與實例清單"
+      }
+    },
+    "cardsButton": "卡片",
+    "newCard": "新",
+    "shelfTitle": "選取要重新加入的卡片",
+    "shelfAllPlaced": "所有卡片都已放在儀表板上",
+    "shelfEmptyHint": "可從任何卡片的標題列將其隱藏。未來更新新增的儀表板卡片也會顯示在這裡。",
+    "closeShelf": "關閉卡片列",
+    "emptySaveHint": "請至少加入一張卡片再儲存版面配置。",
+    "reset": "重設為預設值",
+    "cancel": "取消",
+    "done": "完成",
+    "savedToast": "儀表板版面配置已儲存",
+    "resizeSplit": "調整欄位分割比例",
+    "autoHides": "為空時自動隱藏",
+    "dragCard": "拖曳{{card}}",
+    "moveToZone": "將{{card}}移至其他區域",
+    "moveToZoneShort": "移至區域",
+    "moveUp": "上移{{card}}",
+    "moveDown": "下移{{card}}",
+    "hideCard": "隱藏{{card}}",
+    "hideCardShort": "隱藏卡片",
+    "chartHeight": {
+      "label": "圖表高度",
+      "compact": "小",
+      "standard": "中",
+      "tall": "大"
+    },
+    "cards": {
+      "speed-chart": "速度與圖表",
+      "instances": "實例",
+      "top-trackers": "熱門 Tracker（過去 24 小時）",
+      "needs-attention": "需要注意",
+      "storage": "儲存空間",
+      "library": "媒體庫"
+    },
+    "zones": {
+      "top": "頂部滿版",
+      "col1": "主欄",
+      "col2": "側欄",
+      "col3": "第三欄",
+      "bottom": "底部滿版"
+    },
+    "emptyZone": {
+      "top": "將卡片拖放至此處以頂部滿版顯示",
+      "col1": "將卡片拖放至主欄",
+      "col2": "將卡片拖放至側欄",
+      "col3": "將卡片拖放至第三欄",
+      "bottom": "將卡片拖放至此處以底部滿版顯示"
+    },
+    "emptyHints": {
+      "needs-attention": "目前一切正常，僅在有警示時顯示。",
+      "storage": "當實例回報剩餘空間時顯示。",
+      "top-trackers": "當有過去 24 小時上傳紀錄時顯示。"
+    }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "自訂儀表板",
+      "description": "重新排列或隱藏卡片，並選擇 1 至 3 欄配置。每個顯示設定檔都會保留各自的版面配置。"
+    }
   }
 }

@@ -14,15 +14,16 @@ export function markFeatureNoticeSeen(id: string): void {
   writeClientSetting(seenKey(id), true)
 }
 
-let dueNoticeId: string | null | undefined
+let shownNoticeId: string | null = null
 
-export function getDueNoticeId(): string | null {
-  if (dueNoticeId === undefined) {
-    dueNoticeId = FEATURE_NOTICES.find((notice) => !readClientSetting(seenKey(notice.id), SEEN_SETTING) && !notice.isInUse())?.id ?? null
-  }
-  return dueNoticeId
+export function claimDueNotice(id: string): boolean {
+  if (shownNoticeId !== null) return shownNoticeId === id
+  const notice = FEATURE_NOTICES.find((entry) => entry.id === id)
+  if (!notice || readClientSetting(seenKey(id), SEEN_SETTING) || notice.isInUse()) return false
+  shownNoticeId = id
+  return true
 }
 
 export function _resetFeatureNoticesForTests(): void {
-  dueNoticeId = undefined
+  shownNoticeId = null
 }

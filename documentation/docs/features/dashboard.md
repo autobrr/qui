@@ -9,7 +9,26 @@ description: "The start page of qui: the upload and download of the last 24 hour
 
 The Dashboard is the start page of qui. It shows how much data your qBittorrent instances move now, how much they moved in the last 24 hours, and what needs an action.
 
-The page has a chart at the top, a list of the instances below it, and the largest trackers of the last 24 hours. On a wide screen, a column at the right shows **Needs attention**, **Storage**, and **Library**. On a phone, these parts are in one column.
+The page has a chart at the top, a list of the instances below it, and the largest trackers of the last 24 hours. On a wide screen, a column at the right shows **Needs attention**, **Storage**, and **Library**. On a phone, these parts are in one column. You can change this layout, hide cards, and save starter arrangements with **Edit layout**.
+
+## Customize layout
+
+Click the grid icon (**Edit layout**) to the right of the search bar to enter Edit Mode. Outside Edit Mode, cards stay locked in place.
+
+In Edit Mode, you can:
+
+- **Reorder and move cards:** Drag any card by its handle to move it within a section or between sections (full-width top, columns, and full-width bottom), or pick a destination from the card's move menu.
+- **Change columns and split width:** Switch between **1 col**, **2 cols**, and **3 cols** in the bottom dock. In **2 cols**, drag the vertical divider between the two columns to adjust the width split (with soft snap stops).
+- **Resize the speed chart:** Pick **Compact**, **Standard**, or **Tall** height on the speed chart card. Other cards adapt to the width of their column and grow with their content.
+- **Hide and restore cards:** Hide any card to move it to the **Cards** shelf in the bottom dock, and add it back anytime. At least one card must stay on the Dashboard before you can save.
+- **Apply a preset or reset:** Pick a starter layout from **Presets** or click **Reset** to restore the default layout.
+- **Save or cancel:** Click **Done** to save your changes, or click **Cancel** (or press `Esc`) to discard them.
+
+Cards that hide when empty (**Needs attention**, **Storage**, and **Top trackers**) appear as dashed placeholders in Edit Mode so you can position or hide them even when they have no data. If you hide a card yourself, it stays hidden until you add it back from the shelf.
+
+On screens narrower than `1024px`, qui stacks all placed cards in one column following your section order (top, columns left to right, then bottom), and Edit Mode switches to vertical reordering and hide/show controls.
+
+qui saves your Dashboard layout in the active [Display profile](#display-profiles), so a wide monitor, laptop, and phone can each keep their own layout. When a future qui release adds a new Dashboard card, it appears in the **Cards** shelf with a **New** badge instead of changing your saved layout.
 
 ## Chart
 
@@ -157,6 +176,7 @@ A Display profile is a named set of Display settings. Display settings are the p
 - The collapsed category trees
 - The switches that show empty statuses, categories, and tags
 - The open rows of the instance table of the Dashboard
+- The Dashboard layout (card order, columns, split width, chart height, and hidden cards)
 
 Each browser uses one profile, and only that browser remembers its pick. A browser that never picked a profile uses Default. A private window starts on Default. If you used qui before Display profiles, Default holds the Display settings that you had then.
 

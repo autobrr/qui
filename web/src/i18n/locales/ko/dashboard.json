@@ -130,5 +130,95 @@
     "allDisabled": "모든 인스턴스가 비활성화되어 있습니다",
     "enableInstance": "설정 → 인스턴스에서 인스턴스를 활성화하면 대시보드 통계를 볼 수 있습니다.",
     "enableAction": "인스턴스 설정 열기"
+  },
+  "layout": {
+    "edit": "레이아웃 편집",
+    "editing": "레이아웃 편집 중",
+    "dockLabel": "대시보드 레이아웃 제어",
+    "columnsLabel": "열 레이아웃",
+    "columns": {
+      "one": "1열",
+      "two": "2열",
+      "three": "3열"
+    },
+    "presets": {
+      "button": "프리셋",
+      "title": "기본 레이아웃",
+      "default": {
+        "title": "기본값",
+        "description": "왼쪽에 주요 카드, 오른쪽에 보조 패널 배치"
+      },
+      "instancesFirst": {
+        "title": "인스턴스 우선",
+        "description": "상단에 알림과 인스턴스를 전체 너비로, 하단에 통계 분할 배치"
+      },
+      "threeColumn": {
+        "title": "3열 개요",
+        "description": "상단에 라이브러리 배너, 하단에 3개 열 배치"
+      },
+      "calmFocus": {
+        "title": "간결한 집중",
+        "description": "속도와 인스턴스만 표시하는 단일 열"
+      }
+    },
+    "cardsButton": "카드",
+    "newCard": "신규",
+    "shelfTitle": "다시 추가할 카드를 선택하세요",
+    "shelfAllPlaced": "모든 카드가 대시보드에 배치되어 있습니다",
+    "shelfEmptyHint": "카드 상단 표시줄에서 원하는 카드를 숨길 수 있습니다. 향후 업데이트에 추가되는 새 카드도 여기에 표시됩니다.",
+    "closeShelf": "카드 서랍 닫기",
+    "emptySaveHint": "레이아웃을 저장하려면 카드를 하나 이상 추가하세요.",
+    "reset": "기본값으로 재설정",
+    "cancel": "취소",
+    "done": "완료",
+    "savedToast": "대시보드 레이아웃을 저장했습니다",
+    "resizeSplit": "열 분할 크기 조정",
+    "autoHides": "비어 있으면 자동 숨김",
+    "dragCard": "{{card}} 끌기",
+    "moveToZone": "{{card}}을(를) 다른 구역으로 이동",
+    "moveToZoneShort": "구역으로 이동",
+    "moveUp": "{{card}} 위로 이동",
+    "moveDown": "{{card}} 아래로 이동",
+    "hideCard": "{{card}} 숨기기",
+    "hideCardShort": "카드 숨기기",
+    "chartHeight": {
+      "label": "차트 높이",
+      "compact": "소",
+      "standard": "중",
+      "tall": "대"
+    },
+    "cards": {
+      "speed-chart": "속도 및 차트",
+      "instances": "인스턴스",
+      "top-trackers": "상위 트래커, 최근 24시간",
+      "needs-attention": "주의 필요",
+      "storage": "저장 공간",
+      "library": "라이브러리"
+    },
+    "zones": {
+      "top": "상단, 전체 너비",
+      "col1": "기본 열",
+      "col2": "보조 열",
+      "col3": "세 번째 열",
+      "bottom": "하단, 전체 너비"
+    },
+    "emptyZone": {
+      "top": "전체 너비 상단 구역에 카드를 놓으세요",
+      "col1": "기본 열에 카드를 놓으세요",
+      "col2": "보조 열에 카드를 놓으세요",
+      "col3": "세 번째 열에 카드를 놓으세요",
+      "bottom": "전체 너비 하단 구역에 카드를 놓으세요"
+    },
+    "emptyHints": {
+      "needs-attention": "현재 모두 정상입니다. 알림이 있을 때만 표시됩니다.",
+      "storage": "인스턴스가 남은 공간을 보고할 때 표시됩니다.",
+      "top-trackers": "최근 24시간 업로드 기록이 있을 때 표시됩니다."
+    }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "대시보드 사용자 지정",
+      "description": "카드를 재배치하거나 숨기고 1~3열을 선택하세요. 표시 프로필마다 레이아웃이 따로 저장됩니다."
+    }
   }
 }

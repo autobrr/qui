@@ -28,6 +28,7 @@ import type { DashboardInstanceStats } from "@/lib/dashboard-overview"
 import { _resetHeldPeriodsForTests } from "@/lib/statistics-queries"
 import { formatBytes } from "@/lib/utils"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 import type { InstanceResponse, LiveSamples, ServerState, TrackerCustomization, TransferHistoryInstance, TransferHistoryRow } from "@/types"
 
 const mocks = vi.hoisted(() => {
@@ -548,13 +549,59 @@ describe("DashboardOverview instances", () => {
   })
 
   it("opens the bottom sheet with the details on a tap on a phone", async () => {
+    stubPhone("upright")
     renderOverview([stats(1), stats(2)])
 
     fireEvent.click(within(screen.getByRole("list", { name: "instances.title" })).getByText("instance 2"))
     const sheet = await screen.findByRole("dialog")
+    expect(document.querySelector("[data-vaul-drawer]")).not.toBeNull()
     expect(within(sheet).getByTestId("fact-host").textContent).toContain("http://qbit-2.example.test:8080")
     expect(within(sheet).getByTestId("fact-addresses").textContent).toContain("203.0.113.7")
     expect(within(sheet).getByText("details.openTorrents").closest("a")?.getAttribute("href")).toBe("/instances/2")
+  })
+
+  it("opens a desktop dialog for narrow instance cards and clears selection after widening to the table", async () => {
+    desktop = true
+    const observers: Array<{ cb: ResizeObserverCallback; targets: Element[] }> = []
+    vi.stubGlobal("ResizeObserver", class {
+      private readonly entry: { cb: ResizeObserverCallback; targets: Element[] }
+      constructor(cb: ResizeObserverCallback) {
+        this.entry = { cb, targets: [] }
+        observers.push(this.entry)
+      }
+      observe(target: Element) {
+        this.entry.targets.push(target)
+      }
+      unobserve() {}
+      disconnect() {
+        this.entry.targets = []
+      }
+    })
+    const resizeAll = (width: number) => {
+      act(() => {
+        for (const { cb, targets } of observers) {
+          if (targets.length === 0) continue
+          cb(targets.map(target => ({ target, contentRect: { width } as DOMRectReadOnly }) as ResizeObserverEntry), {} as ResizeObserver)
+        }
+      })
+    }
+
+    renderOverview([stats(1), stats(2)])
+    resizeAll(400)
+
+    fireEvent.click(within(screen.getByRole("list", { name: "instances.title" })).getByText("instance 2"))
+    const dialog = await screen.findByRole("dialog")
+    expect(within(dialog).getByTestId("fact-host").textContent).toContain("http://qbit-2.example.test:8080")
+    expect(document.querySelector("[data-slot=\"dialog-content\"]")).not.toBeNull()
+    expect(document.querySelector("[data-vaul-drawer]")).toBeNull()
+
+    resizeAll(600)
+    expect(screen.getByRole("table", { name: "instances.title" })).toBeTruthy()
+    expect(screen.queryByRole("dialog")).toBeNull()
+
+    resizeAll(400)
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.getByRole("list", { name: "instances.title" })).toBeTruthy()
   })
 
   it("keeps each detail band open on desktop until a click on its row, and keeps the columns of the table", async () => {

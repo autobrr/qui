@@ -134,5 +134,95 @@
     "allDisabled": "Totes les instàncies estan desactivades",
     "enableInstance": "Activa una instància a Configuració → Instàncies per veure les estadístiques del tauler.",
     "enableAction": "Obre la configuració de la instància"
+  },
+  "layout": {
+    "edit": "Edita la disposició",
+    "editing": "Editant la disposició",
+    "dockLabel": "Controls de disposició del tauler",
+    "columnsLabel": "Disposició en columnes",
+    "columns": {
+      "one": "1 col.",
+      "two": "2 col.",
+      "three": "3 col."
+    },
+    "presets": {
+      "button": "Predefinits",
+      "title": "Disposicions inicials",
+      "default": {
+        "title": "Per defecte",
+        "description": "Targetes principals a l'esquerra, panells laterals compactats a la dreta"
+      },
+      "instancesFirst": {
+        "title": "Instàncies primer",
+        "description": "Alertes i instàncies a tota amplada a dalt, estadístiques dividides a sota"
+      },
+      "threeColumn": {
+        "title": "Vista de 3 columnes",
+        "description": "Franja de biblioteca a dalt amb tres columnes a sota"
+      },
+      "calmFocus": {
+        "title": "Enfocament mínim",
+        "description": "Una sola columna amb només velocitat i instàncies"
+      }
+    },
+    "cardsButton": "Targetes",
+    "newCard": "Nou",
+    "shelfTitle": "Selecciona una targeta per tornar-la a afegir",
+    "shelfAllPlaced": "Totes les targetes són al tauler",
+    "shelfEmptyHint": "Amaga qualsevol targeta des de la seva capçalera. Les targetes noves d'actualitzacions futures apareixeran aquí.",
+    "closeShelf": "Tanca el prestatge de targetes",
+    "emptySaveHint": "Afegeix almenys una targeta per desar la disposició.",
+    "reset": "Restableix per defecte",
+    "cancel": "Cancel·la",
+    "done": "Fet",
+    "savedToast": "Disposició del tauler desada",
+    "resizeSplit": "Redimensiona la divisió de columnes",
+    "autoHides": "S'amaga quan és buit",
+    "dragCard": "Arrossega {{card}}",
+    "moveToZone": "Mou {{card}} a una altra secció",
+    "moveToZoneShort": "Mou a la secció",
+    "moveUp": "Puja {{card}}",
+    "moveDown": "Baixa {{card}}",
+    "hideCard": "Amaga {{card}}",
+    "hideCardShort": "Amaga la targeta",
+    "chartHeight": {
+      "label": "Alçada del gràfic",
+      "compact": "P",
+      "standard": "M",
+      "tall": "G"
+    },
+    "cards": {
+      "speed-chart": "Velocitat i gràfic",
+      "instances": "Instàncies",
+      "top-trackers": "Trackers principals, últimes 24 h",
+      "needs-attention": "Requereix atenció",
+      "storage": "Emmagatzematge",
+      "library": "Biblioteca"
+    },
+    "zones": {
+      "top": "Superior, amplada completa",
+      "col1": "Columna principal",
+      "col2": "Columna lateral",
+      "col3": "Tercera columna",
+      "bottom": "Inferior, amplada completa"
+    },
+    "emptyZone": {
+      "top": "Deixa anar una targeta aquí per a una secció superior a tota amplada",
+      "col1": "Deixa anar targetes a la columna principal",
+      "col2": "Deixa anar targetes a la columna lateral",
+      "col3": "Deixa anar targetes a la tercera columna",
+      "bottom": "Deixa anar una targeta aquí per a una secció inferior a tota amplada"
+    },
+    "emptyHints": {
+      "needs-attention": "Tot correcte ara mateix. Només es mostra quan hi ha alertes.",
+      "storage": "Es mostra quan les instàncies informen de l'espai lliure.",
+      "top-trackers": "Es mostra quan hi ha historial de pujada de les últimes 24 h."
+    }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "Personalitza el tauler",
+      "description": "Reordena o amaga targetes i tria d’1 a 3 columnes. Cada perfil de visualització desa la seva pròpia disposició."
+    }
   }
 }

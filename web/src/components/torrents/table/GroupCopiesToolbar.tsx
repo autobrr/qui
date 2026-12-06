@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { FeatureNotice } from "@/components/feature-notice/FeatureNotice"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { isDemo } from "@/lib/demo"
@@ -36,11 +35,9 @@ export function GroupCopiesToolbar({ groupCopies, onToggleGroupCopies }: GroupCo
   if (isDemo) return null
   return (
     <Tooltip disableHoverableContent={true}>
-      <FeatureNotice id="group-copies" onAction={onToggleGroupCopies}>
-        <TooltipTrigger asChild onFocus={(e) => e.preventDefault()}>
-          <GroupCopiesButton groupCopies={groupCopies} aria-label={t("copyGroups.groupCopies")} onClick={onToggleGroupCopies} />
-        </TooltipTrigger>
-      </FeatureNotice>
+      <TooltipTrigger asChild>
+        <GroupCopiesButton groupCopies={groupCopies} aria-label={t("copyGroups.groupCopies")} onClick={onToggleGroupCopies} />
+      </TooltipTrigger>
       <TooltipContent>{groupCopies ? t("copyGroups.ungroupCopies") : t("copyGroups.groupCopies")}</TooltipContent>
     </Tooltip>
   )

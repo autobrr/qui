@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { isClientSettingsLoaded, readClientSetting, subscribeClientSettings, subscribeClientSettingsLoaded, useClientSetting, useClientSettingsLoaded } from "@/lib/client-settings"
 import { isDemo } from "@/lib/demo"
 import { cn } from "@/lib/utils"
-import { getDueNoticeId, markFeatureNoticeSeen, SEEN_SETTING, seenKey } from "./due-notice"
+import { claimDueNotice, markFeatureNoticeSeen, SEEN_SETTING, seenKey } from "./due-notice"
 import { FEATURE_NOTICES, type FeatureNoticeEntry, type FeatureNoticeId } from "./notices"
 
 interface FeatureNoticeProps {
@@ -51,7 +51,7 @@ function FeatureNoticeBubble({ id, onAction, side = "bottom", children }: Featur
     }
   }, [id, notice])
 
-  const open = loaded && present && !seen && !inUse && getDueNoticeId() === id
+  const open = loaded && present && !seen && !inUse && claimDueNotice(id)
 
   const close = (button: HTMLElement) => {
     if (button === document.activeElement) control?.focus()

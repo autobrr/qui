@@ -40,6 +40,7 @@ const SETTING_GROUPS: Record<Exclude<SettingGroup, "shared">, { keys: readonly s
       FILTER_SIDEBAR_COLLAPSED_KEY,
       "qui-accordion",
       "qui-accordion-views-seeded",
+      "qui-dashboard-layout",
       "qui-dashboard-open-instances",
     ],
     prefixes: [...COLUMN_SETUP_PREFIXES, "qui-collapsed-categories-", "qui-show-empty-"],

@@ -6,8 +6,7 @@
 import type { ComponentType } from "react"
 
 import { hasSentProblemReport } from "@/components/problem-reports/report-sent"
-import { GroupCopiesNoticePicture } from "@/components/torrents/table/GroupCopiesNoticePicture"
-import { readGroupCopies } from "@/hooks/usePersistedGroupCopies"
+import { hasCustomDashboardLayout } from "@/hooks/useDashboardLayout"
 import { getDisplayProfiles } from "@/lib/client-settings"
 
 export interface FeatureNoticeEntry {
@@ -21,14 +20,6 @@ export interface FeatureNoticeEntry {
 
 export const FEATURE_NOTICES = [
   {
-    id: "group-copies",
-    titleKey: "torrents:featureNotice.groupCopies.title",
-    descriptionKey: "torrents:featureNotice.groupCopies.description",
-    actionLabelKey: "torrents:featureNotice.groupCopies.action",
-    Picture: GroupCopiesNoticePicture,
-    isInUse: readGroupCopies,
-  },
-  {
     id: "display-profiles",
     titleKey: "torrents:featureNotice.displayProfiles.title",
     descriptionKey: "torrents:featureNotice.displayProfiles.description",
@@ -41,6 +32,13 @@ export const FEATURE_NOTICES = [
     descriptionKey: "common:featureNotice.problemReports.description",
     actionLabelKey: "common:problemReports.reportProblem",
     isInUse: hasSentProblemReport,
+  },
+  {
+    id: "dashboard-layout",
+    titleKey: "dashboard:featureNotice.dashboardLayout.title",
+    descriptionKey: "dashboard:featureNotice.dashboardLayout.description",
+    actionLabelKey: "dashboard:layout.edit",
+    isInUse: hasCustomDashboardLayout,
   },
 ] as const satisfies readonly FeatureNoticeEntry[]
 

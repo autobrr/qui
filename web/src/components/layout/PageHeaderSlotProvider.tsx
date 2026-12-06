@@ -8,6 +8,7 @@ import { useMemo, useState, type ReactNode } from "react"
 
 export function PageHeaderSlotProvider({ children }: { children: ReactNode }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
-  const value = useMemo(() => ({ slot, setSlot }), [slot])
+  const [utilitySlot, setUtilitySlot] = useState<HTMLElement | null>(null)
+  const value = useMemo(() => ({ slot, setSlot, utilitySlot, setUtilitySlot }), [slot, utilitySlot])
   return <PageHeaderSlotContext.Provider value={value}>{children}</PageHeaderSlotContext.Provider>
 }
