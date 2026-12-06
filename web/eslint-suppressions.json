@@ -2216,11 +2216,6 @@
       "count": 2
     }
   },
-  "src/routes/_authenticated.tsx": {
-    "react-refresh/only-export-components": {
-      "count": 1
-    }
-  },
   "src/routes/add.tsx": {
     "react-refresh/only-export-components": {
       "count": 2

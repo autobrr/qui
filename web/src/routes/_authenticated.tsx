@@ -3,14 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { AppShellSkeleton } from "@/components/layout/AppShellSkeleton"
-import { RoutePending } from "@/components/layout/PagePending"
-import { ServerUnreachable } from "@/components/layout/ServerUnreachable"
-import { InShellNotFound } from "@/pages/NotFound"
-import { useAuth } from "@/hooks/useAuth"
-import { AppLayout } from "@/layouts/AppLayout"
+import { AuthLayout } from "@/layouts/AuthLayout"
 import { isDemo } from "@/lib/demo"
-import { createFileRoute, Navigate, redirect, useLocation } from "@tanstack/react-router"
+import { InShellNotFound } from "@/pages/NotFound"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/_authenticated")({
   staticData: { title: null },
@@ -22,22 +18,3 @@ export const Route = createFileRoute("/_authenticated")({
   component: AuthLayout,
   notFoundComponent: InShellNotFound,
 })
-
-function AuthLayout() {
-  const { isAuthenticated, isLoading, serverUnreachable, isCheckingAuth, retryAuthCheck } = useAuth()
-  const location = useLocation()
-
-  if (isLoading) {
-    return <AppShellSkeleton pathname={location.pathname} search={location.search}><RoutePending /></AppShellSkeleton>
-  }
-
-  if (serverUnreachable) {
-    return <ServerUnreachable retrying={isCheckingAuth} onRetry={retryAuthCheck} />
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" />
-  }
-
-  return <AppLayout />
-}
