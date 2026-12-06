@@ -776,6 +776,7 @@
       "requiresLinkMode": "Richiede la modalità hardlink o reflink",
       "belowThreshold": "Troppo pochi file corrispondenti",
       "skippedRecheck": "Richiede un nuovo controllo",
+      "skippedRecheckFixTag": "Richiede un nuovo controllo: tag di correzione diverso",
       "unsafePieces": "I file extra condividono dei pezzi",
       "contentMismatch": "Il contenuto differisce",
       "seasonPackCooldown": "Attende il periodo di attesa del season pack",

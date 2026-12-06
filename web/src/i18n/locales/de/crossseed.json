@@ -776,6 +776,7 @@
       "requiresLinkMode": "Braucht Hardlink- oder Reflink-Modus",
       "belowThreshold": "Zu wenige passende Dateien",
       "skippedRecheck": "Braucht eine Neuprüfung",
+      "skippedRecheckFixTag": "Braucht eine Neuprüfung: Fix-Tag weicht ab",
       "unsafePieces": "Zusätzliche Dateien teilen Pieces",
       "contentMismatch": "Inhalt weicht ab",
       "seasonPackCooldown": "Wartet auf Staffelpaket-Abklingzeit",

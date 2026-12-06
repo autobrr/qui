@@ -776,6 +776,7 @@
       "requiresLinkMode": "Cal el mode d'enllaç dur o reflink",
       "belowThreshold": "Massa pocs fitxers coincidents",
       "skippedRecheck": "Cal una reverificació",
+      "skippedRecheckFixTag": "Cal una reverificació: l'etiqueta de correcció no coincideix",
       "unsafePieces": "Els fitxers extra comparteixen peces",
       "contentMismatch": "El contingut és diferent",
       "seasonPackCooldown": "Espera la pausa del paquet de temporada",

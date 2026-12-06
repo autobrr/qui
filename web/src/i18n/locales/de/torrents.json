@@ -831,6 +831,7 @@
       "noSavePath": "Kein Speicherpfad",
       "invalidContentPath": "Ungültiger Pfad",
       "skippedRecheck": "Übersprungen - Neuprüfung erforderlich",
+      "skippedRecheckFixTag": "Übersprungen - Fix-Tag weicht ab, Neuprüfung erforderlich",
       "skippedUnsafePieces": "Übersprungen - unsichere Pieces",
       "requiresHardlinkReflink": "Übersprungen - erfordert Hardlink-/Reflink-Modus",
       "error": "Fehler",

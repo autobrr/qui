@@ -24,6 +24,7 @@ const reasonKeys = {
   requires_hardlink_reflink: "crossseed:runResult.reasons.requiresLinkMode",
   below_threshold: "crossseed:runResult.reasons.belowThreshold",
   skipped_recheck: "crossseed:runResult.reasons.skippedRecheck",
+  skipped_recheck_fix_tag: "crossseed:runResult.reasons.skippedRecheckFixTag",
   skipped_unsafe_pieces: "crossseed:runResult.reasons.unsafePieces",
   content_mismatch: "crossseed:runResult.reasons.contentMismatch",
   season_pack_cooldown: "crossseed:runResult.reasons.seasonPackCooldown",

@@ -776,6 +776,7 @@
       "requiresLinkMode": "Needs hardlink or reflink mode",
       "belowThreshold": "Too few matching files",
       "skippedRecheck": "Needs a recheck",
+      "skippedRecheckFixTag": "Needs a recheck: fix tag differs",
       "unsafePieces": "Extra files share pieces",
       "contentMismatch": "Content differs",
       "seasonPackCooldown": "Waits for season pack cooldown",
