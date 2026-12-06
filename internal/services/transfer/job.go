@@ -482,9 +482,7 @@ func (j *job) end(ctx context.Context, runErr error) {
 	if off, ok := errors.AsType[*instanceOffError](runErr); ok {
 		j.rec.State = StateWaiting
 		j.logf("Waits until %s is turned on again.", off.name)
-		if j.stoppedSource {
-			j.startSource(ctx)
-		}
+		j.giveBackSource(ctx)
 		j.save(ctx)
 		return
 	}
@@ -503,9 +501,7 @@ func (j *job) end(ctx context.Context, runErr error) {
 	if err := j.removeHelpers(ctx); err != nil {
 		j.logf("qui could not remove its helper torrents: %v", err)
 	}
-	if j.stoppedSource {
-		j.startSource(ctx)
-	}
+	j.giveBackSource(ctx)
 	j.save(ctx)
 	j.notify(ctx, notifications.EventTransferFailed)
 }
@@ -576,6 +572,20 @@ func (j *job) release() {
 	if j.reserved > 0 {
 		j.svc.unreserve(j.target.ID, j.reserved)
 	}
+}
+
+func (j *job) giveBackSource(ctx context.Context) {
+	if !j.stoppedSource {
+		return
+	}
+	for _, p := range j.parts {
+		inst := j.instanceOf(p)
+		if err := j.svc.deps.Sync.BulkAction(ctx, inst.ID, []string{p.Hash.String()}, "pause"); err != nil {
+			j.logf("qui could not stop %s on %s, so %s stays stopped on %s until the next try: %v", j.the(p, "the"), inst.Name, j.torrents("the"), j.source.Name, err)
+			return
+		}
+	}
+	j.startSource(ctx)
 }
 
 func (j *job) startSource(ctx context.Context) {

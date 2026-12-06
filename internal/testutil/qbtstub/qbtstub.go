@@ -103,6 +103,7 @@ type Server struct {
 	LeaveOutNew           bool
 	FailSyncs             int
 	CheckSyncs            int
+	CheckOnStart          bool
 	RecheckSyncs          int
 	ListAfterSyncs        int
 	StaleFileLists        int
