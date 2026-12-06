@@ -60,7 +60,7 @@ describe("theme storage during a default theme visit", () => {
 
     storeThemeId("minimal")
     storeMode("dark")
-    cacheAppliedTheme(minimal, minimal.cssVars.dark)
+    cacheAppliedTheme(minimal)
 
     expect(snapshot()).toEqual(before)
     expect(storedMode()).toBe("dark")
