@@ -196,6 +196,7 @@ func TestProcessSearchCandidate_ContentAnalysisRefusalWritesNoHistory(t *testing
 			svc := testService(t, Parts{
 				Instances:      instanceStore,
 				CrossSeedStore: env.store,
+				RunHistory:     testRunHistory(t),
 				Settings:       env.store,
 				Sync:           base,
 			})
@@ -260,6 +261,7 @@ func TestProcessSearchCandidate_SearchSourceLoadRefusalWritesNoHistory(t *testin
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: env.store,
+		RunHistory:     testRunHistory(t),
 		Settings:       env.store,
 		Sync:           &laterLookupSyncManager{hashFilteringSyncManager: base, later: qbt.TorrentStateMoving},
 	})

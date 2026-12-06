@@ -322,6 +322,7 @@ func TestBuildGazelleClientSet_LoadsSettingsOnce(t *testing.T) {
 	}}
 	svc := testService(t, Parts{
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       settings,
 	})
 
@@ -348,6 +349,7 @@ func TestRefreshSearchQueueCountsCooldownEligibleTorrents(t *testing.T) {
 	require.NoError(t, err)
 	service := testService(t, Parts{
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync:           rig.sm,
 	})
@@ -408,6 +410,7 @@ func TestRefreshSearchQueue_TorznabDisabledCountsAllSources(t *testing.T) {
 
 	service := testService(t, Parts{
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync: &queueTestSyncManager{
 			torrents: []qbt.Torrent{
@@ -482,6 +485,7 @@ func TestRefreshSearchQueue_TorznabDisabledSkipsAlreadyCrossSeeded(t *testing.T)
 
 	service := testService(t, Parts{
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync: &gazelleSkipHashSyncManager{
 			torrents: []qbt.Torrent{
@@ -551,6 +555,7 @@ func TestPropagateDuplicateSearchHistory(t *testing.T) {
 
 	service := testService(t, Parts{
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 	})
 
@@ -600,6 +605,7 @@ func TestStartSearchRun_AllowsGazelleOnlyWhenTorznabUnavailable(t *testing.T) {
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync:           newFakeSyncManager(instance, []qbt.Torrent{}, map[string]qbt.TorrentFiles{}),
 	})
@@ -643,6 +649,7 @@ func TestStartSearchRun_RedOpsPickRequiresAnAPIKey(t *testing.T) {
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync:           newFakeSyncManager(instance, []qbt.Torrent{}, map[string]qbt.TorrentFiles{}),
 	})
@@ -683,6 +690,7 @@ func TestStartSearchRun_RedOpsPickRequiresDecryptableGazelleKey(t *testing.T) {
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: badStore,
+		RunHistory:     testRunHistory(t),
 		Settings:       badStore,
 		Sync:           newFakeSyncManager(instance, []qbt.Torrent{}, map[string]qbt.TorrentFiles{}),
 	})
@@ -719,6 +727,7 @@ func TestStartSearchRun_RedOpsPickSkipsJackettProbe(t *testing.T) {
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Torznab:        newFailingJackettService(errors.New("jackett probe should be skipped")),
 		Sync:           newFakeSyncManager(instance, []qbt.Torrent{}, map[string]qbt.TorrentFiles{}),
@@ -770,6 +779,7 @@ func TestStartSearchRun_FallsBackToGazelleWhenJackettProbeFails(t *testing.T) {
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Torznab:        newFailingJackettService(errors.New("jackett probe failed")),
 		Sync:           newFakeSyncManager(instance, []qbt.Torrent{}, map[string]qbt.TorrentFiles{}),
@@ -816,6 +826,7 @@ func TestStartSearchRun_JackettProbeFailureRequiresGazelle(t *testing.T) {
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Torznab:        newFailingJackettService(errors.New("jackett probe failed")),
 		Sync:           newFakeSyncManager(instance, []qbt.Torrent{}, map[string]qbt.TorrentFiles{}),
@@ -853,6 +864,7 @@ func TestStartSearchRun_RedOpsPickRunsWithNoInterval(t *testing.T) {
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync:           newFakeSyncManager(instance, []qbt.Torrent{}, map[string]qbt.TorrentFiles{}),
 	})
@@ -909,6 +921,7 @@ func TestStartSearchRun_TorznabKeepsConservativeIntervalFloor(t *testing.T) {
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
 			{ID: 1, Name: "Indexer One", Enabled: true},
@@ -1140,6 +1153,7 @@ func TestSearchTorrentMatches_GazelleConfiguredWithoutTargetLookupReturnsNoBacke
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync: &gazelleSkipHashSyncManager{
 			torrents: []qbt.Torrent{
@@ -1214,6 +1228,7 @@ func TestSearchTorrentMatches_GazelleTargetHashSkipReturnsNoBackendForARedOpsPic
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync: &gazelleSkipHashSyncManager{
 			torrents: []qbt.Torrent{
@@ -1557,6 +1572,7 @@ func TestSearchTorrentMatches_RedOpsPickAllowsGazellePrefilterOnlySkip(t *testin
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync: &gazelleSkipHashSyncManager{
 			torrents: []qbt.Torrent{sourceTorrent},
@@ -1737,6 +1753,7 @@ func TestSearchRunLoop_GazelleOnly_DoesNotSleepWhenLookupSkippedByLocalPrefilter
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync: &gazelleSkipHashSyncManager{
 			torrents: []qbt.Torrent{sourceTorrent},
@@ -1860,6 +1877,7 @@ func TestSearchRunLoop_GazelleOnly_SleepsOnlyAfterLookupAttempted(t *testing.T) 
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync: &gazelleSkipHashSyncManager{
 			torrents: []qbt.Torrent{sourceTorrent},
@@ -1963,6 +1981,7 @@ func TestSearchRunLoop_NoBackendDoesNotSleepWithoutLookupAttempt(t *testing.T) {
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync:           newFakeSyncManager(instance, []qbt.Torrent{sourceTorrent}, map[string]qbt.TorrentFiles{}),
 	})
@@ -2049,6 +2068,7 @@ func TestSearchRunLoop_FilteredIndexersDoesNotSleepWithoutRemoteRequest(t *testi
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Torznab: newJackettServiceWithIndexers([]*models.TorznabIndexer{
 			{ID: 1, Name: "Orpheus", BaseURL: "https://orpheus.network", Enabled: true},

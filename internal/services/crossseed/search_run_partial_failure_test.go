@@ -84,6 +84,7 @@ func newSearchRunLoopFixture(t *testing.T, dbName string, syncManager *hashFilte
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync:           syncManager,
 	})
@@ -248,6 +249,7 @@ func TestPersistSearchRun_WritesTheCountersOfEachCandidate(t *testing.T) {
 
 	svc := testService(t, Parts{
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 	})
 	history := &collectedResults{}
@@ -291,6 +293,7 @@ func TestProcessSearchCandidate_IndexerListingFailureStampsNoIndexer(t *testing.
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: env.store,
+		RunHistory:     testRunHistory(t),
 		Settings:       env.store,
 		Torznab:        jackett.NewService(&listFailingIndexerStore{}),
 		Sync: &hashFilteringSyncManager{
