@@ -32,7 +32,7 @@ import { CopyButton } from "@/components/ui/copy-button"
 import { api } from "@/lib/api"
 import { CUSTOM_THEME_PREFIX, type CustomThemeFile } from "@/lib/custom-themes"
 import { useDefaultThemeVisit } from "@/lib/theme-storage"
-import { useLoadingAge } from "@/lib/loading-handoff"
+import { useLoadingWait } from "@/lib/loading-handoff"
 import { buildThemePrompt } from "@/lib/theme-prompt"
 import { copyTextToClipboard } from "@/lib/utils"
 import { refreshCustomThemes } from "@/hooks/useCustomThemes"
@@ -67,7 +67,7 @@ function editorKey(target: CustomThemeEditorTarget): string {
 
 function ThemesPlaceholder() {
   return (
-    <div aria-busy="true" className="animate-appear space-y-4" style={useLoadingAge()}>
+    <div {...useLoadingWait()} aria-busy="true" className="animate-appear space-y-4">
       <div className="flex items-center gap-4">
         <Skeleton className="aspect-[16/10] w-24 shrink-0 bg-muted sm:w-48" />
         <div className="w-full max-w-64 space-y-2">
