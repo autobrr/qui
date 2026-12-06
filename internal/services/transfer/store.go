@@ -188,10 +188,7 @@ func insertRecord(ctx context.Context, tx dbinterface.TxQuerier, r *Record) (int
 }
 
 func insertMember(ctx context.Context, tx dbinterface.TxQuerier, transferID int64, position int, m *Member) error {
-	placement, err := json.Marshal(placementJSON{
-		Category: m.Placement.Category, Tags: m.Placement.Tags, ContentLayout: m.Placement.ContentLayout,
-		SavePathOfTarget: m.Placement.SavePathOfTarget, AutoTMM: m.Placement.AutoTMM, Endpoint: endpointJSONOf(m.Placement.Endpoint),
-	})
+	placement, err := json.Marshal(placementJSONOf(m.Placement))
 	if err != nil {
 		return err
 	}
@@ -298,6 +295,25 @@ func (s *Store) Save(ctx context.Context, r *Record) error {
 		string(r.State), string(steps), string(logLines), string(r.FlushState),
 		r.ReservedBytes, nullTime(r.RetryAt), string(r.FailureClass), r.FailureReason, string(r.Way), r.ID); err != nil {
 		return fmt.Errorf("save transfer %d: %w", r.ID, err)
+	}
+	return nil
+}
+
+func placementJSONOf(p Placement) placementJSON {
+	return placementJSON{
+		Category: p.Category, Tags: p.Tags, ContentLayout: p.ContentLayout,
+		SavePathOfTarget: p.SavePathOfTarget, AutoTMM: p.AutoTMM, Endpoint: endpointJSONOf(p.Endpoint),
+	}
+}
+
+func (s *Store) SavePlacement(ctx context.Context, id int64, position int, p Placement) error {
+	placement, err := json.Marshal(placementJSONOf(p))
+	if err != nil {
+		return err
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE torrent_transfer_members SET placement_json = ? WHERE transfer_id = ? AND position = ?`,
+		string(placement), id, position); err != nil {
+		return fmt.Errorf("save the placement of transfer %d: %w", id, err)
 	}
 	return nil
 }

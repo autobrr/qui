@@ -235,6 +235,9 @@ func TestRetryOfATemporaryFailureLandsTheCategoryAndTagsThatTheSourceHasAtTheRet
 			require.Equal(t, contents(s, path.Join("tv", showName)), tree(t, r.dstDir), "the save path of the first start stays")
 			require.Equal(t, landed{category: tc.category, tags: []string{"radarr"}, managed: tc.managed}, r.landedWith(r.dst, s.hash),
 				"a torrent whose category has another folder stays on manual management")
+			require.Equal(t, tc.category, record.Members[0].Placement.Category, "the details show what the target has")
+			require.Equal(t, []string{"radarr"}, record.Members[0].Placement.Tags)
+			require.Equal(t, tc.managed, record.Members[0].Placement.AutoTMM)
 		})
 	}
 }
@@ -296,4 +299,60 @@ func TestRetryStopsAtACategoryWithAFolderThatLeadsOutOfTheSaveFolder(t *testing.
 	require.Equal(t, transfer.StateFailed, record.State)
 	require.Contains(t, record.FailureReason, "has a folder named . or ..")
 	require.False(t, r.dst.Has(s.hash))
+}
+
+func TestRetryKeepsTheLabelsOfATorrentThatTheTargetAlreadyHas(t *testing.T) {
+	r := newRig(t)
+	s := newShow(t, showName)
+	r.seed(s)
+	r.categoryAndTags(s.hash, "tv", "sonarr")
+	req := r.request(s)
+	req.Placement = fromSource
+	r.dst.ListAfterSyncs = 21
+	failed := r.run(req)
+	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
+	require.True(t, r.dst.Has(s.hash), "the target took the add before the Transfer failed")
+	r.categoryAndTags(s.hash, "movies", "radarr")
+
+	id, err := r.svc.Retry(t.Context(), failed.ID)
+	require.NoError(t, err)
+	require.Equal(t, failed.ID, id, "the same Transfer runs again")
+	r.svc.Wait()
+
+	record := r.get(id)
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Equal(t, landed{category: "tv", tags: []string{"sonarr"}}, r.landedWith(r.dst, s.hash))
+	require.Equal(t, "tv", record.Members[0].Placement.Category, "the details show what the target has")
+	require.Equal(t, []string{"sonarr"}, record.Members[0].Placement.Tags)
+}
+
+func TestRetryPutsTheWholeGroupOnManualManagementWhenACategoryOfTheSourceChanged(t *testing.T) {
+	r := newRig(t)
+	r.dst.AutoManagement = true
+	r.dst.AddCategory("tv", filepath.Join(r.dstDir, "tv"))
+	s := newShow(t, showName)
+	r.seed(s)
+	crossSeed, crossSeedHash := crossSeedOf(t, s)
+	r.src.Seed(crossSeed, r.srcPath())
+	r.categoryAndTags(s.hash, "tv")
+	r.categoryAndTags(crossSeedHash, "tv")
+	req := r.request(s)
+	req.Placement = fromSource
+	r.dst.Reject = http.StatusInternalServerError
+	failed := r.run(req)
+	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
+	r.dst.Reject = 0
+	r.categoryAndTags(crossSeedHash, "movies")
+
+	_, err := r.svc.Retry(t.Context(), failed.ID)
+	require.NoError(t, err)
+	r.svc.Wait()
+
+	record := r.get(failed.ID)
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Equal(t, landed{category: "tv"}, r.landedWith(r.dst, s.hash))
+	require.Equal(t, landed{category: "movies"}, r.landedWith(r.dst, crossSeedHash))
+	for _, m := range record.Members {
+		require.False(t, m.Placement.AutoTMM, "the details of %s show what the target has", m.Name)
+	}
 }
