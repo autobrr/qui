@@ -30,6 +30,7 @@ import { usePageTitle } from "@/hooks/usePageTitle"
 import { useTitleBarSpeeds } from "@/hooks/useTitleBarSpeeds"
 import { api } from "@/lib/api"
 import { readCachedDashboardStats, readCachedInstances, saveCachedDashboardStats, type CachedDashboardStatsMap } from "@/lib/boot-cache"
+import { useClientSettingsSettled } from "@/lib/client-settings"
 import type { DashboardInstanceStats } from "@/lib/dashboard-overview"
 import {
   DASHBOARD_STATS_FALLBACK_ORDER,
@@ -753,6 +754,7 @@ export function Dashboard() {
   const hasActiveInstances = activeInstances.length > 0
   const { isHiddenDelayed } = useDelayedVisibility(3000)
   const [titleBarSpeedsEnabled] = usePersistedTitleBarSpeeds(false)
+  const settingsSettled = useClientSettingsSettled()
   const [editMode, setEditMode] = useState(false)
 
   const statsData = useAllInstanceStats(activeInstances, { enabled: !isHiddenDelayed })
@@ -827,10 +829,13 @@ export function Dashboard() {
                   className="shrink-0"
                   aria-label={editMode ? t("layout.editing") : t("layout.edit")}
                   aria-expanded={editMode}
+                  aria-disabled={!settingsSettled || undefined}
                   onPointerEnter={() => void LazyDashboardLayoutEditor.preload()}
                   onFocus={() => void LazyDashboardLayoutEditor.preload()}
                   onTouchStart={() => void LazyDashboardLayoutEditor.preload()}
-                  onClick={() => setEditMode(value => !value)}
+                  onClick={() => {
+                    if (settingsSettled) setEditMode(value => !value)
+                  }}
                 >
                   <LayoutGrid className="size-4" aria-hidden="true" />
                 </Button>

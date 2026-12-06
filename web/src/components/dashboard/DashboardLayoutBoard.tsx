@@ -6,6 +6,7 @@
 import { LazyDashboardLayoutEditor } from "@/components/dashboard/lazy-dashboard-layout-editor"
 import { useDashboardLayout } from "@/hooks/useDashboardLayout"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
+import { useClientSettingsSettled } from "@/lib/client-settings"
 import {
   allPlacedCards,
   type DashboardCardId,
@@ -57,10 +58,12 @@ export function DashboardLayoutBoard({
 }: DashboardLayoutBoardProps) {
   const isDesktop = useMediaQuery("(min-width: 1024px)")
   const [savedLayout, setSavedLayout] = useDashboardLayout()
+  const settingsSettled = useClientSettingsSettled()
   const editorLoaded = LazyDashboardLayoutEditor.useLoaded()
   const placed = useMemo(() => allPlacedCards(savedLayout), [savedLayout])
+  const canEdit = editMode && settingsSettled
 
-  if (editMode && editorLoaded) {
+  if (canEdit && editorLoaded) {
     return (
       <LazyDashboardLayoutEditor
         savedLayout={savedLayout}
@@ -87,7 +90,7 @@ export function DashboardLayoutBoard({
 
   return (
     <div className="space-y-6">
-      {editMode && (
+      {canEdit && (
         <LazyDashboardLayoutEditor
           savedLayout={savedLayout}
           isDesktop={isDesktop}

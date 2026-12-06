@@ -81,6 +81,7 @@ export function DashboardLayoutEditor({
   const [activeDragId, setActiveDragId] = useState<DashboardCardId | null>(null)
   const [draggingSplit, setDraggingSplit] = useState<number | null>(null)
   const columnsRef = useRef<HTMLDivElement>(null)
+  const dragStartLayoutRef = useRef<DashboardLayout | null>(null)
 
   const splitPercent = draggingSplit ?? draftLayout.splitPercent
   const placed = useMemo(() => allPlacedCards(draftLayout), [draftLayout])
@@ -101,7 +102,9 @@ export function DashboardLayoutEditor({
 
   const handleDragStart = (event: DragStartEvent) => {
     const id = event.active.id
-    if (isDashboardCardId(id)) setActiveDragId(id)
+    if (!isDashboardCardId(id)) return
+    dragStartLayoutRef.current = cloneDashboardLayout(draftLayout)
+    setActiveDragId(id)
   }
 
   const handleDragOver = (event: DragOverEvent) => {
@@ -122,7 +125,16 @@ export function DashboardLayoutEditor({
     })
   }
 
+  const handleDragCancel = () => {
+    setActiveDragId(null)
+    if (dragStartLayoutRef.current) {
+      setDraftLayout(dragStartLayoutRef.current)
+      dragStartLayoutRef.current = null
+    }
+  }
+
   const handleDragEnd = (event: DragEndEvent) => {
+    dragStartLayoutRef.current = null
     setActiveDragId(null)
     const { active, over } = event
     if (!over || !isDashboardCardId(active.id)) return
@@ -183,17 +195,25 @@ export function DashboardLayoutEditor({
       setDraggingSplit(latest)
     }
 
-    const onUp = () => {
+    const cleanup = () => {
       window.removeEventListener("pointermove", onMove)
       window.removeEventListener("pointerup", onUp)
-      window.removeEventListener("pointercancel", onUp)
+      window.removeEventListener("pointercancel", onCancel)
       setDraggingSplit(null)
+    }
+
+    const onUp = () => {
+      cleanup()
       setDraftLayout(prev => ({ ...prev, splitPercent: latest }))
+    }
+
+    const onCancel = () => {
+      cleanup()
     }
 
     window.addEventListener("pointermove", onMove)
     window.addEventListener("pointerup", onUp)
-    window.addEventListener("pointercancel", onUp)
+    window.addEventListener("pointercancel", onCancel)
   }
 
   const handleSplitKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -243,6 +263,7 @@ export function DashboardLayoutEditor({
         collisionDetection={closestCorners}
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
+        onDragCancel={handleDragCancel}
         onDragEnd={handleDragEnd}
       >
         {isDesktop ? (

@@ -10,11 +10,19 @@ import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
+import { LazyDashboardLayoutEditor } from "@/components/dashboard/lazy-dashboard-layout-editor"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { StreamState } from "@/contexts/SyncStreamContext"
 import { readCachedDashboardStats, saveCachedDashboardStats } from "@/lib/boot-cache"
 import { setSignedInHint } from "@/lib/boot-prefetch"
-import { _resetClientSettingsForTests, readRaw, seedAndMarkReady } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, applyServerSettings, readClientSetting, readRaw, seedAndMarkReady } from "@/lib/client-settings"
+import {
+  cloneDashboardLayout,
+  DASHBOARD_LAYOUT_SETTING_KEY,
+  DEFAULT_DASHBOARD_LAYOUT,
+  hideCard,
+  parseDashboardLayout
+} from "@/lib/dashboard-layout"
 import { stubPhone } from "@/test/stubPhone"
 import { createDashboardStatsFallbackQueryKey } from "@/lib/dashboard-stream"
 import { STREAM_ERROR_DISCONNECTED } from "@/lib/sync-stream-state"
@@ -174,6 +182,53 @@ describe("Dashboard header", () => {
     )
 
     expect(screen.queryByRole("button", { name: /incognito mode/i })).toBeNull()
+    client.clear()
+    vi.unstubAllGlobals()
+  })
+
+  it("waits for client settings to settle before enabling layout editing", async () => {
+    stubPhone("desktop")
+    _resetClientSettingsForTests()
+    await LazyDashboardLayoutEditor.preload()
+    mocks.state = healthy
+    mocks.instances = instances
+    mocks.getTorrents.mockResolvedValue({ torrents: [], total: 0 })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+    render(
+      <RouterContextProvider router={router}>
+        <QueryClientProvider client={client}>
+          <TooltipProvider>
+            <Dashboard />
+          </TooltipProvider>
+        </QueryClientProvider>
+      </RouterContextProvider>
+    )
+
+    const editButton = screen.getByRole("button", { name: "Edit layout" })
+    expect(editButton.getAttribute("aria-disabled")).toBe("true")
+    fireEvent.click(editButton)
+    expect(editButton.getAttribute("aria-expanded")).toBe("false")
+    expect(screen.queryByRole("region", { name: "Dashboard layout controls" })).toBeNull()
+
+    const serverLayout = hideCard(cloneDashboardLayout(DEFAULT_DASHBOARD_LAYOUT), "storage")
+    const serverSettings = { [DASHBOARD_LAYOUT_SETTING_KEY]: JSON.stringify(serverLayout) }
+    act(() => {
+      applyServerSettings(serverSettings)
+      seedAndMarkReady(serverSettings)
+    })
+
+    expect(editButton.getAttribute("aria-disabled")).toBeNull()
+    fireEvent.click(editButton)
+    expect(screen.getByRole("region", { name: "Dashboard layout controls" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Hide Storage" })).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+    const saved = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(saved.zones.col2).not.toContain("storage")
     client.clear()
     vi.unstubAllGlobals()
   })

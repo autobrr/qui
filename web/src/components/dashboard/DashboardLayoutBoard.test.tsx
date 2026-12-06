@@ -9,22 +9,49 @@ import { LazyDashboardLayoutEditor } from "@/components/dashboard/lazy-dashboard
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   _resetClientSettingsForTests,
+  applyServerSettings,
   createDisplayProfile,
   pickDisplayProfile,
   readClientSetting,
   seedAndMarkReady
 } from "@/lib/client-settings"
 import {
+  cloneDashboardLayout,
   DASHBOARD_CARD_IDS,
   DASHBOARD_LAYOUT_SETTING_KEY,
   DEFAULT_DASHBOARD_LAYOUT,
+  hideCard,
   parseDashboardLayout,
+  zoneDropId,
   type DashboardCardId
 } from "@/lib/dashboard-layout"
 import { DEFAULT_DISPLAY_PROFILE_ID } from "@/lib/display-profiles"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { useState } from "react"
+import type { DndContextProps, DragCancelEvent, DragEndEvent, DragOverEvent, DragStartEvent } from "@dnd-kit/core"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { useState, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const dndMocks = vi.hoisted(() => ({
+  onDragStart: undefined as DndContextProps["onDragStart"],
+  onDragOver: undefined as DndContextProps["onDragOver"],
+  onDragEnd: undefined as DndContextProps["onDragEnd"],
+  onDragCancel: undefined as DndContextProps["onDragCancel"],
+}))
+
+vi.mock("@dnd-kit/core", async (importOriginal) => {
+  const dndKit = await importOriginal<typeof import("@dnd-kit/core")>()
+  return {
+    ...dndKit,
+    DndContext: (props: DndContextProps) => {
+      dndMocks.onDragStart = props.onDragStart
+      dndMocks.onDragOver = props.onDragOver
+      dndMocks.onDragEnd = props.onDragEnd
+      dndMocks.onDragCancel = props.onDragCancel
+      return <dndKit.DndContext {...props} />
+    },
+    DragOverlay: ({ children }: { children?: ReactNode }) => <div data-testid="drag-overlay">{children}</div>,
+  }
+})
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -69,9 +96,60 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  dndMocks.onDragStart = undefined
+  dndMocks.onDragOver = undefined
+  dndMocks.onDragEnd = undefined
+  dndMocks.onDragCancel = undefined
   localStorage.clear()
   _resetClientSettingsForTests()
 })
+
+function makeActive(id: DashboardCardId) {
+  return { id, data: { current: undefined }, rect: { current: { initial: null, translated: null } } }
+}
+
+function makeOver(id: string) {
+  const rect = { width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 }
+  return { id, rect, disabled: false, data: { current: undefined } }
+}
+
+function dragStart(id: DashboardCardId) {
+  const event: DragStartEvent = { active: makeActive(id), activatorEvent: new Event("pointerdown") }
+  act(() => dndMocks.onDragStart?.(event))
+}
+
+function dragOver(activeId: DashboardCardId, overId: string) {
+  const event: DragOverEvent = {
+    active: makeActive(activeId),
+    over: makeOver(overId),
+    activatorEvent: new Event("pointermove"),
+    collisions: null,
+    delta: { x: 0, y: 0 },
+  }
+  act(() => dndMocks.onDragOver?.(event))
+}
+
+function dragEnd(activeId: DashboardCardId, overId: string) {
+  const event: DragEndEvent = {
+    active: makeActive(activeId),
+    over: makeOver(overId),
+    activatorEvent: new Event("pointerup"),
+    collisions: null,
+    delta: { x: 0, y: 0 },
+  }
+  act(() => dndMocks.onDragEnd?.(event))
+}
+
+function dragCancel(activeId: DashboardCardId) {
+  const event: DragCancelEvent = {
+    active: makeActive(activeId),
+    over: null,
+    activatorEvent: new Event("keydown"),
+    collisions: null,
+    delta: { x: 0, y: 0 },
+  }
+  act(() => dndMocks.onDragCancel?.(event))
+}
 
 describe("DashboardLayoutBoard", () => {
   it("auto-hides empty conditional cards outside Edit Mode and previews them while editing", () => {
@@ -168,5 +246,136 @@ describe("DashboardLayoutBoard", () => {
 
     fireEvent.keyDown(divider, { key: "Enter" })
     expect(divider.getAttribute("aria-valuenow")).toBe("72")
+  })
+
+  it("restores the pre-drag layout and clears the drag overlay when a cross-zone drag cancels", () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByText("toggle-edit"))
+
+    dragStart("instances")
+    expect(screen.getByTestId("drag-overlay").textContent).toContain("instances")
+
+    dragOver("instances", zoneDropId("col2"))
+    dragCancel("instances")
+
+    expect(screen.getByTestId("drag-overlay").textContent).toBe("")
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+
+    const saved = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(saved.zones.col1).toContain("instances")
+    expect(saved.zones.col2).not.toContain("instances")
+  })
+
+  it("persists a cross-zone move and clears the drag overlay when a drag completes", () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByText("toggle-edit"))
+
+    dragStart("instances")
+    dragOver("instances", zoneDropId("col2"))
+    dragEnd("instances", zoneDropId("col2"))
+
+    expect(screen.getByTestId("drag-overlay").textContent).toBe("")
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+
+    const saved = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(saved.zones.col2).toContain("instances")
+    expect(saved.zones.col1).not.toContain("instances")
+  })
+
+  it("restores the split width when a split divider pointer drag cancels", () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByText("toggle-edit"))
+
+    const divider = screen.getByRole("separator", { name: "Resize column split" })
+    const columns = divider.parentElement
+    expect(columns).not.toBeNull()
+    vi.spyOn(columns!, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 1000,
+      bottom: 400,
+      width: 1000,
+      height: 400,
+      toJSON: () => ({}),
+    })
+
+    fireEvent.pointerDown(divider, { clientX: 720 })
+    fireEvent.pointerMove(window, { clientX: 500 })
+    expect(divider.getAttribute("aria-valuenow")).toBe("50")
+
+    fireEvent.pointerCancel(window)
+    expect(divider.getAttribute("aria-valuenow")).toBe("72")
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+    const saved = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(saved.splitPercent).toBe(72)
+  })
+
+  it("persists the split width when a split divider pointer drag completes", () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByText("toggle-edit"))
+
+    const divider = screen.getByRole("separator", { name: "Resize column split" })
+    const columns = divider.parentElement
+    expect(columns).not.toBeNull()
+    vi.spyOn(columns!, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 1000,
+      bottom: 400,
+      width: 1000,
+      height: 400,
+      toJSON: () => ({}),
+    })
+
+    fireEvent.pointerDown(divider, { clientX: 720 })
+    fireEvent.pointerMove(window, { clientX: 500 })
+    fireEvent.pointerUp(window)
+    expect(divider.getAttribute("aria-valuenow")).toBe("50")
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+    const saved = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(saved.splitPercent).toBe(50)
+  })
+
+  it("waits for client settings to settle before mounting the layout editor", () => {
+    _resetClientSettingsForTests()
+    render(<Harness />)
+    fireEvent.click(screen.getByText("toggle-edit"))
+
+    expect(screen.queryByRole("region", { name: "Dashboard layout controls" })).toBeNull()
+
+    const serverLayout = hideCard(cloneDashboardLayout(DEFAULT_DASHBOARD_LAYOUT), "storage")
+    const serverSettings = { [DASHBOARD_LAYOUT_SETTING_KEY]: JSON.stringify(serverLayout) }
+    act(() => {
+      applyServerSettings(serverSettings)
+      seedAndMarkReady(serverSettings)
+    })
+
+    expect(screen.getByRole("region", { name: "Dashboard layout controls" })).toBeTruthy()
+    expect(screen.queryByTestId("card-storage")).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+    const saved = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(saved.zones.col2).not.toContain("storage")
   })
 })
