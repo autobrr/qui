@@ -2,7 +2,6 @@
 
 ## React Effects
 
-- ESLint reports a second effect, or an effect that returns no cleanup, in a hook of `effectHooks` in `web/eslint.config.js` as `qui/effect-hook-shape`. ADR 0083 has the reason.
 - A fetch in a hook of `effectHooks` drops a stale response.
 - Reference: https://react.dev/learn/you-might-not-need-an-effect
 
@@ -49,6 +48,10 @@
 ## List filter
 
 - A list that shows one value of one field (a status, an outcome, or a kind) or All filters with `ListFilter` from `@/components/kit/ListFilter`, as Transfers (`/transfers`) does. Lint fails a hand-made filter of toggle buttons or a radio group. A filter built from `Tabs`, a `Select`, or a `DropdownMenu` passes lint, so a reviewer reports it.
+
+## Run history
+
+- A pull request that changes the run row or the run dialog (`web/src/components/run-history/`) attaches a recording of a live run at 390 px and at 1280 px. jsdom does no layout, so only a recording shows that no row and no line moves while the counts change.
 
 ## Page layout
 

@@ -78,25 +78,13 @@
     "excludeTags": "Exclude tags",
     "noTagsExcluded": "No tags excluded.",
     "tagsSkipped": "{{count}} tag(s) will be skipped.",
-    "recentRssRuns": "Recent RSS runs",
-    "noRunsYet": "No runs yet",
-    "noRunsRecorded": "No RSS automation runs recorded yet.",
-    "scheduled": "Scheduled",
-    "manual": "Manual",
-    "other": "Other",
     "dryRun": "Dry run",
     "stopping": "Stopping...",
     "cancel": "Cancel",
     "runNow": "Run now",
     "saveSettings": "Save RSS automation settings",
     "requiresTorznabIndexer": "RSS automation runs require at least one Torznab indexer.",
-    "items": "{{count}} items",
-    "failedCount": "{{count}} failed",
     "runError": "Error: {{message}}",
-    "runSummary_one": "{{count}} run • +{{added}}",
-    "runSummary_other": "{{count}} runs • +{{added}}",
-    "runSummaryWithFailures_one": "{{count}} run • +{{added}} • {{failed}} failed",
-    "runSummaryWithFailures_other": "{{count}} runs • +{{added}} • {{failed}} failed",
     "runDisabledCooldown": "Manual runs are limited to every {{minutes}}-minute interval. Try again in {{remaining}}."
   },
   "webhook": {
@@ -329,7 +317,7 @@
       "rescueTitleMismatches": "Rescue title mismatches",
       "rescueTitleMismatchesDescription": "Try up to three exact-size results per source search, total across all indexers. qui checks all data before it starts the torrent. A rescue that fails still counts as a download on your tracker. Skip recheck turns this off.",
       "skipRecheck": "Skip recheck-required matches",
-      "skipRecheckDescription": "Skip matches that need a recheck because of renamed paths, extra or missing files, link-mode fallback, or disc layouts (BDMV/VIDEO_TS). This also skips exact-size matches that rely on different season, episode, or release-group details. qui still adds a byte-complete match without a recheck. In a byte-complete match, every file has a file of the same size, there are no extra files, and at most the paths differ. An episode from a season pack, a disc layout, an exact-size match with different details, same-size files with unclear names, and a renamed .nfo or subtitle file are never byte-complete matches. When this option is off, qui adds these matches paused and rechecks them.",
+      "skipRecheckDescription": "Skip matches that need a recheck because of renamed paths, extra or missing files, link-mode fallback, or disc layouts (BDMV/VIDEO_TS). This also skips exact-size matches that rely on different season, episode, or release-group details. qui still adds a byte-complete match without a recheck. In a byte-complete match, every file has a file of the same size, there are no extra files, and at most the paths differ. An episode from a season pack, a disc layout, an exact-size match with different details, same-size files with unclear names, and a renamed .nfo or subtitle file are never byte-complete matches. When this option is off, qui adds these matches paused and rechecks them. Albums from RED and OPS matched by size alone with nothing to download are still added paused and checked to 100%, even when this option is on.",
       "pieceBoundaryDisabled": "Piece boundary safety check currently disabled",
       "pieceBoundaryEnabled": "Piece boundary safety check enabled",
       "pieceBoundaryDisabledDescription": "Allow matches even if extra files share pieces with content. May corrupt existing seeded files if content differs. Consider reflink mode instead.",
@@ -787,6 +775,7 @@
       "requiresLinkMode": "Needs hardlink or reflink mode",
       "belowThreshold": "Too few matching files",
       "skippedRecheck": "Needs a recheck",
+      "skippedRecheckFixTag": "Needs a recheck: fix tag differs",
       "unsafePieces": "Extra files share pieces",
       "contentMismatch": "Content differs",
       "seasonPackCooldown": "Waits for season pack cooldown",
@@ -808,14 +797,10 @@
       "requestFailed": "Add request failed",
       "canceled": "Canceled"
     },
-    "indexerLabel": "Indexer",
-    "instanceLabel": "Instance",
     "matches": "matches {{name}}",
-    "loading": "Loading results",
     "loadFailed": "Could not load results",
     "retry": "Retry",
     "showMore": "Show more",
-    "showing": "Showing {{shown}} of {{total}}",
     "notKept": "Results from before the upgrade were not kept",
     "skippedNotKept": "Skipped results are kept for the 10 newest runs"
   },
@@ -863,5 +848,60 @@
     "noneSet": "All categories and tags, none excluded",
     "someSet_one": "{{count}} filter set",
     "someSet_other": "{{count}} filters set"
+  },
+  "runHistory": {
+    "title": "Recent RSS runs",
+    "lastRun": "Last run {{time}} · {{outcome}}",
+    "addedInWeek_one": "{{count, number}} added in 7 days",
+    "addedInWeek_other": "{{count, number}} added in 7 days",
+    "noRuns": "No runs yet",
+    "noRunsInFilter": "No runs match this filter",
+    "filterLabel": "Runs",
+    "filters": {
+      "added": "Added",
+      "failed": "Failed"
+    },
+    "showOlder": "Show older",
+    "loadFailed": "Could not load runs",
+    "trigger": {
+      "scheduled": "Scheduled",
+      "manual": "Manual"
+    },
+    "dryRun": "Dry run",
+    "outcome": {
+      "nothingNew": "Nothing new",
+      "failed": "Failed",
+      "running": "Running",
+      "added_one": "{{count, number}} added",
+      "added_other": "{{count, number}} added",
+      "wouldAdd_one": "{{count, number}} would be added",
+      "wouldAdd_other": "{{count, number}} would be added",
+      "failedCount_one": "{{count, number}} failed",
+      "failedCount_other": "{{count, number}} failed",
+      "stranded_one": "{{count, number}} stranded",
+      "stranded_other": "{{count, number}} stranded"
+    },
+    "checked_one": "{{count, number}} checked",
+    "checked_other": "{{count, number}} checked",
+    "dialog": {
+      "title": "RSS run {{time}}",
+      "filterLabel": "Results",
+      "search": "Search releases and torrents",
+      "skipped_one": "{{count, number}} skipped",
+      "skipped_other": "{{count, number}} skipped",
+      "showAllSkipped": "Show every skipped reason",
+      "empty": "No results",
+      "noMatches": "No results match the search",
+      "showing": "Showing {{shown, number}} of {{total, number}}",
+      "newResults_one": "{{count, number}} new result",
+      "newResults_other": "{{count, number}} new results",
+      "showNew": "Show"
+    },
+    "detail": {
+      "error": "Error",
+      "instance": "Instance",
+      "route": "Route",
+      "matches": "Matches"
+    }
   }
 }

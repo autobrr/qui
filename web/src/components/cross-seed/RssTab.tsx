@@ -4,24 +4,22 @@
  */
 
 import { Field } from "@/components/kit/Field"
-import { RSSRunItem } from "@/components/cross-seed/RssRunItem"
 import { RunFooter } from "@/components/cross-seed/RunFooter"
 import { AutoResumeSwitch, SourceFilterFields, SourceTagsField } from "@/components/cross-seed/SourceCardFields"
 import { sameForm, useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
 import { UnsavedMark } from "@/components/cross-seed/UnsavedMark"
-import { Badge } from "@/components/ui/badge"
+import { invalidateRssRunList } from "@/components/run-history/queries"
+import { RssRunHistory } from "@/components/run-history/RssRunHistory"
+import { useRssRunNow } from "@/components/run-history/run-now"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { MultiSelect } from "@/components/ui/multi-select"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
-  crossSeedRunsQuery,
   useActiveInstances,
   useAggregatedInstanceMetadata,
   useCrossSeedStatus,
@@ -35,9 +33,9 @@ import { cn } from "@/lib/utils"
 import { normalizeNumberList } from "@/lib/cross-seed-utils"
 import { rssRunState } from "@/lib/run-state"
 import { useSitePickOptions } from "@/lib/site-pick"
-import type { CrossSeedAutomationSettings, CrossSeedRun, CrossSeedRunListItem } from "@/types"
-import { useMutation, useQuery } from "@tanstack/react-query"
-import { ChevronDown, Clock, History, Play, Zap } from "lucide-react"
+import type { CrossSeedAutomationSettings, CrossSeedRun } from "@/types"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { Play } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -88,21 +86,17 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
   const [form, setForm] = useState<RssFormState>(() => seedRssForm(settings))
   const [dryRun, setDryRun] = useState(false)
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({})
-  const [rssRunsOpen, setRssRunsOpen] = useState(false)
   const dirty = !sameForm(form, seedRssForm(settings))
   useUnsavedMark(unsavedRef, dirty)
 
   const { data: status, isLoading: statusLoading, refetch: refetchStatus } = useCrossSeedStatus()
-  const { data: runList, refetch: refetchRuns } = useQuery(crossSeedRunsQuery)
-  const runs = runList?.runs
+  const queryClient = useQueryClient()
   const { data: sourceMetadata } = useAggregatedInstanceMetadata(form.targetInstanceIds)
 
-  const triggerRunMutation = useMutation({
-    mutationFn: (payload: { dryRun?: boolean }) => api.triggerCrossSeedRun(payload),
+  const triggerRunMutation = useRssRunNow({
     onSuccess: () => {
       toast.success(t("toast.automationRunStarted"))
       refetchStatus()
-      refetchRuns()
     },
     onError: (error: Error) => {
       if (handleIndexerError(error, t("automation.requiresTorznabIndexer"))) {
@@ -117,7 +111,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
     onSuccess: () => {
       toast.success(t("toast.rssAutomationRunCanceled"))
       refetchStatus()
-      refetchRuns()
+      void invalidateRssRunList(queryClient)
     },
     onError: (error: Error) => {
       toast.error(error.message)
@@ -180,42 +174,6 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
     [activeInstances]
   )
 
-
-  const groupedRuns = useMemo(() => {
-    const result: Record<"scheduled" | "manual" | "other", CrossSeedRunListItem[]> = {
-      scheduled: [],
-      manual: [],
-      other: [],
-    }
-    if (!runs) {
-      return result
-    }
-    for (const run of runs) {
-      if (run.triggeredBy === "scheduler") {
-        result.scheduled.push(run)
-      } else if (run.triggeredBy === "api") {
-        result.manual.push(run)
-      } else {
-        result.other.push(run)
-      }
-    }
-    return {
-      scheduled: result.scheduled.slice(0, 5),
-      manual: result.manual.slice(0, 5),
-      other: result.other.slice(0, 5),
-    }
-  }, [runs])
-
-  const runSummaryStats = useMemo(() => {
-    if (!runs || runs.length === 0) {
-      return { totalAdded: 0, totalFailed: 0, totalRuns: 0 }
-    }
-    return {
-      totalAdded: runs.reduce((sum, run) => sum + run.crossSeedsAdded, 0),
-      totalFailed: runs.reduce((sum, run) => sum + run.candidatesFailed, 0),
-      totalRuns: runs.length,
-    }
-  }, [runs])
 
   return (
     <Card>
@@ -350,80 +308,7 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
           />
         </div>
 
-        <Separator />
-
-        <Collapsible open={rssRunsOpen} onOpenChange={setRssRunsOpen}>
-          <div className="rounded-xl border bg-card text-card-foreground shadow-sm">
-            <CollapsibleTrigger className="flex w-full items-center justify-between px-4 py-4 hover:cursor-pointer text-left hover:bg-muted/50 transition-colors rounded-xl">
-              <div className="flex items-center gap-2">
-                <History className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-medium">{t("automation.recentRssRuns")}</span>
-                {runs && runs.length > 0 ? (
-                  <Badge variant="secondary">
-                    {runSummaryStats.totalFailed > 0? t("automation.runSummaryWithFailures", { count: runSummaryStats.totalRuns, added: runSummaryStats.totalAdded, failed: runSummaryStats.totalFailed }): t("automation.runSummary", { count: runSummaryStats.totalRuns, added: runSummaryStats.totalAdded })}
-                  </Badge>
-                ) : (
-                  <span className="text-xs text-muted-foreground">{t("automation.noRunsYet")}</span>
-                )}
-              </div>
-              <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${rssRunsOpen ? "rotate-180" : ""}`} />
-            </CollapsibleTrigger>
-
-            <CollapsibleContent>
-              <div className="px-4 pb-3 space-y-3">
-                {runs && runs.length > 0 ? (
-                  <div className="space-y-4">
-                    {groupedRuns.scheduled.length > 0 && (
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-sm font-medium">
-                          <Clock className="h-4 w-4 text-chart-2" />
-                          {t("automation.scheduled")} ({groupedRuns.scheduled.length})
-                        </div>
-                        <div className="space-y-1">
-                          {groupedRuns.scheduled.map(run => (
-                            <RSSRunItem key={run.id} run={run} formatDateValue={formatDateValue} />
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {groupedRuns.manual.length > 0 && (
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-sm font-medium">
-                          <Zap className="h-4 w-4 text-chart-4" />
-                          {t("automation.manual")} ({groupedRuns.manual.length})
-                        </div>
-                        <div className="space-y-1">
-                          {groupedRuns.manual.map(run => (
-                            <RSSRunItem key={run.id} run={run} formatDateValue={formatDateValue} />
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {groupedRuns.other.length > 0 && (
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-sm font-medium">
-                          <History className="h-4 w-4 text-muted-foreground" />
-                          {t("automation.other")} ({groupedRuns.other.length})
-                        </div>
-                        <div className="space-y-1">
-                          {groupedRuns.other.map(run => (
-                            <RSSRunItem key={run.id} run={run} formatDateValue={formatDateValue} />
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="text-center py-2 text-xs text-muted-foreground">
-                    {t("automation.noRunsRecorded")}
-                  </div>
-                )}
-              </div>
-            </CollapsibleContent>
-          </div>
-        </Collapsible>
+        <RssRunHistory />
       </CardContent>
       <RunFooter
         state={runState}

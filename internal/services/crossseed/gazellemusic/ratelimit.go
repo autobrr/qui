@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/rs/zerolog"
 )
 
 const (
@@ -39,25 +41,44 @@ type refusalAnswer struct {
 }
 
 type refusalInfo struct {
-	TTL json.Number `json:"ttl"`
+	TTL       json.Number `json:"ttl"`
+	Balance   json.Number `json:"balance"`
+	Total     json.Number `json:"total"`
+	Overshoot json.Number `json:"overshoot"`
 }
 
-func refusalCooldown(resp *http.Response, body []byte, now time.Time) (time.Duration, bool) {
+func (i refusalInfo) addCounters(event *zerolog.Event) *zerolog.Event {
+	for _, counter := range []struct {
+		name  string
+		value json.Number
+	}{{"ttl", i.TTL}, {"balance", i.Balance}, {"total", i.Total}, {"overshoot", i.Overshoot}} {
+		if number, err := counter.value.Float64(); err == nil {
+			event = event.Float64(counter.name, number)
+		}
+	}
+	return event
+}
+
+type refusal struct {
+	cooldown time.Duration
+	info     refusalInfo
+}
+
+func parseRefusal(resp *http.Response, body []byte, now time.Time) (refusal, bool) {
 	var answer refusalAnswer
 	_ = json.Unmarshal(body, &answer)
 	if resp.StatusCode != http.StatusTooManyRequests && !strings.EqualFold(strings.TrimSpace(answer.Error), "Rate limit exceeded") {
-		return 0, false
-	}
-	if wait, ok := retryAfter(resp.Header.Get("Retry-After"), now); ok {
-		return wait, true
+		return refusal{}, false
 	}
 	var info refusalInfo
-	if json.Unmarshal(answer.Info, &info) == nil {
-		if seconds, err := info.TTL.Float64(); err == nil && seconds > 0 && seconds <= float64(maxRetryAfterSeconds) {
-			return time.Duration(seconds * float64(time.Second)), true
-		}
+	_ = json.Unmarshal(answer.Info, &info)
+	if wait, ok := retryAfter(resp.Header.Get("Retry-After"), now); ok {
+		return refusal{cooldown: wait, info: info}, true
 	}
-	return defaultCooldown, true
+	if seconds, err := info.TTL.Float64(); err == nil && seconds > 0 && seconds <= float64(maxRetryAfterSeconds) {
+		return refusal{cooldown: time.Duration(seconds * float64(time.Second)), info: info}, true
+	}
+	return refusal{cooldown: defaultCooldown, info: info}, true
 }
 
 func retryAfter(value string, now time.Time) (time.Duration, bool) {

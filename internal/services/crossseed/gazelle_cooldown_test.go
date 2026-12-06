@@ -243,7 +243,7 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 	)
 	scan2Queued := make(chan struct{})
 	completionQueued := make(chan struct{})
-	findGazelleMatch = func(ctx context.Context, client *gazellemusic.Client, torrentBytes []byte, files map[string]int64, total int64) (*gazellemusic.Match, error) {
+	findGazelleMatch = func(ctx context.Context, client *gazellemusic.Client, torrentBytes []byte, files map[string]int64, total int64, opts gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		var name string
 		for file := range files {
 			name = label(file)
@@ -259,7 +259,7 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 		mu.Lock()
 		arrived = append(arrived, name)
 		mu.Unlock()
-		return gazellemusic.FindMatch(ctx, client, torrentBytes, files, total)
+		return gazellemusic.FindMatch(ctx, client, torrentBytes, files, total, opts)
 	}
 
 	completionDone := make(chan error, 1)
@@ -278,7 +278,7 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 	}
 	want := []string{"scan1", "scan2", "completion", "scan3", "scan4"}
 	require.Equal(t, want, arrived, "the order in which the lookups asked for the slot")
-	require.Equal(t, want, order, "the site must see the requests in the order they asked for the slot")
+	require.Equal(t, append([]string{"scan1"}, want...), order, "the site must see the refused lookup again, then the requests in the order they asked for the slot")
 	require.GreaterOrEqual(t, seen[1].at.Sub(seen[0].at), time.Second, "a request went during the cooldown")
 	for i := 2; i < len(seen); i++ {
 		gap := seen[i].at.Sub(seen[i-1].at)

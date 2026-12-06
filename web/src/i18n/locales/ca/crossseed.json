@@ -78,25 +78,13 @@
     "excludeTags": "Exclou aquestes etiquetes",
     "noTagsExcluded": "No s'exclou cap etiqueta.",
     "tagsSkipped": "S'ometran {{count}} etiqueta/es.",
-    "recentRssRuns": "Execucions d'RSS recents",
-    "noRunsYet": "Encara no hi ha cap execució",
-    "noRunsRecorded": "Encara no s'ha registrat cap execució de l'automatització d'RSS.",
-    "scheduled": "Programada",
-    "manual": "Manual",
-    "other": "Altres",
     "dryRun": "Execució de prova",
     "stopping": "S'està aturant...",
     "cancel": "Cancel·la",
     "runNow": "Executa ara",
     "saveSettings": "Desa la configuració de l'automatització d'RSS",
     "requiresTorznabIndexer": "Les execucions de l'automatització d'RSS necessiten com a mínim un indexador de Torznab.",
-    "items": "{{count}} elements",
-    "failedCount": "{{count}} fallits",
     "runError": "Error: {{message}}",
-    "runSummary_one": "{{count}} execució • +{{added}}",
-    "runSummary_other": "{{count}} execucions • +{{added}}",
-    "runSummaryWithFailures_one": "{{count}} execució • +{{added}} • {{failed}} fallits",
-    "runSummaryWithFailures_other": "{{count}} execucions • +{{added}} • {{failed}} fallits",
     "runDisabledCooldown": "Les execucions manuals estan limitades a un interval de {{minutes}} minuts. Torna-ho a provar d'aquí a {{remaining}}."
   },
   "webhook": {
@@ -329,7 +317,7 @@
       "rescueTitleMismatches": "Rescata les discrepàncies de títol",
       "rescueTitleMismatchesDescription": "Prova fins a tres resultats de mida exacta per cerca d'origen, en total entre tots els indexadors. qui comprova totes les dades abans d'iniciar el torrent. Un rescat fallit compta igualment com una baixada al teu tracker. Si omets la recomprovació, això es desactiva.",
       "skipRecheck": "Omet les coincidències que necessiten recomprovació",
-      "skipRecheckDescription": "Omet les coincidències que necessiten una recomprovació per camins reanomenats, fitxers de més o que falten, recurs a un altre mode d'enllaç o estructures de disc (BDMV/VIDEO_TS). També omet les coincidències de mida exacta que depenen de detalls diferents de temporada, episodi o grup de release. Una coincidència completa (cada fitxer té un fitxer de la mateixa mida, no hi ha fitxers de més i com a molt canvien els camins) s'afegeix igualment sense recomprovació. Un episodi d'un paquet de temporada, una estructura de disc, una coincidència de mida exacta amb detalls diferents, fitxers de la mateixa mida amb noms ambigus i un fitxer .nfo o de subtítols reanomenat mai no són coincidències completes. Quan aquesta opció està desactivada, qui afegeix aquestes coincidències aturades i les recomprova.",
+      "skipRecheckDescription": "Omet les coincidències que necessiten una recomprovació per camins reanomenats, fitxers de més o que falten, recurs a un altre mode d'enllaç o estructures de disc (BDMV/VIDEO_TS). També omet les coincidències de mida exacta que depenen de detalls diferents de temporada, episodi o grup de release. Una coincidència completa (cada fitxer té un fitxer de la mateixa mida, no hi ha fitxers de més i com a molt canvien els camins) s'afegeix igualment sense recomprovació. Un episodi d'un paquet de temporada, una estructura de disc, una coincidència de mida exacta amb detalls diferents, fitxers de la mateixa mida amb noms ambigus i un fitxer .nfo o de subtítols reanomenat mai no són coincidències completes. Quan aquesta opció està desactivada, qui afegeix aquestes coincidències aturades i les recomprova. Els àlbums de RED i OPS emparellats només per mida sense res per baixar s'afegeixen igualment aturats i es comproven fins al 100 %, fins i tot amb aquesta opció activada.",
       "pieceBoundaryDisabled": "La comprovació de seguretat dels límits de peces està desactivada",
       "pieceBoundaryEnabled": "La comprovació de seguretat dels límits de peces està activada",
       "pieceBoundaryDisabledDescription": "Permet les coincidències encara que els fitxers de més comparteixin peces amb el contingut. Pot corrompre fitxers que ja sembres si el contingut difereix. Val més que et plantegis el mode reflink.",
@@ -787,6 +775,7 @@
       "requiresLinkMode": "Cal el mode d'enllaç dur o reflink",
       "belowThreshold": "Massa pocs fitxers coincidents",
       "skippedRecheck": "Cal una reverificació",
+      "skippedRecheckFixTag": "Cal una reverificació: l'etiqueta de correcció no coincideix",
       "unsafePieces": "Els fitxers extra comparteixen peces",
       "contentMismatch": "El contingut és diferent",
       "seasonPackCooldown": "Espera la pausa del paquet de temporada",
@@ -808,14 +797,10 @@
       "requestFailed": "Ha fallat la petició d'addició",
       "canceled": "Cancel·lat"
     },
-    "indexerLabel": "Indexador",
-    "instanceLabel": "Instància",
     "matches": "coincideix amb {{name}}",
-    "loading": "S'estan carregant els resultats",
     "loadFailed": "No s'han pogut carregar els resultats",
     "retry": "Torna-ho a provar",
     "showMore": "Mostra'n més",
-    "showing": "Es mostren {{shown}} de {{total}}",
     "notKept": "Els resultats d'abans de l'actualització no es van conservar",
     "skippedNotKept": "Els resultats omesos es conserven per a les 10 execucions més recents"
   },
@@ -863,5 +848,60 @@
     "noneSet": "Totes les categories i etiquetes, cap d'exclosa",
     "someSet_one": "{{count}} filtre definit",
     "someSet_other": "{{count}} filtres definits"
+  },
+  "runHistory": {
+    "title": "Execucions RSS recents",
+    "lastRun": "Darrera execució {{time}} · {{outcome}}",
+    "addedInWeek_one": "{{count, number}} afegit en 7 dies",
+    "addedInWeek_other": "{{count, number}} afegits en 7 dies",
+    "noRuns": "Encara no hi ha execucions",
+    "noRunsInFilter": "Cap execució coincideix amb aquest filtre",
+    "filterLabel": "Execucions",
+    "filters": {
+      "added": "Afegits",
+      "failed": "Fallits"
+    },
+    "showOlder": "Mostra les més antigues",
+    "loadFailed": "No s'han pogut carregar les execucions",
+    "trigger": {
+      "scheduled": "Programada",
+      "manual": "Manual"
+    },
+    "dryRun": "Simulació",
+    "outcome": {
+      "nothingNew": "Res de nou",
+      "failed": "Fallida",
+      "running": "En curs",
+      "added_one": "{{count, number}} afegit",
+      "added_other": "{{count, number}} afegits",
+      "wouldAdd_one": "{{count, number}} s'afegiria",
+      "wouldAdd_other": "{{count, number}} s'afegirien",
+      "failedCount_one": "{{count, number}} fallit",
+      "failedCount_other": "{{count, number}} fallits",
+      "stranded_one": "{{count, number}} encallat",
+      "stranded_other": "{{count, number}} encallats"
+    },
+    "checked_one": "{{count, number}} comprovat",
+    "checked_other": "{{count, number}} comprovats",
+    "dialog": {
+      "title": "Execució RSS {{time}}",
+      "filterLabel": "Resultats",
+      "search": "Cerca releases i torrents",
+      "skipped_one": "{{count, number}} omès",
+      "skipped_other": "{{count, number}} omesos",
+      "showAllSkipped": "Mostra tots els motius dels omesos",
+      "empty": "Cap resultat",
+      "noMatches": "Cap resultat coincideix amb la cerca",
+      "showing": "Es mostren {{shown, number}} de {{total, number}}",
+      "newResults_one": "{{count, number}} resultat nou",
+      "newResults_other": "{{count, number}} resultats nous",
+      "showNew": "Mostra"
+    },
+    "detail": {
+      "error": "Error",
+      "instance": "Instància",
+      "route": "Ruta",
+      "matches": "Coincideix amb"
+    }
   }
 }

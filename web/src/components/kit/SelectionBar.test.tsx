@@ -47,4 +47,16 @@ describe("SelectionBar", () => {
     fireEvent.keyDown(document.body, { key: "Escape" })
     expect(onClear).toHaveBeenCalledTimes(1)
   })
+
+  it("clears through the newest onClear after a render passes another one", () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    const { rerender } = render(<SelectionBar label="Selected rows" summary="2 selected" onClear={first} />)
+    rerender(<SelectionBar label="Selected rows" summary="2 selected" onClear={second} />)
+
+    fireEvent.keyDown(document.body, { key: "Escape" })
+
+    expect(first).not.toHaveBeenCalled()
+    expect(second).toHaveBeenCalledTimes(1)
+  })
 })

@@ -53,6 +53,10 @@ qui polls tracker RSS feeds on a schedule. Configure this in the **RSS** tab on 
 
 qui keeps each RSS run for 7 days, and always keeps the 10 newest runs. Open a run to load its results, 100 at a time; skipped results stay only for the 10 newest runs.
 
+**Recent RSS runs** lists the runs newest first, and each row shows the trigger, what the run added or failed on, and how many feed items it checked. Open a run to filter its results by class, search them by release or torrent name, or click the skipped line to see why releases were skipped.
+
+**Run now** adds a **Running** row at once, and its counts grow while the run goes. In an open running run, new results wait behind a bar such as **12 new results · Show**, so the lines that you read stay in place.
+
 - **Run interval**: How often qui polls the feeds (minimum 30 minutes)
 - **Instances to search**: The qBittorrent instances whose torrents qui searches for matches. qui adds each cross-seed to the instance that holds the match. If that instance has a Cross-seed instance, qui adds the cross-seed to the Cross-seed instance.
 - **Target indexers**: Limit to specific indexers, or use all enabled ones
@@ -123,7 +127,7 @@ The unit of a run is a search candidate: one source torrent, or one season group
 
 qui keeps to the limits below during a Library Scan. Each tracker sets its own rules, so read the rules of your trackers.
 
-- qui searches one torrent at a time. **Interval** sets the wait between torrents, with a minimum of 60 seconds. A run that picks only OPS/RED sites has no interval: qui holds RED to 10 requests in 10 seconds and OPS to 13 requests a minute, evenly spaced, and that sets its pace.
+- qui searches one torrent at a time. **Interval** sets the wait between torrents, with a minimum of 60 seconds. A run that picks only OPS/RED sites has no interval: each site's limit sets the pace. qui holds RED to 10 requests in 10 seconds and paces OPS by request weight against its 60-second budget (at most 5 requests in 10 seconds, and 5 filename searches a minute). On OPS, that takes about 13 seconds a torrent for an album with no match.
 - qui skips a torrent that it searched within the **Cooldown**, which is at least 12 hours.
 - When an indexer answers with HTTP 429, qui waits before it asks that indexer again. qui waits for the time in the Retry-After header, or 1 minute without one.
 - qui reuses Torznab search results for at least 24 hours. See [Search cache](../search.md#search-cache).

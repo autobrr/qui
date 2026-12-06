@@ -130,8 +130,7 @@ func TestRefusalStartsACooldownOfTheLengthTheSiteGives(t *testing.T) {
 				site := newFakeGazelleSite(t, tt.answer(start))
 				client := site.client("orpheus.network", NewUnpacedRequestSlots())
 
-				_, err := client.SearchByHash(t.Context(), testHash(t))
-				requireRateLimited(t, err, "Orpheus", start.Add(tt.want))
+				requireRateLimited(t, client.CheckKey(t.Context()), "Orpheus", start.Add(tt.want))
 
 				if _, err := client.SearchByHash(t.Context(), testHash(t)); err != nil {
 					t.Fatalf("the search after the cooldown: %v", err)
@@ -158,11 +157,11 @@ func TestRefusalKeepsTheLongestWaitADurationHolds(t *testing.T) {
 	}
 	now := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 
-	if wait, ok := refusalCooldown(refusal("9223372036"), body("20"), now); !ok || wait != longest*time.Second {
-		t.Fatalf("Retry-After of %d seconds gave a cooldown of %s, want %d seconds", longest, wait, longest)
+	if got, ok := parseRefusal(refusal("9223372036"), body("20"), now); !ok || got.cooldown != longest*time.Second {
+		t.Fatalf("Retry-After of %d seconds gave a cooldown of %s, want %d seconds", longest, got.cooldown, longest)
 	}
-	if wait, ok := refusalCooldown(refusal(""), body("9223372036"), now); !ok || wait != longest*time.Second {
-		t.Fatalf("ttl of %d seconds gave a cooldown of %s, want %d seconds", longest, wait, longest)
+	if got, ok := parseRefusal(refusal(""), body("9223372036"), now); !ok || got.cooldown != longest*time.Second {
+		t.Fatalf("ttl of %d seconds gave a cooldown of %s, want %d seconds", longest, got.cooldown, longest)
 	}
 }
 
@@ -180,8 +179,7 @@ func TestRefusalWhoseBodyEndsEarlyStillStartsACooldown(t *testing.T) {
 		})
 		client := NewClient(testSite(t, "orpheus.network"), "key", NewUnpacedRequestSlots(), Route{BaseURL: "http://gazelle.example.invalid", Transport: transport})
 
-		_, err := client.SearchByHash(t.Context(), testHash(t))
-		requireRateLimited(t, err, "Orpheus", start.Add(30*time.Second))
+		requireRateLimited(t, client.CheckKey(t.Context()), "Orpheus", start.Add(30*time.Second))
 
 		if _, err := client.SearchByHash(t.Context(), testHash(t)); err != nil {
 			t.Fatalf("the search after the cooldown: %v", err)
@@ -295,7 +293,7 @@ func TestRequestWaitingAtThePaceSendsNothingUntilTheCooldownEnds(t *testing.T) {
 func TestCallerThatMayNotWaitGoesWhenTheCooldownEndsBeforeItsTurn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})
-		site := newFakeGazelleSite(t, gazelleAnswer{status: http.StatusTooManyRequests, retryAfter: "5", release: release})
+		site := newFakeGazelleSite(t, gazelleAnswer{status: http.StatusTooManyRequests, retryAfter: "3", release: release})
 		client := site.client("orpheus.network", NewRequestSlots())
 
 		refusedErr := make(chan error, 1)
@@ -315,15 +313,14 @@ func TestCallerThatMayNotWaitGoesWhenTheCooldownEndsBeforeItsTurn(t *testing.T) 
 		synctest.Wait()
 
 		close(release)
-		requireRateLimited(t, <-refusedErr, "Orpheus", time.Now().Add(5*time.Second))
+		requireRateLimited(t, <-refusedErr, "Orpheus", time.Now().Add(3*time.Second))
 		if err := <-searchErr; err != nil {
 			t.Fatalf("the waiting search: %v", err)
 		}
 		if err := <-downloadErr; err != nil {
 			t.Fatalf("the download whose turn came after the cooldown: %v", err)
 		}
-		gap := 4615384616 * time.Nanosecond
-		if sent := site.sentAt(); !slices.Equal(sent, []time.Duration{0, 5 * time.Second, 5*time.Second + gap}) {
+		if sent := site.sentAt(); !slices.Equal(sent, []time.Duration{0, 3 * time.Second, 5 * time.Second}) {
 			t.Fatalf("the site got requests at %v", sent)
 		}
 	})
@@ -354,7 +351,7 @@ func TestCooldownThatEndsBeforeTheDeadlineIsWaitedOut(t *testing.T) {
 	})
 }
 
-func TestFindMatchStopsAtTheFirstRefusal(t *testing.T) {
+func TestFindMatchStopsAtARefusalItCannotWaitOut(t *testing.T) {
 	albumFiles := map[string]int64{"Album/01 - First.flac": 100, "Album/02 - Second.flac": 200}
 	hashMiss := gazelleAnswer{body: `{"status":"failure","error":"bad hash parameter"}`}
 	tests := []struct {
@@ -371,17 +368,17 @@ func TestFindMatchStopsAtTheFirstRefusal(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				start := time.Now()
-				site := newFakeGazelleSite(t, append(slices.Clone(tt.answers), refused("30", ""))...)
+				site := newFakeGazelleSite(t, append(slices.Clone(tt.answers), refused("45", ""))...)
 				client := site.client("redacted.sh", NewUnpacedRequestSlots())
 				ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 				defer cancel()
 
-				match, err := FindMatch(ctx, client, tt.torrentBytes, tt.files, 300)
+				match, err := FindMatch(ctx, client, tt.torrentBytes, tt.files, 300, FindOptions{})
 
 				if match != nil {
 					t.Fatalf("expected no match, got %+v", match)
 				}
-				requireRateLimited(t, err, "Redacted", start.Add(30*time.Second))
+				requireRateLimited(t, err, "Redacted", start.Add(45*time.Second))
 				if sent := site.sentAt(); len(sent) != len(tt.answers)+1 {
 					t.Fatalf("the site got %d requests, want %d ending at the refused one", len(sent), len(tt.answers)+1)
 				}

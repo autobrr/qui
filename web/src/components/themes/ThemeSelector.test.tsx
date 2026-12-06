@@ -95,7 +95,7 @@ vi.mock("@/hooks/useCustomThemes", () => ({
 }))
 
 vi.mock("@/hooks/useDebounce", () => ({ useDebounce: (value: unknown) => value }))
-vi.mock("@/hooks/useMediaQuery", () => ({ useIsMobile: () => false }))
+vi.mock("@/hooks/useMediaQuery", async importOriginal => ({ ...await importOriginal<typeof import("@/hooks/useMediaQuery")>(), useIsMobile: () => false }))
 vi.mock("@/lib/utils", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/utils")>(),
   copyTextToClipboard: clipboard.copyTextToClipboard,

@@ -7,7 +7,31 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
+
+type apiAction string
+
+const (
+	actionIndex    apiAction = "index"
+	actionTorrent  apiAction = "torrent"
+	actionBrowse   apiAction = "browse"
+	actionDownload apiAction = "download"
+)
+
+const orpheusBudgetUnits = 55_000
+
+func orpheusWeight(action apiAction) int64 {
+	switch action {
+	case actionBrowse:
+		return 10_000
+	case actionDownload:
+		return 3_000
+	case actionTorrent, actionIndex:
+		return 1_500
+	}
+	return orpheusBudgetUnits
+}
 
 type Site struct {
 	TrackerSpec
@@ -18,6 +42,7 @@ type Site struct {
 	AnnounceDomains []string
 	IndexerID       int
 
+	pace        requestPace
 	torznabURL  *regexp.Regexp
 	torznabName *regexp.Regexp
 }
@@ -25,8 +50,6 @@ type Site struct {
 var siteTable = []Site{
 	{
 		Host:            "redacted.sh",
-		RateLimit:       10,
-		RatePeriod:      10,
 		SourceFlag:      "RED",
 		LegacyFlags:     []string{"PTH"},
 		DisplayName:     "Redacted (API)",
@@ -35,13 +58,12 @@ var siteTable = []Site{
 		SettingsName:    "redacted",
 		AnnounceDomains: []string{"flacsfor.me"},
 		IndexerID:       -1001,
+		pace:            requestPace{interval: time.Second},
 		torznabURL:      regexp.MustCompile(`(^|[^a-z0-9])redacted([^a-z0-9]|$)`),
 		torznabName:     regexp.MustCompile(`\bredacted\b`),
 	},
 	{
 		Host:            "orpheus.network",
-		RateLimit:       13,
-		RatePeriod:      60,
 		SourceFlag:      "OPS",
 		LegacyFlags:     []string{"APL"},
 		DisplayName:     "Orpheus (API)",
@@ -50,6 +72,7 @@ var siteTable = []Site{
 		SettingsName:    "orpheus",
 		AnnounceDomains: []string{"home.opsfet.ch"},
 		IndexerID:       -1002,
+		pace:            requestPace{interval: 2 * time.Second, budget: &weightedBudget{period: time.Minute, arrivalSkew: time.Second, units: orpheusBudgetUnits, weight: orpheusWeight}},
 		torznabURL:      regexp.MustCompile(`(^|[^a-z0-9])(ops|orpheus)([^a-z0-9]|$)`),
 		torznabName:     regexp.MustCompile(`\b(ops|orpheus)\b`),
 	},
