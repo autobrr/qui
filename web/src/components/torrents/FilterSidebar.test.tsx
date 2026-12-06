@@ -46,9 +46,11 @@ const lastInstance = {
   torrentCounts: { "category:movies": 3, "category:movies/hd": 2, "tag:keep": 2, "tracker:tracker.example.invalid": 5 },
 }
 
-function sidebar(props: Partial<SidebarProps>) {
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+function sidebar(props: Partial<SidebarProps>, client = newClient()) {
   return (
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <TooltipProvider>
         <FilterSidebar instanceId={2} selectedFilters={makeFilters()} onFilterChange={vi.fn()} {...lastInstance} {...props} />
       </TooltipProvider>
@@ -111,5 +113,16 @@ describe("FilterSidebar while the next instance loads", () => {
     rerender(sidebar({ ...props, isStaleData: false }))
 
     expect(localStorage.getItem(folded)).toBe(JSON.stringify([]))
+  })
+
+  it("shows the lists of the last instance, not the cached lists of the next one", () => {
+    const client = newClient()
+    client.setQueryData(["instance-metadata", 2], { categories: { tv: { name: "tv", savePath: "" } }, tags: ["other"] })
+    render(sidebar({ isStaleData: true }, client))
+
+    expect(screen.getByText("movies")).not.toBeNull()
+    expect(screen.getByText("keep")).not.toBeNull()
+    expect(screen.queryByText("tv")).toBeNull()
+    expect(screen.queryByText("other")).toBeNull()
   })
 })
