@@ -161,6 +161,15 @@ describe("Library run dialog", () => {
     expect(noMatch.textContent).not.toContain("for ")
   })
 
+  it("shows a canceled run as canceled, not as an error", async () => {
+    serveRuns(list([run(8, { status: "canceled", errorMessage: "search run canceled", processed: 30 })]))
+    serveResults(() => page([]))
+    const dialog = await openRun(/Canceled/)
+
+    expect(within(dialog).getByText("Canceled")).toBeTruthy()
+    expect(within(dialog).queryByText(/search run canceled/)).toBeNull()
+  })
+
   it("says that the results of a run from before the upgrade were not kept", async () => {
     serveRuns(list([run(4, { resultsKept: false, counts: { ...noCounts, failed: 2 } })]))
     renderHistory()

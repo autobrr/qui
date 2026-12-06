@@ -55,7 +55,7 @@ export function libraryRunFacts(run: LibraryRunListItem): RunFacts {
     reasonCounts: run.reasonCounts,
     checked: run.processed,
     total: run.totalTorrents,
-    error: run.errorMessage || undefined,
+    error: run.status === "canceled" ? undefined : run.errorMessage || undefined,
     resultsKept: run.resultsKept,
     library: {
       filters: run.filters,

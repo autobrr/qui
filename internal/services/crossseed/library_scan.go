@@ -987,7 +987,7 @@ func (s *Service) refreshSearchQueue(ctx context.Context, state *searchRunState)
 	s.searchMu.Lock()
 	state.run.TotalTorrents = totalEligible
 	s.searchMu.Unlock()
-	s.persistSearchRun(state)
+	s.persistSearchRun(ctx, state)
 
 	log.Info().
 		Int("instanceID", state.opts.InstanceID).
@@ -1212,12 +1212,12 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 		gazelleKeys:          state.gazelleClients.hosts(),
 		duplicateSourceSites: state.duplicateSourceSites[torrent.Hash],
 	})
-	if s.skipRefusedSource(state, torrent, scope.err, processedAt) { //nolint:contextcheck // the run row is saved with its own context, so a canceled run keeps it
+	if s.skipRefusedSource(ctx, state, torrent, scope.err, processedAt) {
 		return false, nil
 	}
 	if scope.err != nil {
-		s.appendSearchResult(state, candidateResult(torrent, runresult.SearchFailed, scope.err.Error(), processedAt))
-		s.finishSearchCandidate(state, 0, true)
+		s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.SearchFailed, scope.err.Error(), processedAt))
+		s.finishSearchCandidate(ctx, state, 0, true)
 		return false, scope.err
 	}
 	if scope.torznabErr != nil {
@@ -1232,8 +1232,8 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 	if len(scope.torznabIndexerIDs) == 0 && !scope.asksGazelle() {
 		s.recordGazelleLookups(state, scope.gazelle)
 		s.stampSearchHistory(ctx, state, torrent.Hash, processedAt, staleExcludedIndexerIDs, scope.gazelle, scope.gazelleKeyMissing)
-		s.appendSearchResult(state, candidateResult(torrent, runresult.NoSite, scope.skipReason, processedAt))
-		s.finishSearchCandidate(state, 0, false)
+		s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.NoSite, scope.skipReason, processedAt))
+		s.finishSearchCandidate(ctx, state, 0, false)
 		return false, nil
 	}
 
@@ -1246,7 +1246,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 		FindIndividualEpisodes: state.opts.findIndividualEpisodes,
 		RescueTitleMismatches:  state.opts.RescueTitleMismatches,
 	}, scope, state.gazelleClients)
-	if s.skipRefusedSource(state, torrent, err, processedAt) { //nolint:contextcheck // the run row is saved with its own context, so a canceled run keeps it
+	if s.skipRefusedSource(ctx, state, torrent, err, processedAt) {
 		return false, nil
 	}
 	var lookups []GazelleLookup
@@ -1272,7 +1272,7 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 			gazelleFailed = true
 			failed := candidateResult(torrent, runresult.SearchFailed, gazelleReasonText(l), processedAt)
 			failed.IndexerName = l.Name
-			s.appendSearchResult(state, failed)
+			s.appendSearchResult(ctx, state, failed)
 		}
 	}
 	if err != nil {
@@ -1280,20 +1280,20 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 			return delayAfterCandidate, ctx.Err()
 		}
 		if errors.Is(err, context.DeadlineExceeded) {
-			s.appendSearchResult(state, candidateResult(torrent, runresult.SearchTimedOut, err.Error(), processedAt))
-			s.finishSearchCandidate(state, 0, false)
+			s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.SearchTimedOut, err.Error(), processedAt))
+			s.finishSearchCandidate(ctx, state, 0, false)
 			return delayAfterCandidate, nil
 		}
-		s.appendSearchResult(state, candidateResult(torrent, runresult.SearchFailed, err.Error(), processedAt))
-		s.finishSearchCandidate(state, 0, true)
+		s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.SearchFailed, err.Error(), processedAt))
+		s.finishSearchCandidate(ctx, state, 0, true)
 		return delayAfterCandidate, err
 	}
 
 	if len(searchResp.Results) == 0 {
 		if !gazelleFailed {
-			s.appendSearchResult(state, candidateResult(torrent, runresult.NoMatch, "", processedAt))
+			s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.NoMatch, "", processedAt))
 		}
-		s.finishSearchCandidate(state, 0, false)
+		s.finishSearchCandidate(ctx, state, 0, false)
 		return delayAfterCandidate, nil
 	}
 
@@ -1310,10 +1310,10 @@ func (s *Service) processSearchCandidate(ctx context.Context, state *searchRunSt
 	state.run.CrossSeedsAdded += counts.added
 	s.searchMu.Unlock()
 	for _, entry := range entries {
-		s.appendSearchResult(state, entry.result)
+		s.appendSearchResult(ctx, state, entry.result)
 	}
 	failed := err != nil || counts.firstErr != nil
-	s.finishSearchCandidate(state, counts.added, failed)
+	s.finishSearchCandidate(ctx, state, counts.added, failed)
 	if err != nil {
 		return delayAfterCandidate, err
 	}
@@ -1403,17 +1403,17 @@ func (s *Service) gazelleTargetsSeeded(ctx context.Context, instanceID int, torr
 	return true
 }
 
-func (s *Service) skipRefusedSource(state *searchRunState, torrent *qbt.Torrent, err error, processedAt time.Time) bool {
+func (s *Service) skipRefusedSource(ctx context.Context, state *searchRunState, torrent *qbt.Torrent, err error, processedAt time.Time) bool {
 	refusal := sourceTurnRefusal(err)
 	if refusal == nil {
 		return false
 	}
-	s.appendSearchResult(state, candidateResult(torrent, runresult.SourceRefused, refusal.Error(), processedAt))
-	s.finishSearchCandidate(state, 0, false)
+	s.appendSearchResult(ctx, state, candidateResult(torrent, runresult.SourceRefused, refusal.Error(), processedAt))
+	s.finishSearchCandidate(ctx, state, 0, false)
 	return true
 }
 
-func (s *Service) finishSearchCandidate(state *searchRunState, crossSeedsAdded int, failed bool) {
+func (s *Service) finishSearchCandidate(ctx context.Context, state *searchRunState, crossSeedsAdded int, failed bool) {
 	s.searchMu.Lock()
 	switch {
 	case crossSeedsAdded > 0:
@@ -1424,7 +1424,7 @@ func (s *Service) finishSearchCandidate(state *searchRunState, crossSeedsAdded i
 		state.run.TorrentsSkipped++
 	}
 	s.searchMu.Unlock()
-	s.persistSearchRun(state)
+	s.persistSearchRun(ctx, state)
 }
 
 func (s *Service) reportIndexerOutcomes(jobID uint64, indexerAdds, indexerFails map[int]int) {
@@ -1607,9 +1607,8 @@ func extractFailureMessage(results []InstanceCrossSeedResult, indexer string) st
 	return fallback
 }
 
-func (s *Service) appendSearchResult(state *searchRunState, result models.CrossSeedSearchResult) {
-	ctx := context.Background()
-	state.history.Add(ctx, runhistory.Result{
+func (s *Service) appendSearchResult(ctx context.Context, state *searchRunState, result models.CrossSeedSearchResult) {
+	state.history.Add(context.WithoutCancel(ctx), runhistory.Result{
 		Reason:                runresult.Parse(result.Reason),
 		ReleaseTitle:          result.ReleaseTitle,
 		IndexerName:           result.IndexerName,
@@ -1636,8 +1635,8 @@ func (s *Service) appendSearchResult(state *searchRunState, result models.CrossS
 	s.searchMu.Unlock()
 }
 
-func (s *Service) persistSearchRun(state *searchRunState) {
-	ctx := context.Background()
+func (s *Service) persistSearchRun(ctx context.Context, state *searchRunState) {
+	ctx = context.WithoutCancel(ctx)
 	if err := s.automationStore.UpdateSearchRunProgress(ctx, state.run); err != nil {
 		log.Debug().Err(err).Msg("failed to persist search run progress")
 	}

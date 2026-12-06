@@ -79,7 +79,7 @@ const bulkActionDialogImportPattern = {
   message: bulkActionModuleMessage,
 }
 
-const runHistoryMessage = 'Only @/components/run-history shows runs and asks for Run results. Use its run history component, such as RssRunHistory or LibraryRunHistory.'
+const runHistoryMessage = 'Only @/components/run-history shows runs and asks for Run results.'
 const runHistoryImportPatterns = [
   { regex: '(^|/)run-history/(RunRow|RunDialog)$', message: runHistoryMessage },
   { regex: '(^|/)run-history/queries$', importNames: ['runResultsQuery'], message: runHistoryMessage },

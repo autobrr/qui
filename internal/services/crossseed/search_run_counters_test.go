@@ -31,7 +31,7 @@ func TestFinishSearchCandidate_BucketsReconcileWithProcessed(t *testing.T) {
 	for _, c := range candidates {
 		state.run.Processed++
 		state.run.CrossSeedsAdded += c.crossSeedsAdded
-		service.finishSearchCandidate(state, c.crossSeedsAdded, c.failed)
+		service.finishSearchCandidate(t.Context(), state, c.crossSeedsAdded, c.failed)
 	}
 
 	run := state.run

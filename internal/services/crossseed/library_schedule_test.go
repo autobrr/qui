@@ -124,6 +124,7 @@ func newScheduledRunFixture(t *testing.T, dbName string, torrents []qbt.Torrent,
 		Settings:       env.store,
 		Sync:           &hashFilteringSyncManager{gazelleSkipHashSyncManager{torrents: torrents, filesByHash: files}},
 		Torznab:        newJackettServiceWithIndexers(indexers),
+		RunHistory:     runhistory.New(env.db, nil),
 	})
 	svc.asyncFilteringCache = filterCache
 	return &scheduledRunFixture{t: t, env: env, svc: svc}

@@ -22,7 +22,6 @@ func TestLibraryScanRunResultsReadBackThroughTheRunHistory(t *testing.T) {
 	unmatched := movieAddedDaysAgo(1, "Quiet.Orchard.2019.1080p.WEB-DL.H.264-KIRI", 1)
 	broken := movieAddedDaysAgo(2, "Lantern.Bay.2022.1080p.WEB-DL.H.264-KIRI", 2)
 	f := newScheduledRunFixture(t, "library-run-results", []qbt.Torrent{unmatched, broken}, nil, feed)
-	f.svc.runHistory = runhistory.New(f.env.db, nil)
 	delete(f.svc.syncManager.(*hashFilteringSyncManager).filesByHash, broken.Hash)
 
 	run, err := f.env.store.CreateSearchRun(t.Context(), &models.CrossSeedSearchRun{
