@@ -11231,7 +11231,8 @@ components:
           description: >-
             Give each torrent of the Transfer, also each cross-seed, the category that it has on the source. A torrent
             without a category lands without one, and the target creates a category that it lacks. A request with this
-            field and a category gets 400. A torrent that lands on the Cross-seed instance of the target gets no category.
+            field and a category gets 400. A torrent that lands on the Cross-seed instance of the target does not take
+            its source category, and gets the category that the cross-seed settings give it.
         tags:
           type: array
           items:

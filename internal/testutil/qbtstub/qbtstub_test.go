@@ -192,3 +192,38 @@ func TestHashCheckFindsDamagedPieces(t *testing.T) {
 	require.FileExists(t, filepath.Join(folder, "b.bin.!qB"))
 	require.NoFileExists(t, filepath.Join(folder, "b.bin"))
 }
+
+func TestAddCreatesTheCategoryOfTheTorrentWhenItIsMissing(t *testing.T) {
+	for name, category := range map[string]string{"with a category": "tv/4k", "without a category": ""} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			s := New(t, dir)
+			data, _ := NewContentTorrent(t, "Show.S01.1080p-GRP", 16, ContentFile{"a.bin", bytes.Repeat([]byte("a"), 32)})
+			var body bytes.Buffer
+			form := multipart.NewWriter(&body)
+			part, err := form.CreateFormFile("torrents", "x.torrent")
+			require.NoError(t, err)
+			_, err = part.Write(data)
+			require.NoError(t, err)
+			require.NoError(t, form.WriteField("savepath", dir))
+			require.NoError(t, form.WriteField("category", category))
+			require.NoError(t, form.Close())
+
+			resp, err := http.Post(s.URL+"/api/v2/torrents/add", form.FormDataContentType(), &body)
+			require.NoError(t, err)
+			require.NoError(t, resp.Body.Close())
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+
+			resp, err = http.Get(s.URL + "/api/v2/torrents/categories")
+			require.NoError(t, err)
+			defer resp.Body.Close()
+			var categories map[string]qbt.Category
+			require.NoError(t, json.UnmarshalRead(resp.Body, &categories))
+			want := map[string]qbt.Category{}
+			if category != "" {
+				want[category] = qbt.Category{Name: category}
+			}
+			require.Equal(t, want, categories)
+		})
+	}
+}

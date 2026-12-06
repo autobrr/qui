@@ -57,11 +57,43 @@ func TestTransferGivesEachTorrentTheCategoryAndTagsOfTheSource(t *testing.T) {
 	require.Equal(t, landed{category: "tv", tags: []string{"hd", "sonarr"}}, r.landedWith(r.src, s.hash), "the source keeps its own")
 	require.Equal(t, landed{category: "cross-seed/tv", tags: []string{"cross-seed", "hd"}}, r.landedWith(r.src, crossSeedHash))
 	require.Equal(t, contents(s, path.Join("tv", showName)), tree(t, r.dstDir), "the files of the group land in the folder of the picked torrent")
-	require.Equal(t, landed{category: "tv", tags: []string{"handover", "hd", "sonarr"}, managed: true}, r.landedWith(r.dst, s.hash))
+	require.Equal(t, landed{category: "tv", tags: []string{"handover", "hd", "sonarr"}}, r.landedWith(r.dst, s.hash),
+		"the picked torrent stays on manual management, so that qBittorrent never moves the files that its cross-seed reads")
 	require.Equal(t, landed{category: "cross-seed/tv", tags: []string{"cross-seed", "handover", "hd"}}, r.landedWith(r.dst, crossSeedHash),
 		"the cross-seed keeps its own category and tags, and stays on manual management, because its category has another folder")
 	require.Equal(t, []string{"cross-seed", "handover", "hd"}, r.dst.AddedTags(crossSeedHash), "each tag goes to the target once")
 	require.True(t, r.seeding(r.target.ID, crossSeedHash))
+}
+
+func TestTransferPutsAGroupOnAutomaticManagementOnlyWhenEachCategoryFolderIsWhereItLands(t *testing.T) {
+	for _, tc := range []struct {
+		name              string
+		crossSeedCategory string
+		managed           bool
+	}{
+		{name: "both torrents have the category of the folder", crossSeedCategory: "tv", managed: true},
+		{name: "the cross-seed has a category with another folder", crossSeedCategory: "cross-seed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t)
+			r.dst.AutoManagement = true
+			r.dst.AddCategory("tv", filepath.Join(r.dstDir, "tv"))
+			s := newShow(t, showName)
+			r.seed(s)
+			crossSeed, crossSeedHash := crossSeedOf(t, s)
+			r.src.Seed(crossSeed, r.srcPath())
+			r.categoryAndTags(s.hash, "tv")
+			r.categoryAndTags(crossSeedHash, tc.crossSeedCategory)
+			req := r.request(s)
+			req.Placement = fromSource
+
+			record := r.run(req)
+
+			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+			require.Equal(t, landed{category: "tv", managed: tc.managed}, r.landedWith(r.dst, s.hash))
+			require.Equal(t, landed{category: tc.crossSeedCategory, managed: tc.managed}, r.landedWith(r.dst, crossSeedHash))
+		})
+	}
 }
 
 func TestTransferCreatesACategoryThatTheTargetLacks(t *testing.T) {
@@ -167,4 +199,101 @@ func TestRetryReadsTheCategoryAndTagsOfTheSourceAgain(t *testing.T) {
 	record := r.get(id)
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 	require.Equal(t, landed{category: "film", tags: []string{"radarr"}}, r.landedWith(r.dst, s.hash))
+}
+
+func TestRetryOfATemporaryFailureLandsTheCategoryAndTagsThatTheSourceHasAtTheRetry(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		category string
+		managed  bool
+	}{
+		{name: "the source changed its tags", category: "tv", managed: true},
+		{name: "the source changed its category", category: "movies"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t)
+			r.dst.AutoManagement = true
+			r.dst.AddCategory("tv", filepath.Join(r.dstDir, "tv"))
+			s := newShow(t, showName)
+			r.seed(s)
+			r.categoryAndTags(s.hash, "tv", "sonarr")
+			req := r.request(s)
+			req.Placement = fromSource
+			r.dst.Reject = http.StatusInternalServerError
+			failed := r.run(req)
+			require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
+			r.dst.Reject = 0
+			r.categoryAndTags(s.hash, tc.category, "radarr")
+
+			id, err := r.svc.Retry(t.Context(), failed.ID)
+			require.NoError(t, err)
+			require.Equal(t, failed.ID, id, "the same Transfer runs again")
+			r.svc.Wait()
+
+			record := r.get(id)
+			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+			require.Equal(t, contents(s, path.Join("tv", showName)), tree(t, r.dstDir), "the save path of the first start stays")
+			require.Equal(t, landed{category: tc.category, tags: []string{"radarr"}, managed: tc.managed}, r.landedWith(r.dst, s.hash),
+				"a torrent whose category has another folder stays on manual management")
+		})
+	}
+}
+
+func TestTransferRefusesACategoryWithAFolderThatLeadsOutOfTheSaveFolder(t *testing.T) {
+	for _, category := range []string{"../../x", `..\..\x`, "tv/../../x", "tv/ ../x", "..."} {
+		t.Run(category, func(t *testing.T) {
+			r := newRig(t)
+			r.dst.AutoManagement = true
+			s := newShow(t, showName)
+			r.seed(s)
+			r.categoryAndTags(s.hash, category)
+			req := r.request(s)
+			req.Placement = fromSource
+
+			_, err := r.svc.Start(t.Context(), req)
+
+			var refusal *transfer.RefusalError
+			require.ErrorAs(t, err, &refusal)
+			require.Contains(t, refusal.Reason, "has a folder named . or ..")
+			require.Zero(t, r.dst.Writes("torrents/add"))
+			require.Empty(t, tree(t, r.dstDir))
+		})
+	}
+}
+
+func TestTransferTakesACategoryWithDotsInAFolderName(t *testing.T) {
+	r := newRig(t)
+	s := newShow(t, showName)
+	r.seed(s)
+	r.categoryAndTags(s.hash, "tv../..4k")
+	req := r.request(s)
+	req.Placement = fromSource
+
+	record := r.run(req)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Equal(t, landed{category: "tv../..4k"}, r.landedWith(r.dst, s.hash))
+}
+
+func TestRetryStopsAtACategoryWithAFolderThatLeadsOutOfTheSaveFolder(t *testing.T) {
+	r := newRig(t)
+	s := newShow(t, showName)
+	r.seed(s)
+	r.categoryAndTags(s.hash, "tv")
+	req := r.request(s)
+	req.Placement = fromSource
+	r.dst.Reject = http.StatusInternalServerError
+	failed := r.run(req)
+	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
+	r.dst.Reject = 0
+	r.categoryAndTags(s.hash, `..\..\x`)
+
+	_, err := r.svc.Retry(t.Context(), failed.ID)
+	require.NoError(t, err)
+	r.svc.Wait()
+
+	record := r.get(failed.ID)
+	require.Equal(t, transfer.StateFailed, record.State)
+	require.Contains(t, record.FailureReason, "has a folder named . or ..")
+	require.False(t, r.dst.Has(s.hash))
 }

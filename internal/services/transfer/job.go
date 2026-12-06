@@ -346,6 +346,9 @@ func (j *job) readParts(ctx context.Context, d fsops.PathDialect) error {
 		}
 		parts = append(parts, p)
 	}
+	if err := j.readLabels(parts); err != nil {
+		return err
+	}
 	for _, p := range parts {
 		if p.TargetInstanceID == j.target.ID || j.crossSeed != nil {
 			continue
@@ -370,6 +373,31 @@ func (j *job) readParts(ctx context.Context, d fsops.PathDialect) error {
 	}
 	j.parts = parts
 	j.findHardlinks(ctx)
+	return nil
+}
+
+func (j *job) readLabels(parts []*part) error {
+	choices := j.rec.Options.Choices
+	if choices == nil {
+		return nil
+	}
+	moved := false
+	for _, p := range parts {
+		if p.TargetInstanceID != j.target.ID {
+			continue
+		}
+		category, tags := choices.Placement.categoryAndTagsOf(&p.src.torrent)
+		if leavesFolder(category) {
+			return permanent("%s", categoryLeaves(category, p.Name, j.target))
+		}
+		moved = moved || category != p.Placement.Category
+		p.Placement.Category, p.Placement.Tags = category, tags
+	}
+	if moved {
+		for _, p := range parts {
+			p.Placement.AutoTMM = false
+		}
+	}
 	return nil
 }
 

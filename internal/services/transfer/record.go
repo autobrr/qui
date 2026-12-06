@@ -156,6 +156,12 @@ func (p Part) on(source string) string {
 	return p.value
 }
 
+func leavesFolder(category string) bool {
+	return slices.ContainsFunc(strings.FieldsFunc(category, func(r rune) bool { return r == '/' || r == '\\' }), func(part string) bool {
+		return strings.Trim(part, ". ") == ""
+	})
+}
+
 type requestJSON struct {
 	SavePath           string   `json:"savePath,omitempty"`
 	Category           string   `json:"category,omitempty"`

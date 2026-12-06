@@ -122,8 +122,8 @@ func (s *Service) members(ctx context.Context, from, target *models.Instance, gr
 		}
 		m.Placement.SavePath = td.Join(placement.SavePath, td.FromSlash(d.ToSlash(rel)))
 		m.Placement.Category, m.Placement.Tags = req.categoryAndTagsOf(&src.torrent)
-		if folderOf != nil && td.Clean(folderOf(m.Placement.Category)) != m.Placement.SavePath {
-			m.Placement.AutoTMM = false
+		if leavesFolder(m.Placement.Category) {
+			return nil, refuse("%s", categoryLeaves(m.Placement.Category, m.Name, target))
 		}
 		lands := target
 		if crossSeed != nil && src != representative {
@@ -142,13 +142,18 @@ func (s *Service) members(ctx context.Context, from, target *models.Instance, gr
 		members = append(members, m)
 	}
 	if slices.ContainsFunc(members, func(m Member) bool {
-		return m.TargetInstanceID == target.ID && m.Placement.SavePath != placement.SavePath
+		return m.TargetInstanceID == target.ID && (m.Placement.SavePath != placement.SavePath ||
+			folderOf != nil && td.Clean(folderOf(m.Placement.Category)) != m.Placement.SavePath)
 	}) {
 		for i := range members {
 			members[i].Placement.AutoTMM = false
 		}
 	}
 	return members, nil
+}
+
+func categoryLeaves(category, name string, target *models.Instance) string {
+	return fmt.Sprintf("The category %q of %s has a folder named . or .., which can lead out of the save folder of %s.", category, name, target.Name)
 }
 
 func (s *Service) crossSeedInstance(ctx context.Context, targetID int) (*models.Instance, error) {
