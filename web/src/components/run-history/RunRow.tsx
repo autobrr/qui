@@ -23,6 +23,7 @@ export function RunRow({ facts, onOpen, onPreload }: RunRowProps) {
   const { t } = useTranslation("crossseed")
   const text = useRunText()
   const { formatClockTime } = useDateTimeFormatters()
+  const searched = facts.total !== undefined
   const preloadOn = (kinds: readonly string[]) => (event: PointerEvent) => {
     if (kinds.includes(event.pointerType)) onPreload?.()
   }
@@ -38,15 +39,17 @@ export function RunRow({ facts, onOpen, onPreload }: RunRowProps) {
         onPointerDown={preloadOn(["touch", "pen"])}
         className={cn(
           "grid h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-3 rounded-md px-2 text-left text-sm transition-colors enabled:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @xl:h-11 @xl:grid-rows-1",
-          facts.total === undefined ? "@xl:grid-cols-[6.5rem_6rem_4.5rem_minmax(0,1fr)_8rem]" : "@xl:grid-cols-[6.5rem_6rem_4.5rem_minmax(0,1fr)_12rem]"
+          searched ? "@xl:grid-cols-[6.5rem_6rem_minmax(0,1fr)_11rem]" : "@xl:grid-cols-[6.5rem_6rem_4.5rem_minmax(0,1fr)_8rem]"
         )}
       >
         <span className="col-span-2 flex min-w-0 items-center gap-2 self-end @xl:contents">
           <span className="shrink-0 truncate tabular-nums text-foreground">{formatClockTime(new Date(facts.startedAt))}</span>
           <span className="min-w-0 truncate text-muted-foreground">{text.trigger(facts)}</span>
-          <span className="flex min-w-0 items-center">
-            {facts.dryRun && <Badge variant="outline" size="sm">{t("runHistory.dryRun")}</Badge>}
-          </span>
+          {!searched && (
+            <span className="flex min-w-0 items-center">
+              {facts.dryRun && <Badge variant="outline" size="sm">{t("runHistory.dryRun")}</Badge>}
+            </span>
+          )}
         </span>
         <RunOutcome facts={facts} className="min-w-0 truncate self-start @xl:self-auto" />
         <span className="truncate self-start text-right tabular-nums text-muted-foreground @xl:self-auto">
