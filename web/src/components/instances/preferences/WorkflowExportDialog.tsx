@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { api } from "@/lib/api"
 import { downloadBlob } from "@/lib/csv-export"
@@ -114,7 +115,7 @@ export function WorkflowExportDialog({ instances, onOpenChange }: WorkflowExport
                 ) : (
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {row.rules === undefined
-                      ? t("preferences.workflowsOverview.workflowExport.loading")
+                      ? <LoadingNote>{t("preferences.workflowsOverview.workflowExport.loading")}</LoadingNote>
                       : t("preferences.workflowsOverview.workflowExport.count", { count: row.rules.length })}
                   </span>
                 )}

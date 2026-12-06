@@ -9,6 +9,7 @@ import { countRoutedTorrents, RouteProtectionConfirmDialog } from "@/components/
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { LoadingNote } from "@/components/ui/loading-note"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { TruncatedText } from "@/components/ui/truncated-text"
@@ -256,7 +257,7 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
       )}
 
       {crossSeedInstanceId !== undefined && (isLoadingRoute ? (
-        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+        <LoadingNote className="flex"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-muted-foreground" /></LoadingNote>
       ) : (
         <div className="space-y-3">
           <div className="flex items-center gap-1.5">

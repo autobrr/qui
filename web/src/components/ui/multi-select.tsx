@@ -39,7 +39,7 @@ interface MultiSelectProps {
   options: Option[]
   selected: string[]
   onChange: (selected: string[]) => void
-  placeholder?: string
+  placeholder?: React.ReactNode
   className?: string
   creatable?: boolean
   onCreateOption?: (inputValue: string) => void
@@ -67,7 +67,7 @@ export function MultiSelect({
   const [open, setOpen] = React.useState(false)
   const [inputValue, setInputValue] = React.useState("")
   const resolvedPlaceholder = placeholder ?? t("placeholders.selectItems")
-  const resolvedTitle = title ?? placeholder ?? t("actions.select")
+  const resolvedTitle = title ?? (typeof placeholder === "string" ? placeholder : t("actions.select"))
 
   const selectedSet = React.useMemo(() => new Set(selected), [selected])
 

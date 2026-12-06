@@ -554,7 +554,6 @@
   "themes": {
     "selector": {
       "title": "Themes",
-      "loadingDescription": "Verfügbare Designs werden geladen...",
       "description": "Klicke auf ein Theme, um es zu verwenden.",
       "verificationUnavailable": "Lizenzprüfung nicht verfügbar. Der Wechsel zu lizenzierten Designs ist vorübergehend deaktiviert.",
       "notLoaded": "Lizenzierte Designs nicht geladen",

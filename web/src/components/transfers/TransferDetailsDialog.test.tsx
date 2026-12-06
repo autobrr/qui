@@ -29,7 +29,7 @@ function row(edit: Partial<TransferRow>): TransferRow {
 }
 
 let requests: string[]
-let detailAnswer: () => Promise<void>
+let detailAnswer: () => Promise<Response | void>
 
 function detailOf(transfer: TransferRow): TransferDetail {
   return {
@@ -40,13 +40,12 @@ function detailOf(transfer: TransferRow): TransferDetail {
   }
 }
 
-function renderDialog(transfer: TransferRow) {
+function renderDialog(transfer: TransferRow, { listed = true } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const list: TransferList = { rows: [transfer], counts: { active: 0, waiting: 0, finished: 0, failed: 1 } }
-  queryClient.setQueryData(["transfers", "list", "all", 0, 50], list)
+  if (listed) queryClient.setQueryData(["transfers", "list", "all", 0, 50], list)
   server.use(http.get("*/api/transfers/:id", async () => {
-    await detailAnswer()
-    return HttpResponse.json(detailOf(transfer))
+    return (await detailAnswer()) ?? HttpResponse.json(detailOf(transfer))
   }))
   render(
     <QueryClientProvider client={queryClient}>
@@ -87,6 +86,15 @@ describe("TransferDetailsDialog", () => {
 
     await waitFor(() => expect(requests).toEqual(["retry 2"]))
     expect(toast.success).toHaveBeenCalledWith("The Transfer runs again.")
+  })
+
+  it("shows only the error, not the loading text, when the details of a Transfer outside the list fail", async () => {
+    detailAnswer = async () => HttpResponse.json({ error: "gone" }, { status: 500 })
+    renderDialog(row({}), { listed: false })
+    const dialog = await screen.findByRole("dialog")
+
+    await within(dialog).findByRole("alert")
+    expect(within(dialog).queryByText("Loading the Transfer…")).toBeNull()
   })
 
   it("asks before it cancels a Transfer that still runs, then shows Cancelling and offers no second cancel", async () => {

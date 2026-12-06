@@ -50,7 +50,7 @@ function renderPanel(run: SeasonPackRun) {
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <SeasonPackRunsPanel runs={[run]} isLoading={false} isFetching={false} error={null} onRefresh={() => {}} formatDateValue={() => "just now"} />
+        <SeasonPackRunsPanel runs={[run]} isLoading={false} isRefreshing={false} error={null} onRefresh={() => {}} formatDateValue={() => "just now"} />
       </TooltipProvider>
     </QueryClientProvider>
   )

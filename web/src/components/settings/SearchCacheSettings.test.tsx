@@ -49,6 +49,31 @@ describe("Search cache settings", () => {
     expect(screen.getByDisplayValue("1440")).toBeTruthy()
   })
 
+  it("leaves Refresh in reach while the stats refresh on their own, and holds it back during a refresh that the user starts", async () => {
+    const held: (() => void)[] = []
+    let hold = false
+    server.use(http.get("*/api/torznab/search/cache", async () => {
+      if (hold) await new Promise<void>((resolve) => { held.push(resolve) })
+      return HttpResponse.json(stats)
+    }))
+    const client = renderPanel()
+    await screen.findByDisplayValue("1440")
+    const refresh = screen.getByRole<HTMLButtonElement>("button", { name: "Refresh" })
+
+    hold = true
+    void client.invalidateQueries()
+    await waitFor(() => expect(held).toHaveLength(1))
+    expect(refresh.disabled).toBe(false)
+    held.pop()?.()
+    await waitFor(() => expect(client.isFetching()).toBe(0))
+
+    fireEvent.click(refresh)
+    await waitFor(() => expect(held).toHaveLength(1))
+    expect(refresh.disabled).toBe(true)
+    held.pop()?.()
+    await waitFor(() => expect(refresh.disabled).toBe(false))
+  })
+
   it("keeps a TTL that is typed while the save of the one before it waits", async () => {
     let ttlMinutes = stats.ttlMinutes
     let answerSave = () => {}
