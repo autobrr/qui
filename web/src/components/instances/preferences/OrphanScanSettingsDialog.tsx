@@ -3,15 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { useTranslation } from "react-i18next"
 import { OrphanScanSettingsForm } from "./OrphanScanSettingsForm"
+
+const FORM_ID = "orphan-scan-settings-dialog-form"
 
 interface OrphanScanSettingsDialogProps {
   open: boolean
@@ -32,21 +29,31 @@ export function OrphanScanSettingsDialog({
 }: OrphanScanSettingsDialogProps) {
   const { t } = useTranslation("instances")
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90dvh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle>{t("preferences.orphanScan.configureTitle")}</DialogTitle>
-          <DialogDescription>{instanceName ?? "Instance"}</DialogDescription>
-        </DialogHeader>
+  if (!open) return null
 
-        <OrphanScanSettingsForm
-          instanceId={instanceId}
-          isRemote={isRemote}
-          hasIdentity={hasIdentity}
-          onSuccess={() => onOpenChange(false)}
-        />
-      </DialogContent>
-    </Dialog>
+  return (
+    <OrphanScanSettingsForm
+      key={instanceId}
+      instanceId={instanceId}
+      isRemote={isRemote}
+      hasIdentity={hasIdentity}
+      formId={FORM_ID}
+      onSuccess={() => onOpenChange(false)}
+    >
+      {({ body, footer, pending }) => (
+        <ResponsiveDialog
+          kind="form"
+          size="wide"
+          open={open}
+          onOpenChange={onOpenChange}
+          dismissible={!pending}
+          title={t("preferences.orphanScan.configureTitle")}
+          description={instanceName ?? t("preferences.dialog.tabs.instance")}
+          footer={footer && <DialogActions>{footer}</DialogActions>}
+        >
+          {body}
+        </ResponsiveDialog>
+      )}
+    </OrphanScanSettingsForm>
   )
 }

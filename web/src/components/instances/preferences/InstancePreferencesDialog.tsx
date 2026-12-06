@@ -5,9 +5,9 @@
 
 import { DeleteInstanceDialog } from "@/components/instances/DeleteInstanceDialog"
 import { FormPlaceholder } from "@/components/kit/Placeholder"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -109,7 +109,7 @@ function PreferenceTabs({ instanceId, instance, defaultTab, onEnable }: Preferen
   ))
 
   const placeholder = !OWN_TABS.has(tab) && (
-    <TabsContent value={tab} className="mt-6 flex min-h-0 flex-1 flex-col overflow-hidden">
+    <TabsContent value={tab} className="mt-6 flex min-h-0 flex-1 flex-col">
       {failed ? <div className="py-8">{failure}</div> : <FormPlaceholder fields={6} className="md:pr-4" />}
     </TabsContent>
   )
@@ -161,12 +161,12 @@ function PreferenceTabs({ instanceId, instance, defaultTab, onEnable }: Preferen
         </TabsList>
       </div>
 
-      <TabsContent value="instance" className="mt-6 flex min-h-0 flex-1 flex-col overflow-hidden">
+      <TabsContent value="instance" className="mt-6 flex min-h-0 flex-1 flex-col">
         <div className="space-y-1 mb-6 shrink-0">
           <h3 className="text-lg font-medium">{t("preferences.dialog.sections.instanceConfig.title")}</h3>
           <p className="text-sm text-muted-foreground">{t("preferences.dialog.sections.instanceConfig.description")}</p>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col">
           {instance ? (
             <InstanceSettingsPanel key={instance.id} instance={instance} />
           ) : (
@@ -177,12 +177,12 @@ function PreferenceTabs({ instanceId, instance, defaultTab, onEnable }: Preferen
         </div>
       </TabsContent>
 
-      <TabsContent value="ssh" className="mt-6 flex min-h-0 flex-1 flex-col overflow-hidden">
+      <TabsContent value="ssh" className="mt-6 flex min-h-0 flex-1 flex-col">
         <div className="space-y-1 mb-6 shrink-0">
           <h3 className="text-lg font-medium">{t("preferences.dialog.sections.ssh.title")}</h3>
           <p className="text-sm text-muted-foreground">{t("preferences.dialog.sections.ssh.description")}</p>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col">
           {instance ? (
             <InstanceSSHPanel key={instance.id} instance={instance} />
           ) : (
@@ -241,58 +241,64 @@ export function InstancePreferencesDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-6xl max-h-[90vh] flex flex-col overflow-hidden top-[5%] left-[50%] translate-x-[-50%] translate-y-0">
-          <DialogHeader className="shrink-0">
-            <DialogTitle className="flex items-center gap-2">
-              <Cog className="h-5 w-5" />
-              <span>{t("preferences.dialog.title")}</span>
-              {currentInstance && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-9 w-9 p-0 ml-1"
-                      aria-label={t("preferences.dialog.actions.instanceActions")}
-                    >
-                      <MoreVertical className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuItem
-                      onClick={() => setActive(!currentInstance.isActive)}
-                      disabled={isStatusUpdating}
-                    >
-                      <Power className={cn("mr-2 h-4 w-4", !currentInstance.isActive && "text-destructive")} />
-                      {isStatusUpdating ? t("preferences.dialog.actions.updating") : currentInstance.isActive ? t("preferences.dialog.actions.disableInstance") : t("preferences.dialog.actions.enableInstance")}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => setRemoval(previous => ({ open: true, session: previous.session + 1 }))}
-                      disabled={isDeleting}
-                      className="text-destructive"
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      {t("preferences.dialog.actions.deleteInstance")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </DialogTitle>
-            <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span>
-                {t("preferences.dialog.configureDescription")} <strong><TruncatedText className="max-w-xs inline-block align-bottom">{displayInstanceName}</TruncatedText></strong>
-              </span>
+      <ResponsiveDialog
+        kind="form"
+        size="xl"
+        bodyScroll="none"
+        open={open}
+        onOpenChange={onOpenChange}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+        }}
+        headerStart={<Cog className="size-5 shrink-0" aria-hidden="true" />}
+        title={t("preferences.dialog.title")}
+        headerAction={currentInstance && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="mr-2 -mt-1.5"
+                aria-label={t("preferences.dialog.actions.instanceActions")}
+              >
+                <MoreVertical />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onClick={() => setActive(!currentInstance.isActive)}
+                disabled={isStatusUpdating}
+              >
+                <Power className={cn("mr-2 h-4 w-4", !currentInstance.isActive && "text-destructive")} />
+                {isStatusUpdating ? t("preferences.dialog.actions.updating") : currentInstance.isActive ? t("preferences.dialog.actions.disableInstance") : t("preferences.dialog.actions.enableInstance")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => setRemoval(previous => ({ open: true, session: previous.session + 1 }))}
+                disabled={isDeleting}
+                className="text-destructive"
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                {t("preferences.dialog.actions.deleteInstance")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        description={(
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>{t("preferences.dialog.configureDescription")}</span>
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <strong><TruncatedText className="max-w-xs inline-block align-bottom">{displayInstanceName}</TruncatedText></strong>
               {connection && (
                 <Badge size="sm" variant={CONNECTION_BADGE[connection].variant}>{t(CONNECTION_BADGE[connection].labelKey)}</Badge>
               )}
-            </DialogDescription>
-          </DialogHeader>
-
-          <PreferenceTabs key={instanceId} instanceId={instanceId} instance={currentInstance} defaultTab={defaultTab} onEnable={(then) => setActive(true, then)} />
-        </DialogContent>
-      </Dialog>
+            </span>
+          </span>
+        )}
+      >
+        <PreferenceTabs key={instanceId} instanceId={instanceId} instance={currentInstance} defaultTab={defaultTab} onEnable={(then) => setActive(true, then)} />
+      </ResponsiveDialog>
 
       {currentInstance && removal.session > 0 && (
         <DeleteInstanceDialog

@@ -6,7 +6,6 @@
 import { OrphanScanRemoteLimits } from "@/components/instances/preferences/OrphanScanRemoteLimits"
 import { FormPlaceholder } from "@/components/kit/Placeholder"
 import { Button } from "@/components/ui/button"
-import { DialogFooter } from "@/components/ui/dialog"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -19,15 +18,23 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useOrphanScanSettings, useUpdateOrphanScanSettings } from "@/hooks/useOrphanScan"
 import type { OrphanScanSettings, OrphanScanSettingsUpdate } from "@/types"
 import { AlertTriangle, Info } from "lucide-react"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
+
+interface OrphanScanSettingsFormParts {
+  body: ReactNode
+  footer: ReactNode
+  pending: boolean
+}
 
 interface OrphanScanSettingsFormProps {
   instanceId: number
   isRemote?: boolean
   hasIdentity?: boolean
+  formId?: string
   onSuccess?: () => void
+  children?: (parts: OrphanScanSettingsFormParts) => ReactNode
 }
 
 const DEFAULT_SETTINGS: Omit<OrphanScanSettings, "id" | "instanceId" | "createdAt" | "updatedAt"> = {
@@ -48,7 +55,9 @@ export function OrphanScanSettingsForm({
   instanceId,
   isRemote = false,
   hasIdentity = false,
+  formId,
   onSuccess,
+  children,
 }: OrphanScanSettingsFormProps) {
   const { t } = useTranslation("instances")
   const settingsQuery = useOrphanScanSettings(instanceId)
@@ -131,12 +140,15 @@ export function OrphanScanSettingsForm({
     setSettings(prev => ({ ...prev, enabled }))
   }
 
+  const finish = (body: ReactNode, footer: ReactNode = null) =>
+    children ? children({ body, footer, pending: updateMutation.isPending }) : body
+
   if (settingsQuery.isLoading) {
-    return <FormPlaceholder fields={4} className="py-2" />
+    return finish(<FormPlaceholder fields={4} className="py-2" />)
   }
 
   if (settingsQuery.isError) {
-    return (
+    return finish(
       <div className="flex flex-col items-center justify-center py-12 text-center space-y-2">
         <p className="text-sm text-destructive">{t("preferences.orphanScanSettings.failedToLoadSettings")}</p>
         <Button variant="outline" size="sm" onClick={() => settingsQuery.refetch()}>
@@ -153,7 +165,7 @@ export function OrphanScanSettingsForm({
           <h3 className="text-base font-medium">{t("preferences.orphanScanSettings.settingsTitle")}</h3>
         </div>
       </div>
-      <div className="flex items-center gap-2 bg-muted/50 p-2 rounded-lg border shrink-0">
+      <div className="flex items-center justify-between gap-2 bg-muted/50 p-2 rounded-lg border shrink-0">
         <Label htmlFor="orphan-scan-enabled" className="font-medium text-sm cursor-pointer">
           {settings.enabled ? t("preferences.orphanScanSettings.enabled") : t("preferences.orphanScanSettings.disabled")}
         </Label>
@@ -196,7 +208,7 @@ export function OrphanScanSettingsForm({
                 setSettings(prev => ({ ...prev, scanIntervalHours: Number(value) }))
               }}
             >
-              <SelectTrigger id="scan-interval" className="h-9">
+              <SelectTrigger id="scan-interval" className="h-9 w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -468,7 +480,7 @@ export function OrphanScanSettingsForm({
               setSettings(prev => ({ ...prev, previewSort: value as typeof settings.previewSort }))
             }}
           >
-            <SelectTrigger id="preview-sort" className="h-9">
+            <SelectTrigger id="preview-sort" className="h-9 w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -482,17 +494,29 @@ export function OrphanScanSettingsForm({
     </div>
   )
 
+  if (children) {
+    return finish(
+      <form id={formId} onSubmit={handleSubmit} className="space-y-6">
+        {headerContent}
+        {settingsContent}
+      </form>,
+      <Button type="submit" form={formId} pending={updateMutation.isPending} disabled={needsAutoCleanupAcknowledgment}>
+        {t("preferences.orphanScan.saveChanges")}
+      </Button>
+    )
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
+    <form id={formId} onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto pr-1">
         {headerContent}
         {settingsContent}
       </div>
-      <DialogFooter className="border-t pt-4">
+      <div className="flex justify-end border-t pt-4">
         <Button type="submit" pending={updateMutation.isPending} disabled={needsAutoCleanupAcknowledgment}>
           {t("preferences.orphanScan.saveChanges")}
         </Button>
-      </DialogFooter>
+      </div>
     </form>
   )
 }

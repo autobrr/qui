@@ -3,16 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { useTranslation } from "react-i18next"
 
 export type OrphanScanStop = { kind: "cancel"; runId: number } | { kind: "discard"; runId: number; count: number }
@@ -40,19 +31,16 @@ export function OrphanScanStopDialog({ stop, onOpenChange, onConfirm }: OrphanSc
     }
 
   return (
-    <AlertDialog open={stop !== null} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{copy.title}</AlertDialogTitle>
-          <AlertDialogDescription>{copy.description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{copy.keep}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => stop && onConfirm(stop)}>
-            {copy.confirm}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={stop !== null}
+      onOpenChange={onOpenChange}
+      title={copy.title}
+      description={copy.description}
+      cancelLabel={copy.keep}
+      confirmLabel={copy.confirm}
+      onConfirm={() => {
+        if (stop) onConfirm(stop)
+      }}
+    />
   )
 }

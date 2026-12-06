@@ -233,14 +233,6 @@
       "count": 1
     }
   },
-  "src/components/instances/preferences/InstancePreferencesDialog.tsx": {
-    "qui/button-icon-size": {
-      "count": 1
-    },
-    "shadcn/no-restyle": {
-      "count": 1
-    }
-  },
   "src/components/instances/preferences/InstanceSSHPanel.tsx": {
     "shadcn/no-restyle": {
       "count": 2
@@ -284,11 +276,6 @@
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    }
-  },
-  "src/components/instances/preferences/PreferencesFormShell.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
     }
   },
   "src/components/instances/preferences/ReannounceOverview.tsx": {

@@ -3,17 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
 import { AlertTriangle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -34,7 +25,7 @@ export function ReannounceEnableWarningAlert() {
 interface ReannounceEnableWarningDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: () => void
+  onConfirm: () => void | Promise<unknown>
   confirming?: boolean
 }
 
@@ -46,25 +37,21 @@ export function ReannounceEnableWarningDialog({
 }: ReannounceEnableWarningDialogProps) {
   const { t } = useTranslation("instances")
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("preferences.reannounceWarning.dialogTitle")}</AlertDialogTitle>
-          <AlertDialogDescription asChild>
-            <div className="space-y-3">
-              <p>{t("preferences.reannounceWarning.dialogDescription1")}</p>
-              <p>{t("preferences.reannounceWarning.dialogDescription2")}</p>
-              <p>{t("preferences.reannounceWarning.dialogDescription3")}</p>
-            </div>
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={confirming}>{t("card.deleteDialog.cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} disabled={confirming}>
-            {confirming ? t("preferences.reannounceWarning.enabling") : t("preferences.reannounceWarning.enable")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      reversible
+      title={t("preferences.reannounceWarning.dialogTitle")}
+      description={(
+        <div className="space-y-3">
+          <p>{t("preferences.reannounceWarning.dialogDescription1")}</p>
+          <p>{t("preferences.reannounceWarning.dialogDescription2")}</p>
+          <p>{t("preferences.reannounceWarning.dialogDescription3")}</p>
+        </div>
+      )}
+      cancelLabel={t("card.deleteDialog.cancel")}
+      confirmLabel={confirming ? t("preferences.reannounceWarning.enabling") : t("preferences.reannounceWarning.enable")}
+      onConfirm={onConfirm}
+    />
   )
 }

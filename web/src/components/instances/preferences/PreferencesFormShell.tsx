@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { DialogActions } from "@/components/kit/DialogActions"
 import { cn } from "@/lib/utils"
 import { useCallback, useState, useSyncExternalStore, type FormEventHandler, type ReactNode } from "react"
 
 interface PreferencesFormShellProps {
   children: ReactNode
   footer: ReactNode
+  secondaryFooter?: ReactNode
   onSubmit: FormEventHandler<HTMLFormElement>
   noValidate?: boolean
   className?: string
@@ -19,6 +21,7 @@ interface PreferencesFormShellProps {
 export function PreferencesFormShell({
   children,
   footer,
+  secondaryFooter,
   onSubmit,
   noValidate,
   className,
@@ -71,13 +74,13 @@ export function PreferencesFormShell({
       </div>
       <div
         className={cn(
-          "shrink-0 border-t pt-5 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur supports-backdrop-filter:bg-background/80",
+          "-mx-4 shrink-0 border-t px-4 pt-3 backdrop-blur supports-backdrop-filter:bg-background/80 sm:-mx-6 sm:px-6",
           footerClassName
         )}
       >
-        <div className="flex justify-end">
+        <DialogActions secondary={secondaryFooter}>
           {footer}
-        </div>
+        </DialogActions>
       </div>
     </form>
   )

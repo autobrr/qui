@@ -100,7 +100,7 @@ function button(name: string) {
 }
 
 const openPreview = () => fireEvent.click(button("preferences.orphanScanOverview.viewPreview"))
-const closePreview = () => fireEvent.click(button("actions.close"))
+const closePreview = () => fireEvent.click(button("preferences.orphanScanPreview.close"))
 
 it("shows the files again each time the preview is reopened", () => {
   renderOverview()
