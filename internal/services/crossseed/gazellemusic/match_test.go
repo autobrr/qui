@@ -2,6 +2,7 @@ package gazellemusic
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -12,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestFindMatchBroadFilenameFallback(t *testing.T) {
@@ -362,7 +364,9 @@ func TestFindMatch_FailedLookupIsAnErrorNotAMiss(t *testing.T) {
 
 			client := fakeSiteClient(t, "redacted.sh", server.URL)
 
-			match, err := FindMatch(t.Context(), client, tt.torrentBytes, map[string]int64{"test.flac": 123}, 123, FindOptions{})
+			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+			defer cancel()
+			match, err := FindMatch(ctx, client, tt.torrentBytes, map[string]int64{"test.flac": 123}, 123, FindOptions{})
 			if err == nil {
 				t.Fatalf("expected an error, got match %+v", match)
 			}

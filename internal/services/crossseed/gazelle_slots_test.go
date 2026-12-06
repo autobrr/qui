@@ -49,7 +49,7 @@ func TestEveryClientOfOneServiceTakesItsSiteRequestSlot(t *testing.T) {
 			slices.Sort(times)
 		}
 		require.Equal(t, map[string][]time.Duration{
-			"ops.test": {0, 4615384616 * time.Nanosecond},
+			"ops.test": {0, 2 * time.Second},
 			"red.test": {0, time.Second},
 		}, answered)
 	})

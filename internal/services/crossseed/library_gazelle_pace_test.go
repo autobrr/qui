@@ -160,6 +160,31 @@ func TestLibraryScan_WaitsOutARedOpsCooldownBeforeTheNextTorrent(t *testing.T) {
 	require.GreaterOrEqual(t, requests[1].at.Sub(requests[0].at), time.Second, "the next torrent waits out the cooldown")
 }
 
+func TestLibraryScan_LookupRefusedForAShortCooldownIsAskedAgainAndCompletes(t *testing.T) {
+	const cooldown = 50 * time.Millisecond
+	var refused atomic.Bool
+	ops := newCooldownSite(func(req siteRequest, w http.ResponseWriter) {
+		if refused.CompareAndSwap(false, true) {
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = w.Write([]byte(`{"status":"failure","error":"Rate limit exceeded","info":{"source":"Orpheus","ttl":0.05}}`))
+			return
+		}
+		answerNoMatch(req, w)
+	})
+	rig := newGazellePaceRig(t, "crossseed-gazelle-pace-retry", paceTorrents[:2], map[string]*cooldownSite{opsHost: ops})
+	rig.saveSearchSettings(t, models.SitePick{GazelleSites: []string{opsHost}}, 60)
+
+	run := rig.finishedRun(t, rig.startManual(t).ID)
+
+	require.Equal(t, models.CrossSeedSearchRunStatusSuccess, run.Status)
+	require.Empty(t, failedResults(run), "the refused lookup is asked again, so no lookup fails")
+	requests := ops.seen()
+	require.Len(t, requests, 3, "the refused lookup, the same lookup again, and the next torrent")
+	require.Equal(t, requests[0].query, requests[1].query, "the lookup that Orpheus refused is the one asked again")
+	require.NotEqual(t, requests[1].query, requests[2].query)
+	require.GreaterOrEqual(t, requests[1].at.Sub(requests[0].at), cooldown, "the lookup waits out the cooldown before it asks again")
+}
+
 func TestLibraryScan_DoesNotWaitOnACooldownOutsideItsScope(t *testing.T) {
 	ops := newCooldownSite(func(_ siteRequest, w http.ResponseWriter) { refuseFor(w, time.Minute) })
 	red := newCooldownSite(answerNoMatch)
@@ -176,7 +201,8 @@ func TestLibraryScan_DoesNotWaitOnACooldownOutsideItsScope(t *testing.T) {
 	require.Len(t, ops.seen(), 1, "the scan sends Orpheus nothing")
 }
 
-func TestResolvedSitePickGazellePace_TwoRequestsAtThePaceOfTheSlowestAskedSite(t *testing.T) {
+func TestResolvedSitePickGazellePace_AHashLookupAndAFilenameSearchAtThePaceOfTheSlowestAskedSite(t *testing.T) {
+	const anOrpheusHashLookupThenAFilenameSearch = 2*time.Second + 10909090910*time.Nanosecond
 	both := []string{opsHost, redHost}
 	tests := []struct {
 		name string
@@ -184,7 +210,7 @@ func TestResolvedSitePickGazellePace_TwoRequestsAtThePaceOfTheSlowestAskedSite(t
 		keys []string
 		want time.Duration
 	}{
-		{name: "every site with both keys", pick: models.SitePick{}, keys: both, want: 2 * ((time.Minute + 12) / 13)},
+		{name: "every site with both keys", pick: models.SitePick{}, keys: both, want: anOrpheusHashLookupThenAFilenameSearch},
 		{name: "Redacted alone", pick: models.SitePick{GazelleSites: []string{redHost}}, keys: both, want: 2 * time.Second},
 		{name: "both picked, only a Redacted key", pick: models.SitePick{GazelleSites: both}, keys: []string{redHost}, want: 2 * time.Second},
 	}

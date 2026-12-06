@@ -125,7 +125,7 @@ The unit of a run is a search candidate: one source torrent, or one season group
 
 qui keeps to the limits below during a Library Scan. Each tracker sets its own rules, so read the rules of your trackers.
 
-- qui searches one torrent at a time. **Interval** sets the wait between torrents, with a minimum of 60 seconds. A run that picks only OPS/RED sites has no interval: qui holds RED to 10 requests in 10 seconds and OPS to 13 requests a minute, evenly spaced, and that sets its pace.
+- qui searches one torrent at a time. **Interval** sets the wait between torrents, with a minimum of 60 seconds. A run that picks only OPS/RED sites has no interval: each site's limit sets the pace. qui holds RED to 10 requests in 10 seconds and paces OPS by request weight against its 60-second budget (at most 5 requests in 10 seconds, and 5 filename searches a minute). On OPS, that takes about 13 seconds a torrent for an album with no match.
 - qui skips a torrent that it searched within the **Cooldown**, which is at least 12 hours.
 - When an indexer answers with HTTP 429, qui waits before it asks that indexer again. qui waits for the time in the Retry-After header, or 1 minute without one.
 - qui reuses Torznab search results for at least 24 hours. See [Search cache](../search.md#search-cache).
