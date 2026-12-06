@@ -77,6 +77,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { useTranslation } from "react-i18next"
 import { CategoryTree } from "./CategoryTree"
 import { FilterClearButton } from "./FilterClearButton"
+import { useCategoryExpansion } from "./filter-sidebar/useCategoryExpansion"
 import { FilterViewsSection } from "./FilterViewsSection"
 import { SidebarListPlaceholder } from "./SidebarListPlaceholder"
 import {
@@ -141,31 +142,6 @@ interface FilterSidebarProps {
 type TriState = "include" | "exclude" | "neutral"
 
 const LONG_PRESS_DURATION = 400
-
-const arraysEqual = (a?: string[], b?: string[]) => {
-  if (a === b) {
-    return true
-  }
-
-  const aLength = a?.length ?? 0
-  const bLength = b?.length ?? 0
-
-  if (aLength !== bLength) {
-    return false
-  }
-
-  if (!a || !b) {
-    return aLength === bLength
-  }
-
-  for (let i = 0; i < aLength; i++) {
-    if (a[i] !== b[i]) {
-      return false
-    }
-  }
-
-  return true
-}
 
 
 const TORRENT_STATES: Array<{ value: string; labelKey: string; icon: LucideIcon }> = [
@@ -642,95 +618,15 @@ const FilterSidebarComponent = ({
     return getDisplayCount(key)
   }, [getDisplayCount])
 
-  const expandCategoryList = useCallback((list: string[]) => {
-    if (!allowSubcategories || list.length === 0) {
-      return list
-    }
+  const categoryNames = useMemo(() => categoryEntries.map(([name]) => name), [categoryEntries])
 
-    const uniqueBase = Array.from(new Set(list))
-    const parentCategories = Array.from(new Set(uniqueBase.filter(category => category && category.length > 0)))
-
-    if (parentCategories.length === 0) {
-      return uniqueBase
-    }
-
-    const existing = new Set(uniqueBase)
-
-    for (const [name] of categoryEntries) {
-      if (!name || existing.has(name)) {
-        continue
-      }
-
-      const hasParent = parentCategories.some(parent => name.startsWith(`${parent}/`))
-
-      if (hasParent) {
-        existing.add(name)
-        uniqueBase.push(name)
-      }
-    }
-
-    return uniqueBase
-  }, [categoryEntries, allowSubcategories])
-
-  const applyFilterChange = useCallback((nextFilters: TorrentFilters) => {
-    const filtersWithExpansion: TorrentFilters = {
-      ...nextFilters,
-    }
-
-    if (allowSubcategories) {
-      filtersWithExpansion.expandedCategories = expandCategoryList(nextFilters.categories)
-      filtersWithExpansion.expandedExcludeCategories = expandCategoryList(nextFilters.excludeCategories)
-    } else {
-      filtersWithExpansion.expandedCategories = undefined
-      filtersWithExpansion.expandedExcludeCategories = undefined
-    }
-
-    onFilterChange(filtersWithExpansion)
-  }, [allowSubcategories, expandCategoryList, onFilterChange])
-
-  const selectedIncludeCategories = selectedFilters.categories
-  const selectedExcludeCategories = selectedFilters.excludeCategories
-  const selectedExpandedCategories = selectedFilters.expandedCategories
-  const selectedExpandedExcludeCategories = selectedFilters.expandedExcludeCategories
-
-  useEffect(() => {
-    if (isStaleData) return
-
-    if (!allowSubcategories) {
-      if ((selectedExpandedCategories?.length ?? 0) > 0 || (selectedExpandedExcludeCategories?.length ?? 0) > 0) {
-        applyFilterChange({
-          ...selectedFilters,
-          categories: [...selectedIncludeCategories],
-          excludeCategories: [...selectedExcludeCategories],
-        })
-      }
-      return
-    }
-
-    const expandedIncluded = expandCategoryList(selectedIncludeCategories)
-    const expandedExcluded = expandCategoryList(selectedExcludeCategories)
-
-    const includeMismatch = !arraysEqual(selectedExpandedCategories, expandedIncluded)
-    const excludeMismatch = !arraysEqual(selectedExpandedExcludeCategories, expandedExcluded)
-
-    if (includeMismatch || excludeMismatch) {
-      applyFilterChange({
-        ...selectedFilters,
-        categories: [...selectedIncludeCategories],
-        excludeCategories: [...selectedExcludeCategories],
-      })
-    }
-  }, [
+  const { applyFilterChange } = useCategoryExpansion({
+    filters: selectedFilters,
+    onFilterChange,
+    categoryNames,
     allowSubcategories,
-    applyFilterChange,
-    expandCategoryList,
     isStaleData,
-    selectedExcludeCategories,
-    selectedExpandedCategories,
-    selectedExpandedExcludeCategories,
-    selectedFilters,
-    selectedIncludeCategories,
-  ])
+  })
 
   const emptyCategoryNames = useMemo(() => {
     if (!hasReceivedCategoriesData || !hasReceivedTrackersData) {

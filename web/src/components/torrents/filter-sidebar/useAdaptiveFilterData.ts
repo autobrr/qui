@@ -5,12 +5,15 @@
 
 import { useFilterViews } from "@/hooks/useFilterViews"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
+import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
+import { instancePreferencesQuery } from "@/hooks/useInstancePreferences"
 import { useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
 import { buildTrackerCustomizationMaps, trackerGroupKey, useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { filterViewsEqual, toViewFilters } from "@/lib/filter-views"
 import { useIncognito } from "@/lib/incognito"
 import { formatBytes } from "@/lib/utils"
 import type { Category, FilterView, TorrentFilters } from "@/types"
+import { useQuery } from "@tanstack/react-query"
 import { useCallback, useMemo, useRef, type MouseEvent, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -20,8 +23,19 @@ import {
   type StatusShortcutMeta,
   type TriState
 } from "./metadata"
+import { useCategoryExpansion } from "./useCategoryExpansion"
 
 const LONG_PRESS_DURATION = 400
+
+function getTrackerGroupTriState(
+  domains: readonly string[],
+  included: ReadonlySet<string>,
+  excluded: ReadonlySet<string>
+): TriState {
+  if (domains.some((entry) => included.has(entry))) return "include"
+  if (domains.some((entry) => excluded.has(entry))) return "exclude"
+  return "neutral"
+}
 
 export interface TrackerGroupEntry {
   key: string
@@ -174,11 +188,23 @@ export function useAdaptiveFilterData({
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
   const isConcreteInstance = instanceId > 0
-  const { data: capabilities } = useInstanceCapabilities(instanceId, { enabled: isConcreteInstance })
+  const { data: capabilities, isPending: capabilitiesPending } = useInstanceCapabilities(instanceId, { enabled: isConcreteInstance })
+  const { isPending: preferencesPending } = useQuery({ ...instancePreferencesQuery(instanceId), enabled: isConcreteInstance })
   const supportsTrackerHealth = supportsTrackerHealthProp ?? capabilities?.supportsTrackerHealth ?? false
   const instanceSubcategories = useSubcategoriesEnabled(instanceId, capabilities, useSubcategories, { enabled: isConcreteInstance })
   const subcategoriesEnabled = isConcreteInstance ? instanceSubcategories : Boolean(useSubcategories)
   const allowSubcategories = subcategoriesEnabled && !isStaleData
+  const subcategoriesSettled = !isConcreteInstance || (
+    !capabilitiesPending &&
+    (!capabilities?.supportsSubcategories || Boolean(capabilities.subcategoriesAlwaysEnabled) || !preferencesPending)
+  )
+  const { data: cachedMetadata } = useInstanceMetadata(isConcreteInstance ? instanceId : 0, {
+    fallbackDelayMs: Number.POSITIVE_INFINITY,
+  })
+  const effectiveCategories = useMemo(
+    () => (cachedMetadata?.placeholder || isStaleData ? undefined : cachedMetadata)?.categories ?? categories ?? {},
+    [cachedMetadata, categories, isStaleData]
+  )
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: filterViews } = useFilterViews()
 
@@ -189,7 +215,7 @@ export function useAdaptiveFilterData({
   }, [filterViews, filters])
 
   const allCategoryNames = useMemo(() => {
-    const merged = new Set<string>(Object.keys(categories ?? {}))
+    const merged = new Set<string>(Object.keys(effectiveCategories))
     if (torrentCounts) {
       for (const key of Object.keys(torrentCounts)) {
         if (!key.startsWith("category:")) continue
@@ -199,45 +225,22 @@ export function useAdaptiveFilterData({
         merged.add(name)
       }
     }
-    if (allowSubcategories) {
-      for (const name of [...merged]) {
-        const parts = name.split("/")
-        for (let i = 1; i < parts.length; i++) {
-          merged.add(parts.slice(0, i).join("/"))
-        }
-      }
-    }
     return [...merged].sort((a, b) => a.localeCompare(b))
-  }, [allowSubcategories, categories, torrentCounts])
+  }, [allowSubcategories, effectiveCategories, torrentCounts])
 
-  const expandCategoryList = useCallback((list: string[]) => {
-    if (!allowSubcategories || list.length === 0) return list
-    const uniqueBase = Array.from(new Set(list))
-    const parents = uniqueBase.filter((name) => name.length > 0)
-    if (parents.length === 0) return uniqueBase
-    const existing = new Set(uniqueBase)
-    for (const name of allCategoryNames) {
-      if (!name || existing.has(name)) continue
-      if (parents.some((parent) => name.startsWith(`${parent}/`))) {
-        existing.add(name)
-        uniqueBase.push(name)
-      }
-    }
-    return uniqueBase
-  }, [allCategoryNames, allowSubcategories])
+  const { applyFilterChange: applyExpandedFilterChange } = useCategoryExpansion({
+    filters,
+    onFilterChange,
+    categoryNames: allCategoryNames,
+    allowSubcategories,
+    subcategoriesSettled,
+    isStaleData,
+  })
 
   const applyFilterChange = useCallback((next: TorrentFilters) => {
     if (isStaleData) return
-    const updated: TorrentFilters = { ...next }
-    if (allowSubcategories) {
-      updated.expandedCategories = expandCategoryList(next.categories)
-      updated.expandedExcludeCategories = expandCategoryList(next.excludeCategories)
-    } else {
-      updated.expandedCategories = undefined
-      updated.expandedExcludeCategories = undefined
-    }
-    onFilterChange(updated)
-  }, [allowSubcategories, expandCategoryList, isStaleData, onFilterChange])
+    applyExpandedFilterChange(next)
+  }, [applyExpandedFilterChange, isStaleData])
 
   const statusEntries: StatusEntry[] = useMemo(() => {
     const counts = torrentCounts ?? {}
@@ -369,11 +372,7 @@ export function useAdaptiveFilterData({
       const custom = domainToCustomization.get(domain.toLowerCase())
       const domains = custom ? custom.domains : [domain]
       const count = Math.max(0, ...domains.map((entry) => counts[`tracker:${entry}`] ?? 0))
-      const state: TriState = domains.length > 0 && domains.every((entry) => includeSet.has(entry))
-        ? "include"
-        : domains.length > 0 && domains.every((entry) => excludeSet.has(entry))
-          ? "exclude"
-          : "neutral"
+      const state = getTrackerGroupTriState(domains, includeSet, excludeSet)
       const primaryDomain = domains[0] ?? domain
       groups.push({
         key: primaryDomain,
@@ -412,11 +411,7 @@ export function useAdaptiveFilterData({
     if (domains.length === 0) return
     const includeSet = new Set(filters.trackers)
     const excludeSet = new Set(filters.excludeTrackers)
-    const current: TriState = domains.every((entry) => includeSet.has(entry))
-      ? "include"
-      : domains.every((entry) => excludeSet.has(entry))
-        ? "exclude"
-        : "neutral"
+    const current = getTrackerGroupTriState(domains, includeSet, excludeSet)
     const target: TriState = exclude
       ? (current === "exclude" ? "neutral" : "exclude")
       : (current === "neutral" ? "include" : "neutral")

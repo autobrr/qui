@@ -174,6 +174,7 @@ export function FilterSidebarDock({
   }, [hiddenFlyoutIsOpen])
 
   const dockMode = useCallback((target: "docked" | "rail", options?: { instant?: boolean; ensureFull?: boolean }) => {
+    if (!settingsSettled) return
     if (options?.instant) setPinning(true)
     setFlyout(CLOSED_FLYOUT)
     if (target === "docked" && options?.ensureFull && width < FILTER_SIDEBAR_FULL_THRESHOLD) {
@@ -187,18 +188,19 @@ export function FilterSidebarDock({
         outerNodeRef.current?.querySelector<HTMLElement>("button")?.focus()
       }))
     }
-  }, [defaultWidth, setCollapsed, setRail, setStoredWidth, width])
+  }, [defaultWidth, setCollapsed, setRail, setStoredWidth, settingsSettled, width])
 
   const hideSidebar = useCallback(() => {
+    if (!settingsSettled) return
     setFlyout(CLOSED_FLYOUT)
     setCollapsed(true)
     requestAnimationFrame(() => requestAnimationFrame(() => {
       document.querySelector<HTMLElement>("[data-filter-header-trigger]")?.focus()
     }))
-  }, [setCollapsed])
+  }, [setCollapsed, settingsSettled])
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || mode === "hidden") return
+    if (!settingsSettled || event.button !== 0 || mode === "hidden") return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
     setFlyout(CLOSED_FLYOUT)
@@ -265,6 +267,7 @@ export function FilterSidebarDock({
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!settingsSettled) return
     if (mode === "rail") {
       if (event.key === "ArrowRight") {
         event.preventDefault()
@@ -409,13 +412,18 @@ export function FilterSidebarDock({
           aria-valuenow={liveDockedWidth}
           aria-valuemin={FILTER_SIDEBAR_RAIL_WIDTH}
           aria-valuemax={maxDocked}
-          tabIndex={0}
-          className="group relative z-20 hidden h-full w-0 shrink-0 cursor-col-resize touch-none select-none outline-none md:block"
+          tabIndex={settingsSettled ? 0 : -1}
+          aria-disabled={!settingsSettled || undefined}
+          className={cn(
+            "group relative z-20 hidden h-full w-0 shrink-0 touch-none select-none outline-none md:block",
+            settingsSettled ? "cursor-col-resize" : "pointer-events-none"
+          )}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={() => endDrag(false)}
           onPointerCancel={() => endDrag(true)}
           onDoubleClick={() => {
+            if (!settingsSettled) return
             if (mode === "rail") dockMode("docked")
             else setStoredWidth(null)
           }}

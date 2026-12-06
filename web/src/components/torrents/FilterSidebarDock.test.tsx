@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import type { ComponentProps } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -14,11 +14,13 @@ import { SyncStreamProvider } from "@/contexts/SyncStreamContext"
 import "@/i18n"
 import {
   _resetClientSettingsForTests,
+  applyServerSettings,
   createDisplayProfile,
   FILTER_SIDEBAR_COLLAPSED_KEY,
   FILTER_SIDEBAR_RAIL_KEY,
   FILTER_SIDEBAR_WIDTH_KEY,
   pickDisplayProfile,
+  readRaw,
   seedAndMarkReady,
   writeClientSetting
 } from "@/lib/client-settings"
@@ -95,12 +97,13 @@ beforeEach(() => {
   seedAndMarkReady({})
   server.use(
     http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTrackerHealth: true, supportsSubcategories: true })),
-    http.get("*/api/instances/:id/preferences", () => HttpResponse.json({ use_subcategories: true })),
+    http.get("*/api/instances/:id/preferences", () => HttpResponse.json([{ key: "use_subcategories", value: true }])),
     http.get("*/api/tracker-customizations", () => HttpResponse.json([
       { id: 1, displayName: "Alpha Group", domains: ["alpha.example.invalid", "alpha-alt.example.invalid"] },
     ])),
     http.get("*/api/tracker-icons", () => HttpResponse.json({})),
-    http.get("*/api/filter-views", () => HttpResponse.json([]))
+    http.get("*/api/filter-views", () => HttpResponse.json([])),
+    http.put("*/api/client-settings", () => HttpResponse.json({}))
   )
 })
 
@@ -261,5 +264,123 @@ describe("FilterSidebarDock", () => {
 
     fireEvent.keyDown(screen.getByRole("separator", { name: "Resize filter sidebar" }), { key: "Enter" })
     expect(screen.getByTestId("full-sidebar")).not.toBeNull()
+  })
+
+  it("treats a partially selected customized tracker group as active, shows clear-all, and clears it on click", async () => {
+    writeClientSetting(FILTER_SIDEBAR_WIDTH_KEY, "196", String)
+    const onFilterChange = vi.fn()
+    renderDock({
+      filters: makeFilters({ trackers: ["alpha.example.invalid"] }),
+      onFilterChange,
+    })
+
+    const includedGroup = await screen.findByRole("button", { name: "Alpha Group (7, included)" })
+    expect(screen.getByRole("button", { name: "Clear 1 active filter" })).not.toBeNull()
+
+    fireEvent.click(includedGroup)
+    expect(onFilterChange).toHaveBeenCalledWith(expect.objectContaining({
+      trackers: [],
+      excludeTrackers: [],
+    }))
+
+    cleanup()
+    onFilterChange.mockClear()
+
+    renderDock({
+      filters: makeFilters({ excludeTrackers: ["alpha-alt.example.invalid"] }),
+      onFilterChange,
+    })
+
+    const excludedGroup = await screen.findByRole("button", { name: "Alpha Group (7, excluded)" })
+    expect(screen.getByRole("button", { name: "Clear 1 active filter" })).not.toBeNull()
+
+    fireEvent.click(excludedGroup)
+    expect(onFilterChange).toHaveBeenCalledWith(expect.objectContaining({
+      trackers: [],
+      excludeTrackers: [],
+    }))
+  })
+
+  it("ignores pointer, keyboard, and double-click resize input until client settings settle", () => {
+    localStorage.clear()
+    _resetClientSettingsForTests()
+
+    renderDock()
+
+    const handle = screen.getByRole("separator", { name: "Resize filter sidebar" })
+    handle.setPointerCapture = vi.fn()
+
+    fireEvent.keyDown(handle, { key: "ArrowLeft" })
+    fireEvent.keyDown(handle, { key: "Home" })
+    fireEvent.keyDown(handle, { key: "Enter" })
+    expect(readRaw(FILTER_SIDEBAR_WIDTH_KEY)).toBeNull()
+    expect(readRaw(FILTER_SIDEBAR_RAIL_KEY)).toBeNull()
+
+    fireEvent.doubleClick(handle)
+    expect(readRaw(FILTER_SIDEBAR_WIDTH_KEY)).toBeNull()
+
+    fireEvent.pointerDown(handle, { button: 0, clientX: 320, pointerId: 1 })
+    fireEvent.pointerMove(handle, { clientX: 200, pointerId: 1 })
+    fireEvent.pointerUp(handle, { clientX: 200, pointerId: 1 })
+
+    expect(readRaw(FILTER_SIDEBAR_WIDTH_KEY)).toBeNull()
+    expect(readRaw(FILTER_SIDEBAR_RAIL_KEY)).toBeNull()
+    expect(readRaw(FILTER_SIDEBAR_COLLAPSED_KEY)).toBeNull()
+
+    act(() => {
+      applyServerSettings({ [FILTER_SIDEBAR_WIDTH_KEY]: "196" })
+      seedAndMarkReady({ [FILTER_SIDEBAR_WIDTH_KEY]: "196" })
+    })
+
+    expect(screen.getByRole("button", { name: "Search and browse Status" })).not.toBeNull()
+
+    fireEvent.keyDown(screen.getByRole("separator", { name: "Resize filter sidebar" }), { key: "ArrowRight" })
+    expect(readRaw(FILTER_SIDEBAR_WIDTH_KEY)).toBe("212")
+  })
+
+  it("clears persisted category expansions in Compact mode when subcategories are disabled", async () => {
+    writeClientSetting(FILTER_SIDEBAR_WIDTH_KEY, "196", String)
+    server.use(
+      http.get("*/api/instances/:id/preferences", () => HttpResponse.json([{ key: "use_subcategories", value: false }]))
+    )
+    const onFilterChange = vi.fn()
+    renderDock({
+      useSubcategories: false,
+      filters: makeFilters({
+        categories: ["media"],
+        expandedCategories: ["media", "media/movies", "media/tv"],
+        excludeCategories: ["media/tv"],
+        expandedExcludeCategories: ["media/tv"],
+      }),
+      onFilterChange,
+    })
+
+    await waitFor(() => {
+      expect(onFilterChange).toHaveBeenCalledWith(expect.objectContaining({
+        categories: ["media"],
+        excludeCategories: ["media/tv"],
+        expandedCategories: undefined,
+        expandedExcludeCategories: undefined,
+      }))
+    })
+  })
+
+  it("reconciles missing category expansions in Live Rail mode when subcategories are enabled", async () => {
+    writeClientSetting(FILTER_SIDEBAR_RAIL_KEY, true)
+    const onFilterChange = vi.fn()
+    renderDock({
+      filters: makeFilters({
+        categories: ["media"],
+        expandedCategories: ["media", "media/movies"],
+      }),
+      onFilterChange,
+    })
+
+    await waitFor(() => {
+      expect(onFilterChange).toHaveBeenCalledWith(expect.objectContaining({
+        categories: ["media"],
+        expandedCategories: ["media", "media/movies", "media/tv"],
+      }))
+    })
   })
 })
