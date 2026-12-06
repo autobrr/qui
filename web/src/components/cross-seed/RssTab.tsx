@@ -10,6 +10,7 @@ import { sameForm, useUnsavedMark, type UnsavedRef } from "@/components/cross-se
 import { UnsavedMark } from "@/components/cross-seed/UnsavedMark"
 import { invalidateRssRunList } from "@/components/run-history/queries"
 import { RssRunHistory } from "@/components/run-history/RssRunHistory"
+import { useRssRunNow } from "@/components/run-history/run-now"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -92,12 +93,10 @@ export function RssTab({ settings, unsavedRef }: { settings: CrossSeedAutomation
   const queryClient = useQueryClient()
   const { data: sourceMetadata } = useAggregatedInstanceMetadata(form.targetInstanceIds)
 
-  const triggerRunMutation = useMutation({
-    mutationFn: (payload: { dryRun?: boolean }) => api.triggerCrossSeedRun(payload),
+  const triggerRunMutation = useRssRunNow({
     onSuccess: () => {
       toast.success(t("toast.automationRunStarted"))
       refetchStatus()
-      void invalidateRssRunList(queryClient)
     },
     onError: (error: Error) => {
       if (handleIndexerError(error, t("automation.requiresTorznabIndexer"))) {

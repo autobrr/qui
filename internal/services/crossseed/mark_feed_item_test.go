@@ -159,7 +159,7 @@ func checkRunPruneLeavesFeedItems(t *testing.T, newDB func(testing.TB, string) *
 	for i := 1; i <= 10; i++ {
 		createRun(start.Add(time.Duration(i) * time.Minute))
 	}
-	require.NoError(t, runhistory.New(db).Prune(ctx, runhistory.RSS))
+	require.NoError(t, runhistory.New(db, nil).Prune(ctx, runhistory.RSS))
 
 	pruned, err := store.GetRun(ctx, oldest)
 	require.NoError(t, err)

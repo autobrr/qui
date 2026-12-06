@@ -49,6 +49,10 @@
 
 - A list that shows one value of one field (a status, an outcome, or a kind) or All filters with `ListFilter` from `@/components/kit/ListFilter`, as Transfers (`/transfers`) does. Lint fails a hand-made filter of toggle buttons or a radio group. A filter built from `Tabs`, a `Select`, or a `DropdownMenu` passes lint, so a reviewer reports it.
 
+## Run history
+
+- A pull request that changes the run row or the run dialog (`web/src/components/run-history/`) attaches a recording of a live run at 390 px and at 1280 px. jsdom does no layout, so only a recording shows that no row and no line moves while the counts change.
+
 ## Page layout
 
 - Each authenticated page, except the torrent list and the instance pages, renders one `Page` from `@/components/layout/Page`, also while it loads and in its empty states. `Page` owns the padding, the title, the description, the place of the controls, and the gap to the content. A page writes none of these itself, and it does not put itself in a centered `container`.

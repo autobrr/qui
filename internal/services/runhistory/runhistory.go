@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/models/runresultstore"
+	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/pkg/redact"
 )
@@ -40,11 +42,19 @@ const (
 )
 
 type History struct {
-	store *runresultstore.Store
+	store     *runresultstore.Store
+	publisher activity.Publisher
 }
 
-func New(db dbinterface.Querier) *History {
-	return &History{store: runresultstore.New(db)}
+func New(db dbinterface.Querier, publisher activity.Publisher) *History {
+	if publisher == nil {
+		publisher = activity.NopPublisher{}
+	}
+	return &History{store: runresultstore.New(db), publisher: publisher}
+}
+
+func liveID(kind Kind, runID int64) string {
+	return string(kind) + ":" + strconv.FormatInt(runID, 10)
 }
 
 type Result struct {
@@ -62,18 +72,23 @@ type Result struct {
 }
 
 type Recorder struct {
-	kind  Kind
-	runID int64
-	save  func(context.Context, []runresultstore.Row) error
-	prune func(context.Context) error
+	kind     Kind
+	runID    int64
+	save     func(context.Context, []runresultstore.Row) error
+	prune    func(context.Context) error
+	publish  func()
+	rowFacts func(context.Context, ClassCounts) error
 
-	mu       sync.Mutex
-	seq      int64
-	pending  []runresultstore.Row
-	timer    *time.Timer
-	flushCtx context.Context
-	failing  bool
-	closed   bool
+	mu           sync.Mutex
+	seq          int64
+	pending      []runresultstore.Row
+	saved        ClassCounts
+	timer        *time.Timer
+	flushCtx     context.Context
+	failing      bool
+	factsFailing bool
+	unpublished  bool
+	closed       bool
 }
 
 func (h *History) Record(kind Kind, runID int64) *Recorder {
@@ -84,7 +99,28 @@ func (h *History) Record(kind Kind, runID int64) *Recorder {
 			return h.store.Append(ctx, kind.store(), runID, rows)
 		},
 		prune: func(ctx context.Context) error { return h.Prune(ctx, kind) },
+		publish: func() {
+			h.publisher.Publish(activity.Event{Kind: activity.KindRunResults, ResourceID: liveID(kind, runID)})
+		},
 	}
+}
+
+func (r *Recorder) WithRowFacts(save func(context.Context, ClassCounts) error) *Recorder {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.rowFacts = save
+	return r
+}
+
+func (r *Recorder) Progressed(ctx context.Context) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed || r.rowFacts == nil {
+		return
+	}
+	r.flushCtx = context.WithoutCancel(ctx)
+	r.unpublished = true
+	r.armTimer()
 }
 
 func (r *Recorder) Add(ctx context.Context, results ...Result) {
@@ -120,7 +156,7 @@ func (r *Recorder) Add(ctx context.Context, results ...Result) {
 }
 
 func (r *Recorder) armTimer() {
-	if len(r.pending) > 0 && r.timer == nil {
+	if (len(r.pending) > 0 || r.unpublished) && r.timer == nil {
 		r.timer = time.AfterFunc(flushEvery, r.flushOnTimer)
 	}
 }
@@ -133,7 +169,24 @@ func (r *Recorder) flushOnTimer() {
 		return
 	}
 	r.flush(r.flushCtx)
+	r.announce(r.flushCtx)
 	r.armTimer()
+}
+
+func (r *Recorder) announce(ctx context.Context) {
+	if !r.unpublished {
+		return
+	}
+	r.unpublished = false
+	if r.rowFacts != nil {
+		err := r.rowFacts(ctx, r.saved)
+		if err != nil && !r.factsFailing {
+			log.Warn().Err(err).Str("kind", string(r.kind)).Int64("runID", r.runID).Msg("Failed to save the progress of a run, will retry with the next results")
+		}
+		r.factsFailing = err != nil
+		r.unpublished = r.factsFailing
+	}
+	r.publish()
 }
 
 func storable(text string) string {
@@ -151,7 +204,11 @@ func (r *Recorder) flush(ctx context.Context) {
 		r.failing = true
 		return
 	}
+	for _, row := range r.pending {
+		r.saved.add(storedClass(row.Class), 1)
+	}
 	r.failing = false
+	r.unpublished = true
 	r.pending = r.pending[:0]
 }
 
@@ -178,6 +235,7 @@ func (r *Recorder) Close(ctx context.Context) {
 	if len(r.pending) > 0 {
 		log.Error().Str("kind", string(r.kind)).Int64("runID", r.runID).Int("results", len(r.pending)).Msg("Run results were not saved")
 	}
+	r.announce(ctx)
 	r.mu.Unlock()
 
 	if err := r.prune(ctx); err != nil {
@@ -257,6 +315,10 @@ func (c *ClassCounts) add(class runresult.Class, n int) {
 	}
 }
 
+func (c ClassCounts) total() int {
+	return c.Added + c.Exists + c.Skipped + c.Stranded + c.Failed
+}
+
 type ReasonCounts map[runresult.Class]map[string]int
 
 type RunCounts struct {
@@ -334,18 +396,19 @@ type Line struct {
 }
 
 type Page struct {
-	Results      []Line       `json:"results"`
-	Total        int          `json:"total"`
-	ClassCounts  ClassCounts  `json:"classCounts"`
-	ReasonCounts ReasonCounts `json:"reasonCounts"`
-	ResultsKept  bool         `json:"resultsKept"`
-	SkippedKept  bool         `json:"skippedKept"`
-	UpTo         int64        `json:"upTo"`
-	NewResults   int          `json:"newResults"`
+	Results         []Line       `json:"results"`
+	Total           int          `json:"total"`
+	ClassCounts     ClassCounts  `json:"classCounts"`
+	ReasonCounts    ReasonCounts `json:"reasonCounts"`
+	ResultsKept     bool         `json:"resultsKept"`
+	SkippedKept     bool         `json:"skippedKept"`
+	UpTo            int64        `json:"upTo"`
+	NewResults      int          `json:"newResults"`
+	NewReasonCounts ReasonCounts `json:"newReasonCounts"`
 }
 
 func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKept bool, query Query) (*Page, error) {
-	page := &Page{Results: []Line{}, ReasonCounts: ReasonCounts{}, ResultsKept: resultsKept, SkippedKept: resultsKept}
+	page := &Page{Results: []Line{}, ReasonCounts: ReasonCounts{}, NewReasonCounts: ReasonCounts{}, ResultsKept: resultsKept, SkippedKept: resultsKept}
 	if !resultsKept {
 		return page, nil
 	}
@@ -377,7 +440,7 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	}
 
 	if query.Search != "" {
-		matching, err := h.store.MatchCounts(ctx, kind.store(), runID, runresultstore.Filter{Query: query.Search, UpToSeq: upTo})
+		matching, err := h.store.MatchCounts(ctx, kind.store(), runID, runresultstore.Filter{Query: query.Search})
 		if err != nil {
 			return nil, err
 		}
@@ -409,9 +472,13 @@ func (h *History) Results(ctx context.Context, kind Kind, runID int64, resultsKe
 	}
 	filter.UpToSeq = 0
 	filter.AfterSeq = upTo
-	if page.NewResults, err = h.store.Count(ctx, kind.store(), runID, filter); err != nil {
+	later, err := h.store.MatchCounts(ctx, kind.store(), runID, filter)
+	if err != nil {
 		return nil, err
 	}
+	fresh := RunCounts{Reasons: page.NewReasonCounts}
+	fresh.add(later)
+	page.NewResults = fresh.Classes.total()
 	return page, nil
 }
 

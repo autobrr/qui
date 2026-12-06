@@ -121,7 +121,7 @@ func newFloorRig(t *testing.T) *floorRig {
 	}})
 
 	svc := testService(t, Parts{
-		Instances: instances, Sync: syncManager, CrossSeedStore: store, RunHistory: runhistory.New(db), Settings: store, Blocklist: models.NewCrossSeedBlocklistStore(db),
+		Instances: instances, Sync: syncManager, CrossSeedStore: store, RunHistory: runhistory.New(db, nil), Settings: store, Blocklist: models.NewCrossSeedBlocklistStore(db),
 		Torznab: torznab, CompletionStore: completion, Settler: NewSettler(syncManager, nil),
 	})
 	return &floorRig{

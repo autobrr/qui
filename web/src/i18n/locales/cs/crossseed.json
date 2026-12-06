@@ -929,7 +929,12 @@
       "showAllSkipped": "Zobrazit všechny důvody přeskočení",
       "empty": "Žádné výsledky",
       "noMatches": "Hledání neodpovídá žádný výsledek",
-      "showing": "Zobrazeno {{shown, number}} z {{total, number}}"
+      "showing": "Zobrazeno {{shown, number}} z {{total, number}}",
+      "newResults_one": "{{count, number}} nový výsledek",
+      "newResults_few": "{{count, number}} nové výsledky",
+      "newResults_many": "{{count, number}} nového výsledku",
+      "newResults_other": "{{count, number}} nových výsledků",
+      "showNew": "Zobrazit"
     },
     "detail": {
       "error": "Chyba",
