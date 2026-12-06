@@ -79,6 +79,7 @@ func TestStartSearchRun_TorznabPickWithNoTorznabServiceFailsWithAPickReason(t *t
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync:           newFakeSyncManager(instance, []qbt.Torrent{}, map[string]qbt.TorrentFiles{}),
 	})

@@ -12,6 +12,13 @@ import type { CrossSeedResultClass, CrossSeedRunResult } from "@/types"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import type { RunKind } from "./run-source"
+
+const LOCAL_TEXT: Record<RunKind, { line: string; label: string }> = {
+  rss: { line: "runResult.matches", label: "runHistory.detail.matches" },
+  library: { line: "runResult.for", label: "runHistory.detail.for" },
+}
+
 const REASON_TONE: Record<CrossSeedResultClass, string> = {
   failed: "font-medium text-destructive",
   stranded: "font-medium text-warning",
@@ -20,7 +27,7 @@ const REASON_TONE: Record<CrossSeedResultClass, string> = {
   skipped: "text-muted-foreground",
 }
 
-export function ResultLine({ result }: { result: CrossSeedRunResult }) {
+export function ResultLine({ kind, result }: { kind: RunKind; result: CrossSeedRunResult }) {
   const { t } = useTranslation("crossseed")
   const incognito = useIncognito()
   const [open, setOpen] = useState(false)
@@ -28,7 +35,7 @@ export function ResultLine({ result }: { result: CrossSeedRunResult }) {
   const release = result.title ? incognito.torrentName({ hash: "", name: result.title }) : ""
   const local = result.torrentName ? incognito.torrentName({ hash: result.torrentHash ?? "", name: result.torrentName }) : ""
   const lead = release || local
-  const matches = release && local && release !== local ? t("runResult.matches", { name: local }) : ""
+  const matches = release && local && release !== local ? t(LOCAL_TEXT[kind].line, { name: local }) : ""
   const indexer = result.indexerName ? incognito.tracker(result.indexerName) : ""
   const reason = t(runResultReasonKey(result))
   const showInstance = runResultShowsInstance(result.class)
@@ -64,7 +71,7 @@ export function ResultLine({ result }: { result: CrossSeedRunResult }) {
       </button>
       {open && (matches || detailed) && (
         <dl className={cn("mx-2 mb-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-md bg-muted/40 px-3 py-2 text-xs", !detailed && "sm:hidden")}>
-          {matches && <DetailRow label={t("runHistory.detail.matches")} value={local} phoneOnly />}
+          {matches && <DetailRow label={t(LOCAL_TEXT[kind].label)} value={local} phoneOnly />}
           {error && <DetailRow label={t("runHistory.detail.error")} value={error} />}
           {instance && <DetailRow label={t("runHistory.detail.instance")} value={instance} />}
           {route && <DetailRow label={t("runHistory.detail.route")} value={route} />}

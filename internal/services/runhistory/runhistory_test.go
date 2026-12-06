@@ -381,6 +381,17 @@ func checkRetention(t *testing.T, rig *historyRig) {
 		}
 		require.False(t, rig.runExists("cross_seed_search_runs", runs[10]))
 	}
+
+	rig.record(runhistory.Library, second[0], result(runresult.Added, "removed-instance-added"), result(runresult.NoMatch, "removed-instance-no-match"))
+	_, err := rig.db.ExecContext(rig.ctx, `DELETE FROM instances WHERE id = ?`, 2)
+	require.NoError(t, err)
+	require.False(t, rig.runExists("cross_seed_search_runs", second[0]), "the runs of a removed instance go with it")
+	require.NoError(t, rig.history.Prune(rig.ctx, runhistory.Library))
+	for _, table := range []string{"run_results", "run_result_counts"} {
+		var left int
+		require.NoError(t, rig.db.QueryRowContext(rig.ctx, `SELECT COUNT(*) FROM `+table+` WHERE run_kind = 'library' AND run_id = ?`, second[0]).Scan(&left))
+		require.Zero(t, left, "the prune removes the %s of a run that is gone", table)
+	}
 }
 
 func TestTheLastSaveOfARunTriesAgainWhenTheDatabaseFailsForAMoment(t *testing.T) {

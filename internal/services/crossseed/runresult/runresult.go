@@ -58,6 +58,9 @@ var (
 	SeasonPackCooldown   = declareStored("season_pack_cooldown", "skipped", ClassSkipped)
 	WouldAdd             = declareStored("would_add", "dry-run", ClassSkipped)
 	NoInstance           = declareStored("no_instance", "no_result", ClassSkipped)
+	SearchTimedOut       = declare("search_timed_out", ClassSkipped)
+	NoSite               = declare("no_site", ClassSkipped)
+	SourceRefused        = declare("source_refused", ClassSkipped)
 
 	AlignmentFailed              = declare("alignment_failed", ClassStranded)
 	PauseFailed                  = declare("pause_failed", ClassStranded)
@@ -74,6 +77,7 @@ var (
 	LookupFailed         = declare("lookup_failed", ClassFailed)
 	DownloadFailed       = declare("download_failed", ClassFailed)
 	RequestFailed        = declare("request_failed", ClassFailed)
+	SearchFailed         = declare("search_failed", ClassFailed)
 	Canceled             = declare("canceled", ClassFailed)
 )
 

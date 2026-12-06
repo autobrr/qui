@@ -175,7 +175,7 @@ describe("A running run", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Recent RSS runs/ }))
     fireEvent.mouseDown(await screen.findByRole("tab", { name: /^Added/ }), { button: 0 })
     await waitFor(() => expect(rows()).toHaveLength(10))
-    fireEvent.click(screen.getByRole("button", { name: "Show older" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Show older" }))
     await waitFor(() => expect(rows()).toHaveLength(12))
 
     all = [run(99, { status: "running", totalFeedItems: 99, counts: { ...noCounts, added: 1 } }), ...all.slice(1)]

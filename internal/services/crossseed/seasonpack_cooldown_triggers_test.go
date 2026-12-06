@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/pkg/stringutils"
 )
@@ -28,6 +29,7 @@ func TestLibraryScanSourceWaitsOutAnRSSCooldown(t *testing.T) {
 	require.Equal(t, 1, r.tries(), "the Trigger waits out the cooldown that RSS started")
 	require.Equal(t, models.CrossSeedSearchResultStatusSkipped, waited.Status, "a pack that waits is a skip, not a failure")
 	require.Equal(t, seasonPackWaitMessage(restyled), waited.Message)
+	require.Equal(t, runresult.SeasonPackCooldown.String(), waited.Reason, "the run dialog says the pack waits for its cooldown")
 
 	r.age(t, 12*time.Hour+time.Minute)
 	r.sourceSearch(t, triggerSeededSearch, restyled, cooldownPackTorrent(t, restyled, 2*cooldownPiece))
@@ -113,12 +115,11 @@ func (r *cooldownRig) seasonGroupSearch(t *testing.T, results []jackett.SearchRe
 		IndexerIDs:      []int{},
 		IntervalSeconds: 60,
 		CooldownMinutes: 720,
-		Results:         []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
 	opts := SearchRunOptions{InstanceID: r.instance.ID, CooldownMinutes: 720, EnsembleSeasonSearch: true,
 		triggerDefaults: defaultsFor(triggerSeededSearch, r.settings)}
-	state := &searchRunState{run: run, opts: opts, resolvedTorznabIndexerIDs: []int{10}}
+	state := &searchRunState{history: &collectedResults{}, run: run, opts: opts, resolvedTorznabIndexerIDs: []int{10}}
 	key := ensembleGroupKey{normalizedTitle: stringutils.NewDefaultNormalizer().Normalize("Harbor Lights"), season: 2}
 	group := &qbt.Torrent{Hash: ensembleSeasonPseudoHash(key), Name: "Harbor Lights S02", Progress: 1}
 	r.svc.applyEnsembleSearchResults(t.Context(), state, group, key, "query", &jackett.SearchResponse{Results: results}, time.Now().UTC())

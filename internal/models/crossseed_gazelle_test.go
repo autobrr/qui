@@ -172,7 +172,7 @@ func checkSearchRunGazelleSummary(t *testing.T, db *database.DB) {
 
 	run.GazelleSummary[0].Asked = 4
 	require.NoError(t, store.UpdateSearchRun(ctx, run))
-	runs, err := store.ListSearchRuns(ctx, instance.ID, 10, 0)
+	runs, err := store.ListSearchRuns(ctx, instance.ID, models.CrossSeedRunFilterAll, 10, 0)
 	require.NoError(t, err)
 	require.Len(t, runs, 1)
 	require.Equal(t, run.GazelleSummary, runs[0].GazelleSummary)

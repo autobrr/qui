@@ -236,6 +236,12 @@ func (r *Recorder) Close(ctx context.Context) {
 		log.Error().Str("kind", string(r.kind)).Int64("runID", r.runID).Int("results", len(r.pending)).Msg("Run results were not saved")
 	}
 	r.announce(ctx)
+	for _, wait := range lastSaveRetryWaits {
+		if !r.factsFailing || !sleep(ctx, wait) {
+			break
+		}
+		r.announce(ctx)
+	}
 	r.mu.Unlock()
 
 	if err := r.prune(ctx); err != nil {

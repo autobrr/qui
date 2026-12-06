@@ -286,15 +286,32 @@ export interface CrossSeedRunListItem extends CrossSeedRun {
   reasonCounts: CrossSeedResultReasonCounts
 }
 
-export interface CrossSeedRunList {
-  runs: CrossSeedRunListItem[]
+export interface RunList<Run> {
+  runs: Run[]
   filterCounts: Record<CrossSeedRunFilter, number>
   summary: {
-    lastRun: CrossSeedRunListItem | null
+    lastRun: Run | null
     added7Days: number
     failed7Days: number
   }
   hasOlder: boolean
+}
+
+export type CrossSeedRunList = RunList<CrossSeedRunListItem>
+
+export interface RunListParams {
+  limit?: number
+  offset?: number
+  filter?: CrossSeedRunFilter
+}
+
+export interface RunResultsParams {
+  limit?: number
+  offset?: number
+  upTo?: number
+  class?: CrossSeedResultClass
+  reason?: string
+  q?: string
 }
 
 export interface CrossSeedRun {
@@ -489,7 +506,10 @@ export interface CrossSeedSearchResult {
   releaseTitle: TorrentName
   status: CrossSeedSearchResultStatus
   message?: FailureReason
+  reason?: string
   processedAt: string
+  instanceId?: number
+  instanceName?: string
   crossSeedInstanceId?: number
   crossSeedInstanceName?: string
 }
@@ -500,7 +520,7 @@ export interface CrossSeedSearchRun {
   id: number
   instanceId: number
   kind: CrossSeedSearchRunKind
-  status: string
+  status: "running" | "success" | "failed" | "canceled"
   startedAt: string
   completedAt?: string
   totalTorrents: number
@@ -515,12 +535,19 @@ export interface CrossSeedSearchRun {
   indexerIds: number[]
   intervalSeconds: number
   cooldownMinutes: number
-  results: CrossSeedSearchResult[]
+  resultsKept: boolean
   gazelleSummary?: CrossSeedGazelleSiteSummary[]
   searchLimit?: number
   waitingTorrents?: number
   createdAt: string
 }
+
+export interface LibraryRunListItem extends CrossSeedSearchRun {
+  counts: CrossSeedResultClassCounts
+  reasonCounts: CrossSeedResultReasonCounts
+}
+
+export type LibraryRunList = RunList<LibraryRunListItem>
 
 export interface CrossSeedSearchCandidate {
   torrentHash: TorrentHash

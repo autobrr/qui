@@ -7041,43 +7041,112 @@ paths:
     get:
       tags:
         - Cross-Seed
-      summary: List search run history
-      description: Returns the history of cross-seed search automation runs for an instance
+      summary: List Library Scan runs
+      description: Returns the Library Scan runs of one instance, newest first, with the counts of each run per Result class. The list holds no Run results; read them from the results route of a run.
       parameters:
         - name: instanceId
           in: query
           required: true
           schema:
             type: integer
-          description: Instance ID to get runs for
+            minimum: 1
+          description: The instance whose runs to list
         - name: limit
           in: query
-          required: false
           schema:
             type: integer
-            default: 25
+            minimum: 1
             maximum: 200
+            default: 25
           description: Maximum number of runs to return
         - name: offset
           in: query
-          required: false
           schema:
             type: integer
+            minimum: 0
             default: 0
-          description: Number of runs to skip
+          description: Offset for pagination
+        - name: filter
+          in: query
+          schema:
+            type: string
+            enum: [all, added, failed]
+            default: all
+          description: all lists every run, added the runs that added a torrent, and failed the runs with a failed or stranded result or that failed as a whole.
       responses:
         '200':
-          description: List of search runs
+          description: Library Scan runs
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CrossSeedSearchRun'
+                $ref: '#/components/schemas/LibraryRunList'
         '400':
-          description: Invalid query parameters
+          description: The instance is missing or the filter is not all, added, or failed
         '500':
           description: Failed to list search runs
+
+  /api/cross-seed/search/runs/{runID}/results:
+    get:
+      tags:
+        - Cross-Seed
+      summary: List the Run results of a Library Scan run
+      description: |
+        Returns the Run results of one Library Scan run, one page at a time, as the results route of an RSS run does. Order: failed, stranded, added, exists, and skipped results, with no match last, and the sequence number within a class.
+        The first page returns upTo, the highest sequence number that it read. A later page that sends upTo back reads the same results while the run adds new ones, and newResults counts the results after upTo.
+      parameters:
+        - name: runID
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: class
+          in: query
+          schema:
+            $ref: '#/components/schemas/CrossSeedResultClass'
+          description: Only results of this Result class.
+        - name: reason
+          in: query
+          schema:
+            type: string
+          description: Only results with this Result reason, for example no_match.
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Each word must match the release title, the name of the Search candidate, or the detail, without regard to case. A search uses its first 10 words.
+        - name: upTo
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+          description: The upTo of the first page. Leave it out on the first page.
+      responses:
+        '200':
+          description: One page of Run results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossSeedRunResultsPage'
+        '400':
+          description: A parameter is out of range
+        '404':
+          description: The run does not exist
+        '500':
+          description: Failed to read the run results
 
   /api/cross-seed/completion/{instanceId}:
     get:
@@ -13837,6 +13906,51 @@ components:
           type: boolean
           description: True when older runs exist after this page.
 
+    LibraryRunListItem:
+      allOf:
+        - $ref: '#/components/schemas/CrossSeedSearchRun'
+        - type: object
+          properties:
+            counts:
+              $ref: '#/components/schemas/CrossSeedResultClassCounts'
+            reasonCounts:
+              allOf:
+                - $ref: '#/components/schemas/CrossSeedResultReasonCounts'
+              description: The results of the run per Result class and Result reason. Empty for a run from before the run history.
+
+    LibraryRunList:
+      type: object
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryRunListItem'
+        filterCounts:
+          type: object
+          properties:
+            all:
+              type: integer
+            added:
+              type: integer
+            failed:
+              type: integer
+        summary:
+          type: object
+          properties:
+            lastRun:
+              allOf:
+                - $ref: '#/components/schemas/LibraryRunListItem'
+              nullable: true
+            added7Days:
+              type: integer
+              description: The cross-seeds that Library Scan runs of the instance added in the last 7 days.
+            failed7Days:
+              type: integer
+              description: The failed and stranded results of Library Scan runs of the instance in the last 7 days.
+        hasOlder:
+          type: boolean
+          description: True when older runs exist after this page.
+
     CrossSeedRun:
       type: object
       properties:
@@ -14958,9 +15072,17 @@ components:
           $ref: '#/components/schemas/CrossSeedSearchResultStatus'
         message:
           type: string
+        reason:
+          type: string
+          description: The Result reason, for example no_match.
         processedAt:
           type: string
           format: date-time
+        instanceId:
+          type: integer
+          description: The instance that answered the add. Not set when the result has no add.
+        instanceName:
+          type: string
         crossSeedInstanceId:
           type: integer
           description: The Cross-seed instance that a routed add goes to. Not set when the add is not routed.
@@ -15022,10 +15144,9 @@ components:
           type: integer
         cooldownMinutes:
           type: integer
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/CrossSeedSearchResult'
+        resultsKept:
+          type: boolean
+          description: False for a run from before the run history. Its counters stay, and its results were not kept.
         gazelleSummary:
           type: array
           items:

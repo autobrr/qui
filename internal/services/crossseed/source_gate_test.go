@@ -19,6 +19,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
@@ -164,9 +165,10 @@ func TestSearchRunLoop_SkipsSourceThatCannotGiveFilesAtItsTurn(t *testing.T) {
 			require.Equal(t, 1, state.run.Processed)
 			require.Equal(t, 1, state.run.TorrentsSkipped)
 			require.Zero(t, state.run.TorrentsFailed)
-			require.Len(t, state.run.Results, 1)
-			require.Equal(t, models.CrossSeedSearchResultStatusSkipped, state.run.Results[0].Status)
-			require.Equal(t, tt.message, state.run.Results[0].Message)
+			results := searchResultsOf(state)
+			require.Len(t, results, 1)
+			require.Equal(t, runresult.SourceRefused, results[0].Reason)
+			require.Equal(t, tt.message, results[0].Detail)
 			require.Equal(t, models.CrossSeedSearchRunStatusSuccess, state.run.Status)
 			requireNoSearchHistory(t, svc, state.opts.InstanceID, picked.Hash, duplicate.Hash)
 		})
@@ -194,10 +196,12 @@ func TestProcessSearchCandidate_ContentAnalysisRefusalWritesNoHistory(t *testing
 			svc := testService(t, Parts{
 				Instances:      instanceStore,
 				CrossSeedStore: env.store,
+				RunHistory:     testRunHistory(t),
 				Settings:       env.store,
 				Sync:           base,
 			})
 			state := &searchRunState{
+				history:                   &collectedResults{},
 				run:                       &models.CrossSeedSearchRun{},
 				opts:                      SearchRunOptions{InstanceID: env.instanceID},
 				resolvedTorznabIndexerIDs: env.indexerIDs,
@@ -209,9 +213,10 @@ func TestProcessSearchCandidate_ContentAnalysisRefusalWritesNoHistory(t *testing
 			require.NoError(t, err)
 			require.False(t, delay)
 			require.Equal(t, 1, state.run.TorrentsSkipped)
-			require.Len(t, state.run.Results, 1)
-			require.Equal(t, models.CrossSeedSearchResultStatusSkipped, state.run.Results[0].Status)
-			require.Equal(t, tt.message, state.run.Results[0].Message)
+			results := searchResultsOf(state)
+			require.Len(t, results, 1)
+			require.Equal(t, runresult.SourceRefused, results[0].Reason)
+			require.Equal(t, tt.message, results[0].Detail)
 			requireNoSearchHistory(t, svc, env.instanceID, torrent.Hash)
 		})
 	}
@@ -256,11 +261,13 @@ func TestProcessSearchCandidate_SearchSourceLoadRefusalWritesNoHistory(t *testin
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: env.store,
+		RunHistory:     testRunHistory(t),
 		Settings:       env.store,
 		Sync:           &laterLookupSyncManager{hashFilteringSyncManager: base, later: qbt.TorrentStateMoving},
 	})
 	svc.asyncFilteringCache = filterCache
 	state := &searchRunState{
+		history:                   &collectedResults{},
 		run:                       &models.CrossSeedSearchRun{},
 		opts:                      SearchRunOptions{InstanceID: env.instanceID},
 		resolvedTorznabIndexerIDs: env.indexerIDs,
@@ -271,8 +278,9 @@ func TestProcessSearchCandidate_SearchSourceLoadRefusalWritesNoHistory(t *testin
 
 	require.NoError(t, err)
 	require.Equal(t, 1, state.run.TorrentsSkipped)
-	require.Len(t, state.run.Results, 1)
-	require.Equal(t, ErrSourceNotSettled.Error(), state.run.Results[0].Message)
+	results := searchResultsOf(state)
+	require.Len(t, results, 1)
+	require.Equal(t, ErrSourceNotSettled.Error(), results[0].Detail)
 	requireNoSearchHistory(t, svc, env.instanceID, torrent.Hash)
 }
 
