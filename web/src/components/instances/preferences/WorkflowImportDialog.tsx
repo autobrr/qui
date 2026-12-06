@@ -17,7 +17,6 @@ import {
 import { JsonEditor } from "@/components/ui/json-editor"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { cn } from "@/lib/utils"
 import {
   defaultPartTarget,
   EMPTY_IMPORT_INPUTS,
@@ -37,7 +36,7 @@ import { createScopedRule, GLOBAL_SCOPE, instanceScope, invalidateRules, loadRul
 import type { InstanceResponse } from "@/types"
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { AlertTriangle, FileUp, Upload } from "lucide-react"
-import { useId, useMemo, useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useGlobalImportSkips } from "./useGlobalRuleSkips"
 import { WorkflowImportResult } from "./WorkflowImportResult"
@@ -85,7 +84,6 @@ function chosenTargets(chosen: ChosenTargets): ImportTarget[] {
 export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImportDialogProps) {
   const { t } = useTranslation("instances")
   const queryClient = useQueryClient()
-  const targetHintId = useId()
   const [files, setFiles] = useState<ImportSource[]>([])
   const filePicks = useRef(0)
   const [readingFiles, setReadingFiles] = useState(false)
@@ -224,11 +222,7 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
               <div className="flex shrink-0 flex-col gap-2">
                 <Label htmlFor="workflow-import-target">{t("preferences.workflowsOverview.workflowImport.targetLabel")}</Label>
                 <Select value={target} onValueChange={setTarget} disabled={runImport.isPending}>
-                  <SelectTrigger
-                    id="workflow-import-target"
-                    aria-describedby={needsTarget ? targetHintId : undefined}
-                    className={cn("w-full", needsTarget && "border-warning focus-visible:border-warning focus-visible:ring-warning/30")}
-                  >
+                  <SelectTrigger id="workflow-import-target" className="w-full">
                     <SelectValue placeholder={t("preferences.workflowsOverview.workflowImport.targetPlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -308,17 +302,6 @@ export function WorkflowImportDialog({ instances, onOpenChange }: WorkflowImport
               <p className="shrink-0 text-sm text-destructive">{runImport.error.message}</p>
             )}
           </div>
-        )}
-
-        {!runImport.data && needsTarget && !readingFiles && !runImport.isPending && (
-          <p id={targetHintId} role="status" className="shrink-0 text-sm text-warning">
-            {t(
-              instances.length > 0
-                ? "preferences.workflowsOverview.workflowImport.pickTargetHint"
-                : "preferences.workflowsOverview.workflowImport.pickGlobalHint",
-              { count: inputs.plainWorkflows.length }
-            )}
-          </p>
         )}
 
         <DialogFooter>

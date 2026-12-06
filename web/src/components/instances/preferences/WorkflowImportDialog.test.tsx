@@ -111,7 +111,7 @@ afterEach(() => {
 })
 
 describe("WorkflowImportDialog UX", () => {
-  it("hides Import into while empty or broken, reveals it for valid workflows with an inline hint, and names the target on the button", async () => {
+  it("hides Import into while empty or broken, reveals it for valid workflows, and names the target on the button", async () => {
     renderDialog()
     const dialog = screen.getByRole("dialog", { name: "Import workflows" })
     const editor = within(dialog).getByRole("textbox", { name: "Paste JSON" })
@@ -125,14 +125,13 @@ describe("WorkflowImportDialog UX", () => {
 
     fireEvent.change(editor, { target: { value: JSON.stringify(hardlinkRule) } })
     expect(within(dialog).getByRole("combobox", { name: "Import into" })).toBeTruthy()
-    expect(within(dialog).getByRole("status").textContent).toBe("Pick Global or an instance to import 1 workflow.")
+    expect(within(dialog).queryByRole("status")).toBeNull()
     expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import" }).disabled).toBe(true)
 
     await pickTarget(dialog, "Global")
     await waitFor(() => {
       expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import 1 workflow into Global" }).disabled).toBe(false)
     })
-    expect(within(dialog).queryByRole("status")).toBeNull()
 
     await pickTarget(dialog, "seedbox")
     await waitFor(() => {
@@ -140,12 +139,13 @@ describe("WorkflowImportDialog UX", () => {
     })
   })
 
-  it("tells the user to pick Global when no active instances exist and skips Global capability checks", async () => {
+  it("reveals Import into with Global when no active instances exist and skips Global capability checks", async () => {
     renderDialog([])
     const dialog = screen.getByRole("dialog", { name: "Import workflows" })
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(hardlinkRule) } })
 
-    expect(within(dialog).getByRole("status").textContent).toBe("Pick Global to import 1 workflow.")
+    expect(within(dialog).getByRole("combobox", { name: "Import into" })).toBeTruthy()
+    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import" }).disabled).toBe(true)
     await pickTarget(dialog, "Global")
     await waitFor(() => {
       expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Import 1 workflow into Global" }).disabled).toBe(false)

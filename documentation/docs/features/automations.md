@@ -1473,7 +1473,7 @@ You can pass workflows as files, pasted JSON, or both in one import:
 
 Each file or paste can be one workflow, a list of workflows, or a Rule file (an object with `quiWorkflows`). Anything else is one failed line. A list item that is not a workflow fails on its own line, and the other items still import.
 
-Plain workflows and lists go to one target that you pick under **Import into**: Global or an instance. **Import into** appears once you add a valid workflow. With one instance, it starts on that instance; otherwise the dialog asks you to pick a target before you can import. When workflows target Global, the dialog also lists any active instances where they will not run.
+Plain workflows and lists go to one target that you pick under **Import into**: Global or an instance. **Import into** appears once you add a valid workflow. With one instance, it starts on that instance; otherwise you pick a target before you can import. When workflows target Global, the dialog also lists any active instances where they will not run.
 
 A Rule file shows one row per part under **Where each part goes**:
 

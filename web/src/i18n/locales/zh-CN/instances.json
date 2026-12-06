@@ -643,8 +643,6 @@
         "import": "导入",
         "importCount_other": "导入 {{count}} 个工作流",
         "importInto_other": "将 {{count}} 个工作流导入 {{target}}",
-        "pickTargetHint_other": "选择全局或实例以导入 {{count}} 个工作流。",
-        "pickGlobalHint_other": "选择全局以导入 {{count}} 个工作流。",
         "globalSkipsTitle": "全局工作流不会运行的位置",
         "globalSkipsLine": "{{name}} — {{instance}}：“{{field}}”需要 {{requires}}。",
         "importing": "正在导入...",
