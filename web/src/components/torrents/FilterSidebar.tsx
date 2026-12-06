@@ -72,7 +72,7 @@ import {
   XCircle,
   type LucideIcon
 } from "lucide-react"
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { CategoryTree } from "./CategoryTree"
 import { FilterClearButton } from "./FilterClearButton"
@@ -189,6 +189,13 @@ interface TrackerURLProgress {
   done: number
   total: number
 }
+
+const HeldWhileStale = memo(
+  function HeldWhileStale({ children }: { stale: boolean; children: ReactNode }) {
+    return <div className="flex flex-col gap-0">{children}</div>
+  },
+  (_previous, next) => next.stale
+)
 
 const FilterSidebarComponent = ({
   instanceId,
@@ -1942,7 +1949,7 @@ const FilterSidebarComponent = ({
                 </div>
               </AccordionTrigger>
               <AccordionContent inert={isStaleData} className={accordionContentClass}>
-                <div className="flex flex-col gap-0">
+                <HeldWhileStale stale={isStaleData}>
                   <div className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", filterItemClass)}>
                     <Tooltip disabled={!isReadOnly}>
                       <TooltipTrigger asChild>
@@ -2329,7 +2336,7 @@ const FilterSidebarComponent = ({
                       )
                     })
                   )}
-                </div>
+                </HeldWhileStale>
               </AccordionContent>
             </AccordionItem>
 
@@ -2346,7 +2353,7 @@ const FilterSidebarComponent = ({
                 </div>
               </AccordionTrigger>
               <AccordionContent inert={isStaleData} className={accordionContentClass}>
-                <div className="flex flex-col gap-0">
+                <HeldWhileStale stale={isStaleData}>
                   <div className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", filterItemClass)}>
                     <Tooltip disabled={!isReadOnly}>
                       <TooltipTrigger asChild>
@@ -2650,7 +2657,7 @@ const FilterSidebarComponent = ({
                       )
                     })
                   )}
-                </div>
+                </HeldWhileStale>
               </AccordionContent>
             </AccordionItem>
 
@@ -2667,7 +2674,7 @@ const FilterSidebarComponent = ({
                 </div>
               </AccordionTrigger>
               <AccordionContent inert={isStaleData} className={accordionContentClass}>
-                <div className="flex flex-col gap-0">
+                <HeldWhileStale stale={isStaleData}>
                   <div className={viewMode === "dense" ? "mb-1" : "mb-2"}>
                     <SearchInput
                       placeholder={t("filterSidebar.searchTrackers")}
@@ -2885,7 +2892,7 @@ const FilterSidebarComponent = ({
                       )
                     })
                   )}
-                </div>
+                </HeldWhileStale>
               </AccordionContent>
             </AccordionItem>
           </Accordion>

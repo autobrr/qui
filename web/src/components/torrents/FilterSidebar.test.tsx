@@ -9,6 +9,7 @@ import type { ComponentProps } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { instanceCapabilitiesQuery } from "@/hooks/useInstanceCapabilities"
 import { _resetClientSettingsForTests } from "@/lib/client-settings"
 import { makeFilters } from "@/test/mockFilters"
 
@@ -46,9 +47,17 @@ const lastInstance = {
   torrentCounts: { "category:movies": 3, "category:movies/hd": 2, "tag:keep": 2, "tracker:tracker.example.invalid": 5 },
 }
 
-function sidebar(props: Partial<SidebarProps>) {
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+function clientWithSubcategoriesOn(instanceId: number) {
+  const client = newClient()
+  client.setQueryData(instanceCapabilitiesQuery(instanceId).queryKey, { supportsSubcategories: true, subcategoriesAlwaysEnabled: true })
+  return client
+}
+
+function sidebar(props: Partial<SidebarProps>, client = newClient()) {
   return (
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <TooltipProvider>
         <FilterSidebar instanceId={2} selectedFilters={makeFilters()} onFilterChange={vi.fn()} {...lastInstance} {...props} />
       </TooltipProvider>
@@ -111,5 +120,56 @@ describe("FilterSidebar while the next instance loads", () => {
     rerender(sidebar({ ...props, isStaleData: false }))
 
     expect(localStorage.getItem(folded)).toBe(JSON.stringify([]))
+  })
+
+  it("shows the lists of the last instance, not the cached lists of the next one", () => {
+    const client = newClient()
+    client.setQueryData(["instance-metadata", 2], { categories: { tv: { name: "tv", savePath: "" } }, tags: ["other"] })
+    render(sidebar({ isStaleData: true }, client))
+
+    expect(screen.getByText("movies")).not.toBeNull()
+    expect(screen.getByText("keep")).not.toBeNull()
+    expect(screen.queryByText("tv")).toBeNull()
+    expect(screen.queryByText("other")).toBeNull()
+  })
+
+  it("keeps the category tree of the last instance until the next instance is in", () => {
+    const client = clientWithSubcategoriesOn(1)
+    const { rerender } = render(sidebar({ instanceId: 1 }, client))
+
+    expect(screen.getByText("hd")).not.toBeNull()
+
+    rerender(sidebar({ instanceId: 2, isStaleData: true }, client))
+
+    expect(screen.getByText("hd")).not.toBeNull()
+    expect(screen.queryByText("movies/hd")).toBeNull()
+  })
+
+  it("keeps the categories of the last instance folded until the next instance is in", () => {
+    localStorage.setItem("qui-collapsed-categories-1", JSON.stringify(["movies"]))
+    const client = clientWithSubcategoriesOn(1)
+    const { rerender } = render(sidebar({ instanceId: 1 }, client))
+
+    expect(screen.queryByText("hd")).toBeNull()
+
+    rerender(sidebar({ instanceId: 2, isStaleData: true }, client))
+
+    expect(screen.getByText("movies")).not.toBeNull()
+    expect(screen.queryByText("hd")).toBeNull()
+    expect(screen.queryByText("movies/hd")).toBeNull()
+  })
+
+  it("shows the lists of the next instance once it is in", () => {
+    const client = clientWithSubcategoriesOn(1)
+    const { rerender } = render(sidebar({ instanceId: 1 }, client))
+    rerender(sidebar({ instanceId: 2, isStaleData: true }, client))
+
+    const next = { categories: { tv: { name: "tv", savePath: "" } }, tags: ["other"], torrentCounts: { "category:tv": 1, "tag:other": 1 } }
+    rerender(sidebar({ instanceId: 2, isStaleData: false, ...next }, client))
+
+    expect(screen.getByText("tv")).not.toBeNull()
+    expect(screen.getByText("other")).not.toBeNull()
+    expect(screen.queryByText("movies")).toBeNull()
+    expect(screen.queryByText("keep")).toBeNull()
   })
 })
