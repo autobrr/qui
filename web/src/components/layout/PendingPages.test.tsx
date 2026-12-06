@@ -15,9 +15,10 @@ import { TransfersTab } from "@/components/transfers/TransfersTab"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { MOBILE_QUERY } from "@/hooks/useMediaQuery"
 import "@/i18n"
+import { trackShellSkeleton } from "@/lib/loading-handoff"
 import type { ShareSettings } from "@/lib/shares-api"
+import { loadingClock } from "@/test/loadingClock"
 import { server } from "@/test/msw/server"
-import { trackShellSkeleton } from "./loading-handoff"
 import { useSetPageHeaderSlot } from "./page-header-slot"
 import { PageHeaderSlotProvider } from "./PageHeaderSlotProvider"
 import { BackupsPending, SettingsPending, TransfersPending } from "./PendingPages"
@@ -78,8 +79,18 @@ it.each([
   expect(screen.queryByText(DESCRIPTION) !== null).toBe(description)
 })
 
-const cardBody = () => document.querySelector("[data-slot=card-content]")?.innerHTML
-const placeholders = () => document.querySelectorAll("[data-slot=card-content] [data-slot=skeleton]").length
+const cardBars = () => [...document.querySelectorAll<HTMLElement>("[data-slot=card-content] [data-slot=skeleton]")]
+const placeholders = () => cardBars().length
+const waits = () => [...new Set(cardBars().map((bar) => bar.style.getPropertyValue("--loading-age")))]
+
+function cardBody() {
+  const card = document.querySelector("[data-slot=card-content]")?.cloneNode(true) as HTMLElement | undefined
+  card?.querySelectorAll<HTMLElement>("[style]").forEach((part) => {
+    part.style.removeProperty("--loading-age")
+    if (part.getAttribute("style") === "") part.removeAttribute("style")
+  })
+  return card?.innerHTML
+}
 
 const noTransfers = { rows: [], counts: { active: 0, waiting: 0, finished: 0, failed: 0 } }
 const shareSettings: ShareSettings = {
@@ -97,9 +108,10 @@ it.each([
   { name: "the list of Transfers", path: "/transfers", pending: TransfersPending, Tab: TransfersTab, request: "*/api/transfers", answer: noTransfers, landed: "No Transfer yet" },
   { name: "the list of Shares", path: "/transfers?tab=shares", pending: TransfersPending, Tab: SharesTab, request: "*/api/shares", answer: [], landed: "No Shares yet." },
   { name: "the Share settings", path: "/settings?tab=shares", pending: SettingsPending, Tab: ShareSettingsForm, request: "*/api/shares/settings", answer: shareSettings, landed: "Share tracker" },
-])("keeps the placeholder of the loading page until $name is in", async ({ path, pending, Tab, request, answer, landed }) => {
+])("keeps the placeholder of the loading page, and its wait, until $name is in", async ({ path, pending, Tab, request, answer, landed }) => {
   stubPhone(false)
   vi.stubGlobal("scrollTo", () => {})
+  const clock = loadingClock()
   const code = gate<{ default: RouteComponent }>()
   const data = gate<null>()
   server.use(
@@ -114,9 +126,11 @@ it.each([
   const loadingPage = cardBody()
   expect(placeholders()).toBeGreaterThan(0)
 
+  clock.after(700)
   code.open({ default: Tab })
   await waitFor(() => expect(screen.queryByRole("status")).toBeNull())
   expect(cardBody()).toBe(loadingPage)
+  expect(waits()).toEqual(["700ms"])
   expect(screen.queryByText(landed)).toBeNull()
 
   data.open(null)
@@ -130,9 +144,9 @@ function HeaderSlot() {
 
 it("gives a placeholder in the header the age of the placeholders in the page", async () => {
   stubPhone(false)
-  const now = vi.spyOn(performance, "now").mockReturnValue(1000)
-  trackShellSkeleton(document.body)
-  now.mockReturnValue(1400)
+  const clock = loadingClock()
+  const hideShellSkeleton = trackShellSkeleton(document.body)
+  clock.after(400)
   const rootRoute = createRootRoute({ staticData: { title: null }, component: () => <><HeaderSlot /><main><Outlet /></main></> })
   const backupsRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -148,4 +162,5 @@ it("gives a placeholder in the header the age of the placeholders in the page", 
   const age = (area: HTMLElement) => area.querySelector("[data-slot=skeleton]")?.closest<HTMLElement>("[style]")?.style.getPropertyValue("--loading-age")
   expect(age(screen.getByRole("banner"))).toBe("400ms")
   expect(age(screen.getByRole("main"))).toBe("400ms")
+  hideShellSkeleton?.()
 })

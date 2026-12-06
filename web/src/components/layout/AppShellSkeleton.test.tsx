@@ -13,6 +13,8 @@ import { useInstanceLayout } from "@/hooks/useInstanceLayout"
 import "@/i18n"
 import { clearBootCache, saveCachedInstances, saveCachedSupporter } from "@/lib/boot-cache"
 import { setSignedInHint } from "@/lib/boot-prefetch"
+import { adoptBootShell } from "@/lib/loading-handoff"
+import { loadingClock } from "@/test/loadingClock"
 import type { InstanceResponse } from "@/types"
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -32,6 +34,21 @@ afterEach(() => {
   localStorage.clear()
   clearBootCache()
   setSignedInHint(false)
+})
+
+it("takes the place of the boot shell and goes on with its wait", () => {
+  const clock = loadingClock()
+  clock.after(450)
+  const bootShell = document.createElement("div")
+  document.body.append(bootShell)
+  Object.assign(bootShell, { getAnimations: () => [{ startTime: clock.startedAt }] })
+  adoptBootShell(bootShell)
+  clock.after(480)
+
+  const { container } = render(<TooltipProvider><AppShellSkeleton /></TooltipProvider>)
+
+  expect(bootShell.isConnected).toBe(false)
+  expect(container.querySelector<HTMLElement>("[inert]")?.style.getPropertyValue("--loading-age")).toBe("480ms")
 })
 
 const copyright = `${new Date().getFullYear()} autobrr`

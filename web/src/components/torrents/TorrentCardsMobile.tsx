@@ -95,6 +95,7 @@ import { cn, formatBytes, getRatioColor } from "@/lib/utils"
 import type { Category, Torrent, TorrentCounts, TorrentFilters } from "@/types"
 import { CopyGroupMenuItems } from "./table/CopyGroupMenuItems"
 import { CopyGroupPill } from "./table/CopyGroupPill"
+import { LoadingTorrents } from "./table/LoadingTorrents"
 import { DEFAULT_MOBILE_SORT_STATE, MOBILE_SORT_STORAGE_KEY, mobileListSort, parseMobileSortState, type MobileSortState } from "./torrent-list-warm"
 import { getDefaultSortOrder, TORRENT_SORT_OPTIONS, type TorrentSortOptionValue } from "./torrentSortOptions"
 import { transferShareOffer } from "./transfer-share-offer"
@@ -1147,7 +1148,7 @@ export function TorrentCardsMobile({
           <div className="flex items-center justify-between text-xs mb-3">
             <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-muted-foreground">
               {torrents.length === 0 && isLoading ? (
-                <span className="animate-appear">{t("statusBar.loadingTorrents")}</span>
+                <LoadingTorrents />
               ) : totalCount === 0 ? (
                 t("mobileCards.noTorrentsFound")
               ) : copyGroupsReady === false ? (

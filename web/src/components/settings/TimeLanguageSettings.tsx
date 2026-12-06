@@ -189,7 +189,7 @@ function LanguageSection() {
         <Select value={picked ?? i18n.language} onValueChange={pick}>
           <SelectTrigger aria-label={t("language.cardTitle")} aria-busy={picked !== null || undefined} className="w-48 max-sm:data-[size=default]:h-10">
             <SelectValue />
-            {picked !== null && <Loader2 className="ml-auto animate-spin animate-appear" aria-hidden />}
+            {picked !== null && <span className="ml-auto flex animate-appear"><Loader2 className="animate-spin" aria-hidden /></span>}
           </SelectTrigger>
           <SelectContent>
             {supportedLanguages.map((language) => (
