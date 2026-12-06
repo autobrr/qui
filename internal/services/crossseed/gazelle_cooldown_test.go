@@ -278,7 +278,7 @@ func TestCompletionSearchAndLibraryScanTakeTurnsAtTheSiteSlot(t *testing.T) {
 	}
 	want := []string{"scan1", "scan2", "completion", "scan3", "scan4"}
 	require.Equal(t, want, arrived, "the order in which the lookups asked for the slot")
-	require.Equal(t, want, order, "the site must see the requests in the order they asked for the slot")
+	require.Equal(t, append([]string{"scan1"}, want...), order, "the site must see the refused lookup again, then the requests in the order they asked for the slot")
 	require.GreaterOrEqual(t, seen[1].at.Sub(seen[0].at), time.Second, "a request went during the cooldown")
 	for i := 2; i < len(seen); i++ {
 		gap := seen[i].at.Sub(seen[i-1].at)

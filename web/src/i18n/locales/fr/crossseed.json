@@ -756,6 +756,7 @@
       "requiresLinkMode": "Requiert le mode lien physique ou reflink",
       "belowThreshold": "Trop peu de fichiers correspondants",
       "skippedRecheck": "Requiert une revérification",
+      "skippedRecheckFixTag": "Requiert une revérification : tag de correctif différent",
       "unsafePieces": "Des fichiers en plus partagent des pièces",
       "contentMismatch": "Le contenu diffère",
       "seasonPackCooldown": "Attend le délai du pack de saison",

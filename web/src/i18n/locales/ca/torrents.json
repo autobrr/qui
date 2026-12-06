@@ -1610,6 +1610,7 @@
       "noSavePath": "Sense camí de desada",
       "invalidContentPath": "Camí no vàlid",
       "skippedRecheck": "Omès: cal tornar-ho a comprovar",
+      "skippedRecheckFixTag": "Omès: l'etiqueta de correcció no coincideix, cal tornar-ho a comprovar",
       "skippedUnsafePieces": "Omès: peces insegures",
       "requiresHardlinkReflink": "Omès: cal el mode hardlink/reflink",
       "error": "Error",

@@ -764,6 +764,7 @@
       "noSavePath": "저장 경로 없음",
       "invalidContentPath": "잘못된 경로",
       "skippedRecheck": "건너뜀 - 재확인 필요",
+      "skippedRecheckFixTag": "건너뜀 - 수정 태그가 달라 재확인 필요",
       "skippedUnsafePieces": "건너뜀 - 안전하지 않은 조각",
       "requiresHardlinkReflink": "건너뜀 - 하드링크/리플링크 모드 필요",
       "error": "오류",

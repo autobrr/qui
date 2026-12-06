@@ -89,7 +89,10 @@ func (s *Service) classifyWebhookAnnouncementSource(
 	return announcementCandidateDecision{decision: decision, replayable: true}
 }
 
-const webhookSkipRecheckReason = "skip recheck needs a verified match"
+const (
+	webhookSkipRecheckReason       = "skip recheck needs a verified match"
+	webhookSkipRecheckFixTagReason = "skip recheck needs a verified match: the REPACK, PROPER, RERIP or version tag differs"
+)
 
 func (s *Service) webhookDecision(ctx context.Context, input webhookCheckInput, instanceID int, torrent *qbt.Torrent, sourceReads localReads) searchCandidateDecision {
 	policy := input.policy
@@ -102,6 +105,9 @@ func (s *Service) webhookDecision(ctx context.Context, input webhookCheckInput, 
 		decision.Accepted = false
 		decision.Class = searchCandidateClassRejected
 		decision.RejectReason = webhookSkipRecheckReason
+		if decision.FixTag {
+			decision.RejectReason = webhookSkipRecheckFixTagReason
+		}
 		return decision
 	}
 

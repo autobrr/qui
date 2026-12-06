@@ -67,8 +67,6 @@ func (e *ServerError) Error() string {
 
 type TrackerSpec struct {
 	Host        string
-	RateLimit   int
-	RatePeriod  int
 	SourceFlag  string
 	LegacyFlags []string
 }
@@ -207,43 +205,70 @@ func NewClient(site Site, apiKey string, slots *RequestSlots, route Route) *Clie
 func (c *Client) Host() string       { return c.host }
 func (c *Client) SourceFlag() string { return c.spec.SourceFlag }
 
+func (c *Client) browseFollowUpReserve() time.Duration {
+	return c.slots.browseFollowUpReserve(c.host)
+}
+
 func (c *Client) TargetHashes(torrentBytes []byte) ([]infohash.Hash, error) {
 	return c.spec.TargetHashes(torrentBytes)
 }
 
-func (c *Client) request(ctx context.Context, cooldownWait time.Duration, method, endpoint string, params url.Values) ([]byte, int, error) {
-	if err := c.slots.take(ctx, c.host, cooldownWait); err != nil {
-		return nil, 0, err
+func (c *Client) request(ctx context.Context, cooldownWait time.Duration, action apiAction, params url.Values) ([]byte, error) {
+	if err := c.slots.take(ctx, c.host, action, cooldownWait); err != nil {
+		return nil, err
 	}
+	body, err := c.send(ctx, action, params)
+	refused, ok := errors.AsType[*RateLimitedError](err)
+	if !ok || cooldownWait <= 0 {
+		return body, err
+	}
+	if err := c.slots.take(ctx, c.host, action, cooldownWait); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, &RateLimitedError{Site: refused.Site, Until: c.slots.CooldownEnd([]string{c.host})}
+		}
+		return nil, err
+	}
+	return c.send(ctx, action, params)
+}
+
+func (c *Client) send(ctx context.Context, action apiAction, params url.Values) ([]byte, error) {
+	const endpoint = "ajax.php"
 	reqURL, err := url.Parse(c.baseURL)
 	if err != nil {
-		return nil, 0, fmt.Errorf("parse base URL for %s: %w", endpoint, err)
+		return nil, fmt.Errorf("parse base URL for %s: %w", endpoint, err)
 	}
 	reqURL = reqURL.JoinPath(endpoint)
-	reqURL.RawQuery = params.Encode()
+	query := params.Clone()
+	if query == nil {
+		query = url.Values{}
+	}
+	query.Set("action", string(action))
+	reqURL.RawQuery = query.Encode()
 
-	req, err := http.NewRequestWithContext(ctx, method, reqURL.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL.String(), nil)
 	if err != nil {
-		return nil, 0, fmt.Errorf("create request for %s: %w", endpoint, err)
+		return nil, fmt.Errorf("create request for %s: %w", endpoint, err)
 	}
 	req.Header.Set("Authorization", c.apiKey)
 	req.Header.Set("User-Agent", buildinfo.UserAgent)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, 0, fmt.Errorf("request to %s: %w", endpoint, noAnswer(err))
+		return nil, fmt.Errorf("request to %s: %w", endpoint, noAnswer(err))
 	}
 	defer resp.Body.Close()
 
 	body, readErr := io.ReadAll(resp.Body)
-	if cooldown, refused := refusalCooldown(resp, body, time.Now()); refused {
-		return body, resp.StatusCode, c.slots.refuse(c.host, cooldown)
+	if refusal, refused := parseRefusal(resp, body, time.Now()); refused {
+		refusal.info.addCounters(log.Warn().Str("site", c.host).Str("action", string(action)).Stringer("cooldown", refusal.cooldown)).
+			Msg("gazelle: the site refused a request for its rate limit")
+		return body, c.slots.refuse(c.host, refusal.cooldown)
 	}
 	if resp.StatusCode >= http.StatusInternalServerError {
-		return body, resp.StatusCode, &ServerError{Status: resp.StatusCode}
+		return body, &ServerError{Status: resp.StatusCode}
 	}
 	if readErr != nil {
-		return nil, resp.StatusCode, fmt.Errorf("read response from %s: %w", endpoint, noAnswer(readErr))
+		return nil, fmt.Errorf("read response from %s: %w", endpoint, noAnswer(readErr))
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		text := strings.TrimSpace(string(body))
@@ -255,12 +280,12 @@ func (c *Client) request(ctx context.Context, cooldownWait time.Duration, method
 			text = text[:200]
 		}
 		text = strings.ToValidUTF8(text, "")
-		return body, resp.StatusCode, fmt.Errorf("%w: status %d: %s", ErrAccessDenied, resp.StatusCode, text)
+		return body, fmt.Errorf("%w: status %d: %s", ErrAccessDenied, resp.StatusCode, text)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return body, resp.StatusCode, fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
+		return body, fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
 	}
-	return body, resp.StatusCode, nil
+	return body, nil
 }
 
 func noAnswer(err error) error {
@@ -270,12 +295,8 @@ func noAnswer(err error) error {
 	return err
 }
 
-func (c *Client) ajax(ctx context.Context, cooldownWait time.Duration, action string, params url.Values) (*AjaxResponse, error) {
-	if params == nil {
-		params = url.Values{}
-	}
-	params.Set("action", action)
-	body, _, err := c.request(ctx, cooldownWait, http.MethodGet, "ajax.php", params)
+func (c *Client) ajax(ctx context.Context, cooldownWait time.Duration, action apiAction, params url.Values) (*AjaxResponse, error) {
+	body, err := c.request(ctx, cooldownWait, action, params)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +314,7 @@ func (c *Client) ajax(ctx context.Context, cooldownWait time.Duration, action st
 }
 
 func (c *Client) CheckKey(ctx context.Context) error {
-	_, err := c.ajax(ctx, 0, "index", nil)
+	_, err := c.ajax(ctx, 0, actionIndex, nil)
 	return err
 }
 
@@ -313,7 +334,7 @@ func (c *Client) SearchByHash(ctx context.Context, hash infohash.Hash) (*Torrent
 	params := url.Values{}
 	params.Set("hash", hash.Upper())
 
-	resp, err := c.ajax(ctx, waitWithinDeadline, "torrent", params)
+	resp, err := c.ajax(ctx, waitWithinDeadline, actionTorrent, params)
 	if errors.Is(err, ErrAccessDenied) || IsRateLimited(err) {
 		return nil, err
 	}
@@ -350,7 +371,7 @@ func (c *Client) SearchByFilename(ctx context.Context, filename string) ([]Torre
 	params := url.Values{}
 	params.Set("filelist", filename)
 
-	resp, err := c.ajax(ctx, waitWithinDeadline, "browse", params)
+	resp, err := c.ajax(ctx, waitWithinDeadline, actionBrowse, params)
 	if err != nil {
 		return nil, err
 	}
@@ -380,7 +401,7 @@ func (c *Client) GetTorrentDetails(ctx context.Context, torrentID int64) (*Torre
 	params := url.Values{}
 	params.Set("id", strconv.FormatInt(torrentID, 10))
 
-	resp, err := c.ajax(ctx, waitWithinDeadline, "torrent", params)
+	resp, err := c.ajax(ctx, waitWithinDeadline, actionTorrent, params)
 	if errors.Is(err, ErrAccessDenied) || IsRateLimited(err) {
 		return nil, err
 	}
@@ -414,10 +435,9 @@ func (c *Client) GetTorrentDetails(ctx context.Context, torrentID int64) (*Torre
 
 func (c *Client) DownloadTorrent(ctx context.Context, torrentID int64, cooldownWait time.Duration) ([]byte, error) {
 	params := url.Values{}
-	params.Set("action", "download")
 	params.Set("id", strconv.FormatInt(torrentID, 10))
 
-	body, _, err := c.request(ctx, cooldownWait, http.MethodGet, "ajax.php", params)
+	body, err := c.request(ctx, cooldownWait, actionDownload, params)
 	if err != nil {
 		return nil, err
 	}

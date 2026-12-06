@@ -913,6 +913,7 @@
       "noSavePath": "Není nastavena žádná cesta k uložení",
       "invalidContentPath": "Neplatná cesta",
       "skippedRecheck": "Přeskočeno - vyžaduje znovu kontrolu",
+      "skippedRecheckFixTag": "Přeskočeno - liší se opravný tag, vyžaduje znovu kontrolu",
       "skippedUnsafePieces": "Přeskočeno - nebezpečné části",
       "requiresHardlinkReflink": "Přeskočeno - vyžaduje hardlink/reflink režim",
       "error": "Chyba",

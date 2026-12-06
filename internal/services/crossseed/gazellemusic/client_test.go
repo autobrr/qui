@@ -80,12 +80,17 @@ func fakeSiteRoute(answered *[]time.Duration, start time.Time) Route {
 }
 
 func TestEveryRequestWaitsForTheSitePace(t *testing.T) {
-	const orpheusGap = 4615384616 * time.Nanosecond
 	tests := []struct {
 		host string
 		want []time.Duration
 	}{
-		{host: "orpheus.network", want: []time.Duration{0, orpheusGap, 2 * orpheusGap, 3 * orpheusGap, 4 * orpheusGap}},
+		{host: "orpheus.network", want: []time.Duration{
+			0,
+			afterOrpheusLookup,
+			afterOrpheusLookup + afterOrpheusBrowse,
+			2*afterOrpheusLookup + afterOrpheusBrowse,
+			2*afterOrpheusLookup + afterOrpheusBrowse + afterOrpheusDownload,
+		}},
 		{host: "redacted.sh", want: []time.Duration{0, time.Second, 2 * time.Second, 3 * time.Second, 4 * time.Second}},
 	}
 	for _, tt := range tests {
