@@ -131,6 +131,11 @@ func (s *RequestSlots) take(ctx context.Context, host string, action apiAction, 
 	return s.bySite[host].take(ctx, action, cooldownWait)
 }
 
+func (s *RequestSlots) browseFollowUpReserve(host string) time.Duration {
+	slot := s.bySite[host]
+	return 2*slot.pace.waitAfter(slot.pace.cost(actionBrowse)) + slot.pace.waitAfter(slot.pace.cost(actionTorrent))
+}
+
 func (s *RequestSlots) CooldownEnd(hosts []string) time.Time {
 	var end time.Time
 	for _, host := range hosts {

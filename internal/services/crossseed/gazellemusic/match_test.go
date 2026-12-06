@@ -34,16 +34,16 @@ func TestFindMatchBroadFilenameFallback(t *testing.T) {
 				switch r.URL.Query().Get("action") {
 				case "browse":
 					browseCalls.Add(1)
-					results := make([]string, tt.count)
-					for i := range results {
-						results[i] = fmt.Sprintf(`{"torrentId":%d,"size":1000}`, 100+i)
+					groups := make([]string, tt.count)
+					for i := range groups {
+						groups[i] = fmt.Sprintf(`{"groupId":%d,"groupName":"Synthetic Album %d","torrents":[{"torrentId":%d,"size":1000}]}`, i+1, i+1, 100+i)
 					}
 					if tt.firstExact {
-						results[len(results)-1] = `{"torrentId":7,"size":300}`
+						groups[len(groups)-1] = `{"groupId":999,"groupName":"Synthetic Album","torrents":[{"torrentId":7,"size":300}]}`
 					} else if r.URL.Query().Get("filelist") == "02 - Brief" {
-						results = []string{`{"torrentId":7,"size":300}`}
+						groups = []string{`{"groupId":999,"groupName":"Synthetic Album","torrents":[{"torrentId":7,"size":300}]}`}
 					}
-					_, _ = fmt.Fprintf(w, `{"status":"success","response":{"results":[{"groupId":3,"groupName":"Synthetic Album","torrents":[%s]}]}}`, strings.Join(results, ","))
+					_, _ = fmt.Fprintf(w, `{"status":"success","response":{"results":[%s]}}`, strings.Join(groups, ","))
 				default:
 					t.Errorf("unexpected request: %s", r.URL.RawQuery)
 				}
@@ -122,7 +122,11 @@ func browseAnswer(sizes ...int64) string {
 }
 
 func moreThanTwentyResults() string {
-	return browseAnswer(slices.Repeat([]int64{1000}, maxSearchResults+1)...)
+	groups := make([]string, maxSearchGroups+1)
+	for i := range groups {
+		groups[i] = fmt.Sprintf(`{"groupId":%d,"groupName":"Synthetic Album %d","torrents":[{"torrentId":%d,"size":1000}]}`, i+1, i+1, 7+i)
+	}
+	return `{"status":"success","response":{"results":[` + strings.Join(groups, ",") + `]}}`
 }
 
 func lookupSite(t *testing.T, answer func(action, value string) (int, string)) (*Client, func() []string) {

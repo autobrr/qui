@@ -205,6 +205,10 @@ func NewClient(site Site, apiKey string, slots *RequestSlots, route Route) *Clie
 func (c *Client) Host() string       { return c.host }
 func (c *Client) SourceFlag() string { return c.spec.SourceFlag }
 
+func (c *Client) browseFollowUpReserve() time.Duration {
+	return c.slots.browseFollowUpReserve(c.host)
+}
+
 func (c *Client) TargetHashes(torrentBytes []byte) ([]infohash.Hash, error) {
 	return c.spec.TargetHashes(torrentBytes)
 }
