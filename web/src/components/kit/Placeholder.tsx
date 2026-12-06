@@ -4,7 +4,7 @@
  */
 
 import { Skeleton } from "@/components/ui/skeleton"
-import { useLoadingAge } from "@/lib/loading-handoff"
+import { useLoadingWait } from "@/lib/loading-handoff"
 import { cn } from "@/lib/utils"
 
 export type PlaceholderShape = "list" | "form" | "facts"
@@ -39,7 +39,7 @@ export function EmptyTilePlaceholder({ chunks }: { chunks: number }) {
 
 export function ListPlaceholder({ rows = 3, className }: { rows?: number; className?: string }) {
   return (
-    <div aria-busy="true" className={cn("animate-appear space-y-1.5", className)} style={useLoadingAge()}>
+    <div {...useLoadingWait()} aria-busy="true" className={cn("animate-appear space-y-1.5", className)}>
       {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="flex h-14 items-center gap-3 rounded-lg border border-transparent bg-muted/30 px-4">
           <Skeleton className="h-5 w-9 rounded-full" />
@@ -82,7 +82,7 @@ export function FactsPlaceholder({ rows = 4, className }: { rows?: number; class
 
 export function TablePlaceholder({ rows = 5, columns = 4, className }: { rows?: number; columns?: number; className?: string }) {
   return (
-    <div aria-busy="true" className={cn("animate-appear divide-y", className)} style={useLoadingAge()}>
+    <div {...useLoadingWait()} aria-busy="true" className={cn("animate-appear divide-y", className)}>
       {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="flex h-11 items-center gap-4 overflow-hidden px-4">
           {Array.from({ length: columns }, (_, column) => (

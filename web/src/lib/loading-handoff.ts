@@ -85,7 +85,12 @@ function loadingAgeStyle(): LoadingAgeStyle | undefined {
   return age > 0 ? { "--loading-age": `${age}ms` } : undefined
 }
 
-export function useLoadingAge(): LoadingAgeStyle | undefined {
+function keepWait(node: Element | null) {
+  if (node === null) return
+  return pageLoad.show()
+}
+
+export function useLoadingWait() {
   const [style] = useState(loadingAgeStyle)
-  return style
+  return { ref: keepWait, style }
 }

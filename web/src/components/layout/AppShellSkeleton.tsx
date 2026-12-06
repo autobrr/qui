@@ -30,7 +30,7 @@ import { readCachedInstances, readCachedSupporter } from "@/lib/boot-cache"
 import { getVersionLabel } from "@/lib/build-info"
 import { demoLinks, isDemo } from "@/lib/demo"
 import { ALL_INSTANCES_ID, instanceInitials, normalizeUnifiedInstanceIds } from "@/lib/instances"
-import { trackShellSkeleton, useLoadingAge } from "@/lib/loading-handoff"
+import { trackShellSkeleton, useLoadingWait } from "@/lib/loading-handoff"
 import { cn } from "@/lib/utils"
 import type { InstanceResponse } from "@/types"
 import { ChartColumn, Code, Cog, Copyright, Ellipsis, FileEdit, FunnelPlus, FunnelX, Globe, Home, Info, ListTodo, LogOut, Menu, Palette, PanelLeftClose, PanelLeftDashed, PanelLeftOpen, Plus, Search, type LucideIcon } from "lucide-react"
@@ -287,7 +287,7 @@ function ShellSkeleton({ pathname = "", search, children }: AppShellSkeletonProp
   const sidebarDocks = !useMediaQuery(BELOW_LG_QUERY)
   const [instances] = useState(readCachedInstances)
   const [supporter] = useState(() => readCachedSupporter() === true)
-  const loadingAge = useLoadingAge()
+  const loadingWait = useLoadingWait()
   const barHeight = viewMode === "dense" ? "h-12" : "h-16"
   const phoneTabs = [
     { icon: Home, label: t("mobileNav.dashboard"), active: pathname === "/dashboard", shown: !isDemo },
@@ -311,7 +311,7 @@ function ShellSkeleton({ pathname = "", search, children }: AppShellSkeletonProp
   return (
     <div ref={trackShellSkeleton} role="status" aria-busy="true" className="flex h-[calc(100dvh-var(--app-inset-top))] bg-background md:pt-(--app-fade-gap)">
       <span className="sr-only">{t("mobileNav.loading")}</span>
-      <div aria-hidden="true" inert className="flex min-w-0 flex-1 animate-appear" style={loadingAge}>
+      <div {...loadingWait} aria-hidden="true" inert className="flex min-w-0 flex-1 animate-appear">
         {!sidebarHidden && <SidebarSkeleton pathname={pathname} search={search} instances={instances} iconOnly={sidebarIconOnly} barHeight={barHeight} />}
         <div className="flex min-w-0 flex-1 flex-col">
           {instanceId === null ? (
