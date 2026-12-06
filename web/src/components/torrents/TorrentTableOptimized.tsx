@@ -59,7 +59,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
-import { LoadingNote } from "@/components/ui/loading-note"
 import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button"
 import {
   Tooltip,
@@ -1198,12 +1197,12 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                     )}
                   </div>
                   {copyGroupsReady === false && (
-                    <LoadingNote className="flex">
+                    <span className="flex animate-appear">
                       <span className="flex items-center gap-1 opacity-70">
                         <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin"/>
                         {t("copyGroups.grouping")}
                       </span>
-                    </LoadingNote>
+                    </span>
                   )}
                 </div>
 
