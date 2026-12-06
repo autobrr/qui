@@ -22,8 +22,9 @@ export function useRssRunNow(handlers: RunNowHandlers) {
     mutationKey: RSS_RUN_NOW_KEY,
     mutationFn: (request: RunNowRequest) => api.triggerCrossSeedRun(request),
     ...handlers,
-    onSettled: () => {
-      void invalidateRssRunList(client)
+    onSettled: (_run, error) => {
+      const refreshed = invalidateRssRunList(client)
+      return error ? undefined : refreshed
     },
   })
 }

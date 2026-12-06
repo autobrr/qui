@@ -4,15 +4,20 @@
 package runhistory_test
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/services/activity"
@@ -90,15 +95,23 @@ func TestAPageCountsTheNewResultsOfEachReason(t *testing.T) {
 	}
 	first := rig.page(run, runhistory.Query{})
 
-	recorder.Add(rig.ctx, result(runresult.NoMatch, "late-skipped"), result(runresult.DownloadFailed, "late-failed"), result(runresult.Added, "late-added"))
+	recorder.Add(rig.ctx,
+		result(runresult.NoMatch, "late-skipped"),
+		result(runresult.DownloadFailed, "late-failed"),
+		result(runresult.Added, "late-added"),
+		result(runresult.Exists, "late-exists"),
+		result(runresult.AlignmentFailed, "late-stranded"),
+	)
 	recorder.Close(rig.ctx)
 
 	later := rig.page(run, runhistory.Query{UpTo: first.UpTo})
-	require.Equal(t, 3, later.NewResults)
+	require.Equal(t, 5, later.NewResults)
 	require.Equal(t, runhistory.ReasonCounts{
-		runresult.ClassSkipped: {"no_match": 1},
-		runresult.ClassFailed:  {"download_failed": 1},
-		runresult.ClassAdded:   {"added": 1},
+		runresult.ClassSkipped:  {"no_match": 1},
+		runresult.ClassFailed:   {"download_failed": 1},
+		runresult.ClassAdded:    {"added": 1},
+		runresult.ClassExists:   {"exists": 1},
+		runresult.ClassStranded: {"alignment_failed": 1},
 	}, later.NewReasonCounts)
 
 	searched := rig.page(run, runhistory.Query{UpTo: first.UpTo, Search: "late-f"})
@@ -148,4 +161,45 @@ func TestTheRowFactsOfARunGetTheCountsOfItsSavedResults(t *testing.T) {
 
 		require.Equal(t, []runhistory.ClassCounts{{Added: 1, Skipped: 1}, {Added: 1, Skipped: 1, Failed: 1}}, seen)
 	})
+}
+
+func TestAnIdleRunStopsItsTimer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var published atomic.Int32
+		recorder := runhistory.RecordAnnounced(func(context.Context, int) error { return nil }, func() { published.Add(1) })
+		defer recorder.Close(t.Context())
+
+		recorder.Add(t.Context(), result(runresult.NoMatch, "Lantern.Coast.S02E04.1080p.WEB-DL-NOVA"))
+		time.Sleep(time.Second)
+		synctest.Wait()
+		require.Equal(t, int32(1), published.Load())
+		require.False(t, recorder.Ticking(), "a run with nothing left to save or announce sets no timer")
+	})
+}
+
+func TestAFailingProgressSaveWarnsOnceUntilItSucceedsAgain(t *testing.T) {
+	var out bytes.Buffer
+	previous := log.Logger
+	log.Logger = zerolog.New(&out)
+	t.Cleanup(func() { log.Logger = previous })
+
+	synctest.Test(t, func(t *testing.T) {
+		outcomes := []error{errors.New("database is locked"), errors.New("database is locked"), nil, errors.New("database is locked"), errors.New("database is locked")}
+		recorder := runhistory.RecordAnnounced(func(context.Context, int) error { return nil }, func() {}).
+			WithRowFacts(func(context.Context, runhistory.ClassCounts) error {
+				err := outcomes[0]
+				outcomes = outcomes[1:]
+				return err
+			})
+		for range 4 {
+			recorder.Progressed(t.Context())
+			time.Sleep(time.Second)
+			synctest.Wait()
+		}
+		recorder.Progressed(t.Context())
+		recorder.Close(t.Context())
+		require.Empty(t, outcomes)
+	})
+
+	require.Equal(t, 2, strings.Count(out.String(), "Failed to save the progress of a run"), out.String())
 }

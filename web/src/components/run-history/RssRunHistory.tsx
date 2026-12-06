@@ -47,12 +47,10 @@ export function RssRunHistory() {
   const [openRun, setOpenRun] = useState<OpenRun>()
   const filter = useListFilter(RSS_RUN_FILTER_ID, RSS_RUN_FILTERS)
   const runs = useInfiniteQuery(rssRunListQuery(filter.value))
-  const loaded = runs.data?.pages ?? []
-  const runningId = loaded.flatMap(page => page.runs).find(isRunning)?.id
-  const head = useQuery(runningRunHeadQuery(filter.value, runningId, loaded.at(0), runs.dataUpdatedAt))
-  const liveHead = head.data && head.dataUpdatedAt > runs.dataUpdatedAt ? head.data : undefined
-  const pages = liveHead ? [liveHead, ...loaded.slice(1)] : loaded
+  const pages = runs.data?.pages ?? []
   const first: CrossSeedRunList | undefined = pages.at(0)
+  const runningId = [first?.summary.lastRun, ...pages.flatMap(page => page.runs)].find(run => run && isRunning(run))?.id
+  useQuery(runningRunHeadQuery(client, filter.value, runningId))
   const facts = uniqueRuns(pages.flatMap(page => page.runs)).map(rssRunFacts)
   const lastRun = first?.summary.lastRun ? rssRunFacts(first.summary.lastRun) : undefined
   const pendingRun = usePendingRssRun()
@@ -63,7 +61,7 @@ export function RssRunHistory() {
   const preload = (run: RunFacts) => {
     if (!run.resultsKept) return
     void client.prefetchInfiniteQuery({
-      ...runResultsQuery({ runId: run.id, view: { kind: "unfolded", search: "" }, unfoldedHint: unfoldedCount(run.counts, run.reasonCounts) }),
+      ...runResultsQuery({ runId: run.id, live: isRunning(run), view: { kind: "unfolded", search: "" }, unfoldedHint: unfoldedCount(run.counts, run.reasonCounts) }),
       staleTime: WARM_STALE_MS,
     })
   }

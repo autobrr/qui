@@ -136,6 +136,37 @@ func (r *rssRunRig) runContext(runCtx context.Context, opts AutomationRunOptions
 	return list.Runs[0].CrossSeedRun
 }
 
+func (r *rssRunRig) watchLive(ctx context.Context, cancel context.CancelFunc, ready <-chan struct{}, filter models.CrossSeedRunFilter, done func(*AutomationRunList) bool) <-chan *AutomationRunList {
+	found := make(chan *AutomationRunList, 1)
+	go func() {
+		defer cancel()
+		select {
+		case <-ready:
+		case <-ctx.Done():
+			return
+		}
+		giveUp := time.After(10 * time.Second)
+		for {
+			select {
+			case ev := <-r.live:
+				if ev.Kind != activity.KindRunResults {
+					continue
+				}
+			case <-giveUp:
+				return
+			case <-ctx.Done():
+				return
+			}
+			list, err := r.service.ListAutomationRuns(r.t.Context(), filter, 1, 0)
+			if err == nil && done(list) {
+				found <- list
+				return
+			}
+		}
+	}()
+	return found
+}
+
 func runResultLines(t *testing.T, service *Service, runID int64) []runhistory.Line {
 	t.Helper()
 	page, err := service.AutomationRunResults(t.Context(), runID, runhistory.Query{Limit: runhistory.MaxPageLimit})
@@ -292,20 +323,9 @@ func TestARunningRSSRunShowsItsCountsSoFar(t *testing.T) {
 	rig := newRSSRunRig(t, []string{unmatched, matched}, 0, local)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-
-	running := make(chan *AutomationRunList, 1)
-	go func() {
-		defer cancel()
-		select {
-		case <-rig.live:
-		case <-ctx.Done():
-			return
-		}
-		list, err := rig.service.ListAutomationRuns(t.Context(), models.CrossSeedRunFilterAll, 1, 0)
-		if err == nil {
-			running <- list
-		}
-	}()
+	running := rig.watchLive(ctx, cancel, rig.downloading, models.CrossSeedRunFilterAll, func(list *AutomationRunList) bool {
+		return len(list.Runs) == 1 && list.Runs[0].TotalFeedItems == 2
+	})
 
 	rig.runContext(ctx, AutomationRunOptions{})
 
@@ -313,13 +333,49 @@ func TestARunningRSSRunShowsItsCountsSoFar(t *testing.T) {
 	select {
 	case list = <-running:
 	default:
-		t.Fatal("the run published no live event while it waited on the download")
+		t.Fatal("the run published no live event with both items checked while it waited on the download")
 	}
 	require.Len(t, list.Runs, 1)
 	require.Equal(t, models.CrossSeedRunStatusRunning, list.Runs[0].Status)
 	require.Equal(t, 2, list.Runs[0].TotalFeedItems, "the checked count is saved with the results")
 	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1}, list.FilterCounts)
 	require.Equal(t, runhistory.ClassCounts{Skipped: 1}, list.Runs[0].Counts)
+}
+
+func TestARunningRSSRunCountsAStrandedAddAsAFailure(t *testing.T) {
+	local := []qbt.Torrent{
+		{Hash: fakeHash("amber"), Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1},
+		{Hash: fakeHash("cedar"), Name: "Cedar.Harbor.S01E01.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1},
+	}
+	rig := newRSSRunRig(t, []string{"Amber.Lantern.S01E05.1080p.WEB-DL.H.265-KIRI", "Cedar.Harbor.S01E01.1080p.WEB-DL.H.265-KIRI"}, http.StatusOK, local...)
+	var calls atomic.Int32
+	waiting := make(chan struct{})
+	rig.service.injection = newInjectionStandIn(func(ctx context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
+		if calls.Add(1) == 1 {
+			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: rig.target, Status: runresult.AlignmentFailed}}}, nil
+		}
+		close(waiting)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	running := rig.watchLive(ctx, cancel, waiting, models.CrossSeedRunFilterFailed, func(list *AutomationRunList) bool {
+		return len(list.Runs) == 1
+	})
+
+	rig.runContext(ctx, AutomationRunOptions{})
+
+	var list *AutomationRunList
+	select {
+	case list = <-running:
+	default:
+		t.Fatal("the running run with a stranded add never showed in the Failed list")
+	}
+	require.Equal(t, models.CrossSeedRunStatusRunning, list.Runs[0].Status)
+	require.Equal(t, runhistory.ClassCounts{Stranded: 1}, list.Runs[0].Counts)
+	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1, Failed: 1}, list.FilterCounts)
+	require.Equal(t, 1, list.Summary.Failed7Days)
 }
 
 func TestRSSRunListHoldsCountsAndNoResults(t *testing.T) {

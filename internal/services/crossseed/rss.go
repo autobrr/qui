@@ -514,7 +514,7 @@ func (s *Service) executeAutomationRun(ctx context.Context, run *models.CrossSee
 	runID := run.ID
 	var checked atomic.Int64
 	recorder := s.runHistory.Record(runhistory.RSS, runID).WithRowFacts(func(ctx context.Context, saved runhistory.ClassCounts) error {
-		return s.automationStore.SaveRunProgress(ctx, runID, int(checked.Load()), saved.Added, saved.Failed)
+		return s.automationStore.SaveRunProgress(ctx, runID, int(checked.Load()), saved.Added, saved.Failed+saved.Stranded)
 	})
 	defer recorder.Close(context.WithoutCancel(ctx))
 
