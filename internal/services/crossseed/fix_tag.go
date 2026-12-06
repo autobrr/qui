@@ -38,6 +38,20 @@ func FixTagsOf(releases ...*rls.Release) FixTags {
 	return FixTags(strings.Join(slices.Compact(tags), " "))
 }
 
+func (m matcher) pairCrossesFixTag(source, candidate namedRelease) bool {
+	if FixTagsOf(source.release) != FixTagsOf(candidate.release) {
+		return true
+	}
+	if source.rawName == "" || candidate.rawName == "" {
+		return false
+	}
+	sourceName, candidateName := m.parseReleaseName(source.rawName), m.parseReleaseName(candidate.rawName)
+	if sourceName == source.release && candidateName == candidate.release {
+		return false
+	}
+	return FixTagsOf(sourceName) != FixTagsOf(candidateName)
+}
+
 type fixTagFile struct {
 	size int64
 	name string

@@ -8,7 +8,6 @@ import (
 	"math/bits"
 
 	qbt "github.com/autobrr/go-qbittorrent"
-	"github.com/autobrr/rls"
 
 	"github.com/autobrr/qui/internal/models"
 )
@@ -176,7 +175,6 @@ type matchVerdict struct {
 	MappedEpisode         string
 	RejectReason          string
 	SizeRejected          bool
-	FixTag                bool
 }
 
 func (verdict matchVerdict) relaxedFields() []string {
@@ -191,7 +189,6 @@ func (m matcher) matchVerdict(source, candidate namedRelease, evidence matchEvid
 	if policy.CatalogFiles {
 		return m.catalogVerdict(source, candidate, evidence)
 	}
-	original := [2]*rls.Release{source.release, candidate.release}
 	source, candidate, mappedEpisode := applyEpisodeMap(policy.SeasonPack.apply(source), policy.SeasonPack.apply(candidate), evidence.EpisodeMap)
 	verdict := matchVerdict{Class: searchCandidateClassRejected, MappedEpisode: mappedEpisode}
 	sourceSize, candidateSize := evidence.sizes()
@@ -261,19 +258,7 @@ func (m matcher) matchVerdict(source, candidate namedRelease, evidence matchEvid
 	}
 
 	verdict.Matched = true
-	verdict.FixTag = FixTagsOf(original[0]) != FixTagsOf(original[1]) || m.namesCrossFixTag(source, candidate, original)
 	return verdict
-}
-
-func (m matcher) namesCrossFixTag(source, candidate namedRelease, compared [2]*rls.Release) bool {
-	if source.rawName == "" || candidate.rawName == "" {
-		return false
-	}
-	sourceName, candidateName := m.parseReleaseName(source.rawName), m.parseReleaseName(candidate.rawName)
-	if sourceName == compared[0] && candidateName == compared[1] {
-		return false
-	}
-	return FixTagsOf(sourceName) != FixTagsOf(candidateName)
 }
 
 func isWebSourceRelabel(source, candidate namedRelease, strict releaseComparison) bool {

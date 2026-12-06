@@ -45,9 +45,9 @@ func TestAnExactSizeMatchAcrossAFixTagNeedsVerification(t *testing.T) {
 			for _, ignoreRepack := range []bool{false, true} {
 				policy := matchPolicy{SizeTolerancePercent: 5, SeasonPack: seasonPackMatchOptions{skipRepackCompare: ignoreRepack}}
 				verdict := m.matchVerdict(m.readName(tt.source), m.readName(tt.candidate), matchEvidence{SourceSize: 1 << 30, CandidateSize: 1 << 30}, policy)
-				require.True(t, verdict.Matched, verdict.RejectReason)
-				require.Equal(t, tt.fixTag, verdict.FixTag, "ignore REPACK differences: %t", ignoreRepack)
+				require.True(t, verdict.Matched, "ignore REPACK differences: %t: %s", ignoreRepack, verdict.RejectReason)
 			}
+			require.Equal(t, tt.fixTag, m.pairCrossesFixTag(m.readName(tt.source), m.readName(tt.candidate)))
 
 			decision := m.classifySearchCandidate(searchCandidateInput{
 				Source: m.readName(tt.source), Candidate: m.readName(tt.candidate),
@@ -83,7 +83,7 @@ func TestAFixTagOnlyInTheTorrentNameNeedsVerification(t *testing.T) {
 			for _, sides := range [][2]namedRelease{{folder, m.readName(file)}, {m.readName(file), folder}} {
 				verdict := m.matchVerdict(sides[0], sides[1], evidence, matchPolicy{SizeTolerancePercent: 5})
 				require.True(t, verdict.Matched, verdict.RejectReason)
-				require.Equal(t, tt.fixTag, verdict.FixTag, "folder is the source: %t", sides[0] == folder)
+				require.Equal(t, tt.fixTag, m.pairCrossesFixTag(sides[0], sides[1]), "folder is the source: %t", sides[0] == folder)
 			}
 		})
 	}

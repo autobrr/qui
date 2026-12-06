@@ -1255,9 +1255,10 @@ func (s *Service) resolveSeasonPackLocalFilesForCandidates(
 			}
 			localFile.fixTag = FixTagsOf(localFile.release, candidate.release) != FixTagsOf(expectedFile.release, packRelease)
 			if !candidate.manual {
+				local, pack := namedRelease{release: localFile.release, rawName: candidate.name}, namedRelease{release: expectedFile.release, rawName: packName}
 				verdict := m.matchVerdict(
-					namedRelease{release: localFile.release, rawName: candidate.name},
-					namedRelease{release: expectedFile.release, rawName: packName},
+					local,
+					pack,
 					matchEvidence{
 						SourceFiles:     qbt.TorrentFiles{{Name: localFile.sourcePath, Size: localFile.size}},
 						CandidateFiles:  qbt.TorrentFiles{expectedFile.file},
@@ -1271,7 +1272,7 @@ func (s *Service) resolveSeasonPackLocalFilesForCandidates(
 					lastErr = fmt.Errorf("%w: release mismatch for %s: %s", errLayoutMismatch, expectedFile.file.Name, verdict.RejectReason)
 					continue
 				}
-				localFile.fixTag = localFile.fixTag || verdict.FixTag
+				localFile.fixTag = localFile.fixTag || m.pairCrossesFixTag(local, pack)
 			}
 
 			localFile.packFile = expectedFile.file.Name

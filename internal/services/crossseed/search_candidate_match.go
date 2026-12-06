@@ -176,7 +176,7 @@ func (m matcher) classifySearchCandidate(input searchCandidateInput) searchCandi
 	source, candidate, _ := applyEpisodeMap(input.Source, input.Candidate, input.EpisodeMap)
 	decision.Accepted = true
 	decision.Class = verdict.Class
-	decision.FixTag = verdict.FixTag
+	decision.FixTag = m.pairCrossesFixTag(input.Source, input.Candidate)
 	decision.SourceTitles = slices.Clone(input.SourceTitles)
 	decision.CandidateTitles = slices.Clone(input.CandidateTitles)
 	decision.EpisodeMap = input.EpisodeMap
