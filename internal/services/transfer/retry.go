@@ -48,15 +48,19 @@ func (s *Service) Retry(ctx context.Context, id int64) (int64, error) {
 		})
 		return newID, err
 	}
-	placement, err := s.groupPlacement(ctx, record)
-	if err != nil {
-		return 0, err
+	choices := record.Options.Choices
+	if choices == nil {
+		placement, err := s.groupPlacement(ctx, record)
+		if err != nil {
+			return 0, err
+		}
+		choices = &Choices{Placement: placement}
 	}
 	return s.Start(ctx, Request{
 		SourceInstanceID: record.SourceInstanceID,
 		Hash:             record.Members[0].Hash.String(),
 		TargetInstanceID: record.TargetInstanceID,
-		Placement:        placement,
+		Choices:          *choices,
 		Options:          Options{After: record.Options.After, LeaveStopped: record.Options.LeaveStopped, ForcedWay: record.Options.ForcedWay},
 		StartedBy:        StartedByUser,
 	})
@@ -70,14 +74,14 @@ func (s *Store) clearRetry(ctx context.Context, id int64) error {
 	return nil
 }
 
-func (s *Service) groupPlacement(ctx context.Context, record *Record) (Placement, error) {
+func (s *Service) groupPlacement(ctx context.Context, record *Record) (PlacementRequest, error) {
 	target, err := s.instance(ctx, record.TargetInstanceID)
 	if err != nil {
-		return Placement{}, err
+		return PlacementRequest{}, err
 	}
 	targetFiles, err := s.deps.Files.GetBackend(ctx, target.ID)
 	if err != nil {
-		return Placement{}, fmt.Errorf("read the files of %s: %w", target.Name, err)
+		return PlacementRequest{}, fmt.Errorf("read the files of %s: %w", target.Name, err)
 	}
 	saves := make([]string, len(record.Members))
 	for i, m := range record.Members {
@@ -86,7 +90,7 @@ func (s *Service) groupPlacement(ctx context.Context, record *Record) (Placement
 	onTarget := record.Members[max(0, slices.IndexFunc(record.Members, func(m Member) bool {
 		return m.TargetInstanceID == record.TargetInstanceID
 	}))].Placement
-	placement := Placement{Category: onTarget.Category, Tags: onTarget.Tags}
+	placement := PlacementRequest{Category: onTarget.Category, Tags: onTarget.Tags}
 	if !record.Members[0].Placement.SavePathOfTarget {
 		placement.SavePath = topFolder(pathsOf(target, targetFiles, saves[0]), saves)
 	}

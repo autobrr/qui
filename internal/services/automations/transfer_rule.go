@@ -138,7 +138,7 @@ func (p pendingTransfer) request(instanceID int) transfer.Request {
 		SourceInstanceID: instanceID,
 		Hash:             p.hash.String(),
 		TargetInstanceID: p.action.TargetInstanceID,
-		Placement:        transfer.Placement{SavePath: p.savePath, Category: p.action.Category, Tags: p.action.Tags},
+		Placement:        transfer.PlacementRequest{SavePath: p.savePath, Category: p.action.Category, Tags: p.action.Tags},
 		Options: transfer.Options{After: transfer.After(p.action.After), LeaveStopped: p.action.LeaveStopped,
 			ForcedWay: transfer.ForcedWays[p.action.Way]},
 		StartedBy: transfer.StartedByRule,

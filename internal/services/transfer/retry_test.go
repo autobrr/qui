@@ -436,7 +436,7 @@ func TestRetryUsesTheFolderOfTheCategoryAgain(t *testing.T) {
 			r.dst.Reject = http.StatusInternalServerError
 			failed := r.run(transfer.Request{
 				SourceInstanceID: r.source.ID, Hash: episodeHash, TargetInstanceID: r.target.ID,
-				Placement: transfer.Placement{Category: "archive"},
+				Placement: transfer.PlacementRequest{Category: "archive"},
 			})
 			require.NoError(t, r.svc.Cancel(t.Context(), failed.ID))
 			r.svc.Wait()
@@ -451,6 +451,112 @@ func TestRetryUsesTheFolderOfTheCategoryAgain(t *testing.T) {
 			record := r.get(id)
 			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 			require.Equal(t, contents(pack, path.Join("roomy", showName)), tree(t, r.dstDir))
+		})
+	}
+}
+
+func TestRetryStartsFromTheRequestOfTheFirstStart(t *testing.T) {
+	r := newRig(t)
+	r.dst.AddCategory("tv", filepath.Join(r.dstDir, "tv"))
+	s := newShow(t, showName)
+	r.seed(s)
+	r.dst.Reject = http.StatusInternalServerError
+	req := r.request(s)
+	req.Placement = transfer.PlacementRequest{Category: "tv", Tags: []string{"moved", "handover"}}
+	failed := r.run(req)
+	require.NoError(t, r.svc.Cancel(t.Context(), failed.ID))
+	r.svc.Wait()
+	require.Equal(t, transfer.StateCancelled, r.get(failed.ID).State)
+	r.dst.Reject = 0
+	_, err := r.db.ExecContext(t.Context(), `UPDATE torrent_transfer_members SET placement_json = REPLACE(placement_json, ?, ?)`,
+		`"category":"tv"`, `"category":"film"`)
+	require.NoError(t, err)
+	r.restart()
+	kept := r.get(failed.ID).Options.Choices
+	require.Equal(t, &transfer.Choices{Placement: req.Placement}, kept, "the record keeps the request across a restart")
+
+	id, err := r.svc.Retry(t.Context(), failed.ID)
+	require.NoError(t, err)
+	r.svc.Wait()
+
+	record := r.get(id)
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Equal(t, kept, record.Options.Choices, "the second start reads the request of the first")
+	params := r.dst.LastParams("torrents/add")
+	require.Equal(t, "tv", params.Get("category"), "Retry asks for the category of the request, not the one a torrent got")
+	require.Equal(t, "moved,handover", params.Get("tags"))
+	require.Equal(t, contents(s, path.Join("tv", showName)), tree(t, r.dstDir))
+}
+
+func TestRetryRebuildsTheRequestOfARecordWithoutOne(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		start  func(r *rig, s show) (placement transfer.PlacementRequest, heal func())
+		folder string
+	}{
+		{
+			name: "a save path that the user gave",
+			start: func(r *rig, _ show) (transfer.PlacementRequest, func()) {
+				r.dst.Reject = http.StatusInternalServerError
+				return transfer.PlacementRequest{SavePath: filepath.Join(r.dstDir, "library"), Category: "tv", Tags: []string{"moved"}},
+					func() { r.dst.Reject = 0 }
+			},
+			folder: "library",
+		},
+		{
+			name: "the folder of the category",
+			start: func(r *rig, _ show) (transfer.PlacementRequest, func()) {
+				r.dst.AddCategory("tv", filepath.Join(r.dstDir, "tv"))
+				r.dst.Reject = http.StatusInternalServerError
+				return transfer.PlacementRequest{Category: "tv", Tags: []string{"moved"}}, func() { r.dst.Reject = 0 }
+			},
+			folder: "tv",
+		},
+		{
+			name: "a torrent that lands on the Cross-seed instance",
+			start: func(r *rig, s show) (transfer.PlacementRequest, func()) {
+				r.dst.AutoManagement = true
+				cs := r.withCrossSeedInstance()
+				cs.refuse = "no_match"
+				crossSeed, crossSeedHash := crossSeedOf(t, s)
+				r.src.Seed(crossSeed, r.srcPath())
+				r.src.Edit(crossSeedHash, func(t *qbtstub.Torrent) { t.AddedOn = 100 })
+				r.src.Edit(s.hash, func(t *qbtstub.Torrent) { t.AddedOn = 200 })
+				return transfer.PlacementRequest{Category: "tv", Tags: []string{"moved"}}, func() { cs.refuse = "" }
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t)
+			s := newShow(t, showName)
+			r.seed(s)
+			req := r.request(s)
+			var heal func()
+			req.Placement, heal = tc.start(r, s)
+			failed := r.run(req)
+			require.NoError(t, r.svc.Cancel(t.Context(), failed.ID))
+			r.svc.Wait()
+			require.Equal(t, transfer.StateCancelled, r.get(failed.ID).State)
+			heal()
+			_, err := r.db.ExecContext(t.Context(), `UPDATE torrent_transfers SET options_json = ? WHERE id = ?`,
+				`{"after":"removeWithFiles","leaveStopped":false,"forcedWay":"","paused":false,"skipChecking":null}`, failed.ID)
+			require.NoError(t, err)
+			r.restart()
+			require.Nil(t, r.get(failed.ID).Options.Choices, "a record from before the kept request")
+
+			id, err := r.svc.Retry(t.Context(), failed.ID)
+			require.NoError(t, err)
+			r.svc.Wait()
+
+			record := r.get(id)
+			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+			require.Equal(t, &transfer.Choices{Placement: req.Placement}, record.Options.Choices, "Retry rebuilds the request from the torrents")
+			params := r.dst.LastParams("torrents/add")
+			require.Equal(t, "tv", params.Get("category"))
+			require.Equal(t, "moved", params.Get("tags"))
+			if tc.folder != "" {
+				require.Equal(t, contents(s, path.Join(tc.folder, showName)), tree(t, r.dstDir))
+			}
 		})
 	}
 }

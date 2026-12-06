@@ -25,10 +25,10 @@ type Request struct {
 	SourceInstanceID int
 	Hash             string
 	TargetInstanceID int
-	Placement        Placement
-	Options          Options
-	StartedBy        StartedBy
-	RuleID           *int
+	Choices
+	Options   Options
+	StartedBy StartedBy
+	RuleID    *int
 }
 
 type RefusalError struct {
@@ -119,8 +119,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		return nil, err
 	}
 
-	placement := req.Placement
-	placement.ContentLayout, placement.AutoTMM = "", false
+	placement := Placement{SavePath: req.Placement.SavePath, Category: req.Placement.Category, Tags: req.Placement.Tags}
 	placement.SavePathOfTarget = placement.SavePath == ""
 	targetFiles, err := s.deps.Files.GetBackend(ctx, target.ID)
 	if err != nil {
@@ -151,6 +150,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if !slices.Contains([]After{AfterRemoveWithFiles, AfterKeepFiles, AfterKeepSeeding}, options.After) {
 		return nil, refuse("Unknown choice for after the transfer: %q.", options.After)
 	}
+	options.Choices = &req.Choices
 	leaveFilesToSource(members, way, options.After)
 	startedBy := req.StartedBy
 	if startedBy == "" {
