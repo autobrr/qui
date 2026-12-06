@@ -79,7 +79,7 @@ export function initializePWANativeTheme(): void {
 
       const isDark = document.documentElement.classList.contains("dark")
 
-      let backgroundColor = cachedBackground()
+      let backgroundColor = cachedBackground(isDark)
 
       if (!backgroundColor) {
         const rootStyles = getComputedStyle(document.documentElement)
