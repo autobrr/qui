@@ -4,13 +4,19 @@
 package transfer_test
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"net/http"
 	"path"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
@@ -205,10 +211,12 @@ func TestRetryOfATemporaryFailureLandsTheCategoryAndTagsThatTheSourceHasAtTheRet
 	for _, tc := range []struct {
 		name     string
 		category string
+		tag      string
 		managed  bool
 	}{
-		{name: "the source changed its tags", category: "tv", managed: true},
-		{name: "the source changed its category", category: "movies"},
+		{name: "the source changed its tags", category: "tv", tag: "radarr", managed: true},
+		{name: "the source changed its category", category: "movies", tag: "radarr"},
+		{name: "the source changed only its category", category: "movies", tag: "sonarr"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRig(t)
@@ -223,7 +231,7 @@ func TestRetryOfATemporaryFailureLandsTheCategoryAndTagsThatTheSourceHasAtTheRet
 			failed := r.run(req)
 			require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
 			r.dst.Reject = 0
-			r.categoryAndTags(s.hash, tc.category, "radarr")
+			r.categoryAndTags(s.hash, tc.category, tc.tag)
 
 			id, err := r.svc.Retry(t.Context(), failed.ID)
 			require.NoError(t, err)
@@ -233,10 +241,10 @@ func TestRetryOfATemporaryFailureLandsTheCategoryAndTagsThatTheSourceHasAtTheRet
 			record := r.get(id)
 			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 			require.Equal(t, contents(s, path.Join("tv", showName)), tree(t, r.dstDir), "the save path of the first start stays")
-			require.Equal(t, landed{category: tc.category, tags: []string{"radarr"}, managed: tc.managed}, r.landedWith(r.dst, s.hash),
+			require.Equal(t, landed{category: tc.category, tags: []string{tc.tag}, managed: tc.managed}, r.landedWith(r.dst, s.hash),
 				"a torrent whose category has another folder stays on manual management")
 			require.Equal(t, tc.category, record.Members[0].Placement.Category, "the details show what the target has")
-			require.Equal(t, []string{"radarr"}, record.Members[0].Placement.Tags)
+			require.Equal(t, []string{tc.tag}, record.Members[0].Placement.Tags)
 			require.Equal(t, tc.managed, record.Members[0].Placement.AutoTMM)
 		})
 	}
@@ -355,4 +363,138 @@ func TestRetryPutsTheWholeGroupOnManualManagementWhenACategoryOfTheSourceChanged
 	for _, m := range record.Members {
 		require.False(t, m.Placement.AutoTMM, "the details of %s show what the target has", m.Name)
 	}
+}
+
+type failSecondPlacement struct {
+	dbinterface.Querier
+	armed *atomic.Bool
+}
+
+func (f failSecondPlacement) BeginTx(ctx context.Context, opts *sql.TxOptions) (dbinterface.TxQuerier, error) {
+	tx, err := f.Querier.BeginTx(ctx, opts)
+	if err != nil || !f.armed.Load() {
+		return tx, err
+	}
+	return &placementTx{TxQuerier: tx, armed: f.armed}, nil
+}
+
+type placementTx struct {
+	dbinterface.TxQuerier
+	armed  *atomic.Bool
+	writes int
+}
+
+func (p *placementTx) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	if strings.Contains(query, "SET placement_json") {
+		if p.writes++; p.writes == 2 && p.armed.CompareAndSwap(true, false) {
+			return nil, errors.New("database is locked")
+		}
+	}
+	return p.TxQuerier.ExecContext(ctx, query, args...)
+}
+
+func TestRetrySavesTheLabelsOfTheWholeGroupOrNone(t *testing.T) {
+	r := newRig(t)
+	var armed atomic.Bool
+	r.restartOn(failSecondPlacement{Querier: r.db, armed: &armed})
+	r.dst.AutoManagement = true
+	r.dst.AddCategory("tv", filepath.Join(r.dstDir, "tv"))
+	s := newShow(t, showName)
+	r.seed(s)
+	crossSeed, crossSeedHash := crossSeedOf(t, s)
+	r.src.Seed(crossSeed, r.srcPath())
+	r.categoryAndTags(s.hash, "tv")
+	r.categoryAndTags(crossSeedHash, "tv")
+	req := r.request(s)
+	req.Placement = fromSource
+	r.dst.Reject = http.StatusInternalServerError
+	failed := r.run(req)
+	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
+	planned := r.get(failed.ID).Members
+	r.dst.Reject = 0
+	r.categoryAndTags(crossSeedHash, "movies")
+	armed.Store(true)
+
+	_, err := r.svc.Retry(t.Context(), failed.ID)
+	require.NoError(t, err)
+	r.svc.Wait()
+
+	record := r.get(failed.ID)
+	require.Equal(t, transfer.FailureTemporary, record.FailureClass, record.FailureReason)
+	require.Contains(t, record.FailureReason, "database is locked")
+	require.Equal(t, planned, record.Members, "a failed save changes no torrent of the group")
+	require.False(t, r.dst.Has(s.hash))
+
+	_, err = r.svc.Retry(t.Context(), failed.ID)
+	require.NoError(t, err)
+	r.svc.Wait()
+
+	record = r.get(failed.ID)
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Equal(t, landed{category: "tv"}, r.landedWith(r.dst, s.hash))
+	require.Equal(t, landed{category: "movies"}, r.landedWith(r.dst, crossSeedHash))
+	for _, m := range record.Members {
+		require.False(t, m.Placement.AutoTMM, "the details of %s show what the target has", m.Name)
+	}
+}
+
+func TestTransferChecksTheCategoryThatEachTorrentGets(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		pickedAddedOn int64
+		routedRefused bool
+	}{
+		{name: "a cross-seed on the Cross-seed instance gets no category, so its category does not count", pickedAddedOn: 100},
+		{name: "the category of the picked torrent picks the folder, also when it goes to the Cross-seed instance", pickedAddedOn: 300, routedRefused: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t)
+			cs := r.withCrossSeedInstance()
+			s := newShow(t, showName)
+			r.seed(s)
+			crossSeed, crossSeedHash := crossSeedOf(t, s)
+			r.src.Seed(crossSeed, r.srcPath())
+			r.src.Edit(s.hash, func(t *qbtstub.Torrent) { t.AddedOn = tc.pickedAddedOn })
+			r.src.Edit(crossSeedHash, func(t *qbtstub.Torrent) { t.AddedOn = 200 })
+			routed := crossSeedHash
+			if tc.routedRefused {
+				routed = s.hash
+			}
+			r.categoryAndTags(routed, "../../x")
+			req := r.request(s)
+			req.Placement = fromSource
+
+			if tc.routedRefused {
+				_, err := r.svc.Start(t.Context(), req)
+				var refusal *transfer.RefusalError
+				require.ErrorAs(t, err, &refusal)
+				require.Contains(t, refusal.Reason, "has a folder named . or ..")
+				require.Zero(t, r.dst.Writes("torrents/add"))
+				return
+			}
+			record := r.run(req)
+			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+			require.Len(t, cs.requests, 1)
+			require.Equal(t, contents(s, showName), tree(t, r.dstDir))
+		})
+	}
+}
+
+func TestTransferRefusesACrossSeedOnTheTargetWithACategoryThatLeadsOutOfTheSaveFolder(t *testing.T) {
+	r := newRig(t)
+	s := newShow(t, showName)
+	r.seed(s)
+	crossSeed, crossSeedHash := crossSeedOf(t, s)
+	r.src.Seed(crossSeed, r.srcPath())
+	r.categoryAndTags(s.hash, "tv")
+	r.categoryAndTags(crossSeedHash, `..\..\x`)
+	req := r.request(s)
+	req.Placement = fromSource
+
+	_, err := r.svc.Start(t.Context(), req)
+
+	var refusal *transfer.RefusalError
+	require.ErrorAs(t, err, &refusal)
+	require.Contains(t, refusal.Reason, "has a folder named . or ..")
+	require.Zero(t, r.dst.Writes("torrents/add"))
 }

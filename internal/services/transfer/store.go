@@ -306,14 +306,24 @@ func placementJSONOf(p Placement) placementJSON {
 	}
 }
 
-func (s *Store) SavePlacement(ctx context.Context, id int64, position int, p Placement) error {
-	placement, err := json.Marshal(placementJSONOf(p))
+func (s *Store) SavePlacements(ctx context.Context, id int64, placements []Placement) error {
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return fmt.Errorf("save the placements of transfer %d: %w", id, err)
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE torrent_transfer_members SET placement_json = ? WHERE transfer_id = ? AND position = ?`,
-		string(placement), id, position); err != nil {
-		return fmt.Errorf("save the placement of transfer %d: %w", id, err)
+	defer func() { _ = tx.Rollback() }()
+	for position, p := range placements {
+		placement, err := json.Marshal(placementJSONOf(p))
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE torrent_transfer_members SET placement_json = ? WHERE transfer_id = ? AND position = ?`,
+			string(placement), id, position); err != nil {
+			return fmt.Errorf("save the placements of transfer %d: %w", id, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("save the placements of transfer %d: %w", id, err)
 	}
 	return nil
 }

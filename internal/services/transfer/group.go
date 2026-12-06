@@ -122,15 +122,15 @@ func (s *Service) members(ctx context.Context, from, target *models.Instance, gr
 		}
 		m.Placement.SavePath = td.Join(placement.SavePath, td.FromSlash(d.ToSlash(rel)))
 		m.Placement.Category, m.Placement.Tags = req.categoryAndTagsOf(&src.torrent)
-		if leavesFolder(m.Placement.Category) {
-			return nil, refuse("%s", categoryLeaves(m.Placement.Category, m.Name, target))
-		}
 		lands := target
 		if crossSeed != nil && src != representative {
 			lands = crossSeed
 			m.TargetInstanceID = crossSeed.ID
 			m.Placement.Endpoint = fsops.EndpointOf(crossSeed)
 			m.Placement.Category, m.Placement.Tags, m.Placement.AutoTMM = "", nil, false
+		}
+		if leavesFolder(m.Placement.Category) {
+			return nil, refuse("%s", categoryLeaves(m.Placement.Category, m.Name, target))
 		}
 		if i > 0 || lands != target {
 			if onTarget, err := s.has(ctx, lands.ID, m.Hash); err != nil {

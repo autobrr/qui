@@ -131,6 +131,9 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 			return nil, err
 		}
 		category, _ := req.Placement.categoryAndTagsOf(&src.torrent)
+		if leavesFolder(category) {
+			return nil, refuse("%s", categoryLeaves(category, src.torrent.Name, target))
+		}
 		placement.SavePath = folderOf(category)
 	}
 	td := pathsOf(target, targetFiles, placement.SavePath)

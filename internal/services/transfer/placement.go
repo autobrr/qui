@@ -24,10 +24,8 @@ func (j *job) readLabels(ctx context.Context, parts []*part) error {
 	if choices == nil {
 		return nil
 	}
-	before := make([]Placement, len(parts))
-	moved := false
-	for i, p := range parts {
-		before[i] = p.Placement
+	moved, changed := false, false
+	for _, p := range parts {
 		if p.TargetInstanceID != j.target.ID {
 			continue
 		}
@@ -41,18 +39,21 @@ func (j *job) readLabels(ctx context.Context, parts []*part) error {
 			return permanent("%s", categoryLeaves(category, p.Name, j.target))
 		}
 		moved = moved || category != p.Placement.Category
+		changed = changed || !slices.Equal(tags, p.Placement.Tags)
 		p.Placement.Category, p.Placement.Tags = category, tags
 	}
-	for i, p := range parts {
+	if !moved && !changed {
+		return nil
+	}
+	placements := make([]Placement, len(parts))
+	for _, p := range parts {
 		if moved {
 			p.Placement.AutoTMM = false
 		}
-		if p.Placement.Category == before[i].Category && slices.Equal(p.Placement.Tags, before[i].Tags) && p.Placement.AutoTMM == before[i].AutoTMM {
-			continue
-		}
-		if err := j.svc.deps.Store.SavePlacement(ctx, j.rec.ID, p.position, p.Placement); err != nil {
-			return temporary("qui cannot save the category and tags of %s: %v", p.Name, err)
-		}
+		placements[p.position] = p.Placement
+	}
+	if err := j.svc.deps.Store.SavePlacements(ctx, j.rec.ID, placements); err != nil {
+		return temporary("qui cannot save the category and tags of the Transfer: %v", err)
 	}
 	return nil
 }
