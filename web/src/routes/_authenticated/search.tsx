@@ -4,9 +4,9 @@
  */
 
 import { torznabIndexersQuery } from "@/components/indexers/indexer-queries"
+import { lazyPage } from "@/lib/lazy-route"
 import { WARM_STALE_MS, warmWhenSignedIn } from "@/lib/query-client"
 import { recentSearchesQuery } from "@/lib/search-queries"
-import { Search } from "@/pages/Search"
 import { createFileRoute } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/_authenticated/search")({
@@ -17,5 +17,5 @@ export const Route = createFileRoute("/_authenticated/search")({
     void client.prefetchQuery(torznabIndexersQuery)
     void client.prefetchQuery({ ...recentSearchesQuery, staleTime: WARM_STALE_MS })
   }),
-  component: Search,
+  component: lazyPage(() => import("@/pages/Search"), "Search", ["search"]),
 })

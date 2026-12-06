@@ -20,7 +20,8 @@ export function useReturnFocus(target?: RefObject<HTMLElement | null>) {
     },
     restore: (event: Event) => {
       event.preventDefault()
-      if (opener.current?.isConnected) opener.current.focus()
+      const destination = opener.current ?? target?.current
+      if (destination?.isConnected) destination.focus()
     },
   }
 }

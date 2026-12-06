@@ -220,12 +220,15 @@ describe("custom theme preview mode", () => {
   it("shows a light-only theme in light mode and an ordinary theme in the selected mode", async () => {
     await setTheme("minimal", "dark")
     expect(document.documentElement.classList.contains("dark")).toBe(true)
+    expect(document.documentElement.style.colorScheme).toBe("dark")
 
     previewCustomTheme("/* @lightOnly: true */ :root { --background: red; } .dark { --background: maroon; }")
     expect(document.documentElement.classList.contains("dark")).toBe(false)
+    expect(document.documentElement.style.colorScheme).toBe("light")
 
     previewCustomTheme(":root { --background: red; } .dark { --background: maroon; }")
     expect(document.documentElement.classList.contains("dark")).toBe(true)
+    expect(document.documentElement.style.colorScheme).toBe("dark")
   })
 
   it("shows a dark-only theme in dark mode while qui is in light mode", async () => {

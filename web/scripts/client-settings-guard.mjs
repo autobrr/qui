@@ -5,6 +5,8 @@ const clientSettingInternals = { regex: '(^|/)client-settings/', message: client
 const clientSettingAllowlist = [
   'src/lib/client-settings/**',
   'src/lib/theme-storage.ts',
+  'src/lib/boot-cache.ts',
+  'src/lib/boot-prefetch.ts',
   'src/hooks/useThemeSettingsSync.ts',
   'src/lib/protocol-handler.ts',
   'src/i18n/index.ts',

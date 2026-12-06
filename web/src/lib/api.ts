@@ -197,6 +197,7 @@ import type {
   ArrTestResponse
 } from "@/types/arr"
 import { getApiBaseUrl, withBasePath } from "./base-url"
+import { consumeBootPrefetch } from "./boot-prefetch"
 import { recordFailedRequest } from "./failed-requests"
 import { normalizeCrossInstanceTorrents, type RawCrossInstanceTorrent } from "./cross-instance-torrents"
 import type { CustomThemeFile } from "./custom-themes"
@@ -531,14 +532,19 @@ async function fetchPastSSO(url: string, options: RequestInit, transport: Transp
 
   let response: Response
   try {
-    response = await transport(url, {
-      ...options,
-      headers: {
-        "X-Requested-With": "XMLHttpRequest",
-        ...options.headers,
-      },
-      credentials: "include",
-    })
+    const prefetched = (options.method === undefined || options.method === "GET") && transport === fetch
+      ? consumeBootPrefetch(url)
+      : null
+    response = prefetched
+      ? await prefetched
+      : await transport(url, {
+        ...options,
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+          ...options.headers,
+        },
+        credentials: "include",
+      })
   } catch (error) {
     if (!isSetupCheck && isSSOBlockedNetworkError(error) && url.includes("/api/")) {
       if (await attemptSSORecoveryNavigation({ bypassGuard: isLoginRequest })) {

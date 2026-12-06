@@ -3,44 +3,13 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useState } from "react"
-import { paintKonamiLook, useKonamiEggOn, useKonamiEggOpens } from "@/lib/konami-egg"
-import { RabbitRunDialog } from "./RabbitRunDialog"
+import { lazy, Suspense, useState } from "react"
+import { useKonamiEggOn, useKonamiEggOpens } from "@/lib/konami-egg"
 
-const CRT_LAYERS = ["static", "hum", "tear", "veil", "tube"]
-
-interface RetroScreenProps {
-  gameOpen: boolean
-  onGameClose: () => void
-}
-
-function RetroScreen({ gameOpen, onGameClose }: RetroScreenProps) {
-  const [black, setBlack] = useState(false)
-  if (!black) {
-    return (
-      <div
-        data-konami-fade=""
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-60"
-        onAnimationEnd={() => {
-          paintKonamiLook()
-          setBlack(true)
-        }}
-      />
-    )
-  }
-
-  return (
-    <>
-      <div data-konami-retro="" aria-hidden="true" className="pointer-events-none fixed inset-0 z-60">
-        {CRT_LAYERS.map((layer) => (
-          <span key={layer} data-crt={layer} />
-        ))}
-      </div>
-      <RabbitRunDialog open={gameOpen} onClose={onGameClose} />
-    </>
-  )
-}
+const SyncRetroScreen = import.meta.env.MODE === "test"
+  ? (await import("./KonamiRetroScreen")).RetroScreen
+  : null
+const LazyRetroScreen = lazy(() => import("./KonamiRetroScreen").then(m => ({ default: m.RetroScreen })))
 
 export function KonamiEasterEgg() {
   const opens = useKonamiEggOpens()
@@ -48,5 +17,13 @@ export function KonamiEasterEgg() {
   const [closed, setClosed] = useState(opens)
   if (!on) return null
 
-  return <RetroScreen gameOpen={opens !== closed} onGameClose={() => setClosed(opens)} />
+  if (SyncRetroScreen) {
+    return <SyncRetroScreen gameOpen={opens !== closed} onGameClose={() => setClosed(opens)} />
+  }
+
+  return (
+    <Suspense fallback={null}>
+      <LazyRetroScreen gameOpen={opens !== closed} onGameClose={() => setClosed(opens)} />
+    </Suspense>
+  )
 }

@@ -5,9 +5,10 @@
 
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/lib/api"
+import { useBootDeferred } from "@/lib/boot-defer"
 import { registerBuiltinThemes, getThemeById, getDefaultTheme, type Theme } from "@/config/themes"
 import { parseThemeCSS } from "@/utils/themeParser"
-import { storedThemeId } from "@/lib/theme-storage"
+import { cachedThemeJson, storedThemeId } from "@/lib/theme-storage"
 import { setTheme } from "@/utils/theme"
 import type { BuiltinTheme } from "@/types"
 
@@ -51,6 +52,9 @@ export function applyBuiltinThemesPayload(payload: { themes: BuiltinTheme[] }): 
 }
 
 export function useBuiltinThemes() {
+  const deferred = useBootDeferred()
+  const activeId = storedThemeId()
+  const needsImmediate = Boolean(activeId && activeId !== "minimal" && !cachedThemeJson())
   const query = useQuery({
     queryKey: ["builtin-themes"],
     queryFn: async ({ signal }) => {
@@ -58,6 +62,7 @@ export function useBuiltinThemes() {
       applyBuiltinThemesPayload(payload)
       return payload
     },
+    enabled: deferred || needsImmediate,
     staleTime: Infinity,
     refetchInterval: 60 * 60 * 1000,
     refetchIntervalInBackground: true,

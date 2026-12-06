@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { api } from "@/lib/api"
+import { useBootDeferred } from "@/lib/boot-defer"
 import { patchCache } from "@/lib/optimistic"
 import type { SystemNotice } from "@/types"
 
@@ -17,9 +18,11 @@ export const systemNoticesQueryKey = ["system-notices"]
 const noNotices: SystemNotice[] = []
 
 export function useSystemNotices(): SystemNotice[] {
+  const deferred = useBootDeferred()
   const { data } = useQuery({
     queryKey: systemNoticesQueryKey,
     queryFn: () => api.getSystemNotices(),
+    enabled: deferred,
     refetchInterval: 60 * 1000,
   })
   return data ?? noNotices

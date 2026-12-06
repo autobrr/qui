@@ -3,23 +3,25 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { lazyPage } from "@/lib/lazy-route"
 import { warmWhenSignedIn } from "@/lib/query-client"
+import { pickEnum } from "@/lib/search-params"
 import { PERIOD_PRESETS, type PeriodPreset } from "@/lib/statistics"
 import { warmStatistics } from "@/lib/statistics-queries"
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router"
-import { z } from "zod"
+import { createFileRoute } from "@tanstack/react-router"
 
-const statisticsSearchSchema = z.object({
-  period: z.enum(PERIOD_PRESETS as [PeriodPreset, ...PeriodPreset[]]).optional().catch(undefined),
-})
+function validateStatisticsSearch(search: Record<string, unknown>): { period?: PeriodPreset } {
+  const period = pickEnum(search.period, PERIOD_PRESETS)
+  return period === undefined ? {} : { period }
+}
 
 export const Route = createFileRoute("/_authenticated/statistics")({
-  validateSearch: statisticsSearchSchema,
+  validateSearch: validateStatisticsSearch,
   loaderDeps: ({ search }) => ({ period: search.period }),
   loader: ({ context, deps }) => warmWhenSignedIn(context.queryClient, (client) => {
     void warmStatistics(client, deps.period)
   }),
-  component: lazyRouteComponent(() => import("@/pages/Statistics"), "StatisticsRoute"),
+  component: lazyPage(() => import("@/pages/Statistics"), "StatisticsRoute", ["statistics"]),
   staticData: {
     title: { titleKey: "nav.statistics", titleNs: "common" },
   },

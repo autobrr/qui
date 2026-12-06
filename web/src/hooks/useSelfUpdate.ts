@@ -8,6 +8,7 @@ import { useBlocker } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 
 import { api, clearQuiServiceWorker, setSSORecoveryPaused } from "@/lib/api"
+import { useBootDeferred } from "@/lib/boot-defer"
 import { getAppVersion } from "@/lib/build-info"
 import { withBasePath } from "@/lib/base-url"
 import type { SelfUpdateResult } from "@/types"
@@ -30,10 +31,12 @@ export type SelfUpdate = ReturnType<typeof useSelfUpdate>
 type SystemAction = { kind: "restart" } | { kind: "update"; tag: string } | { kind: "shrink" }
 
 export function useVersionInfo() {
+  const ready = useBootDeferred()
   return useQuery({
     queryKey: ["version"],
     queryFn: () => api.getVersion(),
     staleTime: 5 * 60 * 1000,
+    enabled: ready,
   })
 }
 

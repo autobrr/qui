@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { getRouteApi } from "@tanstack/react-router"
 import { AlertCircle, Folder, Plus, RefreshCw, Rss } from "lucide-react"
 import { useState, type Dispatch, type SetStateAction } from "react"
 import { useTranslation } from "react-i18next"
@@ -299,5 +300,43 @@ function RSSInstancePage({
         tags={tags}
       />
     </Page>
+  )
+}
+
+export function RSSRoute() {
+  const route = getRouteApi("/_authenticated/rss")
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+
+  const handleTabChange = (tab: "feeds" | "rules") => {
+    navigate({
+      search: (prev) => ({ ...prev, tab }),
+      replace: true,
+    })
+  }
+
+  const handleFeedSelect: Dispatch<SetStateAction<string | undefined>> = (feedPath) => {
+    navigate({
+      search: (prev) => ({ ...prev, feedPath: typeof feedPath === "function" ? feedPath(prev.feedPath) : feedPath }),
+      replace: true,
+    })
+  }
+
+  const handleRuleSelect = (ruleName: string | undefined) => {
+    navigate({
+      search: (prev) => ({ ...prev, ruleName }),
+      replace: true,
+    })
+  }
+
+  return (
+    <RSSPage
+      activeTab={search.tab ?? "feeds"}
+      selectedFeedPath={search.feedPath}
+      selectedRuleName={search.ruleName}
+      onTabChange={handleTabChange}
+      onFeedSelect={handleFeedSelect}
+      onRuleSelect={handleRuleSelect}
+    />
   )
 }

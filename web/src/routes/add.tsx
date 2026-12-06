@@ -1,237 +1,50 @@
 /*
- * Copyright (c) 2025, s0up and the autobrr contributors.
+ * Copyright (c) 2025-2026, s0up and the autobrr contributors.
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { AddStage, NoActiveInstance } from "@/components/layout/AddRouteStates"
-import { AddTorrentDialog, type AddTorrentDropPayload } from "@/components/torrents/AddTorrentDialog"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { useAuth } from "@/hooks/useAuth"
-import { instanceStatusKey, useInstances } from "@/hooks/useInstances"
-import { clearAddIntent, storeAddIntent } from "@/lib/add-intent"
-import { consumeLaunchQueueEvent, subscribeLaunchQueueEvents, type LaunchQueueEvent } from "@/lib/launch-queue"
-import { normalizeMagnetLink } from "@/lib/magnet"
-import type { InstanceResponse } from "@/types"
-import { useIsMutating } from "@tanstack/react-query"
-import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router"
-import { useCallback, useEffect, useRef, useState } from "react"
-import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
-import { z } from "zod"
+import { ensureNamespaces } from "@/i18n"
+import { pickEnum, pickNumber, pickString } from "@/lib/search-params"
+import type { AddRouteSearch } from "@/components/layout/AddTorrentRoute"
+import { createFileRoute } from "@tanstack/react-router"
+import { lazy, Suspense } from "react"
 
-const addSearchSchema = z.object({
-  magnet: z.string().optional(),
-  url: z.string().optional(),
-  instance: z.coerce.number().optional(),
-  expectingFiles: z.enum(["true", "false"]).optional(),
+const LazyAddTorrentHandler = lazy(async () => {
+  const [mod] = await Promise.all([
+    import("@/components/layout/AddTorrentRoute"),
+    ensureNamespaces(["torrents", "instances"]),
+  ])
+  return { default: mod.AddTorrentHandler }
 })
+
+const EXPECTING_FILES = ["true", "false"] as const
+
+function validateAddSearch(search: Record<string, unknown>): AddRouteSearch {
+  const out: AddRouteSearch = {}
+  const magnet = pickString(search.magnet)
+  const url = pickString(search.url)
+  const instance = pickNumber(search.instance)
+  const expectingFiles = pickEnum(search.expectingFiles, EXPECTING_FILES)
+  if (magnet !== undefined) out.magnet = magnet
+  if (url !== undefined) out.url = url
+  if (instance !== undefined) out.instance = instance
+  if (expectingFiles !== undefined) out.expectingFiles = expectingFiles
+  return out
+}
+
+function AddRouteComponent() {
+  const search = Route.useSearch()
+  return (
+    <Suspense fallback={null}>
+      <LazyAddTorrentHandler search={search} />
+    </Suspense>
+  )
+}
 
 export const Route = createFileRoute("/add")({
   staticData: {
     title: { titleKey: "header.addTorrent", titleNs: "common" },
   },
-  validateSearch: addSearchSchema,
-  component: AddTorrentHandler,
+  validateSearch: validateAddSearch,
+  component: AddRouteComponent,
 })
-
-function AddTorrentHandler() {
-  const { t } = useTranslation(["common", "torrents"])
-  const { isAuthenticated, isLoading: authLoading } = useAuth()
-  const { magnet: magnetParam, url, instance, expectingFiles: expectingFilesParam } = Route.useSearch()
-  const navigate = useNavigate()
-  const { instances, isLoading: instancesLoading } = useInstances()
-  const enablingInstance = useIsMutating({ mutationKey: instanceStatusKey }) > 0
-
-  const expectingFiles = expectingFilesParam === "true"
-  const magnet = normalizeMagnetLink(magnetParam) ?? normalizeMagnetLink(url) ?? undefined
-
-  const [selectedInstanceId, setSelectedInstanceId] = useState<number | null>(instance ?? null)
-  const [dialogOpen, setDialogOpen] = useState(true)
-  const [dropPayload, setDropPayload] = useState<AddTorrentDropPayload | null>(null)
-
-  const hasReceivedPayload = useRef(false)
-
-  const activeInstances = instances?.filter(i => i.isActive) ?? []
-
-  useEffect(() => {
-    if (magnet) {
-      hasReceivedPayload.current = true
-      setDropPayload({ type: "url", urls: [magnet] })
-      return
-    }
-
-    const hasRawParam = (typeof magnetParam === "string" && magnetParam.trim().length > 0) ||
-      (typeof url === "string" && url.trim().length > 0)
-    if (hasRawParam) {
-      hasReceivedPayload.current = true
-      clearAddIntent()
-      toast.error(t("addRoute.invalidMagnetLink", { ns: "torrents" }))
-      navigate({ to: "/" })
-    }
-  }, [magnet, magnetParam, navigate, t, url])
-
-  const handleLaunchQueueEvent = useCallback((event: LaunchQueueEvent) => {
-    if (event.kind === "payload") {
-      hasReceivedPayload.current = true
-      setDropPayload(event.payload.type === "file"? { type: "file", files: event.payload.files }: { type: "url", urls: event.payload.urls })
-      return
-    }
-
-    clearAddIntent()
-    toast.error(t("addRoute.noValidTorrentFiles", { ns: "torrents" }))
-    navigate({ to: "/" })
-  }, [navigate, t])
-
-  useEffect(() => {
-    if (authLoading || !isAuthenticated || magnet) return
-
-    const pendingEvent = consumeLaunchQueueEvent()
-    if (pendingEvent) {
-      handleLaunchQueueEvent(pendingEvent)
-    }
-
-    return subscribeLaunchQueueEvents(handleLaunchQueueEvent)
-  }, [authLoading, handleLaunchQueueEvent, isAuthenticated, magnet])
-
-  const isStandalone = window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-
-  useEffect(() => {
-    if (authLoading) return
-    if (hasReceivedPayload.current) return
-    if (!expectingFiles && !isStandalone) return
-    if (magnet) return
-
-    const timeout = setTimeout(() => {
-      if (!hasReceivedPayload.current) {
-        if (expectingFiles) {
-          toast.error(t("addRoute.openTorrentFileFailed", { ns: "torrents" }))
-        }
-        navigate({ to: "/" })
-      }
-    }, 2000)
-
-    return () => clearTimeout(timeout)
-  }, [authLoading, expectingFiles, isStandalone, magnet, navigate, t])
-
-  const handleCancel = useCallback(() => {
-    navigate({ to: "/" })
-  }, [navigate])
-
-  const handlePayloadConsumed = useCallback(() => {
-    setDropPayload(null)
-  }, [])
-
-  const resolvedInstanceId = activeInstances.find(i => i.id === selectedInstanceId)?.id ??
-    (activeInstances.length === 1 ? activeInstances[0].id : null)
-
-  const handleOpenChange = useCallback((open: boolean) => {
-    if (open) return
-    setDialogOpen(false)
-    if (resolvedInstanceId) {
-      navigate({ to: "/instances/$instanceId", params: { instanceId: String(resolvedInstanceId) } })
-    } else {
-      navigate({ to: "/" })
-    }
-  }, [navigate, resolvedInstanceId])
-
-  if (authLoading) {
-    return <AddStage label={t("addRoute.stage.signIn", { ns: "torrents" })} />
-  }
-
-  if (!isAuthenticated) {
-    if (magnet) {
-      storeAddIntent({ magnet, openAdd: true })
-    } else if (expectingFiles || isStandalone) {
-      storeAddIntent({ hasFiles: true, openAdd: true })
-    }
-    return <Navigate to="/login" />
-  }
-
-  if (!magnet && !expectingFiles && !isStandalone) {
-    return <Navigate to="/" />
-  }
-
-  if (instancesLoading) {
-    return <AddStage label={t("addRoute.stage.instances", { ns: "torrents" })} />
-  }
-
-  if (activeInstances.length === 0 || enablingInstance) {
-    return <NoActiveInstance instances={instances ?? []} onCancel={handleCancel} />
-  }
-
-  if (!resolvedInstanceId && activeInstances.length > 1) {
-    return (
-      <InstanceSelector
-        instances={activeInstances}
-        onSelect={setSelectedInstanceId}
-        onCancel={handleCancel}
-      />
-    )
-  }
-
-  if (resolvedInstanceId && (dropPayload || hasReceivedPayload.current)) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background/80 backdrop-blur-sm p-4">
-        <AddTorrentDialog
-          instanceId={resolvedInstanceId}
-          open={dialogOpen}
-          onOpenChange={handleOpenChange}
-          dropPayload={dropPayload}
-          onDropPayloadConsumed={handlePayloadConsumed}
-        />
-      </div>
-    )
-  }
-
-  if (resolvedInstanceId) {
-    return <AddStage label={t("addRoute.waitingForTorrentData", { ns: "torrents" })} />
-  }
-
-  return <Navigate to="/" />
-}
-
-interface InstanceSelectorProps {
-  instances: InstanceResponse[]
-  onSelect: (instanceId: number) => void
-  onCancel: () => void
-}
-
-function InstanceSelector({ instances, onSelect, onCancel }: InstanceSelectorProps) {
-  const { t } = useTranslation(["common", "torrents"])
-
-  return (
-    <div className="flex h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>{t("addRoute.selectInstance.title", { ns: "torrents" })}</CardTitle>
-          <CardDescription>
-            {t("addRoute.selectInstance.description", { ns: "torrents" })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {instances.map((instance) => (
-            <Button
-              key={instance.id}
-              variant="outline"
-              className="w-full justify-start"
-              onClick={() => onSelect(instance.id)}
-            >
-              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${instance.connected ? "bg-success" : "bg-destructive"}`} />
-              <span className="min-w-0 truncate">{instance.name || `Instance ${instance.id}`}</span>
-              {!instance.connected && <span className="ml-auto text-xs font-normal text-muted-foreground">{t("header.disconnected", { ns: "common" })}</span>}
-            </Button>
-          ))}
-          <Button
-            variant="ghost"
-            className="w-full"
-            onClick={onCancel}
-          >
-            {t("actions.cancel", { ns: "common" })}
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
