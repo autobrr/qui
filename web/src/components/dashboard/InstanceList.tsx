@@ -100,7 +100,7 @@ function IssueCounts({ issues, links }: { issues: InstanceIssue[]; links: boolea
   const label = useIssueLabel()
   const count = useCount()
   return (
-    <span className="flex justify-end">
+    <span className="flex flex-wrap justify-end gap-0.5">
       {issues.map(issue => {
         const content = (
           <>
@@ -206,9 +206,9 @@ export function InstanceList({ statsData, layerOf, days, dayUploaded }: Instance
     return () => observer.disconnect()
   }, [])
 
-  const showTable = measuredWidth > 0 ? measuredWidth >= 500 : desktop
+  const showTable = measuredWidth > 0 ? measuredWidth >= 600 : desktop
   if (showTable && sheetId !== null) setSheetId(null)
-  const showDayBar = measuredWidth > 0 ? measuredWidth >= 740 : desktop
+  const showDayBar = measuredWidth > 0 ? measuredWidth >= 780 : desktop
   const sheet = showTable ? undefined : statsData.find(d => d.instance.id === sheetId)
 
   return (
@@ -285,7 +285,15 @@ function InstanceTable({ statsData, layerOf, days, dayUploaded, showDayBar = tru
   const allLabel = allOpen ? t("instances.collapseAll") : t("instances.expandAll")
 
   return (
-    <Table aria-label={t("instances.title")}>
+    <Table aria-label={t("instances.title")} className="table-fixed">
+      <colgroup>
+        <col />
+        {hasDayColumn && <col className="w-[21%]" />}
+        <col className="w-28" />
+        <col className="w-28" />
+        <col className="w-20" />
+        <col className="w-28" />
+      </colgroup>
       <TableHeader>
         <TableRow className="text-xs hover:bg-transparent">
           <TableHead className="pl-6">
@@ -337,15 +345,15 @@ function InstanceTable({ statsData, layerOf, days, dayUploaded, showDayBar = tru
               onBlur={() => point(undefined)}
               className={cn("h-11 tabular-nums has-data-pointed:bg-muted/50", canOpen && "cursor-pointer")}
             >
-              <TableCell className="max-w-[16rem] pl-6">
-                <span className="flex min-w-0 items-center gap-2.5">
+              <TableCell className="pl-6">
+                <span className="flex min-w-0 items-center gap-2">
                   <Swatch d={d} layer={layer} />
                   <InstanceMarkIcon instanceId={id} problem={!d.instance.connected} />
                   {health === "ok" ? (
                     <Link to="/instances/$instanceId" params={{ instanceId: String(id) }} onClick={event => event.stopPropagation()} className="min-w-0 font-medium underline-offset-4 hover:underline">
                       <TruncatedText openOnTap={false} className="block">{d.instance.name}</TruncatedText>
                     </Link>
-                  ) : <TruncatedText className="font-medium">{d.instance.name}</TruncatedText>}
+                  ) : <TruncatedText className="min-w-0 font-medium">{d.instance.name}</TruncatedText>}
                   <DataStatus d={d} />
                   {health === "ok" && <AltSpeedButton instanceId={id} altSpeedEnabled={d.altSpeedEnabled} />}
                   {canOpen && <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", isOpen && "rotate-180")} />}
@@ -354,12 +362,12 @@ function InstanceTable({ statsData, layerOf, days, dayUploaded, showDayBar = tru
               {health === "ok" ? (
                 <>
                   {hasDayColumn && (
-                    <TableCell className="w-[30%]">
-                      <span className="flex items-center gap-3">
+                    <TableCell>
+                      <span className="flex items-center gap-2">
                         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted [tr[data-state=selected]_&]:bg-foreground/10">
                           <span className="block h-full rounded-full" style={{ width: `${dayUploaded ? ((day?.uploaded ?? 0) / dayUploaded) * 100 : 0}%`, background: layerColor(layer) }} />
                         </span>
-                        <span className="w-20 whitespace-nowrap text-right text-muted-foreground">{formatBytes(day?.uploaded ?? 0)}</span>
+                        <span className="w-18 shrink-0 whitespace-nowrap text-right text-muted-foreground">{formatBytes(day?.uploaded ?? 0)}</span>
                       </span>
                     </TableCell>
                   )}
