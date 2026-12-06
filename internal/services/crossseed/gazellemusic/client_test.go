@@ -71,18 +71,27 @@ func fakeSiteRoute(answered *[]time.Duration, start time.Time) Route {
 			_, _ = w.Write([]byte("d4:infod4:name1:aee"))
 			return
 		}
+		if r.URL.Query().Get("action") == "torrent" && r.URL.Query().Get("id") != "" {
+			_, _ = w.Write([]byte(`{"status":"success","response":{"group":{"id":1,"name":"A"},"torrent":{"id":1,"size":10,"fileList":"01.flac{{{10}}}"}}}`))
+			return
+		}
 		_, _ = w.Write([]byte(`{"status":"success","response":{}}`))
 	}))}
 }
 
 func TestEveryRequestWaitsForTheSitePace(t *testing.T) {
-	const orpheusGap = 4615384616 * time.Nanosecond
 	tests := []struct {
 		host string
 		want []time.Duration
 	}{
-		{host: "orpheus.network", want: []time.Duration{0, orpheusGap, 2 * orpheusGap, 3 * orpheusGap}},
-		{host: "redacted.sh", want: []time.Duration{0, time.Second, 2 * time.Second, 3 * time.Second}},
+		{host: "orpheus.network", want: []time.Duration{
+			0,
+			afterOrpheusLookup,
+			afterOrpheusLookup + afterOrpheusBrowse,
+			2*afterOrpheusLookup + afterOrpheusBrowse,
+			2*afterOrpheusLookup + afterOrpheusBrowse + afterOrpheusDownload,
+		}},
+		{host: "redacted.sh", want: []time.Duration{0, time.Second, 2 * time.Second, 3 * time.Second, 4 * time.Second}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.host, func(t *testing.T) {
@@ -95,6 +104,9 @@ func TestEveryRequestWaitsForTheSitePace(t *testing.T) {
 				}
 				if _, err := client.SearchByFilename(t.Context(), "track"); err != nil {
 					t.Fatalf("SearchByFilename: %v", err)
+				}
+				if _, err := client.GetTorrentDetails(t.Context(), 1); err != nil {
+					t.Fatalf("GetTorrentDetails: %v", err)
 				}
 				if _, err := client.DownloadTorrent(t.Context(), 1, 0); err != nil {
 					t.Fatalf("DownloadTorrent: %v", err)

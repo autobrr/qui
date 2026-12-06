@@ -6,13 +6,32 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query"
 import type { ActivityEvent, ActivityEventKind } from "@/types"
 
+const RSS_RUN_LIST: QueryKey = ["cross-seed", "runs", "list"]
+const RSS_RUN_LIVE: QueryKey = ["cross-seed", "runs", "live"]
+const LIBRARY_RUN_LIST: QueryKey = ["cross-seed", "search-runs", "list"]
+const LIBRARY_RUN_LIVE: QueryKey = ["cross-seed", "search-runs", "live"]
+
+const RUN_HISTORY_LIVE: Record<string, QueryKey> = {
+  rss: RSS_RUN_LIVE,
+  library: LIBRARY_RUN_LIVE,
+}
+
+function runHistoryKeys(resourceId: string | undefined): QueryKey[] {
+  const [kind, id] = resourceId?.split(":") ?? []
+  const runId = Number(id)
+  const live = kind && Object.hasOwn(RUN_HISTORY_LIVE, kind) ? RUN_HISTORY_LIVE[kind] : undefined
+  if (live && id && Number.isSafeInteger(runId)) return [[...live, runId]]
+  return [RSS_RUN_LIST, RSS_RUN_LIVE, LIBRARY_RUN_LIST, LIBRARY_RUN_LIVE]
+}
+
 const ACTIVITY_REFRESH: Record<ActivityEventKind, (event: ActivityEvent) => QueryKey[]> = {
   "backup.run": ({ instanceId: id }) => [id ? ["instance-backups", id] : ["instance-backups"], ["nav-status"]],
   "dirscan.run": ({ resourceId }) => resourceId ? [["dir-scan", "directory", Number(resourceId)]] : [["dir-scan"]],
   "orphanscan.run": ({ instanceId: id }) => id ? [["orphan-scan", id]] : [["orphan-scan"]],
   "discscan.run": ({ instanceId: id }) => id ? [["disc-scans", id]] : [["disc-scans"]],
-  "crossseed.status": () => [["cross-seed", "status"], ["cross-seed", "runs"]],
-  "crossseed.search": () => [["cross-seed", "search-status"], ["cross-seed", "search-runs"]],
+  "crossseed.status": () => [["cross-seed", "status"], RSS_RUN_LIST, RSS_RUN_LIVE],
+  "crossseed.search": ({ instanceId: id }) => [["cross-seed", "search-status"], id ? [...LIBRARY_RUN_LIST, id] : LIBRARY_RUN_LIST, LIBRARY_RUN_LIVE],
+  "runhistory.results": ({ resourceId }) => runHistoryKeys(resourceId),
   "reannounce.activity": ({ instanceId: id }) => id ? [["instance-reannounce-activity", id]] : [["instance-reannounce-activity"]],
   "automation.activity": ({ instanceId: id }) => [id ? ["automation-activity", id] : ["automation-activity"], ["nav-status"]],
   "indexer.activity": () => [["indexer-activity"]],
@@ -39,9 +58,11 @@ export const ACTIVITY_FEATURE_PREFIXES: QueryKey[] = [
   ["orphan-scan"],
   ["disc-scans"],
   ["cross-seed", "status"],
-  ["cross-seed", "runs"],
+  RSS_RUN_LIST,
+  RSS_RUN_LIVE,
   ["cross-seed", "search-status"],
-  ["cross-seed", "search-runs"],
+  LIBRARY_RUN_LIST,
+  LIBRARY_RUN_LIVE,
   ["instance-reannounce-activity"],
   ["automation-activity"],
   ["indexer-activity"],

@@ -101,6 +101,10 @@ The defaults match common seasonpackarr expectations.
 | Simplify WEB source matching | Off | Treat WEB-DL as WEB for season-pack matching. A WEB-DL episode then also matches a WEBRip pack at any size. | `WEB-DL` matches `WEBRip` |
 | Ignore year differences | Off | Allow matches when release dates differ or when one side omits the year. | `Show.2024.S01E01` matches `Show.2025.S01E01` |
 
+:::note
+**Ignore REPACK/PROPER differences** still lets a REPACK or PROPER episode count toward a season pack, but when any linked episode differs from the pack on a `REPACK`, `PROPER`, `RERIP`, or version tag, qui adds the pack paused and rechecks it even at 100% coverage. The run message then states that a linked episode has a different REPACK, PROPER, RERIP, or version tag than the season pack. With **Skip recheck** on, qui skips the run with that reason rather than as an incomplete pack, though a manual season-pack assembly is still added and rechecked.
+:::
+
 ### Alternate titles
 
 If Sonarr resolves the show, qui pulls its series-wide alternate titles and uses them during season-pack matching. This allows a pack and a local episode to match when they use different title forms, such as a romaji pack against English-titled episodes, or an abbreviated title against the full title. Season-scoped alternate titles apply only to their own season, so they cannot bridge one season's episodes onto another season's pack. If the pack title uses an alias that Sonarr maps to a different season than the pack labels (for example, a `Show 2nd Season` pack labeled `S01`), qui skips alias expansion for that pack. Its numbering follows the alias rather than the canonical series. If Sonarr does not recognize the show, qui compares only the literal parsed titles.

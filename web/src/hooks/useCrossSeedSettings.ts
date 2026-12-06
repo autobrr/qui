@@ -14,7 +14,7 @@ import type {
   CrossSeedAutomationStatus,
   CrossSeedSearchStatus
 } from "@/types"
-import { infiniteQueryOptions, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -24,6 +24,12 @@ export const CROSS_SEED_STATUS_KEY = ["cross-seed", "status"] as const
 export const CROSS_SEED_SEARCH_SETTINGS_KEY = ["cross-seed", "search", "settings"] as const
 
 export const CROSS_SEED_RUNS_KEY = ["cross-seed", "runs"] as const
+export const CROSS_SEED_RUN_LIST_KEY = [...CROSS_SEED_RUNS_KEY, "list"] as const
+export const CROSS_SEED_RUN_LIVE_KEY = [...CROSS_SEED_RUNS_KEY, "live"] as const
+
+export const LIBRARY_RUNS_KEY = ["cross-seed", "search-runs"] as const
+export const LIBRARY_RUN_LIST_KEY = [...LIBRARY_RUNS_KEY, "list"] as const
+export const LIBRARY_RUN_LIVE_KEY = [...LIBRARY_RUNS_KEY, "live"] as const
 
 export const crossSeedSettingsQuery = queryOptions({
   queryKey: CROSS_SEED_SETTINGS_KEY,
@@ -42,7 +48,9 @@ export const crossSeedStatusQuery = queryOptions({
     const wasRunning = client.getQueryData<CrossSeedAutomationStatus>(CROSS_SEED_STATUS_KEY)?.running ?? false
     const status = await api.getCrossSeedStatus()
     if (wasRunning && !status.running && !signal.aborted) {
-      void client.invalidateQueries({ queryKey: CROSS_SEED_RUNS_KEY })
+      void client.invalidateQueries({ queryKey: CROSS_SEED_RUNS_KEY, refetchType: "none" })
+      void client.invalidateQueries({ queryKey: CROSS_SEED_RUN_LIST_KEY })
+      void client.invalidateQueries({ queryKey: CROSS_SEED_RUN_LIVE_KEY })
     }
     return status
   },
@@ -51,35 +59,6 @@ export const crossSeedStatusQuery = queryOptions({
 
 export function useCrossSeedStatus() {
   return useQuery(crossSeedStatusQuery)
-}
-
-export const crossSeedRunsQuery = queryOptions({
-  queryKey: CROSS_SEED_RUNS_KEY,
-  queryFn: () => api.listCrossSeedRuns({ limit: 10 }),
-})
-
-export const RUN_RESULTS_PAGE_SIZE = 100
-
-interface RunResultsCursor {
-  offset: number
-  upTo?: number
-}
-
-const firstRunResultsPage: RunResultsCursor = { offset: 0 }
-
-export function crossSeedRunResultsQuery(runId: number) {
-  return infiniteQueryOptions({
-    queryKey: [...CROSS_SEED_RUNS_KEY, runId, "results"] as const,
-    queryFn: ({ pageParam }) => api.listCrossSeedRunResults(runId, { limit: RUN_RESULTS_PAGE_SIZE, offset: pageParam.offset, upTo: pageParam.upTo }),
-    initialPageParam: firstRunResultsPage,
-    getNextPageParam: (lastPage, pages): RunResultsCursor | undefined => {
-      const loaded = pages.reduce((sum, page) => sum + page.results.length, 0)
-      if (lastPage.results.length === 0 || loaded >= lastPage.total) {
-        return undefined
-      }
-      return { offset: loaded, upTo: pages[0].upTo }
-    },
-  })
 }
 
 export const crossSeedSearchSettingsQuery = queryOptions({
@@ -138,7 +117,9 @@ export const crossSeedSearchStatusQuery = queryOptions({
     const endedInstanceId = runningInstanceId(client.getQueryData<CrossSeedSearchStatus>(CROSS_SEED_SEARCH_STATUS_KEY))
     const status = await api.getCrossSeedSearchStatus()
     if (endedInstanceId != null && runningInstanceId(status) == null && !signal.aborted) {
-      void client.invalidateQueries({ queryKey: ["cross-seed", "search-runs", endedInstanceId] })
+      void client.invalidateQueries({ queryKey: LIBRARY_RUNS_KEY, refetchType: "none", predicate: query => query.queryKey[2] !== "list" })
+      void client.invalidateQueries({ queryKey: [...LIBRARY_RUN_LIST_KEY, endedInstanceId] })
+      void client.invalidateQueries({ queryKey: LIBRARY_RUN_LIVE_KEY })
     }
     return status
   },

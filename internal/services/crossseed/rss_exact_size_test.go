@@ -174,7 +174,14 @@ func TestProcessAutomationCandidateRecheck(t *testing.T) {
 		sourceName   string
 		announcement string
 		rescueTitles bool
+		fixTag       bool
 	}{
+		{
+			name:         "repack",
+			sourceName:   "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI",
+			announcement: "Azure.Compass.S01E05.REPACK.1080p.WEB-DL.H.264-KIRI",
+			fixTag:       true,
+		},
 		{
 			name:         "title",
 			sourceName:   "Azure.Compass.S01E05.1080p.WEB-DL.H.264-KIRI",
@@ -219,7 +226,8 @@ func TestProcessAutomationCandidateRecheck(t *testing.T) {
 			require.Len(t, matches, 1)
 			require.True(t, searchDecisionRequiresVerification(matches[0].decision))
 
-			_, _, err = service.processAutomationCandidate(context.Background(), &rssRun{CrossSeedRun: &models.CrossSeedRun{}}, &models.CrossSeedAutomationSettings{
+			run := &rssRun{CrossSeedRun: &models.CrossSeedRun{}}
+			_, _, err = service.processAutomationCandidate(context.Background(), run, &models.CrossSeedAutomationSettings{
 				TargetInstanceIDs:     []int{instanceID},
 				RescueTitleMismatches: tt.rescueTitles,
 				SkipRecheck:           true,
@@ -228,6 +236,11 @@ func TestProcessAutomationCandidateRecheck(t *testing.T) {
 			require.NoError(t, err)
 			require.Empty(t, torznab.downloads())
 			require.Zero(t, crossSeedCalls)
+			if tt.fixTag {
+				require.Len(t, run.Results, 1)
+				require.Equal(t, runresult.SkippedRecheckFixTag.String(), run.Results[0].Status)
+				require.Equal(t, skippedFixTagMessage, run.Results[0].Message)
+			}
 		})
 	}
 }
@@ -835,6 +848,18 @@ func TestMergeCrossSeedResponsesPreservesAggregateSuccess(t *testing.T) {
 	require.True(t, destination.titleRescueUsed)
 }
 
+func TestMergeCrossSeedResponsesKeepsTheFirstSeasonPackSkipWithItsReason(t *testing.T) {
+	waits := &CrossSeedResponse{seasonPackSkip: seasonPackWaitMessage("Harbor Lights S02"), seasonPackSkipReason: runresult.SeasonPackCooldown}
+	blocked := &CrossSeedResponse{seasonPackSkip: "Season pack Harbor Lights S02 is on the cross-seed blocklist of every instance", seasonPackSkipReason: runresult.Blocked}
+
+	merged := &CrossSeedResponse{}
+	mergeCrossSeedResponses(merged, waits)
+	mergeCrossSeedResponses(merged, blocked)
+
+	require.Equal(t, waits.seasonPackSkip, merged.seasonPackSkip)
+	require.Equal(t, runresult.SeasonPackCooldown, merged.seasonPackSkipReason)
+}
+
 func TestFindRSSAnnouncementMatchesARRAlternateTitles(t *testing.T) {
 	t.Parallel()
 
@@ -998,7 +1023,7 @@ func TestAutomationRunRetriesStrandedAddOnNextPoll(t *testing.T) {
 			lower.Hash: {{Name: lower.Name + ".mkv", Size: size}},
 		}),
 		CrossSeedStore: store,
-		RunHistory:     runhistory.New(db),
+		RunHistory:     runhistory.New(db, nil),
 		Settings:       store,
 		Torznab: jackett.NewService(&gettableIndexerStore{indexers: []*models.TorznabIndexer{
 			{ID: indexerID, Name: "Indexer", Enabled: true, BaseURL: feed.URL, Backend: models.TorznabBackendNative},

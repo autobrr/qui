@@ -289,10 +289,10 @@ func (r resolvedSitePick) gazellePace(keys []string) time.Duration {
 	var slowest time.Duration
 	for _, site := range gazellemusic.Sites() {
 		if slices.Contains(keys, site.Host) && (r.pick.Every() || slices.Contains(r.pick.GazelleSites, site.Host)) {
-			slowest = max(slowest, site.RequestInterval())
+			slowest = max(slowest, site.LookupPace())
 		}
 	}
-	return 2 * slowest
+	return slowest
 }
 
 func (s *Service) runIndexerIDs(ctx context.Context, r resolvedSitePick, gazelleKeys []string) ([]int, error) {

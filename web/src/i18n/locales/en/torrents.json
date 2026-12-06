@@ -831,6 +831,7 @@
       "noSavePath": "No save path",
       "invalidContentPath": "Invalid path",
       "skippedRecheck": "Skipped - recheck required",
+      "skippedRecheckFixTag": "Skipped - fix tag differs, recheck required",
       "skippedUnsafePieces": "Skipped - unsafe pieces",
       "requiresHardlinkReflink": "Skipped - Requires Hardlink/Reflink Mode",
       "error": "Error",

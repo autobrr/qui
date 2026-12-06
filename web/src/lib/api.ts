@@ -54,9 +54,11 @@ import type {
   CrossSeedQueryDegradedReason,
   CrossSeedSearchDecisionTrace,
   CrossSeedRun,
-  CrossSeedRunFilter,
   CrossSeedRunList,
   CrossSeedRunResultsPage,
+  LibraryRunList,
+  RunListParams,
+  RunResultsParams,
   CrossSeedSearchRun,
   CrossSeedSearchSettings,
   CrossSeedSearchSettingsPatch,
@@ -205,6 +207,30 @@ import { toTorznabSearchResponse, type RawTorznabSearchResponse } from "./torzna
 import i18n from "i18next"
 
 const API_BASE = getApiBaseUrl()
+
+function searchSuffix(search: URLSearchParams): string {
+  const query = search.toString()
+  return query ? `?${query}` : ""
+}
+
+function runListSearch({ limit, offset, filter }: RunListParams, base: Record<string, string> = {}): string {
+  const search = new URLSearchParams(base)
+  if (limit !== undefined) search.set("limit", limit.toString())
+  if (offset !== undefined) search.set("offset", offset.toString())
+  if (filter !== undefined) search.set("filter", filter)
+  return searchSuffix(search)
+}
+
+function runResultsSearch(params: RunResultsParams): string {
+  const search = new URLSearchParams()
+  if (params.limit !== undefined) search.set("limit", params.limit.toString())
+  if (params.offset !== undefined) search.set("offset", params.offset.toString())
+  if (params.upTo !== undefined) search.set("upTo", params.upTo.toString())
+  if (params.class !== undefined) search.set("class", params.class)
+  if (params.reason) search.set("reason", params.reason)
+  if (params.q) search.set("q", params.q)
+  return searchSuffix(search)
+}
 
 function serializeFilters(filters: TorrentFilters | null | undefined): TorrentFilters | undefined {
   if (!filters) {
@@ -1923,34 +1949,14 @@ class ApiClient {
     return this.request<CrossSeedAutomationStatus>("/cross-seed/status")
   }
 
-  async listCrossSeedRuns(params?: { limit?: number; offset?: number; filter?: CrossSeedRunFilter }): Promise<CrossSeedRunList> {
-    const search = new URLSearchParams()
-    if (params?.limit !== undefined) search.set("limit", params.limit.toString())
-    if (params?.offset !== undefined) search.set("offset", params.offset.toString())
-    if (params?.filter !== undefined) search.set("filter", params.filter)
-    const query = search.toString()
-    const suffix = query ? `?${query}` : ""
-    return this.request<CrossSeedRunList>(`/cross-seed/runs${suffix}`)
+  async listCrossSeedRuns(params: RunListParams = {}): Promise<CrossSeedRunList> {
+    return this.request<CrossSeedRunList>(`/cross-seed/runs${runListSearch(params)}`)
   }
 
-  async listCrossSeedRunResults(runId: number, params: {
-    limit?: number
-    offset?: number
-    upTo?: number
-    class?: CrossSeedResultClass
-    reason?: string
-    q?: string
-  } = {}): Promise<CrossSeedRunResultsPage> {
-    const search = new URLSearchParams()
-    if (params.limit !== undefined) search.set("limit", params.limit.toString())
-    if (params.offset !== undefined) search.set("offset", params.offset.toString())
-    if (params.upTo !== undefined) search.set("upTo", params.upTo.toString())
-    if (params.class !== undefined) search.set("class", params.class)
-    if (params.reason) search.set("reason", params.reason)
-    if (params.q) search.set("q", params.q)
-    const query = search.toString()
-    return this.request<CrossSeedRunResultsPage>(`/cross-seed/runs/${runId}/results${query ? `?${query}` : ""}`)
+  async listCrossSeedRunResults(runId: number, params: RunResultsParams = {}): Promise<CrossSeedRunResultsPage> {
+    return this.request<CrossSeedRunResultsPage>(`/cross-seed/runs/${runId}/results${runResultsSearch(params)}`)
   }
+
 
   async getCrossSeedSearchStatus(): Promise<CrossSeedSearchStatus> {
     return this.request<CrossSeedSearchStatus>("/cross-seed/search/status")
@@ -1985,12 +1991,14 @@ class ApiClient {
     await this.request("/cross-seed/run/cancel", { method: "POST" })
   }
 
-  async listCrossSeedSearchRuns(instanceId: number, params?: { limit?: number; offset?: number }): Promise<CrossSeedSearchRun[]> {
-    const search = new URLSearchParams({ instanceId: instanceId.toString() })
-    if (params?.limit !== undefined) search.set("limit", params.limit.toString())
-    if (params?.offset !== undefined) search.set("offset", params.offset.toString())
-    return this.request<CrossSeedSearchRun[]>(`/cross-seed/search/runs?${search.toString()}`)
+  async listCrossSeedSearchRuns(instanceId: number, params: RunListParams = {}): Promise<LibraryRunList> {
+    return this.request<LibraryRunList>(`/cross-seed/search/runs${runListSearch(params, { instanceId: instanceId.toString() })}`)
   }
+
+  async listCrossSeedSearchRunResults(runId: number, params: RunResultsParams = {}): Promise<CrossSeedRunResultsPage> {
+    return this.request<CrossSeedRunResultsPage>(`/cross-seed/search/runs/${runId}/results${runResultsSearch(params)}`)
+  }
+
 
   async listSeasonPackRuns(params?: { limit?: number }): Promise<SeasonPackRun[]> {
     const search = new URLSearchParams()

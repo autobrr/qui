@@ -88,6 +88,8 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 ## Themes
 
 - **Layout**: The form of the UI that qui shows for the current viewport width: the *mobile layout* when the viewport is less than 768 px wide, or the *desktop layout*. It is not the device type. _Avoid_: device, platform.
+- **Quick drawer**: A short bottom drawer that the user swipes down, shown on a phone (less than 640 px wide, or a phone turned sideways) for an action, a picker, a question, or one field. Distinct from the **Layout**, which changes at 768 px. _Avoid_: bottom sheet, action sheet.
+- **Form sheet**: A tall sheet that does not swipe, shown on a phone for a form with several fields. Its top stays put, and it fits the part of the screen above the keyboard, so the field in use and the buttons at its foot stay in view. _Avoid_: full-screen dialog, modal page.
 - **List filter**: The bar above one list that shows one value of one field (a status, an outcome, or a kind) or All, with a count on each. _Avoid_: filter pills, chips, status tabs, segmented control.
 - **Theme slot**: One stored theme selection (theme, mode, variation) on the server. There is a default slot and an optional mobile slot. A theme that a browser keeps local is not a slot, because it never reaches the server.
 - **Free theme**: A theme that qui ships built in and that needs no license.
@@ -155,7 +157,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Site pick**: The user's configured Torznab indexers and RED/OPS sites for a Trigger (leaving both empty allows every available site); resolved per torrent into a Site scope. _Avoid_: indexer selection, indexer IDs.
 - **Seeded tracker**: A tracker from which the instance already seeds the full release of an Existing torrent; searches skip it. Partial coverage (an episode for a pack, or a pack for an episode) does not count. _Avoid_: excluded indexer, smart filtering, content prefilter.
 - **RED/OPS lookup**: The request that one search sends to one RED/OPS site through its API, and its outcome: a match, no match, not asked with a reason, or failed with a reason. Only a site with an API key gets a lookup, and no site gets one when RED/OPS is off. Every Trigger reports the lookups of its search. _Avoid_: Gazelle search, pre-search.
-- **Gazelle hash/size match**: Matching music or book torrents on Gazelle trackers (RED/OPS) by exact infohash or file sizes instead of release-name parsing. _Avoid_: catalog match, Gazelle file match.
+- **Gazelle hash/size match**: Matching music or book torrents on Gazelle trackers (RED/OPS) by exact infohash, exact total file sizes, or—for music albums—1:1 exact audio-track sizes when only non-audio sidecars differ, instead of release-name parsing. _Avoid_: catalog match, Gazelle file match.
 - **Search breakdown**: The panel of a manual cross-seed search that shows how many results each filter rejected, up to 5 rejected names for each reason, what each indexer did, and the RED/OPS lookups. qui never saves it. "Copy report" and "Report this search" send it. _Avoid_: trace, search log.
 - **Gazelle-only run**: A Library Scan whose resolved Site scope queries only the RED/OPS APIs, with no Torznab indexers. _Avoid_: Torznab-disabled run, forced Gazelle-only, Torznab switch.
 - **Roman season numeral**: A trailing Roman numeral in a title that means a season (like `Show III` for season 3) rather than a sequel, matched both with and without the numeral. _Avoid_: season numeral, roman suffix, sequel number.
@@ -194,13 +196,15 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Dir Scan**: The cross-seed search that reads content from folders on disk and searches indexers for releases that match it. It needs no torrent in qBittorrent. _Avoid_: Directory scan (outside UI copy), dirscan.
 - **Library Scan**: The cross-seed search that goes through the torrents an instance already seeds and searches indexers for each one. _Avoid_: Seeded search, search run.
 - **Library Scan schedule**: The setting that starts a Library Scan run every few hours with the saved Library settings. It searches only recently added torrents, up to a set number of searches. Torrents that an indexer never searched go first, and each group goes newest first. _Avoid_: auto search, daily search, seeded search.
+- **Library Scan run**: One pass of a Library Scan over the Search candidates of one instance. _Avoid_: search run, seeded search run.
 - **RSS run**: One pass of RSS over the feeds of the enabled indexers, started by the schedule or by Run now. _Avoid_: automation run, feed run.
 - **Feed item**: One release in the RSS feed of an indexer. _Avoid_: item (alone), announce.
 - **Run result**: One release that an RSS run or a Library Scan run added, found already there, skipped, or failed on, or one Feed item or Search candidate that gave no release to try. It has a Result class and a Result reason. One Feed item or Search candidate can give several. _Avoid_: item, log line, run item.
 - **Result reason**: Why a Run result has its Result class, from a fixed list, for example no match or needs a recheck. Each reason belongs to one Result class. _Avoid_: message, status.
 - **Run history**: The RSS runs and the Library Scan runs that qui keeps, with their Run results. qui keeps a run for 7 days or while it is among the 10 newest, and the skipped Run results of the 10 newest runs. _Avoid_: run log, recent runs (outside UI copy).
-- **Scheduled run**: A Library Scan run that the Library Scan schedule starts, also from "Run schedule now". _Avoid_: automatic run.
-- **Manual run**: A Library Scan run that the user starts with Start, with the values on the card. _Avoid_: on-demand run.
+- **Quiet run**: An RSS run or a Library Scan run with no added, stranded, or failed Run result. _Avoid_: empty run, no-op run.
+- **Scheduled run**: An RSS run or a Library Scan run that its schedule starts, also from "Run schedule now". _Avoid_: automatic run.
+- **Manual run**: An RSS run that the user starts with Run now, or a Library Scan run that the user starts with Start, with the values on the card. _Avoid_: on-demand run.
 - **Search candidate**: The unit of work in a Library Scan run: an Existing torrent, or a season group formed by season pack automation. A run counts candidates, not torrents. _Avoid_: Torrent (when the count is meant), item.
 - **Due candidate**: A Search candidate that still needs a search. _Avoid_: Total torrents, pending, remaining.
 - **Cross-seed added**: One successful apply into the client. One Search candidate can produce several. _Avoid_: Match, torrent added.
@@ -225,7 +229,8 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Alignment**: The renames after an add that make the file and folder names of a torrent match the files that are already on disk. _Avoid_: content path alignment, rename alignment.
 - **Add plan**: The chosen Existing torrent, file mapping, and Alignment needed to satisfy an incoming cross-seed. _Avoid_: Add verdict (that decides whether and how to add it).
 - **Add verdict**: The decision for one cross-seed add. It is one of these: refuse with a status, add running, or add paused for Settle. _Avoid_: Add plan (the chosen match), add policy.
-- **Skip recheck**: An option that refuses adds requiring a qBittorrent recheck and disables Title rescue, allowing only exact in-place, rename-only, or complete Link tree adds. Manual Season pack assembly is exempt and can still require a recheck. _Avoid_: no-recheck, fast add.
+- **Skip recheck**: An option that refuses adds requiring a qBittorrent recheck and disables Title rescue, allowing only exact in-place, rename-only, or complete Link tree adds that cross no Fix tag. Manual Season pack assembly and Gazelle hash/size matches of music albums by size or audio tracks with no Pending files are exempt and still recheck. _Avoid_: no-recheck, fast add.
+- **Fix tag**: A release tag that marks fixed bytes under the same name: REPACK and its numbered forms up to REPACK10, PROPER, RERIP, or a version such as v2. When the two sides of a match carry different Fix tags, the add omits skip hash check and resumes only after an observed recheck, even when every file has the same size. _Avoid_: variant, repack difference.
 - **Disc layout**: A torrent containing `BDMV` or `VIDEO_TS` folders, which requires a full recheck and cannot use Skip recheck. _Avoid_: full disc, ISO layout.
 - **Result class**: What one cross-seed result means for its reader: added, exists, skipped, stranded, or failed. _Avoid_: outcome, status.
 - **Stranded**: The Result class of an add that qBittorrent holds but qui could not finish. _Avoid_: added_failed.

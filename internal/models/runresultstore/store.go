@@ -351,14 +351,20 @@ func (s *Store) Prune(ctx context.Context, kind Kind, dropRuns, dropSkipped []in
 	if err != nil {
 		return err
 	}
-	if len(dropRuns) == 0 && len(dropSkipped) == 0 {
-		return nil
-	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin run history prune: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	for _, query := range []string{
+		`DELETE FROM run_results WHERE run_kind = ? AND run_id NOT IN (SELECT id FROM ` + table.name + `)`,
+		`DELETE FROM run_result_counts WHERE run_kind = ? AND run_id NOT IN (SELECT id FROM ` + table.name + `)`,
+	} {
+		if _, err := tx.ExecContext(ctx, query, string(kind)); err != nil {
+			return fmt.Errorf("prune %s results without a run: %w", kind, err)
+		}
+	}
 
 	for start := 0; start < len(dropRuns); start += deleteChunk {
 		chunk := dropRuns[start:min(start+deleteChunk, len(dropRuns))]
@@ -395,4 +401,30 @@ func idList(kind Kind, ids []int64) (string, []any) {
 		args = append(args, id)
 	}
 	return placeholders(len(ids)), args
+}
+
+func (s *Store) MatchCounts(ctx context.Context, kind Kind, runID int64, filter Filter) ([]ReasonCount, error) {
+	where, args := filterClause(kind, runID, filter)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT reason, result_class, COUNT(*)
+		FROM run_results
+		WHERE `+where+`
+		GROUP BY reason, result_class
+		ORDER BY reason`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("count matching run results: %w", err)
+	}
+	defer rows.Close()
+	var out []ReasonCount
+	for rows.Next() {
+		var count ReasonCount
+		if err := rows.Scan(&count.Reason, &count.Class, &count.Count); err != nil {
+			return nil, fmt.Errorf("scan matching run result count: %w", err)
+		}
+		out = append(out, count)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate matching run result counts: %w", err)
+	}
+	return out, nil
 }

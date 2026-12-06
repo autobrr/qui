@@ -117,7 +117,9 @@ func mergeCrossSeedResponses(destination, source *CrossSeedResponse) {
 	destination.Success = destination.Success || source.Success
 	destination.titleRescueUsed = destination.titleRescueUsed || source.titleRescueUsed
 	destination.seasonPackTried = destination.seasonPackTried || source.seasonPackTried
-	destination.seasonPackSkip = cmp.Or(destination.seasonPackSkip, source.seasonPackSkip)
+	if destination.seasonPackSkip == "" {
+		destination.seasonPackSkip, destination.seasonPackSkipReason = source.seasonPackSkip, source.seasonPackSkipReason
+	}
 	destination.seasonPackHeldForGood = destination.seasonPackHeldForGood || source.seasonPackHeldForGood
 	if destination.TorrentInfo == nil && source.TorrentInfo != nil {
 		destination.TorrentInfo = source.TorrentInfo
@@ -665,7 +667,7 @@ func (s *Service) downloadTorrent(ctx context.Context, req jackett.TorrentDownlo
 
 func filterRecheckBlockedSource(candidate CrossSeedCandidate, req *CrossSeedRequest) (CrossSeedCandidate, bool) {
 	if req == nil || req.SearchDecision.catalog() || !req.SkipRecheck || candidate.InstanceID != req.SearchDecision.SourceInstanceID ||
-		!req.SearchDecision.Relaxed.needsVerification() {
+		!req.SearchDecision.Relaxed.needsVerification() && !req.SearchDecision.FixTag {
 		return candidate, false
 	}
 	boundHash := req.SearchDecision.SourceHash
@@ -726,6 +728,7 @@ func (s *Service) processCrossSeedCandidate(
 	}
 
 	facts := AddFacts{
+		SizeOnlyAlbum:          isSizeOnlyGazelleAlbum(req),
 		SkipRecheck:            req.SkipRecheck,
 		SkipAutoResume:         req.SkipAutoResume,
 		StartRunning:           req.StartPaused != nil && !*req.StartPaused,
@@ -759,7 +762,7 @@ func (s *Service) processCrossSeedCandidate(
 		blockedPlan, blockedReason := s.selectBestCandidateAddPlan(ctx, candidate, sourceRelease, sourceFiles, candidateFilesByHash, tolerancePercent, req)
 		if blockedPlan != nil {
 			blockedFacts := facts
-			blockedFacts.Verify = verifyReason(candidate, blockedPlan.torrent.Hash, req)
+			blockedFacts.Verify = verifyReason(candidate, blockedPlan.torrent.Hash, req, s.matcher().crossesFixTag(candidate, req, fixTagSides{local: &blockedPlan.torrent, localFiles: blockedPlan.files, incoming: sourceRelease, incomingName: torrentName, incomingFiles: sourceFiles}))
 			if refused(blockedFacts) {
 				return result
 			}
@@ -787,7 +790,7 @@ func (s *Service) processCrossSeedCandidate(
 	candidateFiles := addPlan.files
 	matchType := addPlan.matchType
 	manualUnvalidated := matchType == manualMatchType
-	facts.Verify = verifyReason(candidate, matchedTorrent.Hash, req)
+	facts.Verify = verifyReason(candidate, matchedTorrent.Hash, req, s.matcher().crossesFixTag(candidate, req, fixTagSides{local: matchedTorrent, localFiles: addPlan.files, incoming: sourceRelease, incomingName: torrentName, incomingFiles: sourceFiles}))
 	facts.ExactMatch = matchType == "exact"
 	facts.UnvalidatedManual = manualUnvalidated
 	if refused(facts) {
@@ -825,7 +828,7 @@ func (s *Service) processCrossSeedCandidate(
 
 	hasExtraFiles := hasExtraSourceFiles(sourceFiles, candidateFiles)
 	if len(addPlan.filePairs) > 0 {
-		hasExtraFiles = false
+		hasExtraFiles = len(addPlan.filePairs) < len(sourceFiles)
 	}
 
 	matchedRelease := addPlan.candidateRelease
@@ -863,7 +866,7 @@ func (s *Service) processCrossSeedCandidate(
 
 	var pieceSafety PieceBoundarySafetyResult
 	if hasExtraFiles && torrentInfo != nil {
-		facts.UnsafePieces, pieceSafety = HasUnsafeUnmaterializedSourcePieces(torrentInfo, sourceFiles, candidateFiles)
+		facts.UnsafePieces, pieceSafety = hasUnsafeUnmaterializedPieces(torrentInfo, sourceFiles, candidateFiles, addPlan.filePairs)
 	}
 
 	logSafetyRefusal := func() {
@@ -1031,7 +1034,7 @@ func (s *Service) processCrossSeedCandidate(
 	}
 
 	if facts.LinkFallback && torrentInfo != nil {
-		facts.UnsafeFallbackPieces, pieceSafety = HasUnsafeUnmaterializedSourcePieces(torrentInfo, sourceFiles, candidateFiles)
+		facts.UnsafeFallbackPieces, pieceSafety = hasUnsafeUnmaterializedPieces(torrentInfo, sourceFiles, candidateFiles, addPlan.filePairs)
 	} else if facts.LinkFallback && !facts.exactInPlace() {
 		log.Debug().
 			Int("instanceID", candidate.InstanceID).
@@ -1041,6 +1044,17 @@ func (s *Service) processCrossSeedCandidate(
 	}
 
 	facts.FolderToRootless = sourceRoot != "" && candidateRoot == "" && hasExtraFiles
+	if len(addPlan.filePairs) > 0 && hasExtraFiles {
+		facts.LinkedPaths = catalogPairedLinkedPaths(addPlan.filePairs)
+		collision, collisionErr := s.checkPendingCatalogCollision(ctx, candidate.InstanceID, matchedTorrent.Hash, cmp.Or(addPlan.savePathOverride, props.SavePath, categorySavePath), addPlan)
+		if collisionErr != nil {
+			log.Warn().Err(collisionErr).Int("instanceID", candidate.InstanceID).Stringer("torrentHash", torrentHash).
+				Msg("[CROSSSEED] Could not verify pending file collisions")
+			facts.PendingFileCollision = true
+		} else {
+			facts.PendingFileCollision = collision
+		}
+	}
 
 	if refused(facts) {
 		switch result.Status {
@@ -1050,6 +1064,10 @@ func (s *Service) processCrossSeedCandidate(
 				Stringer("torrentHash", torrentHash).
 				Msg("[CROSSSEED] Link-mode filesystem fallback requires recheck and skip recheck is enabled")
 		case runresult.RequiresLinkMode:
+			msg := "[CROSSSEED] Skipped folder->rootless regular add: NoSubfolder would scatter extra files in base directory. Enable hardlink or reflink mode."
+			if facts.PendingFileCollision {
+				msg = "[CROSSSEED] Skipped regular add: a pending file collides with an existing file or cannot be verified safely. Enable hardlink or reflink mode."
+			}
 			log.Warn().
 				Int("instanceID", candidate.InstanceID).
 				Stringer("torrentHash", torrentHash).
@@ -1058,7 +1076,8 @@ func (s *Service) processCrossSeedCandidate(
 				Str("sourceRoot", sourceRoot).
 				Str("candidateRoot", candidateRoot).
 				Bool("hasExtraFiles", hasExtraFiles).
-				Msg("[CROSSSEED] Skipped folder->rootless regular add: NoSubfolder would scatter extra files in base directory. Enable hardlink or reflink mode.")
+				Bool("pendingFileCollision", facts.PendingFileCollision).
+				Msg(msg)
 		default:
 			logSafetyRefusal()
 		}

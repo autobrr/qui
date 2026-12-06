@@ -11,7 +11,7 @@ import "@/i18n"
 import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
 
 import { ListFilter } from "./ListFilter"
-import { useListFilter, type ListFilterPick } from "./use-list-filter"
+import { useListFilter, useLocalListFilter, type ListFilterPick } from "./use-list-filter"
 
 type Status = "applied" | "failed" | "skipped"
 
@@ -156,5 +156,32 @@ describe("ListFilter", () => {
     unmount()
     render(<Runs values={ALL_VALUES} />)
     expect(screen.getByRole("combobox", { name: "Run status" }).textContent).toBe("Failed 2")
+  })
+
+  it("shows the All count that the list gives when the values overlap or leave rows out", () => {
+    function Overlap() {
+      const filter = useListFilter("kit-test-overlap", ["applied", "failed"] as const)
+      return <ListFilter filter={filter} label="Runs" allCount={10} options={[{ value: "applied", label: "Applied", count: 3 }, { value: "failed", label: "Failed", count: 2 }]} />
+    }
+    render(<Overlap />)
+
+    expect(tabNames()).toEqual(["All 10", "Applied 3", "Failed 2"])
+  })
+
+  it("opens a local filter on All after each remount and saves no pick", () => {
+    function Local({ onPick }: { onPick?: (value: ListFilterPick<Status>) => void }) {
+      const filter = useLocalListFilter<Status>({ onPick })
+      return <ListFilter filter={filter} label="Run status" options={ALL_VALUES.map(value => ({ value, label: LABELS[value] }))} />
+    }
+    const onPick = vi.fn()
+    const { unmount } = render(<Local onPick={onPick} />)
+    pick(/^Failed/)
+    expect(picked()).toBe("Failed")
+    expect(onPick).toHaveBeenCalledWith("failed")
+    unmount()
+
+    render(<Local />)
+    expect(picked()).toBe("All")
+    expect(Object.keys(localStorage).filter(key => key.startsWith("qui-list-filter"))).toEqual([])
   })
 })

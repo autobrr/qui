@@ -30,13 +30,13 @@ type historyRig struct {
 func newSQLiteRig(t *testing.T) *historyRig {
 	t.Helper()
 	db := testdb.NewMigratedSQLite(t, "run-history")
-	return &historyRig{t: t, ctx: t.Context(), db: db, history: runhistory.New(db)}
+	return &historyRig{t: t, ctx: t.Context(), db: db, history: runhistory.New(db, nil)}
 }
 
 func newPostgresRig(t *testing.T) *historyRig {
 	t.Helper()
 	db := testdb.NewMigratedPostgres(t, "run_history")
-	return &historyRig{t: t, ctx: t.Context(), db: db, history: runhistory.New(db)}
+	return &historyRig{t: t, ctx: t.Context(), db: db, history: runhistory.New(db, nil)}
 }
 
 func (r *historyRig) rssRun(startedAt time.Time) int64 {
@@ -158,7 +158,7 @@ func TestPageCountsAndFilters(t *testing.T) {
 	page := rig.page(run, runhistory.Query{})
 	require.Equal(t, 5, page.Total)
 	require.Equal(t, runhistory.ClassCounts{Added: 1, Skipped: 3, Failed: 1}, page.ClassCounts)
-	require.Equal(t, map[string]int{"added": 1, "no_match": 2, "skipped_recheck": 1, "download_failed": 1}, page.ReasonCounts)
+	require.Equal(t, runhistory.ReasonCounts{"added": {"added": 1}, "skipped": {"no_match": 2, "skipped_recheck": 1}, "failed": {"download_failed": 1}}, page.ReasonCounts)
 	require.True(t, page.ResultsKept)
 	require.True(t, page.SkippedKept)
 	require.Equal(t, int64(5), page.UpTo)
@@ -318,6 +318,10 @@ func TestPostgresIntegrationSearchAndOrder(t *testing.T) {
 	require.Empty(t, titles(rig.page(run, runhistory.Query{Search: "Show%1080p"})))
 	require.Equal(t, []string{"Show.S01E58.1080p.WEB-DL-GRP"}, titles(rig.page(run, runhistory.Query{Search: "SHOW 1080p"})))
 	require.Empty(t, titles(rig.page(run, runhistory.Query{Search: "show 2160p"})))
+
+	searched := rig.page(run, runhistory.Query{Search: "release", Class: runresult.ClassFailed})
+	require.Equal(t, runhistory.ClassCounts{Exists: 1, Skipped: 2, Failed: 1}, searched.ClassCounts, "a search counts only its matches")
+	require.Equal(t, runhistory.ReasonCounts{"exists": {"exists": 1}, "skipped": {"no_match": 2}, "failed": {"download_failed": 1}}, searched.ReasonCounts)
 }
 
 func checkRetention(t *testing.T, rig *historyRig) {
@@ -351,7 +355,7 @@ func checkRetention(t *testing.T, rig *historyRig) {
 		page := rig.page(run, runhistory.Query{})
 		require.Equal(t, []string{"recent-added"}, titles(page), "outside the 10 newest, the skipped results go and the others stay")
 		require.Equal(t, runhistory.ClassCounts{Added: 1, Skipped: 1}, page.ClassCounts, "the counts stay after the prune")
-		require.Equal(t, map[string]int{"added": 1, "no_match": 1}, page.ReasonCounts)
+		require.Equal(t, runhistory.ReasonCounts{"added": {"added": 1}, "skipped": {"no_match": 1}}, page.ReasonCounts)
 		require.False(t, page.SkippedKept)
 	}
 	for _, run := range recent[2:] {
@@ -376,6 +380,17 @@ func checkRetention(t *testing.T, rig *historyRig) {
 			require.True(t, rig.runExists("cross_seed_search_runs", run), "Library counts the 10 newest per instance")
 		}
 		require.False(t, rig.runExists("cross_seed_search_runs", runs[10]))
+	}
+
+	rig.record(runhistory.Library, second[0], result(runresult.Added, "removed-instance-added"), result(runresult.NoMatch, "removed-instance-no-match"))
+	_, err := rig.db.ExecContext(rig.ctx, `DELETE FROM instances WHERE id = ?`, 2)
+	require.NoError(t, err)
+	require.False(t, rig.runExists("cross_seed_search_runs", second[0]), "the runs of a removed instance go with it")
+	require.NoError(t, rig.history.Prune(rig.ctx, runhistory.Library))
+	for _, table := range []string{"run_results", "run_result_counts"} {
+		var left int
+		require.NoError(t, rig.db.QueryRowContext(rig.ctx, `SELECT COUNT(*) FROM `+table+` WHERE run_kind = 'library' AND run_id = ?`, second[0]).Scan(&left))
+		require.Zero(t, left, "the prune removes the %s of a run that is gone", table)
 	}
 }
 

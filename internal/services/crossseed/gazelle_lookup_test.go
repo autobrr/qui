@@ -34,7 +34,7 @@ type gazelleSiteAnswers map[string]func(ctx context.Context) (*gazellemusic.Matc
 func newGazelleSeamService(t *testing.T, tracker string, settings *models.CrossSeedAutomationSettings, answers gazelleSiteAnswers) *Service {
 	t.Helper()
 	prevFindMatch := findGazelleMatch
-	findGazelleMatch = func(ctx context.Context, client *gazellemusic.Client, _ []byte, _ map[string]int64, _ int64) (*gazellemusic.Match, error) {
+	findGazelleMatch = func(ctx context.Context, client *gazellemusic.Client, _ []byte, _ map[string]int64, _ int64, _ gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		if answer := answers[client.Host()]; answer != nil {
 			return answer(ctx)
 		}
@@ -305,7 +305,7 @@ func TestSearchRunLoop_StoresGazelleSummary(t *testing.T) {
 	stored, err := svc.automationStore.GetSearchRun(t.Context(), state.run.ID)
 	require.NoError(t, err)
 	require.Equal(t, want, stored.GazelleSummary)
-	for _, row := range state.run.Results {
+	for _, row := range searchResultsOf(state) {
 		require.NotContains(t, row.IndexerName, "(API)", "no match and not asked add no RED/OPS row")
 	}
 }

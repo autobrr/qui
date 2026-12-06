@@ -20,7 +20,8 @@ import (
 
 type crossSeedRunsRig struct {
 	*permissionRig
-	runID int64
+	runID        int64
+	libraryRunID int64
 }
 
 func newCrossSeedRunsRig(t *testing.T) *crossSeedRunsRig {
@@ -32,7 +33,7 @@ func newCrossSeedRunsRig(t *testing.T) *crossSeedRunsRig {
 	run, err := store.CreateRun(ctx, &models.CrossSeedRun{TriggeredBy: "scheduler", Mode: models.CrossSeedRunModeAuto, Status: models.CrossSeedRunStatusRunning, StartedAt: time.Now().UTC()})
 	require.NoError(t, err)
 
-	recorder := runhistory.New(rig.authDB).Record(runhistory.RSS, run.ID)
+	recorder := runhistory.New(rig.authDB, nil).Record(runhistory.RSS, run.ID)
 	results := make([]runhistory.Result, 0, 130)
 	for i := range 128 {
 		results = append(results, runhistory.Result{Reason: runresult.NoMatch, ReleaseTitle: "Lantern.Coast.S02E" + strconv.Itoa(i) + ".1080p.WEB-DL-NOVA", IndexerName: "Indexer"})
@@ -47,12 +48,34 @@ func newCrossSeedRunsRig(t *testing.T) *crossSeedRunsRig {
 	run.Status, run.CrossSeedsAdded, run.CandidatesFailed, run.CandidatesSkipped, run.TotalFeedItems = models.CrossSeedRunStatusPartial, 1, 1, 128, 130
 	_, err = store.UpdateRun(ctx, run)
 	require.NoError(t, err)
-	return &crossSeedRunsRig{permissionRig: rig, runID: run.ID}
+
+	instances, err := models.NewInstanceStore(rig.authDB, make([]byte, 32))
+	require.NoError(t, err)
+	instance, err := instances.Create(ctx, "library", "http://127.0.0.1:1", "user", "pass", nil, nil, false, nil)
+	require.NoError(t, err)
+	require.Equal(t, 1, instance.ID, "libraryRunsPath names instance 1")
+	libraryRun, err := store.CreateSearchRun(ctx, &models.CrossSeedSearchRun{InstanceID: instance.ID, Status: models.CrossSeedSearchRunStatusRunning, StartedAt: time.Now().UTC()})
+	require.NoError(t, err)
+	libraryRecorder := runhistory.New(rig.authDB, nil).Record(runhistory.Library, libraryRun.ID)
+	libraryRecorder.Add(ctx,
+		runhistory.Result{Reason: runresult.NoMatch, TorrentName: "Quiet.Orchard.2019.1080p.WEB-DL.H.264-KIRI"},
+		runhistory.Result{Reason: runresult.Added, ReleaseTitle: "Quiet.Fields.2021.1080p.BluRay-NOVA", IndexerName: "Indexer", TorrentName: "Quiet.Fields.2021.1080p.WEB-DL.H.264-KIRI"},
+	)
+	libraryRecorder.Close(ctx)
+	libraryRun.Status, libraryRun.Processed, libraryRun.TotalTorrents, libraryRun.CrossSeedsAdded = models.CrossSeedSearchRunStatusSuccess, 2, 2, 1
+	require.NoError(t, store.UpdateSearchRun(ctx, libraryRun))
+	return &crossSeedRunsRig{permissionRig: rig, runID: run.ID, libraryRunID: libraryRun.ID}
 }
 
 func (rig *crossSeedRunsRig) resultsPath(query string) string {
 	return "/api/cross-seed/runs/" + strconv.FormatInt(rig.runID, 10) + "/results" + query
 }
+
+func (rig *crossSeedRunsRig) libraryResultsPath(query string) string {
+	return "/api/cross-seed/search/runs/" + strconv.FormatInt(rig.libraryRunID, 10) + "/results" + query
+}
+
+const libraryRunsPath = "/api/cross-seed/search/runs?instanceId=1&limit=10"
 
 func TestCrossSeedRunListReturnsRunRowsOnly(t *testing.T) {
 	rig := newCrossSeedRunsRig(t)
@@ -65,8 +88,9 @@ func TestCrossSeedRunListReturnsRunRowsOnly(t *testing.T) {
 
 	var list struct {
 		Runs []struct {
-			ID     int64                  `json:"id"`
-			Counts runhistory.ClassCounts `json:"counts"`
+			ID           int64                   `json:"id"`
+			Counts       runhistory.ClassCounts  `json:"counts"`
+			ReasonCounts runhistory.ReasonCounts `json:"reasonCounts"`
 		} `json:"runs"`
 		FilterCounts models.CrossSeedRunFilterCounts `json:"filterCounts"`
 		Summary      struct {
@@ -82,6 +106,7 @@ func TestCrossSeedRunListReturnsRunRowsOnly(t *testing.T) {
 	require.Len(t, list.Runs, 1)
 	require.Equal(t, rig.runID, list.Runs[0].ID)
 	require.Equal(t, runhistory.ClassCounts{Added: 1, Skipped: 128, Failed: 1}, list.Runs[0].Counts)
+	require.Equal(t, runhistory.ReasonCounts{"skipped": {"no_match": 128}, "added": {"added": 1}, "failed": {"download_failed": 1}}, list.Runs[0].ReasonCounts)
 	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1, Added: 1, Failed: 1}, list.FilterCounts)
 	require.Equal(t, rig.runID, list.Summary.LastRun.ID)
 	require.Equal(t, 1, list.Summary.Added7Days)
@@ -118,7 +143,7 @@ func TestCrossSeedRunResultsRoute(t *testing.T) {
 	require.Equal(t, "added", first.Results[1].Reason)
 	require.Equal(t, 130, first.Total)
 	require.Equal(t, runhistory.ClassCounts{Added: 1, Skipped: 128, Failed: 1}, first.ClassCounts)
-	require.Equal(t, map[string]int{"no_match": 128, "added": 1, "download_failed": 1}, first.ReasonCounts)
+	require.Equal(t, runhistory.ReasonCounts{"skipped": {"no_match": 128}, "added": {"added": 1}, "failed": {"download_failed": 1}}, first.ReasonCounts)
 	require.True(t, first.ResultsKept)
 	require.True(t, first.SkippedKept)
 	require.Equal(t, int64(130), first.UpTo)
@@ -140,11 +165,78 @@ func TestCrossSeedRunResultsRoute(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, status, body)
 }
 
+func TestLibraryRunListReturnsTheShapeOfTheRSSList(t *testing.T) {
+	rig := newCrossSeedRunsRig(t)
+	key := rig.key(t, models.Permission{Area: models.AreaCrossSeed, Level: models.LevelRead})
+
+	status, body := rig.send(t, http.MethodGet, libraryRunsPath, key, nil)
+	require.Equal(t, http.StatusOK, status, body)
+	require.NotContains(t, body, `"results"`)
+	require.NotContains(t, body, "Quiet.Orchard")
+
+	var list struct {
+		Runs []struct {
+			ID            int64                   `json:"id"`
+			Processed     int                     `json:"processed"`
+			TotalTorrents int                     `json:"totalTorrents"`
+			ResultsKept   bool                    `json:"resultsKept"`
+			Counts        runhistory.ClassCounts  `json:"counts"`
+			ReasonCounts  runhistory.ReasonCounts `json:"reasonCounts"`
+		} `json:"runs"`
+		FilterCounts models.CrossSeedRunFilterCounts `json:"filterCounts"`
+		Summary      struct {
+			LastRun struct {
+				ID int64 `json:"id"`
+			} `json:"lastRun"`
+			Added7Days int `json:"added7Days"`
+		} `json:"summary"`
+		HasOlder bool `json:"hasOlder"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(body), &list))
+	require.Len(t, list.Runs, 1)
+	require.Equal(t, rig.libraryRunID, list.Runs[0].ID)
+	require.True(t, list.Runs[0].ResultsKept)
+	require.Equal(t, runhistory.ClassCounts{Added: 1, Skipped: 1}, list.Runs[0].Counts)
+	require.Equal(t, runhistory.ReasonCounts{"skipped": {"no_match": 1}, "added": {"added": 1}}, list.Runs[0].ReasonCounts)
+	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1, Added: 1}, list.FilterCounts)
+	require.Equal(t, rig.libraryRunID, list.Summary.LastRun.ID)
+	require.Equal(t, 1, list.Summary.Added7Days)
+	require.False(t, list.HasOlder)
+
+	status, body = rig.send(t, http.MethodGet, "/api/cross-seed/search/runs?instanceId=1&filter=weekly", key, nil)
+	require.Equal(t, http.StatusBadRequest, status, body)
+}
+
+func TestLibraryRunResultsRoute(t *testing.T) {
+	rig := newCrossSeedRunsRig(t)
+	key := rig.key(t, models.Permission{Area: models.AreaCrossSeed, Level: models.LevelRead})
+
+	status, body := rig.send(t, http.MethodGet, rig.libraryResultsPath(""), key, nil)
+	require.Equal(t, http.StatusOK, status, body)
+	var page runhistory.Page
+	require.NoError(t, json.Unmarshal([]byte(body), &page))
+	require.Len(t, page.Results, 2)
+	require.Equal(t, "added", page.Results[0].Reason, "added results come before skipped results")
+	require.Equal(t, "Quiet.Fields.2021.1080p.WEB-DL.H.264-KIRI", page.Results[0].TorrentName)
+	require.Equal(t, "no_match", page.Results[1].Reason)
+	require.Equal(t, "Quiet.Orchard.2019.1080p.WEB-DL.H.264-KIRI", page.Results[1].TorrentName)
+
+	status, body = rig.send(t, http.MethodGet, rig.libraryResultsPath("?q=orchard"), key, nil)
+	require.Equal(t, http.StatusOK, status, body)
+	require.NoError(t, json.Unmarshal([]byte(body), &page))
+	require.Len(t, page.Results, 1, "q matches the name of the Search candidate")
+
+	status, body = rig.send(t, http.MethodGet, rig.libraryResultsPath("?class=pending"), key, nil)
+	require.Equal(t, http.StatusBadRequest, status, body)
+	status, body = rig.send(t, http.MethodGet, "/api/cross-seed/search/runs/999999/results", key, nil)
+	require.Equal(t, http.StatusNotFound, status, body)
+}
+
 func TestCrossSeedRunRoutesNeedCrossSeedRead(t *testing.T) {
 	rig := newCrossSeedRunsRig(t)
 	other := rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelWrite})
 
-	for _, path := range []string{"/api/cross-seed/runs", rig.resultsPath("")} {
+	for _, path := range []string{"/api/cross-seed/runs", rig.resultsPath(""), libraryRunsPath, rig.libraryResultsPath("")} {
 		status, body := rig.send(t, http.MethodGet, path, other, nil)
 		require.Equal(t, http.StatusForbidden, status, "%s: %s", path, body)
 		require.Equal(t, "API key needs Cross-seed: read\n", body, path)
@@ -155,7 +247,7 @@ func TestCrossSeedRunRoutesRefuseAKeyWithAnInstanceLimit(t *testing.T) {
 	rig := newCrossSeedRunsRig(t)
 	limited := newUsedAPIKey(t, rig.authDB, "limited", models.AllPermissions(), []int{1})
 
-	for _, path := range []string{"/api/cross-seed/runs", rig.resultsPath("")} {
+	for _, path := range []string{"/api/cross-seed/runs", rig.resultsPath(""), libraryRunsPath, rig.libraryResultsPath("")} {
 		status, body := rig.send(t, http.MethodGet, path, limited, nil)
 		require.Equal(t, http.StatusForbidden, status, "%s: %s", path, body)
 		require.Equal(t, spansInstancesBody, body, path)

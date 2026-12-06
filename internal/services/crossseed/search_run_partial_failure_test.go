@@ -16,7 +16,9 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	internalqb "github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/services/runhistory"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -70,18 +72,19 @@ func newSearchRunLoopFixture(t *testing.T, dbName string, syncManager *hashFilte
 		IndexerIDs:      []int{},
 		IntervalSeconds: 60,
 		CooldownMinutes: 0,
-		Results:         []models.CrossSeedSearchResult{},
 	})
 	require.NoError(t, err)
 	state := &searchRunState{
-		run:  run,
-		opts: SearchRunOptions{InstanceID: instance.ID},
+		history: &collectedResults{},
+		run:     run,
+		opts:    SearchRunOptions{InstanceID: instance.ID},
 	}
 	state.gazelleClients = clients
 
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync:           syncManager,
 	})
@@ -173,13 +176,13 @@ func TestSearchRunLoop_OneFailedCandidateDoesNotFailWholeRun(t *testing.T) {
 	errorMessage := state.run.ErrorMessage
 	processed := state.run.Processed
 	failed := state.run.TorrentsFailed
-	results := append([]models.CrossSeedSearchResult(nil), state.run.Results...)
 	svc.searchMu.Unlock()
+	results := searchResultsOf(state)
 
 	require.Equal(t, 2, processed, "both candidates should be processed")
 	require.Equal(t, 1, failed, "the broken candidate should be counted as failed")
 
-	var brokenResult *models.CrossSeedSearchResult
+	var brokenResult *runhistory.Result
 	for i := range results {
 		if strings.EqualFold(results[i].TorrentHash, brokenTorrent.Hash) {
 			brokenResult = &results[i]
@@ -187,7 +190,7 @@ func TestSearchRunLoop_OneFailedCandidateDoesNotFailWholeRun(t *testing.T) {
 		}
 	}
 	require.NotNil(t, brokenResult, "per-item failure should be recorded")
-	require.Equal(t, models.CrossSeedSearchResultStatusFailed, brokenResult.Status)
+	require.Equal(t, runresult.ClassFailed, brokenResult.Reason.Class())
 
 	errText := ""
 	if errorMessage != nil {
@@ -228,9 +231,9 @@ func TestSearchRunLoop_AllCandidatesFailedMarksRunFailed(t *testing.T) {
 	require.Contains(t, *errorMessage, "all 1 searched candidates failed")
 }
 
-func TestPersistSearchRun_FlushesResultsEveryN(t *testing.T) {
+func TestPersistSearchRun_WritesTheCountersOfEachCandidate(t *testing.T) {
 	ctx := t.Context()
-	db := testdb.NewMigratedSQLite(t, "search-run-flush")
+	db := testdb.NewMigratedSQLite(t, "search-run-progress")
 	store, err := models.NewCrossSeedStore(db, make([]byte, 32))
 	require.NoError(t, err)
 	instanceStore, err := models.NewInstanceStore(db, []byte("01234567890123456789012345678901"))
@@ -246,37 +249,22 @@ func TestPersistSearchRun_FlushesResultsEveryN(t *testing.T) {
 
 	svc := testService(t, Parts{
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 	})
-	state := &searchRunState{run: run}
+	history := &collectedResults{}
+	state := &searchRunState{history: history, run: run}
 	svc.searchState = state
 
-	storedRun := func() *models.CrossSeedSearchRun {
-		stored, err := store.GetSearchRun(ctx, run.ID)
-		require.NoError(t, err)
-		return stored
-	}
-	skipped := models.CrossSeedSearchResult{TorrentHash: "hash", Status: models.CrossSeedSearchResultStatusSkipped, ProcessedAt: time.Now().UTC()}
-
-	for range searchResultsFlushEvery - 1 {
+	for range 3 {
 		state.run.Processed++
-		svc.appendSearchResult(state, skipped)
-		svc.persistSearchRun(state)
+		svc.appendSearchResult(t.Context(), state, candidateResult(&qbt.Torrent{Hash: "5f1c0e7a9b3d2468ace0135792468ace01357924", Name: "Show.S01E01.1080p.WEB-DL-GRP"}, runresult.NoMatch, "", time.Now().UTC()))
+		svc.persistSearchRun(t.Context(), state)
 	}
-	stored := storedRun()
-	require.Equal(t, searchResultsFlushEvery-1, stored.Processed, "counters persist on every candidate")
-	require.Empty(t, stored.Results, "results blob stays untouched below the flush threshold")
-
-	svc.appendSearchResult(state, skipped)
-	svc.persistSearchRun(state)
-	require.Len(t, storedRun().Results, searchResultsFlushEvery, "results blob flushed at the threshold")
-
-	svc.appendSearchResult(state, skipped)
-	svc.persistSearchRun(state)
-	require.Len(t, storedRun().Results, searchResultsFlushEvery, "next candidate goes back to a counters-only write")
-
-	svc.finalizeSearchRun(state, false)
-	require.Len(t, storedRun().Results, searchResultsFlushEvery+1, "finalize writes the full row")
+	stored, err := store.GetSearchRun(ctx, run.ID)
+	require.NoError(t, err)
+	require.Equal(t, 3, stored.Processed, "counters persist on every candidate")
+	require.Len(t, history.all(), 3, "each result goes to the run history")
 }
 
 type listFailingIndexerStore struct {
@@ -305,6 +293,7 @@ func TestProcessSearchCandidate_IndexerListingFailureStampsNoIndexer(t *testing.
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: env.store,
+		RunHistory:     testRunHistory(t),
 		Settings:       env.store,
 		Torznab:        jackett.NewService(&listFailingIndexerStore{}),
 		Sync: &hashFilteringSyncManager{
@@ -315,6 +304,7 @@ func TestProcessSearchCandidate_IndexerListingFailureStampsNoIndexer(t *testing.
 		},
 	})
 	state := &searchRunState{
+		history:                   &collectedResults{},
 		run:                       &models.CrossSeedSearchRun{},
 		opts:                      SearchRunOptions{InstanceID: env.instanceID},
 		resolvedTorznabIndexerIDs: env.indexerIDs,

@@ -53,6 +53,10 @@ qui polls tracker RSS feeds on a schedule. Configure this in the **RSS** tab on 
 
 qui keeps each RSS run for 7 days, and always keeps the 10 newest runs. Open a run to load its results, 100 at a time; skipped results stay only for the 10 newest runs.
 
+**Recent RSS runs** lists the runs newest first, and each row shows the trigger, what the run added or failed on, and how many feed items it checked. Open a run to filter its results by class, search them by release or torrent name, or click the skipped line to see why releases were skipped.
+
+**Run now** adds a **Running** row at once, and its counts grow while the run goes. In an open running run, new results wait behind a bar such as **12 new results · Show**, so the lines that you read stay in place.
+
 - **Run interval**: How often qui polls the feeds (minimum 30 minutes)
 - **Instances to search**: The qBittorrent instances whose torrents qui searches for matches. qui adds each cross-seed to the instance that holds the match. If that instance has a Cross-seed instance, qui adds the cross-seed to the Cross-seed instance.
 - **Target indexers**: Limit to specific indexers, or use all enabled ones
@@ -76,7 +80,13 @@ Library Scan searches other trackers for torrents you already seed. Configure it
 - **Max age for repeat searches**: An indexer that already searched a torrent does not search it again after this many days. 0 turns off this rule.
 - **Skip individual episodes**: The run does not search single TV episodes. If [automatic assembly](./season-packs.md#automatic-assembly) is on, groups of episodes still start season pack searches.
 
-The run details show a Skipped row with no cooldown if qBittorrent moves or checks a torrent at its turn. The same applies to a torrent that is not complete at its turn, and to a torrent with an error or missing files when error recovery is off.
+qui keeps each Library Scan run for 7 days, and always keeps the 10 newest runs of each instance; skipped results stay only for the 10 newest runs. A run from before this upgrade keeps its counts, and its dialog says "Results from before the upgrade were not kept".
+
+**Recent Library Scan runs** lists the runs of the picked **Source instance** newest first, with **All**, **Added**, and **Failed** filters; each row shows the time, the trigger (**Scheduled** or **Manual**), the outcome (for example "2 added · 1 failed", "Canceled", or "Running"), and how many search candidates it searched of the total (for example "240 of 1,200 searched"). Click a row to open its dialog, see any run error, filter results by class, search them, or click the skipped line to see why torrents were skipped. Each result leads with the release it is about, with "for" and the torrent you seed on the second line; a torrent with nothing found leads with its own name and "No match".
+
+A running run updates its row and open dialog while it goes, and new results in the dialog wait behind a bar such as "12 new results · Show".
+
+The run dialog shows a Skipped result with the reason "Torrent not ready" and records no cooldown if qBittorrent moves or checks a torrent at its turn. The same applies to a torrent that is not complete, and to a torrent with an error or missing files when error recovery is off.
 
 #### Library Scan schedule
 
@@ -90,7 +100,7 @@ A scheduled run uses the saved settings of the card, not the values on the card 
 
 When you turn the schedule on and click **Save**, the first scheduled run starts at once. This is also true when you turn the schedule off and on again. The card shows the time of the next scheduled run beside **Start**. **Run schedule now** starts a scheduled run with the saved settings at once and restarts the schedule clock. Only one Library Scan run can be active at a time. If a scheduled run comes due during a manual run, it starts when the manual run ends.
 
-When a scheduled run stops at the limit, the run history shows a message such as "Stopped at the limit of 400 searches. 200 torrents wait for the next run." Each row in the run history shows **Scheduled** or **Manual**, and the include and exclude filters of the run.
+When a scheduled run stops at the limit, the run dialog shows a message such as "Stopped at the limit of 400 searches. 200 torrents wait for the next run." Each row in **Recent Library Scan runs** shows **Scheduled** or **Manual**; open a run to see its include and exclude filters.
 
 #### How a down tracker gets a second chance
 
@@ -123,7 +133,7 @@ The unit of a run is a search candidate: one source torrent, or one season group
 
 qui keeps to the limits below during a Library Scan. Each tracker sets its own rules, so read the rules of your trackers.
 
-- qui searches one torrent at a time. **Interval** sets the wait between torrents, with a minimum of 60 seconds. A run that picks only OPS/RED sites has no interval: qui holds RED to 10 requests in 10 seconds and OPS to 13 requests a minute, evenly spaced, and that sets its pace.
+- qui searches one torrent at a time. **Interval** sets the wait between torrents, with a minimum of 60 seconds. A run that picks only OPS/RED sites has no interval: each site's limit sets the pace. qui holds RED to 10 requests in 10 seconds and paces OPS by request weight against its 60-second budget (at most 5 requests in 10 seconds, and 5 filename searches a minute). On OPS, that takes about 13 seconds a torrent for an album with no match.
 - qui skips a torrent that it searched within the **Cooldown**, which is at least 12 hours.
 - When an indexer answers with HTTP 429, qui waits before it asks that indexer again. qui waits for the time in the Retry-After header, or 1 minute without one.
 - qui reuses Torznab search results for at least 24 hours. See [Search cache](../search.md#search-cache).

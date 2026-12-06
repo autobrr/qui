@@ -13,11 +13,12 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { getThemeById, registerBuiltinThemes, registerCustomThemes } from "@/config/themes"
 import { storedThemeId } from "@/lib/theme-storage"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 import { setTheme, setThemeMode } from "@/utils/theme"
 
 vi.mock("@/utils/fontLoader", () => ({ loadThemeFonts: vi.fn() }))
 vi.mock("@/hooks/useDebounce", () => ({ useDebounce: (value: unknown) => value }))
-vi.mock("@/hooks/useMediaQuery", () => ({ useIsMobile: () => false }))
+vi.mock("@/hooks/useMediaQuery", async (importOriginal) => ({ ...await importOriginal<typeof import("@/hooks/useMediaQuery")>(), useIsMobile: () => false }))
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 import { CustomThemeEditor } from "@/components/themes/CustomThemeEditor"
@@ -45,6 +46,23 @@ afterEach(() => {
 })
 
 describe("CustomThemeEditor", () => {
+  it.each([
+    ["tablet", false],
+    ["desktop", true],
+  ] as const)("on a %s screen, puts the focus in the name field on open: %s", async (screenKind, nameFocused) => {
+    stubPhone(screenKind)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TooltipProvider>
+          <CustomThemeEditor target={{ kind: "new" }} onClose={() => {}} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true))
+    expect(document.activeElement === screen.getByLabelText("themes.custom.editor.name")).toBe(nameFocused)
+  })
+
   it("keeps the draft on the page through a mode change, and ends it on close", async () => {
     await setTheme("minimal", "dark")
     const client = new QueryClient()

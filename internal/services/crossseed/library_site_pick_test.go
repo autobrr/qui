@@ -43,7 +43,7 @@ func TestSearchRunLoop_AsksTheRedOpsSitesOfTheSitePick(t *testing.T) {
 				mu          sync.Mutex
 				lookupHosts []string
 			)
-			findGazelleMatch = func(_ context.Context, client *gazellemusic.Client, _ []byte, _ map[string]int64, _ int64) (*gazellemusic.Match, error) {
+			findGazelleMatch = func(_ context.Context, client *gazellemusic.Client, _ []byte, _ map[string]int64, _ int64, _ gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 				mu.Lock()
 				defer mu.Unlock()
 				lookupHosts = append(lookupHosts, client.Host())
@@ -79,6 +79,7 @@ func TestStartSearchRun_TorznabPickWithNoTorznabServiceFailsWithAPickReason(t *t
 	svc := testService(t, Parts{
 		Instances:      instanceStore,
 		CrossSeedStore: store,
+		RunHistory:     testRunHistory(t),
 		Settings:       store,
 		Sync:           newFakeSyncManager(instance, []qbt.Torrent{}, map[string]qbt.TorrentFiles{}),
 	})

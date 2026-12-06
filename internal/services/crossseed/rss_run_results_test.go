@@ -19,6 +19,7 @@ import (
 
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/activity"
 	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 	"github.com/autobrr/qui/internal/services/runhistory"
@@ -36,6 +37,16 @@ type rssRunRig struct {
 	downloading chan struct{}
 	feedReads   *atomic.Int32
 	feedRound   *atomic.Int32
+	live        chan activity.Event
+}
+
+type liveEvents chan activity.Event
+
+func (l liveEvents) Publish(ev activity.Event) {
+	select {
+	case l <- ev:
+	default:
+	}
 }
 
 func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt.Torrent) *rssRunRig {
@@ -91,17 +102,18 @@ func newRSSRunRig(t *testing.T, items []string, downloadStatus int, local ...qbt
 		files[torrent.Hash] = qbt.TorrentFiles{{Name: torrent.Name + ".mkv", Size: torrent.TotalSize}}
 	}
 	instance := &models.Instance{ID: instanceID, Name: "main", IsActive: true}
+	live := make(chan activity.Event, 16)
 	service := testService(t, Parts{
 		Instances:      &fakeInstanceStore{instances: map[int]*models.Instance{instanceID: instance}},
 		Sync:           newFakeSyncManager(instance, local, files),
 		CrossSeedStore: store,
-		RunHistory:     runhistory.New(db),
+		RunHistory:     runhistory.New(db, liveEvents(live)),
 		Settings:       store,
 		Torznab: jackett.NewService(&gettableIndexerStore{indexers: []*models.TorznabIndexer{
 			{ID: indexerID, Name: "Indexer", Enabled: true, BaseURL: feed.URL, Backend: models.TorznabBackendNative},
 		}}, jackett.WithMinRequestInterval(time.Millisecond)),
 	})
-	return &rssRunRig{t: t, db: db, service: service, store: store, feed: feed, indexer: indexerID, target: instanceID, downloading: downloading, feedReads: feedReads, feedRound: feedRound}
+	return &rssRunRig{t: t, db: db, service: service, store: store, feed: feed, indexer: indexerID, target: instanceID, downloading: downloading, feedReads: feedReads, feedRound: feedRound, live: live}
 }
 
 func (r *rssRunRig) run(opts AutomationRunOptions) *models.CrossSeedRun {
@@ -122,6 +134,43 @@ func (r *rssRunRig) runContext(runCtx context.Context, opts AutomationRunOptions
 	require.NoError(r.t, err)
 	require.Len(r.t, list.Runs, 1)
 	return list.Runs[0].CrossSeedRun
+}
+
+type liveSnapshot struct {
+	event activity.Event
+	list  *AutomationRunList
+}
+
+func (r *rssRunRig) watchLive(ctx context.Context, cancel context.CancelFunc, ready <-chan struct{}, filter models.CrossSeedRunFilter, done func(*AutomationRunList) bool) <-chan liveSnapshot {
+	found := make(chan liveSnapshot, 1)
+	go func() {
+		defer cancel()
+		select {
+		case <-ready:
+		case <-ctx.Done():
+			return
+		}
+		giveUp := time.After(10 * time.Second)
+		for {
+			var ev activity.Event
+			select {
+			case ev = <-r.live:
+				if ev.Kind != activity.KindRunResults {
+					continue
+				}
+			case <-giveUp:
+				return
+			case <-ctx.Done():
+				return
+			}
+			list, err := r.service.ListAutomationRuns(r.t.Context(), filter, 1, 0)
+			if err == nil && done(list) {
+				found <- liveSnapshot{event: ev, list: list}
+				return
+			}
+		}
+	}()
+	return found
 }
 
 func runResultLines(t *testing.T, service *Service, runID int64) []runhistory.Line {
@@ -271,6 +320,44 @@ func TestRSSRunCanceledDuringADownloadWritesCanceled(t *testing.T) {
 	require.Equal(t, 1, run.CandidatesFailed)
 }
 
+func TestARunningRSSRunSavesItsCountsSoFarAndCountsAStrandedAddAsAFailure(t *testing.T) {
+	local := []qbt.Torrent{
+		{Hash: fakeHash("amber"), Name: "Amber.Lantern.S01E05.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1},
+		{Hash: fakeHash("cedar"), Name: "Cedar.Harbor.S01E01.1080p.WEB-DL.H.264-KIRI", TotalSize: 1_000_000, Progress: 1},
+	}
+	rig := newRSSRunRig(t, []string{"Lantern.Coast.S02E04.1080p.WEB-DL.H.264-NOVA", "Amber.Lantern.S01E05.1080p.WEB-DL.H.265-KIRI", "Cedar.Harbor.S01E01.1080p.WEB-DL.H.265-KIRI"}, http.StatusOK, local...)
+	var calls atomic.Int32
+	waiting := make(chan struct{})
+	rig.service.injection = newInjectionStandIn(func(ctx context.Context, _ *CrossSeedRequest) (*CrossSeedResponse, error) {
+		if calls.Add(1) == 1 {
+			return &CrossSeedResponse{Results: []InstanceCrossSeedResult{{InstanceID: rig.target, Status: runresult.AlignmentFailed}}}, nil
+		}
+		close(waiting)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	running := rig.watchLive(ctx, cancel, waiting, models.CrossSeedRunFilterFailed, func(list *AutomationRunList) bool {
+		return len(list.Runs) == 1 && list.Runs[0].TotalFeedItems == 3
+	})
+
+	rig.runContext(ctx, AutomationRunOptions{})
+
+	var live liveSnapshot
+	select {
+	case live = <-running:
+	default:
+		t.Fatal("the running run never showed in the Failed list with all three items checked")
+	}
+	list := live.list
+	require.Equal(t, activity.Event{Kind: activity.KindRunResults, ResourceID: fmt.Sprintf("rss:%d", list.Runs[0].ID)}, live.event, "the live event names the run")
+	require.Equal(t, models.CrossSeedRunStatusRunning, list.Runs[0].Status)
+	require.Equal(t, runhistory.ClassCounts{Skipped: 1, Stranded: 1}, list.Runs[0].Counts)
+	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1, Failed: 1}, list.FilterCounts, "a stranded add puts the running run in the Failed list")
+	require.Equal(t, 1, list.Summary.Failed7Days)
+}
+
 func TestRSSRunListHoldsCountsAndNoResults(t *testing.T) {
 	const (
 		unmatched = "Lantern.Coast.S02E04.1080p.WEB-DL.H.264-NOVA"
@@ -285,6 +372,7 @@ func TestRSSRunListHoldsCountsAndNoResults(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list.Runs, 1)
 	require.Equal(t, runhistory.ClassCounts{Skipped: 1, Failed: 1}, list.Runs[0].Counts)
+	require.Equal(t, runhistory.ReasonCounts{"skipped": {"no_match": 1}, "failed": {"download_failed": 1}}, list.Runs[0].ReasonCounts)
 	require.Equal(t, models.CrossSeedRunFilterCounts{All: 1, Failed: 1}, list.FilterCounts)
 	require.Equal(t, run.ID, list.Summary.LastRun.ID)
 	require.Equal(t, 1, list.Summary.Failed7Days)

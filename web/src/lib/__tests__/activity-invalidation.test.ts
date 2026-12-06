@@ -40,20 +40,37 @@ describe("activityQueryKeys", () => {
     expect(activityQueryKeys(ev({ kind: "dirscan.run" }))).toEqual([["dir-scan"]])
   })
 
-  it("invalidates both cross-seed search keys for a search event", () => {
+  it("loads again the search status, the Library run lists, and the live Library queries for a search event", () => {
     expect(activityQueryKeys(ev({ kind: "crossseed.search" }))).toEqual([
       ["cross-seed", "search-status"],
-      ["cross-seed", "search-runs"],
+      ["cross-seed", "search-runs", "list"],
+      ["cross-seed", "search-runs", "live"],
+    ])
+    expect(activityQueryKeys(ev({ kind: "crossseed.search", instanceId: 3 }))).toEqual([
+      ["cross-seed", "search-status"],
+      ["cross-seed", "search-runs", "list", 3],
+      ["cross-seed", "search-runs", "live"],
     ])
   })
 
   it("uses global prefixes for global feeds", () => {
-    expect(activityQueryKeys(ev({ kind: "crossseed.status" }))).toEqual([["cross-seed", "status"], ["cross-seed", "runs"]])
+    expect(activityQueryKeys(ev({ kind: "crossseed.status" }))).toEqual([["cross-seed", "status"], ["cross-seed", "runs", "list"], ["cross-seed", "runs", "live"]])
     expect(activityQueryKeys(ev({ kind: "search.history" }))).toEqual([["searchHistory"]])
     expect(activityQueryKeys(ev({ kind: "indexer.activity" }))).toEqual([["indexer-activity"]])
     expect(activityQueryKeys(ev({ kind: "tracker.icons" }))).toEqual([["tracker-icons"]])
     expect(activityQueryKeys(ev({ kind: "theme.settings" }))).toEqual([["theme-settings"]])
     expect(activityQueryKeys(ev({ kind: "theme.custom" }))).toEqual([["custom-themes"]])
+  })
+
+  it("loads again only the live queries of the one run that a run history event names, and never its shown results", () => {
+    expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "rss:42" }))).toEqual([["cross-seed", "runs", "live", 42]])
+    expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "library:7" }))).toEqual([["cross-seed", "search-runs", "live", 7]])
+    expect(activityQueryKeys(ev({ kind: "runhistory.results", resourceId: "rss:x" }))).toEqual([
+      ["cross-seed", "runs", "list"],
+      ["cross-seed", "runs", "live"],
+      ["cross-seed", "search-runs", "list"],
+      ["cross-seed", "search-runs", "live"],
+    ])
   })
 
   it("returns nothing for an unknown kind", () => {
@@ -68,11 +85,12 @@ describe("invalidateForActivity", () => {
 
     invalidateForActivity(queryClient, ev({ kind: "crossseed.search" }))
 
-    expect(invalidateQueries).toHaveBeenCalledTimes(2)
+    expect(invalidateQueries).toHaveBeenCalledTimes(3)
     const calledKeys = invalidateQueries.mock.calls.map(([arg]) => (arg as { queryKey: QueryKey }).queryKey)
     expect(calledKeys).toEqual([
       ["cross-seed", "search-status"],
-      ["cross-seed", "search-runs"],
+      ["cross-seed", "search-runs", "list"],
+      ["cross-seed", "search-runs", "live"],
     ])
   })
 

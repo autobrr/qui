@@ -19,6 +19,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/crossseed/gazellemusic"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/jackett"
 )
 
@@ -343,7 +344,7 @@ func TestSearchRunLoop_FailedMusicCheckStartsGazelleCooldown(t *testing.T) {
 		filesByHash: map[string]qbt.TorrentFiles{torrent.Hash: {{Name: name + "/movie.mkv", Size: 8_000}}},
 	})
 	var lookups atomic.Int32
-	findGazelleMatch = func(context.Context, *gazellemusic.Client, []byte, map[string]int64, int64) (*gazellemusic.Match, error) {
+	findGazelleMatch = func(context.Context, *gazellemusic.Client, []byte, map[string]int64, int64, gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		lookups.Add(1)
 		return nil, nil
 	}
@@ -369,7 +370,7 @@ func TestSearchRunLoop_DuplicateGroupWithREDCopyAsksOPS(t *testing.T) {
 		},
 	})
 	var lookupHosts []string
-	findGazelleMatch = func(_ context.Context, client *gazellemusic.Client, _ []byte, _ map[string]int64, _ int64) (*gazellemusic.Match, error) {
+	findGazelleMatch = func(_ context.Context, client *gazellemusic.Client, _ []byte, _ map[string]int64, _ int64, _ gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		lookupHosts = append(lookupHosts, client.Host())
 		return nil, nil
 	}
@@ -396,10 +397,11 @@ func TestSearchRunLoop_GazelleTimeoutStartsNoCooldown(t *testing.T) {
 
 	runSearchLoopToCompletion(t, svc, state)
 
-	require.Len(t, state.run.Results, 1, "a timeout is one row")
-	require.Equal(t, models.CrossSeedSearchResultStatusFailed, state.run.Results[0].Status)
-	require.Equal(t, "Orpheus (API)", state.run.Results[0].IndexerName)
-	require.Equal(t, "the site didn't answer and may be down", state.run.Results[0].Message)
+	results := searchResultsOf(state)
+	require.Len(t, results, 1, "a timeout is one row")
+	require.Equal(t, runresult.SearchFailed, results[0].Reason)
+	require.Equal(t, "Orpheus (API)", results[0].IndexerName)
+	require.Equal(t, "the site didn't answer and may be down", results[0].Detail)
 	_, found, err := svc.automationStore.GetSearchHistory(t.Context(), state.opts.InstanceID, torrent.Hash)
 	require.NoError(t, err)
 	require.False(t, found, "a RED/OPS timeout must start no cooldown")
@@ -493,8 +495,10 @@ func TestSearchRunLoop_MissingKeyWithoutSearchStartsNoGazelleCooldown(t *testing
 
 	runSearchLoopToCompletion(t, svc, state)
 
-	require.Len(t, state.run.Results, 1)
-	require.Equal(t, noGazelleKeySkipReason, state.run.Results[0].Message)
+	results := searchResultsOf(state)
+	require.Len(t, results, 1)
+	require.Equal(t, runresult.NoSite, results[0].Reason)
+	require.Equal(t, noGazelleKeySkipReason, results[0].Detail)
 	_, found, err := svc.automationStore.GetSearchHistory(t.Context(), state.opts.InstanceID, torrent.Hash)
 	require.NoError(t, err)
 	require.False(t, found, "an OPS key that the user adds later must work at the next run")
@@ -523,9 +527,10 @@ func TestSearchRunLoop_GazelleTimeoutBesideTorznabMatchIsRecorded(t *testing.T) 
 	runSearchLoopToCompletion(t, svc, state)
 
 	require.Equal(t, 1, state.run.TorrentsWithCrossSeeds, "the Torznab match must be added")
-	messages := make([]string, 0, len(state.run.Results))
-	for _, result := range state.run.Results {
-		messages = append(messages, result.Message)
+	results := searchResultsOf(state)
+	messages := make([]string, 0, len(results))
+	for _, result := range results {
+		messages = append(messages, result.Detail)
 	}
 	require.Contains(t, messages, "the site didn't answer and may be down")
 }
@@ -538,7 +543,7 @@ func TestSearchRunLoop_TorznabSearchFailureIsReported(t *testing.T) {
 	}))
 	t.Cleanup(downedTracker.Close)
 	svc, state := newTorznabSearchRunFixture(t, "crossseed-runloop-torznab-search-failure", downedTracker.URL, torrent, qbt.TorrentFiles{{Name: name + "/01 - Track.flac", Size: 123}})
-	findGazelleMatch = func(context.Context, *gazellemusic.Client, []byte, map[string]int64, int64) (*gazellemusic.Match, error) {
+	findGazelleMatch = func(context.Context, *gazellemusic.Client, []byte, map[string]int64, int64, gazellemusic.FindOptions) (*gazellemusic.Match, error) {
 		return &gazellemusic.Match{TorrentID: 4242, Title: name, Size: 123, Kind: gazellemusic.MatchHash, Host: "orpheus.network", TargetHash: mustParseHash(t, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), QueriedHash: mustParseHash(t, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")}, nil
 	}
 

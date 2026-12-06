@@ -13,7 +13,8 @@ import type { TorznabRecentSearch } from "@/types"
 
 import { SearchForm } from "./SearchForm"
 
-vi.mock("@/hooks/useMediaQuery", () => ({
+vi.mock("@/hooks/useMediaQuery", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/hooks/useMediaQuery")>(),
   useIsPhone: () => false,
   useIsMobile: () => false,
   useMediaQuery: () => false,
