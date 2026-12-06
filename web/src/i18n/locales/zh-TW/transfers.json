@@ -184,7 +184,7 @@
     },
     "categoryNeedsTarget": "請先選擇目標實例。",
     "moreOptions": "更多選項",
-    "moreOptionsHint": "儲存路徑、分類、標籤、方式、保持停止",
+    "moreOptionsHint": "儲存路徑、分類、標籤、方式、在目標上保持停止",
     "changedCount_one": "已變更 {{count}} 項",
     "changedCount_other": "已變更 {{count}} 項"
   },

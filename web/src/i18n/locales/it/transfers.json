@@ -196,7 +196,7 @@
     },
     "categoryNeedsTarget": "Seleziona prima un'istanza di destinazione.",
     "moreOptions": "Altre opzioni",
-    "moreOptionsHint": "Percorso di salvataggio, categoria, tag, metodo, lascia fermo",
+    "moreOptionsHint": "Percorso di salvataggio, categoria, tag, metodo, fermo sulla destinazione",
     "changedCount_one": "{{count}} modificata",
     "changedCount_other": "{{count}} modificate"
   },

@@ -196,7 +196,7 @@
     },
     "categoryNeedsTarget": "Selecione primeiro uma instância de destino.",
     "moreOptions": "Mais opções",
-    "moreOptionsHint": "Caminho de salvamento, categoria, tags, modo, deixar parado",
+    "moreOptionsHint": "Caminho de salvamento, categoria, tags, modo, parado no destino",
     "changedCount_one": "{{count}} alterada",
     "changedCount_other": "{{count}} alteradas"
   },

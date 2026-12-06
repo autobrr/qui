@@ -196,7 +196,7 @@
     },
     "categoryNeedsTarget": "Wähle zuerst eine Zielinstanz.",
     "moreOptions": "Weitere Optionen",
-    "moreOptionsHint": "Speicherpfad, Kategorie, Tags, Methode, gestoppt lassen",
+    "moreOptionsHint": "Speicherpfad, Kategorie, Tags, Methode, gestoppt auf dem Ziel",
     "changedCount_one": "{{count}} geändert",
     "changedCount_other": "{{count}} geändert"
   },

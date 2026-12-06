@@ -210,7 +210,7 @@
     },
     "categoryNeedsTarget": "Nejprve vyberte cílovou instanci.",
     "moreOptions": "Další možnosti",
-    "moreOptionsHint": "Cesta uložení, kategorie, tagy, způsob, nechat zastavený",
+    "moreOptionsHint": "Cesta uložení, kategorie, tagy, způsob, zastavený v cíli",
     "changedCount_one": "{{count}} změněna",
     "changedCount_few": "{{count}} změněny",
     "changedCount_other": "{{count}} změněno"

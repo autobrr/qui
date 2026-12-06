@@ -196,7 +196,7 @@
     },
     "categoryNeedsTarget": "Select a target instance first.",
     "moreOptions": "More options",
-    "moreOptionsHint": "Save path, category, tags, way, leave stopped",
+    "moreOptionsHint": "Save path, category, tags, way, target start",
     "changedCount_one": "{{count}} changed",
     "changedCount_other": "{{count}} changed"
   },

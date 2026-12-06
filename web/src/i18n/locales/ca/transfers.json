@@ -196,7 +196,7 @@
     },
     "categoryNeedsTarget": "Primer seleccioneu una instància de destinació.",
     "moreOptions": "Més opcions",
-    "moreOptionsHint": "Camí de desada, categoria, etiquetes, mètode, deixa aturat",
+    "moreOptionsHint": "Camí de desada, categoria, etiquetes, mètode, aturat a la destinació",
     "changedCount_one": "{{count}} canviada",
     "changedCount_other": "{{count}} canviades"
   },

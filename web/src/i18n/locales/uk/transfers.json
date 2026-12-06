@@ -222,7 +222,7 @@
     },
     "categoryNeedsTarget": "Спочатку виберіть цільовий екземпляр.",
     "moreOptions": "Більше параметрів",
-    "moreOptionsHint": "Шлях збереження, категорія, теги, спосіб, залишити зупиненим",
+    "moreOptionsHint": "Шлях збереження, категорія, теги, спосіб, зупинений у цільовому екземплярі",
     "changedCount_one": "Змінено {{count}}",
     "changedCount_few": "Змінено {{count}}",
     "changedCount_many": "Змінено {{count}}",
