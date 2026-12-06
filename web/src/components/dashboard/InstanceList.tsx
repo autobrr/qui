@@ -45,7 +45,7 @@ import { Link } from "@tanstack/react-router"
 import { AlertCircle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Database, Plus, RefreshCcw, Turtle } from "lucide-react"
 import { lazy, memo, Suspense, useCallback, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react"
 
-const LazyBottomSheet = lazy(() => import("@/components/kit/ResponsiveDialog").then(m => ({ default: m.BottomSheet })))
+const LazyResponsiveDialog = lazy(() => import("@/components/kit/ResponsiveDialog").then(m => ({ default: m.ResponsiveDialog })))
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -193,7 +193,6 @@ export function InstanceList({ statsData, layerOf, days, dayUploaded }: Instance
   const desktop = useMediaQuery("(min-width: 1024px)")
   const [measuredWidth, setMeasuredWidth] = useState(0)
   const [sheetId, setSheetId] = useState<number | null>(null)
-  const sheet = statsData.find(d => d.instance.id === sheetId)
 
   const containerRef = useCallback((el: HTMLDivElement | null) => {
     if (!el || typeof ResizeObserver === "undefined") return
@@ -208,7 +207,9 @@ export function InstanceList({ statsData, layerOf, days, dayUploaded }: Instance
   }, [])
 
   const showTable = measuredWidth > 0 ? measuredWidth >= 500 : desktop
+  if (showTable && sheetId !== null) setSheetId(null)
   const showDayBar = measuredWidth > 0 ? measuredWidth >= 740 : desktop
+  const sheet = showTable ? undefined : statsData.find(d => d.instance.id === sheetId)
 
   return (
     <div ref={containerRef} className="min-w-0">
@@ -614,7 +615,8 @@ function InstanceSheet({ d, layer, day, hasHistory, onClose }: { d: DashboardIns
   if (!d) return null
   return (
     <Suspense fallback={null}>
-      <LazyBottomSheet
+      <LazyResponsiveDialog
+        kind="quick"
         open
         onOpenChange={isOpen => !isOpen && onClose()}
         title={(
@@ -639,7 +641,7 @@ function InstanceSheet({ d, layer, day, hasHistory, onClose }: { d: DashboardIns
             </>
           )}
         </div>
-      </LazyBottomSheet>
+      </LazyResponsiveDialog>
     </Suspense>
   )
 }

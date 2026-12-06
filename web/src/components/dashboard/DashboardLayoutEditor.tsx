@@ -76,7 +76,17 @@ export function DashboardLayoutEditor({
   renderCard,
 }: DashboardLayoutEditorProps) {
   const { t } = useTranslation("dashboard")
-  const [draftLayout, setDraftLayout] = useState<DashboardLayout>(() => cloneDashboardLayout(savedLayout))
+  const [draftState, setDraftState] = useState<{ layout: DashboardLayout; crossZoneOverId: string | null }>(() => ({
+    layout: cloneDashboardLayout(savedLayout),
+    crossZoneOverId: null,
+  }))
+  const draftLayout = draftState.layout
+  const setDraftLayout = (next: DashboardLayout | ((prev: DashboardLayout) => DashboardLayout)) => {
+    setDraftState(prev => ({
+      layout: typeof next === "function" ? next(prev.layout) : next,
+      crossZoneOverId: null,
+    }))
+  }
   const [showCardShelf, setShowCardShelf] = useState(() => newCardIds(savedLayout).length > 0)
   const [activeDragId, setActiveDragId] = useState<DashboardCardId | null>(null)
   const [draggingSplit, setDraggingSplit] = useState<number | null>(null)
@@ -104,6 +114,7 @@ export function DashboardLayoutEditor({
     const id = event.active.id
     if (!isDashboardCardId(id)) return
     dragStartLayoutRef.current = cloneDashboardLayout(draftLayout)
+    setDraftState(prev => prev.crossZoneOverId === null ? prev : { ...prev, crossZoneOverId: null })
     setActiveDragId(id)
   }
 
@@ -112,16 +123,32 @@ export function DashboardLayoutEditor({
     if (!over || !isDashboardCardId(active.id)) return
     const activeId = active.id
     const overId = String(over.id)
-    setDraftLayout(prev => {
-      const sourceZone = findZoneOfCard(prev.zones, activeId)
-      const targetZone = resolveDropTarget(overId, prev.zones)
-      if (!sourceZone || !targetZone || sourceZone === targetZone) return prev
-      const insertIndex = parseZoneDropId(overId) !== null
-        ? prev.zones[targetZone].length
-        : isDashboardCardId(overId)
-          ? prev.zones[targetZone].indexOf(overId)
-          : prev.zones[targetZone].length
-      return moveCardToZone(prev, activeId, targetZone, insertIndex < 0 ? prev.zones[targetZone].length : insertIndex)
+    setDraftState(prev => {
+      const sourceZone = findZoneOfCard(prev.layout.zones, activeId)
+      const targetZone = resolveDropTarget(overId, prev.layout.zones)
+      if (!sourceZone || !targetZone || sourceZone === targetZone) {
+        return prev.crossZoneOverId === null || prev.crossZoneOverId === overId
+          ? prev
+          : { ...prev, crossZoneOverId: null }
+      }
+      let insertIndex: number
+      if (parseZoneDropId(overId) !== null || !isDashboardCardId(overId)) {
+        insertIndex = prev.layout.zones[targetZone].length
+      } else {
+        const overZoneIndex = prev.layout.zones[targetZone].indexOf(overId)
+        if (overZoneIndex < 0) {
+          insertIndex = prev.layout.zones[targetZone].length
+        } else if (!isDesktop) {
+          const flat = allPlacedCards(prev.layout)
+          insertIndex = flat.indexOf(activeId) < flat.indexOf(overId) ? overZoneIndex + 1 : overZoneIndex
+        } else {
+          insertIndex = overZoneIndex
+        }
+      }
+      return {
+        layout: moveCardToZone(prev.layout, activeId, targetZone, insertIndex),
+        crossZoneOverId: overId,
+      }
     })
   }
 
@@ -137,17 +164,31 @@ export function DashboardLayoutEditor({
     dragStartLayoutRef.current = null
     setActiveDragId(null)
     const { active, over } = event
-    if (!over || !isDashboardCardId(active.id)) return
+    if (!over || !isDashboardCardId(active.id)) {
+      setDraftState(prev => prev.crossZoneOverId === null ? prev : { ...prev, crossZoneOverId: null })
+      return
+    }
     const activeId = active.id
     const overId = String(over.id)
-    if (activeId === overId) return
-    setDraftLayout(prev => {
-      const sourceZone = findZoneOfCard(prev.zones, activeId)
-      const targetZone = resolveDropTarget(overId, prev.zones)
-      if (!sourceZone || !targetZone || sourceZone !== targetZone || !isDashboardCardId(overId)) return prev
-      const fromIndex = prev.zones[sourceZone].indexOf(activeId)
-      const toIndex = prev.zones[targetZone].indexOf(overId)
-      return reorderCardInZone(prev, sourceZone, fromIndex, toIndex)
+    if (activeId === overId) {
+      setDraftState(prev => prev.crossZoneOverId === null ? prev : { ...prev, crossZoneOverId: null })
+      return
+    }
+    setDraftState(prev => {
+      if (prev.crossZoneOverId === overId) {
+        return { ...prev, crossZoneOverId: null }
+      }
+      const sourceZone = findZoneOfCard(prev.layout.zones, activeId)
+      const targetZone = resolveDropTarget(overId, prev.layout.zones)
+      if (!sourceZone || !targetZone || sourceZone !== targetZone || !isDashboardCardId(overId)) {
+        return prev.crossZoneOverId === null ? prev : { ...prev, crossZoneOverId: null }
+      }
+      const fromIndex = prev.layout.zones[sourceZone].indexOf(activeId)
+      const toIndex = prev.layout.zones[targetZone].indexOf(overId)
+      return {
+        layout: reorderCardInZone(prev.layout, sourceZone, fromIndex, toIndex),
+        crossZoneOverId: null,
+      }
     })
   }
 

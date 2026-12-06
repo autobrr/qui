@@ -17,6 +17,7 @@ import {
   writeClientSetting
 } from "@/lib/client-settings"
 import {
+  allPlacedCards,
   cloneDashboardLayout,
   DASHBOARD_CARD_IDS,
   DASHBOARD_LAYOUT_SETTING_KEY,
@@ -441,5 +442,77 @@ describe("DashboardLayoutBoard", () => {
     const overlayLink = overlay.querySelector("a")
     expect(overlayLink).not.toBeNull()
     expect(overlayLink?.closest("[inert]")).not.toBeNull()
+  })
+
+  it("keeps a cross-zone card drop at its preview slot while preserving subsequent and same-zone reorders", () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByText("toggle-edit"))
+
+    dragStart("needs-attention")
+    dragOver("needs-attention", "top-trackers")
+    dragEnd("needs-attention", "top-trackers")
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+
+    let saved = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(saved.zones.col1).toEqual(["speed-chart", "instances", "needs-attention", "top-trackers"])
+    expect(saved.zones.col2).toEqual(["storage", "library"])
+
+    fireEvent.click(screen.getByText("toggle-edit"))
+    dragStart("needs-attention")
+    dragOver("needs-attention", "speed-chart")
+    dragEnd("needs-attention", "speed-chart")
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+
+    saved = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(saved.zones.col1).toEqual(["needs-attention", "speed-chart", "instances", "top-trackers"])
+
+    fireEvent.click(screen.getByText("toggle-edit"))
+    dragStart("storage")
+    dragOver("storage", "top-trackers")
+    dragOver("storage", "instances")
+    dragEnd("storage", "instances")
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+
+    saved = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(saved.zones.col1).toEqual(["needs-attention", "speed-chart", "storage", "instances", "top-trackers"])
+    expect(saved.zones.col2).toEqual(["library"])
+  })
+
+  it("reorders cards upward and downward across zone boundaries in single-column mobile view", () => {
+    stubDesktop(false)
+    render(<Harness />)
+    fireEvent.click(screen.getByText("toggle-edit"))
+
+    dragStart("needs-attention")
+    dragOver("needs-attention", "top-trackers")
+    dragEnd("needs-attention", "top-trackers")
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+
+    let saved = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(allPlacedCards(saved)).toEqual(["speed-chart", "instances", "needs-attention", "top-trackers", "storage", "library"])
+
+    fireEvent.click(screen.getByText("toggle-edit"))
+    dragStart("top-trackers")
+    dragOver("top-trackers", "storage")
+    dragEnd("top-trackers", "storage")
+    fireEvent.click(screen.getByRole("button", { name: "Done" }))
+
+    saved = readClientSetting(DASHBOARD_LAYOUT_SETTING_KEY, {
+      defaultValue: DEFAULT_DASHBOARD_LAYOUT,
+      parse: parseDashboardLayout,
+    })
+    expect(allPlacedCards(saved)).toEqual(["speed-chart", "instances", "needs-attention", "storage", "top-trackers", "library"])
   })
 })
