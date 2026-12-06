@@ -3,64 +3,42 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useLayoutRoute } from "@/contexts/LayoutRouteContext"
-import { routeQueryOf, warmTorrentList } from "@/components/torrents/torrent-list-warm"
-import { warmWhenSignedIn } from "@/lib/query-client"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
-import { Torrents, type TorrentsSearch } from "@/pages/Torrents"
+import { lazyPage } from "@/lib/lazy-route"
+import { warmWhenSignedIn } from "@/lib/query-client"
+import { pickEnum, pickNumber, pickString } from "@/lib/search-params"
 import { createFileRoute } from "@tanstack/react-router"
-import { useLayoutEffect } from "react"
-import { useTranslation } from "react-i18next"
-import { z } from "zod"
 
-const unifiedSearchSchema = z.object({
-  modal: z.enum(["add-torrent", "create-torrent", "tasks"]).optional(),
-  torrent: z.string().optional(),
-  tab: z.string().optional(),
-  instance: z.coerce.number().optional(),
-})
+const UNIFIED_MODALS = ["add-torrent", "create-torrent", "tasks"] as const
+
+interface UnifiedSearch {
+  modal?: (typeof UNIFIED_MODALS)[number]
+  torrent?: string
+  tab?: string
+  instance?: number
+}
+
+function validateUnifiedSearch(search: Record<string, unknown>): UnifiedSearch {
+  const out: UnifiedSearch = {}
+  const modal = pickEnum(search.modal, UNIFIED_MODALS)
+  const torrent = pickString(search.torrent)
+  const tab = pickString(search.tab)
+  const instance = pickNumber(search.instance)
+  if (modal !== undefined) out.modal = modal
+  if (torrent !== undefined) out.torrent = torrent
+  if (tab !== undefined) out.tab = tab
+  if (instance !== undefined) out.instance = instance
+  return out
+}
 
 export const Route = createFileRoute("/_authenticated/instances/")({
-  validateSearch: unifiedSearchSchema,
-  loaderDeps: ({ search }) => ({ q: routeQueryOf(search) }),
-  loader: ({ context, deps }) => warmWhenSignedIn(context.queryClient, client => warmTorrentList(client, ALL_INSTANCES_ID, deps.q)),
-  component: UnifiedInstanceTorrents,
+  validateSearch: validateUnifiedSearch,
+  loaderDeps: ({ search }) => ({ search }),
+  loader: ({ context, deps }) => warmWhenSignedIn(context.queryClient, (client) => {
+    void import("@/components/torrents/torrent-list-warm").then(m => m.warmTorrentList(client, ALL_INSTANCES_ID, m.routeQueryOf(deps.search)))
+  }),
+  component: lazyPage(() => import("@/pages/Torrents"), "UnifiedInstanceTorrentsRoute", ["torrents", "instances"]),
   staticData: {
     title: { titleKey: "unifiedScope.unified", titleNs: "common" },
   },
 })
-
-function UnifiedInstanceTorrents() {
-  const { t } = useTranslation("common")
-  const search = Route.useSearch()
-  const navigate = Route.useNavigate()
-  const { setLayoutRouteState, resetLayoutRouteState } = useLayoutRoute()
-
-  useLayoutEffect(() => {
-    setLayoutRouteState({
-      showInstanceControls: true,
-      instanceId: ALL_INSTANCES_ID,
-    })
-
-    return () => {
-      resetLayoutRouteState()
-    }
-  }, [resetLayoutRouteState, setLayoutRouteState])
-
-  const handleSearchChange = (newSearch: TorrentsSearch) => {
-    navigate({
-      search: newSearch,
-      replace: true,
-    })
-  }
-
-  return (
-    <Torrents
-      instanceId={ALL_INSTANCES_ID}
-      instanceName={t("unifiedScope.unified")}
-      isAllInstancesView
-      search={search}
-      onSearchChange={handleSearchChange}
-    />
-  )
-}

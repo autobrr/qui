@@ -3,11 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { prefetchCrossSeedSection } from "@/components/cross-seed/SectionStatus"
-import { crossSeedSearchSchema, type CrossSeedTab } from "@/components/cross-seed/tabs"
-import { warmCrossSeed } from "@/components/layout/page-warm"
+import { crossSeedSearchSchema } from "@/components/cross-seed/tabs"
+import { lazyPage } from "@/lib/lazy-route"
 import { warmWhenSignedIn } from "@/lib/query-client"
-import { CrossSeedPage } from "@/pages/CrossSeedPage"
 import { createFileRoute } from "@tanstack/react-router"
 
 export const Route = createFileRoute("/_authenticated/cross-seed")({
@@ -17,27 +15,11 @@ export const Route = createFileRoute("/_authenticated/cross-seed")({
   validateSearch: crossSeedSearchSchema,
   loaderDeps: ({ search }) => ({ tab: search.tab }),
   loader: ({ context, deps }) => warmWhenSignedIn(context.queryClient, (client) => {
-    warmCrossSeed(client)
-    if (deps.tab) prefetchCrossSeedSection(client, deps.tab)
+    void import("@/components/layout/page-warm").then(m => m.warmCrossSeed(client))
+    if (deps.tab) {
+      const tab = deps.tab
+      void import("@/components/cross-seed/SectionStatus").then(m => m.prefetchCrossSeedSection(client, tab))
+    }
   }),
-  component: CrossSeedRoute,
+  component: lazyPage(() => import("@/pages/CrossSeedPage"), "CrossSeedRoute", ["crossseed", "instances"]),
 })
-
-function CrossSeedRoute() {
-  const search = Route.useSearch()
-  const navigate = Route.useNavigate()
-
-  const handleTabChange = (tab: CrossSeedTab | undefined, { replace }: { replace: boolean }) => {
-    navigate({
-      search: { tab },
-      replace,
-    })
-  }
-
-  return (
-    <CrossSeedPage
-      activeTab={search.tab}
-      onTabChange={handleTabChange}
-    />
-  )
-}

@@ -4,6 +4,7 @@
  */
 
 import { AUTOMATIONS_NAV_GROUPS, DEFAULT_AUTOMATIONS_TAB, type AutomationsTab } from "@/components/automations/tabs"
+import { getRouteApi } from "@tanstack/react-router"
 import { OrphanScanNavStatus, ReannounceNavStatus } from "@/components/automations/AutomationsNavStatus"
 import { WorkflowsNavStatus } from "@/components/automations/WorkflowsNavStatus"
 import { OrphanScanOverview } from "@/components/instances/preferences/OrphanScanOverview"
@@ -94,5 +95,25 @@ export function Automations({ activeTab, onTabChange }: AutomationsProps) {
         hasIdentity={configureOrphanScanInstance?.capabilities.identity}
       />
     </>
+  )
+}
+
+export function AutomationsRoute() {
+  const route = getRouteApi("/_authenticated/automations")
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+
+  const handleTabChange = (tab: AutomationsTab | undefined, { replace }: { replace: boolean }) => {
+    navigate({
+      search: { tab },
+      replace,
+    })
+  }
+
+  return (
+    <Automations
+      activeTab={search.tab}
+      onTabChange={handleTabChange}
+    />
   )
 }

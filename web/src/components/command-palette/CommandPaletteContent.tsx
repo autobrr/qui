@@ -15,7 +15,7 @@ import { isMac, keyLabels, modShortcut } from "@/lib/keyboard"
 import { passwordManagerAttributes } from "@/lib/password-manager"
 import { Command as CommandPrimitive } from "cmdk"
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Search, X } from "lucide-react"
-import { type CSSProperties, type KeyboardEvent, type ReactNode, useId, useReducer, useRef } from "react"
+import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, useId, useReducer, useRef } from "react"
 import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { findEntry, INITIAL_PALETTE_STATE, type PaletteEntry, type PaletteGroup, paletteKeyAction, paletteReducer, searchEntries } from "./palette"
@@ -40,12 +40,12 @@ function Hint({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export function CommandPaletteContent({ close, startText = "" }: { close: () => void; startText?: string }) {
+export function CommandPaletteContent({ close, startText = "", openerRef }: { close: () => void; startText?: string; openerRef?: RefObject<HTMLElement | null> }) {
   const { t } = useTranslation(["common", "torrents"])
   const [state, dispatch] = useReducer(paletteReducer, { ...INITIAL_PALETTE_STATE, query: startText })
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  const returnFocus = useReturnFocus()
+  const returnFocus = useReturnFocus(openerRef)
   const idPrefix = useId()
   const touch = useMediaQuery("(pointer: coarse)")
   const visibleHeight = useVisibleHeight()
@@ -151,7 +151,10 @@ export function CommandPaletteContent({ close, startText = "" }: { close: () => 
       showCloseButton={false}
       overlayClassName="bg-black/40 backdrop-blur-sm"
       aria-describedby={undefined}
-      onOpenAutoFocus={returnFocus.remember}
+      onOpenAutoFocus={(event) => {
+        returnFocus.remember()
+        if (document.activeElement === inputRef.current) event.preventDefault()
+      }}
       onCloseAutoFocus={returnFocus.restore}
       style={visibleHeight === null ? undefined : { "--visible-height": `${visibleHeight}px` } as CSSProperties}
       className="top-[calc(var(--visible-height,100vh)*0.12)] flex max-h-[calc(var(--visible-height,100vh)*0.76)] translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl bg-popover p-0 text-popover-foreground shadow-2xl outline-none sm:max-w-2xl"

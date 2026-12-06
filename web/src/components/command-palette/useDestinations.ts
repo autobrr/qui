@@ -22,7 +22,7 @@ import type { PaletteEntry, PaletteGroup } from "./palette"
 import { useThemeEntry } from "./useThemeEntry"
 
 export function useDestinations(close: () => void): PaletteGroup[] {
-  const { t } = useTranslation(["common", "settings", "crossseed", "rss", "dashboard", "search", "automations", "instances", "torrents"])
+  const { t } = useTranslation(["common", "settings", "crossseed", "rss", "dashboard", "search", "automations", "instances", "torrents", "transfers"])
   const navigate = useNavigate()
   const router = useRouter()
   const location = useLocation()

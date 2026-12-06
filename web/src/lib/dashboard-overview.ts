@@ -28,6 +28,7 @@ export interface DashboardInstanceStats {
   appInfo: QBittorrentAppInfo | null
   altSpeedEnabled: boolean
   isLoading: boolean
+  isBootHydrated?: boolean
   error: unknown
   streamConnected: boolean
   streamError: string | null

@@ -5,7 +5,7 @@
 
 import { Dialog } from "@/components/ui/dialog"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { Circle } from "lucide-react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CommandPalette } from "./CommandPalette"
@@ -192,5 +192,32 @@ describe("CommandPalette", () => {
     const field = screen.getByRole<HTMLInputElement>("combobox")
     expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(["dash", 0, 4])
     expect(screen.getAllByRole("option").map(row => row.textContent)).toEqual(["Dashboard", "Search torrents"])
+  })
+
+  it("focuses the search field synchronously during the opener click and returns focus on close", async () => {
+    let focusedDuringClick = false
+    render(
+      <TooltipProvider>
+        <button
+          type="button"
+          onClick={() => {
+            openCommandPalette("dash")
+            const field = document.querySelector<HTMLInputElement>("[data-command-palette] input")
+            focusedDuringClick = field !== null && document.activeElement === field
+          }}
+        >
+          Find
+        </button>
+        <CommandPalette />
+      </TooltipProvider>
+    )
+    const button = screen.getByRole("button", { name: "Find" })
+    button.focus()
+
+    fireEvent.click(button)
+    expect(focusedDuringClick).toBe(true)
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" })
+    await waitFor(() => expect(document.activeElement).toBe(button))
   })
 })

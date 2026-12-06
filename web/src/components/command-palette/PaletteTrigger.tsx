@@ -8,7 +8,7 @@ import { modShortcut } from "@/lib/keyboard"
 import { cn } from "@/lib/utils"
 import { Search } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { openCommandPalette } from "./open"
+import { openCommandPalette, preloadCommandPalette } from "./open"
 
 export function PaletteTrigger({ className }: { className?: string }) {
   const { t } = useTranslation("common")
@@ -19,6 +19,7 @@ export function PaletteTrigger({ className }: { className?: string }) {
       <TooltipTrigger asChild>
         <button
           type="button"
+          onPointerDown={() => void preloadCommandPalette()}
           onClick={() => openCommandPalette()}
           aria-haspopup="dialog"
           aria-label={label}

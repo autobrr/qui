@@ -366,15 +366,6 @@
         "The same question opens from \"Cancel\" while a run of /cross-seed?tab=rss is active, with the title \"Cancel RSS Automation Run?\", and from the cancel button of a directory that is being scanned on /cross-seed?tab=directories, with the title \"Cancel the scan?\"."
       ]
     },
-    "web/src/components/dashboard/InstanceList.tsx#InstanceSheet": {
-      "routes": [
-        "/_authenticated/dashboard"
-      ],
-      "steps": [
-        "In a phone-width viewport, open /dashboard and tap an instance row in the list \"Instances\" below the Library card. A sheet opens from the bottom with the name of the instance, its speeds, its all-time totals, and facts such as Host, Torrents, and Free space.",
-        "Tap \"Open torrents\" to go to the torrent list of the instance, or swipe the sheet down to close it."
-      ]
-    },
     "web/src/components/display-profiles/DisplayProfileSheet.tsx#DisplayProfileSheet": {
       "routes": [
         "/_authenticated/instances/",
@@ -646,7 +637,7 @@
       ],
       "steps": []
     },
-    "web/src/components/layout/MobileFooterNav.tsx#MobileAppearanceDialog": {
+    "web/src/components/layout/MobileAppearanceDialog.tsx#MobileAppearanceDialog": {
       "routes": [
         "/_authenticated",
         "__root__"
@@ -1080,7 +1071,7 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/bulk-actions/BulkActionProvider.tsx#BulkActionProvider": {
+    "web/src/components/torrents/bulk-actions/BulkActionDialogs.tsx#BulkActionDialogs": {
       "routes": [
         "/_authenticated",
         "__root__"
