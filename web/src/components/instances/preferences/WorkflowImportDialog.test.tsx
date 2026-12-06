@@ -269,4 +269,32 @@ describe("WorkflowImportDialog UX", () => {
     expect(mocks.creates).toHaveLength(1)
     expect(mocks.checks).toHaveLength(2)
   })
+
+  it("ignores unrelated malformed fields during Global skip checks so an earlier bad item cannot hide a valid sibling's warning", async () => {
+    mocks.checkResponse = (payload) => {
+      const raw = payload as unknown as Record<string, unknown>
+      if ("notify" in raw && typeof raw.notify !== "boolean" && raw.notify !== null && raw.notify !== undefined) {
+        return Promise.reject(new APIError("Invalid request payload", 400))
+      }
+      return Promise.resolve({
+        willNotRunOn: [{ instanceId: 2, instanceName: "remote", field: "HARDLINK_SCOPE", requires: "local filesystem access" }],
+      })
+    }
+    renderDialog()
+    const dialog = screen.getByRole("dialog", { name: "Import workflows" })
+    const batch = [
+      { ...hardlinkRule, name: "Bad notify", notify: "true" },
+      { ...hardlinkRule, name: "Good rule", notify: true },
+    ]
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Paste JSON" }), { target: { value: JSON.stringify(batch) } })
+
+    await pickTarget(dialog, "Global")
+    const list = await within(dialog).findByRole("list", { name: "Where Global workflows won't run" }, { timeout: 3000 })
+    expect(within(list).getAllByRole("listitem").map(item => item.textContent)).toEqual([
+      "Bad notify — remote: \"Hardlink scope\" needs local filesystem access.",
+      "Good rule — remote: \"Hardlink scope\" needs local filesystem access.",
+    ])
+    expect(mocks.checks).toHaveLength(1)
+    expect(mocks.checks[0]).not.toHaveProperty("notify")
+  })
 })

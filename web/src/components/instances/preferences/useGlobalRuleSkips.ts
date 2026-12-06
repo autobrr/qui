@@ -28,6 +28,16 @@ function skipShapeKey(workflow: AutomationInput): string {
   })
 }
 
+function skipCheckPayload(workflow: AutomationInput): AutomationInput {
+  const payload: AutomationInput = {
+    name: workflow.name,
+    conditions: workflow.conditions,
+  }
+  if (workflow.freeSpaceSource !== undefined) payload.freeSpaceSource = workflow.freeSpaceSource
+  if (workflow.sortingConfig !== undefined) payload.sortingConfig = workflow.sortingConfig
+  return payload
+}
+
 export function useGlobalRuleSkips(draft: AutomationInput | null): GlobalRuleSkip[] {
   const checkedDraft = useDebounce(draft ? JSON.stringify(draft) : "", 400)
   const check = useQuery({
@@ -55,7 +65,9 @@ export function useGlobalImportSkips(
     [instances]
   )
   const rawKey = useMemo(
-    () => enabled && instances.length > 0 && workflows.length > 0 ? JSON.stringify(workflows) : "",
+    () => enabled && instances.length > 0 && workflows.length > 0
+      ? JSON.stringify(workflows.map(skipCheckPayload))
+      : "",
     [enabled, instances.length, workflows]
   )
   const checkedKey = useDebounce(rawKey, 400)
