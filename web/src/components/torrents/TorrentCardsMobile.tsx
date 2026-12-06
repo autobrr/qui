@@ -15,7 +15,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
-import { LoadingNote } from "@/components/ui/loading-note"
 import { Progress } from "@/components/ui/progress"
 import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -1153,17 +1152,17 @@ export function TorrentCardsMobile({
               ) : totalCount === 0 ? (
                 t("mobileCards.noTorrentsFound")
               ) : (
-                <>
+                <span>
                   {hasLoadedAll ? t("statusBar.torrentCount", { count: torrents.length }) : t("statusBar.torrentsLoaded", { loaded: torrents.length, total: totalCount })}
-                  {(showsPreviousScope || isLoadingMore) && <BusyMark />}
+                  {(showsPreviousScope || isLoadingMore) && <BusyMark className="ml-1.5 align-middle" />}
                   {isLoadingMore && <span className="sr-only">{t("statusBar.loadingMore")}</span>}
                   {copyGroupsReady === false && (
-                    <LoadingNote className="flex items-center gap-1">
+                    <span className="ml-1.5 inline-flex animate-appear items-center gap-1 align-middle">
                       <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
                       {t("copyGroups.grouping")}
-                    </LoadingNote>
+                    </span>
                   )}
-                </>
+                </span>
               )}
               {isStreamStatusDegraded(streamStatus) && (
                 <span className={cn("truncate", streamStatus.tone === "error" ? "text-destructive" : "text-warning")}>
