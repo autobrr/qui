@@ -1323,23 +1323,11 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.Sort(targetInstanceIDs)
 
-	actor := userActor
-	if change, gated := bulkActionChange(req); gated && len(targetInstanceIDs) > 1 {
-		lockedActor, release, err := h.syncManager.LockWrites(r.Context(), targetInstanceIDs, userActor)
-		if err != nil {
-			log.Error().Err(err).Ints("instanceIDs", targetInstanceIDs).Str("action", req.Action).Msg("Failed to wait for the writes of the instances")
-			RespondError(w, http.StatusInternalServerError, "Failed to perform bulk action")
-			return
-		}
-		defer release()
-		actor = lockedActor
-		for _, targetInstanceID := range targetInstanceIDs {
-			err := h.syncManager.CheckChange(r.Context(), targetInstanceID, change.On(targetsByInstance[targetInstanceID]), actor)
-			if respondIfRefused(w, err, targetInstanceID, "torrents:holdCheck") {
-				return
-			}
-		}
+	actor, release, ok := h.lockBulkAction(w, r, req, targetInstanceIDs, targetsByInstance)
+	if !ok {
+		return
 	}
+	defer release()
 
 	for _, targetInstanceID := range targetInstanceIDs {
 		hashes := targetsByInstance[targetInstanceID]
@@ -1378,6 +1366,27 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 	RespondJSON(w, r, http.StatusOK, map[string]string{
 		"message": "Bulk action completed successfully",
 	})
+}
+
+func (h *TorrentsHandler) lockBulkAction(w http.ResponseWriter, r *http.Request, req BulkActionRequest, instanceIDs []int, targets map[int][]string) (qbittorrent.Actor, func(), bool) {
+	change, gated := bulkActionChange(req)
+	if !gated || len(instanceIDs) < 2 {
+		return userActor, func() {}, true
+	}
+	actor, release, err := h.syncManager.LockWrites(r.Context(), instanceIDs, userActor)
+	if err != nil {
+		log.Error().Err(err).Ints("instanceIDs", instanceIDs).Str("action", req.Action).Msg("Failed to wait for the writes of the instances")
+		RespondError(w, http.StatusInternalServerError, "Failed to perform bulk action")
+		return actor, nil, false
+	}
+	for _, instanceID := range instanceIDs {
+		err := h.syncManager.CheckChange(r.Context(), instanceID, change.On(targets[instanceID]), actor)
+		if respondIfRefused(w, err, instanceID, "torrents:holdCheck") {
+			release()
+			return actor, nil, false
+		}
+	}
+	return actor, release, true
 }
 
 func torrentSelectionError(instanceID int, req BulkActionRequest) string {
