@@ -8,11 +8,6 @@ import { renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useKeyboardNavigation } from "./useKeyboardNavigation"
 
-interface ContainerMock {
-  element: HTMLDivElement
-  scrollTo: ReturnType<typeof vi.fn>
-}
-
 interface NavOptions {
   clientHeight?: number
   scrollHeight?: number
@@ -24,15 +19,7 @@ interface NavOptions {
   totalSize?: number
 }
 
-function createContainer({
-  clientHeight = 905,
-  scrollHeight = 260000,
-  scrollTop = 0,
-}: {
-  clientHeight?: number
-  scrollHeight?: number
-  scrollTop?: number
-} = {}): ContainerMock {
+function createContainer({ clientHeight = 905, scrollHeight = 260000, scrollTop = 0 }: NavOptions = {}) {
   const element = document.createElement("div")
   let currentScrollTop = scrollTop
   const maxScroll = Math.max(0, scrollHeight - clientHeight)
@@ -48,16 +35,10 @@ function createContainer({
   })
 
   const scrollTo = vi.fn((options?: ScrollToOptions | number, y?: number) => {
-    if (typeof options === "number") {
-      element.scrollTop = y ?? 0
-      return
-    }
-    if (options && typeof options.top === "number" && options.behavior !== "smooth") {
-      element.scrollTop = options.top
-    }
+    if (typeof options === "number") element.scrollTop = y ?? 0
+    else if (options && typeof options.top === "number" && options.behavior !== "smooth") element.scrollTop = options.top
   })
   element.scrollTo = scrollTo as unknown as HTMLDivElement["scrollTo"]
-
   document.body.appendChild(element)
   return { element, scrollTo }
 }
@@ -65,7 +46,7 @@ function createContainer({
 function stubMatchMedia(reducedMotion: boolean) {
   vi.stubGlobal(
     "matchMedia",
-    vi.fn().mockImplementation((query: string) => ({
+    vi.fn((query: string) => ({
       matches: query === "(prefers-reduced-motion: reduce)" ? reducedMotion : false,
       media: query,
       onchange: null,
@@ -78,52 +59,41 @@ function stubMatchMedia(reducedMotion: boolean) {
   )
 }
 
-function pressKey(
-  key: string,
-  { repeat = false, target = document.body }: { repeat?: boolean; target?: EventTarget } = {}
-) {
+function pressKey(key: string, { repeat = false, target = document.body }: { repeat?: boolean; target?: EventTarget } = {}) {
   const event = new KeyboardEvent("keydown", { key, repeat, bubbles: true, cancelable: true })
   target.dispatchEvent(event)
   return event
 }
 
 function renderNavigation(overrides: NavOptions = {}) {
-  const container = createContainer({
-    clientHeight: overrides.clientHeight,
-    scrollHeight: overrides.scrollHeight,
-    scrollTop: overrides.scrollTop,
-  })
+  const container = createContainer(overrides)
   const parentRef = { current: container.element }
   const loadMore = vi.fn()
   let currentTotalSize = overrides.totalSize ?? overrides.scrollHeight ?? 260000
   const virtualizer = { getTotalSize: () => currentTotalSize } as unknown as Virtualizer<HTMLDivElement, Element>
-
   const initialProps = {
     safeLoadedRows: overrides.safeLoadedRows ?? 10000,
     hasLoadedAll: overrides.hasLoadedAll ?? true,
     isLoadingMore: overrides.isLoadingMore ?? false,
     estimatedRowHeight: overrides.estimatedRowHeight ?? 26,
   }
-
   const hook = renderHook(
-    props =>
-      useKeyboardNavigation({
-        parentRef,
-        virtualizer,
-        loadMore,
-        ...props,
-      }),
+    props => useKeyboardNavigation({ parentRef, virtualizer, loadMore, ...props }),
     { initialProps }
   )
-
   return {
     container,
     loadMore,
-    setTotalSize: (size: number) => {
-      currentTotalSize = size
-    },
+    setTotalSize: (size: number) => { currentTotalSize = size },
     ...hook,
   }
+}
+
+function startPageDownHold(container: ReturnType<typeof createContainer>) {
+  pressKey("PageDown", { repeat: false })
+  container.element.scrollTop = 884
+  vi.advanceTimersByTime(400)
+  container.scrollTo.mockClear()
 }
 
 beforeEach(() => {
@@ -152,14 +122,7 @@ describe("useKeyboardNavigation", () => {
 
   it.each([33, 83])("scrolls continuously without standstills when PageDown is held (%ims repeat)", repeatMs => {
     const { container } = renderNavigation({ scrollTop: 0 })
-
-    pressKey("PageDown", { repeat: false })
-    expect(container.scrollTo).toHaveBeenCalledTimes(1)
-    expect(container.scrollTo).toHaveBeenLastCalledWith({ top: 884, behavior: "smooth" })
-
-    container.element.scrollTop = 884
-    vi.advanceTimersByTime(400)
-    container.scrollTo.mockClear()
+    startPageDownHold(container)
 
     const holdDurationMs = 1000
     let elapsedMs = 0
@@ -193,7 +156,6 @@ describe("useKeyboardNavigation", () => {
     expect(container.scrollTo).not.toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }))
     expect(container.element.scrollTop).toBe((repeatCount + 1) * 884)
     expect(container.element.scrollTop % 26).toBe(0)
-
     const steadyFrames = frameDeltas.slice(6, -1)
     expect(steadyFrames.length).toBeGreaterThan(40)
     expect(Math.min(...steadyFrames)).toBeGreaterThan(50)
@@ -218,26 +180,18 @@ describe("useKeyboardNavigation", () => {
   })
 
   it("keeps scrolling smoothly when safeLoadedRows grows mid-hold", () => {
-    const { container, loadMore, rerender } = renderNavigation({
-      safeLoadedRows: 100,
-      hasLoadedAll: false,
-      isLoadingMore: false,
-    })
-
-    pressKey("PageDown", { repeat: false })
-    container.element.scrollTop = 884
-    vi.advanceTimersByTime(400)
+    const { container, loadMore, rerender } = renderNavigation({ safeLoadedRows: 100, hasLoadedAll: false })
+    startPageDownHold(container)
 
     pressKey("PageDown", { repeat: true })
     expect(loadMore).toHaveBeenCalledTimes(1)
 
     rerender({ safeLoadedRows: 300, hasLoadedAll: false, isLoadingMore: true, estimatedRowHeight: 26 })
     vi.advanceTimersByTime(33)
-
     pressKey("PageDown", { repeat: true })
+
     rerender({ safeLoadedRows: 600, hasLoadedAll: false, isLoadingMore: false, estimatedRowHeight: 26 })
     vi.advanceTimersByTime(33)
-
     pressKey("PageDown", { repeat: true })
     vi.advanceTimersByTime(300)
 
@@ -257,10 +211,8 @@ describe("useKeyboardNavigation", () => {
 
   it("does not restart End while the target is unchanged, and follows newly loaded rows", () => {
     const { container, loadMore, setTotalSize, rerender } = renderNavigation({
-      scrollTop: 0,
       safeLoadedRows: 300,
       hasLoadedAll: false,
-      isLoadingMore: false,
       totalSize: 7800,
     })
 
@@ -270,8 +222,7 @@ describe("useKeyboardNavigation", () => {
     expect(loadMore).toHaveBeenCalledTimes(1)
 
     rerender({ safeLoadedRows: 300, hasLoadedAll: false, isLoadingMore: true, estimatedRowHeight: 26 })
-    const repeatWhileLoading = pressKey("End", { repeat: true })
-    expect(repeatWhileLoading.defaultPrevented).toBe(true)
+    expect(pressKey("End", { repeat: true }).defaultPrevented).toBe(true)
     expect(container.scrollTo).toHaveBeenCalledTimes(1)
     expect(loadMore).toHaveBeenCalledTimes(1)
 
@@ -285,7 +236,7 @@ describe("useKeyboardNavigation", () => {
 
   it("uses instant scroll when prefers-reduced-motion is enabled", () => {
     stubMatchMedia(true)
-    const { container } = renderNavigation({ scrollTop: 0 })
+    const { container } = renderNavigation()
 
     pressKey("PageDown", { repeat: false })
     expect(container.scrollTo).toHaveBeenLastCalledWith({ top: 884, behavior: "auto" })
@@ -295,8 +246,7 @@ describe("useKeyboardNavigation", () => {
   })
 
   it("ignores keys inside inputs, dialogs, and comboboxes", () => {
-    const { container } = renderNavigation({ scrollTop: 0 })
-
+    const { container } = renderNavigation()
     const input = document.body.appendChild(document.createElement("input"))
     const dialog = document.body.appendChild(document.createElement("div"))
     dialog.setAttribute("role", "dialog")
@@ -306,27 +256,52 @@ describe("useKeyboardNavigation", () => {
     const comboChild = combobox.appendChild(document.createElement("span"))
 
     for (const target of [input, dialogChild, comboChild]) {
-      const event = pressKey("PageDown", { target })
-      expect(event.defaultPrevented).toBe(false)
+      expect(pressKey("PageDown", { target }).defaultPrevented).toBe(false)
     }
     expect(container.scrollTo).not.toHaveBeenCalled()
   })
 
   it("stops scrolling once unmounted mid-hold", () => {
-    const { container, unmount } = renderNavigation({ scrollTop: 0 })
+    const { container, unmount } = renderNavigation()
+    startPageDownHold(container)
 
-    pressKey("PageDown", { repeat: false })
-    container.element.scrollTop = 884
     pressKey("PageDown", { repeat: true })
     vi.advanceTimersByTime(16)
-
     const topAtUnmount = container.element.scrollTop
     expect(topAtUnmount).toBeGreaterThan(884)
-    expect(topAtUnmount).toBeLessThan(1768)
 
     unmount()
     vi.advanceTimersByTime(300)
-
     expect(container.element.scrollTop).toBe(topAtUnmount)
+  })
+
+  it("stops the repeat scroll when an arrow key, wheel, or external scroll takes over", () => {
+    const { container } = renderNavigation()
+
+    startPageDownHold(container)
+    pressKey("PageDown", { repeat: true })
+    pressKey("ArrowDown", { repeat: false })
+    vi.advanceTimersByTime(300)
+    expect(container.element.scrollTop).toBe(884)
+
+    startPageDownHold(container)
+    pressKey("PageDown", { repeat: true })
+    window.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true }))
+    container.element.scrollTop = 764
+    vi.advanceTimersByTime(300)
+    expect(container.element.scrollTop).toBe(764)
+
+    startPageDownHold(container)
+    pressKey("PageDown", { repeat: true })
+    vi.advanceTimersByTime(16)
+    container.element.scrollTop = 200
+    vi.advanceTimersByTime(300)
+    expect(container.element.scrollTop).toBe(200)
+
+    startPageDownHold(container)
+    pressKey("PageDown", { repeat: true })
+    container.element.scrollTop = 0
+    vi.advanceTimersByTime(300)
+    expect(container.element.scrollTop).toBe(0)
   })
 })

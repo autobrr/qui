@@ -21,6 +21,7 @@ interface RepeatingHold {
   lastRepeatTime: number
   repeatIntervalMs: number | null
   pageHeight: number
+  expectedScrollTop: number
 }
 
 type ScrollHold =
@@ -66,19 +67,31 @@ export function useKeyboardNavigation({
     const container = parentRef.current
     if (!container) return
 
+    const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight)
+    const targetOffset = Math.min(hold.targetOffset, maxScrollTop)
+
+    const takenOver =
+      hold.lastFrameTime > 0
+        ? Math.abs(container.scrollTop - hold.expectedScrollTop) > SNAP_THRESHOLD_PX
+        : container.scrollTop < Math.min(hold.expectedScrollTop, targetOffset) - SNAP_THRESHOLD_PX ||
+          container.scrollTop > Math.max(hold.expectedScrollTop, targetOffset) + SNAP_THRESHOLD_PX
+    if (takenOver) {
+      stopHold(holdRef)
+      return
+    }
+
     const dt =
       hold.lastFrameTime > 0
         ? Math.min(now - hold.lastFrameTime, MAX_FRAME_DELTA_MS)
         : MIN_REPEAT_INTERVAL_MS
     hold.lastFrameTime = now
 
-    const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight)
-    const targetOffset = Math.min(hold.targetOffset, maxScrollTop)
     const remaining = targetOffset - container.scrollTop
 
     if (Math.abs(remaining) <= SNAP_THRESHOLD_PX) {
       container.scrollTop = targetOffset
       hold.lastFrameTime = 0
+      hold.expectedScrollTop = container.scrollTop
       return
     }
 
@@ -86,6 +99,7 @@ export function useKeyboardNavigation({
     const speed = Math.max(hold.pageHeight, Math.abs(remaining)) / intervalMs
     const prevTop = container.scrollTop
     container.scrollTop = prevTop + Math.sign(remaining) * Math.min(Math.abs(remaining), speed * dt)
+    hold.expectedScrollTop = container.scrollTop
 
     if (container.scrollTop === prevTop) {
       hold.lastFrameTime = 0
@@ -104,6 +118,7 @@ export function useKeyboardNavigation({
       target.closest("[role=\"dialog\"]") ||
       target.closest("[role=\"combobox\"]")
     ) {
+      stopHold(holdRef)
       return
     }
 
@@ -113,7 +128,10 @@ export function useKeyboardNavigation({
     if (!container) return
 
     const navigationKeys = ["PageUp", "PageDown", "Home", "End"]
-    if (!navigationKeys.includes(key)) return
+    if (!navigationKeys.includes(key)) {
+      stopHold(holdRef)
+      return
+    }
 
     event.preventDefault()
     event.stopPropagation()
@@ -131,81 +149,60 @@ export function useKeyboardNavigation({
       case "PageUp":
       case "PageDown": {
         const direction = key === "PageDown" ? 1 : -1
+        const isSmoothRepeat = event.repeat && !prefersReducedMotion
 
-        if (!event.repeat || prefersReducedMotion) {
-          stopHold(holdRef)
-          const currentRowIndex = Math.floor(container.scrollTop / estimatedRowHeight)
-          const targetIndex =
-            direction > 0
-              ? Math.min(safeLoadedRows - 1, currentRowIndex + rowsPerPage)
-              : Math.max(0, currentRowIndex - rowsPerPage)
-          const targetOffset = Math.max(0, targetIndex * estimatedRowHeight)
+        const baseRowIndex = !isSmoothRepeat
+          ? Math.floor(container.scrollTop / estimatedRowHeight)
+          : hold.phase === "repeating" || hold.phase === "single"
+            ? Math.round(hold.targetOffset / estimatedRowHeight)
+            : Math.round(container.scrollTop / estimatedRowHeight)
 
-          if (!prefersReducedMotion) {
-            holdRef.current = { phase: "single", targetOffset: Math.min(maxScrollTop, targetOffset) }
-          }
-
-          container.scrollTo({
-            top: targetOffset,
-            behavior: scrollBehavior,
-          })
-
-          if (targetIndex >= safeLoadedRows - LOAD_MORE_THRESHOLD && !hasLoadedAll && !isLoadingMore) {
-            loadMore()
-          }
-          break
-        }
-
-        const now = performance.now()
-        let baseOffset: number
-        let nextIntervalMs: number | null = null
-
-        if (hold.phase === "repeating") {
-          baseOffset = hold.targetOffset
-          const gap = now - hold.lastRepeatTime
-          if (gap <= MAX_REPEAT_INTERVAL_MS) {
-            const clampedGap = Math.max(MIN_REPEAT_INTERVAL_MS, gap)
-            nextIntervalMs =
-              hold.repeatIntervalMs === null ? clampedGap : (hold.repeatIntervalMs + clampedGap) / 2
-          } else {
-            nextIntervalMs = hold.repeatIntervalMs
-          }
-        } else if (
-          hold.phase === "single" &&
-          Math.abs(container.scrollTop - hold.targetOffset) <= pageHeight
-        ) {
-          baseOffset = hold.targetOffset
-        } else {
-          baseOffset = Math.round(container.scrollTop / estimatedRowHeight) * estimatedRowHeight
-        }
-
-        const baseRowIndex = Math.round(baseOffset / estimatedRowHeight)
         const targetIndex =
           direction > 0
             ? Math.min(safeLoadedRows - 1, baseRowIndex + rowsPerPage)
             : Math.max(0, baseRowIndex - rowsPerPage)
-        const targetOffset = Math.max(0, Math.min(maxScrollTop, targetIndex * estimatedRowHeight))
+        const targetOffset = Math.max(0, targetIndex * estimatedRowHeight)
 
-        const existingRafId = hold.phase === "repeating" ? hold.rafId : null
-        const existingFrameTime = hold.phase === "repeating" ? hold.lastFrameTime : 0
+        if (!isSmoothRepeat) {
+          stopHold(holdRef)
+          if (!prefersReducedMotion) {
+            holdRef.current = { phase: "single", targetOffset: Math.min(maxScrollTop, targetOffset) }
+          }
+          container.scrollTo({ top: targetOffset, behavior: scrollBehavior })
+        } else {
+          const now = performance.now()
+          const clampedTarget = Math.min(maxScrollTop, targetOffset)
+          let activeHold: RepeatingHold
 
-        if (hold.phase !== "repeating") {
-          container.scrollTo({ top: container.scrollTop, behavior: "auto" })
-        }
+          if (hold.phase === "repeating") {
+            const gap = now - hold.lastRepeatTime
+            if (gap <= MAX_REPEAT_INTERVAL_MS) {
+              const clampedGap = Math.max(MIN_REPEAT_INTERVAL_MS, gap)
+              hold.repeatIntervalMs =
+                hold.repeatIntervalMs === null ? clampedGap : (hold.repeatIntervalMs + clampedGap) / 2
+            }
+            hold.targetOffset = clampedTarget
+            hold.lastRepeatTime = now
+            hold.pageHeight = pageHeight
+            activeHold = hold
+          } else {
+            activeHold = {
+              phase: "repeating",
+              rafId: null,
+              targetOffset: clampedTarget,
+              lastFrameTime: 0,
+              lastRepeatTime: now,
+              repeatIntervalMs: null,
+              pageHeight,
+              expectedScrollTop: container.scrollTop,
+            }
+            holdRef.current = activeHold
+          }
 
-        const nextHold: RepeatingHold = {
-          phase: "repeating",
-          rafId: existingRafId,
-          targetOffset,
-          lastFrameTime: existingRafId === null ? 0 : existingFrameTime,
-          lastRepeatTime: now,
-          repeatIntervalMs: nextIntervalMs,
-          pageHeight,
-        }
-        holdRef.current = nextHold
-
-        if (Math.abs(targetOffset - container.scrollTop) > SNAP_THRESHOLD_PX && nextHold.rafId === null) {
-          nextHold.rafId = window.requestAnimationFrame(stepRepeatScroll)
+          if (Math.abs(clampedTarget - container.scrollTop) > SNAP_THRESHOLD_PX && activeHold.rafId === null) {
+            activeHold.expectedScrollTop = container.scrollTop
+            activeHold.rafId = window.requestAnimationFrame(stepRepeatScroll)
+          }
         }
 
         if (targetIndex >= safeLoadedRows - LOAD_MORE_THRESHOLD && !hasLoadedAll && !isLoadingMore) {
@@ -217,11 +214,7 @@ export function useKeyboardNavigation({
       case "Home": {
         if (event.repeat) return
         stopHold(holdRef)
-
-        container.scrollTo({
-          top: 0,
-          behavior: scrollBehavior,
-        })
+        container.scrollTo({ top: 0, behavior: scrollBehavior })
         break
       }
 
@@ -233,11 +226,7 @@ export function useKeyboardNavigation({
         if (!event.repeat || hold.phase !== "end" || hold.targetOffset !== targetOffset) {
           stopHold(holdRef)
           holdRef.current = { phase: "end", targetOffset }
-
-          container.scrollTo({
-            top: targetOffset,
-            behavior: scrollBehavior,
-          })
+          container.scrollTo({ top: targetOffset, behavior: scrollBehavior })
         }
 
         if (!hasLoadedAll && !isLoadingMore) {
@@ -250,10 +239,13 @@ export function useKeyboardNavigation({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => handleKeyDown(event)
+    const onWheel = () => stopHold(holdRef)
     window.addEventListener("keydown", onKeyDown)
+    window.addEventListener("wheel", onWheel, { passive: true })
 
     return () => {
       window.removeEventListener("keydown", onKeyDown)
+      window.removeEventListener("wheel", onWheel)
       stopHold(holdRef)
     }
   }, [])
