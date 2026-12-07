@@ -276,7 +276,6 @@
     "smartSearchAuto": "暂停输入 250 毫秒后自动搜索",
     "smartSearchShortcut": "按 {{shortcutKey}} 跳转到搜索框",
     "smartSearchPalette": "按 {{shortcutKey}} 打开命令面板",
-    "torrentCreationTasksTitle": "种子创建任务",
     "allScope": "全部",
     "unified": "统一视图"
   },

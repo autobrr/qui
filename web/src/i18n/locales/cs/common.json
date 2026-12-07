@@ -296,7 +296,6 @@
     "smartSearchAuto": "Automaticky hledá po 250ms pauze",
     "smartSearchShortcut": "Stiskněte {{shortcutKey}} pro přechod do hledání",
     "smartSearchPalette": "Stiskněte {{shortcutKey}} pro otevření palety příkazů",
-    "torrentCreationTasksTitle": "Úlohy vytváření torrentů",
     "allScope": "VŠE",
     "unified": "Unifikované"
   },

@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
+import { DialogActions } from "@/components/kit/DialogActions"
 import { ListPlaceholder } from "@/components/kit/Placeholder"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { LoadingNote } from "@/components/ui/loading-note"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -366,7 +368,6 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     },
     onSuccess: () => {
       toast.success(t("detailsPanel.toast.peerBanned"))
-      setShowBanPeerDialog(false)
       setPeerToBan(null)
       queryClient.invalidateQueries({ queryKey: ["torrent-peers", instanceId, torrent?.hash] })
     },
@@ -427,9 +428,9 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     setShowBanPeerDialog(true)
   }, [])
 
-  const handleBanPeerConfirm = useCallback(() => {
+  const handleBanPeerConfirm = useCallback(async () => {
     if (peerToBan && canBanPeer(peerToBan)) {
-      banPeerMutation.mutate(peerToBan.key)
+      await banPeerMutation.mutateAsync(peerToBan.key)
     }
   }, [peerToBan, banPeerMutation])
 
@@ -461,36 +462,28 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
     setSelectedCrossSeedTorrents(new Set())
   }, [])
 
-  const { mutate: deleteTorrents, isPending: deleting } = useDeleteFromDetails(instanceId, torrent?.hash, sendBulkAction)
+  const { mutateAsync: deleteTorrents } = useDeleteFromDetails(instanceId, torrent?.hash, sendBulkAction)
 
-  const handleDeleteCrossSeed = useCallback(() => {
+  const handleDeleteCrossSeed = useCallback(async () => {
     const targets = matchingTorrents
       .filter(match => selectedCrossSeedTorrents.has(matchKey(match)))
       .map(match => ({ instanceId: match.instanceId, hash: match.hash }))
     if (targets.length === 0) return
 
-    deleteTorrents({ targets, deleteFiles: deleteCrossSeedFiles }, {
-      onSuccess: () => {
-        toast.success(t("detailsPanel.toast.deletedTorrents", { count: targets.length }))
-        setSelectedCrossSeedTorrents(new Set())
-        setShowDeleteCrossSeedDialog(false)
-      },
-    })
+    await deleteTorrents({ targets, deleteFiles: deleteCrossSeedFiles })
+    toast.success(t("detailsPanel.toast.deletedTorrents", { count: targets.length }))
+    setSelectedCrossSeedTorrents(new Set())
   }, [selectedCrossSeedTorrents, matchingTorrents, deleteCrossSeedFiles, deleteTorrents, t])
 
   const shownHashRef = useRef(torrent?.hash)
   shownHashRef.current = torrent?.hash
-  const handleDeleteCurrent = useCallback(() => {
+  const handleDeleteCurrent = useCallback(async () => {
     if (!torrent) return
     const name = incognito.torrentName(torrent)
     const hash = torrent.hash
-    deleteTorrents({ targets: [{ instanceId, hash }], deleteFiles: deleteCurrentFiles }, {
-      onSuccess: () => {
-        toast.success(t("detailsPanel.toast.deletedTorrent", { name }))
-        setShowDeleteCurrentDialog(false)
-        if (shownHashRef.current === hash) onClose?.()
-      },
-    })
+    await deleteTorrents({ targets: [{ instanceId, hash }], deleteFiles: deleteCurrentFiles })
+    toast.success(t("detailsPanel.toast.deletedTorrent", { name }))
+    if (shownHashRef.current === hash) onClose?.()
   }, [torrent, instanceId, deleteCurrentFiles, deleteTorrents, incognito, onClose, t])
 
   const handleRenameFileDialogOpenChange = useCallback((open: boolean) => {
@@ -593,28 +586,17 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
 
   const dialogs = (
     <>
-      <Dialog open={showAddPeersDialog} onOpenChange={setShowAddPeersDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("detailsPanel.addPeers.title")}</DialogTitle>
-            <DialogDescription>
-              {t("detailsPanel.addPeers.description")}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="peers">{t("detailsPanel.addPeers.label")}</Label>
-              <Textarea
-                id="peers"
-                className="min-h-[100px]"
-                placeholder={t("detailsPanel.addPeers.placeholder")}
-                value={peersToAdd}
-                onChange={(e) => setPeersToAdd(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddPeersDialog(false)}>
+      <ResponsiveDialog
+        kind="quick"
+        size="sm"
+        open={showAddPeersDialog}
+        onOpenChange={setShowAddPeersDialog}
+        dismissible={!addPeersMutation.isPending}
+        title={t("detailsPanel.addPeers.title")}
+        description={t("detailsPanel.addPeers.description")}
+        footer={
+          <DialogActions>
+            <Button variant="outline" disabled={addPeersMutation.isPending} onClick={() => setShowAddPeersDialog(false)}>
               {t("common:actions.cancel")}
             </Button>
             <Button
@@ -624,159 +606,121 @@ export const TorrentDetailsPanel = memo(function TorrentDetailsPanel({ instanceI
             >
               {t("detailsPanel.addPeers.title")}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </DialogActions>
+        }
+      >
+        <div className="space-y-2">
+          <Label htmlFor="peers">{t("detailsPanel.addPeers.label")}</Label>
+          <Textarea
+            id="peers"
+            className="min-h-[100px]"
+            placeholder={t("detailsPanel.addPeers.placeholder")}
+            value={peersToAdd}
+            onChange={(e) => setPeersToAdd(e.target.value)}
+          />
+        </div>
+      </ResponsiveDialog>
 
-      <Dialog open={showBanPeerDialog} onOpenChange={setShowBanPeerDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("detailsPanel.banPeerPermanent.title")}</DialogTitle>
-            <DialogDescription>
-              {t("detailsPanel.banPeerPermanent.description")}
-            </DialogDescription>
-          </DialogHeader>
-          {peerToBan && (
-            <div className="space-y-2 text-sm">
+      <ConfirmDialog
+        open={showBanPeerDialog}
+        onOpenChange={(open) => {
+          setShowBanPeerDialog(open)
+          if (!open) setPeerToBan(null)
+        }}
+        title={t("detailsPanel.banPeerPermanent.title")}
+        description={t("detailsPanel.banPeerPermanent.description")}
+        cancelLabel={t("common:actions.cancel")}
+        confirmLabel={t("peersTable.banPeer")}
+        onConfirm={handleBanPeerConfirm}
+      >
+        {peerToBan && (
+          <div className="space-y-2 text-sm">
+            <div>
+              <span className="text-muted-foreground">{t("detailsPanel.banPeerPermanent.ipAddress")}</span>
+              <span className="ml-2 font-mono">{incognito.peerAddress(peerToBan.key)}</span>
+            </div>
+            {peerToBan.client && (
               <div>
-                <span className="text-muted-foreground">{t("detailsPanel.banPeerPermanent.ipAddress")}</span>
-                <span className="ml-2 font-mono">{incognito.peerAddress(peerToBan.key)}</span>
+                <span className="text-muted-foreground">{t("peersTable.client")}:</span>
+                <span className="ml-2">{peerToBan.client}</span>
               </div>
-              {peerToBan.client && (
-                <div>
-                  <span className="text-muted-foreground">{t("peersTable.client")}:</span>
-                  <span className="ml-2">{peerToBan.client}</span>
-                </div>
-              )}
-              {peerToBan.country && (
-                <div>
-                  <span className="text-muted-foreground">{t("detailsPanel.banPeerPermanent.country")}</span>
-                  <span className="ml-2">{peerToBan.country}</span>
-                </div>
-              )}
-            </div>
-          )}
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowBanPeerDialog(false)
-                setPeerToBan(null)
-              }}
-            >
-              {t("common:actions.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleBanPeerConfirm}
-              pending={banPeerMutation.isPending}
-            >
-              {t("peersTable.banPeer")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={showDeleteCrossSeedDialog} onOpenChange={setShowDeleteCrossSeedDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("detailsPanel.deleteSelected.title")}</DialogTitle>
-            <DialogDescription>
-              {t("detailsPanel.deleteSelected.description", { count: selectedCrossSeedTorrents.size })}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="delete-files"
-                checked={deleteCrossSeedFiles}
-                onCheckedChange={(checked) => setDeleteCrossSeedFiles(checked === true)}
-              />
-              <Label
-                htmlFor="delete-files"
-                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-              >
-                {t("deleteFilesPreference.label")}
-              </Label>
-            </div>
-            <div className="text-sm text-muted-foreground">
-              {deleteCrossSeedFiles ? (
-                <p className="text-destructive">{t("detailsPanel.deleteWarnings.deleteFiles")}</p>
-              ) : (
-                <p>{t("detailsPanel.deleteWarnings.keepFilesPlural")}</p>
-              )}
-            </div>
+            )}
+            {peerToBan.country && (
+              <div>
+                <span className="text-muted-foreground">{t("detailsPanel.banPeerPermanent.country")}</span>
+                <span className="ml-2">{peerToBan.country}</span>
+              </div>
+            )}
           </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowDeleteCrossSeedDialog(false)}
-              disabled={deleting}
-            >
-              {t("common:actions.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDeleteCrossSeed}
-              pending={deleting}
-            >
-              <Trash2 />
-              {t("detailsPanel.deleteSelected.confirm", { count: selectedCrossSeedTorrents.size })}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        )}
+      </ConfirmDialog>
 
-      <Dialog open={showDeleteCurrentDialog} onOpenChange={setShowDeleteCurrentDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("detailsPanel.crossSeed.deleteThisTorrent")}</DialogTitle>
-            <DialogDescription className="wrap-anywhere">
-              {t("detailsPanel.deleteCurrent.description", { name: displayName })}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <RecentlyUnregisteredWarning warning={unregisteredWarning} total={1} />
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="delete-current-files"
-                checked={deleteCurrentFiles}
-                onCheckedChange={(checked) => setDeleteCurrentFiles(checked === true)}
-              />
-              <Label
-                htmlFor="delete-current-files"
-                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-              >
-                {t("deleteFilesPreference.label")}
-              </Label>
-            </div>
-            <div className="text-sm text-muted-foreground">
-              {deleteCurrentFiles ? (
-                <p className="text-destructive">{t("detailsPanel.deleteWarnings.deleteFiles")}</p>
-              ) : (
-                <p>{t("detailsPanel.deleteWarnings.keepFilesSingle")}</p>
-              )}
-            </div>
+      <ConfirmDialog
+        open={showDeleteCrossSeedDialog}
+        onOpenChange={setShowDeleteCrossSeedDialog}
+        title={t("detailsPanel.deleteSelected.title")}
+        description={t("detailsPanel.deleteSelected.description", { count: selectedCrossSeedTorrents.size })}
+        cancelLabel={t("common:actions.cancel")}
+        confirmLabel={t("detailsPanel.deleteSelected.confirm", { count: selectedCrossSeedTorrents.size })}
+        onConfirm={handleDeleteCrossSeed}
+      >
+        <div className="space-y-4">
+          <div className="flex items-center space-x-2">
+            <Checkbox
+              id="delete-files"
+              checked={deleteCrossSeedFiles}
+              onCheckedChange={(checked) => setDeleteCrossSeedFiles(checked === true)}
+            />
+            <Label
+              htmlFor="delete-files"
+              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+            >
+              {t("deleteFilesPreference.label")}
+            </Label>
           </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowDeleteCurrentDialog(false)}
-              disabled={deleting}
+          <div className="text-sm text-muted-foreground">
+            {deleteCrossSeedFiles ? (
+              <p className="text-destructive">{t("detailsPanel.deleteWarnings.deleteFiles")}</p>
+            ) : (
+              <p>{t("detailsPanel.deleteWarnings.keepFilesPlural")}</p>
+            )}
+          </div>
+        </div>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={showDeleteCurrentDialog}
+        onOpenChange={setShowDeleteCurrentDialog}
+        title={t("detailsPanel.crossSeed.deleteThisTorrent")}
+        description={t("detailsPanel.deleteCurrent.description", { name: displayName })}
+        cancelLabel={t("common:actions.cancel")}
+        confirmLabel={t("detailsPanel.deleteCurrent.confirm")}
+        onConfirm={handleDeleteCurrent}
+      >
+        <div className="space-y-4">
+          <RecentlyUnregisteredWarning warning={unregisteredWarning} total={1} />
+          <div className="flex items-center space-x-2">
+            <Checkbox
+              id="delete-current-files"
+              checked={deleteCurrentFiles}
+              onCheckedChange={(checked) => setDeleteCurrentFiles(checked === true)}
+            />
+            <Label
+              htmlFor="delete-current-files"
+              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
             >
-              {t("common:actions.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDeleteCurrent}
-              pending={deleting}
-            >
-              <Trash2 />
-              {t("detailsPanel.deleteCurrent.confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              {t("deleteFilesPreference.label")}
+            </Label>
+          </div>
+          <div className="text-sm text-muted-foreground">
+            {deleteCurrentFiles ? (
+              <p className="text-destructive">{t("detailsPanel.deleteWarnings.deleteFiles")}</p>
+            ) : (
+              <p>{t("detailsPanel.deleteWarnings.keepFilesSingle")}</p>
+            )}
+          </div>
+        </div>
+      </ConfirmDialog>
 
       <RenameTorrentFileDialog
         open={showRenameFileDialog}

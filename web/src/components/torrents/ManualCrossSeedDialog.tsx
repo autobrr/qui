@@ -3,15 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -51,6 +45,7 @@ interface ManualCrossSeedDialogProps {
   initialFile?: File | null
   preselectedTarget?: { hash: string; name: string } | null
   onApplied?: () => void
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 export function ManualCrossSeedDialog({
@@ -60,6 +55,7 @@ export function ManualCrossSeedDialog({
   initialFile = null,
   preselectedTarget = null,
   onApplied,
+  onCloseAutoFocus,
 }: ManualCrossSeedDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
@@ -272,248 +268,25 @@ export function ManualCrossSeedDialog({
     blocker.kind === "assemblyUnavailable" ? assemblyReason(blocker.reason) : t(blockerKeys[blocker.kind])
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90dvh] sm:max-h-[85dvh] flex flex-col !translate-y-0 !top-[5vh] sm:!top-[7.5vh]">
-        <DialogHeader>
-          <DialogTitle>{t("manualCrossSeed.title")}</DialogTitle>
-          <DialogDescription>{t(packMode ? "manualCrossSeed.pack.description" : "manualCrossSeed.description")}</DialogDescription>
-        </DialogHeader>
-
-        <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1">
-          {!activeFile && (
-            <div className="space-y-2">
-              <Label htmlFor="manual-cross-seed-file">{t("manualCrossSeed.fileLabel")}</Label>
-              <Input
-                id="manual-cross-seed-file"
-                type="file"
-                accept=".torrent,application/x-bittorrent"
-                onChange={event => {
-                  const selected = event.target.files?.[0] ?? null
-                  setFile(selected)
-                  setSelectedHashes(null)
-                  setPickedTargets([])
-                  setPinnedHash(null)
-                  setCategoryEdit(null)
-                  setTagsEdit(null)
-                }}
-              />
-            </div>
-          )}
-
-          {activeFile && !source && !proposalsQuery.isError && (
-            <div aria-busy="true" className="space-y-4">
-              <p className="text-sm text-muted-foreground">{t("manualCrossSeed.loadingProposals")}</p>
-              <div className="flex items-start gap-2 rounded-md border p-3">
-                <Skeleton className="mt-0.5 size-4 shrink-0" />
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3.5 w-1/3" />
-                </div>
-              </div>
-              {!preselectedTarget && (
-                <div className="space-y-1 rounded-md border p-1">
-                  <div className="space-y-1.5 px-2 py-1.5"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/4" /></div>
-                  <div className="space-y-1.5 px-2 py-1.5"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-1/4" /></div>
-                  <div className="space-y-1.5 px-2 py-1.5"><Skeleton className="h-4 w-3/5" /><Skeleton className="h-3 w-1/4" /></div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {preselectedTarget && !source && (
-            <div className="space-y-2">
-              <Label>{t("manualCrossSeed.targetLabel")}</Label>
-              <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm break-words">{targetName(preselectedTarget)}</p>
-            </div>
-          )}
-
-          {activeFile && source && (
-            <div className="flex items-start gap-2 rounded-md border p-3 text-sm">
-              <FileUp className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
-              <div className="min-w-0">
-                <p className="font-medium break-words">{incognito.torrentName({ hash: "", name: source.sourceName })}</p>
-                <p className="text-muted-foreground">
-                  {t("manualCrossSeed.sourceSummary", {
-                    size: formatBytes(source.sourceSize),
-                    count: source.sourceFileCount,
-                  })}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {activeFile && proposalsQuery.isError && (
-            <p className="text-sm text-destructive">
-              {proposalsQuery.error instanceof Error ? incognito.reason(proposalsQuery.error.message) : t("manualCrossSeed.proposalsFailed")}
-            </p>
-          )}
-
-          {activeFile && source && (
-            <div className="space-y-2">
-              <Label>{t(packMode ? "manualCrossSeed.pack.targetLabel" : "manualCrossSeed.targetLabel")}</Label>
-              {packMode && assemblyUnavailable && (
-                <p className="text-sm text-muted-foreground">{assemblyReason(assemblyUnavailable)}</p>
-              )}
-              {packMode && source.proposalsTruncated && (
-                <p className="text-sm text-muted-foreground">{t("manualCrossSeed.pack.proposalLimit", { count: source.packEpisodeCount, limit: source.proposalLimit })}</p>
-              )}
-              {packMode && suggestQuery.isFetching && (
-                <p className="text-sm text-muted-foreground">{t("manualCrossSeed.pack.checking")}</p>
-              )}
-              {packMode && suggestQuery.isError && (
-                <p className="text-sm text-destructive">{t("manualCrossSeed.pack.checkFailed")}</p>
-              )}
-              {proposals.length === 0 && (
-                <p className="text-sm text-muted-foreground">{t("manualCrossSeed.noProposals")}</p>
-              )}
-              {targetRows.length > 0 && (
-                <div className="space-y-1 rounded-md border p-1 sm:max-h-48 sm:overflow-y-auto">
-                  {targetRows.map(proposal => {
-                    const isSelected = effectiveSelectedHashes.some(hash => proposal.hash.toLowerCase() === hash.toLowerCase())
-                    return (
-                      <div key={proposal.hash} className="flex items-center gap-2 px-2">
-                        {packMode && (
-                          <input
-                            type="checkbox"
-                            aria-label={incognito.torrentName(proposal)}
-                            checked={isSelected}
-                            disabled={Boolean(assemblyUnavailable) || applyMutation.isPending}
-                            onChange={() => handleSelectTarget(proposal.hash)}
-                            className="h-4 w-4 shrink-0 accent-primary"
-                          />
-                        )}
-                        <button
-                          type="button"
-                          aria-pressed={isSelected}
-                          disabled={applyMutation.isPending}
-                          onClick={() => handleSelectTarget(proposal.hash)}
-                          className={`w-full rounded-sm px-2 py-1.5 text-left text-sm transition-colors ${
-                            isSelected ? "bg-accent text-accent-foreground" : "hover:bg-muted"
-                          }`}
-                        >
-                          <span className="block break-words">{incognito.torrentName(proposal)}</span>
-                          {proposal.size > 0 && <span className="block text-xs text-muted-foreground">
-                            {formatBytes(proposal.size)} · {t("manualCrossSeed.overlap", { percent: overlapPercent(proposal.overlapFraction) })}
-                          </span>}
-                        </button>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-
-              {!showPicker ? (
-                <Button type="button" variant="outline" size="sm" onClick={() => setShowPicker(true)}>
-                  {t("manualCrossSeed.pickManually")}
-                </Button>
-              ) : (
-                <div className="space-y-1">
-                  <Input
-                    type="search"
-                    enterKeyHint="search"
-                    value={pickerSearch}
-                    onChange={event => setPickerSearch(event.target.value)}
-                    placeholder={t("manualCrossSeed.pickerPlaceholder")}
-                  />
-                  {pickerSearch.trim() !== "" && pickerQuery.data && (
-                    <div className="rounded-md border p-1 sm:max-h-40 sm:overflow-y-auto">
-                      {completePickerTorrents.length === 0 && (
-                        <p className="px-2 py-1.5 text-sm text-muted-foreground">{t("manualCrossSeed.pickerNoResults")}</p>
-                      )}
-                      {completePickerTorrents.map(torrent => (
-                        <button
-                          key={torrent.hash}
-                          type="button"
-                          onClick={() => handlePickFromSearch(torrent.hash, torrent.name)}
-                          className="w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted"
-                        >
-                          <span className="block break-words">{incognito.torrentName(torrent)}</span>
-                          <span className="block text-xs text-muted-foreground">{formatBytes(torrent.size)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {zeroOverlap && !assembling && (
-            <div className="flex items-start gap-2 rounded-md border border-warning/50 bg-warning/10 p-3 text-sm">
-              <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-warning" />
-              <p>{t("manualCrossSeed.zeroOverlapWarning")}</p>
-            </div>
-          )}
-
-          {assembling && (
-            <div className="space-y-2 rounded-md border p-3 text-sm" aria-live="polite">
-              {checkQuery.isFetching && <p>{t("manualCrossSeed.pack.checking")}</p>}
-              {checkQuery.isError && <p className="text-destructive">{t("manualCrossSeed.pack.checkFailed")}</p>}
-              {preview && !checkQuery.isFetching && (
-                <>
-                  <p>{t("manualCrossSeed.pack.coverage", { matched: preview.matchedEpisodes, total: preview.totalEpisodes, percent: overlapPercent(preview.coverage) })}</p>
-                  <p>{t("manualCrossSeed.pack.missing", { size: formatBytes(preview.missingBytes) })}</p>
-                  <p className="text-muted-foreground">{t("manualCrossSeed.pack.recheck")}</p>
-                  {preview.reason && <p className="text-destructive">{assemblyReason(preview.reason)}</p>}
-                  {preview.reason === "unsafe_piece_boundary" && (
-                    <Link to="/cross-seed" search={{ tab: "matching" }} onClick={() => handleOpenChange(false)} className="inline-block text-primary underline underline-offset-4">
-                      {t("manualCrossSeed.pack.reviewRules")}
-                    </Link>
-                  )}
-                  {preview.targets.filter(target => target.reason).map(target => (
-                    <p key={target.hash} className="text-destructive">{t("manualCrossSeed.pack.rejected", { name: targetName(target), reason: assemblyReason(target.reason) })}</p>
-                  ))}
-                </>
-              )}
-            </div>
-          )}
-
-          {(selectedProposal || assembling) && (
-            <div className="space-y-3">
-              <div className="space-y-2">
-                <Label htmlFor="manual-cross-seed-category">{t("manualCrossSeed.category")}</Label>
-                <CategoryPicker
-                  id="manual-cross-seed-category"
-                  categories={metadata?.categories}
-                  value={categoryValue}
-                  onChange={setCategoryEdit}
-                  allowNone={assembling || (selectedProposal?.category ?? "") === ""}
-                  disabled={pinnedCategory !== ""}
-                />
-                {pinnedCategory !== "" && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("manualCrossSeed.pinnedCategory", { category: incognito.category(pinnedCategory) })}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="manual-cross-seed-tags">{t("manualCrossSeed.tags")}</Label>
-                <TagPicker id="manual-cross-seed-tags" availableTags={availableTags} value={selectedTags} onChange={setTagsEdit} />
-              </div>
-
-              <div className="space-y-1">
-                <Label>{t("manualCrossSeed.savePath")}</Label>
-                <p className="rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs break-all">
-                  {incognito.savePath((assembling ? preview?.destination : selectedProposal?.effectiveSavePath) ?? "")}
-                </p>
-                {crossSeedInstance && (
-                  <p className="text-xs text-muted-foreground">{t("manualCrossSeed.routedTo", { instance: crossSeedInstance.name })}</p>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+    <ResponsiveDialog
+      kind="form"
+      size="wide"
+      open={open}
+      onOpenChange={handleOpenChange}
+      dismissible={!applyMutation.isPending}
+      onCloseAutoFocus={onCloseAutoFocus}
+      title={t("manualCrossSeed.title")}
+      description={t(packMode ? "manualCrossSeed.pack.description" : "manualCrossSeed.description")}
+      footer={
+        <DialogActions>
+          <Button type="button" variant="outline" disabled={applyMutation.isPending} onClick={() => handleOpenChange(false)}>
             {t("manualCrossSeed.cancel")}
           </Button>
           {applyBlocker ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="inline-flex">
-                  <Button type="button" disabled className="w-full">{t("manualCrossSeed.apply")}</Button>
+                  <Button type="button" disabled className="h-full w-full">{t("manualCrossSeed.apply")}</Button>
                 </span>
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">{blockerText(applyBlocker)}</TooltipContent>
@@ -523,8 +296,234 @@ export function ManualCrossSeedDialog({
               {applyMutation.isPending ? t("manualCrossSeed.applying") : t("manualCrossSeed.apply")}
             </Button>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      }
+    >
+      <div className="space-y-4">
+        {!activeFile && (
+          <div className="space-y-2">
+            <Label htmlFor="manual-cross-seed-file">{t("manualCrossSeed.fileLabel")}</Label>
+            <Input
+              id="manual-cross-seed-file"
+              type="file"
+              accept=".torrent,application/x-bittorrent"
+              onChange={event => {
+                const selected = event.target.files?.[0] ?? null
+                setFile(selected)
+                setSelectedHashes(null)
+                setPickedTargets([])
+                setPinnedHash(null)
+                setCategoryEdit(null)
+                setTagsEdit(null)
+              }}
+            />
+          </div>
+        )}
+
+        {activeFile && !source && !proposalsQuery.isError && (
+          <div aria-busy="true" className="space-y-4">
+            <p className="text-sm text-muted-foreground">{t("manualCrossSeed.loadingProposals")}</p>
+            <div className="flex items-start gap-2 rounded-md border p-3">
+              <Skeleton className="mt-0.5 size-4 shrink-0" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3.5 w-1/3" />
+              </div>
+            </div>
+            {!preselectedTarget && (
+              <div className="space-y-1 rounded-md border p-1">
+                <div className="space-y-1.5 px-2 py-1.5"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/4" /></div>
+                <div className="space-y-1.5 px-2 py-1.5"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-1/4" /></div>
+                <div className="space-y-1.5 px-2 py-1.5"><Skeleton className="h-4 w-3/5" /><Skeleton className="h-3 w-1/4" /></div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {preselectedTarget && !source && (
+          <div className="space-y-2">
+            <Label>{t("manualCrossSeed.targetLabel")}</Label>
+            <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm break-words">{targetName(preselectedTarget)}</p>
+          </div>
+        )}
+
+        {activeFile && source && (
+          <div className="flex items-start gap-2 rounded-md border p-3 text-sm">
+            <FileUp className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
+            <div className="min-w-0">
+              <p className="font-medium break-words">{incognito.torrentName({ hash: "", name: source.sourceName })}</p>
+              <p className="text-muted-foreground">
+                {t("manualCrossSeed.sourceSummary", {
+                  size: formatBytes(source.sourceSize),
+                  count: source.sourceFileCount,
+                })}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {activeFile && proposalsQuery.isError && (
+          <p className="text-sm text-destructive">
+            {proposalsQuery.error instanceof Error ? incognito.reason(proposalsQuery.error.message) : t("manualCrossSeed.proposalsFailed")}
+          </p>
+        )}
+
+        {activeFile && source && (
+          <div className="space-y-2">
+            <Label>{t(packMode ? "manualCrossSeed.pack.targetLabel" : "manualCrossSeed.targetLabel")}</Label>
+            {packMode && assemblyUnavailable && (
+              <p className="text-sm text-muted-foreground">{assemblyReason(assemblyUnavailable)}</p>
+            )}
+            {packMode && source.proposalsTruncated && (
+              <p className="text-sm text-muted-foreground">{t("manualCrossSeed.pack.proposalLimit", { count: source.packEpisodeCount, limit: source.proposalLimit })}</p>
+            )}
+            {packMode && suggestQuery.isFetching && (
+              <p className="text-sm text-muted-foreground">{t("manualCrossSeed.pack.checking")}</p>
+            )}
+            {packMode && suggestQuery.isError && (
+              <p className="text-sm text-destructive">{t("manualCrossSeed.pack.checkFailed")}</p>
+            )}
+            {proposals.length === 0 && (
+              <p className="text-sm text-muted-foreground">{t("manualCrossSeed.noProposals")}</p>
+            )}
+            {targetRows.length > 0 && (
+              <div className="space-y-1 rounded-md border p-1 sm:max-h-48 sm:overflow-y-auto">
+                {targetRows.map(proposal => {
+                  const isSelected = effectiveSelectedHashes.some(hash => proposal.hash.toLowerCase() === hash.toLowerCase())
+                  return (
+                    <div key={proposal.hash} className="flex items-center gap-2 px-2">
+                      {packMode && (
+                        <input
+                          type="checkbox"
+                          aria-label={incognito.torrentName(proposal)}
+                          checked={isSelected}
+                          disabled={Boolean(assemblyUnavailable) || applyMutation.isPending}
+                          onChange={() => handleSelectTarget(proposal.hash)}
+                          className="h-4 w-4 shrink-0 accent-primary"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        disabled={applyMutation.isPending}
+                        onClick={() => handleSelectTarget(proposal.hash)}
+                        className={`w-full rounded-sm px-2 py-1.5 text-left text-sm transition-colors ${
+                          isSelected ? "bg-accent text-accent-foreground" : "hover:bg-muted"
+                        }`}
+                      >
+                        <span className="block break-words">{incognito.torrentName(proposal)}</span>
+                        {proposal.size > 0 && <span className="block text-xs text-muted-foreground">
+                          {formatBytes(proposal.size)} · {t("manualCrossSeed.overlap", { percent: overlapPercent(proposal.overlapFraction) })}
+                        </span>}
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {!showPicker ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setShowPicker(true)}>
+                {t("manualCrossSeed.pickManually")}
+              </Button>
+            ) : (
+              <div className="space-y-1">
+                <Input
+                  type="search"
+                  enterKeyHint="search"
+                  value={pickerSearch}
+                  onChange={event => setPickerSearch(event.target.value)}
+                  placeholder={t("manualCrossSeed.pickerPlaceholder")}
+                />
+                {pickerSearch.trim() !== "" && pickerQuery.data && (
+                  <div className="rounded-md border p-1 sm:max-h-40 sm:overflow-y-auto">
+                    {completePickerTorrents.length === 0 && (
+                      <p className="px-2 py-1.5 text-sm text-muted-foreground">{t("manualCrossSeed.pickerNoResults")}</p>
+                    )}
+                    {completePickerTorrents.map(torrent => (
+                      <button
+                        key={torrent.hash}
+                        type="button"
+                        onClick={() => handlePickFromSearch(torrent.hash, torrent.name)}
+                        className="w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted"
+                      >
+                        <span className="block break-words">{incognito.torrentName(torrent)}</span>
+                        <span className="block text-xs text-muted-foreground">{formatBytes(torrent.size)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {zeroOverlap && !assembling && (
+          <div className="flex items-start gap-2 rounded-md border border-warning/50 bg-warning/10 p-3 text-sm">
+            <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-warning" />
+            <p>{t("manualCrossSeed.zeroOverlapWarning")}</p>
+          </div>
+        )}
+
+        {assembling && (
+          <div className="space-y-2 rounded-md border p-3 text-sm" aria-live="polite">
+            {checkQuery.isFetching && <p>{t("manualCrossSeed.pack.checking")}</p>}
+            {checkQuery.isError && <p className="text-destructive">{t("manualCrossSeed.pack.checkFailed")}</p>}
+            {preview && !checkQuery.isFetching && (
+              <>
+                <p>{t("manualCrossSeed.pack.coverage", { matched: preview.matchedEpisodes, total: preview.totalEpisodes, percent: overlapPercent(preview.coverage) })}</p>
+                <p>{t("manualCrossSeed.pack.missing", { size: formatBytes(preview.missingBytes) })}</p>
+                <p className="text-muted-foreground">{t("manualCrossSeed.pack.recheck")}</p>
+                {preview.reason && <p className="text-destructive">{assemblyReason(preview.reason)}</p>}
+                {preview.reason === "unsafe_piece_boundary" && (
+                  <Link to="/cross-seed" search={{ tab: "matching" }} onClick={() => handleOpenChange(false)} className="inline-block text-primary underline underline-offset-4">
+                    {t("manualCrossSeed.pack.reviewRules")}
+                  </Link>
+                )}
+                {preview.targets.filter(target => target.reason).map(target => (
+                  <p key={target.hash} className="text-destructive">{t("manualCrossSeed.pack.rejected", { name: targetName(target), reason: assemblyReason(target.reason) })}</p>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+
+        {(selectedProposal || assembling) && (
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="manual-cross-seed-category">{t("manualCrossSeed.category")}</Label>
+              <CategoryPicker
+                id="manual-cross-seed-category"
+                categories={metadata?.categories}
+                value={categoryValue}
+                onChange={setCategoryEdit}
+                allowNone={assembling || (selectedProposal?.category ?? "") === ""}
+                disabled={pinnedCategory !== ""}
+              />
+              {pinnedCategory !== "" && (
+                <p className="text-xs text-muted-foreground">
+                  {t("manualCrossSeed.pinnedCategory", { category: incognito.category(pinnedCategory) })}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="manual-cross-seed-tags">{t("manualCrossSeed.tags")}</Label>
+              <TagPicker id="manual-cross-seed-tags" availableTags={availableTags} value={selectedTags} onChange={setTagsEdit} />
+            </div>
+
+            <div className="space-y-1">
+              <Label>{t("manualCrossSeed.savePath")}</Label>
+              <p className="rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs break-all">
+                {incognito.savePath((assembling ? preview?.destination : selectedProposal?.effectiveSavePath) ?? "")}
+              </p>
+              {crossSeedInstance && (
+                <p className="text-xs text-muted-foreground">{t("manualCrossSeed.routedTo", { instance: crossSeedInstance.name })}</p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </ResponsiveDialog>
   )
 }

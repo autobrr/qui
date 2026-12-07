@@ -950,10 +950,10 @@
       "count": 5
     },
     "shadcn/no-arbitrary-values": {
-      "count": 2
+      "count": 1
     },
     "shadcn/no-restyle": {
-      "count": 13
+      "count": 12
     }
   },
   "src/components/torrents/AddTorrentPickers.tsx": {
@@ -988,7 +988,7 @@
   },
   "src/components/torrents/CrossSeedDialog.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
+      "count": 1
     },
     "qui/button-icon-size": {
       "count": 7
@@ -1000,7 +1000,7 @@
       "count": 1
     },
     "shadcn/no-restyle": {
-      "count": 21
+      "count": 20
     }
   },
   "src/components/torrents/CrossSeedWarning.tsx": {
@@ -1095,13 +1095,7 @@
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
     },
-    "qui/button-icon-size": {
-      "count": 1
-    },
     "qui/no-direct-effect": {
-      "count": 2
-    },
-    "shadcn/no-restyle": {
       "count": 2
     }
   },

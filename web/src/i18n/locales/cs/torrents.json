@@ -1522,7 +1522,6 @@
   "addTorrentDialog": {
     "title": "Přidat nový torrent",
     "trigger": "Přidat torrent",
-    "description": "Přidejte torrent soubor nebo magnetovou adresu pro začátek stahování",
     "file": "Soubor",
     "url": "URL",
     "validation": {

@@ -1346,7 +1346,6 @@
   "addTorrentDialog": {
     "title": "새 토렌트 추가",
     "trigger": "토렌트 추가",
-    "description": "다운로드를 시작하려면 토렌트 파일 또는 마그넷 링크를 추가하세요",
     "file": "파일",
     "url": "URL",
     "validation": {

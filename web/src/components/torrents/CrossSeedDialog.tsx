@@ -5,8 +5,9 @@
 
 import { openProblemReport } from "@/components/problem-reports/open"
 import { searchSubject } from "@/components/problem-reports/search-subject"
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Badge } from "@/components/ui/badge"
-import { BottomSheet } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -14,13 +15,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger
 } from "@/components/ui/collapsible"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -457,8 +451,7 @@ const CrossSeedDialogComponent = ({
 
   const focusContent = (event: Event) => {
     event.preventDefault()
-    const content = event.currentTarget as HTMLElement
-    content.focus()
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
   }
 
   const description = (
@@ -472,7 +465,7 @@ const CrossSeedDialogComponent = ({
   )
 
   const body = (
-    <div className="space-y-4 pt-4">
+    <div className="space-y-4">
       {(sourceTorrent || analyzing) && (
         <section className="space-y-2">
           <div className="flex min-h-11 items-center justify-between gap-3 sm:min-h-7 sideways:min-h-11">
@@ -808,17 +801,16 @@ const CrossSeedDialogComponent = ({
   )
 
   const footer = (
-    <div className="flex gap-2 sm:justify-end">
+    <DialogActions>
       <Button
         variant="outline"
         onClick={onClose}
         disabled={isSubmitting}
-        className={cn("h-11 px-5 sm:h-10 sideways:h-11", !isLoading && !retry && !(freshResults && !allAdded) && !showSearch && !searchAgain && "flex-1 sm:flex-none")}
       >
         {t("crossSeedDialog.close")}
       </Button>
       {isLoading ? (
-        <Button pending className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11">
+        <Button pending>
           {t("crossSeedDialog.scope.searching")}
         </Button>
       ) : retry ? (
@@ -826,7 +818,6 @@ const CrossSeedDialogComponent = ({
           variant={rateLimited ? "outline" : "default"}
           onClick={onRetry}
           disabled={sourceTorrent !== undefined && selectableCount > 0 && pickedCount === 0}
-          className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
         >
           {t("crossSeedDialog.retry")}
         </Button>
@@ -835,7 +826,6 @@ const CrossSeedDialogComponent = ({
           onClick={onApply}
           disabled={selectionCount === 0}
           pending={isSubmitting}
-          className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
         >
           {isSubmitting ? t("crossSeedDialog.adding") : selectionCount > 0 ? t("crossSeedDialog.addCount", { count: selectionCount }) : t("crossSeedDialog.add")}
         </Button>
@@ -843,7 +833,6 @@ const CrossSeedDialogComponent = ({
         <Button
           onClick={onForceRefresh}
           disabled={!onForceRefresh}
-          className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
         >
           <RefreshCw className="h-4 w-4" />
           {t("crossSeedDialog.scope.searchAgain")}
@@ -852,43 +841,27 @@ const CrossSeedDialogComponent = ({
         <Button
           onClick={onScopeSearch}
           disabled={analyzing || isSubmitting || pickedCount === 0}
-          className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none sideways:h-11"
         >
           {analyzing || pickedCount === 0 ? t("crossSeedDialog.scope.search") : t("crossSeedDialog.scope.searchCount", { count: pickedCount })}
         </Button>
       ) : null}
-    </div>
+    </DialogActions>
   )
 
-  if (isMobile) {
-    return (
-      <BottomSheet
-        open={open}
-        onOpenChange={onOpenChange}
-        dismissible={!isSubmitting}
-        title={t("crossSeedDialog.title")}
-        description={description}
-        footer={footer}
-      >
-        {body}
-      </BottomSheet>
-    )
-  }
-
   return (
-    <Dialog open={open} onOpenChange={(next) => !isSubmitting && onOpenChange(next)}>
-      <DialogContent
-        className="flex max-h-[85dvh] w-full max-w-[95vw] flex-col gap-0 p-0 !translate-y-0 !top-[7.5dvh] sm:max-w-2xl"
-        onOpenAutoFocus={focusContent}
-      >
-        <DialogHeader className="min-w-0 shrink-0 gap-2 border-b px-6 pt-5 pb-3 text-left">
-          <DialogTitle>{t("crossSeedDialog.title")}</DialogTitle>
-          <DialogDescription asChild>{description}</DialogDescription>
-        </DialogHeader>
-        <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 pb-5">{body}</div>
-        <div className="shrink-0 border-t bg-background px-6 py-3">{footer}</div>
-      </DialogContent>
-    </Dialog>
+    <ResponsiveDialog
+      kind="quick"
+      size="wide"
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissible={!isSubmitting}
+      onOpenAutoFocus={focusContent}
+      title={t("crossSeedDialog.title")}
+      description={description}
+      footer={footer}
+    >
+      {body}
+    </ResponsiveDialog>
   )
 }
 

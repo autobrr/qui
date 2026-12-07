@@ -1732,7 +1732,6 @@
   "addTorrentDialog": {
     "title": "Afegeix un torrent nou",
     "trigger": "Afegeix un torrent",
-    "description": "Afegeix un fitxer torrent o un enllaç magnet per començar a baixar",
     "file": "Fitxer",
     "url": "URL",
     "validation": {

@@ -1346,7 +1346,6 @@
   "addTorrentDialog": {
     "title": "新增新種子",
     "trigger": "新增種子",
-    "description": "新增種子檔案或磁力連結以開始下載",
     "file": "檔案",
     "url": "URL",
     "validation": {
