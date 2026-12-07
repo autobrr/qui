@@ -96,7 +96,12 @@ beforeEach(() => {
   _resetFilterSidebarFlyoutForTests()
   seedAndMarkReady({})
   server.use(
-    http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTrackerHealth: true, supportsSubcategories: true })),
+    http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "Instance 1", isActive: true }])),
+    http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({
+      supportsTrackerHealth: true,
+      supportsSubcategories: true,
+      supportsTrackerEditing: true,
+    })),
     http.get("*/api/instances/:id/preferences", () => HttpResponse.json([{ key: "use_subcategories", value: true }])),
     http.get("*/api/tracker-customizations", () => HttpResponse.json([
       { id: 1, displayName: "Alpha Group", domains: ["alpha.example.invalid", "alpha-alt.example.invalid"] },
@@ -419,5 +424,38 @@ describe("FilterSidebarDock", () => {
 
     fireEvent.pointerUp(handle, { clientX: 380, pointerId: 1 })
     expect(readRaw(FILTER_SIDEBAR_WIDTH_KEY)).toBe("200")
+  })
+
+  it("opens category, tag, and tracker context menus on right-click in Compact mode and respects readOnly", async () => {
+    writeClientSetting(FILTER_SIDEBAR_WIDTH_KEY, "196", String)
+    renderDock()
+
+    const categoryButton = await screen.findByRole("button", { name: "media (10)" })
+    fireEvent.contextMenu(categoryButton)
+    expect(await screen.findByRole("menuitem", { name: "Create Subcategory…" })).not.toBeNull()
+    expect(screen.getByRole("menuitem", { name: "Edit Category…" })).not.toBeNull()
+    expect(screen.getByRole("menuitem", { name: "Delete Category…" })).not.toBeNull()
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit Category…" }))
+    expect(await screen.findByRole("alertdialog")).not.toBeNull()
+
+    cleanup()
+    renderDock()
+    const tagButton = await screen.findByRole("button", { name: "4k (5)" })
+    fireEvent.contextMenu(tagButton)
+    expect(await screen.findByRole("menuitem", { name: "Delete Tag…" })).not.toBeNull()
+    expect(screen.getByRole("menuitem", { name: "Delete unused tags…" })).not.toBeNull()
+
+    cleanup()
+    renderDock()
+    const trackerButton = await screen.findByRole("button", { name: "Alpha Group (7)" })
+    fireEvent.contextMenu(trackerButton)
+    expect(await screen.findByRole("menuitem", { name: "Edit tracker URL…" })).not.toBeNull()
+
+    cleanup()
+    renderDock({ readOnly: true })
+    const readOnlyCategory = await screen.findByRole("button", { name: "media (10)" })
+    fireEvent.contextMenu(readOnlyCategory)
+    const editItem = await screen.findByRole("menuitem", { name: "Edit Category…" })
+    expect(editItem.getAttribute("aria-disabled")).toBe("true")
   })
 })

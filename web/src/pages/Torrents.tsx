@@ -469,6 +469,8 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
     <div className="flex h-full relative">
       <FilterSidebarDock
         instanceId={instanceId}
+        instanceIds={isAllInstances ? unifiedScopeInstanceIds : undefined}
+        readOnly={isAllInstances}
         viewMode={viewMode}
         filters={filters}
         onFilterChange={setFilters}

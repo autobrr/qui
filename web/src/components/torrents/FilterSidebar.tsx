@@ -11,16 +11,6 @@ import {
 } from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger
-} from "@/components/ui/context-menu"
 import { LoadingNote } from "@/components/ui/loading-note"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { SearchInput } from "@/components/ui/SearchInput"
@@ -33,7 +23,7 @@ import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
 
 import { useDebounce } from "@/hooks/useDebounce"
-import { useInstanceCapabilities, useInstancesSupport } from "@/hooks/useInstanceCapabilities"
+import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
 import { useInstances } from "@/hooks/useInstances"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
@@ -49,15 +39,13 @@ import type { FilterSidebarSectionKey } from "@/lib/filter-sidebar"
 import { useIncognito } from "@/lib/incognito"
 import { TRACKER_HEALTH_DISPLAY } from "@/lib/torrent-table/row-display"
 import { themeArea } from "@/lib/theme-areas"
-import { cn, formatBytes, takeTurns } from "@/lib/utils"
+import { cn, formatBytes } from "@/lib/utils"
 import type { Category, TorrentFilters } from "@/types"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import {
   AlertCircle,
   CheckCircle2,
   Download,
-  Edit,
-  FolderPlus,
   GitBranch,
   Info,
   ListChevronsDownUp,
@@ -67,7 +55,6 @@ import {
   Plus,
   RotateCw,
   StopCircle,
-  Trash2,
   Upload,
   X,
   XCircle,
@@ -77,23 +64,16 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { useTranslation } from "react-i18next"
 import { CategoryTree } from "./CategoryTree"
 import { FilterClearButton } from "./FilterClearButton"
+import {
+  CategoryItemContextMenu,
+  FilterItemDialogs,
+  TagItemContextMenu,
+  TrackerItemContextMenu
+} from "./filter-sidebar/FilterItemContextMenus"
 import { useCategoryExpansion } from "./filter-sidebar/useCategoryExpansion"
+import { useFilterItemManagement } from "./filter-sidebar/useFilterItemManagement"
 import { FilterViewsSection } from "./FilterViewsSection"
 import { SidebarListPlaceholder } from "./SidebarListPlaceholder"
-import {
-  CreateCategoryDialog,
-  CreateTagDialog,
-  DeleteCategoryDialog,
-  DeleteEmptyCategoriesDialog,
-  DeleteTagDialog,
-  DeleteUnusedTagsDialog,
-  EditCategoryDialog
-} from "./TagCategoryManagement"
-import { EditTrackerDialog } from "./TorrentDialogs"
-import { api } from "@/lib/api"
-import { type TorrentActionTarget } from "@/lib/torrent-action-targets"
-import { useMutation } from "@tanstack/react-query"
-import { toast } from "sonner"
 
 interface FilterBadgeProps {
   count: number
@@ -164,12 +144,6 @@ const TORRENT_STATES: Array<{ value: string; labelKey: string; icon: LucideIcon 
   { value: "cross-seeds", labelKey: "filterSidebar.states.crossSeeds", icon: GitBranch },
 ]
 
-
-interface TrackerURLProgress {
-  done: number
-  total: number
-}
-
 const FilterSidebarComponent = ({
   instanceId,
   instanceIds,
@@ -205,10 +179,6 @@ const FilterSidebarComponent = ({
     { enabled: isConcreteInstanceScope && isInstanceActive }
   )
   const supportsTrackerHealth = supportsTrackerHealthProp ?? capabilities?.supportsTrackerHealth ?? false
-  const supportsTrackerEditing = useInstancesSupport(
-    isConcreteInstanceScope ? (isReadOnly || !isInstanceActive ? [] : [instanceId]) : instanceIds,
-    "supportsTrackerEditing"
-  )
   const instanceSubcategoriesEnabled = useSubcategoriesEnabled(
     instanceId,
     capabilities,
@@ -246,19 +216,6 @@ const FilterSidebarComponent = ({
   }, [tagSizes])
 
   const [expandedItems, setExpandedItems] = usePersistedAccordion()
-
-  const [showCreateTagDialog, setShowCreateTagDialog] = useState(false)
-  const [showDeleteTagDialog, setShowDeleteTagDialog] = useState(false)
-  const [showDeleteUnusedTagsDialog, setShowDeleteUnusedTagsDialog] = useState(false)
-  const [tagToDelete, setTagToDelete] = useState("")
-
-  const [showCreateCategoryDialog, setShowCreateCategoryDialog] = useState(false)
-  const [showEditCategoryDialog, setShowEditCategoryDialog] = useState(false)
-  const [showDeleteCategoryDialog, setShowDeleteCategoryDialog] = useState(false)
-  const [showDeleteEmptyCategoriesDialog, setShowDeleteEmptyCategoriesDialog] = useState(false)
-  const [categoryToEdit, setCategoryToEdit] = useState<Category | null>(null)
-  const [categoryToDelete, setCategoryToDelete] = useState("")
-  const [parentCategoryForNew, setParentCategoryForNew] = useState<string | undefined>(undefined)
   const [collapsedCategories, setCollapsedCategories] = usePersistedCollapsedCategories(instanceId)
 
   const [categorySearch, setCategorySearch] = useState("")
@@ -267,13 +224,6 @@ const FilterSidebarComponent = ({
   const [showHiddenStatuses, setShowHiddenStatuses] = usePersistedShowEmptyState("statuses", false)
   const [showHiddenCategories, setShowHiddenCategories] = usePersistedShowEmptyState("categories", false)
   const [showHiddenTags, setShowHiddenTags] = usePersistedShowEmptyState("tags", false)
-
-  const [showEditTrackerDialog, setShowEditTrackerDialog] = useState(false)
-  const [trackerToEdit, setTrackerToEdit] = useState("")
-  const [trackerFullURLs, setTrackerFullURLs] = useState<string[]>([])
-  const [trackerURLScan, setTrackerURLScan] = useState<TrackerURLProgress | null>(null)
-  const [convertProgress, setConvertProgress] = useState<TrackerURLProgress | null>(null)
-  const trackerURLScanRun = useRef(0)
 
   const visibleTorrentStates = useMemo(() => {
     let states = TORRENT_STATES
@@ -287,239 +237,6 @@ const FilterSidebarComponent = ({
 
     return states
   }, [supportsTrackerHealth, selectedFilters.expr])
-
-  const URL_PARSE_BASE = "http://parse-base"
-
-  const fetchTrackerURLs = useCallback(async (trackerDomain: string) => {
-    const run = ++trackerURLScanRun.current
-    setTrackerFullURLs([])
-
-    if (!supportsTrackerHealth) {
-      setTrackerURLScan(null)
-      return
-    }
-
-    setTrackerURLScan({ done: 0, total: 0 })
-
-    try {
-      const trackerFilters: TorrentFilters = {
-        status: [],
-        excludeStatus: [],
-        categories: [],
-        excludeCategories: [],
-        tags: [],
-        excludeTags: [],
-        trackers: [trackerDomain],
-        excludeTrackers: [],
-        expr: "",
-      }
-
-      let trackerTorrents: TorrentActionTarget[]
-      if (isConcreteInstanceScope) {
-        trackerTorrents = (await api.getTorrents(instanceId, { filters: trackerFilters, limit: 100 })).torrents
-          .map(torrent => ({ instanceId, hash: torrent.hash }))
-      } else {
-        const scopeIds = instanceIds ?? instances?.filter(instance => instance.isActive).map(instance => instance.id) ?? []
-        let instanceFailed = false
-        trackerTorrents = takeTurns(await Promise.all(scopeIds.map(id =>
-          api.getTorrents(id, { filters: trackerFilters, limit: 50 })
-            .then(response => response.torrents.map(torrent => ({ instanceId: id, hash: torrent.hash })))
-            .catch(() => {
-              instanceFailed = true
-              return []
-            })
-        )))
-        if (instanceFailed) {
-          toast.error(t("filterSidebar.toast.fetchTrackerUrlsFailed"))
-        }
-      }
-
-      if (trackerTorrents.length > 0) {
-        const allUrls = new Set<string>()
-
-        const extractHostname = (urlStr: string): string | null => {
-          const trimmed = urlStr.trim()
-          if (!trimmed) return null
-          try {
-            return new URL(trimmed).hostname.toLowerCase()
-          } catch {
-            try {
-              return new URL("//" + trimmed, URL_PARSE_BASE).hostname.toLowerCase()
-            } catch {
-              return null
-            }
-          }
-        }
-
-        const torrentsToCheck = trackerTorrents.slice(0, 50)
-        const concurrencyLimit = 10
-        const normalizedDomain = trackerDomain.toLowerCase()
-
-        for (let i = 0; i < torrentsToCheck.length; i += concurrencyLimit) {
-          const batch = torrentsToCheck.slice(i, i + concurrencyLimit)
-          const batchPromises = batch.map(t =>
-            api.getTorrentTrackers(t.instanceId, t.hash).catch(() => [])
-          )
-          const batchResults = await Promise.all(batchPromises)
-          if (run !== trackerURLScanRun.current) {
-            return
-          }
-          setTrackerURLScan({ done: i + batch.length, total: torrentsToCheck.length })
-
-          for (const trackers of batchResults) {
-            for (const t of trackers) {
-              const hostname = extractHostname(t.url)
-              if (hostname === normalizedDomain) {
-                allUrls.add(t.url.trim())
-              }
-            }
-          }
-        }
-
-        setTrackerFullURLs(Array.from(allUrls).sort())
-      }
-    } catch (error) {
-      console.error("Failed to fetch tracker URLs:", error)
-      toast.error(t("filterSidebar.toast.fetchTrackerUrlsFailed"))
-    } finally {
-      if (run === trackerURLScanRun.current) {
-        setTrackerURLScan(null)
-      }
-    }
-  }, [instanceId, instanceIds, instances, isConcreteInstanceScope, supportsTrackerHealth, t])
-
-  const editTrackersMutation = useMutation({
-    mutationFn: async ({ oldURL, newURL, tracker }: { oldURL: string; newURL: string; tracker: string }) => {
-      await api.bulkAction(instanceId, {
-        hashes: [],
-        action: "editTrackers",
-        trackerOldURL: oldURL,
-        trackerNewURL: newURL,
-        selectAll: true,
-        instanceIds,
-        filters: {
-          status: [],
-          excludeStatus: [],
-          categories: [],
-          excludeCategories: [],
-          tags: [],
-          excludeTags: [],
-          trackers: [tracker],
-          excludeTrackers: [],
-          expr: "",
-        },
-      })
-    },
-    onSuccess: () => {
-      toast.success(t("filterSidebar.toast.trackerUpdated"))
-      setShowEditTrackerDialog(false)
-      setTrackerFullURLs([])
-    },
-    onError: (error: Error) => {
-      toast.error(t("filterSidebar.toast.updateTrackerFailed"), {
-        description: error.message,
-      })
-    },
-  })
-
-  const handleConvertHttpToHttps = useCallback(async () => {
-    const httpUrls = trackerFullURLs.filter((url) => url.startsWith("http://"))
-    if (httpUrls.length === 0) return
-
-    if (!trackerToEdit) {
-      toast.error(t("filterSidebar.toast.noTrackerSelected"))
-      return
-    }
-
-    const httpsSamples = trackerFullURLs
-      .filter((url) => url.startsWith("https://"))
-      .map((url) => {
-        try {
-          return new URL(url)
-        } catch {
-          return null
-        }
-      })
-      .filter((u): u is URL => u !== null)
-
-    setConvertProgress({ done: 0, total: httpUrls.length })
-    let successCount = 0
-    let failCount = 0
-    let firstError: string | null = null
-
-    for (const [index, oldURL] of httpUrls.entries()) {
-      let newURL: string
-      try {
-        const parsed = new URL(oldURL)
-        parsed.protocol = "https:"
-
-        const matchingSample = httpsSamples.find(
-          (sample) =>
-            sample.hostname.toLowerCase() === parsed.hostname.toLowerCase() &&
-            sample.pathname === parsed.pathname
-        )
-
-        if (matchingSample) {
-          parsed.port = matchingSample.port
-        } else {
-          parsed.port = ""
-        }
-
-        newURL = parsed.toString()
-      } catch {
-        newURL = oldURL.replace(/^http:\/\//, "https://")
-      }
-      try {
-        await api.bulkAction(instanceId, {
-          hashes: [],
-          action: "editTrackers",
-          trackerOldURL: oldURL,
-          trackerNewURL: newURL,
-          selectAll: true,
-          instanceIds,
-          filters: {
-            status: [],
-            excludeStatus: [],
-            categories: [],
-            excludeCategories: [],
-            tags: [],
-            excludeTags: [],
-            trackers: [trackerToEdit],
-            excludeTrackers: [],
-            expr: "",
-          },
-        })
-        successCount++
-      } catch (err) {
-        failCount++
-        if (!firstError) {
-          firstError = typeof err === "string"? err: (err as { message?: string })?.message ?? null
-        }
-      }
-      setConvertProgress({ done: index + 1, total: httpUrls.length })
-    }
-
-    setConvertProgress(null)
-
-    if (successCount > 0) {
-      toast.success(t("filterSidebar.toast.convertedTrackerUrls", { count: successCount }))
-      await fetchTrackerURLs(trackerToEdit)
-    }
-    if (failCount > 0) {
-      toast.error(t("filterSidebar.toast.convertTrackerFailed", { count: failCount }), {
-        description: firstError ?? undefined,
-      })
-    }
-  }, [trackerFullURLs, trackerToEdit, instanceId, instanceIds, fetchTrackerURLs, t])
-
-  const openTrackerEditor = useCallback((domain: string) => {
-    if (!supportsTrackerEditing) {
-      return
-    }
-    setTrackerToEdit(domain)
-    setShowEditTrackerDialog(true)
-    void fetchTrackerURLs(domain)
-  }, [supportsTrackerEditing, fetchTrackerURLs])
 
   const debouncedCategorySearch = useDebounce(categorySearch, 300)
   const debouncedTagSearch = useDebounce(tagSearch, 300)
@@ -628,18 +345,17 @@ const FilterSidebarComponent = ({
     isStaleData,
   })
 
-  const emptyCategoryNames = useMemo(() => {
-    if (!hasReceivedCategoriesData || !hasReceivedTrackersData) {
-      return []
-    }
-
-    return Object.keys(categories).filter(categoryName => {
-      const count = torrentCounts ? torrentCounts[`category:${categoryName}`] || 0 : 0
-      return count === 0
-    })
-  }, [categories, hasReceivedCategoriesData, hasReceivedTrackersData, torrentCounts])
-
-  const hasEmptyCategories = emptyCategoryNames.length > 0
+  const management = useFilterItemManagement({
+    instanceId,
+    instanceIds,
+    readOnly,
+    supportsTrackerHealth,
+    subcategoriesEnabled,
+    categories,
+    hasReceivedCategoriesData,
+    tags,
+    torrentCounts,
+  })
 
   const getStatusCountKey = useCallback((state: { value: string }) => `status:${state.value}`, [])
 
@@ -1555,14 +1271,6 @@ const FilterSidebarComponent = ({
     })
   }
 
-  const handleCreateSubcategory = useCallback((categoryName: string) => {
-    if (isReadOnly || !subcategoriesEnabled) {
-      return
-    }
-    setParentCategoryForNew(categoryName)
-    setShowCreateCategoryDialog(true)
-  }, [isReadOnly, subcategoriesEnabled])
-
   const handleToggleCollapse = useCallback((categoryName: string) => {
     setCollapsedCategories((prev) => {
       const next = new Set(prev)
@@ -1574,33 +1282,6 @@ const FilterSidebarComponent = ({
       return next
     })
   }, [setCollapsedCategories])
-
-  const handleEditCategoryByName = useCallback((categoryName: string) => {
-    if (isReadOnly) {
-      return
-    }
-    const category = categories[categoryName]
-    if (!category) {
-      return
-    }
-    setCategoryToEdit(category)
-    setShowEditCategoryDialog(true)
-  }, [categories, isReadOnly, setCategoryToEdit, setShowEditCategoryDialog])
-
-  const handleDeleteCategoryByName = useCallback((categoryName: string) => {
-    if (isReadOnly) {
-      return
-    }
-    setCategoryToDelete(categoryName)
-    setShowDeleteCategoryDialog(true)
-  }, [isReadOnly, setCategoryToDelete, setShowDeleteCategoryDialog])
-
-  const handleRemoveEmptyCategories = useCallback(() => {
-    if (isReadOnly) {
-      return
-    }
-    setShowDeleteEmptyCategoriesDialog(true)
-  }, [isReadOnly, setShowDeleteEmptyCategoriesDialog])
 
   const prevAllowSubcategories = useRef<boolean | null>(null)
 
@@ -1893,13 +1574,7 @@ const FilterSidebarComponent = ({
                           <button
                             className={cn("flex items-center gap-1.5 transition-colors", isReadOnly ? "pointer-events-none opacity-60" : "hover:text-foreground")}
                             disabled={isReadOnly}
-                            onClick={() => {
-                              if (isReadOnly) {
-                                return
-                              }
-                              setParentCategoryForNew(undefined)
-                              setShowCreateCategoryDialog(true)
-                            }}
+                            onClick={management.openCreateCategory}
                           >
                             <Plus className="h-3 w-3" />
                             <span>{t("filterSidebar.createCategory")}</span>
@@ -2020,11 +1695,11 @@ const FilterSidebarComponent = ({
                       onCategoryCheckboxChange={handleCategoryCheckboxChange}
                       onCategoryPointerDown={handleCategoryPointerDown}
                       onCategoryPointerLeave={handlePointerLeave}
-                      onCreateSubcategory={handleCreateSubcategory}
-                      onEditCategory={handleEditCategoryByName}
-                      onDeleteCategory={handleDeleteCategoryByName}
-                      onRemoveEmptyCategories={handleRemoveEmptyCategories}
-                      hasEmptyCategories={hasEmptyCategories}
+                      onCreateSubcategory={management.openCreateSubcategory}
+                      onEditCategory={management.openEditCategoryByName}
+                      onDeleteCategory={management.openDeleteCategory}
+                      onRemoveEmptyCategories={management.openRemoveEmptyCategories}
+                      hasEmptyCategories={management.hasEmptyCategories}
                       syntheticCategories={syntheticCategorySet}
                       getCategoryCount={getCategoryCountForTree}
                       getCategorySize={getCategorySize}
@@ -2037,7 +1712,7 @@ const FilterSidebarComponent = ({
                         style={{ height: `${categoryVirtualizer.getTotalSize()}px` }}
                       >
                         {categoryVirtualizer.getVirtualItems().map((virtualRow) => {
-                          const [name, category] = filteredCategories[virtualRow.index] || ["", {}]
+                          const [name] = filteredCategories[virtualRow.index] || [""]
                           if (!name) return null
                           const categoryState = getCategoryState(name)
                           const indentLevel = allowSubcategories ? Math.max(0, name.split("/").length - 1) : 0
@@ -2057,218 +1732,125 @@ const FilterSidebarComponent = ({
                                 transform: `translateY(${virtualRow.start}px)`,
                               }}
                             >
-                              <ContextMenu>
-                                <ContextMenuTrigger asChild>
-                                  <label
-                                    className={cn(
-                                      filterRowClass,
-                                      "rounded cursor-pointer w-full min-w-0",
-                                      filterItemClass,
-                                      categoryState === "exclude"? "bg-destructive/10 text-destructive hover:bg-destructive/15": "hover:bg-muted"
-                                    )}
-                                    onPointerDown={(event) => handleCategoryPointerDown(event, name)}
-                                    onPointerLeave={handlePointerLeave}
-                                  >
-                                    <Checkbox
-                                      checked={getCheckboxVisualState(categoryState)}
-                                      onCheckedChange={() => handleCategoryCheckboxChange(name)}
-                                    />
-                                    {allowSubcategories && indentLevel > 0 && (
-                                      <span
-                                        className="shrink-0"
-                                        style={{ width: `${indentLevel * 12}px` }}
-                                      />
-                                    )}
-                                    <TruncatedText
-                                      className={cn(
-                                        "text-sm flex-1 min-w-0",
-                                        categoryState === "exclude" ? "text-destructive" : undefined
-                                      )}
-                                    >
-                                      {displayName}
-                                    </TruncatedText>
-                                    <Tooltip>
-                                      <TooltipTrigger asChild openOnTap>
-                                        <span
-                                          className={cn(
-                                            "text-xs tabular-nums shrink-0",
-                                            categoryState === "exclude" ? "text-destructive" : "text-muted-foreground"
-                                          )}
-                                        >
-                                          {getDisplayCount(`category:${name}`)}
-                                        </span>
-                                      </TooltipTrigger>
-                                      {getCategorySize(name) && (
-                                        <TooltipContent side="right">
-                                          {getCategorySize(name)}
-                                        </TooltipContent>
-                                      )}
-                                    </Tooltip>
-                                  </label>
-                                </ContextMenuTrigger>
-                                <ContextMenuContent>
-                                  {allowSubcategories && (
-                                    <>
-                                      <ContextMenuItem
-                                        disabled={isReadOnly}
-                                        onClick={() => handleCreateSubcategory(name)}
-                                      >
-                                        <FolderPlus className="mr-2 h-4 w-4" />
-                                        {t("filterSidebar.createSubcategory")}
-                                      </ContextMenuItem>
-                                      <ContextMenuSeparator />
-                                    </>
+                              <CategoryItemContextMenu
+                                management={management}
+                                name={name}
+                                allowSubcategories={allowSubcategories}
+                                isSynthetic={isSynthetic}
+                              >
+                                <label
+                                  className={cn(
+                                    filterRowClass,
+                                    "rounded cursor-pointer w-full min-w-0",
+                                    filterItemClass,
+                                    categoryState === "exclude"? "bg-destructive/10 text-destructive hover:bg-destructive/15": "hover:bg-muted"
                                   )}
-                                  <ContextMenuItem
-                                    disabled={isSynthetic || isReadOnly}
-                                    onClick={() => {
-                                      if (isSynthetic || isReadOnly) {
-                                        return
-                                      }
-                                      setCategoryToEdit(category)
-                                      setShowEditCategoryDialog(true)
-                                    }}
+                                  onPointerDown={(event) => handleCategoryPointerDown(event, name)}
+                                  onPointerLeave={handlePointerLeave}
+                                >
+                                  <Checkbox
+                                    checked={getCheckboxVisualState(categoryState)}
+                                    onCheckedChange={() => handleCategoryCheckboxChange(name)}
+                                  />
+                                  {allowSubcategories && indentLevel > 0 && (
+                                    <span
+                                      className="shrink-0"
+                                      style={{ width: `${indentLevel * 12}px` }}
+                                    />
+                                  )}
+                                  <TruncatedText
+                                    className={cn(
+                                      "text-sm flex-1 min-w-0",
+                                      categoryState === "exclude" ? "text-destructive" : undefined
+                                    )}
                                   >
-                                    <Edit className="mr-2 h-4 w-4" />
-                                    {t("filterSidebar.editCategory")}
-                                  </ContextMenuItem>
-                                  <ContextMenuSeparator />
-                                  <ContextMenuItem
-                                    disabled={isSynthetic || isReadOnly}
-                                    onClick={() => {
-                                      if (isSynthetic || isReadOnly) {
-                                        return
-                                      }
-                                      setCategoryToDelete(name)
-                                      setShowDeleteCategoryDialog(true)
-                                    }}
-                                    className="text-destructive"
-                                  >
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    {t("filterSidebar.deleteCategory")}
-                                  </ContextMenuItem>
-                                  <ContextMenuItem
-                                    onClick={handleRemoveEmptyCategories}
-                                    disabled={isReadOnly || !hasEmptyCategories}
-                                    className="text-destructive"
-                                  >
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    {t("filterSidebar.removeEmptyCategories")}
-                                  </ContextMenuItem>
-                                </ContextMenuContent>
-                              </ContextMenu>
+                                    {displayName}
+                                  </TruncatedText>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild openOnTap>
+                                      <span
+                                        className={cn(
+                                          "text-xs tabular-nums shrink-0",
+                                          categoryState === "exclude" ? "text-destructive" : "text-muted-foreground"
+                                        )}
+                                      >
+                                        {getDisplayCount(`category:${name}`)}
+                                      </span>
+                                    </TooltipTrigger>
+                                    {getCategorySize(name) && (
+                                      <TooltipContent side="right">
+                                        {getCategorySize(name)}
+                                      </TooltipContent>
+                                    )}
+                                  </Tooltip>
+                                </label>
+                              </CategoryItemContextMenu>
                             </div>
                           )
                         })}
                       </div>
                     </div>
                   ) : (
-                    filteredCategories.map(([name, category]: [string, Category]) => {
+                    filteredCategories.map(([name]: [string, Category]) => {
                       const categoryState = getCategoryState(name)
                       const indentLevel = allowSubcategories ? Math.max(0, name.split("/").length - 1) : 0
                       const displayName = incognito.on ? incognito.category(name) : allowSubcategories ? (name.split("/").pop() ?? name) : name
                       const isSynthetic = syntheticCategorySet.has(name)
                       return (
-                        <ContextMenu key={name}>
-                          <ContextMenuTrigger asChild>
-                            <label
-                              className={cn(
-                                filterRowClass,
-                                "rounded cursor-pointer w-full min-w-0",
-                                filterItemClass,
-                                categoryState === "exclude"? "bg-destructive/10 text-destructive hover:bg-destructive/15": "hover:bg-muted"
-                              )}
-                              onPointerDown={(event) => handleCategoryPointerDown(event, name)}
-                              onPointerLeave={handlePointerLeave}
-                            >
-                              <Checkbox
-                                checked={getCheckboxVisualState(categoryState)}
-                                onCheckedChange={() => handleCategoryCheckboxChange(name)}
-                              />
-                              {allowSubcategories && indentLevel > 0 && (
-                                <span
-                                  className="shrink-0"
-                                  style={{ width: `${indentLevel * 12}px` }}
-                                />
-                              )}
-                              <TruncatedText
-                                className={cn(
-                                  "text-sm flex-1 min-w-0",
-                                  categoryState === "exclude" ? "text-destructive" : undefined
-                                )}
-                              >
-                                {displayName}
-                              </TruncatedText>
-                              <Tooltip>
-                                <TooltipTrigger asChild openOnTap>
-                                  <span
-                                    className={cn(
-                                      "text-xs tabular-nums shrink-0",
-                                      categoryState === "exclude" ? "text-destructive" : "text-muted-foreground"
-                                    )}
-                                  >
-                                    {getDisplayCount(`category:${name}`)}
-                                  </span>
-                                </TooltipTrigger>
-                                {getCategorySize(name) && (
-                                  <TooltipContent side="right">
-                                    {getCategorySize(name)}
-                                  </TooltipContent>
-                                )}
-                              </Tooltip>
-                            </label>
-                          </ContextMenuTrigger>
-                          <ContextMenuContent>
-                            {allowSubcategories && (
-                              <>
-                                <ContextMenuItem
-                                  disabled={isReadOnly}
-                                  onClick={() => handleCreateSubcategory(name)}
-                                >
-                                  <FolderPlus className="mr-2 h-4 w-4" />
-                                  {t("filterSidebar.createSubcategory")}
-                                </ContextMenuItem>
-                                <ContextMenuSeparator />
-                              </>
+                        <CategoryItemContextMenu
+                          key={name}
+                          management={management}
+                          name={name}
+                          allowSubcategories={allowSubcategories}
+                          isSynthetic={isSynthetic}
+                        >
+                          <label
+                            className={cn(
+                              filterRowClass,
+                              "rounded cursor-pointer w-full min-w-0",
+                              filterItemClass,
+                              categoryState === "exclude"? "bg-destructive/10 text-destructive hover:bg-destructive/15": "hover:bg-muted"
                             )}
-                            <ContextMenuItem
-                              disabled={isSynthetic || isReadOnly}
-                              onClick={() => {
-                                if (isSynthetic || isReadOnly) {
-                                  return
-                                }
-                                setCategoryToEdit(category)
-                                setShowEditCategoryDialog(true)
-                              }}
+                            onPointerDown={(event) => handleCategoryPointerDown(event, name)}
+                            onPointerLeave={handlePointerLeave}
+                          >
+                            <Checkbox
+                              checked={getCheckboxVisualState(categoryState)}
+                              onCheckedChange={() => handleCategoryCheckboxChange(name)}
+                            />
+                            {allowSubcategories && indentLevel > 0 && (
+                              <span
+                                className="shrink-0"
+                                style={{ width: `${indentLevel * 12}px` }}
+                              />
+                            )}
+                            <TruncatedText
+                              className={cn(
+                                "text-sm flex-1 min-w-0",
+                                categoryState === "exclude" ? "text-destructive" : undefined
+                              )}
                             >
-                              <Edit className="mr-2 h-4 w-4" />
-                              {t("filterSidebar.editCategory")}
-                            </ContextMenuItem>
-                            <ContextMenuSeparator />
-                            <ContextMenuItem
-                              disabled={isSynthetic || isReadOnly}
-                              onClick={() => {
-                                if (isSynthetic || isReadOnly) {
-                                  return
-                                }
-                                setCategoryToDelete(name)
-                                setShowDeleteCategoryDialog(true)
-                              }}
-                              className="text-destructive"
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              {t("filterSidebar.deleteCategory")}
-                            </ContextMenuItem>
-                            <ContextMenuItem
-                              onClick={handleRemoveEmptyCategories}
-                              disabled={isReadOnly || !hasEmptyCategories}
-                              className="text-destructive"
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              {t("filterSidebar.removeEmptyCategories")}
-                            </ContextMenuItem>
-                          </ContextMenuContent>
-                        </ContextMenu>
+                              {displayName}
+                            </TruncatedText>
+                            <Tooltip>
+                              <TooltipTrigger asChild openOnTap>
+                                <span
+                                  className={cn(
+                                    "text-xs tabular-nums shrink-0",
+                                    categoryState === "exclude" ? "text-destructive" : "text-muted-foreground"
+                                  )}
+                                >
+                                  {getDisplayCount(`category:${name}`)}
+                                </span>
+                              </TooltipTrigger>
+                              {getCategorySize(name) && (
+                                <TooltipContent side="right">
+                                  {getCategorySize(name)}
+                                </TooltipContent>
+                              )}
+                            </Tooltip>
+                          </label>
+                        </CategoryItemContextMenu>
                       )
                     })
                   )}
@@ -2297,12 +1879,7 @@ const FilterSidebarComponent = ({
                           <button
                             className={cn("flex items-center gap-1.5 transition-colors", isReadOnly ? "pointer-events-none opacity-60" : "hover:text-foreground")}
                             disabled={isReadOnly}
-                            onClick={() => {
-                              if (isReadOnly) {
-                                return
-                              }
-                              setShowCreateTagDialog(true)
-                            }}
+                            onClick={management.openCreateTag}
                           >
                             <Plus className="h-3 w-3" />
                             <span>{t("filterSidebar.createTag")}</span>
@@ -2433,80 +2010,48 @@ const FilterSidebarComponent = ({
                                 transform: `translateY(${virtualRow.start}px)`,
                               }}
                             >
-                              <ContextMenu>
-                                <ContextMenuTrigger asChild>
-                                  <label
+                              <TagItemContextMenu management={management} tag={tag}>
+                                <label
+                                  className={cn(
+                                    filterRowClass,
+                                    "rounded cursor-pointer w-full min-w-0",
+                                    filterItemClass,
+                                    tagState === "exclude"? "bg-destructive/10 text-destructive hover:bg-destructive/15": "hover:bg-muted"
+                                  )}
+                                  onPointerDown={(event) => handleTagPointerDown(event, tag)}
+                                  onPointerLeave={handlePointerLeave}
+                                >
+                                  <Checkbox
+                                    checked={getCheckboxVisualState(tagState)}
+                                    onCheckedChange={() => handleTagCheckboxChange(tag)}
+                                  />
+                                  <TruncatedText
                                     className={cn(
-                                      filterRowClass,
-                                      "rounded cursor-pointer w-full min-w-0",
-                                      filterItemClass,
-                                      tagState === "exclude"? "bg-destructive/10 text-destructive hover:bg-destructive/15": "hover:bg-muted"
+                                      "text-sm flex-1 min-w-0",
+                                      tagState === "exclude" ? "text-destructive" : undefined
                                     )}
-                                    onPointerDown={(event) => handleTagPointerDown(event, tag)}
-                                    onPointerLeave={handlePointerLeave}
                                   >
-                                    <Checkbox
-                                      checked={getCheckboxVisualState(tagState)}
-                                      onCheckedChange={() => handleTagCheckboxChange(tag)}
-                                    />
-                                    <TruncatedText
-                                      className={cn(
-                                        "text-sm flex-1 min-w-0",
-                                        tagState === "exclude" ? "text-destructive" : undefined
-                                      )}
-                                    >
-                                      {incognito.tag(tag)}
-                                    </TruncatedText>
-                                    <Tooltip>
-                                      <TooltipTrigger asChild openOnTap>
-                                        <span
-                                          className={cn(
-                                            "text-xs tabular-nums shrink-0",
-                                            tagState === "exclude" ? "text-destructive" : "text-muted-foreground"
-                                          )}
-                                        >
-                                          {getDisplayCount(`tag:${tag}`)}
-                                        </span>
-                                      </TooltipTrigger>
-                                      {getTagSize(tag) && (
-                                        <TooltipContent side="right">
-                                          {getTagSize(tag)}
-                                        </TooltipContent>
-                                      )}
-                                    </Tooltip>
-                                  </label>
-                                </ContextMenuTrigger>
-                                <ContextMenuContent>
-                                  <ContextMenuItem
-                                    onClick={() => {
-                                      if (isReadOnly) {
-                                        return
-                                      }
-                                      setTagToDelete(tag)
-                                      setShowDeleteTagDialog(true)
-                                    }}
-                                    disabled={isReadOnly}
-                                    className="text-destructive"
-                                  >
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    {t("filterSidebar.deleteTag")}
-                                  </ContextMenuItem>
-                                  <ContextMenuSeparator />
-                                  <ContextMenuItem
-                                    onClick={() => {
-                                      if (isReadOnly) {
-                                        return
-                                      }
-                                      setShowDeleteUnusedTagsDialog(true)
-                                    }}
-                                    disabled={isReadOnly}
-                                    className="text-destructive"
-                                  >
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    {t("filterSidebar.deleteUnusedTags")}
-                                  </ContextMenuItem>
-                                </ContextMenuContent>
-                              </ContextMenu>
+                                    {incognito.tag(tag)}
+                                  </TruncatedText>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild openOnTap>
+                                      <span
+                                        className={cn(
+                                          "text-xs tabular-nums shrink-0",
+                                          tagState === "exclude" ? "text-destructive" : "text-muted-foreground"
+                                        )}
+                                      >
+                                        {getDisplayCount(`tag:${tag}`)}
+                                      </span>
+                                    </TooltipTrigger>
+                                    {getTagSize(tag) && (
+                                      <TooltipContent side="right">
+                                        {getTagSize(tag)}
+                                      </TooltipContent>
+                                    )}
+                                  </Tooltip>
+                                </label>
+                              </TagItemContextMenu>
                             </div>
                           )
                         })}
@@ -2516,80 +2061,48 @@ const FilterSidebarComponent = ({
                     filteredTags.map((tag: string) => {
                       const tagState = getTagState(tag)
                       return (
-                        <ContextMenu key={tag}>
-                          <ContextMenuTrigger asChild>
-                            <label
+                        <TagItemContextMenu key={tag} management={management} tag={tag}>
+                          <label
+                            className={cn(
+                              filterRowClass,
+                              "rounded cursor-pointer w-full min-w-0",
+                              filterItemClass,
+                              tagState === "exclude"? "bg-destructive/10 text-destructive hover:bg-destructive/15": "hover:bg-muted"
+                            )}
+                            onPointerDown={(event) => handleTagPointerDown(event, tag)}
+                            onPointerLeave={handlePointerLeave}
+                          >
+                            <Checkbox
+                              checked={getCheckboxVisualState(tagState)}
+                              onCheckedChange={() => handleTagCheckboxChange(tag)}
+                            />
+                            <TruncatedText
                               className={cn(
-                                filterRowClass,
-                                "rounded cursor-pointer w-full min-w-0",
-                                filterItemClass,
-                                tagState === "exclude"? "bg-destructive/10 text-destructive hover:bg-destructive/15": "hover:bg-muted"
+                                "text-sm flex-1 min-w-0",
+                                tagState === "exclude" ? "text-destructive" : undefined
                               )}
-                              onPointerDown={(event) => handleTagPointerDown(event, tag)}
-                              onPointerLeave={handlePointerLeave}
                             >
-                              <Checkbox
-                                checked={getCheckboxVisualState(tagState)}
-                                onCheckedChange={() => handleTagCheckboxChange(tag)}
-                              />
-                              <TruncatedText
-                                className={cn(
-                                  "text-sm flex-1 min-w-0",
-                                  tagState === "exclude" ? "text-destructive" : undefined
-                                )}
-                              >
-                                {incognito.tag(tag)}
-                              </TruncatedText>
-                              <Tooltip>
-                                <TooltipTrigger asChild openOnTap>
-                                  <span
-                                    className={cn(
-                                      "text-xs tabular-nums shrink-0",
-                                      tagState === "exclude" ? "text-destructive" : "text-muted-foreground"
-                                    )}
-                                  >
-                                    {getDisplayCount(`tag:${tag}`)}
-                                  </span>
-                                </TooltipTrigger>
-                                {getTagSize(tag) && (
-                                  <TooltipContent side="right">
-                                    {getTagSize(tag)}
-                                  </TooltipContent>
-                                )}
-                              </Tooltip>
-                            </label>
-                          </ContextMenuTrigger>
-                          <ContextMenuContent>
-                            <ContextMenuItem
-                              onClick={() => {
-                                if (isReadOnly) {
-                                  return
-                                }
-                                setTagToDelete(tag)
-                                setShowDeleteTagDialog(true)
-                              }}
-                              disabled={isReadOnly}
-                              className="text-destructive"
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              {t("filterSidebar.deleteTag")}
-                            </ContextMenuItem>
-                            <ContextMenuSeparator />
-                            <ContextMenuItem
-                              onClick={() => {
-                                if (isReadOnly) {
-                                  return
-                                }
-                                setShowDeleteUnusedTagsDialog(true)
-                              }}
-                              disabled={isReadOnly}
-                              className="text-destructive"
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              {t("filterSidebar.deleteUnusedTags")}
-                            </ContextMenuItem>
-                          </ContextMenuContent>
-                        </ContextMenu>
+                              {incognito.tag(tag)}
+                            </TruncatedText>
+                            <Tooltip>
+                              <TooltipTrigger asChild openOnTap>
+                                <span
+                                  className={cn(
+                                    "text-xs tabular-nums shrink-0",
+                                    tagState === "exclude" ? "text-destructive" : "text-muted-foreground"
+                                  )}
+                                >
+                                  {getDisplayCount(`tag:${tag}`)}
+                                </span>
+                              </TooltipTrigger>
+                              {getTagSize(tag) && (
+                                <TooltipContent side="right">
+                                  {getTagSize(tag)}
+                                </TooltipContent>
+                              )}
+                            </Tooltip>
+                          </label>
+                        </TagItemContextMenu>
                       )
                     })
                   )}
@@ -2686,71 +2199,41 @@ const FilterSidebarComponent = ({
                                 transform: `translateY(${virtualRow.start}px)`,
                               }}
                             >
-                              <ContextMenu>
-                                <ContextMenuTrigger asChild>
-                                  <label
-                                    className={cn(
-                                      filterRowWithIconClass,
-                                      "rounded cursor-pointer w-full min-w-0",
-                                      filterItemClass,
-                                      trackerState === "exclude"? "bg-destructive/10 text-destructive hover:bg-destructive/15": "hover:bg-muted"
-                                    )}
-                                    onPointerDown={(event) => handleTrackerGroupPointerDown(event, trackerGroup.domains, trackerGroup.key)}
-                                    onPointerLeave={handlePointerLeave}
-                                  >
-                                    <Checkbox
-                                      checked={getCheckboxVisualState(trackerState)}
-                                      onCheckedChange={() => handleTrackerGroupCheckboxChange(trackerGroup.domains, trackerGroup.key)}
-                                    />
-                                    <TrackerIconImage tracker={incognito.on ? incognito.tracker(trackerGroup.displayName) : trackerGroup.iconDomain} trackerIcons={trackerIcons} />
-                                    <TruncatedText
-                                      className={cn(
-                                        "text-sm flex-1 min-w-0",
-                                        trackerState === "exclude" ? "text-destructive" : undefined
-                                      )}
-                                      tooltipContent={trackerGroup.isCustomized ? `${incognito.tracker(trackerGroup.displayName)} (${trackerGroup.domains.map(incognito.tracker).join(", ")})` : undefined}
-                                    >
-                                      {incognito.tracker(trackerGroup.displayName)}
-                                    </TruncatedText>
-                                    <span
-                                      className={cn(
-                                        "text-xs tabular-nums shrink-0",
-                                        trackerState === "exclude" ? "text-destructive" : "text-muted-foreground"
-                                      )}
-                                    >
-                                      {getTrackerGroupCount(trackerGroup.domains)}
-                                    </span>
-                                  </label>
-                                </ContextMenuTrigger>
-                                <ContextMenuContent>
-                                  {trackerGroup.domains.length === 1 ? (
-                                    <ContextMenuItem
-                                      disabled={!supportsTrackerEditing}
-                                      onClick={() => openTrackerEditor(trackerGroup.domains[0])}
-                                    >
-                                      <Edit className="mr-2 h-4 w-4" />
-                                      {t("filterSidebar.editTracker")}
-                                    </ContextMenuItem>
-                                  ) : (
-                                    <ContextMenuSub>
-                                      <ContextMenuSubTrigger disabled={!supportsTrackerEditing}>
-                                        <Edit className="mr-2 h-4 w-4" />
-                                        {t("filterSidebar.editTracker")}
-                                      </ContextMenuSubTrigger>
-                                      <ContextMenuSubContent>
-                                        {trackerGroup.domains.map((domain) => (
-                                          <ContextMenuItem
-                                            key={domain}
-                                            onClick={() => openTrackerEditor(domain)}
-                                          >
-                                            {incognito.tracker(domain)}
-                                          </ContextMenuItem>
-                                        ))}
-                                      </ContextMenuSubContent>
-                                    </ContextMenuSub>
+                              <TrackerItemContextMenu management={management} domains={trackerGroup.domains}>
+                                <label
+                                  className={cn(
+                                    filterRowWithIconClass,
+                                    "rounded cursor-pointer w-full min-w-0",
+                                    filterItemClass,
+                                    trackerState === "exclude"? "bg-destructive/10 text-destructive hover:bg-destructive/15": "hover:bg-muted"
                                   )}
-                                </ContextMenuContent>
-                              </ContextMenu>
+                                  onPointerDown={(event) => handleTrackerGroupPointerDown(event, trackerGroup.domains, trackerGroup.key)}
+                                  onPointerLeave={handlePointerLeave}
+                                >
+                                  <Checkbox
+                                    checked={getCheckboxVisualState(trackerState)}
+                                    onCheckedChange={() => handleTrackerGroupCheckboxChange(trackerGroup.domains, trackerGroup.key)}
+                                  />
+                                  <TrackerIconImage tracker={incognito.on ? incognito.tracker(trackerGroup.displayName) : trackerGroup.iconDomain} trackerIcons={trackerIcons} />
+                                  <TruncatedText
+                                    className={cn(
+                                      "text-sm flex-1 min-w-0",
+                                      trackerState === "exclude" ? "text-destructive" : undefined
+                                    )}
+                                    tooltipContent={trackerGroup.isCustomized ? `${incognito.tracker(trackerGroup.displayName)} (${trackerGroup.domains.map(incognito.tracker).join(", ")})` : undefined}
+                                  >
+                                    {incognito.tracker(trackerGroup.displayName)}
+                                  </TruncatedText>
+                                  <span
+                                    className={cn(
+                                      "text-xs tabular-nums shrink-0",
+                                      trackerState === "exclude" ? "text-destructive" : "text-muted-foreground"
+                                    )}
+                                  >
+                                    {getTrackerGroupCount(trackerGroup.domains)}
+                                  </span>
+                                </label>
+                              </TrackerItemContextMenu>
                             </div>
                           )
                         })}
@@ -2760,71 +2243,41 @@ const FilterSidebarComponent = ({
                     nonEmptyFilteredProcessedTrackers.map((trackerGroup) => {
                       const trackerState = getTrackerGroupState(trackerGroup.domains)
                       return (
-                        <ContextMenu key={trackerGroup.key}>
-                          <ContextMenuTrigger asChild>
-                            <label
-                              className={cn(
-                                filterRowWithIconClass,
-                                "rounded cursor-pointer w-full min-w-0",
-                                filterItemClass,
-                                trackerState === "exclude"? "bg-destructive/10 text-destructive hover:bg-destructive/15": "hover:bg-muted"
-                              )}
-                              onPointerDown={(event) => handleTrackerGroupPointerDown(event, trackerGroup.domains, trackerGroup.key)}
-                              onPointerLeave={handlePointerLeave}
-                            >
-                              <Checkbox
-                                checked={getCheckboxVisualState(trackerState)}
-                                onCheckedChange={() => handleTrackerGroupCheckboxChange(trackerGroup.domains, trackerGroup.key)}
-                              />
-                              <TrackerIconImage tracker={incognito.on ? incognito.tracker(trackerGroup.displayName) : trackerGroup.iconDomain} trackerIcons={trackerIcons} />
-                              <TruncatedText
-                                className={cn(
-                                  "text-sm flex-1 min-w-0",
-                                  trackerState === "exclude" ? "text-destructive" : undefined
-                                )}
-                                tooltipContent={trackerGroup.isCustomized ? `${incognito.tracker(trackerGroup.displayName)} (${trackerGroup.domains.map(incognito.tracker).join(", ")})` : undefined}
-                              >
-                                {incognito.tracker(trackerGroup.displayName)}
-                              </TruncatedText>
-                              <span
-                                className={cn(
-                                  "text-xs tabular-nums shrink-0",
-                                  trackerState === "exclude" ? "text-destructive" : "text-muted-foreground"
-                                )}
-                              >
-                                {getTrackerGroupCount(trackerGroup.domains)}
-                              </span>
-                            </label>
-                          </ContextMenuTrigger>
-                          <ContextMenuContent>
-                            {trackerGroup.domains.length === 1 ? (
-                              <ContextMenuItem
-                                disabled={!supportsTrackerEditing}
-                                onClick={() => openTrackerEditor(trackerGroup.domains[0])}
-                              >
-                                <Edit className="mr-2 h-4 w-4" />
-                                {t("filterSidebar.editTracker")}
-                              </ContextMenuItem>
-                            ) : (
-                              <ContextMenuSub>
-                                <ContextMenuSubTrigger disabled={!supportsTrackerEditing}>
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  {t("filterSidebar.editTracker")}
-                                </ContextMenuSubTrigger>
-                                <ContextMenuSubContent>
-                                  {trackerGroup.domains.map((domain) => (
-                                    <ContextMenuItem
-                                      key={domain}
-                                      onClick={() => openTrackerEditor(domain)}
-                                    >
-                                      {incognito.tracker(domain)}
-                                    </ContextMenuItem>
-                                  ))}
-                                </ContextMenuSubContent>
-                              </ContextMenuSub>
+                        <TrackerItemContextMenu key={trackerGroup.key} management={management} domains={trackerGroup.domains}>
+                          <label
+                            className={cn(
+                              filterRowWithIconClass,
+                              "rounded cursor-pointer w-full min-w-0",
+                              filterItemClass,
+                              trackerState === "exclude"? "bg-destructive/10 text-destructive hover:bg-destructive/15": "hover:bg-muted"
                             )}
-                          </ContextMenuContent>
-                        </ContextMenu>
+                            onPointerDown={(event) => handleTrackerGroupPointerDown(event, trackerGroup.domains, trackerGroup.key)}
+                            onPointerLeave={handlePointerLeave}
+                          >
+                            <Checkbox
+                              checked={getCheckboxVisualState(trackerState)}
+                              onCheckedChange={() => handleTrackerGroupCheckboxChange(trackerGroup.domains, trackerGroup.key)}
+                            />
+                            <TrackerIconImage tracker={incognito.on ? incognito.tracker(trackerGroup.displayName) : trackerGroup.iconDomain} trackerIcons={trackerIcons} />
+                            <TruncatedText
+                              className={cn(
+                                "text-sm flex-1 min-w-0",
+                                trackerState === "exclude" ? "text-destructive" : undefined
+                              )}
+                              tooltipContent={trackerGroup.isCustomized ? `${incognito.tracker(trackerGroup.displayName)} (${trackerGroup.domains.map(incognito.tracker).join(", ")})` : undefined}
+                            >
+                              {incognito.tracker(trackerGroup.displayName)}
+                            </TruncatedText>
+                            <span
+                              className={cn(
+                                "text-xs tabular-nums shrink-0",
+                                trackerState === "exclude" ? "text-destructive" : "text-muted-foreground"
+                              )}
+                            >
+                              {getTrackerGroupCount(trackerGroup.domains)}
+                            </span>
+                          </label>
+                        </TrackerItemContextMenu>
                       )
                     })
                   )}
@@ -2835,84 +2288,7 @@ const FilterSidebarComponent = ({
         </div>
       </ScrollArea>
 
-      <CreateTagDialog
-        open={!isReadOnly && showCreateTagDialog}
-        onOpenChange={setShowCreateTagDialog}
-        instanceId={instanceId}
-      />
-
-      <DeleteTagDialog
-        open={!isReadOnly && showDeleteTagDialog}
-        onOpenChange={setShowDeleteTagDialog}
-        instanceId={instanceId}
-        tag={tagToDelete}
-      />
-
-      <CreateCategoryDialog
-        open={!isReadOnly && showCreateCategoryDialog}
-        onOpenChange={(open) => {
-          setShowCreateCategoryDialog(open)
-          if (!open) {
-            setParentCategoryForNew(undefined)
-          }
-        }}
-        instanceId={instanceId}
-        parent={parentCategoryForNew}
-      />
-
-      {categoryToEdit && (
-        <EditCategoryDialog
-          open={!isReadOnly && showEditCategoryDialog}
-          onOpenChange={setShowEditCategoryDialog}
-          instanceId={instanceId}
-          category={categoryToEdit}
-        />
-      )}
-
-      <DeleteCategoryDialog
-        open={!isReadOnly && showDeleteCategoryDialog}
-        onOpenChange={setShowDeleteCategoryDialog}
-        instanceId={instanceId}
-        categoryName={categoryToDelete}
-      />
-
-      <DeleteEmptyCategoriesDialog
-        open={!isReadOnly && showDeleteEmptyCategoriesDialog}
-        onOpenChange={setShowDeleteEmptyCategoriesDialog}
-        instanceId={instanceId}
-        categories={categories}
-        torrentCounts={torrentCounts}
-      />
-
-      <DeleteUnusedTagsDialog
-        open={!isReadOnly && showDeleteUnusedTagsDialog}
-        onOpenChange={setShowDeleteUnusedTagsDialog}
-        instanceId={instanceId}
-        tags={tags}
-        torrentCounts={torrentCounts}
-      />
-
-      <EditTrackerDialog
-        open={supportsTrackerEditing && showEditTrackerDialog}
-        onOpenChange={(open) => {
-          setShowEditTrackerDialog(open)
-          if (!open) {
-            setTrackerFullURLs([])
-          }
-        }}
-        instanceId={instanceId}
-        tracker={trackerToEdit}
-        trackerURLs={trackerFullURLs}
-        loadingURLs={trackerURLScan !== null}
-        scanProgress={trackerURLScan?.total ? trackerURLScan : undefined}
-        torrentCount={torrentCounts?.[`tracker:${trackerToEdit}`]}
-        selectedHashes={[]}
-        onConfirm={(oldURL, newURL) => editTrackersMutation.mutate({ oldURL, newURL, tracker: trackerToEdit })}
-        isPending={editTrackersMutation.isPending}
-        onConvertHttpToHttps={handleConvertHttpToHttps}
-        isConverting={convertProgress !== null}
-        convertProgress={convertProgress ?? undefined}
-      />
+      <FilterItemDialogs {...management.dialogsProps} />
     </div>
   )
 }

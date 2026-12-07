@@ -77,6 +77,7 @@ beforeEach(() => {
   _resetClientSettingsForTests()
   seedAndMarkReady({})
   server.use(
+    http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "Instance 1", isActive: true }])),
     http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTrackerHealth: true, supportsSubcategories: true })),
     http.get("*/api/instances/:id/preferences", () => HttpResponse.json([{ key: "use_subcategories", value: true }])),
     http.get("*/api/tracker-customizations", () => HttpResponse.json([])),

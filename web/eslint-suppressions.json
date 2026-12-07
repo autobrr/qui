@@ -1049,7 +1049,7 @@
   },
   "src/components/torrents/FilterSidebar.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
+      "count": 1
     },
     "qui/no-direct-effect": {
       "count": 5

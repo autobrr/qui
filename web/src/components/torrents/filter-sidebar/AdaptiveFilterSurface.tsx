@@ -13,6 +13,8 @@ import { useAdaptiveFilterData } from "./useAdaptiveFilterData"
 export interface AdaptiveFilterSurfaceProps {
   variant: "compact" | "rail"
   instanceId: number
+  instanceIds?: number[]
+  readOnly?: boolean
   filters: TorrentFilters
   onFilterChange: (filters: TorrentFilters) => void
   torrentCounts?: Record<string, number>
@@ -37,6 +39,8 @@ export interface AdaptiveFilterSurfaceProps {
 export function AdaptiveFilterSurface({
   variant,
   instanceId,
+  instanceIds,
+  readOnly = false,
   filters,
   onFilterChange,
   torrentCounts,
@@ -74,6 +78,10 @@ export function AdaptiveFilterSurface({
   if (variant === "compact") {
     return (
       <FilterCompactPanel
+        instanceId={instanceId}
+        instanceIds={instanceIds}
+        readOnly={readOnly}
+        torrentCounts={torrentCounts}
         data={adaptiveData}
         isStaleData={isStaleData}
         settingsSettled={settingsSettled}

@@ -16,10 +16,21 @@ import { Bookmark, ChevronRight, FilterX, GitBranch, Minus, X } from "lucide-rea
 import { useMemo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { CompactSectionHeading, CompactStatusList, CompactVirtualList } from "./FilterCompactSections"
+import {
+  CategoryItemContextMenu,
+  FilterItemDialogs,
+  TagItemContextMenu,
+  TrackerItemContextMenu
+} from "./FilterItemContextMenus"
 import { compactRowAriaLabel, formatCompactCount, stateRowClassName } from "./metadata"
 import { useTriStateGesture, type AdaptiveFilterData } from "./useAdaptiveFilterData"
+import { useFilterItemManagement } from "./useFilterItemManagement"
 
 interface FilterCompactPanelProps {
+  instanceId: number
+  instanceIds?: number[]
+  readOnly?: boolean
+  torrentCounts?: Record<string, number>
   data: AdaptiveFilterData
   isStaleData?: boolean
   settingsSettled: boolean
@@ -30,6 +41,10 @@ interface FilterCompactPanelProps {
 }
 
 export function FilterCompactPanel({
+  instanceId,
+  instanceIds,
+  readOnly = false,
+  torrentCounts,
   data,
   isStaleData = false,
   settingsSettled,
@@ -43,6 +58,17 @@ export function FilterCompactPanel({
   const { data: trackerIcons } = useTrackerIcons()
   const gesture = useTriStateGesture()
   const [expandedItems, setExpandedItems] = usePersistedAccordion()
+  const management = useFilterItemManagement({
+    instanceId,
+    instanceIds,
+    readOnly,
+    supportsTrackerHealth: data.supportsTrackerHealth,
+    subcategoriesEnabled: data.subcategoriesEnabled,
+    categories: data.effectiveCategories,
+    hasReceivedCategoriesData: data.hasReceivedCategoriesData,
+    tags: data.effectiveTags,
+    torrentCounts,
+  })
 
   const toggleSection = (key: string) => {
     if (!settingsSettled) return
@@ -170,30 +196,43 @@ export function FilterCompactPanel({
               <CompactVirtualList
                 items={data.categoryEntries}
                 getKey={(cat) => cat.name || "__uncategorized"}
-                renderItem={(cat) => (
-                  <button
-                    type="button"
-                    {...gesture.bind(`cat:${cat.name}`, (exclude) => data.toggleCategory(cat.name, exclude))}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-1.5 rounded px-1.5 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      stateRowClassName(cat.state)
-                    )}
-                    style={cat.depth > 0 ? { paddingLeft: `${6 + cat.depth * 10}px` } : undefined}
-                    aria-label={compactRowAriaLabel(t, cat.displayName, cat.state, cat.count)}
-                    data-filter-state={cat.state}
-                  >
-                    <span className="flex min-w-0 flex-1 items-center gap-1">
-                      {cat.state === "exclude" && <Minus className="size-3 shrink-0" />}
-                      <TruncatedText
-                        className={cn("min-w-0 flex-1 text-left", cat.isEmptyBucket && "italic text-muted-foreground")}
-                        tooltipContent={cat.sizeLabel ? `${cat.displayName} (${cat.sizeLabel})` : undefined}
-                      >
-                        {cat.displayName}
-                      </TruncatedText>
-                    </span>
-                    <span className="shrink-0 text-10 tabular-nums opacity-70">{formatCompactCount(cat.count)}</span>
-                  </button>
-                )}
+                renderItem={(cat) => {
+                  const row = (
+                    <button
+                      type="button"
+                      {...gesture.bind(`cat:${cat.name}`, (exclude) => data.toggleCategory(cat.name, exclude))}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-1.5 rounded px-1.5 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        stateRowClassName(cat.state)
+                      )}
+                      style={cat.depth > 0 ? { paddingLeft: `${6 + cat.depth * 10}px` } : undefined}
+                      aria-label={compactRowAriaLabel(t, cat.displayName, cat.state, cat.count)}
+                      data-filter-state={cat.state}
+                    >
+                      <span className="flex min-w-0 flex-1 items-center gap-1">
+                        {cat.state === "exclude" && <Minus className="size-3 shrink-0" />}
+                        <TruncatedText
+                          className={cn("min-w-0 flex-1 text-left", cat.isEmptyBucket && "italic text-muted-foreground")}
+                          tooltipContent={cat.sizeLabel ? `${cat.displayName} (${cat.sizeLabel})` : undefined}
+                        >
+                          {cat.displayName}
+                        </TruncatedText>
+                      </span>
+                      <span className="shrink-0 text-10 tabular-nums opacity-70">{formatCompactCount(cat.count)}</span>
+                    </button>
+                  )
+                  if (cat.isEmptyBucket) return row
+                  return (
+                    <CategoryItemContextMenu
+                      management={management}
+                      name={cat.name}
+                      allowSubcategories={data.allowSubcategories}
+                      isSynthetic={cat.isSynthetic}
+                    >
+                      {row}
+                    </CategoryItemContextMenu>
+                  )
+                }}
               />
             )}
           </section>
@@ -211,29 +250,37 @@ export function FilterCompactPanel({
               <CompactVirtualList
                 items={data.tagEntries}
                 getKey={(tag) => tag.name || "__untagged"}
-                renderItem={(tag) => (
-                  <button
-                    type="button"
-                    {...gesture.bind(`tag:${tag.name}`, (exclude) => data.toggleTag(tag.name, exclude))}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-1.5 rounded px-1.5 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      stateRowClassName(tag.state)
-                    )}
-                    aria-label={compactRowAriaLabel(t, tag.displayName, tag.state, tag.count)}
-                    data-filter-state={tag.state}
-                  >
-                    <span className="flex min-w-0 flex-1 items-center gap-1">
-                      {tag.state === "exclude" && <Minus className="size-3 shrink-0" />}
-                      <TruncatedText
-                        className={cn("min-w-0 flex-1 text-left", tag.isEmptyBucket && "italic text-muted-foreground")}
-                        tooltipContent={tag.sizeLabel ? `${tag.displayName} (${tag.sizeLabel})` : undefined}
-                      >
-                        {tag.displayName}
-                      </TruncatedText>
-                    </span>
-                    <span className="shrink-0 text-10 tabular-nums opacity-70">{formatCompactCount(tag.count)}</span>
-                  </button>
-                )}
+                renderItem={(tag) => {
+                  const row = (
+                    <button
+                      type="button"
+                      {...gesture.bind(`tag:${tag.name}`, (exclude) => data.toggleTag(tag.name, exclude))}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-1.5 rounded px-1.5 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        stateRowClassName(tag.state)
+                      )}
+                      aria-label={compactRowAriaLabel(t, tag.displayName, tag.state, tag.count)}
+                      data-filter-state={tag.state}
+                    >
+                      <span className="flex min-w-0 flex-1 items-center gap-1">
+                        {tag.state === "exclude" && <Minus className="size-3 shrink-0" />}
+                        <TruncatedText
+                          className={cn("min-w-0 flex-1 text-left", tag.isEmptyBucket && "italic text-muted-foreground")}
+                          tooltipContent={tag.sizeLabel ? `${tag.displayName} (${tag.sizeLabel})` : undefined}
+                        >
+                          {tag.displayName}
+                        </TruncatedText>
+                      </span>
+                      <span className="shrink-0 text-10 tabular-nums opacity-70">{formatCompactCount(tag.count)}</span>
+                    </button>
+                  )
+                  if (tag.isEmptyBucket) return row
+                  return (
+                    <TagItemContextMenu management={management} tag={tag.name}>
+                      {row}
+                    </TagItemContextMenu>
+                  )
+                }}
               />
             )}
           </section>
@@ -254,7 +301,7 @@ export function FilterCompactPanel({
                 renderItem={(group) => {
                   const display = group.key === "" ? group.displayName : incognito.tracker(group.displayName)
                   const iconName = group.key === "" ? "" : (incognito.on ? display : group.iconDomain)
-                  return (
+                  const row = (
                     <button
                       type="button"
                       {...gesture.bind(`tracker:${group.key}`, (exclude) => data.toggleTrackerGroup(group.domains, exclude))}
@@ -279,12 +326,20 @@ export function FilterCompactPanel({
                       <span className="shrink-0 text-10 tabular-nums opacity-70">{formatCompactCount(group.count)}</span>
                     </button>
                   )
+                  if (group.key === "") return row
+                  return (
+                    <TrackerItemContextMenu management={management} domains={group.domains}>
+                      {row}
+                    </TrackerItemContextMenu>
+                  )
                 }}
               />
             )}
           </section>
         </div>
       </div>
+
+      <FilterItemDialogs {...management.dialogsProps} />
     </div>
   )
 }

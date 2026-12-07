@@ -55,6 +55,7 @@ export interface CategoryEntry {
   sizeLabel: string | null
   state: TriState
   isEmptyBucket: boolean
+  isSynthetic: boolean
 }
 
 export interface TagEntry {
@@ -118,6 +119,7 @@ export function useTriStateGesture(): TriStateGestureBinder {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
       cancel()
       skipClickRef.current = null
+      if (event.button !== 0) return
       if (event.pointerType === "touch" || event.pointerType === "pen") {
         timerRef.current = window.setTimeout(() => {
           timerRef.current = null
@@ -178,6 +180,11 @@ export function useAdaptiveFilterData({
     () => (cachedMetadata?.placeholder || isStaleData ? undefined : cachedMetadata)?.categories ?? categories ?? {},
     [cachedMetadata, categories, isStaleData]
   )
+  const effectiveTags = useMemo(
+    () => (cachedMetadata?.placeholder || isStaleData ? undefined : cachedMetadata)?.tags ?? tags ?? [],
+    [cachedMetadata, isStaleData, tags]
+  )
+  const hasReceivedCategoriesData = categories !== undefined
   const { data: trackerCustomizations } = useTrackerCustomizations()
   const { data: filterViews } = useFilterViews()
 
@@ -245,6 +252,7 @@ export function useAdaptiveFilterData({
         sizeLabel: categorySizes?.[""] ? formatBytes(categorySizes[""]) : null,
         state: uncatState,
         isEmptyBucket: true,
+        isSynthetic: false,
       })
     }
     const names = new Set(allCategoryNames)
@@ -266,10 +274,11 @@ export function useAdaptiveFilterData({
         sizeLabel: categorySizes?.[name] ? formatBytes(categorySizes[name]) : null,
         state,
         isEmptyBucket: false,
+        isSynthetic: !Object.hasOwn(effectiveCategories, name),
       })
     }
     return list
-  }, [allCategoryNames, allowSubcategories, categorySizes, filters.categories, filters.excludeCategories, incognito, t, torrentCounts])
+  }, [allCategoryNames, allowSubcategories, categorySizes, effectiveCategories, filters.categories, filters.excludeCategories, incognito, t, torrentCounts])
 
   const tagEntries: TagEntry[] = useMemo(() => {
     const counts = torrentCounts ?? {}
@@ -286,7 +295,7 @@ export function useAdaptiveFilterData({
         isEmptyBucket: true,
       })
     }
-    const names = new Set<string>(tags ?? [])
+    const names = new Set<string>(effectiveTags)
     for (const name of [...filters.tags, ...filters.excludeTags]) {
       if (name) names.add(name)
     }
@@ -304,7 +313,7 @@ export function useAdaptiveFilterData({
       })
     }
     return list
-  }, [filters.excludeTags, filters.tags, incognito, t, tagSizes, tags, torrentCounts])
+  }, [effectiveTags, filters.excludeTags, filters.tags, incognito, t, tagSizes, torrentCounts])
 
   const trackerGroups: TrackerGroupEntry[] = useMemo(() => {
     const counts = torrentCounts ?? {}
@@ -407,8 +416,12 @@ export function useAdaptiveFilterData({
     activeView,
     activeFilterCount,
     customExpr: filters.expr ?? null,
+    subcategoriesEnabled,
     allowSubcategories,
     supportsTrackerHealth,
+    effectiveCategories,
+    effectiveTags,
+    hasReceivedCategoriesData,
     statusEntries,
     categoryEntries,
     tagEntries,

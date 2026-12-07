@@ -90,7 +90,7 @@ const bulkActionModuleFiles = ['src/components/torrents/bulk-actions/**']
 const bulkActionCallerFiles = [
   ...bulkActionModuleFiles,
   'src/components/torrents/TorrentDetailsPanel.tsx',
-  'src/components/torrents/FilterSidebar.tsx',
+  'src/components/torrents/filter-sidebar/useFilterItemManagement.ts',
   'src/lib/__tests__/api.torrents.test.ts',
   'src/lib/__tests__/api.mutations.test.ts',
   'src/components/torrents/table/__tests__/TorrentTableOptimized.smoke.test.tsx',

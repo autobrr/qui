@@ -60,6 +60,8 @@ const FALLBACK_CONTAINER_WIDTH = 1920
 
 export interface FilterSidebarDockProps {
   instanceId: number
+  instanceIds?: number[]
+  readOnly?: boolean
   viewMode: string
   filters: TorrentFilters
   onFilterChange: (filters: TorrentFilters) => void
@@ -76,6 +78,8 @@ export interface FilterSidebarDockProps {
 
 export function FilterSidebarDock({
   instanceId,
+  instanceIds,
+  readOnly = false,
   viewMode,
   filters,
   onFilterChange,
@@ -388,6 +392,8 @@ export function FilterSidebarDock({
             <AdaptiveFilterSurface
               variant={showDockedPanel ? "compact" : "rail"}
               instanceId={instanceId}
+              instanceIds={instanceIds}
+              readOnly={readOnly}
               filters={filters}
               onFilterChange={onFilterChange}
               torrentCounts={torrentCounts}
