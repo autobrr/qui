@@ -168,7 +168,7 @@ export function TransferForm({ value, onChange, targets }: TransferFormProps) {
             <div className="space-y-3 @lg:col-span-2">
               <SwitchRow
                 label={t("form.moveCrossSeeds")}
-                description={t("form.moveCrossSeedsHelp")}
+                help={t("form.moveCrossSeedsHelp")}
                 checked={value.moveCrossSeeds}
                 onCheckedChange={moveCrossSeeds => set({ moveCrossSeeds })}
               />

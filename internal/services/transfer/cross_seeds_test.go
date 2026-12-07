@@ -5,6 +5,7 @@ package transfer_test
 
 import (
 	"net/http"
+	"sync"
 	"os"
 	"path/filepath"
 	"testing"
@@ -184,4 +185,26 @@ func TestRetryTakesTheTorrentsOfTheFirstStart(t *testing.T) {
 	require.ElementsMatch(t, []string{pack.hash, e2}, memberHashes(record))
 	require.True(t, r.seeding(r.source.ID, e3))
 	require.False(t, r.dst.Has(e3))
+}
+
+func TestTransferWaitsForATransferOfACrossSeedThatItLeaves(t *testing.T) {
+	r := newRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	episodeHash := r.seedEpisodeOf(pack, episode2)
+	episode := transfer.Request{SourceInstanceID: r.source.ID, Hash: episodeHash, TargetInstanceID: r.target.ID, LeaveCrossSeeds: true}
+	var whileHeld error
+	var once sync.Once
+	r.disk.onWrite = func(string) { once.Do(func() { _, whileHeld = r.svc.Start(t.Context(), episode) }) }
+	req := r.request(pack)
+	req.LeaveCrossSeeds = true
+
+	record := r.run(req)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.ErrorIs(t, whileHeld, transfer.ErrClaimed, "the files of the episode are on their way while the pack moves")
+	r.disk.onWrite = nil
+	require.True(t, r.seeding(r.source.ID, episodeHash))
+	moved := r.run(episode)
+	require.Equal(t, transfer.StateDone, moved.State, moved.FailureReason)
 }

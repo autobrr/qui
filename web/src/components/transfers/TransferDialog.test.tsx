@@ -441,7 +441,7 @@ describe("the Transfer dialog", () => {
     fireEvent.click(moveCrossSeeds)
     expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("1 changed")
     await waitFor(() => expect(summaries.at(-1)).toMatchObject({ leaveCrossSeeds: true }))
-    await waitFor(() => expect(summaryText()).toContain("1 cross-seed stays on seedbox and keeps seeding with its files."))
+    await waitFor(() => expect(summaryText()).toContain("1 cross-seed stays on seedbox and keeps seeding with its files, because Move its cross-seeds too is off."))
     expect(within(screen.getByRole("dialog")).queryAllByRole("alert")).toEqual([])
 
     await waitFor(() => expect(startButton().disabled).toBe(false))

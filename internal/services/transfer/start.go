@@ -111,6 +111,9 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if err != nil {
 		return nil, err
 	}
+	if slices.ContainsFunc(left, func(hash infohash.Hash) bool { return s.deps.Store.IsClaimed(source.ID, hash) }) {
+		return nil, fmt.Errorf("%w: another Transfer moves a cross-seed that reads the same files", ErrClaimed)
+	}
 	others := make([]infohash.Hash, 0, len(group)-1)
 	for _, member := range group[1:] {
 		others = append(others, member.hash)

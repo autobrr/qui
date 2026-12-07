@@ -291,7 +291,6 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 	plan.category = s.planCategories(ctx, in, categoryTriggers)
 	plan.move = s.planMoves(ctx, in, moveTriggers)
 	plan.transfers = transfersAfterExports(transfersAfterMoves(plan.transfers, plan.move.rules), plan.exports)
-	allowMatched(plan.transfers)
 	var waitingExports []pendingExportToInstance
 	plan.exports, waitingExports = exportsAfterMoves(plan.exports, plan.move.rules)
 	if len(plan.transfers) > 1 {
@@ -300,6 +299,7 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 			return cmp.Or(cmp.Compare(pos[b.rule.id], pos[a.rule.id]), strings.Compare(a.hash.String(), b.hash.String()))
 		})
 	}
+	allowMatched(plan.transfers)
 	if len(waitingExports) > 0 {
 		log.Debug().Int("instanceID", in.instanceID).Int("count", len(waitingExports)).
 			Msg("automations: exports wait for a later run, their torrents are moving")
