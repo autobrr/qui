@@ -1257,6 +1257,15 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     currentForm.current = formState
   }, [formState])
 
+  const resetCustomGroupDraft = useCallback(() => {
+    setShowAddCustomGroup(false)
+    setGroupAddTried(false)
+    setNewGroupId("")
+    setNewGroupKeys([])
+    setNewGroupAmbiguousPolicy("")
+    setNewGroupMinOverlap("90")
+  }, [])
+
   useEffect(() => {
     if (!open) {
       saveCheckRun.current += 1
@@ -1267,8 +1276,9 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
       setActivityRunDialog(null)
       setMovePathServerError(null)
       setMovePathDryRunAttempted(false)
+      resetCustomGroupDraft()
     }
-  }, [open])
+  }, [open, resetCustomGroupDraft])
 
   useEffect(() => {
     if (formState.deleteEnabled && formState.exprDeleteMode === "delete") {
@@ -1319,6 +1329,12 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   }, [])
 
   const shownFieldError = fieldError && fieldError.form === JSON.stringify(formState) ? fieldError : null
+  const groupingVisible = conditionUsesField(formState.actionCondition, "GROUP_SIZE") || conditionUsesField(formState.actionCondition, "IS_GROUPED")
+  const hasCustomGroupDraft = groupingVisible && showAddCustomGroup && (
+    newGroupId.trim().length > 0 ||
+    newGroupKeys.length > 0 ||
+    newGroupAmbiguousPolicy !== ""
+  )
   const existingGroupIds = (formState.exprGrouping?.groups ?? []).map(group => group.id)
   const groupError = groupAddTried ? customGroupError(newGroupId, newGroupKeys.length, existingGroupIds) : null
   const fieldErrorProps = (field: InlineField) => ({
@@ -1918,9 +1934,44 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     return () => clearTimeout(timeout)
   }, [instanceId, livePreviewPayloadKey, scope, t])
 
+  const commitCustomGroupDraft = (input: FormState): FormState | null => {
+    const existingIds = (input.exprGrouping?.groups ?? []).map(group => group.id)
+    const problem = customGroupError(newGroupId, newGroupKeys.length, existingIds)
+    if (problem) {
+      setGroupAddTried(true)
+      document.getElementById(problem.field === "id" ? "group-id" : "group-keys")?.focus()
+      return null
+    }
+
+    const groupDef: GroupDefinition = {
+      id: newGroupId,
+      keys: newGroupKeys,
+      ambiguousPolicy: newGroupAmbiguousPolicy || undefined,
+      minFileOverlapPercent: newGroupAmbiguousPolicy === "verify_overlap" ? parseInt(newGroupMinOverlap, 10) : undefined,
+    }
+
+    const nextState: FormState = {
+      ...input,
+      exprGrouping: {
+        ...input.exprGrouping,
+        groups: [...(input.exprGrouping?.groups || []), groupDef],
+      },
+    }
+
+    setFormState(nextState)
+    currentForm.current = nextState
+    resetCustomGroupDraft()
+    return nextState
+  }
+
   const handleRunDryRunNow = () => {
-    const dryRunInput: FormState = { ...formState }
+    let dryRunInput: FormState = { ...formState }
     setFieldError(null)
+    if (hasCustomGroupDraft) {
+      const nextState = commitCustomGroupDraft(dryRunInput)
+      if (!nextState) return
+      dryRunInput = nextState
+    }
 
     if (!validateCategory(dryRunInput)) return
     if (!validateFreeSpaceSource(dryRunInput)) return
@@ -2105,7 +2156,12 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     setRegexErrors([])
     setFieldError(null)
 
-    const submitState: FormState = { ...formState }
+    let submitState: FormState = { ...formState }
+    if (hasCustomGroupDraft) {
+      const nextState = commitCustomGroupDraft(submitState)
+      if (!nextState) return
+      submitState = nextState
+    }
 
     if (rule && JSON.stringify(submitState) === JSON.stringify(loadedForm.current)) {
       onOpenChange(false)
@@ -2239,34 +2295,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const setDryRun = (dryRun: boolean) => setFormState(prev => ({ ...prev, dryRun }))
 
   const handleAddCustomGroup = () => {
-    const problem = customGroupError(newGroupId, newGroupKeys.length, existingGroupIds)
-    if (problem) {
-      setGroupAddTried(true)
-      document.getElementById(problem.field === "id" ? "group-id" : "group-keys")?.focus()
-      return
-    }
-
-    const groupDef: GroupDefinition = {
-      id: newGroupId,
-      keys: newGroupKeys,
-      ambiguousPolicy: newGroupAmbiguousPolicy || undefined,
-      minFileOverlapPercent: newGroupAmbiguousPolicy === "verify_overlap" ? parseInt(newGroupMinOverlap, 10) : undefined,
-    }
-
-    setFormState(prev => ({
-      ...prev,
-      exprGrouping: {
-        ...prev.exprGrouping,
-        groups: [...(prev.exprGrouping?.groups || []), groupDef],
-      },
-    }))
-
-    setShowAddCustomGroup(false)
-    setGroupAddTried(false)
-    setNewGroupId("")
-    setNewGroupKeys([])
-    setNewGroupAmbiguousPolicy("")
-    setNewGroupMinOverlap("90")
+    if (!commitCustomGroupDraft(formState)) return
     toast.success(t("preferences.workflowDialog.toast.customGroupAdded"))
   }
 
@@ -2620,7 +2649,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
 
               </div>
 
-              {(conditionUsesField(formState.actionCondition, "GROUP_SIZE") || conditionUsesField(formState.actionCondition, "IS_GROUPED")) && (
+              {groupingVisible && (
                 <div className="rounded-lg border p-3 space-y-3 bg-muted/30">
                   <div className="flex items-center gap-2">
                     <Label className="text-sm font-medium">{t("preferences.workflowDialog.grouping.title")}</Label>
@@ -2811,10 +2840,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => {
-                            setShowAddCustomGroup(false)
-                            setGroupAddTried(false)
-                          }}
+                          onClick={resetCustomGroupDraft}
                         >
                           {t("preferences.workflowDialog.cancel")}
                         </Button>
