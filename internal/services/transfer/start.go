@@ -116,23 +116,14 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		return nil, err
 	}
 
-	placement := Placement{SavePath: req.Placement.SavePath}
-	placement.SavePathOfTarget = placement.SavePath == ""
 	targetFiles, err := s.deps.Files.GetBackend(ctx, target.ID)
 	if err != nil {
 		return nil, fmt.Errorf("read the files of %s: %w", target.Name, err)
 	}
-	var folderOf func(category string) string
-	if placement.SavePathOfTarget {
-		if folderOf, placement.SavePath, placement.AutoTMM, err = s.categoryFolders(ctx, target, targetFiles, req.Placement, group, src); err != nil {
-			return nil, err
-		}
+	placement, folderOf, err := s.groupFolder(ctx, req.Placement, target, targetFiles, group, src)
+	if err != nil {
+		return nil, err
 	}
-	td := pathsOf(target, targetFiles, placement.SavePath)
-	if !td.IsAbs(placement.SavePath) {
-		return nil, refuse("The save path %q on %s is not an absolute path.", placement.SavePath, target.Name)
-	}
-	placement.SavePath = td.Clean(placement.SavePath)
 	members, err := s.members(ctx, source, target, group, placement, req.Placement, folderOf)
 	if err != nil {
 		return nil, err
@@ -170,6 +161,28 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		Members:          members,
 		Size:             src.torrent.Size,
 	}}, nil
+}
+
+func (s *Service) groupFolder(ctx context.Context, req PlacementRequest, target *models.Instance, targetFiles fsops.Backend, group []*source,
+	picked *source) (placement Placement, folderOf func(category string) string, err error) {
+	placement = Placement{SavePath: req.SavePath.Value()}
+	placement.SavePathOfTarget = placement.SavePath == "" && !req.SavePath.IsFromSource()
+	switch {
+	case req.SavePath.IsFromSource():
+		if placement.SavePath, err = folderOfGroup(pathsOf(target, targetFiles, picked.torrent.SavePath), group, target); err != nil {
+			return Placement{}, nil, err
+		}
+	case placement.SavePathOfTarget:
+		if folderOf, placement.SavePath, placement.AutoTMM, err = s.categoryFolders(ctx, target, targetFiles, req, group, picked); err != nil {
+			return Placement{}, nil, err
+		}
+	}
+	td := pathsOf(target, targetFiles, placement.SavePath)
+	if !td.IsAbs(placement.SavePath) {
+		return Placement{}, nil, refuse("The save path %q on %s is not an absolute path.", placement.SavePath, target.Name)
+	}
+	placement.SavePath = td.Clean(placement.SavePath)
+	return placement, folderOf, nil
 }
 
 func leaveFilesToSource(members []Member, way Way, after After, othersStay bool) {
@@ -318,6 +331,24 @@ func (s *Service) categoryFolders(ctx context.Context, target *models.Instance, 
 		return folders(category)
 	}
 	return folderOf, folderOf(category), prefs.AutoTmmEnabled, nil
+}
+
+func folderOfGroup(td fsops.PathDialect, group []*source, target *models.Instance) (string, error) {
+	saves := make([]string, len(group))
+	for i, src := range group {
+		if !td.IsAbs(src.torrent.SavePath) {
+			return "", refuse("The save path %q on %s is not an absolute path.", src.torrent.SavePath, target.Name)
+		}
+		saves[i] = td.Clean(src.torrent.SavePath)
+	}
+	top := topFolder(td, saves)
+	if td.Dir(top) == top && slices.ContainsFunc(saves, func(save string) bool { return save != top }) {
+		i := slices.IndexFunc(saves, func(save string) bool { return save != saves[0] })
+		return "", refuse("%s and %s share files, but their save paths %q and %q have no common folder below the root of the filesystem. "+
+			`Give a save path, or turn off "Move its cross-seeds too" to leave the cross-seeds on the source.`,
+			group[0].torrent.Name, group[i].torrent.Name, saves[0], saves[i])
+	}
+	return top, nil
 }
 
 func pathsOf(inst *models.Instance, files fsops.Backend, savePath string) fsops.PathDialect {

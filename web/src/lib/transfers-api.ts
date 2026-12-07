@@ -66,6 +66,7 @@ export interface TransferMember {
   name: TorrentName
   targetInstanceId: number
   savePath: SavePath
+  sourceSavePath: SavePath
   category: TorrentCategory
   tags: TorrentTag[]
 }
@@ -93,6 +94,7 @@ export interface TransferRequest {
   hash: string
   targetInstanceId: number
   savePath: string
+  savePathFromSource: boolean
   category: string
   categoryFromSource: boolean
   tags: string[]

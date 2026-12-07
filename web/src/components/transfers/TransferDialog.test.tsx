@@ -48,8 +48,8 @@ beforeEach(() => {
   summary = {
     way: "sftp", bytes: 4 * GiB, free: 100 * GiB, freeKnown: true, noFileAccess: false, stayOnSource: 0, crossSeedsLeft: 0, hints: [], newCategories: [],
     members: [
-      { hash: "aaaa", name: "Show.S01.1080p-GRP", targetInstanceId: 2, savePath: "/srv/tv", category: "", tags: [] },
-      { hash: "bbbb", name: "Show.S01.1080p-GRP.cs", targetInstanceId: 3, savePath: "/srv/cs", category: "", tags: [] },
+      { hash: "aaaa", name: "Show.S01.1080p-GRP", targetInstanceId: 2, savePath: "/srv/tv", sourceSavePath: "/srv/tv", category: "", tags: [] },
+      { hash: "bbbb", name: "Show.S01.1080p-GRP.cs", targetInstanceId: 3, savePath: "/srv/cs", sourceSavePath: "/seed/cs", category: "", tags: [] },
     ],
   }
   refusal = null
@@ -106,7 +106,7 @@ const summaryText = () => summaryPanel().textContent ?? ""
 const figureLabels = () => Array.from(summaryPanel().querySelectorAll("dt"), label => label.textContent)
 const figure = (label: string) =>
   Array.from(summaryPanel().querySelectorAll("dt")).find(term => term.textContent === label)?.nextElementSibling?.textContent ?? null
-const memberRow = (name: string) => Array.from(summaryPanel().querySelectorAll("li")).find(row => row.firstElementChild?.textContent === name)?.textContent ?? null
+const memberRow = (name: string) => Array.from(summaryPanel().querySelectorAll("li")).find(row => row.firstElementChild?.firstChild?.textContent === name)?.textContent ?? null
 const openMoreOptions = () => fireEvent.click(screen.getByRole("button", { name: /More options/ }))
 const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Start Transfer" })
 
@@ -143,8 +143,8 @@ describe("the Transfer dialog", () => {
     expect(figure("Size")).toBe("4 GiB")
     expect(figure("Way")).toBe("Copy over SFTP")
     expect(figure("Free on the target")).toBe("100 GiB")
-    expect(memberRow("Show.S01.1080p-GRP")).toBe("Show.S01.1080p-GRP")
-    expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn crossbox")
+    expect(memberRow("Show.S01.1080p-GRP")).toBe("Show.S01.1080p-GRPOn the source and the target: /srv/tv")
+    expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn crossboxOn the source: /seed/cs")
     expect(summaryText()).not.toContain("less free space")
     expect(starts).toEqual([])
 
@@ -152,7 +152,8 @@ describe("the Transfer dialog", () => {
     fireEvent.click(startButton())
     await waitFor(() => expect(starts).toHaveLength(1))
     expect(starts[0]).toEqual({
-      sourceInstanceId: 1, hash: "aaaa", targetInstanceId: 2, savePath: "", category: "", categoryFromSource: true, tags: ["moved", "kept"],
+      sourceInstanceId: 1, hash: "aaaa", targetInstanceId: 2, savePath: "", savePathFromSource: false, category: "", categoryFromSource: true,
+      tags: ["moved", "kept"],
       tagsFromSource: true, leaveCrossSeeds: false, after: "removeWithFiles", leaveStopped: false, way: "auto",
     })
     expect(starts[0]).toEqual(summaries.at(-1))
@@ -220,15 +221,15 @@ describe("the Transfer dialog", () => {
     await pickTarget("homelab")
 
     await waitFor(() => expect(figure("Torrents")).toBe("2"))
-    expect(memberRow("Show.S01.1080p-GRP")).toBe("Show.S01.1080p-GRP")
-    expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csCross-seed")
+    expect(memberRow("Show.S01.1080p-GRP")).toBe("Show.S01.1080p-GRPOn the source and the target: /srv/tv")
+    expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csCross-seedOn the source: /seed/csOn the target: /srv/cs")
   })
 
   it("names the target of the summary that shows while the summary of the next target loads", async () => {
     summary = { ...summary, noFileAccess: true }
     renderDialog()
     await pickTarget("homelab")
-    await waitFor(() => expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn crossbox"))
+    await waitFor(() => expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn crossboxOn the source: /seed/cs"))
     let answer: () => void = () => {}
     server.use(http.post("*/api/transfers/summary", async ({ request }) => {
       summaries.push(await request.json() as TransferRequest)
@@ -238,8 +239,8 @@ describe("the Transfer dialog", () => {
 
     await pickTarget("crossbox")
     await waitFor(() => expect(summaries.at(-1)?.targetInstanceId).toBe(3))
-    expect(memberRow("Show.S01.1080p-GRP")).toBe("Show.S01.1080p-GRP")
-    expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn crossbox")
+    expect(memberRow("Show.S01.1080p-GRP")).toBe("Show.S01.1080p-GRPOn the source and the target: /srv/tv")
+    expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn crossboxOn the source: /seed/cs")
     expect(screen.getByText(/qui cannot see the files on homelab/)).toBeTruthy()
     act(() => answer())
     await waitFor(() => expect(screen.getByText(/qui cannot see the files on crossbox/)).toBeTruthy())
@@ -450,6 +451,27 @@ describe("the Transfer dialog", () => {
     expect(starts[0]).toMatchObject({ leaveCrossSeeds: true })
   })
 
+  it("offers the save path of the source, which empties and locks the save path field in place", async () => {
+    renderDialog()
+    await pickTarget("homelab")
+    openMoreOptions()
+    const savePath = screen.getByRole<HTMLInputElement>("textbox", { name: /^Save path/ })
+    fireEvent.change(savePath, { target: { value: "/data/new" } })
+    await waitFor(() => expect(summaries.at(-1)).toMatchObject({ savePath: "/data/new", savePathFromSource: false }))
+
+    fireEvent.click(screen.getByRole("switch", { name: "Keep the save path of the source" }))
+
+    expect(savePath.value).toBe("")
+    expect(savePath.disabled).toBe(true)
+    expect(savePath.placeholder).toBe("Same as on the source")
+    expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("1 changed")
+    await waitFor(() => expect(summaries.at(-1)).toMatchObject({ savePath: "", savePathFromSource: true }))
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts).toHaveLength(1))
+    expect(starts[0]).toMatchObject({ savePath: "", savePathFromSource: true })
+  })
+
   it("names the categories that the target gets", async () => {
     summary = { ...summary, newCategories: ["tv", "tv/4k"] }
     renderDialog()
@@ -502,6 +524,8 @@ describe("the Transfer dialog", () => {
     expect(summaryText()).toContain("New category on homelab:")
     expect(dialog.textContent).not.toContain("Show.S01")
     expect(dialog.textContent).not.toContain("private-tv")
+    expect(dialog.textContent).not.toContain("/srv/")
+    expect(dialog.textContent).not.toContain("/seed/")
 
     fireEvent.click(startButton())
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))

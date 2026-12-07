@@ -8500,7 +8500,7 @@ paths:
                     type: integer
                     format: int64
         '400':
-          description: The body is invalid, it does not name the source, the torrent, and the target, it names an unknown way, or it sets both categoryFromSource and category
+          description: The body is invalid, it does not name the source, the torrent, and the target, it names an unknown way, or it sets both categoryFromSource and category, or both savePathFromSource and savePath
           content:
             application/json:
               schema:
@@ -8706,7 +8706,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TransferSummary'
         '400':
-          description: The body is invalid, it does not name the source, the torrent, and the target, it names an unknown way, or it sets both categoryFromSource and category
+          description: The body is invalid, it does not name the source, the torrent, and the target, it names an unknown way, or it sets both categoryFromSource and category, or both savePathFromSource and savePath
           content:
             application/json:
               schema:
@@ -11221,7 +11221,15 @@ components:
           description: The instance that gets the torrent
         savePath:
           type: string
-          description: The save path on the target. Empty is the save path that the target uses for the category, or the default save path of the target when the category is empty too.
+          description: The save path on the target. Empty is the save path that the target uses for the category, or the default save path of the target when the category is empty too. Leave it empty when savePathFromSource is true.
+        savePathFromSource:
+          type: boolean
+          default: false
+          description: >-
+            Give each torrent of the Transfer, also each cross-seed, the save path that it has on the source, so that
+            two instances that read one folder need no copy. The torrents stay on manual management. qui refuses the
+            Transfer when a save path is not absolute on the target, or when the save paths of the torrents have no
+            common folder below the root of the filesystem. A request with this field and a save path gets 400.
         category:
           type: string
           description: The category of the torrent on the target. Leave it empty when categoryFromSource is true.
@@ -11298,6 +11306,7 @@ components:
         - name
         - targetInstanceId
         - savePath
+        - sourceSavePath
         - category
         - tags
       properties:
@@ -11310,6 +11319,10 @@ components:
           description: The Transfer target, or the Cross-seed instance of the target
         savePath:
           type: string
+          description: The save path of the torrent on the target
+        sourceSavePath:
+          type: string
+          description: The save path of the torrent on the source when the Transfer started
         category:
           type: string
         tags:

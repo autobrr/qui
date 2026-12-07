@@ -13,18 +13,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestATransferRequestWithTheCategoryOfTheSourceAndACategoryGets400(t *testing.T) {
+func TestATransferRequestWithAPartFromTheSourceAndAValueGets400(t *testing.T) {
 	h := NewTransfersHandler(nil, nil, nil)
-	body := `{"sourceInstanceId":1,"hash":"aa","targetInstanceId":2,"category":"tv","categoryFromSource":true}`
-	for name, route := range map[string]http.HandlerFunc{"start": h.Start, "summary": h.Summary} {
-		t.Run(name, func(t *testing.T) {
-			rec := httptest.NewRecorder()
-			route(rec, httptest.NewRequest(http.MethodPost, "/api/transfers", strings.NewReader(body)))
+	for _, tc := range []struct {
+		name, body, want string
+	}{
+		{"category", `{"sourceInstanceId":1,"hash":"aa","targetInstanceId":2,"category":"tv","categoryFromSource":true}`,
+			"categoryFromSource and category cannot both be set"},
+		{"save path", `{"sourceInstanceId":1,"hash":"aa","targetInstanceId":2,"savePath":"/data","savePathFromSource":true}`,
+			"savePathFromSource and savePath cannot both be set"},
+	} {
+		for name, route := range map[string]http.HandlerFunc{"start": h.Start, "summary": h.Summary} {
+			t.Run(tc.name+" on "+name, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				route(rec, httptest.NewRequest(http.MethodPost, "/api/transfers", strings.NewReader(tc.body)))
 
-			require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
-			var res ErrorResponse
-			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &res))
-			require.Equal(t, "categoryFromSource and category cannot both be set", res.Error)
-		})
+				require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+				var res ErrorResponse
+				require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &res))
+				require.Equal(t, tc.want, res.Error)
+			})
+		}
 	}
 }

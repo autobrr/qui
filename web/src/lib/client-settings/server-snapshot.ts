@@ -8,6 +8,8 @@ import { readRaw, storedKeys, writeLocal } from "./local-store"
 import {
   deletedProfileIds,
   FILTER_SIDEBAR_COLLAPSED_KEY,
+  FILTER_SIDEBAR_RAIL_KEY,
+  FILTER_SIDEBAR_WIDTH_KEY,
   getDisplayProfiles,
   isKeyOfProfile,
   isValueOfDeletedProfile,
@@ -36,6 +38,8 @@ const SYNCED_KEYS = new Set<string>([
   "qui-sidebar-icon-only",
   "qui-sidebar-hidden",
   FILTER_SIDEBAR_COLLAPSED_KEY,
+  FILTER_SIDEBAR_RAIL_KEY,
+  FILTER_SIDEBAR_WIDTH_KEY,
   "qui-accordion",
   "qui-accordion-views-seeded",
   TORRENT_VIEW_MODE_KEYS.legacy,

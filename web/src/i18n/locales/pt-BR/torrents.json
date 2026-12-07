@@ -1055,7 +1055,35 @@
       "trackerError": "Erro de Tracker"
     },
     "showEmptyCount_one": "Mostrar {{count}} vazio",
-    "showEmptyCount_other": "Mostrar {{count}} vazios"
+    "showEmptyCount_other": "Mostrar {{count}} vazios",
+    "adaptive": {
+      "collapseToLiveRail": "Recolher para barra rápida",
+      "expandFilters": "Expandir filtros",
+      "dockAsLiveRail": "Fixar como barra rápida",
+      "keepOpen": "Manter filtros abertos",
+      "keepFullOpen": "Manter barra completa aberta",
+      "close": "Fechar",
+      "resizeSidebar": "Redimensionar barra de filtros",
+      "tierFull": "Completa",
+      "tierCompact": "Compacta",
+      "widthBadge": "{{width}} px · {{tier}}",
+      "releaseToHide": "Solte para ocultar",
+      "releaseForLiveRail": "Solte para barra rápida",
+      "searchAndBrowse": "Pesquisar e navegar em {{section}}",
+      "clearSectionFilters": "Limpar filtros de {{section}}",
+      "clearActiveCount_one": "Limpar {{count}} filtro ativo",
+      "clearActiveCount_other": "Limpar {{count}} filtros ativos",
+      "activeCount_one": "{{count}} ativo",
+      "activeCount_other": "{{count}} ativos",
+      "sectionActiveCount_one": "{{section}} ({{count}} ativo)",
+      "sectionActiveCount_other": "{{section}} ({{count}} ativos)",
+      "sectionWithView": "{{section}}: {{view}}",
+      "railItemSummary": "{{name}} · {{total}}",
+      "railToggleHint": "Selecione para incluir · Cmd/Ctrl ou toque longo para excluir",
+      "rowIncluded": "{{name}} ({{total}}, incluído)",
+      "rowExcluded": "{{name}} ({{total}}, excluído)",
+      "rowNeutral": "{{name}} ({{total}})"
+    }
   },
   "statusBar": {
     "selected": "{{count}} selecionados",
@@ -1903,8 +1931,10 @@
         "dense": "Linhas densas",
         "stacked": "Cartões empilhados"
       },
-      "filterSidebarOpen": "barra de filtros aberta",
-      "filterSidebarClosed": "barra de filtros fechada",
+      "filterSidebarFull": "barra de filtros completa",
+      "filterSidebarCompact": "barra de filtros compacta",
+      "filterSidebarRail": "barra de filtros em barra de ícones",
+      "filterSidebarHidden": "barra de filtros oculta",
       "deleted": "{{name}} excluído",
       "selectToUse": "Selecione para usar neste navegador"
     },

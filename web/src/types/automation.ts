@@ -148,6 +148,7 @@ export interface TransferToInstanceAction {
   enabled: boolean
   targetInstanceId: number
   savePath: string
+  savePathFromSource?: boolean
   category?: string
   categoryFromSource?: boolean
   tags?: string[]

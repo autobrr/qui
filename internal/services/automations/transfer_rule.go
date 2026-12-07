@@ -14,6 +14,7 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -36,7 +37,7 @@ type pendingTransfer struct {
 	torrent       qbt.Torrent
 	trackerDomain string
 	action        *models.TransferToInstanceAction
-	savePath      string
+	savePath      transfer.Part
 	category      transfer.Part
 	allowed       transfer.Allowed
 	rule          ruleRef
@@ -80,12 +81,19 @@ func (s *Service) planTransfer(ctx context.Context, instanceID int, hash string,
 	if pending.category, err = transfer.ParseCategory(action.Category, action.CategoryFromSource); err != nil {
 		pending.failureReason = err.Error()
 	}
-	if action.SavePath != "" {
+	if pending.savePath, err = transfer.ParseSavePath(action.SavePath, action.SavePathFromSource); err != nil {
+		pending.failureReason = err.Error()
+	}
+	if action.SavePath != "" && !action.SavePathFromSource {
 		resolved, ok := renderExportSavePath(action.SavePath, torrent, state, evalCtx)
 		if !ok {
 			pending.failureReason = "Save path template resolution failed"
 		}
-		pending.savePath = resolved
+		pending.savePath = transfer.Given(resolved)
+		d := fsops.ClientPaths(torrent.SavePath)
+		if ok && d.Clean(resolved) == d.Clean(torrent.SavePath) && followsCurrentSavePath(action.SavePath, torrent, state, evalCtx, resolved) {
+			pending.savePath = transfer.FromSource()
+		}
 	}
 	return pending, true
 }
@@ -104,6 +112,13 @@ func allowMatched(transfers []pendingTransfer) {
 	for i := range transfers {
 		transfers[i].allowed = allowed[transfers[i].rule.id]
 	}
+}
+
+func followsCurrentSavePath(path string, torrent qbt.Torrent, state *torrentDesiredState, evalCtx *EvalContext, resolved string) bool {
+	data := torrentPathData(torrent, state, evalCtx)
+	data["CurrentSavePath"] = torrent.SavePath + "-"
+	other, err := executePathTemplate(path, data)
+	return err == nil && other != resolved
 }
 
 func transfersAfterMoves(transfers []pendingTransfer, moved map[string]ruleRef) []pendingTransfer {
