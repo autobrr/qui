@@ -126,3 +126,28 @@ func TestTransferToInstanceRunStartsTheTransfersThatTheDryRunLists(t *testing.T)
 	require.Equal(t, []string{stoppedHash}, listed, "both Transfers read the files of the pack that they leave")
 	require.Equal(t, listed, runner.hashes(), "the run starts the Transfers of the plan, even when the first one ends before the second one starts")
 }
+
+func TestTransferToInstanceStartsTheTransferThatItsPlanChecked(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		tag       bool
+		previewed bool
+	}{
+		{name: "a run that only moves the torrent", previewed: true},
+		{name: "a run that also tags the torrent whose tags the Transfer keeps", tag: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, _, runner, instanceIDs := transferRig(t, everyActionTorrents())
+			rule := transferRule(1, instanceIDs[1], models.TransferToInstanceAction{SavePath: "/archive", TagsFromSource: true, Condition: nameIs("running")})
+			if tc.tag {
+				rule.Conditions.Tags = []*models.TagAction{{Enabled: true, Tags: []string{"moved"}, Mode: models.TagModeAdd, Condition: nameIs("running")}}
+			}
+
+			_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, []*models.Automation{rule}, false)
+			require.NoError(t, err)
+
+			require.Equal(t, []string{runningHash}, runner.hashes())
+			require.Equal(t, []bool{tc.previewed}, runner.previewed, "the start takes the check of the plan unless the run changes the tags that the Transfer keeps")
+		})
+	}
+}

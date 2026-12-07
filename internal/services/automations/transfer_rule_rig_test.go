@@ -21,6 +21,7 @@ import (
 type transfers struct {
 	mu         sync.Mutex
 	started    []transfer.Request
+	previewed  []bool
 	previews   []transfer.Request
 	startErr   map[string]error
 	previewErr map[string]error
@@ -29,9 +30,18 @@ type transfers struct {
 }
 
 func (f *transfers) Start(ctx context.Context, req transfer.Request) (int64, error) {
+	return f.start(ctx, req, false)
+}
+
+func (f *transfers) StartPreviewed(ctx context.Context, req transfer.Request, preview *transfer.Preview) (int64, error) {
+	return f.start(ctx, req, preview != nil)
+}
+
+func (f *transfers) start(ctx context.Context, req transfer.Request, previewed bool) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.started = append(f.started, req)
+	f.previewed = append(f.previewed, previewed)
 	if f.onStart != nil {
 		f.onStart()
 	}

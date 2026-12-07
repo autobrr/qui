@@ -22,6 +22,7 @@ import (
 
 type transferRunner interface {
 	Start(ctx context.Context, req transfer.Request) (int64, error)
+	StartPreviewed(ctx context.Context, req transfer.Request, preview *transfer.Preview) (int64, error)
 	Preview(ctx context.Context, req transfer.Request) (*transfer.Preview, error)
 }
 
@@ -45,6 +46,7 @@ type pendingTransfer struct {
 	exportsToDo   map[infohash.Hash]int
 	preview       *transfer.Preview
 	previewErr    error
+	tagsChange    bool
 }
 
 func (s *Service) now() time.Time {
@@ -158,6 +160,13 @@ func (p pendingTransfer) takesExport(members []transfer.Member) bool {
 	})
 }
 
+func (s *Service) startTransfer(ctx context.Context, instanceID int, pending pendingTransfer) (int64, error) {
+	if pending.preview == nil || pending.tagsChange {
+		return s.transferRunner.Start(ctx, pending.request(instanceID))
+	}
+	return s.transferRunner.StartPreviewed(ctx, pending.request(instanceID), pending.preview)
+}
+
 func (p pendingTransfer) request(instanceID int) transfer.Request {
 	return transfer.Request{
 		SourceInstanceID: instanceID,
@@ -185,7 +194,7 @@ func (s *Service) startTransfers(ctx context.Context, instanceID int, transfers 
 			reason = pending.previewErr.Error()
 		}
 		if reason == "" {
-			_, err := s.transferRunner.Start(ctx, pending.request(instanceID))
+			_, err := s.startTransfer(ctx, instanceID, pending)
 			if quiet(err) {
 				continue
 			}
@@ -235,7 +244,7 @@ type transferDetails struct {
 	Refused          bool         `json:"refused,omitzero"`
 }
 
-func (s *Service) admitTransfers(ctx context.Context, instanceID int, transfers []pendingTransfer) []pendingTransfer {
+func (s *Service) admitTransfers(ctx context.Context, instanceID int, transfers []pendingTransfer, tags map[string]*tagChange) []pendingTransfer {
 	taken := infohash.NewSet()
 	admitted := transfers[:0]
 	for _, pending := range transfers {
@@ -255,6 +264,9 @@ func (s *Service) admitTransfers(ctx context.Context, instanceID int, transfers 
 			for _, hash := range heldBy(preview) {
 				taken.Add(hash)
 			}
+			pending.tagsChange = pending.action.TagsFromSource && slices.ContainsFunc(preview.Members, func(member transfer.Member) bool {
+				return tags[member.Hash.String()] != nil
+			})
 		}
 		admitted = append(admitted, pending)
 	}
