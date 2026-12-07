@@ -55,7 +55,7 @@ func TestTransferLeavesTheCrossSeedsOnTheSource(t *testing.T) {
 
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 	require.Equal(t, []string{pack.hash}, memberHashes(record))
-	require.Contains(t, logOf(record), `1 cross-seed stays on seedbox and keeps seeding there, because "Move its cross-seeds too" is off.`)
+	require.Contains(t, logOf(record), `1 cross-seed stays on seedbox, because "Move its cross-seeds too" is off.`)
 	require.Equal(t, contents(pack, showName), tree(t, r.dstDir))
 	require.True(t, r.seeding(r.target.ID, pack.hash))
 	require.False(t, r.dst.Has(episodeHash))

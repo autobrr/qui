@@ -191,7 +191,7 @@
     },
     "leaveStopped": "Lascia il torrent fermo sulla destinazione",
     "moveCrossSeeds": "Sposta anche i suoi cross-seed",
-    "moveCrossSeedsHelp": "Se disattivato, i suoi cross-seed continuano a fare seed sulla sorgente con i loro file, a meno che non trasferisci anche quelli.",
+    "moveCrossSeedsHelp": "Se disattivato, i suoi cross-seed restano sulla sorgente con i loro file, a meno che non trasferisci anche quelli.",
     "way": "Metodo",
     "wayHelp": "Auto copia tramite qui quando qui raggiunge i file di un lato sul proprio disco, altrimenti passa i file tramite un torrent di trasferimento tra i due qBittorrent.",
     "wayOptions": {
@@ -234,8 +234,8 @@
     "crossSeedsStay_other": "{{count}} cross-seed restano su {{source}}. Leggono questi file tramite hardlink, e qui non può creare hardlink su {{target}} senza accesso ai file. Per spostarli insieme, dai a qui l'accesso ai file di {{target}}, sul disco di qui o tramite SSH, oppure esegui di nuovo il cross-seed su {{target}}.",
     "crossSeedsStayForced_one": "{{count}} cross-seed resta su {{source}}. Legge questi file tramite hardlink, e un torrent di trasferimento non può creare hardlink. Per spostarlo insieme, seleziona il metodo «Auto» o «Copia tramite qui».",
     "crossSeedsStayForced_other": "{{count}} cross-seed restano su {{source}}. Leggono questi file tramite hardlink, e un torrent di trasferimento non può creare hardlink. Per spostarli insieme, seleziona il metodo «Auto» o «Copia tramite qui».",
-    "crossSeedsLeft_one": "{{count}} cross-seed continua a fare seed su {{source}}, perché «Sposta anche i suoi cross-seed» è disattivato.",
-    "crossSeedsLeft_other": "{{count}} cross-seed continuano a fare seed su {{source}}, perché «Sposta anche i suoi cross-seed» è disattivato.",
+    "crossSeedsLeft_one": "{{count}} cross-seed resta su {{source}}, perché «Sposta anche i suoi cross-seed» è disattivato.",
+    "crossSeedsLeft_other": "{{count}} cross-seed restano su {{source}}, perché «Sposta anche i suoi cross-seed» è disattivato.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Su {{instance}}"
   },

@@ -115,10 +115,10 @@ func (s *Service) stayLog(stay, left int, source, target *models.Instance) []Log
 
 func leftLine(left int, from *models.Instance) string {
 	if left == 1 {
-		return fmt.Sprintf(`1 cross-seed stays on %s and keeps seeding there, because "Move its cross-seeds too" is off. `+
+		return fmt.Sprintf(`1 cross-seed stays on %s, because "Move its cross-seeds too" is off. `+
 			"Its files stay on %s while it reads them.", from.Name, from.Name)
 	}
-	return fmt.Sprintf(`%d cross-seeds stay on %s and keep seeding there, because "Move its cross-seeds too" is off. `+
+	return fmt.Sprintf(`%d cross-seeds stay on %s, because "Move its cross-seeds too" is off. `+
 		"Their files stay on %s while they read them.", left, from.Name, from.Name)
 }
 

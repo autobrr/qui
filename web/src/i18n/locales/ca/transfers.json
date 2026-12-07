@@ -191,7 +191,7 @@
     },
     "leaveStopped": "Deixa el torrent aturat a la destinació",
     "moveCrossSeeds": "Mou també els seus cross-seeds",
-    "moveCrossSeedsHelp": "Si està desactivat, els seus cross-seeds continuen fent seed a l'origen amb els seus fitxers, tret que també els transfereixis.",
+    "moveCrossSeedsHelp": "Si està desactivat, els seus cross-seeds es queden a l'origen amb els seus fitxers, tret que també els transfereixis.",
     "way": "Mètode",
     "wayHelp": "Auto copia a través de qui quan qui arriba als fitxers d'un costat al seu propi disc, i si no, passa els fitxers per un torrent de transferència entre els dos qBittorrent.",
     "wayOptions": {
@@ -234,8 +234,8 @@
     "crossSeedsStay_other": "{{count}} cross-seeds es queden a {{source}}. Llegeixen aquests fitxers a través de hardlinks, i qui no pot crear hardlinks a {{target}} sense accés als fitxers. Per moure'ls també, dona a qui accés als fitxers de {{target}}, al disc propi de qui o per SSH, o torna a fer cross-seed a {{target}}.",
     "crossSeedsStayForced_one": "{{count}} cross-seed es queda a {{source}}. Llegeix aquests fitxers a través de hardlinks, i un torrent de transferència no pot crear hardlinks. Per moure'l també, selecciona el mètode «Auto» o «Copia a través de qui».",
     "crossSeedsStayForced_other": "{{count}} cross-seeds es queden a {{source}}. Llegeixen aquests fitxers a través de hardlinks, i un torrent de transferència no pot crear hardlinks. Per moure'ls també, selecciona el mètode «Auto» o «Copia a través de qui».",
-    "crossSeedsLeft_one": "{{count}} cross-seed continua fent seed a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat.",
-    "crossSeedsLeft_other": "{{count}} cross-seeds continuen fent seed a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat.",
+    "crossSeedsLeft_one": "{{count}} cross-seed es queda a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat.",
+    "crossSeedsLeft_other": "{{count}} cross-seeds es queden a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "A {{instance}}"
   },

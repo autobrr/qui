@@ -428,7 +428,7 @@ describe("the Transfer dialog", () => {
     await waitFor(() => expect(summaries.at(-1)).toMatchObject({ targetInstanceId: 3, category: "", categoryFromSource: false }))
   })
 
-  it("leaves the cross-seeds on the source when the switch is off, and says that they keep seeding", async () => {
+  it("leaves the cross-seeds on the source when the switch is off, and says that they stay", async () => {
     renderDialog()
     await pickTarget("homelab")
     await waitFor(() => expect(summaries).toHaveLength(1))
@@ -441,7 +441,7 @@ describe("the Transfer dialog", () => {
     fireEvent.click(moveCrossSeeds)
     expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("1 changed")
     await waitFor(() => expect(summaries.at(-1)).toMatchObject({ leaveCrossSeeds: true }))
-    await waitFor(() => expect(summaryText()).toContain("1 cross-seed keeps seeding on seedbox, because \"Move its cross-seeds too\" is off."))
+    await waitFor(() => expect(summaryText()).toContain("1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off."))
     expect(within(screen.getByRole("dialog")).queryAllByRole("alert")).toEqual([])
 
     await waitFor(() => expect(startButton().disabled).toBe(false))

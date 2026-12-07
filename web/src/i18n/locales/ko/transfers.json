@@ -179,7 +179,7 @@
     },
     "leaveStopped": "대상에서 토렌트를 중지된 상태로 두기",
     "moveCrossSeeds": "크로스시드도 함께 옮기기",
-    "moveCrossSeedsHelp": "끄면 크로스시드는 함께 전송하지 않는 한 파일과 함께 원본에서 계속 시딩합니다.",
+    "moveCrossSeedsHelp": "끄면 크로스시드는 함께 전송하지 않는 한 파일과 함께 원본에 남습니다.",
     "way": "방식",
     "wayHelp": "자동은 qui가 한쪽의 파일에 자체 디스크에서 접근할 수 있으면 qui를 통해 복사하고, 그렇지 않으면 두 qBittorrent 사이에서 전송 토렌트로 파일을 전달합니다.",
     "wayOptions": {
@@ -219,7 +219,7 @@
     "noFileAccess": "qui가 {{instance}}의 파일을 볼 수 없으므로, 같은 경로에 내용이 다른 파일이 있으면 덮어쓸 수 있습니다.",
     "crossSeedsStay_other": "크로스시드 {{count}}개는 {{source}}에 남습니다. 하드링크로 이 파일을 읽는데, qui는 파일 접근 권한이 없으면 {{target}}에 하드링크를 만들 수 없습니다. 함께 옮기려면 qui에 {{target}}의 파일 접근 권한(qui 자체 디스크 또는 SSH)을 주거나, {{target}}에서 크로스시드를 다시 실행하세요.",
     "crossSeedsStayForced_other": "크로스시드 {{count}}개는 {{source}}에 남습니다. 하드링크로 이 파일을 읽는데, 전송 토렌트는 하드링크를 만들 수 없습니다. 함께 옮기려면 방식에서 \"자동\" 또는 \"qui를 통해 복사\"를 선택하세요.",
-    "crossSeedsLeft_other": "\"크로스시드도 함께 옮기기\"가 꺼져 있어 크로스시드 {{count}}개는 {{source}}에서 계속 시딩합니다.",
+    "crossSeedsLeft_other": "\"크로스시드도 함께 옮기기\"가 꺼져 있어 크로스시드 {{count}}개는 {{source}}에 남습니다.",
     "crossSeed": "크로스시드",
     "crossSeedInstance": "{{instance}}(으)로"
   },

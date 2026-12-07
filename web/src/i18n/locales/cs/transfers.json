@@ -205,7 +205,7 @@
     },
     "leaveStopped": "Nechat torrent v cíli zastavený",
     "moveCrossSeeds": "Přenést i jeho křížová sdílení",
-    "moveCrossSeedsHelp": "Když je vypnuto, jeho křížová sdílení dál seedují na zdroji se svými soubory, pokud je nepřenesete také.",
+    "moveCrossSeedsHelp": "Když je vypnuto, jeho křížová sdílení zůstanou na zdroji se svými soubory, pokud je nepřenesete také.",
     "way": "Způsob",
     "wayHelp": "Auto kopíruje přes qui, když qui vidí soubory jedné strany na vlastním disku. Jinak předá soubory přenosovým torrentem mezi oběma qBittorrenty.",
     "wayOptions": {
@@ -253,9 +253,9 @@
     "crossSeedsStayForced_one": "{{count}} křížové sdílení zůstává na instanci {{source}}. Čte tyto soubory přes hardlinky, a přenosový torrent hardlinky vytvářet nemůže. Chcete-li ho přenést také, vyberte způsob „Auto“ nebo „Kopírovat přes qui“.",
     "crossSeedsStayForced_few": "{{count}} křížová sdílení zůstávají na instanci {{source}}. Čtou tyto soubory přes hardlinky, a přenosový torrent hardlinky vytvářet nemůže. Chcete-li je přenést také, vyberte způsob „Auto“ nebo „Kopírovat přes qui“.",
     "crossSeedsStayForced_other": "{{count}} křížových sdílení zůstává na instanci {{source}}. Čtou tyto soubory přes hardlinky, a přenosový torrent hardlinky vytvářet nemůže. Chcete-li je přenést také, vyberte způsob „Auto“ nebo „Kopírovat přes qui“.",
-    "crossSeedsLeft_one": "{{count}} křížové sdílení dál seeduje na instanci {{source}}, protože volba „Přenést i jeho křížová sdílení“ je vypnutá.",
-    "crossSeedsLeft_few": "{{count}} křížová sdílení dál seedují na instanci {{source}}, protože volba „Přenést i jeho křížová sdílení“ je vypnutá.",
-    "crossSeedsLeft_other": "{{count}} křížových sdílení dál seeduje na instanci {{source}}, protože volba „Přenést i jeho křížová sdílení“ je vypnutá.",
+    "crossSeedsLeft_one": "{{count}} křížové sdílení zůstane na instanci {{source}}, protože volba „Přenést i jeho křížová sdílení“ je vypnutá.",
+    "crossSeedsLeft_few": "{{count}} křížová sdílení zůstanou na instanci {{source}}, protože volba „Přenést i jeho křížová sdílení“ je vypnutá.",
+    "crossSeedsLeft_other": "{{count}} křížových sdílení zůstane na instanci {{source}}, protože volba „Přenést i jeho křížová sdílení“ je vypnutá.",
     "crossSeed": "Křížové sdílení",
     "crossSeedInstance": "Na instanci {{instance}}"
   },
