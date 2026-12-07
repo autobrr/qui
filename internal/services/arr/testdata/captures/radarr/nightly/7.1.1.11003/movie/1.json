@@ -117,24 +117,30 @@
     "philosophy",
     "prophecy",
     "saving the world",
-    "simulated reality "
+    "simulated reality ",
+    "wonder"
   ],
   "tags": [],
   "added": "2000-01-01T00:00:00Z",
   "ratings": {
     "imdb": {
-      "votes": 2296580,
+      "votes": 2297996,
       "value": 8.7,
       "type": "user"
     },
     "tmdb": {
-      "votes": 29364,
-      "value": 8.265,
+      "votes": 29441,
+      "value": 8.267,
       "type": "user"
     },
     "metacritic": {
       "votes": 0,
       "value": 73,
+      "type": "user"
+    },
+    "rottenTomatoes": {
+      "votes": 0,
+      "value": 83,
       "type": "user"
     },
     "trakt": {
@@ -147,7 +153,7 @@
     "title": "The Matrix Collection",
     "tmdbId": 2344
   },
-  "popularity": 40.6599,
+  "popularity": 43.4351,
   "statistics": {
     "movieFileCount": 0,
     "sizeOnDisk": 0,
