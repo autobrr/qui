@@ -270,6 +270,14 @@
     "skipped_one": "{{count, number}} skipped: {{reason}}",
     "skipped_other": "{{count, number}} skipped: {{reason}}",
     "stopped_one": "Stopped before {{count, number}} torrent",
-    "stopped_other": "Stopped before {{count, number}} torrents"
+    "stopped_other": "Stopped before {{count, number}} torrents",
+    "lost": "qui restarted while it planned the Transfers",
+    "lostHint": "Tick the torrents again to start their Transfers.",
+    "reasons": {
+      "held": "Another Transfer holds the torrent.",
+      "moving": "qBittorrent is moving the torrent.",
+      "incomplete": "The torrent is not complete.",
+      "other": "Other reasons. The qui log names each torrent."
+    }
   }
 }

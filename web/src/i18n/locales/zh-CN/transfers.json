@@ -249,6 +249,14 @@
     "done_other": "已启动 {{count, number}} 个种子",
     "transfers_other": "共 {{count, number}} 次传输",
     "skipped_other": "已跳过 {{count, number}} 个：{{reason}}",
-    "stopped_other": "已停止，剩余 {{count, number}} 个种子未规划"
+    "stopped_other": "已停止，剩余 {{count, number}} 个种子未规划",
+    "lost": "qui 在规划传输时重启了",
+    "lostHint": "请重新勾选这些种子以开始传输。",
+    "reasons": {
+      "held": "另一个传输占用了该种子。",
+      "moving": "qBittorrent 正在移动该种子。",
+      "incomplete": "该种子尚未完成。",
+      "other": "其他原因。qui 日志列出了每个种子。"
+    }
   }
 }

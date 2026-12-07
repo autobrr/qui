@@ -7,7 +7,7 @@ import { instancesQuery } from "@/hooks/useInstances"
 import { useBootDeferred } from "@/lib/boot-defer"
 import { isDemo } from "@/lib/demo"
 import { useIncognito } from "@/lib/incognito"
-import { transferBatchesQueryKey, transfersApi, type TransferBatch } from "@/lib/transfers-api"
+import { transferBatchesQueryKey, transfersApi, type TransferBatch, type TransferBatchSkip } from "@/lib/transfers-api"
 import type { InstanceResponse } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
@@ -23,10 +23,32 @@ export function TransferBatchToasts(): null {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const deferred = useBootDeferred()
-  const shown = useRef(new Set<number>())
+  const shown = useRef(new Map<number, TransferBatch>())
   const refresh = () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey })
   const stop = useMutation({ mutationFn: transfersApi.stopBatch, onSettled: refresh })
   const dismiss = useMutation({ mutationFn: transfersApi.dismissBatch, onSettled: refresh })
+
+  const skipReason = (skip: TransferBatchSkip) => {
+    switch (skip.kind) {
+      case "held":
+      case "moving":
+      case "incomplete":
+      case "other":
+        return t(`batch.reasons.${skip.kind}`)
+      default:
+        return reason(skip.reason)
+    }
+  }
+
+  const showLost = (batch: TransferBatch) => {
+    toast.warning(t("batch.lost"), {
+      id: toastId(batch.id),
+      description: [t("batch.stopped", { count: batch.total - batch.planned }), t("batch.lostHint")]
+        .map(line => <span key={line} className="block">{line}</span>),
+      duration: Infinity,
+      closeButton: true,
+    })
+  }
 
   const showBatch = (batch: TransferBatch, instances: InstanceResponse[] | undefined) => {
     const id = toastId(batch.id)
@@ -48,7 +70,7 @@ export function TransferBatchToasts(): null {
     }
     const lines = [
       t("batch.transfers", { count: batch.transfers }),
-      ...batch.skipped.map(skip => t("batch.skipped", { count: skip.torrents, reason: reason(skip.reason) })),
+      ...batch.skipped.map(skip => t("batch.skipped", { count: skip.torrents, reason: skipReason(skip) })),
     ]
     if (batch.stopped) lines.push(t("batch.stopped", { count: batch.total - batch.planned }))
     const show = batch.skipped.length > 0 || batch.stopped ? toast.warning : toast.success
@@ -72,17 +94,18 @@ export function TransferBatchToasts(): null {
     queryKey: transferBatchesQueryKey,
     queryFn: async () => {
       const answer = await transfersApi.batches()
-      await i18n.loadNamespaces("transfers").catch(() => {})
+      await i18n.loadNamespaces("transfers")
       const instances = answer.batches.length > 0 ? await queryClient.ensureQueryData(instancesQuery).catch(() => undefined) : undefined
       const live = new Set(answer.batches.map(batch => batch.id))
-      for (const id of shown.current) {
+      for (const [id, last] of shown.current) {
         if (!live.has(id)) {
-          toast.dismiss(toastId(id))
+          if (last.running) showLost(last)
+          else toast.dismiss(toastId(id))
           shown.current.delete(id)
         }
       }
       for (const batch of answer.batches) {
-        shown.current.add(batch.id)
+        shown.current.set(batch.id, batch)
         showBatch(batch, instances)
       }
       return answer

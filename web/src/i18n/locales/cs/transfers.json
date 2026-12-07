@@ -300,6 +300,14 @@
     "stopped_one": "Zastaveno před {{count, number}} torrentem",
     "stopped_few": "Zastaveno před {{count, number}} torrenty",
     "stopped_many": "Zastaveno před {{count, number}} torrentu",
-    "stopped_other": "Zastaveno před {{count, number}} torrenty"
+    "stopped_other": "Zastaveno před {{count, number}} torrenty",
+    "lost": "qui se restartoval během plánování přenosů",
+    "lostHint": "Znovu označte torrenty a spusťte jejich přenosy.",
+    "reasons": {
+      "held": "Torrent drží jiný přenos.",
+      "moving": "qBittorrent torrent přesouvá.",
+      "incomplete": "Torrent není kompletní.",
+      "other": "Jiné důvody. Log qui uvádí každý torrent."
+    }
   }
 }

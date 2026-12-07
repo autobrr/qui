@@ -249,6 +249,14 @@
     "done_other": "已啟動 {{count, number}} 個種子",
     "transfers_other": "共 {{count, number}} 次傳輸",
     "skipped_other": "已略過 {{count, number}} 個：{{reason}}",
-    "stopped_other": "已停止，剩餘 {{count, number}} 個種子未規劃"
+    "stopped_other": "已停止，剩餘 {{count, number}} 個種子未規劃",
+    "lost": "qui 在規劃傳輸時重新啟動了",
+    "lostHint": "請重新勾選這些種子以開始傳輸。",
+    "reasons": {
+      "held": "另一個傳輸占用了該種子。",
+      "moving": "qBittorrent 正在移動該種子。",
+      "incomplete": "該種子尚未完成。",
+      "other": "其他原因。qui 日誌列出了每個種子。"
+    }
   }
 }

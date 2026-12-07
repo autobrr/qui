@@ -270,6 +270,14 @@
     "skipped_one": "{{count, number}} übersprungen: {{reason}}",
     "skipped_other": "{{count, number}} übersprungen: {{reason}}",
     "stopped_one": "Gestoppt vor {{count, number}} Torrent",
-    "stopped_other": "Gestoppt vor {{count, number}} Torrents"
+    "stopped_other": "Gestoppt vor {{count, number}} Torrents",
+    "lost": "qui wurde neu gestartet, während es die Transfers plante",
+    "lostHint": "Markiere die Torrents erneut, um ihre Transfers zu starten.",
+    "reasons": {
+      "held": "Ein anderer Transfer hält den Torrent.",
+      "moving": "qBittorrent verschiebt den Torrent.",
+      "incomplete": "Der Torrent ist nicht vollständig.",
+      "other": "Andere Gründe. Das qui-Log nennt jeden Torrent."
+    }
   }
 }

@@ -24,6 +24,7 @@ type transferBatchRequest struct {
 }
 
 type transferBatchSkip struct {
+	Kind     string `json:"kind"`
 	Reason   string `json:"reason"`
 	Torrents int    `json:"torrents"`
 }
@@ -61,7 +62,7 @@ func batchOf(b transfer.Batch) transferBatch {
 		Planned: b.Planned, Started: b.Started, Transfers: b.Transfers, Skipped: make([]transferBatchSkip, len(b.Skipped)),
 		Running: b.Running, Stopped: b.Stopped, StartedAt: b.StartedAt}
 	for i, skip := range b.Skipped {
-		out.Skipped[i] = transferBatchSkip{Reason: skip.Reason, Torrents: skip.Torrents}
+		out.Skipped[i] = transferBatchSkip{Kind: string(skip.Kind), Reason: skip.Reason, Torrents: skip.Torrents}
 	}
 	if !b.EndedAt.IsZero() {
 		out.EndedAt = &b.EndedAt

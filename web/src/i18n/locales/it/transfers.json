@@ -270,6 +270,14 @@
     "skipped_one": "{{count, number}} saltato: {{reason}}",
     "skipped_other": "{{count, number}} saltati: {{reason}}",
     "stopped_one": "Fermato prima di {{count, number}} torrent",
-    "stopped_other": "Fermato prima di {{count, number}} torrent"
+    "stopped_other": "Fermato prima di {{count, number}} torrent",
+    "lost": "qui si è riavviato mentre pianificava i Trasferimenti",
+    "lostHint": "Seleziona di nuovo i torrent per avviare i loro Trasferimenti.",
+    "reasons": {
+      "held": "Un altro Trasferimento trattiene il torrent.",
+      "moving": "qBittorrent sta spostando il torrent.",
+      "incomplete": "Il torrent non è completo.",
+      "other": "Altri motivi. Il log di qui indica ogni torrent."
+    }
   }
 }

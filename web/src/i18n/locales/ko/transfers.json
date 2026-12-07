@@ -249,6 +249,14 @@
     "done_other": "토렌트 {{count, number}}개 시작됨",
     "transfers_other": "전송 {{count, number}}개로",
     "skipped_other": "{{count, number}}개 건너뜀: {{reason}}",
-    "stopped_other": "토렌트 {{count, number}}개를 남기고 중지됨"
+    "stopped_other": "토렌트 {{count, number}}개를 남기고 중지됨",
+    "lost": "qui가 전송을 계획하는 중에 다시 시작됨",
+    "lostHint": "토렌트를 다시 선택해 전송을 시작하세요.",
+    "reasons": {
+      "held": "다른 전송이 토렌트를 사용 중입니다.",
+      "moving": "qBittorrent가 토렌트를 옮기는 중입니다.",
+      "incomplete": "토렌트가 완료되지 않았습니다.",
+      "other": "기타 사유. qui 로그에 각 토렌트가 기록됩니다."
+    }
   }
 }

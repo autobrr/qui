@@ -140,7 +140,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   )
 }
 
-export function ScrollBody({ children }: { children: ReactNode }) {
+function ScrollBody({ children }: { children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null)
   const more = useMoreBelow(body, null)
   return <div ref={body} className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6", more && fadeBelow)}>{children}</div>

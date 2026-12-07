@@ -97,8 +97,8 @@ func TestATransferBatchStartsATransferForEachTorrentOrGroup(t *testing.T) {
 			require.Equal(t, 301, b.Started, "299 items, the pack, and its cross-seed")
 			require.Equal(t, 300, b.Transfers, "the pack and its cross-seed move in one Transfer")
 			require.ElementsMatch(t, []transfer.Skip{
-				{Reason: "Another Transfer holds the torrent.", Torrents: 1},
-				{Reason: "The torrent is not complete.", Torrents: 1},
+				{Kind: transfer.SkipHeld, Reason: "Another Transfer holds the torrent.", Torrents: 1},
+				{Kind: transfer.SkipIncomplete, Reason: "The torrent is not complete.", Torrents: 1},
 			}, b.Skipped)
 			done := 0
 			for _, row := range r.transfers() {
@@ -192,9 +192,21 @@ func TestOneTransferBatchPlansAtATimeForEachSource(t *testing.T) {
 
 	close(release)
 	r.svc.Wait()
-	require.NoError(t, r.svc.DismissBatch(first.ID))
-	_, err = r.svc.StartBatch(r.batch(items...))
+	second, err := r.svc.StartBatch(r.batch(items...))
 	require.NoError(t, err, "the source takes a new batch after the first ended")
+	r.svc.Wait()
+	ids := func() []int64 {
+		var out []int64
+		for _, b := range r.svc.Batches() {
+			if b.SourceInstanceID == r.source.ID {
+				out = append(out, b.ID)
+			}
+		}
+		return out
+	}
+	require.Equal(t, []int64{first.ID, second.ID}, ids(), "the report of the first batch stays until the user closes it")
+	require.NoError(t, r.svc.DismissBatch(first.ID))
+	require.Equal(t, []int64{second.ID}, ids())
 }
 
 func TestTheSummaryOfABatchPlansNoTorrent(t *testing.T) {
@@ -214,4 +226,35 @@ func TestTheSummaryOfABatchPlansNoTorrent(t *testing.T) {
 	require.Positive(t, summary.Free)
 	require.Zero(t, r.src.Calls("torrents/files")+r.src.Calls("torrents/export"), "the summary reads no torrent of the selection")
 	require.LessOrEqual(t, r.requests()-before, 1, "at most the preferences of the target")
+}
+
+func TestTheSummaryOfABatchReadsTheFreeSpaceWhereTheTorrentsLand(t *testing.T) {
+	r := newRigOn(t, onDisk, onDisk)
+	items := r.seedItems(2)
+	given := filepath.Join(r.dstDir, "given")
+	for _, tc := range []struct {
+		name string
+		save transfer.Part
+		want string
+	}{
+		{"the save path of the source", transfer.FromSource(), filepath.Clean(r.srcPath())},
+		{"a given save path", transfer.Given(given), given},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := r.batch(items...)
+			req.Placement.SavePath = tc.save
+			r.disk.mu.Lock()
+			r.disk.statfsAt = nil
+			r.disk.mu.Unlock()
+
+			summary, err := r.svc.BatchSummary(t.Context(), req)
+
+			require.NoError(t, err)
+			require.True(t, summary.FreeKnown)
+			r.disk.mu.Lock()
+			defer r.disk.mu.Unlock()
+			require.NotEmpty(t, r.disk.statfsAt)
+			require.Equal(t, tc.want, r.disk.statfsAt[0])
+		})
+	}
 }

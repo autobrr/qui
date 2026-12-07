@@ -118,7 +118,10 @@ export interface TransferBatchSummary {
   noFileAccess: boolean
 }
 
+export type TransferBatchSkipKind = "held" | "moving" | "incomplete" | "refused" | "failed" | "other"
+
 export interface TransferBatchSkip {
+  kind: TransferBatchSkipKind
   reason: string
   torrents: number
 }

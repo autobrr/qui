@@ -12,8 +12,10 @@ import (
 	"sync"
 	"time"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -51,7 +53,24 @@ type Batch struct {
 	EndedAt          time.Time
 }
 
+type SkipKind string
+
+const (
+	SkipHeld       SkipKind = "held"
+	SkipMoving     SkipKind = "moving"
+	SkipIncomplete SkipKind = "incomplete"
+	SkipRefused    SkipKind = "refused"
+	SkipFailed     SkipKind = "failed"
+	SkipOther      SkipKind = "other"
+)
+
+const (
+	maxSkipReasons = 5
+	maxSkipLogs    = 10
+)
+
 type Skip struct {
+	Kind     SkipKind
 	Reason   string
 	Torrents int
 }
@@ -70,24 +89,39 @@ func (b *batch) snapshot() Batch {
 	return state
 }
 
-func (b *batch) count(started, transfer bool, reason string) {
+func (b *batch) started(transfer bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.state.Planned++
-	switch {
-	case transfer:
-		b.state.Started++
+	b.state.Started++
+	if transfer {
 		b.state.Transfers++
-	case started:
-		b.state.Started++
-	default:
-		i := slices.IndexFunc(b.state.Skipped, func(skip Skip) bool { return skip.Reason == reason })
-		if i < 0 {
-			b.state.Skipped = append(b.state.Skipped, Skip{Reason: reason})
-			i = len(b.state.Skipped) - 1
-		}
-		b.state.Skipped[i].Torrents++
 	}
+}
+
+func (b *batch) skipped(skip Skip) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.state.Planned++
+	same := func(other Skip) bool { return other.Kind == skip.Kind && other.Reason == skip.Reason }
+	i := slices.IndexFunc(b.state.Skipped, same)
+	if i < 0 && (skip.Kind == SkipRefused || skip.Kind == SkipFailed) {
+		texts := 0
+		for _, other := range b.state.Skipped {
+			if other.Kind == SkipRefused || other.Kind == SkipFailed {
+				texts++
+			}
+		}
+		if texts >= maxSkipReasons {
+			skip = Skip{Kind: SkipOther}
+			i = slices.IndexFunc(b.state.Skipped, same)
+		}
+	}
+	if i < 0 {
+		b.state.Skipped = append(b.state.Skipped, Skip{Kind: skip.Kind, Reason: skip.Reason})
+		i = len(b.state.Skipped) - 1
+	}
+	b.state.Skipped[i].Torrents++
 }
 
 func (s *Service) StartBatch(req BatchRequest) (Batch, error) {
@@ -96,14 +130,16 @@ func (s *Service) StartBatch(req BatchRequest) (Batch, error) {
 	if s.closed || s.ctx.Err() != nil {
 		return Batch{}, errShutdown
 	}
-	if b := s.batches[req.SourceInstanceID]; b != nil && b.snapshot().Running {
-		return Batch{}, ErrBatchRunning
+	for _, b := range s.batches {
+		if state := b.snapshot(); state.SourceInstanceID == req.SourceInstanceID && state.Running {
+			return Batch{}, ErrBatchRunning
+		}
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
 	s.batchIDs++
 	b := &batch{cancel: cancel, state: Batch{ID: s.batchIDs, SourceInstanceID: req.SourceInstanceID, TargetInstanceID: req.TargetInstanceID,
 		Total: len(req.Hashes), Running: true, StartedAt: s.deps.Now()}}
-	s.batches[req.SourceInstanceID] = b
+	s.batches[b.state.ID] = b
 	s.wg.Go(func() { s.runBatch(ctx, b, req) })
 	return b.snapshot(), nil
 }
@@ -116,19 +152,36 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 	allowed := Only(infohash.ParseAll(req.Hashes)...)
 	moved := infohash.NewSet()
 	planned := 0
+	var skipped []string
+	failures := 0
+	var failure error
+	skip := func(hash string, err error) {
+		planned++
+		outcome := skipOf(err)
+		event := log.Trace()
+		if len(skipped) < maxSkipLogs {
+			event = log.Debug()
+		}
+		event.Int64("batch", id).Str("hash", hash).Str("reason", err.Error()).Msg("transfer: the Transfer batch skipped a torrent")
+		skipped = append(skipped, hash)
+		if outcome.Kind == SkipFailed {
+			failures++
+			failure = cmp.Or(failure, err)
+		}
+		b.skipped(outcome)
+	}
 	for _, raw := range req.Hashes {
 		if ctx.Err() != nil {
 			break
 		}
 		hash, _ := infohash.Parse(raw)
 		if !hash.IsZero() && moved.Has(hash) {
-			b.count(true, false, "")
+			b.started(false)
 			planned++
 			continue
 		}
 		if !hash.IsZero() && s.deps.Store.IsClaimed(req.SourceInstanceID, hash) {
-			s.skip(b, raw, ErrClaimed)
-			planned++
+			skip(raw, ErrClaimed)
 			continue
 		}
 		one := req.Request
@@ -137,17 +190,18 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 			one.Allowed = allowed
 		}
 		plan, err := s.start(ctx, one)
-		if _, refused := errors.AsType[*RefusalError](err); err != nil && !refused && !errors.Is(err, ErrClaimed) && ctx.Err() == nil {
+		if _, refused := errors.AsType[*RefusalError](err); err != nil && !refused && !errors.Is(err, ErrClaimed) &&
+			!errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
 			plan, err = s.start(ctx, one)
 		}
 		if err != nil && ctx.Err() != nil {
 			break
 		}
-		planned++
 		if err != nil {
-			s.skip(b, raw, err)
+			skip(raw, err)
 			continue
 		}
+		planned++
 		for _, src := range plan.group {
 			for _, member := range infohash.ParseAll([]string{src.torrent.Hash, src.torrent.InfohashV1, src.torrent.InfohashV2}) {
 				if !member.IsZero() {
@@ -155,7 +209,7 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 				}
 			}
 		}
-		b.count(true, true, "")
+		b.started(true)
 	}
 
 	b.mu.Lock()
@@ -167,33 +221,30 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 		log.Warn().Int64("batch", id).Int("source", req.SourceInstanceID).Strs("hashes", rest).Bool("stopped", state.Stopped).
 			Msg("transfer: the Transfer batch ended before it planned these torrents")
 	}
+	if failures > 0 {
+		log.Warn().Err(failure).Int64("batch", id).Int("torrents", failures).Msg("transfer: the Transfer batch could not plan some torrents")
+	}
 	log.Info().Int64("batch", id).Int("planned", state.Planned).Int("started", state.Started).Int("transfers", state.Transfers).
-		Int("skipped", state.Planned-state.Started).Msg("transfer: a Transfer batch ended")
+		Strs("skipped", skipped).Msg("transfer: a Transfer batch ended")
 }
 
-func (s *Service) skip(b *batch, hash string, err error) {
-	reason := skipReason(err)
-	if _, refused := errors.AsType[*RefusalError](err); !refused && !errors.Is(err, ErrClaimed) {
-		log.Error().Err(err).Int64("batch", b.state.ID).Str("hash", hash).Msg("transfer: the Transfer batch cannot plan a torrent")
-	} else {
-		log.Info().Int64("batch", b.state.ID).Str("hash", hash).Str("reason", err.Error()).Msg("transfer: the Transfer batch skipped a torrent")
+func skipOf(err error) Skip {
+	if errors.Is(err, ErrClaimed) {
+		return Skip{Kind: SkipHeld, Reason: reasonHeld}
 	}
-	b.count(false, false, reason)
-}
-
-func skipReason(err error) string {
 	refusal, refused := errors.AsType[*RefusalError](err)
-	switch {
-	case errors.Is(err, ErrClaimed):
-		return reasonHeld
-	case errors.Is(err, ErrMoving):
-		return reasonMoving
-	case errors.Is(err, errIncomplete):
-		return reasonNotReady
-	case refused:
-		return refusal.Reason
+	if !refused {
+		return Skip{Kind: SkipFailed, Reason: err.Error()}
 	}
-	return err.Error()
+	if _, nested := errors.AsType[*RefusalError](refusal.err); !nested {
+		switch {
+		case errors.Is(refusal.err, ErrMoving):
+			return Skip{Kind: SkipMoving, Reason: reasonMoving}
+		case errors.Is(refusal.err, errIncomplete):
+			return Skip{Kind: SkipIncomplete, Reason: reasonNotReady}
+		}
+	}
+	return Skip{Kind: SkipRefused, Reason: refusal.Reason}
 }
 
 func (s *Service) Batches() []Batch {
@@ -207,19 +258,10 @@ func (s *Service) Batches() []Batch {
 	return out
 }
 
-func (s *Service) batch(id int64) *batch {
-	for _, b := range s.batches {
-		if b.state.ID == id {
-			return b
-		}
-	}
-	return nil
-}
-
 func (s *Service) StopBatch(id int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	b := s.batch(id)
+	b := s.batches[id]
 	if b == nil {
 		return ErrBatchNotFound
 	}
@@ -235,14 +277,14 @@ func (s *Service) StopBatch(id int64) error {
 func (s *Service) DismissBatch(id int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	b := s.batch(id)
+	b := s.batches[id]
 	switch {
 	case b == nil:
 		return ErrBatchNotFound
 	case b.snapshot().Running:
 		return ErrBatchPlanning
 	}
-	delete(s.batches, b.state.SourceInstanceID)
+	delete(s.batches, id)
 	return nil
 }
 
@@ -257,22 +299,9 @@ type BatchSummary struct {
 
 func (s *Service) BatchSummary(ctx context.Context, req BatchRequest) (*BatchSummary, error) {
 	if req.SourceInstanceID == req.TargetInstanceID {
-		return nil, refuse("The Transfer source and the Transfer target are the same instance.")
+		return nil, refuse(reasonSameInstance)
 	}
-	source, err := s.instance(ctx, req.SourceInstanceID)
-	if err != nil {
-		return nil, err
-	}
-	target, err := s.instance(ctx, req.TargetInstanceID)
-	if err != nil {
-		return nil, err
-	}
-	for _, inst := range []*models.Instance{source, target} {
-		if err := s.supported(ctx, inst); err != nil {
-			return nil, err
-		}
-	}
-	way, err := checkWay(source, target, req.Options.ForcedWay)
+	source, target, way, err := s.endpoints(ctx, req.Request)
 	if err != nil {
 		return nil, err
 	}
@@ -292,15 +321,55 @@ func (s *Service) BatchSummary(ctx context.Context, req BatchRequest) (*BatchSum
 	if err != nil {
 		return nil, fmt.Errorf("read the files of %s: %w", target.Name, err)
 	}
-	dir := req.Placement.SavePath.Value()
-	if d := pathsOf(target, targetFiles, dir); dir == "" || !d.IsAbs(dir) {
+	folders, err := s.landingFolders(ctx, req.Placement, target, targetFiles, torrents)
+	if err != nil {
+		return nil, err
+	}
+	if len(folders) > 0 {
+		d := pathsOf(target, targetFiles, folders[0])
+		summary.Free, summary.FreeKnown = s.freeAt(ctx, target, targetFiles, d, topFolder(d, folders))
+	}
+	return summary, nil
+}
+
+func (s *Service) landingFolders(ctx context.Context, req PlacementRequest, target *models.Instance, files fsops.Backend,
+	torrents []*qbt.Torrent) ([]string, error) {
+	folderOf := func(t *qbt.Torrent) string { return t.SavePath }
+	switch dir := req.SavePath.Value(); {
+	case req.SavePath.IsFromSource():
+	case dir != "":
+		folderOf = func(*qbt.Torrent) string { return dir }
+	default:
 		prefs, err := s.deps.Sync.GetAppPreferences(ctx, target.ID)
 		if err != nil {
 			return nil, fmt.Errorf("read the default save path of %s: %w", target.Name, err)
 		}
-		dir = prefs.SavePath
+		folderOf = func(*qbt.Torrent) string { return prefs.SavePath }
+		if slices.ContainsFunc(torrents, func(t *qbt.Torrent) bool {
+			category, _ := req.categoryAndTagsOf(t)
+			return category != ""
+		}) {
+			folders, err := s.deps.Sync.CategorySaveFolders(ctx, pathsOf(target, files, prefs.SavePath), target.ID, &prefs)
+			if err != nil {
+				return nil, fmt.Errorf("read the save paths of the categories on %s: %w", target.Name, err)
+			}
+			folderOf = func(t *qbt.Torrent) string {
+				if category, _ := req.categoryAndTagsOf(t); category != "" {
+					return folders(category)
+				}
+				return prefs.SavePath
+			}
+		}
+		if len(torrents) == 0 {
+			return []string{prefs.SavePath}, nil
+		}
 	}
-	d := pathsOf(target, targetFiles, dir)
-	summary.Free, summary.FreeKnown = s.freeAt(ctx, target, targetFiles, d, d.Clean(dir))
-	return summary, nil
+	out := make([]string, 0, len(torrents))
+	for _, t := range torrents {
+		dir := folderOf(t)
+		if d := pathsOf(target, files, dir); d.IsAbs(dir) {
+			out = append(out, d.Clean(dir))
+		}
+	}
+	return out, nil
 }

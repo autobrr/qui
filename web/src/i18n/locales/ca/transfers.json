@@ -270,6 +270,14 @@
     "skipped_one": "{{count, number}} omès: {{reason}}",
     "skipped_other": "{{count, number}} omesos: {{reason}}",
     "stopped_one": "Aturat abans de {{count, number}} torrent",
-    "stopped_other": "Aturat abans de {{count, number}} torrents"
+    "stopped_other": "Aturat abans de {{count, number}} torrents",
+    "lost": "qui s'ha reiniciat mentre planificava les Transferències",
+    "lostHint": "Torna a marcar els torrents per iniciar les seves Transferències.",
+    "reasons": {
+      "held": "Una altra Transferència reté el torrent.",
+      "moving": "qBittorrent està movent el torrent.",
+      "incomplete": "El torrent no està complet.",
+      "other": "Altres motius. El registre de qui indica cada torrent."
+    }
   }
 }

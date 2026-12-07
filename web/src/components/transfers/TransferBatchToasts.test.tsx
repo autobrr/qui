@@ -4,11 +4,11 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, render, waitFor } from "@testing-library/react"
+import { render, waitFor } from "@testing-library/react"
 import { isValidElement, type ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { HttpResponse, http } from "msw"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
 import type { TransferBatch } from "@/lib/transfers-api"
@@ -32,6 +32,7 @@ const batch = (part: Partial<TransferBatch>): TransferBatch => ({
 })
 
 beforeEach(() => {
+  vi.clearAllMocks()
   batches = []
   stops = []
   dismissed = []
@@ -48,11 +49,6 @@ beforeEach(() => {
       return new HttpResponse(null, { status: 204 })
     })
   )
-})
-
-afterEach(() => {
-  cleanup()
-  vi.clearAllMocks()
 })
 
 function renderToasts() {
@@ -79,17 +75,38 @@ describe("the message of a Transfer batch", () => {
 
   it("ends with the counts and the reasons, and goes away for good when closed", async () => {
     batches = [batch({ running: false, stopped: true, planned: 290, started: 280, transfers: 180, endedAt: "2026-12-07T10:05:00Z",
-      skipped: [{ reason: "The torrent is not complete.", torrents: 10 }] })]
+      skipped: [
+        { kind: "incomplete", reason: "The torrent is not complete.", torrents: 10 },
+        { kind: "refused", reason: "Already on the target: homelab has this torrent.", torrents: 2 },
+        { kind: "other", reason: "", torrents: 3 },
+      ] })]
     renderToasts()
 
     await waitFor(() => expect(toast.warning).toHaveBeenCalled())
     const [title, options] = toast.warning.mock.lastCall!
     expect(title).toBe("280 torrents started")
-    expect(text(options.description)).toBe("|In 180 Transfers||10 skipped: The torrent is not complete.||Stopped before 10 torrents|")
+    expect(text(options.description)).toBe("|In 180 Transfers||10 skipped: The torrent is not complete.||" +
+      "2 skipped: Already on the target: homelab has this torrent.||3 skipped: Other reasons. The qui log names each torrent.||Stopped before 10 torrents|")
     expect(toast.loading).not.toHaveBeenCalled()
 
     options.onDismiss()
     await waitFor(() => expect(dismissed).toEqual(["4"]))
     await waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith("transfer-batch-4"))
+  })
+
+  it("warns when qui restarts before the batch plans each torrent", async () => {
+    batches = [batch({})]
+    const queryClient = renderToasts()
+    await waitFor(() => expect(toast.loading).toHaveBeenCalled())
+
+    batches = []
+    await queryClient.refetchQueries({ queryKey: ["transfers", "batches"] })
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalled())
+    const [title, options] = toast.warning.mock.lastCall!
+    expect(title).toBe("qui restarted while it planned the Transfers")
+    expect(options).toMatchObject({ id: "transfer-batch-4", duration: Infinity })
+    expect(text(options.description)).toBe("|Stopped before 180 torrents||Tick the torrents again to start their Transfers.|")
+    expect(toast.dismiss).not.toHaveBeenCalled()
   })
 })

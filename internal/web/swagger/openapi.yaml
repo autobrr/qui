@@ -11462,9 +11462,16 @@ components:
           items:
             type: object
             required:
+              - kind
               - reason
               - torrents
             properties:
+              kind:
+                type: string
+                enum: [held, moving, incomplete, refused, failed, other]
+                description: >-
+                  held, moving and incomplete are fixed reasons. refused and failed carry the text of the refusal or the error.
+                  other counts the torrents past the fifth distinct text, and has no reason.
               reason:
                 type: string
               torrents:

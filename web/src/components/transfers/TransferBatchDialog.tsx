@@ -30,6 +30,9 @@ function summaryRequestOf(request: TransferBatchRequest): TransferBatchRequest {
     sourceInstanceId: request.sourceInstanceId,
     targetInstanceId: request.targetInstanceId,
     savePath: request.savePath,
+    savePathFromSource: request.savePathFromSource,
+    category: request.category,
+    categoryFromSource: request.categoryFromSource,
     way: request.way,
     hashes: request.hashes,
     targets: request.targets,
@@ -42,7 +45,8 @@ function sameList<T>(a: T[] | undefined, b: T[] | undefined, same: (x: T, y: T) 
 }
 
 function sameSummaryRequest(a: TransferBatchRequest, b: TransferBatchRequest): boolean {
-  return a.sourceInstanceId === b.sourceInstanceId && a.targetInstanceId === b.targetInstanceId && a.savePath === b.savePath && a.way === b.way &&
+  return a.sourceInstanceId === b.sourceInstanceId && a.targetInstanceId === b.targetInstanceId && a.savePath === b.savePath &&
+    a.savePathFromSource === b.savePathFromSource && a.category === b.category && a.categoryFromSource === b.categoryFromSource && a.way === b.way &&
     sameList(a.hashes, b.hashes, (x, y) => x === y) &&
     sameList(a.targets, b.targets, (x, y) => x.instanceId === y.instanceId && x.hash === y.hash)
 }

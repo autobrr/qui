@@ -270,6 +270,14 @@
     "skipped_one": "{{count, number}} ignorado: {{reason}}",
     "skipped_other": "{{count, number}} ignorados: {{reason}}",
     "stopped_one": "Parado antes de {{count, number}} torrent",
-    "stopped_other": "Parado antes de {{count, number}} torrents"
+    "stopped_other": "Parado antes de {{count, number}} torrents",
+    "lost": "O qui reiniciou enquanto planejava as Transferências",
+    "lostHint": "Marque os torrents de novo para iniciar as Transferências.",
+    "reasons": {
+      "held": "Outra Transferência retém o torrent.",
+      "moving": "O qBittorrent está movendo o torrent.",
+      "incomplete": "O torrent não está completo.",
+      "other": "Outros motivos. O log do qui cita cada torrent."
+    }
   }
 }

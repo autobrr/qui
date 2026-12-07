@@ -270,6 +270,14 @@
     "skipped_one": "{{count, number}} ignoré : {{reason}}",
     "skipped_other": "{{count, number}} ignorés : {{reason}}",
     "stopped_one": "Arrêté avant {{count, number}} torrent",
-    "stopped_other": "Arrêté avant {{count, number}} torrents"
+    "stopped_other": "Arrêté avant {{count, number}} torrents",
+    "lost": "qui a redémarré pendant qu'il planifiait les Transferts",
+    "lostHint": "Cochez de nouveau les torrents pour lancer leurs Transferts.",
+    "reasons": {
+      "held": "Un autre Transfert retient le torrent.",
+      "moving": "qBittorrent déplace le torrent.",
+      "incomplete": "Le torrent n'est pas complet.",
+      "other": "Autres raisons. Le journal de qui nomme chaque torrent."
+    }
   }
 }

@@ -51,8 +51,9 @@ func refuse(format string, args ...any) error {
 }
 
 const (
-	reasonV2      = "v2 and hybrid torrents are unsupported"
-	reasonSkipped = "Torrents with skipped files are unsupported"
+	reasonSameInstance = "The Transfer source and the Transfer target are the same instance."
+	reasonV2           = "v2 and hybrid torrents are unsupported"
+	reasonSkipped      = "Torrents with skipped files are unsupported"
 )
 
 type planned struct {
@@ -77,31 +78,36 @@ func (p *planned) held() []infohash.Hash {
 	return append(held, p.versions...)
 }
 
+func (s *Service) endpoints(ctx context.Context, req Request) (source, target *models.Instance, way Way, err error) {
+	if source, err = s.instance(ctx, req.SourceInstanceID); err != nil {
+		return nil, nil, "", err
+	}
+	if target, err = s.instance(ctx, req.TargetInstanceID); err != nil {
+		return nil, nil, "", err
+	}
+	for _, inst := range []*models.Instance{source, target} {
+		if err := s.supported(ctx, inst); err != nil {
+			return nil, nil, "", err
+		}
+	}
+	if way, err = checkWay(source, target, req.Options.ForcedWay); err != nil {
+		return nil, nil, "", err
+	}
+	return source, target, way, nil
+}
+
 func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if strings.TrimSpace(req.Hash) == "" {
 		return nil, refuse("Name the torrent to transfer.")
 	}
 	hash, _ := infohash.Parse(req.Hash)
 	if req.SourceInstanceID == req.TargetInstanceID {
-		return nil, refuse("The Transfer source and the Transfer target are the same instance.")
+		return nil, refuse(reasonSameInstance)
 	}
 	if err := s.waitsForUser(ctx, req, hash); err != nil {
 		return nil, err
 	}
-	source, err := s.instance(ctx, req.SourceInstanceID)
-	if err != nil {
-		return nil, err
-	}
-	target, err := s.instance(ctx, req.TargetInstanceID)
-	if err != nil {
-		return nil, err
-	}
-	for _, inst := range []*models.Instance{source, target} {
-		if err := s.supported(ctx, inst); err != nil {
-			return nil, err
-		}
-	}
-	way, err := checkWay(source, target, req.Options.ForcedWay)
+	source, target, way, err := s.endpoints(ctx, req)
 	if err != nil {
 		return nil, err
 	}

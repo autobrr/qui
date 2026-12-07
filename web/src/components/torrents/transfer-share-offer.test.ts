@@ -42,6 +42,7 @@ describe("transferShareOffer", () => {
   it("offers Share for at most 100 torrents, the most that one Share request takes, and Transfer with no limit", () => {
     const torrents = (count: number) => Array.from({ length: count }, (_, i) => makeTorrent({ hash: `h${i}` }))
     expect(transferShareOffer(torrents(100), 100, [3], false)).toEqual({ transfer: true, share: true })
+    expect(transferShareOffer(torrents(101), 101, [3], false)).toEqual({ transfer: true, share: false })
     expect(transferShareOffer(torrents(500), 500, [3], false)).toEqual({ transfer: true, share: false })
   })
 

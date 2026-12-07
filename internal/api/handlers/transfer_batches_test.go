@@ -65,7 +65,7 @@ func TestTheBatchRoutesStartAndReportATransferBatch(t *testing.T) {
 	require.False(t, ended.Running)
 	require.NotNil(t, ended.EndedAt)
 	require.Equal(t, 2, ended.Planned)
-	require.Equal(t, []transferBatchSkip{{Reason: "Instance 7 does not exist.", Torrents: 2}}, ended.Skipped)
+	require.Equal(t, []transferBatchSkip{{Kind: "refused", Reason: "Instance 7 does not exist.", Torrents: 2}}, ended.Skipped)
 
 	require.Equal(t, http.StatusNotFound, call(http.MethodPost, "/batches/99/stop", "").Code)
 	require.Equal(t, http.StatusNoContent, call(http.MethodDelete, "/batches/1", "").Code)
