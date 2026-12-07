@@ -3,21 +3,48 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { TruncatedText } from "@/components/ui/truncated-text"
-import { useState, type ReactNode } from "react"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from "@/components/ui/tooltip"
+import { useRef, useState, type ReactNode } from "react"
 
 export function CellText({ children, className }: { children: ReactNode; className?: string }) {
-  const [hoveredText, setHoveredText] = useState<ReactNode>(null)
-  const hovered = hoveredText !== null && hoveredText === children
+  const [hovered, setHovered] = useState<{ children: ReactNode; text: string } | null>(null)
+  const tooltipOpenRef = useRef(false)
 
-  if (hovered) {
+  if (hovered !== null && hovered.children !== children) {
+    setHovered(null)
+  }
+
+  if (hovered !== null && hovered.children === children) {
     return (
-      <TruncatedText
-        className={className}
-        onPointerLeave={() => setHoveredText(null)}
+      <Tooltip
+        onOpenChange={(nextOpen) => {
+          tooltipOpenRef.current = nextOpen
+          if (!nextOpen) {
+            setHovered(null)
+          }
+        }}
       >
-        {children}
-      </TruncatedText>
+        <TooltipTrigger asChild openOnTap>
+          <span
+            data-slot="truncated-text"
+            className={className ? `truncate ${className}` : "truncate"}
+            onPointerLeave={() => {
+              if (!tooltipOpenRef.current) {
+                setHovered(null)
+              }
+            }}
+          >
+            {children}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          {hovered.text}
+        </TooltipContent>
+      </Tooltip>
     )
   }
 
@@ -25,8 +52,13 @@ export function CellText({ children, className }: { children: ReactNode; classNa
     <span
       className={className ? `truncate ${className}` : "truncate"}
       onPointerEnter={(event) => {
-        if (event.currentTarget.scrollWidth > event.currentTarget.clientWidth) {
-          setHoveredText(children)
+        const element = event.currentTarget
+        if (element.scrollWidth > element.clientWidth) {
+          const text = element.textContent
+          if (text) {
+            tooltipOpenRef.current = false
+            setHovered({ children, text })
+          }
         }
       }}
     >

@@ -11,7 +11,7 @@ import type { IncognitoView } from "@/lib/incognito"
 import { getCopyGroupAccentClass, getRowBackgroundClass, type CopyProblem } from "@/lib/torrent-table/row-display"
 import type { TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import type { Torrent } from "@/types"
-import { memo } from "react"
+import { memo, useCallback, useRef } from "react"
 import type { TableViewMode } from "../TorrentTableColumns"
 import type { TorrentCellRenderer, TorrentRow } from "../tanstackTableFeatures"
 import { BusyMark } from "./BusyMark"
@@ -123,6 +123,20 @@ export const TorrentTableRow = memo(function TorrentTableRow({
   onToggleCopyGroup,
 }: TorrentTableRowProps) {
   const torrent = row.original
+  const rowId = row.id
+  const mountedRowIdRef = useRef(rowId)
+  const rowRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) {
+      return
+    }
+    if (mountedRowIdRef.current !== rowId) {
+      mountedRowIdRef.current = rowId
+      const active = document.activeElement
+      if (active instanceof HTMLElement && active !== document.body && node.contains(active)) {
+        active.blur()
+      }
+    }
+  }, [rowId])
   const pill = (size: CopyGroupPillSize, shownTorrent: Torrent) => copyGroupId !== undefined && (
     <CopyGroupPill
       id={copyGroupId}
@@ -142,11 +156,12 @@ export const TorrentTableRow = memo(function TorrentTableRow({
     const displayTorrent = withSortedField(torrent, sortedTorrent, sortedColumnId && getBackendSortField(sortedColumnId))
     return (
       <CompactRow
+        ref={rowRef}
         torrent={torrent}
         displayTorrent={displayTorrent}
         groupPill={pill("stacked", displayTorrent)}
         groupAccentClass={groupAccent || undefined}
-        rowId={row.id}
+        rowId={rowId}
         rowIndex={virtualIndex}
         isSelected={isSelected}
         isRowSelected={isRowSelected}
@@ -181,10 +196,10 @@ export const TorrentTableRow = memo(function TorrentTableRow({
   const bgClass = getRowBackgroundClass(isRowSelected, isSelected, virtualIndex)
   const rowClassName = `flex cursor-pointer hover:bg-accent/40${bgClass ? ` ${bgClass}` : ""}${groupAccent ? ` ${groupAccent}` : ""}`
   const visibleColumns = preparedLayout.columns
-  const rowId = row.id
 
   return (
     <div
+      ref={rowRef}
       {...themeArea("torrent-row")}
       aria-rowindex={virtualIndex + 2}
       className={rowClassName}

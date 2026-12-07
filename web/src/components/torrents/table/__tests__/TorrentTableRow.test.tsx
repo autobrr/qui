@@ -5,15 +5,27 @@
 
 import { makeTorrent } from "@/test/mockTorrent"
 import type { TorrentRow } from "@/components/torrents/tanstackTableFeatures"
+import { useIncognito } from "@/lib/incognito"
 import type { Torrent } from "@/types"
-import { describe, expect, it } from "vitest"
-import { torrentTableRowPropsAreEqual, type PreparedTableLayout, type TorrentTableRowProps } from "../TorrentTableRow"
+import { cleanup, render, renderHook } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import "@/i18n"
+import { TorrentTableRow, torrentTableRowPropsAreEqual, type PreparedTableLayout, type TorrentTableRowProps } from "../TorrentTableRow"
+
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...await importOriginal<typeof import("react-i18next")>(),
+  useTranslation: () => ({
+    t: (key: string) => key,
+  }),
+}))
 
 const EMPTY_LAYOUT: PreparedTableLayout = {
   columns: [],
   pillColId: undefined,
   busyColId: undefined,
 }
+
+afterEach(cleanup)
 
 function makeRow(torrent: Torrent, id = torrent.hash): TorrentRow {
   return { id, original: torrent } as TorrentRow
@@ -77,5 +89,77 @@ describe("torrentTableRowPropsAreEqual", () => {
     const next = { ...prev, futureProp: 1 } as TorrentTableRowProps
     const prevWithOld = { ...prev, futureProp: 0 } as TorrentTableRowProps
     expect(torrentTableRowPropsAreEqual(prevWithOld, next)).toBe(false)
+  })
+})
+
+describe("TorrentTableRow slot recycling focus", () => {
+  function makeInteractiveProps(torrent: Torrent, overrides: Partial<TorrentTableRowProps> = {}): TorrentTableRowProps {
+    const incognito = renderHook(() => useIncognito()).result.current
+    const onCheckboxChange = vi.fn()
+    const preparedLayout: PreparedTableLayout = {
+      columns: [{
+        id: "select",
+        width: 40,
+        flexGrow: 0,
+        cellClassName: "flex items-center justify-center",
+        renderCell: (cellTorrent, rowId) => (
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={false}
+            aria-label={`Select ${cellTorrent.name}`}
+            onClick={() => onCheckboxChange(cellTorrent, rowId, true)}
+          />
+        ),
+      }],
+      pillColId: undefined,
+      busyColId: undefined,
+    }
+    return makeProps({
+      row: makeRow(torrent, torrent.hash),
+      preparedLayout,
+      compact: {
+        showCheckbox: true,
+        incognito,
+        speedUnit: "bytes",
+        supportsTrackerHealth: false,
+        trackerIcons: undefined,
+        trackerCustomizationLookup: new Map(),
+        onCheckboxPointerDown: () => {},
+        onCheckboxChange,
+      },
+      ...overrides,
+    })
+  }
+
+  it.each(["normal", "compact"] as const)("blurs a focused row checkbox when the slot switches to a different torrent (%s)", (desktopViewMode) => {
+    const first = makeTorrent({ hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", name: "First Torrent" })
+    const second = makeTorrent({ hash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", name: "Second Torrent" })
+    const initialProps = makeInteractiveProps(first, { desktopViewMode })
+    const { container, rerender } = render(<TorrentTableRow {...initialProps} />)
+
+    const checkbox = container.querySelector<HTMLButtonElement>("[role=\"checkbox\"]")!
+    checkbox.focus()
+    expect(document.activeElement).toBe(checkbox)
+
+    rerender(<TorrentTableRow {...initialProps} row={makeRow(second, second.hash)} virtualIndex={40} virtualStart={1600} />)
+
+    expect(container.contains(document.activeElement)).toBe(false)
+  })
+
+  it.each(["normal", "compact"] as const)("keeps checkbox focus when the same torrent updates in its slot (%s)", (desktopViewMode) => {
+    const hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    const initial = makeTorrent({ hash, name: "First Torrent", progress: 0.5 })
+    const updated = makeTorrent({ hash, name: "First Torrent", progress: 0.75 })
+    const initialProps = makeInteractiveProps(initial, { desktopViewMode })
+    const { container, rerender } = render(<TorrentTableRow {...initialProps} />)
+
+    const checkbox = container.querySelector<HTMLButtonElement>("[role=\"checkbox\"]")!
+    checkbox.focus()
+    expect(document.activeElement).toBe(checkbox)
+
+    rerender(<TorrentTableRow {...initialProps} row={makeRow(updated, hash)} isRowSelected={true} />)
+
+    expect(document.activeElement).toBe(checkbox)
   })
 })

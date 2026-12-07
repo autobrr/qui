@@ -13,7 +13,7 @@ import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
 import { cn, formatBytes, getRatioColor } from "@/lib/utils"
 import type { Torrent } from "@/types"
 import { CheckIcon, Folder, Tag } from "lucide-react"
-import { useMemo, type ReactNode } from "react"
+import { useMemo, type ReactNode, type Ref } from "react"
 import { useTranslation } from "react-i18next"
 import { BusyMark } from "./BusyMark"
 import { CellText } from "./CellText"
@@ -23,6 +23,7 @@ const COMPACT_CHECKBOX_CLASS =
   "peer border-input dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary hover:border-muted-foreground/50 dark:hover:border-muted-foreground/50 focus-visible:border-ring focus-visible:ring-ring/50 h-4 w-4 shrink-0 rounded-sm border shadow-xs outline-none focus-visible:ring-2 cursor-pointer flex items-center justify-center"
 
 interface CompactRowProps {
+  ref?: Ref<HTMLDivElement>
   torrent: Torrent
   displayTorrent?: Torrent
   groupPill?: ReactNode
@@ -47,6 +48,7 @@ interface CompactRowProps {
 }
 
 export function CompactRow({
+  ref,
   torrent: rowTorrent,
   displayTorrent: torrent = rowTorrent,
   groupPill,
@@ -91,6 +93,7 @@ export function CompactRow({
 
   return (
     <div
+      ref={ref}
       {...themeArea("torrent-row")}
       className={cn(
         "relative flex flex-col gap-1 px-3 py-2 cursor-pointer hover:bg-accent/40 overflow-hidden",

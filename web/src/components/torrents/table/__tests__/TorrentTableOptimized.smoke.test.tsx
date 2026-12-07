@@ -985,3 +985,46 @@ describe("TorrentTableOptimized Group copies switch", () => {
     expect(view.queryByRole("button", { name: "copyGroups.groupCopies" })).toBeNull()
   })
 })
+
+describe("TorrentTableOptimized open context menu live updates", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    _resetClientSettingsForTests()
+    scenario.routeSearch = ""
+    scenario.isCrossSeedFiltering = false
+    scenario.totalCount = 1
+    scenario.copyGroupsReady = undefined
+    scenario.isDemo = false
+  })
+
+  afterEach(() => {
+    scenario.rows = undefined
+    scenario.totalCount = torrents.length
+  })
+
+  it("enables manual cross-seed when the target torrent finishes downloading while the menu is open", async () => {
+    const hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    const downloading = makeTorrent({ hash, name: "Alpha Release", state: "downloading", progress: 0.9 })
+    const completed = makeTorrent({ hash, name: "Alpha Release", state: "uploading", progress: 1 })
+    scenario.rows = [downloading]
+    const onManualCrossSeed = vi.fn()
+    const filters = makeFilters()
+
+    const { container, rerender, findByRole } = renderTable({ filters, onManualCrossSeed })
+
+    fireEvent.contextMenu(within(container).getByText("Alpha Release"))
+    const crossSeedTrigger = await findByRole("menuitem", { name: "contextMenu.crossSeed" })
+    fireEvent.keyDown(crossSeedTrigger, { key: "ArrowRight" })
+
+    const incompleteItem = await findByRole("menuitem", { name: "contextMenu.manualCrossSeedIncomplete" })
+    expect(incompleteItem.getAttribute("aria-disabled")).toBe("true")
+
+    scenario.rows = [completed]
+    rerender(<TorrentTableOptimized instanceId={1} filters={makeFilters()} onManualCrossSeed={onManualCrossSeed} />)
+
+    const completeItem = await findByRole("menuitem", { name: "contextMenu.manualCrossSeed" })
+    expect(completeItem.getAttribute("aria-disabled")).not.toBe("true")
+    fireEvent.click(completeItem)
+    expect(onManualCrossSeed).toHaveBeenCalledWith(completed)
+  })
+})

@@ -8,16 +8,24 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@/components/ui/tooltip"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 export function TrackerTooltipCell({ displayName, tooltipText }: { displayName: string; tooltipText: string }) {
   const [hoveredTooltip, setHoveredTooltip] = useState<string | null>(null)
+  const tooltipOpenRef = useRef(false)
+
+  if (hoveredTooltip !== null && hoveredTooltip !== tooltipText) {
+    setHoveredTooltip(null)
+  }
 
   if (!tooltipText || hoveredTooltip !== tooltipText) {
     return (
       <div
         className="overflow-hidden whitespace-nowrap text-sm cursor-default"
-        onPointerEnter={tooltipText ? () => setHoveredTooltip(tooltipText) : undefined}
+        onPointerEnter={tooltipText ? () => {
+          tooltipOpenRef.current = false
+          setHoveredTooltip(tooltipText)
+        } : undefined}
       >
         {displayName || "-"}
       </div>
@@ -25,11 +33,22 @@ export function TrackerTooltipCell({ displayName, tooltipText }: { displayName: 
   }
 
   return (
-    <Tooltip>
+    <Tooltip
+      onOpenChange={(nextOpen) => {
+        tooltipOpenRef.current = nextOpen
+        if (!nextOpen) {
+          setHoveredTooltip(null)
+        }
+      }}
+    >
       <TooltipTrigger asChild>
         <div
           className="overflow-hidden whitespace-nowrap text-sm cursor-default"
-          onPointerLeave={() => setHoveredTooltip(null)}
+          onPointerLeave={() => {
+            if (!tooltipOpenRef.current) {
+              setHoveredTooltip(null)
+            }
+          }}
         >
           {displayName || "-"}
         </div>

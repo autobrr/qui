@@ -39,7 +39,7 @@ type TooltipProps = React.ComponentProps<typeof TooltipPrimitive.Root> & {
   disabled?: boolean
 }
 
-const Tooltip = ({ children, disabled = false, ...props }: TooltipProps) => {
+const Tooltip = ({ children, disabled = false, onOpenChange, ...props }: TooltipProps) => {
   const isTouchDevice = useIsTouchDevice()
   const [open, setOpen] = React.useState(props.defaultOpen ?? false)
 
@@ -71,7 +71,8 @@ const Tooltip = ({ children, disabled = false, ...props }: TooltipProps) => {
     }
 
     setOpen(nextOpen)
-  }, [isTouchDevice, disabled])
+    onOpenChange?.(nextOpen)
+  }, [isTouchDevice, disabled, onOpenChange])
 
   const handleSetOpen = React.useCallback((nextOpen: boolean) => {
     if (disabled && nextOpen) {
@@ -84,7 +85,8 @@ const Tooltip = ({ children, disabled = false, ...props }: TooltipProps) => {
       lastPointerTypeRef.current = null
     }
     setOpen(nextOpen)
-  }, [disabled])
+    onOpenChange?.(nextOpen)
+  }, [disabled, onOpenChange])
 
   const registerPointerType = React.useCallback((pointerType: string | null) => {
     lastPointerTypeRef.current = pointerType

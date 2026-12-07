@@ -66,12 +66,16 @@ export interface TorrentTableBodyProps {
 
 interface ContextMenuState {
   open: boolean
+  rowId: string | null
+  identity: string | null
   torrent: Torrent | null
   isRowSelected: boolean
 }
 
 const CLOSED_MENU: ContextMenuState = {
   open: false,
+  rowId: null,
+  identity: null,
   torrent: null,
   isRowSelected: false,
 }
@@ -175,13 +179,18 @@ export const TorrentTableBody = memo(function TorrentTableBody({
   const virtualIndices = virtualRows.map(item => item.index)
   const slotAssignments = assignRowSlots(slotPoolRef.current, virtualIndices)
 
-  const contextTargetRef = useRef<{ torrent: Torrent; isRowSelected: boolean } | null>(null)
+  const contextTargetRef = useRef<{ rowId: string; identity: string; torrent: Torrent; isRowSelected: boolean } | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState>(CLOSED_MENU)
 
   const handleRowContextMenu = useCallback((row: TorrentRow, isRowSelected: boolean) => {
-    contextTargetRef.current = { torrent: row.original, isRowSelected }
+    contextTargetRef.current = {
+      rowId: row.id,
+      identity: getSelectionIdentity(row.original),
+      torrent: row.original,
+      isRowSelected,
+    }
     onRowContextMenu(row, isRowSelected)
-  }, [onRowContextMenu])
+  }, [getSelectionIdentity, onRowContextMenu])
 
   const handleContextMenuOpenChange = useCallback((nextOpen: boolean) => {
     if (nextOpen) {
@@ -197,7 +206,13 @@ export const TorrentTableBody = memo(function TorrentTableBody({
         target.isRowSelected,
         menu.actionTarget
       )
-      setContextMenu({ open: true, torrent: target.torrent, isRowSelected: target.isRowSelected })
+      setContextMenu({
+        open: true,
+        rowId: target.rowId,
+        identity: target.identity,
+        torrent: target.torrent,
+        isRowSelected: target.isRowSelected,
+      })
       return
     }
     contextTargetRef.current = null
@@ -205,7 +220,13 @@ export const TorrentTableBody = memo(function TorrentTableBody({
   }, [menu.actionTarget, menu.instanceId, menu.readOnly])
 
   const selectedInstanceID = selectedTorrent ? getTorrentTargetInstanceId(selectedTorrent, instanceId) : instanceId
-  const activeMenuTorrent = contextMenu.torrent
+  const liveMenuRow = contextMenu.open && contextMenu.rowId !== null
+    ? rows.find(row => row.id === contextMenu.rowId)
+      ?? (contextMenu.identity !== null
+        ? rows.find(row => getSelectionIdentity(row.original) === contextMenu.identity)
+        : undefined)
+    : undefined
+  const activeMenuTorrent = liveMenuRow?.original ?? contextMenu.torrent
   const activeMenuSelected = activeMenuTorrent ? isTorrentSelected(activeMenuTorrent) || contextMenu.isRowSelected : false
 
   return (
