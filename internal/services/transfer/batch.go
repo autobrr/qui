@@ -128,7 +128,7 @@ func (b *batch) skipped(skip Skip) {
 func batchID() int64 {
 	var b [8]byte
 	_, _ = rand.Read(b[:])
-	return int64(binary.BigEndian.Uint64(b[:])>>12) + 1
+	return int64(binary.BigEndian.Uint64(b[:]) >> 12)
 }
 
 func (s *Service) Boot() int64 { return s.boot }
