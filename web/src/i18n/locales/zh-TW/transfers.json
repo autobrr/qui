@@ -219,7 +219,7 @@
     "noFileAccess": "qui 無法檢視 {{instance}} 上的檔案，因此同一路徑下內容不同的檔案可能會被取代。",
     "crossSeedsStay_other": "{{count}} 個輔種會留在 {{source}}。它們透過硬連結讀取這些檔案，而 qui 在沒有檔案存取權限時無法在 {{target}} 上建立硬連結。若要一併傳輸，請為 qui 提供 {{target}} 的檔案存取權限（qui 自己的磁碟或 SSH），或在 {{target}} 上重新輔種。",
     "crossSeedsStayForced_other": "{{count}} 個輔種會留在 {{source}}。它們透過硬連結讀取這些檔案，而傳輸種子無法建立硬連結。若要一併傳輸，請選擇方式「自動」或「透過 qui 複製」。",
-    "crossSeedsLeft_other": "由於「同時移動其輔種」已關閉，{{count}} 個輔種會留在 {{source}}，並連同檔案繼續做種。",
+    "crossSeedsLeft_other": "由於「同時移動其輔種」已關閉，{{count}} 個輔種會繼續在 {{source}} 做種。",
     "crossSeed": "輔種",
     "crossSeedInstance": "新增到 {{instance}}"
   },

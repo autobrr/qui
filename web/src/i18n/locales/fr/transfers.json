@@ -234,8 +234,8 @@
     "crossSeedsStay_other": "{{count}} cross-seeds restent sur {{source}}. Ils lisent ces fichiers via des liens physiques, et qui ne peut pas créer de liens physiques sur {{target}} sans accès aux fichiers. Pour les déplacer aussi, donnez à qui l'accès aux fichiers de {{target}}, sur le disque de qui ou via SSH, ou relancez le cross-seed sur {{target}}.",
     "crossSeedsStayForced_one": "{{count}} cross-seed reste sur {{source}}. Il lit ces fichiers via des liens physiques, et un torrent de transfert ne peut pas créer de liens physiques. Pour le déplacer aussi, sélectionnez la méthode « Auto » ou « Copier via qui ».",
     "crossSeedsStayForced_other": "{{count}} cross-seeds restent sur {{source}}. Ils lisent ces fichiers via des liens physiques, et un torrent de transfert ne peut pas créer de liens physiques. Pour les déplacer aussi, sélectionnez la méthode « Auto » ou « Copier via qui ».",
-    "crossSeedsLeft_one": "{{count}} cross-seed reste sur {{source}} et continue de partager avec ses fichiers, car « Déplacer aussi ses cross-seeds » est désactivé.",
-    "crossSeedsLeft_other": "{{count}} cross-seeds restent sur {{source}} et continuent de partager avec leurs fichiers, car « Déplacer aussi ses cross-seeds » est désactivé.",
+    "crossSeedsLeft_one": "{{count}} cross-seed continue de partager sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé.",
+    "crossSeedsLeft_other": "{{count}} cross-seeds continuent de partager sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Sur {{instance}}"
   },

@@ -234,8 +234,8 @@
     "crossSeedsStay_other": "{{count}} cross-seeds stay on {{source}}. They read these files through hardlinks, and qui cannot make hardlinks on {{target}} without file access. To move them too, give qui file access to {{target}}, on qui's own disk or over SSH, or cross-seed again on {{target}}.",
     "crossSeedsStayForced_one": "{{count}} cross-seed stays on {{source}}. It reads these files through hardlinks, and a Transfer torrent cannot make hardlinks. To move it too, select the way \"Auto\" or \"Copy through qui\".",
     "crossSeedsStayForced_other": "{{count}} cross-seeds stay on {{source}}. They read these files through hardlinks, and a Transfer torrent cannot make hardlinks. To move them too, select the way \"Auto\" or \"Copy through qui\".",
-    "crossSeedsLeft_one": "{{count}} cross-seed stays on {{source}} and keeps seeding with its files, because \"Move its cross-seeds too\" is off.",
-    "crossSeedsLeft_other": "{{count}} cross-seeds stay on {{source}} and keep seeding with their files, because \"Move its cross-seeds too\" is off.",
+    "crossSeedsLeft_one": "{{count}} cross-seed keeps seeding on {{source}}, because \"Move its cross-seeds too\" is off.",
+    "crossSeedsLeft_other": "{{count}} cross-seeds keep seeding on {{source}}, because \"Move its cross-seeds too\" is off.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "On {{instance}}"
   },

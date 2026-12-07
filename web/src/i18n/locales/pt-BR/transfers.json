@@ -234,8 +234,8 @@
     "crossSeedsStay_other": "{{count}} cross-seeds ficam em {{source}}. Eles leem estes arquivos por hardlinks, e o qui não consegue criar hardlinks em {{target}} sem acesso aos arquivos. Para movê-los também, dê ao qui acesso aos arquivos de {{target}}, no próprio disco do qui ou por SSH, ou faça o cross-seed novamente em {{target}}.",
     "crossSeedsStayForced_one": "{{count}} cross-seed fica em {{source}}. Ele lê estes arquivos por hardlinks, e um torrent de transferência não consegue criar hardlinks. Para movê-lo também, selecione o modo \"Automático\" ou \"Copiar pelo qui\".",
     "crossSeedsStayForced_other": "{{count}} cross-seeds ficam em {{source}}. Eles leem estes arquivos por hardlinks, e um torrent de transferência não consegue criar hardlinks. Para movê-los também, selecione o modo \"Automático\" ou \"Copiar pelo qui\".",
-    "crossSeedsLeft_one": "{{count}} cross-seed fica em {{source}} e continua semeando com os arquivos dele, porque \"Mover também os cross-seeds\" está desligado.",
-    "crossSeedsLeft_other": "{{count}} cross-seeds ficam em {{source}} e continuam semeando com os arquivos deles, porque \"Mover também os cross-seeds\" está desligado.",
+    "crossSeedsLeft_one": "{{count}} cross-seed continua semeando em {{source}}, porque \"Mover também os cross-seeds\" está desligado.",
+    "crossSeedsLeft_other": "{{count}} cross-seeds continuam semeando em {{source}}, porque \"Mover também os cross-seeds\" está desligado.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Em {{instance}}"
   },
