@@ -88,6 +88,43 @@ afterEach(() => {
 })
 
 describe("AddTorrentDialog manual cross-seed handoff guards", () => {
+  it("never stacks two form dialogs on phone, returns to Add Torrent on cancel keeping the file, and closes both on apply", async () => {
+    stubPhone("upright")
+    const file = new File(["x"], "Cedar.Harbor.S01E01.torrent")
+    mocks.api.getManualCrossSeedProposals.mockResolvedValue(
+      makeProposal("1111111111111111111111111111111111111111", "Cedar.Harbor.S01E01", ["cross-seed"])
+    )
+    mocks.api.applyManualCrossSeed.mockResolvedValue({ success: true, results: [] })
+    const onOpenChange = vi.fn()
+
+    const { rerender } = render(
+      <AddTorrentDialog instanceId={1} open onOpenChange={onOpenChange} dropPayload={{ type: "file", files: [file] }} />,
+      { wrapper: createWrapper() }
+    )
+    rerender(<AddTorrentDialog instanceId={1} open onOpenChange={onOpenChange} dropPayload={null} />)
+
+    expect(screen.getAllByRole("dialog")).toHaveLength(1)
+    fireEvent.click(await screen.findByRole("button", { name: "Match manually" }))
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Manual cross-seed match" })).toBeTruthy())
+    expect(screen.getAllByRole("dialog")).toHaveLength(1)
+    expect(screen.queryByRole("heading", { name: "Add New Torrent" })).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Add New Torrent" })).toBeTruthy())
+    expect(screen.getAllByRole("dialog")).toHaveLength(1)
+    expect(screen.getByText("Cedar.Harbor.S01E01.torrent")).toBeTruthy()
+
+    fireEvent.click(screen.getByRole("button", { name: "Match manually" }))
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Manual cross-seed match" })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add cross-seed" }).hasAttribute("disabled")).toBe(false))
+    fireEvent.click(screen.getByRole("button", { name: "Add cross-seed" }))
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
   it("resets stale Manual tag edits when AddTorrentDialog closes externally", async () => {
     stubPhone("desktop")
     const fileA = new File(["a"], "First.Show.S01E01.torrent")

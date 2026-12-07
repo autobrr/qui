@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { useIncognito } from "@/lib/incognito"
-import { CreateCategoryDialog, EditCategoryDialog } from "./TagCategoryManagement"
+import { CreateCategoryDialog, DeleteEmptyCategoriesDialog, DeleteUnusedTagsDialog, EditCategoryDialog } from "./TagCategoryManagement"
 import "@/i18n"
 
 const incognito = vi.hoisted(() => ({ on: false }))
@@ -96,5 +96,27 @@ describe("EditCategoryDialog", () => {
     expect(input.value).toBe("")
     expect(input.placeholder).not.toContain("planted")
     expect(save.hasAttribute("disabled")).toBe(true)
+  })
+})
+
+describe("EmptyCleanupDialog branch", () => {
+  it("renders a regular dialog with no destructive button when nothing is unused", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { unmount } = render(
+      <QueryClientProvider client={client}>
+        <DeleteEmptyCategoriesDialog open onOpenChange={vi.fn()} instanceId={1} categories={{}} />
+      </QueryClientProvider>
+    )
+    expect(screen.getByRole("dialog")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /Remove/i })).toBeNull()
+    unmount()
+
+    render(
+      <QueryClientProvider client={client}>
+        <DeleteUnusedTagsDialog open onOpenChange={vi.fn()} instanceId={1} tags={[]} />
+      </QueryClientProvider>
+    )
+    expect(screen.getByRole("dialog")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /Delete/i })).toBeNull()
   })
 })
