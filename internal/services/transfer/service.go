@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -260,6 +261,9 @@ func (s *Service) start(ctx context.Context, req Request, previewed *checked) (i
 }
 
 func (s *Service) StartPreviewed(ctx context.Context, req Request, preview *Preview) (int64, error) {
+	if preview != nil && preview.checked.closeEdits != nil {
+		defer preview.checked.closeEdits()
+	}
 	return s.start(ctx, req, preview.takePlan(s, req))
 }
 
@@ -297,6 +301,7 @@ type checked struct {
 	source       int
 	target       int
 	editsSource  uint64
+	closeEdits   func()
 	writesTarget uint64
 	pickedHash   string
 	takenAlready bool
@@ -319,7 +324,20 @@ func (p *Preview) takePlan(s *Service, req Request) *checked {
 }
 
 func (s *Service) Preview(ctx context.Context, req Request) (*Preview, error) {
-	editsSource, writesTarget := s.deps.Sync.Edits(req.SourceInstanceID), s.deps.Sync.FinishedWrites(req.TargetInstanceID)
+	editsSource, closeEdits := s.deps.Sync.OpenEdits(req.SourceInstanceID)
+	writesTarget := s.deps.Sync.FinishedWrites(req.TargetInstanceID)
+	preview, err := s.preview(ctx, req)
+	if err != nil {
+		closeEdits()
+		return nil, err
+	}
+	preview.checked.source, preview.checked.target, preview.checked.pickedHash = req.SourceInstanceID, req.TargetInstanceID, req.Hash
+	preview.checked.editsSource, preview.checked.closeEdits, preview.checked.writesTarget = editsSource, closeEdits, writesTarget
+	runtime.AddCleanup(preview, func(closeEdits func()) { closeEdits() }, closeEdits)
+	return preview, nil
+}
+
+func (s *Service) preview(ctx context.Context, req Request) (*Preview, error) {
 	plan, err := s.check(ctx, req)
 	if err != nil {
 		return nil, err
@@ -336,8 +354,7 @@ func (s *Service) Preview(ctx context.Context, req Request) (*Preview, error) {
 	}
 	return &Preview{Way: record.Way, Bytes: groupBytes(files.Paths(), plan.group), Members: record.Members,
 		Stay: len(plan.stay), Left: plan.left, Versions: plan.versions,
-		checked: checked{plan: plan, source: req.SourceInstanceID, target: req.TargetInstanceID,
-			editsSource: editsSource, writesTarget: writesTarget, pickedHash: req.Hash, held: plan.held()}}, nil
+		checked: checked{plan: plan, held: plan.held()}}, nil
 }
 
 func (s *Service) enqueue(r *Record) {

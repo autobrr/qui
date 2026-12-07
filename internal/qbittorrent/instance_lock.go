@@ -5,6 +5,7 @@ package qbittorrent
 
 import (
 	"context"
+	"maps"
 	"math"
 	"slices"
 	"sync"
@@ -17,7 +18,8 @@ import (
 
 const (
 	aloneWeight  = math.MaxInt64
-	touchedLimit = 4096
+	touchedLimit = 16384
+	firstPrune   = 1024
 )
 
 type instanceLocks struct {
@@ -33,6 +35,8 @@ type writeLock struct {
 	edits      uint64
 	everything uint64
 	touched    map[infohash.Hash]uint64
+	pruneAt    int
+	open       map[uint64]int
 }
 
 func (l *writeLock) releaseWrite(touched []infohash.Hash) {
@@ -45,7 +49,10 @@ func (l *writeLock) noteEdit(touched []infohash.Hash) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.edits++
-	if touched == nil || len(l.touched)+len(touched) > touchedLimit {
+	if len(l.open) == 0 {
+		return
+	}
+	if touched == nil || len(touched) > touchedLimit {
 		l.everything, l.touched = l.edits, nil
 		return
 	}
@@ -55,6 +62,41 @@ func (l *writeLock) noteEdit(touched []infohash.Hash) {
 	for _, hash := range touched {
 		l.touched[hash] = l.edits
 	}
+	if len(l.touched) > max(l.pruneAt, firstPrune) {
+		l.prune()
+	}
+}
+
+func (l *writeLock) prune() {
+	oldest := uint64(math.MaxUint64)
+	for mark := range l.open {
+		oldest = min(oldest, mark)
+	}
+	maps.DeleteFunc(l.touched, func(_ infohash.Hash, at uint64) bool { return at <= oldest })
+	if len(l.touched) > touchedLimit {
+		l.everything, l.touched = l.edits, nil
+	}
+	l.pruneAt = min(2*len(l.touched), touchedLimit)
+}
+
+func (l *writeLock) openEdits() (uint64, func()) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.open == nil {
+		l.open = make(map[uint64]int)
+	}
+	mark := l.edits
+	l.open[mark]++
+	return mark, sync.OnceFunc(func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if l.open[mark]--; l.open[mark] == 0 {
+			delete(l.open, mark)
+		}
+		if len(l.open) == 0 {
+			l.touched, l.pruneAt = nil, 0
+		}
+	})
 }
 
 func (l *writeLock) lastWriteOn(hashes []infohash.Hash) uint64 {
@@ -90,11 +132,8 @@ func (sm *SyncManager) FinishedWrites(instanceID int) uint64 {
 	return sm.instanceLocks.of(instanceID).finished.Load()
 }
 
-func (sm *SyncManager) Edits(instanceID int) uint64 {
-	lock := sm.instanceLocks.of(instanceID)
-	lock.mu.Lock()
-	defer lock.mu.Unlock()
-	return lock.edits
+func (sm *SyncManager) OpenEdits(instanceID int) (uint64, func()) {
+	return sm.instanceLocks.of(instanceID).openEdits()
 }
 
 func (sm *SyncManager) LastWriteOn(instanceID int, hashes []infohash.Hash) uint64 {
