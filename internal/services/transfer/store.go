@@ -102,7 +102,7 @@ func (s *Store) load(ctx context.Context) error {
 	return nil
 }
 
-func (s *Store) Create(ctx context.Context, record *Record) error {
+func (s *Store) Create(ctx context.Context, record *Record, leftOnSource ...infohash.Hash) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin transfer: %w", err)
@@ -113,27 +113,24 @@ func (s *Store) Create(ctx context.Context, record *Record) error {
 	if err != nil {
 		return err
 	}
-	claimed := make([]torrentKey, 0, len(record.Members))
+	hashes := make([]infohash.Hash, 0, len(record.Members)+len(leftOnSource))
 	for i := range record.Members {
-		member := &record.Members[i]
-		if err := insertMember(ctx, tx, id, i, member); err != nil {
+		if err := insertMember(ctx, tx, id, i, &record.Members[i]); err != nil {
 			return err
 		}
-		if record.Kind == KindExport {
-			continue
+		hashes = append(hashes, record.Members[i].Hash)
+	}
+	var claimed []torrentKey
+	if record.Kind != KindExport {
+		hashes = append(hashes, leftOnSource...)
+		claimed = make([]torrentKey, 0, len(hashes))
+		for _, hash := range hashes {
+			key := torrentKey{record.SourceInstanceID, hash}
+			if err := claim(ctx, tx, key, id); err != nil {
+				return err
+			}
+			claimed = append(claimed, key)
 		}
-		key := torrentKey{record.SourceInstanceID, member.Hash}
-		result, err := tx.ExecContext(ctx, `INSERT INTO torrent_transfer_claims (instance_id, hash, transfer_id)
-			VALUES (?, ?, ?) ON CONFLICT (instance_id, hash) DO NOTHING`, key.instanceID, key.hash.String(), id)
-		if err != nil {
-			return fmt.Errorf("claim torrent: %w", err)
-		}
-		if n, err := result.RowsAffected(); err != nil {
-			return fmt.Errorf("claim torrent: %w", err)
-		} else if n == 0 {
-			return fmt.Errorf("%w: %s on instance %d", ErrClaimed, member.Hash, key.instanceID)
-		}
-		claimed = append(claimed, key)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit transfer: %w", err)
@@ -145,6 +142,20 @@ func (s *Store) Create(ctx context.Context, record *Record) error {
 		s.claims[key] = id
 	}
 	s.mu.Unlock()
+	return nil
+}
+
+func claim(ctx context.Context, tx dbinterface.TxQuerier, key torrentKey, id int64) error {
+	result, err := tx.ExecContext(ctx, `INSERT INTO torrent_transfer_claims (instance_id, hash, transfer_id)
+		VALUES (?, ?, ?) ON CONFLICT (instance_id, hash) DO NOTHING`, key.instanceID, key.hash.String(), id)
+	if err != nil {
+		return fmt.Errorf("claim torrent: %w", err)
+	}
+	if n, err := result.RowsAffected(); err != nil {
+		return fmt.Errorf("claim torrent: %w", err)
+	} else if n == 0 {
+		return fmt.Errorf("%w: %s on instance %d", ErrClaimed, key.hash, key.instanceID)
+	}
 	return nil
 }
 

@@ -235,7 +235,7 @@ func (s *Service) Start(ctx context.Context, req Request) (int64, error) {
 					return err
 				}
 			}
-			return s.deps.Store.Create(ctx, record)
+			return s.deps.Store.Create(ctx, record, plan.left...)
 		})
 		if errors.Is(err, errSourceChanged) && !replanned {
 			continue
