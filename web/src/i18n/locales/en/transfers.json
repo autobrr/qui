@@ -257,10 +257,10 @@
   },
   "batch": {
     "from": "From {{instance}}",
-    "plan": "After the start, qui starts one Transfer for each torrent or group of torrents that share files. A message shows the progress.",
+    "plan": "qui starts one Transfer for each torrent, or for each group of torrents that share files. A message shows the progress.",
     "newCategories": "{{instance}} creates each category that it lacks.",
     "planning": "Planned {{planned, number}} of {{total, number}}",
-    "route": "Transfers from {{source}} to {{target}}",
+    "route": "From {{source}} to {{target}}",
     "stop": "Stop",
     "done_one": "{{count, number}} torrent started",
     "done_other": "{{count, number}} torrents started",

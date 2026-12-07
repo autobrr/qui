@@ -257,10 +257,10 @@
   },
   "batch": {
     "from": "Depuis {{instance}}",
-    "plan": "Après le démarrage, qui lance un Transfert pour chaque torrent ou groupe de torrents qui partagent des fichiers. Un message affiche la progression.",
+    "plan": "qui lance un Transfert pour chaque torrent, ou pour chaque groupe de torrents qui partagent des fichiers. Un message affiche la progression.",
     "newCategories": "{{instance}} crée chaque catégorie qui lui manque.",
     "planning": "{{planned, number}} sur {{total, number}} planifiés",
-    "route": "Transferts de {{source}} vers {{target}}",
+    "route": "De {{source}} vers {{target}}",
     "stop": "Arrêter",
     "done_one": "{{count, number}} torrent démarré",
     "done_other": "{{count, number}} torrents démarrés",

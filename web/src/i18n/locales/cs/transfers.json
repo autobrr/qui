@@ -277,10 +277,10 @@
   },
   "batch": {
     "from": "Z {{instance}}",
-    "plan": "Po spuštění qui spustí jeden přenos pro každý torrent nebo skupinu torrentů, které sdílejí soubory. Průběh ukazuje zpráva.",
+    "plan": "qui spustí jeden přenos pro každý torrent nebo pro každou skupinu torrentů, které sdílejí soubory. Průběh ukazuje zpráva.",
     "newCategories": "{{instance}} vytvoří každou kategorii, kterou nemá.",
     "planning": "Naplánováno {{planned, number}} z {{total, number}}",
-    "route": "Přenosy z {{source}} do {{target}}",
+    "route": "Z {{source}} do {{target}}",
     "stop": "Zastavit",
     "done_one": "Spuštěn {{count, number}} torrent",
     "done_few": "Spuštěny {{count, number}} torrenty",

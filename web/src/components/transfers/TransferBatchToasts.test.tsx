@@ -68,7 +68,7 @@ describe("the message of a Transfer batch", () => {
     const [title, options] = toast.loading.mock.lastCall!
     expect(title).toBe("Planned 120 of 300")
     expect(options).toMatchObject({ id: "transfer-batch-4", duration: Infinity })
-    await waitFor(() => expect(toast.loading.mock.lastCall![1].description).toBe("Transfers from seedbox to homelab"))
+    await waitFor(() => expect(toast.loading.mock.lastCall![1].description).toBe("From seedbox to homelab"))
     toast.loading.mock.lastCall![1].action.onClick({ preventDefault: () => {} })
     await waitFor(() => expect(stops).toEqual(["4"]))
   })

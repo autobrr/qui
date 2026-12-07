@@ -241,10 +241,10 @@
   },
   "batch": {
     "from": "{{instance}}에서",
-    "plan": "시작하면 qui가 각 토렌트 또는 파일을 공유하는 토렌트 그룹마다 전송을 하나씩 시작합니다. 메시지에 진행 상황이 표시됩니다.",
+    "plan": "qui는 각 토렌트 또는 파일을 공유하는 토렌트 그룹마다 전송을 하나씩 시작합니다. 메시지에 진행 상황이 표시됩니다.",
     "newCategories": "{{instance}}에 없는 카테고리는 모두 새로 만듭니다.",
     "planning": "{{total, number}}개 중 {{planned, number}}개 계획됨",
-    "route": "{{source}}에서 {{target}}(으)로 전송",
+    "route": "{{source}}에서 {{target}}(으)로",
     "stop": "중지",
     "done_other": "토렌트 {{count, number}}개 시작됨",
     "transfers_other": "전송 {{count, number}}개로",

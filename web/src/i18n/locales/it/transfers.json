@@ -257,10 +257,10 @@
   },
   "batch": {
     "from": "Da {{instance}}",
-    "plan": "Dopo l'avvio, qui avvia un Trasferimento per ogni torrent o gruppo di torrent che condividono file. Un messaggio mostra l'avanzamento.",
+    "plan": "qui avvia un Trasferimento per ogni torrent, o per ogni gruppo di torrent che condividono file. Un messaggio mostra l'avanzamento.",
     "newCategories": "{{instance}} crea ogni categoria che non ha.",
     "planning": "Pianificati {{planned, number}} di {{total, number}}",
-    "route": "Trasferimenti da {{source}} a {{target}}",
+    "route": "Da {{source}} a {{target}}",
     "stop": "Ferma",
     "done_one": "{{count, number}} torrent avviato",
     "done_other": "{{count, number}} torrent avviati",

@@ -257,10 +257,10 @@
   },
   "batch": {
     "from": "Des de {{instance}}",
-    "plan": "Després de l'inici, qui inicia una Transferència per a cada torrent o grup de torrents que comparteixen fitxers. Un missatge mostra el progrés.",
+    "plan": "qui inicia una Transferència per a cada torrent, o per a cada grup de torrents que comparteixen fitxers. Un missatge mostra el progrés.",
     "newCategories": "{{instance}} crea cada categoria que no té.",
     "planning": "{{planned, number}} de {{total, number}} planificats",
-    "route": "Transferències de {{source}} a {{target}}",
+    "route": "De {{source}} a {{target}}",
     "stop": "Atura",
     "done_one": "{{count, number}} torrent iniciat",
     "done_other": "{{count, number}} torrents iniciats",
