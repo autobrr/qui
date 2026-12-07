@@ -53,6 +53,7 @@ export function TransferBatchToasts(): null {
   const toasterId = useMediaQuery("(min-width: 1024px)") ? undefined : aboveBottomBar
   const shown = useRef(new Map<number, TransferBatch>())
   const boot = useRef<number | null>(null)
+  const placed = useRef(toasterId)
   const asked = useRef(0)
   const answered = useRef(0)
   const refresh = () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey })
@@ -120,7 +121,7 @@ export function TransferBatchToasts(): null {
   const held = list.data?.batchIds?.join(",")
 
   useQuery({
-    queryKey: [...transferBatchesQueryKey, held],
+    queryKey: [...transferBatchesQueryKey, held, toasterId],
     queryFn: async () => {
       const mine = ++asked.current
       const answer = await transfersApi.batches()
@@ -128,6 +129,8 @@ export function TransferBatchToasts(): null {
       const instances = answer.batches.length > 0 ? await queryClient.ensureQueryData(instancesQuery).catch(() => undefined) : undefined
       if (mine < answered.current) return answer
       answered.current = mine
+      const moved = placed.current !== toasterId
+      placed.current = toasterId
       const live = new Set(answer.batches.map(batch => batch.id))
       const restarted = boot.current !== null && boot.current !== answer.boot
       boot.current = answer.boot
@@ -139,7 +142,7 @@ export function TransferBatchToasts(): null {
         }
       }
       for (const batch of answer.batches) {
-        if (!batch.running && shown.current.get(batch.id)?.running === false) continue
+        if (!moved && !batch.running && shown.current.get(batch.id)?.running === false) continue
         shown.current.set(batch.id, batch)
         showBatch(batch, instances)
       }

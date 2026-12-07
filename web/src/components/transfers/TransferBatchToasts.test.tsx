@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, waitFor } from "@testing-library/react"
+import { act, render, waitFor } from "@testing-library/react"
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -151,6 +151,24 @@ describe("the message of a Transfer batch", () => {
 
     await waitFor(() => expect(toast.loading).toHaveBeenCalled())
     expect(toast.loading.mock.lastCall![1].toasterId).toBeUndefined()
+  })
+
+  it("moves the last message above the bottom bar when the window narrows past the desktop width", async () => {
+    let wide = true
+    const listeners = new Set<() => void>()
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      get matches() { return query === "(min-width: 1024px)" && wide },
+      media: query, addEventListener: (_: string, listener: () => void) => listeners.add(listener), removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+    }))
+    batches = [batch({ running: false, endedAt: "2026-12-07T10:05:00Z" })]
+    renderToasts()
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    expect(toast.success.mock.lastCall![1].toasterId).toBeUndefined()
+
+    wide = false
+    act(() => listeners.forEach(listener => listener()))
+
+    await waitFor(() => expect(toast.success.mock.lastCall![1]).toMatchObject({ id: "transfer-batch-4", toasterId: "above-bottom-bar" }))
   })
 
   it("warns when qui restarts before the batch plans each torrent", async () => {
