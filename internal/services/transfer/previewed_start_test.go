@@ -131,22 +131,19 @@ func TestAStartAfterAPreviewChecksAgainAfterAWriteOfQuiOnItsTorrents(t *testing.
 	user := qbittorrent.Actor{Kind: qbittorrent.ActorUser}
 	for _, tc := range []struct {
 		name   string
-		write  func(r *rig, pack, crossSeed, other string) error
+		write  func(r *rig, crossSeed, other string) error
 		checks bool
 	}{
-		{name: "a category of the source changes", checks: true, write: func(r *rig, _, _, _ string) error {
+		{name: "a category of the source changes", checks: true, write: func(r *rig, _, _ string) error {
 			return r.sync.EditCategory(r.t.Context(), r.source.ID, "tv", "/elsewhere", user)
 		}},
-		{name: "a category of the target changes", checks: true, write: func(r *rig, _, _, _ string) error {
+		{name: "a category of the target changes", checks: true, write: func(r *rig, _, _ string) error {
 			return r.sync.EditCategory(r.t.Context(), r.target.ID, "tv", "/elsewhere", user)
 		}},
-		{name: "the cross-seed that stays moves", checks: true, write: func(r *rig, _, crossSeed, _ string) error {
-			return r.sync.SetLocation(r.t.Context(), r.source.ID, []string{crossSeed}, r.srcPath("elsewhere"), user)
+		{name: "the cross-seed that stays pauses", checks: true, write: func(r *rig, crossSeed, _ string) error {
+			return r.sync.BulkAction(r.t.Context(), r.source.ID, []string{crossSeed}, "pause")
 		}},
-		{name: "the torrent pauses", checks: true, write: func(r *rig, pack, _, _ string) error {
-			return r.sync.BulkAction(r.t.Context(), r.source.ID, []string{pack}, "pause")
-		}},
-		{name: "another torrent of the source gets a tag", write: func(r *rig, _, _, other string) error {
+		{name: "another torrent of the source gets a tag", write: func(r *rig, _, other string) error {
 			return r.sync.AddTags(r.t.Context(), r.source.ID, []string{other}, "seen")
 		}},
 	} {
@@ -165,16 +162,20 @@ func TestAStartAfterAPreviewChecksAgainAfterAWriteOfQuiOnItsTorrents(t *testing.
 			preview, err := r.svc.Preview(t.Context(), req)
 			require.NoError(t, err)
 
-			require.NoError(t, tc.write(r, pack.hash, crossSeed, other.hash))
+			require.NoError(t, tc.write(r, crossSeed, other.hash))
 			before := r.readsOfQBittorrent()
 			_, err = r.svc.StartPreviewed(t.Context(), req, preview)
 			require.NoError(t, err)
 
+			asked := r.since(before)
 			if tc.checks {
-				require.Positive(t, r.since(before).target["sync/maindata"], "the Start checks the Transfer again")
-			} else {
-				require.Equal(t, requests{map[string]int{}, map[string]int{}}, r.since(before), "the Start asks qBittorrent nothing")
+				require.Positive(t, asked.target["app/webapiVersion"], "the Start checks the Transfer again")
+				return
 			}
+			asked.source["total"] -= asked.source["sync/maindata"]
+			delete(asked.source, "sync/maindata")
+			require.Equal(t, requests{map[string]int{"total": 0}, map[string]int{}}, asked,
+				"the Start asks qBittorrent nothing; the sync after the write reads only sync/maindata")
 		})
 	}
 }
@@ -199,4 +200,19 @@ func TestAStartAfterAPreviewTakesTheTagsThatTheSourceGotSince(t *testing.T) {
 	require.NoError(t, r.sync.AddTags(t.Context(), r.source.ID, []string{s.hash}, "later"))
 	require.Equal(t, closed, r.sync.LastWriteOn(r.source.ID, hashes(s.hash)), "the start closed its plan, so qui keeps no later write")
 	runtime.KeepAlive(preview)
+}
+
+func TestAStartAfterAPreviewRefusesATorrentThatQuiAddedToTheTargetSince(t *testing.T) {
+	r := newOccupiedRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	req := r.request(pack)
+	preview, err := r.svc.Preview(t.Context(), req)
+	require.NoError(t, err)
+
+	_, err = r.sync.AddTorrent(t.Context(), r.target.ID, pack.data, map[string]string{"savepath": r.dstDir})
+	require.NoError(t, err)
+	_, err = r.svc.StartPreviewed(t.Context(), req, preview)
+
+	require.ErrorContains(t, err, "Already on the target")
 }

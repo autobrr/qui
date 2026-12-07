@@ -301,6 +301,7 @@ type checked struct {
 	source       int
 	target       int
 	editsSource  uint64
+	editsTarget  uint64
 	closeEdits   func()
 	writesTarget uint64
 	pickedHash   string
@@ -315,7 +316,8 @@ func (c *checked) writtenSince(s *Service) bool {
 func (p *Preview) takePlan(s *Service, req Request) *checked {
 	if p == nil || p.checked.plan == nil || p.checked.takenAlready || p.checked.source != req.SourceInstanceID ||
 		p.checked.target != req.TargetInstanceID || p.checked.pickedHash != req.Hash || p.checked.writtenSince(s) ||
-		s.deps.Sync.FinishedWrites(req.TargetInstanceID) != p.checked.writesTarget {
+		s.deps.Sync.FinishedWrites(req.TargetInstanceID) != p.checked.writesTarget ||
+		s.deps.Sync.LastWriteOn(req.TargetInstanceID, nil) > p.checked.editsTarget {
 		return nil
 	}
 	p.checked.takenAlready = true
@@ -324,7 +326,9 @@ func (p *Preview) takePlan(s *Service, req Request) *checked {
 }
 
 func (s *Service) Preview(ctx context.Context, req Request) (*Preview, error) {
-	editsSource, closeEdits := s.deps.Sync.OpenEdits(req.SourceInstanceID)
+	editsSource, closeSource := s.deps.Sync.OpenEdits(req.SourceInstanceID)
+	editsTarget, closeTarget := s.deps.Sync.OpenEdits(req.TargetInstanceID)
+	closeEdits := func() { closeSource(); closeTarget() }
 	writesTarget := s.deps.Sync.FinishedWrites(req.TargetInstanceID)
 	preview, err := s.preview(ctx, req)
 	if err != nil {
@@ -332,7 +336,8 @@ func (s *Service) Preview(ctx context.Context, req Request) (*Preview, error) {
 		return nil, err
 	}
 	preview.checked.source, preview.checked.target, preview.checked.pickedHash = req.SourceInstanceID, req.TargetInstanceID, req.Hash
-	preview.checked.editsSource, preview.checked.closeEdits, preview.checked.writesTarget = editsSource, closeEdits, writesTarget
+	preview.checked.editsSource, preview.checked.editsTarget = editsSource, editsTarget
+	preview.checked.closeEdits, preview.checked.writesTarget = closeEdits, writesTarget
 	runtime.AddCleanup(preview, func(closeEdits func()) { closeEdits() }, closeEdits)
 	return preview, nil
 }
