@@ -13,13 +13,11 @@ import { useIncognito } from "@/lib/incognito"
 import { themeArea } from "@/lib/theme-areas"
 import { cn } from "@/lib/utils"
 import { Bookmark, ChevronRight, FilterX, GitBranch, Minus, X } from "lucide-react"
-import { useMemo, useState, type ReactNode } from "react"
+import { useMemo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { CompactSectionHeading, CompactStatusList } from "./FilterCompactSections"
+import { CompactSectionHeading, CompactStatusList, CompactVirtualList } from "./FilterCompactSections"
 import { compactRowAriaLabel, formatCompactCount, stateRowClassName } from "./metadata"
-import { selectVisibleCategories, useTriStateGesture, type AdaptiveFilterData } from "./useAdaptiveFilterData"
-
-const MAX_INLINE_ROWS = 10
+import { useTriStateGesture, type AdaptiveFilterData } from "./useAdaptiveFilterData"
 
 interface FilterCompactPanelProps {
   data: AdaptiveFilterData
@@ -45,7 +43,6 @@ export function FilterCompactPanel({
   const { data: trackerIcons } = useTrackerIcons()
   const gesture = useTriStateGesture()
   const [expandedItems, setExpandedItems] = usePersistedAccordion()
-  const [showAllStatuses, setShowAllStatuses] = useState(false)
 
   const toggleSection = (key: string) => {
     if (!settingsSettled) return
@@ -57,41 +54,10 @@ export function FilterCompactPanel({
   const tagsOpen = expandedItems.includes("tags")
   const trackersOpen = expandedItems.includes("trackers")
 
-  const primaryStatuses = useMemo(() => {
-    return data.statusEntries.filter((entry) => {
-      if (entry.state !== "neutral") return true
-      return entry.meta.railPriority !== undefined && entry.count > 0
-    })
-  }, [data.statusEntries])
-
-  const extraStatusCount = useMemo(() => {
-    const primaryKeys = new Set(primaryStatuses.map((entry) => entry.meta.value))
-    return data.statusEntries.filter((entry) => !primaryKeys.has(entry.meta.value) && entry.count > 0).length
-  }, [data.statusEntries, primaryStatuses])
-
-  const shownStatuses = useMemo(() => {
-    if (showAllStatuses) return data.statusEntries.filter((entry) => entry.count > 0 || entry.state !== "neutral")
-    return primaryStatuses.length > 0 ? primaryStatuses : data.statusEntries.filter((entry) => entry.count > 0).slice(0, 6)
-  }, [data.statusEntries, primaryStatuses, showAllStatuses])
-
-  const visibleCategories = useMemo(
-    () => selectVisibleCategories(data.categoryEntries, data.allowSubcategories, MAX_INLINE_ROWS),
-    [data.allowSubcategories, data.categoryEntries]
+  const visibleStatuses = useMemo(
+    () => data.statusEntries.filter((entry) => entry.count > 0 || entry.state !== "neutral"),
+    [data.statusEntries]
   )
-
-  const visibleTags = useMemo(() => {
-    if (data.tagEntries.length <= MAX_INLINE_ROWS) return data.tagEntries
-    const active = data.tagEntries.filter((tag) => tag.state !== "neutral")
-    const rest = data.tagEntries.filter((tag) => tag.state === "neutral")
-    return [...active, ...rest].slice(0, MAX_INLINE_ROWS)
-  }, [data.tagEntries])
-
-  const visibleTrackers = useMemo(() => {
-    if (data.trackerGroups.length <= MAX_INLINE_ROWS) return data.trackerGroups
-    const active = data.trackerGroups.filter((group) => group.state !== "neutral")
-    const rest = data.trackerGroups.filter((group) => group.state === "neutral")
-    return [...active, ...rest].slice(0, MAX_INLINE_ROWS)
-  }, [data.trackerGroups])
 
   const statusActiveCount = data.statusEntries.filter((entry) => entry.state !== "neutral").length
   const categoryActiveCount = data.categoryEntries.filter((entry) => entry.state !== "neutral").length
@@ -184,12 +150,9 @@ export function FilterCompactPanel({
             />
             {statusOpen && (
               <CompactStatusList
-                statuses={shownStatuses}
-                extraCount={extraStatusCount}
-                showAll={showAllStatuses}
+                statuses={visibleStatuses}
                 gesture={gesture}
                 onToggleStatus={data.toggleStatus}
-                onToggleShowAll={() => setShowAllStatuses((prev) => !prev)}
               />
             )}
           </section>
@@ -204,10 +167,11 @@ export function FilterCompactPanel({
               onSearch={(opener) => onOpenSectionFlyout("categories", opener)}
             />
             {categoriesOpen && (
-              <div className="space-y-0.5">
-                {visibleCategories.map((cat) => (
+              <CompactVirtualList
+                items={data.categoryEntries}
+                getKey={(cat) => cat.name || "__uncategorized"}
+                renderItem={(cat) => (
                   <button
-                    key={cat.name || "__uncategorized"}
                     type="button"
                     {...gesture.bind(`cat:${cat.name}`, (exclude) => data.toggleCategory(cat.name, exclude))}
                     className={cn(
@@ -229,17 +193,8 @@ export function FilterCompactPanel({
                     </span>
                     <span className="shrink-0 text-10 tabular-nums opacity-70">{formatCompactCount(cat.count)}</span>
                   </button>
-                ))}
-                {data.categoryEntries.length > visibleCategories.length && (
-                  <button
-                    type="button"
-                    onClick={(event) => onOpenSectionFlyout("categories", event.currentTarget)}
-                    className="mt-0.5 w-full rounded px-1.5 py-0.5 text-left text-10 font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {t("filterSidebar.adaptive.moreItems", { count: data.categoryEntries.length - visibleCategories.length })}
-                  </button>
                 )}
-              </div>
+              />
             )}
           </section>
 
@@ -253,10 +208,11 @@ export function FilterCompactPanel({
               onSearch={(opener) => onOpenSectionFlyout("tags", opener)}
             />
             {tagsOpen && (
-              <div className="space-y-0.5">
-                {visibleTags.map((tag) => (
+              <CompactVirtualList
+                items={data.tagEntries}
+                getKey={(tag) => tag.name || "__untagged"}
+                renderItem={(tag) => (
                   <button
-                    key={tag.name || "__untagged"}
                     type="button"
                     {...gesture.bind(`tag:${tag.name}`, (exclude) => data.toggleTag(tag.name, exclude))}
                     className={cn(
@@ -277,17 +233,8 @@ export function FilterCompactPanel({
                     </span>
                     <span className="shrink-0 text-10 tabular-nums opacity-70">{formatCompactCount(tag.count)}</span>
                   </button>
-                ))}
-                {data.tagEntries.length > visibleTags.length && (
-                  <button
-                    type="button"
-                    onClick={(event) => onOpenSectionFlyout("tags", event.currentTarget)}
-                    className="mt-0.5 w-full rounded px-1.5 py-0.5 text-left text-10 font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {t("filterSidebar.adaptive.moreItems", { count: data.tagEntries.length - visibleTags.length })}
-                  </button>
                 )}
-              </div>
+              />
             )}
           </section>
 
@@ -301,13 +248,14 @@ export function FilterCompactPanel({
               onSearch={(opener) => onOpenSectionFlyout("trackers", opener)}
             />
             {trackersOpen && (
-              <div className="space-y-0.5">
-                {visibleTrackers.map((group) => {
+              <CompactVirtualList
+                items={data.trackerGroups}
+                getKey={(group) => group.key || "__no_tracker"}
+                renderItem={(group) => {
                   const display = group.key === "" ? group.displayName : incognito.tracker(group.displayName)
                   const iconName = group.key === "" ? "" : (incognito.on ? display : group.iconDomain)
                   return (
                     <button
-                      key={group.key || "__no_tracker"}
                       type="button"
                       {...gesture.bind(`tracker:${group.key}`, (exclude) => data.toggleTrackerGroup(group.domains, exclude))}
                       className={cn(
@@ -331,17 +279,8 @@ export function FilterCompactPanel({
                       <span className="shrink-0 text-10 tabular-nums opacity-70">{formatCompactCount(group.count)}</span>
                     </button>
                   )
-                })}
-                {data.trackerGroups.length > visibleTrackers.length && (
-                  <button
-                    type="button"
-                    onClick={(event) => onOpenSectionFlyout("trackers", event.currentTarget)}
-                    className="mt-0.5 w-full rounded px-1.5 py-0.5 text-left text-10 font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {t("filterSidebar.adaptive.moreItems", { count: data.trackerGroups.length - visibleTrackers.length })}
-                  </button>
-                )}
-              </div>
+                }}
+              />
             )}
           </section>
         </div>

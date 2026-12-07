@@ -6,10 +6,15 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { cn } from "@/lib/utils"
+import { useVirtualizer } from "@tanstack/react-virtual"
 import { ChevronDown, ChevronRight, Minus, Search } from "lucide-react"
+import { Fragment, useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { compactRowAriaLabel, formatCompactCount, stateRowClassName } from "./metadata"
 import type { StatusEntry, TriStateGestureBinder } from "./useAdaptiveFilterData"
+
+export const COMPACT_VIRTUAL_THRESHOLD = 250
+const COMPACT_ROW_HEIGHT = 24
 
 interface CompactSectionHeadingProps {
   title: string
@@ -66,20 +71,14 @@ export function CompactSectionHeading({
 
 interface CompactStatusListProps {
   statuses: readonly StatusEntry[]
-  extraCount: number
-  showAll: boolean
   gesture: TriStateGestureBinder
   onToggleStatus: (value: string, exclude: boolean) => void
-  onToggleShowAll: () => void
 }
 
 export function CompactStatusList({
   statuses,
-  extraCount,
-  showAll,
   gesture,
   onToggleStatus,
-  onToggleShowAll,
 }: CompactStatusListProps) {
   const { t } = useTranslation("torrents")
   return (
@@ -102,20 +101,66 @@ export function CompactStatusList({
             <meta.icon className={cn("size-3.5 shrink-0", state === "neutral" && meta.toneClass)} />
           )}
           <TruncatedText className="min-w-0 flex-1 text-left">{fullLabel}</TruncatedText>
-          <span className="shrink-0 text-10 tabular-nums opacity-70">{formatCompactCount(count)}</span>
+          {meta.value !== "cross-seeds" && (
+            <span className="shrink-0 text-10 tabular-nums opacity-70">{formatCompactCount(count)}</span>
+          )}
         </button>
       ))}
-      {extraCount > 0 && (
-        <button
-          type="button"
-          onClick={onToggleShowAll}
-          className="mt-0.5 w-full rounded px-1.5 py-0.5 text-left text-10 font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {showAll
-            ? t("filterSidebar.adaptive.showFewerStatuses")
-            : t("filterSidebar.adaptive.moreStatuses", { count: extraCount })}
-        </button>
-      )}
+    </div>
+  )
+}
+
+interface CompactVirtualListProps<T> {
+  items: readonly T[]
+  getKey: (item: T) => string
+  renderItem: (item: T) => ReactNode
+}
+
+function CompactVirtualizedBody<T>({ items, getKey, renderItem }: CompactVirtualListProps<T>) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => COMPACT_ROW_HEIGHT,
+    overscan: 10,
+  })
+
+  return (
+    <div ref={scrollRef} className="max-h-96 overflow-auto">
+      <div className="relative" style={{ height: `${virtualizer.getTotalSize()}px` }}>
+        {virtualizer.getVirtualItems().map((virtualRow) => {
+          const item = items[virtualRow.index]
+          if (item === undefined) return null
+          return (
+            <div
+              key={getKey(item)}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                height: `${virtualRow.size}px`,
+                transform: `translateY(${virtualRow.start}px)`,
+              }}
+            >
+              {renderItem(item)}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+export function CompactVirtualList<T>(props: CompactVirtualListProps<T>) {
+  if (props.items.length > COMPACT_VIRTUAL_THRESHOLD) {
+    return <CompactVirtualizedBody {...props} />
+  }
+  return (
+    <div className="space-y-0.5">
+      {props.items.map((item) => (
+        <Fragment key={props.getKey(item)}>{props.renderItem(item)}</Fragment>
+      ))}
     </div>
   )
 }

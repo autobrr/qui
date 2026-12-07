@@ -145,43 +145,6 @@ export function useTriStateGesture(): TriStateGestureBinder {
   return useMemo(() => ({ ref, bind }), [ref, bind])
 }
 
-export function selectVisibleCategories(
-  entries: readonly CategoryEntry[],
-  allowSubcategories: boolean,
-  limit: number
-): CategoryEntry[] {
-  if (entries.length <= limit) return [...entries]
-  if (!allowSubcategories) {
-    const active = entries.filter((entry) => entry.state !== "neutral")
-    const rest = entries.filter((entry) => entry.state === "neutral")
-    return [...active, ...rest].slice(0, limit)
-  }
-
-  const rootOrder: string[] = []
-  const groups = new Map<string, { hasActive: boolean; items: CategoryEntry[] }>()
-  for (const entry of entries) {
-    const rootKey = entry.name === "" ? "" : (entry.name.split("/")[0] ?? entry.name)
-    let group = groups.get(rootKey)
-    if (!group) {
-      group = { hasActive: false, items: [] }
-      groups.set(rootKey, group)
-      rootOrder.push(rootKey)
-    }
-    if (entry.state !== "neutral") group.hasActive = true
-    group.items.push(entry)
-  }
-
-  const activeGroups: CategoryEntry[] = []
-  const inactiveGroups: CategoryEntry[] = []
-  for (const rootKey of rootOrder) {
-    const group = groups.get(rootKey)
-    if (!group) continue
-    if (group.hasActive) activeGroups.push(...group.items)
-    else inactiveGroups.push(...group.items)
-  }
-  return [...activeGroups, ...inactiveGroups].slice(0, limit)
-}
-
 export function useAdaptiveFilterData({
   instanceId,
   filters,

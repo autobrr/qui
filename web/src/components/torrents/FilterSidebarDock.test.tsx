@@ -29,7 +29,7 @@ import { _resetFilterSidebarFlyoutForTests, requestHiddenFilterFlyoutToggle } fr
 import { server } from "@/test/msw/server"
 import { makeFilters } from "@/test/mockFilters"
 import { FilterSidebarDock } from "./FilterSidebarDock"
-import { selectVisibleCategories, type CategoryEntry } from "./filter-sidebar/useAdaptiveFilterData"
+import { COMPACT_VIRTUAL_THRESHOLD } from "./filter-sidebar/FilterCompactSections"
 
 const baseCategories = {
   media: { name: "media", savePath: "" },
@@ -112,22 +112,38 @@ afterEach(() => {
   _resetFilterSidebarFlyoutForTests()
 })
 
-describe("selectVisibleCategories", () => {
-  it("promotes active root trees while preserving parent-child hierarchy", () => {
-    const entries: CategoryEntry[] = [
-      { name: "alpha", displayName: "alpha", depth: 0, count: 2, sizeLabel: null, state: "neutral", isEmptyBucket: false },
-      { name: "alpha/sub", displayName: "sub", depth: 1, count: 1, sizeLabel: null, state: "neutral", isEmptyBucket: false },
-      { name: "beta", displayName: "beta", depth: 0, count: 2, sizeLabel: null, state: "neutral", isEmptyBucket: false },
-      { name: "gamma", displayName: "gamma", depth: 0, count: 3, sizeLabel: null, state: "neutral", isEmptyBucket: false },
-      { name: "gamma/hd", displayName: "hd", depth: 1, count: 3, sizeLabel: null, state: "include", isEmptyBucket: false },
-    ]
-
-    const visible = selectVisibleCategories(entries, true, 3)
-    expect(visible.map((entry) => entry.name)).toEqual(["gamma", "gamma/hd", "alpha"])
-  })
-})
-
 describe("FilterSidebarDock", () => {
+  it("shows all non-empty statuses in Full order and renders long Compact lists without a 10-row cap, virtualizing over 250", () => {
+    writeClientSetting(FILTER_SIDEBAR_WIDTH_KEY, "196", String)
+    const manyTags = Array.from({ length: 14 }, (_, index) => `tag-${String(index + 1).padStart(2, "0")}`)
+    const counts: Record<string, number> = { ...baseCounts }
+    for (const tag of manyTags) counts[`tag:${tag}`] = 1
+
+    const { unmount } = renderDock({ tags: manyTags, torrentCounts: counts })
+
+    const statusSection = screen.getByRole("button", { name: "Status" }).closest("section")
+    const statusLabels = Array.from(statusSection?.querySelectorAll("button[data-filter-state]") ?? [])
+      .map((button) => button.getAttribute("aria-label"))
+    expect(statusLabels).toEqual([
+      "Downloading (2)",
+      "Seeding (12)",
+      "Completed (15)",
+      "Stalled (1)",
+      "Error (1)",
+    ])
+    expect(screen.getByRole("button", { name: "tag-14 (1)" })).not.toBeNull()
+
+    unmount()
+    const hugeTags = Array.from({ length: COMPACT_VIRTUAL_THRESHOLD + 5 }, (_, index) => `big-${String(index).padStart(3, "0")}`)
+    const hugeCounts: Record<string, number> = { ...baseCounts }
+    for (const tag of hugeTags) hugeCounts[`tag:${tag}`] = 1
+    renderDock({ tags: hugeTags, torrentCounts: hugeCounts })
+
+    const tagsSection = screen.getByRole("button", { name: "Tags" }).closest("section")
+    expect(tagsSection?.querySelector(".max-h-96.overflow-auto")).not.toBeNull()
+    expect(tagsSection?.querySelectorAll("button[data-filter-state]").length).toBeLessThan(hugeTags.length)
+  })
+
   it("starts in Full mode by default and switches to Compact and Rail per Display Profile", () => {
     writeClientSetting(FILTER_SIDEBAR_WIDTH_KEY, "196", String)
     const laptopId = createDisplayProfile("Laptop")
