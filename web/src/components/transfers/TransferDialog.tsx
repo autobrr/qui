@@ -412,7 +412,7 @@ function Note({ tone, oneLine, children }: { tone?: "warning"; oneLine?: boolean
   return (
     <p className="flex gap-1.5 text-xs text-muted-foreground">
       <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-      <span>{children}</span>
+      <span className="text-pretty">{children}</span>
     </p>
   )
 }
