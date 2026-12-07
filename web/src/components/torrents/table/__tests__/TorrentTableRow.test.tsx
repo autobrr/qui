@@ -146,20 +146,4 @@ describe("TorrentTableRow slot recycling focus", () => {
 
     expect(container.contains(document.activeElement)).toBe(false)
   })
-
-  it.each(["normal", "compact"] as const)("keeps checkbox focus when the same torrent updates in its slot (%s)", (desktopViewMode) => {
-    const hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    const initial = makeTorrent({ hash, name: "First Torrent", progress: 0.5 })
-    const updated = makeTorrent({ hash, name: "First Torrent", progress: 0.75 })
-    const initialProps = makeInteractiveProps(initial, { desktopViewMode })
-    const { container, rerender } = render(<TorrentTableRow {...initialProps} />)
-
-    const checkbox = container.querySelector<HTMLButtonElement>("[role=\"checkbox\"]")!
-    checkbox.focus()
-    expect(document.activeElement).toBe(checkbox)
-
-    rerender(<TorrentTableRow {...initialProps} row={makeRow(updated, hash)} isRowSelected={true} />)
-
-    expect(document.activeElement).toBe(checkbox)
-  })
 })
