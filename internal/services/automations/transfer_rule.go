@@ -238,8 +238,8 @@ func heldBy(preview *transfer.Preview) []infohash.Hash {
 	return append(held, preview.Versions...)
 }
 
-func takesAny(taken map[infohash.Hash]bool, preview *transfer.Preview) bool {
-	return slices.ContainsFunc(heldBy(preview), func(hash infohash.Hash) bool { return taken[hash] })
+func takesAny(taken *infohash.Set, preview *transfer.Preview) bool {
+	return slices.ContainsFunc(heldBy(preview), taken.Has)
 }
 
 func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfers []pendingTransfer) {
@@ -249,9 +249,9 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 	}
 	var order []group
 	items := map[group][]models.ActivityTorrent{}
-	taken := map[infohash.Hash]bool{}
+	taken := infohash.NewSet()
 	for _, pending := range transfers {
-		if taken[pending.hash] {
+		if taken.Has(pending.hash) {
 			continue
 		}
 		reason := pending.failureReason
@@ -281,7 +281,7 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 			continue
 		}
 		for _, hash := range heldBy(preview) {
-			taken[hash] = true
+			taken.Add(hash)
 		}
 		item.Size = new(preview.Bytes)
 		key := group{pending.action.TargetInstanceID, preview.Way}
