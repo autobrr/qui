@@ -80,6 +80,8 @@ const CLOSED_MENU: ContextMenuState = {
   isRowSelected: false,
 }
 
+const ROW_LAYER_FILL = "color-mix(in srgb, var(--background) 1%, transparent)"
+
 interface RowWindowProps {
   top: number
   bottom: number
@@ -109,6 +111,8 @@ function RowWindow({ top, bottom, listTop, listHeight, children }: RowWindowProp
             right: 0,
             height: `${listHeight}px`,
             transform: `translateY(${-boxTop}px)`,
+            willChange: "transform",
+            backgroundColor: ROW_LAYER_FILL,
           }}
         >
           {children}
