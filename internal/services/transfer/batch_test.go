@@ -52,7 +52,7 @@ func (r *rig) hold(hash string) {
 }
 
 func (r *rig) batch(hashes ...string) transfer.BatchRequest {
-	return transfer.BatchRequest{Request: transfer.Request{SourceInstanceID: r.source.ID, TargetInstanceID: r.target.ID}, Hashes: hashes}
+	return transfer.BatchRequest{SourceInstanceID: r.source.ID, TargetInstanceID: r.target.ID, Hashes: hashes}
 }
 
 func (r *rig) runBatch(req transfer.BatchRequest) transfer.Batch {
@@ -185,7 +185,7 @@ func TestOneTransferBatchPlansAtATimeForEachSource(t *testing.T) {
 
 	_, err = r.svc.StartBatch(r.batch(items...))
 	require.ErrorIs(t, err, transfer.ErrBatchRunning)
-	other := transfer.BatchRequest{Request: transfer.Request{SourceInstanceID: r.target.ID, TargetInstanceID: r.source.ID}}
+	other := transfer.BatchRequest{SourceInstanceID: r.target.ID, TargetInstanceID: r.source.ID}
 	_, err = r.svc.StartBatch(other)
 	require.NoError(t, err, "a batch of another source starts")
 	require.ErrorIs(t, r.svc.DismissBatch(first.ID), transfer.ErrBatchPlanning)
