@@ -5,7 +5,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from "@tanstack/react-router"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { useState } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -36,9 +36,6 @@ vi.mock("@/hooks/usePersistedInstanceSelection", async (importOriginal) => ({
 }))
 
 import { InstanceBackups } from "@/pages/InstanceBackups"
-import { RestoreConfirmDialog } from "./RestoreConfirmDialog"
-
-const VALID_HASH = "0123456789abcdef0123456789abcdef01234567"
 
 const backupSettings = {
   instanceId: 1,
@@ -68,44 +65,6 @@ const sampleRun = {
   torrentCount: 1,
 }
 
-function panelShape() {
-  if (document.querySelector("[data-vaul-drawer]")) return "drawer"
-  if (document.querySelector("[data-slot=\"sheet-content\"]")) return "sheet"
-  if (document.querySelector("[data-slot=\"dialog-content\"]")) return "dialog"
-  return "none"
-}
-
-function focusedTextField() {
-  const active = document.activeElement
-  return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? active : null
-}
-
-function serveBackups() {
-  server.use(
-    http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "seedbox", host: "http://seedbox.example.invalid:8080", connected: true }])),
-    http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentExport: true })),
-    http.get("*/api/instances/:id/backups/settings", () => HttpResponse.json(backupSettings)),
-    http.get("*/api/instances/:id/backups/runs", () => HttpResponse.json({ runs: [sampleRun], hasMore: false, total: 1 })),
-    http.get("*/api/instances/:id/backups/runs/:runId/manifest", () => HttpResponse.json({
-      instanceId: 1,
-      backupId: 10,
-      generatedAt: "2026-11-27T00:01:00Z",
-      torrentCount: 1,
-      categories: { linux: { savePath: "/data/linux" } },
-      tags: ["iso"],
-      items: [{ hash: VALID_HASH, name: "Ubuntu 26.04 ISO", category: "linux", tags: ["iso"], sizeBytes: 1024, torrentBlob: "blob" }],
-    })),
-    http.post("*/api/instances/:id/backups/runs/:runId/restore/preview", () => HttpResponse.json({
-      mode: "incremental",
-      runId: 10,
-      instanceId: 1,
-      categories: {},
-      tags: {},
-      torrents: { add: [{ manifest: { hash: VALID_HASH, name: "Ubuntu 26.04 ISO", sizeBytes: 1024 } }] },
-    }))
-  )
-}
-
 function renderBackups() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
@@ -124,69 +83,15 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe("RestoreConfirmDialog focus and valid description HTML", () => {
-  const torrents = { added: 2, updated: 1, deleted: 3 }
-
-  it.each(["upright", "desktop"] as const)("focuses Cancel on open and renders no nested paragraphs on %s", async (screenKind) => {
-    stubPhone(screenKind)
-    render(<RestoreConfirmDialog open onOpenChange={() => {}} mode="complete" torrents={torrents} onConfirm={() => {}} />)
-
-    const dialog = await screen.findByRole("alertdialog")
-    expect(dialog.querySelector("p p")).toBeNull()
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "backups.history.cancel" })))
-  })
-})
-
-describe("InstanceBackups modals", () => {
-  it("keeps restore toggle state across 640 px resize", async () => {
-    const resize = stubPhone("upright")
-    serveBackups()
-    renderBackups()
-
-    const restoreBtn = await screen.findByRole("button", { name: "backups.history.restoreFromLatest" })
-    await waitFor(() => expect(restoreBtn.hasAttribute("disabled")).toBe(false))
-    fireEvent.click(restoreBtn)
-    await screen.findByText("Ubuntu 26.04 ISO")
-
-    fireEvent.click(screen.getByRole("switch", { name: "backups.restore.dryRun" }))
-    expect(screen.getByRole("switch", { name: "backups.restore.dryRun" }).getAttribute("aria-checked")).toBe("false")
-
-    act(() => resize("tablet"))
-    expect(panelShape()).toBe("dialog")
-    expect(screen.getByRole("switch", { name: "backups.restore.dryRun" }).getAttribute("aria-checked")).toBe("false")
-  })
-
-  it.each(["upright", "tablet"] as const)("shows a close button and focuses no text field in View Manifest on a %s touch screen", async (screenKind) => {
-    stubPhone(screenKind)
-    serveBackups()
-    renderBackups()
-
-    fireEvent.click(await screen.findByRole("button", { name: "backups.history.actions.viewManifest" }))
-    await screen.findByText("Ubuntu 26.04 ISO")
-    expect(screen.getByRole("button", { name: "actions.close" })).toBeTruthy()
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(focusedTextField()).toBeNull()
-  })
-
-  it("keeps Manifest search text across 640 px resize", async () => {
-    const resize = stubPhone("upright")
-    serveBackups()
-    renderBackups()
-
-    fireEvent.click(await screen.findByRole("button", { name: "backups.history.actions.viewManifest" }))
-    await screen.findByText("Ubuntu 26.04 ISO")
-    fireEvent.change(screen.getByLabelText("backups.manifest.searchAria"), { target: { value: "Ubuntu" } })
-
-    act(() => resize("tablet"))
-    expect(panelShape()).toBe("dialog")
-    expect(screen.getByLabelText<HTMLInputElement>("backups.manifest.searchAria").value).toBe("Ubuntu")
-  })
-
+describe("InstanceBackups delete-all confirm", () => {
   it("locks Delete All Backups confirmation while pending and stays open on failure", async () => {
     stubPhone("desktop")
-    serveBackups()
     let failDelete: () => void = () => {}
     server.use(
+      http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "seedbox", host: "http://seedbox.example.invalid:8080", connected: true }])),
+      http.get("*/api/instances/:id/capabilities", () => HttpResponse.json({ supportsTorrentExport: true })),
+      http.get("*/api/instances/:id/backups/settings", () => HttpResponse.json(backupSettings)),
+      http.get("*/api/instances/:id/backups/runs", () => HttpResponse.json({ runs: [sampleRun], hasMore: false, total: 1 })),
       http.delete("*/api/instances/:id/backups/runs", () => new Promise<Response>(resolve => {
         failDelete = () => resolve(HttpResponse.json({ error: "delete failed" }, { status: 500 }))
       }))

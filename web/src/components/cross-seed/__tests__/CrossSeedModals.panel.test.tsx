@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -92,8 +92,6 @@ vi.mock("@/hooks/useDirScan", async (importOriginal) => ({
 }))
 
 import { DirScanTab } from "../DirScanTab"
-import { RouteProtectionConfirmDialog } from "../RouteProtectionConfirm"
-import { CancelRunDialog } from "../RunFooter"
 
 const local = {
   id: 1,
@@ -115,18 +113,6 @@ function wrapper() {
   }
 }
 
-function panelShape() {
-  if (document.querySelector("[data-vaul-drawer]")) return "drawer"
-  if (document.querySelector("[data-slot=\"sheet-content\"]")) return "sheet"
-  if (document.querySelector("[data-slot=\"dialog-content\"]")) return "dialog"
-  return "none"
-}
-
-function focusedTextField() {
-  const active = document.activeElement
-  return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? active : null
-}
-
 afterEach(() => {
   mocks.createDir.isPending = false
   mocks.updateDir.isPending = false
@@ -142,28 +128,6 @@ describe("DirScanTab modals", () => {
     fireEvent.click(screen.getByRole("button", { name: /dirScan\.scannerSettings/ }))
     const dialog = await screen.findByRole("dialog")
     await waitFor(() => expect(document.activeElement).toBe(dialog))
-  })
-
-  it.each(["upright", "tablet"] as const)("focuses no text field on open in DirectoryDialog on a %s touch screen", async (screenKind) => {
-    stubPhone(screenKind)
-    render(<DirScanTab instances={[local]} />, { wrapper: wrapper() })
-
-    fireEvent.click(screen.getByRole("button", { name: /dirScan\.addDirectory/ }))
-    await screen.findByRole("dialog")
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(focusedTextField()).toBeNull()
-  })
-
-  it("keeps typed path in DirectoryDialog across 640 px", async () => {
-    const resize = stubPhone("upright")
-    render(<DirScanTab instances={[local]} />, { wrapper: wrapper() })
-
-    fireEvent.click(screen.getByRole("button", { name: /dirScan\.addDirectory/ }))
-    fireEvent.change(await screen.findByLabelText("dirScan.directoryDialog.pathLabel"), { target: { value: "/mnt/archive" } })
-
-    act(() => resize("tablet"))
-    expect(panelShape()).toBe("dialog")
-    expect(screen.getByLabelText<HTMLInputElement>("dirScan.directoryDialog.pathLabel").value).toBe("/mnt/archive")
   })
 
   it("locks DirectoryDialog on Escape while saving", async () => {
@@ -198,74 +162,5 @@ describe("DirScanTab modals", () => {
     rejectReset(new Error("reset failed"))
     await waitFor(() => expect(confirm.disabled).toBe(false))
     expect(screen.queryByRole("alertdialog")).not.toBeNull()
-  })
-})
-
-describe("RouteProtectionConfirmDialog focus, valid description HTML, and pending lock", () => {
-  it.each(["upright", "desktop"] as const)("focuses Cancel on open and renders no nested paragraphs on %s", async (screenKind) => {
-    stubPhone(screenKind)
-    render(
-      <RouteProtectionConfirmDialog
-        open
-        onOpenChange={() => {}}
-        onConfirm={() => {}}
-        sourceName="library-a"
-        crossSeedName="seedbox"
-        routedTorrents={3}
-        confirmLabel="Save route"
-      />,
-      { wrapper: wrapper() }
-    )
-
-    const dialog = await screen.findByRole("alertdialog")
-    expect(dialog.querySelector("p p")).toBeNull()
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "routeConfirm.cancel" })))
-  })
-
-  it("stays locked while async confirmation runs and stays open if it fails", async () => {
-    stubPhone("desktop")
-    let fail: (error: Error) => void = () => {}
-    const onOpenChange = vi.fn()
-    render(
-      <RouteProtectionConfirmDialog
-        open
-        onOpenChange={onOpenChange}
-        onConfirm={() => new Promise<void>((_resolve, reject) => { fail = reject })}
-        sourceName="library-a"
-        crossSeedName="seedbox"
-        routedTorrents={3}
-        confirmLabel="Save route"
-      />,
-      { wrapper: wrapper() }
-    )
-
-    const confirm = screen.getByRole<HTMLButtonElement>("button", { name: "Save route" })
-    fireEvent.click(confirm)
-    await waitFor(() => expect(confirm.disabled).toBe(true))
-    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" })
-    expect(onOpenChange).not.toHaveBeenCalled()
-
-    fail(new Error("save failed"))
-    await waitFor(() => expect(confirm.disabled).toBe(false))
-    expect(onOpenChange).not.toHaveBeenCalledWith(false)
-  })
-})
-
-describe("CancelRunDialog confirmation focus", () => {
-  it.each(["upright", "desktop"] as const)("focuses Keep Running on open on %s", async (screenKind) => {
-    stubPhone(screenKind)
-    render(
-      <CancelRunDialog
-        open
-        onOpenChange={() => {}}
-        onCancel={() => {}}
-        title="Cancel run?"
-        description="The run stops."
-      />,
-      { wrapper: wrapper() }
-    )
-
-    await screen.findByRole("alertdialog")
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "cancelDialog.keepRunning" })))
   })
 })

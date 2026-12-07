@@ -3,11 +3,13 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { confirmProtectedRoute, type RouteRetryCheck } from "@/components/cross-seed/routeProtection"
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { crossSeedRouteKey, useCrossSeedRoutes } from "@/hooks/useCrossSeedRoutes"
 import { api } from "@/lib/api"
 import type { CrossSeedRouteStatus } from "@/types"
 import { useQueries, useQuery } from "@tanstack/react-query"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 export function countRoutedTorrents(rows: CrossSeedRouteStatus["rows"]): number | null {
@@ -45,20 +47,50 @@ export function RouteProtectionConfirmDialog({
   onOpenChange,
   onConfirm,
   confirmLabel,
+  retryCheck,
   ...notice
-}: RouteProtectionNoticeProps & { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void | Promise<unknown>; confirmLabel: string }) {
+}: RouteProtectionNoticeProps & {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onConfirm: () => void | Promise<unknown>
+  confirmLabel: string
+  retryCheck?: RouteRetryCheck
+}) {
   const { t } = useTranslation("crossseed")
+  const [retry, setRetry] = useState(false)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (!open) setRetry(false)
+  }
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) setRetry(false)
+    onOpenChange(nextOpen)
+  }
+
+  const handleConfirm = retryCheck
+    ? () => confirmProtectedRoute({
+      source: { id: retryCheck.sourceId, name: notice.sourceName },
+      t,
+      retry,
+      check: retryCheck,
+      onFailed: () => setRetry(true),
+      run: () => Promise.resolve(onConfirm()),
+    })
+    : onConfirm
+
   return (
     <ConfirmDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
       reversible={!notice.clear}
       title={t("routeConfirm.title")}
       description={<RouteProtectionNotice {...notice} />}
       cancelLabel={t("routeConfirm.cancel")}
       confirmLabel={confirmLabel}
       confirmDisabled={notice.routedTorrents === undefined}
-      onConfirm={onConfirm}
+      onConfirm={handleConfirm}
     />
   )
 }

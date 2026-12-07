@@ -21,7 +21,7 @@ import { TruncatedText } from "@/components/ui/truncated-text"
 import { useCrossSeedRoutes } from "@/hooks/useCrossSeedRoutes"
 import { useInstances } from "@/hooks/useInstances"
 import { api } from "@/lib/api"
-import type { Instance } from "@/types"
+import type { CrossSeedRouteStatus, Instance } from "@/types"
 import { ChevronDown } from "lucide-react"
 import { useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -53,7 +53,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
   const [formMap, setFormMap] = useState<Record<number, InstanceFormState>>({})
   const [isOpen, setIsOpen] = useState<boolean | undefined>(undefined)
   const [checking, setChecking] = useState(false)
-  const [pendingSave, setPendingSave] = useState<{ instance: Instance; crossSeedName: string; routedTorrents: number | null } | null>(null)
+  const [pendingSave, setPendingSave] = useState<{ instance: Instance; crossSeedName: string; routedTorrents: number | null; expected: CrossSeedRouteStatus } | null>(null)
 
   const activeInstances = useMemo(
     () => (instances ?? []).filter((inst) => inst.isActive),
@@ -137,7 +137,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
           const removed = route?.rows.filter(row => !kept.includes(baseDirKey(row.baseDir))) ?? []
           if (!route || !removed.length) return saveInstance(instance)
           const crossSeedName = instances?.find(i => i.id === route.crossSeedInstanceId)?.name ?? ""
-          setPendingSave({ instance, crossSeedName, routedTorrents: countRoutedTorrents(removed) })
+          setPendingSave({ instance, crossSeedName, routedTorrents: countRoutedTorrents(removed), expected: route })
         })
         .catch((error: Error) => toast.error(t("routeConfirm.routeReadFailed", { source: instance.name }), { description: error.message }))
         .finally(() => setChecking(false))
@@ -406,6 +406,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
         crossSeedName={pendingSave?.crossSeedName ?? ""}
         routedTorrents={pendingSave?.routedTorrents}
         confirmLabel={t("rules.saveInstance", { instance: pendingSave?.instance.name ?? "" })}
+        retryCheck={pendingSave ? { sourceId: pendingSave.instance.id, expected: pendingSave.expected } : undefined}
         onConfirm={() => pendingSave ? new Promise<void>((resolve, reject) => saveInstance(pendingSave.instance, { resolve, reject })) : undefined}
       />
     </Collapsible>

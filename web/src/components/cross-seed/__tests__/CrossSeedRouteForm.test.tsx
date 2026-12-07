@@ -688,15 +688,44 @@ describe("CrossSeedRouteForm confirm", () => {
       action: "clear" as const,
       nextRead: () => HttpResponse.json({ sourceInstanceId: 1, crossSeedInstanceId: 3, rows: [{ baseDir: "/data/a", mappedPath: "/mnt/a", routedTorrents: 1 }] }),
       expectedWrites: 1,
-      expectedToast: "routeConfirm.routeChanged|library",
+      expectedErrorToast: "routeConfirm.routeChanged|library",
+      expectedSuccessToast: null,
       staysOpen: false,
+    },
+    {
+      name: "Clear retry reports success and sends nothing when the route is already cleared",
+      action: "clear" as const,
+      nextRead: () => HttpResponse.json(null),
+      expectedWrites: 1,
+      expectedErrorToast: null,
+      expectedSuccessToast: "routeForm.cleared",
+      staysOpen: false,
+    },
+    {
+      name: "Clear retry sends nothing and stays open when the route re-read fails",
+      action: "clear" as const,
+      nextRead: () => HttpResponse.json({ error: "boom" }, { status: 500 }),
+      expectedWrites: 1,
+      expectedErrorToast: "routeConfirm.routeReadFailed|library",
+      expectedSuccessToast: null,
+      staysOpen: true,
     },
     {
       name: "Save retry sends nothing and reloads when another session edited the route",
       action: "save" as const,
       nextRead: () => HttpResponse.json({ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [{ baseDir: "/data/a", mappedPath: "/mnt/other", routedTorrents: 3 }, { baseDir: "/data/b", mappedPath: "/mnt/b", routedTorrents: 4 }] }),
       expectedWrites: 1,
-      expectedToast: "routeConfirm.routeChanged|library",
+      expectedErrorToast: "routeConfirm.routeChanged|library",
+      expectedSuccessToast: null,
+      staysOpen: false,
+    },
+    {
+      name: "Save retry reports success and sends nothing when the requested route is already saved",
+      action: "save" as const,
+      nextRead: () => HttpResponse.json({ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [{ baseDir: "/data/a", mappedPath: "/mnt/x", routedTorrents: 3 }, { baseDir: "/data/b", mappedPath: "/mnt/b", routedTorrents: 4 }] }),
+      expectedWrites: 1,
+      expectedErrorToast: null,
+      expectedSuccessToast: "routeForm.saved",
       staysOpen: false,
     },
     {
@@ -704,7 +733,8 @@ describe("CrossSeedRouteForm confirm", () => {
       action: "save" as const,
       nextRead: () => HttpResponse.json({ error: "boom" }, { status: 500 }),
       expectedWrites: 1,
-      expectedToast: "routeConfirm.routeReadFailed|library",
+      expectedErrorToast: "routeConfirm.routeReadFailed|library",
+      expectedSuccessToast: null,
       staysOpen: true,
     },
     {
@@ -712,10 +742,11 @@ describe("CrossSeedRouteForm confirm", () => {
       action: "save" as const,
       nextRead: () => HttpResponse.json({ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [{ baseDir: "/data/a", mappedPath: "/mnt/a", routedTorrents: 3 }, { baseDir: "/data/b", mappedPath: "/mnt/b", routedTorrents: 4 }] }),
       expectedWrites: 2,
-      expectedToast: null,
+      expectedErrorToast: null,
+      expectedSuccessToast: "routeForm.saved",
       staysOpen: false,
     },
-  ])("$name", async ({ action, nextRead, expectedWrites, expectedToast, staysOpen }) => {
+  ])("$name", async ({ action, nextRead, expectedWrites, expectedErrorToast, expectedSuccessToast, staysOpen }) => {
     serveSaved()
     let attempts = 0
     server.use(
@@ -744,12 +775,17 @@ describe("CrossSeedRouteForm confirm", () => {
     await waitFor(() => expect(attempts).toBe(1))
     await waitFor(() => expect(confirm.disabled).toBe(false))
     vi.mocked(toast.error).mockClear()
+    vi.mocked(toast.success).mockClear()
 
     server.use(http.get("*/api/cross-seed/routes/:id", nextRead))
     fireEvent.click(confirm)
 
-    if (expectedToast) {
-      await waitFor(() => expect(vi.mocked(toast.error).mock.calls.some(([message]) => message === expectedToast)).toBe(true))
+    if (expectedErrorToast) {
+      await waitFor(() => expect(vi.mocked(toast.error).mock.calls.some(([message]) => message === expectedErrorToast)).toBe(true))
+    }
+    if (expectedSuccessToast) {
+      await waitFor(() => expect(vi.mocked(toast.success).mock.calls.some(([message]) => message === expectedSuccessToast)).toBe(true))
+      expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
     }
     if (staysOpen) {
       await waitFor(() => expect(confirm.disabled).toBe(false))

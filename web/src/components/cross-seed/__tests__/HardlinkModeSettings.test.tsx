@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { createRef, type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { UnsavedHandle } from "@/components/cross-seed/unsaved"
@@ -266,6 +266,71 @@ describe("HardlinkModeSettings", () => {
       })
       await waitFor(() => expect(confirm.disabled).toBe(false))
       expect(screen.queryByRole("alertdialog")).not.toBeNull()
+    })
+
+    it.each([
+      {
+        name: "retry sends nothing and closes when another session added a base folder to the route",
+        nextRead: () => Promise.resolve({
+          ...read,
+          rows: [...read.rows, { baseDir: "/data/new", mappedPath: "", routedTorrents: 2 }],
+        }),
+        expectedWrites: 1,
+        expectedToast: "routeConfirm.routeChanged",
+        staysOpen: false,
+      },
+      {
+        name: "retry sends nothing and stays open when the route re-read fails",
+        nextRead: () => Promise.reject(new Error("boom")),
+        expectedWrites: 1,
+        expectedToast: "routeConfirm.routeReadFailed",
+        staysOpen: true,
+      },
+      {
+        name: "retry saves when the route has not changed",
+        nextRead: () => Promise.resolve(read),
+        expectedWrites: 2,
+        expectedToast: null,
+        staysOpen: false,
+      },
+    ])("$name", async ({ nextRead, expectedWrites, expectedToast, staysOpen }) => {
+      mocks.getCrossSeedRoute.mockResolvedValue(read)
+      saveBaseDirs("/data/more")
+
+      const dialog = await screen.findByRole("alertdialog")
+      const confirm = within(dialog).getByRole<HTMLButtonElement>("button", { name: "rules.saveInstance" })
+      fireEvent.click(confirm)
+      await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1))
+
+      const [, firstCallbacks] = mocks.instances.updateInstance.mock.calls[0]
+      act(() => {
+        firstCallbacks.onError(new Error("save failed"))
+        firstCallbacks.onSettled()
+      })
+      await waitFor(() => expect(confirm.disabled).toBe(false))
+      mocks.toastError.mockClear()
+
+      mocks.getCrossSeedRoute.mockImplementation(nextRead)
+      fireEvent.click(confirm)
+
+      if (expectedWrites === 2) {
+        await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(2))
+        const [, secondCallbacks] = mocks.instances.updateInstance.mock.calls[1]
+        act(() => {
+          secondCallbacks.onSuccess()
+          secondCallbacks.onSettled()
+        })
+      }
+      if (expectedToast) {
+        await waitFor(() => expect(mocks.toastError.mock.calls.some(([message]) => message === expectedToast)).toBe(true))
+      }
+      if (staysOpen) {
+        await waitFor(() => expect(confirm.disabled).toBe(false))
+        expect(screen.queryByRole("alertdialog")).not.toBeNull()
+      } else {
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+      }
+      expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(expectedWrites)
     })
   })
 

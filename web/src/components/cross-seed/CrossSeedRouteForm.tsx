@@ -6,6 +6,7 @@
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { countRoutedTorrents, RouteProtectionConfirmDialog } from "@/components/cross-seed/RouteProtectionConfirm"
+import { sameCrossSeedRoute } from "@/components/cross-seed/routeProtection"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -58,11 +59,6 @@ function splitBaseDirs(configured: string): string[] {
   return [...dirs.values()]
 }
 
-function sameRoute(a: CrossSeedRouteStatus | null, b: CrossSeedRouteStatus | null): boolean {
-  const key = (route: CrossSeedRouteStatus | null) => JSON.stringify(route && [route.crossSeedInstanceId, route.rows.map(row => [row.baseDir, row.mappedPath])])
-  return key(a) === key(b)
-}
-
 function nested(parent: string, child: string): boolean {
   return parent === child || child.startsWith(parent.replace(/\/$/, "") + "/")
 }
@@ -100,8 +96,8 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
   const routeReadFailed = saved !== undefined && routeQuery.isError
   const [checking, setChecking] = useState(false)
   const [confirm, setConfirm] = useState<
-    | { clear: true; baseDirs?: never; countUnknown?: boolean; crossSeedInstanceId?: number; retry?: boolean }
-    | { clear: false; baseDirs?: string[]; countUnknown?: never; expected: CrossSeedRouteStatus | null; retry?: boolean }
+    | { clear: true; baseDirs?: never; countUnknown?: boolean; crossSeedInstanceId?: number }
+    | { clear: false; baseDirs?: string[]; countUnknown?: never; expected: CrossSeedRouteStatus | null }
     | null
   >(null)
 
@@ -152,20 +148,22 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
     onDraftChange(null)
     testRoute.reset()
   }
+  const onSaved = () => {
+    toast.success(t("routeForm.saved"), { description: instance.name })
+    return onRouteChanged()
+  }
+  const onCleared = () => {
+    toast.success(t("routeForm.cleared"), { description: instance.name })
+    return onRouteChanged()
+  }
   const saveRoute = useMutation({
     mutationFn: () => api.saveCrossSeedRoute(instance.id, { crossSeedInstanceId: crossSeedInstanceId!, rows }),
-    onSuccess: () => {
-      toast.success(t("routeForm.saved"), { description: instance.name })
-      return onRouteChanged()
-    },
+    onSuccess: onSaved,
     onError: (error) => toast.error(t("routeForm.saveFailed"), { description: error.message }),
   })
   const clearRoute = useMutation({
     mutationFn: () => api.clearCrossSeedRoute(instance.id),
-    onSuccess: () => {
-      toast.success(t("routeForm.cleared"), { description: instance.name })
-      return onRouteChanged()
-    },
+    onSuccess: onCleared,
     onError: (error) => toast.error(t("routeForm.clearFailed"), { description: error.message }),
   })
   const readRouteFirst = (unchanged: (current: CrossSeedRouteStatus | null) => boolean, next: (current: CrossSeedRouteStatus | null) => void, readFailed: (error: Error) => void) => {
@@ -183,7 +181,7 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
       .finally(() => setChecking(false))
   }
   const handleSave = () => readRouteFirst(
-    current => sameRoute(current, savedRoute ?? null),
+    current => sameCrossSeedRoute(current, savedRoute ?? null),
     decideSave,
     error => toast.error(t("routeConfirm.routeReadFailed", { source: instance.name }), { description: error.message })
   )
@@ -201,38 +199,6 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
     current => setConfirm({ clear: true, crossSeedInstanceId: current?.crossSeedInstanceId }),
     () => setConfirm({ clear: true, crossSeedInstanceId: saved?.crossSeedInstanceId, countUnknown: true })
   )
-  const handleConfirm = async () => {
-    if (!confirm) return
-    if (confirm.retry) {
-      let current: CrossSeedRouteStatus | null
-      try {
-        current = await api.getCrossSeedRoute(instance.id)
-      } catch (error) {
-        if (!confirm.clear) {
-          toast.error(t("routeConfirm.routeReadFailed", { source: instance.name }), { description: error instanceof Error ? error.message : String(error) })
-          throw error
-        }
-        setConfirm(prev => prev?.clear ? { ...prev, countUnknown: true } : prev)
-        await clearRoute.mutateAsync()
-        return
-      }
-      const unchanged = confirm.clear
-        ? current !== null && current.crossSeedInstanceId === confirm.crossSeedInstanceId
-        : sameRoute(current, confirm.expected)
-      if (!unchanged) {
-        toast.error(t("routeConfirm.routeChanged", { source: instance.name }))
-        await onRouteChanged()
-        return
-      }
-      queryClient.setQueryData(crossSeedRouteKey(instance), current)
-    }
-    try {
-      await (confirm.clear ? clearRoute : saveRoute).mutateAsync()
-    } catch (error) {
-      setConfirm(prev => prev ? { ...prev, retry: true } : prev)
-      throw error
-    }
-  }
   const confirmRows = savedRoute === null ? [] : savedRoute?.rows.filter(row => !confirm?.baseDirs || confirm.baseDirs.includes(row.baseDir))
 
   const edit = (next: { crossSeedInstanceId?: number; baseDir?: string; mappedPath?: string }) => {
@@ -356,7 +322,19 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
       <RouteProtectionConfirmDialog
         open={confirm !== null}
         onOpenChange={(open) => { if (!open) setConfirm(null) }}
-        onConfirm={handleConfirm}
+        onConfirm={() => (confirm?.clear ? clearRoute : saveRoute).mutateAsync()}
+        retryCheck={confirm ? {
+          sourceId: instance.id,
+          isUnchanged: current => confirm.clear
+            ? current !== null && current.crossSeedInstanceId === confirm.crossSeedInstanceId
+            : sameCrossSeedRoute(current, confirm.expected),
+          isApplied: current => confirm.clear
+            ? current === null
+            : crossSeedInstanceId !== undefined && sameCrossSeedRoute(current, { crossSeedInstanceId, rows }),
+          onUnchanged: current => queryClient.setQueryData(crossSeedRouteKey(instance), current),
+          onApplied: confirm.clear ? onCleared : onSaved,
+          onChanged: onRouteChanged,
+        } : undefined}
         sourceName={instance.name}
         crossSeedName={savedCrossSeed?.name ?? ""}
         routedTorrents={routeReadFailed || confirm?.countUnknown ? null : confirmRows && countRoutedTorrents(confirmRows)}
