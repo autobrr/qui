@@ -149,6 +149,7 @@ export function TransferBatchToasts(): null {
       return answer
     },
     enabled: deferred && !isDemo && list.isFetched,
+    staleTime: 0,
     refetchInterval: query => query.state.data?.batches.some(batch => batch.running) ? 1000 : false,
   })
 

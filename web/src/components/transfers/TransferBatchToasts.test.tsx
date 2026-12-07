@@ -87,8 +87,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderToasts() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderToasts(staleTime = 0) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime } } })
   render(<QueryClientProvider client={queryClient}><TransferBatchToasts /></QueryClientProvider>)
   return queryClient
 }
@@ -153,7 +153,7 @@ describe("the message of a Transfer batch", () => {
     expect(toast.loading.mock.lastCall![1].toasterId).toBeUndefined()
   })
 
-  it("moves the last message above the bottom bar when the window narrows past the desktop width", async () => {
+  it("moves the last message to the stack of the width when the window narrows or widens past the desktop width", async () => {
     let wide = true
     const listeners = new Set<() => void>()
     vi.stubGlobal("matchMedia", (query: string) => ({
@@ -161,7 +161,7 @@ describe("the message of a Transfer batch", () => {
       media: query, addEventListener: (_: string, listener: () => void) => listeners.add(listener), removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
     }))
     batches = [batch({ running: false, endedAt: "2026-12-07T10:05:00Z" })]
-    renderToasts()
+    renderToasts(5000)
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     expect(toast.success.mock.lastCall![1].toasterId).toBeUndefined()
 
@@ -169,6 +169,12 @@ describe("the message of a Transfer batch", () => {
     act(() => listeners.forEach(listener => listener()))
 
     await waitFor(() => expect(toast.success.mock.lastCall![1]).toMatchObject({ id: "transfer-batch-4", toasterId: "above-bottom-bar" }))
+
+    wide = true
+    act(() => listeners.forEach(listener => listener()))
+
+    await waitFor(() => expect(toast.success.mock.lastCall![1].toasterId).toBeUndefined())
+    expect(toast.success).toHaveBeenCalledTimes(3)
   })
 
   it("warns when qui restarts before the batch plans each torrent", async () => {
