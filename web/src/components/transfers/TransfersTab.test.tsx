@@ -67,7 +67,7 @@ let requests: string[]
 function listOf(filter: string | null): TransferList {
   const rows = [copying, failed, exported, waitingRetry]
   const chip = { copying: "active", failed: "failed", done: "finished" } as Record<string, string>
-  return { rows: filter ? rows.filter(r => chip[r.state] === filter) : rows, counts }
+  return { rows: filter ? rows.filter(r => chip[r.state] === filter) : rows, batchIds: [], counts }
 }
 
 const detail: TransferDetail = {

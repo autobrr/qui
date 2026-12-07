@@ -8566,11 +8566,18 @@ paths:
                 required:
                   - rows
                   - counts
+                  - batchIds
                 properties:
                   rows:
                     type: array
                     items:
                       $ref: '#/components/schemas/TransferRow'
+                  batchIds:
+                    type: array
+                    items:
+                      type: integer
+                      format: int64
+                    description: The IDs of the Transfer batches that qui holds, running or ended and not yet dismissed. A page reads the batches when an ID is new to it.
                   counts:
                     type: object
                     required:

@@ -7,7 +7,7 @@ import { instancesQuery } from "@/hooks/useInstances"
 import { useBootDeferred } from "@/lib/boot-defer"
 import { isDemo } from "@/lib/demo"
 import { useIncognito } from "@/lib/incognito"
-import { transferBatchesQueryKey, transfersApi, type TransferBatch, type TransferBatchSkip } from "@/lib/transfers-api"
+import { transferBatchesQueryKey, transferListQuery, transfersApi, type TransferBatch, type TransferBatchSkip } from "@/lib/transfers-api"
 import type { InstanceResponse } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
@@ -54,16 +54,18 @@ export function TransferBatchToasts(): null {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey })
   const stop = useMutation({ mutationFn: transfersApi.stopBatch, onSettled: refresh })
   const dismissed = useRef(new Set<number>())
-  const dismiss = useMutation({ mutationFn: transfersApi.dismissBatch, onSettled: refresh })
+  const dismiss = useMutation({
+    mutationFn: transfersApi.dismissBatch,
+    onError: (_error, id) => {
+      dismissed.current.delete(id)
+      shown.current.delete(id)
+    },
+    onSettled: refresh,
+  })
   const dismissOnce = (id: number) => {
     if (dismissed.current.has(id)) return
     dismissed.current.add(id)
-    dismiss.mutate(id, {
-      onError: () => {
-        dismissed.current.delete(id)
-        shown.current.delete(id)
-      },
-    })
+    dismiss.mutate(id)
   }
 
   const showLost = (batch: TransferBatch) => {
@@ -108,8 +110,11 @@ export function TransferBatchToasts(): null {
     })
   }
 
+  const list = useQuery({ ...transferListQuery("active", 0), enabled: deferred && !isDemo })
+  const held = list.data?.batchIds?.join(",")
+
   useQuery({
-    queryKey: transferBatchesQueryKey,
+    queryKey: [...transferBatchesQueryKey, held],
     queryFn: async () => {
       const answer = await transfersApi.batches()
       await i18n.loadNamespaces("transfers")
@@ -131,7 +136,7 @@ export function TransferBatchToasts(): null {
       }
       return answer
     },
-    enabled: deferred && !isDemo,
+    enabled: deferred && !isDemo && list.isFetched,
     refetchInterval: query => query.state.data?.batches.some(batch => batch.running) ? 1000 : false,
   })
 

@@ -1156,10 +1156,11 @@ describe("bulk action module - dialogs with values", () => {
   })
 
   it("opens the Transfer dialog of a batch for several ticked torrents, with the Action target", () => {
-    const { result } = renderModule({ actionTarget: ticks("a", "b", "c") })
+    const hashes = ["a", "b", "c"].map(digit => digit.repeat(40))
+    const { result } = renderModule({ actionTarget: ticks(...hashes) })
 
     act(() => result.current.pick({ action: "transfer" }))
-    expect(dialogValues("transferBatch")).toBe(JSON.stringify([INSTANCE_ID, 3, ["a", "b", "c"]]))
+    expect(dialogValues("transferBatch")).toBe(JSON.stringify([INSTANCE_ID, 3, hashes]))
     expect(dialogValues("transfer")).toBeNull()
   })
 

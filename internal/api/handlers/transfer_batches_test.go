@@ -68,6 +68,11 @@ func TestTheBatchRoutesStartAndReportATransferBatch(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &list))
 	require.Len(t, list.Batches, 1)
 	require.Equal(t, svc.Boot(), list.Boot)
+	rec = call(http.MethodGet, "/?filter=active", "")
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var transfers transferListResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &transfers))
+	require.Equal(t, []int64{started.ID}, transfers.BatchIDs, "a page that does not read the batches learns of a new batch from the Transfers list")
 	ended := list.Batches[0]
 	require.False(t, ended.Running)
 	require.NotNil(t, ended.EndedAt)
@@ -78,4 +83,6 @@ func TestTheBatchRoutesStartAndReportATransferBatch(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, call(http.MethodDelete, "/batches/"+strconv.FormatInt(started.ID, 10), "").Code)
 	rec = call(http.MethodGet, "/batches", "")
 	require.JSONEq(t, `{"boot":`+strconv.FormatInt(svc.Boot(), 10)+`,"batches":[]}`, rec.Body.String())
+	rec = call(http.MethodGet, "/?filter=active", "")
+	require.Contains(t, rec.Body.String(), `"batchIds":[]`)
 }

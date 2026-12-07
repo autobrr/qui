@@ -307,6 +307,6 @@
       "other": "Jiné důvody. Log qui uvádí každý torrent."
     },
     "uniqueSize": "Jedinečná velikost",
-    "freeAt": "Volné místo v {{folder}}. Některé torrenty skončí v jiných složkách a každý přenos tam volné místo ověří, až na něj přijde řada."
+    "freeAt": "Volné místo v {{folder}}. Některé torrenty mohou skončit v jiných složkách a každý přenos tam volné místo ověří, až na něj přijde řada, pokud ho qui dokáže přečíst."
   }
 }

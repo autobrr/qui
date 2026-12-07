@@ -176,8 +176,9 @@ type transferCounts struct {
 }
 
 type transferListResponse struct {
-	Rows   []transferRow  `json:"rows"`
-	Counts transferCounts `json:"counts"`
+	Rows     []transferRow  `json:"rows"`
+	BatchIDs []int64        `json:"batchIds"`
+	Counts   transferCounts `json:"counts"`
 }
 
 type transferMember struct {
@@ -272,7 +273,12 @@ func (h *TransfersHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	names := &ruleNames{rules: h.rules, names: map[[2]int]string{}}
-	res := transferListResponse{Rows: make([]transferRow, 0, len(list.Rows)), Counts: transferCounts(list.Counts)}
+	res := transferListResponse{Rows: make([]transferRow, 0, len(list.Rows)), BatchIDs: []int64{}, Counts: transferCounts(list.Counts)}
+	if h.service != nil {
+		for _, b := range h.service.Batches() {
+			res.BatchIDs = append(res.BatchIDs, b.ID)
+		}
+	}
 	for _, row := range list.Rows {
 		res.Rows = append(res.Rows, h.row(r.Context(), row, names))
 	}

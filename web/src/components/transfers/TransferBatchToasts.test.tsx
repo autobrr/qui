@@ -26,8 +26,10 @@ vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, 
 let batches: TransferBatch[]
 let boot: number
 let failDismiss: number
+let failIds: Set<string>
 let stops: string[]
 let dismissed: string[]
+let reads: number
 
 const batch = (part: Partial<TransferBatch>): TransferBatch => ({
   id: 4, sourceInstanceId: 1, targetInstanceId: 2, total: 300, planned: 120, started: 110, transfers: 70, skipped: [], running: true,
@@ -39,23 +41,35 @@ beforeEach(() => {
   batches = []
   boot = 1
   failDismiss = 0
+  failIds = new Set()
   incognito.on = false
   stops = []
   dismissed = []
+  reads = 0
   server.use(
     http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])),
-    http.get("*/api/transfers/batches", () => HttpResponse.json({ boot, batches })),
+    http.get("*/api/transfers/batches", () => {
+      reads++
+      return HttpResponse.json({ boot, batches })
+    }),
+    http.get("*/api/transfers", () => HttpResponse.json({
+      rows: [], batchIds: batches.map(b => b.id), counts: { active: 0, waiting: 0, finished: 0, failed: 0 },
+    })),
     http.post("*/api/transfers/batches/:id/stop", ({ params }) => {
       stops.push(String(params.id))
       return new HttpResponse(null, { status: 204 })
     }),
     http.delete("*/api/transfers/batches/:id", ({ params }) => {
       dismissed.push(String(params.id))
+      if (failIds.has(String(params.id))) {
+        failIds.delete(String(params.id))
+        return HttpResponse.json({ error: "down" }, { status: 500 })
+      }
       if (failDismiss > 0) {
         failDismiss--
         return HttpResponse.json({ error: "down" }, { status: 500 })
       }
-      batches = []
+      batches = batches.filter(b => String(b.id) !== String(params.id))
       return new HttpResponse(null, { status: 204 })
     })
   )
@@ -170,6 +184,45 @@ describe("the message of a Transfer batch", () => {
 
     expect(toast.loading).toHaveBeenCalledTimes(3)
     expect(toast.success).toHaveBeenCalledOnce()
+  })
+
+  it("shows a batch that another tab started on a page that sat idle, from the Transfers list that the nav reads", async () => {
+    const queryClient = renderToasts()
+    await waitFor(() => expect(reads).toBe(1))
+
+    batches = [batch({})]
+    await queryClient.refetchQueries({ queryKey: ["transfers", "list"] })
+
+    await waitFor(() => expect(toast.loading).toHaveBeenCalled())
+    expect(toast.loading.mock.lastCall![1]).toMatchObject({ id: "transfer-batch-4" })
+  })
+
+  it("reads the batches no more while the Transfers list names no new batch", async () => {
+    batches = [batch({ running: false, planned: 300, started: 300, transfers: 200, endedAt: "2026-12-07T10:05:00Z" })]
+    const queryClient = renderToasts()
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    const before = reads
+
+    await queryClient.refetchQueries({ queryKey: ["transfers", "list"] })
+    await queryClient.refetchQueries({ queryKey: ["transfers", "list"] })
+
+    expect(reads).toBe(before)
+  })
+
+  it("shows an ended batch again when its dismiss failed while another dismiss was on its way", async () => {
+    const ended = { running: false, planned: 300, started: 300, transfers: 200, endedAt: "2026-12-07T10:05:00Z" }
+    batches = [batch({ ...ended, id: 4 }), batch({ ...ended, id: 5, sourceInstanceId: 3 })]
+    failIds.add("4")
+    renderToasts()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2))
+    const options = (id: string) => toast.success.mock.calls.find(([, o]) => o.id === id)![1]
+
+    options("transfer-batch-4").onDismiss()
+    options("transfer-batch-5").onDismiss()
+
+    await waitFor(() => expect([...dismissed].sort()).toEqual(["4", "5"]))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(3))
+    expect(toast.success.mock.lastCall![1]).toMatchObject({ id: "transfer-batch-4" })
   })
 
   it("sends the dismiss again when the first one failed", async () => {

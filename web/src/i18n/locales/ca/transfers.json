@@ -279,6 +279,6 @@
       "other": "Altres motius. El registre de qui indica cada torrent."
     },
     "uniqueSize": "Mida única",
-    "freeAt": "Espai lliure a {{folder}}. Alguns torrents van a altres carpetes, i cada Transferència comprova l'espai lliure allà quan li toca."
+    "freeAt": "Espai lliure a {{folder}}. Alguns torrents poden anar a altres carpetes, i cada Transferència comprova l'espai lliure allà quan li toca, si qui el pot llegir."
   }
 }

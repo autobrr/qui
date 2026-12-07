@@ -279,6 +279,6 @@
       "other": "Andere Gründe. Das qui-Log nennt jeden Torrent."
     },
     "uniqueSize": "Eindeutige Größe",
-    "freeAt": "Freier Speicher in {{folder}}. Manche Torrents landen in anderen Ordnern, und jeder Transfer prüft den freien Speicher dort, wenn er an der Reihe ist."
+    "freeAt": "Freier Speicher in {{folder}}. Manche Torrents können in anderen Ordnern landen, und jeder Transfer prüft den freien Speicher dort, wenn er an der Reihe ist und qui ihn lesen kann."
   }
 }

@@ -279,6 +279,6 @@
       "other": "Outros motivos. O log do qui cita cada torrent."
     },
     "uniqueSize": "Tamanho único",
-    "freeAt": "Espaço livre em {{folder}}. Alguns torrents vão para outras pastas, e cada Transferência verifica o espaço livre lá na sua vez."
+    "freeAt": "Espaço livre em {{folder}}. Alguns torrents podem ir para outras pastas, e cada Transferência verifica o espaço livre lá na sua vez, se o qui conseguir lê-lo."
   }
 }

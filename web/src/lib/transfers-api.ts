@@ -58,6 +58,7 @@ export interface TransferCounts {
 
 export interface TransferList {
   rows: TransferRow[]
+  batchIds: number[]
   counts: TransferCounts
 }
 
