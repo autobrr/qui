@@ -49,3 +49,27 @@ func TestAShareThatStartsDuringAChangeOfItsTorrentUsesTheNewTorrent(t *testing.T
 		})
 	}
 }
+
+func TestAShareThatStartsDuringAWriteToAnotherTorrentPlansOnce(t *testing.T) {
+	r := newRig(t)
+	other := r.seed("Other.Show.S02.720p-GRP")
+	r.clock.onNextRead(func() {
+		require.NoError(t, r.sync.SetLocation(r.t.Context(), r.instance.ID, []string{other}, filepath.Join(r.dir, "elsewhere"),
+			qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
+	})
+
+	sh := r.start(share.Request{})
+
+	require.Equal(t, share.StateActive, sh.State)
+	require.Equal(t, 1, r.stub.Writes("torrents/setLocation"), "a write finished while the Share started")
+	require.Equal(t, 1, r.stub.Calls("torrents/export"), "the Share torrent did not change, so the Share plans once")
+}
+
+func TestAShareListsTheFilesOfItsTorrentInIndexOrder(t *testing.T) {
+	r := newRig(t)
+	r.stub.FilesOutOfOrder = true
+
+	sh := r.start(share.Request{})
+
+	require.Equal(t, []string{showName + "/Show.S01E01.mkv", showName + "/Show.S01E02.mkv"}, sh.Files)
+}

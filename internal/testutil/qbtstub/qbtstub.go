@@ -117,6 +117,7 @@ type Server struct {
 	BittorrentProtocol    int
 	FreeSpace             int64
 	Unreachable           bool
+	FilesOutOfOrder       bool
 
 	swarm                  *Swarm
 	externalV4, externalV6 string
@@ -405,6 +406,9 @@ func (s *Server) apiFiles(t *Torrent) []map[string]any {
 			size, priority = t.add.sizes[i], t.add.priorities[i]
 		}
 		out = append(out, map[string]any{"index": i, "name": name, "size": size, "progress": 1, "priority": priority})
+	}
+	if s.FilesOutOfOrder {
+		slices.Reverse(out)
 	}
 	return out
 }
