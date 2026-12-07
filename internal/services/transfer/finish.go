@@ -677,6 +677,7 @@ func (j *job) finishRemoval(ctx context.Context) error {
 	if !j.readGroup(ctx) {
 		return permanent("qui cannot read the names of the files of %s, so it cannot finish the removal from %s.", j.torrents("the"), j.source.Name)
 	}
+	j.blind = j.targetUnseen()
 	var keep string
 	for _, step := range j.rec.Steps {
 		if step.Name == stepRemoveFromSource {
