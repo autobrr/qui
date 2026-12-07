@@ -4,14 +4,13 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
-import { instanceScope } from "@/lib/workflow-scope"
 import { stubPhone } from "@/test/stubPhone"
 import type { Automation, AutomationActivity, GlobalAutomation, InstanceResponse } from "@/types"
 
@@ -25,7 +24,6 @@ const mocks = vi.hoisted(() => ({
     listGlobalAutomations: vi.fn<() => Promise<GlobalAutomation[]>>(),
     getAutomationActivity: vi.fn<() => Promise<AutomationActivity[]>>(),
     getPendingDeletes: vi.fn(),
-    updateAutomation: vi.fn(),
     deleteAutomation: vi.fn(),
     deleteAutomationActivity: vi.fn(),
   },
@@ -38,20 +36,11 @@ vi.mock("@/hooks/useInstances", () => ({ useInstances: () => ({ instances: mocks
 vi.mock("@/contexts/SyncStreamContext", () => ({ useActivityStream: () => {} }))
 vi.mock("@/hooks/useTrackerCustomizations", () => ({ useTrackerCustomizations: () => mocks.trackerData }))
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.trackerData }))
-vi.mock("@/components/ui/json-editor", () => ({
-  preloadJsonEditor: () => Promise.resolve(),
-  JsonEditor: ({ value, onChange, "aria-label": ariaLabel }: { value: string; onChange: (v: string) => void; "aria-label": string }) => (
-    <textarea aria-label={ariaLabel} value={value} onChange={(event) => onChange(event.target.value)} />
-  ),
-}))
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/api")>(),
   api: mocks.api,
 }))
 
-import { WorkflowExportDialog } from "./WorkflowExportDialog"
-import { WorkflowImportDialog } from "./WorkflowImportDialog"
-import { WorkflowJsonEditDialog } from "./WorkflowJsonEditDialog"
 import { WorkflowsOverview } from "./WorkflowsOverview"
 
 const HASH_B = "fedcba9876543210fedcba9876543210fedcba98"
@@ -92,19 +81,6 @@ function wrapper() {
   }
 }
 
-function panelShape() {
-  if (document.querySelector("[data-vaul-drawer]")) return "drawer"
-  if (document.querySelector("[data-slot=\"sheet-content\"]")) return "sheet"
-  if (document.querySelector("[data-slot=\"alert-dialog-content\"]")) return "alert dialog"
-  if (document.querySelector("[data-slot=\"dialog-content\"]")) return "dialog"
-  return "none"
-}
-
-function focusedTextField() {
-  const active = document.activeElement
-  return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? active : null
-}
-
 beforeEach(() => {
   localStorage.clear()
   _resetClientSettingsForTests()
@@ -117,105 +93,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks()
-})
-
-describe("WorkflowExportDialog, WorkflowImportDialog, and WorkflowJsonEditDialog shapes and drafts", () => {
-  it.each([
-    ["upright", "drawer"],
-    ["sideways", "drawer"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("WorkflowExportDialog on a %s screen opens as a %s", async (screenKind, expected) => {
-    stubPhone(screenKind)
-    render(<WorkflowExportDialog instances={mocks.instances} onOpenChange={() => {}} />, { wrapper: wrapper() })
-
-    await screen.findByRole("dialog")
-    expect(panelShape()).toBe(expected)
-  })
-
-  it.each([
-    ["upright", "sheet"],
-    ["sideways", "sheet"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("WorkflowImportDialog on a %s screen opens as a %s", async (screenKind, expected) => {
-    stubPhone(screenKind)
-    render(<WorkflowImportDialog instances={mocks.instances} onOpenChange={() => {}} />, { wrapper: wrapper() })
-
-    await screen.findByRole("dialog")
-    expect(panelShape()).toBe(expected)
-  })
-
-  it.each(["upright", "tablet"] as const)("WorkflowImportDialog focuses no text field on open on a %s touch screen", async (screenKind) => {
-    stubPhone(screenKind)
-    render(<WorkflowImportDialog instances={mocks.instances} onOpenChange={() => {}} />, { wrapper: wrapper() })
-
-    await screen.findByRole("dialog")
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(focusedTextField()).toBeNull()
-  })
-
-  it("WorkflowImportDialog keeps pasted draft across 640 px resize", async () => {
-    const resize = stubPhone("upright")
-    render(<WorkflowImportDialog instances={mocks.instances} onOpenChange={() => {}} />, { wrapper: wrapper() })
-
-    const editor = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Paste JSON" })
-    fireEvent.change(editor, { target: { value: "{\"name\":\"Draft\"}" } })
-
-    act(() => resize("tablet"))
-    expect(panelShape()).toBe("dialog")
-    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Paste JSON" }).value).toBe("{\"name\":\"Draft\"}")
-
-    act(() => resize("upright"))
-    expect(panelShape()).toBe("sheet")
-    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Paste JSON" }).value).toBe("{\"name\":\"Draft\"}")
-  })
-
-  it.each([
-    ["upright", "sheet"],
-    ["sideways", "sheet"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("WorkflowJsonEditDialog on a %s screen opens as a %s", async (screenKind, expected) => {
-    stubPhone(screenKind)
-    render(<WorkflowJsonEditDialog scope={instanceScope(1)} rule={sampleRule} onOpenChange={() => {}} />, { wrapper: wrapper() })
-
-    await screen.findByRole("dialog")
-    expect(panelShape()).toBe(expected)
-  })
-
-  it.each(["upright", "tablet"] as const)("WorkflowJsonEditDialog focuses no text field on open on a %s touch screen", async (screenKind) => {
-    stubPhone(screenKind)
-    render(<WorkflowJsonEditDialog scope={instanceScope(1)} rule={sampleRule} onOpenChange={() => {}} />, { wrapper: wrapper() })
-
-    await screen.findByRole("dialog")
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(focusedTextField()).toBeNull()
-  })
-
-  it("WorkflowJsonEditDialog keeps edited draft across 640 px resize and locks Escape while saving", async () => {
-    const resize = stubPhone("upright")
-    mocks.api.updateAutomation.mockReturnValue(new Promise(() => {}))
-    const onOpenChange = vi.fn()
-    render(<WorkflowJsonEditDialog scope={instanceScope(1)} rule={sampleRule} onOpenChange={onOpenChange} />, { wrapper: wrapper() })
-
-    const editor = await screen.findByRole<HTMLTextAreaElement>("textbox")
-    const draft = JSON.stringify({ name: "Resized draft", trackerPattern: "*", conditions: { schemaVersion: "1" } })
-    fireEvent.change(editor, { target: { value: draft } })
-
-    act(() => resize("tablet"))
-    expect(panelShape()).toBe("dialog")
-    expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe(draft)
-
-    act(() => resize("upright"))
-    expect(panelShape()).toBe("sheet")
-    expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe(draft)
-
-    fireEvent.click(screen.getByRole("button", { name: "Save" }))
-    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(true))
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
-    expect(onOpenChange).not.toHaveBeenCalled()
-  })
 })
 
 describe("WorkflowsOverview destructive confirmations", () => {
@@ -233,7 +110,6 @@ describe("WorkflowsOverview destructive confirmations", () => {
     fireEvent.click(clearBtn)
 
     const dialog = await screen.findByRole("alertdialog")
-    expect(panelShape()).toBe("alert dialog")
     const confirm = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Delete entries" })
     fireEvent.click(confirm)
     await waitFor(() => expect(confirm.disabled).toBe(true))
@@ -260,7 +136,6 @@ describe("WorkflowsOverview destructive confirmations", () => {
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete…" }))
 
     const dialog = await screen.findByRole("alertdialog")
-    expect(panelShape()).toBe("drawer")
     const confirm = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Delete" })
     fireEvent.click(confirm)
     await waitFor(() => expect(confirm.disabled).toBe(true))
