@@ -8500,7 +8500,7 @@ paths:
                     type: integer
                     format: int64
         '400':
-          description: The body is invalid, it does not name the source, the torrent, and the target, or it names an unknown way
+          description: The body is invalid, it does not name the source, the torrent, and the target, it names an unknown way, or it sets both categoryFromSource and category
           content:
             application/json:
               schema:
@@ -8706,7 +8706,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TransferSummary'
         '400':
-          description: The body is invalid, it does not name the source, the torrent, and the target, or it names an unknown way
+          description: The body is invalid, it does not name the source, the torrent, and the target, it names an unknown way, or it sets both categoryFromSource and category
           content:
             application/json:
               schema:
@@ -11224,12 +11224,26 @@ components:
           description: The save path on the target. Empty is the save path that the target uses for the category, or the default save path of the target when the category is empty too.
         category:
           type: string
-          description: The category of the torrent on the target
+          description: The category of the torrent on the target. Leave it empty when categoryFromSource is true.
+        categoryFromSource:
+          type: boolean
+          default: false
+          description: >-
+            Give each torrent of the Transfer, also each cross-seed, the category that it has on the source. A torrent
+            without a category lands without one, and the target creates a category that it lacks. A request with this
+            field and a category gets 400. A torrent that lands on the Cross-seed instance of the target does not take
+            its source category, and gets the category that the cross-seed settings give it.
         tags:
           type: array
           items:
             type: string
-          description: The tags of the torrent on the target
+          description: The tags of the torrent on the target. With tagsFromSource, qui adds them to the tags of the source.
+        tagsFromSource:
+          type: boolean
+          default: false
+          description: >-
+            Give each torrent of the Transfer, also each cross-seed, the tags that it has on the source. A torrent
+            that lands on the Cross-seed instance of the target gets no tags.
         after:
           type: string
           enum:
@@ -11306,6 +11320,7 @@ components:
         - noFileAccess
         - stayOnSource
         - hints
+        - newCategories
       properties:
         way:
           type: string
@@ -11341,6 +11356,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TransferHint'
+        newCategories:
+          type: array
+          items:
+            type: string
+          description: The categories of the torrents that the target lacks. The target creates each one when it adds the torrent.
     TransferRow:
       type: object
       required:

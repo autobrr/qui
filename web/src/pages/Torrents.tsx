@@ -3,16 +3,16 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { useHandoff } from "@/components/kit/use-handoff"
 import { SpreadsheetFormulaBar } from "@/components/spreadsheet/SpreadsheetFormulaBar"
 import { SpreadsheetSheetTabs } from "@/components/spreadsheet/SpreadsheetSheetTabs"
 import { FilterSidebar } from "@/components/torrents/FilterSidebar"
 import { FilterSidebarDock } from "@/components/torrents/FilterSidebarDock"
-import { TorrentCreationTasks } from "@/components/torrents/TorrentCreationTasks"
+import { TorrentCreationTasksDialog } from "@/components/torrents/TorrentCreationTasksDialog"
 import { TorrentCreatorDialog } from "@/components/torrents/TorrentCreatorDialog"
 import { TorrentDetailsPanel } from "@/components/torrents/TorrentDetailsPanel"
 import { TorrentDetailsSheetTitle } from "@/components/torrents/TorrentDetailsSheetTitle"
 import { TorrentTableResponsive } from "@/components/torrents/TorrentTableResponsive"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useTorrentSelectionContext } from "@/contexts/TorrentSelectionContext"
@@ -303,6 +303,7 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
       onSearchChange(rest)
     }
   }
+  const tasksHandoff = useHandoff(handleTasksModalChange)
 
   const [torrentCounts, setTorrentCounts] = useState<Record<string, number> | undefined>(undefined)
   const [categorySizes, setCategorySizes] = useState<Record<string, number> | undefined>(undefined)
@@ -655,16 +656,13 @@ export function Torrents({ instanceId, instanceName, isAllInstancesView = false,
       )}
 
       {!isAllInstances && (
-        <Dialog open={isTasksModalOpen} onOpenChange={handleTasksModalChange}>
-          <DialogContent className="sm:max-w-screen-sm md:max-w-screen-md lg:max-w-screen-xl xl:max-w-screen-xl max-h-[85vh] overflow-hidden flex flex-col">
-            <DialogHeader>
-              <DialogTitle>{t("creationTasks.dialogTitle")}</DialogTitle>
-            </DialogHeader>
-            <div className="flex-1 overflow-auto">
-              <TorrentCreationTasks instanceId={instanceId} onCreateTorrent={() => handleCreateTorrentModalChange(true)} />
-            </div>
-          </DialogContent>
-        </Dialog>
+        <TorrentCreationTasksDialog
+          instanceId={instanceId}
+          open={isTasksModalOpen}
+          onOpenChange={handleTasksModalChange}
+          onCloseAutoFocus={tasksHandoff.onCloseAutoFocus}
+          onCreateTorrent={() => tasksHandoff.handOff(() => handleCreateTorrentModalChange(true))}
+        />
       )}
     </div>
   )

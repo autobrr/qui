@@ -316,7 +316,6 @@
     "smartSearchAuto": "Автопошук після паузи 250 мс",
     "smartSearchShortcut": "Натисніть {{shortcutKey}}, щоб перейти до пошуку",
     "smartSearchPalette": "Натисніть {{shortcutKey}}, щоб відкрити палітру команд",
-    "torrentCreationTasksTitle": "Завдання створення торента",
     "allScope": "ВСІ",
     "unified": "Об'єднано"
   },

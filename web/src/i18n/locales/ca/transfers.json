@@ -176,8 +176,11 @@
     "savePathPlaceholderCategory": "Camí de desada de la categoria",
     "category": "Categoria",
     "noCategory": "Cap categoria",
+    "sameAsSource": "Igual que a l'origen",
     "tags": "Etiquetes",
     "tagsPlaceholder": "tag1, tag2",
+    "extraTags": "Etiquetes addicionals",
+    "tagsFromSource": "Conserva les etiquetes de l'origen",
     "after": "Després de la transferència",
     "afterHelp": "Què fa qui amb el torrent a l'origen un cop la destinació el sembra.",
     "afterOptions": {
@@ -194,7 +197,6 @@
       "copy": "Copia a través de qui",
       "bittorrent": "Torrent de transferència"
     },
-    "categoryNeedsTarget": "Primer seleccioneu una instància de destinació.",
     "moreOptions": "Més opcions",
     "moreOptionsHint": "Camí de desada, categoria, etiquetes, mètode, aturat a la destinació",
     "changedCount_one": "{{count}} canviada",
@@ -222,6 +224,8 @@
     "free": "Lliure a la destinació",
     "unknown": "Desconegut",
     "freeUnknown": "Espai lliure desconegut: abans de qBittorrent 5.3, qBittorrent només l'informa al seu camí de desada predeterminat.",
+    "newCategories_one": "Categoria nova a {{instance}}: {{categories}}",
+    "newCategories_other": "Categories noves a {{instance}}: {{categories}}",
     "notEnoughSpace": "La destinació té menys espai lliure del que necessita la transferència.",
     "noFileAccess": "qui no veu els fitxers a {{instance}}, de manera que un fitxer amb un altre contingut al mateix camí es pot substituir.",
     "crossSeedsStay_one": "{{count}} cross-seed es queda a {{source}}. Llegeix aquests fitxers a través de hardlinks, i qui no pot crear hardlinks a {{target}} sense accés als fitxers. Per moure'l també, dona a qui accés als fitxers de {{target}}, al disc propi de qui o per SSH, o torna a fer cross-seed a {{target}}.",

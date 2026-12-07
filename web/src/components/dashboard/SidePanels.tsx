@@ -32,12 +32,12 @@ import { useTranslation } from "react-i18next"
 
 function Section({ id, title, help, className, children }: { id: string; title: string; help?: string; className?: string; children: ReactNode }) {
   return (
-    <Card {...themeArea("dashboard-card")} role="region" aria-labelledby={id} className={cn("gap-3 py-4", className)}>
-      <CardHeader className="flex items-center gap-1.5 px-4 lg:px-6">
+    <Card {...themeArea("dashboard-card")} role="region" aria-labelledby={id} className={cn("@container gap-3 py-4", className)}>
+      <CardHeader className="flex items-center gap-1.5 px-4 @[44rem]:px-6">
         <CardTitle id={id}>{title}</CardTitle>
         {help && <FieldHelp>{help}</FieldHelp>}
       </CardHeader>
-      <CardContent className="px-4 lg:px-6">{children}</CardContent>
+      <CardContent className="px-4 @[44rem]:px-6">{children}</CardContent>
     </Card>
   )
 }
@@ -51,11 +51,11 @@ export function NeedsAttention({ statsData, className }: { statsData: DashboardI
   const shown = offline.length + lowDisk.length + firewalled.length + issues.length
   const loading = statsData.some(d => instanceHealth(d) === "loading")
   if (shown === 0 && !loading) return null
-  const item = "-mx-2 flex min-h-9 items-center gap-2 rounded-md px-2 py-1.5"
+  const item = "flex min-h-9 items-center gap-2 rounded-md px-2 py-1.5"
 
   return (
     <Section id="dashboard-attention" title={t("attention.title")} className={className}>
-      <ul className="space-y-0.5 text-sm" data-testid="attention-list">
+      <ul className="-mx-2 grid grid-cols-1 gap-x-4 gap-y-0.5 text-sm @[32rem]:grid-cols-2 @[56rem]:grid-cols-3" data-testid="attention-list">
         {offline.map(d => (
           <li key={`offline-${d.instance.id}`} data-tone="red">
             <Link to="/settings" search={{ tab: "instances" as const }} className={cn(item, "text-destructive hover:bg-muted")}>
@@ -106,11 +106,11 @@ export function Storage({ statsData, className }: { statsData: DashboardInstance
 
   return (
     <Section id="dashboard-storage" title={t("storage.title")} help={rows.some(isFreeShareEstimated) ? t("storage.help") : undefined} className={className}>
-      <ul className="space-y-3">
+      <ul className="grid grid-cols-1 gap-x-6 gap-y-3 @[28rem]:grid-cols-2 @[48rem]:grid-cols-3 @[70rem]:grid-cols-4">
         {rows.map(d => {
           const low = isLowDisk(d)
           return (
-            <li key={d.instance.id} className="text-sm">
+            <li key={d.instance.id} className="min-w-0 text-sm">
               <div className="flex justify-between gap-2 tabular-nums">
                 <TruncatedText>{d.instance.name}</TruncatedText>
                 <span className={cn("shrink-0", low ? "text-destructive" : "text-muted-foreground")}>{t("storage.free", { size: formatBytes(d.serverState?.free_space_on_disk ?? 0) })}</span>
@@ -151,28 +151,30 @@ export function Library({ statsData, className }: { statsData: DashboardInstance
 
   return (
     <Section id="dashboard-library" title={t("library.title")} className={className}>
-      <dl aria-busy={waiting} className="grid grid-cols-2 gap-2 xl:gap-y-3">
-        {values.map(({ key, label, value, calculating }) => (
-          <div key={key} data-testid={`library-${key}`}>
-            <dd className="text-lg font-semibold tabular-nums tracking-tight">{waiting ? <Skeleton className="my-1 h-5 w-16" /> : value}</dd>
-            <dt className="text-xs text-muted-foreground">{label}{calculating && <> <SizeCalculatingMark /></>}</dt>
-          </div>
-        ))}
-      </dl>
-      <div className="mt-3 border-t pt-3" data-testid="library-all-time">
-        <div className="text-xs font-medium">{t("library.allTime")}</div>
-        <dl aria-busy={waiting} className="mt-1 grid grid-cols-3 gap-2">
-          {[
-            { key: "uploaded", label: t("library.uploaded"), value: formatBytes(allTime.uploaded) },
-            { key: "downloaded", label: t("library.downloaded"), value: formatBytes(allTime.downloaded) },
-            { key: "ratio", label: t("library.ratio"), value: formatRatio(allTime) ?? "–" },
-          ].map(({ key, label, value }) => (
-            <div key={key} className="min-w-0">
-              <dd className="truncate text-sm font-semibold tabular-nums">{waiting ? <Skeleton className="my-0.5 h-4 w-14" /> : value}</dd>
-              <dt className="text-xs text-muted-foreground">{label}</dt>
+      <div className="flex flex-col gap-3 @[50rem]:flex-row @[50rem]:items-center @[50rem]:gap-6">
+        <dl aria-busy={waiting} className="grid grid-cols-2 gap-x-4 gap-y-2.5 @[28rem]:grid-cols-4 @[50rem]:flex-1">
+          {values.map(({ key, label, value, calculating }) => (
+            <div key={key} data-testid={`library-${key}`} className="min-w-0">
+              <dd className="truncate text-lg font-semibold tabular-nums tracking-tight">{waiting ? <Skeleton className="my-1 h-5 w-16" /> : value}</dd>
+              <dt className="truncate text-xs text-muted-foreground">{label}{calculating && <> <SizeCalculatingMark /></>}</dt>
             </div>
           ))}
         </dl>
+        <div className="border-t pt-3 @[50rem]:min-w-72 @[50rem]:border-t-0 @[50rem]:border-l @[50rem]:pt-0 @[50rem]:pl-6" data-testid="library-all-time">
+          <div className="text-xs font-medium text-muted-foreground">{t("library.allTime")}</div>
+          <dl aria-busy={waiting} className="mt-1 grid grid-cols-3 gap-2">
+            {[
+              { key: "uploaded", label: t("library.uploaded"), value: formatBytes(allTime.uploaded) },
+              { key: "downloaded", label: t("library.downloaded"), value: formatBytes(allTime.downloaded) },
+              { key: "ratio", label: t("library.ratio"), value: formatRatio(allTime) ?? "–" },
+            ].map(({ key, label, value }) => (
+              <div key={key} className="min-w-0">
+                <dd className="truncate text-sm font-semibold tabular-nums">{waiting ? <Skeleton className="my-0.5 h-4 w-14" /> : value}</dd>
+                <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
     </Section>
   )

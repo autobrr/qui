@@ -3,15 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
 import { useIsMutating } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { TrackerReannounceForm } from "./TrackerReannounceForm"
@@ -36,28 +30,27 @@ export function ReannounceSettingsDialog({
   const saving = useIsMutating({ mutationKey: reannounceSaveKey }) > 0
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90dvh] flex flex-col">
-        <DialogHeader className="flex-shrink-0">
-          <DialogTitle>{t("preferences.reannounce.title")}</DialogTitle>
-          <DialogDescription>{instanceName ?? "Instance"}</DialogDescription>
-        </DialogHeader>
-
-        <div className="flex-1 overflow-y-auto min-h-0 pr-1">
-          <TrackerReannounceForm
-            instanceId={instanceId}
-            variant="embedded"
-            formId={FORM_ID}
-            onSuccess={() => onOpenChange(false)}
-          />
-        </div>
-
-        <DialogFooter className="flex-shrink-0 border-t pt-4">
+    <ResponsiveDialog
+      kind="form"
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissible={!saving}
+      title={t("preferences.reannounce.title")}
+      description={instanceName ?? t("preferences.dialog.tabs.instance")}
+      footer={(
+        <DialogActions>
           <Button type="submit" form={FORM_ID} pending={saving}>
             {t("preferences.reannounce.saveChanges")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      )}
+    >
+      <TrackerReannounceForm
+        instanceId={instanceId}
+        variant="embedded"
+        formId={FORM_ID}
+        onSuccess={() => onOpenChange(false)}
+      />
+    </ResponsiveDialog>
   )
 }

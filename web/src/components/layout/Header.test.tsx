@@ -85,7 +85,7 @@ function Shell({ children }: { children: ReactNode }) {
   )
 }
 
-function renderHeader() {
+function renderHeader(utilityControls?: ReactNode) {
   stubPhone("desktop")
   _resetClientSettingsForTests()
   const rootRoute = createRootRoute({
@@ -93,7 +93,7 @@ function renderHeader() {
     component: () => (
       <Shell>
         <RouteSwitchControls />
-        <Page title="Settings" description="Manage preferences">
+        <Page title="Settings" description="Manage preferences" utilityControls={utilityControls}>
           <p>Body</p>
         </Page>
       </Shell>
@@ -119,15 +119,17 @@ function renderLoadingInstancePage(path: string) {
 }
 
 it("docks a page header and places the incognito toggle after search, then clears both on an instance route", async () => {
-  renderHeader()
+  renderHeader(<button type="button">Edit layout</button>)
 
   const banner = await screen.findByRole("banner")
   expect(within(banner).getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy()
   expect(within(banner).getByText("Manage preferences")).toBeTruthy()
 
   const searchTrigger = within(banner).getByRole("button", { name: /Search pages/i })
+  const editLayoutButton = within(banner).getByRole("button", { name: "Edit layout" })
   const incognitoButton = within(banner).getByRole("button", { name: "Turn on incognito mode" })
-  expect(searchTrigger.compareDocumentPosition(incognitoButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(searchTrigger.compareDocumentPosition(editLayoutButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(editLayoutButton.compareDocumentPosition(incognitoButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(incognitoButton.hasAttribute("disabled")).toBe(false)
   fireEvent.click(incognitoButton)
   expect(readRaw("qui-incognito-mode")).toBeNull()
@@ -139,6 +141,7 @@ it("docks a page header and places the incognito toggle after search, then clear
 
   fireEvent.click(screen.getByRole("button", { name: "to-instance" }))
   expect(within(banner).queryByRole("heading", { name: "Settings" })).toBeNull()
+  expect(within(banner).queryByRole("button", { name: "Edit layout" })).toBeNull()
   expect(within(banner).queryByRole("button", { name: /incognito mode/i })).toBeNull()
   expect(within(banner).queryByRole("button", { name: /Search pages/i })).toBeNull()
 })

@@ -288,7 +288,6 @@
     "smartSearchAuto": "Ricerca automatica dopo una pausa di 250ms",
     "smartSearchShortcut": "Premi {{shortcutKey}} per andare alla ricerca",
     "smartSearchPalette": "Premi {{shortcutKey}} per aprire la tavolozza dei comandi",
-    "torrentCreationTasksTitle": "Attività di creazione torrent",
     "allScope": "TUTTI",
     "unified": "Unificato"
   },

@@ -436,7 +436,7 @@ describe("FilterSidebarDock", () => {
     expect(screen.getByRole("menuitem", { name: "Edit Category…" })).not.toBeNull()
     expect(screen.getByRole("menuitem", { name: "Delete Category…" })).not.toBeNull()
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit Category…" }))
-    expect(await screen.findByRole("alertdialog")).not.toBeNull()
+    expect(await screen.findByRole("dialog")).not.toBeNull()
 
     cleanup()
     renderDock()

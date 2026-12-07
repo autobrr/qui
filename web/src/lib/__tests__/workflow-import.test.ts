@@ -6,20 +6,13 @@
 import { defaultPartTarget, planWorkflowImport, readImportInputs, sendWorkflowImport, type ImportStep, type ImportTarget, type PartTarget } from "@/lib/workflow-import"
 import { ruleFileName } from "@/lib/workflow-rule-file"
 import { describe, expect, it, vi } from "vitest"
+import { ruleFile, source, workflow } from "./workflow-import.fixtures"
 
 function onInstance(instanceId: number, takenNames: string[] = []) {
   return { plain: instanceId, parts: {}, takenNames: new Map([[instanceId, takenNames]]) }
 }
 
 const target = onInstance(7)
-
-function source(label: string, value: unknown, id = label) {
-  return { id, label, text: JSON.stringify(value) }
-}
-
-function workflow(name: string, extra: Record<string, unknown> = {}) {
-  return { name, trackerPattern: "*", conditions: { schemaVersion: "1" }, ...extra }
-}
 
 function creates(steps: ImportStep[]) {
   return steps.flatMap(step => step.kind === "create" ? [step] : [])
@@ -155,10 +148,6 @@ describe("planWorkflowImport", () => {
 
 describe("Rule file import", () => {
   const instances = [{ id: 1, name: "Main" }, { id: 2, name: "archive" }, { id: 3, name: "box" }, { id: 4, name: "BOX" }]
-
-  function ruleFile(parts: Record<string, unknown[]>, extra: Record<string, unknown> = {}) {
-    return { quiWorkflows: 1, ...extra, instances: Object.entries(parts).map(([name, workflows]) => ({ name, workflows })) }
-  }
 
   function planParts(sources: { id: string; label: string; text: string }[], picks: PartTarget[], takenNames: [ImportTarget, string[]][] = [], plain: number | null = null) {
     const parts = Object.fromEntries(readImportInputs(sources).parts.map((part, index) => [part.key, picks[index]]))

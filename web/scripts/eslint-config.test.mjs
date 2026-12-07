@@ -79,7 +79,7 @@ describe("eslint.config.js override inheritance", () => {
         [
           JSON.stringify([
             "src/components/torrents/bulk-actions/**",
-            "src/components/torrents/{TorrentDialogs,DeleteTorrentDialog}.test.tsx",
+            "src/components/torrents/{TorrentDialogs,TorrentDialogs.panel,DeleteTorrentDialog}.test.tsx",
           ]),
           [
             "(^|/)(TorrentDialogs|DeleteTorrentDialog)$:CreateAndAssignCategoryDialog,DeleteTorrentDialog,LocationWarningDialog,RenameTorrentDialog,SetCategoryDialog,SetCommentDialog,SetLocationDialog,ShareLimitDialog,SpeedLimitsDialog,TagEditorDialog,TmmConfirmDialog",
@@ -379,7 +379,10 @@ describe("modal guard", () => {
     const command = await ruleIds(eslint, "import { Command } from \"@/components/ui/command\"\nexport const x = Command\n", "src/components/torrents/NewPanel.tsx")
     assert.ok(!command.includes("no-restricted-imports"))
 
-    const drawerInMigration = await ruleIds(eslint, "import { Drawer } from \"vaul\"\nexport const x = Drawer\n", "src/components/layout/Header.tsx")
+    const migrationFile = Object.keys(modalMigrationAllowlist)[0]
+    assert.ok(migrationFile, "expected at least one remaining file on the migration allowlist")
+
+    const drawerInMigration = await ruleIds(eslint, "import { Drawer } from \"vaul\"\nexport const x = Drawer\n", migrationFile)
     assert.ok(drawerInMigration.includes("no-restricted-imports"), "a file on the migration allowlist may keep its dialog, not add a drawer")
 
     const sheet = (side) => `import { Sheet, SheetContent } from "@/components/ui/sheet"\nexport function Panel() { return <Sheet><SheetContent side="${side}" /></Sheet> }\n`
@@ -387,8 +390,8 @@ describe("modal guard", () => {
     assert.ok(!(await ruleIds(eslint, sheet("right"), "src/components/torrents/NewPanel.tsx")).includes("no-restricted-syntax"))
     assert.ok((await ruleIds(eslint, sheet("bottom"), "src/components/torrents/NewPanel.tsx")).includes("no-restricted-syntax"))
 
-    const allowed = await ruleIds(eslint, "import { Dialog } from \"@/components/ui/dialog\"\nexport const x = Dialog\n", "src/components/layout/Header.tsx")
-    assert.ok(!allowed.includes("no-restricted-imports"), `Header.tsx is on the migration allowlist, got ${JSON.stringify(allowed)}`)
+    const allowed = await ruleIds(eslint, "import { Dialog } from \"@/components/ui/dialog\"\nexport const x = Dialog\n", migrationFile)
+    assert.ok(!allowed.includes("no-restricted-imports"), `${migrationFile} is on the migration allowlist, got ${JSON.stringify(allowed)}`)
   })
 
   it("lists each file once, and only files that still import a raw modal", () => {

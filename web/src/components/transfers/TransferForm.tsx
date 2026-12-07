@@ -20,6 +20,7 @@ import { countChangedOptions, type TransferFormValue } from "./transfer-form-val
 
 const wayOptions: readonly TransferWayChoice[] = ["auto", "copy", "bittorrent"]
 const noCategory = "none"
+const sourceCategory = "source"
 const categoryPrefix = "category:"
 
 interface TransferFormProps {
@@ -104,37 +105,30 @@ export function TransferForm({ value, onChange, targets }: TransferFormProps) {
                 id={`${id}-save-path`}
                 value={value.savePath}
                 onChange={event => set({ savePath: event.target.value })}
-                placeholder={value.category ? t("form.savePathPlaceholderCategory") : t("form.savePathPlaceholder")}
+                placeholder={value.category || value.categoryFromSource ? t("form.savePathPlaceholderCategory") : t("form.savePathPlaceholder")}
               />
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor={`${id}-category`}>{t("form.category")}</Label>
               <Select
-                value={value.targetInstanceId === null ? "" : value.category ? categoryPrefix + value.category : noCategory}
-                onValueChange={option => set({ category: option === noCategory ? "" : option.slice(categoryPrefix.length) })}
-                disabled={value.targetInstanceId === null}
+                value={value.categoryFromSource ? sourceCategory : value.category ? categoryPrefix + value.category : noCategory}
+                onValueChange={option => set(option === sourceCategory ? { categoryFromSource: true, category: "" } : {
+                  categoryFromSource: false,
+                  category: option === noCategory ? "" : option.slice(categoryPrefix.length),
+                })}
               >
                 <SelectTrigger id={`${id}-category`} className="w-full">
-                  <SelectValue placeholder={t("form.categoryNeedsTarget")} />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={sourceCategory}>{t("form.sameAsSource")}</SelectItem>
                   <SelectItem value={noCategory}>{t("form.noCategory")}</SelectItem>
                   {categories.map(category => (
                     <SelectItem key={category} value={categoryPrefix + category}>{category}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor={`${id}-tags`}>{t("form.tags")}</Label>
-              <Input
-                id={`${id}-tags`}
-                value={value.tags}
-                onChange={event => set({ tags: event.target.value })}
-                placeholder={t("form.tagsPlaceholder")}
-              />
             </div>
 
             <div className="space-y-1.5">
@@ -152,6 +146,23 @@ export function TransferForm({ value, onChange, targets }: TransferFormProps) {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="space-y-3 @lg:col-span-2">
+              <div className="space-y-1.5">
+                <Label htmlFor={`${id}-tags`}>{value.tagsFromSource ? t("form.extraTags") : t("form.tags")}</Label>
+                <Input
+                  id={`${id}-tags`}
+                  value={value.tags}
+                  onChange={event => set({ tags: event.target.value })}
+                  placeholder={t("form.tagsPlaceholder")}
+                />
+              </div>
+              <SwitchRow
+                label={t("form.tagsFromSource")}
+                checked={value.tagsFromSource}
+                onCheckedChange={tagsFromSource => set({ tagsFromSource })}
+              />
             </div>
 
             <div className="@lg:col-span-2">

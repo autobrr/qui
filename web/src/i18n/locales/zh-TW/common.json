@@ -278,7 +278,6 @@
     "smartSearchAuto": "暫停輸入 250 毫秒後自動搜尋",
     "smartSearchShortcut": "按 {{shortcutKey}} 跳至搜尋框",
     "smartSearchPalette": "按 {{shortcutKey}} 開啟指令面板",
-    "torrentCreationTasksTitle": "種子建立任務",
     "allScope": "全部",
     "unified": "統一檢視"
   },

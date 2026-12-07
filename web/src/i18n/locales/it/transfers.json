@@ -176,8 +176,11 @@
     "savePathPlaceholderCategory": "Percorso di salvataggio della categoria",
     "category": "Categoria",
     "noCategory": "Nessuna categoria",
+    "sameAsSource": "Come sulla sorgente",
     "tags": "Tag",
     "tagsPlaceholder": "tag1, tag2",
+    "extraTags": "Tag aggiuntivi",
+    "tagsFromSource": "Mantieni i tag della sorgente",
     "after": "Dopo il trasferimento",
     "afterHelp": "Cosa fa qui con il torrent sulla sorgente quando la destinazione lo distribuisce.",
     "afterOptions": {
@@ -194,7 +197,6 @@
       "copy": "Copia tramite qui",
       "bittorrent": "Torrent di trasferimento"
     },
-    "categoryNeedsTarget": "Seleziona prima un'istanza di destinazione.",
     "moreOptions": "Altre opzioni",
     "moreOptionsHint": "Percorso di salvataggio, categoria, tag, metodo, fermo sulla destinazione",
     "changedCount_one": "{{count}} modificata",
@@ -222,6 +224,8 @@
     "free": "Spazio libero sulla destinazione",
     "unknown": "Sconosciuto",
     "freeUnknown": "Spazio libero sconosciuto: prima di qBittorrent 5.3, qBittorrent lo riporta solo per il suo percorso di salvataggio predefinito.",
+    "newCategories_one": "Nuova categoria su {{instance}}: {{categories}}",
+    "newCategories_other": "Nuove categorie su {{instance}}: {{categories}}",
     "notEnoughSpace": "La destinazione ha meno spazio libero di quanto serve al trasferimento.",
     "noFileAccess": "qui non vede i file su {{instance}}, quindi un file con contenuto diverso nello stesso percorso può essere sostituito.",
     "crossSeedsStay_one": "{{count}} cross-seed resta su {{source}}. Legge questi file tramite hardlink, e qui non può creare hardlink su {{target}} senza accesso ai file. Per spostarlo insieme, dai a qui l'accesso ai file di {{target}}, sul disco di qui o tramite SSH, oppure esegui di nuovo il cross-seed su {{target}}.",

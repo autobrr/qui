@@ -80,7 +80,8 @@ func stayLine(stay int, from, target *models.Instance) string {
 		`To move %s too, select the way "Auto" or "Copy through qui".`, who, from.Name, read, them)
 }
 
-func (s *Service) members(ctx context.Context, from, target *models.Instance, group []*source, placement Placement) ([]Member, error) {
+func (s *Service) members(ctx context.Context, from, target *models.Instance, group []*source, placement Placement, req PlacementRequest,
+	folderOf func(category string) string) ([]Member, error) {
 	backend, err := s.deps.Files.GetBackend(ctx, from.ID)
 	if err != nil {
 		return nil, fmt.Errorf("read the files of %s: %w", from.Name, err)
@@ -120,12 +121,16 @@ func (s *Service) members(ctx context.Context, from, target *models.Instance, gr
 			Placement:        placement,
 		}
 		m.Placement.SavePath = td.Join(placement.SavePath, td.FromSlash(d.ToSlash(rel)))
+		m.Placement.Category, m.Placement.Tags = req.categoryAndTagsOf(&src.torrent)
 		lands := target
 		if crossSeed != nil && src != representative {
 			lands = crossSeed
 			m.TargetInstanceID = crossSeed.ID
 			m.Placement.Endpoint = fsops.EndpointOf(crossSeed)
 			m.Placement.Category, m.Placement.Tags, m.Placement.AutoTMM = "", nil, false
+		}
+		if leavesFolder(m.Placement.Category) {
+			return nil, refuse("%s", categoryLeaves(m.Placement.Category, m.Name, target))
 		}
 		if i > 0 || lands != target {
 			if onTarget, err := s.has(ctx, lands.ID, m.Hash); err != nil {
@@ -137,13 +142,18 @@ func (s *Service) members(ctx context.Context, from, target *models.Instance, gr
 		members = append(members, m)
 	}
 	if slices.ContainsFunc(members, func(m Member) bool {
-		return m.TargetInstanceID == target.ID && m.Placement.SavePath != placement.SavePath
+		return m.TargetInstanceID == target.ID && (m.Placement.SavePath != placement.SavePath ||
+			folderOf != nil && td.Clean(folderOf(m.Placement.Category)) != m.Placement.SavePath)
 	}) {
 		for i := range members {
 			members[i].Placement.AutoTMM = false
 		}
 	}
 	return members, nil
+}
+
+func categoryLeaves(category, name string, target *models.Instance) string {
+	return fmt.Sprintf("The category %q of %s has a folder named . or .., which can lead out of the save folder of %s.", category, name, target.Name)
 }
 
 func (s *Service) crossSeedInstance(ctx context.Context, targetID int) (*models.Instance, error) {

@@ -185,8 +185,10 @@ This section lists every key of a rule as JSON, the condition fields and their o
 | `enabled` | boolean |  | Whether the action runs. |
 | `targetInstanceId` | integer |  | The ID of the target instance in this qui. The ID is in the URL of the instance page, `/instances/ID`. |
 | `savePath` | string |  | The save path on the target instance. Supports Go templates, with the variables of `exportToInstance.savePath`. |
-| `category` | string |  | The category on the target instance. |
-| `tags` | array of string |  | The tags on the target instance. |
+| `category` | string |  | The category on the target instance. Leave it out when `categoryFromSource` is true. |
+| `categoryFromSource` | boolean |  | Give each torrent the category that it has on the source instance, also each cross-seed that moves with it. A torrent without a category lands without one. The target instance creates a category that it lacks. |
+| `tags` | array of string |  | The tags on the target instance. With `tagsFromSource`, qui adds them to the tags of the source. |
+| `tagsFromSource` | boolean |  | Give each torrent the tags that it has on the source instance, also each cross-seed that moves with it. |
 | `after` | string | `removeWithFiles`, `keepFiles`, `keepSeeding`, `keepStopped` | What happens on the source instance after the Transfer: `removeWithFiles` removes the torrent and its files, `keepFiles` removes the torrent and keeps the files, `keepSeeding` keeps the torrent seeding, and `keepStopped` stops the torrent before the target starts it and keeps it with its files. Default `removeWithFiles`. |
 | `leaveStopped` | boolean |  | Leave the torrent stopped on the target instance. |
 | `way` | string | `auto`, `copy`, `bittorrent` | How the files reach the target instance: `copy` copies them through qui, `bittorrent` lets the two qBittorrent instances pass them, and `auto` lets qui choose. Default `auto`. |

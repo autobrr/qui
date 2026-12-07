@@ -138,5 +138,95 @@
     "allDisabled": "Všechny instance jsou zakázány",
     "enableInstance": "Povolit instanci z Nastavení → Instance pro zobrazení statistik dashboardu.",
     "enableAction": "Otevřít nastavení instance"
+  },
+  "layout": {
+    "edit": "Upravit rozvržení",
+    "editing": "Úprava rozvržení",
+    "dockLabel": "Ovládání rozvržení přehledu",
+    "columnsLabel": "Rozvržení sloupců",
+    "columns": {
+      "one": "1 sl.",
+      "two": "2 sl.",
+      "three": "3 sl."
+    },
+    "presets": {
+      "button": "Předvolby",
+      "title": "Výchozí rozvržení",
+      "default": {
+        "title": "Výchozí",
+        "description": "Hlavní karty vlevo, postranní panely srovnané vpravo"
+      },
+      "instancesFirst": {
+        "title": "Instance nahoře",
+        "description": "Upozornění a instance přes celou šířku nahoře, statistiky rozdělené dole"
+      },
+      "threeColumn": {
+        "title": "Třísloupcový přehled",
+        "description": "Pruh knihovny nahoře a tři sloupce pod ním"
+      },
+      "calmFocus": {
+        "title": "Minimální zobrazení",
+        "description": "Jeden sloupec pouze s rychlostí a instancemi"
+      }
+    },
+    "cardsButton": "Karty",
+    "newCard": "Nové",
+    "shelfTitle": "Vyberte kartu, kterou chcete přidat zpět",
+    "shelfAllPlaced": "Všechny karty jsou na přehledu",
+    "shelfEmptyHint": "Kteroukoli kartu můžete skrýt v jejím záhlaví. Nové karty přidané v budoucích aktualizacích se objeví zde.",
+    "closeShelf": "Zavřít lištu karet",
+    "emptySaveHint": "Pro uložení rozvržení přidejte alespoň jednu kartu.",
+    "reset": "Obnovit výchozí",
+    "cancel": "Zrušit",
+    "done": "Hotovo",
+    "savedToast": "Rozvržení přehledu uloženo",
+    "resizeSplit": "Změnit poměr sloupců",
+    "autoHides": "Skryje se, když je prázdné",
+    "dragCard": "Přetáhnout {{card}}",
+    "moveToZone": "Přesunout {{card}} do jiné sekce",
+    "moveToZoneShort": "Přesunout do sekce",
+    "moveUp": "Posunout {{card}} nahoru",
+    "moveDown": "Posunout {{card}} dolů",
+    "hideCard": "Skrýt {{card}}",
+    "hideCardShort": "Skrýt kartu",
+    "chartHeight": {
+      "label": "Výška grafu",
+      "compact": "S",
+      "standard": "M",
+      "tall": "L"
+    },
+    "cards": {
+      "speed-chart": "Rychlost a graf",
+      "instances": "Instance",
+      "top-trackers": "Hlavní trackery, posledních 24 h",
+      "needs-attention": "Vyžaduje pozornost",
+      "storage": "Úložiště",
+      "library": "Knihovna"
+    },
+    "zones": {
+      "top": "Nahoře, celá šířka",
+      "col1": "Hlavní sloupec",
+      "col2": "Postranní sloupec",
+      "col3": "Třetí sloupec",
+      "bottom": "Dole, celá šířka"
+    },
+    "emptyZone": {
+      "top": "Přetáhněte sem kartu pro horní sekci přes celou šířku",
+      "col1": "Přetáhněte karty do hlavního sloupce",
+      "col2": "Přetáhněte karty do postranního sloupce",
+      "col3": "Přetáhněte karty do třetího sloupce",
+      "bottom": "Přetáhněte sem kartu pro spodní sekci přes celou šířku"
+    },
+    "emptyHints": {
+      "needs-attention": "Momentálně je vše v pořádku. Zobrazí se jen při upozorněních.",
+      "storage": "Zobrazí se, když instance hlásí volné místo.",
+      "top-trackers": "Zobrazí se, když je k dispozici 24h historie nahrávání."
+    }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "Přizpůsobte si přehled",
+      "description": "Změňte pořadí karet, skryjte je a vyberte 1 až 3 sloupce. Každý profil zobrazení má vlastní rozvržení."
+    }
   }
 }

@@ -14,12 +14,30 @@ const MATCHES = {
   desktop: [],
 } satisfies Record<string, string[]>
 
-export function stubPhone(kind: keyof typeof MATCHES): void {
-  const matches: readonly string[] = MATCHES[kind]
+export function stubPhone(kind: keyof typeof MATCHES): (next: keyof typeof MATCHES) => void {
+  let matches: readonly string[] = MATCHES[kind]
+  const listeners = new Map<string, Set<() => void>>()
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: matches.includes(query),
+    get matches() {
+      return matches.includes(query)
+    },
     media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener: (_event: string, listener: () => void) => {
+      const set = listeners.get(query) ?? new Set()
+      set.add(listener)
+      listeners.set(query, set)
+    },
+    removeEventListener: (_event: string, listener: () => void) => {
+      listeners.get(query)?.delete(listener)
+    },
   }))
+  return (next: keyof typeof MATCHES) => {
+    const previous = matches
+    matches = MATCHES[next]
+    for (const [query, set] of listeners) {
+      if (previous.includes(query) !== matches.includes(query)) {
+        for (const listener of set) listener()
+      }
+    }
+  }
 }

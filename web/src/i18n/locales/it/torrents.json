@@ -479,14 +479,6 @@
       "unresolvedMixed": "Seleziona i valori per tutti i campi misti prima di applicare",
       "cancel": "Annulla"
     },
-    "createAndAssignCategory": {
-      "title": "Crea e assegna categoria",
-      "description": "Inserisci un nome per la nuova categoria. Verrà creata e assegnata a {{count}} torrent.",
-      "categoryName": "Nome categoria",
-      "placeholder": "Inserisci il nome della categoria",
-      "cancel": "Annulla",
-      "confirm": "Crea e assegna"
-    },
     "applyCount_one": "Applica a {{count}} torrent",
     "applyCount_other": "Applica a {{count}} torrent"
   },
@@ -1464,7 +1456,6 @@
   "addTorrentDialog": {
     "title": "Aggiungi nuovo torrent",
     "trigger": "Aggiungi torrent",
-    "description": "Aggiungi un file torrent o un link magnet per iniziare a scaricare",
     "file": "File",
     "url": "URL",
     "validation": {
@@ -1907,11 +1898,6 @@
     "grouping": "Raggruppamento…"
   },
   "featureNotice": {
-    "groupCopies": {
-      "title": "Raggruppa i tuoi cross-seed",
-      "description": "Mostra le copie di un torrent in un'unica riga.",
-      "action": "Prova"
-    },
     "displayProfiles": {
       "title": "Profili di visualizzazione",
       "description": "Dai a ogni schermo colonne, densità delle righe e barre laterali proprie. Scegli qui il profilo di questo browser.",

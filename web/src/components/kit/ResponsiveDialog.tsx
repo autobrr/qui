@@ -86,9 +86,13 @@ const PHONE_END_ABOVE_KEYBOARD = "pb-3"
 const PHONE_CLOSE = "right-[max(0.5rem,env(safe-area-inset-right))] size-11"
 
 const DRAWER_FRAME: Frame = { gutter: PHONE_GUTTER, end: PHONE_END, header: "pt-4 pb-3", close: cn(PHONE_CLOSE, "top-8"), Title: DrawerTitle, Description: DrawerDescription }
-const SHEET_FRAME: Frame = { gutter: PHONE_GUTTER, end: PHONE_END, header: "pt-4 pb-3", close: cn(PHONE_CLOSE, "top-2"), Title: SheetTitle, Description: SheetDescription }
+const SHEET_LAYOUT = { gutter: PHONE_GUTTER, end: PHONE_END, header: "pt-4 pb-3", close: cn(PHONE_CLOSE, "top-2") }
+const SHEET_FRAME: Frame = { ...SHEET_LAYOUT, Title: SheetTitle, Description: SheetDescription }
+const DIALOG_SHEET_FRAME: Frame = { ...SHEET_LAYOUT, Title: DialogTitle, Description: DialogDescription }
+const ALERT_SHEET_FRAME: Frame = { ...SHEET_LAYOUT, Title: AlertDialogTitle, Description: AlertDialogDescription }
 const DIALOG_FRAME: Frame = { gutter: "px-6", end: "pb-4", header: "pt-6 pb-4", close: "top-4 right-4", Title: DialogTitle, Description: DialogDescription }
 const ALERT_FRAME: Frame = { ...DIALOG_FRAME, Title: AlertDialogTitle, Description: AlertDialogDescription }
+const SHEET_SURFACE = "inset-x-0 top-auto bottom-0 h-auto max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none rounded-t-xl border-0 border-t sm:max-w-none data-[state=closed]:fade-out-100! data-[state=open]:fade-in-100! data-[state=closed]:zoom-out-100! data-[state=open]:zoom-in-100! data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom data-[state=open]:duration-300 data-[state=closed]:duration-200"
 
 type LayoutProps = {
   frame: Frame
@@ -175,6 +179,10 @@ function keyboardStaysDown(onOpenAutoFocus?: (event: Event) => void) {
 
 function dropAutoFocus(content: HTMLElement | null) {
   if (content && isTextControl(document.activeElement) && content.contains(document.activeElement)) content.focus()
+}
+
+function dropTouchAutoFocus(content: HTMLElement | null) {
+  if (window.matchMedia?.(COARSE_POINTER_QUERY).matches) dropAutoFocus(content)
 }
 
 function closeOf(kind: PanelKind, closeButton: boolean | undefined, footer: ReactNode, dismissible: boolean, close: () => void) {
@@ -264,25 +272,32 @@ export function BottomSheet({ kind = "quick", ...props }: BottomSheetProps) {
 export function ResponsiveDialog({ kind, size = "default", role = "dialog", closeButton, bodyScroll = "auto", ...props }: ResponsiveDialogProps) {
   const phone = useIsPhone()
   const coarse = useMediaQuery(COARSE_POINTER_QUERY)
-  const viewport = useVisualViewport(props.open && coarse && !phone)
+  const asSheet = phone && kind === "form"
+  const viewport = useVisualViewport(props.open && (asSheet || (coarse && !phone)))
 
-  if (phone) return <PhonePanel kind={kind} closeButton={closeButton} role={role} bodyScroll={bodyScroll} {...props} />
+  if (phone && kind === "quick") return <PhonePanel kind={kind} closeButton={closeButton} role={role} bodyScroll={bodyScroll} {...props} />
 
   const { open, onOpenChange, trigger, dismissible = true, onOpenAutoFocus, onCloseAutoFocus, ...slots } = props
   const handleOpenChange = guardClose(dismissible, onOpenChange)
   const close = closeOf(kind, closeButton, slots.footer, dismissible, () => handleOpenChange(false))
-  const capped = coarse && keyboardOpen(viewport)
+  const compact = asSheet && compactViewport(viewport)
+  const aboveKeyboard = asSheet && keyboardOpen(viewport)
+  const capped = !asSheet && coarse && keyboardOpen(viewport)
   const contentProps = {
+    "data-slot": asSheet ? "sheet-content" : role === "alertdialog" ? "alert-dialog-content" : "dialog-content",
     "data-viewport-reveal": "",
     className: cn(
-      "flex max-h-[85dvh] flex-col gap-0 p-0 outline-none",
-      DIALOG_WIDTH[size],
-      kind === "form" && "top-[7.5dvh] translate-y-0",
-      capped && viewport.animateResize && VIEWPORT_GLIDE
+      "flex flex-col gap-0 p-0 outline-none",
+      asSheet ? cn(SHEET_SURFACE, compact && "overflow-y-auto overscroll-contain", viewport.animateResize && VIEWPORT_GLIDE) : cn(
+        "max-h-[85dvh]",
+        DIALOG_WIDTH[size],
+        kind === "form" && "top-[7.5dvh] translate-y-0",
+        capped && viewport.animateResize && VIEWPORT_GLIDE
+      )
     ),
-    style: capped ? dialogFrame(kind, viewport) : undefined,
+    style: asSheet ? formSheetFrame(viewport) : capped ? dialogFrame(kind, viewport) : undefined,
     ...describedBy(slots.description),
-    ref: coarse ? dropAutoFocus : undefined,
+    ref: dropTouchAutoFocus,
     onOpenAutoFocus: coarse ? keyboardStaysDown(onOpenAutoFocus) : onOpenAutoFocus,
     onCloseAutoFocus,
   }
@@ -292,7 +307,7 @@ export function ResponsiveDialog({ kind, size = "default", role = "dialog", clos
       <AlertDialog open={open} onOpenChange={handleOpenChange}>
         {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
         <AlertDialogContent {...contentProps}>
-          <PanelLayout frame={ALERT_FRAME} slots={slots} scroll={bodyScroll} close={close} />
+          <PanelLayout frame={asSheet ? ALERT_SHEET_FRAME : ALERT_FRAME} slots={slots} scroll={compact ? "panel" : bodyScroll} aboveKeyboard={aboveKeyboard} close={close} />
         </AlertDialogContent>
       </AlertDialog>
     )
@@ -302,7 +317,7 @@ export function ResponsiveDialog({ kind, size = "default", role = "dialog", clos
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent showCloseButton={false} {...contentProps}>
-        <PanelLayout frame={DIALOG_FRAME} slots={slots} scroll={bodyScroll} close={close} />
+        <PanelLayout frame={asSheet ? DIALOG_SHEET_FRAME : DIALOG_FRAME} slots={slots} scroll={compact ? "panel" : bodyScroll} aboveKeyboard={aboveKeyboard} close={close} />
       </DialogContent>
     </Dialog>
   )

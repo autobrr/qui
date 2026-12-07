@@ -131,7 +131,7 @@ function LoadedPreferencesForm({ instanceId, fields, draft, onChange, onSaved }:
     }
 
     return (
-      <TabsContent key={tab} value={tab} className="mt-6 flex min-h-0 flex-1 flex-col overflow-hidden">
+      <TabsContent key={tab} value={tab} className="mt-6 flex min-h-0 flex-1 flex-col">
         <PreferencesFormShell
           onSubmit={save}
           footer={(

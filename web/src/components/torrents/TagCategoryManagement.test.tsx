@@ -4,10 +4,10 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, renderHook, screen } from "@testing-library/react"
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { useIncognito } from "@/lib/incognito"
-import { CreateCategoryDialog, EditCategoryDialog } from "./TagCategoryManagement"
+import { CreateCategoryDialog, DeleteEmptyCategoriesDialog, DeleteUnusedTagsDialog, EditCategoryDialog } from "./TagCategoryManagement"
 import "@/i18n"
 
 const incognito = vi.hoisted(() => ({ on: false }))
@@ -19,12 +19,16 @@ vi.mock("@/lib/incognito/mode", () => {
 
 const createCategory = vi.hoisted(() => vi.fn(async () => ({})))
 const editCategory = vi.hoisted(() => vi.fn(async () => ({})))
-vi.mock("@/lib/api", () => ({ api: { createCategory, editCategory } }))
+const removeCategories = vi.hoisted(() => vi.fn<() => Promise<void>>(async () => {}))
+const deleteTags = vi.hoisted(() => vi.fn<() => Promise<void>>(async () => {}))
+vi.mock("@/lib/api", () => ({ api: { createCategory, editCategory, removeCategories, deleteTags } }))
 
 afterEach(() => {
   incognito.on = false
-  createCategory.mockClear()
-  editCategory.mockClear()
+  createCategory.mockReset().mockResolvedValue({})
+  editCategory.mockReset().mockResolvedValue({})
+  removeCategories.mockReset().mockResolvedValue(undefined)
+  deleteTags.mockReset().mockResolvedValue(undefined)
 })
 
 function renderSubcategoryDialog() {
@@ -96,5 +100,62 @@ describe("EditCategoryDialog", () => {
     expect(input.value).toBe("")
     expect(input.placeholder).not.toContain("planted")
     expect(save.hasAttribute("disabled")).toBe(true)
+  })
+})
+
+describe("EmptyCleanupDialog branch", () => {
+  it("renders a regular dialog with no destructive button when nothing is unused", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { unmount } = render(
+      <QueryClientProvider client={client}>
+        <DeleteEmptyCategoriesDialog open onOpenChange={vi.fn()} instanceId={1} categories={{}} />
+      </QueryClientProvider>
+    )
+    expect(screen.getByRole("dialog")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /Remove/i })).toBeNull()
+    unmount()
+
+    render(
+      <QueryClientProvider client={client}>
+        <DeleteUnusedTagsDialog open onOpenChange={vi.fn()} instanceId={1} tags={[]} />
+      </QueryClientProvider>
+    )
+    expect(screen.getByRole("dialog")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /Delete/i })).toBeNull()
+  })
+
+  it("keeps cleanup confirm locked while pending and open after a failed delete", async () => {
+    let settle: { resolve: () => void; reject: (error: Error) => void } = { resolve: () => {}, reject: () => {} }
+    removeCategories.mockImplementationOnce(() => new Promise<void>((resolve, reject) => {
+      settle = { resolve, reject }
+    }))
+    const onOpenChange = vi.fn()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+
+    render(
+      <QueryClientProvider client={client}>
+        <DeleteEmptyCategoriesDialog
+          open
+          onOpenChange={onOpenChange}
+          instanceId={1}
+          categories={{ stale: { name: "stale", savePath: "" } }}
+        />
+      </QueryClientProvider>
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: /Remove/i }))
+    await waitFor(() => expect(removeCategories).toHaveBeenCalledWith(1, ["stale"]))
+
+    const dialog = screen.getByRole("alertdialog")
+    expect(screen.getByRole("button", { name: "Cancel" }).hasAttribute("disabled")).toBe(true)
+    fireEvent.keyDown(dialog, { key: "Escape" })
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    await act(async () => settle.reject(new Error("refused")))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" }).hasAttribute("disabled")).toBe(false))
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole("button", { name: /Remove/i }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 })

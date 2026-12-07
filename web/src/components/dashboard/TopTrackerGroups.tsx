@@ -40,8 +40,8 @@ export function TopTrackerGroups({ shares, className }: { shares: TrackerGroupSh
   ]
 
   return (
-    <Card {...themeArea("dashboard-card")} role="region" aria-labelledby={TITLE_ID} className={cn("gap-3 py-4", className)}>
-      <CardHeader className="px-4 lg:px-6">
+    <Card {...themeArea("dashboard-card")} role="region" aria-labelledby={TITLE_ID} className={cn("@container gap-3 py-4", className)}>
+      <CardHeader className="px-4 @[44rem]:px-6">
         <CardTitle id={TITLE_ID}>{t("trackers.title")}</CardTitle>
         <CardAction>
           <Link to="/statistics" search={{ period: "24h" }} className="-my-2 flex h-8 items-center text-xs text-muted-foreground hover:text-foreground">
@@ -49,13 +49,13 @@ export function TopTrackerGroups({ shares, className }: { shares: TrackerGroupSh
           </Link>
         </CardAction>
       </CardHeader>
-      <CardContent className="px-4 lg:px-6">
+      <CardContent className="px-4 @[44rem]:px-6">
         {shares.uploaded > 0 ? (
           <>
             <div className="flex h-2 gap-px overflow-hidden rounded-full" aria-hidden="true">
               {rows.map(row => <span key={row.key} className={SERIES_CLASS} style={{ ...row.style, width: `${(row.uploaded / shares.uploaded) * 100}%` }} />)}
             </div>
-            <ul className="mt-2 grid gap-x-10 sm:grid-cols-2 2xl:grid-cols-3">
+            <ul className="mt-2 grid grid-cols-1 gap-x-8 @[26rem]:grid-cols-2 @[48rem]:grid-cols-3 @[72rem]:grid-cols-4">
               {rows.map(row => (
                 <li key={row.key} data-testid="tracker-row" className="flex h-9 min-w-0 items-center gap-2 border-b border-border/60 text-sm tabular-nums">
                   <span className={`size-2.5 shrink-0 rounded-[3px] ${SERIES_CLASS}`} style={row.style} />

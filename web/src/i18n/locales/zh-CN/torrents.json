@@ -422,14 +422,6 @@
       "unresolvedMixed": "请在应用之前为所有混合字段选择值",
       "cancel": "取消"
     },
-    "createAndAssignCategory": {
-      "title": "创建并分配分类",
-      "description": "输入新分类的名称。它将被创建并分配给 {{count}} 个种子。",
-      "categoryName": "分类名称",
-      "placeholder": "输入分类名称",
-      "cancel": "取消",
-      "confirm": "创建并分配"
-    },
     "applyCount_one": "应用到 {{count}} 个种子",
     "applyCount_other": "应用到 {{count}} 个种子"
   },
@@ -1379,7 +1371,6 @@
   "addTorrentDialog": {
     "title": "添加新种子",
     "trigger": "添加种子",
-    "description": "添加种子文件或磁力链接以开始下载",
     "file": "文件",
     "url": "URL",
     "validation": {
@@ -1808,11 +1799,6 @@
     "grouping": "正在分组…"
   },
   "featureNotice": {
-    "groupCopies": {
-      "title": "合并你的辅种",
-      "description": "将同一种子的多个副本显示为一行。",
-      "action": "试试看"
-    },
     "displayProfiles": {
       "title": "显示配置",
       "description": "为每块屏幕保留各自的列、行密度和侧边栏。在这里选择此浏览器的配置。",

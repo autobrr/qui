@@ -142,20 +142,18 @@ export function TorrentCreationTasks({ instanceId, onCreateTorrent }: TorrentCre
   )
 
   if (isLoading) {
-    return <ListPlaceholder className="p-4" />
+    return <ListPlaceholder />
   }
 
   if (!tasks || tasks.length === 0) {
     return (
-      <div className="p-4">
-        <EmptyTile title={t("creationTasks.noTasks")} onAdd={onCreateTorrent} description={t("creationTasks.createTorrent")} />
-      </div>
+      <EmptyTile title={t("creationTasks.noTasks")} onAdd={onCreateTorrent} description={t("creationTasks.createTorrent")} />
     )
   }
 
   return (
     <div>
-      <div className="lg:hidden space-y-3 p-4">
+      <div className="lg:hidden space-y-3">
         {tasks.map((task) => (
           <div
             key={task.taskID}

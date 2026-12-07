@@ -249,14 +249,14 @@ describe("FilterSidebarFlyout nested dialogs", () => {
     const input = screen.getByRole("textbox", { name: "Name" })
     fireEvent.change(input, { target: { value: "My Saved View" } })
 
-    const overlay = document.querySelector("[data-slot=\"alert-dialog-overlay\"]")
+    const overlay = document.querySelector("[data-slot=\"dialog-overlay\"]")
     expect(overlay).not.toBeNull()
     if (overlay) {
       fireEvent.pointerDown(overlay, { button: 0 })
     }
 
     expect(screen.getByRole("dialog", { name: "Views", hidden: true })).not.toBeNull()
-    expect(screen.getByRole("alertdialog")).not.toBeNull()
+    expect(screen.getByRole("dialog", { name: "Save view" })).not.toBeNull()
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveProperty("value", "My Saved View")
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }))

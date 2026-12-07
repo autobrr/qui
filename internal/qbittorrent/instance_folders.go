@@ -66,20 +66,23 @@ func (sm *SyncManager) CategoryPathRule(ctx context.Context, instanceID int, pre
 	return version.ruleFor(prefs), nil
 }
 
-func (sm *SyncManager) CategorySaveFolder(ctx context.Context, d fsops.PathDialect, instanceID int, prefs *qbt.AppPreferences, category string) (string, error) {
+func (sm *SyncManager) CategorySaveFolders(ctx context.Context, d fsops.PathDialect, instanceID int, prefs *qbt.AppPreferences) (func(category string) string, error) {
 	client, err := sm.clientPool.GetClient(ctx, instanceID)
 	if err != nil {
-		return "", fmt.Errorf("failed to get client: %w", err)
+		return nil, fmt.Errorf("failed to get client: %w", err)
 	}
 	categories, err := client.api.GetCategoriesCtx(ctx)
 	if err != nil {
-		return "", fmt.Errorf("failed to read qBittorrent categories: %w", err)
+		return nil, fmt.Errorf("failed to read qBittorrent categories: %w", err)
 	}
 	version, err := sm.categoryVersion(ctx, client, instanceID)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return CategorySavePath(d, category, categories, d.Clean(prefs.SavePath), version.ruleFor(prefs)), nil
+	root, rule := d.Clean(prefs.SavePath), version.ruleFor(prefs)
+	return func(category string) string {
+		return CategorySavePath(d, category, categories, root, rule)
+	}, nil
 }
 
 func (sm *SyncManager) categoryOwnFolders(ctx context.Context, instanceID int) (func(category string) string, error) {

@@ -82,6 +82,7 @@
         "Click the name of an instance in the \"Instances\" table. qui opens its torrents at /instances/<id>.",
         "Click \"Add Torrent\", then \"Add to <instance>\". qui opens /instances/<id>?modal=add-torrent.",
         "Click \"Add Instance\". qui opens /settings?tab=instances&modal=add-instance.",
+        "Click \"Edit layout\" next to the search bar to enter Edit Mode, rearrange or hide cards, pick a column count or preset, and click \"Done\" to save the layout to the active Display profile.",
         "With no instance, the page says \"No instances configured\" and shows only \"Add Instance\"."
       ]
     },
@@ -435,16 +436,6 @@
       ],
       "steps": []
     },
-    "web/src/components/instances/preferences/InstanceSSHPanel.tsx#SSHCredentialsForm": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId",
-        "/_authenticated/settings",
-        "__root__"
-      ],
-      "steps": []
-    },
     "web/src/components/instances/preferences/OrphanScanPreviewDialog.tsx#OrphanScanPreviewDialog": {
       "routes": [
         "/_authenticated/automations"
@@ -457,18 +448,6 @@
       ],
       "steps": []
     },
-    "web/src/components/instances/preferences/OrphanScanStopDialog.tsx#OrphanScanStopDialog": {
-      "routes": [
-        "/_authenticated/automations"
-      ],
-      "steps": [
-        "Open /automations?tab=orphan-scan and click the arrow of an instance that has local filesystem access. The row opens.",
-        "Click \"Scan Now\". While the scan runs, click \"Cancel scan…\". The question \"Cancel this scan?\" opens.",
-        "Click \"Cancel scan\". The scan stops and \"Recent Scans\" shows it as \"Canceled\". \"Keep scanning\" closes the question and the scan goes on.",
-        "After a scan that found orphan files, click \"Discard results…\" next to \"View Preview\". The question \"Discard the scan results?\" counts the orphan items.",
-        "Click \"Discard results\". The count and \"View Preview\" go away, and no file is deleted. \"Keep results\" closes the question and keeps the list."
-      ]
-    },
     "web/src/components/instances/preferences/PendingDeletesDialog.tsx#PendingDeletesDialog": {
       "routes": [
         "/_authenticated/automations"
@@ -478,12 +457,6 @@
         "On an enabled delete rule with the condition \"Unregistered is true\" whose torrents wait, click the \"N waiting\" badge in the row of the rule.",
         "The dialog lists each waiting torrent with its tracker, the message of the tracker, Unregistered since, and when the rule deletes it. Close it with the X or Escape."
       ]
-    },
-    "web/src/components/instances/preferences/ReannounceEnableWarning.tsx#ReannounceEnableWarningDialog": {
-      "routes": [
-        "/_authenticated/automations"
-      ],
-      "steps": []
     },
     "web/src/components/instances/preferences/ReannounceSettingsDialog.tsx#ReannounceSettingsDialog": {
       "routes": [
@@ -561,6 +534,7 @@
     "web/src/components/kit/ConfirmDialog.tsx#ConfirmDialog": {
       "routes": [
         "/_authenticated",
+        "/_authenticated/automations",
         "/_authenticated/cross-seed",
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
@@ -587,6 +561,7 @@
     "web/src/components/kit/ResponsiveDialog.tsx#PhonePanel": {
       "routes": [
         "/_authenticated",
+        "/_authenticated/automations",
         "/_authenticated/cross-seed",
         "/_authenticated/dashboard",
         "/_authenticated/instances/",
@@ -603,6 +578,7 @@
     "web/src/components/kit/ResponsiveDialog.tsx#ResponsiveDialog": {
       "routes": [
         "/_authenticated",
+        "/_authenticated/automations",
         "/_authenticated/cross-seed",
         "/_authenticated/dashboard",
         "/_authenticated/instances/",
@@ -629,13 +605,6 @@
         "Close the dialog. Click the palette button at the top right and pick a theme or a mode. In a window as narrow as a phone, tap \"Settings\" in the bar at the bottom, then \"Appearance\", and pick there. The green look ends and qui shows the pick, with no reload. A reload ends the green look too.",
         "After the dialog has opened once, open /settings?tab=themes. The theme \"Phosphor\" is in the group \"Licensed\", and \"Choose menu themes\" and the theme menu list it too. With a license, click it to keep the green look through a reload. Without one, it shows a lock. Before the dialog has opened once, no list shows the theme."
       ]
-    },
-    "web/src/components/layout/Header.tsx#Header": {
-      "routes": [
-        "/_authenticated",
-        "__root__"
-      ],
-      "steps": []
     },
     "web/src/components/layout/MobileAppearanceDialog.tsx#MobileAppearanceDialog": {
       "routes": [
@@ -833,36 +802,12 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/DeleteTorrentDialog.tsx#DeleteTorrentDialog": {
-      "routes": [
-        "/_authenticated",
-        "__root__"
-      ],
-      "steps": [
-        "Open /instances/<id>, right-click a torrent row, and click \"Delete\" at the bottom of the menu. The dialog asks \"Delete 1 torrent(s)?\".",
-        "Or tick the boxes of several rows and click the trash icon at the right end of the bar above the list. The title counts the ticked torrents.",
-        "Tick \"Also delete files from disk\" to remove the files too, then click \"Delete\". A toast confirms the delete. \"Cancel\" closes the dialog and keeps the torrents."
-      ]
-    },
     "web/src/components/torrents/FilterViewsSection.tsx#FilterViewsSection": {
       "routes": [
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId"
       ],
       "steps": []
-    },
-    "web/src/components/torrents/LimitSheet.tsx#LimitSheet": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId",
-        "__root__"
-      ],
-      "steps": [
-        "In a phone-width viewport, long-press a torrent card to enter selection mode, tap \"More\" in the bottom bar, tap \"Limits & Location\", then tap \"Set Share Limits…\" or \"Set Speed Limits…\". The sheet opens from the bottom.",
-        "Share limits: for \"Ratio limit\", \"Seeding time limit\", and \"Inactive seeding limit\", pick \"Use global\", \"Unlimited\", or \"Custom\" and type a value, or tap \"Set all to Global\". Speed limits: turn on the upload or the download switch and type a limit in KB/s.",
-        "Tap \"Apply to N torrents\". The sheet closes at once and a toast confirms the change. When the torrents have different limits, the button stays off until each mixed field has a value. \"Cancel\" or a swipe down closes the sheet and changes nothing."
-      ]
     },
     "web/src/components/torrents/ManualCrossSeedDialog.tsx#ManualCrossSeedDialog": {
       "routes": [
@@ -886,7 +831,8 @@
       "steps": [
         "Open /instances/<id>, right-click a torrent row, point at \"Limits\", and click \"Set Share Limits…\". The dialog \"Set Share Limits for 1 torrent(s)\" opens. With several rows ticked, the title counts them.",
         "For \"Ratio limit\", \"Seeding time limit\", and \"Inactive seeding limit\", pick \"Use global\", \"Unlimited\", or \"Custom\". \"Custom\" shows a field for the value. \"Set all to Global\" sets the three fields to \"Use global\".",
-        "Click \"Apply to 1 torrent\". The dialog closes at once and a toast says \"Set share limits for 1 torrent\". \"Cancel\" closes the dialog and changes nothing."
+        "Click \"Apply to 1 torrent\". The dialog closes at once and a toast says \"Set share limits for 1 torrent\". \"Cancel\" closes the dialog and changes nothing.",
+        "On a phone (390 px wide), long-press a torrent card, tap \"More\" in the bottom bar, tap \"Limits & Location\", then tap \"Set Share Limits…\". The panel rises from the bottom after the actions panel closes, and a swipe down closes it."
       ]
     },
     "web/src/components/torrents/SpeedLimitsDialog.tsx#SpeedLimitsDialog": {
@@ -899,7 +845,8 @@
       "steps": [
         "Open /instances/<id>, right-click a torrent row, point at \"Limits\", and click \"Set Speed Limits…\". The dialog \"Set Speed Limits for 1 torrent(s)\" opens.",
         "Turn on \"Set upload limit (KB/s)\" or \"Set download limit (KB/s)\" and type the limit. A switch that is off leaves that direction on the global limit.",
-        "Click \"Apply to 1 torrent\". The dialog closes at once and toasts say \"Set upload limit for 1 torrent\" and \"Set download limit for 1 torrent\". \"Cancel\" closes the dialog and changes nothing."
+        "Click \"Apply to 1 torrent\". The dialog closes at once and toasts say \"Set upload limit for 1 torrent\" and \"Set download limit for 1 torrent\". \"Cancel\" closes the dialog and changes nothing.",
+        "On a phone (390 px wide), long-press a torrent card, tap \"More\" in the bottom bar, tap \"Limits & Location\", then tap \"Set Speed Limits…\". The panel rises from the bottom after the actions panel closes, and a swipe down closes it."
       ]
     },
     "web/src/components/torrents/TagCategoryManagement.tsx#CreateCategoryDialog": {
@@ -916,40 +863,35 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/TagCategoryManagement.tsx#DeleteCategoryDialog": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TagCategoryManagement.tsx#DeleteEmptyCategoriesDialog": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TagCategoryManagement.tsx#DeleteTagDialog": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TagCategoryManagement.tsx#DeleteUnusedTagsDialog": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
     "web/src/components/torrents/TagCategoryManagement.tsx#EditCategoryDialog": {
       "routes": [
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId"
       ],
       "steps": []
+    },
+    "web/src/components/torrents/TagCategoryManagement.tsx#EmptyCleanupDialog": {
+      "routes": [
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId"
+      ],
+      "steps": [
+        "Open /instances/<id>, expand Categories or Tags in the filter sidebar when every category or tag has at least one torrent, and click \"Remove empty categories\" or \"Remove unused tags\".",
+        "The dialog explains that there are no empty categories or unused tags to remove, with only a Cancel button. On a phone it rises from the bottom as a quick drawer."
+      ]
+    },
+    "web/src/components/torrents/TorrentCreationTasksDialog.tsx#TorrentCreationTasksDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "__root__"
+      ],
+      "steps": [
+        "Open /instances/<id> and click the Torrent creation tasks icon in the header (or open /instances and pick an instance from the Tasks menu). The Tasks dialog opens with a close button.",
+        "When no tasks exist, click the empty tile to close Tasks and open Create Torrent. When tasks exist, download a finished .torrent file or delete a task.",
+        "On a phone (390 px wide), open Tasks from the mobile menu. It rises from the bottom as a quick drawer with a close button and swipes down to close."
+      ]
     },
     "web/src/components/torrents/TorrentCreatorDialog.tsx#TorrentCreatorDialog": {
       "routes": [
@@ -964,15 +906,6 @@
       "routes": [
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TorrentDialogs.tsx#CreateAndAssignCategoryDialog": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId",
-        "__root__"
       ],
       "steps": []
     },
@@ -1048,15 +981,6 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/TorrentDialogs.tsx#TmmConfirmDialog": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId",
-        "__root__"
-      ],
-      "steps": []
-    },
     "web/src/components/torrents/TorrentDiscReportDialog.tsx#TorrentDiscReportDialog": {
       "routes": [
         "/_authenticated/instances/",
@@ -1077,9 +1001,9 @@
         "/_authenticated/instances/$instanceId"
       ],
       "steps": [
-        "In a phone-width viewport, long-press a torrent card to enter selection mode, then tap \"More\" in the bottom bar.",
-        "Tap a group row to drill into its actions, tap a pin icon to pin or unpin up to 3 actions to the bottom tray, or tap a pinned action or \"Delete\" directly.",
-        "Swipe the sheet down to close it."
+        "In a phone-width viewport, long-press a torrent card to enter selection mode, then tap \"More\" in the bottom bar. On a phone the actions rise from the bottom; on a tablet 744 px wide or wider they open as a dialog.",
+        "Tap a group row to drill into its actions, tap a pin icon to pin or unpin up to 3 actions to the bottom tray, or tap a pinned action or \"Delete\" directly. The actions close first, then the panel of the action opens, such as the Delete question.",
+        "Swipe the panel down or tap the close button to close it."
       ]
     },
     "web/src/components/transfers/TransferDetailsDialog.tsx#TransferDetailsDialog": {

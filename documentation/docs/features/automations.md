@@ -816,7 +816,7 @@ The executable path of the program must be in the allowlist. Disabled programs a
 
 Move each matching torrent with its files to a different qBittorrent instance. The action starts a [Transfer](./transfers.md): qui copies the files that the target does not have, checks every piece, adds the torrent on the target, and then removes, stops, or keeps the torrent on the source. Transfer needs qBittorrent 5.1 or newer on both instances.
 
-The fields are **Target instance**, **Save path**, **Category**, **Tags**, **After the Transfer**, **Leave the torrent stopped on the target**, and **Way**. [Transfers](./transfers.md#start-a-transfer) describes each field. With **After the Transfer** set to **Stop the torrent on the source and keep it**, the source keeps the torrent, stopped, with its files. The save path accepts the [save path templates](#save-path-templates) of Export to Instance.
+The fields are **Target instance**, **Save path**, **Category**, **Tags**, **After the Transfer**, **Leave the torrent stopped on the target**, and **Way**. [Transfers](./transfers.md#start-a-transfer) describes each field. With **After the Transfer** set to **Stop the torrent on the source and keep it**, the source keeps the torrent, stopped, with its files. The save path accepts the [save path templates](#save-path-templates) of Export to Instance. A new **Transfer to Instance** action starts with **Category** set to **Same as on the source** and **Keep the tags of the source** on. In JSON, these are `categoryFromSource` and `tagsFromSource`; a rule without them uses only the category and tags of the rule, and a rule with `categoryFromSource: true` cannot also set `category`.
 
 - You cannot combine it with Delete. In one run, a Delete action of another rule wins over the Transfer, and a Move action makes the Transfer wait.
 - If an Export to Instance action sends the same torrent to a different instance, the Transfer waits. The Transfer also waits for the Export of a cross-seed that moves in the same Transfer. The Transfer starts in a later run, when that instance has the torrent. If the Export fails in each run, the Transfer does not start.
@@ -1322,6 +1322,7 @@ The preview expands and shows cross-seeds only in `Remove with files (include cr
 - Two torrents are candidates when they have the same Content Path, or when one Content Path is inside the folder of the other torrent. They are also candidates when they have the same Save Path and one torrent has no subfolder. qui then compares their resolved file paths and sizes.
 - qui does not treat torrents in the same directory that use different files as cross-seeds. qui removes their files.
 - If torrents share files or the file comparison cannot complete, qui keeps the files.
+- When one run removes every torrent that shares the files, qui keeps the files because each torrent still sees the others in the list from the start of the run. Use [orphan scan](./orphan-scan.md) to remove the leftover files.
 - Only torrents whose files qui removes contribute to the free-space projection.
 
 With **Include hardlinked copies**, a free-space rule counts the complete group that deletion selects through shared paths and hardlinks. Each physical file counts once. The preview uses the same estimate.
@@ -1473,7 +1474,7 @@ You can pass workflows as files, pasted JSON, or both in one import:
 
 Each file or paste can be one workflow, a list of workflows, or a Rule file (an object with `quiWorkflows`). Anything else is one failed line. A list item that is not a workflow fails on its own line, and the other items still import.
 
-Plain workflows and lists go to one target that you pick under **Import into**: Global or an instance. With one instance, it starts on that instance. Otherwise **Import** stays off until you pick a target.
+Plain workflows and lists go to one target that you pick under **Import into**: Global or an instance. **Import into** appears once you add a valid workflow. With one instance, it starts on that instance; otherwise you pick a target before you can import. When workflows target Global, the dialog also lists any active instances where they will not run.
 
 A Rule file shows one row per part under **Where each part goes**:
 

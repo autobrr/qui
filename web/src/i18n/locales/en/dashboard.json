@@ -134,5 +134,95 @@
     "allDisabled": "All instances are disabled",
     "enableInstance": "Enable an instance from Settings → Instances to see dashboard stats.",
     "enableAction": "Open instance settings"
+  },
+  "layout": {
+    "edit": "Edit layout",
+    "editing": "Editing layout",
+    "dockLabel": "Dashboard layout controls",
+    "columnsLabel": "Column layout",
+    "columns": {
+      "one": "1 col",
+      "two": "2 cols",
+      "three": "3 cols"
+    },
+    "presets": {
+      "button": "Presets",
+      "title": "Starter layouts",
+      "default": {
+        "title": "Default",
+        "description": "Main cards on the left, side panels packed on the right"
+      },
+      "instancesFirst": {
+        "title": "Instances first",
+        "description": "Alerts and instances full-width on top, stats split below"
+      },
+      "threeColumn": {
+        "title": "3-column overview",
+        "description": "Library banner on top with three columns below"
+      },
+      "calmFocus": {
+        "title": "Minimal focus",
+        "description": "Single column with only speed and instances"
+      }
+    },
+    "cardsButton": "Cards",
+    "newCard": "New",
+    "shelfTitle": "Select a card to add it back",
+    "shelfAllPlaced": "All cards are on your Dashboard",
+    "shelfEmptyHint": "Hide any card from its header bar. New Dashboard cards added in future updates appear here.",
+    "closeShelf": "Close card shelf",
+    "emptySaveHint": "Add at least one card to save your layout.",
+    "reset": "Reset to default",
+    "cancel": "Cancel",
+    "done": "Done",
+    "savedToast": "Dashboard layout saved",
+    "resizeSplit": "Resize column split",
+    "autoHides": "Auto-hides when empty",
+    "dragCard": "Drag {{card}}",
+    "moveToZone": "Move {{card}} to another section",
+    "moveToZoneShort": "Move to section",
+    "moveUp": "Move {{card}} up",
+    "moveDown": "Move {{card}} down",
+    "hideCard": "Hide {{card}}",
+    "hideCardShort": "Hide card",
+    "chartHeight": {
+      "label": "Chart height",
+      "compact": "S",
+      "standard": "M",
+      "tall": "L"
+    },
+    "cards": {
+      "speed-chart": "Speed & chart",
+      "instances": "Instances",
+      "top-trackers": "Top trackers, last 24 h",
+      "needs-attention": "Needs attention",
+      "storage": "Storage",
+      "library": "Library"
+    },
+    "zones": {
+      "top": "Top, full width",
+      "col1": "Main column",
+      "col2": "Side column",
+      "col3": "Third column",
+      "bottom": "Bottom, full width"
+    },
+    "emptyZone": {
+      "top": "Drop a card here for a full-width top section",
+      "col1": "Drop cards into the main column",
+      "col2": "Drop cards into the side column",
+      "col3": "Drop cards into the third column",
+      "bottom": "Drop a card here for a full-width bottom section"
+    },
+    "emptyHints": {
+      "needs-attention": "All clear right now. Shown only when there are alerts.",
+      "storage": "Shown when instances report free space.",
+      "top-trackers": "Shown when 24 h upload history is available."
+    }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "Customize your Dashboard",
+      "description": "Reorder or hide cards and pick 1 to 3 columns. Each Display profile keeps its own layout."
+    }
   }
 }

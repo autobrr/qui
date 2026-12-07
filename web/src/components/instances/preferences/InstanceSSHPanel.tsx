@@ -3,16 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
@@ -123,23 +113,19 @@ function SSHCredentialsForm({ instance, setup, onSaving }: SSHCredentialsFormPro
           e.preventDefault()
           form.handleSubmit()
         }}
+        secondaryFooter={stored && (
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setRemoveOpen(true)}>
+            {t("preferences.ssh.buttons.clear")}
+          </Button>
+        )}
         footer={(
-          <div className="flex w-full items-center justify-between gap-2">
-            <div>
-              {stored && (
-                <Button type="button" variant="outline" disabled={busy} onClick={() => setRemoveOpen(true)}>
-                  {t("preferences.ssh.buttons.clear")}
-                </Button>
-              )}
-            </div>
-            <form.Subscribe selector={(s) => [s.canSubmit, s.isSubmitting]}>
-              {([canSubmit, isSubmitting]) => (
-                <Button type="submit" pending={state.kind === "saving"} disabled={!canSubmit || isSubmitting || busy} className="min-w-32">
-                  {t("preferences.ssh.buttons.save")}
-                </Button>
-              )}
-            </form.Subscribe>
-          </div>
+          <form.Subscribe selector={(s) => [s.canSubmit, s.isSubmitting]}>
+            {([canSubmit, isSubmitting]) => (
+              <Button type="submit" pending={state.kind === "saving"} disabled={!canSubmit || isSubmitting || busy} className="min-w-32">
+                {t("preferences.ssh.buttons.save")}
+              </Button>
+            )}
+          </form.Subscribe>
         )}
       >
         <fieldset disabled={busy} className="space-y-6">
@@ -312,28 +298,18 @@ function SSHCredentialsForm({ instance, setup, onSaving }: SSHCredentialsFormPro
         onConfirm={handleClear}
       />
 
-      <AlertDialog open={replaceOpen} onOpenChange={setReplaceOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("preferences.ssh.replaceDialog.title")}</AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div className="space-y-3">
-                <p>{t("preferences.ssh.replaceDialog.description")}</p>
-                {result && <Fingerprints result={result} />}
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("preferences.ssh.replaceDialog.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => pin(true)}
-              variant="destructive"
-            >
-              {t("preferences.ssh.replaceDialog.confirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={replaceOpen}
+        onOpenChange={setReplaceOpen}
+        closeAtOnce
+        title={t("preferences.ssh.replaceDialog.title")}
+        description={t("preferences.ssh.replaceDialog.description")}
+        cancelLabel={t("preferences.ssh.replaceDialog.cancel")}
+        confirmLabel={t("preferences.ssh.replaceDialog.confirm")}
+        onConfirm={() => pin(true)}
+      >
+        {result && <Fingerprints result={result} />}
+      </ConfirmDialog>
     </>
   )
 }

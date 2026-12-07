@@ -229,7 +229,6 @@ describe("DisplayProfileChip Feature notice", () => {
   beforeEach(() => {
     _resetFeatureNoticesForTests()
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200 }))
-    writeClientSetting("qui-feature-notice-seen:group-copies", true)
   })
 
   afterEach(() => {

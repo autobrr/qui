@@ -133,14 +133,6 @@
       "count": 1
     }
   },
-  "src/components/dashboard/DashboardOverview.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    },
-    "shadcn/no-restyle": {
-      "count": 4
-    }
-  },
   "src/components/dashboard/InstanceList.tsx": {
     "qui/entry-files": {
       "count": 1
@@ -193,11 +185,6 @@
       "count": 1
     }
   },
-  "src/components/feature-notice/notices.ts": {
-    "qui/entry-files": {
-      "count": 1
-    }
-  },
   "src/components/indexers/AutodiscoveryDialog.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -246,14 +233,6 @@
       "count": 1
     }
   },
-  "src/components/instances/preferences/InstancePreferencesDialog.tsx": {
-    "qui/button-icon-size": {
-      "count": 1
-    },
-    "shadcn/no-restyle": {
-      "count": 1
-    }
-  },
   "src/components/instances/preferences/InstanceSSHPanel.tsx": {
     "shadcn/no-restyle": {
       "count": 2
@@ -297,11 +276,6 @@
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    }
-  },
-  "src/components/instances/preferences/PreferencesFormShell.tsx": {
-    "shadcn/no-arbitrary-values": {
-      "count": 1
     }
   },
   "src/components/instances/preferences/ReannounceOverview.tsx": {
@@ -506,9 +480,6 @@
     }
   },
   "src/components/layout/SectionedPage.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-arbitrary-values": {
       "count": 1
     }
@@ -963,10 +934,10 @@
       "count": 5
     },
     "shadcn/no-arbitrary-values": {
-      "count": 2
+      "count": 1
     },
     "shadcn/no-restyle": {
-      "count": 13
+      "count": 12
     }
   },
   "src/components/torrents/AddTorrentPickers.tsx": {
@@ -1001,7 +972,7 @@
   },
   "src/components/torrents/CrossSeedDialog.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
+      "count": 1
     },
     "qui/button-icon-size": {
       "count": 7
@@ -1013,7 +984,7 @@
       "count": 1
     },
     "shadcn/no-restyle": {
-      "count": 21
+      "count": 20
     }
   },
   "src/components/torrents/CrossSeedWarning.tsx": {
@@ -1108,13 +1079,7 @@
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
     },
-    "qui/button-icon-size": {
-      "count": 1
-    },
     "qui/no-direct-effect": {
-      "count": 2
-    },
-    "shadcn/no-restyle": {
       "count": 2
     }
   },
@@ -1152,7 +1117,7 @@
       "count": 1
     },
     "qui/no-direct-effect": {
-      "count": 10
+      "count": 6
     },
     "shadcn/no-restyle": {
       "count": 2
@@ -1305,11 +1270,6 @@
   },
   "src/components/torrents/table/CompactRow.tsx": {
     "shadcn/require-static-classes": {
-      "count": 1
-    }
-  },
-  "src/components/torrents/table/GroupCopiesNoticePicture.tsx": {
-    "shadcn/no-arbitrary-values": {
       "count": 1
     }
   },

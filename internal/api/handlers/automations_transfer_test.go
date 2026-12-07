@@ -75,6 +75,14 @@ func TestAutomationRuleWithATransferSaves(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "keepStopped", stored.Conditions.TransferToInstance.After)
 
+	rec = create(rule(fmt.Sprintf(`{"enabled":true,"targetInstanceId":%d,"savePath":"","categoryFromSource":true,"tagsFromSource":true,"tags":["moved"]}`, target.ID)))
+	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &created))
+	stored, err = store.Get(t.Context(), models.InstanceRuleOwner(source.ID), created.ID)
+	require.NoError(t, err)
+	require.Equal(t, &models.TransferToInstanceAction{Enabled: true, TargetInstanceID: target.ID, CategoryFromSource: true, TagsFromSource: true,
+		Tags: []string{"moved"}}, stored.Conditions.TransferToInstance)
+
 	for _, tc := range []struct {
 		name   string
 		action string
@@ -84,6 +92,8 @@ func TestAutomationRuleWithATransferSaves(t *testing.T) {
 			`conditions.transferToInstance.after: after does not allow "later"; it allows removeWithFiles, keepFiles, keepSeeding, keepStopped` + "\n" +
 				`conditions.transferToInstance.way: way does not allow "rsync"; it allows auto, copy, bittorrent`},
 		{"missing target", action(target.ID+100, "", ""), "Target instance not found"},
+		{"category from the source and a category", strings.Replace(action(target.ID, "", ""), `"category":"archive"`, `"category":"archive","categoryFromSource":true`, 1),
+			"Transfer to instance: categoryFromSource and category cannot both be set"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := create(rule(tc.action))

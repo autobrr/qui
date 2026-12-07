@@ -134,5 +134,95 @@
     "allDisabled": "Alle Instanzen sind deaktiviert",
     "enableInstance": "Aktiviere eine Instanz unter Einstellungen → Instanzen, um Dashboard-Statistiken zu sehen.",
     "enableAction": "Instanzeinstellungen öffnen"
+  },
+  "layout": {
+    "edit": "Layout bearbeiten",
+    "editing": "Layout wird bearbeitet",
+    "dockLabel": "Steuerung für das Dashboard-Layout",
+    "columnsLabel": "Spaltenlayout",
+    "columns": {
+      "one": "1 Sp.",
+      "two": "2 Sp.",
+      "three": "3 Sp."
+    },
+    "presets": {
+      "button": "Vorlagen",
+      "title": "Start-Layouts",
+      "default": {
+        "title": "Standard",
+        "description": "Hauptkarten links, Seitenkarten kompakt rechts gestapelt"
+      },
+      "instancesFirst": {
+        "title": "Instanzen zuerst",
+        "description": "Hinweise und Instanzen in voller Breite oben, Statistiken darunter geteilt"
+      },
+      "threeColumn": {
+        "title": "3-Spalten-Übersicht",
+        "description": "Bibliotheksleiste oben mit drei Spalten darunter"
+      },
+      "calmFocus": {
+        "title": "Minimaler Fokus",
+        "description": "Eine Spalte mit nur Geschwindigkeit und Instanzen"
+      }
+    },
+    "cardsButton": "Karten",
+    "newCard": "Neu",
+    "shelfTitle": "Wähle eine Karte aus, um sie wieder hinzuzufügen",
+    "shelfAllPlaced": "Alle Karten sind auf deinem Dashboard",
+    "shelfEmptyHint": "Blende beliebige Karten über ihre Kopfleiste aus. Neue Dashboard-Karten aus künftigen Updates erscheinen hier.",
+    "closeShelf": "Kartenablage schließen",
+    "emptySaveHint": "Füge mindestens eine Karte hinzu, um dein Layout zu speichern.",
+    "reset": "Auf Standard zurücksetzen",
+    "cancel": "Abbrechen",
+    "done": "Fertig",
+    "savedToast": "Dashboard-Layout gespeichert",
+    "resizeSplit": "Spaltenaufteilung anpassen",
+    "autoHides": "Wird leer ausgeblendet",
+    "dragCard": "{{card}} ziehen",
+    "moveToZone": "{{card}} in einen anderen Bereich verschieben",
+    "moveToZoneShort": "In Bereich verschieben",
+    "moveUp": "{{card}} nach oben verschieben",
+    "moveDown": "{{card}} nach unten verschieben",
+    "hideCard": "{{card}} ausblenden",
+    "hideCardShort": "Karte ausblenden",
+    "chartHeight": {
+      "label": "Diagrammhöhe",
+      "compact": "S",
+      "standard": "M",
+      "tall": "L"
+    },
+    "cards": {
+      "speed-chart": "Geschwindigkeit & Diagramm",
+      "instances": "Instanzen",
+      "top-trackers": "Top-Tracker, letzte 24 Std.",
+      "needs-attention": "Braucht Aufmerksamkeit",
+      "storage": "Speicher",
+      "library": "Bibliothek"
+    },
+    "zones": {
+      "top": "Oben, volle Breite",
+      "col1": "Hauptspalte",
+      "col2": "Seitenspalte",
+      "col3": "Dritte Spalte",
+      "bottom": "Unten, volle Breite"
+    },
+    "emptyZone": {
+      "top": "Karte hier ablegen für einen oberen Bereich in voller Breite",
+      "col1": "Karten in der Hauptspalte ablegen",
+      "col2": "Karten in der Seitenspalte ablegen",
+      "col3": "Karten in der dritten Spalte ablegen",
+      "bottom": "Karte hier ablegen für einen unteren Bereich in voller Breite"
+    },
+    "emptyHints": {
+      "needs-attention": "Aktuell alles in Ordnung. Wird nur bei Warnungen angezeigt.",
+      "storage": "Wird angezeigt, wenn Instanzen freien Speicherplatz melden.",
+      "top-trackers": "Wird angezeigt, wenn ein 24-Std.-Upload-Verlauf vorliegt."
+    }
+  },
+  "featureNotice": {
+    "dashboardLayout": {
+      "title": "Dashboard anpassen",
+      "description": "Karten neu anordnen oder ausblenden und 1 bis 3 Spalten wählen. Jedes Anzeigeprofil behält sein eigenes Layout."
+    }
   }
 }

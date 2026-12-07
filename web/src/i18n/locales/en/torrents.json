@@ -479,14 +479,6 @@
       "unresolvedMixed": "Select values for all mixed fields before applying",
       "cancel": "Cancel"
     },
-    "createAndAssignCategory": {
-      "title": "Create & Assign Category",
-      "description": "Enter a name for the new category. It will be created and assigned to {{count}} torrent(s).",
-      "categoryName": "Category Name",
-      "placeholder": "Enter category name",
-      "cancel": "Cancel",
-      "confirm": "Create and Assign"
-    },
     "applyCount_one": "Apply to {{count}} torrent",
     "applyCount_other": "Apply to {{count}} torrents"
   },
@@ -1464,7 +1456,6 @@
   "addTorrentDialog": {
     "title": "Add New Torrent",
     "trigger": "Add Torrent",
-    "description": "Add a torrent file or magnet link to start downloading",
     "file": "File",
     "url": "URL",
     "validation": {
@@ -1907,11 +1898,6 @@
     "grouping": "Grouping…"
   },
   "featureNotice": {
-    "groupCopies": {
-      "title": "Group your cross-seeds",
-      "description": "Show the copies of one torrent as a single row.",
-      "action": "Try it"
-    },
     "displayProfiles": {
       "title": "Display profiles",
       "description": "Give each screen its own columns, row density, and sidebars. Pick the profile of this browser here.",

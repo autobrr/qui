@@ -11,14 +11,8 @@ import { instanceTrackersQueryOptions } from "@/hooks/useInstanceTrackers"
 import { type DockedSidebar, HeaderBrand } from "@/components/layout/HeaderBrand"
 import { HeaderInstanceTitle } from "@/components/layout/HeaderInstanceTitle"
 import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
-import { useSetPageHeaderSlot } from "@/components/layout/page-header-slot"
+import { useSetPageHeaderSlot, useSetPageHeaderUtilitySlot } from "@/components/layout/page-header-slot"
 import { SpreadsheetRibbonTabs } from "@/components/spreadsheet/SpreadsheetRibbonTabs"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
 import { TableActionsPlaceholder } from "@/components/torrents/TableActionsPlaceholder"
 import { TorrentManagementBar } from "@/components/torrents/TorrentManagementBar"
 import { themeArea } from "@/lib/theme-areas"
@@ -75,7 +69,7 @@ import { useTranslation } from "react-i18next"
 
 const InstancePreferencesDialog = preloadable(() => import("@/components/instances/preferences/InstancePreferencesDialog").then(m => m.InstancePreferencesDialog))
 const AddTorrentDialog = preloadable(() => import("@/components/torrents/AddTorrentDialog").then(m => m.AddTorrentDialog))
-const TorrentCreationTasks = preloadable(() => import("@/components/torrents/TorrentCreationTasks").then(m => m.TorrentCreationTasks))
+const TorrentCreationTasksDialog = preloadable(() => import("@/components/torrents/TorrentCreationTasksDialog").then(m => m.TorrentCreationTasksDialog))
 const TorrentCreatorDialog = preloadable(() => import("@/components/torrents/TorrentCreatorDialog").then(m => m.TorrentCreatorDialog))
 
 interface HiddenFilterTriggerProps {
@@ -212,6 +206,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
   const selectionSummary = useTorrentSelectionSummary()
   const isMobile = useIsMobile()
   const setPageHeaderSlot = useSetPageHeaderSlot()
+  const setPageUtilitySlot = useSetPageHeaderUtilitySlot()
 
   const selectedInstanceId = layoutRouteState.instanceId
   const isInstanceRoute = selectedInstanceId !== null
@@ -442,7 +437,7 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
                       label={t("header.tasksForInstance")}
                       instances={unifiedTorrentCreationInstances}
                       onSelectInstance={setUnifiedTasksInstanceId}
-                      onMenuOpen={() => void TorrentCreationTasks.preload()}
+                      onMenuOpen={() => void TorrentCreationTasksDialog.preload()}
                     />
                   </>
                 )}
@@ -651,6 +646,8 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
         {!shouldShowInstanceControls && (
           <>
             <PaletteTrigger className="mr-1" />
+            <div ref={isInstanceRoute ? undefined : setPageUtilitySlot} className="peer flex items-center gap-1 empty:hidden" />
+            <div aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border peer-empty:hidden" />
             <IncognitoToggle variant="ghost" />
           </>
         )}
@@ -700,22 +697,16 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
         const inst = activeInstances.find(i => i.id === unifiedTasksInstanceId)
         if (!inst) return null
         return (
-          <Dialog open={true} onOpenChange={(open) => { if (!open) setUnifiedTasksInstanceId(null) }}>
-            <DialogContent className="sm:max-w-screen-sm md:max-w-screen-md lg:max-w-screen-xl xl:max-w-screen-xl max-h-[85vh] overflow-hidden flex flex-col">
-              <DialogHeader>
-                <DialogTitle>{t("header.torrentCreationTasksTitle")}{inst ? ` — ${inst.name}` : ""}</DialogTitle>
-              </DialogHeader>
-              <div className="flex-1 overflow-auto">
-                <TorrentCreationTasks
-                  instanceId={unifiedTasksInstanceId}
-                  onCreateTorrent={() => {
-                    setUnifiedTasksInstanceId(null)
-                    setUnifiedCreateTorrentInstanceId(unifiedTasksInstanceId)
-                  }}
-                />
-              </div>
-            </DialogContent>
-          </Dialog>
+          <TorrentCreationTasksDialog
+            instanceId={unifiedTasksInstanceId}
+            instanceName={inst.name}
+            open={true}
+            onOpenChange={(open) => { if (!open) setUnifiedTasksInstanceId(null) }}
+            onCreateTorrent={() => {
+              setUnifiedTasksInstanceId(null)
+              setUnifiedCreateTorrentInstanceId(unifiedTasksInstanceId)
+            }}
+          />
         )
       })()}
 

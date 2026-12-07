@@ -8,7 +8,7 @@ import { BrandLogo, ThemeLogo } from "@/components/layout/HeaderBrand"
 import { HeaderInstanceTitle } from "@/components/layout/HeaderInstanceTitle"
 import { IncognitoToggle } from "@/components/layout/IncognitoToggle"
 import { MobileClientsTabPlaceholder } from "@/components/layout/MobileClientsTab"
-import { useSetPageHeaderSlot } from "@/components/layout/page-header-slot"
+import { useSetPageHeaderSlot, useSetPageHeaderUtilitySlot } from "@/components/layout/page-header-slot"
 import { PageHeaderSlotProvider } from "@/components/layout/PageHeaderSlotProvider"
 import { phoneTabClassName, phoneTabStateClassName, sidebarIconOnlyRowClassName, sidebarRowClassName, sidebarRowStateClassName } from "@/components/layout/shell-classes"
 import { SidebarMark } from "@/components/layout/Sidebar"
@@ -280,6 +280,7 @@ function InstanceHeader({ instanceId, controls, instances, search, dense, brand,
 function ShellSkeleton({ pathname = "", search, children }: AppShellSkeletonProps) {
   const { t } = useTranslation("common")
   const setPageHeaderSlot = useSetPageHeaderSlot()
+  const setPageUtilitySlot = useSetPageHeaderUtilitySlot()
   const { instanceId, showInstanceControls } = useLayoutRoute().state
   const [sidebarIconOnly] = usePersistedSidebarIconOnly()
   const [sidebarHidden] = usePersistedSidebarHidden()
@@ -325,6 +326,8 @@ function ShellSkeleton({ pathname = "", search, children }: AppShellSkeletonProp
               <div ref={setPageHeaderSlot} className="hidden min-w-0 flex-1 items-center gap-3 md:flex lg:first:ml-4" />
               <div className="flex shrink-0 items-center gap-1">
                 <PaletteTrigger className="mr-1" />
+                <div ref={setPageUtilitySlot} className="peer flex items-center gap-1 empty:hidden" />
+                <div aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border peer-empty:hidden" />
                 <IncognitoToggle variant="ghost" />
                 {actions}
               </div>

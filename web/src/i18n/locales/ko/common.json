@@ -278,7 +278,6 @@
     "smartSearchAuto": "250ms 일시정지 후 자동 검색",
     "smartSearchShortcut": "{{shortcutKey}}를 눌러 검색창으로 이동",
     "smartSearchPalette": "{{shortcutKey}}를 눌러 명령 팔레트 열기",
-    "torrentCreationTasksTitle": "토렌트 생성 작업",
     "allScope": "전체",
     "unified": "통합"
   },

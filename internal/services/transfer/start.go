@@ -119,14 +119,15 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		return nil, err
 	}
 
-	placement := Placement{SavePath: req.Placement.SavePath, Category: req.Placement.Category, Tags: req.Placement.Tags}
+	placement := Placement{SavePath: req.Placement.SavePath}
 	placement.SavePathOfTarget = placement.SavePath == ""
 	targetFiles, err := s.deps.Files.GetBackend(ctx, target.ID)
 	if err != nil {
 		return nil, fmt.Errorf("read the files of %s: %w", target.Name, err)
 	}
+	var folderOf func(category string) string
 	if placement.SavePathOfTarget {
-		if placement.SavePath, placement.AutoTMM, err = s.categorySavePath(ctx, target, targetFiles, placement.Category); err != nil {
+		if folderOf, placement.SavePath, placement.AutoTMM, err = s.categoryFolders(ctx, target, targetFiles, req.Placement, group, src); err != nil {
 			return nil, err
 		}
 	}
@@ -135,7 +136,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		return nil, refuse("The save path %q on %s is not an absolute path.", placement.SavePath, target.Name)
 	}
 	placement.SavePath = td.Clean(placement.SavePath)
-	members, err := s.members(ctx, source, target, group, placement)
+	members, err := s.members(ctx, source, target, group, placement, req.Placement, folderOf)
 	if err != nil {
 		return nil, err
 	}
@@ -287,19 +288,33 @@ func checkWay(source, target *models.Instance, forced Way) (Way, error) {
 	return "", refuse("Unknown way: %q.", forced)
 }
 
-func (s *Service) categorySavePath(ctx context.Context, target *models.Instance, files fsops.Backend, category string) (folder string, automatic bool, err error) {
+func (s *Service) categoryFolders(ctx context.Context, target *models.Instance, files fsops.Backend, req PlacementRequest, group []*source,
+	picked *source) (folderOf func(category string) string, savePath string, automatic bool, err error) {
+	category, _ := req.categoryAndTagsOf(&picked.torrent)
+	if leavesFolder(category) {
+		return nil, "", false, refuse("%s", categoryLeaves(category, picked.torrent.Name, target))
+	}
 	prefs, err := s.deps.Sync.GetAppPreferences(ctx, target.ID)
 	if err != nil {
-		return "", false, fmt.Errorf("read the default save path of %s: %w", target.Name, err)
+		return nil, "", false, fmt.Errorf("read the default save path of %s: %w", target.Name, err)
 	}
-	if category == "" {
-		return prefs.SavePath, prefs.AutoTmmEnabled, nil
+	if !slices.ContainsFunc(group, func(src *source) bool {
+		category, _ := req.categoryAndTagsOf(&src.torrent)
+		return category != ""
+	}) {
+		return func(string) string { return prefs.SavePath }, prefs.SavePath, prefs.AutoTmmEnabled, nil
 	}
-	folder, err = s.deps.Sync.CategorySaveFolder(ctx, pathsOf(target, files, prefs.SavePath), target.ID, &prefs, category)
+	folders, err := s.deps.Sync.CategorySaveFolders(ctx, pathsOf(target, files, prefs.SavePath), target.ID, &prefs)
 	if err != nil {
-		return "", false, fmt.Errorf("read the save path of category %q on %s: %w", category, target.Name, err)
+		return nil, "", false, fmt.Errorf("read the save paths of the categories on %s: %w", target.Name, err)
 	}
-	return folder, prefs.AutoTmmEnabled, nil
+	folderOf = func(category string) string {
+		if category == "" {
+			return prefs.SavePath
+		}
+		return folders(category)
+	}
+	return folderOf, folderOf(category), prefs.AutoTmmEnabled, nil
 }
 
 func pathsOf(inst *models.Instance, files fsops.Backend, savePath string) fsops.PathDialect {

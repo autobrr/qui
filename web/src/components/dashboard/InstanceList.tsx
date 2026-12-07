@@ -44,9 +44,9 @@ import type { TransferHistoryBytes } from "@/types"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { AlertCircle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Database, Plus, RefreshCcw, Turtle } from "lucide-react"
-import { lazy, memo, Suspense, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react"
+import { lazy, memo, Suspense, useCallback, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react"
 
-const LazyBottomSheet = lazy(() => import("@/components/kit/ResponsiveDialog").then(m => ({ default: m.BottomSheet })))
+const LazyResponsiveDialog = lazy(() => import("@/components/kit/ResponsiveDialog").then(m => ({ default: m.ResponsiveDialog })))
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -101,7 +101,7 @@ function IssueCounts({ issues, links }: { issues: InstanceIssue[]; links: boolea
   const label = useIssueLabel()
   const count = useCount()
   return (
-    <span className="flex justify-end">
+    <span className="flex flex-wrap justify-end gap-0.5">
       {issues.map(issue => {
         const content = (
           <>
@@ -192,17 +192,37 @@ function Speed({ value, unit, direction }: { value: number; unit: SpeedUnit; dir
 
 export function InstanceList({ statsData, layerOf, days, dayUploaded }: InstanceListProps) {
   const desktop = useMediaQuery("(min-width: 1024px)")
+  const [measuredWidth, setMeasuredWidth] = useState(0)
   const [sheetId, setSheetId] = useState<number | null>(null)
-  const sheet = statsData.find(d => d.instance.id === sheetId)
 
-  if (desktop) {
-    return <InstanceTable statsData={statsData} layerOf={layerOf} days={days} dayUploaded={dayUploaded} />
-  }
+  const containerRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el || typeof ResizeObserver === "undefined") return
+    const initial = el.getBoundingClientRect().width
+    if (initial > 0) setMeasuredWidth(initial)
+    const observer = new ResizeObserver(entries => {
+      const entry = entries[0]
+      if (entry && entry.contentRect.width > 0) setMeasuredWidth(entry.contentRect.width)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  const showTable = measuredWidth > 0 ? measuredWidth >= 600 : desktop
+  if (showTable && sheetId !== null) setSheetId(null)
+  const showDayBar = measuredWidth > 0 ? measuredWidth >= 780 : desktop
+  const sheet = showTable ? undefined : statsData.find(d => d.instance.id === sheetId)
+
   return (
-    <>
-      <InstanceLines statsData={statsData} layerOf={layerOf} onOpen={setSheetId} />
-      <InstanceSheet d={sheet} layer={sheet ? layerOf.get(sheet.instance.id) ?? OTHER_LAYER : OTHER_LAYER} day={sheet ? days?.get(sheet.instance.id) : undefined} hasHistory={days !== undefined} onClose={() => setSheetId(null)} />
-    </>
+    <div ref={containerRef} className="min-w-0">
+      {showTable ? (
+        <InstanceTable statsData={statsData} layerOf={layerOf} days={days} dayUploaded={dayUploaded} showDayBar={showDayBar} />
+      ) : (
+        <>
+          <InstanceLines statsData={statsData} layerOf={layerOf} onOpen={setSheetId} />
+          <InstanceSheet d={sheet} layer={sheet ? layerOf.get(sheet.instance.id) ?? OTHER_LAYER : OTHER_LAYER} day={sheet ? days?.get(sheet.instance.id) : undefined} hasHistory={days !== undefined} onClose={() => setSheetId(null)} />
+        </>
+      )}
+    </div>
   )
 }
 
@@ -249,13 +269,14 @@ function InstanceLines({ statsData, layerOf, onOpen }: { statsData: DashboardIns
   )
 }
 
-function InstanceTable({ statsData, layerOf, days, dayUploaded }: InstanceListProps) {
+function InstanceTable({ statsData, layerOf, days, dayUploaded, showDayBar = true }: InstanceListProps & { showDayBar?: boolean }) {
   const { t } = useTranslation("dashboard")
   const count = useCount()
   const [unit] = useSpeedUnits()
   const offlineText = useOfflineText()
   const point = usePointLayer()
-  const columns = days ? 6 : 5
+  const hasDayColumn = Boolean(days) && showDayBar
+  const columns = hasDayColumn ? 6 : 5
   const [openIds, setOpenIds] = useDashboardOpenInstances()
   const settled = useClientSettingsSettled()
   const ids = statsData.map(d => d.instance.id)
@@ -265,7 +286,15 @@ function InstanceTable({ statsData, layerOf, days, dayUploaded }: InstanceListPr
   const allLabel = allOpen ? t("instances.collapseAll") : t("instances.expandAll")
 
   return (
-    <Table aria-label={t("instances.title")}>
+    <Table aria-label={t("instances.title")} className="table-fixed">
+      <colgroup>
+        <col />
+        {hasDayColumn && <col className="w-[21%]" />}
+        <col className="w-28" />
+        <col className="w-28" />
+        <col className="w-20" />
+        <col className="w-28" />
+      </colgroup>
       <TableHeader>
         <TableRow className="text-xs hover:bg-transparent">
           <TableHead className="pl-6">
@@ -281,7 +310,7 @@ function InstanceTable({ statsData, layerOf, days, dayUploaded }: InstanceListPr
               </Tooltip>
             </span>
           </TableHead>
-          {days && <TableHead>{t("instances.uploaded24h")}</TableHead>}
+          {hasDayColumn && <TableHead>{t("instances.uploaded24h")}</TableHead>}
           <TableHead className="text-right">{t("instances.upload")}</TableHead>
           <TableHead className="text-right">{t("instances.download")}</TableHead>
           <TableHead className="text-right">{t("instances.torrents")}</TableHead>
@@ -317,15 +346,15 @@ function InstanceTable({ statsData, layerOf, days, dayUploaded }: InstanceListPr
               onBlur={() => point(undefined)}
               className={cn("h-11 tabular-nums has-data-pointed:bg-muted/50", canOpen && "cursor-pointer")}
             >
-              <TableCell className="max-w-[16rem] pl-6">
-                <span className="flex min-w-0 items-center gap-2.5">
+              <TableCell className="pl-6">
+                <span className="flex min-w-0 items-center gap-2">
                   <Swatch d={d} layer={layer} />
                   <InstanceMarkIcon instanceId={id} problem={!d.instance.connected} />
                   {health === "ok" ? (
                     <Link to="/instances/$instanceId" params={{ instanceId: String(id) }} onClick={event => event.stopPropagation()} className="min-w-0 font-medium underline-offset-4 hover:underline">
                       <TruncatedText openOnTap={false} className="block">{d.instance.name}</TruncatedText>
                     </Link>
-                  ) : <TruncatedText className="font-medium">{d.instance.name}</TruncatedText>}
+                  ) : <TruncatedText className="min-w-0 font-medium">{d.instance.name}</TruncatedText>}
                   <DataStatus d={d} />
                   {health === "ok" && <AltSpeedButton instanceId={id} altSpeedEnabled={d.altSpeedEnabled} />}
                   {canOpen && <ChevronDown className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", isOpen && "rotate-180")} />}
@@ -333,13 +362,13 @@ function InstanceTable({ statsData, layerOf, days, dayUploaded }: InstanceListPr
               </TableCell>
               {health === "ok" ? (
                 <>
-                  {days && (
-                    <TableCell className="w-[30%]">
-                      <span className="flex items-center gap-3">
+                  {hasDayColumn && (
+                    <TableCell>
+                      <span className="flex items-center gap-2">
                         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted [tr[data-state=selected]_&]:bg-foreground/10">
                           <span className="block h-full rounded-full" style={{ width: `${dayUploaded ? ((day?.uploaded ?? 0) / dayUploaded) * 100 : 0}%`, background: layerColor(layer) }} />
                         </span>
-                        <span className="w-20 whitespace-nowrap text-right text-muted-foreground">{formatBytes(day?.uploaded ?? 0)}</span>
+                        <span className="w-18 shrink-0 whitespace-nowrap text-right text-muted-foreground">{formatBytes(day?.uploaded ?? 0)}</span>
                       </span>
                     </TableCell>
                   )}
@@ -597,7 +626,8 @@ function InstanceSheet({ d, layer, day, hasHistory, onClose }: { d: DashboardIns
   if (!d) return null
   return (
     <Suspense fallback={null}>
-      <LazyBottomSheet
+      <LazyResponsiveDialog
+        kind="quick"
         open
         onOpenChange={isOpen => !isOpen && onClose()}
         title={(
@@ -622,7 +652,7 @@ function InstanceSheet({ d, layer, day, hasHistory, onClose }: { d: DashboardIns
             </>
           )}
         </div>
-      </LazyBottomSheet>
+      </LazyResponsiveDialog>
     </Suspense>
   )
 }

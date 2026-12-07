@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DialogActions } from "@/components/kit/DialogActions"
 import { TablePlaceholder } from "@/components/kit/Placeholder"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
 import { PathCell } from "@/components/ui/path-cell"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -131,141 +132,138 @@ export function OrphanScanPreviewDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl max-h-[85dvh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle>{t("preferences.orphanScanPreview.title")}</DialogTitle>
-          <DialogDescription>
-            {deleteUnavailable ? t("preferences.orphanScanPreview.remoteDescription") : t("preferences.orphanScanPreview.description")}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="text-sm text-muted-foreground">
-          {t("preferences.orphanScanPreview.itemsCount", { count: run.filesFound, size: formatBytes(totalSize) })}
-          {run.truncated && t("preferences.orphanScanPreview.truncated")}
-        </div>
-
-        {run.errorMessage && (
-          <div role="alert" className="shrink-0 max-h-40 overflow-auto rounded-md border border-warning/20 bg-warning/10 p-3 text-sm text-warning">
-            {run.partial && <p className="mb-1 font-medium">{t("preferences.orphanScanOverview.statusPartial")}</p>}
-            <p className="whitespace-pre-wrap break-all">{incognito.reason(run.errorMessage)}</p>
-          </div>
-        )}
-
-        <div className="flex-1 min-h-0 overflow-hidden border rounded-lg">
-          <Table stickyHeader containerClassName="max-h-[50vh]" className="min-w-[640px]">
-            <TableHeader className="bg-muted">
-              <TableRow className="hover:bg-transparent">
-                <TableHead>{t("preferences.orphanScanPreview.path")}</TableHead>
-                <TableHead className="text-right">{t("preferences.orphanScanPreview.size")}</TableHead>
-                <TableHead className="text-right">{t("preferences.orphanScanPreview.modified")}</TableHead>
-                <TableHead>{t("preferences.orphanScanPreview.status")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {files.map((f) => (
-                <TableRow key={f.id} className="hover:bg-muted/30">
-                  <TableCell className="w-full max-w-0">
-                    <div className="flex items-center gap-1.5">
-                      {f.isAbandonedDir && (
-                        <Folder
-                          className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                          aria-label={t("preferences.orphanScanPreview.directory")}
-                        />
-                      )}
-                      <PathCell path={f.filePath} shownPath={incognito.filePath(f.filePath)} />
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-muted-foreground">
-                    {f.isAbandonedDir ? "-" : formatBytes(f.fileSize)}
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-muted-foreground">
-                    {f.modifiedAt ? formatISOTimestamp(f.modifiedAt) : "-"}
-                  </TableCell>
-                  <TableCell>
-                    <div className="text-xs font-mono text-muted-foreground whitespace-nowrap">
-                      {t(`preferences.orphanScanPreview.statusLabels.${f.status}`, f.status)}
-                      {f.errorMessage ? (
-                        <div className="mt-1 text-[11px] text-muted-foreground/80 whitespace-pre-wrap break-all">
-                          {incognito.reason(f.errorMessage)}
-                        </div>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {runQuery.isLoading && files.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="p-0">
-                    <TablePlaceholder rows={4} />
-                  </TableCell>
-                </TableRow>
-              )}
-              {!runQuery.isLoading && files.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="p-6 text-center text-muted-foreground">
-                    {t("preferences.orphanScanPreview.noItems")}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-          {hasMore && (
-            <div className="flex items-center justify-between gap-3 p-2 text-xs text-muted-foreground border-t bg-muted/30">
-              <span>{t("preferences.orphanScanPreview.showing", { shown: files.length, total: totalItems })}</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={handleLoadMore}
-                pending={runQuery.isFetching}
-              >
-                {t("preferences.orphanScanPreview.loadMore")}
-              </Button>
-            </div>
+    <ResponsiveDialog
+      kind="quick"
+      size="wide"
+      bodyScroll="none"
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissible={!confirmMutation.isPending}
+      title={t("preferences.orphanScanPreview.title")}
+      description={deleteUnavailable ? t("preferences.orphanScanPreview.remoteDescription") : t("preferences.orphanScanPreview.description")}
+      footer={(
+        <DialogActions
+          note={deleteUnavailable && (
+            <p className="text-sm text-muted-foreground">
+              {run.filesystemMode === "remote"
+                ? t("preferences.orphanScanPreview.remoteDeleteUnavailable")
+                : t("preferences.orphanScanPreview.localDeleteUnavailable")}
+            </p>
           )}
-        </div>
-
-        {deleteUnavailable && (
-          <p className="text-sm text-muted-foreground">
-            {run.filesystemMode === "remote"
-              ? t("preferences.orphanScanPreview.remoteDeleteUnavailable")
-              : t("preferences.orphanScanPreview.localDeleteUnavailable")}
-          </p>
-        )}
-
-        <DialogFooter className="mt-4 sm:justify-between">
-          <div>
-            {totalItems > 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleExport}
-                pending={exportState.phase === "exporting"}
-              >
-                <Download />
-                {exportState.phase === "exporting"
-                  ? t("preferences.orphanScanPreview.exporting", { done: exportState.done, total: totalItems })
-                  : t("preferences.orphanScanPreview.exportCSV")}
-              </Button>
-            )}
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              {t("preferences.orphanScanPreview.close")}
-            </Button>
+          secondary={totalItems > 0 && (
             <Button
-              variant="destructive"
-              onClick={handleConfirm}
-              pending={confirmMutation.isPending}
-              disabled={!loadedRun || loadedRun.status !== "preview_ready" || deleteUnavailable}
+              type="button"
+              variant="outline"
+              onClick={handleExport}
+              pending={exportState.phase === "exporting"}
             >
-              <Trash2 />
-              {t("preferences.orphanScanPreview.deleteItems", { count: run.filesFound, size: formatBytes(totalSize) })}
+              <Download />
+              {exportState.phase === "exporting"
+                ? t("preferences.orphanScanPreview.exporting", { done: exportState.done, total: totalItems })
+                : t("preferences.orphanScanPreview.exportCSV")}
+            </Button>
+          )}
+        >
+          <Button type="button" variant="outline" disabled={confirmMutation.isPending} onClick={() => onOpenChange(false)}>
+            {t("preferences.orphanScanPreview.close")}
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={handleConfirm}
+            pending={confirmMutation.isPending}
+            disabled={!loadedRun || loadedRun.status !== "preview_ready" || deleteUnavailable}
+          >
+            <Trash2 />
+            {t("preferences.orphanScanPreview.deleteItems", { count: run.filesFound, size: formatBytes(totalSize) })}
+          </Button>
+        </DialogActions>
+      )}
+    >
+      <div className="shrink-0 pb-3 text-sm text-muted-foreground">
+        {t("preferences.orphanScanPreview.itemsCount", { count: run.filesFound, size: formatBytes(totalSize) })}
+        {run.truncated && t("preferences.orphanScanPreview.truncated")}
+      </div>
+
+      {run.errorMessage && (
+        <div role="alert" className="mb-3 shrink-0 max-h-40 overflow-auto rounded-md border border-warning/20 bg-warning/10 p-3 text-sm text-warning">
+          {run.partial && <p className="mb-1 font-medium">{t("preferences.orphanScanOverview.statusPartial")}</p>}
+          <p className="whitespace-pre-wrap break-all">{incognito.reason(run.errorMessage)}</p>
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
+        <Table stickyHeader containerClassName="min-h-0 flex-1" className="min-w-[640px]">
+          <TableHeader className="bg-muted">
+            <TableRow className="hover:bg-transparent">
+              <TableHead>{t("preferences.orphanScanPreview.path")}</TableHead>
+              <TableHead className="text-right">{t("preferences.orphanScanPreview.size")}</TableHead>
+              <TableHead className="text-right">{t("preferences.orphanScanPreview.modified")}</TableHead>
+              <TableHead>{t("preferences.orphanScanPreview.status")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {files.map((f) => (
+              <TableRow key={f.id} className="hover:bg-muted/30">
+                <TableCell className="w-full max-w-0">
+                  <div className="flex items-center gap-1.5">
+                    {f.isAbandonedDir && (
+                      <Folder
+                        className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                        aria-label={t("preferences.orphanScanPreview.directory")}
+                      />
+                    )}
+                    <PathCell path={f.filePath} shownPath={incognito.filePath(f.filePath)} />
+                  </div>
+                </TableCell>
+                <TableCell className="text-right font-mono text-muted-foreground">
+                  {f.isAbandonedDir ? "-" : formatBytes(f.fileSize)}
+                </TableCell>
+                <TableCell className="text-right font-mono text-muted-foreground">
+                  {f.modifiedAt ? formatISOTimestamp(f.modifiedAt) : "-"}
+                </TableCell>
+                <TableCell>
+                  <div className="text-xs font-mono text-muted-foreground whitespace-nowrap">
+                    {t(`preferences.orphanScanPreview.statusLabels.${f.status}`, f.status)}
+                    {f.errorMessage ? (
+                      <div className="mt-1 text-[11px] text-muted-foreground/80 whitespace-pre-wrap break-all">
+                        {incognito.reason(f.errorMessage)}
+                      </div>
+                    ) : null}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+            {runQuery.isLoading && files.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={4} className="p-0">
+                  <TablePlaceholder rows={4} />
+                </TableCell>
+              </TableRow>
+            )}
+            {!runQuery.isLoading && files.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={4} className="p-6 text-center text-muted-foreground">
+                  {t("preferences.orphanScanPreview.noItems")}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+        {hasMore && (
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t bg-muted/30 p-2 text-xs text-muted-foreground">
+            <span>{t("preferences.orphanScanPreview.showing", { shown: files.length, total: totalItems })}</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={handleLoadMore}
+              pending={runQuery.isFetching}
+            >
+              {t("preferences.orphanScanPreview.loadMore")}
             </Button>
           </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        )}
+      </div>
+    </ResponsiveDialog>
   )
 }

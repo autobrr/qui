@@ -12,4 +12,5 @@ export const bottomBarAllowlist = {
   'src/components/layout/PageVersionBar.tsx': 'On a phone, the notice of a newer qui floats above the nav.',
   'src/components/torrents/TorrentCardsMobile.tsx': 'The torrent list on a phone has its own selection mode, over a list that loads its rows while the user scrolls.',
   'src/components/support/SupportDialog.tsx': 'On a phone, the checkout button of the support dialog stays in view.',
+  'src/components/dashboard/DashboardLayoutDock.tsx': 'The floating dock for Dashboard layout editing.',
 }

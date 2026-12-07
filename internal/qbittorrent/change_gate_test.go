@@ -195,7 +195,9 @@ func TestTheGateEndsTheSharesOfTheNamedTorrentsWhenItCannotReadTheList(t *testin
 		ender := &fakeShareEnder{active: true, stub: r.stub, endpoint: "torrents/delete"}
 		r.sm.SetShareEnder(ender)
 		r.stub.FailSyncs = r.stub.Syncs() + 100
-		require.NoError(t, r.sm.passGate(t.Context(), r.instanceID, tc.change.On([]string{hashC}), userActor))
+		release, err := r.sm.Admit(t.Context(), r.instanceID, tc.change.On([]string{hashC}), userActor)
+		require.NoError(t, err)
+		release()
 		require.Equal(t, tc.want, ender.ended, tc.change.Kind.String())
 	}
 }

@@ -433,12 +433,17 @@ describe("WorkflowDialog Transfer to Instance", () => {
     mocks.instancesQuery.data = []
   })
 
-  it("saves each field of the action as the rule has it", async () => {
-    mocks.save.mockResolvedValue({})
-    const transferToInstance: TransferToInstanceAction = {
+  it.each<[string, TransferToInstanceAction]>([
+    ["a category and tags", {
       enabled: true, targetInstanceId: 2, savePath: "/archive/{{ .Category }}", category: "linux", tags: ["moved", "old"],
       after: "keepFiles", leaveStopped: true, way: "copy",
-    }
+    }],
+    ["the category and the tags of the source", {
+      enabled: true, targetInstanceId: 2, savePath: "", categoryFromSource: true, tags: ["handover"], tagsFromSource: true,
+      after: "removeWithFiles", way: "auto",
+    }],
+  ])("saves each field of the action as the rule has it: %s", async (_, transferToInstance) => {
+    mocks.save.mockResolvedValue({})
     const client = renderRule({ schemaVersion: "1", transferToInstance })
 
     fireEvent.change(screen.getByLabelText(key("nameLabel")), { target: { value: "Renamed" } })
