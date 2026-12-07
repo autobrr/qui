@@ -3,16 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { crossSeedRouteKey, useCrossSeedRoutes } from "@/hooks/useCrossSeedRoutes"
 import { api } from "@/lib/api"
 import type { CrossSeedRouteStatus } from "@/types"
@@ -55,23 +46,20 @@ export function RouteProtectionConfirmDialog({
   onConfirm,
   confirmLabel,
   ...notice
-}: RouteProtectionNoticeProps & { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void; confirmLabel: string }) {
+}: RouteProtectionNoticeProps & { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void | Promise<unknown>; confirmLabel: string }) {
   const { t } = useTranslation("crossseed")
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("routeConfirm.title")}</AlertDialogTitle>
-        </AlertDialogHeader>
-        <AlertDialogDescription asChild>
-          <div><RouteProtectionNotice {...notice} /></div>
-        </AlertDialogDescription>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("routeConfirm.cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} disabled={notice.routedTorrents === undefined}>{confirmLabel}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      reversible={!notice.clear}
+      title={t("routeConfirm.title")}
+      description={<RouteProtectionNotice {...notice} />}
+      cancelLabel={t("routeConfirm.cancel")}
+      confirmLabel={confirmLabel}
+      confirmDisabled={notice.routedTorrents === undefined}
+      onConfirm={onConfirm}
+    />
   )
 }
 

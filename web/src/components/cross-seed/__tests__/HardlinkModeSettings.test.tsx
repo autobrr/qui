@@ -246,6 +246,27 @@ describe("HardlinkModeSettings", () => {
       await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1))
       expect(screen.queryByText("routeConfirm.title")).toBeNull()
     })
+
+    it("keeps the route protection confirm locked while the instance saves and open if it fails", async () => {
+      mocks.getCrossSeedRoute.mockResolvedValue(read)
+      saveBaseDirs("/data/more")
+
+      const dialog = await screen.findByRole("alertdialog")
+      const confirm = screen.getByRole<HTMLButtonElement>("button", { name: "rules.saveInstance" })
+      fireEvent.click(confirm)
+
+      await waitFor(() => expect(confirm.disabled).toBe(true))
+      fireEvent.keyDown(dialog, { key: "Escape" })
+      expect(screen.queryByRole("alertdialog")).not.toBeNull()
+
+      const [, callbacks] = mocks.instances.updateInstance.mock.calls[0]
+      act(() => {
+        callbacks.onError(new Error("save failed"))
+        callbacks.onSettled()
+      })
+      await waitFor(() => expect(confirm.disabled).toBe(false))
+      expect(screen.queryByRole("alertdialog")).not.toBeNull()
+    })
   })
 
   describe("on a Cross-seed instance", () => {

@@ -1,8 +1,4 @@
 {
-  "src/components/backups/RestoreConfirmDialog.tsx": "Moves to ConfirmDialog in #5073.",
-  "src/components/cross-seed/DirScanTab.tsx": "Moves to ResponsiveDialog in #5073.",
-  "src/components/cross-seed/RouteProtectionConfirm.tsx": "Moves to ConfirmDialog in #5073.",
-  "src/components/cross-seed/RunFooter.tsx": "Moves to ResponsiveDialog in #5073.",
   "src/components/display-profiles/NewDisplayProfileDialog.tsx": "Moves to ResponsiveDialog in #5068.",
   "src/components/instances/preferences/AutomationActivityRunDialog.tsx": "Moves to ResponsiveDialog in #5071.",
   "src/components/instances/preferences/GlobalRuleDialogs.tsx": "Moves to ResponsiveDialog in #5071.",
@@ -16,9 +12,6 @@
   "src/components/instances/preferences/WorkflowsOverview.tsx": "Moves to ConfirmDialog in #5071.",
   "src/components/problem-reports/ProblemReportDialog.tsx": "Moves to ResponsiveDialog in #5068.",
   "src/components/problem-reports/SentReports.tsx": "Moves to ResponsiveDialog in #5068.",
-  "src/components/rss/FeedAddDialogs.tsx": "Moves to ResponsiveDialog in #5073.",
-  "src/components/rss/FeedEditDialog.tsx": "Moves to ResponsiveDialog in #5073.",
-  "src/components/rss/RuleDialogs.tsx": "Moves to ResponsiveDialog in #5073.",
   "src/components/settings/ApiKeysManager.tsx": "Moves to ResponsiveDialog in #5074.",
   "src/components/settings/InstallUpdateButton.tsx": "Moves to ConfirmDialog in #5074.",
   "src/components/settings/RestartButton.tsx": "Moves to ConfirmDialog in #5074.",
@@ -28,6 +21,5 @@
   "src/components/transfers/TransferDetailsDialog.tsx": "Moves to ResponsiveDialog in #5074.",
   "src/components/transfers/TransferDialog.tsx": "Moves to ResponsiveDialog in #5074.",
   "src/components/ui/SystemNotice.tsx": "Moves to ResponsiveDialog in #5068.",
-  "src/components/whats-new/WhatsNewDialog.tsx": "Moves to ResponsiveDialog in #5068.",
-  "src/pages/InstanceBackups.tsx": "Moves to ResponsiveDialog in #5073."
+  "src/components/whats-new/WhatsNewDialog.tsx": "Moves to ResponsiveDialog in #5068."
 }

@@ -146,7 +146,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
     saveInstance(instance)
   }
 
-  const saveInstance = (instance: Instance) => {
+  const saveInstance = (instance: Instance, settled?: { resolve: () => void; reject: (error: unknown) => void }) => {
     const form = getForm(instance)
     setSavingId(instance.id)
     updateInstance({
@@ -167,11 +167,13 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
           description: instance.name,
         })
         setDirtyMap((prev) => ({ ...prev, [instance.id]: false }))
+        settled?.resolve()
       },
       onError: (error) => {
         toast.error(t("toast.failedToSaveSettings"), {
           description: error instanceof Error ? error.message : t("toast.unknownError"),
         })
+        settled?.reject(error)
       },
       onSettled: () => setSavingId((current) => current === instance.id ? null : current),
     })
@@ -404,10 +406,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
         crossSeedName={pendingSave?.crossSeedName ?? ""}
         routedTorrents={pendingSave?.routedTorrents}
         confirmLabel={t("rules.saveInstance", { instance: pendingSave?.instance.name ?? "" })}
-        onConfirm={() => {
-          if (pendingSave) saveInstance(pendingSave.instance)
-          setPendingSave(null)
-        }}
+        onConfirm={() => pendingSave ? new Promise<void>((resolve, reject) => saveInstance(pendingSave.instance, { resolve, reject })) : undefined}
       />
     </Collapsible>
   )

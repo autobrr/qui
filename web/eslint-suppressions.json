@@ -75,7 +75,7 @@
   },
   "src/components/cross-seed/DirScanTab.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
+      "count": 2
     },
     "qui/no-direct-effect": {
       "count": 2
@@ -2111,7 +2111,7 @@
       "count": 2
     },
     "qui/button-icon-size": {
-      "count": 22
+      "count": 20
     },
     "qui/incognito-screen": {
       "count": 14

@@ -320,7 +320,7 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
       <RouteProtectionConfirmDialog
         open={confirm !== null}
         onOpenChange={(open) => { if (!open) setConfirm(null) }}
-        onConfirm={() => (confirm?.clear ? clearRoute : saveRoute).mutate()}
+        onConfirm={() => (confirm?.clear ? clearRoute : saveRoute).mutateAsync()}
         sourceName={instance.name}
         crossSeedName={savedCrossSeed?.name ?? ""}
         routedTorrents={routeReadFailed || confirm?.countUnknown ? null : confirmRows && countRoutedTorrents(confirmRows)}

@@ -659,4 +659,26 @@ describe("CrossSeedRouteForm confirm", () => {
     fireEvent.click(await confirmButton())
     await waitFor(() => expect(writes).toEqual(["clear"]))
   })
+
+  it("keeps the route protection confirm locked while saving and open on failure", async () => {
+    serveSaved()
+    let failSave: () => void = () => {}
+    server.use(
+      http.put("*/api/cross-seed/routes/1", () => new Promise<Response>(resolve => {
+        failSave = () => resolve(HttpResponse.json({ error: "save failed" }, { status: 500 }))
+      }))
+    )
+    fireEvent.change(await screen.findByDisplayValue("/mnt/a"), { target: { value: "/mnt/x" } })
+    fireEvent.click(screen.getByRole("button", { name: "routeForm.saveRoute" }))
+
+    const confirm = await confirmButton() as HTMLButtonElement
+    fireEvent.click(confirm)
+    await waitFor(() => expect(confirm.disabled).toBe(true))
+    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" })
+    expect(screen.queryByRole("alertdialog")).not.toBeNull()
+
+    failSave()
+    await waitFor(() => expect(confirm.disabled).toBe(false))
+    expect(screen.queryByRole("alertdialog")).not.toBeNull()
+  })
 })
