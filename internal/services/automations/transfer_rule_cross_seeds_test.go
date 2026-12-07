@@ -35,7 +35,6 @@ func TestTransferToInstanceLeavesTheCrossSeedsThatTheRuleDidNotMatch(t *testing.
 
 	_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, true)
 	require.NoError(t, err)
-	runner.startErr = map[string]error{runningHash: transfer.ErrClaimed}
 	_, err = svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
 	require.NoError(t, err)
 
@@ -50,7 +49,8 @@ func TestTransferToInstanceLeavesTheCrossSeedsThatTheRuleDidNotMatch(t *testing.
 			require.ElementsMatch(t, []string{runningHash, stoppedHash}, allowedOf(t, req), "the torrents that the rule matched in the run")
 		}
 	}
-	require.Equal(t, runner.previews, runner.started, "the dry run asks for the Transfers that the run starts")
+	require.Len(t, runner.previews, 2*len(runner.started), "the plan of each run asks for each Transfer once")
+	require.Equal(t, runner.previews[:3], runner.started, "the dry run asks for the Transfers that the run starts")
 }
 
 func TestTransferToInstanceDryRunListsOneOfTwoTransfersThatLeaveEachOther(t *testing.T) {
@@ -99,4 +99,30 @@ func TestDryRunHoldsEachTorrentThatATransferReads(t *testing.T) {
 			require.ElementsMatch(t, hashes(runningHash, stoppedHash, doomedHash), heldBy(&tc.preview))
 		})
 	}
+}
+
+func TestTransferToInstanceRunStartsTheTransfersThatTheDryRunLists(t *testing.T) {
+	svc, _, runner, instanceIDs := transferRig(t, everyActionTorrents())
+	runner.preview = map[string]*transfer.Preview{
+		runningHash: {Way: transfer.WaySFTP, Members: members(runningHash), Left: []infohash.Hash{mustHash(doomedHash)}},
+		stoppedHash: {Way: transfer.WaySFTP, Members: members(stoppedHash), Left: []infohash.Hash{mustHash(doomedHash)}},
+	}
+	rules := []*models.Automation{
+		transferRule(1, instanceIDs[1], models.TransferToInstanceAction{SavePath: "/archive", LeaveCrossSeeds: true, Condition: nameIs("running")}),
+		transferRule(2, instanceIDs[1], models.TransferToInstanceAction{SavePath: "/archive", LeaveCrossSeeds: true, Condition: nameIs("stopped")}),
+	}
+
+	activities, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, true)
+	require.NoError(t, err)
+	var listed []string
+	for _, view := range transferActivities(t, svc, instanceIDs[0], activities) {
+		for _, item := range view.Items {
+			listed = append(listed, item.Hash)
+		}
+	}
+	_, err = svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
+	require.NoError(t, err)
+
+	require.Equal(t, []string{stoppedHash}, listed, "both Transfers read the files of the pack that they leave")
+	require.Equal(t, listed, runner.hashes(), "the run starts the Transfers of the plan, even when the first one ends before the second one starts")
 }

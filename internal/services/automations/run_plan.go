@@ -218,6 +218,8 @@ type runPlanInput struct {
 	crossSeeds    *crossSeedGroups
 	evalCtx       *EvalContext
 	scope         *ruleScope
+
+	admitTransfers bool
 }
 
 func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
@@ -300,6 +302,9 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 		})
 	}
 	allowMatched(plan.transfers)
+	if in.admitTransfers {
+		plan.transfers = s.admitTransfers(ctx, in.instanceID, plan.transfers)
+	}
 	if len(waitingExports) > 0 {
 		log.Debug().Int("instanceID", in.instanceID).Int("count", len(waitingExports)).
 			Msg("automations: exports wait for a later run, their torrents are moving")

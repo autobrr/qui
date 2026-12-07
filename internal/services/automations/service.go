@@ -1882,6 +1882,8 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		crossSeeds:    crossSeeds,
 		evalCtx:       evalCtx,
 		scope:         scope,
+
+		admitTransfers: true,
 	})
 
 	if dryRun {

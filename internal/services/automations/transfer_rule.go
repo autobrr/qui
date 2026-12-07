@@ -43,6 +43,8 @@ type pendingTransfer struct {
 	rule          ruleRef
 	failureReason string
 	exportsToDo   map[infohash.Hash]int
+	preview       *transfer.Preview
+	previewErr    error
 }
 
 func (s *Service) now() time.Time {
@@ -156,20 +158,6 @@ func (p pendingTransfer) takesExport(members []transfer.Member) bool {
 	})
 }
 
-func (s *Service) start(ctx context.Context, instanceID int, pending pendingTransfer) (waits bool, err error) {
-	if len(pending.exportsToDo) > 0 {
-		preview, err := s.transferRunner.Preview(ctx, pending.request(instanceID))
-		if err != nil {
-			return false, err
-		}
-		if pending.takesExport(preview.Members) {
-			return true, nil
-		}
-	}
-	_, err = s.transferRunner.Start(ctx, pending.request(instanceID))
-	return false, err
-}
-
 func (p pendingTransfer) request(instanceID int) transfer.Request {
 	return transfer.Request{
 		SourceInstanceID: instanceID,
@@ -193,9 +181,12 @@ func quiet(err error) bool {
 func (s *Service) startTransfers(ctx context.Context, instanceID int, transfers []pendingTransfer, summary *automationSummary) {
 	for i, pending := range transfers {
 		reason := pending.failureReason
+		if reason == "" && pending.previewErr != nil {
+			reason = pending.previewErr.Error()
+		}
 		if reason == "" {
-			waits, err := s.start(ctx, instanceID, pending)
-			if waits || quiet(err) {
+			_, err := s.transferRunner.Start(ctx, pending.request(instanceID))
+			if quiet(err) {
 				continue
 			}
 			if err != nil && ctx.Err() != nil {
@@ -244,6 +235,32 @@ type transferDetails struct {
 	Refused          bool         `json:"refused,omitzero"`
 }
 
+func (s *Service) admitTransfers(ctx context.Context, instanceID int, transfers []pendingTransfer) []pendingTransfer {
+	taken := infohash.NewSet()
+	admitted := transfers[:0]
+	for _, pending := range transfers {
+		if taken.Has(pending.hash) {
+			continue
+		}
+		if pending.failureReason == "" {
+			pending.preview, pending.previewErr = s.transferRunner.Preview(ctx, pending.request(instanceID))
+			if quiet(pending.previewErr) {
+				continue
+			}
+		}
+		if preview := pending.preview; preview != nil {
+			if pending.takesExport(preview.Members) || takesAny(taken, preview) {
+				continue
+			}
+			for _, hash := range heldBy(preview) {
+				taken.Add(hash)
+			}
+		}
+		admitted = append(admitted, pending)
+	}
+	return admitted
+}
+
 func heldBy(preview *transfer.Preview) []infohash.Hash {
 	held := make([]infohash.Hash, 0, len(preview.Members)+len(preview.Left)+len(preview.Versions))
 	for _, member := range preview.Members {
@@ -264,25 +281,10 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 	}
 	var order []group
 	items := map[group][]models.ActivityTorrent{}
-	taken := infohash.NewSet()
 	for _, pending := range transfers {
-		if taken.Has(pending.hash) {
-			continue
-		}
 		reason := pending.failureReason
-		var preview *transfer.Preview
-		if reason == "" {
-			var err error
-			preview, err = s.transferRunner.Preview(ctx, pending.request(r.instanceID))
-			if quiet(err) {
-				continue
-			}
-			if err != nil {
-				reason = err.Error()
-			}
-		}
-		if preview != nil && (pending.takesExport(preview.Members) || takesAny(taken, preview)) {
-			continue
+		if reason == "" && pending.previewErr != nil {
+			reason = pending.previewErr.Error()
 		}
 		item := buildRunItemFromHash(pending.hash.String(), r.torrentByHash, r.scope)
 		if reason != "" {
@@ -295,9 +297,7 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 			})
 			continue
 		}
-		for _, hash := range heldBy(preview) {
-			taken.Add(hash)
-		}
+		preview := pending.preview
 		item.Size = new(preview.Bytes)
 		key := group{pending.action.TargetInstanceID, preview.Way}
 		if _, ok := items[key]; !ok {

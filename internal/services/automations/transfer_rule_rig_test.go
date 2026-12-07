@@ -61,6 +61,17 @@ func (f *transfers) Preview(_ context.Context, req transfer.Request) (*transfer.
 	return &transfer.Preview{Way: way, Bytes: 10, Members: members(req.Hash)}, nil
 }
 
+func (f *transfers) asked() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]string, 0, len(f.previews))
+	for _, req := range f.previews {
+		out = append(out, req.Hash)
+	}
+	slices.Sort(out)
+	return out
+}
+
 func (f *transfers) hashes() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()

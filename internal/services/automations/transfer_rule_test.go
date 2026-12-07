@@ -98,7 +98,7 @@ func TestTransferToInstanceWaitsForAnExportToAnotherInstance(t *testing.T) {
 		asked         int
 	}{
 		{name: "the Export is still to do", exported: `{}`, started: []string{}},
-		{name: "the other instance has the torrent", exported: snapshotTorrent, started: []string{runningHash}},
+		{name: "the other instance has the torrent", exported: snapshotTorrent, started: []string{runningHash}, asked: 1},
 		{name: "the Export goes to the target of the Transfer", exported: `{}`, toTheSameSide: true, started: []string{runningHash}, asked: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -271,7 +271,7 @@ func TestTransferToInstanceAsksAgainAnHourAfterARefusal(t *testing.T) {
 	}
 
 	run()
-	require.ElementsMatch(t, []string{runningHash, stoppedHash, doomedHash}, runner.hashes())
+	require.ElementsMatch(t, []string{runningHash, stoppedHash, doomedHash}, runner.asked())
 	require.Equal(t, []models.AutomationActivity{{
 		Hash: runningHash, TorrentName: "running", RuleID: new(1), RuleName: "move old seeds", Outcome: models.ActivityOutcomeFailed,
 		Reason: "Transfer needs qBittorrent 5.1 or newer. Update qBittorrent on stub-1.",
@@ -279,12 +279,12 @@ func TestTransferToInstanceAsksAgainAnHourAfterARefusal(t *testing.T) {
 
 	at = at.Add(59 * time.Minute)
 	run()
-	require.Equal(t, 1, count(runner.hashes(), runningHash), "the refusal holds for an hour")
-	require.Equal(t, 2, count(runner.hashes(), stoppedHash))
+	require.Equal(t, 1, count(runner.asked(), runningHash), "the refusal holds for an hour")
+	require.Equal(t, 2, count(runner.asked(), stoppedHash))
 
 	at = at.Add(2 * time.Minute)
 	run()
-	require.Equal(t, 2, count(runner.hashes(), runningHash))
+	require.Equal(t, 2, count(runner.asked(), runningHash))
 	require.Len(t, storedTransferActivities(t, db, instanceIDs[0]), 2)
 }
 
@@ -297,7 +297,7 @@ func TestTransferToInstancePassesASetOfHardlinkedCrossSeedsOnce(t *testing.T) {
 		_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
 		require.NoError(t, err)
 	}
-	require.Equal(t, 2, count(runner.hashes(), stoppedHash), "the next run asks again")
+	require.Equal(t, 2, count(runner.asked(), stoppedHash), "the next run asks again")
 	stored := storedTransferActivities(t, db, instanceIDs[0])
 	require.Len(t, stored, 4, "each run records the two Transfers that start")
 	for _, activity := range stored {
@@ -337,7 +337,8 @@ func TestTransferToInstanceAsksAgainInTheNextRunWhileATorrentMoves(t *testing.T)
 	require.Empty(t, transferActivities(t, svc, instanceIDs[0], run(true)), "a dry run lists nothing")
 	run(false)
 	run(false)
-	require.Equal(t, []string{runningHash, runningHash}, runner.hashes(), "each run asks again")
+	require.Equal(t, []string{runningHash, runningHash, runningHash}, runner.asked(), "each run asks again")
+	require.Empty(t, runner.hashes())
 	require.Empty(t, storedTransferActivities(t, db, instanceIDs[0]))
 }
 
