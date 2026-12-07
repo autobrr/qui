@@ -163,7 +163,7 @@
     "savePathPlaceholder": "目标的默认保存路径",
     "savePathPlaceholderCategory": "分类的保存路径",
     "savePathFromSource": "保留来源的保存路径",
-    "savePathFromSourceHelp": "每个种子保留自己的文件夹。如果两个实例在同一路径看到该文件夹，则不会复制任何文件。",
+    "savePathFromSourceHelp": "每个种子保留自己的文件夹。如果两个实例在同一路径看到该文件夹，则不会复制任何文件。进入目标辅种实例的辅种使用你的辅种设置中的文件夹。",
     "category": "分类",
     "noCategory": "无分类",
     "sameAsSource": "与来源相同",

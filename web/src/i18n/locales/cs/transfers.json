@@ -189,7 +189,7 @@
     "savePathPlaceholder": "Výchozí cesta uložení cíle",
     "savePathPlaceholderCategory": "Cesta uložení kategorie",
     "savePathFromSource": "Ponechat cestu uložení ze zdroje",
-    "savePathFromSourceHelp": "Každý torrent si ponechá svou složku. Pokud obě instance vidí tuto složku na stejné cestě, nic se nekopíruje.",
+    "savePathFromSourceHelp": "Každý torrent si ponechá svou složku. Pokud obě instance vidí tuto složku na stejné cestě, nic se nekopíruje. Křížové sdílení, které jde do instance pro křížové sdílení cíle, dostane složku z vašeho nastavení křížového sdílení.",
     "category": "Kategorie",
     "noCategory": "Žádná kategorie",
     "sameAsSource": "Stejná jako ve zdroji",

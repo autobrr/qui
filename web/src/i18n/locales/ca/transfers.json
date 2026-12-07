@@ -175,7 +175,7 @@
     "savePathPlaceholder": "Camí de desada predeterminat de la destinació",
     "savePathPlaceholderCategory": "Camí de desada de la categoria",
     "savePathFromSource": "Conserva el camí de desada de l'origen",
-    "savePathFromSourceHelp": "Cada torrent conserva la seva carpeta. Si les dues instàncies veuen aquesta carpeta al mateix camí, no es copia cap fitxer.",
+    "savePathFromSourceHelp": "Cada torrent conserva la seva carpeta. Si les dues instàncies veuen aquesta carpeta al mateix camí, no es copia cap fitxer. Un cross-seed que va a la instància de cross-seed del destí rep la carpeta de la teva configuració de cross-seed.",
     "category": "Categoria",
     "noCategory": "Cap categoria",
     "sameAsSource": "Igual que a l'origen",

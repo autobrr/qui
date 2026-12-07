@@ -175,7 +175,7 @@
     "savePathPlaceholder": "Percorso di salvataggio predefinito della destinazione",
     "savePathPlaceholderCategory": "Percorso di salvataggio della categoria",
     "savePathFromSource": "Mantieni il percorso di salvataggio della sorgente",
-    "savePathFromSourceHelp": "Ogni torrent mantiene la sua cartella. Se entrambe le istanze vedono quella cartella allo stesso percorso, nessun file viene copiato.",
+    "savePathFromSourceHelp": "Ogni torrent mantiene la sua cartella. Se entrambe le istanze vedono quella cartella allo stesso percorso, nessun file viene copiato. Un cross-seed che va all'istanza di cross-seed della destinazione riceve la cartella delle tue impostazioni di cross-seed.",
     "category": "Categoria",
     "noCategory": "Nessuna categoria",
     "sameAsSource": "Come sulla sorgente",

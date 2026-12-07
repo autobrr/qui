@@ -175,7 +175,7 @@
     "savePathPlaceholder": "Standard-Speicherpfad des Ziels",
     "savePathPlaceholderCategory": "Speicherpfad der Kategorie",
     "savePathFromSource": "Speicherpfad der Quelle behalten",
-    "savePathFromSourceHelp": "Jeder Torrent behält seinen Ordner. Wenn beide Instanzen diesen Ordner unter demselben Pfad sehen, wird nichts kopiert.",
+    "savePathFromSourceHelp": "Jeder Torrent behält seinen Ordner. Wenn beide Instanzen diesen Ordner unter demselben Pfad sehen, wird nichts kopiert. Ein Cross-Seed, der auf die Cross-Seed-Instanz des Ziels geht, bekommt den Ordner aus deinen Cross-Seed-Einstellungen.",
     "category": "Kategorie",
     "noCategory": "Keine Kategorie",
     "sameAsSource": "Wie auf der Quelle",

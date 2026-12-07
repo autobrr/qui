@@ -175,7 +175,7 @@
     "savePathPlaceholder": "Default save path of the target",
     "savePathPlaceholderCategory": "Save path of the category",
     "savePathFromSource": "Keep the save path of the source",
-    "savePathFromSourceHelp": "Each torrent keeps its folder. If both instances see that folder at the same path, no file is copied.",
+    "savePathFromSourceHelp": "Each torrent keeps its folder. If both instances see that folder at the same path, no file is copied. A cross-seed that goes to the Cross-seed instance of the target gets the folder from your cross-seed settings.",
     "category": "Category",
     "noCategory": "No category",
     "sameAsSource": "Same as on the source",
