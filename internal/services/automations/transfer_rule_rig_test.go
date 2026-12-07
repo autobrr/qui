@@ -27,6 +27,7 @@ type transfers struct {
 	previewErr map[string]error
 	preview    map[string]*transfer.Preview
 	onStart    func()
+	onPreview  func()
 }
 
 func (f *transfers) Start(ctx context.Context, req transfer.Request) (int64, error) {
@@ -54,10 +55,16 @@ func (f *transfers) start(ctx context.Context, req transfer.Request, previewed b
 	return int64(len(f.started)), nil
 }
 
-func (f *transfers) Preview(_ context.Context, req transfer.Request) (*transfer.Preview, error) {
+func (f *transfers) Preview(ctx context.Context, req transfer.Request) (*transfer.Preview, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.previews = append(f.previews, req)
+	if f.onPreview != nil {
+		f.onPreview()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := cmp.Or(f.startErr[req.Hash], f.previewErr[req.Hash]); err != nil {
 		return nil, err
 	}

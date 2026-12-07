@@ -188,23 +188,19 @@ func quiet(err error) bool {
 
 func (s *Service) startTransfers(ctx context.Context, instanceID int, transfers []pendingTransfer, summary *automationSummary) {
 	for i, pending := range transfers {
-		reason := pending.failureReason
-		if reason == "" && pending.previewErr != nil {
-			reason = pending.previewErr.Error()
-		}
-		if reason == "" {
-			_, err := s.startTransfer(ctx, instanceID, pending)
-			if quiet(err) {
+		reason, err := pending.failureReason, pending.previewErr
+		if reason == "" && err == nil {
+			if _, err = s.startTransfer(ctx, instanceID, pending); quiet(err) {
 				continue
 			}
-			if err != nil && ctx.Err() != nil {
-				log.Warn().Err(err).Int("instanceID", instanceID).Int("waiting", len(transfers)-i).
-					Msg("automations: the run ended before each Transfer to Instance started")
-				return
-			}
-			if err != nil {
-				reason = err.Error()
-			}
+		}
+		if err != nil && ctx.Err() != nil {
+			log.Warn().Err(err).Int("instanceID", instanceID).Int("waiting", len(transfers)-i).
+				Msg("automations: the run ended before each Transfer to Instance started")
+			return
+		}
+		if reason == "" && err != nil {
+			reason = err.Error()
 		}
 		outcome := models.ActivityOutcomeSuccess
 		if reason != "" {

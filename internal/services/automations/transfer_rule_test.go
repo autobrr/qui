@@ -343,20 +343,31 @@ func TestTransferToInstanceAsksAgainInTheNextRunWhileATorrentMoves(t *testing.T)
 }
 
 func TestTransferToInstanceStartsTheRestInTheNextRunAfterTheRunEnds(t *testing.T) {
-	svc, _, runner, instanceIDs := transferRig(t, everyActionTorrents())
-	rules := []*models.Automation{transferRule(1, instanceIDs[1], models.TransferToInstanceAction{SavePath: "/archive"})}
-	ctx, cancel := context.WithCancel(t.Context())
-	runner.onStart = cancel
+	for _, tc := range []struct {
+		name    string
+		ends    func(runner *transfers, cancel func())
+		started int
+	}{
+		{name: "the run ends during its first Start", ends: func(runner *transfers, cancel func()) { runner.onStart = cancel }, started: 1},
+		{name: "the run ends during its first Preview", ends: func(runner *transfers, cancel func()) { runner.onPreview = cancel }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, _, runner, instanceIDs := transferRig(t, everyActionTorrents())
+			rules := []*models.Automation{transferRule(1, instanceIDs[1], models.TransferToInstanceAction{SavePath: "/archive"})}
+			ctx, cancel := context.WithCancel(t.Context())
+			tc.ends(runner, cancel)
 
-	_, _ = svc.applyRulesForInstance(ctx, instanceIDs[0], true, rules, false)
-	require.Len(t, runner.hashes(), 1, "the run ends during its first Start")
+			_, _ = svc.applyRulesForInstance(ctx, instanceIDs[0], true, rules, false)
+			require.Len(t, runner.hashes(), tc.started)
 
-	runner.onStart = nil
-	_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
-	require.NoError(t, err)
-	hashes := runner.hashes()
-	require.Len(t, hashes, 4, "the next run starts each torrent")
-	require.Subset(t, hashes, []string{runningHash, stoppedHash, doomedHash})
+			runner.onStart, runner.onPreview = nil, nil
+			_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
+			require.NoError(t, err)
+			hashes := runner.hashes()
+			require.Len(t, hashes, tc.started+3, "the next run starts each torrent")
+			require.Subset(t, hashes, []string{runningHash, stoppedHash, doomedHash})
+		})
+	}
 }
 
 func TestTransferToInstanceWaitsForASlowTargetOncePerRun(t *testing.T) {
