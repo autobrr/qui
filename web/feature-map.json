@@ -436,16 +436,6 @@
       ],
       "steps": []
     },
-    "web/src/components/instances/preferences/InstanceSSHPanel.tsx#SSHCredentialsForm": {
-      "routes": [
-        "/_authenticated",
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId",
-        "/_authenticated/settings",
-        "__root__"
-      ],
-      "steps": []
-    },
     "web/src/components/instances/preferences/OrphanScanPreviewDialog.tsx#OrphanScanPreviewDialog": {
       "routes": [
         "/_authenticated/automations"
@@ -458,18 +448,6 @@
       ],
       "steps": []
     },
-    "web/src/components/instances/preferences/OrphanScanStopDialog.tsx#OrphanScanStopDialog": {
-      "routes": [
-        "/_authenticated/automations"
-      ],
-      "steps": [
-        "Open /automations?tab=orphan-scan and click the arrow of an instance that has local filesystem access. The row opens.",
-        "Click \"Scan Now\". While the scan runs, click \"Cancel scan…\". The question \"Cancel this scan?\" opens.",
-        "Click \"Cancel scan\". The scan stops and \"Recent Scans\" shows it as \"Canceled\". \"Keep scanning\" closes the question and the scan goes on.",
-        "After a scan that found orphan files, click \"Discard results…\" next to \"View Preview\". The question \"Discard the scan results?\" counts the orphan items.",
-        "Click \"Discard results\". The count and \"View Preview\" go away, and no file is deleted. \"Keep results\" closes the question and keeps the list."
-      ]
-    },
     "web/src/components/instances/preferences/PendingDeletesDialog.tsx#PendingDeletesDialog": {
       "routes": [
         "/_authenticated/automations"
@@ -479,12 +457,6 @@
         "On an enabled delete rule with the condition \"Unregistered is true\" whose torrents wait, click the \"N waiting\" badge in the row of the rule.",
         "The dialog lists each waiting torrent with its tracker, the message of the tracker, Unregistered since, and when the rule deletes it. Close it with the X or Escape."
       ]
-    },
-    "web/src/components/instances/preferences/ReannounceEnableWarning.tsx#ReannounceEnableWarningDialog": {
-      "routes": [
-        "/_authenticated/automations"
-      ],
-      "steps": []
     },
     "web/src/components/instances/preferences/ReannounceSettingsDialog.tsx#ReannounceSettingsDialog": {
       "routes": [
@@ -562,6 +534,7 @@
     "web/src/components/kit/ConfirmDialog.tsx#ConfirmDialog": {
       "routes": [
         "/_authenticated",
+        "/_authenticated/automations",
         "/_authenticated/cross-seed",
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId",
@@ -588,6 +561,7 @@
     "web/src/components/kit/ResponsiveDialog.tsx#PhonePanel": {
       "routes": [
         "/_authenticated",
+        "/_authenticated/automations",
         "/_authenticated/cross-seed",
         "/_authenticated/dashboard",
         "/_authenticated/instances/",
@@ -604,6 +578,7 @@
     "web/src/components/kit/ResponsiveDialog.tsx#ResponsiveDialog": {
       "routes": [
         "/_authenticated",
+        "/_authenticated/automations",
         "/_authenticated/cross-seed",
         "/_authenticated/dashboard",
         "/_authenticated/instances/",
