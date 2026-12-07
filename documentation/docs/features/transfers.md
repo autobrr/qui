@@ -51,7 +51,7 @@ The dialog has the same fields as for one torrent, applied to every ticked torre
 
 After you click **Start Transfer**, the dialog closes. qui plans the ticked torrents one at a time, with the same checks as for one torrent. It starts one Transfer for each torrent or group that shares files. A ticked cross-seed of a torrent in a started Transfer joins it, with no second Transfer.
 
-A message at the bottom of every page shows "Planned X of Y" and **Stop**. On a phone or a tablet, it sits above the bar at the bottom. **Stop** ends planning: started Transfers continue, and unplanned torrents do not start. When planning ends, the message shows the following until you close it:
+A message at the bottom of every page shows "Planned X of Y" and **Stop**. On a phone or a tablet, it sits above the bars at the bottom. **Stop** ends planning: started Transfers continue, and unplanned torrents do not start. When planning ends, the message shows the following until you close it:
 
 - How many torrents started, in how many Transfers.
 - How many qui skipped and why, such as "Another Transfer holds the torrent.", "The torrent is not complete.", or a refusal from [Requirements](#requirements).
