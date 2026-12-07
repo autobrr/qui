@@ -166,30 +166,43 @@ func TestTransferToInstanceWaitsForTheExportOfACrossSeed(t *testing.T) {
 	}
 }
 
-func TestTransferToInstanceThatADeleteOfTheRunNoLongerRefusesWaitsForTheExportOfACrossSeed(t *testing.T) {
-	svc, _, instanceIDs := newStubService(t, nil, newStubQbt(t, everyActionTorrents()), newStubQbt(t, `{}`), newStubQbt(t, `{}`))
-	runner := &transfers{preview: map[string]*transfer.Preview{runningHash: {Way: transfer.WaySFTP, Bytes: 10, Members: members(runningHash, stoppedHash)}}}
-	runner.refuses = func(hash string) error {
-		if hash == runningHash && svc.syncManager.Edits(instanceIDs[0]) == 0 {
-			return errors.New("doomed shares the files of this torrent: v2 and hybrid torrents are unsupported")
-		}
-		return nil
-	}
-	svc.SetTransferRunner(runner)
-	svc.SetExportRunner(exportsEnd{})
-	rules := []*models.Automation{
-		transferRule(1, instanceIDs[2], models.TransferToInstanceAction{SavePath: "/archive", Condition: nameIs("running")}),
-		{ID: 2, Name: "export the cross-seed", TrackerPattern: "*", Enabled: true, SortOrder: 2, Conditions: &models.ActionConditions{
-			ExportToInstance: &models.ExportToInstanceAction{Enabled: true, TargetInstanceID: instanceIDs[1], SavePath: "/exported", Condition: nameIs("stopped")}}},
-		{ID: 3, Name: "drop the hybrid cross-seed", TrackerPattern: "*", Enabled: true, SortOrder: 3, Conditions: &models.ActionConditions{
-			Delete: &models.DeleteAction{Enabled: true, Mode: models.DeleteModeKeepFiles, Condition: nameIs("doomed")}}},
-	}
+func TestTransferToInstanceThatADeleteOfTheRunNoLongerRefusesGoesThroughTheRunPlanAgain(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		exports bool
+		started []string
+	}{
+		{name: "it waits for the Export of a cross-seed", exports: true, started: []string{}},
+		{name: "it starts", started: []string{runningHash}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, _, instanceIDs := newStubService(t, nil, newStubQbt(t, everyActionTorrents()), newStubQbt(t, `{}`), newStubQbt(t, `{}`))
+			runner := &transfers{preview: map[string]*transfer.Preview{runningHash: {Way: transfer.WaySFTP, Bytes: 10, Members: members(runningHash, stoppedHash)}}}
+			runner.refuses = func(hash string) error {
+				if hash == runningHash && svc.syncManager.Edits(instanceIDs[0]) == 0 {
+					return errors.New("doomed shares the files of this torrent: v2 and hybrid torrents are unsupported")
+				}
+				return nil
+			}
+			svc.SetTransferRunner(runner)
+			svc.SetExportRunner(exportsEnd{})
+			rules := []*models.Automation{
+				transferRule(1, instanceIDs[2], models.TransferToInstanceAction{SavePath: "/archive", Condition: nameIs("running")}),
+				{ID: 3, Name: "drop the hybrid cross-seed", TrackerPattern: "*", Enabled: true, SortOrder: 3, Conditions: &models.ActionConditions{
+					Delete: &models.DeleteAction{Enabled: true, Mode: models.DeleteModeKeepFiles, Condition: nameIs("doomed")}}},
+			}
+			if tc.exports {
+				rules = append(rules, &models.Automation{ID: 2, Name: "export the cross-seed", TrackerPattern: "*", Enabled: true, SortOrder: 2, Conditions: &models.ActionConditions{
+					ExportToInstance: &models.ExportToInstanceAction{Enabled: true, TargetInstanceID: instanceIDs[1], SavePath: "/exported", Condition: nameIs("stopped")}}})
+			}
 
-	_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
-	require.NoError(t, err)
+			_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
+			require.NoError(t, err)
 
-	require.Positive(t, svc.syncManager.Edits(instanceIDs[0]), "the run deleted the hybrid cross-seed")
-	require.Empty(t, runner.hashes(), "the Transfer would take the cross-seed whose Export is still to do")
+			require.Positive(t, svc.syncManager.Edits(instanceIDs[0]), "the run deleted the hybrid cross-seed")
+			require.Equal(t, tc.started, runner.hashes())
+		})
+	}
 }
 
 type exportsEnd struct{}
