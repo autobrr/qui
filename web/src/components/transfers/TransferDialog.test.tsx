@@ -144,7 +144,7 @@ describe("the Transfer dialog", () => {
     expect(figure("Way")).toBe("Copy over SFTP")
     expect(figure("Free on the target")).toBe("100 GiB")
     expect(memberRow("Show.S01.1080p-GRP")).toBe("Show.S01.1080p-GRPOn the source and the target: /srv/tv")
-    expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn the source: /seed/csOn the target: /srv/csOn crossbox")
+    expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn the source: /seed/csOn crossbox")
     expect(summaryText()).not.toContain("less free space")
     expect(starts).toEqual([])
 
@@ -229,7 +229,7 @@ describe("the Transfer dialog", () => {
     summary = { ...summary, noFileAccess: true }
     renderDialog()
     await pickTarget("homelab")
-    await waitFor(() => expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn the source: /seed/csOn the target: /srv/csOn crossbox"))
+    await waitFor(() => expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn the source: /seed/csOn crossbox"))
     let answer: () => void = () => {}
     server.use(http.post("*/api/transfers/summary", async ({ request }) => {
       summaries.push(await request.json() as TransferRequest)
@@ -240,7 +240,7 @@ describe("the Transfer dialog", () => {
     await pickTarget("crossbox")
     await waitFor(() => expect(summaries.at(-1)?.targetInstanceId).toBe(3))
     expect(memberRow("Show.S01.1080p-GRP")).toBe("Show.S01.1080p-GRPOn the source and the target: /srv/tv")
-    expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn the source: /seed/csOn the target: /srv/csOn crossbox")
+    expect(memberRow("Show.S01.1080p-GRP.cs")).toBe("Show.S01.1080p-GRP.csOn the source: /seed/csOn crossbox")
     expect(screen.getByText(/qui cannot see the files on homelab/)).toBeTruthy()
     act(() => answer())
     await waitFor(() => expect(screen.getByText(/qui cannot see the files on crossbox/)).toBeTruthy())
@@ -283,7 +283,7 @@ describe("the Transfer dialog", () => {
       expect(torrents.getAttribute("aria-expanded")).toBe("false")
       fireEvent.click(torrents)
       expect(torrents.getAttribute("aria-expanded")).toBe("true")
-      expect(screen.getByText("Show.S01.1080p-GRP.cs").parentElement?.textContent).toBe("Show.S01.1080p-GRP.csOn the source: /seed/csOn the target: /srv/csOn crossbox")
+      expect(screen.getByText("Show.S01.1080p-GRP.cs").parentElement?.textContent).toBe("Show.S01.1080p-GRP.csOn the source: /seed/csOn crossbox")
     } finally {
       vi.unstubAllGlobals()
     }
