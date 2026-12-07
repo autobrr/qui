@@ -269,3 +269,30 @@ func TestAStartThatCannotWaitSeesTheWriteInFlightAndCountsItOnceItEnds(t *testin
 		require.True(t, ran)
 	})
 }
+
+func TestAFinishedWriteCountsOnTheTorrentsThatItNames(t *testing.T) {
+	t.Parallel()
+	hashes := infohash.ParseAll([]string{lockHashA, lockHashB, "3333333333333333333333333333333333333333"})
+	a, b, unknown := hashes[0], hashes[1], hashes[2]
+	r := newLockRig(t)
+	r.open(t)
+
+	require.NoError(t, <-r.setLocation(t.Context(), userActor))
+	require.Equal(t, r.sm.FinishedWrites(1), r.sm.LastWriteOn(1, []infohash.Hash{a}))
+	require.Zero(t, r.sm.LastWriteOn(1, []infohash.Hash{b}), "the write named A only")
+
+	release, err := r.sm.Admit(t.Context(), 1, Change{Kind: ChangeSetLocation}.On([]string{unknown.String()}), userActor)
+	require.NoError(t, err)
+	release()
+	require.Equal(t, r.sm.FinishedWrites(1), r.sm.LastWriteOn(1, []infohash.Hash{b}), "a write that names a torrent qui does not know counts on each torrent")
+
+	lock := r.sm.instanceLocks.of(2)
+	write := func(touched []infohash.Hash) {
+		require.NoError(t, lock.sem.Acquire(t.Context(), 1))
+		lock.releaseWrite(touched)
+	}
+	write([]infohash.Hash{a})
+	require.Zero(t, lock.lastWriteOn([]infohash.Hash{b}))
+	write(make([]infohash.Hash, touchedLimit))
+	require.Equal(t, lock.finished.Load(), lock.lastWriteOn([]infohash.Hash{b}), "past the limit, a write counts on each torrent")
+}

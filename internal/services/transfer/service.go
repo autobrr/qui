@@ -228,11 +228,12 @@ func (s *Service) start(ctx context.Context, req Request, previewed *checked) (i
 	}
 	for replanned := false; ; replanned = true {
 		var plan *planned
-		var writes uint64
+		var written func() bool
 		if previewed != nil && !replanned {
-			plan, writes = previewed.plan, previewed.writesSource
+			plan, written = previewed.plan, func() bool { return previewed.writtenSince(s) }
 		} else {
-			writes = s.deps.Sync.FinishedWrites(req.SourceInstanceID)
+			writes := s.deps.Sync.FinishedWrites(req.SourceInstanceID)
+			written = func() bool { return s.deps.Sync.FinishedWrites(req.SourceInstanceID) != writes }
 			var err error
 			if plan, err = s.check(ctx, req); err != nil {
 				return 0, err
@@ -240,7 +241,7 @@ func (s *Service) start(ctx context.Context, req Request, previewed *checked) (i
 		}
 		record := plan.record
 		err := s.deps.Sync.RunAlone(ctx, record.SourceInstanceID, func() error {
-			if s.deps.Sync.FinishedWrites(record.SourceInstanceID) != writes {
+			if written() {
 				if err := s.sourceAsPlanned(ctx, record); err != nil {
 					return err
 				}
@@ -299,12 +300,16 @@ type checked struct {
 	writesTarget uint64
 	pickedHash   string
 	takenAlready bool
+	held         []infohash.Hash
+}
+
+func (c *checked) writtenSince(s *Service) bool {
+	return s.deps.Sync.LastWriteOn(c.source, c.held) > c.writesSource
 }
 
 func (p *Preview) takePlan(s *Service, req Request) *checked {
 	if p == nil || p.checked.plan == nil || p.checked.takenAlready || p.checked.source != req.SourceInstanceID ||
-		p.checked.target != req.TargetInstanceID || p.checked.pickedHash != req.Hash ||
-		s.deps.Sync.FinishedWrites(req.SourceInstanceID) != p.checked.writesSource ||
+		p.checked.target != req.TargetInstanceID || p.checked.pickedHash != req.Hash || p.checked.writtenSince(s) ||
 		s.deps.Sync.FinishedWrites(req.TargetInstanceID) != p.checked.writesTarget {
 		return nil
 	}
@@ -332,7 +337,7 @@ func (s *Service) Preview(ctx context.Context, req Request) (*Preview, error) {
 	return &Preview{Way: record.Way, Bytes: groupBytes(files.Paths(), plan.group), Members: record.Members,
 		Stay: len(plan.stay), Left: plan.left, Versions: plan.versions,
 		checked: checked{plan: plan, source: req.SourceInstanceID, target: req.TargetInstanceID,
-			writesSource: writesSource, writesTarget: writesTarget, pickedHash: req.Hash}}, nil
+			writesSource: writesSource, writesTarget: writesTarget, pickedHash: req.Hash, held: plan.held()}}, nil
 }
 
 func (s *Service) enqueue(r *Record) {

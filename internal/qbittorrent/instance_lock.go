@@ -11,9 +11,14 @@ import (
 	"sync/atomic"
 
 	"golang.org/x/sync/semaphore"
+
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
-const aloneWeight = math.MaxInt64
+const (
+	aloneWeight  = math.MaxInt64
+	touchedLimit = 4096
+)
 
 type instanceLocks struct {
 	mu    sync.Mutex
@@ -23,11 +28,37 @@ type instanceLocks struct {
 type writeLock struct {
 	sem      *semaphore.Weighted
 	finished atomic.Uint64
+
+	mu         sync.Mutex
+	everything uint64
+	touched    map[infohash.Hash]uint64
 }
 
-func (l *writeLock) releaseWrite() {
-	l.finished.Add(1)
+func (l *writeLock) releaseWrite(touched []infohash.Hash) {
+	l.mu.Lock()
+	n := l.finished.Add(1)
+	if touched == nil || len(l.touched)+len(touched) > touchedLimit {
+		l.everything, l.touched = n, nil
+	} else {
+		if l.touched == nil {
+			l.touched = make(map[infohash.Hash]uint64, len(touched))
+		}
+		for _, hash := range touched {
+			l.touched[hash] = n
+		}
+	}
+	l.mu.Unlock()
 	l.sem.Release(1)
+}
+
+func (l *writeLock) lastWriteOn(hashes []infohash.Hash) uint64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	last := l.everything
+	for _, hash := range hashes {
+		last = max(last, l.touched[hash])
+	}
+	return last
 }
 
 func (l *instanceLocks) of(instanceID int) *writeLock {
@@ -53,6 +84,10 @@ func (sm *SyncManager) FinishedWrites(instanceID int) uint64 {
 	return sm.instanceLocks.of(instanceID).finished.Load()
 }
 
+func (sm *SyncManager) LastWriteOn(instanceID int, hashes []infohash.Hash) uint64 {
+	return sm.instanceLocks.of(instanceID).lastWriteOn(hashes)
+}
+
 func (sm *SyncManager) RunAlone(ctx context.Context, instanceID int, run func() error) error {
 	lock := sm.instanceLocks.of(instanceID)
 	if err := lock.sem.Acquire(ctx, aloneWeight); err != nil {
@@ -76,7 +111,7 @@ func (sm *SyncManager) LockWrites(ctx context.Context, instanceIDs []int, actor 
 	acquired := make([]*writeLock, 0, len(ids))
 	release := func() {
 		for _, lock := range slices.Backward(acquired) {
-			lock.releaseWrite()
+			lock.releaseWrite(nil)
 		}
 	}
 	for _, id := range ids {
@@ -91,16 +126,17 @@ func (sm *SyncManager) LockWrites(ctx context.Context, instanceIDs []int, actor 
 	return actor, sync.OnceFunc(release), nil
 }
 
-func (sm *SyncManager) lockWrite(ctx context.Context, instanceID int, actor Actor) (func(), error) {
+func (sm *SyncManager) lockWrite(ctx context.Context, instanceID int, actor Actor) (func(touched []infohash.Hash), error) {
 	if actor.Owner != (HoldOwner{}) {
-		return func() {}, nil
+		return func([]infohash.Hash) {}, nil
 	}
 	if locked := actor.locked; locked != nil && locked.locks == &sm.instanceLocks && slices.Contains(locked.instanceIDs, instanceID) {
-		return func() {}, nil
+		return func([]infohash.Hash) {}, nil
 	}
 	lock := sm.instanceLocks.of(instanceID)
 	if err := lock.sem.Acquire(ctx, 1); err != nil {
 		return nil, err
 	}
-	return sync.OnceFunc(lock.releaseWrite), nil
+	var once sync.Once
+	return func(touched []infohash.Hash) { once.Do(func() { lock.releaseWrite(touched) }) }, nil
 }

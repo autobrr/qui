@@ -91,28 +91,51 @@ func TestARuleStartAfterItsPlanAsksQBittorrentNoMoreThanAStart(t *testing.T) {
 	}
 }
 
-func TestAStartAfterAPreviewChecksAgainAfterAWriteOfQui(t *testing.T) {
-	for _, side := range []string{"source", "target"} {
-		t.Run("a write on the "+side, func(t *testing.T) {
+func TestAStartAfterAPreviewChecksAgainAfterAWriteOfQuiOnItsTorrents(t *testing.T) {
+	user := qbittorrent.Actor{Kind: qbittorrent.ActorUser}
+	for _, tc := range []struct {
+		name   string
+		write  func(r *rig, crossSeed, other string) error
+		checks bool
+	}{
+		{name: "a category of the source changes", checks: true, write: func(r *rig, _, _ string) error {
+			return r.sync.EditCategory(r.t.Context(), r.source.ID, "tv", "/elsewhere", user)
+		}},
+		{name: "a category of the target changes", checks: true, write: func(r *rig, _, _ string) error {
+			return r.sync.EditCategory(r.t.Context(), r.target.ID, "tv", "/elsewhere", user)
+		}},
+		{name: "the cross-seed that stays moves", checks: true, write: func(r *rig, crossSeed, _ string) error {
+			return r.sync.SetLocation(r.t.Context(), r.source.ID, []string{crossSeed}, r.srcPath("elsewhere"), user)
+		}},
+		{name: "another torrent of the source moves", write: func(r *rig, _, other string) error {
+			return r.sync.SetLocation(r.t.Context(), r.source.ID, []string{other}, r.srcPath("elsewhere"), user)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			r := newOccupiedRig(t)
 			pack := newPack(t)
 			r.seed(pack)
+			crossSeed := r.seedEpisodeOf(pack, episode2)
+			other := newShow(t, "Third.Show.S03.720p-GRP")
+			write(t, filepath.Join(r.srcDir, "Third.Show.S03.720p-GRP"), other.files)
+			r.src.Seed(other.data, r.srcPath())
 			r.src.AddCategory("tv", r.srcPath())
 			r.dst.AddCategory("tv", r.dstDir)
 			req := r.request(pack)
+			req.LeaveCrossSeeds = true
 			preview, err := r.svc.Preview(t.Context(), req)
 			require.NoError(t, err)
 
-			instance := r.source.ID
-			if side == "target" {
-				instance = r.target.ID
-			}
-			require.NoError(t, r.sync.EditCategory(t.Context(), instance, "tv", "/elsewhere", qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
+			require.NoError(t, tc.write(r, crossSeed, other.hash))
 			before := r.readsOfQBittorrent()
 			_, err = r.svc.StartPreviewed(t.Context(), req, preview)
 			require.NoError(t, err)
 
-			require.Positive(t, r.since(before).target["sync/maindata"], "the Start checks the Transfer again")
+			if tc.checks {
+				require.Positive(t, r.since(before).target["sync/maindata"], "the Start checks the Transfer again")
+			} else {
+				require.Equal(t, requests{map[string]int{}, map[string]int{}}, r.since(before), "the Start asks qBittorrent nothing")
+			}
 		})
 	}
 }

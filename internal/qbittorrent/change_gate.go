@@ -93,10 +93,12 @@ func (sm *SyncManager) Admit(ctx context.Context, instanceID int, change Change,
 }
 
 func (sm *SyncManager) passGate(ctx context.Context, instanceID int, change Change, actor Actor) (release func(), err error) {
-	release, err = sm.lockWrite(ctx, instanceID, actor)
+	finish, err := sm.lockWrite(ctx, instanceID, actor)
 	if err != nil {
 		return nil, err
 	}
+	touched := sm.touchedBy(ctx, instanceID, change)
+	release = func() { finish(touched) }
 	admitted, err := sm.admit(ctx, instanceID, change, actor)
 	if err != nil {
 		release()
@@ -104,6 +106,27 @@ func (sm *SyncManager) passGate(ctx context.Context, instanceID int, change Chan
 	}
 	sm.endShares(ctx, instanceID, change, admitted)
 	return release, nil
+}
+
+func (sm *SyncManager) touchedBy(ctx context.Context, instanceID int, change Change) []infohash.Hash {
+	if change.All || len(change.Hashes) == 0 || change.Kind == ChangeEditCategory || change.Kind == ChangeSetPreferences ||
+		change.Kind == ChangeRemoveCategories {
+		return nil
+	}
+	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return nil
+	}
+	index := NewHashIndex(owner.Snapshot())
+	touched := make([]infohash.Hash, 0, 3*len(change.Hashes))
+	for _, hash := range change.Hashes {
+		torrent, ok := index.Torrent(hash)
+		if !ok {
+			return nil
+		}
+		touched = hashForms(torrent, append(touched, hash))
+	}
+	return touched
 }
 
 type admitted struct {
