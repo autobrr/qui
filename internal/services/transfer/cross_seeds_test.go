@@ -64,6 +64,26 @@ func TestTransferLeavesTheCrossSeedsOnTheSource(t *testing.T) {
 	require.Equal(t, string(pack.files[episode2]), tree(t, r.srcDir)[showName+"/"+episode2], "the cross-seed reads its file on the source")
 }
 
+func TestTransferHoldsEachCrossSeedThatItLeaves(t *testing.T) {
+	r := newRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	e1, e2 := r.seedEpisodeOf(pack, episode1), r.seedEpisodeOf(pack, episode2)
+	var held []bool
+	var once sync.Once
+	r.disk.onWrite = func(string) {
+		once.Do(func() { held = []bool{r.store.IsClaimed(r.source.ID, mustParse(t, e1)), r.store.IsClaimed(r.source.ID, mustParse(t, e2))} })
+	}
+	req := r.request(pack)
+	req.LeaveCrossSeeds = true
+
+	record := r.run(req)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Contains(t, logOf(record), "2 cross-seeds stay on seedbox")
+	require.Equal(t, []bool{true, true}, held, "the Transfer moves 1 torrent and holds the 2 cross-seeds that it leaves")
+}
+
 func TestTransferWithoutCrossSeedsLogsNoCrossSeedThatStays(t *testing.T) {
 	r := newRig(t)
 	pack := newPack(t)

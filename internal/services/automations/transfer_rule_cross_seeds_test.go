@@ -85,3 +85,18 @@ func TestTransferToInstanceDryRunListsOneOfTwoTransfersThatLeaveEachOther(t *tes
 	require.Equal(t, []string{stoppedHash}, started, "the later rule starts first and holds the cross-seed that it leaves")
 	require.Equal(t, started, listed, "the dry run lists the Transfers that the run starts")
 }
+
+func TestDryRunHoldsEachTorrentThatATransferReads(t *testing.T) {
+	hashes := func(values ...string) []infohash.Hash { return infohash.ParseAll(values) }
+	for _, tc := range []struct {
+		name    string
+		preview transfer.Preview
+	}{
+		{name: "cross-seeds left on the source", preview: transfer.Preview{Members: members(runningHash), Left: hashes(stoppedHash, doomedHash)}},
+		{name: "other versions of the torrent", preview: transfer.Preview{Members: members(runningHash), Versions: hashes(stoppedHash, doomedHash)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			require.ElementsMatch(t, hashes(runningHash, stoppedHash, doomedHash), heldBy(&tc.preview))
+		})
+	}
+}
