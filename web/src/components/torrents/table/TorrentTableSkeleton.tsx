@@ -23,6 +23,7 @@ interface TorrentTableSkeletonProps {
   columns: SkeletonColumn[]
   viewMode: ViewMode
   minWidth: number
+  stretchedColumnId?: string
 }
 
 const fill = (index: number) => FILLS[index % FILLS.length]
@@ -37,11 +38,12 @@ function barBox(column: SkeletonColumn, padding: number, seed: number) {
 function sameSkeleton(prev: TorrentTableSkeletonProps, next: TorrentTableSkeletonProps): boolean {
   return prev.viewMode === next.viewMode
     && prev.minWidth === next.minWidth
+    && prev.stretchedColumnId === next.stretchedColumnId
     && prev.columns.length === next.columns.length
     && prev.columns.every((column, index) => column.id === next.columns[index].id && column.size === next.columns[index].size)
 }
 
-export const TorrentTableSkeleton = memo(function TorrentTableSkeleton({ columns, viewMode, minWidth }: TorrentTableSkeletonProps) {
+export const TorrentTableSkeleton = memo(function TorrentTableSkeleton({ columns, viewMode, minWidth, stretchedColumnId }: TorrentTableSkeletonProps) {
   const height = viewModeRowHeight(viewMode)
   const padding = viewMode === "dense" ? 8 : 12
   const loadingWait = useLoadingWait()
@@ -58,11 +60,18 @@ export const TorrentTableSkeleton = memo(function TorrentTableSkeleton({ columns
             </div>
           ) : (
             <div className="flex h-full animate-skeleton items-center" style={loadingWait.style}>
-              {columns.map((column, index) => (
-                ICON_COLUMNS.has(column.id)
+              {columns.map((column, index) => {
+                if (column.id === stretchedColumnId) {
+                  return (
+                    <div key={column.id} className="shrink-0 grow" style={{ flexBasis: column.size, paddingInline: padding }}>
+                      <Skeleton still className="h-3" style={{ width: `${fill(row + index) * 100}%` }} />
+                    </div>
+                  )
+                }
+                return ICON_COLUMNS.has(column.id)
                   ? <Skeleton still key={column.id} className="h-3.5 shrink-0" style={barBox(column, padding, row + index)} />
                   : <Skeleton still key={column.id} className="h-3 shrink-0" style={barBox(column, padding, row + index)} />
-              ))}
+              })}
             </div>
           )}
         </div>
