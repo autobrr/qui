@@ -13,7 +13,7 @@ import { MOBILE_QUERY } from "@/hooks/useMediaQuery"
 import { usePersistedColumnFilters } from "@/hooks/usePersistedColumnFilters"
 import { usePersistedColumnSorting } from "@/hooks/usePersistedColumnSorting"
 import { api } from "@/lib/api"
-import { _resetClientSettingsForTests } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, TORRENT_VIEW_MODE_KEYS } from "@/lib/client-settings"
 import { columnFiltersToExpr } from "@/lib/column-filter-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, renderHook, waitFor, within } from "@testing-library/react"
@@ -1023,6 +1023,152 @@ describe("TorrentTableOptimized open context menu live updates", () => {
     rerender(<TorrentTableOptimized instanceId={1} filters={makeFilters()} onManualCrossSeed={onManualCrossSeed} />)
 
     const completeItem = await findByRole("menuitem", { name: "contextMenu.manualCrossSeed" })
+    expect(completeItem.getAttribute("aria-disabled")).not.toBe("true")
+    fireEvent.click(completeItem)
+    expect(onManualCrossSeed).toHaveBeenCalledWith(completed)
+  })
+})
+
+describe("TorrentTableOptimized touch and pen long-press context menu", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    _resetClientSettingsForTests()
+    scenario.routeSearch = ""
+    scenario.isCrossSeedFiltering = false
+    scenario.rows = undefined
+    scenario.totalCount = torrents.length
+    scenario.copyGroupsReady = undefined
+    scenario.isDemo = false
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    scenario.rows = undefined
+    scenario.totalCount = torrents.length
+  })
+
+  it.each([
+    ["touch", "normal"],
+    ["pen", "normal"],
+    ["touch", "compact"],
+  ] as const)("opens the context menu and selects the target row on %s long press in %s view", async (pointerType, viewMode) => {
+    localStorage.setItem(TORRENT_VIEW_MODE_KEYS.desktop, viewMode)
+    vi.useFakeTimers()
+    const { container, getByRole, queryByRole } = renderTable()
+
+    fireEvent.pointerDown(within(container).getByText("Bravo Release"), {
+      pointerType,
+      clientX: 120,
+      clientY: 60,
+    })
+
+    act(() => {
+      vi.advanceTimersByTime(699)
+    })
+    expect(queryByRole("menuitem", { name: /^contextMenu\.pause/ })).toBeNull()
+    expect(isRowChecked(container, "Bravo Release")).toBe(false)
+
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    vi.useRealTimers()
+
+    const pauseItem = getByRole("menuitem", { name: /^contextMenu\.pause/ })
+    expect(isRowChecked(container, "Bravo Release")).toBe(true)
+    expect(checkedRows(container)).toEqual(["Bravo Release"])
+
+    fireEvent.click(pauseItem)
+    await waitFor(() => expect(api.bulkAction).toHaveBeenCalled())
+    const [, body] = vi.mocked(api.bulkAction).mock.calls[0]
+    expect(body.hashes).toEqual(["hash-bbb"])
+  })
+
+  it("preserves an existing multi-selection when long-pressing an already selected row", async () => {
+    vi.useFakeTimers()
+    const { container, getByRole } = renderTable()
+
+    fireEvent.click(within(container).getByText("Alpha Release"))
+    fireEvent.click(within(container).getByText("Bravo Release"), { ctrlKey: true })
+    expect(checkedRows(container)).toEqual(["Alpha Release", "Bravo Release"])
+
+    fireEvent.pointerDown(within(container).getByText("Bravo Release"), {
+      pointerType: "touch",
+      clientX: 120,
+      clientY: 60,
+    })
+    act(() => {
+      vi.advanceTimersByTime(700)
+    })
+    vi.useRealTimers()
+
+    const pauseItem = getByRole("menuitem", { name: "contextMenu.pause (2)" })
+    expect(checkedRows(container)).toEqual(["Alpha Release", "Bravo Release"])
+
+    fireEvent.click(pauseItem)
+    await waitFor(() => expect(api.bulkAction).toHaveBeenCalled())
+    const [, body] = vi.mocked(api.bulkAction).mock.calls[0]
+    expect(body.hashes).toEqual(["hash-aaa", "hash-bbb"])
+  })
+
+  it("does not open a stale row menu after a cancelled touch press or on empty space", () => {
+    vi.useFakeTimers()
+    const { container, queryByRole } = renderTable()
+    const rowText = within(container).getByText("Alpha Release")
+    const trigger = container.querySelector("[data-slot=\"context-menu-trigger\"]")
+    expect(trigger).not.toBeNull()
+
+    fireEvent.pointerDown(rowText, { pointerType: "touch", clientX: 100, clientY: 20 })
+    fireEvent.pointerMove(rowText, { pointerType: "touch", clientX: 100, clientY: 60 })
+    act(() => {
+      vi.advanceTimersByTime(700)
+    })
+    expect(queryByRole("menuitem", { name: "contextMenu.viewDetails" })).toBeNull()
+    expect(checkedRows(container)).toEqual([])
+
+    fireEvent.pointerDown(rowText, { pointerType: "touch", clientX: 100, clientY: 20 })
+    fireEvent.pointerDown(trigger!, { pointerType: "touch", clientX: 100, clientY: 300 })
+    act(() => {
+      vi.advanceTimersByTime(700)
+    })
+    expect(queryByRole("menuitem", { name: "contextMenu.viewDetails" })).toBeNull()
+    expect(checkedRows(container)).toEqual([])
+
+    fireEvent.pointerDown(rowText, { pointerType: "touch", clientX: 100, clientY: 20 })
+    fireEvent.contextMenu(trigger!)
+    expect(queryByRole("menuitem", { name: "contextMenu.viewDetails" })).toBeNull()
+    expect(checkedRows(container)).toEqual([])
+  })
+
+  it("opens with live torrent state when the row updates during the long press", async () => {
+    const hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    const downloading = makeTorrent({ hash, name: "Alpha Release", state: "downloading", progress: 0.9 })
+    const completed = makeTorrent({ hash, name: "Alpha Release", state: "uploading", progress: 1 })
+    scenario.rows = [downloading]
+    scenario.totalCount = 1
+    const onManualCrossSeed = vi.fn()
+    const filters = makeFilters()
+
+    vi.useFakeTimers()
+    const { container, rerender, getByRole } = renderTable({ filters, onManualCrossSeed })
+
+    fireEvent.pointerDown(within(container).getByText("Alpha Release"), {
+      pointerType: "touch",
+      clientX: 120,
+      clientY: 60,
+    })
+
+    scenario.rows = [completed]
+    rerender(<TorrentTableOptimized instanceId={1} filters={makeFilters()} onManualCrossSeed={onManualCrossSeed} />)
+
+    act(() => {
+      vi.advanceTimersByTime(700)
+    })
+    vi.useRealTimers()
+
+    const crossSeedTrigger = getByRole("menuitem", { name: "contextMenu.crossSeed" })
+    fireEvent.keyDown(crossSeedTrigger, { key: "ArrowRight" })
+
+    const completeItem = await waitFor(() => getByRole("menuitem", { name: "contextMenu.manualCrossSeed" }))
     expect(completeItem.getAttribute("aria-disabled")).not.toBe("true")
     fireEvent.click(completeItem)
     expect(onManualCrossSeed).toHaveBeenCalledWith(completed)

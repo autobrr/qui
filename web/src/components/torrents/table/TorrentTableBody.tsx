@@ -180,9 +180,21 @@ export const TorrentTableBody = memo(function TorrentTableBody({
   const slotAssignments = assignRowSlots(slotPoolRef.current, virtualIndices)
 
   const contextTargetRef = useRef<{ rowId: string; identity: string; torrent: Torrent; isRowSelected: boolean } | null>(null)
+  const longPressTargetRef = useRef<{ rowId: string; identity: string; listKey: string } | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState>(CLOSED_MENU)
 
+  const liveContextLookup = {
+    rows,
+    listKey,
+    isTorrentSelected,
+    getSelectionIdentity,
+    onRowContextMenu,
+  }
+  const liveContextLookupRef = useRef(liveContextLookup)
+  liveContextLookupRef.current = liveContextLookup
+
   const handleRowContextMenu = useCallback((row: TorrentRow, isRowSelected: boolean) => {
+    longPressTargetRef.current = null
     contextTargetRef.current = {
       rowId: row.id,
       identity: getSelectionIdentity(row.original),
@@ -192,13 +204,57 @@ export const TorrentTableBody = memo(function TorrentTableBody({
     onRowContextMenu(row, isRowSelected)
   }, [getSelectionIdentity, onRowContextMenu])
 
+  const handleRowPointerDown = useCallback((event: React.PointerEvent, row: TorrentRow) => {
+    if (event.pointerType !== "mouse") {
+      longPressTargetRef.current = event.defaultPrevented
+        ? null
+        : {
+          rowId: row.id,
+          identity: getSelectionIdentity(row.original),
+          listKey: liveContextLookupRef.current.listKey,
+        }
+    }
+    onRowPointerDown(event, row.original)
+  }, [getSelectionIdentity, onRowPointerDown])
+
+  const clearLongPressTarget = useCallback((event: React.PointerEvent) => {
+    if (event.pointerType !== "mouse") {
+      longPressTargetRef.current = null
+    }
+  }, [])
+
   const handleContextMenuOpenChange = useCallback((nextOpen: boolean) => {
     if (nextOpen) {
-      const target = contextTargetRef.current
+      let target = contextTargetRef.current
       contextTargetRef.current = null
+
       if (!target) {
-        return
+        const longPress = longPressTargetRef.current
+        longPressTargetRef.current = null
+        if (!longPress) {
+          return
+        }
+        const latest = liveContextLookupRef.current
+        if (longPress.listKey !== latest.listKey) {
+          return
+        }
+        const liveRow = latest.rows.find(row => row.id === longPress.rowId)
+          ?? latest.rows.find(row => latest.getSelectionIdentity(row.original) === longPress.identity)
+        if (!liveRow) {
+          return
+        }
+        const isRowSelected = latest.isTorrentSelected(liveRow.original)
+        latest.onRowContextMenu(liveRow, isRowSelected)
+        target = {
+          rowId: liveRow.id,
+          identity: latest.getSelectionIdentity(liveRow.original),
+          torrent: liveRow.original,
+          isRowSelected,
+        }
+      } else {
+        longPressTargetRef.current = null
       }
+
       prefetchTorrentContextMenu(
         menu.instanceId,
         menu.readOnly ?? false,
@@ -240,10 +296,19 @@ export const TorrentTableBody = memo(function TorrentTableBody({
       <div
         className={cn(showsPreviousScope && "pointer-events-none opacity-60 transition-opacity")}
         onContextMenu={(e) => {
+          longPressTargetRef.current = null
           if (!(e.target instanceof Element) || !e.target.closest("[data-qui-area=\"torrent-row\"]")) {
             contextTargetRef.current = null
           }
         }}
+        onPointerDown={(e) => {
+          if (e.pointerType !== "mouse" && (!(e.target instanceof Element) || !e.target.closest("[data-qui-area=\"torrent-row\"]"))) {
+            longPressTargetRef.current = null
+          }
+        }}
+        onPointerMove={clearLongPressTarget}
+        onPointerCancel={clearLongPressTarget}
+        onPointerUp={clearLongPressTarget}
         onClick={(e) => {
           if (e.target !== e.currentTarget) {
             return
@@ -291,7 +356,7 @@ export const TorrentTableBody = memo(function TorrentTableBody({
               compact={compact}
               onRowClick={onRowClick}
               onRowContextMenu={handleRowContextMenu}
-              onRowPointerDown={onRowPointerDown}
+              onRowPointerDown={handleRowPointerDown}
               copyGroupId={copyGroup.groupId}
               copyGroupOpen={copyGroup.open}
               copies={copyGroup.copies}

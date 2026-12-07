@@ -62,7 +62,7 @@ export interface TorrentTableRowProps {
   compact: CompactRowSharedProps
   onRowClick: (event: React.MouseEvent, row: TorrentRow, isSelected: boolean, isRowSelected: boolean) => void
   onRowContextMenu: (row: TorrentRow, isRowSelected: boolean) => void
-  onRowPointerDown: (event: React.PointerEvent, torrent: Torrent) => void
+  onRowPointerDown: (event: React.PointerEvent, row: TorrentRow) => void
   copyGroupId?: string
   copyGroupOpen?: boolean
   copies?: number
@@ -169,7 +169,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
         showCheckbox={compact.showCheckbox}
         onClick={(e) => onRowClick(e, row, isSelected, isRowSelected)}
         onContextMenu={() => onRowContextMenu(row, isRowSelected)}
-        onPointerDown={(e) => onRowPointerDown(e, torrent)}
+        onPointerDown={(e) => onRowPointerDown(e, row)}
         incognito={compact.incognito}
         speedUnit={compact.speedUnit}
         supportsTrackerHealth={compact.supportsTrackerHealth}
@@ -216,7 +216,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
       aria-busy={isBusy || undefined}
       onClick={(e) => onRowClick(e, row, isSelected, isRowSelected)}
       onContextMenu={() => onRowContextMenu(row, isRowSelected)}
-      onPointerDown={(e) => onRowPointerDown(e, torrent)}
+      onPointerDown={(e) => onRowPointerDown(e, row)}
     >
       {showRowGutter && (
         <div className="ss-row-gutter" aria-hidden="true">{virtualIndex + 1}</div>
