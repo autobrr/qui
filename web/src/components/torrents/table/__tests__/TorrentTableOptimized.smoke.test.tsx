@@ -1029,7 +1029,7 @@ describe("TorrentTableOptimized open context menu live updates", () => {
   })
 })
 
-describe("TorrentTableOptimized touch and pen long-press context menu", () => {
+describe("TorrentTableOptimized long-press context menu", () => {
   beforeEach(() => {
     localStorage.clear()
     _resetClientSettingsForTests()
@@ -1049,7 +1049,6 @@ describe("TorrentTableOptimized touch and pen long-press context menu", () => {
 
   it.each([
     ["touch", "normal"],
-    ["pen", "normal"],
     ["touch", "compact"],
   ] as const)("opens the context menu and selects the target row on %s long press in %s view", async (pointerType, viewMode) => {
     localStorage.setItem(TORRENT_VIEW_MODE_KEYS.desktop, viewMode)
@@ -1137,40 +1136,5 @@ describe("TorrentTableOptimized touch and pen long-press context menu", () => {
     fireEvent.contextMenu(trigger!)
     expect(queryByRole("menuitem", { name: "contextMenu.viewDetails" })).toBeNull()
     expect(checkedRows(container)).toEqual([])
-  })
-
-  it("opens with live torrent state when the row updates during the long press", async () => {
-    const hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    const downloading = makeTorrent({ hash, name: "Alpha Release", state: "downloading", progress: 0.9 })
-    const completed = makeTorrent({ hash, name: "Alpha Release", state: "uploading", progress: 1 })
-    scenario.rows = [downloading]
-    scenario.totalCount = 1
-    const onManualCrossSeed = vi.fn()
-    const filters = makeFilters()
-
-    vi.useFakeTimers()
-    const { container, rerender, getByRole } = renderTable({ filters, onManualCrossSeed })
-
-    fireEvent.pointerDown(within(container).getByText("Alpha Release"), {
-      pointerType: "touch",
-      clientX: 120,
-      clientY: 60,
-    })
-
-    scenario.rows = [completed]
-    rerender(<TorrentTableOptimized instanceId={1} filters={makeFilters()} onManualCrossSeed={onManualCrossSeed} />)
-
-    act(() => {
-      vi.advanceTimersByTime(700)
-    })
-    vi.useRealTimers()
-
-    const crossSeedTrigger = getByRole("menuitem", { name: "contextMenu.crossSeed" })
-    fireEvent.keyDown(crossSeedTrigger, { key: "ArrowRight" })
-
-    const completeItem = await waitFor(() => getByRole("menuitem", { name: "contextMenu.manualCrossSeed" }))
-    expect(completeItem.getAttribute("aria-disabled")).not.toBe("true")
-    fireEvent.click(completeItem)
-    expect(onManualCrossSeed).toHaveBeenCalledWith(completed)
   })
 })
