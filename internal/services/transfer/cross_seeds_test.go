@@ -63,6 +63,19 @@ func TestTransferLeavesTheCrossSeedsOnTheSource(t *testing.T) {
 	require.Equal(t, string(pack.files[episode2]), tree(t, r.srcDir)[showName+"/"+episode2], "the cross-seed reads its file on the source")
 }
 
+func TestTransferWithoutCrossSeedsLogsNoCrossSeedThatStays(t *testing.T) {
+	r := newRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	req := r.request(pack)
+	req.LeaveCrossSeeds = true
+
+	record := r.run(req)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.NotContains(t, logOf(record), "cross-seed")
+}
+
 func TestTransferTakesTheSelectedCrossSeedsOnly(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
