@@ -4,11 +4,14 @@
 package transfer_test
 
 import (
+	"context"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
@@ -103,6 +106,25 @@ func TestATransferRuleMovesATorrentThatAnEarlierRuleBroughtIntoItsFolder(t *test
 	require.NoError(t, r.rules().ApplyOnceForInstance(t.Context(), r.source.ID))
 
 	require.ElementsMatch(t, []string{pack.hash, episode}, memberHashes(r.get(2)), "the episode reads the files of the pack once it moved")
+}
+
+func TestATransferRuleStartsATransferThatAnEarlierRuleNoLongerRefuses(t *testing.T) {
+	r := newOccupiedRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	episode := r.seedEpisodeOf(pack, episode2)
+	r.src.Edit(episode, func(t *qbtstub.Torrent) { t.InfohashV2 = strings.Repeat("ab", 32) })
+	store := models.NewAutomationStore(r.db)
+	_, err := store.Create(t.Context(), &models.Automation{Owner: models.InstanceRuleOwner(r.source.ID), Name: "drop", TrackerPattern: "*", Enabled: true,
+		SortOrder: 1, Conditions: &models.ActionConditions{Delete: &models.DeleteAction{Enabled: true, Mode: models.DeleteModeKeepFiles, Condition: nameIs(episode2)}}})
+	require.NoError(t, err)
+	_, err = store.Create(t.Context(), r.transferRule(false))
+	require.NoError(t, err)
+
+	require.NoError(t, r.rules().ApplyOnceForInstance(t.Context(), r.source.ID))
+
+	require.False(t, r.src.Has(episode))
+	require.Equal(t, []string{pack.hash}, memberHashes(r.get(2)), "the run deleted the incomplete cross-seed that refused the Transfer in its plan")
 }
 
 func TestATransferRuleAsksQBittorrentNothingMoreThanItsDryRun(t *testing.T) {
@@ -215,4 +237,43 @@ func TestAStartAfterAPreviewRefusesATorrentThatQuiAddedToTheTargetSince(t *testi
 	_, err = r.svc.StartPreviewed(t.Context(), req, preview)
 
 	require.ErrorContains(t, err, "Already on the target")
+}
+
+type waitingCtx struct {
+	context.Context
+	waits func()
+}
+
+func (c waitingCtx) Done() <-chan struct{} {
+	c.waits()
+	return c.Context.Done()
+}
+
+func TestAStartAfterAPreviewFindsATorrentThatAWriteBroughtIntoItsFolderWhileItWaited(t *testing.T) {
+	r := newOccupiedRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	data, episode := singleFileTorrent(t, episode2, pack.files[episode2])
+	write(t, filepath.Join(r.srcDir, "elsewhere"), map[string][]byte{episode2: pack.files[episode2]})
+	r.src.Seed(data, r.srcPath("elsewhere"))
+	req := r.request(pack)
+	preview, err := r.svc.Preview(t.Context(), req)
+	require.NoError(t, err)
+	release, err := r.sync.Admit(t.Context(), r.source.ID,
+		qbittorrent.Change{Kind: qbittorrent.ChangeSetLocation}.On([]string{episode}), qbittorrent.Actor{Kind: qbittorrent.ActorUser})
+	require.NoError(t, err)
+	r.src.Edit(episode, func(t *qbtstub.Torrent) { t.SavePath = r.srcPath(showName) })
+
+	waiting := make(chan struct{})
+	ctx := waitingCtx{Context: t.Context(), waits: sync.OnceFunc(func() { close(waiting) })}
+	started := make(chan int64, 1)
+	go func() {
+		id, err := r.svc.StartPreviewed(ctx, req, preview)
+		assert.NoError(t, err)
+		started <- id
+	}()
+	<-waiting
+	release()
+
+	require.ElementsMatch(t, []string{pack.hash, episode}, memberHashes(r.get(<-started)), "the episode reads the files of the pack once the move ended")
 }

@@ -132,6 +132,13 @@ func (sm *SyncManager) FinishedWrites(instanceID int) uint64 {
 	return sm.instanceLocks.of(instanceID).finished.Load()
 }
 
+func (sm *SyncManager) Edits(instanceID int) uint64 {
+	lock := sm.instanceLocks.of(instanceID)
+	lock.mu.Lock()
+	defer lock.mu.Unlock()
+	return lock.edits
+}
+
 func (sm *SyncManager) OpenEdits(instanceID int) (uint64, func()) {
 	return sm.instanceLocks.of(instanceID).openEdits()
 }

@@ -229,23 +229,31 @@ func (s *Service) start(ctx context.Context, req Request, previewed *checked) (i
 	}
 	for replanned := false; ; replanned = true {
 		var plan *planned
-		var written func() bool
+		var asPlanned func() error
 		if previewed != nil && !replanned {
-			plan, written = previewed.plan, func() bool { return previewed.writtenSince(s) }
+			plan, asPlanned = previewed.plan, func() error {
+				if previewed.writtenSince(s) {
+					return errSourceChanged
+				}
+				return nil
+			}
 		} else {
 			writes := s.deps.Sync.FinishedWrites(req.SourceInstanceID)
-			written = func() bool { return s.deps.Sync.FinishedWrites(req.SourceInstanceID) != writes }
 			var err error
 			if plan, err = s.check(ctx, req); err != nil {
 				return 0, err
 			}
+			asPlanned = func() error {
+				if s.deps.Sync.FinishedWrites(req.SourceInstanceID) != writes {
+					return s.sourceAsPlanned(ctx, plan.record)
+				}
+				return nil
+			}
 		}
 		record := plan.record
 		err := s.deps.Sync.RunAlone(ctx, record.SourceInstanceID, func() error {
-			if written() {
-				if err := s.sourceAsPlanned(ctx, record); err != nil {
-					return err
-				}
+			if err := asPlanned(); err != nil {
+				return err
 			}
 			return s.deps.Store.Create(ctx, record, plan.left...)
 		})

@@ -46,6 +46,7 @@ type pendingTransfer struct {
 	exportsToDo   map[infohash.Hash]int
 	preview       *transfer.Preview
 	previewErr    error
+	editsBefore   [2]uint64
 }
 
 func (s *Service) now() time.Time {
@@ -181,6 +182,13 @@ func (p pendingTransfer) request(instanceID int) transfer.Request {
 	}
 }
 
+func (s *Service) edits(source, target int) [2]uint64 {
+	if s.syncManager == nil {
+		return [2]uint64{}
+	}
+	return [2]uint64{s.syncManager.Edits(source), s.syncManager.Edits(target)}
+}
+
 func quiet(err error) bool {
 	return errors.Is(err, transfer.ErrClaimed) || errors.Is(err, transfer.ErrWaitsForUser) ||
 		errors.Is(err, transfer.ErrStays) || errors.Is(err, transfer.ErrMoving)
@@ -189,6 +197,9 @@ func quiet(err error) bool {
 func (s *Service) startTransfers(ctx context.Context, instanceID int, transfers []pendingTransfer, summary *automationSummary) {
 	for i, pending := range transfers {
 		reason, err := pending.failureReason, pending.previewErr
+		if err != nil && s.edits(instanceID, pending.action.TargetInstanceID) != pending.editsBefore {
+			pending.preview, err = nil, nil
+		}
 		if reason == "" && err == nil {
 			if _, err = s.startTransfer(ctx, instanceID, pending); quiet(err) {
 				continue
@@ -247,6 +258,7 @@ func (s *Service) admitTransfers(ctx context.Context, instanceID int, transfers 
 			continue
 		}
 		if pending.failureReason == "" {
+			pending.editsBefore = s.edits(instanceID, pending.action.TargetInstanceID)
 			pending.preview, pending.previewErr = s.transferRunner.Preview(ctx, pending.request(instanceID))
 			if quiet(pending.previewErr) {
 				continue
