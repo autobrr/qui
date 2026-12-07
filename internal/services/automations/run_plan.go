@@ -218,6 +218,8 @@ type runPlanInput struct {
 	crossSeeds    *crossSeedGroups
 	evalCtx       *EvalContext
 	scope         *ruleScope
+
+	admitTransfers bool
 }
 
 func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
@@ -298,6 +300,10 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 		slices.SortFunc(plan.transfers, func(a, b pendingTransfer) int {
 			return cmp.Or(cmp.Compare(pos[b.rule.id], pos[a.rule.id]), strings.Compare(a.hash.String(), b.hash.String()))
 		})
+	}
+	allowMatched(plan.transfers)
+	if in.admitTransfers {
+		plan.transfers = s.admitTransfers(ctx, in.instanceID, plan.transfers)
 	}
 	if len(waitingExports) > 0 {
 		log.Debug().Int("instanceID", in.instanceID).Int("count", len(waitingExports)).

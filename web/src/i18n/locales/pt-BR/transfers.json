@@ -192,6 +192,8 @@
       "keepStopped": "Parar o torrent na origem e mantê-lo"
     },
     "leaveStopped": "Deixar o torrent parado no destino",
+    "moveCrossSeeds": "Mover também os cross-seeds",
+    "moveCrossSeedsHelp": "Desligado, os cross-seeds ficam na origem com os arquivos deles, a menos que você os transfira também.",
     "way": "Modo",
     "wayHelp": "Automático copia pelo qui quando o qui acessa os arquivos de um dos lados no próprio disco. Caso contrário, passa os arquivos por um torrent de transferência entre os dois qBittorrents.",
     "wayOptions": {
@@ -200,7 +202,7 @@
       "bittorrent": "Torrent de transferência"
     },
     "moreOptions": "Mais opções",
-    "moreOptionsHint": "Caminho de salvamento, categoria, tags, modo, parado no destino",
+    "moreOptionsHint": "Caminho de salvamento, categoria, tags, cross-seeds, modo, parado no destino",
     "changedCount_one": "{{count}} alterada",
     "changedCount_other": "{{count}} alteradas"
   },
@@ -237,6 +239,8 @@
     "crossSeedsStay_other": "{{count}} cross-seeds ficam em {{source}}. Eles leem estes arquivos por hardlinks, e o qui não consegue criar hardlinks em {{target}} sem acesso aos arquivos. Para movê-los também, dê ao qui acesso aos arquivos de {{target}}, no próprio disco do qui ou por SSH, ou faça o cross-seed novamente em {{target}}.",
     "crossSeedsStayForced_one": "{{count}} cross-seed fica em {{source}}. Ele lê estes arquivos por hardlinks, e um torrent de transferência não consegue criar hardlinks. Para movê-lo também, selecione o modo \"Automático\" ou \"Copiar pelo qui\".",
     "crossSeedsStayForced_other": "{{count}} cross-seeds ficam em {{source}}. Eles leem estes arquivos por hardlinks, e um torrent de transferência não consegue criar hardlinks. Para movê-los também, selecione o modo \"Automático\" ou \"Copiar pelo qui\".",
+    "crossSeedsLeft_one": "{{count}} cross-seed fica em {{source}}, porque \"Mover também os cross-seeds\" está desligado.",
+    "crossSeedsLeft_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Em {{instance}}"
   },

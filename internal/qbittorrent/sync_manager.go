@@ -1267,7 +1267,9 @@ func (sm *SyncManager) editTorrents(ctx context.Context, instanceID int, hashes 
 	if cleanup != nil {
 		folders = sm.PrepareFolderCleanup(ctx, instanceID, cleanup.On(ids))
 	}
-	if err := call(client, ids); err != nil {
+	err = call(client, ids)
+	sm.instanceLocks.of(instanceID).noteEdit(formsOf(sm.torrentsNamed(ctx, instanceID, infohash.ParseAll(hashes))))
+	if err != nil {
 		return err
 	}
 	folders.Queue()
@@ -2014,6 +2016,7 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 	}
 
 	if err == nil && action != "reannounce" {
+		sm.instanceLocks.of(instanceID).noteEdit(formsOf(targets))
 		sm.syncAfterModification(instanceID, client, action)
 	}
 
@@ -2227,6 +2230,7 @@ func (sm *SyncManager) AddTorrent(ctx context.Context, instanceID int, fileConte
 		return nil, err
 	}
 
+	sm.instanceLocks.of(instanceID).noteEdit(nil)
 	sm.syncAfterModification(instanceID, client, "add_torrent_from_memory")
 
 	return resp, nil
@@ -2243,6 +2247,7 @@ func (sm *SyncManager) AddTorrentFromURLs(ctx context.Context, instanceID int, u
 		return nil, fmt.Errorf("failed to add torrent(s) from %s: %w", addTorrentURLsErrorSummary(urls), hideURLs(err, urls))
 	}
 
+	sm.instanceLocks.of(instanceID).noteEdit(nil)
 	sm.syncAfterModification(instanceID, client, "add_torrent_from_urls")
 
 	return resp, nil
@@ -3923,6 +3928,11 @@ func (sm *SyncManager) CreateCategory(ctx context.Context, instanceID int, name 
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
+	finish, err := sm.lockWrite(ctx, instanceID, Actor{})
+	if err != nil {
+		return err
+	}
+	defer finish(nil)
 	if err := client.api.CreateCategoryCtx(ctx, name, path); err != nil {
 		return err
 	}

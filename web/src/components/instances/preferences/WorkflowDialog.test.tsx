@@ -442,6 +442,9 @@ describe("WorkflowDialog Transfer to Instance", () => {
       enabled: true, targetInstanceId: 2, savePath: "", categoryFromSource: true, tags: ["handover"], tagsFromSource: true,
       after: "removeWithFiles", way: "auto",
     }],
+    ["the cross-seeds left on the source", {
+      enabled: true, targetInstanceId: 2, savePath: "", leaveCrossSeeds: true, after: "removeWithFiles", way: "auto",
+    }],
     ["the save path of the source", {
       enabled: true, targetInstanceId: 2, savePath: "", savePathFromSource: true, categoryFromSource: true, tagsFromSource: true,
       after: "keepSeeding", way: "auto",

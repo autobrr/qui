@@ -180,6 +180,8 @@
       "keepStopped": "在來源上停止該種子並保留"
     },
     "leaveStopped": "在目標上保持種子停止",
+    "moveCrossSeeds": "同時移動其輔種",
+    "moveCrossSeedsHelp": "關閉時，其輔種會連同檔案留在來源上，除非你也傳輸它們。",
     "way": "方式",
     "wayHelp": "自動：當 qui 能在自己的磁碟上存取某一端的檔案時，透過 qui 複製；否則透過兩個 qBittorrent 之間的傳輸種子傳遞檔案。",
     "wayOptions": {
@@ -188,7 +190,7 @@
       "bittorrent": "傳輸種子"
     },
     "moreOptions": "更多選項",
-    "moreOptionsHint": "儲存路徑、分類、標籤、方式、在目標上保持停止",
+    "moreOptionsHint": "儲存路徑、分類、標籤、輔種、方式、在目標上保持停止",
     "changedCount_one": "已變更 {{count}} 項",
     "changedCount_other": "已變更 {{count}} 項"
   },
@@ -222,6 +224,7 @@
     "noFileAccess": "qui 無法檢視 {{instance}} 上的檔案，因此同一路徑下內容不同的檔案可能會被取代。",
     "crossSeedsStay_other": "{{count}} 個輔種會留在 {{source}}。它們透過硬連結讀取這些檔案，而 qui 在沒有檔案存取權限時無法在 {{target}} 上建立硬連結。若要一併傳輸，請為 qui 提供 {{target}} 的檔案存取權限（qui 自己的磁碟或 SSH），或在 {{target}} 上重新輔種。",
     "crossSeedsStayForced_other": "{{count}} 個輔種會留在 {{source}}。它們透過硬連結讀取這些檔案，而傳輸種子無法建立硬連結。若要一併傳輸，請選擇方式「自動」或「透過 qui 複製」。",
+    "crossSeedsLeft_other": "由於「同時移動其輔種」已關閉，{{count}} 個輔種會留在 {{source}}。",
     "crossSeed": "輔種",
     "crossSeedInstance": "新增到 {{instance}}"
   },

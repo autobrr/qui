@@ -153,6 +153,7 @@ export interface TransferToInstanceAction {
   categoryFromSource?: boolean
   tags?: string[]
   tagsFromSource?: boolean
+  leaveCrossSeeds?: boolean
   after?: TransferAfter
   leaveStopped?: boolean
   way?: TransferWayChoice

@@ -192,6 +192,8 @@
       "keepStopped": "Arrêter le torrent sur la source et le garder"
     },
     "leaveStopped": "Laisser le torrent arrêté sur la cible",
+    "moveCrossSeeds": "Déplacer aussi ses cross-seeds",
+    "moveCrossSeedsHelp": "Désactivé, ses cross-seeds restent sur la source avec leurs fichiers, sauf si vous les transférez aussi.",
     "way": "Méthode",
     "wayHelp": "Auto copie via qui quand qui atteint les fichiers d'un côté sur son propre disque, et sinon passe les fichiers par un torrent de transfert entre les deux qBittorrent.",
     "wayOptions": {
@@ -200,7 +202,7 @@
       "bittorrent": "Torrent de transfert"
     },
     "moreOptions": "Plus d’options",
-    "moreOptionsHint": "Chemin de sauvegarde, catégorie, étiquettes, méthode, arrêté sur la cible",
+    "moreOptionsHint": "Chemin de sauvegarde, catégorie, étiquettes, cross-seeds, méthode, arrêté sur la cible",
     "changedCount_one": "{{count}} modifiée",
     "changedCount_other": "{{count}} modifiées"
   },
@@ -237,6 +239,8 @@
     "crossSeedsStay_other": "{{count}} cross-seeds restent sur {{source}}. Ils lisent ces fichiers via des liens physiques, et qui ne peut pas créer de liens physiques sur {{target}} sans accès aux fichiers. Pour les déplacer aussi, donnez à qui l'accès aux fichiers de {{target}}, sur le disque de qui ou via SSH, ou relancez le cross-seed sur {{target}}.",
     "crossSeedsStayForced_one": "{{count}} cross-seed reste sur {{source}}. Il lit ces fichiers via des liens physiques, et un torrent de transfert ne peut pas créer de liens physiques. Pour le déplacer aussi, sélectionnez la méthode « Auto » ou « Copier via qui ».",
     "crossSeedsStayForced_other": "{{count}} cross-seeds restent sur {{source}}. Ils lisent ces fichiers via des liens physiques, et un torrent de transfert ne peut pas créer de liens physiques. Pour les déplacer aussi, sélectionnez la méthode « Auto » ou « Copier via qui ».",
+    "crossSeedsLeft_one": "{{count}} cross-seed reste sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé.",
+    "crossSeedsLeft_other": "{{count}} cross-seeds restent sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Sur {{instance}}"
   },

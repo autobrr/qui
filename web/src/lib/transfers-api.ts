@@ -99,6 +99,7 @@ export interface TransferRequest {
   categoryFromSource: boolean
   tags: string[]
   tagsFromSource: boolean
+  leaveCrossSeeds: boolean
   after: TransferAfter
   leaveStopped: boolean
   way: TransferWayChoice
@@ -123,6 +124,7 @@ export interface TransferSummary {
   freeKnown: boolean
   noFileAccess: boolean
   stayOnSource: number
+  crossSeedsLeft: number
   hints: TransferHint[]
   newCategories: TorrentCategory[]
 }

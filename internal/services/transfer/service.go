@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -27,6 +28,7 @@ import (
 var (
 	ErrCancelTooLate = errors.New("the removal from the source started, so a cancel no longer rolls the Transfer back")
 	ErrFinished      = errors.New("the Transfer ended")
+	ErrPlanStale     = errors.New("qui wrote to the torrents of the Transfer after its preview, so the preview no longer holds")
 
 	errShutdown      = errors.New("transfers are shutting down")
 	errSourceChanged = errors.New("the torrent changed on the source while the Transfer started")
@@ -228,24 +230,51 @@ func (s *Service) Start(ctx context.Context, req Request) (int64, error) {
 		if err != nil {
 			return 0, err
 		}
-		record := plan.record
-		err = s.deps.Sync.RunAlone(ctx, record.SourceInstanceID, func() error {
-			if s.deps.Sync.FinishedWrites(record.SourceInstanceID) != writes {
-				if err := s.sourceAsPlanned(ctx, record); err != nil {
-					return err
-				}
+		id, err := s.create(ctx, plan, func() error {
+			if s.deps.Sync.FinishedWrites(req.SourceInstanceID) != writes {
+				return s.sourceAsPlanned(ctx, plan.record)
 			}
-			return s.deps.Store.Create(ctx, record)
+			return nil
 		})
 		if errors.Is(err, errSourceChanged) && !replanned {
 			continue
 		}
-		if err != nil {
-			return 0, err
-		}
-		s.enqueue(record) //nolint:contextcheck // the Transfer outlives the request and runs in the context of the Service
-		return record.ID, nil
+		return id, err
 	}
+}
+
+func (s *Service) create(ctx context.Context, plan *planned, asPlanned func() error) (int64, error) {
+	if s.ctx.Err() != nil {
+		return 0, errShutdown
+	}
+	record := plan.record
+	err := s.deps.Sync.RunAlone(ctx, record.SourceInstanceID, func() error {
+		if err := asPlanned(); err != nil {
+			return err
+		}
+		return s.deps.Store.Create(ctx, record, plan.left...)
+	})
+	if err != nil {
+		return 0, err
+	}
+	s.enqueue(record) //nolint:contextcheck // the Transfer outlives the request and runs in the context of the Service
+	return record.ID, nil
+}
+
+func (s *Service) StartPreviewed(ctx context.Context, req Request, preview *Preview) (int64, error) {
+	if preview != nil && preview.checked.closeEdits != nil {
+		defer preview.checked.closeEdits()
+	}
+	previewed := preview.takePlan(s, req)
+	if previewed == nil {
+		return 0, ErrPlanStale
+	}
+	return s.create(ctx, previewed.plan, func() error {
+		if previewed.writtenSince(s) {
+			return ErrPlanStale
+		}
+		return nil
+	})
 }
 
 func (s *Service) sourceAsPlanned(ctx context.Context, r *Record) error {
@@ -271,10 +300,59 @@ type Preview struct {
 	Bytes    int64
 	Members  []Member
 	Stay     int
+	Left     []infohash.Hash
 	Versions []infohash.Hash
+
+	checked checked
+}
+
+type checked struct {
+	plan         *planned
+	source       int
+	target       int
+	editsSource  uint64
+	editsTarget  uint64
+	closeEdits   func()
+	writesTarget uint64
+	pickedHash   string
+	takenAlready bool
+	held         []infohash.Hash
+}
+
+func (c *checked) writtenSince(s *Service) bool {
+	return s.deps.Sync.LastWriteOn(c.source, c.held) > c.editsSource
+}
+
+func (p *Preview) takePlan(s *Service, req Request) *checked {
+	if p == nil || p.checked.plan == nil || p.checked.takenAlready || p.checked.source != req.SourceInstanceID ||
+		p.checked.target != req.TargetInstanceID || p.checked.pickedHash != req.Hash || p.checked.writtenSince(s) ||
+		s.deps.Sync.FinishedWrites(req.TargetInstanceID) != p.checked.writesTarget ||
+		s.deps.Sync.LastWriteOn(req.TargetInstanceID, nil) > p.checked.editsTarget {
+		return nil
+	}
+	p.checked.takenAlready = true
+	p.checked.plan.record.Steps = []Step{{Name: "start", At: s.deps.Now()}}
+	return &p.checked
 }
 
 func (s *Service) Preview(ctx context.Context, req Request) (*Preview, error) {
+	editsSource, closeSource := s.deps.Sync.OpenEdits(req.SourceInstanceID)
+	editsTarget, closeTarget := s.deps.Sync.OpenEdits(req.TargetInstanceID)
+	closeEdits := func() { closeSource(); closeTarget() }
+	writesTarget := s.deps.Sync.FinishedWrites(req.TargetInstanceID)
+	preview, err := s.preview(ctx, req)
+	if err != nil {
+		closeEdits()
+		return nil, err
+	}
+	preview.checked.source, preview.checked.target, preview.checked.pickedHash = req.SourceInstanceID, req.TargetInstanceID, req.Hash
+	preview.checked.editsSource, preview.checked.editsTarget = editsSource, editsTarget
+	preview.checked.closeEdits, preview.checked.writesTarget = closeEdits, writesTarget
+	runtime.AddCleanup(preview, func(closeEdits func()) { closeEdits() }, closeEdits)
+	return preview, nil
+}
+
+func (s *Service) preview(ctx context.Context, req Request) (*Preview, error) {
 	plan, err := s.check(ctx, req)
 	if err != nil {
 		return nil, err
@@ -290,7 +368,8 @@ func (s *Service) Preview(ctx context.Context, req Request) (*Preview, error) {
 		return nil, fmt.Errorf("read the files of instance %d: %w", record.SourceInstanceID, err)
 	}
 	return &Preview{Way: record.Way, Bytes: groupBytes(files.Paths(), plan.group), Members: record.Members,
-		Stay: len(plan.stay), Versions: plan.versions}, nil
+		Stay: len(plan.stay), Left: plan.left, Versions: plan.versions,
+		checked: checked{plan: plan, held: plan.held()}}, nil
 }
 
 func (s *Service) enqueue(r *Record) {

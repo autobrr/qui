@@ -5,6 +5,7 @@ package qbittorrent
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -41,10 +42,15 @@ func newLockRig(t *testing.T) *lockRig {
 		switch req.URL.Path {
 		case "/api/v2/sync/maindata":
 			_, _ = w.Write([]byte(`{"rid":1,"full_update":true,"torrents":{` +
-				`"` + lockHashA + `":{"name":"A","save_path":"/data/tv","content_path":"/data/tv/A","category":"tv","state":"stalledUP","progress":1},` +
+				`"` + lockHashA + `":{"name":"A","save_path":"/data/tv","content_path":"/data/tv/A","category":"tv","state":"stalledUP","progress":1,"auto_tmm":true},` +
 				`"` + lockHashB + `":{"name":"B","save_path":"/data/tv","content_path":"/data/tv/B","category":"tv","state":"stalledUP","progress":1}}}`))
 		case "/api/v2/app/webapiVersion":
 			_, _ = w.Write([]byte("2.11.4"))
+		case "/api/v2/torrents/removeTags":
+			w.WriteHeader(http.StatusConflict)
+		case "/api/v2/torrents/add":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{}`))
 		default:
 			endpoint := strings.TrimPrefix(req.URL.Path, "/api/v2/")
 			r.note("write " + endpoint)
@@ -268,4 +274,94 @@ func TestAStartThatCannotWaitSeesTheWriteInFlightAndCountsItOnceItEnds(t *testin
 		require.NoError(t, err)
 		require.True(t, ran)
 	})
+}
+
+func (l *writeLock) editCount() uint64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.edits
+}
+
+func TestAWriteCountsOnTheTorrentsThatItNames(t *testing.T) {
+	t.Parallel()
+	hashes := infohash.ParseAll([]string{lockHashA, lockHashB, "3333333333333333333333333333333333333333"})
+	a, b, unknown := hashes[0], hashes[1], hashes[2]
+	r := newLockRig(t)
+	r.open(t)
+	lock := r.sm.instanceLocks.of(1)
+	_, closeEdits := r.sm.OpenEdits(1)
+	defer closeEdits()
+
+	require.NoError(t, <-r.setCategory(t.Context(), userActor))
+	require.Equal(t, lock.editCount(), r.sm.LastWriteOn(1, []infohash.Hash{b}))
+	require.Zero(t, r.sm.LastWriteOn(1, []infohash.Hash{a}), "the write named B only")
+
+	onB, finished := lock.editCount(), r.sm.FinishedWrites(1)
+	require.NoError(t, r.sm.AddTags(t.Context(), 1, []string{lockHashA}, "kept"))
+	require.Equal(t, lock.editCount(), r.sm.LastWriteOn(1, []infohash.Hash{a}), "a tag counts as a write on its torrent")
+	require.Equal(t, onB, r.sm.LastWriteOn(1, []infohash.Hash{b}))
+	require.Equal(t, finished, r.sm.FinishedWrites(1), "a tag passes no write gate")
+
+	beforeFailed := lock.editCount()
+	require.Error(t, r.sm.RemoveTags(t.Context(), 1, []string{lockHashB}, "kept"))
+	require.Greater(t, r.sm.LastWriteOn(1, []infohash.Hash{b}), beforeFailed, "a write that fails can still have changed the torrent")
+
+	for _, write := range []struct {
+		name   string
+		change Change
+	}{
+		{name: "a write that names a torrent qui does not know", change: Change{Kind: ChangeSetCategory}.On([]string{unknown.String()})},
+		{name: "a category of a torrent on Automatic Torrent Management", change: Change{Kind: ChangeSetCategory}.On([]string{lockHashA})},
+		{name: "a move, after which another torrent can read the same files", change: Change{Kind: ChangeSetLocation}.On([]string{lockHashA})},
+	} {
+		release, err := r.sm.Admit(t.Context(), 1, write.change, userActor)
+		require.NoError(t, err)
+		release()
+		require.Equal(t, lock.editCount(), r.sm.LastWriteOn(1, []infohash.Hash{b}), "%s counts on each torrent", write.name)
+	}
+	seen, finishedBefore := len(r.seen()), r.sm.FinishedWrites(1)
+	require.NoError(t, r.sm.CreateCategory(t.Context(), 1, "new", "/data/new"))
+	require.Equal(t, []string{"write torrents/createCategory"}, r.seen()[seen:], "the write gate asks qBittorrent nothing")
+	require.Equal(t, finishedBefore+1, r.sm.FinishedWrites(1), "a new category passes the write gate")
+
+	beforeAdd := lock.editCount()
+	_, err := r.sm.AddTorrent(t.Context(), 1, []byte("d4:infod4:name1:Xee"), nil)
+	require.NoError(t, err)
+	require.Greater(t, r.sm.LastWriteOn(1, []infohash.Hash{b}), beforeAdd, "an added torrent can read the same files as each torrent")
+}
+
+func TestTheWriteRecordKeepsTheWritesThatAnOpenPlanCanSeeOnly(t *testing.T) {
+	t.Parallel()
+	distinct := func(from, n int) []infohash.Hash {
+		raw := make([]string, n)
+		for i := range raw {
+			raw[i] = fmt.Sprintf("%040x", from+i+1)
+		}
+		return infohash.ParseAll(raw)
+	}
+	a := distinct(0, 1)
+	var lock writeLock
+
+	lock.noteEdit(a)
+	require.Nil(t, lock.touched, "no plan is open, so no write is kept")
+
+	_, closeFirst := lock.openEdits()
+	lock.noteEdit(a)
+	second, closeSecond := lock.openEdits()
+	closeFirst()
+	lock.noteEdit(distinct(1, firstPrune))
+	require.NotContains(t, lock.touched, a[0], "a write before the oldest open plan goes")
+	require.Len(t, lock.touched, firstPrune)
+	require.Greater(t, lock.lastWriteOn(distinct(1, 1)), second)
+
+	closeSecond()
+	require.Nil(t, lock.touched, "the last plan closed")
+
+	_, closeThird := lock.openEdits()
+	defer closeThird()
+	lock.noteEdit(distinct(0, touchedLimit))
+	require.Len(t, lock.touched, touchedLimit, "the record keeps a write up to the limit")
+	lock.noteEdit(distinct(touchedLimit, 1))
+	require.Nil(t, lock.touched, "past the limit, the record keeps one count")
+	require.Equal(t, lock.editCount(), lock.lastWriteOn(distinct(5*touchedLimit, 1)), "and each torrent counts as written")
 }
