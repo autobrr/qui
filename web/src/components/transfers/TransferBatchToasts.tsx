@@ -27,7 +27,13 @@ export function TransferBatchToasts(): null {
   const shown = useRef(new Map<number, TransferBatch>())
   const refresh = () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey })
   const stop = useMutation({ mutationFn: transfersApi.stopBatch, onSettled: refresh })
+  const dismissed = useRef(new Set<number>())
   const dismiss = useMutation({ mutationFn: transfersApi.dismissBatch, onSettled: refresh })
+  const dismissOnce = (id: number) => {
+    if (dismissed.current.has(id)) return
+    dismissed.current.add(id)
+    dismiss.mutate(id)
+  }
 
   const skipReason = (skip: TransferBatchSkip) => {
     switch (skip.kind) {
@@ -84,8 +90,8 @@ export function TransferBatchToasts(): null {
         label: t("dialog.showTransfers"),
         onClick: () => void navigate({ to: "/transfers" }),
       },
-      onDismiss: () => dismiss.mutate(batch.id),
-      onAutoClose: () => dismiss.mutate(batch.id),
+      onDismiss: () => dismissOnce(batch.id),
+      onAutoClose: () => dismissOnce(batch.id),
     })
   }
 

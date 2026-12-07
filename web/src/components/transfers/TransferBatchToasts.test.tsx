@@ -93,6 +93,7 @@ describe("the message of a Transfer batch", () => {
     options.action.onClick()
     expect(navigate).toHaveBeenCalledWith({ to: "/transfers" })
     expect(dismissed).toEqual([])
+    options.onAutoClose()
     options.onDismiss()
     await waitFor(() => expect(dismissed).toEqual(["4"]))
     await waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith("transfer-batch-4"))
