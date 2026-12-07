@@ -296,7 +296,7 @@ type checked struct {
 	plan         *planned
 	source       int
 	target       int
-	writesSource uint64
+	editsSource  uint64
 	writesTarget uint64
 	pickedHash   string
 	takenAlready bool
@@ -304,7 +304,7 @@ type checked struct {
 }
 
 func (c *checked) writtenSince(s *Service) bool {
-	return s.deps.Sync.LastWriteOn(c.source, c.held) > c.writesSource
+	return s.deps.Sync.LastWriteOn(c.source, c.held) > c.editsSource
 }
 
 func (p *Preview) takePlan(s *Service, req Request) *checked {
@@ -319,7 +319,7 @@ func (p *Preview) takePlan(s *Service, req Request) *checked {
 }
 
 func (s *Service) Preview(ctx context.Context, req Request) (*Preview, error) {
-	writesSource, writesTarget := s.deps.Sync.FinishedWrites(req.SourceInstanceID), s.deps.Sync.FinishedWrites(req.TargetInstanceID)
+	editsSource, writesTarget := s.deps.Sync.Edits(req.SourceInstanceID), s.deps.Sync.FinishedWrites(req.TargetInstanceID)
 	plan, err := s.check(ctx, req)
 	if err != nil {
 		return nil, err
@@ -337,7 +337,7 @@ func (s *Service) Preview(ctx context.Context, req Request) (*Preview, error) {
 	return &Preview{Way: record.Way, Bytes: groupBytes(files.Paths(), plan.group), Members: record.Members,
 		Stay: len(plan.stay), Left: plan.left, Versions: plan.versions,
 		checked: checked{plan: plan, source: req.SourceInstanceID, target: req.TargetInstanceID,
-			writesSource: writesSource, writesTarget: writesTarget, pickedHash: req.Hash, held: plan.held()}}, nil
+			editsSource: editsSource, writesTarget: writesTarget, pickedHash: req.Hash, held: plan.held()}}, nil
 }
 
 func (s *Service) enqueue(r *Record) {

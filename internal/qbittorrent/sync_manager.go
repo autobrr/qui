@@ -1270,6 +1270,7 @@ func (sm *SyncManager) editTorrents(ctx context.Context, instanceID int, hashes 
 	if err := call(client, ids); err != nil {
 		return err
 	}
+	sm.instanceLocks.of(instanceID).noteEdit(sm.torrentsNamed(ctx, instanceID, infohash.ParseAll(hashes)))
 	folders.Queue()
 	sm.syncAfterModification(instanceID, client, operation)
 	return nil
@@ -2014,6 +2015,7 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 	}
 
 	if err == nil && action != "reannounce" {
+		sm.instanceLocks.of(instanceID).noteEdit(formsOf(targets))
 		sm.syncAfterModification(instanceID, client, action)
 	}
 

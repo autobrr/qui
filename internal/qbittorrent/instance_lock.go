@@ -30,25 +30,31 @@ type writeLock struct {
 	finished atomic.Uint64
 
 	mu         sync.Mutex
+	edits      uint64
 	everything uint64
 	touched    map[infohash.Hash]uint64
 }
 
 func (l *writeLock) releaseWrite(touched []infohash.Hash) {
-	l.mu.Lock()
-	n := l.finished.Add(1)
-	if touched == nil || len(l.touched)+len(touched) > touchedLimit {
-		l.everything, l.touched = n, nil
-	} else {
-		if l.touched == nil {
-			l.touched = make(map[infohash.Hash]uint64, len(touched))
-		}
-		for _, hash := range touched {
-			l.touched[hash] = n
-		}
-	}
-	l.mu.Unlock()
+	l.finished.Add(1)
+	l.noteEdit(touched)
 	l.sem.Release(1)
+}
+
+func (l *writeLock) noteEdit(touched []infohash.Hash) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.edits++
+	if touched == nil || len(l.touched)+len(touched) > touchedLimit {
+		l.everything, l.touched = l.edits, nil
+		return
+	}
+	if l.touched == nil {
+		l.touched = make(map[infohash.Hash]uint64, len(touched))
+	}
+	for _, hash := range touched {
+		l.touched[hash] = l.edits
+	}
 }
 
 func (l *writeLock) lastWriteOn(hashes []infohash.Hash) uint64 {
@@ -82,6 +88,13 @@ type lockedWrites struct {
 
 func (sm *SyncManager) FinishedWrites(instanceID int) uint64 {
 	return sm.instanceLocks.of(instanceID).finished.Load()
+}
+
+func (sm *SyncManager) Edits(instanceID int) uint64 {
+	lock := sm.instanceLocks.of(instanceID)
+	lock.mu.Lock()
+	defer lock.mu.Unlock()
+	return lock.edits
 }
 
 func (sm *SyncManager) LastWriteOn(instanceID int, hashes []infohash.Hash) uint64 {

@@ -109,24 +109,45 @@ func (sm *SyncManager) passGate(ctx context.Context, instanceID int, change Chan
 }
 
 func (sm *SyncManager) touchedBy(ctx context.Context, instanceID int, change Change) []infohash.Hash {
-	if change.All || len(change.Hashes) == 0 || change.Kind == ChangeEditCategory || change.Kind == ChangeSetPreferences ||
-		change.Kind == ChangeRemoveCategories {
+	if change.All || change.Kind == ChangeEditCategory || change.Kind == ChangeSetPreferences || change.Kind == ChangeRemoveCategories {
+		return nil
+	}
+	return sm.torrentsNamed(ctx, instanceID, change.Hashes)
+}
+
+func (sm *SyncManager) torrentsNamed(ctx context.Context, instanceID int, hashes []infohash.Hash) []infohash.Hash {
+	if len(hashes) == 0 || len(hashes) > touchedLimit {
 		return nil
 	}
 	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
 	if err != nil {
 		return nil
 	}
-	index := NewHashIndex(owner.Snapshot())
-	touched := make([]infohash.Hash, 0, 3*len(change.Hashes))
-	for _, hash := range change.Hashes {
+	index := NewHashIndex(owner.SnapshotUnchecked())
+	torrents := make([]*qbt.Torrent, len(hashes))
+	for i, hash := range hashes {
 		torrent, ok := index.Torrent(hash)
 		if !ok {
 			return nil
 		}
-		touched = hashForms(torrent, append(touched, hash))
+		torrents[i] = torrent
 	}
-	return touched
+	return formsOf(torrents)
+}
+
+func formsOf(torrents []*qbt.Torrent) []infohash.Hash {
+	if len(torrents) > touchedLimit {
+		return nil
+	}
+	forms := make([]infohash.Hash, 0, 3*len(torrents))
+	for _, torrent := range torrents {
+		for _, raw := range [...]string{torrent.Hash, torrent.InfohashV1, torrent.InfohashV2} {
+			if form, err := infohash.Parse(raw); err == nil {
+				forms = append(forms, form)
+			}
+		}
+	}
+	return forms
 }
 
 type admitted struct {

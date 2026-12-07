@@ -46,7 +46,6 @@ type pendingTransfer struct {
 	exportsToDo   map[infohash.Hash]int
 	preview       *transfer.Preview
 	previewErr    error
-	tagsChange    bool
 }
 
 func (s *Service) now() time.Time {
@@ -161,7 +160,7 @@ func (p pendingTransfer) takesExport(members []transfer.Member) bool {
 }
 
 func (s *Service) startTransfer(ctx context.Context, instanceID int, pending pendingTransfer) (int64, error) {
-	if pending.preview == nil || pending.tagsChange {
+	if pending.preview == nil {
 		return s.transferRunner.Start(ctx, pending.request(instanceID))
 	}
 	return s.transferRunner.StartPreviewed(ctx, pending.request(instanceID), pending.preview)
@@ -244,7 +243,7 @@ type transferDetails struct {
 	Refused          bool         `json:"refused,omitzero"`
 }
 
-func (s *Service) admitTransfers(ctx context.Context, instanceID int, transfers []pendingTransfer, tags map[string]*tagChange) []pendingTransfer {
+func (s *Service) admitTransfers(ctx context.Context, instanceID int, transfers []pendingTransfer) []pendingTransfer {
 	taken := infohash.NewSet()
 	admitted := transfers[:0]
 	for _, pending := range transfers {
@@ -264,9 +263,6 @@ func (s *Service) admitTransfers(ctx context.Context, instanceID int, transfers 
 			for _, hash := range heldBy(preview) {
 				taken.Add(hash)
 			}
-			pending.tagsChange = pending.action.TagsFromSource && slices.ContainsFunc(preview.Members, func(member transfer.Member) bool {
-				return tags[member.Hash.String()] != nil
-			})
 		}
 		admitted = append(admitted, pending)
 	}

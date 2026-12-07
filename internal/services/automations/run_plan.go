@@ -303,7 +303,7 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 	}
 	allowMatched(plan.transfers)
 	if in.admitTransfers {
-		plan.transfers = s.admitTransfers(ctx, in.instanceID, plan.transfers, plan.tags)
+		plan.transfers = s.admitTransfers(ctx, in.instanceID, plan.transfers)
 	}
 	if len(waitingExports) > 0 {
 		log.Debug().Int("instanceID", in.instanceID).Int("count", len(waitingExports)).

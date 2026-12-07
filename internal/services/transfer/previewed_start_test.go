@@ -95,19 +95,22 @@ func TestAStartAfterAPreviewChecksAgainAfterAWriteOfQuiOnItsTorrents(t *testing.
 	user := qbittorrent.Actor{Kind: qbittorrent.ActorUser}
 	for _, tc := range []struct {
 		name   string
-		write  func(r *rig, crossSeed, other string) error
+		write  func(r *rig, pack, crossSeed, other string) error
 		checks bool
 	}{
-		{name: "a category of the source changes", checks: true, write: func(r *rig, _, _ string) error {
+		{name: "a category of the source changes", checks: true, write: func(r *rig, _, _, _ string) error {
 			return r.sync.EditCategory(r.t.Context(), r.source.ID, "tv", "/elsewhere", user)
 		}},
-		{name: "a category of the target changes", checks: true, write: func(r *rig, _, _ string) error {
+		{name: "a category of the target changes", checks: true, write: func(r *rig, _, _, _ string) error {
 			return r.sync.EditCategory(r.t.Context(), r.target.ID, "tv", "/elsewhere", user)
 		}},
-		{name: "the cross-seed that stays moves", checks: true, write: func(r *rig, crossSeed, _ string) error {
+		{name: "the cross-seed that stays moves", checks: true, write: func(r *rig, _, crossSeed, _ string) error {
 			return r.sync.SetLocation(r.t.Context(), r.source.ID, []string{crossSeed}, r.srcPath("elsewhere"), user)
 		}},
-		{name: "another torrent of the source moves", write: func(r *rig, _, other string) error {
+		{name: "the torrent pauses", checks: true, write: func(r *rig, pack, _, _ string) error {
+			return r.sync.BulkAction(r.t.Context(), r.source.ID, []string{pack}, "pause")
+		}},
+		{name: "another torrent of the source moves", write: func(r *rig, _, _, other string) error {
 			return r.sync.SetLocation(r.t.Context(), r.source.ID, []string{other}, r.srcPath("elsewhere"), user)
 		}},
 	} {
@@ -126,7 +129,7 @@ func TestAStartAfterAPreviewChecksAgainAfterAWriteOfQuiOnItsTorrents(t *testing.
 			preview, err := r.svc.Preview(t.Context(), req)
 			require.NoError(t, err)
 
-			require.NoError(t, tc.write(r, crossSeed, other.hash))
+			require.NoError(t, tc.write(r, pack.hash, crossSeed, other.hash))
 			before := r.readsOfQBittorrent()
 			_, err = r.svc.StartPreviewed(t.Context(), req, preview)
 			require.NoError(t, err)
@@ -138,4 +141,21 @@ func TestAStartAfterAPreviewChecksAgainAfterAWriteOfQuiOnItsTorrents(t *testing.
 			}
 		})
 	}
+}
+
+func TestAStartAfterAPreviewTakesTheTagsThatTheSourceGotSince(t *testing.T) {
+	r := newOccupiedRig(t)
+	s := newShow(t, showName)
+	r.seed(s)
+	r.categoryAndTags(s.hash, "tv", "sonarr")
+	req := r.request(s)
+	req.Placement = fromSource
+	preview, err := r.svc.Preview(t.Context(), req)
+	require.NoError(t, err)
+
+	require.NoError(t, r.sync.AddTags(t.Context(), r.source.ID, []string{s.hash}, "kept"))
+	id, err := r.svc.StartPreviewed(t.Context(), req, preview)
+	require.NoError(t, err)
+
+	require.ElementsMatch(t, []string{"kept", "sonarr"}, r.get(id).Members[0].Placement.Tags)
 }
