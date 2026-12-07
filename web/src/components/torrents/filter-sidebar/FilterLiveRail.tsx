@@ -5,10 +5,7 @@
 
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { TrackerIconImage } from "@/components/ui/tracker-icon"
-import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import type { FilterSidebarSectionKey } from "@/lib/filter-sidebar"
-import { useIncognito } from "@/lib/incognito"
 import { themeArea } from "@/lib/theme-areas"
 import { cn } from "@/lib/utils"
 import type { TorrentFilters } from "@/types"
@@ -51,8 +48,6 @@ export function FilterLiveRail({
 }: FilterLiveRailProps) {
   const { t } = useTranslation("torrents")
   const { t: tCommon } = useTranslation("common")
-  const incognito = useIncognito()
-  const { data: trackerIcons } = useTrackerIcons()
   const gesture = useTriStateGesture()
 
   const visibleSections = FILTER_SECTIONS.filter((section) => !section.visible || section.visible(filters))
@@ -63,13 +58,6 @@ export function FilterLiveRail({
       .sort((a, b) => Number(b.state !== "neutral") - Number(a.state !== "neutral") || (a.meta.railPriority ?? 99) - (b.meta.railPriority ?? 99))
       .slice(0, 5)
   }, [data.statusEntries])
-
-  const liveTrackers = useMemo(() => {
-    return data.trackerGroups
-      .filter((group) => group.key !== "")
-      .sort((a, b) => Number(b.state !== "neutral") - Number(a.state !== "neutral") || b.count - a.count)
-      .slice(0, 4)
-  }, [data.trackerGroups])
 
   return (
     <div
@@ -181,45 +169,6 @@ export function FilterLiveRail({
             )
           })}
         </div>
-
-        {liveTrackers.length > 0 && (
-          <div className="flex flex-col items-center gap-1 short:hidden">
-            {liveTrackers.map((group) => {
-              const display = incognito.tracker(group.displayName)
-              const iconName = incognito.on ? display : group.iconDomain
-              return (
-                <Tooltip key={group.key}>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      {...gesture.bind(`rail-tracker:${group.key}`, (exclude) => data.toggleTrackerGroup(group.domains, exclude))}
-                      aria-label={compactRowAriaLabel(t, display, group.state, group.count)}
-                      data-filter-state={group.state}
-                      className={cn(
-                        "relative flex w-10 flex-col items-center justify-center gap-0.5 rounded-md py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        stateRowClassName(group.state)
-                      )}
-                    >
-                      <TrackerIconImage tracker={iconName} trackerIcons={trackerIcons} />
-                      <span className="text-10 leading-none tabular-nums opacity-70">
-                        {formatCompactCount(group.count)}
-                      </span>
-                      {group.state === "exclude" && (
-                        <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex size-3 items-center justify-center rounded-full bg-destructive text-destructive-foreground">
-                          <Minus className="size-2" />
-                        </span>
-                      )}
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" className="text-xs">
-                    {t("filterSidebar.adaptive.railItemSummary", { name: display, total: group.count })}
-                    <span className="block opacity-70">{t("filterSidebar.adaptive.railToggleHint")}</span>
-                  </TooltipContent>
-                </Tooltip>
-              )
-            })}
-          </div>
-        )}
       </div>
 
       <div className="mt-auto flex flex-col items-center gap-1 pt-1">

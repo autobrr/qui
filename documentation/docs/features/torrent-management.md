@@ -59,7 +59,7 @@ If qBittorrent cannot measure the path, the dialog shows the space as unavailabl
 
 On desktop and tablet screens, drag the right edge of the filter sidebar to resize it between 168 px and 480 px, or double-click the edge to return to the default width. Below 240 px, the sidebar switches to a compact layout with tighter rows and quick search buttons that open a focused section flyout.
 
-Drag further left to snap to the 56 px live rail (one-click status and tracker shortcuts plus section flyouts) or to hide the sidebar. You can also use the collapse and hide buttons at the top of the sidebar. While the sidebar is hidden, the filter button appears in the top bar with a dot when filters are active, and opens a floating filter flyout that you can pin open or dock as the live rail.
+Drag further left to snap to the 56 px live rail (one-click status shortcuts plus section flyouts) or to hide the sidebar. You can also use the collapse and hide buttons at the top of the sidebar. While the sidebar is hidden, the filter button appears in the top bar with a dot when filters are active, and opens a floating filter flyout that you can pin open or dock as the live rail.
 
 The sidebar width and mode follow the browser's [Display profile](./dashboard.md#display-profiles), and open or closed sections stay shared between full and compact layouts.
 

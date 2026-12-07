@@ -14,9 +14,8 @@ const LIST_TOP = 22
 const LIST_BOTTOM = 96
 const FULL_SIDEBAR_ITEMS = [[18, 16], [26, 12], [34, 19], [46, 14], [54, 18], [62, 10]] as const
 const COMPACT_SIDEBAR_ITEMS = [[18, 11], [26, 8], [34, 13], [46, 10], [54, 12], [62, 7]] as const
-const RAIL_STATUS_Y = [16, 24] as const
-const RAIL_SECTION_Y = [37, 45, 53] as const
-const RAIL_TRACKER_Y = [67, 75] as const
+const RAIL_STATUS_Y = [16, 24, 32] as const
+const RAIL_SECTION_Y = [46, 54, 62, 70] as const
 
 interface DisplayProfileThumbnailProps {
   density: DisplayProfileDensity
@@ -89,12 +88,9 @@ export function DisplayProfileThumbnail({ density, filterSidebarMode, className 
             {RAIL_STATUS_Y.map((y) => (
               <rect key={y} x="3.5" y={y} width="5" height="5" rx="1.25" opacity="0.6" style={{ fill: "var(--muted-foreground)" }} />
             ))}
-            <rect x="2" y="34" width="8" height="27" rx="2" opacity="0.16" style={{ fill: "var(--muted-foreground)" }} />
+            <rect x="2" y="43" width="8" height="34" rx="2" opacity="0.16" style={{ fill: "var(--muted-foreground)" }} />
             {RAIL_SECTION_Y.map((y) => (
               <rect key={y} x="4" y={y} width="4" height="4" rx="1" opacity="0.7" style={{ fill: "var(--foreground)" }} />
-            ))}
-            {RAIL_TRACKER_Y.map((y) => (
-              <circle key={y} cx="6" cy={y + 2} r="2" opacity="0.5" style={{ fill: "var(--muted-foreground)" }} />
             ))}
             <rect x="3.5" y="89" width="5" height="4" rx="1" opacity="0.45" style={{ fill: "var(--muted-foreground)" }} />
           </g>
