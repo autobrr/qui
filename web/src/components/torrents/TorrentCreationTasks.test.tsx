@@ -12,6 +12,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { api } from "@/lib/api"
 import type { TorrentCreationStatus, TorrentCreationTask } from "@/types"
 import { TorrentCreationTasks } from "./TorrentCreationTasks"
+import { TorrentCreationTasksDialog } from "./TorrentCreationTasksDialog"
 
 
 vi.mock("@/lib/api", () => ({ api: { getTorrentCreationTasks: vi.fn(), deleteTorrentCreationTask: vi.fn() } }))
@@ -138,6 +139,25 @@ it("offers Create torrent on an empty list", async () => {
     </QueryClientProvider>
   )
 
+  await userEvent.click(await screen.findByRole("button", { name: /creationTasks.noTasks/ }))
+  expect(create).toHaveBeenCalledTimes(1)
+  client.clear()
+})
+
+it("renders TorrentCreationTasksDialog with instance name and forwards empty-list create", async () => {
+  vi.mocked(api.getTorrentCreationTasks).mockResolvedValue([])
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const create = vi.fn()
+
+  render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <TorrentCreationTasksDialog instanceId={1} instanceName="Main" open onOpenChange={vi.fn()} onCreateTorrent={create} />
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+
+  expect(screen.getByRole("heading", { name: "creationTasks.dialogTitle — Main" })).toBeTruthy()
   await userEvent.click(await screen.findByRole("button", { name: /creationTasks.noTasks/ }))
   expect(create).toHaveBeenCalledTimes(1)
   client.clear()

@@ -23,7 +23,7 @@ vi.mock("@/hooks/useFilterViews", () => ({
   useFilterViews: () => ({ data: mocks.views }),
   useCreateFilterView: () => ({ mutate: mocks.createMutate, isPending: false }),
   useUpdateFilterView: () => ({ mutate: mocks.updateMutate, isPending: false }),
-  useDeleteFilterView: () => ({ mutate: mocks.deleteMutate, isPending: false }),
+  useDeleteFilterView: () => ({ mutate: mocks.deleteMutate, mutateAsync: mocks.deleteMutate, isPending: false }),
 }))
 
 vi.mock("react-i18next", () => ({

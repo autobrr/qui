@@ -1428,7 +1428,6 @@
   "addTorrentDialog": {
     "title": "Aggiungi nuovo torrent",
     "trigger": "Aggiungi torrent",
-    "description": "Aggiungi un file torrent o un link magnet per iniziare a scaricare",
     "file": "File",
     "url": "URL",
     "validation": {

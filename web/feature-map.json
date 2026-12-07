@@ -606,13 +606,6 @@
         "After the dialog has opened once, open /settings?tab=themes. The theme \"Phosphor\" is in the group \"Licensed\", and \"Choose menu themes\" and the theme menu list it too. With a license, click it to keep the green look through a reload. Without one, it shows a lock. Before the dialog has opened once, no list shows the theme."
       ]
     },
-    "web/src/components/layout/Header.tsx#Header": {
-      "routes": [
-        "/_authenticated",
-        "__root__"
-      ],
-      "steps": []
-    },
     "web/src/components/layout/MobileAppearanceDialog.tsx#MobileAppearanceDialog": {
       "routes": [
         "/_authenticated",
@@ -870,40 +863,35 @@
       ],
       "steps": []
     },
-    "web/src/components/torrents/TagCategoryManagement.tsx#DeleteCategoryDialog": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TagCategoryManagement.tsx#DeleteEmptyCategoriesDialog": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TagCategoryManagement.tsx#DeleteTagDialog": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
-    "web/src/components/torrents/TagCategoryManagement.tsx#DeleteUnusedTagsDialog": {
-      "routes": [
-        "/_authenticated/instances/",
-        "/_authenticated/instances/$instanceId"
-      ],
-      "steps": []
-    },
     "web/src/components/torrents/TagCategoryManagement.tsx#EditCategoryDialog": {
       "routes": [
         "/_authenticated/instances/",
         "/_authenticated/instances/$instanceId"
       ],
       "steps": []
+    },
+    "web/src/components/torrents/TagCategoryManagement.tsx#EmptyCleanupDialog": {
+      "routes": [
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId"
+      ],
+      "steps": [
+        "Open /instances/<id>, expand Categories or Tags in the filter sidebar when every category or tag has at least one torrent, and click \"Remove empty categories\" or \"Remove unused tags\".",
+        "The dialog explains that there are no empty categories or unused tags to remove, with only a Cancel button. On a phone it rises from the bottom as a quick drawer."
+      ]
+    },
+    "web/src/components/torrents/TorrentCreationTasksDialog.tsx#TorrentCreationTasksDialog": {
+      "routes": [
+        "/_authenticated",
+        "/_authenticated/instances/",
+        "/_authenticated/instances/$instanceId",
+        "__root__"
+      ],
+      "steps": [
+        "Open /instances/<id> and click the Torrent creation tasks icon in the header (or open /instances and pick an instance from the Tasks menu). The Tasks dialog opens with a close button.",
+        "When no tasks exist, click the empty tile to close Tasks and open Create Torrent. When tasks exist, download a finished .torrent file or delete a task.",
+        "On a phone (390 px wide), open Tasks from the mobile menu. It rises from the bottom as a quick drawer with a close button and swipes down to close."
+      ]
     },
     "web/src/components/torrents/TorrentCreatorDialog.tsx#TorrentCreatorDialog": {
       "routes": [

@@ -284,7 +284,6 @@
     "smartSearchAuto": "Cerca automàticament després d'una pausa de 250 ms",
     "smartSearchShortcut": "Prem {{shortcutKey}} per anar a la cerca",
     "smartSearchPalette": "Prem {{shortcutKey}} per obrir la paleta d'ordres",
-    "torrentCreationTasksTitle": "Tasques de creació de torrents",
     "allScope": "TOTES",
     "unified": "Unificat"
   },

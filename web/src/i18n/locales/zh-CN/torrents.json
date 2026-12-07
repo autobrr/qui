@@ -1346,7 +1346,6 @@
   "addTorrentDialog": {
     "title": "添加新种子",
     "trigger": "添加种子",
-    "description": "添加种子文件或磁力链接以开始下载",
     "file": "文件",
     "url": "URL",
     "validation": {

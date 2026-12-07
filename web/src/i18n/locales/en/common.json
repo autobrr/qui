@@ -284,7 +284,6 @@
     "smartSearchAuto": "Auto-searches after 250ms pause",
     "smartSearchShortcut": "Press {{shortcutKey}} to focus search",
     "smartSearchPalette": "Press {{shortcutKey}} to open the command palette",
-    "torrentCreationTasksTitle": "Torrent Creation Tasks",
     "allScope": "ALL",
     "unified": "Unified"
   },

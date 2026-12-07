@@ -57,7 +57,7 @@ interface MetadataEdit<V> {
 export function useMetadataEdit<V>({ instanceId, send, patch, succeeded, failed }: MetadataEdit<V>) {
   const { t } = useTranslation("torrents")
   const queryClient = useQueryClient()
-  const { mutate } = useMutation({
+  const { mutate, mutateAsync } = useMutation({
     mutationFn: send,
     onMutate: async (variables: V) => {
       const key = instanceMetadataKey(instanceId)
@@ -80,5 +80,5 @@ export function useMetadataEdit<V>({ instanceId, send, patch, succeeded, failed 
       })
     },
   })
-  return mutate
+  return { mutate, mutateAsync }
 }

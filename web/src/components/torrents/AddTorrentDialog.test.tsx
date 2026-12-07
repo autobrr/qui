@@ -8,6 +8,7 @@ import { api } from "@/lib/api"
 import type { AppPreferences, PreferenceField } from "@/types"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { stubPhone } from "@/test/stubPhone"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { AddTorrentDialog, type AddTorrentDropPayload } from "./AddTorrentDialog"
 
@@ -384,4 +385,23 @@ it("starts with More options closed on each open", async () => {
   ui.rerender(dialog(true))
 
   expect(ui.queryByLabelText("addTorrentDialog.options.autoTmm")).toBeNull()
+})
+
+it("stacks Category and Tags pickers cleanly inside the phone form sheet", async () => {
+  stubPhone("upright")
+  metadataResult.data = {
+    categories: { movies: { name: "movies", savePath: "/data/movies" } } as never,
+    tags: ["freeleech"],
+  }
+  const ui = renderColdDialog()
+
+  fireEvent.click(ui.getByRole("combobox", { name: "addTorrentDialog.options.category" }))
+  fireEvent.click(await waitFor(() => ui.getByRole("option", { name: /movies/ })))
+  fireEvent.click(ui.getByRole("button", { name: /addTorrentDialog\.options\.addTags/ }))
+  fireEvent.click(await waitFor(() => ui.getByRole("option", { name: "freeleech" })))
+  fireEvent.click(ui.getByRole("button", { name: "addTorrentDialog.options.done" }))
+
+  fireEvent.click(ui.getByRole("button", { name: "addTorrentDialog.footer.add" }))
+  await waitFor(() => expect(api.addTorrent).toHaveBeenCalled())
+  expect(vi.mocked(api.addTorrent).mock.calls[0][1]).toMatchObject({ category: "movies", tags: ["freeleech"] })
 })

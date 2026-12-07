@@ -3,16 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { api } from "@/lib/api"
@@ -31,7 +25,7 @@ interface CreateTagDialogProps {
 export function CreateTagDialog({ open, onOpenChange, instanceId }: CreateTagDialogProps) {
   const { t } = useTranslation("torrents")
   const [newTag, setNewTag] = useState("")
-  const createTags = useMetadataEdit({
+  const { mutate: createTags } = useMetadataEdit({
     instanceId,
     send: (tags: string[]) => api.createTags(instanceId, tags),
     patch: withTags,
@@ -39,44 +33,51 @@ export function CreateTagDialog({ open, onOpenChange, instanceId }: CreateTagDia
     failed: t("tagCategoryManagement.createTag.toast.error"),
   })
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) setNewTag("")
+    onOpenChange(nextOpen)
+  }
+
   const handleCreate = () => {
     if (!newTag.trim()) return
     createTags([newTag.trim()])
-    setNewTag("")
-    onOpenChange(false)
+    handleOpenChange(false)
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("tagCategoryManagement.createTag.title")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("tagCategoryManagement.createTag.description")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div className="py-4 space-y-2">
-          <Label htmlFor="newTag">{t("tagCategoryManagement.createTag.tagName")}</Label>
-          <Input
-            id="newTag"
-            value={newTag}
-            onChange={(e) => setNewTag(e.target.value)}
-            placeholder={t("tagCategoryManagement.createTag.placeholder")}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                handleCreate()
-              }
-            }}
-          />
-        </div>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => setNewTag("")}>{t("tagCategoryManagement.createTag.cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={handleCreate} disabled={!newTag.trim()}>
+    <ResponsiveDialog
+      kind="quick"
+      size="sm"
+      open={open}
+      onOpenChange={handleOpenChange}
+      title={t("tagCategoryManagement.createTag.title")}
+      description={t("tagCategoryManagement.createTag.description")}
+      footer={
+        <DialogActions>
+          <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+            {t("tagCategoryManagement.createTag.cancel")}
+          </Button>
+          <Button type="button" onClick={handleCreate} disabled={!newTag.trim()}>
             {t("tagCategoryManagement.createTag.create")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+          </Button>
+        </DialogActions>
+      }
+    >
+      <div className="space-y-2">
+        <Label htmlFor="newTag">{t("tagCategoryManagement.createTag.tagName")}</Label>
+        <Input
+          id="newTag"
+          value={newTag}
+          onChange={(e) => setNewTag(e.target.value)}
+          placeholder={t("tagCategoryManagement.createTag.placeholder")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              handleCreate()
+            }
+          }}
+        />
+      </div>
+    </ResponsiveDialog>
   )
 }
 
@@ -90,7 +91,7 @@ interface DeleteTagDialogProps {
 export function DeleteTagDialog({ open, onOpenChange, instanceId, tag }: DeleteTagDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
-  const deleteTags = useMetadataEdit({
+  const { mutateAsync: deleteTags } = useMetadataEdit({
     instanceId,
     send: (tags: string[]) => api.deleteTags(instanceId, tags),
     patch: withoutTags,
@@ -99,22 +100,15 @@ export function DeleteTagDialog({ open, onOpenChange, instanceId, tag }: DeleteT
   })
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("tagCategoryManagement.deleteTag.title")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("tagCategoryManagement.deleteTag.description", { tag: incognito.tag(tag) })}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("tagCategoryManagement.deleteTag.cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => deleteTags([tag])} variant="destructive">
-            {t("tagCategoryManagement.deleteTag.delete")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("tagCategoryManagement.deleteTag.title")}
+      description={t("tagCategoryManagement.deleteTag.description", { tag: incognito.tag(tag) })}
+      cancelLabel={t("tagCategoryManagement.deleteTag.cancel")}
+      confirmLabel={t("tagCategoryManagement.deleteTag.delete")}
+      onConfirm={() => deleteTags([tag])}
+    />
   )
 }
 
@@ -143,7 +137,7 @@ export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }:
     }
   }, [incognito.on, open, parent])
 
-  const createCategory = useMetadataEdit({
+  const { mutate: createCategory } = useMetadataEdit({
     instanceId,
     send: (category: Category) => api.createCategory(instanceId, category.name, category.savePath || undefined),
     patch: withCategory,
@@ -158,42 +152,45 @@ export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }:
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{parent ? t("tagCategoryManagement.createCategory.createSubcategoryTitle") : t("tagCategoryManagement.createCategory.title")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {parent ? t("tagCategoryManagement.createCategory.subcategoryDescription", { parent: incognito.category(parent) }) : t("tagCategoryManagement.createCategory.description")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div className="py-4 space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="categoryName">{parent ? t("tagCategoryManagement.createCategory.subcategoryName") : t("tagCategoryManagement.createCategory.categoryName")}</Label>
-            <Input
-              id="categoryName"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t("tagCategoryManagement.createCategory.placeholder")}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="savePath">{t("tagCategoryManagement.createCategory.savePath")}</Label>
-            <Input
-              id="savePath"
-              value={savePath}
-              onChange={(e) => setSavePath(e.target.value)}
-              placeholder={t("tagCategoryManagement.createCategory.savePathPlaceholder")}
-            />
-          </div>
-        </div>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("tagCategoryManagement.createCategory.cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={handleCreate} disabled={!name.trim()}>
+    <ResponsiveDialog
+      kind="form"
+      size="sm"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={parent ? t("tagCategoryManagement.createCategory.createSubcategoryTitle") : t("tagCategoryManagement.createCategory.title")}
+      description={parent ? t("tagCategoryManagement.createCategory.subcategoryDescription", { parent: incognito.category(parent) }) : t("tagCategoryManagement.createCategory.description")}
+      footer={
+        <DialogActions>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t("tagCategoryManagement.createCategory.cancel")}
+          </Button>
+          <Button type="button" onClick={handleCreate} disabled={!name.trim()}>
             {t("tagCategoryManagement.createCategory.create")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+          </Button>
+        </DialogActions>
+      }
+    >
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="categoryName">{parent ? t("tagCategoryManagement.createCategory.subcategoryName") : t("tagCategoryManagement.createCategory.categoryName")}</Label>
+          <Input
+            id="categoryName"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t("tagCategoryManagement.createCategory.placeholder")}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="savePath">{t("tagCategoryManagement.createCategory.savePath")}</Label>
+          <Input
+            id="savePath"
+            value={savePath}
+            onChange={(e) => setSavePath(e.target.value)}
+            placeholder={t("tagCategoryManagement.createCategory.savePathPlaceholder")}
+          />
+        </div>
+      </div>
+    </ResponsiveDialog>
   )
 }
 
@@ -217,7 +214,7 @@ export function EditCategoryDialog({ open, onOpenChange, instanceId, category }:
   const savePath = draft ?? seeded
   const unchanged = draft === null || draft.trim() === category.savePath
 
-  const editCategory = useMetadataEdit({
+  const { mutate: editCategory } = useMetadataEdit({
     instanceId,
     send: (edited: Category) => api.editCategory(instanceId, edited.name, edited.savePath),
     patch: withCategory,
@@ -232,36 +229,39 @@ export function EditCategoryDialog({ open, onOpenChange, instanceId, category }:
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("tagCategoryManagement.editCategory.title", { name: incognito.category(category.name) })}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("tagCategoryManagement.editCategory.description")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div className="py-4 space-y-2">
-          <Label htmlFor="editSavePath">{t("tagCategoryManagement.editCategory.savePath")}</Label>
-          <Input
-            id="editSavePath"
-            value={savePath}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={incognito.on && category.savePath ? incognito.savePath(category.savePath) : t("tagCategoryManagement.editCategory.placeholder")}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                handleSave()
-              }
-            }}
-          />
-        </div>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("tagCategoryManagement.editCategory.cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={handleSave} disabled={unchanged}>
+    <ResponsiveDialog
+      kind="quick"
+      size="sm"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("tagCategoryManagement.editCategory.title", { name: incognito.category(category.name) })}
+      description={t("tagCategoryManagement.editCategory.description")}
+      footer={
+        <DialogActions>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t("tagCategoryManagement.editCategory.cancel")}
+          </Button>
+          <Button type="button" onClick={handleSave} disabled={unchanged}>
             {t("tagCategoryManagement.editCategory.save")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+          </Button>
+        </DialogActions>
+      }
+    >
+      <div className="space-y-2">
+        <Label htmlFor="editSavePath">{t("tagCategoryManagement.editCategory.savePath")}</Label>
+        <Input
+          id="editSavePath"
+          value={savePath}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder={incognito.on && category.savePath ? incognito.savePath(category.savePath) : t("tagCategoryManagement.editCategory.placeholder")}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              handleSave()
+            }
+          }}
+        />
+      </div>
+    </ResponsiveDialog>
   )
 }
 
@@ -275,7 +275,7 @@ interface DeleteCategoryDialogProps {
 export function DeleteCategoryDialog({ open, onOpenChange, instanceId, categoryName }: DeleteCategoryDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
-  const removeCategories = useMetadataEdit({
+  const { mutateAsync: removeCategories } = useMetadataEdit({
     instanceId,
     send: (names: string[]) => api.removeCategories(instanceId, names),
     patch: withoutCategories,
@@ -284,22 +284,47 @@ export function DeleteCategoryDialog({ open, onOpenChange, instanceId, categoryN
   })
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("tagCategoryManagement.deleteCategory.title")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("tagCategoryManagement.deleteCategory.description", { name: incognito.category(categoryName) })}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("tagCategoryManagement.deleteCategory.cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => removeCategories([categoryName])} variant="destructive">
-            {t("tagCategoryManagement.deleteCategory.delete")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("tagCategoryManagement.deleteCategory.title")}
+      description={t("tagCategoryManagement.deleteCategory.description", { name: incognito.category(categoryName) })}
+      cancelLabel={t("tagCategoryManagement.deleteCategory.cancel")}
+      confirmLabel={t("tagCategoryManagement.deleteCategory.delete")}
+      onConfirm={() => removeCategories([categoryName])}
+    />
+  )
+}
+
+function EmptyCleanupDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  cancelLabel,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  description: string
+  cancelLabel: string
+}) {
+  return (
+    <ResponsiveDialog
+      kind="quick"
+      size="sm"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      footer={
+        <DialogActions>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {cancelLabel}
+          </Button>
+        </DialogActions>
+      }
+    />
   )
 }
 
@@ -321,12 +346,14 @@ export function DeleteEmptyCategoriesDialog({
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
 
+  const [pendingCategories, setPendingCategories] = useState<string[] | null>(null)
   const emptyCategories = Object.keys(categories).filter(categoryName => {
     const count = torrentCounts[`category:${categoryName}`] || 0
     return count === 0
   })
+  const shownCategories = pendingCategories ?? emptyCategories
 
-  const removeCategories = useMetadataEdit({
+  const { mutateAsync: removeCategories } = useMetadataEdit({
     instanceId,
     send: (names: string[]) => api.removeCategories(instanceId, names),
     patch: withoutCategories,
@@ -334,40 +361,44 @@ export function DeleteEmptyCategoriesDialog({
     failed: t("tagCategoryManagement.deleteEmptyCategories.toast.error"),
   })
 
+  if (shownCategories.length === 0) {
+    return (
+      <EmptyCleanupDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={t("tagCategoryManagement.deleteEmptyCategories.title")}
+        description={t("tagCategoryManagement.deleteEmptyCategories.noEmpty")}
+        cancelLabel={t("tagCategoryManagement.deleteEmptyCategories.cancel")}
+      />
+    )
+  }
+
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("tagCategoryManagement.deleteEmptyCategories.title")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {emptyCategories.length === 0 ? (
-              t("tagCategoryManagement.deleteEmptyCategories.noEmpty")
-            ) : (
-              <>
-                {t("tagCategoryManagement.deleteEmptyCategories.confirm", { count: emptyCategories.length })}
-                <div className="mt-3 max-h-40 overflow-y-auto">
-                  <div className="text-sm space-y-1">
-                    {emptyCategories.map(categoryName => (
-                      <div key={categoryName} className="text-muted-foreground">
-                        • {incognito.category(categoryName)}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("tagCategoryManagement.deleteEmptyCategories.cancel")}</AlertDialogCancel>
-          {emptyCategories.length > 0 && (
-            <AlertDialogAction onClick={() => removeCategories(emptyCategories)} variant="destructive">
-              {t("tagCategoryManagement.deleteEmptyCategories.remove", { count: emptyCategories.length })}
-            </AlertDialogAction>
-          )}
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("tagCategoryManagement.deleteEmptyCategories.title")}
+      description={t("tagCategoryManagement.deleteEmptyCategories.confirm", { count: shownCategories.length })}
+      cancelLabel={t("tagCategoryManagement.deleteEmptyCategories.cancel")}
+      confirmLabel={t("tagCategoryManagement.deleteEmptyCategories.remove", { count: shownCategories.length })}
+      onConfirm={async () => {
+        const targets = shownCategories
+        setPendingCategories(targets)
+        try {
+          await removeCategories(targets)
+        } finally {
+          setPendingCategories(null)
+        }
+      }}
+    >
+      <div className="max-h-40 overflow-y-auto text-sm space-y-1">
+        {shownCategories.map(categoryName => (
+          <div key={categoryName} className="text-muted-foreground">
+            • {incognito.category(categoryName)}
+          </div>
+        ))}
+      </div>
+    </ConfirmDialog>
   )
 }
 
@@ -389,12 +420,14 @@ export function DeleteUnusedTagsDialog({
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
 
+  const [pendingTags, setPendingTags] = useState<string[] | null>(null)
   const unusedTags = tags.filter(tag => {
     const count = torrentCounts[`tag:${tag}`] || 0
     return count === 0
   })
+  const shownTags = pendingTags ?? unusedTags
 
-  const deleteTags = useMetadataEdit({
+  const { mutateAsync: deleteTags } = useMetadataEdit({
     instanceId,
     send: (tags: string[]) => api.deleteTags(instanceId, tags),
     patch: withoutTags,
@@ -402,39 +435,43 @@ export function DeleteUnusedTagsDialog({
     failed: t("tagCategoryManagement.deleteUnusedTags.toast.error"),
   })
 
+  if (shownTags.length === 0) {
+    return (
+      <EmptyCleanupDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={t("tagCategoryManagement.deleteUnusedTags.title")}
+        description={t("tagCategoryManagement.deleteUnusedTags.noUnused")}
+        cancelLabel={t("tagCategoryManagement.deleteUnusedTags.cancel")}
+      />
+    )
+  }
+
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("tagCategoryManagement.deleteUnusedTags.title")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {unusedTags.length === 0 ? (
-              t("tagCategoryManagement.deleteUnusedTags.noUnused")
-            ) : (
-              <>
-                {t("tagCategoryManagement.deleteUnusedTags.confirm", { count: unusedTags.length })}
-                <div className="mt-3 max-h-40 overflow-y-auto">
-                  <div className="text-sm space-y-1">
-                    {unusedTags.map(tag => (
-                      <div key={tag} className="text-muted-foreground">
-                        • {incognito.tag(tag)}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("tagCategoryManagement.deleteUnusedTags.cancel")}</AlertDialogCancel>
-          {unusedTags.length > 0 && (
-            <AlertDialogAction onClick={() => deleteTags(unusedTags)} variant="destructive">
-              {t("tagCategoryManagement.deleteUnusedTags.delete", { count: unusedTags.length })}
-            </AlertDialogAction>
-          )}
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("tagCategoryManagement.deleteUnusedTags.title")}
+      description={t("tagCategoryManagement.deleteUnusedTags.confirm", { count: shownTags.length })}
+      cancelLabel={t("tagCategoryManagement.deleteUnusedTags.cancel")}
+      confirmLabel={t("tagCategoryManagement.deleteUnusedTags.delete", { count: shownTags.length })}
+      onConfirm={async () => {
+        const targets = shownTags
+        setPendingTags(targets)
+        try {
+          await deleteTags(targets)
+        } finally {
+          setPendingTags(null)
+        }
+      }}
+    >
+      <div className="max-h-40 overflow-y-auto text-sm space-y-1">
+        {shownTags.map(tag => (
+          <div key={tag} className="text-muted-foreground">
+            • {incognito.tag(tag)}
+          </div>
+        ))}
+      </div>
+    </ConfirmDialog>
   )
 }
