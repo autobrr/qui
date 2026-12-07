@@ -329,30 +329,9 @@
       "count": 82
     }
   },
-  "src/components/instances/preferences/WorkflowExportDialog.tsx": {
-    "qui/button-icon-size": {
-      "count": 2
-    }
-  },
-  "src/components/instances/preferences/WorkflowImportDialog.tsx": {
-    "qui/button-icon-size": {
-      "count": 2
-    }
-  },
-  "src/components/instances/preferences/WorkflowJsonEditDialog.tsx": {
-    "qui/button-icon-size": {
-      "count": 2
-    }
-  },
   "src/components/instances/preferences/WorkflowPreviewDialog.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
-    },
-    "qui/button-icon-size": {
-      "count": 1
-    },
-    "shadcn/no-restyle": {
-      "count": 2
     }
   },
   "src/components/instances/preferences/WorkflowRuleRow.tsx": {
