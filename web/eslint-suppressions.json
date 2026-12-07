@@ -493,9 +493,6 @@
     }
   },
   "src/components/layout/SectionedPage.tsx": {
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-arbitrary-values": {
       "count": 1
     }

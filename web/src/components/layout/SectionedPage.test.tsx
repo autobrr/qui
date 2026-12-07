@@ -240,4 +240,15 @@ describe("SectionedPage", () => {
 
     expect(main.scrollTop).toBe(300)
   })
+
+  it("keeps the place in the menu when the menu renders again", () => {
+    stubWidth("phone")
+    const { rerender } = renderPage(undefined)
+    const main = screen.getByRole("main")
+    Object.defineProperty(main, "scrollTop", { value: 400, writable: true })
+
+    rerender(undefined)
+
+    expect(main.scrollTop).toBe(400)
+  })
 })

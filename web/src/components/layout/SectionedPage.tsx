@@ -9,7 +9,7 @@ import { ShownSectionContext } from "@/components/layout/shown-section"
 import { SIDEWAYS_PHONE_QUERY, useIsMobile, useMediaQuery } from "@/hooks/useMediaQuery"
 import { cn } from "@/lib/utils"
 import { ChevronRight } from "lucide-react"
-import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react"
+import { useCallback, useRef, useState, type MouseEvent, type ReactNode } from "react"
 
 export interface SectionNavGroup<S extends string> {
   label?: string
@@ -83,10 +83,11 @@ export function SectionedPage<S extends string>({ title, description, badge, con
 
   const scroller = () => rootRef.current?.closest("main")
 
-  useLayoutEffect(() => {
-    const main = scroller()
-    if (showMenu && main) main.scrollTop = menuScrollTop.current
-  }, [showMenu])
+  const restoreMenuScroll = useCallback((menu: HTMLDivElement | null) => {
+    rootRef.current = menu
+    const main = menu?.closest("main")
+    if (main) main.scrollTop = menuScrollTop.current
+  }, [])
 
   const leaveWith = (leave: () => void) => {
     if (confirmLeave) confirmLeave(leave)
@@ -120,7 +121,7 @@ export function SectionedPage<S extends string>({ title, description, badge, con
   if (showMenu) {
     return (
       <Page title={title} description={description} badge={badge} controls={controls}>
-        <div ref={rootRef} className="space-y-6">
+        <div ref={restoreMenuScroll} className="space-y-6">
           {notice}
           <PhoneMenu label={title} groups={groups} loading={loading} onSelect={(next) => openSection(next, true)} onIntent={onSectionIntent} sectionHref={sectionHref} />
         </div>
