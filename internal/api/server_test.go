@@ -90,7 +90,7 @@ func TestServerShutdownTwiceEndsStreamsWithoutPanic(t *testing.T) {
 
 		synctest.Wait()
 		select {
-		case <-server.shuttingDown:
+		case <-server.stopping.Done():
 		default:
 			t.Fatal("shutdown signal was not sent")
 		}

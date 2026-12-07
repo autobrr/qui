@@ -4,6 +4,7 @@
 package mcp
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -76,7 +77,7 @@ func operationToolsVisibleTo(key *models.APIKey) bool {
 	return key == nil || len(key.Permissions) > 0
 }
 
-func NewHandler(api http.Handler, version string, calls *CallCeiling, settings Settings) http.Handler {
+func NewHandler(stopping context.Context, api http.Handler, version string, calls *CallCeiling, settings Settings) http.Handler {
 	implementation := &sdk.Implementation{Name: "qui", Version: version}
 	schemas := sdk.NewSchemaCache()
 	streamable := sdk.NewStreamableHTTPHandler(func(r *http.Request) *sdk.Server {
@@ -101,11 +102,37 @@ func NewHandler(api http.Handler, version string, calls *CallCeiling, settings S
 			addDeleteOperationTool(server, c)
 		}
 		return server
-	}, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true, DisableLocalhostProtection: true})
+	}, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true, DisableLocalhostProtection: true, OnRequestSummary: endListenWhenStopping(stopping)})
 
 	return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		streamable.ServeHTTP(&privateAnswer{ResponseWriter: w}, r)
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		listen := &listenStream{end: cancel}
+		streamable.ServeHTTP(&privateAnswer{ResponseWriter: w}, r.WithContext(context.WithValue(ctx, listenStreamKey{}, listen)))
+		if listen.release != nil {
+			listen.release()
+		}
 	}))
+}
+
+const subscriptionsListen = "subscriptions/listen"
+
+type listenStreamKey struct{}
+
+type listenStream struct {
+	end     context.CancelFunc
+	release func() bool
+}
+
+func endListenWhenStopping(stopping context.Context) func(context.Context, sdk.StreamableHTTPRequestSummary) {
+	return func(ctx context.Context, summary sdk.StreamableHTTPRequestSummary) {
+		if summary.Method != subscriptionsListen {
+			return
+		}
+		if listen, ok := ctx.Value(listenStreamKey{}).(*listenStream); ok {
+			listen.release = context.AfterFunc(stopping, listen.end)
+		}
+	}
 }
 
 type privateAnswer struct {

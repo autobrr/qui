@@ -117,24 +117,30 @@
       "philosophy",
       "prophecy",
       "saving the world",
-      "simulated reality "
+      "simulated reality ",
+      "wonder"
     ],
     "tags": [],
     "added": "2000-01-01T00:00:00Z",
     "ratings": {
       "imdb": {
-        "votes": 2296580,
+        "votes": 2297996,
         "value": 8.7,
         "type": "user"
       },
       "tmdb": {
-        "votes": 29364,
-        "value": 8.265,
+        "votes": 29441,
+        "value": 8.267,
         "type": "user"
       },
       "metacritic": {
         "votes": 0,
         "value": 73,
+        "type": "user"
+      },
+      "rottenTomatoes": {
+        "votes": 0,
+        "value": 83,
         "type": "user"
       },
       "trakt": {
@@ -147,7 +153,7 @@
       "title": "The Matrix Collection",
       "tmdbId": 2344
     },
-    "popularity": 40.6599,
+    "popularity": 43.4351,
     "id": 1
   },
   {
@@ -681,21 +687,16 @@
     "added": "0001-01-01T00:00:00Z",
     "ratings": {
       "imdb": {
-        "votes": 308752,
+        "votes": 309163,
         "value": 5.6,
         "type": "user"
       },
       "tmdb": {
-        "votes": 6874,
-        "value": 6.3,
+        "votes": 6919,
+        "value": 6.297,
         "type": "user"
       },
       "metacritic": {
-        "votes": 0,
-        "value": 63,
-        "type": "user"
-      },
-      "rottenTomatoes": {
         "votes": 0,
         "value": 63,
         "type": "user"
@@ -710,7 +711,7 @@
       "title": "The Matrix Collection",
       "tmdbId": 2344
     },
-    "popularity": 9.5445
+    "popularity": 11.1134
   },
   {
     "title": "The Matrix Revisited",
@@ -1473,7 +1474,7 @@
     "added": "0001-01-01T00:00:00Z",
     "ratings": {
       "imdb": {
-        "votes": 2409,
+        "votes": 2413,
         "value": 5.3,
         "type": "user"
       },
@@ -1493,7 +1494,7 @@
         "type": "user"
       }
     },
-    "popularity": 1.5169
+    "popularity": 1.095
   },
   {
     "title": "The Matrix",
@@ -1644,8 +1645,8 @@
     "added": "0001-01-01T00:00:00Z",
     "ratings": {
       "imdb": {
-        "votes": 196,
-        "value": 6.6,
+        "votes": 197,
+        "value": 6.5,
         "type": "user"
       },
       "tmdb": {
@@ -1659,7 +1660,7 @@
         "type": "user"
       }
     },
-    "popularity": 0.4937
+    "popularity": 0.0554
   },
   {
     "title": "A Glitch in the Matrix",

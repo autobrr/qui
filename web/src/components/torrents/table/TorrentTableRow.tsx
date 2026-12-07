@@ -50,6 +50,7 @@ export interface TorrentTableRowProps {
   desktopViewMode: TableViewMode
   minTableWidth: number
   showRowGutter?: boolean
+  stretchedColumnId?: string
   columns: TorrentTableColumnDef[]
   columnSizing: ColumnSizingState
   columnVisibility: ColumnVisibilityState
@@ -102,6 +103,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
   desktopViewMode,
   minTableWidth,
   showRowGutter,
+  stretchedColumnId,
   menu,
   compact,
   onRowClick,
@@ -184,6 +186,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
           position: "absolute",
           top: 0,
           left: 0,
+          width: stretchedColumnId ? "100%" : undefined,
           minWidth: `${minTableWidth}px`,
           height: `${virtualSize}px`,
           transform: `translateY(${virtualStart}px)`,
@@ -205,6 +208,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
               data-torrent-column-measure={cell.column.id}
               style={{
                 width: cell.column.getSize(),
+                flexGrow: cell.column.id === stretchedColumnId ? 1 : 0,
                 flexShrink: 0,
               }}
               className={cn(

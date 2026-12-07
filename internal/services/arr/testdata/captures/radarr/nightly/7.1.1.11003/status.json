@@ -1,8 +1,8 @@
 {
   "appName": "Radarr",
   "instanceName": "Radarr",
-  "version": "7.1.1.10985",
-  "buildTime": "2026-11-29T10:50:40Z",
+  "version": "7.1.1.11003",
+  "buildTime": "2026-12-02T19:10:05Z",
   "isDebug": false,
   "isProduction": true,
   "isAdmin": false,
@@ -27,7 +27,7 @@
   "runtimeVersion": "10.0.15",
   "runtimeName": "netcore",
   "startTime": "2000-01-01T00:00:00Z",
-  "packageVersion": "7.1.1.10985-ls38",
+  "packageVersion": "7.1.1.11003-ls40",
   "packageAuthor": "[linuxserver.io](https://www.linuxserver.io/)",
   "packageUpdateMechanism": "docker"
 }

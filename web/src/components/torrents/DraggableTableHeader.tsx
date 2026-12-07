@@ -106,6 +106,7 @@ export function DraggableTableHeader({ header, columnFilters = [], viewMode = "n
     opacity: isDragging ? 0.8 : 1,
     position: "relative" as const,
     width: header.getSize(),
+    flexGrow: stretched ? 1 : 0,
     flexShrink: 0,
   }
 

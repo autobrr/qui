@@ -3,16 +3,10 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
 import { LoadingNote } from "@/components/ui/loading-note"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { api } from "@/lib/api"
@@ -94,46 +88,25 @@ export function WorkflowExportDialog({ instances, onOpenChange }: WorkflowExport
   }
 
   return (
-    <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md max-h-[85dvh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle>{t("preferences.workflowsOverview.workflowExport.title")}</DialogTitle>
-          <DialogDescription>{t("preferences.workflowsOverview.workflowExport.description")}</DialogDescription>
-        </DialogHeader>
-
-        <ul className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y">
-          {rows.map(row => (
-            <li key={row.key}>
-              <label className="flex cursor-pointer items-center gap-3 px-3 py-2">
-                <Checkbox
-                  checked={isTicked(row)}
-                  onCheckedChange={checked => toggle(row.key, checked === true)}
-                />
-                <span className="min-w-0 flex-1 break-words text-sm">{row.name}</span>
-                {row.failed ? (
-                  <span className="shrink-0 text-xs text-destructive">{t("preferences.workflowsOverview.workflowExport.loadFailed")}</span>
-                ) : (
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {row.rules === undefined
-                      ? <LoadingNote>{t("preferences.workflowsOverview.workflowExport.loading")}</LoadingNote>
-                      : t("preferences.workflowsOverview.workflowExport.count", { count: row.rules.length })}
-                  </span>
-                )}
-              </label>
-            </li>
-          ))}
-        </ul>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+    <ResponsiveDialog
+      kind="quick"
+      size="sm"
+      bodyScroll="none"
+      open
+      onOpenChange={onOpenChange}
+      title={t("preferences.workflowsOverview.workflowExport.title")}
+      description={t("preferences.workflowsOverview.workflowExport.description")}
+      footer={(
+        <DialogActions>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("preferences.workflowsOverview.workflowExport.cancel")}
           </Button>
           {!notReady && total === 0 ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="inline-flex">
-                  <Button disabled>
-                    <Download className="h-4 w-4 mr-2" />
+                  <Button type="button" disabled className="w-full min-h-full">
+                    <Download />
                     {t("preferences.workflowsOverview.workflowExport.downloadCount", { count: total })}
                   </Button>
                 </span>
@@ -141,13 +114,36 @@ export function WorkflowExportDialog({ instances, onOpenChange }: WorkflowExport
               <TooltipContent>{t("preferences.workflowsOverview.workflowExport.nothingToDownload")}</TooltipContent>
             </Tooltip>
           ) : (
-            <Button onClick={download} disabled={notReady}>
-              <Download className="h-4 w-4 mr-2" />
+            <Button type="button" onClick={download} disabled={notReady}>
+              <Download />
               {t("preferences.workflowsOverview.workflowExport.downloadCount", { count: total })}
             </Button>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      )}
+    >
+      <ul className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y">
+        {rows.map(row => (
+          <li key={row.key}>
+            <label className="flex cursor-pointer items-center gap-3 px-3 py-2">
+              <Checkbox
+                checked={isTicked(row)}
+                onCheckedChange={checked => toggle(row.key, checked === true)}
+              />
+              <span className="min-w-0 flex-1 break-words text-sm">{row.name}</span>
+              {row.failed ? (
+                <span className="shrink-0 text-xs text-destructive">{t("preferences.workflowsOverview.workflowExport.loadFailed")}</span>
+              ) : (
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {row.rules === undefined
+                    ? <LoadingNote>{t("preferences.workflowsOverview.workflowExport.loading")}</LoadingNote>
+                    : t("preferences.workflowsOverview.workflowExport.count", { count: row.rules.length })}
+                </span>
+              )}
+            </label>
+          </li>
+        ))}
+      </ul>
+    </ResponsiveDialog>
   )
 }
