@@ -335,14 +335,12 @@ function MemberList({ summary, hash, targetInstanceId }: { summary: TransferSumm
               <Badge variant="secondary" className="shrink-0 font-normal">{t("summary.crossSeed")}</Badge>
             )}
           </div>
-          {member.targetInstanceId !== targetInstanceId ? (
-            <MemberPath label={t("summary.pathOnSource")} path={incognito.savePath(member.sourceSavePath)} />
-          ) : member.savePath === member.sourceSavePath ? (
+          {member.targetInstanceId === targetInstanceId && member.savePath === member.sourceSavePath ? (
             <MemberPath label={t("summary.pathOnBoth")} path={incognito.savePath(member.savePath)} />
           ) : (
             <>
               <MemberPath label={t("summary.pathOnSource")} path={incognito.savePath(member.sourceSavePath)} />
-              <MemberPath label={t("summary.pathOnTarget")} path={incognito.savePath(member.savePath)} />
+              {member.targetInstanceId === targetInstanceId && <MemberPath label={t("summary.pathOnTarget")} path={incognito.savePath(member.savePath)} />}
             </>
           )}
         </li>
