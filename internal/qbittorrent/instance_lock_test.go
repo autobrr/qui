@@ -333,6 +333,7 @@ func TestTheWriteRecordKeepsTheWritesThatAnOpenPlanCanSeeOnly(t *testing.T) {
 	_, closeThird := lock.openEdits()
 	defer closeThird()
 	lock.noteEdit(distinct(0, touchedLimit))
+	require.Len(t, lock.touched, touchedLimit, "the record keeps a write up to the limit")
 	lock.noteEdit(distinct(touchedLimit, 1))
 	require.Nil(t, lock.touched, "past the limit, the record keeps one count")
 	require.Equal(t, lock.editCount(), lock.lastWriteOn(distinct(5*touchedLimit, 1)), "and each torrent counts as written")

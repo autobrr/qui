@@ -116,7 +116,7 @@ func (sm *SyncManager) touchedBy(ctx context.Context, instanceID int, change Cha
 }
 
 func (sm *SyncManager) torrentsNamed(ctx context.Context, instanceID int, hashes []infohash.Hash) []infohash.Hash {
-	if len(hashes) == 0 || len(hashes) > touchedLimit {
+	if len(hashes) == 0 {
 		return nil
 	}
 	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
@@ -136,10 +136,7 @@ func (sm *SyncManager) torrentsNamed(ctx context.Context, instanceID int, hashes
 }
 
 func formsOf(torrents []*qbt.Torrent) []infohash.Hash {
-	if len(torrents) > touchedLimit {
-		return nil
-	}
-	forms := make([]infohash.Hash, 0, 3*len(torrents))
+	forms := []infohash.Hash{}
 	for _, torrent := range torrents {
 		for _, raw := range [...]string{torrent.Hash, torrent.InfohashV1, torrent.InfohashV2} {
 			if form, err := infohash.Parse(raw); err == nil {
