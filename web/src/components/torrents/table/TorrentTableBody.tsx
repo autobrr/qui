@@ -15,7 +15,7 @@ import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import { assignRowSlots, createRowSlotPool, resetRowSlotPool } from "@/lib/torrent-table/row-slot-pool"
 import { cn } from "@/lib/utils"
 import type { Torrent } from "@/types"
-import { memo, useCallback, useRef, useState, type RefObject } from "react"
+import { memo, useCallback, useRef, useState, type ReactNode, type RefObject } from "react"
 import { TorrentContextMenu, type TorrentRowMenuProps } from "../TorrentContextMenu"
 import type { TableViewMode } from "../TorrentTableColumns"
 import type { TorrentRow } from "../tanstackTableFeatures"
@@ -80,6 +80,42 @@ const CLOSED_MENU: ContextMenuState = {
   isRowSelected: false,
 }
 
+interface RowWindowProps {
+  top: number
+  bottom: number
+  listHeight: number
+  children: ReactNode
+}
+
+function RowWindow({ top, bottom, listHeight, children }: RowWindowProps) {
+  const height = bottom - top
+  return (
+    <>
+      <div style={{ height: `${top}px` }} />
+      <div
+        style={{
+          position: "sticky",
+          height: `${height}px`,
+          insetBlock: `min(0px, calc(100% - ${height}px))`,
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: `${listHeight}px`,
+            transform: `translateY(${-top}px)`,
+          }}
+        >
+          {children}
+        </div>
+      </div>
+    </>
+  )
+}
+
 export const TorrentTableBody = memo(function TorrentTableBody({
   parentRef,
   rows,
@@ -127,6 +163,8 @@ export const TorrentTableBody = memo(function TorrentTableBody({
   const {
     virtualizer,
     virtualRows,
+    reachTop,
+    reachBottom,
     safeLoadedRows,
   } = useTorrentTableVirtualization({
     scrollElementRef: parentRef,
@@ -310,7 +348,7 @@ export const TorrentTableBody = memo(function TorrentTableBody({
         onPointerCancel={clearLongPressTarget}
         onPointerUp={clearLongPressTarget}
         onClick={(e) => {
-          if (e.target !== e.currentTarget) {
+          if (e.target instanceof Element && e.target.closest("[data-qui-area=\"torrent-row\"]")) {
             return
           }
 
@@ -327,48 +365,50 @@ export const TorrentTableBody = memo(function TorrentTableBody({
           position: "relative",
         }}
       >
-        {slotAssignments.map(({ slot, virtualPos }) => {
-          const virtualRow = virtualRows[virtualPos]
-          if (!virtualRow) return null
-          const row = rows[virtualRow.index]
-          if (!row || !row.original) return null
-          const torrent = row.original
-          const rowInstanceID = getTorrentTargetInstanceId(torrent, instanceId)
-          const isSelected = selectedTorrent?.hash === torrent.hash && selectedInstanceID === rowInstanceID
-          const isRowSelected = isTorrentSelected(torrent)
-          const copyGroup = describeCopyGroupRow(torrent)
+        <RowWindow top={reachTop} bottom={reachBottom} listHeight={virtualizer.getTotalSize()}>
+          {slotAssignments.map(({ slot, virtualPos }) => {
+            const virtualRow = virtualRows[virtualPos]
+            if (!virtualRow) return null
+            const row = rows[virtualRow.index]
+            if (!row || !row.original) return null
+            const torrent = row.original
+            const rowInstanceID = getTorrentTargetInstanceId(torrent, instanceId)
+            const isSelected = selectedTorrent?.hash === torrent.hash && selectedInstanceID === rowInstanceID
+            const isRowSelected = isTorrentSelected(torrent)
+            const copyGroup = describeCopyGroupRow(torrent)
 
-          return (
-            <TorrentTableRow
-              key={`slot-${slot}`}
-              row={row}
-              virtualIndex={virtualRow.index}
-              virtualStart={virtualRow.start}
-              virtualSize={virtualRow.size}
-              isSelected={isSelected}
-              isRowSelected={isRowSelected}
-              isBusy={busyKeys.size > 0 && busyKeys.has(torrentEditKey(rowInstanceID, torrent.hash))}
-              desktopViewMode={tableViewMode}
-              minTableWidth={minTableWidth}
-              showRowGutter={showRowGutter}
-              canHover={canHover}
-              preparedLayout={preparedLayout}
-              compact={compact}
-              onRowClick={onRowClick}
-              onRowContextMenu={handleRowContextMenu}
-              onRowPointerDown={handleRowPointerDown}
-              copyGroupId={copyGroup.groupId}
-              copyGroupOpen={copyGroup.open}
-              copies={copyGroup.copies}
-              hiddenCopyProblem={copyGroup.hiddenProblem}
-              hiddenCopyTicks={copyGroup.hiddenTicks}
-              sortedTorrent={copyGroup.sortedTorrent}
-              sortedColumnId={copyGroup.sortedTorrent ? sortedColumnId : undefined}
-              nestedCopy={copyGroup.nestedCopy}
-              onToggleCopyGroup={toggleGroup}
-            />
-          )
-        })}
+            return (
+              <TorrentTableRow
+                key={`slot-${slot}`}
+                row={row}
+                virtualIndex={virtualRow.index}
+                virtualStart={virtualRow.start}
+                virtualSize={virtualRow.size}
+                isSelected={isSelected}
+                isRowSelected={isRowSelected}
+                isBusy={busyKeys.size > 0 && busyKeys.has(torrentEditKey(rowInstanceID, torrent.hash))}
+                desktopViewMode={tableViewMode}
+                minTableWidth={minTableWidth}
+                showRowGutter={showRowGutter}
+                canHover={canHover}
+                preparedLayout={preparedLayout}
+                compact={compact}
+                onRowClick={onRowClick}
+                onRowContextMenu={handleRowContextMenu}
+                onRowPointerDown={handleRowPointerDown}
+                copyGroupId={copyGroup.groupId}
+                copyGroupOpen={copyGroup.open}
+                copies={copyGroup.copies}
+                hiddenCopyProblem={copyGroup.hiddenProblem}
+                hiddenCopyTicks={copyGroup.hiddenTicks}
+                sortedTorrent={copyGroup.sortedTorrent}
+                sortedColumnId={copyGroup.sortedTorrent ? sortedColumnId : undefined}
+                nestedCopy={copyGroup.nestedCopy}
+                onToggleCopyGroup={toggleGroup}
+              />
+            )
+          })}
+        </RowWindow>
       </div>
     </TorrentContextMenu>
   )
