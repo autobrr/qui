@@ -5,9 +5,9 @@ package transfer_test
 
 import (
 	"net/http"
-	"sync"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
