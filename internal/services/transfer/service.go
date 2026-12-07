@@ -28,6 +28,7 @@ import (
 var (
 	ErrCancelTooLate = errors.New("the removal from the source started, so a cancel no longer rolls the Transfer back")
 	ErrFinished      = errors.New("the Transfer ended")
+	ErrPlanStale     = errors.New("qui wrote to the torrents of the Transfer after its preview, so the preview no longer holds")
 
 	errShutdown      = errors.New("transfers are shutting down")
 	errSourceChanged = errors.New("the torrent changed on the source while the Transfer started")
@@ -220,59 +221,60 @@ func (s *Service) off(ctx context.Context, r *Record) bool {
 }
 
 func (s *Service) Start(ctx context.Context, req Request) (int64, error) {
-	return s.start(ctx, req, nil)
-}
-
-func (s *Service) start(ctx context.Context, req Request, previewed *checked) (int64, error) {
 	if s.ctx.Err() != nil {
 		return 0, errShutdown
 	}
 	for replanned := false; ; replanned = true {
-		var plan *planned
-		var asPlanned func() error
-		if previewed != nil && !replanned {
-			plan, asPlanned = previewed.plan, func() error {
-				if previewed.writtenSince(s) {
-					return errSourceChanged
-				}
-				return nil
-			}
-		} else {
-			writes := s.deps.Sync.FinishedWrites(req.SourceInstanceID)
-			var err error
-			if plan, err = s.check(ctx, req); err != nil {
-				return 0, err
-			}
-			asPlanned = func() error {
-				if s.deps.Sync.FinishedWrites(req.SourceInstanceID) != writes {
-					return s.sourceAsPlanned(ctx, plan.record)
-				}
-				return nil
-			}
+		writes := s.deps.Sync.FinishedWrites(req.SourceInstanceID)
+		plan, err := s.check(ctx, req)
+		if err != nil {
+			return 0, err
 		}
-		record := plan.record
-		err := s.deps.Sync.RunAlone(ctx, record.SourceInstanceID, func() error {
-			if err := asPlanned(); err != nil {
-				return err
+		id, err := s.create(ctx, plan, func() error {
+			if s.deps.Sync.FinishedWrites(req.SourceInstanceID) != writes {
+				return s.sourceAsPlanned(ctx, plan.record)
 			}
-			return s.deps.Store.Create(ctx, record, plan.left...)
+			return nil
 		})
 		if errors.Is(err, errSourceChanged) && !replanned {
 			continue
 		}
-		if err != nil {
-			return 0, err
-		}
-		s.enqueue(record) //nolint:contextcheck // the Transfer outlives the request and runs in the context of the Service
-		return record.ID, nil
+		return id, err
 	}
+}
+
+func (s *Service) create(ctx context.Context, plan *planned, asPlanned func() error) (int64, error) {
+	if s.ctx.Err() != nil {
+		return 0, errShutdown
+	}
+	record := plan.record
+	err := s.deps.Sync.RunAlone(ctx, record.SourceInstanceID, func() error {
+		if err := asPlanned(); err != nil {
+			return err
+		}
+		return s.deps.Store.Create(ctx, record, plan.left...)
+	})
+	if err != nil {
+		return 0, err
+	}
+	s.enqueue(record) //nolint:contextcheck // the Transfer outlives the request and runs in the context of the Service
+	return record.ID, nil
 }
 
 func (s *Service) StartPreviewed(ctx context.Context, req Request, preview *Preview) (int64, error) {
 	if preview != nil && preview.checked.closeEdits != nil {
 		defer preview.checked.closeEdits()
 	}
-	return s.start(ctx, req, preview.takePlan(s, req))
+	previewed := preview.takePlan(s, req)
+	if previewed == nil {
+		return 0, ErrPlanStale
+	}
+	return s.create(ctx, previewed.plan, func() error {
+		if previewed.writtenSince(s) {
+			return ErrPlanStale
+		}
+		return nil
+	})
 }
 
 func (s *Service) sourceAsPlanned(ctx context.Context, r *Record) error {

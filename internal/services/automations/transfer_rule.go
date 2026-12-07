@@ -21,7 +21,6 @@ import (
 )
 
 type transferRunner interface {
-	Start(ctx context.Context, req transfer.Request) (int64, error)
 	StartPreviewed(ctx context.Context, req transfer.Request, preview *transfer.Preview) (int64, error)
 	Preview(ctx context.Context, req transfer.Request) (*transfer.Preview, error)
 }
@@ -160,13 +159,6 @@ func (p pendingTransfer) takesExport(members []transfer.Member) bool {
 	})
 }
 
-func (s *Service) startTransfer(ctx context.Context, instanceID int, pending pendingTransfer) (int64, error) {
-	if pending.preview == nil {
-		return s.transferRunner.Start(ctx, pending.request(instanceID))
-	}
-	return s.transferRunner.StartPreviewed(ctx, pending.request(instanceID), pending.preview)
-}
-
 func (p pendingTransfer) request(instanceID int) transfer.Request {
 	return transfer.Request{
 		SourceInstanceID: instanceID,
@@ -194,14 +186,45 @@ func quiet(err error) bool {
 		errors.Is(err, transfer.ErrStays) || errors.Is(err, transfer.ErrMoving)
 }
 
-func (s *Service) startTransfers(ctx context.Context, instanceID int, transfers []pendingTransfer, summary *automationSummary) {
-	for i, pending := range transfers {
-		reason, err := pending.failureReason, pending.previewErr
-		if err != nil && s.edits(instanceID, pending.action.TargetInstanceID) != pending.editsBefore {
-			pending.preview, err = nil, nil
+const startTries = 3
+
+func (s *Service) startTransfer(ctx context.Context, instanceID int, pending *pendingTransfer, taken *infohash.Set) (started bool, err error) {
+	for range startTries {
+		if pending.previewErr != nil && s.edits(instanceID, pending.action.TargetInstanceID) != pending.editsBefore &&
+			!s.admit(ctx, instanceID, pending, taken) {
+			return false, nil
 		}
-		if reason == "" && err == nil {
-			if _, err = s.startTransfer(ctx, instanceID, pending); quiet(err) {
+		if pending.previewErr != nil {
+			return true, pending.previewErr
+		}
+		_, err := s.transferRunner.StartPreviewed(ctx, pending.request(instanceID), pending.preview)
+		switch {
+		case quiet(err):
+			return false, nil
+		case !errors.Is(err, transfer.ErrPlanStale):
+			return true, err
+		case !s.admit(ctx, instanceID, pending, taken):
+			return false, nil
+		}
+	}
+	return false, nil
+}
+
+func (s *Service) startTransfers(ctx context.Context, instanceID int, transfers []pendingTransfer, summary *automationSummary) {
+	taken := infohash.NewSet()
+	for _, pending := range transfers {
+		if pending.preview != nil {
+			for _, hash := range heldBy(pending.preview) {
+				taken.Add(hash)
+			}
+		}
+	}
+	for i, pending := range transfers {
+		reason := pending.failureReason
+		var err error
+		if reason == "" {
+			var started bool
+			if started, err = s.startTransfer(ctx, instanceID, &pending, taken); !started && err == nil {
 				continue
 			}
 		}
@@ -254,27 +277,38 @@ func (s *Service) admitTransfers(ctx context.Context, instanceID int, transfers 
 	taken := infohash.NewSet()
 	admitted := transfers[:0]
 	for _, pending := range transfers {
-		if taken.Has(pending.hash) {
-			continue
+		if s.admit(ctx, instanceID, &pending, taken) {
+			admitted = append(admitted, pending)
 		}
-		if pending.failureReason == "" {
-			pending.editsBefore = s.edits(instanceID, pending.action.TargetInstanceID)
-			pending.preview, pending.previewErr = s.transferRunner.Preview(ctx, pending.request(instanceID))
-			if quiet(pending.previewErr) {
-				continue
-			}
-		}
-		if preview := pending.preview; preview != nil {
-			if pending.takesExport(preview.Members) || takesAny(taken, preview) {
-				continue
-			}
-			for _, hash := range heldBy(preview) {
-				taken.Add(hash)
-			}
-		}
-		admitted = append(admitted, pending)
 	}
 	return admitted
+}
+
+func (s *Service) admit(ctx context.Context, instanceID int, pending *pendingTransfer, taken *infohash.Set) bool {
+	own := infohash.NewSet()
+	if pending.preview != nil {
+		own = infohash.NewSet(heldBy(pending.preview)...)
+	}
+	theirs := func(hash infohash.Hash) bool { return taken.Has(hash) && !own.Has(hash) }
+	if theirs(pending.hash) {
+		return false
+	}
+	if pending.failureReason == "" {
+		pending.editsBefore = s.edits(instanceID, pending.action.TargetInstanceID)
+		pending.preview, pending.previewErr = s.transferRunner.Preview(ctx, pending.request(instanceID))
+		if quiet(pending.previewErr) {
+			return false
+		}
+	}
+	if preview := pending.preview; preview != nil {
+		if pending.takesExport(preview.Members) || slices.ContainsFunc(heldBy(preview), theirs) {
+			return false
+		}
+		for _, hash := range heldBy(preview) {
+			taken.Add(hash)
+		}
+	}
+	return true
 }
 
 func heldBy(preview *transfer.Preview) []infohash.Hash {
@@ -284,10 +318,6 @@ func heldBy(preview *transfer.Preview) []infohash.Hash {
 	}
 	held = append(held, preview.Left...)
 	return append(held, preview.Versions...)
-}
-
-func takesAny(taken *infohash.Set, preview *transfer.Preview) bool {
-	return slices.ContainsFunc(heldBy(preview), taken.Has)
 }
 
 func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfers []pendingTransfer) {

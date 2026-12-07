@@ -11,7 +11,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
@@ -149,24 +148,28 @@ func TestATransferRuleAsksQBittorrentNothingMoreThanItsDryRun(t *testing.T) {
 	}
 }
 
-func TestAStartAfterAPreviewChecksAgainAfterAWriteOfQuiOnItsTorrents(t *testing.T) {
+func TestAStartAfterAPreviewRefusesAfterAWriteOfQuiOnItsTorrents(t *testing.T) {
 	user := qbittorrent.Actor{Kind: qbittorrent.ActorUser}
 	for _, tc := range []struct {
-		name   string
-		write  func(r *rig, crossSeed, other string) error
-		checks bool
+		name  string
+		write func(r *rig, crossSeed string, other show) error
+		stale bool
 	}{
-		{name: "a category of the source changes", checks: true, write: func(r *rig, _, _ string) error {
+		{name: "a category of the source changes", stale: true, write: func(r *rig, _ string, _ show) error {
 			return r.sync.EditCategory(r.t.Context(), r.source.ID, "tv", "/elsewhere", user)
 		}},
-		{name: "a category of the target changes", checks: true, write: func(r *rig, _, _ string) error {
+		{name: "a category of the target changes", stale: true, write: func(r *rig, _ string, _ show) error {
 			return r.sync.EditCategory(r.t.Context(), r.target.ID, "tv", "/elsewhere", user)
 		}},
-		{name: "the cross-seed that stays pauses", checks: true, write: func(r *rig, crossSeed, _ string) error {
+		{name: "the cross-seed that stays pauses", stale: true, write: func(r *rig, crossSeed string, _ show) error {
 			return r.sync.BulkAction(r.t.Context(), r.source.ID, []string{crossSeed}, "pause")
 		}},
-		{name: "another torrent of the source gets a tag", write: func(r *rig, _, other string) error {
-			return r.sync.AddTags(r.t.Context(), r.source.ID, []string{other}, "seen")
+		{name: "qui adds a torrent to the target", stale: true, write: func(r *rig, _ string, other show) error {
+			_, err := r.sync.AddTorrent(r.t.Context(), r.target.ID, other.data, map[string]string{"savepath": r.dstDir})
+			return err
+		}},
+		{name: "another torrent of the source gets a tag", write: func(r *rig, _ string, other show) error {
+			return r.sync.AddTags(r.t.Context(), r.source.ID, []string{other.hash}, "seen")
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -184,16 +187,16 @@ func TestAStartAfterAPreviewChecksAgainAfterAWriteOfQuiOnItsTorrents(t *testing.
 			preview, err := r.svc.Preview(t.Context(), req)
 			require.NoError(t, err)
 
-			require.NoError(t, tc.write(r, crossSeed, other.hash))
+			require.NoError(t, tc.write(r, crossSeed, other))
 			before := r.readsOfQBittorrent()
 			_, err = r.svc.StartPreviewed(t.Context(), req, preview)
-			require.NoError(t, err)
 
 			asked := r.since(before)
-			if tc.checks {
-				require.Positive(t, asked.target["app/webapiVersion"], "the Start checks the Transfer again")
+			if tc.stale {
+				require.ErrorIs(t, err, transfer.ErrPlanStale)
 				return
 			}
+			require.NoError(t, err)
 			asked.source["total"] -= asked.source["sync/maindata"]
 			delete(asked.source, "sync/maindata")
 			require.Equal(t, requests{map[string]int{"total": 0}, map[string]int{}}, asked,
@@ -202,41 +205,21 @@ func TestAStartAfterAPreviewChecksAgainAfterAWriteOfQuiOnItsTorrents(t *testing.
 	}
 }
 
-func TestAStartAfterAPreviewTakesTheTagsThatTheSourceGotSince(t *testing.T) {
+func TestAStartAfterAPreviewClosesItsPlan(t *testing.T) {
 	r := newOccupiedRig(t)
 	s := newShow(t, showName)
 	r.seed(s)
-	r.categoryAndTags(s.hash, "tv", "sonarr")
 	req := r.request(s)
-	req.Placement = fromSource
 	preview, err := r.svc.Preview(t.Context(), req)
 	require.NoError(t, err)
 
-	require.NoError(t, r.sync.AddTags(t.Context(), r.source.ID, []string{s.hash}, "kept"))
-	id, err := r.svc.StartPreviewed(t.Context(), req, preview)
+	_, err = r.svc.StartPreviewed(t.Context(), req, preview)
 	require.NoError(t, err)
-
-	require.ElementsMatch(t, []string{"kept", "sonarr"}, r.get(id).Members[0].Placement.Tags)
 
 	closed := r.sync.LastWriteOn(r.source.ID, hashes(s.hash))
 	require.NoError(t, r.sync.AddTags(t.Context(), r.source.ID, []string{s.hash}, "later"))
 	require.Equal(t, closed, r.sync.LastWriteOn(r.source.ID, hashes(s.hash)), "the start closed its plan, so qui keeps no later write")
 	runtime.KeepAlive(preview)
-}
-
-func TestAStartAfterAPreviewRefusesATorrentThatQuiAddedToTheTargetSince(t *testing.T) {
-	r := newOccupiedRig(t)
-	pack := newPack(t)
-	r.seed(pack)
-	req := r.request(pack)
-	preview, err := r.svc.Preview(t.Context(), req)
-	require.NoError(t, err)
-
-	_, err = r.sync.AddTorrent(t.Context(), r.target.ID, pack.data, map[string]string{"savepath": r.dstDir})
-	require.NoError(t, err)
-	_, err = r.svc.StartPreviewed(t.Context(), req, preview)
-
-	require.ErrorContains(t, err, "Already on the target")
 }
 
 type waitingCtx struct {
@@ -249,7 +232,7 @@ func (c waitingCtx) Done() <-chan struct{} {
 	return c.Context.Done()
 }
 
-func TestAStartAfterAPreviewFindsATorrentThatAWriteBroughtIntoItsFolderWhileItWaited(t *testing.T) {
+func TestAStartAfterAPreviewRefusesAfterAWriteThatEndsWhileItWaits(t *testing.T) {
 	r := newOccupiedRig(t)
 	pack := newPack(t)
 	r.seed(pack)
@@ -266,14 +249,13 @@ func TestAStartAfterAPreviewFindsATorrentThatAWriteBroughtIntoItsFolderWhileItWa
 
 	waiting := make(chan struct{})
 	ctx := waitingCtx{Context: t.Context(), waits: sync.OnceFunc(func() { close(waiting) })}
-	started := make(chan int64, 1)
+	started := make(chan error, 1)
 	go func() {
-		id, err := r.svc.StartPreviewed(ctx, req, preview)
-		assert.NoError(t, err)
-		started <- id
+		_, err := r.svc.StartPreviewed(ctx, req, preview)
+		started <- err
 	}()
 	<-waiting
 	release()
 
-	require.ElementsMatch(t, []string{pack.hash, episode}, memberHashes(r.get(<-started)), "the episode reads the files of the pack once the move ended")
+	require.ErrorIs(t, <-started, transfer.ErrPlanStale, "the episode reads the files of the pack once the move ended")
 }

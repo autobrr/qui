@@ -28,6 +28,7 @@ type transfers struct {
 	preview    map[string]*transfer.Preview
 	onStart    func()
 	onPreview  func()
+	refuses    func(hash string) error
 }
 
 func (f *transfers) Start(ctx context.Context, req transfer.Request) (int64, error) {
@@ -64,6 +65,11 @@ func (f *transfers) Preview(ctx context.Context, req transfer.Request) (*transfe
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if f.refuses != nil {
+		if err := f.refuses(req.Hash); err != nil {
+			return nil, err
+		}
 	}
 	if err := cmp.Or(f.startErr[req.Hash], f.previewErr[req.Hash]); err != nil {
 		return nil, err
