@@ -72,7 +72,9 @@ func TestTransferHoldsEachCrossSeedThatItLeaves(t *testing.T) {
 	var held []bool
 	var once sync.Once
 	r.disk.onWrite = func(string) {
-		once.Do(func() { held = []bool{r.store.IsClaimed(r.source.ID, mustParse(t, e1)), r.store.IsClaimed(r.source.ID, mustParse(t, e2))} })
+		once.Do(func() {
+			held = []bool{r.store.IsClaimed(r.source.ID, mustParse(t, e1)), r.store.IsClaimed(r.source.ID, mustParse(t, e2))}
+		})
 	}
 	req := r.request(pack)
 	req.LeaveCrossSeeds = true
