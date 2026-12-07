@@ -160,7 +160,7 @@ const sampleProposals: ManualCrossSeedProposalsResponse = {
   sourceFileCount: 1,
   defaultTags: ["cross-seed"],
   pinnedCategory: "",
-  proposals: [{ hash: "h1", name: "Cedar.Harbor.S01E01", size: 1024, category: "tv", effectiveSavePath: "/data/tv", overlapBytes: 1024, overlapFraction: 1 }],
+  proposals: [{ hash: "1111111111111111111111111111111111111111", name: "Cedar.Harbor.S01E01", size: 1024, category: "tv", effectiveSavePath: "/data/tv", overlapBytes: 1024, overlapFraction: 1 }],
 }
 
 beforeEach(() => {
@@ -284,7 +284,7 @@ describe("pending lock while a mutation runs", () => {
       open: true,
       onOpenChange,
       torrent: null,
-      sourceTorrent: { name: "src", hash: "h" },
+      sourceTorrent: { name: "src", hash: "2222222222222222222222222222222222222222" },
       results: [],
       selectedKeys: new Set(),
       selectionCount: 0,
@@ -351,7 +351,7 @@ describe("extracted Creation Tasks, MediaInfo, and Disc Report", () => {
     stubPhone("tablet")
     const file: TorrentFile = { index: 0, name: "Show/Episode.mkv", size: 2048, progress: 1, priority: 1, is_seed: false, piece_range: [0, 1], availability: 1 }
     render(
-      <TorrentFileMediaInfoDialog open onOpenChange={() => {}} instanceId={1} torrentHash="abc" file={file} />,
+      <TorrentFileMediaInfoDialog open onOpenChange={() => {}} instanceId={1} torrentHash="3333333333333333333333333333333333333333" file={file} />,
       { wrapper: createWrapper() }
     )
 
@@ -366,7 +366,7 @@ describe("extracted Creation Tasks, MediaInfo, and Disc Report", () => {
     const current: DiscScanRun = {
       id: 1,
       instanceId: 1,
-      torrentHash: "abc",
+      torrentHash: "4444444444444444444444444444444444444444",
       discPath: "Set/Disc 1",
       resolvedPath: "/data/Set/Disc 1",
       status: "completed",
