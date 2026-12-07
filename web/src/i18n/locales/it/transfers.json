@@ -254,5 +254,22 @@
     "after": "Gestione della sorgente",
     "removePlaced": "Rimozione dei file posizionati",
     "fallBackToSftp": "Copia via SFTP al suo posto"
+  },
+  "batch": {
+    "description_one": "{{count, number}} torrent",
+    "description_other": "{{count, number}} torrent",
+    "plan": "Dopo l'avvio, qui pianifica ogni torrent e avvia un trasferimento per ogni torrent, o per ogni gruppo di torrent che condividono file. Un messaggio mostra l'avanzamento su ogni pagina.",
+    "newCategories": "{{instance}} crea ogni categoria che non ha.",
+    "planning": "Pianificati {{planned, number}} di {{total, number}}",
+    "route": "Trasferimenti da {{source}} a {{target}}",
+    "stop": "Ferma",
+    "done_one": "{{count, number}} torrent avviato",
+    "done_other": "{{count, number}} torrent avviati",
+    "transfers_one": "In {{count, number}} trasferimento",
+    "transfers_other": "In {{count, number}} trasferimenti",
+    "skipped_one": "{{count, number}} saltato: {{reason}}",
+    "skipped_other": "{{count, number}} saltati: {{reason}}",
+    "stopped_one": "Fermato prima di {{count, number}} torrent",
+    "stopped_other": "Fermato prima di {{count, number}} torrent"
   }
 }

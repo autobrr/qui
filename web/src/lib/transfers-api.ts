@@ -105,6 +105,39 @@ export interface TransferRequest {
   way: TransferWayChoice
 }
 
+export type TransferChoices = Omit<TransferRequest, "hash">
+
+export type TransferBatchRequest = TransferChoices & { hashes: string[]; targets?: { instanceId: number; hash: string }[]; selectAll: false }
+
+export interface TransferBatchSummary {
+  torrents: number
+  bytes: number
+  way: TransferWay
+  free: number
+  freeKnown: boolean
+  noFileAccess: boolean
+}
+
+export interface TransferBatchSkip {
+  reason: string
+  torrents: number
+}
+
+export interface TransferBatch {
+  id: number
+  sourceInstanceId: number
+  targetInstanceId: number
+  total: number
+  planned: number
+  started: number
+  transfers: number
+  skipped: TransferBatchSkip[]
+  running: boolean
+  stopped: boolean
+  startedAt: string
+  endedAt: string | null
+}
+
 export type TransferBulkRequest =
   | { action: TransferBulkAction; ids: number[] }
   | { action: Exclude<TransferBulkAction, "retry">; filter: TransferFilter }
@@ -151,4 +184,11 @@ export const transfersApi = {
   cancel: (id: number) => apiRequest<void>(`/transfers/${id}/cancel`, { method: "POST" }),
   remove: (id: number) => apiRequest<void>(`/transfers/${id}`, { method: "DELETE" }),
   bulk: (req: TransferBulkRequest) => apiRequest<TransferBulkResult>("/transfers/bulk", json(req)),
+  batches: () => apiRequest<{ batches: TransferBatch[] }>("/transfers/batches"),
+  batchSummary: (req: TransferBatchRequest) => apiRequest<TransferBatchSummary>("/transfers/batches/summary", json(req)),
+  startBatch: (req: TransferBatchRequest) => apiRequest<TransferBatch>("/transfers/batches", json(req)),
+  stopBatch: (id: number) => apiRequest<void>(`/transfers/batches/${id}/stop`, { method: "POST" }),
+  dismissBatch: (id: number) => apiRequest<void>(`/transfers/batches/${id}`, { method: "DELETE" }),
 }
+
+export const transferBatchesQueryKey = ["transfers", "batches"] as const

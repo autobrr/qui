@@ -254,5 +254,22 @@
     "after": "S'està gestionant l'origen",
     "removePlaced": "S'estan eliminant els fitxers col·locats",
     "fallBackToSftp": "S'està copiant per SFTP en lloc seu"
+  },
+  "batch": {
+    "description_one": "{{count, number}} torrent",
+    "description_other": "{{count, number}} torrents",
+    "plan": "Després d'iniciar-la, qui planifica cada torrent i inicia una transferència per a cada torrent, o per a cada grup de torrents que comparteixen fitxers. Un missatge mostra el progrés a totes les pàgines.",
+    "newCategories": "{{instance}} crea cada categoria que no té.",
+    "planning": "{{planned, number}} de {{total, number}} planificats",
+    "route": "Transferències de {{source}} a {{target}}",
+    "stop": "Atura",
+    "done_one": "{{count, number}} torrent iniciat",
+    "done_other": "{{count, number}} torrents iniciats",
+    "transfers_one": "En {{count, number}} transferència",
+    "transfers_other": "En {{count, number}} transferències",
+    "skipped_one": "{{count, number}} omès: {{reason}}",
+    "skipped_other": "{{count, number}} omesos: {{reason}}",
+    "stopped_one": "Aturat abans de {{count, number}} torrent",
+    "stopped_other": "Aturat abans de {{count, number}} torrents"
   }
 }

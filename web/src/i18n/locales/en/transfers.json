@@ -254,5 +254,22 @@
     "after": "Handling the source",
     "removePlaced": "Removing the placed files",
     "fallBackToSftp": "Copying over SFTP instead"
+  },
+  "batch": {
+    "description_one": "{{count, number}} torrent",
+    "description_other": "{{count, number}} torrents",
+    "plan": "After the start, qui plans each torrent and starts one Transfer for each torrent, or for each group of torrents that share files. A message shows the progress on every page.",
+    "newCategories": "{{instance}} creates each category that it lacks.",
+    "planning": "Planned {{planned, number}} of {{total, number}}",
+    "route": "Transfers from {{source}} to {{target}}",
+    "stop": "Stop",
+    "done_one": "{{count, number}} torrent started",
+    "done_other": "{{count, number}} torrents started",
+    "transfers_one": "In {{count, number}} Transfer",
+    "transfers_other": "In {{count, number}} Transfers",
+    "skipped_one": "{{count, number}} skipped: {{reason}}",
+    "skipped_other": "{{count, number}} skipped: {{reason}}",
+    "stopped_one": "Stopped before {{count, number}} torrent",
+    "stopped_other": "Stopped before {{count, number}} torrents"
   }
 }

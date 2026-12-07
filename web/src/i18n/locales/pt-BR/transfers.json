@@ -254,5 +254,22 @@
     "after": "Tratando a origem",
     "removePlaced": "Removendo os arquivos colocados",
     "fallBackToSftp": "Copiando via SFTP em vez disso"
+  },
+  "batch": {
+    "description_one": "{{count, number}} torrent",
+    "description_other": "{{count, number}} torrents",
+    "plan": "Depois do início, o qui planeja cada torrent e inicia uma transferência para cada torrent, ou para cada grupo de torrents que compartilham arquivos. Uma mensagem mostra o progresso em todas as páginas.",
+    "newCategories": "{{instance}} cria cada categoria que não tem.",
+    "planning": "{{planned, number}} de {{total, number}} planejados",
+    "route": "Transferências de {{source}} para {{target}}",
+    "stop": "Parar",
+    "done_one": "{{count, number}} torrent iniciado",
+    "done_other": "{{count, number}} torrents iniciados",
+    "transfers_one": "Em {{count, number}} transferência",
+    "transfers_other": "Em {{count, number}} transferências",
+    "skipped_one": "{{count, number}} ignorado: {{reason}}",
+    "skipped_other": "{{count, number}} ignorados: {{reason}}",
+    "stopped_one": "Parado antes de {{count, number}} torrent",
+    "stopped_other": "Parado antes de {{count, number}} torrents"
   }
 }

@@ -45,6 +45,13 @@ vi.mock("@/components/transfers/TransferDialog", async () => {
       createElement("button", { onClick: p.onStarted }, "started")) : null,
   }
 })
+vi.mock("@/components/transfers/TransferBatchDialog", async () => {
+  const { createElement } = await import("react")
+  return {
+    TransferBatchDialog: (p: { open: boolean; sourceInstanceId: number; actionTarget: ActionTarget }) => p.open ? createElement("div", { role: "dialog" },
+      createElement("h2", null, "transferBatch"), createElement("p", null, JSON.stringify([p.sourceInstanceId, p.actionTarget.count, p.actionTarget.kind === "ticks" ? p.actionTarget.hashes : null]))) : null,
+  }
+})
 vi.mock("@/components/shares/ShareDialog", async () => {
   const { createElement } = await import("react")
   return {
@@ -1146,6 +1153,14 @@ describe("bulk action module - dialogs with values", () => {
 
     act(() => result.current.pick({ action: "transfer" }))
     expect(dialogValues("transfer")).toBe(JSON.stringify([3, "a", "Some.Linux.ISO"]))
+  })
+
+  it("opens the Transfer dialog of a batch for several ticked torrents, with the Action target", () => {
+    const { result } = renderModule({ actionTarget: ticks("a", "b", "c") })
+
+    act(() => result.current.pick({ action: "transfer" }))
+    expect(dialogValues("transferBatch")).toBe(JSON.stringify([INSTANCE_ID, 3, ["a", "b", "c"]]))
+    expect(dialogValues("transfer")).toBeNull()
   })
 
   it("clears the selection when a Transfer starts, so a phone leaves its selection mode", () => {

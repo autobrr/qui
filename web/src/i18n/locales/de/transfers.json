@@ -254,5 +254,22 @@
     "after": "Quelle wird bearbeitet",
     "removePlaced": "Abgelegte Dateien werden entfernt",
     "fallBackToSftp": "Stattdessen wird über SFTP kopiert"
+  },
+  "batch": {
+    "description_one": "{{count, number}} Torrent",
+    "description_other": "{{count, number}} Torrents",
+    "plan": "Nach dem Start plant qui jeden Torrent und startet einen Transfer für jeden Torrent oder für jede Gruppe von Torrents mit gemeinsamen Dateien. Eine Meldung zeigt den Fortschritt auf jeder Seite.",
+    "newCategories": "{{instance}} legt jede fehlende Kategorie an.",
+    "planning": "{{planned, number}} von {{total, number}} geplant",
+    "route": "Transfers von {{source}} nach {{target}}",
+    "stop": "Stoppen",
+    "done_one": "{{count, number}} Torrent gestartet",
+    "done_other": "{{count, number}} Torrents gestartet",
+    "transfers_one": "In {{count, number}} Transfer",
+    "transfers_other": "In {{count, number}} Transfers",
+    "skipped_one": "{{count, number}} übersprungen: {{reason}}",
+    "skipped_other": "{{count, number}} übersprungen: {{reason}}",
+    "stopped_one": "Gestoppt vor {{count, number}} Torrent",
+    "stopped_other": "Gestoppt vor {{count, number}} Torrents"
   }
 }

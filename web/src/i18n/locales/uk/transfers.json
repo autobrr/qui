@@ -290,5 +290,32 @@
     "after": "Обробка вихідного екземпляра",
     "removePlaced": "Вилучення розміщених файлів",
     "fallBackToSftp": "Натомість копіювання через SFTP"
+  },
+  "batch": {
+    "description_one": "{{count, number}} торент",
+    "description_few": "{{count, number}} торенти",
+    "description_many": "{{count, number}} торентів",
+    "description_other": "{{count, number}} торента",
+    "plan": "Після запуску qui планує кожен торент і запускає одне перенесення для кожного торента або для кожної групи торентів зі спільними файлами. Повідомлення показує поступ на кожній сторінці.",
+    "newCategories": "{{instance}} створює кожну категорію, якої в нього немає.",
+    "planning": "Сплановано {{planned, number}} з {{total, number}}",
+    "route": "Перенесення з {{source}} до {{target}}",
+    "stop": "Зупинити",
+    "done_one": "Запущено {{count, number}} торент",
+    "done_few": "Запущено {{count, number}} торенти",
+    "done_many": "Запущено {{count, number}} торентів",
+    "done_other": "Запущено {{count, number}} торента",
+    "transfers_one": "У {{count, number}} перенесенні",
+    "transfers_few": "У {{count, number}} перенесеннях",
+    "transfers_many": "У {{count, number}} перенесеннях",
+    "transfers_other": "У {{count, number}} перенесення",
+    "skipped_one": "{{count, number}} пропущено: {{reason}}",
+    "skipped_few": "{{count, number}} пропущено: {{reason}}",
+    "skipped_many": "{{count, number}} пропущено: {{reason}}",
+    "skipped_other": "{{count, number}} пропущено: {{reason}}",
+    "stopped_one": "Зупинено перед {{count, number}} торентом",
+    "stopped_few": "Зупинено перед {{count, number}} торентами",
+    "stopped_many": "Зупинено перед {{count, number}} торентами",
+    "stopped_other": "Зупинено перед {{count, number}} торента"
   }
 }

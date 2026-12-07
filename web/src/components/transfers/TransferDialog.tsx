@@ -140,7 +140,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   )
 }
 
-function ScrollBody({ children }: { children: ReactNode }) {
+export function ScrollBody({ children }: { children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null)
   const more = useMoreBelow(body, null)
   return <div ref={body} className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6", more && fadeBelow)}>{children}</div>
@@ -327,7 +327,7 @@ function FigureValue({ state, text, skeleton }: { state: SummaryState; text?: st
   return text ?? <span className="text-muted-foreground">—</span>
 }
 
-function Planning() {
+export function Planning() {
   const { t } = useTranslation("transfers")
   return (
     <LoadingNote role="status" className="flex shrink-0 items-center text-muted-foreground">
@@ -356,7 +356,7 @@ function useMoreBelow(ref: RefObject<HTMLElement | null>, content: unknown): boo
   return more
 }
 
-function Warnings({ warnings }: { warnings: string[] }) {
+export function Warnings({ warnings }: { warnings: string[] }) {
   const { t } = useTranslation("transfers")
   const phone = useMediaQuery(NARROW_PHONE_QUERY)
   const [open, setOpen] = useState(false)
@@ -380,7 +380,7 @@ function Warnings({ warnings }: { warnings: string[] }) {
   )
 }
 
-function Note({ tone, oneLine, children }: { tone?: "warning"; oneLine?: boolean; children: string }) {
+export function Note({ tone, oneLine, children }: { tone?: "warning"; oneLine?: boolean; children: string }) {
   if (tone === "warning") {
     return (
       <p role="alert" className={cn("flex gap-1.5 text-xs", warningTone)}>

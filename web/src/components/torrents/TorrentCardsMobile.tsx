@@ -970,7 +970,7 @@ export function TorrentCardsMobile({
     const response = await api.getTorrentField(instanceId, field, buildTorrentFieldRequest(scope, fieldSelection))
     return response.values
   }, [instanceId, selectAllTarget, backendSortField, sortOrder, isCrossInstanceEndpoint])
-  const offer = transferShareOffer(selectedTorrents, effectiveSelectionCount, actionInstanceIds)
+  const offer = transferShareOffer(selectedTorrents, effectiveSelectionCount, actionInstanceIds, actionTarget.kind === "selectAll")
 
   const selectionBarVisible = selectionMode && effectiveSelectionCount > 0
 

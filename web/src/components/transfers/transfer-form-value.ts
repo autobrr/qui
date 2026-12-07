@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { TransferRequest } from "@/lib/transfers-api"
+import type { TransferChoices, TransferRequest } from "@/lib/transfers-api"
 import type { TransferAfter, TransferWayChoice } from "@/types"
 
 export interface TransferFormValue {
@@ -34,11 +34,28 @@ export const emptyTransferForm: TransferFormValue = {
   way: "auto",
 }
 
+export const emptyTransferChoices: Omit<TransferChoices, "sourceInstanceId" | "targetInstanceId"> = {
+  savePath: "",
+  savePathFromSource: false,
+  category: "",
+  categoryFromSource: false,
+  tags: [],
+  tagsFromSource: false,
+  leaveCrossSeeds: false,
+  after: "removeWithFiles",
+  leaveStopped: false,
+  way: "auto",
+}
+
 export function transferRequestOf(value: TransferFormValue, sourceInstanceId: number, hash: string): TransferRequest | null {
+  const choices = transferChoicesOf(value, sourceInstanceId)
+  return choices && { ...choices, hash }
+}
+
+export function transferChoicesOf(value: TransferFormValue, sourceInstanceId: number): TransferChoices | null {
   if (value.targetInstanceId === null) return null
   return {
     sourceInstanceId,
-    hash,
     targetInstanceId: value.targetInstanceId,
     savePath: value.savePath.trim(),
     savePathFromSource: value.savePathFromSource,
