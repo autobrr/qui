@@ -27,6 +27,10 @@ describe("transferShareOffer", () => {
     expect(transferShareOffer([makeTorrent({ hash: "a" }), makeTorrent({ hash: "b" })], 2, [3], true)).toEqual({ transfer: false, share: true })
   })
 
+  it("offers Transfer for Select all when it selects one torrent", () => {
+    expect(transferShareOffer([makeTorrent({ hash: "a" })], 1, [3], true)).toEqual({ transfer: true, share: true })
+  })
+
   it("offers neither for torrents on several instances", () => {
     expect(transferShareOffer([makeTorrent({ hash: "a" }), makeTorrent({ hash: "b" })], 2, [3, 4], false)).toEqual({ transfer: false, share: false })
   })

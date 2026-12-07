@@ -34,21 +34,30 @@ func TestASkipNamesTheReasonOfTheTickedTorrent(t *testing.T) {
 
 func TestABatchCountsTheRefusalsPastTheFifthTextAsOther(t *testing.T) {
 	b := &batch{}
+	b.skipped(Skip{Kind: SkipHeld, Reason: reasonHeld})
+	b.skipped(Skip{Kind: SkipIncomplete, Reason: reasonNotReady})
+	b.skipped(Skip{Kind: SkipMoving, Reason: reasonMoving})
 	for i := range 7 {
+		if i == 2 {
+			b.skipped(Skip{Kind: SkipFailed, Reason: "failure 2"})
+			continue
+		}
 		b.skipped(Skip{Kind: SkipRefused, Reason: fmt.Sprintf("refusal %d", i)})
 	}
 	b.skipped(Skip{Kind: SkipRefused, Reason: "refusal 0"})
 	b.skipped(Skip{Kind: SkipHeld, Reason: reasonHeld})
 
 	state := b.snapshot()
-	require.Equal(t, 9, state.Planned)
+	require.Equal(t, 12, state.Planned)
 	require.Equal(t, []Skip{
+		{Kind: SkipHeld, Reason: reasonHeld, Torrents: 2},
+		{Kind: SkipIncomplete, Reason: reasonNotReady, Torrents: 1},
+		{Kind: SkipMoving, Reason: reasonMoving, Torrents: 1},
 		{Kind: SkipRefused, Reason: "refusal 0", Torrents: 2},
 		{Kind: SkipRefused, Reason: "refusal 1", Torrents: 1},
-		{Kind: SkipRefused, Reason: "refusal 2", Torrents: 1},
+		{Kind: SkipFailed, Reason: "failure 2", Torrents: 1},
 		{Kind: SkipRefused, Reason: "refusal 3", Torrents: 1},
 		{Kind: SkipRefused, Reason: "refusal 4", Torrents: 1},
 		{Kind: SkipOther, Torrents: 2},
-		{Kind: SkipHeld, Reason: reasonHeld, Torrents: 1},
 	}, state.Skipped)
 }

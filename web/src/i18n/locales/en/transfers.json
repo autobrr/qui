@@ -277,6 +277,8 @@
       "moving": "qBittorrent is moving the torrent.",
       "incomplete": "The torrent is not complete.",
       "other": "Other reasons. The qui log names each torrent."
-    }
+    },
+    "uniqueSize": "Unique size",
+    "freeAt": "Free space at {{folder}}. Some torrents land in other folders, and each Transfer checks the free space there at its turn."
   }
 }

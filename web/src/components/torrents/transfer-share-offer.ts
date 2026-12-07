@@ -15,5 +15,5 @@ export function transferShareOffer(
   selectAll: boolean
 ): { transfer: boolean; share: boolean } {
   const named = !isDemo && count > 0 && torrents.length === count && instanceIds?.length === 1 && !torrents.some((torrent) => torrent.qui_helper)
-  return { transfer: named && !selectAll, share: named && count <= maxShareTorrents }
+  return { transfer: named && (!selectAll || count === 1), share: named && count <= maxShareTorrents }
 }

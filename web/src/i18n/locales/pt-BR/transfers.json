@@ -277,6 +277,8 @@
       "moving": "O qBittorrent está movendo o torrent.",
       "incomplete": "O torrent não está completo.",
       "other": "Outros motivos. O log do qui cita cada torrent."
-    }
+    },
+    "uniqueSize": "Tamanho único",
+    "freeAt": "Espaço livre em {{folder}}. Alguns torrents vão para outras pastas, e cada Transferência verifica o espaço livre lá na sua vez."
   }
 }

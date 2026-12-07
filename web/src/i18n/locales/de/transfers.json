@@ -277,6 +277,8 @@
       "moving": "qBittorrent verschiebt den Torrent.",
       "incomplete": "Der Torrent ist nicht vollständig.",
       "other": "Andere Gründe. Das qui-Log nennt jeden Torrent."
-    }
+    },
+    "uniqueSize": "Eindeutige Größe",
+    "freeAt": "Freier Speicher in {{folder}}. Manche Torrents landen in anderen Ordnern, und jeder Transfer prüft den freien Speicher dort, wenn er an der Reihe ist."
   }
 }

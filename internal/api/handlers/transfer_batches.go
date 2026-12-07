@@ -45,15 +45,19 @@ type transferBatch struct {
 }
 
 type transferBatchList struct {
+	Boot    int64           `json:"boot"`
 	Batches []transferBatch `json:"batches"`
 }
 
 type transferBatchSummary struct {
 	Torrents     int          `json:"torrents"`
 	Bytes        int64        `json:"bytes"`
+	BytesKnown   bool         `json:"bytesKnown"`
 	Way          transfer.Way `json:"way"`
 	Free         int64        `json:"free"`
 	FreeKnown    bool         `json:"freeKnown"`
+	FreeAt       string       `json:"freeAt"`
+	OtherFolders bool         `json:"otherFolders"`
 	NoFileAccess bool         `json:"noFileAccess"`
 }
 
@@ -105,7 +109,7 @@ func (h *TransfersHandler) StartBatch(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	b, err := h.service.StartBatch(req) //nolint:contextcheck // the batch runs in the service context and outlives the request
+	b, err := h.service.StartBatch(r.Context(), req)
 	switch {
 	case errors.Is(err, transfer.ErrBatchRunning):
 		RespondError(w, http.StatusConflict, err.Error())
@@ -132,13 +136,14 @@ func (h *TransfersHandler) BatchSummary(w http.ResponseWriter, r *http.Request) 
 		RespondError(w, http.StatusInternalServerError, "Failed to sum up the Transfer batch")
 		return
 	}
-	RespondJSON(w, r, http.StatusOK, transferBatchSummary{Torrents: summary.Torrents, Bytes: summary.Bytes, Way: summary.Way,
-		Free: summary.Free, FreeKnown: summary.FreeKnown, NoFileAccess: summary.NoFileAccess})
+	RespondJSON(w, r, http.StatusOK, transferBatchSummary{Torrents: summary.Torrents, Bytes: summary.Bytes, BytesKnown: summary.BytesKnown,
+		Way: summary.Way, Free: summary.Free, FreeKnown: summary.FreeKnown, FreeAt: summary.FreeAt, OtherFolders: summary.OtherFolders,
+		NoFileAccess: summary.NoFileAccess})
 }
 
 func (h *TransfersHandler) Batches(w http.ResponseWriter, r *http.Request) {
 	batches := h.service.Batches()
-	res := transferBatchList{Batches: make([]transferBatch, len(batches))}
+	res := transferBatchList{Boot: h.service.Boot(), Batches: make([]transferBatch, len(batches))}
 	for i, b := range batches {
 		res.Batches[i] = batchOf(b)
 	}

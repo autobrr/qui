@@ -4,16 +4,23 @@
 package transfer_test
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/transfer"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
 func (r *rig) seedItems(n int) []string {
@@ -28,6 +35,15 @@ func (r *rig) seedItems(n int) []string {
 		hashes[i] = hash
 	}
 	return hashes
+}
+
+func (r *rig) stopRunning() error {
+	for _, b := range r.svc.Batches() {
+		if b.Running {
+			return r.svc.StopBatch(b.ID)
+		}
+	}
+	return errors.New("no batch runs")
 }
 
 func title(i int) string {
@@ -57,7 +73,7 @@ func (r *rig) batch(hashes ...string) transfer.BatchRequest {
 
 func (r *rig) runBatch(req transfer.BatchRequest) transfer.Batch {
 	r.t.Helper()
-	started, err := r.svc.StartBatch(req)
+	started, err := r.svc.StartBatch(r.t.Context(), req)
 	require.NoError(r.t, err)
 	r.svc.Wait()
 	for _, b := range r.svc.Batches() {
@@ -150,7 +166,7 @@ func TestStopEndsTheBatchAndTheStartedTransfersContinue(t *testing.T) {
 	var once sync.Once
 	stopped := make(chan error, 1)
 	r.dst.SetOnAdd(func(string) {
-		once.Do(func() { stopped <- r.svc.StopBatch(1) })
+		once.Do(func() { stopped <- r.stopRunning() })
 	})
 
 	b := r.runBatch(r.batch(items...))
@@ -179,20 +195,20 @@ func TestOneTransferBatchPlansAtATimeForEachSource(t *testing.T) {
 			<-release
 		})
 	}
-	first, err := r.svc.StartBatch(r.batch(items...))
+	first, err := r.svc.StartBatch(t.Context(), r.batch(items...))
 	require.NoError(t, err)
 	<-planning
 
-	_, err = r.svc.StartBatch(r.batch(items...))
+	_, err = r.svc.StartBatch(t.Context(), r.batch(items...))
 	require.ErrorIs(t, err, transfer.ErrBatchRunning)
 	other := transfer.BatchRequest{SourceInstanceID: r.target.ID, TargetInstanceID: r.source.ID}
-	_, err = r.svc.StartBatch(other)
+	_, err = r.svc.StartBatch(t.Context(), other)
 	require.NoError(t, err, "a batch of another source starts")
 	require.ErrorIs(t, r.svc.DismissBatch(first.ID), transfer.ErrBatchPlanning)
 
 	close(release)
 	r.svc.Wait()
-	second, err := r.svc.StartBatch(r.batch(items...))
+	second, err := r.svc.StartBatch(t.Context(), r.batch(items...))
 	require.NoError(t, err, "the source takes a new batch after the first ended")
 	r.svc.Wait()
 	ids := func() []int64 {
@@ -212,6 +228,7 @@ func TestOneTransferBatchPlansAtATimeForEachSource(t *testing.T) {
 func TestTheSummaryOfABatchPlansNoTorrent(t *testing.T) {
 	r := newRigOn(t, onDisk, onDisk)
 	items := r.seedItems(3)
+	r.sync.SetCopyGroups(qbittorrent.NewCopyGroups(map[int]map[string]uint64{}, nil, []int{r.source.ID}))
 	_, err := r.svc.BatchSummary(t.Context(), r.batch(items...))
 	require.NoError(t, err)
 	before := r.requests()
@@ -220,29 +237,36 @@ func TestTheSummaryOfABatchPlansNoTorrent(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, 3, summary.Torrents)
+	require.True(t, summary.BytesKnown)
 	require.Equal(t, int64(20+21+22), summary.Bytes)
 	require.Equal(t, transfer.WayLocal, summary.Way)
+	require.False(t, summary.NoFileAccess)
 	require.True(t, summary.FreeKnown)
 	require.Positive(t, summary.Free)
 	require.Zero(t, r.src.Calls("torrents/files")+r.src.Calls("torrents/export"), "the summary reads no torrent of the selection")
 	require.LessOrEqual(t, r.requests()-before, 1, "at most the preferences of the target")
 }
 
-func TestTheSummaryOfABatchReadsTheFreeSpaceWhereTheTorrentsLand(t *testing.T) {
+func TestTheSummaryOfABatchReadsTheFreeSpaceOfTheGivenOrTheDefaultSavePath(t *testing.T) {
 	r := newRigOn(t, onDisk, onDisk)
 	items := r.seedItems(2)
+	r.src.Edit(items[0], func(t *qbtstub.Torrent) { t.Category = "tv" })
 	given := filepath.Join(r.dstDir, "given")
 	for _, tc := range []struct {
-		name string
-		save transfer.Part
-		want string
+		name     string
+		save     transfer.Part
+		category transfer.Part
+		at       string
+		others   bool
 	}{
-		{"the save path of the source", transfer.FromSource(), filepath.Clean(r.srcPath())},
-		{"a given save path", transfer.Given(given), given},
+		{"a given save path", transfer.Given(given), transfer.Given(""), given, false},
+		{"the save path of the source", transfer.FromSource(), transfer.Given(""), r.dstDir, true},
+		{"the category of the source", transfer.Given(""), transfer.FromSource(), r.dstDir, true},
+		{"no category", transfer.Given(""), transfer.Given(""), r.dstDir, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := r.batch(items...)
-			req.Placement.SavePath = tc.save
+			req.Placement.SavePath, req.Placement.Category = tc.save, tc.category
 			r.disk.mu.Lock()
 			r.disk.statfsAt = nil
 			r.disk.mu.Unlock()
@@ -251,10 +275,89 @@ func TestTheSummaryOfABatchReadsTheFreeSpaceWhereTheTorrentsLand(t *testing.T) {
 
 			require.NoError(t, err)
 			require.True(t, summary.FreeKnown)
+			require.Equal(t, filepath.Clean(tc.at), summary.FreeAt)
+			require.Equal(t, tc.others, summary.OtherFolders, "the torrents can land in other folders")
 			r.disk.mu.Lock()
 			defer r.disk.mu.Unlock()
-			require.NotEmpty(t, r.disk.statfsAt)
-			require.Equal(t, tc.want, r.disk.statfsAt[0])
+			require.Equal(t, filepath.Clean(tc.at), r.disk.statfsAt[0])
 		})
 	}
+}
+
+func TestTheSummaryOfABatchGivesNoSizeBeforeTheUniqueSize(t *testing.T) {
+	r := newRigOn(t, onDisk, onDisk)
+	items := r.seedItems(2)
+	r.sync.SetCopyGroups(nil)
+
+	summary, err := r.svc.BatchSummary(t.Context(), r.batch(items...))
+	require.NoError(t, err)
+	require.False(t, summary.BytesKnown)
+	require.Zero(t, summary.Bytes, "no sum that counts shared files twice")
+
+	r.sync.SetCopyGroups(qbittorrent.NewCopyGroups(map[int]map[string]uint64{}, nil, []int{r.source.ID}))
+	summary, err = r.svc.BatchSummary(t.Context(), r.batch(items...))
+	require.NoError(t, err)
+	require.True(t, summary.BytesKnown)
+	require.Equal(t, int64(20+21), summary.Bytes)
+}
+
+func TestStopCountsTheTickedCrossSeedsThatAStartedTransferMoves(t *testing.T) {
+	r := newRigOn(t, onDisk, onDisk)
+	pack := newPack(t)
+	r.seed(pack)
+	episode := r.seedEpisodeOf(pack, episode1)
+	items := r.seedItems(20)
+	var once sync.Once
+	stopped := make(chan error, 1)
+	r.dst.SetOnAdd(func(string) {
+		once.Do(func() { stopped <- r.stopRunning() })
+	})
+
+	unknown := strings.Repeat("e", 40)
+
+	b := r.runBatch(r.batch(append(append([]string{unknown, pack.hash}, items...), episode)...))
+
+	require.NoError(t, <-stopped)
+	require.True(t, b.Stopped)
+	require.Equal(t, b.Transfers+1, b.Started, "the episode moved with the pack")
+	require.Equal(t, b.Started+1, b.Planned, "and the unknown torrent was skipped")
+	require.Equal(t, []transfer.Skip{{Kind: transfer.SkipRefused, Reason: "seedbox has no torrent " + unknown + ".", Torrents: 1}}, b.Skipped)
+}
+
+type groupsFailOnce struct {
+	transfer.GroupFinder
+	failed atomic.Bool
+}
+
+func (g *groupsFailOnce) FindDeleteMatches(ctx context.Context, selection map[int][]string) (*crossseed.DeleteMatchesResponse, error) {
+	if g.failed.CompareAndSwap(false, true) {
+		return nil, errors.New("the index is busy")
+	}
+	return g.GroupFinder.FindDeleteMatches(ctx, selection)
+}
+
+func TestABatchTriesATorrentOnceMoreAfterAFailure(t *testing.T) {
+	r := newRigOn(t, onDisk, onDisk)
+	items := r.seedItems(1)
+	r.deps.Groups = &groupsFailOnce{GroupFinder: r.deps.Groups}
+	r.restart()
+
+	b := r.runBatch(r.batch(items...))
+
+	require.Empty(t, b.Skipped)
+	require.Equal(t, 1, b.Transfers)
+}
+
+func TestABatchOfAnotherRunOfQuiHasAnotherID(t *testing.T) {
+	r := newRigOn(t, onDisk, onDisk)
+	items := r.seedItems(1)
+	first := r.runBatch(r.batch(items...))
+	r.restart()
+
+	second, err := r.svc.StartBatch(t.Context(), r.batch(items...))
+	require.NoError(t, err)
+	r.svc.Wait()
+
+	require.NotEqual(t, first.ID, second.ID)
+	require.ErrorIs(t, r.svc.StopBatch(first.ID), transfer.ErrBatchNotFound, "a Stop of the old run ends no batch of the new run")
 }

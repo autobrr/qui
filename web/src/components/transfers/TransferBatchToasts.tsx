@@ -18,23 +18,13 @@ import { toast } from "sonner"
 const toastId = (id: number) => `transfer-batch-${id}`
 const lastMessageDuration = 20_000
 
-export function TransferBatchToasts(): null {
-  const { t, i18n } = useTranslation("transfers")
-  const { reason } = useIncognito()
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const deferred = useBootDeferred()
-  const shown = useRef(new Map<number, TransferBatch>())
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey })
-  const stop = useMutation({ mutationFn: transfersApi.stopBatch, onSettled: refresh })
-  const dismissed = useRef(new Set<number>())
-  const dismiss = useMutation({ mutationFn: transfersApi.dismissBatch, onSettled: refresh })
-  const dismissOnce = (id: number) => {
-    if (dismissed.current.has(id)) return
-    dismissed.current.add(id)
-    dismiss.mutate(id)
-  }
+function Lines({ lines }: { lines: string[] }) {
+  return lines.map(line => <span key={line} className="block">{line}</span>)
+}
 
+function EndedLines({ batch }: { batch: TransferBatch }) {
+  const { t } = useTranslation("transfers")
+  const { reason } = useIncognito()
   const skipReason = (skip: TransferBatchSkip) => {
     switch (skip.kind) {
       case "held":
@@ -46,12 +36,40 @@ export function TransferBatchToasts(): null {
         return reason(skip.reason)
     }
   }
+  const lines = [
+    t("batch.transfers", { count: batch.transfers }),
+    ...batch.skipped.map(skip => t("batch.skipped", { count: skip.torrents, reason: skipReason(skip) })),
+  ]
+  if (batch.stopped) lines.push(t("batch.stopped", { count: batch.total - batch.planned }))
+  return <Lines lines={lines} />
+}
+
+export function TransferBatchToasts(): null {
+  const { t, i18n } = useTranslation("transfers")
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const deferred = useBootDeferred()
+  const shown = useRef(new Map<number, TransferBatch>())
+  const boot = useRef<number | null>(null)
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey })
+  const stop = useMutation({ mutationFn: transfersApi.stopBatch, onSettled: refresh })
+  const dismissed = useRef(new Set<number>())
+  const dismiss = useMutation({ mutationFn: transfersApi.dismissBatch, onSettled: refresh })
+  const dismissOnce = (id: number) => {
+    if (dismissed.current.has(id)) return
+    dismissed.current.add(id)
+    dismiss.mutate(id, {
+      onError: () => {
+        dismissed.current.delete(id)
+        shown.current.delete(id)
+      },
+    })
+  }
 
   const showLost = (batch: TransferBatch) => {
     toast.warning(t("batch.lost"), {
       id: toastId(batch.id),
-      description: [t("batch.stopped", { count: batch.total - batch.planned }), t("batch.lostHint")]
-        .map(line => <span key={line} className="block">{line}</span>),
+      description: t("batch.lostHint"),
       duration: Infinity,
       closeButton: true,
     })
@@ -75,15 +93,10 @@ export function TransferBatchToasts(): null {
       })
       return
     }
-    const lines = [
-      t("batch.transfers", { count: batch.transfers }),
-      ...batch.skipped.map(skip => t("batch.skipped", { count: skip.torrents, reason: skipReason(skip) })),
-    ]
-    if (batch.stopped) lines.push(t("batch.stopped", { count: batch.total - batch.planned }))
     const show = batch.skipped.length > 0 || batch.stopped ? toast.warning : toast.success
     show(t("batch.done", { count: batch.started }), {
       id,
-      description: lines.map(line => <span key={line} className="block">{line}</span>),
+      description: <EndedLines batch={batch} />,
       duration: lastMessageDuration,
       closeButton: true,
       action: {
@@ -102,14 +115,17 @@ export function TransferBatchToasts(): null {
       await i18n.loadNamespaces("transfers")
       const instances = answer.batches.length > 0 ? await queryClient.ensureQueryData(instancesQuery).catch(() => undefined) : undefined
       const live = new Set(answer.batches.map(batch => batch.id))
+      const restarted = boot.current !== null && boot.current !== answer.boot
+      boot.current = answer.boot
       for (const [id, last] of shown.current) {
         if (!live.has(id)) {
-          if (last.running) showLost(last)
+          if (last.running && restarted) showLost(last)
           else toast.dismiss(toastId(id))
           shown.current.delete(id)
         }
       }
       for (const batch of answer.batches) {
+        if (!batch.running && shown.current.get(batch.id)?.running === false) continue
         shown.current.set(batch.id, batch)
         showBatch(batch, instances)
       }

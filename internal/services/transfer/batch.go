@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"slices"
 	"sync"
 	"time"
@@ -15,7 +16,6 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
 
-	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -124,7 +124,11 @@ func (b *batch) skipped(skip Skip) {
 	b.state.Skipped[i].Torrents++
 }
 
-func (s *Service) StartBatch(req BatchRequest) (Batch, error) {
+func batchID() int64 { return rand.Int64N(1<<53-1) + 1 }
+
+func (s *Service) Boot() int64 { return s.boot }
+
+func (s *Service) StartBatch(ctx context.Context, req BatchRequest) (Batch, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed || s.ctx.Err() != nil {
@@ -135,9 +139,16 @@ func (s *Service) StartBatch(req BatchRequest) (Batch, error) {
 			return Batch{}, ErrBatchRunning
 		}
 	}
-	ctx, cancel := context.WithCancel(s.ctx)
-	s.batchIDs++
-	b := &batch{cancel: cancel, state: Batch{ID: s.batchIDs, SourceInstanceID: req.SourceInstanceID, TargetInstanceID: req.TargetInstanceID,
+	if err := ctx.Err(); err != nil {
+		return Batch{}, err
+	}
+	id := batchID()
+	for s.batches[id] != nil {
+		id = batchID()
+	}
+	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	stop := context.AfterFunc(s.ctx, cancel)
+	b := &batch{cancel: func() { stop(); cancel() }, state: Batch{ID: id, SourceInstanceID: req.SourceInstanceID, TargetInstanceID: req.TargetInstanceID,
 		Total: len(req.Hashes), Running: true, StartedAt: s.deps.Now()}}
 	s.batches[b.state.ID] = b
 	s.wg.Go(func() { s.runBatch(ctx, b, req) })
@@ -201,12 +212,20 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 		b.started(true)
 	}
 
+	var rest []string
+	for _, raw := range req.Hashes[planned:] {
+		if hash, _ := infohash.Parse(raw); !hash.IsZero() && moved.Has(hash) {
+			b.started(false)
+			continue
+		}
+		rest = append(rest, raw)
+	}
 	b.mu.Lock()
 	b.state.Running = false
 	b.state.EndedAt = s.deps.Now()
 	state := b.state
 	b.mu.Unlock()
-	if rest := req.Hashes[planned:]; len(rest) > 0 {
+	if len(rest) > 0 {
 		log.Warn().Int64("batch", id).Int("source", req.SourceInstanceID).Strs("hashes", rest).Bool("stopped", state.Stopped).
 			Msg("transfer: the Transfer batch ended before it planned these torrents")
 	}
@@ -256,7 +275,7 @@ func (s *Service) Batches() []Batch {
 	for _, b := range s.batches {
 		out = append(out, b.snapshot())
 	}
-	slices.SortFunc(out, func(a, b Batch) int { return cmp.Compare(a.ID, b.ID) })
+	slices.SortFunc(out, func(a, b Batch) int { return cmp.Or(a.StartedAt.Compare(b.StartedAt), cmp.Compare(a.ID, b.ID)) })
 	return out
 }
 
@@ -293,9 +312,12 @@ func (s *Service) DismissBatch(id int64) error {
 type BatchSummary struct {
 	Torrents     int
 	Bytes        int64
+	BytesKnown   bool
 	Way          Way
 	Free         int64
 	FreeKnown    bool
+	FreeAt       string
+	OtherFolders bool
 	NoFileAccess bool
 }
 
@@ -312,66 +334,26 @@ func (s *Service) BatchSummary(ctx context.Context, req BatchRequest) (*BatchSum
 		return nil, fmt.Errorf("read the torrents of %s: %w", source.Name, err)
 	}
 	summary := &BatchSummary{Torrents: len(torrents), Way: way, NoFileAccess: models.FilesystemAccessMode(target) == models.FilesystemModeNone}
-	var ok bool
-	if summary.Bytes, ok = s.deps.Sync.UniqueSizeOf(source.ID, torrents); !ok {
-		for _, t := range torrents {
-			summary.Bytes += t.Size
-		}
-	}
+	summary.Bytes, summary.BytesKnown = s.deps.Sync.UniqueSizeOf(source.ID, torrents)
 
 	targetFiles, err := s.deps.Files.GetBackend(ctx, target.ID)
 	if err != nil {
 		return nil, fmt.Errorf("read the files of %s: %w", target.Name, err)
 	}
-	folders, err := s.landingFolders(ctx, req.Placement, target, targetFiles, torrents)
-	if err != nil {
-		return nil, err
-	}
-	if len(folders) > 0 {
-		d := pathsOf(target, targetFiles, folders[0])
-		summary.Free, summary.FreeKnown = s.freeAt(ctx, target, targetFiles, d, topFolder(d, folders))
-	}
-	return summary, nil
-}
-
-func (s *Service) landingFolders(ctx context.Context, req PlacementRequest, target *models.Instance, files fsops.Backend,
-	torrents []*qbt.Torrent) ([]string, error) {
-	folderOf := func(t *qbt.Torrent) string { return t.SavePath }
-	switch dir := req.SavePath.Value(); {
-	case req.SavePath.IsFromSource():
-	case dir != "":
-		folderOf = func(*qbt.Torrent) string { return dir }
-	default:
+	dir := req.Placement.SavePath.Value()
+	if d := pathsOf(target, targetFiles, dir); req.Placement.SavePath.IsFromSource() || dir == "" || !d.IsAbs(dir) {
 		prefs, err := s.deps.Sync.GetAppPreferences(ctx, target.ID)
 		if err != nil {
 			return nil, fmt.Errorf("read the default save path of %s: %w", target.Name, err)
 		}
-		folderOf = func(*qbt.Torrent) string { return prefs.SavePath }
-		if slices.ContainsFunc(torrents, func(t *qbt.Torrent) bool {
-			category, _ := req.categoryAndTagsOf(t)
+		dir = prefs.SavePath
+		summary.OtherFolders = req.Placement.SavePath.IsFromSource() || slices.ContainsFunc(torrents, func(t *qbt.Torrent) bool {
+			category, _ := req.Placement.categoryAndTagsOf(t)
 			return category != ""
-		}) {
-			folders, err := s.deps.Sync.CategorySaveFolders(ctx, pathsOf(target, files, prefs.SavePath), target.ID, &prefs)
-			if err != nil {
-				return nil, fmt.Errorf("read the save paths of the categories on %s: %w", target.Name, err)
-			}
-			folderOf = func(t *qbt.Torrent) string {
-				if category, _ := req.categoryAndTagsOf(t); category != "" {
-					return folders(category)
-				}
-				return prefs.SavePath
-			}
-		}
-		if len(torrents) == 0 {
-			return []string{prefs.SavePath}, nil
-		}
+		})
 	}
-	out := make([]string, 0, len(torrents))
-	for _, t := range torrents {
-		dir := folderOf(t)
-		if d := pathsOf(target, files, dir); d.IsAbs(dir) {
-			out = append(out, d.Clean(dir))
-		}
-	}
-	return out, nil
+	d := pathsOf(target, targetFiles, dir)
+	summary.FreeAt = d.Clean(dir)
+	summary.Free, summary.FreeKnown = s.freeAt(ctx, target, targetFiles, d, summary.FreeAt)
+	return summary, nil
 }

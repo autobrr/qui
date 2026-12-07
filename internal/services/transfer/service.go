@@ -99,7 +99,7 @@ type Service struct {
 	purged          time.Time
 	rollingBack     sync.Mutex
 	batches         map[int64]*batch
-	batchIDs        int64
+	boot            int64
 }
 
 type queue struct {
@@ -137,6 +137,7 @@ func NewService(ctx context.Context, deps Deps) *Service {
 		left:     make(chan struct{}),
 		exports:  make(chan struct{}, exportsAtATime),
 		batches:  map[int64]*batch{},
+		boot:     batchID(),
 	}
 	s.purge()                           //nolint:contextcheck // the Service runs on its own context, s.ctx
 	s.wake(true)                        //nolint:contextcheck // the Service runs on its own context, s.ctx

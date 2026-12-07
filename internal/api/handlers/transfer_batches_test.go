@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -45,6 +46,11 @@ func TestTheBatchRoutesStartAndReportATransferBatch(t *testing.T) {
 
 	rec := call(http.MethodPost, "/batches", `{"sourceInstanceId":7,"targetInstanceId":8,"selectAll":true}`)
 	require.Equal(t, http.StatusBadRequest, rec.Code, "Select all waits for its own ticket")
+	for _, ids := range []string{`"sourceInstanceId":0,"targetInstanceId":8`, `"sourceInstanceId":7,"targetInstanceId":0`} {
+		rec = call(http.MethodPost, "/batches", `{`+ids+`,"hashes":["`+a+`"]}`)
+		require.Equal(t, http.StatusBadRequest, rec.Code, ids)
+		require.Contains(t, rec.Body.String(), "sourceInstanceId and targetInstanceId are required", ids)
+	}
 	rec = call(http.MethodPost, "/batches", `{"sourceInstanceId":7,"targetInstanceId":8,"hashes":[]}`)
 	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
 
@@ -61,6 +67,7 @@ func TestTheBatchRoutesStartAndReportATransferBatch(t *testing.T) {
 	var list transferBatchList
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &list))
 	require.Len(t, list.Batches, 1)
+	require.Equal(t, svc.Boot(), list.Boot)
 	ended := list.Batches[0]
 	require.False(t, ended.Running)
 	require.NotNil(t, ended.EndedAt)
@@ -68,7 +75,7 @@ func TestTheBatchRoutesStartAndReportATransferBatch(t *testing.T) {
 	require.Equal(t, []transferBatchSkip{{Kind: "refused", Reason: "Instance 7 does not exist.", Torrents: 2}}, ended.Skipped)
 
 	require.Equal(t, http.StatusNotFound, call(http.MethodPost, "/batches/99/stop", "").Code)
-	require.Equal(t, http.StatusNoContent, call(http.MethodDelete, "/batches/1", "").Code)
+	require.Equal(t, http.StatusNoContent, call(http.MethodDelete, "/batches/"+strconv.FormatInt(started.ID, 10), "").Code)
 	rec = call(http.MethodGet, "/batches", "")
-	require.JSONEq(t, `{"batches":[]}`, rec.Body.String())
+	require.JSONEq(t, `{"boot":`+strconv.FormatInt(svc.Boot(), 10)+`,"batches":[]}`, rec.Body.String())
 }

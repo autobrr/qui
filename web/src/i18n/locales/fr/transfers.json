@@ -277,6 +277,8 @@
       "moving": "qBittorrent déplace le torrent.",
       "incomplete": "Le torrent n'est pas complet.",
       "other": "Autres raisons. Le journal de qui nomme chaque torrent."
-    }
+    },
+    "uniqueSize": "Taille unique",
+    "freeAt": "Espace libre dans {{folder}}. Certains torrents arrivent dans d'autres dossiers, et chaque Transfert y vérifie l'espace libre à son tour."
   }
 }

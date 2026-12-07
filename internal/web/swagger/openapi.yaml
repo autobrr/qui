@@ -8743,8 +8743,13 @@ paths:
               schema:
                 type: object
                 required:
+                  - boot
                   - batches
                 properties:
+                  boot:
+                    type: integer
+                    format: int64
+                    description: Changes when qui restarts. A batch that planned when qui stopped is gone after the restart.
                   batches:
                     type: array
                     items:
@@ -11494,9 +11499,12 @@ components:
       required:
         - torrents
         - bytes
+        - bytesKnown
         - way
         - free
         - freeKnown
+        - freeAt
+        - otherFolders
         - noFileAccess
       properties:
         torrents:
@@ -11505,7 +11513,10 @@ components:
         bytes:
           type: integer
           format: int64
-          description: The Unique size of the torrents
+          description: The Unique size of the torrents, when bytesKnown
+        bytesKnown:
+          type: boolean
+          description: False until qui has built the Copy groups of the source
         way:
           type: string
           enum:
@@ -11518,6 +11529,12 @@ components:
           description: The free space on the target, when freeKnown
         freeKnown:
           type: boolean
+        freeAt:
+          type: string
+          description: The folder on the target where qui read the free space, the given save path or else the default save path
+        otherFolders:
+          type: boolean
+          description: Some torrents can land in another folder, from their save path on the source or their category
         noFileAccess:
           type: boolean
           description: qui cannot see the files on the target

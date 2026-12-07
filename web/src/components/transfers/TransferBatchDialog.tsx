@@ -80,39 +80,43 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
   const debounced = useDebounce(summaryInput, 400)
   const summary = useQuery({
     queryKey: ["transfers", "batchSummary", debounced],
-    queryFn: open && debounced ? () => transfersApi.batchSummary(debounced) : skipToken,
+    queryFn: open && debounced ? async () => ({ ...await transfersApi.batchSummary(debounced), targetInstanceId: debounced.targetInstanceId }) : skipToken,
     retry: false,
     placeholderData: keepPreviousData,
+    refetchInterval: query => query.state.data?.bytesKnown === false ? 2000 : false,
   })
 
   const start = useMutation({
     mutationFn: (req: TransferBatchRequest) => transfersApi.startBatch(req),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey })
-      onStarted()
-      onOpenChange(false)
-    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey }),
     onError: (error: Error) => toast.error(t("actions.failed", { message: incognito.reason(error.message) })),
   })
 
+  const closeAfterStart = () => {
+    onStarted()
+    onOpenChange(false)
+  }
+
   const settled = summaryInput !== null && debounced !== null && sameSummaryRequest(summaryInput, debounced)
-  const current = settled && summary.isSuccess && !summary.isFetching && !summary.isPlaceholderData
+  const sizing = summary.data?.bytesKnown === false
+  const current = settled && summary.isSuccess && (!summary.isFetching || sizing) && !summary.isPlaceholderData
   const shown = summary.data && request ? summary.data : null
   const loading = request !== null && (!shown || !current) && !summary.isError
   const target = request ? instanceName(request.targetInstanceId) : ""
 
   const warnings: string[] = []
-  if (shown && shown.freeKnown && shown.free < shown.bytes) warnings.push(t("summary.notEnoughSpace"))
-  if (shown?.noFileAccess) warnings.push(t("summary.noFileAccess", { instance: target }))
+  const short = shown !== null && shown.bytesKnown && shown.freeKnown && shown.free < shown.bytes
+  if (short) warnings.push(t("summary.notEnoughSpace"))
+  if (shown?.noFileAccess) warnings.push(t("summary.noFileAccess", { instance: instanceName(shown.targetInstanceId) }))
 
   const figures = [
     { label: t("summary.torrents"), text: shown ? String(shown.torrents) : undefined },
     { label: t("summary.way"), text: shown ? t([`ways.${shown.way}`, "ways.fallback"]) : undefined },
-    { label: t("summary.size"), text: shown ? formatBytes(shown.bytes) : undefined },
+    { label: t("batch.uniqueSize"), text: shown?.bytesKnown ? formatBytes(shown.bytes) : undefined },
     {
       label: t("summary.free"),
       text: shown ? (shown.freeKnown ? formatBytes(shown.free) : t("summary.unknown")) : undefined,
-      warning: shown !== null && shown.freeKnown && shown.free < shown.bytes,
+      warning: short,
     },
   ]
   const createsCategories = value.categoryFromSource || value.category !== ""
@@ -143,7 +147,7 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
             className="sm:min-w-36"
             disabled={!current || request === null}
             pending={start.isPending}
-            onClick={() => request && start.mutate(request)}
+            onClick={() => request && start.mutate(request, { onSuccess: closeAfterStart })}
           >
             {start.isPending ? t("dialog.starting") : t("dialog.start")}
           </Button>
@@ -183,6 +187,7 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
             <Note>{t("batch.plan")}</Note>
             {request !== null && createsCategories && <Note>{t("batch.newCategories", { instance: target })}</Note>}
             {shown && !shown.freeKnown && <Note>{t("summary.freeUnknown")}</Note>}
+            {shown?.freeKnown && shown.otherFolders && <Note>{t("batch.freeAt", { folder: incognito.savePath(shown.freeAt) })}</Note>}
           </div>
         </section>
       </div>

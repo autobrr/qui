@@ -257,6 +257,8 @@
       "moving": "qBittorrent 正在移动该种子。",
       "incomplete": "该种子尚未完成。",
       "other": "其他原因。qui 日志列出了每个种子。"
-    }
+    },
+    "uniqueSize": "唯一大小",
+    "freeAt": "{{folder}} 的可用空间。部分种子会放到其他文件夹，每个传输轮到时都会检查那里的可用空间。"
   }
 }

@@ -112,9 +112,12 @@ export type TransferBatchRequest = TransferChoices & { hashes: string[]; targets
 export interface TransferBatchSummary {
   torrents: number
   bytes: number
+  bytesKnown: boolean
   way: TransferWay
   free: number
   freeKnown: boolean
+  freeAt: string
+  otherFolders: boolean
   noFileAccess: boolean
 }
 
@@ -187,7 +190,7 @@ export const transfersApi = {
   cancel: (id: number) => apiRequest<void>(`/transfers/${id}/cancel`, { method: "POST" }),
   remove: (id: number) => apiRequest<void>(`/transfers/${id}`, { method: "DELETE" }),
   bulk: (req: TransferBulkRequest) => apiRequest<TransferBulkResult>("/transfers/bulk", json(req)),
-  batches: () => apiRequest<{ batches: TransferBatch[] }>("/transfers/batches"),
+  batches: () => apiRequest<{ boot: number; batches: TransferBatch[] }>("/transfers/batches"),
   batchSummary: (req: TransferBatchRequest) => apiRequest<TransferBatchSummary>("/transfers/batches/summary", json(req)),
   startBatch: (req: TransferBatchRequest) => apiRequest<TransferBatch>("/transfers/batches", json(req)),
   stopBatch: (id: number) => apiRequest<void>(`/transfers/batches/${id}/stop`, { method: "POST" }),

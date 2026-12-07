@@ -27,6 +27,7 @@ let refusal: string | null
 let summaries: TransferBatchRequest[]
 let starts: TransferBatchRequest[]
 let plans: number
+let startDelay: Promise<void> | null
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture = () => false
@@ -35,13 +36,17 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  summary = { torrents: 3, bytes: 12 * GiB, way: "local", free: 100 * GiB, freeKnown: true, noFileAccess: false }
+  summary = {
+    torrents: 3, bytes: 12 * GiB, bytesKnown: true, way: "local", free: 100 * GiB, freeKnown: true, freeAt: "/downloads", otherFolders: false,
+    noFileAccess: false,
+  }
   refusal = null
   summaries = []
   starts = []
   plans = 0
+  startDelay = null
   server.use(
-    http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])),
+    http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }, { id: 3, name: "nas" }])),
     http.get("*/api/instances/:id/categories", () => HttpResponse.json({})),
     http.get("*/api/instances/:id/tags", () => HttpResponse.json([])),
     http.post("*/api/transfers/summary", () => {
@@ -54,26 +59,30 @@ beforeEach(() => {
     }),
     http.post("*/api/transfers/batches", async ({ request }) => {
       starts.push(await request.json() as TransferBatchRequest)
+      await startDelay
       return HttpResponse.json({ id: 1, running: true }, { status: 202 })
     })
   )
 })
 
+const hashes = ["a", "b", "c"].map(digit => digit.repeat(40))
+
 const actionTarget: ActionTarget = {
-  kind: "ticks", hashes: ["aaaa", "bbbb", "cccc"], count: 3, previewTorrents: ["aaaa", "bbbb", "cccc"].map(hash => makeTorrent({ hash })),
+  kind: "ticks", hashes, count: 3, previewTorrents: hashes.map(hash => makeTorrent({ hash })),
 }
 
 function renderDialog() {
   const onOpenChange = vi.fn()
   const onStarted = vi.fn()
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const view = render(
+    <QueryClientProvider client={client}>
       <TooltipProvider>
         <TransferBatchDialog open onOpenChange={onOpenChange} onStarted={onStarted} sourceInstanceId={1} actionTarget={actionTarget} />
       </TooltipProvider>
     </QueryClientProvider>
   )
-  return { onOpenChange, onStarted }
+  return { onOpenChange, onStarted, view, client }
 }
 
 async function pickTarget(name: string) {
@@ -95,18 +104,18 @@ describe("the Transfer dialog of a batch", () => {
     await pickTarget("homelab")
 
     await waitFor(() => expect(figure("Torrents")).toBe("3"))
-    expect(figure("Size")).toBe("12 GiB")
+    expect(figure("Unique size")).toBe("12 GiB")
     expect(figure("Way")).toBe("Copy on qui's disk")
     expect(figure("Free on the target")).toBe("100 GiB")
     expect(panel().textContent).toContain("homelab creates each category that it lacks.")
     expect(summaries).toHaveLength(1)
-    expect(summaries[0]).toMatchObject({ sourceInstanceId: 1, targetInstanceId: 2, hashes: ["aaaa", "bbbb", "cccc"], selectAll: false })
+    expect(summaries[0]).toMatchObject({ sourceInstanceId: 1, targetInstanceId: 2, hashes, selectAll: false })
 
     await waitFor(() => expect(startButton().disabled).toBe(false))
     fireEvent.click(startButton())
     await waitFor(() => expect(starts).toHaveLength(1))
     expect(starts[0]).toEqual({
-      sourceInstanceId: 1, targetInstanceId: 2, hashes: ["aaaa", "bbbb", "cccc"], selectAll: false, savePath: "", savePathFromSource: false,
+      sourceInstanceId: 1, targetInstanceId: 2, hashes, selectAll: false, savePath: "", savePathFromSource: false,
       category: "", categoryFromSource: true, tags: [], tagsFromSource: true, leaveCrossSeeds: false, after: "removeWithFiles", leaveStopped: false, way: "auto",
     })
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
@@ -132,5 +141,60 @@ describe("the Transfer dialog of a batch", () => {
 
     await screen.findByText("qui does not start this Transfer: Transfer needs qBittorrent 5.1 or newer. Update qBittorrent on homelab.")
     expect(startButton().disabled).toBe(true)
+  })
+
+  it("shows no size before qui knows the Unique size, and no warning on a guess", async () => {
+    summary = { ...summary, bytesKnown: false, bytes: 0, free: 1 * GiB }
+    renderDialog()
+    await pickTarget("homelab")
+
+    await waitFor(() => expect(figure("Free on the target")).toBe("1 GiB"))
+    expect(figure("Unique size")).toBe("")
+    expect(within(screen.getByRole("dialog")).queryAllByRole("alert")).toEqual([])
+    expect(startButton().disabled).toBe(false)
+
+    summary = { ...summary, bytesKnown: true, bytes: 12 * GiB }
+    await waitFor(() => expect(figure("Unique size")).toBe("12 GiB"), { timeout: 4000 })
+    expect(within(screen.getByRole("dialog")).getAllByRole("alert").map(alert => alert.textContent))
+      .toEqual(["The target has less free space than the Transfer needs."])
+  })
+
+  it("names the folder of the free space when torrents can land in other folders", async () => {
+    summary = { ...summary, otherFolders: true }
+    renderDialog()
+    await pickTarget("homelab")
+
+    await screen.findByText(
+      "Free space at /downloads. Some torrents land in other folders, and each Transfer checks the free space there at its turn."
+    )
+  })
+
+  it("names the target of the shown summary in the warning about file access", async () => {
+    summary = { ...summary, noFileAccess: true }
+    renderDialog()
+    await pickTarget("homelab")
+    await screen.findByText("qui cannot see the files on homelab", { exact: false })
+
+    summary = { ...summary, noFileAccess: false }
+    await pickTarget("nas")
+    expect(screen.queryByText("qui cannot see the files on nas", { exact: false })).toBeNull()
+    await waitFor(() => expect(screen.queryByText("qui cannot see the files", { exact: false })).toBeNull())
+  })
+
+  it("leaves the selection and a new dialog alone when a Start that the user left ends later", async () => {
+    let answer = () => {}
+    startDelay = new Promise(resolve => { answer = resolve })
+    const { onOpenChange, onStarted, view, client } = renderDialog()
+    await pickTarget("homelab")
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts).toHaveLength(1))
+
+    view.unmount()
+    answer()
+    await waitFor(() => expect(client.isMutating()).toBe(0))
+
+    expect(onStarted).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 })
