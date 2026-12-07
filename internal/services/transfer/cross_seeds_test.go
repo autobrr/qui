@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -221,6 +222,37 @@ func TestTransferWaitsForATransferOfACrossSeedThatItLeaves(t *testing.T) {
 	require.True(t, r.seeding(r.source.ID, episodeHash))
 	moved := r.run(episode)
 	require.Equal(t, transfer.StateDone, moved.State, moved.FailureReason)
+}
+
+func TestTransferKeepsTheFilesOfACrossSeedThatItLeavesInPlace(t *testing.T) {
+	r := newRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	episodeHash := r.seedEpisodeOf(pack, episode2)
+	r.sync.SetHolds(r.store)
+	user := qbittorrent.Actor{Kind: qbittorrent.ActorUser}
+	changes := []qbittorrent.Change{{Kind: qbittorrent.ChangeSetLocation}, {Kind: qbittorrent.ChangeRenameFile}, {Kind: qbittorrent.ChangeDeleteWithFiles}}
+	whileMoving := make([]error, len(changes))
+	var once sync.Once
+	r.disk.onWrite = func(string) {
+		once.Do(func() {
+			for i, change := range changes {
+				whileMoving[i] = r.sync.CheckChange(t.Context(), r.source.ID, change.On([]string{episodeHash}), user)
+			}
+		})
+	}
+	req := r.request(pack)
+	req.LeaveCrossSeeds = true
+
+	record := r.run(req)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	for i, err := range whileMoving {
+		require.ErrorIs(t, err, transfer.ErrClaimed, "%s moves or removes a file that the Transfer reads", changes[i].Kind)
+	}
+	for _, change := range changes {
+		require.NoError(t, r.sync.CheckChange(t.Context(), r.source.ID, change.On([]string{episodeHash}), user), "the Transfer ended")
+	}
 }
 
 func TestOneOfTwoTransfersThatLeaveEachOtherOnTheSourceStartsPostgresIntegration(t *testing.T) {
