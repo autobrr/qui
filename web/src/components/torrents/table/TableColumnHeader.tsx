@@ -9,7 +9,7 @@ import type { ColumnFilter } from "@/lib/column-filter-utils"
 import { closestCenter, DndContext } from "@dnd-kit/core"
 import { restrictToHorizontalAxis } from "@dnd-kit/modifiers"
 import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable"
-import { useCallback, type Dispatch, type SetStateAction } from "react"
+import { memo, useCallback, type Dispatch, type SetStateAction } from "react"
 import { DraggableTableHeader } from "../DraggableTableHeader"
 import type { TorrentTable } from "../tanstackTableFeatures"
 
@@ -25,7 +25,7 @@ export interface TableColumnHeaderProps {
   stretchedColumnId?: string
 }
 
-export function TableColumnHeader({
+export const TableColumnHeader = memo(function TableColumnHeader({
   table,
   sensors,
   onDragEnd,
@@ -92,4 +92,4 @@ export function TableColumnHeader({
       </DndContext>
     </div>
   )
-}
+})

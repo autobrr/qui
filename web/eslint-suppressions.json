@@ -1167,22 +1167,13 @@
     "qui/disable-reason": {
       "count": 1
     },
-    "qui/no-direct-effect": {
-      "count": 1
-    },
-    "shadcn/no-arbitrary-values": {
-      "count": 1
-    },
     "shadcn/no-restyle": {
-      "count": 8
-    },
-    "shadcn/require-static-classes": {
-      "count": 2
+      "count": 4
     }
   },
   "src/components/torrents/TorrentTableOptimized.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 6
+      "count": 3
     },
     "qui/button-icon-size": {
       "count": 16
@@ -1194,7 +1185,7 @@
       "count": 1
     },
     "qui/no-direct-effect": {
-      "count": 6
+      "count": 5
     },
     "shadcn/no-arbitrary-values": {
       "count": 3
@@ -1282,9 +1273,6 @@
     }
   },
   "src/components/torrents/table/TorrentTableRow.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    },
     "qui/disable-reason": {
       "count": 1
     }

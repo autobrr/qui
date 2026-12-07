@@ -8,25 +8,30 @@ import { getBackendSortField } from "@/lib/torrent-table/backend-sort-field"
 import { themeArea } from "@/lib/theme-areas"
 import { withSortedField } from "@/lib/copy-groups"
 import type { IncognitoView } from "@/lib/incognito"
-import { centersSelectCheckbox, getCopyGroupAccentClass, getRowBackgroundClass, type CopyProblem } from "@/lib/torrent-table/row-display"
+import { getCopyGroupAccentClass, getRowBackgroundClass, type CopyProblem } from "@/lib/torrent-table/row-display"
 import type { TrackerCustomizationLookup } from "@/lib/tracker-customizations"
-import { cn } from "@/lib/utils"
 import type { Torrent } from "@/types"
-import {
-  flexRender,
-  type ColumnOrderState,
-  type ColumnSizingState,
-  type ColumnVisibilityState
-} from "@tanstack/react-table"
 import { memo } from "react"
-import { TorrentContextMenu, type TorrentContextMenuProps } from "../TorrentContextMenu"
 import type { TableViewMode } from "../TorrentTableColumns"
-import type { TorrentRow, TorrentTableColumnDef } from "../tanstackTableFeatures"
+import type { TorrentCellRenderer, TorrentRow } from "../tanstackTableFeatures"
 import { BusyMark } from "./BusyMark"
 import { CompactRow } from "./CompactRow"
 import { CopyGroupPill, type CopyGroupPillSize } from "./CopyGroupPill"
 
-export type TorrentRowMenuProps = Omit<TorrentContextMenuProps, "children" | "torrent" | "isSelected">
+export type { TorrentRowMenuProps } from "../TorrentContextMenu"
+
+export interface PreparedTableColumn {
+  id: string
+  width: number
+  cellClassName: string
+  renderCell: TorrentCellRenderer
+}
+
+export interface PreparedTableLayout {
+  columns: PreparedTableColumn[]
+  pillColId: string | undefined
+  busyColId: string | undefined
+}
 
 export interface CompactRowSharedProps {
   showCheckbox: boolean
@@ -50,11 +55,8 @@ export interface TorrentTableRowProps {
   desktopViewMode: TableViewMode
   minTableWidth: number
   showRowGutter?: boolean
-  columns: TorrentTableColumnDef[]
-  columnSizing: ColumnSizingState
-  columnVisibility: ColumnVisibilityState
-  columnOrder: ColumnOrderState
-  menu: TorrentRowMenuProps
+  canHover?: boolean
+  preparedLayout: PreparedTableLayout
   compact: CompactRowSharedProps
   onRowClick: (event: React.MouseEvent, row: TorrentRow, isSelected: boolean, isRowSelected: boolean) => void
   onRowContextMenu: (row: TorrentRow, isRowSelected: boolean) => void
@@ -79,11 +81,11 @@ export function torrentTableRowPropsAreEqual(
     return false
   }
 
-  for (const key of Object.keys(next) as Array<keyof TorrentTableRowProps>) {
+  for (const key in next) {
     if (key === "row") {
       continue
     }
-    if (!Object.is(prev[key], next[key])) {
+    if (!Object.is(Reflect.get(prev, key), Reflect.get(next, key))) {
       return false
     }
   }
@@ -102,7 +104,8 @@ export const TorrentTableRow = memo(function TorrentTableRow({
   desktopViewMode,
   minTableWidth,
   showRowGutter,
-  menu,
+  canHover = true,
+  preparedLayout,
   compact,
   onRowClick,
   onRowContextMenu,
@@ -127,112 +130,99 @@ export const TorrentTableRow = memo(function TorrentTableRow({
       hiddenTicks={hiddenCopyTicks}
       name={compact.incognito.torrentName(shownTorrent)}
       size={size}
+      canHover={canHover}
       onToggle={onToggleCopyGroup}
     />
   )
-  const groupAccent = (copyGroupOpen || nestedCopy) && getCopyGroupAccentClass(copyGroupOpen)
+  const groupAccent = (copyGroupOpen || nestedCopy) ? getCopyGroupAccentClass(copyGroupOpen) : ""
 
   if (desktopViewMode === "compact") {
     const displayTorrent = withSortedField(torrent, sortedTorrent, sortedColumnId && getBackendSortField(sortedColumnId))
     return (
-      <TorrentContextMenu {...menu} torrent={torrent} isSelected={isRowSelected}>
-        <CompactRow
-          torrent={torrent}
-          displayTorrent={displayTorrent}
-          groupPill={pill("stacked", displayTorrent)}
-          groupAccentClass={groupAccent || undefined}
-          rowId={row.id}
-          rowIndex={virtualIndex}
-          isSelected={isSelected}
-          isRowSelected={isRowSelected}
-          isBusy={isBusy}
-          showCheckbox={compact.showCheckbox}
-          onClick={(e) => onRowClick(e, row, isSelected, isRowSelected)}
-          onContextMenu={() => onRowContextMenu(row, isRowSelected)}
-          onPointerDown={(e) => onRowPointerDown(e, torrent)}
-          incognito={compact.incognito}
-          speedUnit={compact.speedUnit}
-          supportsTrackerHealth={compact.supportsTrackerHealth}
-          trackerIcons={compact.trackerIcons}
-          trackerCustomizationLookup={compact.trackerCustomizationLookup}
-          onCheckboxPointerDown={compact.onCheckboxPointerDown}
-          onCheckboxChange={compact.onCheckboxChange}
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: "100%",
-            height: `${virtualSize}px`,
-            transform: `translateY(${virtualStart}px)`,
-          }}
-        />
-      </TorrentContextMenu>
-    )
-  }
-
-  const cells = row.getVisibleCells()
-  const pillCellId = copyGroupId === undefined ? undefined : (cells.find(cell => cell.column.id === "name")
-    ?? cells.find(cell => cell.column.id !== "status_icon" && cell.column.id !== "tracker_icon"))?.id
-  const busyCellId = isBusy ? busyMarkCellId(cells) : undefined
-
-  return (
-    <TorrentContextMenu {...menu} torrent={torrent} isSelected={isRowSelected}>
-      <div
-        {...themeArea("torrent-row")}
-        className={cn("flex cursor-pointer hover:bg-accent/40", getRowBackgroundClass(isRowSelected, isSelected, virtualIndex), groupAccent)}
+      <CompactRow
+        torrent={torrent}
+        displayTorrent={displayTorrent}
+        groupPill={pill("stacked", displayTorrent)}
+        groupAccentClass={groupAccent || undefined}
+        rowId={row.id}
+        rowIndex={virtualIndex}
+        isSelected={isSelected}
+        isRowSelected={isRowSelected}
+        isBusy={isBusy}
+        showCheckbox={compact.showCheckbox}
+        onClick={(e) => onRowClick(e, row, isSelected, isRowSelected)}
+        onContextMenu={() => onRowContextMenu(row, isRowSelected)}
+        onPointerDown={(e) => onRowPointerDown(e, torrent)}
+        incognito={compact.incognito}
+        speedUnit={compact.speedUnit}
+        supportsTrackerHealth={compact.supportsTrackerHealth}
+        trackerIcons={compact.trackerIcons}
+        trackerCustomizationLookup={compact.trackerCustomizationLookup}
+        onCheckboxPointerDown={compact.onCheckboxPointerDown}
+        onCheckboxChange={compact.onCheckboxChange}
         style={{
           position: "absolute",
           top: 0,
           left: 0,
-          minWidth: `${minTableWidth}px`,
+          width: "100%",
           height: `${virtualSize}px`,
           transform: `translateY(${virtualStart}px)`,
+          contain: "layout style paint",
         }}
-        aria-busy={isBusy || undefined}
-        onClick={(e) => onRowClick(e, row, isSelected, isRowSelected)}
-        onContextMenu={() => onRowContextMenu(row, isRowSelected)}
-        onPointerDown={(e) => onRowPointerDown(e, torrent)}
-      >
-        {showRowGutter && (
-          <div className="ss-row-gutter" aria-hidden="true">{virtualIndex + 1}</div>
-        )}
-        {cells.map(cell => {
-          const isCompactColumn = cell.column.id === "tracker_icon" || cell.column.id === "status_icon"
-          const isSelectColumn = cell.column.id === "select"
-          return (
-            <div
-              key={cell.id}
-              data-torrent-column-measure={cell.column.id}
-              style={{
-                width: cell.column.getSize(),
-                flexShrink: 0,
-              }}
-              className={cn(
-                "flex items-center overflow-hidden min-w-0",
-                (isCompactColumn || (isSelectColumn && centersSelectCheckbox(cell.column.getSize()))) && "justify-center",
-                desktopViewMode === "dense" ? "px-2 py-0.5" : "px-3 py-2"
-              )}
-            >
-              {flexRender(
-                cell.column.columnDef.cell,
-                sortedTorrent && cell.column.id === sortedColumnId ? sortedCellContext(cell.getContext(), sortedTorrent) : cell.getContext()
-              )}
-              {cell.id === busyCellId && <BusyMark className="ml-1.5" />}
-              {cell.id === pillCellId && pill(desktopViewMode === "dense" ? "dense" : "normal", sortedTorrent && sortedColumnId === "name" ? sortedTorrent : torrent)}
-            </div>
-          )
-        })}
-      </div>
-    </TorrentContextMenu>
+      />
+    )
+  }
+
+  const isDense = desktopViewMode === "dense"
+  const pillColId = copyGroupId === undefined ? undefined : preparedLayout.pillColId
+  const busyColId = isBusy ? preparedLayout.busyColId : undefined
+  const bgClass = getRowBackgroundClass(isRowSelected, isSelected, virtualIndex)
+  const rowClassName = `flex cursor-pointer hover:bg-accent/40${bgClass ? ` ${bgClass}` : ""}${groupAccent ? ` ${groupAccent}` : ""}`
+  const visibleColumns = preparedLayout.columns
+  const rowId = row.id
+
+  return (
+    <div
+      {...themeArea("torrent-row")}
+      aria-rowindex={virtualIndex + 2}
+      className={rowClassName}
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width: "100%",
+        minWidth: `${minTableWidth}px`,
+        height: `${virtualSize}px`,
+        transform: `translateY(${virtualStart}px)`,
+        contain: "layout style paint",
+      }}
+      aria-busy={isBusy || undefined}
+      onClick={(e) => onRowClick(e, row, isSelected, isRowSelected)}
+      onContextMenu={() => onRowContextMenu(row, isRowSelected)}
+      onPointerDown={(e) => onRowPointerDown(e, torrent)}
+    >
+      {showRowGutter && (
+        <div className="ss-row-gutter" aria-hidden="true">{virtualIndex + 1}</div>
+      )}
+      {visibleColumns.map(col => {
+        const colId = col.id
+        const cellTorrent = sortedTorrent && colId === sortedColumnId ? sortedTorrent : torrent
+        return (
+          <div
+            key={colId}
+            data-torrent-column-measure={colId}
+            style={{
+              width: col.width,
+              flexShrink: 0,
+            }}
+            className={col.cellClassName}
+          >
+            {col.renderCell(cellTorrent, rowId)}
+            {colId === busyColId && <BusyMark className="ml-1.5" />}
+            {colId === pillColId && pill(isDense ? "dense" : "normal", sortedTorrent && sortedColumnId === "name" ? sortedTorrent : torrent)}
+          </div>
+        )
+      })}
+    </div>
   )
 }, torrentTableRowPropsAreEqual)
-
-const ICON_COLUMNS = new Set(["select", "status_icon", "tracker_icon"])
-
-function busyMarkCellId(cells: ReturnType<TorrentRow["getVisibleCells"]>): string | undefined {
-  return (cells.find(cell => cell.column.id === "name") ?? cells.find(cell => !ICON_COLUMNS.has(cell.column.id)))?.id
-}
-
-function sortedCellContext<C extends { row: TorrentRow }>(context: C, sortedTorrent: Torrent): C {
-  return { ...context, row: Object.create(context.row, { original: { value: sortedTorrent } }) as TorrentRow }
-}

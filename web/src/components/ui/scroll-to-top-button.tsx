@@ -18,11 +18,13 @@ const threshold = 300
 interface ScrollToTopButtonProps {
   scrollContainerRef: React.RefObject<HTMLElement | null>
   extraBottomBarsRem?: number
+  visible?: boolean
 }
 
 export function ScrollToTopButton({
   scrollContainerRef,
   extraBottomBarsRem = 0,
+  visible,
 }: ScrollToTopButtonProps) {
   const { t } = useTranslation("common")
   const isMobile = useIsMobile()
@@ -30,20 +32,32 @@ export function ScrollToTopButton({
   const { selection } = useTorrentSelectionContext()
   const barsRem = (isFooterVisible && !hasSelection(selection) ? 4 : 0) + extraBottomBarsRem
   const gapRem = barsRem > 0 ? 1 : 1.5
-  const [isVisible, setIsVisible] = useState(false)
+  const [observedVisible, setObservedVisible] = useState(false)
+  const observedVisibleRef = useRef(false)
   const animationFrameRef = useRef<number | undefined>(undefined)
+  const isControlled = visible !== undefined
+  const isVisible = isControlled ? visible : observedVisible
 
   useEffect(() => {
+    if (isControlled) return
     const container = scrollContainerRef.current
     if (!container) return
 
+    let scheduled = false
     const handleScroll = () => {
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current)
+      if (scheduled) {
+        return
       }
+      scheduled = true
 
       animationFrameRef.current = requestAnimationFrame(() => {
-        setIsVisible(container.scrollTop > threshold)
+        scheduled = false
+        animationFrameRef.current = undefined
+        const next = container.scrollTop > threshold
+        if (next !== observedVisibleRef.current) {
+          observedVisibleRef.current = next
+          setObservedVisible(next)
+        }
       })
     }
 
@@ -51,11 +65,12 @@ export function ScrollToTopButton({
 
     return () => {
       container.removeEventListener("scroll", handleScroll)
-      if (animationFrameRef.current) {
+      if (animationFrameRef.current !== undefined) {
         cancelAnimationFrame(animationFrameRef.current)
+        animationFrameRef.current = undefined
       }
     }
-  }, [scrollContainerRef])
+  }, [isControlled, scrollContainerRef])
 
   const scrollToTop = () => {
     scrollContainerRef.current?.scrollTo({

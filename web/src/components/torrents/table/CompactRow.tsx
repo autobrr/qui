@@ -4,7 +4,6 @@
  */
 
 import { Badge } from "@/components/ui/badge"
-import { Checkbox } from "@/components/ui/checkbox"
 import type { IncognitoView } from "@/lib/incognito"
 import { formatSpeedWithUnit } from "@/lib/speedUnits"
 import { getRowBackgroundClass, getStatusBadgeProps } from "@/lib/torrent-table/row-display"
@@ -13,12 +12,15 @@ import { resolveShownTracker, type TrackerCustomizationLookup } from "@/lib/trac
 import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
 import { cn, formatBytes, getRatioColor } from "@/lib/utils"
 import type { Torrent } from "@/types"
-import { Folder, Tag } from "lucide-react"
+import { CheckIcon, Folder, Tag } from "lucide-react"
 import { useMemo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { BusyMark } from "./BusyMark"
 import { CellText } from "./CellText"
 import { TrackerIcon } from "./TrackerIcon"
+
+const COMPACT_CHECKBOX_CLASS =
+  "peer border-input dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary hover:border-muted-foreground/50 dark:hover:border-muted-foreground/50 focus-visible:border-ring focus-visible:ring-ring/50 h-4 w-4 shrink-0 rounded-sm border shadow-xs outline-none focus-visible:ring-2 cursor-pointer flex items-center justify-center"
 
 interface CompactRowProps {
   torrent: Torrent
@@ -103,9 +105,9 @@ export function CompactRow({
     >
       {torrent.progress < 1 && (
         <div
-          className="absolute inset-0 -z-10 bg-primary/10 transition-all duration-300"
+          className="absolute inset-0 -z-10 origin-left bg-primary/10"
           style={{
-            width: `${Math.min(100, Math.max(0, torrent.progress * 100))}%`,
+            transform: `scaleX(${Math.min(1, Math.max(0, torrent.progress))})`,
           }}
           aria-hidden="true"
         />
@@ -117,12 +119,21 @@ export function CompactRow({
             data-slot="checkbox"
             onPointerDown={onCheckboxPointerDown}
           >
-            <Checkbox
-              checked={isRowSelected}
-              onCheckedChange={(checked) => onCheckboxChange(rowTorrent, rowId, checked === true)}
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={isRowSelected}
               aria-label={t("tableColumns.selectAll")}
-              className="h-4 w-4"
-            />
+              data-state={isRowSelected ? "checked" : "unchecked"}
+              data-slot="checkbox"
+              className={COMPACT_CHECKBOX_CLASS}
+              onClick={(e) => {
+                e.stopPropagation()
+                onCheckboxChange(rowTorrent, rowId, !isRowSelected)
+              }}
+            >
+              {isRowSelected ? <CheckIcon className="size-3.5" aria-hidden="true" /> : null}
+            </button>
           </div>
         )}
         <div className="flex items-center gap-1 flex-shrink-0">

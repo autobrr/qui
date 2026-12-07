@@ -9,27 +9,23 @@ import { useEffectiveServerState } from "@/hooks/torrent-table/useEffectiveServe
 import { useTorrentSelectionContext, type ListFacts } from "@/contexts/TorrentSelectionContext"
 import { useTorrentSelection } from "@/hooks/torrent-table/useTorrentSelection"
 import { useTorrentSelectionDerivations } from "@/hooks/torrent-table/useTorrentSelectionDerivations"
-import { useRevealRow } from "@/hooks/torrent-table/useRevealRow"
-import { useTorrentTableArrowNavigation } from "@/hooks/torrent-table/useTorrentTableArrowNavigation"
 import { useTorrentTableColumns } from "@/hooks/torrent-table/useTorrentTableColumns"
 import { useTorrentTableFilterExpr } from "@/hooks/torrent-table/useTorrentTableFilterExpr"
 import { useTorrentTableNotifications } from "@/hooks/torrent-table/useTorrentTableNotifications"
 import { prefetchTorrentDetails } from "@/hooks/useTorrentDetailTab"
 import { useTorrentTableHotkeys } from "@/hooks/torrent-table/useTorrentTableHotkeys"
-import { useTorrentTableVirtualization } from "@/hooks/torrent-table/useTorrentTableVirtualization"
 import { useTrackerIconCache } from "@/hooks/torrent-table/useTrackerIconCache"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { usePersistedColumnFilters } from "@/hooks/usePersistedColumnFilters"
 import { usePersistedColumnSizing } from "@/hooks/usePersistedColumnSizing"
 import { usePersistedColumnSorting } from "@/hooks/usePersistedColumnSorting"
 import { usePersistedColumnVisibility } from "@/hooks/usePersistedColumnVisibility"
-import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
+import { usePersistedCompactViewState, type ViewMode } from "@/hooks/usePersistedCompactViewState"
 import { useTorrentListEmptyMessage } from "@/hooks/useTorrentListEmptyMessage"
 import { useTorrentListNarrowing } from "@/hooks/useTorrentListNarrowing"
 import { useTorrentListController } from "@/hooks/useTorrentListController"
 import { useStreamStatus } from "@/hooks/torrent-table/useStreamStatus"
 import { useBusyTorrentKeys } from "@/hooks/usePendingTorrentEdits"
-import { torrentEditKey } from "@/lib/pending-torrent-edits"
 import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import { GROUPED_SELECT_COLUMN_WIDTH } from "@/lib/torrent-table/row-display"
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
@@ -123,7 +119,10 @@ import { usePersistedStretchMode } from "@/hooks/usePersistedStretchMode"
 import { usePersistedGroupCopies } from "@/hooks/usePersistedGroupCopies"
 import { useCopyGroupRows } from "@/hooks/useCopyGroupRows"
 import { GroupCopiesToolbar } from "./table/GroupCopiesToolbar"
-import { TorrentTableRow, type CompactRowSharedProps, type TorrentRowMenuProps } from "./table/TorrentTableRow"
+import { TorrentTableBody } from "./table/TorrentTableBody"
+import type { CompactRowSharedProps, PreparedTableColumn, PreparedTableLayout, TorrentRowMenuProps } from "./table/TorrentTableRow"
+import { centersSelectCheckbox } from "@/lib/torrent-table/row-display"
+import type { TorrentCellRenderer } from "./tanstackTableFeatures"
 import { useBulkActions } from "./bulk-actions/bulk-actions-context"
 import { DEFAULT_COLUMN_ORDER, DEFAULT_COLUMN_VISIBILITY, DEFAULT_UNIFIED_COLUMN_ORDER } from "@/lib/torrent-table/default-columns"
 import { themeArea } from "@/lib/theme-areas"
@@ -132,11 +131,21 @@ const DEFAULT_COLUMN_SIZING = {}
 const NAME_COLUMN_MIN_WIDTH = 160
 const STRETCH_RESIZE_SETTLE_MS = 120
 const SPREADSHEET_ROW_GUTTER_WIDTH = 44
+const CELL_NORMAL = "flex items-center overflow-hidden min-w-0 px-3 py-2"
+const CELL_NORMAL_CENTER = "flex items-center overflow-hidden min-w-0 justify-center px-3 py-2"
+const CELL_DENSE = "flex items-center overflow-hidden min-w-0 px-2 py-0.5"
+const CELL_DENSE_CENTER = "flex items-center overflow-hidden min-w-0 justify-center px-2 py-0.5"
+const ICON_COLUMNS = new Set(["select", "status_icon", "tracker_icon"])
 
 function columnDefId(col: TorrentTableColumnDef): string | null {
   if ("id" in col && col.id) return col.id
   if ("accessorKey" in col && typeof col.accessorKey === "string") return col.accessorKey
   return null
+}
+
+function toTableViewMode(mode: ViewMode): TableViewMode {
+  if (mode === "dense" || mode === "compact") return mode
+  return "normal"
 }
 
 interface ExternalIPAddressProps {
@@ -634,22 +643,10 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   }, [instanceId, selectAllTarget, activeSortField, activeSortOrder, isCrossInstanceEndpoint])
 
   const { rows } = table.getRowModel()
-
-  const {
-    parentRef,
-    virtualizer,
-    virtualRows,
-    safeLoadedRows,
-  } = useTorrentTableVirtualization({
-    rows,
-    desktopViewMode,
-    sortedTorrentsLength: sortedTorrents.length,
-    loadedRows,
-    hasMoreRows,
-    reportNearEnd,
-    hasLoadedAll,
-    isLoadingMore,
-  })
+  const parentRef = useRef<HTMLDivElement>(null)
+  const [scrolledPastTop, setScrolledPastTop] = useState(false)
+  const safeLoadedRows = Math.min(loadedRows, rows.length)
+  const tableViewMode = toTableViewMode(desktopViewMode)
 
   useLayoutEffect(() => {
     const el = parentRef.current
@@ -667,35 +664,67 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     }
   }, [parentRef])
 
-  const minTableWidth = useMemo(() => {
-    return table.getVisibleLeafColumns().reduce((width, col) => {
-      return width + col.getSize()
-    }, 0)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [columnVisibility, effectiveColumnSizing])
-
-  useEffect(() => {
-    if (parentRef.current) {
-      parentRef.current.scrollTop = 0
+  const renderersByColumnId = useMemo(() => {
+    const map = new Map<string, TorrentCellRenderer>()
+    for (const col of columns) {
+      const id = columnDefId(col)
+      if (id && col.renderTorrentCell) {
+        map.set(id, col.renderTorrentCell)
+      }
     }
-    virtualizer.scrollToOffset(0)
-  }, [listKey, parentRef, virtualizer])
+    return map
+  }, [columns])
 
-  useRevealRow({ target: revealTorrent, rows, totalCount, safeLoadedRows, isLoading, loadMore: reportNearEnd, virtualizer, getSelectionIdentity, onDone: onRevealDone })
+  const { minTableWidth, preparedLayout } = useMemo((): { minTableWidth: number; preparedLayout: PreparedTableLayout } => {
+    const isDense = tableViewMode === "dense"
+    const visibleLeafCols = table.getVisibleLeafColumns()
+    let width = 0
+    const preparedCols: PreparedTableColumn[] = []
+    let pillColId: string | undefined
+    let busyColId: string | undefined
 
-  useTorrentTableArrowNavigation({
-    rows,
-    virtualizer,
-    safeLoadedRows,
-    loadMore: reportNearEnd,
-    isReadOnly: isReadOnly || showsPreviousScope,
-    selectedTorrent,
-    selectedKeys,
-    lastSelectedIndexRef,
-    getSelectionIdentity,
-    selectOnly,
-    onTorrentSelect,
-  })
+    for (const col of visibleLeafCols) {
+      const colId = col.id
+      const size = col.getSize()
+      width += size
+
+      if (colId === "name") {
+        pillColId = "name"
+        busyColId = "name"
+      } else {
+        if (pillColId === undefined && colId !== "status_icon" && colId !== "tracker_icon") {
+          pillColId = colId
+        }
+        if (busyColId === undefined && !ICON_COLUMNS.has(colId)) {
+          busyColId = colId
+        }
+      }
+
+      const renderCell = renderersByColumnId.get(colId)
+      if (!renderCell) {
+        continue
+      }
+      const center = colId === "tracker_icon" || colId === "status_icon" || (colId === "select" && centersSelectCheckbox(size))
+      preparedCols.push({
+        id: colId,
+        width: size,
+        cellClassName: isDense
+          ? (center ? CELL_DENSE_CENTER : CELL_DENSE)
+          : (center ? CELL_NORMAL_CENTER : CELL_NORMAL),
+        renderCell,
+      })
+    }
+
+    return {
+      minTableWidth: width,
+      preparedLayout: {
+        columns: preparedCols,
+        pillColId,
+        busyColId,
+      },
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [columnVisibility, columnOrder, effectiveColumnSizing, renderersByColumnId, tableViewMode])
 
   const { isMac, selectAllWithShortcut } = useTorrentTableHotkeys({
     sortedTorrents,
@@ -1040,71 +1069,48 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                 stretchedColumnId={effectiveStretch ? "name" : undefined}
               />
 
-              <div
-                className={cn(showsPreviousScope && "pointer-events-none opacity-60 transition-opacity")}
-                onClick={(e) => {
-                  if (e.target !== e.currentTarget) {
-                    return
-                  }
-
-                  if (!hasSelection) {
-                    return
-                  }
-
-                  clearSelection()
-                  onTorrentSelect?.(null)
-                }}
-                style={{
-                  height: `${virtualizer.getTotalSize()}px`,
-                  width: "100%",
-                  position: "relative",
-                }}
-              >
-                {virtualRows.map(virtualRow => {
-                  const row = rows[virtualRow.index]
-                  if (!row || !row.original) return null
-                  const torrent = row.original
-                  const selectedInstanceID = (selectedTorrent as Partial<CrossInstanceTorrent> | null)?.instanceId ?? instanceId
-                  const rowInstanceID = (torrent as Partial<CrossInstanceTorrent>).instanceId ?? instanceId
-                  const isSelected = selectedTorrent?.hash === torrent.hash && selectedInstanceID === rowInstanceID
-                  const isRowSelected = isTorrentSelected(torrent)
-                  const copyGroup = describeCopyGroupRow(torrent)
-
-                  return (
-                    <TorrentTableRow
-                      key={row.id}
-                      row={row}
-                      virtualIndex={virtualRow.index}
-                      virtualStart={virtualRow.start}
-                      virtualSize={virtualRow.size}
-                      isSelected={isSelected}
-                      isRowSelected={isRowSelected}
-                      isBusy={busyKeys.size > 0 && busyKeys.has(torrentEditKey(getTorrentTargetInstanceId(torrent, instanceId), torrent.hash))}
-                      desktopViewMode={desktopViewMode as TableViewMode}
-                      minTableWidth={minTableWidth}
-                      showRowGutter={showRowGutter}
-                      columns={columns}
-                      columnSizing={columnSizing}
-                      columnVisibility={columnVisibility}
-                      columnOrder={columnOrder}
-                      menu={rowMenuProps}
-                      compact={compactRowProps}
-                      onRowClick={handleRowClick}
-                      onRowContextMenu={handleRowContextMenu}
-                      onRowPointerDown={handleRowPointerDown}
-                      copyGroupId={copyGroup.groupId}
-                      copyGroupOpen={copyGroup.open}
-                      copies={copyGroup.copies}
-                      hiddenCopyProblem={copyGroup.hiddenProblem}
-                      hiddenCopyTicks={copyGroup.hiddenTicks}
-                      sortedTorrent={copyGroup.sortedTorrent}
-                      sortedColumnId={copyGroup.sortedTorrent ? sortedColumnId : undefined}
-                      nestedCopy={copyGroup.nestedCopy}
-                      onToggleCopyGroup={toggleGroup}
-                    />
-                  )
-                })}
-              </div>
+              <TorrentTableBody
+                parentRef={parentRef}
+                rows={rows}
+                sortedTorrentsLength={sortedTorrents.length}
+                totalCount={totalCount}
+                loadedRows={loadedRows}
+                hasMoreRows={hasMoreRows}
+                reportNearEnd={reportNearEnd}
+                hasLoadedAll={hasLoadedAll}
+                isLoading={isLoading}
+                isLoadingMore={isLoadingMore}
+                showsPreviousScope={showsPreviousScope}
+                listKey={listKey}
+                instanceId={instanceId}
+                isReadOnly={isReadOnly}
+                desktopViewMode={desktopViewMode}
+                tableViewMode={tableViewMode}
+                minTableWidth={minTableWidth}
+                showRowGutter={showRowGutter}
+                preparedLayout={preparedLayout}
+                selectedTorrent={selectedTorrent}
+                selectedKeys={selectedKeys}
+                lastSelectedIndexRef={lastSelectedIndexRef}
+                hasSelection={hasSelection}
+                isTorrentSelected={isTorrentSelected}
+                getSelectionIdentity={getSelectionIdentity}
+                selectOnly={selectOnly}
+                clearSelection={clearSelection}
+                onTorrentSelect={onTorrentSelect}
+                revealTorrent={revealTorrent}
+                onRevealDone={onRevealDone}
+                busyKeys={busyKeys}
+                describeCopyGroupRow={describeCopyGroupRow}
+                sortedColumnId={sortedColumnId}
+                toggleGroup={toggleGroup}
+                menu={rowMenuProps}
+                compact={compactRowProps}
+                onRowClick={handleRowClick}
+                onRowContextMenu={handleRowContextMenu}
+                onRowPointerDown={handleRowPointerDown}
+                onScrolledPastThreshold={setScrolledPastTop}
+              />
               {torrents.length === 0 && isLoading && (
                 <TorrentTableSkeleton
                   columns={table.getVisibleLeafColumns().map(column => ({ id: column.id, size: column.getSize() }))}
@@ -1374,7 +1380,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
           />
         )}
 
-        <ScrollToTopButton scrollContainerRef={parentRef} />
+        <ScrollToTopButton scrollContainerRef={parentRef} visible={scrolledPastTop} />
       </div>
     </>
   )
