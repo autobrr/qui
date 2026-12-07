@@ -25,6 +25,7 @@ type Actor struct {
 	RuleName string
 	KeyName  string
 	Owner    HoldOwner
+	locked   *lockedWrites
 }
 
 type HoldOwner struct {
@@ -76,9 +77,11 @@ func (sm *SyncManager) DeleteTorrents(ctx context.Context, instanceID int, hashe
 	if deleteFiles {
 		change.Kind, action = ChangeDeleteWithFiles, "deleteWithFiles"
 	}
-	if err := sm.passGate(ctx, instanceID, change.On(hashes), actor); err != nil {
+	release, err := sm.passGate(ctx, instanceID, change.On(hashes), actor)
+	if err != nil {
 		return err
 	}
+	defer release()
 	log.Debug().
 		Int("instanceID", instanceID).
 		Int("count", len(hashes)).

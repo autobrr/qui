@@ -1323,14 +1323,11 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.Sort(targetInstanceIDs)
 
-	if change, gated := bulkActionChange(req); gated && len(targetInstanceIDs) > 1 {
-		for _, targetInstanceID := range targetInstanceIDs {
-			err := h.syncManager.CheckChange(r.Context(), targetInstanceID, change.On(targetsByInstance[targetInstanceID]), userActor)
-			if respondIfRefused(w, err, targetInstanceID, "torrents:holdCheck") {
-				return
-			}
-		}
+	actor, release, ok := h.lockBulkAction(w, r, req, targetInstanceIDs, targetsByInstance)
+	if !ok {
+		return
 	}
+	defer release()
 
 	for _, targetInstanceID := range targetInstanceIDs {
 		hashes := targetsByInstance[targetInstanceID]
@@ -1338,7 +1335,7 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		actionErr := h.executeBulkActionForInstance(r.Context(), targetInstanceID, req, hashes)
+		actionErr := h.executeBulkActionForInstance(r.Context(), targetInstanceID, req, hashes, actor)
 		if respondIfRefused(w, actionErr, targetInstanceID, "torrents:holdCheck") {
 			return
 		}
@@ -1369,6 +1366,27 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 	RespondJSON(w, r, http.StatusOK, map[string]string{
 		"message": "Bulk action completed successfully",
 	})
+}
+
+func (h *TorrentsHandler) lockBulkAction(w http.ResponseWriter, r *http.Request, req BulkActionRequest, instanceIDs []int, targets map[int][]string) (qbittorrent.Actor, func(), bool) {
+	change, gated := bulkActionChange(req)
+	if !gated || len(instanceIDs) < 2 {
+		return userActor, func() {}, true
+	}
+	actor, release, err := h.syncManager.LockWrites(r.Context(), instanceIDs, userActor)
+	if err != nil {
+		log.Error().Err(err).Ints("instanceIDs", instanceIDs).Str("action", req.Action).Msg("Failed to wait for the writes of the instances")
+		RespondError(w, http.StatusInternalServerError, "Failed to perform bulk action")
+		return actor, nil, false
+	}
+	for _, instanceID := range instanceIDs {
+		err := h.syncManager.CheckChange(r.Context(), instanceID, change.On(targets[instanceID]), actor)
+		if respondIfRefused(w, err, instanceID, "torrents:holdCheck") {
+			release()
+			return actor, nil, false
+		}
+	}
+	return actor, release, true
 }
 
 func torrentSelectionError(instanceID int, req BulkActionRequest) string {
@@ -1488,7 +1506,7 @@ func validateBulkActionRequest(req BulkActionRequest) error {
 	return nil
 }
 
-func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, instanceID int, req BulkActionRequest, hashes []string) error {
+func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, instanceID int, req BulkActionRequest, hashes []string, actor qbittorrent.Actor) error {
 	switch req.Action {
 	case "addTags":
 		if req.Tags == "" {
@@ -1505,9 +1523,9 @@ func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, inst
 	case "setComment":
 		return h.syncManager.SetComment(ctx, instanceID, hashes, req.Comment)
 	case "setCategory":
-		return h.syncManager.SetCategory(ctx, instanceID, hashes, req.Category, userActor)
+		return h.syncManager.SetCategory(ctx, instanceID, hashes, req.Category, actor)
 	case "toggleAutoTMM":
-		return h.syncManager.SetAutoTMM(ctx, instanceID, hashes, req.Enable, userActor)
+		return h.syncManager.SetAutoTMM(ctx, instanceID, hashes, req.Enable, actor)
 	case "forceStart":
 		return h.syncManager.SetForceStart(ctx, instanceID, hashes, req.Enable)
 	case "setShareLimit":
@@ -1520,7 +1538,7 @@ func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, inst
 		if req.Location == "" {
 			return errors.New("location parameter is required for setLocation action")
 		}
-		return h.syncManager.SetLocation(ctx, instanceID, hashes, req.Location, userActor)
+		return h.syncManager.SetLocation(ctx, instanceID, hashes, req.Location, actor)
 	case "editTrackers":
 		if req.TrackerOldURL == "" || req.TrackerNewURL == "" {
 			return errors.New("both trackerOldURL and trackerNewURL are required for editTrackers action")
@@ -1538,7 +1556,7 @@ func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, inst
 		return h.syncManager.BulkRemoveTrackers(ctx, instanceID, hashes, req.TrackerURLs)
 	case "delete", "deleteWithFiles":
 		deleteFiles := req.Action == "deleteWithFiles" || req.DeleteFiles
-		return h.deleter.DeleteTorrents(ctx, instanceID, hashes, deleteFiles, userActor)
+		return h.deleter.DeleteTorrents(ctx, instanceID, hashes, deleteFiles, actor)
 	default:
 		return h.syncManager.BulkAction(ctx, instanceID, hashes, req.Action)
 	}

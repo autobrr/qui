@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/fsops"
@@ -27,8 +28,9 @@ var (
 	ErrCancelTooLate = errors.New("the removal from the source started, so a cancel no longer rolls the Transfer back")
 	ErrFinished      = errors.New("the Transfer ended")
 
-	errShutdown  = errors.New("transfers are shutting down")
-	errCancelled = errors.New("the Transfer was cancelled")
+	errShutdown      = errors.New("transfers are shutting down")
+	errSourceChanged = errors.New("the torrent changed on the source while the Transfer started")
+	errCancelled     = errors.New("the Transfer was cancelled")
 )
 
 type Config struct {
@@ -220,16 +222,48 @@ func (s *Service) Start(ctx context.Context, req Request) (int64, error) {
 	if s.ctx.Err() != nil {
 		return 0, errShutdown
 	}
-	plan, err := s.check(ctx, req)
+	for replanned := false; ; replanned = true {
+		writes := s.deps.Sync.FinishedWrites(req.SourceInstanceID)
+		plan, err := s.check(ctx, req)
+		if err != nil {
+			return 0, err
+		}
+		record := plan.record
+		err = s.deps.Sync.RunAlone(ctx, record.SourceInstanceID, func() error {
+			if s.deps.Sync.FinishedWrites(record.SourceInstanceID) != writes {
+				if err := s.sourceAsPlanned(ctx, record); err != nil {
+					return err
+				}
+			}
+			return s.deps.Store.Create(ctx, record)
+		})
+		if errors.Is(err, errSourceChanged) && !replanned {
+			continue
+		}
+		if err != nil {
+			return 0, err
+		}
+		s.enqueue(record) //nolint:contextcheck // the Transfer outlives the request and runs in the context of the Service
+		return record.ID, nil
+	}
+}
+
+func (s *Service) sourceAsPlanned(ctx context.Context, r *Record) error {
+	hashes := make([]infohash.Hash, len(r.Members))
+	for i := range r.Members {
+		hashes[i] = r.Members[i].Hash
+	}
+	torrents, err := s.deps.Sync.GetTorrentRefsFresh(ctx, r.SourceInstanceID, qbittorrent.TorrentRefFilter{Hashes: hashes})
 	if err != nil {
-		return 0, err
+		return fmt.Errorf("read the torrents of instance %d: %w", r.SourceInstanceID, err)
 	}
-	record := plan.record
-	if err := s.deps.Store.Create(ctx, record); err != nil {
-		return 0, err
+	for _, m := range r.Members {
+		i := slices.IndexFunc(torrents, func(t *qbt.Torrent) bool { return m.Hash.Is(t.Hash) })
+		if i < 0 || torrents[i].SavePath != m.SourceSavePath || torrents[i].State == qbt.TorrentStateMoving {
+			return &RefusalError{Reason: "The torrent changed on the source while the Transfer started. Start the Transfer again.", err: errSourceChanged}
+		}
 	}
-	s.enqueue(record) //nolint:contextcheck // the Transfer outlives the request and runs in the context of the Service
-	return record.ID, nil
+	return nil
 }
 
 type Preview struct {
