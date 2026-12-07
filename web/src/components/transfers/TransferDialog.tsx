@@ -19,7 +19,7 @@ import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { AlertTriangle, ChevronDown, Info, Loader2, ShieldCheck } from "lucide-react"
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { TransferForm } from "./TransferForm"
@@ -352,7 +352,11 @@ function MemberList({ summary, hash, targetInstanceId }: { summary: TransferSumm
 }
 
 function MemberPath({ label, path }: { label: string; path: string }) {
-  return <p className="text-muted-foreground">{label} <span className="break-all">{path}</span></p>
+  return (
+    <p className="text-muted-foreground [overflow-wrap:anywhere]">
+      {label} {path.split(/(?<=[/\\])/).map((folder, index) => <Fragment key={index}>{folder}<wbr /></Fragment>)}
+    </p>
+  )
 }
 
 function FigureValue({ state, text, skeleton }: { state: SummaryState; text?: string; skeleton: string }) {
