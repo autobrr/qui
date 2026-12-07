@@ -4,6 +4,8 @@
 package automations
 
 import (
+	"encoding/json/v2"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -32,18 +34,29 @@ func TestTransferToInstanceTakesTheLabelsOfTheSourceInTheDryRunAndTheRun(t *test
 
 func TestTransferToInstanceAsksForTheSavePathOfTheSource(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		action models.TransferToInstanceAction
-		want   transfer.Part
+		name     string
+		savePath string
+		action   models.TransferToInstanceAction
+		want     transfer.Part
 	}{
 		{name: "the choice", action: models.TransferToInstanceAction{SavePathFromSource: true}, want: transfer.FromSource()},
 		{name: "a template of the save path of the torrent", action: models.TransferToInstanceAction{SavePath: "{{ .CurrentSavePath }}"}, want: transfer.FromSource()},
 		{name: "the same template with a slash", action: models.TransferToInstanceAction{SavePath: "{{ .CurrentSavePath }}/"}, want: transfer.FromSource()},
 		{name: "a fixed path that equals the save path of the torrent", action: models.TransferToInstanceAction{SavePath: "/data"}, want: transfer.Given("/data")},
 		{name: "a template of a folder below it", action: models.TransferToInstanceAction{SavePath: "{{ .CurrentSavePath }}/moved"}, want: transfer.Given("/data/moved")},
+		{name: "a fixed path that names the variable", savePath: "/data/CurrentSavePath",
+			action: models.TransferToInstanceAction{SavePath: "/data/CurrentSavePath"}, want: transfer.Given("/data/CurrentSavePath")},
+		{name: "a template with a backslash on a POSIX path", action: models.TransferToInstanceAction{SavePath: `{{ .CurrentSavePath }}\`}, want: transfer.Given(`/data\`)},
+		{name: "a template with a backslash on a Windows path", savePath: `D:\Data`, action: models.TransferToInstanceAction{SavePath: `{{ .CurrentSavePath }}\`}, want: transfer.FromSource()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			svc, _, runner, instanceIDs := transferRig(t, snapshotTorrent)
+			torrents := snapshotTorrent
+			if tc.savePath != "" {
+				at, err := json.Marshal(tc.savePath)
+				require.NoError(t, err)
+				torrents = strings.Replace(torrents, `"save_path":"/data"`, `"save_path":`+string(at), 1)
+			}
+			svc, _, runner, instanceIDs := transferRig(t, torrents)
 			rules := []*models.Automation{transferRule(1, instanceIDs[1], tc.action)}
 
 			_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, true)

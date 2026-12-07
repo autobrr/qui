@@ -8,13 +8,14 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -89,16 +90,15 @@ func (s *Service) planTransfer(ctx context.Context, instanceID int, hash string,
 			pending.failureReason = "Save path template resolution failed"
 		}
 		pending.savePath = transfer.Given(resolved)
-		if ok && strings.Contains(action.SavePath, "CurrentSavePath") && trimSeparators(resolved) == trimSeparators(torrent.SavePath) {
+		d := fsops.ClientPaths(torrent.SavePath)
+		if ok && currentSavePathRef.MatchString(action.SavePath) && d.Clean(resolved) == d.Clean(torrent.SavePath) {
 			pending.savePath = transfer.FromSource()
 		}
 	}
 	return pending, true
 }
 
-func trimSeparators(p string) string {
-	return strings.TrimRight(p, `/\`)
-}
+var currentSavePathRef = regexp.MustCompile(`\{\{[^}]*\.CurrentSavePath\b`)
 
 func transfersAfterMoves(transfers []pendingTransfer, moved map[string]ruleRef) []pendingTransfer {
 	ready := transfers[:0]
