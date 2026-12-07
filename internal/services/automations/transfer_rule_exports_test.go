@@ -121,11 +121,18 @@ func TestTransferToInstanceThatADeleteOfTheRunNoLongerRefusesGoesThroughTheRunPl
 					ExportToInstance: &models.ExportToInstanceAction{Enabled: true, TargetInstanceID: instanceIDs[1], SavePath: "/exported", Condition: nameIs("stopped")}}})
 			}
 
-			_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
+			activities, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
 			require.NoError(t, err)
 
 			require.Positive(t, svc.syncManager.Edits(instanceIDs[0]), "the run deleted the hybrid cross-seed")
 			require.Equal(t, tc.started, runner.hashes())
+			recorded := []string{}
+			for _, activity := range activities {
+				if activity.Action == models.ActivityActionTransferredToInstance {
+					recorded = append(recorded, activity.Hash)
+				}
+			}
+			require.Equal(t, tc.started, recorded, "the run records only the Transfer that it starts")
 		})
 	}
 }

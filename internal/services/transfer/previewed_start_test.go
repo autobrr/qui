@@ -152,23 +152,26 @@ func TestAStartAfterAPreviewRefusesAfterAWriteOfQuiOnItsTorrents(t *testing.T) {
 	user := qbittorrent.Actor{Kind: qbittorrent.ActorUser}
 	for _, tc := range []struct {
 		name  string
-		write func(r *rig, crossSeed string, other show) error
+		write func(r *rig, pack, crossSeed string, other show) error
 		stale bool
 	}{
-		{name: "a category of the source changes", stale: true, write: func(r *rig, _ string, _ show) error {
+		{name: "a category of the source changes", stale: true, write: func(r *rig, _, _ string, _ show) error {
 			return r.sync.EditCategory(r.t.Context(), r.source.ID, "tv", "/elsewhere", user)
 		}},
-		{name: "a category of the target changes", stale: true, write: func(r *rig, _ string, _ show) error {
+		{name: "a category of the target changes", stale: true, write: func(r *rig, _, _ string, _ show) error {
 			return r.sync.EditCategory(r.t.Context(), r.target.ID, "tv", "/elsewhere", user)
 		}},
-		{name: "the cross-seed that stays pauses", stale: true, write: func(r *rig, crossSeed string, _ show) error {
+		{name: "the cross-seed that stays pauses", stale: true, write: func(r *rig, _, crossSeed string, _ show) error {
 			return r.sync.BulkAction(r.t.Context(), r.source.ID, []string{crossSeed}, "pause")
 		}},
-		{name: "qui adds a torrent to the target", stale: true, write: func(r *rig, _ string, other show) error {
+		{name: "the torrent of the Transfer gets a tag", stale: true, write: func(r *rig, pack, _ string, _ show) error {
+			return r.sync.AddTags(r.t.Context(), r.source.ID, []string{pack}, "seen")
+		}},
+		{name: "qui adds a torrent to the target", stale: true, write: func(r *rig, _, _ string, other show) error {
 			_, err := r.sync.AddTorrent(r.t.Context(), r.target.ID, other.data, map[string]string{"savepath": r.dstDir})
 			return err
 		}},
-		{name: "another torrent of the source gets a tag", write: func(r *rig, _ string, other show) error {
+		{name: "another torrent of the source gets a tag", write: func(r *rig, _, _ string, other show) error {
 			return r.sync.AddTags(r.t.Context(), r.source.ID, []string{other.hash}, "seen")
 		}},
 	} {
@@ -187,7 +190,7 @@ func TestAStartAfterAPreviewRefusesAfterAWriteOfQuiOnItsTorrents(t *testing.T) {
 			preview, err := r.svc.Preview(t.Context(), req)
 			require.NoError(t, err)
 
-			require.NoError(t, tc.write(r, crossSeed, other))
+			require.NoError(t, tc.write(r, pack.hash, crossSeed, other))
 			before := r.readsOfQBittorrent()
 			_, err = r.svc.StartPreviewed(t.Context(), req, preview)
 
