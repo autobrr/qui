@@ -13,9 +13,11 @@ import type { CrossSeedRoute, FilesystemCapabilities, Instance } from "@/types"
 const mocks = vi.hoisted(() => ({
   instances: { instances: [] as unknown[], updateInstance: vi.fn(), isUpdating: false },
   toastError: vi.fn(),
+  toastSuccess: vi.fn(),
   routeFormProps: [] as { localWrite: boolean; draft: RouteDraft | null; onDraftChange: (draft: RouteDraft | null) => void }[],
   translation: { t: (key: string) => key },
   getCrossSeedRoute: vi.fn().mockResolvedValue(null),
+  getInstances: vi.fn().mockResolvedValue([]),
   routes: { data: [] as CrossSeedRoute[] },
 }))
 
@@ -23,7 +25,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => mocks.translation,
 }))
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError, success: vi.fn() } }))
+vi.mock("sonner", () => ({ toast: { error: mocks.toastError, success: mocks.toastSuccess } }))
 vi.mock("@/components/ui/field-help", () => ({
   FieldHelp: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }))
@@ -35,7 +37,7 @@ vi.mock("@/components/cross-seed/CrossSeedRouteForm", () => ({
     return null
   },
 }))
-vi.mock("@/lib/api", () => ({ api: { getCrossSeedRoute: mocks.getCrossSeedRoute } }))
+vi.mock("@/lib/api", () => ({ api: { getCrossSeedRoute: mocks.getCrossSeedRoute, getInstances: mocks.getInstances } }))
 
 import { HardlinkModeSettings } from "../HardlinkModeSettings"
 
@@ -44,6 +46,7 @@ afterEach(() => {
   vi.clearAllMocks()
   mocks.routes.data = []
   mocks.getCrossSeedRoute.mockResolvedValue(null)
+  mocks.getInstances.mockResolvedValue([])
 })
 
 const noCapabilities: FilesystemCapabilities = { read: false, identity: false, trustedIdentity: false, write: false, content: false }
@@ -275,25 +278,43 @@ describe("HardlinkModeSettings", () => {
           ...read,
           rows: [...read.rows, { baseDir: "/data/new", mappedPath: "", routedTorrents: 2 }],
         }),
+        nextInstances: () => Promise.resolve([source, seedbox]),
         expectedWrites: 1,
-        expectedToast: "routeConfirm.routeChanged",
+        expectedErrorToast: "routeConfirm.routeChanged",
+        expectedSuccessToast: null,
+        staysOpen: false,
+      },
+      {
+        name: "retry reports success and clears dirty state when the instance save already applied",
+        nextRead: () => Promise.resolve({
+          ...read,
+          rows: [{ baseDir: "/data/more", mappedPath: "", routedTorrents: 7 }],
+        }),
+        nextInstances: () => Promise.resolve([{ ...source, hardlinkBaseDir: "/data/more" }, seedbox]),
+        expectedWrites: 1,
+        expectedErrorToast: null,
+        expectedSuccessToast: "toast.settingsSaved",
         staysOpen: false,
       },
       {
         name: "retry sends nothing and stays open when the route re-read fails",
         nextRead: () => Promise.reject(new Error("boom")),
+        nextInstances: () => Promise.resolve([source, seedbox]),
         expectedWrites: 1,
-        expectedToast: "routeConfirm.routeReadFailed",
+        expectedErrorToast: "routeConfirm.routeReadFailed",
+        expectedSuccessToast: null,
         staysOpen: true,
       },
       {
         name: "retry saves when the route has not changed",
         nextRead: () => Promise.resolve(read),
+        nextInstances: () => Promise.resolve([source, seedbox]),
         expectedWrites: 2,
-        expectedToast: null,
+        expectedErrorToast: null,
+        expectedSuccessToast: "toast.settingsSaved",
         staysOpen: false,
       },
-    ])("$name", async ({ nextRead, expectedWrites, expectedToast, staysOpen }) => {
+    ])("$name", async ({ nextRead, nextInstances, expectedWrites, expectedErrorToast, expectedSuccessToast, staysOpen }) => {
       mocks.getCrossSeedRoute.mockResolvedValue(read)
       saveBaseDirs("/data/more")
 
@@ -309,8 +330,10 @@ describe("HardlinkModeSettings", () => {
       })
       await waitFor(() => expect(confirm.disabled).toBe(false))
       mocks.toastError.mockClear()
+      mocks.toastSuccess.mockClear()
 
       mocks.getCrossSeedRoute.mockImplementation(nextRead)
+      mocks.getInstances.mockImplementation(nextInstances)
       fireEvent.click(confirm)
 
       if (expectedWrites === 2) {
@@ -321,8 +344,13 @@ describe("HardlinkModeSettings", () => {
           secondCallbacks.onSettled()
         })
       }
-      if (expectedToast) {
-        await waitFor(() => expect(mocks.toastError.mock.calls.some(([message]) => message === expectedToast)).toBe(true))
+      if (expectedErrorToast) {
+        await waitFor(() => expect(mocks.toastError.mock.calls.some(([message]) => message === expectedErrorToast)).toBe(true))
+      }
+      if (expectedSuccessToast) {
+        await waitFor(() => expect(mocks.toastSuccess.mock.calls.some(([message]) => message === expectedSuccessToast)).toBe(true))
+        expect(mocks.toastError).not.toHaveBeenCalled()
+        expect(screen.queryByText("form.unsavedShort")).toBeNull()
       }
       if (staysOpen) {
         await waitFor(() => expect(confirm.disabled).toBe(false))

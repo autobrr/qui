@@ -8,8 +8,8 @@ import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { crossSeedRouteKey, useCrossSeedRoutes } from "@/hooks/useCrossSeedRoutes"
 import { api } from "@/lib/api"
 import type { CrossSeedRouteStatus } from "@/types"
-import { useQueries, useQuery } from "@tanstack/react-query"
-import { useState } from "react"
+import { QueryClientContext, useQueries, useQuery } from "@tanstack/react-query"
+import { useContext, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 export function countRoutedTorrents(rows: CrossSeedRouteStatus["rows"]): number | null {
@@ -57,6 +57,7 @@ export function RouteProtectionConfirmDialog({
   retryCheck?: RouteRetryCheck
 }) {
   const { t } = useTranslation("crossseed")
+  const queryClient = useContext(QueryClientContext)
   const [retry, setRetry] = useState(false)
   const [prevOpen, setPrevOpen] = useState(open)
   if (open !== prevOpen) {
@@ -75,6 +76,7 @@ export function RouteProtectionConfirmDialog({
       t,
       retry,
       check: retryCheck,
+      queryClient,
       onFailed: () => setRetry(true),
       run: () => Promise.resolve(onConfirm()),
     })

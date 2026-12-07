@@ -5,6 +5,7 @@
 
 import { CrossSeedRouteForm, type RouteDraft } from "@/components/cross-seed/CrossSeedRouteForm"
 import { countRoutedTorrents, RouteProtectionConfirmDialog } from "@/components/cross-seed/RouteProtectionConfirm"
+import { isInstanceSettingsApplied, type InstanceHardlinkSettings } from "@/components/cross-seed/routeProtection"
 import { useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
@@ -43,17 +44,10 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
   const [dirtyMap, setDirtyMap] = useState<Record<number, boolean>>({})
   const [routeDrafts, setRouteDrafts] = useState<Record<number, RouteDraft | null>>({})
   const [savingId, setSavingId] = useState<number | null>(null)
-  type InstanceFormState = {
-    useHardlinks: boolean
-    useReflinks: boolean
-    hardlinkBaseDir: string
-    hardlinkDirPreset: "flat" | "by-tracker" | "by-instance"
-    fallbackToRegularMode: boolean
-  }
-  const [formMap, setFormMap] = useState<Record<number, InstanceFormState>>({})
+  const [formMap, setFormMap] = useState<Record<number, InstanceHardlinkSettings>>({})
   const [isOpen, setIsOpen] = useState<boolean | undefined>(undefined)
   const [checking, setChecking] = useState(false)
-  const [pendingSave, setPendingSave] = useState<{ instance: Instance; crossSeedName: string; routedTorrents: number | null; expected: CrossSeedRouteStatus } | null>(null)
+  const [pendingSave, setPendingSave] = useState<{ instance: Instance; form: InstanceHardlinkSettings; crossSeedName: string; routedTorrents: number | null; expected: CrossSeedRouteStatus } | null>(null)
 
   const activeInstances = useMemo(
     () => (instances ?? []).filter((inst) => inst.isActive),
@@ -78,11 +72,11 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
     }
   }, [formMap])
 
-  const handleFormChange = <K extends keyof InstanceFormState>(
+  const handleFormChange = <K extends keyof InstanceHardlinkSettings>(
     instanceId: number,
     field: K,
-    value: InstanceFormState[K],
-    currentForm: InstanceFormState
+    value: InstanceHardlinkSettings[K],
+    currentForm: InstanceHardlinkSettings
   ) => {
     setFormMap((prev) => ({
       ...prev,
@@ -97,7 +91,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
   const handleModeChange = (
     instanceId: number,
     mode: "regular" | "hardlink" | "reflink",
-    currentForm: InstanceFormState
+    currentForm: InstanceHardlinkSettings
   ) => {
     setFormMap((prev) => ({
       ...prev,
@@ -137,7 +131,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
           const removed = route?.rows.filter(row => !kept.includes(baseDirKey(row.baseDir))) ?? []
           if (!route || !removed.length) return saveInstance(instance)
           const crossSeedName = instances?.find(i => i.id === route.crossSeedInstanceId)?.name ?? ""
-          setPendingSave({ instance, crossSeedName, routedTorrents: countRoutedTorrents(removed), expected: route })
+          setPendingSave({ instance, form, crossSeedName, routedTorrents: countRoutedTorrents(removed), expected: route })
         })
         .catch((error: Error) => toast.error(t("routeConfirm.routeReadFailed", { source: instance.name }), { description: error.message }))
         .finally(() => setChecking(false))
@@ -146,27 +140,19 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
     saveInstance(instance)
   }
 
-  const saveInstance = (instance: Instance, settled?: { resolve: () => void; reject: (error: unknown) => void }) => {
-    const form = getForm(instance)
+  const markSaved = (instance: Instance) => {
+    toast.success(t("toast.settingsSaved"), { description: instance.name })
+    setDirtyMap((prev) => ({ ...prev, [instance.id]: false }))
+  }
+
+  const saveInstance = (instance: Instance, form = getForm(instance), settled?: { resolve: () => void; reject: (error: unknown) => void }) => {
     setSavingId(instance.id)
     updateInstance({
       id: instance.id,
-      data: {
-        name: instance.name,
-        host: instance.host,
-        username: instance.username,
-        useHardlinks: form.useHardlinks,
-        useReflinks: form.useReflinks,
-        hardlinkBaseDir: form.hardlinkBaseDir,
-        hardlinkDirPreset: form.hardlinkDirPreset,
-        fallbackToRegularMode: form.fallbackToRegularMode,
-      },
+      data: { name: instance.name, host: instance.host, username: instance.username, ...form },
     }, {
       onSuccess: () => {
-        toast.success(t("toast.settingsSaved"), {
-          description: instance.name,
-        })
-        setDirtyMap((prev) => ({ ...prev, [instance.id]: false }))
+        markSaved(instance)
         settled?.resolve()
       },
       onError: (error) => {
@@ -406,8 +392,13 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
         crossSeedName={pendingSave?.crossSeedName ?? ""}
         routedTorrents={pendingSave?.routedTorrents}
         confirmLabel={t("rules.saveInstance", { instance: pendingSave?.instance.name ?? "" })}
-        retryCheck={pendingSave ? { sourceId: pendingSave.instance.id, expected: pendingSave.expected } : undefined}
-        onConfirm={() => pendingSave ? new Promise<void>((resolve, reject) => saveInstance(pendingSave.instance, { resolve, reject })) : undefined}
+        retryCheck={pendingSave ? {
+          sourceId: pendingSave.instance.id,
+          expected: pendingSave.expected,
+          isApplied: (_current, qc) => isInstanceSettingsApplied(pendingSave.instance.id, pendingSave.form, qc),
+          onApplied: () => markSaved(pendingSave.instance),
+        } : undefined}
+        onConfirm={() => pendingSave ? new Promise<void>((resolve, reject) => saveInstance(pendingSave.instance, pendingSave.form, { resolve, reject })) : undefined}
       />
     </Collapsible>
   )

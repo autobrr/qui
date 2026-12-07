@@ -795,4 +795,60 @@ describe("CrossSeedRouteForm confirm", () => {
     }
     expect(attempts).toBe(expectedWrites)
   })
+
+  it("submits the confirmed route snapshot on retry even if an instance poll changes hardlinkBaseDir while confirm is open", async () => {
+    mocks.instances.instances = [source, crossSeed]
+    const initial: CrossSeedRouteStatus = {
+      sourceInstanceId: 1,
+      crossSeedInstanceId: 2,
+      rows: [
+        { baseDir: "/data/a", mappedPath: "/mnt/a", routedTorrents: 3 },
+        { baseDir: "/data/b", mappedPath: "/mnt/b", routedTorrents: 4 },
+      ],
+    }
+    serve({
+      routes: [{ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: initial.rows.map(({ baseDir, mappedPath }) => ({ baseDir, mappedPath })) }],
+      read: initial,
+    })
+    const bodies: unknown[] = []
+    server.use(
+      http.put("*/api/cross-seed/routes/1", async ({ request }) => {
+        bodies.push(await request.json())
+        if (bodies.length === 1) return HttpResponse.json({ error: "save failed" }, { status: 500 })
+        return HttpResponse.json(initial)
+      })
+    )
+    const { rerender, queryClient } = renderForm(source)
+
+    fireEvent.change(await screen.findByDisplayValue("/mnt/a"), { target: { value: "/mnt/x" } })
+    fireEvent.click(screen.getByRole("button", { name: "routeForm.saveRoute" }))
+
+    const confirm = await confirmButton() as HTMLButtonElement
+    fireEvent.click(confirm)
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    await waitFor(() => expect(confirm.disabled).toBe(false))
+
+    let routeReads = 0
+    server.use(
+      http.get("*/api/cross-seed/routes/:id", () => {
+        routeReads++
+        if (routeReads === 1) return HttpResponse.json({ error: "transient" }, { status: 500 })
+        return HttpResponse.json(initial)
+      })
+    )
+    const polled = makeInstance(1, "library", { hardlinkBaseDir: "/data/a, /data/b, /data/c" })
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <RouteForm instance={polled} localWrite />
+        </TooltipProvider>
+      </QueryClientProvider>
+    )
+    await screen.findByLabelText("/data/c")
+    await waitFor(() => expect(confirm.disabled).toBe(false))
+
+    fireEvent.click(confirm)
+    await waitFor(() => expect(bodies).toHaveLength(2))
+    expect(bodies[1]).toEqual(bodies[0])
+  })
 })
