@@ -681,4 +681,82 @@ describe("CrossSeedRouteForm confirm", () => {
     await waitFor(() => expect(confirm.disabled).toBe(false))
     expect(screen.queryByRole("alertdialog")).not.toBeNull()
   })
+
+  it.each([
+    {
+      name: "Clear retry sends nothing and reloads when another session moved the route",
+      action: "clear" as const,
+      nextRead: () => HttpResponse.json({ sourceInstanceId: 1, crossSeedInstanceId: 3, rows: [{ baseDir: "/data/a", mappedPath: "/mnt/a", routedTorrents: 1 }] }),
+      expectedWrites: 1,
+      expectedToast: "routeConfirm.routeChanged|library",
+      staysOpen: false,
+    },
+    {
+      name: "Save retry sends nothing and reloads when another session edited the route",
+      action: "save" as const,
+      nextRead: () => HttpResponse.json({ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [{ baseDir: "/data/a", mappedPath: "/mnt/other", routedTorrents: 3 }, { baseDir: "/data/b", mappedPath: "/mnt/b", routedTorrents: 4 }] }),
+      expectedWrites: 1,
+      expectedToast: "routeConfirm.routeChanged|library",
+      staysOpen: false,
+    },
+    {
+      name: "Save retry sends nothing and stays open when the route re-read fails",
+      action: "save" as const,
+      nextRead: () => HttpResponse.json({ error: "boom" }, { status: 500 }),
+      expectedWrites: 1,
+      expectedToast: "routeConfirm.routeReadFailed|library",
+      staysOpen: true,
+    },
+    {
+      name: "Save retry succeeds when the route has not changed",
+      action: "save" as const,
+      nextRead: () => HttpResponse.json({ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [{ baseDir: "/data/a", mappedPath: "/mnt/a", routedTorrents: 3 }, { baseDir: "/data/b", mappedPath: "/mnt/b", routedTorrents: 4 }] }),
+      expectedWrites: 2,
+      expectedToast: null,
+      staysOpen: false,
+    },
+  ])("$name", async ({ action, nextRead, expectedWrites, expectedToast, staysOpen }) => {
+    serveSaved()
+    let attempts = 0
+    server.use(
+      http.put("*/api/cross-seed/routes/1", () => {
+        attempts++
+        if (attempts === 1) return HttpResponse.json({ error: "save failed" }, { status: 500 })
+        return HttpResponse.json({ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [] })
+      }),
+      http.delete("*/api/cross-seed/routes/1", () => {
+        attempts++
+        if (attempts === 1) return HttpResponse.json({ error: "clear failed" }, { status: 500 })
+        return new HttpResponse(null, { status: 204 })
+      })
+    )
+
+    if (action === "save") {
+      fireEvent.change(await screen.findByDisplayValue("/mnt/a"), { target: { value: "/mnt/x" } })
+      fireEvent.click(screen.getByRole("button", { name: "routeForm.saveRoute" }))
+    } else {
+      await screen.findByDisplayValue("/mnt/a")
+      fireEvent.click(screen.getByRole("button", { name: "routeForm.clearRoute" }))
+    }
+
+    const confirm = await confirmButton() as HTMLButtonElement
+    fireEvent.click(confirm)
+    await waitFor(() => expect(attempts).toBe(1))
+    await waitFor(() => expect(confirm.disabled).toBe(false))
+    vi.mocked(toast.error).mockClear()
+
+    server.use(http.get("*/api/cross-seed/routes/:id", nextRead))
+    fireEvent.click(confirm)
+
+    if (expectedToast) {
+      await waitFor(() => expect(vi.mocked(toast.error).mock.calls.some(([message]) => message === expectedToast)).toBe(true))
+    }
+    if (staysOpen) {
+      await waitFor(() => expect(confirm.disabled).toBe(false))
+      expect(screen.queryByRole("alertdialog")).not.toBeNull()
+    } else {
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    }
+    expect(attempts).toBe(expectedWrites)
+  })
 })

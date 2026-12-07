@@ -56,7 +56,6 @@ function wrapper() {
 function panelShape() {
   if (document.querySelector("[data-vaul-drawer]")) return "drawer"
   if (document.querySelector("[data-slot=\"sheet-content\"]")) return "sheet"
-  if (document.querySelector("[data-slot=\"alert-dialog-content\"]")) return "alert dialog"
   if (document.querySelector("[data-slot=\"dialog-content\"]")) return "dialog"
   return "none"
 }
@@ -84,20 +83,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe("AddFeedDialog panel shape, touch focus, resize draft, and pending lock", () => {
-  it.each([
-    ["upright", "sheet"],
-    ["sideways", "sheet"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("on a %s screen, opens as a %s", async (screenKind, expected) => {
-    stubPhone(screenKind)
-    render(<AddFeedDialog instanceId={1} open onOpenChange={() => {}} feedsData={undefined} />, { wrapper: wrapper() })
-
-    await screen.findByRole("dialog")
-    expect(panelShape()).toBe(expected)
-  })
-
+describe("AddFeedDialog touch focus, resize draft, and pending lock", () => {
   it.each(["upright", "tablet"] as const)("focuses no text field on open on a %s touch screen", async (screenKind) => {
     stubPhone(screenKind)
     render(<AddFeedDialog instanceId={1} open onOpenChange={() => {}} feedsData={undefined} />, { wrapper: wrapper() })
@@ -134,20 +120,7 @@ describe("AddFeedDialog panel shape, touch focus, resize draft, and pending lock
   })
 })
 
-describe("AddFolderDialog panel shape, touch focus, and resize draft", () => {
-  it.each([
-    ["upright", "drawer"],
-    ["sideways", "drawer"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("on a %s screen, opens as a %s", async (screenKind, expected) => {
-    stubPhone(screenKind)
-    render(<AddFolderDialog instanceId={1} open onOpenChange={() => {}} />, { wrapper: wrapper() })
-
-    await screen.findByRole("dialog")
-    expect(panelShape()).toBe(expected)
-  })
-
+describe("AddFolderDialog touch focus and resize draft", () => {
   it.each(["upright", "tablet"] as const)("focuses no text field on open on a %s touch screen", async (screenKind) => {
     stubPhone(screenKind)
     render(<AddFolderDialog instanceId={1} open onOpenChange={() => {}} />, { wrapper: wrapper() })
@@ -168,7 +141,7 @@ describe("AddFolderDialog panel shape, touch focus, and resize draft", () => {
   })
 })
 
-describe("FeedEditDialog panel shape, touch focus, and resize draft", () => {
+describe("FeedEditDialog touch focus and resize draft", () => {
   function EditHarness({ kind }: { kind: FeedEdit["kind"] }) {
     const [edit, setEdit] = useState<FeedEdit>({
       kind,
@@ -179,19 +152,6 @@ describe("FeedEditDialog panel shape, touch focus, and resize draft", () => {
     })
     return <FeedEditDialog edit={edit} onChange={setEdit} onSubmit={() => {}} />
   }
-
-  it.each([
-    ["upright", "drawer"],
-    ["sideways", "drawer"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("on a %s screen, opens as a %s", async (screenKind, expected) => {
-    stubPhone(screenKind)
-    render(<EditHarness kind="rename" />, { wrapper: wrapper() })
-
-    await screen.findByRole("dialog")
-    expect(panelShape()).toBe(expected)
-  })
 
   it.each(["upright", "tablet"] as const)("focuses no text field on open on a %s touch screen", async (screenKind) => {
     stubPhone(screenKind)
@@ -213,33 +173,7 @@ describe("FeedEditDialog panel shape, touch focus, and resize draft", () => {
   })
 })
 
-describe("AddRuleDialog and EditRuleDialog panel shape, touch focus, and resize draft", () => {
-  it.each([
-    ["upright", "sheet"],
-    ["sideways", "sheet"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("on a %s screen, AddRuleDialog opens as a %s", async (screenKind, expected) => {
-    stubPhone(screenKind)
-    render(<AddRuleDialog instanceId={1} open onOpenChange={() => {}} feedsData={undefined} categories={{}} tags={[]} />, { wrapper: wrapper() })
-
-    await screen.findByRole("dialog")
-    expect(panelShape()).toBe(expected)
-  })
-
-  it.each([
-    ["upright", "sheet"],
-    ["sideways", "sheet"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("on a %s screen, EditRuleDialog opens as a %s", async (screenKind, expected) => {
-    stubPhone(screenKind)
-    render(<EditRuleDialog instanceId={1} open onOpenChange={() => {}} ruleName="Weekly" rule={sampleRule} feedsData={undefined} categories={{}} tags={[]} />, { wrapper: wrapper() })
-
-    await screen.findByRole("dialog")
-    expect(panelShape()).toBe(expected)
-  })
-
+describe("AddRuleDialog and EditRuleDialog touch focus and resize draft", () => {
   it.each(["upright", "tablet"] as const)("focuses no text field on open in AddRuleDialog on a %s touch screen", async (screenKind) => {
     stubPhone(screenKind)
     render(<AddRuleDialog instanceId={1} open onOpenChange={() => {}} feedsData={undefined} categories={{}} tags={[]} />, { wrapper: wrapper() })

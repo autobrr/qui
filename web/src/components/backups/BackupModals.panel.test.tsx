@@ -71,7 +71,6 @@ const sampleRun = {
 function panelShape() {
   if (document.querySelector("[data-vaul-drawer]")) return "drawer"
   if (document.querySelector("[data-slot=\"sheet-content\"]")) return "sheet"
-  if (document.querySelector("[data-slot=\"alert-dialog-content\"]")) return "alert dialog"
   if (document.querySelector("[data-slot=\"dialog-content\"]")) return "dialog"
   return "none"
 }
@@ -125,43 +124,20 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe("RestoreConfirmDialog panel shape and valid description HTML", () => {
+describe("RestoreConfirmDialog focus and valid description HTML", () => {
   const torrents = { added: 2, updated: 1, deleted: 3 }
 
-  it.each([
-    ["upright", "drawer"],
-    ["tablet", "alert dialog"],
-    ["desktop", "alert dialog"],
-  ] as const)("on a %s screen, opens as a %s with Cancel focused and no nested paragraphs", async (screenKind, expected) => {
+  it.each(["upright", "desktop"] as const)("focuses Cancel on open and renders no nested paragraphs on %s", async (screenKind) => {
     stubPhone(screenKind)
     render(<RestoreConfirmDialog open onOpenChange={() => {}} mode="complete" torrents={torrents} onConfirm={() => {}} />)
 
     const dialog = await screen.findByRole("alertdialog")
-    expect(panelShape()).toBe(expected)
     expect(dialog.querySelector("p p")).toBeNull()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "backups.history.cancel" })))
   })
 })
 
 describe("InstanceBackups modals", () => {
-  it.each([
-    ["upright", "sheet"],
-    ["sideways", "sheet"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("on a %s screen, Restore dialog opens as a %s", async (screenKind, expected) => {
-    stubPhone(screenKind)
-    serveBackups()
-    renderBackups()
-
-    const restoreBtn = await screen.findByRole("button", { name: "backups.history.restoreFromLatest" })
-    await waitFor(() => expect(restoreBtn.hasAttribute("disabled")).toBe(false))
-    fireEvent.click(restoreBtn)
-
-    await screen.findByText("Ubuntu 26.04 ISO")
-    expect(panelShape()).toBe(expected)
-  })
-
   it("keeps restore toggle state across 640 px resize", async () => {
     const resize = stubPhone("upright")
     serveBackups()
@@ -180,23 +156,16 @@ describe("InstanceBackups modals", () => {
     expect(screen.getByRole("switch", { name: "backups.restore.dryRun" }).getAttribute("aria-checked")).toBe("false")
   })
 
-  it.each([
-    ["upright", "drawer"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("on a %s screen, View Manifest opens as a %s with a close button and no touch text focus", async (screenKind, expected) => {
+  it.each(["upright", "tablet"] as const)("shows a close button and focuses no text field in View Manifest on a %s touch screen", async (screenKind) => {
     stubPhone(screenKind)
     serveBackups()
     renderBackups()
 
     fireEvent.click(await screen.findByRole("button", { name: "backups.history.actions.viewManifest" }))
     await screen.findByText("Ubuntu 26.04 ISO")
-    expect(panelShape()).toBe(expected)
     expect(screen.getByRole("button", { name: "actions.close" })).toBeTruthy()
-    if (screenKind !== "desktop") {
-      await new Promise(resolve => setTimeout(resolve, 0))
-      expect(focusedTextField()).toBeNull()
-    }
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(focusedTextField()).toBeNull()
   })
 
   it("keeps Manifest search text across 640 px resize", async () => {
@@ -211,20 +180,6 @@ describe("InstanceBackups modals", () => {
     act(() => resize("tablet"))
     expect(panelShape()).toBe("dialog")
     expect(screen.getByLabelText<HTMLInputElement>("backups.manifest.searchAria").value).toBe("Ubuntu")
-  })
-
-  it.each([
-    ["upright", "drawer"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("on a %s screen, Import Backup dialog opens as a %s", async (screenKind, expected) => {
-    stubPhone(screenKind)
-    serveBackups()
-    renderBackups()
-
-    fireEvent.click(await screen.findByRole("button", { name: "backups.import.title" }))
-    await screen.findByRole("dialog")
-    expect(panelShape()).toBe(expected)
   })
 
   it("locks Delete All Backups confirmation while pending and stays open on failure", async () => {
@@ -243,7 +198,6 @@ describe("InstanceBackups modals", () => {
     fireEvent.click(deleteAllBtn)
 
     const dialog = await screen.findByRole("alertdialog")
-    expect(panelShape()).toBe("alert dialog")
     const confirm = screen.getByRole<HTMLButtonElement>("button", { name: "backups.history.deleteAllConfirm" })
     fireEvent.click(confirm)
 

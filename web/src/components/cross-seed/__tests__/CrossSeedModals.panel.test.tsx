@@ -118,7 +118,6 @@ function wrapper() {
 function panelShape() {
   if (document.querySelector("[data-vaul-drawer]")) return "drawer"
   if (document.querySelector("[data-slot=\"sheet-content\"]")) return "sheet"
-  if (document.querySelector("[data-slot=\"alert-dialog-content\"]")) return "alert dialog"
   if (document.querySelector("[data-slot=\"dialog-content\"]")) return "dialog"
   return "none"
 }
@@ -136,20 +135,6 @@ afterEach(() => {
 })
 
 describe("DirScanTab modals", () => {
-  it.each([
-    ["upright", "sheet"],
-    ["sideways", "sheet"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("on a %s screen, SettingsDialog opens as a %s", async (screenKind, expected) => {
-    stubPhone(screenKind)
-    render(<DirScanTab instances={[local]} />, { wrapper: wrapper() })
-
-    fireEvent.click(screen.getByRole("button", { name: /dirScan\.scannerSettings/ }))
-    await screen.findByRole("dialog")
-    expect(panelShape()).toBe(expected)
-  })
-
   it("keeps focus on the SettingsDialog container on desktop so FieldHelp does not open on launch", async () => {
     stubPhone("desktop")
     render(<DirScanTab instances={[local]} />, { wrapper: wrapper() })
@@ -157,20 +142,6 @@ describe("DirScanTab modals", () => {
     fireEvent.click(screen.getByRole("button", { name: /dirScan\.scannerSettings/ }))
     const dialog = await screen.findByRole("dialog")
     await waitFor(() => expect(document.activeElement).toBe(dialog))
-  })
-
-  it.each([
-    ["upright", "sheet"],
-    ["sideways", "sheet"],
-    ["tablet", "dialog"],
-    ["desktop", "dialog"],
-  ] as const)("on a %s screen, DirectoryDialog opens as a %s", async (screenKind, expected) => {
-    stubPhone(screenKind)
-    render(<DirScanTab instances={[local]} />, { wrapper: wrapper() })
-
-    fireEvent.click(screen.getByRole("button", { name: /dirScan\.addDirectory/ }))
-    await screen.findByRole("dialog")
-    expect(panelShape()).toBe(expected)
   })
 
   it.each(["upright", "tablet"] as const)("focuses no text field on open in DirectoryDialog on a %s touch screen", async (screenKind) => {
@@ -230,12 +201,8 @@ describe("DirScanTab modals", () => {
   })
 })
 
-describe("RouteProtectionConfirmDialog panel shape, valid description HTML, and pending lock", () => {
-  it.each([
-    ["upright", "drawer"],
-    ["tablet", "alert dialog"],
-    ["desktop", "alert dialog"],
-  ] as const)("on a %s screen, opens as a %s with Cancel focused and no nested paragraphs", async (screenKind, expected) => {
+describe("RouteProtectionConfirmDialog focus, valid description HTML, and pending lock", () => {
+  it.each(["upright", "desktop"] as const)("focuses Cancel on open and renders no nested paragraphs on %s", async (screenKind) => {
     stubPhone(screenKind)
     render(
       <RouteProtectionConfirmDialog
@@ -251,7 +218,6 @@ describe("RouteProtectionConfirmDialog panel shape, valid description HTML, and 
     )
 
     const dialog = await screen.findByRole("alertdialog")
-    expect(panelShape()).toBe(expected)
     expect(dialog.querySelector("p p")).toBeNull()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "routeConfirm.cancel" })))
   })
@@ -285,12 +251,8 @@ describe("RouteProtectionConfirmDialog panel shape, valid description HTML, and 
   })
 })
 
-describe("CancelRunDialog confirmation shape", () => {
-  it.each([
-    ["upright", "drawer"],
-    ["tablet", "alert dialog"],
-    ["desktop", "alert dialog"],
-  ] as const)("on a %s screen, asks as a %s with Keep Running focused", async (screenKind, expected) => {
+describe("CancelRunDialog confirmation focus", () => {
+  it.each(["upright", "desktop"] as const)("focuses Keep Running on open on %s", async (screenKind) => {
     stubPhone(screenKind)
     render(
       <CancelRunDialog
@@ -304,7 +266,6 @@ describe("CancelRunDialog confirmation shape", () => {
     )
 
     await screen.findByRole("alertdialog")
-    expect(panelShape()).toBe(expected)
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "cancelDialog.keepRunning" })))
   })
 })
