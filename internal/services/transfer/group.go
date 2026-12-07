@@ -84,6 +84,35 @@ func stayLine(stay int, from, target *models.Instance) string {
 		`To move %s too, select the way "Auto" or "Copy through qui".`, who, from.Name, read, them)
 }
 
+func (s *Service) groupToTake(ctx context.Context, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, err error) {
+	group, stay, left, err = s.groupOf(ctx, instanceID, first, way, allowed)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if slices.ContainsFunc(left, func(hash infohash.Hash) bool { return s.deps.Store.IsClaimed(instanceID, hash) }) {
+		return nil, nil, nil, fmt.Errorf("%w: another Transfer moves a cross-seed that reads the same files", ErrClaimed)
+	}
+	return group, stay, left, nil
+}
+
+func keptChoices(choices Choices, group []*source) *Choices {
+	if choices.LeaveCrossSeeds {
+		choices.Allowed = Only(hashesOf(group)...)
+	}
+	return &choices
+}
+
+func (s *Service) stayLog(stay, left int, source, target *models.Instance) []LogLine {
+	var logged []LogLine
+	if stay > 0 {
+		logged = append(logged, LogLine{At: s.deps.Now(), Message: stayLine(stay, source, target)})
+	}
+	if left > 0 {
+		logged = append(logged, LogLine{At: s.deps.Now(), Message: leftLine(left, source)})
+	}
+	return logged
+}
+
 func leftLine(left int, from *models.Instance) string {
 	if left == 1 {
 		return fmt.Sprintf(`1 cross-seed stays on %s and keeps seeding there, because "Move its cross-seeds too" is off. `+

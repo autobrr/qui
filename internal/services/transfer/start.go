@@ -107,18 +107,11 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	} else if onTarget {
 		return nil, refuse("Already on the target: %s has this torrent.", target.Name)
 	}
-	group, stay, left, err := s.groupOf(ctx, source.ID, src, way, req.allowedFor(hash))
+	group, stay, left, err := s.groupToTake(ctx, source.ID, src, way, req.allowedFor(hash))
 	if err != nil {
 		return nil, err
 	}
-	if slices.ContainsFunc(left, func(hash infohash.Hash) bool { return s.deps.Store.IsClaimed(source.ID, hash) }) {
-		return nil, fmt.Errorf("%w: another Transfer moves a cross-seed that reads the same files", ErrClaimed)
-	}
-	others := make([]infohash.Hash, 0, len(group)-1)
-	for _, member := range group[1:] {
-		others = append(others, member.hash)
-	}
-	versions, err := s.ruleChecks(ctx, req, source, src, stay, others)
+	versions, err := s.ruleChecks(ctx, req, source, src, stay, hashesOf(group)[1:])
 	if err != nil {
 		return nil, err
 	}
@@ -155,22 +148,11 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if !slices.Contains(Afters, options.After) {
 		return nil, refuse("Unknown choice for after the transfer: %q.", options.After)
 	}
-	choices := req.Choices
-	if choices.LeaveCrossSeeds {
-		choices.Allowed = Only(hashesOf(group)...)
-	}
-	options.Choices = &choices
+	options.Choices = keptChoices(req.Choices, group)
 	leaveFilesToSource(members, way, options.After, len(stay)+len(left) > 0)
 	startedBy := req.StartedBy
 	if startedBy == "" {
 		startedBy = StartedByUser
-	}
-	var logged []LogLine
-	if len(stay) > 0 {
-		logged = append(logged, LogLine{At: s.deps.Now(), Message: stayLine(len(stay), source, target)})
-	}
-	if len(left) > 0 {
-		logged = append(logged, LogLine{At: s.deps.Now(), Message: leftLine(len(left), source)})
 	}
 	return &planned{stay: stay, left: left, versions: versions, group: group, record: &Record{
 		Kind:             KindTransfer,
@@ -184,7 +166,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		TargetEndpoint:   fsops.EndpointOf(target),
 		Options:          options,
 		Steps:            []Step{{Name: "start", At: s.deps.Now()}},
-		Log:              logged,
+		Log:              s.stayLog(len(stay), len(left), source, target),
 		Members:          members,
 		Size:             src.torrent.Size,
 	}}, nil
