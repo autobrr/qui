@@ -105,7 +105,7 @@ func (h *TransfersHandler) StartBatch(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	b, err := h.service.StartBatch(req)
+	b, err := h.service.StartBatch(req) //nolint:contextcheck // the batch runs in the service context and outlives the request
 	switch {
 	case errors.Is(err, transfer.ErrBatchRunning):
 		RespondError(w, http.StatusConflict, err.Error())

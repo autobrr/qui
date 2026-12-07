@@ -184,16 +184,7 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 			skip(raw, ErrClaimed)
 			continue
 		}
-		one := req.Request
-		one.Hash = raw
-		if one.LeaveCrossSeeds {
-			one.Allowed = allowed
-		}
-		plan, err := s.start(ctx, one)
-		if _, refused := errors.AsType[*RefusalError](err); err != nil && !refused && !errors.Is(err, ErrClaimed) &&
-			!errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
-			plan, err = s.start(ctx, one)
-		}
+		plan, err := s.startOne(ctx, req.Request, raw, allowed)
 		if err != nil && ctx.Err() != nil {
 			break
 		}
@@ -204,9 +195,7 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 		planned++
 		for _, src := range plan.group {
 			for _, member := range infohash.ParseAll([]string{src.torrent.Hash, src.torrent.InfohashV1, src.torrent.InfohashV2}) {
-				if !member.IsZero() {
-					moved.Add(member)
-				}
+				moved.Add(member)
 			}
 		}
 		b.started(true)
@@ -226,6 +215,19 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 	}
 	log.Info().Int64("batch", id).Int("planned", state.Planned).Int("started", state.Started).Int("transfers", state.Transfers).
 		Strs("skipped", skipped).Msg("transfer: a Transfer batch ended")
+}
+
+func (s *Service) startOne(ctx context.Context, req Request, hash string, allowed Allowed) (*planned, error) {
+	req.Hash = hash
+	if req.LeaveCrossSeeds {
+		req.Allowed = allowed
+	}
+	plan, err := s.start(ctx, req)
+	if _, refused := errors.AsType[*RefusalError](err); err != nil && !refused && !errors.Is(err, ErrClaimed) &&
+		!errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		return s.start(ctx, req)
+	}
+	return plan, err
 }
 
 func skipOf(err error) Skip {
