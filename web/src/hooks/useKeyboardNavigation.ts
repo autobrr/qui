@@ -26,9 +26,13 @@ interface RepeatingHold {
 
 type ScrollHold =
   | { phase: "idle" }
-  | { phase: "single"; targetOffset: number }
+  | { phase: "single"; startOffset: number; targetOffset: number }
   | RepeatingHold
   | { phase: "end"; targetOffset: number }
+
+function isOutsideScrollRange(top: number, from: number, to: number) {
+  return top < Math.min(from, to) - SNAP_THRESHOLD_PX || top > Math.max(from, to) + SNAP_THRESHOLD_PX
+}
 
 function stopHold(holdRef: { current: ScrollHold }) {
   const hold = holdRef.current
@@ -69,13 +73,8 @@ export function useKeyboardNavigation({
 
     const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight)
     const targetOffset = Math.min(hold.targetOffset, maxScrollTop)
-
-    const takenOver =
-      hold.lastFrameTime > 0
-        ? Math.abs(container.scrollTop - hold.expectedScrollTop) > SNAP_THRESHOLD_PX
-        : container.scrollTop < Math.min(hold.expectedScrollTop, targetOffset) - SNAP_THRESHOLD_PX ||
-          container.scrollTop > Math.max(hold.expectedScrollTop, targetOffset) + SNAP_THRESHOLD_PX
-    if (takenOver) {
+    const rangeEnd = hold.lastFrameTime > 0 ? hold.expectedScrollTop : targetOffset
+    if (isOutsideScrollRange(container.scrollTop, hold.expectedScrollTop, rangeEnd)) {
       stopHold(holdRef)
       return
     }
@@ -151,9 +150,13 @@ export function useKeyboardNavigation({
         const direction = key === "PageDown" ? 1 : -1
         const isSmoothRepeat = event.repeat && !prefersReducedMotion
 
+        const reuseStoredTarget =
+          hold.phase === "repeating" ||
+          (hold.phase === "single" && !isOutsideScrollRange(container.scrollTop, hold.startOffset, hold.targetOffset))
+
         const baseRowIndex = !isSmoothRepeat
           ? Math.floor(container.scrollTop / estimatedRowHeight)
-          : hold.phase === "repeating" || hold.phase === "single"
+          : reuseStoredTarget
             ? Math.round(hold.targetOffset / estimatedRowHeight)
             : Math.round(container.scrollTop / estimatedRowHeight)
 
@@ -166,7 +169,11 @@ export function useKeyboardNavigation({
         if (!isSmoothRepeat) {
           stopHold(holdRef)
           if (!prefersReducedMotion) {
-            holdRef.current = { phase: "single", targetOffset: Math.min(maxScrollTop, targetOffset) }
+            holdRef.current = {
+              phase: "single",
+              startOffset: container.scrollTop,
+              targetOffset: Math.min(maxScrollTop, targetOffset),
+            }
           }
           container.scrollTo({ top: targetOffset, behavior: scrollBehavior })
         } else {

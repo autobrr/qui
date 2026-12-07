@@ -303,5 +303,13 @@ describe("useKeyboardNavigation", () => {
     container.element.scrollTop = 0
     vi.advanceTimersByTime(300)
     expect(container.element.scrollTop).toBe(0)
+
+    container.element.scrollTop = 0
+    pressKey("PageDown", { repeat: false })
+    container.element.scrollTop = 52000
+    vi.advanceTimersByTime(400)
+    pressKey("PageDown", { repeat: true })
+    vi.advanceTimersByTime(300)
+    expect(container.element.scrollTop).toBe(52884)
   })
 })
