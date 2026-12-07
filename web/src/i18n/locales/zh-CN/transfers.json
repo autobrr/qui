@@ -163,7 +163,7 @@
     "savePathPlaceholder": "目标的默认保存路径",
     "savePathPlaceholderCategory": "分类的保存路径",
     "savePathFromSource": "保留来源的保存路径",
-    "savePathFromSourceHelp": "每个种子保留自己的文件夹。当目标与来源读取同一磁盘时使用，这样不会复制任何文件。",
+    "savePathFromSourceHelp": "每个种子保留自己的文件夹。在共享磁盘上不会复制任何文件。",
     "category": "分类",
     "noCategory": "无分类",
     "sameAsSource": "与来源相同",

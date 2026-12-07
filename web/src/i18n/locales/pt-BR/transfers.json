@@ -175,7 +175,7 @@
     "savePathPlaceholder": "Caminho de salvamento padrão do destino",
     "savePathPlaceholderCategory": "Caminho de salvamento da categoria",
     "savePathFromSource": "Manter o caminho de salvamento da origem",
-    "savePathFromSourceHelp": "Cada torrent mantém a própria pasta. Use quando o destino lê o mesmo disco que a origem, para que nenhum arquivo seja copiado.",
+    "savePathFromSourceHelp": "Cada torrent mantém sua pasta. Em um disco compartilhado, nenhum arquivo é copiado.",
     "category": "Categoria",
     "noCategory": "Sem categoria",
     "sameAsSource": "Igual à origem",

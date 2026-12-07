@@ -97,12 +97,6 @@ export function TransferForm({ value, onChange, targets }: TransferFormProps) {
           </CollapsibleTrigger>
           <CollapsibleContent className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-4 @lg:grid-cols-2">
             <div className="space-y-3 @lg:col-span-2">
-              <SwitchRow
-                label={t("form.savePathFromSource")}
-                description={t("form.savePathFromSourceHelp")}
-                checked={value.savePathFromSource}
-                onCheckedChange={savePathFromSource => set({ savePathFromSource, savePath: "" })}
-              />
               {!value.savePathFromSource && (
                 <div className="space-y-1.5">
                   <Label htmlFor={`${id}-save-path`}>
@@ -117,6 +111,12 @@ export function TransferForm({ value, onChange, targets }: TransferFormProps) {
                   />
                 </div>
               )}
+              <SwitchRow
+                label={t("form.savePathFromSource")}
+                description={t("form.savePathFromSourceHelp")}
+                checked={value.savePathFromSource}
+                onCheckedChange={savePathFromSource => set({ savePathFromSource, savePath: "" })}
+              />
             </div>
 
             <div className="space-y-1.5">

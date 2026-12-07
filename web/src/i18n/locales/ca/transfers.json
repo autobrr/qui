@@ -175,7 +175,7 @@
     "savePathPlaceholder": "Camí de desada predeterminat de la destinació",
     "savePathPlaceholderCategory": "Camí de desada de la categoria",
     "savePathFromSource": "Conserva el camí de desada de l'origen",
-    "savePathFromSourceHelp": "Cada torrent conserva la seva carpeta. Fes-ho servir quan el destí llegeix el mateix disc que l'origen, perquè no es copiï cap fitxer.",
+    "savePathFromSourceHelp": "Cada torrent conserva la seva carpeta. En un disc compartit, no es copia cap fitxer.",
     "category": "Categoria",
     "noCategory": "Cap categoria",
     "sameAsSource": "Igual que a l'origen",

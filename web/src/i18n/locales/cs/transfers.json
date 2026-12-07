@@ -189,7 +189,7 @@
     "savePathPlaceholder": "Výchozí cesta uložení cíle",
     "savePathPlaceholderCategory": "Cesta uložení kategorie",
     "savePathFromSource": "Ponechat cestu uložení ze zdroje",
-    "savePathFromSourceHelp": "Každý torrent si ponechá svou složku. Použijte, když cíl čte stejný disk jako zdroj, aby se žádný soubor nekopíroval.",
+    "savePathFromSourceHelp": "Každý torrent si ponechá svou složku. Na sdíleném disku se nic nekopíruje.",
     "category": "Kategorie",
     "noCategory": "Žádná kategorie",
     "sameAsSource": "Stejná jako ve zdroji",

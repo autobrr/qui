@@ -163,7 +163,7 @@
     "savePathPlaceholder": "目標的預設儲存路徑",
     "savePathPlaceholderCategory": "分類的儲存路徑",
     "savePathFromSource": "保留來源的儲存路徑",
-    "savePathFromSourceHelp": "每個種子保留自己的資料夾。當目標與來源讀取同一磁碟時使用，這樣不會複製任何檔案。",
+    "savePathFromSourceHelp": "每個種子保留自己的資料夾。在共用磁碟上不會複製任何檔案。",
     "category": "分類",
     "noCategory": "無分類",
     "sameAsSource": "與來源相同",
