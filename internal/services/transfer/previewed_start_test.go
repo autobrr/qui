@@ -10,7 +10,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/automations"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
@@ -63,31 +65,31 @@ func newOccupiedRig(t *testing.T) *rig {
 	return r
 }
 
-func TestARuleStartAfterItsPlanAsksQBittorrentNoMoreThanAStart(t *testing.T) {
+func TestATransferRuleAsksQBittorrentNothingMoreThanItsDryRun(t *testing.T) {
 	for _, crossSeed := range []bool{false, true} {
-		started := func(previewFirst bool) requests {
+		ran := func(dryRun bool) requests {
 			r := newOccupiedRig(t)
 			pack := newPack(t)
 			r.seed(pack)
 			if crossSeed {
 				r.seedEpisodeOf(pack, episode2)
 			}
-			req := r.request(pack)
-			before := r.readsOfQBittorrent()
-			var err error
-			if previewFirst {
-				var preview *transfer.Preview
-				preview, err = r.svc.Preview(t.Context(), req)
-				require.NoError(t, err)
-				_, err = r.svc.StartPreviewed(t.Context(), req, preview)
-			} else {
-				_, err = r.svc.Start(t.Context(), req)
-			}
+			rules := automations.NewService(automations.DefaultConfig(), r.instances, models.NewAutomationStore(r.db),
+				models.NewAutomationActivityStore(r.db), nil, r.sync, nil, nil, nil, r.deps.Files)
+			rules.SetTransferRunner(r.svc)
+			rule := &models.Automation{Name: "move", TrackerPattern: "*", Enabled: true, DryRun: dryRun,
+				Conditions: &models.ActionConditions{TransferToInstance: &models.TransferToInstanceAction{Enabled: true, TargetInstanceID: r.target.ID,
+					Condition: &models.RuleCondition{Field: models.FieldName, Operator: models.OperatorEqual, Value: showName}}}}
+			_, err := r.sync.GetTorrentRefsFresh(t.Context(), r.source.ID, qbittorrent.TorrentRefFilter{})
 			require.NoError(t, err)
+			before := r.readsOfQBittorrent()
+			activities, err := rules.ApplyRuleNow(t.Context(), r.source.ID, rule)
+			require.NoError(t, err)
+			require.NotEmpty(t, activities)
 			return r.since(before)
 		}
 
-		require.Equal(t, started(false), started(true), "a rule run asks for each Transfer once, in its plan (cross-seed %v)", crossSeed)
+		require.Equal(t, ran(true), ran(false), "the start takes the check of the plan (cross-seed %v)", crossSeed)
 	}
 }
 
