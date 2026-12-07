@@ -845,6 +845,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
   const manualFile = manualCrossSeed.kind === "open" ? manualCrossSeed.file : null
 
   const openManualCrossSeed = (file: File) => {
+    if (mutation.isPending || form.state.isSubmitting) return
     setManualCrossSeed({ kind: "opening", file })
   }
 
@@ -1141,8 +1142,8 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
             )}
 
             {activeTab === "file" && (
-              <form.Subscribe selector={(state) => [state.values.torrentFiles, state.values.urls] as const}>
-                {([files, urls]) => {
+              <form.Subscribe selector={(state) => [state.values.torrentFiles, state.values.urls, state.isSubmitting] as const}>
+                {([files, urls, isSubmitting]) => {
                   if (!files || !canOfferManualCrossSeed({ fileCount: files.length, urlText: urls ?? "" })) {
                     return null
                   }
@@ -1156,6 +1157,7 @@ export function AddTorrentDialog({ instanceId, open: controlledOpen, onOpenChang
                         type="button"
                         variant="outline"
                         size="sm"
+                        disabled={isSubmitting || mutation.isPending}
                         onClick={() => openManualCrossSeed(files[0])}
                       >
                         {t("manualCrossSeed.addOptionButton")}

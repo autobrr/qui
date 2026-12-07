@@ -73,6 +73,24 @@ export function ManualCrossSeedDialog({
   const [tagsEdit, setTagsEdit] = useState<string[] | null>(null)
   const [pickerSearch, setPickerSearch] = useState("")
   const [showPicker, setShowPicker] = useState(false)
+  const [wasOpen, setWasOpen] = useState(open)
+
+  const resetDraft = () => {
+    setFile(null)
+    setTorrentData(null)
+    setSelectedHashes(null)
+    setPickedTargets([])
+    setPinnedHash(null)
+    setCategoryEdit(null)
+    setTagsEdit(null)
+    setPickerSearch("")
+    setShowPicker(false)
+  }
+
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (!open) resetDraft()
+  }
 
   const activeFile = file ?? initialFile
 
@@ -211,15 +229,7 @@ export function ManualCrossSeedDialog({
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
-      setFile(null)
-      setTorrentData(null)
-      setSelectedHashes(null)
-      setPickedTargets([])
-      setPinnedHash(null)
-      setCategoryEdit(null)
-      setTagsEdit(null)
-      setPickerSearch("")
-      setShowPicker(false)
+      resetDraft()
     }
     onOpenChange(nextOpen)
   }

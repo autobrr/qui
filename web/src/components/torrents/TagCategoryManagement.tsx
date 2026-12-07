@@ -153,7 +153,7 @@ export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }:
 
   return (
     <ResponsiveDialog
-      kind="quick"
+      kind="form"
       size="sm"
       open={open}
       onOpenChange={onOpenChange}
