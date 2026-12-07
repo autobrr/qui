@@ -40,7 +40,10 @@ func (r *RefusalError) Error() string { return r.Reason }
 
 func (r *RefusalError) Unwrap() error { return r.err }
 
-var ErrMoving = errors.New("qBittorrent is moving this torrent")
+var (
+	ErrMoving     = errors.New("qBittorrent is moving this torrent")
+	errIncomplete = errors.New("the torrent is not complete")
+)
 
 func refuse(format string, args ...any) error {
 	err := fmt.Errorf(format, args...)
@@ -441,7 +444,7 @@ func (src *source) movable() error {
 		return refuse(reasonSkipped)
 	}
 	if src.torrent.Progress < 1 || slices.ContainsFunc(src.files, func(f qbt.TorrentFile) bool { return f.Progress < 1 }) {
-		return refuse("Only complete torrents can move, and %s is not complete.", src.torrent.Name)
+		return &RefusalError{Reason: fmt.Sprintf("Only complete torrents can move, and %s is not complete.", src.torrent.Name), err: errIncomplete}
 	}
 	plan, err := planFiles(src.info, src.files)
 	if err != nil {

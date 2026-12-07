@@ -33,7 +33,7 @@ func TestTheTransferListAnswersOnePage(t *testing.T) {
 		require.NoError(t, store.Create(t.Context(), record))
 		ids = append(ids, record.ID)
 	}
-	h := NewTransfersHandler(&transfer.Service{}, store, nil)
+	h := NewTransfersHandler(&transfer.Service{}, store, nil, nil)
 
 	list := func(query string) (int, transferListResponse) {
 		t.Helper()
@@ -93,7 +93,7 @@ func TestTheDetailOfAnEndedTransferNamesNoStep(t *testing.T) {
 	record.Steps = []transfer.Step{{Name: "prepare"}, {Name: "clean up"}, {Name: string(transfer.StateDone)}}
 	require.NoError(t, store.Save(t.Context(), record))
 	require.NoError(t, store.Finish(t.Context(), record.ID, transfer.StateDone))
-	h := NewTransfersHandler(&transfer.Service{}, store, nil)
+	h := NewTransfersHandler(&transfer.Service{}, store, nil, nil)
 
 	routes := chi.NewRouteContext()
 	routes.URLParams.Add("transferID", strconv.FormatInt(record.ID, 10))
