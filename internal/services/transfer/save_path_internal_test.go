@@ -58,7 +58,7 @@ func TestTheSavePathsOfTheSourceNeedOneFolderOnTheTarget(t *testing.T) {
 			require.True(t, ok, "want a refusal, got %v", err)
 			require.Contains(t, refusal.Reason, tc.reason)
 			if strings.Contains(tc.reason, noCommonFolder) {
-				require.Contains(t, refusal.Reason, `Give a save path, or turn off "Move its cross-seeds too"`)
+				require.Contains(t, refusal.Reason, "Give a save path.")
 			}
 		})
 	}

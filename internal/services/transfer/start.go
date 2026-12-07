@@ -341,8 +341,7 @@ func folderOfGroup(td fsops.PathDialect, group []*source, target *models.Instanc
 	top := topFolder(td, saves)
 	if td.Dir(top) == top && slices.ContainsFunc(saves, func(save string) bool { return save != top }) {
 		i := slices.IndexFunc(saves, func(save string) bool { return save != saves[0] })
-		return "", refuse("%s and %s share files, but their save paths %q and %q have no common folder below the root of the filesystem. "+
-			`Give a save path, or turn off "Move its cross-seeds too" to leave the cross-seeds on the source.`,
+		return "", refuse("%s and %s share files, but their save paths %q and %q have no common folder below the root of the filesystem. Give a save path.",
 			group[0].torrent.Name, group[i].torrent.Name, saves[0], saves[i])
 	}
 	return top, nil
