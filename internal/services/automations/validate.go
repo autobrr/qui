@@ -165,6 +165,9 @@ func validateInstanceTargets(conditions *models.ActionConditions, owner models.R
 		if _, err := transfer.ParseCategory(action.Category, action.CategoryFromSource); err != nil {
 			return ruleError("Transfer to instance: " + err.Error())
 		}
+		if _, err := transfer.ParseSavePath(action.SavePath, action.SavePathFromSource); err != nil {
+			return ruleError("Transfer to instance: " + err.Error())
+		}
 	}
 	return nil
 }
@@ -281,20 +284,6 @@ func validateIncludeHardlinks(del *models.DeleteAction, capabilities models.File
 		return ruleError("includeHardlinks is not available on remote instances.")
 	}
 	return ruleError("includeHardlinks requires Local Filesystem Access to be enabled on this instance")
-}
-
-func validateRuleFreeSpaceSource(rule *models.Automation, instance *models.Instance) error {
-	source := rule.FreeSpaceSource
-	if source == nil {
-		return nil
-	}
-	if (source.Type == models.FreeSpaceSourcePath || source.Type == models.FreeSpaceSourceAllowance) && windowsLocalPathSource(instance) {
-		return ruleError(errMsgWindowsPathSourceNotSupported)
-	}
-	if msg, err := validateFreeSpaceSource(source, instance, ruleUsesCondition(rule, FieldFreeSpace)); err != nil {
-		return ruleError(msg)
-	}
-	return nil
 }
 
 func validateMovePath(move *models.MoveAction) error {
@@ -501,67 +490,6 @@ func validateRlsYearLeaf(cond *models.RuleCondition, maxYear int) (string, error
 	if !inRange(float64(year)) {
 		return rangeMsg, errors.New("release year out of range")
 	}
-	return "", nil
-}
-
-func validateFreeSpaceSource(source *models.FreeSpaceSource, instance *models.Instance, usesFreeSpace bool) (msg string, err error) {
-	if !usesFreeSpace {
-		return "", nil
-	}
-
-	if source == nil || source.Type == "" || source.Type == models.FreeSpaceSourceQBittorrent {
-		return "", nil
-	}
-
-	switch source.Type {
-	case models.FreeSpaceSourcePath:
-		return validateFreeSpacePathSource(source, instance)
-	case models.FreeSpaceSourceAllowance:
-		return validateFreeSpaceAllowanceSource(source, instance)
-	case models.FreeSpaceSourceQbitPath:
-		if strings.TrimSpace(source.Path) == "" {
-			return "Free space path source requires a path", errors.New("path required")
-		}
-		return "", nil
-	default:
-		return "Invalid free space source type. Use 'qbittorrent', 'path', 'qbitPath' or 'allowance'.", errors.New("invalid source type")
-	}
-}
-
-func validateFreeSpacePathSource(source *models.FreeSpaceSource, instance *models.Instance) (msg string, err error) {
-	if instance == nil || !models.FilesystemCapabilitiesOf(instance).Read {
-		return errMsgPathSourceAccessRequired, errors.New("filesystem access required for path source")
-	}
-
-	return validateFreeSpaceSourcePath(source.Path)
-}
-
-func validateFreeSpaceAllowanceSource(source *models.FreeSpaceSource, instance *models.Instance) (msg string, err error) {
-	if windowsLocalPathSource(instance) {
-		return errMsgWindowsPathSourceNotSupported, errors.New("allowance source not supported on Windows with local access")
-	}
-	if instance == nil || !models.FilesystemCapabilitiesOf(instance).Identity {
-		return errMsgAllowanceSourceAccessRequired, errors.New("file identity required for allowance source")
-	}
-	if source.AllowanceBytes <= 0 {
-		return "Free space allowance must be above 0", errors.New("allowance required")
-	}
-	return validateFreeSpaceSourcePath(source.Path)
-}
-
-func validateFreeSpaceSourcePath(sourcePath string) (msg string, err error) {
-	if sourcePath == "" {
-		return "Free space path source requires a path", errors.New("path required")
-	}
-
-	if !strings.HasPrefix(sourcePath, "/") {
-		return "Free space path must be an absolute path (start with /)", errors.New("path must be absolute")
-	}
-
-	if strings.Contains(sourcePath, "..") {
-		return "Free space path cannot contain '..'", errors.New("path contains parent directory reference")
-	}
-
 	return "", nil
 }
 

@@ -96,16 +96,27 @@ export function TransferForm({ value, onChange, targets }: TransferFormProps) {
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-4 @lg:grid-cols-2">
-            <div className="space-y-1.5 @lg:col-span-2">
-              <Label htmlFor={`${id}-save-path`}>
-                {t("form.savePath")}
-                <FieldHelp>{t("form.savePathHelp")}</FieldHelp>
-              </Label>
-              <Input
-                id={`${id}-save-path`}
-                value={value.savePath}
-                onChange={event => set({ savePath: event.target.value })}
-                placeholder={value.category || value.categoryFromSource ? t("form.savePathPlaceholderCategory") : t("form.savePathPlaceholder")}
+            <div className="space-y-3 @lg:col-span-2">
+              <div className="space-y-1.5">
+                <Label htmlFor={`${id}-save-path`}>
+                  {t("form.savePath")}
+                  <FieldHelp>{t("form.savePathHelp")}</FieldHelp>
+                </Label>
+                <Input
+                  id={`${id}-save-path`}
+                  value={value.savePath}
+                  disabled={value.savePathFromSource}
+                  onChange={event => set({ savePath: event.target.value })}
+                  placeholder={value.savePathFromSource
+                    ? t("form.sameAsSource")
+                    : value.category || value.categoryFromSource ? t("form.savePathPlaceholderCategory") : t("form.savePathPlaceholder")}
+                />
+              </div>
+              <SwitchRow
+                label={t("form.savePathFromSource")}
+                description={t("form.savePathFromSourceHelp")}
+                checked={value.savePathFromSource}
+                onCheckedChange={savePathFromSource => set({ savePathFromSource, savePath: "" })}
               />
             </div>
 

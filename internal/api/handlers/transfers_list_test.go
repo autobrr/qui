@@ -104,4 +104,5 @@ func TestTheDetailOfAnEndedTransferNamesNoStep(t *testing.T) {
 	var res transferDetail
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &res))
 	require.Empty(t, res.Step, "an ended Transfer names no step, as in the list")
+	require.Equal(t, "/src", res.Members[0].SourceSavePath)
 }

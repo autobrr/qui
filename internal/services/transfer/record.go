@@ -118,7 +118,7 @@ type Choices struct {
 }
 
 type PlacementRequest struct {
-	SavePath       string
+	SavePath       Part
 	Category       Part
 	Tags           []string
 	TagsFromSource bool
@@ -133,16 +133,27 @@ func FromSource() Part { return Part{fromSource: true} }
 
 func Given(value string) Part { return Part{value: value} }
 
-var ErrCategoryTwice = errors.New("categoryFromSource and category cannot both be set")
+var (
+	ErrCategoryTwice = errors.New("categoryFromSource and category cannot both be set")
+	ErrSavePathTwice = errors.New("savePathFromSource and savePath cannot both be set")
+)
 
 func ParseCategory(category string, fromSource bool) (Part, error) {
+	return parsePart(category, fromSource, ErrCategoryTwice)
+}
+
+func ParseSavePath(savePath string, fromSource bool) (Part, error) {
+	return parsePart(savePath, fromSource, ErrSavePathTwice)
+}
+
+func parsePart(value string, fromSource bool, twice error) (Part, error) {
 	switch {
-	case fromSource && category != "":
-		return Part{}, ErrCategoryTwice
+	case fromSource && value != "":
+		return Part{}, twice
 	case fromSource:
 		return FromSource(), nil
 	}
-	return Given(category), nil
+	return Given(value), nil
 }
 
 func (p Part) IsFromSource() bool { return p.fromSource }
@@ -164,6 +175,7 @@ func leavesFolder(category string) bool {
 
 type requestJSON struct {
 	SavePath           string   `json:"savePath,omitempty"`
+	SavePathFromSource bool     `json:"savePathFromSource,omitzero"`
 	Category           string   `json:"category,omitempty"`
 	CategoryFromSource bool     `json:"categoryFromSource,omitzero"`
 	Tags               []string `json:"tags,omitempty"`
@@ -171,8 +183,8 @@ type requestJSON struct {
 }
 
 func (p PlacementRequest) MarshalJSON() ([]byte, error) {
-	return json.Marshal(requestJSON{SavePath: p.SavePath, Category: p.Category.value, CategoryFromSource: p.Category.fromSource,
-		Tags: p.Tags, TagsFromSource: p.TagsFromSource})
+	return json.Marshal(requestJSON{SavePath: p.SavePath.value, SavePathFromSource: p.SavePath.fromSource, Category: p.Category.value,
+		CategoryFromSource: p.Category.fromSource, Tags: p.Tags, TagsFromSource: p.TagsFromSource})
 }
 
 func (p *PlacementRequest) UnmarshalJSON(data []byte) error {
@@ -180,11 +192,15 @@ func (p *PlacementRequest) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &stored); err != nil {
 		return err
 	}
+	savePath, err := ParseSavePath(stored.SavePath, stored.SavePathFromSource)
+	if err != nil {
+		return err
+	}
 	category, err := ParseCategory(stored.Category, stored.CategoryFromSource)
 	if err != nil {
 		return err
 	}
-	*p = PlacementRequest{SavePath: stored.SavePath, Category: category, Tags: stored.Tags, TagsFromSource: stored.TagsFromSource}
+	*p = PlacementRequest{SavePath: savePath, Category: category, Tags: stored.Tags, TagsFromSource: stored.TagsFromSource}
 	return nil
 }
 

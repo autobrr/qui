@@ -9,6 +9,7 @@ import type { TransferAfter, TransferWayChoice } from "@/types"
 export interface TransferFormValue {
   targetInstanceId: number | null
   savePath: string
+  savePathFromSource: boolean
   category: string
   categoryFromSource: boolean
   tags: string
@@ -21,6 +22,7 @@ export interface TransferFormValue {
 export const emptyTransferForm: TransferFormValue = {
   targetInstanceId: null,
   savePath: "",
+  savePathFromSource: false,
   category: "",
   categoryFromSource: true,
   tags: "",
@@ -37,6 +39,7 @@ export function transferRequestOf(value: TransferFormValue, sourceInstanceId: nu
     hash,
     targetInstanceId: value.targetInstanceId,
     savePath: value.savePath.trim(),
+    savePathFromSource: value.savePathFromSource,
     category: value.categoryFromSource ? "" : value.category,
     categoryFromSource: value.categoryFromSource,
     tags: value.tags.split(",").map(tag => tag.trim()).filter(Boolean),
@@ -49,7 +52,7 @@ export function transferRequestOf(value: TransferFormValue, sourceInstanceId: nu
 
 export function countChangedOptions(value: TransferFormValue): number {
   return [
-    value.savePath.trim() !== "",
+    value.savePath.trim() !== "" || value.savePathFromSource,
     !value.categoryFromSource,
     value.tags.trim() !== "" || !value.tagsFromSource,
     value.way !== "auto",
