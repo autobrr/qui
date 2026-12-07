@@ -276,11 +276,8 @@
     "fallBackToSftp": "Kopírování přes SFTP místo toho"
   },
   "batch": {
-    "description_one": "{{count, number}} torrent",
-    "description_few": "{{count, number}} torrenty",
-    "description_many": "{{count, number}} torrentu",
-    "description_other": "{{count, number}} torrentů",
-    "plan": "Po spuštění qui naplánuje každý torrent a spustí jeden přenos pro každý torrent nebo pro každou skupinu torrentů se společnými soubory. Průběh ukazuje zpráva na každé stránce.",
+    "from": "Z {{instance}}",
+    "plan": "Po spuštění qui spustí jeden přenos pro každý torrent nebo skupinu torrentů, které sdílejí soubory. Průběh ukazuje zpráva.",
     "newCategories": "{{instance}} vytvoří každou kategorii, kterou nemá.",
     "planning": "Naplánováno {{planned, number}} z {{total, number}}",
     "route": "Přenosy z {{source}} do {{target}}",

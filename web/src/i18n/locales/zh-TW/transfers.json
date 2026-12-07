@@ -240,8 +240,8 @@
     "fallBackToSftp": "正在改為透過 SFTP 複製"
   },
   "batch": {
-    "description_other": "{{count, number}} 個種子",
-    "plan": "開始後，qui 會逐一規劃種子，並為每個種子或每組共用檔案的種子啟動一次傳輸。每個頁面都會顯示進度訊息。",
+    "from": "來自 {{instance}}",
+    "plan": "開始後，qui 為每個種子或共用檔案的每組種子啟動一個傳輸。訊息會顯示進度。",
     "newCategories": "{{instance}} 會建立它缺少的每個分類。",
     "planning": "已規劃 {{planned, number}} / {{total, number}}",
     "route": "從 {{source}} 傳輸到 {{target}}",

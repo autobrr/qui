@@ -256,9 +256,8 @@
     "fallBackToSftp": "Copie par SFTP à la place"
   },
   "batch": {
-    "description_one": "{{count, number}} torrent",
-    "description_other": "{{count, number}} torrents",
-    "plan": "Après le démarrage, qui planifie chaque torrent et démarre un transfert pour chaque torrent, ou pour chaque groupe de torrents qui partagent des fichiers. Un message montre la progression sur chaque page.",
+    "from": "Depuis {{instance}}",
+    "plan": "Après le démarrage, qui lance un Transfert pour chaque torrent ou groupe de torrents qui partagent des fichiers. Un message affiche la progression.",
     "newCategories": "{{instance}} crée chaque catégorie qui lui manque.",
     "planning": "{{planned, number}} sur {{total, number}} planifiés",
     "route": "Transferts de {{source}} vers {{target}}",

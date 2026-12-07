@@ -135,7 +135,7 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
       open={open}
       onOpenChange={onOpenChange}
       title={<span className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></span>}
-      description={t("batch.description", { count: actionTarget.count })}
+      description={t("batch.from", { instance: instanceName(sourceInstanceId) })}
       footer={(
         <DialogActions note={note}>
           <Button variant="outline" onClick={() => onOpenChange(false)}>{t("dialog.cancel")}</Button>

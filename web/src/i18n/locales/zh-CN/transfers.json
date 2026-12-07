@@ -240,8 +240,8 @@
     "fallBackToSftp": "正在改为通过 SFTP 复制"
   },
   "batch": {
-    "description_other": "{{count, number}} 个种子",
-    "plan": "开始后，qui 会逐个规划种子，并为每个种子或每组共享文件的种子启动一次传输。每个页面都会显示进度消息。",
+    "from": "来自 {{instance}}",
+    "plan": "开始后，qui 为每个种子或共享文件的每组种子启动一个传输。消息会显示进度。",
     "newCategories": "{{instance}} 会创建它缺少的每个分类。",
     "planning": "已规划 {{planned, number}} / {{total, number}}",
     "route": "从 {{source}} 传输到 {{target}}",

@@ -256,9 +256,8 @@
     "fallBackToSftp": "S'està copiant per SFTP en lloc seu"
   },
   "batch": {
-    "description_one": "{{count, number}} torrent",
-    "description_other": "{{count, number}} torrents",
-    "plan": "Després d'iniciar-la, qui planifica cada torrent i inicia una transferència per a cada torrent, o per a cada grup de torrents que comparteixen fitxers. Un missatge mostra el progrés a totes les pàgines.",
+    "from": "Des de {{instance}}",
+    "plan": "Després de l'inici, qui inicia una Transferència per a cada torrent o grup de torrents que comparteixen fitxers. Un missatge mostra el progrés.",
     "newCategories": "{{instance}} crea cada categoria que no té.",
     "planning": "{{planned, number}} de {{total, number}} planificats",
     "route": "Transferències de {{source}} a {{target}}",

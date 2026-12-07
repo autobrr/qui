@@ -256,9 +256,8 @@
     "fallBackToSftp": "Stattdessen wird über SFTP kopiert"
   },
   "batch": {
-    "description_one": "{{count, number}} Torrent",
-    "description_other": "{{count, number}} Torrents",
-    "plan": "Nach dem Start plant qui jeden Torrent und startet einen Transfer für jeden Torrent oder für jede Gruppe von Torrents mit gemeinsamen Dateien. Eine Meldung zeigt den Fortschritt auf jeder Seite.",
+    "from": "Von {{instance}}",
+    "plan": "Nach dem Start startet qui einen Transfer für jeden Torrent oder jede Gruppe von Torrents mit gemeinsamen Dateien. Eine Meldung zeigt den Fortschritt.",
     "newCategories": "{{instance}} legt jede fehlende Kategorie an.",
     "planning": "{{planned, number}} von {{total, number}} geplant",
     "route": "Transfers von {{source}} nach {{target}}",

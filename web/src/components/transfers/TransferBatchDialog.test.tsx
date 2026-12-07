@@ -90,7 +90,7 @@ const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: 
 describe("the Transfer dialog of a batch", () => {
   it("sums up the ticked torrents without a plan for each, and starts the batch with the Action target", async () => {
     const { onOpenChange, onStarted } = renderDialog()
-    expect(screen.getByText("3 torrents")).toBeTruthy()
+    expect(await screen.findByText("From seedbox")).toBeTruthy()
     expect(panel().textContent).toContain("Select a target instance to see the summary.")
     await pickTarget("homelab")
 
