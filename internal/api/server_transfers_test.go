@@ -138,7 +138,7 @@ func TestTransferListAndDetailRoutes(t *testing.T) {
 	require.Len(t, log, 2)
 	require.Equal(t, "homelab uses TCP and μTP.", log[1].(map[string]any)["message"])
 	require.Equal(t, []any{map[string]any{"hash": strings.Repeat("b", 40), "name": "Show.S01.1080p-GRP", "targetInstanceId": float64(2),
-		"savePath": "/srv/tv", "category": "tv", "tags": []any{"moved"}}}, detail["members"])
+		"savePath": "/srv/tv", "sourceSavePath": "/data", "category": "tv", "tags": []any{"moved"}}}, detail["members"])
 
 	status, _ = rig.sendBody(t, http.MethodGet, "/api/transfers/999", "", cookie, "")
 	require.Equal(t, http.StatusNotFound, status)
