@@ -192,6 +192,8 @@
       "keepStopped": "Stop the torrent on the source and keep it"
     },
     "leaveStopped": "Leave the torrent stopped on the target",
+    "moveCrossSeeds": "Move its cross-seeds too",
+    "moveCrossSeedsHelp": "When off, its cross-seeds stay on the source with their files, unless you transfer them too.",
     "way": "Way",
     "wayHelp": "Auto copies through qui when qui reaches the files of a side on its own disk, and else passes the files by a Transfer torrent between the two qBittorrents.",
     "wayOptions": {
@@ -200,7 +202,7 @@
       "bittorrent": "Transfer torrent"
     },
     "moreOptions": "More options",
-    "moreOptionsHint": "Save path, category, tags, way, target start",
+    "moreOptionsHint": "Save path, category, tags, cross-seeds, way, target start",
     "changedCount_one": "{{count}} changed",
     "changedCount_other": "{{count}} changed"
   },
@@ -237,6 +239,8 @@
     "crossSeedsStay_other": "{{count}} cross-seeds stay on {{source}}. They read these files through hardlinks, and qui cannot make hardlinks on {{target}} without file access. To move them too, give qui file access to {{target}}, on qui's own disk or over SSH, or cross-seed again on {{target}}.",
     "crossSeedsStayForced_one": "{{count}} cross-seed stays on {{source}}. It reads these files through hardlinks, and a Transfer torrent cannot make hardlinks. To move it too, select the way \"Auto\" or \"Copy through qui\".",
     "crossSeedsStayForced_other": "{{count}} cross-seeds stay on {{source}}. They read these files through hardlinks, and a Transfer torrent cannot make hardlinks. To move them too, select the way \"Auto\" or \"Copy through qui\".",
+    "crossSeedsLeft_one": "{{count}} cross-seed stays on {{source}}, because \"Move its cross-seeds too\" is off.",
+    "crossSeedsLeft_other": "{{count}} cross-seeds stay on {{source}}, because \"Move its cross-seeds too\" is off.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "On {{instance}}"
   },

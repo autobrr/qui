@@ -167,7 +167,7 @@ func (j *job) prepare(ctx context.Context) error {
 			return temporary("qui cannot read the files of the Transfer source: %v", err)
 		}
 	}
-	j.blind = bitTorrent && models.FilesystemAccessMode(j.target) == models.FilesystemModeNone
+	j.blind = j.targetUnseen()
 	if j.blind {
 		if j.dstFiles, err = j.svc.deps.Files.GetBackend(ctx, j.rec.TargetInstanceID); err != nil {
 			return temporary("qui cannot read the paths of the Transfer target: %v", err)
@@ -225,6 +225,10 @@ func (j *job) prepare(ctx context.Context) error {
 	}
 	j.logf("Resumed: %d of %d pieces are proven, and %s are left to copy.", proven, pieces, formatBytes(need))
 	return nil
+}
+
+func (j *job) targetUnseen() bool {
+	return j.rec.Way == WayBitTorrent && models.FilesystemAccessMode(j.target) == models.FilesystemModeNone
 }
 
 func (j *job) openRoot(ctx context.Context, resumed bool) error {

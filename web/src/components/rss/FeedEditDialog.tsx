@@ -5,8 +5,9 @@
 
 import { useTranslation } from "react-i18next"
 
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 
 export interface FeedEdit {
@@ -36,26 +37,27 @@ export function FeedEditDialog({ edit, onChange, onSubmit }: FeedEditDialogProps
   }
 
   return (
-    <Dialog open={edit?.open ?? false} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{keys.title}</DialogTitle>
-          <DialogDescription>{keys.description}</DialogDescription>
-        </DialogHeader>
-        <div className="py-4">
-          <Input
-            value={edit?.value ?? ""}
-            onChange={(e) => edit && onChange({ ...edit, value: e.target.value })}
-            placeholder={keys.placeholder}
-            aria-label={keys.title}
-            onKeyDown={(e) => e.key === "Enter" && submit()}
-          />
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={close}>{keys.cancel}</Button>
-          <Button onClick={submit} disabled={unchanged}>{keys.submit}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ResponsiveDialog
+      kind="quick"
+      size="sm"
+      open={edit?.open ?? false}
+      onOpenChange={(open) => !open && close()}
+      title={keys.title}
+      description={keys.description}
+      footer={(
+        <DialogActions>
+          <Button type="button" variant="outline" onClick={close}>{keys.cancel}</Button>
+          <Button type="button" onClick={submit} disabled={unchanged}>{keys.submit}</Button>
+        </DialogActions>
+      )}
+    >
+      <Input
+        value={edit?.value ?? ""}
+        onChange={(e) => edit && onChange({ ...edit, value: e.target.value })}
+        placeholder={keys.placeholder}
+        aria-label={keys.title}
+        onKeyDown={(e) => e.key === "Enter" && submit()}
+      />
+    </ResponsiveDialog>
   )
 }

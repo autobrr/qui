@@ -21,7 +21,7 @@ import (
 )
 
 type transferRunner interface {
-	Start(ctx context.Context, req transfer.Request) (int64, error)
+	StartPreviewed(ctx context.Context, req transfer.Request, preview *transfer.Preview) (int64, error)
 	Preview(ctx context.Context, req transfer.Request) (*transfer.Preview, error)
 }
 
@@ -39,9 +39,13 @@ type pendingTransfer struct {
 	action        *models.TransferToInstanceAction
 	savePath      transfer.Part
 	category      transfer.Part
+	allowed       transfer.Allowed
 	rule          ruleRef
 	failureReason string
 	exportsToDo   map[infohash.Hash]int
+	preview       *transfer.Preview
+	previewErr    error
+	editsBefore   [2]uint64
 }
 
 func (s *Service) now() time.Time {
@@ -97,6 +101,22 @@ func (s *Service) planTransfer(ctx context.Context, instanceID int, hash string,
 	return pending, true
 }
 
+func allowMatched(transfers []pendingTransfer) {
+	matched := map[int][]infohash.Hash{}
+	for _, pending := range transfers {
+		if pending.action.LeaveCrossSeeds {
+			matched[pending.rule.id] = append(matched[pending.rule.id], pending.hash)
+		}
+	}
+	allowed := make(map[int]transfer.Allowed, len(matched))
+	for id, hashes := range matched {
+		allowed[id] = transfer.Only(hashes...)
+	}
+	for i := range transfers {
+		transfers[i].allowed = allowed[transfers[i].rule.id]
+	}
+}
+
 func followsCurrentSavePath(path string, torrent qbt.Torrent, state *torrentDesiredState, evalCtx *EvalContext, resolved string) bool {
 	data := torrentPathData(torrent, state, evalCtx)
 	data["CurrentSavePath"] = torrent.SavePath + "-"
@@ -139,26 +159,14 @@ func (p pendingTransfer) takesExport(members []transfer.Member) bool {
 	})
 }
 
-func (s *Service) start(ctx context.Context, instanceID int, pending pendingTransfer) (waits bool, err error) {
-	if len(pending.exportsToDo) > 0 {
-		preview, err := s.transferRunner.Preview(ctx, pending.request(instanceID))
-		if err != nil {
-			return false, err
-		}
-		if pending.takesExport(preview.Members) {
-			return true, nil
-		}
-	}
-	_, err = s.transferRunner.Start(ctx, pending.request(instanceID))
-	return false, err
-}
-
 func (p pendingTransfer) request(instanceID int) transfer.Request {
 	return transfer.Request{
 		SourceInstanceID: instanceID,
 		Hash:             p.hash.String(),
 		TargetInstanceID: p.action.TargetInstanceID,
 		Placement:        transfer.PlacementRequest{SavePath: p.savePath, Category: p.category, Tags: p.action.Tags, TagsFromSource: p.action.TagsFromSource},
+		LeaveCrossSeeds:  p.action.LeaveCrossSeeds,
+		Allowed:          p.allowed,
 		Options: transfer.Options{After: transfer.After(p.action.After), LeaveStopped: p.action.LeaveStopped,
 			ForcedWay: transfer.ForcedWays[p.action.Way]},
 		StartedBy: transfer.StartedByRule,
@@ -166,27 +174,67 @@ func (p pendingTransfer) request(instanceID int) transfer.Request {
 	}
 }
 
+func (s *Service) edits(source, target int) [2]uint64 {
+	if s.syncManager == nil {
+		return [2]uint64{}
+	}
+	return [2]uint64{s.syncManager.Edits(source), s.syncManager.Edits(target)}
+}
+
 func quiet(err error) bool {
 	return errors.Is(err, transfer.ErrClaimed) || errors.Is(err, transfer.ErrWaitsForUser) ||
 		errors.Is(err, transfer.ErrStays) || errors.Is(err, transfer.ErrMoving)
 }
 
+const startTries = 3
+
+func (s *Service) startTransfer(ctx context.Context, instanceID int, pending *pendingTransfer, taken *infohash.Set) (started bool, err error) {
+	for range startTries {
+		if pending.previewErr != nil && s.edits(instanceID, pending.action.TargetInstanceID) != pending.editsBefore &&
+			!s.admit(ctx, instanceID, pending, taken) {
+			return false, nil
+		}
+		if pending.previewErr != nil {
+			return true, pending.previewErr
+		}
+		_, err := s.transferRunner.StartPreviewed(ctx, pending.request(instanceID), pending.preview)
+		switch {
+		case quiet(err):
+			return false, nil
+		case !errors.Is(err, transfer.ErrPlanStale):
+			return true, err
+		case !s.admit(ctx, instanceID, pending, taken):
+			return false, nil
+		}
+	}
+	return false, nil
+}
+
 func (s *Service) startTransfers(ctx context.Context, instanceID int, transfers []pendingTransfer, summary *automationSummary) {
+	taken := infohash.NewSet()
+	for _, pending := range transfers {
+		if pending.preview != nil {
+			for _, hash := range heldBy(pending.preview) {
+				taken.Add(hash)
+			}
+		}
+	}
 	for i, pending := range transfers {
 		reason := pending.failureReason
+		var err error
 		if reason == "" {
-			waits, err := s.start(ctx, instanceID, pending)
-			if waits || quiet(err) {
+			var started bool
+			if started, err = s.startTransfer(ctx, instanceID, &pending, taken); !started && err == nil {
 				continue
 			}
-			if err != nil && ctx.Err() != nil {
-				log.Warn().Err(err).Int("instanceID", instanceID).Int("waiting", len(transfers)-i).
-					Msg("automations: the run ended before each Transfer to Instance started")
-				return
-			}
-			if err != nil {
-				reason = err.Error()
-			}
+		}
+		if err != nil && ctx.Err() != nil {
+			log.Warn().Err(err).Int("instanceID", instanceID).Int("waiting", len(transfers)-i).
+				Msg("automations: the run ended before each Transfer to Instance started")
+			return
+		}
+		if reason == "" && err != nil {
+			reason = err.Error()
 		}
 		outcome := models.ActivityOutcomeSuccess
 		if reason != "" {
@@ -225,6 +273,53 @@ type transferDetails struct {
 	Refused          bool         `json:"refused,omitzero"`
 }
 
+func (s *Service) admitTransfers(ctx context.Context, instanceID int, transfers []pendingTransfer) []pendingTransfer {
+	taken := infohash.NewSet()
+	admitted := transfers[:0]
+	for _, pending := range transfers {
+		if s.admit(ctx, instanceID, &pending, taken) {
+			admitted = append(admitted, pending)
+		}
+	}
+	return admitted
+}
+
+func (s *Service) admit(ctx context.Context, instanceID int, pending *pendingTransfer, taken *infohash.Set) bool {
+	own := infohash.NewSet()
+	if pending.preview != nil {
+		own = infohash.NewSet(heldBy(pending.preview)...)
+	}
+	theirs := func(hash infohash.Hash) bool { return taken.Has(hash) && !own.Has(hash) }
+	if theirs(pending.hash) {
+		return false
+	}
+	if pending.failureReason == "" {
+		pending.editsBefore = s.edits(instanceID, pending.action.TargetInstanceID)
+		pending.preview, pending.previewErr = s.transferRunner.Preview(ctx, pending.request(instanceID))
+		if quiet(pending.previewErr) {
+			return false
+		}
+	}
+	if preview := pending.preview; preview != nil {
+		if pending.takesExport(preview.Members) || slices.ContainsFunc(heldBy(preview), theirs) {
+			return false
+		}
+		for _, hash := range heldBy(preview) {
+			taken.Add(hash)
+		}
+	}
+	return true
+}
+
+func heldBy(preview *transfer.Preview) []infohash.Hash {
+	held := make([]infohash.Hash, 0, len(preview.Members)+len(preview.Left)+len(preview.Versions))
+	for _, member := range preview.Members {
+		held = append(held, member.Hash)
+	}
+	held = append(held, preview.Left...)
+	return append(held, preview.Versions...)
+}
+
 func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfers []pendingTransfer) {
 	type group struct {
 		target int
@@ -232,25 +327,10 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 	}
 	var order []group
 	items := map[group][]models.ActivityTorrent{}
-	taken := map[infohash.Hash]bool{}
 	for _, pending := range transfers {
-		if taken[pending.hash] {
-			continue
-		}
 		reason := pending.failureReason
-		var preview *transfer.Preview
-		if reason == "" {
-			var err error
-			preview, err = s.transferRunner.Preview(ctx, pending.request(r.instanceID))
-			if quiet(err) {
-				continue
-			}
-			if err != nil {
-				reason = err.Error()
-			}
-		}
-		if preview != nil && pending.takesExport(preview.Members) {
-			continue
+		if reason == "" && pending.previewErr != nil {
+			reason = pending.previewErr.Error()
 		}
 		item := buildRunItemFromHash(pending.hash.String(), r.torrentByHash, r.scope)
 		if reason != "" {
@@ -263,12 +343,7 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 			})
 			continue
 		}
-		for _, member := range preview.Members {
-			taken[member.Hash] = true
-		}
-		for _, hash := range preview.Versions {
-			taken[hash] = true
-		}
+		preview := pending.preview
 		item.Size = new(preview.Bytes)
 		key := group{pending.action.TargetInstanceID, preview.Way}
 		if _, ok := items[key]; !ok {

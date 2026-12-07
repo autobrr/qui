@@ -93,10 +93,12 @@ func (sm *SyncManager) Admit(ctx context.Context, instanceID int, change Change,
 }
 
 func (sm *SyncManager) passGate(ctx context.Context, instanceID int, change Change, actor Actor) (release func(), err error) {
-	release, err = sm.lockWrite(ctx, instanceID, actor)
+	finish, err := sm.lockWrite(ctx, instanceID, actor)
 	if err != nil {
 		return nil, err
 	}
+	touched := sm.touchedBy(ctx, instanceID, change)
+	release = func() { finish(touched) }
 	admitted, err := sm.admit(ctx, instanceID, change, actor)
 	if err != nil {
 		release()
@@ -104,6 +106,58 @@ func (sm *SyncManager) passGate(ctx context.Context, instanceID int, change Chan
 	}
 	sm.endShares(ctx, instanceID, change, admitted)
 	return release, nil
+}
+
+func (sm *SyncManager) touchedBy(ctx context.Context, instanceID int, change Change) []infohash.Hash {
+	switch change.Kind {
+	case ChangeSetLocation, ChangeSetSavePath, ChangeSetDownloadPath, ChangeAutoTMMOn, ChangeRenameTorrent, ChangeRenameFile,
+		ChangeRenameFolder, ChangeEditCategory, ChangeSetPreferences, ChangeRemoveCategories:
+		return nil
+	case ChangeDelete, ChangeDeleteWithFiles, ChangeSetCategory, ChangeAutoTMMOff, ChangeFilePriority:
+	}
+	if change.All {
+		return nil
+	}
+	torrents := sm.torrentsNamed(ctx, instanceID, change.Hashes)
+	if torrents == nil || change.Kind == ChangeSetCategory && slices.ContainsFunc(torrents, func(t *qbt.Torrent) bool { return t.AutoManaged }) {
+		return nil
+	}
+	return formsOf(torrents)
+}
+
+func (sm *SyncManager) torrentsNamed(ctx context.Context, instanceID int, hashes []infohash.Hash) []*qbt.Torrent {
+	if len(hashes) == 0 {
+		return nil
+	}
+	_, owner, err := sm.getClientAndSyncManager(ctx, instanceID)
+	if err != nil {
+		return nil
+	}
+	index := NewHashIndex(owner.SnapshotUnchecked())
+	torrents := make([]*qbt.Torrent, len(hashes))
+	for i, hash := range hashes {
+		torrent, ok := index.Torrent(hash)
+		if !ok {
+			return nil
+		}
+		torrents[i] = torrent
+	}
+	return torrents
+}
+
+func formsOf(torrents []*qbt.Torrent) []infohash.Hash {
+	if torrents == nil {
+		return nil
+	}
+	forms := []infohash.Hash{}
+	for _, torrent := range torrents {
+		for _, raw := range [...]string{torrent.Hash, torrent.InfohashV1, torrent.InfohashV2} {
+			if form, err := infohash.Parse(raw); err == nil {
+				forms = append(forms, form)
+			}
+		}
+	}
+	return forms
 }
 
 type admitted struct {

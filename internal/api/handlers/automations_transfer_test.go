@@ -75,13 +75,13 @@ func TestAutomationRuleWithATransferSaves(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "keepStopped", stored.Conditions.TransferToInstance.After)
 
-	rec = create(rule(fmt.Sprintf(`{"enabled":true,"targetInstanceId":%d,"savePath":"","categoryFromSource":true,"tagsFromSource":true,"tags":["moved"]}`, target.ID)))
+	rec = create(rule(fmt.Sprintf(`{"enabled":true,"targetInstanceId":%d,"savePath":"","categoryFromSource":true,"tagsFromSource":true,"tags":["moved"],"leaveCrossSeeds":true}`, target.ID)))
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &created))
 	stored, err = store.Get(t.Context(), models.InstanceRuleOwner(source.ID), created.ID)
 	require.NoError(t, err)
 	require.Equal(t, &models.TransferToInstanceAction{Enabled: true, TargetInstanceID: target.ID, CategoryFromSource: true, TagsFromSource: true,
-		Tags: []string{"moved"}}, stored.Conditions.TransferToInstance)
+		Tags: []string{"moved"}, LeaveCrossSeeds: true}, stored.Conditions.TransferToInstance)
 
 	rec = create(rule(fmt.Sprintf(`{"enabled":true,"targetInstanceId":%d,"savePath":"","savePathFromSource":true}`, target.ID)))
 	require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())

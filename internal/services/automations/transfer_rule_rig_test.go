@@ -21,17 +21,29 @@ import (
 type transfers struct {
 	mu         sync.Mutex
 	started    []transfer.Request
+	previewed  []bool
 	previews   []transfer.Request
 	startErr   map[string]error
 	previewErr map[string]error
 	preview    map[string]*transfer.Preview
 	onStart    func()
+	onPreview  func()
+	refuses    func(hash string) error
 }
 
 func (f *transfers) Start(ctx context.Context, req transfer.Request) (int64, error) {
+	return f.start(ctx, req, false)
+}
+
+func (f *transfers) StartPreviewed(ctx context.Context, req transfer.Request, preview *transfer.Preview) (int64, error) {
+	return f.start(ctx, req, preview != nil)
+}
+
+func (f *transfers) start(ctx context.Context, req transfer.Request, previewed bool) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.started = append(f.started, req)
+	f.previewed = append(f.previewed, previewed)
 	if f.onStart != nil {
 		f.onStart()
 	}
@@ -44,10 +56,21 @@ func (f *transfers) Start(ctx context.Context, req transfer.Request) (int64, err
 	return int64(len(f.started)), nil
 }
 
-func (f *transfers) Preview(_ context.Context, req transfer.Request) (*transfer.Preview, error) {
+func (f *transfers) Preview(ctx context.Context, req transfer.Request) (*transfer.Preview, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.previews = append(f.previews, req)
+	if f.onPreview != nil {
+		f.onPreview()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if f.refuses != nil {
+		if err := f.refuses(req.Hash); err != nil {
+			return nil, err
+		}
+	}
 	if err := cmp.Or(f.startErr[req.Hash], f.previewErr[req.Hash]); err != nil {
 		return nil, err
 	}
@@ -59,6 +82,17 @@ func (f *transfers) Preview(_ context.Context, req transfer.Request) (*transfer.
 		way = transfer.WaySFTP
 	}
 	return &transfer.Preview{Way: way, Bytes: 10, Members: members(req.Hash)}, nil
+}
+
+func (f *transfers) asked() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]string, 0, len(f.previews))
+	for _, req := range f.previews {
+		out = append(out, req.Hash)
+	}
+	slices.Sort(out)
+	return out
 }
 
 func (f *transfers) hashes() []string {

@@ -192,6 +192,8 @@
       "keepStopped": "Ferma il torrent sulla sorgente e mantienilo"
     },
     "leaveStopped": "Lascia il torrent fermo sulla destinazione",
+    "moveCrossSeeds": "Sposta anche i suoi cross-seed",
+    "moveCrossSeedsHelp": "Se disattivato, i suoi cross-seed restano sulla sorgente con i loro file, a meno che non trasferisci anche quelli.",
     "way": "Metodo",
     "wayHelp": "Auto copia tramite qui quando qui raggiunge i file di un lato sul proprio disco, altrimenti passa i file tramite un torrent di trasferimento tra i due qBittorrent.",
     "wayOptions": {
@@ -200,7 +202,7 @@
       "bittorrent": "Torrent di trasferimento"
     },
     "moreOptions": "Altre opzioni",
-    "moreOptionsHint": "Percorso di salvataggio, categoria, tag, metodo, fermo sulla destinazione",
+    "moreOptionsHint": "Percorso di salvataggio, categoria, tag, cross-seed, metodo, fermo sulla destinazione",
     "changedCount_one": "{{count}} modificata",
     "changedCount_other": "{{count}} modificate"
   },
@@ -237,6 +239,8 @@
     "crossSeedsStay_other": "{{count}} cross-seed restano su {{source}}. Leggono questi file tramite hardlink, e qui non può creare hardlink su {{target}} senza accesso ai file. Per spostarli insieme, dai a qui l'accesso ai file di {{target}}, sul disco di qui o tramite SSH, oppure esegui di nuovo il cross-seed su {{target}}.",
     "crossSeedsStayForced_one": "{{count}} cross-seed resta su {{source}}. Legge questi file tramite hardlink, e un torrent di trasferimento non può creare hardlink. Per spostarlo insieme, seleziona il metodo «Auto» o «Copia tramite qui».",
     "crossSeedsStayForced_other": "{{count}} cross-seed restano su {{source}}. Leggono questi file tramite hardlink, e un torrent di trasferimento non può creare hardlink. Per spostarli insieme, seleziona il metodo «Auto» o «Copia tramite qui».",
+    "crossSeedsLeft_one": "{{count}} cross-seed resta su {{source}}, perché «Sposta anche i suoi cross-seed» è disattivato.",
+    "crossSeedsLeft_other": "{{count}} cross-seed restano su {{source}}, perché «Sposta anche i suoi cross-seed» è disattivato.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Su {{instance}}"
   },

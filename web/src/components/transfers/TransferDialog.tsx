@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -19,12 +18,13 @@ import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { AlertTriangle, ChevronDown, Info, Loader2, ShieldCheck } from "lucide-react"
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { TransferForm } from "./TransferForm"
 import { emptyTransferForm, transferRequestOf, type TransferFormValue } from "./transfer-form-value"
 import { TransferHints } from "./TransferHints"
+import { MemberList } from "./TransferMemberList"
 import { useInstanceName } from "./use-instance-name"
 
 interface TransferDialogProps {
@@ -83,7 +83,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   let state: SummaryState
   if (request === null) state = { kind: "pickTarget" }
   else if (summary.isError) state = { kind: "refused", message: incognito.reason(summary.error.message) }
-  else if (summary.data) state = { kind: "summary", summary: summary.data.summary, current, targetInstanceId: summary.data.request.targetInstanceId }
+  else if (summary.data) state = { kind: "summary", summary: summary.data.summary, current, sourceInstanceId, targetInstanceId: summary.data.request.targetInstanceId }
   else state = { kind: "loading" }
 
   const warnings: string[] = []
@@ -150,7 +150,7 @@ type SummaryState =
   | { kind: "pickTarget" }
   | { kind: "loading" }
   | { kind: "refused"; message: string }
-  | { kind: "summary"; summary: TransferSummary; current: boolean; targetInstanceId: number }
+  | { kind: "summary"; summary: TransferSummary; current: boolean; sourceInstanceId: number; targetInstanceId: number }
 
 interface FigureItem {
   label: string
@@ -303,9 +303,12 @@ function SummaryNotes({ state, className }: { state: SummaryState; className?: s
   const instanceName = useInstanceName()
   const incognito = useIncognito()
   const shown = state.kind === "summary" ? state.summary : null
-  if (!shown || (shown.freeKnown && shown.hints.length === 0 && shown.newCategories.length === 0)) return null
+  if (!shown || (shown.freeKnown && shown.hints.length === 0 && shown.newCategories.length === 0 && shown.crossSeedsLeft === 0)) return null
   return (
     <div className={cn("space-y-1.5", className)}>
+      {shown.crossSeedsLeft > 0 && state.kind === "summary" && (
+        <Note>{t("summary.crossSeedsLeft", { count: shown.crossSeedsLeft, source: instanceName(state.sourceInstanceId) })}</Note>
+      )}
       {shown.newCategories.length > 0 && state.kind === "summary" && (
         <Note>{t("summary.newCategories", {
           count: shown.newCategories.length,
@@ -316,44 +319,6 @@ function SummaryNotes({ state, className }: { state: SummaryState; className?: s
       {!shown.freeKnown && <Note>{t("summary.freeUnknown")}</Note>}
       <TransferHints hints={shown.hints} />
     </div>
-  )
-}
-
-function MemberList({ summary, hash, targetInstanceId }: { summary: TransferSummary; hash: string; targetInstanceId: number }) {
-  const { t } = useTranslation("transfers")
-  const instanceName = useInstanceName()
-  const incognito = useIncognito()
-  return (
-    <ul className="space-y-1.5 text-sm">
-      {summary.members.map(member => (
-        <li key={member.hash} className="text-xs leading-5">
-          <div className="flex items-start gap-2">
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{incognito.torrentName(member)}</span>
-            {member.targetInstanceId !== targetInstanceId ? (
-              <Badge variant="outline" className="shrink-0 font-normal">{t("summary.crossSeedInstance", { instance: instanceName(member.targetInstanceId) })}</Badge>
-            ) : member.hash !== hash && (
-              <Badge variant="secondary" className="shrink-0 font-normal">{t("summary.crossSeed")}</Badge>
-            )}
-          </div>
-          {member.targetInstanceId === targetInstanceId && member.savePath === member.sourceSavePath ? (
-            <MemberPath label={t("summary.pathOnBoth")} path={incognito.savePath(member.savePath)} />
-          ) : (
-            <>
-              <MemberPath label={t("summary.pathOnSource")} path={incognito.savePath(member.sourceSavePath)} />
-              {member.targetInstanceId === targetInstanceId && <MemberPath label={t("summary.pathOnTarget")} path={incognito.savePath(member.savePath)} />}
-            </>
-          )}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function MemberPath({ label, path }: { label: string; path: string }) {
-  return (
-    <p className="text-muted-foreground [overflow-wrap:anywhere]">
-      {label} {path.split(/(?<=[/\\])/).map((folder, index) => <Fragment key={index}>{folder}<wbr /></Fragment>)}
-    </p>
   )
 }
 
@@ -427,7 +392,7 @@ function Note({ tone, oneLine, children }: { tone?: "warning"; oneLine?: boolean
   return (
     <p className="flex gap-1.5 text-xs text-muted-foreground">
       <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-      <span>{children}</span>
+      <span className="text-pretty">{children}</span>
     </p>
   )
 }

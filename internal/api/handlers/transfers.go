@@ -56,6 +56,7 @@ type startTransferRequest struct {
 	CategoryFromSource bool           `json:"categoryFromSource"`
 	Tags               []string       `json:"tags"`
 	TagsFromSource     bool           `json:"tagsFromSource"`
+	LeaveCrossSeeds    bool           `json:"leaveCrossSeeds"`
 	After              transfer.After `json:"after"`
 	LeaveStopped       bool           `json:"leaveStopped"`
 	Way                string         `json:"way"`
@@ -113,6 +114,7 @@ func readTransferRequest(w http.ResponseWriter, r *http.Request) (transfer.Reque
 		Hash:             req.Hash,
 		TargetInstanceID: req.TargetInstanceID,
 		Placement:        transfer.PlacementRequest{SavePath: savePath, Category: category, Tags: req.Tags, TagsFromSource: req.TagsFromSource},
+		LeaveCrossSeeds:  req.LeaveCrossSeeds,
 		Options:          transfer.Options{After: req.After, LeaveStopped: req.LeaveStopped, ForcedWay: way},
 		StartedBy:        transfer.StartedByUser,
 	}, true
@@ -319,15 +321,16 @@ func (h *TransfersHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 type transferSummaryResponse struct {
-	Way           transfer.Way     `json:"way"`
-	Bytes         int64            `json:"bytes"`
-	Members       []transferMember `json:"members"`
-	Free          int64            `json:"free"`
-	FreeKnown     bool             `json:"freeKnown"`
-	NoFileAccess  bool             `json:"noFileAccess"`
-	StayOnSource  int              `json:"stayOnSource"`
-	Hints         []transfer.Hint  `json:"hints"`
-	NewCategories []string         `json:"newCategories"`
+	Way            transfer.Way     `json:"way"`
+	Bytes          int64            `json:"bytes"`
+	Members        []transferMember `json:"members"`
+	Free           int64            `json:"free"`
+	FreeKnown      bool             `json:"freeKnown"`
+	NoFileAccess   bool             `json:"noFileAccess"`
+	StayOnSource   int              `json:"stayOnSource"`
+	CrossSeedsLeft int              `json:"crossSeedsLeft"`
+	Hints          []transfer.Hint  `json:"hints"`
+	NewCategories  []string         `json:"newCategories"`
 }
 
 func (h *TransfersHandler) Summary(w http.ResponseWriter, r *http.Request) {
@@ -348,7 +351,7 @@ func (h *TransfersHandler) Summary(w http.ResponseWriter, r *http.Request) {
 	}
 	res := transferSummaryResponse{Way: summary.Way, Bytes: summary.Bytes, Members: make([]transferMember, len(summary.Members)),
 		Free: summary.Free, FreeKnown: summary.FreeKnown, NoFileAccess: summary.NoFileAccess,
-		StayOnSource: summary.Stay, Hints: summary.Hints, NewCategories: summary.NewCategories}
+		StayOnSource: summary.Stay, CrossSeedsLeft: len(summary.Left), Hints: summary.Hints, NewCategories: summary.NewCategories}
 	if res.Hints == nil {
 		res.Hints = []transfer.Hint{}
 	}

@@ -11252,6 +11252,13 @@ components:
           description: >-
             Give each torrent of the Transfer, also each cross-seed, the tags that it has on the source. A torrent
             that lands on the Cross-seed instance of the target gets no tags.
+        leaveCrossSeeds:
+          type: boolean
+          default: false
+          description: >-
+            Move only the torrent, and leave each torrent on the source that reads the same files. Those cross-seeds
+            stay on the source with their files. With the way No copy, the torrent on the target
+            stays on manual management while a cross-seed on the source reads the same files.
         after:
           type: string
           enum:
@@ -11332,6 +11339,7 @@ components:
         - freeKnown
         - noFileAccess
         - stayOnSource
+        - crossSeedsLeft
         - hints
         - newCategories
       properties:
@@ -11365,6 +11373,9 @@ components:
           description: >-
             The cross-seeds that stay on the source. They read the files through hardlinks, and a Transfer torrent
             makes no hardlinks on the target
+        crossSeedsLeft:
+          type: integer
+          description: The cross-seeds that stay on the source, because the request sets leaveCrossSeeds
         hints:
           type: array
           items:

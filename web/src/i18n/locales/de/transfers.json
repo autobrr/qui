@@ -192,6 +192,8 @@
       "keepStopped": "Torrent auf der Quelle stoppen und behalten"
     },
     "leaveStopped": "Torrent auf dem Ziel gestoppt lassen",
+    "moveCrossSeeds": "Auch seine Cross-Seeds übertragen",
+    "moveCrossSeedsHelp": "Wenn aus, bleiben seine Cross-Seeds mit ihren Dateien auf der Quelle, außer du überträgst sie mit.",
     "way": "Methode",
     "wayHelp": "Auto kopiert über qui, wenn qui die Dateien einer Seite auf dem eigenen Datenträger erreicht, und übergibt die Dateien sonst per Transfer-Torrent zwischen den beiden qBittorrents.",
     "wayOptions": {
@@ -200,7 +202,7 @@
       "bittorrent": "Transfer-Torrent"
     },
     "moreOptions": "Weitere Optionen",
-    "moreOptionsHint": "Speicherpfad, Kategorie, Tags, Methode, gestoppt auf dem Ziel",
+    "moreOptionsHint": "Speicherpfad, Kategorie, Tags, Cross-Seeds, Methode, gestoppt auf dem Ziel",
     "changedCount_one": "{{count}} geändert",
     "changedCount_other": "{{count}} geändert"
   },
@@ -237,6 +239,8 @@
     "crossSeedsStay_other": "{{count}} Cross-Seeds bleiben auf {{source}}. Sie lesen diese Dateien über Hardlinks, und qui kann auf {{target}} ohne Dateizugriff keine Hardlinks anlegen. Um sie mit zu übertragen, gib qui Dateizugriff auf {{target}}, auf dem eigenen Datenträger von qui oder über SSH, oder führe Cross-Seed auf {{target}} erneut aus.",
     "crossSeedsStayForced_one": "{{count}} Cross-Seed bleibt auf {{source}}. Er liest diese Dateien über Hardlinks, und ein Transfer-Torrent kann keine Hardlinks anlegen. Um ihn mit zu übertragen, wähle die Methode „Auto“ oder „Über qui kopieren“.",
     "crossSeedsStayForced_other": "{{count}} Cross-Seeds bleiben auf {{source}}. Sie lesen diese Dateien über Hardlinks, und ein Transfer-Torrent kann keine Hardlinks anlegen. Um sie mit zu übertragen, wähle die Methode „Auto“ oder „Über qui kopieren“.",
+    "crossSeedsLeft_one": "{{count}} Cross-Seed bleibt auf {{source}}, weil „Auch seine Cross-Seeds übertragen“ aus ist.",
+    "crossSeedsLeft_other": "{{count}} Cross-Seeds bleiben auf {{source}}, weil „Auch seine Cross-Seeds übertragen“ aus ist.",
     "crossSeed": "Cross-Seed",
     "crossSeedInstance": "Auf {{instance}}"
   },

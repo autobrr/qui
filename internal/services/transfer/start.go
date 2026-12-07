@@ -56,7 +56,22 @@ type planned struct {
 	record   *Record
 	group    []*source
 	stay     []infohash.Hash
+	left     []infohash.Hash
 	versions []infohash.Hash
+}
+
+func (p *planned) held() []infohash.Hash {
+	var held []infohash.Hash
+	for _, src := range p.group {
+		for _, raw := range [...]string{src.torrent.Hash, src.torrent.InfohashV1, src.torrent.InfohashV2} {
+			if hash, err := infohash.Parse(raw); err == nil {
+				held = append(held, hash)
+			}
+		}
+	}
+	held = append(held, p.stay...)
+	held = append(held, p.left...)
+	return append(held, p.versions...)
 }
 
 func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
@@ -106,15 +121,11 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	} else if onTarget {
 		return nil, refuse("Already on the target: %s has this torrent.", target.Name)
 	}
-	group, stay, err := s.groupOf(ctx, source.ID, src, way)
+	group, stay, left, err := s.groupToTake(ctx, source.ID, src, way, req.allowedFor(hash))
 	if err != nil {
 		return nil, err
 	}
-	others := make([]infohash.Hash, 0, len(group)-1)
-	for _, member := range group[1:] {
-		others = append(others, member.hash)
-	}
-	versions, err := s.ruleChecks(ctx, req, source, src, stay, others)
+	versions, err := s.ruleChecks(ctx, req, source, src, stay, hashesOf(group)[1:])
 	if err != nil {
 		return nil, err
 	}
@@ -142,17 +153,13 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if !slices.Contains(Afters, options.After) {
 		return nil, refuse("Unknown choice for after the transfer: %q.", options.After)
 	}
-	options.Choices = &req.Choices
-	leaveFilesToSource(members, way, options.After)
+	options.Choices = keptChoices(req.Choices, group)
+	leaveFilesToSource(members, way, options.After, len(stay)+len(left) > 0)
 	startedBy := req.StartedBy
 	if startedBy == "" {
 		startedBy = StartedByUser
 	}
-	var logged []LogLine
-	if len(stay) > 0 {
-		logged = []LogLine{{At: s.deps.Now(), Message: stayLine(len(stay), source, target)}}
-	}
-	return &planned{stay: stay, versions: versions, group: group, record: &Record{
+	return &planned{stay: stay, left: left, versions: versions, group: group, record: &Record{
 		Kind:             KindTransfer,
 		Way:              way,
 		State:            StateWaiting,
@@ -164,7 +171,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		TargetEndpoint:   fsops.EndpointOf(target),
 		Options:          options,
 		Steps:            []Step{{Name: "start", At: s.deps.Now()}},
-		Log:              logged,
+		Log:              s.stayLog(len(stay), len(left), source, target),
 		Members:          members,
 		Size:             src.torrent.Size,
 	}}, nil
@@ -192,11 +199,13 @@ func (s *Service) groupFolder(ctx context.Context, req PlacementRequest, target 
 	return placement, folderOf, nil
 }
 
-func leaveFilesToSource(members []Member, way Way, after After) {
+func leaveFilesToSource(members []Member, way Way, after After, othersStay bool) {
 	switch after {
 	case AfterKeepSeeding, AfterKeepStopped:
 	case AfterRemoveWithFiles, AfterKeepFiles:
-		return
+		if !othersStay {
+			return
+		}
 	}
 	if way != WayNone {
 		return
@@ -204,6 +213,14 @@ func leaveFilesToSource(members []Member, way Way, after After) {
 	for i := range members {
 		members[i].Placement.AutoTMM = false
 	}
+}
+
+func hashesOf(group []*source) []infohash.Hash {
+	hashes := make([]infohash.Hash, len(group))
+	for i, src := range group {
+		hashes[i] = src.hash
+	}
+	return hashes
 }
 
 func (s *Service) ruleChecks(ctx context.Context, req Request, source *models.Instance, first *source, stay, others []infohash.Hash) (versions []infohash.Hash, err error) {
@@ -341,7 +358,8 @@ func folderOfGroup(td fsops.PathDialect, group []*source, target *models.Instanc
 	top := topFolder(td, saves)
 	if td.Dir(top) == top && slices.ContainsFunc(saves, func(save string) bool { return save != top }) {
 		i := slices.IndexFunc(saves, func(save string) bool { return save != saves[0] })
-		return "", refuse("%s and %s share files, but their save paths %q and %q have no common folder below the root of the filesystem. Give a save path.",
+		return "", refuse("%s and %s share files, but their save paths %q and %q have no common folder below the root of the filesystem. "+
+			`Give a save path, or turn off "Move its cross-seeds too" to leave the cross-seeds on the source.`,
 			group[0].torrent.Name, group[i].torrent.Name, saves[0], saves[i])
 	}
 	return top, nil

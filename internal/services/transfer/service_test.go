@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -21,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -1362,6 +1364,72 @@ func TestTransferKeepsSourceFiles(t *testing.T) {
 		require.True(t, r.src.Has(episode))
 		require.Equal(t, contents(s, showName), tree(t, r.srcDir))
 		require.Contains(t, logOf(record), "kept its files, because another torrent reads them: 70 B stay in use.")
+	})
+	for _, tc := range []struct {
+		name   string
+		source side
+	}{
+		{"a cross-seed added after the last read, removed by qui", overSFTP},
+		{"a cross-seed added after the last read, removed by qBittorrent", noAccess},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRigOn(t, tc.source, onDisk)
+			if tc.source == noAccess {
+				r.connect()
+			}
+			s := newShow(t, showName)
+			r.seed(s)
+			episode := ""
+			r.dst.SetOnWrite(func(endpoint string) {
+				if endpoint == "torrents/start" && episode == "" {
+					episode = r.seedEpisode(s)
+				}
+			})
+
+			record := r.run(r.request(s))
+
+			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+			require.False(t, r.src.Has(s.hash))
+			require.True(t, r.src.Has(episode))
+			require.Equal(t, contents(s, showName), tree(t, r.srcDir))
+			require.Contains(t, logOf(record), "kept its files, because another torrent reads them: 70 B stay in use.")
+		})
+	}
+	t.Run("the torrents of the source cannot be read before the removal, so the retry checks again", func(t *testing.T) {
+		r := newRigOn(t, noAccess, onDisk)
+		r.connect()
+		s := newShow(t, showName)
+		r.seed(s)
+		var unreadable atomic.Bool
+		r.dst.SetOnWrite(func(endpoint string) {
+			if endpoint == "torrents/start" {
+				unreadable.Store(true)
+			}
+		})
+		r.src.OnSync = func() {
+			r.src.FailSyncs = 0
+			if unreadable.Load() {
+				r.src.FailSyncs = math.MaxInt
+			}
+		}
+
+		record := r.run(r.request(s))
+
+		require.Equal(t, transfer.FailureTemporary, record.FailureClass, record.FailureReason)
+		require.Contains(t, record.FailureReason, "qui cannot read the torrents of seedbox and removes nothing there until it can")
+		require.True(t, r.src.Has(s.hash))
+		require.Equal(t, contents(s, showName), tree(t, r.srcDir))
+
+		unreadable.Store(false)
+		r.setClock(clock.Add(2 * time.Hour))
+		r.svc.Wake()
+		r.svc.Wait()
+
+		record = r.get(record.ID)
+		require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+		require.False(t, r.src.Has(s.hash))
+		require.Empty(t, tree(t, r.srcDir))
+		require.Contains(t, logOf(record), "Removed the torrent and its files from seedbox.")
 	})
 	t.Run("another instance on the same SSH server", func(t *testing.T) {
 		r := newRig(t)
