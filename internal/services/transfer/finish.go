@@ -635,14 +635,7 @@ func (j *job) after(ctx context.Context) error {
 		return nil
 	case AfterRemoveWithFiles, AfterKeepFiles:
 	}
-	keep := ""
-	if j.removesFiles() {
-		keep = j.keepReason(ctx)
-	}
-	if err := j.stepWith(ctx, StateFinishing, stepRemoveFromSource, keep); err != nil {
-		return err
-	}
-	return j.removeFromSource(ctx, keep)
+	return j.removeFromSource(ctx, "")
 }
 
 func (j *job) removesFiles() bool {
@@ -690,19 +683,19 @@ func (j *job) finishRemoval(ctx context.Context) error {
 			keep = step.Detail
 		}
 	}
-	if keep == "" && j.removesFiles() {
-		keep = j.keepReason(ctx)
-	}
-	if err := j.stepWith(ctx, StateFinishing, stepRemoveFromSource, keep); err != nil {
-		return err
-	}
 	return j.removeFromSource(ctx, keep)
 }
 
 func (j *job) removeFromSource(ctx context.Context, keep string) error {
-	present, err := j.svc.deps.Sync.GetTorrentRefsFresh(ctx, j.source.ID, qbittorrent.TorrentRefFilter{Hashes: j.memberHashes()})
-	if err != nil {
-		return temporary("qui cannot read the torrents of %s: %v", j.source.Name, err)
+	present, readErr := j.svc.deps.Sync.GetTorrentRefsFresh(ctx, j.source.ID, qbittorrent.TorrentRefFilter{Hashes: j.memberHashes()})
+	if readErr == nil && keep == "" && j.removesFiles() {
+		keep = j.keepReason(ctx, present)
+	}
+	if err := j.stepWith(ctx, StateFinishing, stepRemoveFromSource, keep); err != nil {
+		return err
+	}
+	if readErr != nil {
+		return temporary("qui cannot read the torrents of %s and removes nothing there until it can: %v", j.source.Name, readErr)
 	}
 	withFiles := j.srcFiles == nil && j.removesFiles() && keep == ""
 	if len(present) > 0 {
@@ -763,7 +756,7 @@ func (j *job) startTarget(ctx context.Context, p *part) error {
 	return temporary("%s on %s did not start to seed: qBittorrent shows %q.", j.the(p, "The"), inst.Name, last)
 }
 
-func (j *job) keepReason(ctx context.Context) string {
+func (j *job) keepReason(ctx context.Context, present []*qbt.Torrent) string {
 	if j.rec.Way == WayNone {
 		return j.target.Name + " reads the same files"
 	}
@@ -801,16 +794,12 @@ func (j *job) keepReason(ctx context.Context) string {
 		return "another torrent reads them"
 	}
 	if j.srcFiles != nil {
-		return j.changedOnSource(ctx)
+		return j.changedOnSource(ctx, present)
 	}
 	return ""
 }
 
-func (j *job) changedOnSource(ctx context.Context) string {
-	present, err := j.svc.deps.Sync.GetTorrentRefsFresh(ctx, j.source.ID, qbittorrent.TorrentRefFilter{Hashes: j.memberHashes()})
-	if err != nil {
-		return "qui cannot read the torrents on " + j.source.Name
-	}
+func (j *job) changedOnSource(ctx context.Context, present []*qbt.Torrent) string {
 	for _, p := range j.parts {
 		i := slices.IndexFunc(present, func(t *qbt.Torrent) bool { return p.Hash.Is(t.Hash) })
 		if i < 0 {
