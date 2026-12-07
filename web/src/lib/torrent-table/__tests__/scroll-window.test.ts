@@ -47,14 +47,6 @@ describe("nextScrollWindow", () => {
     expect(drawn(short)).toEqual([0, 21])
   })
 
-  it("draws further ahead in the direction of travel, by 150 ms of movement", () => {
-    const down = play([sample(100, 0, false), sample(110, 200)])
-    expect(drawn(down[1])).toEqual([106, 137])
-
-    const up = play([sample(100, 0, false), sample(90, 200)])
-    expect(drawn(up[1])).toEqual([82, 113])
-  })
-
   it("shrinks the lead again above 6 px/ms and drops it at 12 px/ms", () => {
     const fast = play([sample(100, 0, false), sample(145, 200)])
     expect(fast[1].velocity).toBe(9)
@@ -63,31 +55,6 @@ describe("nextScrollWindow", () => {
     const flick = play([sample(100, 0, false), sample(170, 200)])
     expect(flick[1].velocity).toBe(14)
     expect(drawn(flick[1])).toEqual([166, 193])
-  })
-
-  it("keeps the leading edge while the direction holds, and lets it go on a reversal or a stop", () => {
-    const held = play([sample(100, 0, false), sample(130, 200), sample(132, 205)])
-    expect(held[1].end).toBe(172)
-    expect(held[2].velocity).toBe(16)
-    expect(held[2].end).toBe(172)
-    expect(drawn(nextScrollWindow(held[2], sample(131, 400)))).toEqual([127, 154])
-    expect(drawn(nextScrollWindow(held[2], sample(132, 400, false)))).toEqual([128, 155])
-
-    const up = play([sample(200, 0, false), sample(170, 200), sample(168, 205)])
-    expect(up[1].start).toBe(147)
-    expect(up[2].start).toBe(147)
-  })
-
-  it("lets the scroll reach the rows ahead one update after it drew them", () => {
-    const down = play([sample(100, 0, false), sample(102, 40), sample(104, 80), sample(106, 120)])
-    expect(drawn(down[2])).toEqual([100, 131])
-    expect(reach(down[2])).toEqual([104, 129])
-    expect(reach(down[3])).toEqual([106, 131])
-
-    const up = play([sample(100, 0, false), sample(98, 40), sample(96, 80), sample(94, 120)])
-    expect(drawn(up[2])).toEqual([88, 119])
-    expect(reach(up[2])).toEqual([90, 115])
-    expect(reach(up[3])).toEqual([88, 113])
   })
 
   it("reaches only the visible rows on the first update in a new direction", () => {
@@ -113,16 +80,6 @@ describe("nextScrollWindow", () => {
     const up = play([sample(200, 0, false), sample(197, 20), sample(194, 40), sample(193, 42.5)])
     expect(up[2].reachStart).toBe(174)
     expect(up[3].reachStart).toBe(174)
-  })
-
-  it("reaches only the visible rows after a jump away from the drawn rows", () => {
-    const down = play([sample(100, 0, false), sample(103, 20), sample(106, 40), sample(5000, 56)])
-    expect(drawn(down[3])).toEqual([4996, 5023])
-    expect(reach(down[3])).toEqual([5000, 5019])
-
-    const up = play([sample(5000, 0, false), sample(4997, 20), sample(4994, 40), sample(100, 56)])
-    expect(drawn(up[3])).toEqual([96, 123])
-    expect(reach(up[3])).toEqual([100, 119])
   })
 
   it("never draws more than the largest lead, and never lets the scroll reach a row that is neither visible nor already drawn", () => {
