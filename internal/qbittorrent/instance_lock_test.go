@@ -46,6 +46,8 @@ func newLockRig(t *testing.T) *lockRig {
 				`"` + lockHashB + `":{"name":"B","save_path":"/data/tv","content_path":"/data/tv/B","category":"tv","state":"stalledUP","progress":1}}}`))
 		case "/api/v2/app/webapiVersion":
 			_, _ = w.Write([]byte("2.11.4"))
+		case "/api/v2/torrents/removeTags":
+			w.WriteHeader(http.StatusConflict)
 		case "/api/v2/torrents/add":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{}`))
@@ -300,6 +302,10 @@ func TestAWriteCountsOnTheTorrentsThatItNames(t *testing.T) {
 	require.Equal(t, onB, r.sm.LastWriteOn(1, []infohash.Hash{b}))
 	require.Equal(t, finished, r.sm.FinishedWrites(1), "a tag passes no write gate")
 
+	beforeFailed := lock.editCount()
+	require.Error(t, r.sm.RemoveTags(t.Context(), 1, []string{lockHashB}, "kept"))
+	require.Greater(t, r.sm.LastWriteOn(1, []infohash.Hash{b}), beforeFailed, "a write that fails can still have changed the torrent")
+
 	for _, write := range []struct {
 		name   string
 		change Change
@@ -313,6 +319,11 @@ func TestAWriteCountsOnTheTorrentsThatItNames(t *testing.T) {
 		release()
 		require.Equal(t, lock.editCount(), r.sm.LastWriteOn(1, []infohash.Hash{b}), "%s counts on each torrent", write.name)
 	}
+	seen, finishedBefore := len(r.seen()), r.sm.FinishedWrites(1)
+	require.NoError(t, r.sm.CreateCategory(t.Context(), 1, "new", "/data/new"))
+	require.Equal(t, []string{"write torrents/createCategory"}, r.seen()[seen:], "the write gate asks qBittorrent nothing")
+	require.Equal(t, finishedBefore+1, r.sm.FinishedWrites(1), "a new category passes the write gate")
+
 	beforeAdd := lock.editCount()
 	_, err := r.sm.AddTorrent(t.Context(), 1, []byte("d4:infod4:name1:Xee"), nil)
 	require.NoError(t, err)

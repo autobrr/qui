@@ -1267,10 +1267,11 @@ func (sm *SyncManager) editTorrents(ctx context.Context, instanceID int, hashes 
 	if cleanup != nil {
 		folders = sm.PrepareFolderCleanup(ctx, instanceID, cleanup.On(ids))
 	}
-	if err := call(client, ids); err != nil {
+	err = call(client, ids)
+	sm.instanceLocks.of(instanceID).noteEdit(formsOf(sm.torrentsNamed(ctx, instanceID, infohash.ParseAll(hashes))))
+	if err != nil {
 		return err
 	}
-	sm.instanceLocks.of(instanceID).noteEdit(formsOf(sm.torrentsNamed(ctx, instanceID, infohash.ParseAll(hashes))))
 	folders.Queue()
 	sm.syncAfterModification(instanceID, client, operation)
 	return nil
@@ -3927,6 +3928,11 @@ func (sm *SyncManager) CreateCategory(ctx context.Context, instanceID int, name 
 		return fmt.Errorf("failed to get client: %w", err)
 	}
 
+	finish, err := sm.lockWrite(ctx, instanceID, Actor{})
+	if err != nil {
+		return err
+	}
+	defer finish(nil)
 	if err := client.api.CreateCategoryCtx(ctx, name, path); err != nil {
 		return err
 	}
