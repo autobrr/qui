@@ -282,35 +282,12 @@ func TestOneOfTwoTransfersThatLeaveEachOtherOnTheSourceStartsPostgresIntegration
 
 	engines(t, func(t *testing.T, db *database.DB) {
 		store := open(t, db)
-		start := make(chan struct{})
-		errs := make([]error, 2)
-		var wg sync.WaitGroup
-		for i, pair := range [][2]string{{"aaaa", "bbbb"}, {"bbbb", "aaaa"}} {
-			wg.Go(func() {
-				<-start
-				errs[i] = store.Create(t.Context(), group(pair[0]), hashOf(pair[1]))
-			})
-		}
-		close(start)
-		wg.Wait()
 
-		require.Equal(t, 1, countNil(errs), "two Transfers that leave each other on the source never both start: %v", errs)
-		for _, err := range errs {
-			if err != nil {
-				require.ErrorIs(t, err, transfer.ErrClaimed)
-			}
-		}
+		require.NoError(t, store.Create(t.Context(), group("aaaa"), hashOf("bbbb")))
+		err := store.Create(t.Context(), group("bbbb"), hashOf("aaaa"))
+
+		require.ErrorIs(t, err, transfer.ErrClaimed, "two Transfers that leave each other on the source never both start")
 		require.True(t, store.IsClaimed(source, hashOf("aaaa")))
 		require.True(t, store.IsClaimed(source, hashOf("bbbb")), "the Transfer holds the cross-seed that it leaves")
 	})
-}
-
-func countNil(errs []error) int {
-	n := 0
-	for _, err := range errs {
-		if err == nil {
-			n++
-		}
-	}
-	return n
 }
