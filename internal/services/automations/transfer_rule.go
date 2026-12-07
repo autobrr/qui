@@ -8,7 +8,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"time"
 
@@ -91,14 +90,19 @@ func (s *Service) planTransfer(ctx context.Context, instanceID int, hash string,
 		}
 		pending.savePath = transfer.Given(resolved)
 		d := fsops.ClientPaths(torrent.SavePath)
-		if ok && currentSavePathRef.MatchString(action.SavePath) && d.Clean(resolved) == d.Clean(torrent.SavePath) {
+		if ok && d.Clean(resolved) == d.Clean(torrent.SavePath) && followsCurrentSavePath(action.SavePath, torrent, state, evalCtx, resolved) {
 			pending.savePath = transfer.FromSource()
 		}
 	}
 	return pending, true
 }
 
-var currentSavePathRef = regexp.MustCompile(`\{\{[^}]*\.CurrentSavePath\b`)
+func followsCurrentSavePath(path string, torrent qbt.Torrent, state *torrentDesiredState, evalCtx *EvalContext, resolved string) bool {
+	data := torrentPathData(torrent, state, evalCtx)
+	data["CurrentSavePath"] = torrent.SavePath + "-"
+	other, err := executePathTemplate(path, data)
+	return err == nil && other != resolved
+}
 
 func transfersAfterMoves(transfers []pendingTransfer, moved map[string]ruleRef) []pendingTransfer {
 	ready := transfers[:0]

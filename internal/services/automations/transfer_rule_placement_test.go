@@ -46,6 +46,9 @@ func TestTransferToInstanceAsksForTheSavePathOfTheSource(t *testing.T) {
 		{name: "a template of a folder below it", action: models.TransferToInstanceAction{SavePath: "{{ .CurrentSavePath }}/moved"}, want: transfer.Given("/data/moved")},
 		{name: "a fixed path that names the variable", savePath: "/data/CurrentSavePath",
 			action: models.TransferToInstanceAction{SavePath: "/data/CurrentSavePath"}, want: transfer.Given("/data/CurrentSavePath")},
+		{name: "a template with a brace in a quoted string", action: models.TransferToInstanceAction{SavePath: `{{ and "}" .CurrentSavePath }}`}, want: transfer.FromSource()},
+		{name: "a template with a brace in a raw string", action: models.TransferToInstanceAction{SavePath: "{{ and `}` .CurrentSavePath }}"}, want: transfer.FromSource()},
+		{name: "a template that does not print the variable", action: models.TransferToInstanceAction{SavePath: `{{ if .CurrentSavePath }}/data{{ end }}`}, want: transfer.Given("/data")},
 		{name: "a template with a backslash on a POSIX path", action: models.TransferToInstanceAction{SavePath: `{{ .CurrentSavePath }}\`}, want: transfer.Given(`/data\`)},
 		{name: "a template with a backslash on a Windows path", savePath: `D:\Data`, action: models.TransferToInstanceAction{SavePath: `{{ .CurrentSavePath }}\`}, want: transfer.FromSource()},
 	} {
