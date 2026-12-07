@@ -136,25 +136,9 @@ func TestTransferTakesTheSelectedCrossSeedsOnly(t *testing.T) {
 			for _, hash := range []string{pack.hash, e1, e2} {
 				require.NotEqual(t, r.src.Has(hash), r.dst.Has(hash), "a torrent is on one side only")
 			}
+			require.Equal(t, tc.left == 0, len(tree(t, r.srcDir)) == 0, "the source keeps the files while a torrent stays")
 		})
 	}
-}
-
-func TestTransferOfASelectedGroupTakesTheFilesFromTheSource(t *testing.T) {
-	r := newRig(t)
-	pack := newPack(t)
-	r.seed(pack)
-	episodeHash := r.seedEpisodeOf(pack, episode2)
-	req := r.request(pack)
-	req.LeaveCrossSeeds = true
-	req.Allowed = transfer.Only(hashes(pack.hash, episodeHash)...)
-
-	record := r.run(req)
-
-	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
-	require.ElementsMatch(t, []string{pack.hash, episodeHash}, memberHashes(record))
-	require.Equal(t, contents(pack, showName), tree(t, r.dstDir))
-	require.Empty(t, tree(t, r.srcDir))
 }
 
 func TestTransferWithNoCopyLeavesTheTargetOnManualManagementWhileACrossSeedStays(t *testing.T) {
