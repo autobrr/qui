@@ -8,11 +8,13 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -395,22 +397,27 @@ func TestTransferTorrentReadsTheFreeSpaceInQBittorrent(t *testing.T) {
 }
 
 func TestTransferTorrentKeepsTheFilesThatTheTargetHad(t *testing.T) {
+	linkToSource := func(t *testing.T, r *rig, _ show) {
+		require.NoError(t, os.MkdirAll(filepath.Join(r.dstDir, showName), 0o755))
+		err := os.Symlink(filepath.Join(r.srcDir, showName, "Show.S01E01.mkv"), filepath.Join(r.dstDir, showName, "Show.S01E01.mkv"))
+		if runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(1314)) {
+			t.Skip("this Windows user cannot make a symlink")
+		}
+		require.NoError(t, err)
+	}
+	const partly = "qui saw only 30 B of 70 B arrive on homelab by BitTorrent, and homelab may read the rest on seedbox"
 	for _, tc := range []struct {
-		name   string
-		place  func(t *testing.T, r *rig, s show)
-		seeds  int
-		reason string
+		name       string
+		place      func(t *testing.T, r *rig, s show)
+		failedRead bool
+		seeds      int
+		reason     string
 	}{
 		{name: "every file", place: func(t *testing.T, r *rig, s show) { write(t, filepath.Join(r.dstDir, showName), s.files) },
 			reason: "homelab had the files before the Transfer"},
-		{name: "a link to a file of the source", place: func(t *testing.T, r *rig, _ show) {
-			require.NoError(t, os.MkdirAll(filepath.Join(r.dstDir, showName), 0o755))
-			err := os.Symlink(filepath.Join(r.srcDir, showName, "Show.S01E01.mkv"), filepath.Join(r.dstDir, showName, "Show.S01E01.mkv"))
-			if runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(1314)) {
-				t.Skip("this Windows user cannot make a symlink")
-			}
-			require.NoError(t, err)
-		}, seeds: 1, reason: "qui saw only 30 B of 70 B arrive on homelab by BitTorrent, and homelab may read the rest on seedbox"},
+		{name: "a link to a file of the source", place: linkToSource, seeds: 1, reason: partly},
+		{name: "a link to a file of the source, checked on the retry after a failed read of the source",
+			place: linkToSource, failedRead: true, seeds: 1, reason: partly},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRigOn(t, overSFTP, noAccess)
@@ -418,8 +425,30 @@ func TestTransferTorrentKeepsTheFilesThatTheTargetHad(t *testing.T) {
 			s := newShow(t, showName)
 			r.seed(s)
 			tc.place(t, r, s)
+			var unreadable atomic.Bool
+			if tc.failedRead {
+				r.dst.SetOnWrite(func(endpoint string) {
+					if endpoint == "torrents/start" {
+						unreadable.Store(true)
+					}
+				})
+				r.src.OnSync = func() {
+					r.src.FailSyncs = 0
+					if unreadable.Load() {
+						r.src.FailSyncs = math.MaxInt
+					}
+				}
+			}
 
 			record := r.run(r.request(s))
+			if tc.failedRead {
+				require.Equal(t, transfer.FailureTemporary, record.FailureClass, record.FailureReason)
+				unreadable.Store(false)
+				r.setClock(clock.Add(2 * time.Hour))
+				r.svc.Wake()
+				r.svc.Wait()
+				record = r.get(record.ID)
+			}
 
 			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 			require.Contains(t, logOf(record), "Removed the torrent from seedbox and kept its files, because "+tc.reason)
