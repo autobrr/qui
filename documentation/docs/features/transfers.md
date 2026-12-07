@@ -65,7 +65,7 @@ When you turn off **Move its cross-seeds too**, a Transfer moves only the torren
 
 The files stay on the source while a cross-seed reads them. They stay even if you select **Remove the torrent and its files from the source**. See [Files that stay on the source](#files-that-stay-on-the-source). If the way is **No copy**, the torrent on the target stays on manual management while a cross-seed on the source reads the same files. That stops qBittorrent on the target from moving the files away from the cross-seeds.
 
-In an automation rule, only torrents that the rule matches in that run join a Transfer. An unmatched cross-seed stays on the source. An unmatched torrent never links two matched torrents into one Transfer. If the rule matches a torrent and all its cross-seeds, they move together. No cross-seed stays on the source, so the source loses the files. A dry run lists the same Transfers as the live run.
+In an automation rule, only torrents that the rule matches in that run join a Transfer. An unmatched cross-seed stays on the source. An unmatched torrent never links two matched torrents into one Transfer. If the rule matches a torrent and all its cross-seeds, they move together. The source loses the files only with **Remove the torrent and its files from the source**. Even then, a cross-seed on hardlinks stays with its files when the way is a [Transfer torrent](#transfer-torrent), or when qui reaches the source [over SSH](#cross-seeds-on-hardlinks). A dry run lists the same Transfers as the live run.
 
 **Retry** takes the same torrents as the first start. It does not include cross-seeds that stayed on the source.
 
