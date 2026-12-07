@@ -191,19 +191,16 @@ func TestAStartAfterAPreviewRefusesAfterAWriteOfQuiOnItsTorrents(t *testing.T) {
 			require.NoError(t, err)
 
 			require.NoError(t, tc.write(r, pack.hash, crossSeed, other))
-			before := r.readsOfQBittorrent()
+			asked := func() [2]int { return [2]int{r.src.RequestsWithout("sync/maindata"), r.dst.Requests()} }
+			before := asked()
 			_, err = r.svc.StartPreviewed(t.Context(), req, preview)
 
-			asked := r.since(before)
 			if tc.stale {
 				require.ErrorIs(t, err, transfer.ErrPlanStale)
 				return
 			}
 			require.NoError(t, err)
-			asked.source["total"] -= asked.source["sync/maindata"]
-			delete(asked.source, "sync/maindata")
-			require.Equal(t, requests{map[string]int{"total": 0}, map[string]int{}}, asked,
-				"the Start asks qBittorrent nothing; the sync after the write reads only sync/maindata")
+			require.Equal(t, before, asked(), "the Start asks qBittorrent nothing; the sync after the write reads only sync/maindata")
 		})
 	}
 }
