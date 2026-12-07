@@ -162,6 +162,8 @@
     "savePathHelp": "대상의 폴더입니다. qui는 토렌트와 크로스시드의 폴더 구조를 그 아래에 유지합니다. 비워 두면 대상에서 카테고리의 저장 경로를 사용하고, 카테고리가 없으면 대상의 기본 저장 경로를 사용합니다. 저장 경로를 비워 두면, 자동 토렌트 관리가 대상의 기본 모드인 경우 토렌트에도 자동 토렌트 관리가 적용됩니다.",
     "savePathPlaceholder": "대상의 기본 저장 경로",
     "savePathPlaceholderCategory": "카테고리의 저장 경로",
+    "savePathFromSource": "원본의 저장 경로 유지",
+    "savePathFromSourceHelp": "각 토렌트가 자신의 폴더를 유지합니다. 대상이 원본과 같은 디스크를 읽을 때 사용하면 파일을 복사하지 않습니다.",
     "category": "카테고리",
     "noCategory": "카테고리 없음",
     "sameAsSource": "원본과 동일",

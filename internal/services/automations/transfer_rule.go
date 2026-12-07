@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -36,7 +37,7 @@ type pendingTransfer struct {
 	torrent       qbt.Torrent
 	trackerDomain string
 	action        *models.TransferToInstanceAction
-	savePath      string
+	savePath      transfer.Part
 	category      transfer.Part
 	rule          ruleRef
 	failureReason string
@@ -79,14 +80,24 @@ func (s *Service) planTransfer(ctx context.Context, instanceID int, hash string,
 	if pending.category, err = transfer.ParseCategory(action.Category, action.CategoryFromSource); err != nil {
 		pending.failureReason = err.Error()
 	}
-	if action.SavePath != "" {
+	if pending.savePath, err = transfer.ParseSavePath(action.SavePath, action.SavePathFromSource); err != nil {
+		pending.failureReason = err.Error()
+	}
+	if action.SavePath != "" && !action.SavePathFromSource {
 		resolved, ok := renderExportSavePath(action.SavePath, torrent, state, evalCtx)
 		if !ok {
 			pending.failureReason = "Save path template resolution failed"
 		}
-		pending.savePath = resolved
+		pending.savePath = transfer.Given(resolved)
+		if ok && strings.Contains(action.SavePath, "CurrentSavePath") && trimSeparators(resolved) == trimSeparators(torrent.SavePath) {
+			pending.savePath = transfer.FromSource()
+		}
 	}
 	return pending, true
+}
+
+func trimSeparators(p string) string {
+	return strings.TrimRight(p, `/\`)
 }
 
 func transfersAfterMoves(transfers []pendingTransfer, moved map[string]ruleRef) []pendingTransfer {

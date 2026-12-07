@@ -165,6 +165,9 @@ func validateInstanceTargets(conditions *models.ActionConditions, owner models.R
 		if _, err := transfer.ParseCategory(action.Category, action.CategoryFromSource); err != nil {
 			return ruleError("Transfer to instance: " + err.Error())
 		}
+		if _, err := transfer.ParseSavePath(action.SavePath, action.SavePathFromSource); err != nil {
+			return ruleError("Transfer to instance: " + err.Error())
+		}
 	}
 	return nil
 }

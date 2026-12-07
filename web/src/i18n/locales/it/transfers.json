@@ -174,6 +174,8 @@
     "savePathHelp": "La cartella sulla destinazione. qui mantiene al suo interno le cartelle del torrent e dei suoi cross-seed. Se vuoto, usa il percorso di salvataggio della categoria sulla destinazione, o il percorso di salvataggio predefinito della destinazione se non c'è una categoria. Con il percorso vuoto, il torrent riceve anche la Gestione automatica dei torrent, se è la modalità predefinita della destinazione.",
     "savePathPlaceholder": "Percorso di salvataggio predefinito della destinazione",
     "savePathPlaceholderCategory": "Percorso di salvataggio della categoria",
+    "savePathFromSource": "Mantieni il percorso di salvataggio della sorgente",
+    "savePathFromSourceHelp": "Ogni torrent mantiene la propria cartella. Usalo quando la destinazione legge lo stesso disco della sorgente, così nessun file viene copiato.",
     "category": "Categoria",
     "noCategory": "Nessuna categoria",
     "sameAsSource": "Come sulla sorgente",

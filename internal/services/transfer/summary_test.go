@@ -27,7 +27,7 @@ func TestSummaryShowsTheTransferThatStartWouldStart(t *testing.T) {
 	s := newShow(t, showName)
 	r.seed(s)
 	req := r.request(s)
-	req.Placement.SavePath = filepath.Join(r.dstDir, "new", "folder")
+	req.Placement.SavePath = transfer.Given(filepath.Join(r.dstDir, "new", "folder"))
 
 	summary, err := r.svc.Summary(t.Context(), req)
 	require.NoError(t, err)
@@ -52,7 +52,7 @@ func TestSummaryOfATransferTorrent(t *testing.T) {
 	s := newShow(t, showName)
 	r.seed(s)
 	req := r.request(s)
-	req.Placement.SavePath = filepath.Join(r.dstDir, "elsewhere")
+	req.Placement.SavePath = transfer.Given(filepath.Join(r.dstDir, "elsewhere"))
 
 	summary, err := r.svc.Summary(t.Context(), req)
 	require.NoError(t, err)

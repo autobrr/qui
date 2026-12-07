@@ -93,6 +93,7 @@ export interface TransferRequest {
   hash: string
   targetInstanceId: number
   savePath: string
+  savePathFromSource: boolean
   category: string
   categoryFromSource: boolean
   tags: string[]

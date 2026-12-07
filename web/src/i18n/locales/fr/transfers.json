@@ -174,6 +174,8 @@
     "savePathHelp": "Le dossier sur la cible. qui garde en dessous les dossiers du torrent et de ses cross-seeds. Vide utilise le chemin de sauvegarde de la catégorie sur la cible, ou le chemin de sauvegarde par défaut de la cible sans catégorie. Avec un chemin vide, le torrent reçoit aussi la Gestion Automatique des Torrents, si c'est le mode par défaut de la cible.",
     "savePathPlaceholder": "Chemin de sauvegarde par défaut de la cible",
     "savePathPlaceholderCategory": "Chemin de sauvegarde de la catégorie",
+    "savePathFromSource": "Garder le chemin de sauvegarde de la source",
+    "savePathFromSourceHelp": "Chaque torrent garde son propre dossier. À utiliser quand la cible lit le même disque que la source, pour qu'aucun fichier ne soit copié.",
     "category": "Catégorie",
     "noCategory": "Aucune catégorie",
     "sameAsSource": "Identique à la source",

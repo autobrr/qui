@@ -1164,6 +1164,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
             exprTransfer = {
               targetInstanceId: transfer.targetInstanceId ?? null,
               savePath: transfer.savePath ?? "",
+              savePathFromSource: transfer.savePathFromSource ?? false,
               category: transfer.category ?? "",
               categoryFromSource: transfer.categoryFromSource ?? false,
               tags: (transfer.tags ?? []).join(", "),
@@ -1576,6 +1577,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
         enabled: true,
         targetInstanceId: input.exprTransfer.targetInstanceId,
         savePath: transfer.savePath.trim(),
+        savePathFromSource: transfer.savePathFromSource || undefined,
         category: (!transfer.categoryFromSource && transfer.category) || undefined,
         categoryFromSource: transfer.categoryFromSource || undefined,
         tags: tags.length > 0 ? tags : undefined,
