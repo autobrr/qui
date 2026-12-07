@@ -10,7 +10,9 @@ export interface TransferFormValue {
   targetInstanceId: number | null
   savePath: string
   category: string
+  categoryFromSource: boolean
   tags: string
+  tagsFromSource: boolean
   after: TransferAfter
   leaveStopped: boolean
   way: TransferWayChoice
@@ -20,7 +22,9 @@ export const emptyTransferForm: TransferFormValue = {
   targetInstanceId: null,
   savePath: "",
   category: "",
+  categoryFromSource: true,
   tags: "",
+  tagsFromSource: true,
   after: "removeWithFiles",
   leaveStopped: false,
   way: "auto",
@@ -33,8 +37,10 @@ export function transferRequestOf(value: TransferFormValue, sourceInstanceId: nu
     hash,
     targetInstanceId: value.targetInstanceId,
     savePath: value.savePath.trim(),
-    category: value.category,
+    category: value.categoryFromSource ? "" : value.category,
+    categoryFromSource: value.categoryFromSource,
     tags: value.tags.split(",").map(tag => tag.trim()).filter(Boolean),
+    tagsFromSource: value.tagsFromSource,
     after: value.after,
     leaveStopped: value.leaveStopped,
     way: value.way,
@@ -42,5 +48,11 @@ export function transferRequestOf(value: TransferFormValue, sourceInstanceId: nu
 }
 
 export function countChangedOptions(value: TransferFormValue): number {
-  return [value.savePath.trim() !== "", value.category !== "", value.tags.trim() !== "", value.way !== "auto", value.leaveStopped].filter(Boolean).length
+  return [
+    value.savePath.trim() !== "",
+    !value.categoryFromSource,
+    value.tags.trim() !== "" || !value.tagsFromSource,
+    value.way !== "auto",
+    value.leaveStopped,
+  ].filter(Boolean).length
 }

@@ -149,6 +149,9 @@ func parseTorrent(data []byte) (*Torrent, bool) {
 func (s *Server) place(t *Torrent, param func(string) string) {
 	a := t.add
 	t.Category = param("category")
+	if _, ok := s.categories[t.Category]; !ok && t.Category != "" {
+		s.categories[t.Category] = ""
+	}
 	t.AutoTMM = param("autoTMM") == "true"
 	t.SavePath = param("savepath")
 	if t.SavePath == "" || t.AutoTMM {

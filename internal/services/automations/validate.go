@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/pkg/pathcmp"
 )
 
@@ -154,12 +155,15 @@ func validateInstanceTargets(conditions *models.ActionConditions, owner models.R
 		}
 	}
 
-	if transfer := conditions.TransferToInstance; transfer != nil {
-		if transfer.Enabled && transfer.TargetInstanceID <= 0 {
+	if action := conditions.TransferToInstance; action != nil {
+		if action.Enabled && action.TargetInstanceID <= 0 {
 			return ruleError("Transfer to instance requires a target instance")
 		}
-		if transfer.Enabled && models.InstanceRuleOwner(transfer.TargetInstanceID) == owner {
+		if action.Enabled && models.InstanceRuleOwner(action.TargetInstanceID) == owner {
 			return ruleError("Transfer target cannot be the same as the source instance")
+		}
+		if _, err := transfer.ParseCategory(action.Category, action.CategoryFromSource); err != nil {
+			return ruleError("Transfer to instance: " + err.Error())
 		}
 	}
 	return nil

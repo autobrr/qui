@@ -164,8 +164,11 @@
     "savePathPlaceholderCategory": "分類的儲存路徑",
     "category": "分類",
     "noCategory": "無分類",
+    "sameAsSource": "與來源相同",
     "tags": "標籤",
     "tagsPlaceholder": "標籤1, 標籤2",
+    "extraTags": "額外標籤",
+    "tagsFromSource": "保留來源的標籤",
     "after": "傳輸完成後",
     "afterHelp": "目標開始做種後，qui 如何處理來源上的種子。",
     "afterOptions": {
@@ -182,7 +185,6 @@
       "copy": "透過 qui 複製",
       "bittorrent": "傳輸種子"
     },
-    "categoryNeedsTarget": "請先選擇目標實例。",
     "moreOptions": "更多選項",
     "moreOptionsHint": "儲存路徑、分類、標籤、方式、在目標上保持停止",
     "changedCount_one": "已變更 {{count}} 項",
@@ -210,6 +212,7 @@
     "free": "目標可用空間",
     "unknown": "未知",
     "freeUnknown": "可用空間未知：在 qBittorrent 5.3 之前，qBittorrent 僅回報其預設儲存路徑的可用空間。",
+    "newCategories_other": "{{instance}} 上的新分類：{{categories}}",
     "notEnoughSpace": "目標的可用空間少於此傳輸所需的空間。",
     "noFileAccess": "qui 無法檢視 {{instance}} 上的檔案，因此同一路徑下內容不同的檔案可能會被取代。",
     "crossSeedsStay_other": "{{count}} 個輔種會留在 {{source}}。它們透過硬連結讀取這些檔案，而 qui 在沒有檔案存取權限時無法在 {{target}} 上建立硬連結。若要一併傳輸，請為 qui 提供 {{target}} 的檔案存取權限（qui 自己的磁碟或 SSH），或在 {{target}} 上重新輔種。",

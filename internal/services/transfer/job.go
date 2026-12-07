@@ -346,6 +346,9 @@ func (j *job) readParts(ctx context.Context, d fsops.PathDialect) error {
 		}
 		parts = append(parts, p)
 	}
+	if err := j.readLabels(ctx, parts); err != nil {
+		return err
+	}
 	for _, p := range parts {
 		if p.TargetInstanceID == j.target.ID || j.crossSeed != nil {
 			continue

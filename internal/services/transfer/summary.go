@@ -6,16 +6,18 @@ package transfer
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/autobrr/qui/internal/models"
 )
 
 type Summary struct {
 	Preview
-	Free         int64
-	FreeKnown    bool
-	NoFileAccess bool
-	Hints        []Hint
+	Free          int64
+	FreeKnown     bool
+	NoFileAccess  bool
+	Hints         []Hint
+	NewCategories []string
 }
 
 func (s *Service) Summary(ctx context.Context, req Request) (*Summary, error) {
@@ -43,6 +45,9 @@ func (s *Service) Summary(ctx context.Context, req Request) (*Summary, error) {
 			saves = append(saves, m.Placement.SavePath)
 		}
 	}
+	if summary.NewCategories, err = s.newCategories(ctx, target, preview.Members); err != nil {
+		return nil, err
+	}
 	d := pathsOf(target, targetFiles, saves[0])
 	dir := topFolder(d, saves)
 	if summary.NoFileAccess {
@@ -67,4 +72,26 @@ func (s *Service) Summary(ctx context.Context, req Request) (*Summary, error) {
 		}
 	}
 	return summary, nil
+}
+
+func (s *Service) newCategories(ctx context.Context, target *models.Instance, members []Member) ([]string, error) {
+	var named []string
+	for _, m := range members {
+		if m.TargetInstanceID == target.ID && m.Placement.Category != "" && !slices.Contains(named, m.Placement.Category) {
+			named = append(named, m.Placement.Category)
+		}
+	}
+	if len(named) == 0 {
+		return nil, nil
+	}
+	categories, err := s.deps.Sync.GetCategories(ctx, target.ID)
+	if err != nil {
+		return nil, fmt.Errorf("read the categories of %s: %w", target.Name, err)
+	}
+	named = slices.DeleteFunc(named, func(name string) bool {
+		_, ok := categories[name]
+		return ok
+	})
+	slices.Sort(named)
+	return named, nil
 }

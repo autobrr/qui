@@ -176,8 +176,11 @@
     "savePathPlaceholderCategory": "Chemin de sauvegarde de la catégorie",
     "category": "Catégorie",
     "noCategory": "Aucune catégorie",
+    "sameAsSource": "Identique à la source",
     "tags": "Étiquettes",
     "tagsPlaceholder": "tag1, tag2",
+    "extraTags": "Étiquettes supplémentaires",
+    "tagsFromSource": "Garder les étiquettes de la source",
     "after": "Après le transfert",
     "afterHelp": "Ce que qui fait du torrent sur la source une fois qu'il est en seed sur la cible.",
     "afterOptions": {
@@ -194,7 +197,6 @@
       "copy": "Copier via qui",
       "bittorrent": "Torrent de transfert"
     },
-    "categoryNeedsTarget": "Sélectionnez d'abord une instance cible.",
     "moreOptions": "Plus d’options",
     "moreOptionsHint": "Chemin de sauvegarde, catégorie, étiquettes, méthode, arrêté sur la cible",
     "changedCount_one": "{{count}} modifiée",
@@ -222,6 +224,8 @@
     "free": "Libre sur la cible",
     "unknown": "Inconnu",
     "freeUnknown": "Espace libre inconnu : avant qBittorrent 5.3, qBittorrent ne l'indique que pour son chemin de sauvegarde par défaut.",
+    "newCategories_one": "Nouvelle catégorie sur {{instance}} : {{categories}}",
+    "newCategories_other": "Nouvelles catégories sur {{instance}} : {{categories}}",
     "notEnoughSpace": "La cible a moins d'espace libre que le transfert n'en demande.",
     "noFileAccess": "qui ne voit pas les fichiers sur {{instance}}, donc un fichier au contenu différent au même chemin peut être remplacé.",
     "crossSeedsStay_one": "{{count}} cross-seed reste sur {{source}}. Il lit ces fichiers via des liens physiques, et qui ne peut pas créer de liens physiques sur {{target}} sans accès aux fichiers. Pour le déplacer aussi, donnez à qui l'accès aux fichiers de {{target}}, sur le disque de qui ou via SSH, ou relancez le cross-seed sur {{target}}.",

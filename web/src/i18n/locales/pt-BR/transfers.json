@@ -176,8 +176,11 @@
     "savePathPlaceholderCategory": "Caminho de salvamento da categoria",
     "category": "Categoria",
     "noCategory": "Sem categoria",
+    "sameAsSource": "Igual à origem",
     "tags": "Tags",
     "tagsPlaceholder": "tag1, tag2",
+    "extraTags": "Tags extras",
+    "tagsFromSource": "Manter as tags da origem",
     "after": "Após a transferência",
     "afterHelp": "O que o qui faz com o torrent na origem quando o destino passa a semeá-lo.",
     "afterOptions": {
@@ -194,7 +197,6 @@
       "copy": "Copiar pelo qui",
       "bittorrent": "Torrent de transferência"
     },
-    "categoryNeedsTarget": "Selecione primeiro uma instância de destino.",
     "moreOptions": "Mais opções",
     "moreOptionsHint": "Caminho de salvamento, categoria, tags, modo, parado no destino",
     "changedCount_one": "{{count}} alterada",
@@ -222,6 +224,8 @@
     "free": "Livre no destino",
     "unknown": "Desconhecido",
     "freeUnknown": "Espaço livre desconhecido: antes da versão 5.3, o qBittorrent só o informa no seu caminho de salvamento padrão.",
+    "newCategories_one": "Nova categoria em {{instance}}: {{categories}}",
+    "newCategories_other": "Novas categorias em {{instance}}: {{categories}}",
     "notEnoughSpace": "O destino tem menos espaço livre do que a transferência precisa.",
     "noFileAccess": "O qui não vê os arquivos em {{instance}}, então um arquivo com outro conteúdo no mesmo caminho pode ser substituído.",
     "crossSeedsStay_one": "{{count}} cross-seed fica em {{source}}. Ele lê estes arquivos por hardlinks, e o qui não consegue criar hardlinks em {{target}} sem acesso aos arquivos. Para movê-lo também, dê ao qui acesso aos arquivos de {{target}}, no próprio disco do qui ou por SSH, ou faça o cross-seed novamente em {{target}}.",
