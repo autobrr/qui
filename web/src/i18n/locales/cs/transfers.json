@@ -214,7 +214,7 @@
       "bittorrent": "Přenosový torrent"
     },
     "moreOptions": "Další možnosti",
-    "moreOptionsHint": "Cesta uložení, kategorie, tagy, způsob, zastavený v cíli",
+    "moreOptionsHint": "Cesta uložení, kategorie, tagy, křížová sdílení, způsob, zastavený v cíli",
     "changedCount_one": "{{count}} změněna",
     "changedCount_few": "{{count}} změněny",
     "changedCount_other": "{{count}} změněno"

@@ -200,7 +200,7 @@
       "bittorrent": "Transfer torrent"
     },
     "moreOptions": "More options",
-    "moreOptionsHint": "Save path, category, tags, way, target start",
+    "moreOptionsHint": "Save path, category, tags, cross-seeds, way, target start",
     "changedCount_one": "{{count}} changed",
     "changedCount_other": "{{count}} changed"
   },

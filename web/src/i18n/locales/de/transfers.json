@@ -200,7 +200,7 @@
       "bittorrent": "Transfer-Torrent"
     },
     "moreOptions": "Weitere Optionen",
-    "moreOptionsHint": "Speicherpfad, Kategorie, Tags, Methode, gestoppt auf dem Ziel",
+    "moreOptionsHint": "Speicherpfad, Kategorie, Tags, Cross-Seeds, Methode, gestoppt auf dem Ziel",
     "changedCount_one": "{{count}} geändert",
     "changedCount_other": "{{count}} geändert"
   },

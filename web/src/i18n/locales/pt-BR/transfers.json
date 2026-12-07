@@ -200,7 +200,7 @@
       "bittorrent": "Torrent de transferência"
     },
     "moreOptions": "Mais opções",
-    "moreOptionsHint": "Caminho de salvamento, categoria, tags, modo, parado no destino",
+    "moreOptionsHint": "Caminho de salvamento, categoria, tags, cross-seeds, modo, parado no destino",
     "changedCount_one": "{{count}} alterada",
     "changedCount_other": "{{count}} alteradas"
   },

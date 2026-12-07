@@ -188,7 +188,7 @@
       "bittorrent": "전송 토렌트"
     },
     "moreOptions": "추가 옵션",
-    "moreOptionsHint": "저장 경로, 카테고리, 태그, 방식, 대상에서 중지 상태 유지",
+    "moreOptionsHint": "저장 경로, 카테고리, 태그, 크로스시드, 방식, 대상에서 중지 상태 유지",
     "changedCount_one": "{{count}}개 변경됨",
     "changedCount_other": "{{count}}개 변경됨"
   },

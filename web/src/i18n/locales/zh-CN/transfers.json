@@ -188,7 +188,7 @@
       "bittorrent": "传输种子"
     },
     "moreOptions": "更多选项",
-    "moreOptionsHint": "保存路径、分类、标签、方式、在目标上保持停止",
+    "moreOptionsHint": "保存路径、分类、标签、辅种、方式、在目标上保持停止",
     "changedCount_one": "已更改 {{count}} 项",
     "changedCount_other": "已更改 {{count}} 项"
   },

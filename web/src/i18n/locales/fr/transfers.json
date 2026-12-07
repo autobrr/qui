@@ -200,7 +200,7 @@
       "bittorrent": "Torrent de transfert"
     },
     "moreOptions": "Plus d’options",
-    "moreOptionsHint": "Chemin de sauvegarde, catégorie, étiquettes, méthode, arrêté sur la cible",
+    "moreOptionsHint": "Chemin de sauvegarde, catégorie, étiquettes, cross-seeds, méthode, arrêté sur la cible",
     "changedCount_one": "{{count}} modifiée",
     "changedCount_other": "{{count}} modifiées"
   },

@@ -200,7 +200,7 @@
       "bittorrent": "Torrent di trasferimento"
     },
     "moreOptions": "Altre opzioni",
-    "moreOptionsHint": "Percorso di salvataggio, categoria, tag, metodo, fermo sulla destinazione",
+    "moreOptionsHint": "Percorso di salvataggio, categoria, tag, cross-seed, metodo, fermo sulla destinazione",
     "changedCount_one": "{{count}} modificata",
     "changedCount_other": "{{count}} modificate"
   },
