@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { SectionError } from "@/components/kit/Section"
 import { TablePlaceholder } from "@/components/kit/Placeholder"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
@@ -117,155 +117,159 @@ export function AutomationActivityRunDialog({
     : `${title} ${t("preferences.activityRunDialog.run")}`
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-5xl max-h-[85dvh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle>{displayTitle}</DialogTitle>
-          <DialogDescription>
-            {formatISOTimestamp(activity.createdAt)} - {t("preferences.activityRunDialog.torrentCount", { count: total })}
-            {activity.outcome === "dry-run" && (
-              <span className="block text-xs text-muted-foreground mt-1">{t("preferences.activityRunDialog.dryRunNote")}</span>
-            )}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="border rounded-md overflow-hidden flex-1 min-h-0 flex flex-col">
-          <Table stickyHeader containerClassName="flex-1 min-h-0">
-            <TableHeader className="bg-muted">
-              <TableRow className="hover:bg-transparent">
-                <TableHead>{t("preferences.activityRunDialog.name")}</TableHead>
-                <TableHead>{t("preferences.activityRunDialog.hash")}</TableHead>
-                <TableHead>{t("preferences.activityRunDialog.tracker")}</TableHead>
-                {showTags && <TableHead>{t("preferences.activityRunDialog.tagsAdded")}</TableHead>}
-                {showTags && <TableHead>{t("preferences.activityRunDialog.tagsRemoved")}</TableHead>}
-                <TableHead className="text-right">{t("preferences.activityRunDialog.size")}</TableHead>
-                <TableHead className="text-right">{t("preferences.activityRunDialog.ratio")}</TableHead>
-                <TableHead className="text-right">{t("preferences.activityRunDialog.added")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => (
-                <TableRow key={item.hash} className="hover:bg-muted/30">
-                  <TableCell className="max-w-[320px]">
-                    <TruncatedText className="block max-w-[320px]">
-                      {incognito.torrentName(item) || incognito.hash(item.hash)}
-                    </TruncatedText>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs">{incognito.hash(item.hash).substring(0, 7)}</span>
-                      <CopyButton value={item.hash} label={t("preferences.activityRunDialog.hash")} className="size-5 text-muted-foreground hover:text-foreground" iconClassName="h-3 w-3" />
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {item.trackerDomain ? (() => {
-                      const tracker = getTrackerDisplay(item.trackerDomain)
-                      return (
-                        <div className="flex items-center gap-1">
-                          <TrackerIconImage tracker={tracker.iconDomain} trackerIcons={trackerIcons} />
-                          {tracker.isCustomized ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <span className="text-xs font-medium cursor-default">{tracker.displayName}</span>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                <p className="text-xs">{t("preferences.activityRunDialog.original", { domain: incognito.tracker(item.trackerDomain) })}</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <span className="text-xs font-medium">{tracker.displayName}</span>
-                          )}
-                        </div>
-                      )
-                    })() : "-"}
-                  </TableCell>
-                  {showTags && <TableCell className="whitespace-normal">
-                    {item.tagsAdded && item.tagsAdded.length > 0 ? (
-                      <div className="flex flex-wrap gap-1">
-                        {item.tagsAdded.map((tag) => (
-                          <Badge key={`add-${item.hash}-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-3/10 border-chart-3/20">
-                            +{incognito.tag(tag)}
-                          </Badge>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">-</span>
-                    )}
-                  </TableCell>}
-                  {showTags && <TableCell className="whitespace-normal">
-                    {item.tagsRemoved && item.tagsRemoved.length > 0 ? (
-                      <div className="flex flex-wrap gap-1">
-                        {item.tagsRemoved.map((tag) => (
-                          <Badge key={`rm-${item.hash}-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-5/10 border-chart-5/20">
-                            -{incognito.tag(tag)}
-                          </Badge>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">-</span>
-                    )}
-                  </TableCell>}
-                  <TableCell className="text-right text-xs text-muted-foreground">
-                    {typeof item.size === "number" ? formatBytes(item.size) : "-"}
-                  </TableCell>
-                  <TableCell className="text-right text-xs text-muted-foreground">
-                    {typeof item.ratio === "number" ? item.ratio.toFixed(2) : "-"}
-                  </TableCell>
-                  <TableCell className="text-right text-xs text-muted-foreground">
-                    {typeof item.addedOn === "number" && item.addedOn > 0 ? formatTimestamp(item.addedOn) : "-"}
-                  </TableCell>
-                </TableRow>
-              ))}
-
-              {runQuery.isLoading && (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={columnCount} className="p-0">
-                    <TablePlaceholder rows={Math.min(Math.max(total, 1), 5)} columns={columnCount} />
-                  </TableCell>
-                </TableRow>
-              )}
-
-              {notAvailable && (
-                <TableRow>
-                  <TableCell colSpan={columnCount} className="p-6 text-center text-muted-foreground">
-                    {t("preferences.activityRunDialog.noActivityTorrents")}
-                  </TableCell>
-                </TableRow>
-              )}
-
-              {!runQuery.isLoading && !notAvailable && runQuery.isError && (
-                <TableRow>
-                  <TableCell colSpan={columnCount} className="p-4 whitespace-normal">
-                    <SectionError queries={[runQuery]} />
-                  </TableCell>
-                </TableRow>
-              )}
-
-              {!runQuery.isLoading && !notAvailable && !runQuery.isError && items.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={columnCount} className="p-6 text-center text-muted-foreground">
-                    {t("preferences.activityRunDialog.noTorrents")}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-
-          {hasMore && (
-            <div className="flex items-center justify-between gap-3 p-2 text-xs text-muted-foreground border-t bg-muted/30">
-              <span>{t("preferences.activityRunDialog.showing", { shown: items.length, total })}</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void runQuery.fetchNextPage()}
-                pending={runQuery.isFetchingNextPage}
-              >
-                {t("preferences.activityRunDialog.loadMore")}
-              </Button>
-            </div>
+    <ResponsiveDialog
+      kind="quick"
+      size="xl"
+      closeButton
+      bodyScroll="none"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={displayTitle}
+      description={(
+        <>
+          {formatISOTimestamp(activity.createdAt)} - {t("preferences.activityRunDialog.torrentCount", { count: total })}
+          {activity.outcome === "dry-run" && (
+            <span className="block text-xs text-muted-foreground mt-1">{t("preferences.activityRunDialog.dryRunNote")}</span>
           )}
-        </div>
-      </DialogContent>
-    </Dialog>
+        </>
+      )}
+    >
+      <div className="border rounded-md overflow-hidden flex-1 min-h-0 flex flex-col">
+        <Table stickyHeader containerClassName="flex-1 min-h-0">
+          <TableHeader className="bg-muted">
+            <TableRow className="hover:bg-transparent">
+              <TableHead>{t("preferences.activityRunDialog.name")}</TableHead>
+              <TableHead>{t("preferences.activityRunDialog.hash")}</TableHead>
+              <TableHead>{t("preferences.activityRunDialog.tracker")}</TableHead>
+              {showTags && <TableHead>{t("preferences.activityRunDialog.tagsAdded")}</TableHead>}
+              {showTags && <TableHead>{t("preferences.activityRunDialog.tagsRemoved")}</TableHead>}
+              <TableHead className="text-right">{t("preferences.activityRunDialog.size")}</TableHead>
+              <TableHead className="text-right">{t("preferences.activityRunDialog.ratio")}</TableHead>
+              <TableHead className="text-right">{t("preferences.activityRunDialog.added")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((item) => (
+              <TableRow key={item.hash} className="hover:bg-muted/30">
+                <TableCell className="max-w-[320px]">
+                  <TruncatedText className="block max-w-[320px]">
+                    {incognito.torrentName(item) || incognito.hash(item.hash)}
+                  </TruncatedText>
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs">{incognito.hash(item.hash).substring(0, 7)}</span>
+                    <CopyButton value={item.hash} label={t("preferences.activityRunDialog.hash")} className="size-5 text-muted-foreground hover:text-foreground" iconClassName="h-3 w-3" />
+                  </div>
+                </TableCell>
+                <TableCell className="text-xs text-muted-foreground">
+                  {item.trackerDomain ? (() => {
+                    const tracker = getTrackerDisplay(item.trackerDomain)
+                    return (
+                      <div className="flex items-center gap-1">
+                        <TrackerIconImage tracker={tracker.iconDomain} trackerIcons={trackerIcons} />
+                        {tracker.isCustomized ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="text-xs font-medium cursor-default">{tracker.displayName}</span>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p className="text-xs">{t("preferences.activityRunDialog.original", { domain: incognito.tracker(item.trackerDomain) })}</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        ) : (
+                          <span className="text-xs font-medium">{tracker.displayName}</span>
+                        )}
+                      </div>
+                    )
+                  })() : "-"}
+                </TableCell>
+                {showTags && <TableCell className="whitespace-normal">
+                  {item.tagsAdded && item.tagsAdded.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {item.tagsAdded.map((tag) => (
+                        <Badge key={`add-${item.hash}-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-3/10 border-chart-3/20">
+                          +{incognito.tag(tag)}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">-</span>
+                  )}
+                </TableCell>}
+                {showTags && <TableCell className="whitespace-normal">
+                  {item.tagsRemoved && item.tagsRemoved.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {item.tagsRemoved.map((tag) => (
+                        <Badge key={`rm-${item.hash}-${tag}`} variant="outline" className="text-10 px-1.5 py-0 h-5 bg-chart-5/10 border-chart-5/20">
+                          -{incognito.tag(tag)}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">-</span>
+                  )}
+                </TableCell>}
+                <TableCell className="text-right text-xs text-muted-foreground">
+                  {typeof item.size === "number" ? formatBytes(item.size) : "-"}
+                </TableCell>
+                <TableCell className="text-right text-xs text-muted-foreground">
+                  {typeof item.ratio === "number" ? item.ratio.toFixed(2) : "-"}
+                </TableCell>
+                <TableCell className="text-right text-xs text-muted-foreground">
+                  {typeof item.addedOn === "number" && item.addedOn > 0 ? formatTimestamp(item.addedOn) : "-"}
+                </TableCell>
+              </TableRow>
+            ))}
+
+            {runQuery.isLoading && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={columnCount} className="p-0">
+                  <TablePlaceholder rows={Math.min(Math.max(total, 1), 5)} columns={columnCount} />
+                </TableCell>
+              </TableRow>
+            )}
+
+            {notAvailable && (
+              <TableRow>
+                <TableCell colSpan={columnCount} className="p-6 text-center text-muted-foreground">
+                  {t("preferences.activityRunDialog.noActivityTorrents")}
+                </TableCell>
+              </TableRow>
+            )}
+
+            {!runQuery.isLoading && !notAvailable && runQuery.isError && (
+              <TableRow>
+                <TableCell colSpan={columnCount} className="p-4 whitespace-normal">
+                  <SectionError queries={[runQuery]} />
+                </TableCell>
+              </TableRow>
+            )}
+
+            {!runQuery.isLoading && !notAvailable && !runQuery.isError && items.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={columnCount} className="p-6 text-center text-muted-foreground">
+                  {t("preferences.activityRunDialog.noTorrents")}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+
+        {hasMore && (
+          <div className="flex shrink-0 items-center justify-between gap-3 p-2 text-xs text-muted-foreground border-t bg-muted/30">
+            <span>{t("preferences.activityRunDialog.showing", { shown: items.length, total })}</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void runQuery.fetchNextPage()}
+              pending={runQuery.isFetchingNextPage}
+            >
+              {t("preferences.activityRunDialog.loadMore")}
+            </Button>
+          </div>
+        )}
+      </div>
+    </ResponsiveDialog>
   )
 }

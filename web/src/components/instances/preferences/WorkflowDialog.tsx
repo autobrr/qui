@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { DisabledOption } from "@/components/query-builder/DisabledOption"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { FieldCombobox } from "@/components/query-builder/FieldCombobox"
@@ -20,23 +23,7 @@ import {
   type Capabilities,
   type DisabledStateValue
 } from "@/components/query-builder/constants"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -112,7 +99,7 @@ import type {
 } from "@/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Folder, Info, Loader2, Plus, X } from "lucide-react"
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from "react"
 import { createPortal, flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -639,6 +626,7 @@ const EXPORT_PATH_DOCS_URL = "https://getqui.com/docs/features/automations/#save
 
 export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rule, onSuccess }: WorkflowDialogProps) {
   const { t } = useTranslation("instances")
+  const formId = useId()
   const isGlobal = scope.kind === "global"
   const { instances, isLoading: instancesLoading, error: instancesError } = useInstances()
   const activeInstances = useMemo(() => (instances ?? []).filter(instance => instance.isActive), [instances])
@@ -1270,6 +1258,15 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     currentForm.current = formState
   }, [formState])
 
+  const resetCustomGroupDraft = useCallback(() => {
+    setShowAddCustomGroup(false)
+    setGroupAddTried(false)
+    setNewGroupId("")
+    setNewGroupKeys([])
+    setNewGroupAmbiguousPolicy("")
+    setNewGroupMinOverlap("90")
+  }, [])
+
   useEffect(() => {
     if (!open) {
       saveCheckRun.current += 1
@@ -1280,8 +1277,9 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
       setActivityRunDialog(null)
       setMovePathServerError(null)
       setMovePathDryRunAttempted(false)
+      resetCustomGroupDraft()
     }
-  }, [open])
+  }, [open, resetCustomGroupDraft])
 
   useEffect(() => {
     if (formState.deleteEnabled && formState.exprDeleteMode === "delete") {
@@ -1332,6 +1330,12 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   }, [])
 
   const shownFieldError = fieldError && fieldError.form === JSON.stringify(formState) ? fieldError : null
+  const groupingVisible = conditionUsesField(formState.actionCondition, "GROUP_SIZE") || conditionUsesField(formState.actionCondition, "IS_GROUPED")
+  const hasCustomGroupDraft = groupingVisible && showAddCustomGroup && (
+    newGroupId.trim().length > 0 ||
+    newGroupKeys.length > 0 ||
+    newGroupAmbiguousPolicy !== ""
+  )
   const existingGroupIds = (formState.exprGrouping?.groups ?? []).map(group => group.id)
   const groupError = groupAddTried ? customGroupError(newGroupId, newGroupKeys.length, existingGroupIds) : null
   const fieldErrorProps = (field: InlineField) => ({
@@ -1932,9 +1936,44 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     return () => clearTimeout(timeout)
   }, [instanceId, livePreviewPayloadKey, scope, t])
 
+  const commitCustomGroupDraft = (input: FormState): FormState | null => {
+    const existingIds = (input.exprGrouping?.groups ?? []).map(group => group.id)
+    const problem = customGroupError(newGroupId, newGroupKeys.length, existingIds)
+    if (problem) {
+      setGroupAddTried(true)
+      document.getElementById(problem.field === "id" ? "group-id" : "group-keys")?.focus()
+      return null
+    }
+
+    const groupDef: GroupDefinition = {
+      id: newGroupId,
+      keys: newGroupKeys,
+      ambiguousPolicy: newGroupAmbiguousPolicy || undefined,
+      minFileOverlapPercent: newGroupAmbiguousPolicy === "verify_overlap" ? parseInt(newGroupMinOverlap, 10) : undefined,
+    }
+
+    const nextState: FormState = {
+      ...input,
+      exprGrouping: {
+        ...input.exprGrouping,
+        groups: [...(input.exprGrouping?.groups || []), groupDef],
+      },
+    }
+
+    setFormState(nextState)
+    currentForm.current = nextState
+    resetCustomGroupDraft()
+    return nextState
+  }
+
   const handleRunDryRunNow = () => {
-    const dryRunInput: FormState = { ...formState }
+    let dryRunInput: FormState = { ...formState }
     setFieldError(null)
+    if (hasCustomGroupDraft) {
+      const nextState = commitCustomGroupDraft(dryRunInput)
+      if (!nextState) return
+      dryRunInput = nextState
+    }
 
     if (!validateCategory(dryRunInput)) return
     if (!validateFreeSpaceSource(dryRunInput)) return
@@ -2102,6 +2141,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     },
     onError: (error) => {
       if (showMovePathServerError(error)) {
+        dispatchSaveFlow({ type: "closed" })
         return
       }
       toast.error(error instanceof Error ? error.message : t("preferences.workflowDialog.toast.saveFailed"))
@@ -2118,7 +2158,12 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     setRegexErrors([])
     setFieldError(null)
 
-    const submitState: FormState = { ...formState }
+    let submitState: FormState = { ...formState }
+    if (hasCustomGroupDraft) {
+      const nextState = commitCustomGroupDraft(submitState)
+      if (!nextState) return
+      submitState = nextState
+    }
 
     if (rule && JSON.stringify(submitState) === JSON.stringify(loadedForm.current)) {
       onOpenChange(false)
@@ -2251,391 +2296,566 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
 
   const setDryRun = (dryRun: boolean) => setFormState(prev => ({ ...prev, dryRun }))
 
+  const handleAddCustomGroup = () => {
+    if (!commitCustomGroupDraft(formState)) return
+    toast.success(t("preferences.workflowDialog.toast.customGroupAdded"))
+  }
+
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-4xl lg:max-w-5xl max-h-[90dvh] flex flex-col p-2 sm:p-6">
-          <div ref={dropdownContainerRef} className="absolute inset-0 pointer-events-none overflow-visible" style={{ zIndex: 100 }}>
-          </div>
-          <DialogHeader>
-            <DialogTitle>
-              {isGlobal
-                ? rule ? t("preferences.workflowDialog.global.editTitle") : t("preferences.workflowDialog.global.addTitle")
-                : rule ? t("preferences.workflowDialog.editWorkflow") : t("preferences.workflowDialog.addWorkflow")}
-            </DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-            <div className="flex-1 overflow-y-auto space-y-3 sm:pr-1">
-              <div className={cn("grid gap-3 sm:items-end", isGlobal ? "sm:grid-cols-[1fr_auto_auto] lg:grid-cols-[1fr_auto_auto_auto]" : "sm:grid-cols-[1fr_auto_auto]")}>
-                <div className="space-y-1.5">
-                  <Label htmlFor="rule-name">{t("preferences.workflowDialog.nameLabel")}</Label>
-                  <Input
-                    value={formState.name}
-                    onChange={(e) => setFormState(prev => ({ ...prev, name: e.target.value }))}
-                    aria-required
-                    placeholder={t("preferences.workflowDialog.namePlaceholder")}
-                    autoComplete="off"
-                    {...fieldErrorProps("name")}
-                  />
-                  {fieldErrorText("name")}
-                </div>
-                <div className="flex items-center gap-2 rounded-md border px-3 py-2">
-                  <Switch
-                    id="rule-enabled"
-                    checked={formState.enabled}
-                    onCheckedChange={(checked) => setFormState(prev => ({ ...prev, enabled: checked }))}
-                  />
-                  <Label htmlFor="rule-enabled" className="text-sm cursor-pointer whitespace-nowrap">{t("preferences.workflowDialog.footer.enabled")}</Label>
-                </div>
-                <div className="flex items-center gap-2 rounded-md border px-3 py-2">
-                  <Switch
-                    id="all-trackers"
-                    checked={formState.applyToAllTrackers}
-                    onCheckedChange={(checked) => setFormState(prev => ({
-                      ...prev,
-                      applyToAllTrackers: checked,
-                      trackerDomains: checked ? [] : prev.trackerDomains,
-                    }))}
-                  />
-                  <Label htmlFor="all-trackers" className="text-sm cursor-pointer whitespace-nowrap">{t("preferences.workflowDialog.allTrackers")}</Label>
-                </div>
-                {isGlobal && (
-                  <div className="flex items-center lg:h-[38px]">
-                    <GlobalDraftInstancePicker
-                      draft={globalDraft}
-                      instances={activeInstances}
-                      value={instanceId}
-                      onChange={pickInstance}
-                      label={t("preferences.workflowDialog.global.previewOn")}
-                      disabled={activeInstances.length === 0}
-                      help={t("preferences.workflowDialog.global.pickerHint")}
-                    />
-                  </div>
+      <ResponsiveDialog
+        kind="form"
+        size="xl"
+        bodyScroll="none"
+        open={open}
+        onOpenChange={onOpenChange}
+        dismissible={!(createOrUpdate.isPending || savePending)}
+        title={isGlobal
+          ? rule ? t("preferences.workflowDialog.global.editTitle") : t("preferences.workflowDialog.global.addTitle")
+          : rule ? t("preferences.workflowDialog.editWorkflow") : t("preferences.workflowDialog.addWorkflow")}
+        footer={(
+          <DialogActions
+            secondary={(
+              <>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full min-h-full"
+                        onClick={handleRunDryRunNow}
+                        disabled={createOrUpdate.isPending || savePending || Boolean(movePathError)}
+                        pending={dryRunNowMutation.isPending}
+                      >
+                        {t("preferences.workflowDialog.runDryRunNow")}
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-[280px]">{t("preferences.workflowDialog.advanced.dryRunNowHelp")}</TooltipContent>
+                </Tooltip>
+                {rule && (
+                  <Button type="button" variant="outline" onClick={() => setShowRunNowDialog(true)}>
+                    {t("preferences.runWorkflowNow.action")}
+                  </Button>
                 )}
+              </>
+            )}
+          >
+            <Button type="button" variant="outline" disabled={createOrUpdate.isPending || savePending} onClick={() => onOpenChange(false)}>
+              {t("preferences.workflowDialog.cancel")}
+            </Button>
+            <Button type="submit" form={formId} disabled={movePathBlocksSave} pending={createOrUpdate.isPending || savePending}>
+              {rule ? t("preferences.workflowDialog.save") : t("preferences.workflowDialog.create")}
+            </Button>
+          </DialogActions>
+        )}
+      >
+        <div ref={dropdownContainerRef} className="fixed inset-0 pointer-events-none overflow-visible" style={{ zIndex: 100 }} />
+        <form id={formId} onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-3 sm:pr-1">
+            <div className={cn("grid gap-3 sm:items-end", isGlobal ? "sm:grid-cols-[1fr_auto_auto] lg:grid-cols-[1fr_auto_auto_auto]" : "sm:grid-cols-[1fr_auto_auto]")}>
+              <div className="space-y-1.5">
+                <Label htmlFor="rule-name">{t("preferences.workflowDialog.nameLabel")}</Label>
+                <Input
+                  value={formState.name}
+                  onChange={(e) => setFormState(prev => ({ ...prev, name: e.target.value }))}
+                  aria-required
+                  placeholder={t("preferences.workflowDialog.namePlaceholder")}
+                  autoComplete="off"
+                  {...fieldErrorProps("name")}
+                />
+                {fieldErrorText("name")}
               </div>
-
-              {isGlobal && <GlobalRuleWillNotRun draft={globalDraft} />}
-
-              {!formState.applyToAllTrackers && (
-                <div className="space-y-1.5 rounded-md outline-none" {...fieldErrorProps("trackers")}>
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <Label>{t("preferences.workflowDialog.trackersLabel")}</Label>
-                    {(formState.trackerDomains.length > 0 || formState.trackerMatchMode !== "include") && <div className="flex items-center border rounded-md">
-                      <Button
-                        type="button"
-                        variant={formState.trackerMatchMode === "include" ? "secondary" : "ghost"}
-                        size="sm"
-                        className="px-2 h-7 rounded-r-none text-xs"
-                        onClick={() => setFormState(prev => ({ ...prev, trackerMatchMode: "include" }))}
-                      >
-                        {t("preferences.workflowDialog.trackerMatchInclude")}
-                      </Button>
-                      <div className="w-[1px] bg-border h-4" />
-                      <Button
-                        type="button"
-                        variant={formState.trackerMatchMode === "exclude" ? "secondary" : "ghost"}
-                        size="sm"
-                        className="px-2 h-7 rounded-l-none text-xs"
-                        onClick={() => setFormState(prev => ({ ...prev, trackerMatchMode: "exclude" }))}
-                      >
-                        {t("preferences.workflowDialog.trackerMatchExclude")}
-                      </Button>
-                    </div>}
-                  </div>
-                  <MultiSelect
-                    options={trackerOptions}
-                    selected={formState.trackerDomains}
-                    onChange={(next) => setFormState(prev => ({
-                      ...prev,
-                      trackerDomains: next,
-                      trackerMatchMode: prev.trackerMatchMode === "mixed" ? "include" : prev.trackerMatchMode,
-                    }))}
-                    placeholder={trackersQuery.isLoading ? <LoadingNote>{t("preferences.workflowDialog.trackersLoading")}</LoadingNote> : t("preferences.workflowDialog.trackersPlaceholder")}
-                    title={t("preferences.workflowDialog.trackersPlaceholder")}
-                    creatable
-                    onCreateOption={(value) => setFormState(prev => ({
-                      ...prev,
-                      trackerDomains: [...prev.trackerDomains, value],
-                      trackerMatchMode: prev.trackerMatchMode === "mixed" ? "include" : prev.trackerMatchMode,
-                    }))}
-                    hideCheckIcon
+              <div className="flex items-center gap-2 rounded-md border px-3 py-2">
+                <Switch
+                  id="rule-enabled"
+                  checked={formState.enabled}
+                  onCheckedChange={(checked) => setFormState(prev => ({ ...prev, enabled: checked }))}
+                />
+                <Label htmlFor="rule-enabled" className="text-sm cursor-pointer whitespace-nowrap">{t("preferences.workflowDialog.footer.enabled")}</Label>
+              </div>
+              <div className="flex items-center gap-2 rounded-md border px-3 py-2">
+                <Switch
+                  id="all-trackers"
+                  checked={formState.applyToAllTrackers}
+                  onCheckedChange={(checked) => setFormState(prev => ({
+                    ...prev,
+                    applyToAllTrackers: checked,
+                    trackerDomains: checked ? [] : prev.trackerDomains,
+                  }))}
+                />
+                <Label htmlFor="all-trackers" className="text-sm cursor-pointer whitespace-nowrap">{t("preferences.workflowDialog.allTrackers")}</Label>
+              </div>
+              {isGlobal && (
+                <div className="flex items-center lg:h-[38px]">
+                  <GlobalDraftInstancePicker
+                    draft={globalDraft}
+                    instances={activeInstances}
+                    value={instanceId}
+                    onChange={pickInstance}
+                    label={t("preferences.workflowDialog.global.previewOn")}
+                    disabled={activeInstances.length === 0}
+                    help={t("preferences.workflowDialog.global.pickerHint")}
                   />
-                  {fieldErrorText("trackers")}
                 </div>
               )}
+            </div>
 
-              <div className="space-y-3">
-                <div
-                  className="space-y-1.5 rounded-md outline-none"
-                  {...fieldErrorProps("conditions")}
-                  aria-describedby={shownFieldError?.field === "conditions" ? (regexErrors.length > 0 ? "workflow-regex-errors" : `${inlineFieldId("conditions")}-error`) : undefined}
-                >
-                  <Label>{t("preferences.workflowDialog.conditionsLabel")}</Label>
-                  <QueryBuilder
-                    condition={formState.actionCondition}
-                    onChange={(condition) => {
-                      setFormState(prev => ({ ...prev, actionCondition: condition }))
-                      setRegexErrors([])
-                    }}
-                    allowEmpty
-                    categoryOptions={categoryOptions}
-                    categoriesLoading={metadataLoading}
-                    disabledFields={getDisabledFields(fieldCapabilities, isRemoteInstance, t)}
-                    disabledStateValues={getDisabledStateValues(fieldCapabilities, t)}
-                    fieldHints={isDeleteRule ? RAW_TRACKER_FIELDS.map(field => ({ field, hint: t("preferences.workflowDialog.delete.rawTrackerHint") })) : undefined}
-                    groupOptions={groupedConditionOptions}
-                  />
-                  {mixedActionConditions && (
-                    <div className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm">
-                      <p>{t("preferences.workflowDialog.mixedActionConditions")}</p>
-                    </div>
-                  )}
-                  {formState.deleteEnabled && !formState.actionCondition && (
-                    <div id={`${inlineFieldId("conditions")}-error`} className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm">
-                      <p className="font-medium text-destructive">{t("preferences.workflowDialog.toast.deleteRequiresCondition")}</p>
-                    </div>
-                  )}
-                  {regexErrors.length > 0 && (
-                    <div id="workflow-regex-errors" className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm">
-                      <p className="font-medium text-destructive mb-1">{t("preferences.workflowDialog.invalidRegexPattern")}</p>
-                      {regexErrors.map((err, i) => (
-                        <p key={i} className="text-destructive/80 text-xs">
-                          <span className="font-mono">{err.pattern}</span>: {err.message}
-                        </p>
-                      ))}
-                      <p className="text-muted-foreground text-xs mt-2">{t("preferences.workflowDialog.regexHelp")}</p>
-                    </div>
-                  )}
+            {isGlobal && <GlobalRuleWillNotRun draft={globalDraft} />}
 
-                  {ruleUsesFreeSpace && (
-                    <div className="rounded-lg border p-3 space-y-2 outline-none" {...fieldErrorProps("freeSpace")}>
-                      {fieldErrorText("freeSpace")}
-                      <div className="flex items-center gap-1.5">
-                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.freeSpace.title")}</Label>
-                        <Tooltip>
-                          <TooltipTrigger
-                            className="inline-flex items-center text-muted-foreground hover:text-foreground"
-                            aria-label={t("preferences.workflowDialog.freeSpace.aria")}
-                          >
-                            <Info className="h-3.5 w-3.5" />
-                          </TooltipTrigger>
-                          <TooltipContent side="left" className="max-w-[320px]">
-                            <p>{t("preferences.workflowDialog.freeSpace.description")}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </div>
-                      <Select
-                        value={formState.exprFreeSpaceSourceType}
-                        onValueChange={(value) => {
-                          const nextType = value as FormState["exprFreeSpaceSourceType"]
-                          setFormState(prev => prev.exprFreeSpaceSourceType === nextType? prev: {
-                            ...prev,
-                            exprFreeSpaceSourceType: nextType,
-                            exprFreeSpaceSourcePath: "",
-                          })
-                          handleFreeSpacePathInputChange("")
-                        }}
-                      >
-                        <SelectTrigger className="h-8 text-xs">
-                          <SelectValue placeholder={t("preferences.workflowDialog.freeSpace.selectSource")} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="qbittorrent">{t("preferences.workflowDialog.freeSpace.defaultSource")}</SelectItem>
-                          <SelectItem value="path" disabled={!pathSourceAvailable}>
-                            {pathSourceWindowsBlocked? t("preferences.workflowDialog.freeSpace.pathSourceWindowsUnsupported"): !pathSourceAvailable? t("preferences.workflowDialog.freeSpace.pathSourceFilesystemAccessRequired"): t("preferences.workflowDialog.freeSpace.pathSource")}
-                          </SelectItem>
-                          <SelectItem value="qbitPath" disabled={supportsFreeSpaceAtPath === false}>
-                            {supportsFreeSpaceAtPath === false? t("preferences.workflowDialog.freeSpace.qbitPathSourceUnsupported"): t("preferences.workflowDialog.freeSpace.qbitPathSource")}
-                          </SelectItem>
-                          <SelectItem value="allowance" disabled={!allowanceSourceAvailable}>
-                            {pathSourceWindowsBlocked? t("preferences.workflowDialog.freeSpace.allowanceSourceWindowsUnsupported"): !allowanceSourceAvailable? t("preferences.workflowDialog.freeSpace.allowanceSourceAccessRequired"): t("preferences.workflowDialog.freeSpace.allowanceSource")}
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                      {formState.exprFreeSpaceSourceType === "allowance" && !pathSourceWindowsBlocked && (
-                        <div className="flex flex-col gap-1">
-                          <div className="flex items-center gap-1.5">
-                            <Label htmlFor="free-space-allowance" size="sm">{t("preferences.workflowDialog.freeSpace.allowanceLabel")}</Label>
-                            <FieldHelp>{t("preferences.workflowDialog.freeSpace.allowanceHelp", { decimalUnit: t("preferences.workflowDialog.freeSpace.allowanceUnits.TB"), binaryUnit: unitLabel("TiB") })}</FieldHelp>
-                          </div>
-                          <div className="flex gap-2">
-                            <Input
-                              id="free-space-allowance"
-                              type="number"
-                              min={0}
-                              step="any"
-                              inputMode="decimal"
-                              value={formState.exprFreeSpaceAllowance}
-                              onChange={(e) => {
-                                const nextAllowance = e.target.value
-                                setFormState(prev => ({ ...prev, exprFreeSpaceAllowance: nextAllowance }))
-                              }}
-                              className="h-8 text-xs"
-                            />
-                            <Select
-                              value={String(formState.exprFreeSpaceAllowanceUnit)}
-                              onValueChange={(value) => setFormState(prev => ({ ...prev, exprFreeSpaceAllowanceUnit: Number(value) }))}
-                            >
-                              <SelectTrigger className="h-8 w-24 text-xs" aria-label={t("preferences.workflowDialog.freeSpace.allowanceUnitAria")}>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value={String(ALLOWANCE_DECIMAL_UNITS.MB)}>{t("preferences.workflowDialog.freeSpace.allowanceUnits.MB")}</SelectItem>
-                                <SelectItem value={String(ALLOWANCE_DECIMAL_UNITS.GB)}>{t("preferences.workflowDialog.freeSpace.allowanceUnits.GB")}</SelectItem>
-                                <SelectItem value={String(ALLOWANCE_DECIMAL_UNITS.TB)}>{t("preferences.workflowDialog.freeSpace.allowanceUnits.TB")}</SelectItem>
-                                {(["MiB", "GiB", "TiB"] as const).map(unit => (
-                                  <SelectItem key={unit} value={String(BYTES_PER_UNIT[unit])}>{unitLabel(unit)}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                      )}
-                      {(((formState.exprFreeSpaceSourceType === "path" || formState.exprFreeSpaceSourceType === "allowance") && !pathSourceWindowsBlocked) || (formState.exprFreeSpaceSourceType === "qbitPath" && supportsFreeSpaceAtPath !== false)) && (
-                        <div className="flex flex-col gap-1">
-                          {formState.exprFreeSpaceSourceType === "allowance" && (
-                            <div className="flex items-center gap-1.5">
-                              <Label htmlFor="free-space-source-path" size="sm">{t("preferences.workflowDialog.freeSpace.allowancePathLabel")}</Label>
-                              <FieldHelp>{t("preferences.workflowDialog.freeSpace.allowancePathHelp")}</FieldHelp>
-                            </div>
-                          )}
-                          <div className="relative">
-                            <Folder className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground z-10" />
-                            <Input
-                              id="free-space-source-path"
-                              ref={supportsPathAutocomplete ? freeSpacePathInputRef : undefined}
-                              value={formState.exprFreeSpaceSourcePath}
-                              autoComplete="off"
-                              spellCheck={false}
-                              onKeyDown={supportsPathAutocomplete ? handleFreeSpacePathKeyDown : undefined}
-                              onChange={(e) => {
-                                const nextPath = e.target.value
-                                setFormState(prev => ({
-                                  ...prev,
-                                  exprFreeSpaceSourcePath: nextPath,
-                                }))
-                                if (supportsPathAutocomplete) {
-                                  handleFreeSpacePathInputChange(nextPath)
-                                }
-                              }}
-                              placeholder={t("preferences.workflowDialog.freeSpace.pathPlaceholder")}
-                              className={cn("h-8 text-xs pl-7", shownFieldError?.field === "freeSpace" && "border-destructive/50")}
-                            />
-                          </div>
-                          {dropdownRect && dropdownContainerRef.current && createPortal(
-                            <div
-                              ref={freeSpaceListRef}
-                              className="absolute rounded-md border bg-popover text-popover-foreground shadow-md pointer-events-auto"
-                              style={{
-                                top: dropdownRect.top,
-                                left: dropdownRect.left,
-                                width: dropdownRect.width,
-                              }}
-                            >
-                              <div className="max-h-40 overflow-y-auto py-1">
-                                {freeSpaceSuggestions.map((entry, idx) => (
-                                  <button
-                                    key={entry}
-                                    type="button"
-                                    className={cn(
-                                      "w-full px-3 py-1.5 text-xs text-left",
-                                      freeSpaceHighlightedIndex === idx ? "bg-accent text-accent-foreground" : "hover:bg-accent hover:text-accent-foreground"
-                                    )}
-                                    onMouseDown={(e) => e.preventDefault()}
-                                    onClick={() => handleFreeSpacePathSelectSuggestion(entry)}
-                                  >
-                                    <TruncatedText className="block" openOnTap={false}>{entry}</TruncatedText>
-                                  </button>
-                                ))}
-                              </div>
-                            </div>,
-                            dropdownContainerRef.current
-                          )}
-                          {formState.exprFreeSpaceSourceType !== "allowance" && (
-                            <p className="text-xs text-muted-foreground">
-                              {formState.exprFreeSpaceSourceType === "qbitPath"? t("preferences.workflowDialog.freeSpace.qbitPathHelp"): t("preferences.workflowDialog.freeSpace.pathHelp")}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
+            {!formState.applyToAllTrackers && (
+              <div className="space-y-1.5 rounded-md outline-none" {...fieldErrorProps("trackers")}>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <Label>{t("preferences.workflowDialog.trackersLabel")}</Label>
+                  {(formState.trackerDomains.length > 0 || formState.trackerMatchMode !== "include") && <div className="flex items-center border rounded-md">
+                    <Button
+                      type="button"
+                      variant={formState.trackerMatchMode === "include" ? "secondary" : "ghost"}
+                      size="sm"
+                      className="px-2 h-7 rounded-r-none text-xs"
+                      onClick={() => setFormState(prev => ({ ...prev, trackerMatchMode: "include" }))}
+                    >
+                      {t("preferences.workflowDialog.trackerMatchInclude")}
+                    </Button>
+                    <div className="w-[1px] bg-border h-4" />
+                    <Button
+                      type="button"
+                      variant={formState.trackerMatchMode === "exclude" ? "secondary" : "ghost"}
+                      size="sm"
+                      className="px-2 h-7 rounded-l-none text-xs"
+                      onClick={() => setFormState(prev => ({ ...prev, trackerMatchMode: "exclude" }))}
+                    >
+                      {t("preferences.workflowDialog.trackerMatchExclude")}
+                    </Button>
+                  </div>}
                 </div>
+                <MultiSelect
+                  options={trackerOptions}
+                  selected={formState.trackerDomains}
+                  onChange={(next) => setFormState(prev => ({
+                    ...prev,
+                    trackerDomains: next,
+                    trackerMatchMode: prev.trackerMatchMode === "mixed" ? "include" : prev.trackerMatchMode,
+                  }))}
+                  placeholder={trackersQuery.isLoading ? <LoadingNote>{t("preferences.workflowDialog.trackersLoading")}</LoadingNote> : t("preferences.workflowDialog.trackersPlaceholder")}
+                  title={t("preferences.workflowDialog.trackersPlaceholder")}
+                  creatable
+                  onCreateOption={(value) => setFormState(prev => ({
+                    ...prev,
+                    trackerDomains: [...prev.trackerDomains, value],
+                    trackerMatchMode: prev.trackerMatchMode === "mixed" ? "include" : prev.trackerMatchMode,
+                  }))}
+                  hideCheckIcon
+                />
+                {fieldErrorText("trackers")}
+              </div>
+            )}
 
-                {(conditionUsesField(formState.actionCondition, "GROUP_SIZE") || conditionUsesField(formState.actionCondition, "IS_GROUPED")) && (
-                  <div className="rounded-lg border p-3 space-y-3 bg-muted/30">
-                    <div className="flex items-center gap-2">
-                      <Label className="text-sm font-medium">{t("preferences.workflowDialog.grouping.title")}</Label>
+            <div className="space-y-3">
+              <div
+                className="space-y-1.5 rounded-md outline-none"
+                {...fieldErrorProps("conditions")}
+                aria-describedby={shownFieldError?.field === "conditions" ? (regexErrors.length > 0 ? "workflow-regex-errors" : `${inlineFieldId("conditions")}-error`) : undefined}
+              >
+                <Label>{t("preferences.workflowDialog.conditionsLabel")}</Label>
+                <QueryBuilder
+                  condition={formState.actionCondition}
+                  onChange={(condition) => {
+                    setFormState(prev => ({ ...prev, actionCondition: condition }))
+                    setRegexErrors([])
+                  }}
+                  allowEmpty
+                  categoryOptions={categoryOptions}
+                  categoriesLoading={metadataLoading}
+                  disabledFields={getDisabledFields(fieldCapabilities, isRemoteInstance, t)}
+                  disabledStateValues={getDisabledStateValues(fieldCapabilities, t)}
+                  fieldHints={isDeleteRule ? RAW_TRACKER_FIELDS.map(field => ({ field, hint: t("preferences.workflowDialog.delete.rawTrackerHint") })) : undefined}
+                  groupOptions={groupedConditionOptions}
+                />
+                {mixedActionConditions && (
+                  <div className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm">
+                    <p>{t("preferences.workflowDialog.mixedActionConditions")}</p>
+                  </div>
+                )}
+                {formState.deleteEnabled && !formState.actionCondition && (
+                  <div id={`${inlineFieldId("conditions")}-error`} className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm">
+                    <p className="font-medium text-destructive">{t("preferences.workflowDialog.toast.deleteRequiresCondition")}</p>
+                  </div>
+                )}
+                {regexErrors.length > 0 && (
+                  <div id="workflow-regex-errors" className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm">
+                    <p className="font-medium text-destructive mb-1">{t("preferences.workflowDialog.invalidRegexPattern")}</p>
+                    {regexErrors.map((err, i) => (
+                      <p key={i} className="text-destructive/80 text-xs">
+                        <span className="font-mono">{err.pattern}</span>: {err.message}
+                      </p>
+                    ))}
+                    <p className="text-muted-foreground text-xs mt-2">{t("preferences.workflowDialog.regexHelp")}</p>
+                  </div>
+                )}
+
+                {ruleUsesFreeSpace && (
+                  <div className="rounded-lg border p-3 space-y-2 outline-none" {...fieldErrorProps("freeSpace")}>
+                    {fieldErrorText("freeSpace")}
+                    <div className="flex items-center gap-1.5">
+                      <Label className="text-sm font-medium">{t("preferences.workflowDialog.freeSpace.title")}</Label>
                       <Tooltip>
                         <TooltipTrigger
                           className="inline-flex items-center text-muted-foreground hover:text-foreground"
-                          aria-label={t("preferences.workflowDialog.grouping.aria")}
+                          aria-label={t("preferences.workflowDialog.freeSpace.aria")}
                         >
                           <Info className="h-3.5 w-3.5" />
                         </TooltipTrigger>
-                        <TooltipContent side="right" className="max-w-[340px]">
-                          <p>{t("preferences.workflowDialog.grouping.tooltip")}</p>
+                        <TooltipContent side="left" className="max-w-[320px]">
+                          <p>{t("preferences.workflowDialog.freeSpace.description")}</p>
                         </TooltipContent>
                       </Tooltip>
                     </div>
-
-                    <p className="text-xs text-muted-foreground">
-                      {t("preferences.workflowDialog.grouping.description")}
-                    </p>
-
-                    <Collapsible className="rounded-sm border border-border/50 bg-background text-xs">
-                      <CollapsibleTrigger className="group/builtin flex w-full items-center justify-between gap-2 p-2 text-left font-medium text-foreground">
-                        {t("preferences.workflowDialog.grouping.builtInCount", { count: offeredBuiltInGroups.length })}
-                        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground transition-transform group-data-[state=open]/builtin:rotate-180" />
-                      </CollapsibleTrigger>
-                      <CollapsibleContent className="space-y-1 px-2 pb-2">
-                        {offeredBuiltInGroups.map((group) => (
-                          <div key={group.id}>
-                            <p className="font-medium">{t(group.labelKey)}</p>
-                            <p className="text-muted-foreground">{t(group.descriptionKey)}</p>
-                          </div>
-                        ))}
-                      </CollapsibleContent>
-                    </Collapsible>
-
-                    {(formState.exprGrouping?.groups || []).length > 0 && (
-                      <div className="space-y-2 border-t pt-3">
-                        <p className="text-xs font-medium text-muted-foreground">
-                          {t("preferences.workflowDialog.grouping.customGroupsTitle")}
-                        </p>
-                        {(formState.exprGrouping?.groups || []).map((group, idx) => (
-                          <div key={group.id} className="border rounded-sm p-2 space-y-1.5 text-xs bg-background">
-                            <div className="flex items-center justify-between gap-1">
-                              <div className="flex-1 min-w-0">
-                                <TruncatedText className="block font-mono font-medium">{group.id}</TruncatedText>
-                                <p className="text-muted-foreground">{t("preferences.workflowDialog.grouping.keys", { keys: group.keys.map(groupKeyLabel).join(", ") })}</p>
-                              </div>
-                              <Button
-                                type="button"
-                                aria-label={t("preferences.workflowDialog.removeItem", { name: group.id })}
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6 shrink-0"
-                                onClick={() => {
-                                  setFormState(prev => ({
-                                    ...prev,
-                                    exprGrouping: {
-                                      ...prev.exprGrouping,
-                                      groups: (prev.exprGrouping?.groups || []).filter((_, i) => i !== idx),
-                                      defaultGroupId: prev.exprGrouping?.defaultGroupId === group.id? undefined: prev.exprGrouping?.defaultGroupId,
-                                    },
-                                  }))
-                                }}
-                              >
-                                <X className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
+                    <Select
+                      value={formState.exprFreeSpaceSourceType}
+                      onValueChange={(value) => {
+                        const nextType = value as FormState["exprFreeSpaceSourceType"]
+                        setFormState(prev => prev.exprFreeSpaceSourceType === nextType? prev: {
+                          ...prev,
+                          exprFreeSpaceSourceType: nextType,
+                          exprFreeSpaceSourcePath: "",
+                        })
+                        handleFreeSpacePathInputChange("")
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder={t("preferences.workflowDialog.freeSpace.selectSource")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="qbittorrent">{t("preferences.workflowDialog.freeSpace.defaultSource")}</SelectItem>
+                        <SelectItem value="path" disabled={!pathSourceAvailable}>
+                          {pathSourceWindowsBlocked? t("preferences.workflowDialog.freeSpace.pathSourceWindowsUnsupported"): !pathSourceAvailable? t("preferences.workflowDialog.freeSpace.pathSourceFilesystemAccessRequired"): t("preferences.workflowDialog.freeSpace.pathSource")}
+                        </SelectItem>
+                        <SelectItem value="qbitPath" disabled={supportsFreeSpaceAtPath === false}>
+                          {supportsFreeSpaceAtPath === false? t("preferences.workflowDialog.freeSpace.qbitPathSourceUnsupported"): t("preferences.workflowDialog.freeSpace.qbitPathSource")}
+                        </SelectItem>
+                        <SelectItem value="allowance" disabled={!allowanceSourceAvailable}>
+                          {pathSourceWindowsBlocked? t("preferences.workflowDialog.freeSpace.allowanceSourceWindowsUnsupported"): !allowanceSourceAvailable? t("preferences.workflowDialog.freeSpace.allowanceSourceAccessRequired"): t("preferences.workflowDialog.freeSpace.allowanceSource")}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {formState.exprFreeSpaceSourceType === "allowance" && !pathSourceWindowsBlocked && (
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5">
+                          <Label htmlFor="free-space-allowance" size="sm">{t("preferences.workflowDialog.freeSpace.allowanceLabel")}</Label>
+                          <FieldHelp>{t("preferences.workflowDialog.freeSpace.allowanceHelp", { decimalUnit: t("preferences.workflowDialog.freeSpace.allowanceUnits.TB"), binaryUnit: unitLabel("TiB") })}</FieldHelp>
+                        </div>
+                        <div className="flex gap-2">
+                          <Input
+                            id="free-space-allowance"
+                            type="number"
+                            min={0}
+                            step="any"
+                            inputMode="decimal"
+                            value={formState.exprFreeSpaceAllowance}
+                            onChange={(e) => {
+                              const nextAllowance = e.target.value
+                              setFormState(prev => ({ ...prev, exprFreeSpaceAllowance: nextAllowance }))
+                            }}
+                            className="h-8 text-xs"
+                          />
+                          <Select
+                            value={String(formState.exprFreeSpaceAllowanceUnit)}
+                            onValueChange={(value) => setFormState(prev => ({ ...prev, exprFreeSpaceAllowanceUnit: Number(value) }))}
+                          >
+                            <SelectTrigger className="h-8 w-24 text-xs" aria-label={t("preferences.workflowDialog.freeSpace.allowanceUnitAria")}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value={String(ALLOWANCE_DECIMAL_UNITS.MB)}>{t("preferences.workflowDialog.freeSpace.allowanceUnits.MB")}</SelectItem>
+                              <SelectItem value={String(ALLOWANCE_DECIMAL_UNITS.GB)}>{t("preferences.workflowDialog.freeSpace.allowanceUnits.GB")}</SelectItem>
+                              <SelectItem value={String(ALLOWANCE_DECIMAL_UNITS.TB)}>{t("preferences.workflowDialog.freeSpace.allowanceUnits.TB")}</SelectItem>
+                              {(["MiB", "GiB", "TiB"] as const).map(unit => (
+                                <SelectItem key={unit} value={String(BYTES_PER_UNIT[unit])}>{unitLabel(unit)}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                       </div>
                     )}
+                    {(((formState.exprFreeSpaceSourceType === "path" || formState.exprFreeSpaceSourceType === "allowance") && !pathSourceWindowsBlocked) || (formState.exprFreeSpaceSourceType === "qbitPath" && supportsFreeSpaceAtPath !== false)) && (
+                      <div className="flex flex-col gap-1">
+                        {formState.exprFreeSpaceSourceType === "allowance" && (
+                          <div className="flex items-center gap-1.5">
+                            <Label htmlFor="free-space-source-path" size="sm">{t("preferences.workflowDialog.freeSpace.allowancePathLabel")}</Label>
+                            <FieldHelp>{t("preferences.workflowDialog.freeSpace.allowancePathHelp")}</FieldHelp>
+                          </div>
+                        )}
+                        <div className="relative">
+                          <Folder className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground z-10" />
+                          <Input
+                            id="free-space-source-path"
+                            ref={supportsPathAutocomplete ? freeSpacePathInputRef : undefined}
+                            value={formState.exprFreeSpaceSourcePath}
+                            autoComplete="off"
+                            spellCheck={false}
+                            onKeyDown={supportsPathAutocomplete ? handleFreeSpacePathKeyDown : undefined}
+                            onChange={(e) => {
+                              const nextPath = e.target.value
+                              setFormState(prev => ({
+                                ...prev,
+                                exprFreeSpaceSourcePath: nextPath,
+                              }))
+                              if (supportsPathAutocomplete) {
+                                handleFreeSpacePathInputChange(nextPath)
+                              }
+                            }}
+                            placeholder={t("preferences.workflowDialog.freeSpace.pathPlaceholder")}
+                            className={cn("h-8 text-xs pl-7", shownFieldError?.field === "freeSpace" && "border-destructive/50")}
+                          />
+                        </div>
+                        {dropdownRect && dropdownContainerRef.current && createPortal(
+                          <div
+                            ref={freeSpaceListRef}
+                            className="absolute rounded-md border bg-popover text-popover-foreground shadow-md pointer-events-auto"
+                            style={{
+                              top: dropdownRect.top,
+                              left: dropdownRect.left,
+                              width: dropdownRect.width,
+                            }}
+                          >
+                            <div className="max-h-40 overflow-y-auto py-1">
+                              {freeSpaceSuggestions.map((entry, idx) => (
+                                <button
+                                  key={entry}
+                                  type="button"
+                                  className={cn(
+                                    "w-full px-3 py-1.5 text-xs text-left",
+                                    freeSpaceHighlightedIndex === idx ? "bg-accent text-accent-foreground" : "hover:bg-accent hover:text-accent-foreground"
+                                  )}
+                                  onMouseDown={(e) => e.preventDefault()}
+                                  onClick={() => handleFreeSpacePathSelectSuggestion(entry)}
+                                >
+                                  <TruncatedText className="block" openOnTap={false}>{entry}</TruncatedText>
+                                </button>
+                              ))}
+                            </div>
+                          </div>,
+                          dropdownContainerRef.current
+                        )}
+                        {formState.exprFreeSpaceSourceType !== "allowance" && (
+                          <p className="text-xs text-muted-foreground">
+                            {formState.exprFreeSpaceSourceType === "qbitPath"? t("preferences.workflowDialog.freeSpace.qbitPathHelp"): t("preferences.workflowDialog.freeSpace.pathHelp")}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
 
+              </div>
+
+              {groupingVisible && (
+                <div className="rounded-lg border p-3 space-y-3 bg-muted/30">
+                  <div className="flex items-center gap-2">
+                    <Label className="text-sm font-medium">{t("preferences.workflowDialog.grouping.title")}</Label>
+                    <Tooltip>
+                      <TooltipTrigger
+                        className="inline-flex items-center text-muted-foreground hover:text-foreground"
+                        aria-label={t("preferences.workflowDialog.grouping.aria")}
+                      >
+                        <Info className="h-3.5 w-3.5" />
+                      </TooltipTrigger>
+                      <TooltipContent side="right" className="max-w-[340px]">
+                        <p>{t("preferences.workflowDialog.grouping.tooltip")}</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  </div>
+
+                  <p className="text-xs text-muted-foreground">
+                    {t("preferences.workflowDialog.grouping.description")}
+                  </p>
+
+                  <Collapsible className="rounded-sm border border-border/50 bg-background text-xs">
+                    <CollapsibleTrigger className="group/builtin flex w-full items-center justify-between gap-2 p-2 text-left font-medium text-foreground">
+                      {t("preferences.workflowDialog.grouping.builtInCount", { count: offeredBuiltInGroups.length })}
+                      <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground transition-transform group-data-[state=open]/builtin:rotate-180" />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="space-y-1 px-2 pb-2">
+                      {offeredBuiltInGroups.map((group) => (
+                        <div key={group.id}>
+                          <p className="font-medium">{t(group.labelKey)}</p>
+                          <p className="text-muted-foreground">{t(group.descriptionKey)}</p>
+                        </div>
+                      ))}
+                    </CollapsibleContent>
+                  </Collapsible>
+
+                  {(formState.exprGrouping?.groups || []).length > 0 && (
+                    <div className="space-y-2 border-t pt-3">
+                      <p className="text-xs font-medium text-muted-foreground">
+                        {t("preferences.workflowDialog.grouping.customGroupsTitle")}
+                      </p>
+                      {(formState.exprGrouping?.groups || []).map((group, idx) => (
+                        <div key={group.id} className="border rounded-sm p-2 space-y-1.5 text-xs bg-background">
+                          <div className="flex items-center justify-between gap-1">
+                            <div className="flex-1 min-w-0">
+                              <TruncatedText className="block font-mono font-medium">{group.id}</TruncatedText>
+                              <p className="text-muted-foreground">{t("preferences.workflowDialog.grouping.keys", { keys: group.keys.map(groupKeyLabel).join(", ") })}</p>
+                            </div>
+                            <Button
+                              type="button"
+                              aria-label={t("preferences.workflowDialog.removeItem", { name: group.id })}
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 shrink-0"
+                              onClick={() => {
+                                setFormState(prev => ({
+                                  ...prev,
+                                  exprGrouping: {
+                                    ...prev.exprGrouping,
+                                    groups: (prev.exprGrouping?.groups || []).filter((_, i) => i !== idx),
+                                    defaultGroupId: prev.exprGrouping?.defaultGroupId === group.id? undefined: prev.exprGrouping?.defaultGroupId,
+                                  },
+                                }))
+                              }}
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {showAddCustomGroup ? (
+                    <div
+                      role="region"
+                      aria-label={t("preferences.workflowDialog.customGroup.title")}
+                      className="space-y-3 rounded-md border bg-background p-3"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
+                          e.preventDefault()
+                          if (e.target instanceof HTMLInputElement && e.target.type !== "checkbox") {
+                            handleAddCustomGroup()
+                          }
+                        }
+                      }}
+                    >
+                      <div className="space-y-0.5">
+                        <p className="text-sm font-medium">{t("preferences.workflowDialog.customGroup.title")}</p>
+                        <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.customGroup.description")}</p>
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label htmlFor="group-id" className="text-sm">
+                          {t("preferences.workflowDialog.customGroup.groupId")}
+                          <FieldHelp>{t("preferences.workflowDialog.customGroup.groupIdHelp")}</FieldHelp>
+                        </Label>
+                        <Input
+                          id="group-id"
+                          value={newGroupId}
+                          onChange={(e) => setNewGroupId(e.target.value)}
+                          placeholder={t("preferences.workflowDialog.customGroup.groupIdPlaceholder")}
+                          className="h-8 text-xs"
+                          aria-invalid={groupError?.field === "id" ? true : undefined}
+                          aria-describedby={groupError?.field === "id" ? "group-id-error" : undefined}
+                        />
+                        {groupError?.field === "id" && (
+                          <p id="group-id-error" className="text-xs text-destructive">{t(groupError.messageKey)}</p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-sm">
+                          {t("preferences.workflowDialog.customGroup.keys")}
+                          <FieldHelp>{t("preferences.workflowDialog.customGroup.keysHelp")}</FieldHelp>
+                        </Label>
+                        <div
+                          id="group-keys"
+                          tabIndex={-1}
+                          className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-sm outline-none"
+                          aria-invalid={groupError?.field === "keys" ? true : undefined}
+                          aria-describedby={groupError?.field === "keys" ? "group-keys-error" : undefined}
+                        >
+                          {offeredGroupKeys.map(key => (
+                            <label key={key} className="flex items-center gap-2 text-xs cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={newGroupKeys.includes(key)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setNewGroupKeys([...newGroupKeys, key])
+                                  } else {
+                                    setNewGroupKeys(newGroupKeys.filter(k => k !== key))
+                                  }
+                                }}
+                                className="h-3 w-3 rounded border-border"
+                              />
+                              <span>{groupKeyLabel(key)}</span>
+                            </label>
+                          ))}
+                        </div>
+                        {groupError?.field === "keys" && (
+                          <p id="group-keys-error" className="text-xs text-destructive">{t(groupError.messageKey)}</p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        <Label className="text-sm">
+                          {t("preferences.workflowDialog.customGroup.ambiguousPolicy")}
+                          <FieldHelp>{t("preferences.workflowDialog.customGroup.ambiguousPolicyHelp")}</FieldHelp>
+                        </Label>
+                        <Select
+                          value={newGroupAmbiguousPolicy || AMBIGUOUS_POLICY_NONE_VALUE}
+                          onValueChange={(value) => setNewGroupAmbiguousPolicy(
+                            value === AMBIGUOUS_POLICY_NONE_VALUE ? "" : value as GroupAmbiguousPolicy
+                          )}
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={AMBIGUOUS_POLICY_NONE_VALUE}>{t("preferences.workflowDialog.customGroup.none")}</SelectItem>
+                            <SelectItem value="verify_overlap">{t("preferences.workflowDialog.customGroup.verifyOverlap")}</SelectItem>
+                            <SelectItem value="skip">{t("preferences.workflowDialog.customGroup.skip")}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {newGroupAmbiguousPolicy === "verify_overlap" && (
+                        <div className="space-y-1">
+                          <Label htmlFor="min-overlap" className="text-sm">
+                            {t("preferences.workflowDialog.customGroup.minFileOverlap")}
+                            <FieldHelp>{t("preferences.workflowDialog.customGroup.defaultOverlap")}</FieldHelp>
+                          </Label>
+                          <Input
+                            id="min-overlap"
+                            type="number"
+                            value={newGroupMinOverlap}
+                            onChange={(e) => setNewGroupMinOverlap(e.target.value)}
+                            min="0"
+                            max="100"
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                      )}
+
+                      <div className="flex justify-end gap-2 pt-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={resetCustomGroupDraft}
+                        >
+                          {t("preferences.workflowDialog.cancel")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={handleAddCustomGroup}
+                        >
+                          {t("preferences.workflowDialog.customGroup.addGroup")}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
                     <Button
                       type="button"
                       variant="outline"
@@ -2648,77 +2868,24 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                       <Plus className="h-3 w-3 mr-1" />
                       {t("preferences.workflowDialog.grouping.addCustomGroup")}
                     </Button>
-                  </div>
-                )}
-
-                <div className="space-y-3 rounded-md outline-none" {...fieldErrorProps("actions")}>
-                  <div className="flex items-center justify-between">
-                    <Label>
-                      {t("preferences.workflowDialog.actions.title")}
-                      <FieldHelp>{t("preferences.workflowDialog.actions.runOrderHelp")}</FieldHelp>
-                    </Label>
-                    {!formState.deleteEnabled && enabledActionsCount > 0 && (() => {
-                      const enabledActions = getEnabledActions(formState)
-                      const availableActions = offeredActions.filter(a => !enabledActions.includes(a))
-                      if (availableActions.length === 0) return null
-                      return (
-                        <Select
-                          value=""
-                          onValueChange={(action: ActionType) => {
-                            setFormState(prev => {
-                              const next = { ...prev, ...setActionEnabled(action, true) }
-                              if (action === "tag" && next.exprTagActions.length === 0) {
-                                next.exprTagActions = [createDefaultTagAction()]
-                              }
-                              return next
-                            })
-                          }}
-                        >
-                          <SelectTrigger className="w-fit h-7 text-xs">
-                            <Plus className="h-3 w-3 mr-1" />
-                            {t("preferences.workflowDialog.actions.addAction")}
-                          </SelectTrigger>
-                          <SelectContent>
-                            {availableActions.map(action => (
-                              <SelectItem key={action} value={action}>{t(ACTION_LABEL_KEYS[action])}</SelectItem>
-                            ))}
-                            <DisabledOption reason={t("preferences.workflowDialog.actions.deleteRunsAlone")}>
-                              <SelectItem value="delete">{t("preferences.workflowDialog.actions.delete")}</SelectItem>
-                            </DisabledOption>
-                          </SelectContent>
-                        </Select>
-                      )
-                    })()}
-                  </div>
-                  {formState.deleteEnabled && (
-                    <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.actions.deleteAloneHint")}</p>
                   )}
-                  {fieldErrorText("actions")}
+                </div>
+              )}
 
-                  {enabledActionsCount === 0 && (
-                    <Select
-                      value=""
-                      onValueChange={(action: ActionType) => {
-                        if (action === "delete") {
-                          setFormState(prev => ({
-                            ...prev,
-                            speedLimitsEnabled: false,
-                            shareLimitsEnabled: false,
-                            pauseEnabled: false,
-                            resumeEnabled: false,
-                            recheckEnabled: false,
-                            reannounceEnabled: false,
-                            autoManagementEnabled: false,
-                            deleteEnabled: true,
-                            tagEnabled: false,
-                            categoryEnabled: false,
-                            moveEnabled: false,
-                            externalProgramEnabled: false,
-                            exportToInstanceEnabled: false,
-                            transferToInstanceEnabled: false,
-                            enabled: !rule ? false : prev.enabled,
-                          }))
-                        } else {
+              <div className="space-y-3 rounded-md outline-none" {...fieldErrorProps("actions")}>
+                <div className="flex items-center justify-between">
+                  <Label>
+                    {t("preferences.workflowDialog.actions.title")}
+                    <FieldHelp>{t("preferences.workflowDialog.actions.runOrderHelp")}</FieldHelp>
+                  </Label>
+                  {!formState.deleteEnabled && enabledActionsCount > 0 && (() => {
+                    const enabledActions = getEnabledActions(formState)
+                    const availableActions = offeredActions.filter(a => !enabledActions.includes(a))
+                    if (availableActions.length === 0) return null
+                    return (
+                      <Select
+                        value=""
+                        onValueChange={(action: ActionType) => {
                           setFormState(prev => {
                             const next = { ...prev, ...setActionEnabled(action, true) }
                             if (action === "tag" && next.exprTagActions.length === 0) {
@@ -2726,1658 +2893,1676 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                             }
                             return next
                           })
-                        }
-                      }}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={t("preferences.workflowDialog.actions.selectAction")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {offeredActions.map(action => (
-                          <SelectItem key={action} value={action}>{t(ACTION_LABEL_KEYS[action])}</SelectItem>
-                        ))}
-                        <SelectItem value="delete" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.actions.deleteStandalone")}</SelectItem>
-                      </SelectContent>
-                    </Select>
+                        }}
+                      >
+                        <SelectTrigger className="w-fit h-7 text-xs">
+                          <Plus className="h-3 w-3 mr-1" />
+                          {t("preferences.workflowDialog.actions.addAction")}
+                        </SelectTrigger>
+                        <SelectContent>
+                          {availableActions.map(action => (
+                            <SelectItem key={action} value={action}>{t(ACTION_LABEL_KEYS[action])}</SelectItem>
+                          ))}
+                          <DisabledOption reason={t("preferences.workflowDialog.actions.deleteRunsAlone")}>
+                            <SelectItem value="delete">{t("preferences.workflowDialog.actions.delete")}</SelectItem>
+                          </DisabledOption>
+                        </SelectContent>
+                      </Select>
+                    )
+                  })()}
+                </div>
+                {formState.deleteEnabled && (
+                  <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.actions.deleteAloneHint")}</p>
+                )}
+                {fieldErrorText("actions")}
+
+                {enabledActionsCount === 0 && (
+                  <Select
+                    value=""
+                    onValueChange={(action: ActionType) => {
+                      if (action === "delete") {
+                        setFormState(prev => ({
+                          ...prev,
+                          speedLimitsEnabled: false,
+                          shareLimitsEnabled: false,
+                          pauseEnabled: false,
+                          resumeEnabled: false,
+                          recheckEnabled: false,
+                          reannounceEnabled: false,
+                          autoManagementEnabled: false,
+                          deleteEnabled: true,
+                          tagEnabled: false,
+                          categoryEnabled: false,
+                          moveEnabled: false,
+                          externalProgramEnabled: false,
+                          exportToInstanceEnabled: false,
+                          transferToInstanceEnabled: false,
+                          enabled: !rule ? false : prev.enabled,
+                        }))
+                      } else {
+                        setFormState(prev => {
+                          const next = { ...prev, ...setActionEnabled(action, true) }
+                          if (action === "tag" && next.exprTagActions.length === 0) {
+                            next.exprTagActions = [createDefaultTagAction()]
+                          }
+                          return next
+                        })
+                      }
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={t("preferences.workflowDialog.actions.selectAction")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {offeredActions.map(action => (
+                        <SelectItem key={action} value={action}>{t(ACTION_LABEL_KEYS[action])}</SelectItem>
+                      ))}
+                      <SelectItem value="delete" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.actions.deleteStandalone")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+
+                <div className="space-y-3">
+                  {formState.speedLimitsEnabled && (
+                    <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("speedLimits")}>
+                      {fieldErrorText("speedLimits")}
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.speedLimits")}</Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.speedLimits") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({ ...prev, speedLimitsEnabled: false }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <div className="space-y-3">
+                        <div className="space-y-1.5">
+                          <Label size="sm">{t("preferences.workflowDialog.speedLimits.uploadLimit")}</Label>
+                          <div className="flex gap-2">
+                            <Select
+                              value={formState.exprUploadMode}
+                              onValueChange={(value: SpeedLimitMode) => setFormState(prev => ({
+                                ...prev,
+                                exprUploadMode: value,
+                                exprUploadValue: value === "custom" ? prev.exprUploadValue : undefined,
+                              }))}
+                            >
+                              <SelectTrigger className="w-[140px]">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="no_change">{t("preferences.workflowDialog.option.noChange")}</SelectItem>
+                                <SelectItem value="unlimited">{t("preferences.workflowDialog.option.unlimited")}</SelectItem>
+                                <SelectItem value="custom">{t("preferences.workflowDialog.option.custom")}</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            {formState.exprUploadMode === "custom" && (
+                              <div className="flex gap-1 flex-1">
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  className="w-24"
+                                  value={formState.exprUploadValue !== undefined ? formState.exprUploadValue / uploadSpeedUnit : ""}
+                                  onChange={(e) => {
+                                    const rawValue = e.target.value
+                                    if (rawValue === "") {
+                                      setFormState(prev => ({ ...prev, exprUploadValue: undefined }))
+                                      return
+                                    }
+
+                                    const parsed = Number(rawValue)
+                                    if (Number.isNaN(parsed)) {
+                                      return
+                                    }
+
+                                    setFormState(prev => ({
+                                      ...prev,
+                                      exprUploadValue: Math.round(parsed * uploadSpeedUnit),
+                                    }))
+                                  }}
+                                  placeholder={t("preferences.workflowDialog.speedLimits.placeholder")}
+                                />
+                                <Select
+                                  value={String(uploadSpeedUnit)}
+                                  onValueChange={(v) => {
+                                    const newUnit = Number(v)
+                                    if (formState.exprUploadValue !== undefined) {
+                                      const displayValue = formState.exprUploadValue / uploadSpeedUnit
+                                      setFormState(prev => ({
+                                        ...prev,
+                                        exprUploadValue: Math.round(displayValue * newUnit),
+                                      }))
+                                    }
+                                    setUploadSpeedUnit(newUnit)
+                                  }}
+                                >
+                                  <SelectTrigger className="w-fit">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {getSpeedLimitUnits().map((u) => (
+                                      <SelectItem key={u.value} value={String(u.value)}>{u.label}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label size="sm">{t("preferences.workflowDialog.speedLimits.downloadLimit")}</Label>
+                          <div className="flex gap-2">
+                            <Select
+                              value={formState.exprDownloadMode}
+                              onValueChange={(value: SpeedLimitMode) => setFormState(prev => ({
+                                ...prev,
+                                exprDownloadMode: value,
+                                exprDownloadValue: value === "custom" ? prev.exprDownloadValue : undefined,
+                              }))}
+                            >
+                              <SelectTrigger className="w-[140px]">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="no_change">{t("preferences.workflowDialog.option.noChange")}</SelectItem>
+                                <SelectItem value="unlimited">{t("preferences.workflowDialog.option.unlimited")}</SelectItem>
+                                <SelectItem value="custom">{t("preferences.workflowDialog.option.custom")}</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            {formState.exprDownloadMode === "custom" && (
+                              <div className="flex gap-1 flex-1">
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  className="w-24"
+                                  value={formState.exprDownloadValue !== undefined ? formState.exprDownloadValue / downloadSpeedUnit : ""}
+                                  onChange={(e) => {
+                                    const rawValue = e.target.value
+                                    if (rawValue === "") {
+                                      setFormState(prev => ({ ...prev, exprDownloadValue: undefined }))
+                                      return
+                                    }
+
+                                    const parsed = Number(rawValue)
+                                    if (Number.isNaN(parsed)) {
+                                      return
+                                    }
+
+                                    setFormState(prev => ({
+                                      ...prev,
+                                      exprDownloadValue: Math.round(parsed * downloadSpeedUnit),
+                                    }))
+                                  }}
+                                  placeholder={t("preferences.workflowDialog.speedLimits.placeholder")}
+                                />
+                                <Select
+                                  value={String(downloadSpeedUnit)}
+                                  onValueChange={(v) => {
+                                    const newUnit = Number(v)
+                                    if (formState.exprDownloadValue !== undefined) {
+                                      const displayValue = formState.exprDownloadValue / downloadSpeedUnit
+                                      setFormState(prev => ({
+                                        ...prev,
+                                        exprDownloadValue: Math.round(displayValue * newUnit),
+                                      }))
+                                    }
+                                    setDownloadSpeedUnit(newUnit)
+                                  }}
+                                >
+                                  <SelectTrigger className="w-fit">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {getSpeedLimitUnits().map((u) => (
+                                      <SelectItem key={u.value} value={String(u.value)}>{u.label}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   )}
 
-                  <div className="space-y-3">
-                    {formState.speedLimitsEnabled && (
-                      <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("speedLimits")}>
-                        {fieldErrorText("speedLimits")}
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.speedLimits")}</Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.speedLimits") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({ ...prev, speedLimitsEnabled: false }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                        <div className="space-y-3">
-                          <div className="space-y-1.5">
-                            <Label size="sm">{t("preferences.workflowDialog.speedLimits.uploadLimit")}</Label>
-                            <div className="flex gap-2">
-                              <Select
-                                value={formState.exprUploadMode}
-                                onValueChange={(value: SpeedLimitMode) => setFormState(prev => ({
-                                  ...prev,
-                                  exprUploadMode: value,
-                                  exprUploadValue: value === "custom" ? prev.exprUploadValue : undefined,
-                                }))}
-                              >
-                                <SelectTrigger className="w-[140px]">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="no_change">{t("preferences.workflowDialog.option.noChange")}</SelectItem>
-                                  <SelectItem value="unlimited">{t("preferences.workflowDialog.option.unlimited")}</SelectItem>
-                                  <SelectItem value="custom">{t("preferences.workflowDialog.option.custom")}</SelectItem>
-                                </SelectContent>
-                              </Select>
-                              {formState.exprUploadMode === "custom" && (
-                                <div className="flex gap-1 flex-1">
-                                  <Input
-                                    type="number"
-                                    min={1}
-                                    className="w-24"
-                                    value={formState.exprUploadValue !== undefined ? formState.exprUploadValue / uploadSpeedUnit : ""}
-                                    onChange={(e) => {
-                                      const rawValue = e.target.value
-                                      if (rawValue === "") {
-                                        setFormState(prev => ({ ...prev, exprUploadValue: undefined }))
-                                        return
-                                      }
-
-                                      const parsed = Number(rawValue)
-                                      if (Number.isNaN(parsed)) {
-                                        return
-                                      }
-
-                                      setFormState(prev => ({
-                                        ...prev,
-                                        exprUploadValue: Math.round(parsed * uploadSpeedUnit),
-                                      }))
-                                    }}
-                                    placeholder={t("preferences.workflowDialog.speedLimits.placeholder")}
-                                  />
-                                  <Select
-                                    value={String(uploadSpeedUnit)}
-                                    onValueChange={(v) => {
-                                      const newUnit = Number(v)
-                                      if (formState.exprUploadValue !== undefined) {
-                                        const displayValue = formState.exprUploadValue / uploadSpeedUnit
-                                        setFormState(prev => ({
-                                          ...prev,
-                                          exprUploadValue: Math.round(displayValue * newUnit),
-                                        }))
-                                      }
-                                      setUploadSpeedUnit(newUnit)
-                                    }}
-                                  >
-                                    <SelectTrigger className="w-fit">
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {getSpeedLimitUnits().map((u) => (
-                                        <SelectItem key={u.value} value={String(u.value)}>{u.label}</SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label size="sm">{t("preferences.workflowDialog.speedLimits.downloadLimit")}</Label>
-                            <div className="flex gap-2">
-                              <Select
-                                value={formState.exprDownloadMode}
-                                onValueChange={(value: SpeedLimitMode) => setFormState(prev => ({
-                                  ...prev,
-                                  exprDownloadMode: value,
-                                  exprDownloadValue: value === "custom" ? prev.exprDownloadValue : undefined,
-                                }))}
-                              >
-                                <SelectTrigger className="w-[140px]">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="no_change">{t("preferences.workflowDialog.option.noChange")}</SelectItem>
-                                  <SelectItem value="unlimited">{t("preferences.workflowDialog.option.unlimited")}</SelectItem>
-                                  <SelectItem value="custom">{t("preferences.workflowDialog.option.custom")}</SelectItem>
-                                </SelectContent>
-                              </Select>
-                              {formState.exprDownloadMode === "custom" && (
-                                <div className="flex gap-1 flex-1">
-                                  <Input
-                                    type="number"
-                                    min={1}
-                                    className="w-24"
-                                    value={formState.exprDownloadValue !== undefined ? formState.exprDownloadValue / downloadSpeedUnit : ""}
-                                    onChange={(e) => {
-                                      const rawValue = e.target.value
-                                      if (rawValue === "") {
-                                        setFormState(prev => ({ ...prev, exprDownloadValue: undefined }))
-                                        return
-                                      }
-
-                                      const parsed = Number(rawValue)
-                                      if (Number.isNaN(parsed)) {
-                                        return
-                                      }
-
-                                      setFormState(prev => ({
-                                        ...prev,
-                                        exprDownloadValue: Math.round(parsed * downloadSpeedUnit),
-                                      }))
-                                    }}
-                                    placeholder={t("preferences.workflowDialog.speedLimits.placeholder")}
-                                  />
-                                  <Select
-                                    value={String(downloadSpeedUnit)}
-                                    onValueChange={(v) => {
-                                      const newUnit = Number(v)
-                                      if (formState.exprDownloadValue !== undefined) {
-                                        const displayValue = formState.exprDownloadValue / downloadSpeedUnit
-                                        setFormState(prev => ({
-                                          ...prev,
-                                          exprDownloadValue: Math.round(displayValue * newUnit),
-                                        }))
-                                      }
-                                      setDownloadSpeedUnit(newUnit)
-                                    }}
-                                  >
-                                    <SelectTrigger className="w-fit">
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {getSpeedLimitUnits().map((u) => (
-                                        <SelectItem key={u.value} value={String(u.value)}>{u.label}</SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {formState.shareLimitsEnabled && (
-                      <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("shareLimits")}>
-                        {fieldErrorText("shareLimits")}
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.shareLimits")}</Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.shareLimits") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({ ...prev, shareLimitsEnabled: false }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                        <div className="space-y-3">
-                          <div className="space-y-1.5">
-                            <Label size="sm">{t("preferences.workflowDialog.shareLimits.ratioLimit")}</Label>
-                            <div className="flex gap-2">
-                              <Select
-                                value={formState.exprRatioLimitMode}
-                                onValueChange={(value: FormState["exprRatioLimitMode"]) => setFormState(prev => ({
-                                  ...prev,
-                                  exprRatioLimitMode: value,
-                                  exprRatioLimitValue: value === "custom" ? prev.exprRatioLimitValue : undefined,
-                                }))}
-                              >
-                                <SelectTrigger className="w-[140px]">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="no_change">{t("preferences.workflowDialog.option.noChange")}</SelectItem>
-                                  <SelectItem value="global">{t("preferences.workflowDialog.option.useGlobal")}</SelectItem>
-                                  <SelectItem value="unlimited">{t("preferences.workflowDialog.option.unlimited")}</SelectItem>
-                                  <SelectItem value="custom">{t("preferences.workflowDialog.option.custom")}</SelectItem>
-                                </SelectContent>
-                              </Select>
-                              {formState.exprRatioLimitMode === "custom" && (
-                                <Input
-                                  type="number"
-                                  step="0.01"
-                                  min={0}
-                                  className="flex-1"
-                                  value={formState.exprRatioLimitValue ?? ""}
-                                  onChange={(e) => {
-                                    const val = e.target.value
-                                    const parsed = parseFloat(val)
-                                    setFormState(prev => ({
-                                      ...prev,
-                                      exprRatioLimitValue: val === "" ? undefined : (Number.isFinite(parsed) ? parsed : prev.exprRatioLimitValue),
-                                    }))
-                                  }}
-                                  placeholder={t("preferences.workflowDialog.shareLimits.ratioPlaceholder")}
-                                />
-                              )}
-                            </div>
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label size="sm">{t("preferences.workflowDialog.shareLimits.seedTime")}</Label>
-                            <div className="flex gap-2">
-                              <Select
-                                value={formState.exprSeedingTimeMode}
-                                onValueChange={(value: FormState["exprSeedingTimeMode"]) => setFormState(prev => ({
-                                  ...prev,
-                                  exprSeedingTimeMode: value,
-                                  exprSeedingTimeValue: value === "custom" ? prev.exprSeedingTimeValue : undefined,
-                                }))}
-                              >
-                                <SelectTrigger className="w-[140px]">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="no_change">{t("preferences.workflowDialog.option.noChange")}</SelectItem>
-                                  <SelectItem value="global">{t("preferences.workflowDialog.option.useGlobal")}</SelectItem>
-                                  <SelectItem value="unlimited">{t("preferences.workflowDialog.option.unlimited")}</SelectItem>
-                                  <SelectItem value="custom">{t("preferences.workflowDialog.option.custom")}</SelectItem>
-                                </SelectContent>
-                              </Select>
-                              {formState.exprSeedingTimeMode === "custom" && (
-                                <Input
-                                  type="number"
-                                  min={0}
-                                  className="flex-1"
-                                  value={formState.exprSeedingTimeValue ?? ""}
-                                  onChange={(e) => {
-                                    const val = e.target.value
-                                    const parsed = parseInt(val, 10)
-                                    setFormState(prev => ({
-                                      ...prev,
-                                      exprSeedingTimeValue: val === "" ? undefined : (Number.isFinite(parsed) ? parsed : prev.exprSeedingTimeValue),
-                                    }))
-                                  }}
-                                  placeholder={t("preferences.workflowDialog.shareLimits.seedTimePlaceholder")}
-                                />
-                              )}
-                            </div>
-                          </div>
-                          {capabilities === undefined && (
-                            <>
-                              <Skeleton className="h-[3.75rem] w-full" />
-                              <Skeleton className="h-[3.75rem] w-full" />
-                            </>
-                          )}
-                          {capabilities?.supportsShareLimitsAction && (
-                            <div className="space-y-1.5">
-                              <Label size="sm">{t("preferences.workflowDialog.shareLimitAction.label")}</Label>
-                              <Select
-                                value={formState.exprShareLimitAction}
-                                onValueChange={(value: FormState["exprShareLimitAction"]) => setFormState(prev => ({
-                                  ...prev,
-                                  exprShareLimitAction: value,
-                                }))}
-                              >
-                                <SelectTrigger>
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="default">{t("preferences.workflowDialog.shareLimitAction.default")}</SelectItem>
-                                  <SelectItem value="Stop">{t("preferences.workflowDialog.shareLimitAction.stop")}</SelectItem>
-                                  <SelectItem value="Remove">{t("preferences.workflowDialog.shareLimitAction.remove")}</SelectItem>
-                                  <SelectItem value="RemoveWithContent">{t("preferences.workflowDialog.shareLimitAction.removeWithContent")}</SelectItem>
-                                  <SelectItem value="EnableSuperSeeding">{t("preferences.workflowDialog.shareLimitAction.enableSuperSeeding")}</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          )}
-                          {capabilities?.supportsShareLimitsMode && (
-                            <div className="space-y-1.5">
-                              <Label size="sm">{t("preferences.workflowDialog.shareLimitsMode.label")}</Label>
-                              <Select
-                                value={formState.exprShareLimitsMode}
-                                onValueChange={(value: FormState["exprShareLimitsMode"]) => setFormState(prev => ({
-                                  ...prev,
-                                  exprShareLimitsMode: value,
-                                }))}
-                              >
-                                <SelectTrigger>
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="default">{t("preferences.workflowDialog.shareLimitsMode.default")}</SelectItem>
-                                  <SelectItem value="MatchAny">{t("preferences.workflowDialog.shareLimitsMode.matchAny")}</SelectItem>
-                                  <SelectItem value="MatchAll">{t("preferences.workflowDialog.shareLimitsMode.matchAll")}</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {formState.pauseEnabled && (
-                      <div className="rounded-lg border p-3">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.pause")}</Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.pause") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({ ...prev, pauseEnabled: false }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                    {formState.resumeEnabled && (
-                      <div className="rounded-lg border p-3">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.resume")}</Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.resume") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({ ...prev, resumeEnabled: false }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                    {formState.recheckEnabled && (
-                      <div className="rounded-lg border p-3">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.recheck")}</Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.recheck") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({ ...prev, recheckEnabled: false }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                    {formState.reannounceEnabled && (
-                      <div className="rounded-lg border p-3">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.reannounce")}</Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.reannounce") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({ ...prev, reannounceEnabled: false }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                    {formState.autoManagementEnabled && (
-                      <div className="rounded-lg border p-3 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.autoManagement")}</Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.autoManagement") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({ ...prev, autoManagementEnabled: false }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                        <Select
-                          value={formState.autoManageMode}
-                          onValueChange={(v) => setFormState(prev => ({ ...prev, autoManageMode: v as "enable" | "disable" }))}
+                  {formState.shareLimitsEnabled && (
+                    <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("shareLimits")}>
+                      {fieldErrorText("shareLimits")}
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.shareLimits")}</Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.shareLimits") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({ ...prev, shareLimitsEnabled: false }))}
                         >
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="enable">{t("preferences.workflowDialog.autoManagement.enable")}</SelectItem>
-                            <SelectItem value="disable">{t("preferences.workflowDialog.autoManagement.disable")}</SelectItem>
-                          </SelectContent>
-                        </Select>
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
                       </div>
-                    )}
-                    {formState.tagEnabled && (
-                      <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("tags")}>
-                        {fieldErrorText("tags")}
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">
-                            {t("preferences.workflowDialog.tag.title")}
-                            <FieldHelp>{t("preferences.workflowDialog.tag.multipleActionsHelp")}</FieldHelp>
-                          </Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.tag") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({ ...prev, tagEnabled: false }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
+                      <div className="space-y-3">
+                        <div className="space-y-1.5">
+                          <Label size="sm">{t("preferences.workflowDialog.shareLimits.ratioLimit")}</Label>
+                          <div className="flex gap-2">
+                            <Select
+                              value={formState.exprRatioLimitMode}
+                              onValueChange={(value: FormState["exprRatioLimitMode"]) => setFormState(prev => ({
+                                ...prev,
+                                exprRatioLimitMode: value,
+                                exprRatioLimitValue: value === "custom" ? prev.exprRatioLimitValue : undefined,
+                              }))}
+                            >
+                              <SelectTrigger className="w-[140px]">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="no_change">{t("preferences.workflowDialog.option.noChange")}</SelectItem>
+                                <SelectItem value="global">{t("preferences.workflowDialog.option.useGlobal")}</SelectItem>
+                                <SelectItem value="unlimited">{t("preferences.workflowDialog.option.unlimited")}</SelectItem>
+                                <SelectItem value="custom">{t("preferences.workflowDialog.option.custom")}</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            {formState.exprRatioLimitMode === "custom" && (
+                              <Input
+                                type="number"
+                                step="0.01"
+                                min={0}
+                                className="flex-1"
+                                value={formState.exprRatioLimitValue ?? ""}
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                  const parsed = parseFloat(val)
+                                  setFormState(prev => ({
+                                    ...prev,
+                                    exprRatioLimitValue: val === "" ? undefined : (Number.isFinite(parsed) ? parsed : prev.exprRatioLimitValue),
+                                  }))
+                                }}
+                                placeholder={t("preferences.workflowDialog.shareLimits.ratioPlaceholder")}
+                              />
+                            )}
+                          </div>
                         </div>
-                        <div className="space-y-3">
-                          {formState.exprTagActions.map((tagAction, index) => (
-                            <div key={`tag-action-${index}`} className="rounded-md border bg-muted/20 p-3 space-y-3">
-                              <div className="flex items-center justify-between">
-                                <Label size="sm">{t("preferences.workflowDialog.tag.actionN", { count: index + 1 })}</Label>
-                                {formState.exprTagActions.length > 1 && (
-                                  <Button
-                                    type="button"
-                                    aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.tag.actionN", { count: index + 1 }) })}
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-6 w-6"
-                                    onClick={() => setFormState(prev => ({
-                                      ...prev,
-                                      exprTagActions: prev.exprTagActions.filter((_, i) => i !== index),
-                                    }))}
-                                  >
-                                    <X className="h-3.5 w-3.5" />
-                                  </Button>
-                                )}
-                              </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-3 items-start">
-                                {tagAction.useTrackerAsTag ? (
-                                  <div className="space-y-1">
-                                    <Label size="sm" className="text-muted-foreground">{t("preferences.workflowDialog.tag.tagsDerivedFromTracker")}</Label>
-                                    <div className="flex items-center gap-2 h-9 px-3 rounded-md border bg-muted/50 text-sm text-muted-foreground">
-                                      {t("preferences.workflowDialog.tag.tagsDerivedDescription")}
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div className="space-y-1">
-                                    <Label size="sm">{t("preferences.workflowDialog.tag.tags")}</Label>
-                                    <MultiSelect
-                                      options={tagOptions}
-                                      selected={tagAction.tags}
-                                      onChange={(next) => setFormState(prev => ({
-                                        ...prev,
-                                        exprTagActions: prev.exprTagActions.map((item, i) => i === index ? { ...item, tags: next } : item),
-                                      }))}
-                                      placeholder={metadataLoading ? <LoadingNote>{t("preferences.workflowDialog.tag.loadingTags")}</LoadingNote> : t("preferences.workflowDialog.tag.selectTags")}
-                                      title={t("preferences.workflowDialog.tag.selectTags")}
-                                      creatable
-                                      onCreateOption={(value) => setFormState(prev => ({
-                                        ...prev,
-                                        exprTagActions: prev.exprTagActions.map((item, i) => i === index ? { ...item, tags: [...item.tags, value] } : item),
-                                      }))}
-                                    />
-                                  </div>
-                                )}
+                        <div className="space-y-1.5">
+                          <Label size="sm">{t("preferences.workflowDialog.shareLimits.seedTime")}</Label>
+                          <div className="flex gap-2">
+                            <Select
+                              value={formState.exprSeedingTimeMode}
+                              onValueChange={(value: FormState["exprSeedingTimeMode"]) => setFormState(prev => ({
+                                ...prev,
+                                exprSeedingTimeMode: value,
+                                exprSeedingTimeValue: value === "custom" ? prev.exprSeedingTimeValue : undefined,
+                              }))}
+                            >
+                              <SelectTrigger className="w-[140px]">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="no_change">{t("preferences.workflowDialog.option.noChange")}</SelectItem>
+                                <SelectItem value="global">{t("preferences.workflowDialog.option.useGlobal")}</SelectItem>
+                                <SelectItem value="unlimited">{t("preferences.workflowDialog.option.unlimited")}</SelectItem>
+                                <SelectItem value="custom">{t("preferences.workflowDialog.option.custom")}</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            {formState.exprSeedingTimeMode === "custom" && (
+                              <Input
+                                type="number"
+                                min={0}
+                                className="flex-1"
+                                value={formState.exprSeedingTimeValue ?? ""}
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                  const parsed = parseInt(val, 10)
+                                  setFormState(prev => ({
+                                    ...prev,
+                                    exprSeedingTimeValue: val === "" ? undefined : (Number.isFinite(parsed) ? parsed : prev.exprSeedingTimeValue),
+                                  }))
+                                }}
+                                placeholder={t("preferences.workflowDialog.shareLimits.seedTimePlaceholder")}
+                              />
+                            )}
+                          </div>
+                        </div>
+                        {capabilities === undefined && (
+                          <>
+                            <Skeleton className="h-[3.75rem] w-full" />
+                            <Skeleton className="h-[3.75rem] w-full" />
+                          </>
+                        )}
+                        {capabilities?.supportsShareLimitsAction && (
+                          <div className="space-y-1.5">
+                            <Label size="sm">{t("preferences.workflowDialog.shareLimitAction.label")}</Label>
+                            <Select
+                              value={formState.exprShareLimitAction}
+                              onValueChange={(value: FormState["exprShareLimitAction"]) => setFormState(prev => ({
+                                ...prev,
+                                exprShareLimitAction: value,
+                              }))}
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="default">{t("preferences.workflowDialog.shareLimitAction.default")}</SelectItem>
+                                <SelectItem value="Stop">{t("preferences.workflowDialog.shareLimitAction.stop")}</SelectItem>
+                                <SelectItem value="Remove">{t("preferences.workflowDialog.shareLimitAction.remove")}</SelectItem>
+                                <SelectItem value="RemoveWithContent">{t("preferences.workflowDialog.shareLimitAction.removeWithContent")}</SelectItem>
+                                <SelectItem value="EnableSuperSeeding">{t("preferences.workflowDialog.shareLimitAction.enableSuperSeeding")}</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                        {capabilities?.supportsShareLimitsMode && (
+                          <div className="space-y-1.5">
+                            <Label size="sm">{t("preferences.workflowDialog.shareLimitsMode.label")}</Label>
+                            <Select
+                              value={formState.exprShareLimitsMode}
+                              onValueChange={(value: FormState["exprShareLimitsMode"]) => setFormState(prev => ({
+                                ...prev,
+                                exprShareLimitsMode: value,
+                              }))}
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="default">{t("preferences.workflowDialog.shareLimitsMode.default")}</SelectItem>
+                                <SelectItem value="MatchAny">{t("preferences.workflowDialog.shareLimitsMode.matchAny")}</SelectItem>
+                                <SelectItem value="MatchAll">{t("preferences.workflowDialog.shareLimitsMode.matchAll")}</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {formState.pauseEnabled && (
+                    <div className="rounded-lg border p-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.pause")}</Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.pause") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({ ...prev, pauseEnabled: false }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  {formState.resumeEnabled && (
+                    <div className="rounded-lg border p-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.resume")}</Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.resume") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({ ...prev, resumeEnabled: false }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  {formState.recheckEnabled && (
+                    <div className="rounded-lg border p-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.recheck")}</Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.recheck") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({ ...prev, recheckEnabled: false }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  {formState.reannounceEnabled && (
+                    <div className="rounded-lg border p-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.reannounce")}</Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.reannounce") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({ ...prev, reannounceEnabled: false }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  {formState.autoManagementEnabled && (
+                    <div className="rounded-lg border p-3 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.autoManagement")}</Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.autoManagement") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({ ...prev, autoManagementEnabled: false }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <Select
+                        value={formState.autoManageMode}
+                        onValueChange={(v) => setFormState(prev => ({ ...prev, autoManageMode: v as "enable" | "disable" }))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="enable">{t("preferences.workflowDialog.autoManagement.enable")}</SelectItem>
+                          <SelectItem value="disable">{t("preferences.workflowDialog.autoManagement.disable")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  {formState.tagEnabled && (
+                    <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("tags")}>
+                      {fieldErrorText("tags")}
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">
+                          {t("preferences.workflowDialog.tag.title")}
+                          <FieldHelp>{t("preferences.workflowDialog.tag.multipleActionsHelp")}</FieldHelp>
+                        </Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.tag") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({ ...prev, tagEnabled: false }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <div className="space-y-3">
+                        {formState.exprTagActions.map((tagAction, index) => (
+                          <div key={`tag-action-${index}`} className="rounded-md border bg-muted/20 p-3 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <Label size="sm">{t("preferences.workflowDialog.tag.actionN", { count: index + 1 })}</Label>
+                              {formState.exprTagActions.length > 1 && (
+                                <Button
+                                  type="button"
+                                  aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.tag.actionN", { count: index + 1 }) })}
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-6 w-6"
+                                  onClick={() => setFormState(prev => ({
+                                    ...prev,
+                                    exprTagActions: prev.exprTagActions.filter((_, i) => i !== index),
+                                  }))}
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-3 items-start">
+                              {tagAction.useTrackerAsTag ? (
                                 <div className="space-y-1">
-                                  <Label size="sm">{t("preferences.workflowDialog.tag.actionMode")}</Label>
-                                  <Select
-                                    value={tagAction.mode}
-                                    onValueChange={(value: TagActionForm["mode"]) => setFormState(prev => ({
-                                      ...prev,
-                                      exprTagActions: prev.exprTagActions.map((item, i) => i === index ? { ...item, mode: value } : item),
-                                    }))}
-                                  >
-                                    <SelectTrigger className="w-[120px]">
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectItem value="full">{t("preferences.workflowDialog.tag.fullSync")}</SelectItem>
-                                      <SelectItem value="add">{t("preferences.workflowDialog.tag.addOnly")}</SelectItem>
-                                      <SelectItem value="remove">{t("preferences.workflowDialog.tag.removeOnly")}</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                                <div className="space-y-1">
-                                  <Label size="sm">{t("preferences.workflowDialog.tag.strategy")}</Label>
-                                  <Select
-                                    value={tagAction.deleteFromClient ? "replace" : "managed"}
-                                    onValueChange={(value: "managed" | "replace") => {
-                                      const replace = value === "replace"
-                                      setFormState(prev => ({
-                                        ...prev,
-                                        exprTagActions: prev.exprTagActions.map((item, i) => {
-                                          if (i !== index) return item
-                                          return {
-                                            ...item,
-                                            deleteFromClient: replace,
-                                            useTrackerAsTag: replace ? false : item.useTrackerAsTag,
-                                            useDisplayName: replace ? false : item.useDisplayName,
-                                          }
-                                        }),
-                                      }))
-                                    }}
-                                  >
-                                    <SelectTrigger className="w-[170px]">
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectItem value="managed">{t("preferences.workflowDialog.tag.strategyManaged")}</SelectItem>
-                                      <SelectItem value="replace">{t("preferences.workflowDialog.tag.strategyReplace")}</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                              </div>
-                              {tagAction.deleteFromClient ? (
-                                <div className="text-xs text-muted-foreground">
-                                  {t("preferences.workflowDialog.tag.replaceDescription")}
+                                  <Label size="sm" className="text-muted-foreground">{t("preferences.workflowDialog.tag.tagsDerivedFromTracker")}</Label>
+                                  <div className="flex items-center gap-2 h-9 px-3 rounded-md border bg-muted/50 text-sm text-muted-foreground">
+                                    {t("preferences.workflowDialog.tag.tagsDerivedDescription")}
+                                  </div>
                                 </div>
                               ) : (
-                                <div className="text-xs text-muted-foreground">
-                                  {t("preferences.workflowDialog.tag.managedDescription")}
+                                <div className="space-y-1">
+                                  <Label size="sm">{t("preferences.workflowDialog.tag.tags")}</Label>
+                                  <MultiSelect
+                                    options={tagOptions}
+                                    selected={tagAction.tags}
+                                    onChange={(next) => setFormState(prev => ({
+                                      ...prev,
+                                      exprTagActions: prev.exprTagActions.map((item, i) => i === index ? { ...item, tags: next } : item),
+                                    }))}
+                                    placeholder={metadataLoading ? <LoadingNote>{t("preferences.workflowDialog.tag.loadingTags")}</LoadingNote> : t("preferences.workflowDialog.tag.selectTags")}
+                                    title={t("preferences.workflowDialog.tag.selectTags")}
+                                    creatable
+                                    onCreateOption={(value) => setFormState(prev => ({
+                                      ...prev,
+                                      exprTagActions: prev.exprTagActions.map((item, i) => i === index ? { ...item, tags: [...item.tags, value] } : item),
+                                    }))}
+                                  />
                                 </div>
                               )}
-                              <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-                                <div className="flex items-center gap-2">
-                                  <Switch
-                                    id={`use-tracker-tag-${index}`}
-                                    checked={tagAction.useTrackerAsTag}
-                                    disabled={tagAction.deleteFromClient}
-                                    onCheckedChange={(checked) => setFormState(prev => ({
+                              <div className="space-y-1">
+                                <Label size="sm">{t("preferences.workflowDialog.tag.actionMode")}</Label>
+                                <Select
+                                  value={tagAction.mode}
+                                  onValueChange={(value: TagActionForm["mode"]) => setFormState(prev => ({
+                                    ...prev,
+                                    exprTagActions: prev.exprTagActions.map((item, i) => i === index ? { ...item, mode: value } : item),
+                                  }))}
+                                >
+                                  <SelectTrigger className="w-[120px]">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="full">{t("preferences.workflowDialog.tag.fullSync")}</SelectItem>
+                                    <SelectItem value="add">{t("preferences.workflowDialog.tag.addOnly")}</SelectItem>
+                                    <SelectItem value="remove">{t("preferences.workflowDialog.tag.removeOnly")}</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div className="space-y-1">
+                                <Label size="sm">{t("preferences.workflowDialog.tag.strategy")}</Label>
+                                <Select
+                                  value={tagAction.deleteFromClient ? "replace" : "managed"}
+                                  onValueChange={(value: "managed" | "replace") => {
+                                    const replace = value === "replace"
+                                    setFormState(prev => ({
                                       ...prev,
                                       exprTagActions: prev.exprTagActions.map((item, i) => {
                                         if (i !== index) return item
                                         return {
                                           ...item,
-                                          useTrackerAsTag: checked,
-                                          useDisplayName: checked ? item.useDisplayName : false,
-                                          includeCrossSeeds: checked ? false : item.includeCrossSeeds,
-                                          tags: checked ? [] : item.tags,
+                                          deleteFromClient: replace,
+                                          useTrackerAsTag: replace ? false : item.useTrackerAsTag,
+                                          useDisplayName: replace ? false : item.useDisplayName,
                                         }
                                       }),
-                                    }))}
-                                  />
-                                  <Label
-                                    htmlFor={`use-tracker-tag-${index}`}
-                                    className={`text-sm cursor-pointer whitespace-nowrap ${tagAction.deleteFromClient ? "text-muted-foreground" : ""}`}
-                                  >
-                                    {t("preferences.workflowDialog.tag.useTrackerName")}
-                                  </Label>
-                                </div>
-                                {tagAction.useTrackerAsTag && (
-                                  <div className="flex items-center gap-2">
-                                    <Switch
-                                      id={`use-display-name-${index}`}
-                                      checked={tagAction.useDisplayName}
-                                      onCheckedChange={(checked) => setFormState(prev => ({
-                                        ...prev,
-                                        exprTagActions: prev.exprTagActions.map((item, i) => i === index ? { ...item, useDisplayName: checked } : item),
-                                      }))}
-                                    />
-                                    <Label htmlFor={`use-display-name-${index}`} className="text-sm cursor-pointer whitespace-nowrap">
-                                      {t("preferences.workflowDialog.tag.useDisplayName")}
-                                    </Label>
-                                    <Tooltip>
-                                      <TooltipTrigger
-                                        className="inline-flex items-center text-muted-foreground hover:text-foreground"
-                                        aria-label={t("preferences.workflowDialog.tag.aboutDisplayNames")}
-                                      >
-                                        <Info className="h-3.5 w-3.5" />
-                                      </TooltipTrigger>
-                                      <TooltipContent className="max-w-[280px]">
-                                        <p>{t("preferences.workflowDialog.tag.displayNameDescription")}</p>
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  </div>
-                                )}
-                                {!tagAction.useTrackerAsTag && (
-                                  <div className="flex items-center gap-2">
-                                    <Switch
-                                      id={`include-crossseeds-tag-${index}`}
-                                      checked={tagAction.includeCrossSeeds}
-                                      onCheckedChange={(checked) => setFormState(prev => ({
-                                        ...prev,
-                                        exprTagActions: prev.exprTagActions.map((item, i) => i === index ? { ...item, includeCrossSeeds: checked } : item),
-                                      }))}
-                                    />
-                                    <Label htmlFor={`include-crossseeds-tag-${index}`} className="text-sm cursor-pointer whitespace-nowrap">
-                                      {t("preferences.workflowDialog.tag.includeAffectedCrossSeeds")}
-                                    </Label>
-                                  </div>
-                                )}
+                                    }))
+                                  }}
+                                >
+                                  <SelectTrigger className="w-[170px]">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="managed">{t("preferences.workflowDialog.tag.strategyManaged")}</SelectItem>
+                                    <SelectItem value="replace">{t("preferences.workflowDialog.tag.strategyReplace")}</SelectItem>
+                                  </SelectContent>
+                                </Select>
                               </div>
                             </div>
-                          ))}
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="w-fit"
-                            onClick={() => setFormState(prev => ({
-                              ...prev,
-                              exprTagActions: [...prev.exprTagActions, createDefaultTagAction()],
-                            }))}
-                          >
-                            <Plus className="h-3.5 w-3.5 mr-1" />
-                            {t("preferences.workflowDialog.tag.addAction")}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-
-                    {formState.categoryEnabled && (
-                      <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("category")}>
-                        {fieldErrorText("category")}
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.category")}</Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.category") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({ ...prev, categoryEnabled: false }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <div className="space-y-1">
-                            <Label size="sm">{t("preferences.workflowDialog.category.moveToCategory")}</Label>
-                            <Select
-                              value={formState.exprCategory === "" ? CATEGORY_UNCATEGORIZED_VALUE : formState.exprCategory ?? ""}
-                              onValueChange={(value) => setFormState(prev => ({
-                                ...prev,
-                                exprCategory: value === CATEGORY_UNCATEGORIZED_VALUE ? "" : value,
-                              }))}
-                              disabled={metadataLoading}
-                            >
-                              <SelectTrigger className="w-fit min-w-[160px]">
-                                <Folder className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
-                                <SelectValue placeholder={metadataLoading ? <LoadingNote>{t("preferences.workflowDialog.export.loadingCategories")}</LoadingNote> : t("preferences.workflowDialog.category.selectCategory")} />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {categoryActionOptions.map(opt => (
-                                  <SelectItem key={`${opt.value}-${opt.label}`} value={opt.value}>
-                                    {opt.value === CATEGORY_UNCATEGORIZED_VALUE ? (
-                                      <span className="italic text-muted-foreground">{opt.label}</span>
-                                    ) : (
-                                      opt.label
-                                    )}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          {formState.exprCategory !== undefined && (
-                            <div className="flex items-center gap-2 mt-5">
-                              <Switch
-                                id="include-crossseeds"
-                                checked={formState.exprIncludeCrossSeeds}
-                                onCheckedChange={(checked) => setFormState(prev => ({ ...prev, exprIncludeCrossSeeds: checked }))}
-                              />
-                              <Label htmlFor="include-crossseeds" className="text-sm cursor-pointer whitespace-nowrap">
-                                {t("preferences.workflowDialog.category.includeAffectedCrossSeeds")}
-                              </Label>
-                            </div>
-                          )}
-                        </div>
-                        {(formState.exprIncludeCrossSeeds || formState.exprBlockIfCrossSeedInCategories.length > 0) && (
-                          <div className="space-y-1.5">
-                            <div className="flex items-center gap-1.5">
-                              <Label size="sm">{t("preferences.workflowDialog.category.skipIfCrossSeedExists")}</Label>
-                              <Tooltip>
-                                <TooltipTrigger
-                                  className="inline-flex items-center text-muted-foreground hover:text-foreground"
-                                  aria-label={t("preferences.workflowDialog.category.aboutSkipping")}
+                            {tagAction.deleteFromClient ? (
+                              <div className="text-xs text-muted-foreground">
+                                {t("preferences.workflowDialog.tag.replaceDescription")}
+                              </div>
+                            ) : (
+                              <div className="text-xs text-muted-foreground">
+                                {t("preferences.workflowDialog.tag.managedDescription")}
+                              </div>
+                            )}
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+                              <div className="flex items-center gap-2">
+                                <Switch
+                                  id={`use-tracker-tag-${index}`}
+                                  checked={tagAction.useTrackerAsTag}
+                                  disabled={tagAction.deleteFromClient}
+                                  onCheckedChange={(checked) => setFormState(prev => ({
+                                    ...prev,
+                                    exprTagActions: prev.exprTagActions.map((item, i) => {
+                                      if (i !== index) return item
+                                      return {
+                                        ...item,
+                                        useTrackerAsTag: checked,
+                                        useDisplayName: checked ? item.useDisplayName : false,
+                                        includeCrossSeeds: checked ? false : item.includeCrossSeeds,
+                                        tags: checked ? [] : item.tags,
+                                      }
+                                    }),
+                                  }))}
+                                />
+                                <Label
+                                  htmlFor={`use-tracker-tag-${index}`}
+                                  className={`text-sm cursor-pointer whitespace-nowrap ${tagAction.deleteFromClient ? "text-muted-foreground" : ""}`}
                                 >
-                                  <Info className="h-3.5 w-3.5" />
-                                </TooltipTrigger>
-                                <TooltipContent className="max-w-[320px]">
-                                  <p>{t("preferences.workflowDialog.category.skipHelp")}</p>
-                                </TooltipContent>
-                              </Tooltip>
+                                  {t("preferences.workflowDialog.tag.useTrackerName")}
+                                </Label>
+                              </div>
+                              {tagAction.useTrackerAsTag && (
+                                <div className="flex items-center gap-2">
+                                  <Switch
+                                    id={`use-display-name-${index}`}
+                                    checked={tagAction.useDisplayName}
+                                    onCheckedChange={(checked) => setFormState(prev => ({
+                                      ...prev,
+                                      exprTagActions: prev.exprTagActions.map((item, i) => i === index ? { ...item, useDisplayName: checked } : item),
+                                    }))}
+                                  />
+                                  <Label htmlFor={`use-display-name-${index}`} className="text-sm cursor-pointer whitespace-nowrap">
+                                    {t("preferences.workflowDialog.tag.useDisplayName")}
+                                  </Label>
+                                  <Tooltip>
+                                    <TooltipTrigger
+                                      className="inline-flex items-center text-muted-foreground hover:text-foreground"
+                                      aria-label={t("preferences.workflowDialog.tag.aboutDisplayNames")}
+                                    >
+                                      <Info className="h-3.5 w-3.5" />
+                                    </TooltipTrigger>
+                                    <TooltipContent className="max-w-[280px]">
+                                      <p>{t("preferences.workflowDialog.tag.displayNameDescription")}</p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </div>
+                              )}
+                              {!tagAction.useTrackerAsTag && (
+                                <div className="flex items-center gap-2">
+                                  <Switch
+                                    id={`include-crossseeds-tag-${index}`}
+                                    checked={tagAction.includeCrossSeeds}
+                                    onCheckedChange={(checked) => setFormState(prev => ({
+                                      ...prev,
+                                      exprTagActions: prev.exprTagActions.map((item, i) => i === index ? { ...item, includeCrossSeeds: checked } : item),
+                                    }))}
+                                  />
+                                  <Label htmlFor={`include-crossseeds-tag-${index}`} className="text-sm cursor-pointer whitespace-nowrap">
+                                    {t("preferences.workflowDialog.tag.includeAffectedCrossSeeds")}
+                                  </Label>
+                                </div>
+                              )}
                             </div>
-                            <MultiSelect
-                              options={categoryOptions}
-                              selected={formState.exprBlockIfCrossSeedInCategories}
-                              onChange={(next) => setFormState(prev => ({ ...prev, exprBlockIfCrossSeedInCategories: next }))}
-                              placeholder={metadataLoading ? <LoadingNote>{t("preferences.workflowDialog.export.loadingCategories")}</LoadingNote> : t("preferences.workflowDialog.category.selectCategories")}
-                              title={t("preferences.workflowDialog.category.selectCategories")}
-                              creatable
-                              onCreateOption={(value) => setFormState(prev => ({
-                                ...prev,
-                                exprBlockIfCrossSeedInCategories: [...prev.exprBlockIfCrossSeedInCategories, value],
-                              }))}
-                            />
                           </div>
-                        )}
+                        ))}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="w-fit"
+                          onClick={() => setFormState(prev => ({
+                            ...prev,
+                            exprTagActions: [...prev.exprTagActions, createDefaultTagAction()],
+                          }))}
+                        >
+                          <Plus className="h-3.5 w-3.5 mr-1" />
+                          {t("preferences.workflowDialog.tag.addAction")}
+                        </Button>
                       </div>
-                    )}
+                    </div>
+                  )}
 
-                    {formState.moveEnabled && (
-                      <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("move")}>
-                        {fieldErrorText("move")}
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.move")}</Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.move") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({ ...prev, moveEnabled: false }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                        <div className="space-y-1">
-                          <Label size="sm">
-                            {t("preferences.workflowDialog.move.newSavePath")}
-                            <FieldHelp>{pathTemplateHelp(MOVE_PATH_DOCS_URL)}</FieldHelp>
-                          </Label>
-                          <Input
-                            ref={movePathInputRef}
-                            type="text"
-                            value={formState.exprMovePath}
-                            onChange={(e) => {
-                              setFormState(prev => ({ ...prev, exprMovePath: e.target.value }))
-                              setMovePathServerError(null)
-                            }}
-                            placeholder={t("preferences.workflowDialog.move.placeholder")}
-                            aria-invalid={movePathError ? true : undefined}
-                            className={cn(movePathError && "border-destructive/50")}
-                          />
-                          {movePathError && (
-                            <p className="text-xs text-destructive">{movePathError}</p>
-                          )}
-                        </div>
-                        <div className="flex items-start gap-2">
-                          <Switch
-                            id="block-if-cross-seed"
-                            className="mt-0.5 shrink-0"
-                            checked={formState.exprMoveBlockIfCrossSeed}
-                            onCheckedChange={(checked) => setFormState(prev => ({
-                              ...prev,
-                              exprMoveBlockIfCrossSeed: checked,
-                            }))}
-                          />
-                          <div className="flex items-center gap-2">
-                            <Label htmlFor="block-if-cross-seed" className="text-sm cursor-pointer">
-                              {t("preferences.workflowDialog.move.skipIfCrossSeedsDontMatch")}
-                            </Label>
-                            <Tooltip>
-                              <TooltipTrigger
-                                className="shrink-0 inline-flex items-center text-muted-foreground hover:text-foreground"
-                                aria-label={t("preferences.workflowDialog.move.aboutSkipping")}
-                              >
-                                <Info className="h-3.5 w-3.5" />
-                              </TooltipTrigger>
-                              <TooltipContent className="max-w-[320px]">
-                                <p>{t("preferences.workflowDialog.move.skipDescription")}</p>
-                              </TooltipContent>
-                            </Tooltip>
-                          </div>
-                        </div>
+                  {formState.categoryEnabled && (
+                    <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("category")}>
+                      {fieldErrorText("category")}
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.category")}</Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.category") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({ ...prev, categoryEnabled: false }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
                       </div>
-                    )}
-
-                    {formState.externalProgramEnabled && (
-                      <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("externalProgram")}>
-                        {fieldErrorText("externalProgram")}
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.externalProgram")}</Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.externalProgram") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({ ...prev, externalProgramEnabled: false, exprExternalProgramId: null }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
+                      <div className="flex items-center gap-3">
                         <div className="space-y-1">
-                          <Label size="sm">{t("preferences.workflowDialog.externalProgram.program")}</Label>
-                          {externalProgramsLoading ? (
-                            <LoadingNote className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
-                              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
-                              {t("preferences.workflowDialog.externalProgram.loading")}
-                            </LoadingNote>
-                          ) : externalProgramsError ? (
-                            <div className="text-sm text-destructive p-2 border border-destructive/50 rounded-md bg-destructive/10">
-                              {t("preferences.workflowDialog.externalProgram.loadFailed")}
-                            </div>
-                          ) : externalPrograms && externalPrograms.length > 0 ? (
-                            <Select
-                              value={formState.exprExternalProgramId?.toString() ?? ""}
-                              onValueChange={(value) => setFormState(prev => ({
-                                ...prev,
-                                exprExternalProgramId: value ? parseInt(value, 10) : null,
-                              }))}
-                            >
-                              <SelectTrigger>
-                                <SelectValue placeholder={t("preferences.workflowDialog.externalProgram.selectProgram")} />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {externalPrograms.map(program => (
-                                  <SelectItem
-                                    key={program.id}
-                                    value={program.id.toString()}
-                                  >
-                                    {program.name}
-                                    {!program.enabled && (
-                                      <span className="ml-2 text-xs text-muted-foreground">{t("preferences.workflowDialog.externalProgram.disabled")}</span>
-                                    )}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          ) : (
-                            <div className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50">
-                              {t("preferences.workflowDialog.externalProgram.noneConfigured")}{" "}
-                              <a
-                                href={withBasePath("/settings?tab=external-programs")}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-primary hover:underline"
-                              >
-                                {t("preferences.workflowDialog.externalProgram.configureInSettings")}
-                                <ExternalLink aria-hidden="true" className="ml-0.5 inline h-3 w-3 align-baseline" />
-                                <span className="sr-only">{t("preferences.workflowDialog.opensInNewTab")}</span>
-                              </a>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {formState.exportToInstanceEnabled && (
-                      <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("export")}>
-                        {fieldErrorText("export")}
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">{t("preferences.workflowDialog.export.title")}</Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.exportToInstance") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({
-                              ...prev,
-                              exportToInstanceEnabled: false,
-                              exprExportTargetInstanceId: null,
-                              exprExportSavePath: "",
-                              exprExportCategory: "",
-                              exprExportTags: "",
-                              exprExportPaused: false,
-                              exprExportSkipChecking: true,
-                              exprExportContentLayout: "",
-                            }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                        <div className="space-y-1">
-                          <Label size="sm">{t("preferences.workflowDialog.export.targetInstance")}</Label>
-                          {instancesLoading ? (
-                            <LoadingNote className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
-                              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
-                              {t("preferences.workflowDialog.export.loadingInstances")}
-                            </LoadingNote>
-                          ) : instancesError ? (
-                            <div className="text-sm text-destructive p-2 border border-destructive/50 rounded-md bg-destructive/5">
-                              {t("preferences.workflowDialog.export.loadInstancesFailed")}
-                            </div>
-                          ) : nonSelfInstances && nonSelfInstances.length > 0 ? (
-                            <Select
-                              value={formState.exprExportTargetInstanceId?.toString() ?? ""}
-                              onValueChange={(value) => setFormState(prev => ({
-                                ...prev,
-                                exprExportTargetInstanceId: value ? parseInt(value, 10) : null,
-                                exprExportCategory: "",
-                              }))}
-                            >
-                              <SelectTrigger>
-                                <SelectValue placeholder={t("preferences.workflowDialog.export.selectTargetPlaceholder")} />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {nonSelfInstances.map(instance => (
-                                  <SelectItem key={instance.id} value={instance.id.toString()}>
-                                    {instance.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          ) : (
-                            <div className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50">
-                              {t("preferences.workflowDialog.export.noOtherInstances")}{" "}
-                              <a
-                                href={withBasePath("/settings?tab=instances")}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-primary hover:underline"
-                              >
-                                {t("preferences.workflowDialog.export.addInstance")}
-                                <ExternalLink aria-hidden="true" className="ml-0.5 inline h-3 w-3 align-baseline" />
-                                <span className="sr-only">{t("preferences.workflowDialog.opensInNewTab")}</span>
-                              </a>
-                            </div>
-                          )}
-                        </div>
-                        <div className="space-y-1">
-                          <Label size="sm">
-                            {t("preferences.workflowDialog.export.savePathLabel")}
-                            <FieldHelp>
-                              {t("preferences.workflowDialog.export.savePathHelp")} {pathTemplateHelp(EXPORT_PATH_DOCS_URL)}
-                            </FieldHelp>
-                          </Label>
-                          <Input
-                            value={formState.exprExportSavePath}
-                            onChange={(e) => setFormState(prev => ({ ...prev, exprExportSavePath: e.target.value }))}
-                            placeholder={t("preferences.workflowDialog.export.savePathPlaceholder")}
-                            className="text-sm"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <Label size="sm">{t("preferences.workflowDialog.export.categoryLabel")}</Label>
-                          {!formState.exprExportTargetInstanceId ? (
-                            <Input
-                              value={formState.exprExportCategory}
-                              onChange={(e) => setFormState(prev => ({ ...prev, exprExportCategory: e.target.value }))}
-                              placeholder={t("preferences.workflowDialog.export.selectTargetFirst")}
-                              className="text-sm"
-                              disabled
-                            />
-                          ) : targetMetadataLoading ? (
-                            <LoadingNote className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
-                              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
-                              {t("preferences.workflowDialog.export.loadingCategories")}
-                            </LoadingNote>
-                          ) : targetCategories.length > 0 ? (
-                            <Select
-                              value={formState.exprExportCategory || "__none__"}
-                              onValueChange={(value) => setFormState(prev => ({
-                                ...prev,
-                                exprExportCategory: value === "__none__" ? "" : value,
-                              }))}
-                            >
-                              <SelectTrigger>
-                                <SelectValue placeholder={t("preferences.workflowDialog.export.noCategory")} />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="__none__">{t("preferences.workflowDialog.export.noCategory")}</SelectItem>
-                                {targetCategories.map(cat => (
-                                  <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          ) : (
-                            <Input
-                              value={formState.exprExportCategory}
-                              onChange={(e) => setFormState(prev => ({ ...prev, exprExportCategory: e.target.value }))}
-                              placeholder={t("preferences.workflowDialog.export.noCategoriesFound")}
-                              className="text-sm"
-                            />
-                          )}
-                        </div>
-                        <div className="space-y-1">
-                          <Label size="sm">{t("preferences.workflowDialog.export.tagsLabel")}</Label>
-                          <Input
-                            value={formState.exprExportTags}
-                            onChange={(e) => setFormState(prev => ({ ...prev, exprExportTags: e.target.value }))}
-                            placeholder={t("preferences.workflowDialog.export.tagsPlaceholder")}
-                            className="text-sm"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <Label size="sm">{t("preferences.workflowDialog.export.contentLayoutLabel")}</Label>
+                          <Label size="sm">{t("preferences.workflowDialog.category.moveToCategory")}</Label>
                           <Select
-                            value={formState.exprExportContentLayout || "default"}
+                            value={formState.exprCategory === "" ? CATEGORY_UNCATEGORIZED_VALUE : formState.exprCategory ?? ""}
                             onValueChange={(value) => setFormState(prev => ({
                               ...prev,
-                              exprExportContentLayout: (value === "default" ? "" : value) as FormState["exprExportContentLayout"],
+                              exprCategory: value === CATEGORY_UNCATEGORIZED_VALUE ? "" : value,
                             }))}
+                            disabled={metadataLoading}
                           >
-                            <SelectTrigger>
-                              <SelectValue placeholder={t("preferences.workflowDialog.export.contentLayoutDefaultPlaceholder")} />
+                            <SelectTrigger className="w-fit min-w-[160px]">
+                              <Folder className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                              <SelectValue placeholder={metadataLoading ? <LoadingNote>{t("preferences.workflowDialog.export.loadingCategories")}</LoadingNote> : t("preferences.workflowDialog.category.selectCategory")} />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="default">{t("preferences.workflowDialog.export.contentLayoutDefault")}</SelectItem>
-                              {CONTENT_LAYOUT_OPTIONS.map(opt => (
-                                <SelectItem key={opt.value} value={opt.value}>{t(opt.labelKey)}</SelectItem>
+                              {categoryActionOptions.map(opt => (
+                                <SelectItem key={`${opt.value}-${opt.label}`} value={opt.value}>
+                                  {opt.value === CATEGORY_UNCATEGORIZED_VALUE ? (
+                                    <span className="italic text-muted-foreground">{opt.label}</span>
+                                  ) : (
+                                    opt.label
+                                  )}
+                                </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
                         </div>
-                        <div className="flex items-center gap-4">
-                          <div className="flex items-center gap-2">
+                        {formState.exprCategory !== undefined && (
+                          <div className="flex items-center gap-2 mt-5">
                             <Switch
-                              id="export-skip-checking"
-                              checked={formState.exprExportSkipChecking}
-                              onCheckedChange={(checked) => setFormState(prev => ({ ...prev, exprExportSkipChecking: checked }))}
+                              id="include-crossseeds"
+                              checked={formState.exprIncludeCrossSeeds}
+                              onCheckedChange={(checked) => setFormState(prev => ({ ...prev, exprIncludeCrossSeeds: checked }))}
                             />
-                            <Label htmlFor="export-skip-checking" className="text-sm cursor-pointer whitespace-nowrap">
-                              {t("preferences.workflowDialog.export.skipChecking")}
+                            <Label htmlFor="include-crossseeds" className="text-sm cursor-pointer whitespace-nowrap">
+                              {t("preferences.workflowDialog.category.includeAffectedCrossSeeds")}
                             </Label>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <Switch
-                              id="export-paused"
-                              checked={formState.exprExportPaused}
-                              onCheckedChange={(checked) => setFormState(prev => ({ ...prev, exprExportPaused: checked }))}
-                            />
-                            <Label htmlFor="export-paused" className="text-sm cursor-pointer whitespace-nowrap">
-                              {t("preferences.workflowDialog.export.addPaused")}
-                            </Label>
-                          </div>
-                        </div>
+                        )}
                       </div>
-                    )}
-
-                    {formState.transferToInstanceEnabled && (
-                      <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("transfer")}>
-                        {fieldErrorText("transfer")}
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">{t("preferences.workflowDialog.transfer.title")}</Label>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            aria-label={t("preferences.workflowDialog.transfer.remove")}
-                            onClick={() => setFormState(prev => ({ ...prev, transferToInstanceEnabled: false, exprTransfer: emptyTransferForm }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                        <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.transfer.description")}</p>
-                        <TransferForm
-                          value={formState.exprTransfer}
-                          onChange={exprTransfer => setFormState(prev => ({ ...prev, exprTransfer }))}
-                          targets={nonSelfInstances}
-                        />
-                      </div>
-                    )}
-
-                    {formState.deleteEnabled && (
-                      <div className="rounded-lg border border-destructive/50 p-3 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium text-destructive">{t("preferences.workflowDialog.actions.delete")}</Label>
-                          <Button
-                            type="button"
-                            aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.delete") })}
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6"
-                            onClick={() => setFormState(prev => ({ ...prev, deleteEnabled: false }))}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                        <div className="space-y-1">
-                          <Label size="sm">{t("preferences.workflowDialog.delete.mode")}</Label>
-                          {(() => {
-                            const usesFreeSpace = conditionUsesField(formState.actionCondition, "FREE_SPACE")
-                            const keepFilesDisabled = usesFreeSpace
-                            return (
-                              <Select
-                                value={formState.exprDeleteMode}
-                                onValueChange={(value: FormState["exprDeleteMode"]) => setFormState(prev => ({ ...prev, exprDeleteMode: value }))}
-                              >
-                                <SelectTrigger className="w-fit text-destructive">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <div>
-                                        <SelectItem
-                                          value="delete"
-                                          className="text-destructive focus:text-destructive"
-                                          disabled={keepFilesDisabled}
-                                        >
-                                          {t("preferences.workflowDialog.delete.keepFiles")}
-                                        </SelectItem>
-                                      </div>
-                                    </TooltipTrigger>
-                                    {keepFilesDisabled && (
-                                      <TooltipContent side="left" className="max-w-[280px]">
-                                        <p>{t("preferences.workflowDialog.delete.keepFilesDisabledReason")}</p>
-                                      </TooltipContent>
-                                    )}
-                                  </Tooltip>
-                                  <SelectItem value="deleteWithFiles" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.delete.withFiles")}</SelectItem>
-                                  <SelectItem value="deleteWithFilesPreserveCrossSeeds" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.delete.withFilesPreserveCrossSeeds")}</SelectItem>
-                                  <SelectItem value="deleteWithFilesIncludeCrossSeeds" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.delete.withFilesIncludeCrossSeeds")}</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            )
-                          })()}
-                        </div>
-                        {formState.exprDeleteMode === "deleteWithFilesIncludeCrossSeeds" && (
-                          <div className="flex items-center gap-2">
+                      {(formState.exprIncludeCrossSeeds || formState.exprBlockIfCrossSeedInCategories.length > 0) && (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <Label size="sm">{t("preferences.workflowDialog.category.skipIfCrossSeedExists")}</Label>
                             <Tooltip>
-                              <TooltipTrigger asChild>
-                                <label className="flex items-center gap-1.5 text-xs cursor-pointer">
-                                  <input
-                                    type="checkbox"
-                                    checked={formState.exprIncludeHardlinks}
-                                    onChange={(e) => setFormState(prev => ({ ...prev, exprIncludeHardlinks: e.target.checked }))}
-                                    disabled={!hasTrustedIdentity && !formState.exprIncludeHardlinks}
-                                    className="h-3.5 w-3.5 rounded border-border disabled:pointer-events-none disabled:opacity-50"
-                                  />
-                                  <span className={!hasTrustedIdentity ? "opacity-50" : ""}>
-                                    {t("preferences.workflowDialog.delete.includeHardlinkedCopies")}
-                                  </span>
-                                </label>
+                              <TooltipTrigger
+                                className="inline-flex items-center text-muted-foreground hover:text-foreground"
+                                aria-label={t("preferences.workflowDialog.category.aboutSkipping")}
+                              >
+                                <Info className="h-3.5 w-3.5" />
                               </TooltipTrigger>
-                              <TooltipContent side="left" className="max-w-[320px]">
-                                {hasTrustedIdentity ? (
-                                  <p>{t("preferences.workflowDialog.delete.includeHardlinkedCopiesDescription")}</p>
-                                ) : isRemoteInstance ? (
-                                  <p>{t("preferences.workflowDialog.delete.remoteNotAvailable")}</p>
-                                ) : (
-                                  <p>{t("preferences.workflowDialog.delete.localAccessRequired")}</p>
-                                )}
+                              <TooltipContent className="max-w-[320px]">
+                                <p>{t("preferences.workflowDialog.category.skipHelp")}</p>
                               </TooltipContent>
                             </Tooltip>
                           </div>
+                          <MultiSelect
+                            options={categoryOptions}
+                            selected={formState.exprBlockIfCrossSeedInCategories}
+                            onChange={(next) => setFormState(prev => ({ ...prev, exprBlockIfCrossSeedInCategories: next }))}
+                            placeholder={metadataLoading ? <LoadingNote>{t("preferences.workflowDialog.export.loadingCategories")}</LoadingNote> : t("preferences.workflowDialog.category.selectCategories")}
+                            title={t("preferences.workflowDialog.category.selectCategories")}
+                            creatable
+                            onCreateOption={(value) => setFormState(prev => ({
+                              ...prev,
+                              exprBlockIfCrossSeedInCategories: [...prev.exprBlockIfCrossSeedInCategories, value],
+                            }))}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {formState.moveEnabled && (
+                    <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("move")}>
+                      {fieldErrorText("move")}
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.move")}</Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.move") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({ ...prev, moveEnabled: false }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <div className="space-y-1">
+                        <Label size="sm">
+                          {t("preferences.workflowDialog.move.newSavePath")}
+                          <FieldHelp>{pathTemplateHelp(MOVE_PATH_DOCS_URL)}</FieldHelp>
+                        </Label>
+                        <Input
+                          ref={movePathInputRef}
+                          type="text"
+                          value={formState.exprMovePath}
+                          onChange={(e) => {
+                            setFormState(prev => ({ ...prev, exprMovePath: e.target.value }))
+                            setMovePathServerError(null)
+                          }}
+                          placeholder={t("preferences.workflowDialog.move.placeholder")}
+                          aria-invalid={movePathError ? true : undefined}
+                          className={cn(movePathError && "border-destructive/50")}
+                        />
+                        {movePathError && (
+                          <p className="text-xs text-destructive">{movePathError}</p>
                         )}
-                        {formReadsVerdict(formState) && (
-                          <DeleteWaitField
-                            seconds={formState.exprDeleteWaitSeconds}
-                            locked={conditionReadsStateUnregistered(formState.actionCondition)}
-                            onChange={exprDeleteWaitSeconds => setFormState(prev => ({ ...prev, exprDeleteWaitSeconds }))}
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <Switch
+                          id="block-if-cross-seed"
+                          className="mt-0.5 shrink-0"
+                          checked={formState.exprMoveBlockIfCrossSeed}
+                          onCheckedChange={(checked) => setFormState(prev => ({
+                            ...prev,
+                            exprMoveBlockIfCrossSeed: checked,
+                          }))}
+                        />
+                        <div className="flex items-center gap-2">
+                          <Label htmlFor="block-if-cross-seed" className="text-sm cursor-pointer">
+                            {t("preferences.workflowDialog.move.skipIfCrossSeedsDontMatch")}
+                          </Label>
+                          <Tooltip>
+                            <TooltipTrigger
+                              className="shrink-0 inline-flex items-center text-muted-foreground hover:text-foreground"
+                              aria-label={t("preferences.workflowDialog.move.aboutSkipping")}
+                            >
+                              <Info className="h-3.5 w-3.5" />
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-[320px]">
+                              <p>{t("preferences.workflowDialog.move.skipDescription")}</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {formState.externalProgramEnabled && (
+                    <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("externalProgram")}>
+                      {fieldErrorText("externalProgram")}
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.actions.externalProgram")}</Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.externalProgram") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({ ...prev, externalProgramEnabled: false, exprExternalProgramId: null }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <div className="space-y-1">
+                        <Label size="sm">{t("preferences.workflowDialog.externalProgram.program")}</Label>
+                        {externalProgramsLoading ? (
+                          <LoadingNote className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
+                            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                            {t("preferences.workflowDialog.externalProgram.loading")}
+                          </LoadingNote>
+                        ) : externalProgramsError ? (
+                          <div className="text-sm text-destructive p-2 border border-destructive/50 rounded-md bg-destructive/10">
+                            {t("preferences.workflowDialog.externalProgram.loadFailed")}
+                          </div>
+                        ) : externalPrograms && externalPrograms.length > 0 ? (
+                          <Select
+                            value={formState.exprExternalProgramId?.toString() ?? ""}
+                            onValueChange={(value) => setFormState(prev => ({
+                              ...prev,
+                              exprExternalProgramId: value ? parseInt(value, 10) : null,
+                            }))}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder={t("preferences.workflowDialog.externalProgram.selectProgram")} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {externalPrograms.map(program => (
+                                <SelectItem
+                                  key={program.id}
+                                  value={program.id.toString()}
+                                >
+                                  {program.name}
+                                  {!program.enabled && (
+                                    <span className="ml-2 text-xs text-muted-foreground">{t("preferences.workflowDialog.externalProgram.disabled")}</span>
+                                  )}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <div className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50">
+                            {t("preferences.workflowDialog.externalProgram.noneConfigured")}{" "}
+                            <a
+                              href={withBasePath("/settings?tab=external-programs")}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline"
+                            >
+                              {t("preferences.workflowDialog.externalProgram.configureInSettings")}
+                              <ExternalLink aria-hidden="true" className="ml-0.5 inline h-3 w-3 align-baseline" />
+                              <span className="sr-only">{t("preferences.workflowDialog.opensInNewTab")}</span>
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {formState.exportToInstanceEnabled && (
+                    <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("export")}>
+                      {fieldErrorText("export")}
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.export.title")}</Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.exportToInstance") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({
+                            ...prev,
+                            exportToInstanceEnabled: false,
+                            exprExportTargetInstanceId: null,
+                            exprExportSavePath: "",
+                            exprExportCategory: "",
+                            exprExportTags: "",
+                            exprExportPaused: false,
+                            exprExportSkipChecking: true,
+                            exprExportContentLayout: "",
+                          }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <div className="space-y-1">
+                        <Label size="sm">{t("preferences.workflowDialog.export.targetInstance")}</Label>
+                        {instancesLoading ? (
+                          <LoadingNote className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
+                            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                            {t("preferences.workflowDialog.export.loadingInstances")}
+                          </LoadingNote>
+                        ) : instancesError ? (
+                          <div className="text-sm text-destructive p-2 border border-destructive/50 rounded-md bg-destructive/5">
+                            {t("preferences.workflowDialog.export.loadInstancesFailed")}
+                          </div>
+                        ) : nonSelfInstances && nonSelfInstances.length > 0 ? (
+                          <Select
+                            value={formState.exprExportTargetInstanceId?.toString() ?? ""}
+                            onValueChange={(value) => setFormState(prev => ({
+                              ...prev,
+                              exprExportTargetInstanceId: value ? parseInt(value, 10) : null,
+                              exprExportCategory: "",
+                            }))}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder={t("preferences.workflowDialog.export.selectTargetPlaceholder")} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {nonSelfInstances.map(instance => (
+                                <SelectItem key={instance.id} value={instance.id.toString()}>
+                                  {instance.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <div className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50">
+                            {t("preferences.workflowDialog.export.noOtherInstances")}{" "}
+                            <a
+                              href={withBasePath("/settings?tab=instances")}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline"
+                            >
+                              {t("preferences.workflowDialog.export.addInstance")}
+                              <ExternalLink aria-hidden="true" className="ml-0.5 inline h-3 w-3 align-baseline" />
+                              <span className="sr-only">{t("preferences.workflowDialog.opensInNewTab")}</span>
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        <Label size="sm">
+                          {t("preferences.workflowDialog.export.savePathLabel")}
+                          <FieldHelp>
+                            {t("preferences.workflowDialog.export.savePathHelp")} {pathTemplateHelp(EXPORT_PATH_DOCS_URL)}
+                          </FieldHelp>
+                        </Label>
+                        <Input
+                          value={formState.exprExportSavePath}
+                          onChange={(e) => setFormState(prev => ({ ...prev, exprExportSavePath: e.target.value }))}
+                          placeholder={t("preferences.workflowDialog.export.savePathPlaceholder")}
+                          className="text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label size="sm">{t("preferences.workflowDialog.export.categoryLabel")}</Label>
+                        {!formState.exprExportTargetInstanceId ? (
+                          <Input
+                            value={formState.exprExportCategory}
+                            onChange={(e) => setFormState(prev => ({ ...prev, exprExportCategory: e.target.value }))}
+                            placeholder={t("preferences.workflowDialog.export.selectTargetFirst")}
+                            className="text-sm"
+                            disabled
+                          />
+                        ) : targetMetadataLoading ? (
+                          <LoadingNote className="text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 flex items-center gap-2">
+                            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                            {t("preferences.workflowDialog.export.loadingCategories")}
+                          </LoadingNote>
+                        ) : targetCategories.length > 0 ? (
+                          <Select
+                            value={formState.exprExportCategory || "__none__"}
+                            onValueChange={(value) => setFormState(prev => ({
+                              ...prev,
+                              exprExportCategory: value === "__none__" ? "" : value,
+                            }))}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder={t("preferences.workflowDialog.export.noCategory")} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="__none__">{t("preferences.workflowDialog.export.noCategory")}</SelectItem>
+                              {targetCategories.map(cat => (
+                                <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Input
+                            value={formState.exprExportCategory}
+                            onChange={(e) => setFormState(prev => ({ ...prev, exprExportCategory: e.target.value }))}
+                            placeholder={t("preferences.workflowDialog.export.noCategoriesFound")}
+                            className="text-sm"
                           />
                         )}
                       </div>
-                    )}
+                      <div className="space-y-1">
+                        <Label size="sm">{t("preferences.workflowDialog.export.tagsLabel")}</Label>
+                        <Input
+                          value={formState.exprExportTags}
+                          onChange={(e) => setFormState(prev => ({ ...prev, exprExportTags: e.target.value }))}
+                          placeholder={t("preferences.workflowDialog.export.tagsPlaceholder")}
+                          className="text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label size="sm">{t("preferences.workflowDialog.export.contentLayoutLabel")}</Label>
+                        <Select
+                          value={formState.exprExportContentLayout || "default"}
+                          onValueChange={(value) => setFormState(prev => ({
+                            ...prev,
+                            exprExportContentLayout: (value === "default" ? "" : value) as FormState["exprExportContentLayout"],
+                          }))}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder={t("preferences.workflowDialog.export.contentLayoutDefaultPlaceholder")} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="default">{t("preferences.workflowDialog.export.contentLayoutDefault")}</SelectItem>
+                            {CONTENT_LAYOUT_OPTIONS.map(opt => (
+                              <SelectItem key={opt.value} value={opt.value}>{t(opt.labelKey)}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            id="export-skip-checking"
+                            checked={formState.exprExportSkipChecking}
+                            onCheckedChange={(checked) => setFormState(prev => ({ ...prev, exprExportSkipChecking: checked }))}
+                          />
+                          <Label htmlFor="export-skip-checking" className="text-sm cursor-pointer whitespace-nowrap">
+                            {t("preferences.workflowDialog.export.skipChecking")}
+                          </Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            id="export-paused"
+                            checked={formState.exprExportPaused}
+                            onCheckedChange={(checked) => setFormState(prev => ({ ...prev, exprExportPaused: checked }))}
+                          />
+                          <Label htmlFor="export-paused" className="text-sm cursor-pointer whitespace-nowrap">
+                            {t("preferences.workflowDialog.export.addPaused")}
+                          </Label>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
-                  </div>
-                </div>
+                  {formState.transferToInstanceEnabled && (
+                    <div className="rounded-lg border p-3 space-y-3 outline-none" {...fieldErrorProps("transfer")}>
+                      {fieldErrorText("transfer")}
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">{t("preferences.workflowDialog.transfer.title")}</Label>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          aria-label={t("preferences.workflowDialog.transfer.remove")}
+                          onClick={() => setFormState(prev => ({ ...prev, transferToInstanceEnabled: false, exprTransfer: emptyTransferForm }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.transfer.description")}</p>
+                      <TransferForm
+                        value={formState.exprTransfer}
+                        onChange={exprTransfer => setFormState(prev => ({ ...prev, exprTransfer }))}
+                        targets={nonSelfInstances}
+                      />
+                    </div>
+                  )}
 
-
-                {(isDeleteRule || isCategoryRule || isTagRule) && (
-                  <div className="rounded-md border bg-muted/20 p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-medium">{t("preferences.workflowDialog.liveImpactPreview")}</p>
-                      {isLivePreviewLoading && livePreviewResult && (
-                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground animate-appear">
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          {t("preferences.workflowDialog.updating")}
-                        </span>
+                  {formState.deleteEnabled && (
+                    <div className="rounded-lg border border-destructive/50 p-3 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium text-destructive">{t("preferences.workflowDialog.actions.delete")}</Label>
+                        <Button
+                          type="button"
+                          aria-label={t("preferences.workflowDialog.removeItem", { name: t("preferences.workflowDialog.actions.delete") })}
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={() => setFormState(prev => ({ ...prev, deleteEnabled: false }))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <div className="space-y-1">
+                        <Label size="sm">{t("preferences.workflowDialog.delete.mode")}</Label>
+                        {(() => {
+                          const usesFreeSpace = conditionUsesField(formState.actionCondition, "FREE_SPACE")
+                          const keepFilesDisabled = usesFreeSpace
+                          return (
+                            <Select
+                              value={formState.exprDeleteMode}
+                              onValueChange={(value: FormState["exprDeleteMode"]) => setFormState(prev => ({ ...prev, exprDeleteMode: value }))}
+                            >
+                              <SelectTrigger className="w-fit text-destructive">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <div>
+                                      <SelectItem
+                                        value="delete"
+                                        className="text-destructive focus:text-destructive"
+                                        disabled={keepFilesDisabled}
+                                      >
+                                        {t("preferences.workflowDialog.delete.keepFiles")}
+                                      </SelectItem>
+                                    </div>
+                                  </TooltipTrigger>
+                                  {keepFilesDisabled && (
+                                    <TooltipContent side="left" className="max-w-[280px]">
+                                      <p>{t("preferences.workflowDialog.delete.keepFilesDisabledReason")}</p>
+                                    </TooltipContent>
+                                  )}
+                                </Tooltip>
+                                <SelectItem value="deleteWithFiles" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.delete.withFiles")}</SelectItem>
+                                <SelectItem value="deleteWithFilesPreserveCrossSeeds" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.delete.withFilesPreserveCrossSeeds")}</SelectItem>
+                                <SelectItem value="deleteWithFilesIncludeCrossSeeds" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.delete.withFilesIncludeCrossSeeds")}</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          )
+                        })()}
+                      </div>
+                      {formState.exprDeleteMode === "deleteWithFilesIncludeCrossSeeds" && (
+                        <div className="flex items-center gap-2">
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={formState.exprIncludeHardlinks}
+                                  onChange={(e) => setFormState(prev => ({ ...prev, exprIncludeHardlinks: e.target.checked }))}
+                                  disabled={!hasTrustedIdentity && !formState.exprIncludeHardlinks}
+                                  className="h-3.5 w-3.5 rounded border-border disabled:pointer-events-none disabled:opacity-50"
+                                />
+                                <span className={!hasTrustedIdentity ? "opacity-50" : ""}>
+                                  {t("preferences.workflowDialog.delete.includeHardlinkedCopies")}
+                                </span>
+                              </label>
+                            </TooltipTrigger>
+                            <TooltipContent side="left" className="max-w-[320px]">
+                              {hasTrustedIdentity ? (
+                                <p>{t("preferences.workflowDialog.delete.includeHardlinkedCopiesDescription")}</p>
+                              ) : isRemoteInstance ? (
+                                <p>{t("preferences.workflowDialog.delete.remoteNotAvailable")}</p>
+                              ) : (
+                                <p>{t("preferences.workflowDialog.delete.localAccessRequired")}</p>
+                              )}
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                      )}
+                      {formReadsVerdict(formState) && (
+                        <DeleteWaitField
+                          seconds={formState.exprDeleteWaitSeconds}
+                          locked={conditionReadsStateUnregistered(formState.actionCondition)}
+                          onChange={exprDeleteWaitSeconds => setFormState(prev => ({ ...prev, exprDeleteWaitSeconds }))}
+                        />
                       )}
                     </div>
-                    {livePreviewError ? (
-                      <p className="text-xs text-destructive">{livePreviewError}</p>
-                    ) : livePreviewBlocker === "tracker" ? (
-                      <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.livePreview.pickTracker")}</p>
-                    ) : livePreviewBlocker === "category" ? (
-                      <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.livePreview.pickCategory")}</p>
-                    ) : livePreviewBlocker === "freeSpace" ? (
-                      <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.livePreview.fixFreeSpaceSource")}</p>
-                    ) : livePreviewBlocker === "condition" || !livePreviewPayloadKey ? (
-                      <p className="text-xs text-muted-foreground">
-                        {t("preferences.workflowDialog.addConditionsToPreview")}
-                      </p>
-                    ) : !livePreviewResult ? (
-                      <div aria-busy="true" className="space-y-1.5">
-                        <Skeleton className="h-3 w-48" />
-                        <Skeleton className="h-3 w-3/4" />
-                        <Skeleton className="h-3 w-2/3" />
-                        <Skeleton className="h-3 w-1/2" />
-                      </div>
-                    ) : livePreviewResult.skipped ? (
-                      <p className="text-xs text-warning">{getRuleSkipReason(livePreviewResult.skipped, t)}</p>
-                    ) : (
-                      <>
-                        <p className="text-xs text-muted-foreground">
-                          {(isCategoryRule || isTagRule) ? t("preferences.workflowDialog.torrentsImpactedWithCrossSeeds", { total: livePreviewResult.totalMatches, direct: (livePreviewResult.totalMatches) - (livePreviewResult.crossSeedCount ?? 0), crossSeeds: livePreviewResult.crossSeedCount ?? 0 }) : t("preferences.workflowDialog.torrentsImpacted", { total: livePreviewResult.totalMatches })}
-                        </p>
-                        {livePreviewResult.examples.some(example => example.waitsUntil === undefined) ? (
-                          <div className="space-y-1">
-                            {livePreviewResult.examples.filter(example => example.waitsUntil === undefined).map((example) => (
-                              <TruncatedText key={example.hash} className="block text-xs text-foreground/90">
-                                {incognito.torrentName(example)}
-                              </TruncatedText>
-                            ))}
-                          </div>
-                        ) : !livePreviewResult.waitingCount && (
-                          <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.noCurrentMatches")}</p>
-                        )}
-                        {!!livePreviewResult.waitingCount && (
-                          <p className="text-xs text-muted-foreground">
-                            {t("preferences.workflowDialog.preview.waitingSummary", { count: livePreviewResult.waitingCount })}
-                          </p>
-                        )}
-                      </>
+                  )}
+
+                </div>
+              </div>
+
+
+              {(isDeleteRule || isCategoryRule || isTagRule) && (
+                <div className="rounded-md border bg-muted/20 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-medium">{t("preferences.workflowDialog.liveImpactPreview")}</p>
+                    {isLivePreviewLoading && livePreviewResult && (
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground animate-appear">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        {t("preferences.workflowDialog.updating")}
+                      </span>
                     )}
                   </div>
-                )}
-
-                <WorkflowAdvancedSection open={advancedOpen} onOpenChange={setAdvancedOpen} changed={advancedChangeLabels}>
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Label>{t("preferences.workflowDialog.priority.title")}</Label>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Info className="h-4 w-4 text-muted-foreground hover:text-foreground cursor-help transition-colors" />
-                          </TooltipTrigger>
-                          <TooltipContent side="right" className="max-w-[300px]">
-                            <p>{t("preferences.workflowDialog.priority.description")}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </div>
-                      <Select
-                        value={formState.sortingType}
-                        onValueChange={(val: FormState["sortingType"]) => setFormState(prev => ({ ...prev, sortingType: val }))}
-                      >
-                        <SelectTrigger className="w-[180px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="default">{t("preferences.workflowDialog.priority.types.default")}</SelectItem>
-                          <SelectItem value="simple">{t("preferences.workflowDialog.priority.types.simple")}</SelectItem>
-                          <SelectItem value="score">{t("preferences.workflowDialog.priority.types.score")}</SelectItem>
-                        </SelectContent>
-                      </Select>
+                  {livePreviewError ? (
+                    <p className="text-xs text-destructive">{livePreviewError}</p>
+                  ) : livePreviewBlocker === "tracker" ? (
+                    <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.livePreview.pickTracker")}</p>
+                  ) : livePreviewBlocker === "category" ? (
+                    <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.livePreview.pickCategory")}</p>
+                  ) : livePreviewBlocker === "freeSpace" ? (
+                    <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.livePreview.fixFreeSpaceSource")}</p>
+                  ) : livePreviewBlocker === "condition" || !livePreviewPayloadKey ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t("preferences.workflowDialog.addConditionsToPreview")}
+                    </p>
+                  ) : !livePreviewResult ? (
+                    <div aria-busy="true" className="space-y-1.5">
+                      <Skeleton className="h-3 w-48" />
+                      <Skeleton className="h-3 w-3/4" />
+                      <Skeleton className="h-3 w-2/3" />
+                      <Skeleton className="h-3 w-1/2" />
                     </div>
+                  ) : livePreviewResult.skipped ? (
+                    <p className="text-xs text-warning">{getRuleSkipReason(livePreviewResult.skipped, t)}</p>
+                  ) : (
+                    <>
+                      <p className="text-xs text-muted-foreground">
+                        {(isCategoryRule || isTagRule) ? t("preferences.workflowDialog.torrentsImpactedWithCrossSeeds", { total: livePreviewResult.totalMatches, direct: (livePreviewResult.totalMatches) - (livePreviewResult.crossSeedCount ?? 0), crossSeeds: livePreviewResult.crossSeedCount ?? 0 }) : t("preferences.workflowDialog.torrentsImpacted", { total: livePreviewResult.totalMatches })}
+                      </p>
+                      {livePreviewResult.examples.some(example => example.waitsUntil === undefined) ? (
+                        <div className="space-y-1">
+                          {livePreviewResult.examples.filter(example => example.waitsUntil === undefined).map((example) => (
+                            <TruncatedText key={example.hash} className="block text-xs text-foreground/90">
+                              {incognito.torrentName(example)}
+                            </TruncatedText>
+                          ))}
+                        </div>
+                      ) : !livePreviewResult.waitingCount && (
+                        <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.noCurrentMatches")}</p>
+                      )}
+                      {!!livePreviewResult.waitingCount && (
+                        <p className="text-xs text-muted-foreground">
+                          {t("preferences.workflowDialog.preview.waitingSummary", { count: livePreviewResult.waitingCount })}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
 
-                    {formState.sortingType === "simple" && (
-                      <div className="flex gap-2 items-center rounded-lg border p-3">
-                        <span className="text-sm text-muted-foreground">{t("preferences.workflowDialog.priority.sortBy")}</span>
-                        <FieldCombobox
-                          value={formState.simpleSortField}
-                          onChange={(val) => setFormState(prev => ({ ...prev, simpleSortField: val as ConditionField }))}
-                          disabledFields={simpleSortDisabledFields}
-                        />
+              <WorkflowAdvancedSection open={advancedOpen} onOpenChange={setAdvancedOpen} changed={advancedChangeLabels}>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Label>{t("preferences.workflowDialog.priority.title")}</Label>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Info className="h-4 w-4 text-muted-foreground hover:text-foreground cursor-help transition-colors" />
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="max-w-[300px]">
+                          <p>{t("preferences.workflowDialog.priority.description")}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </div>
+                    <Select
+                      value={formState.sortingType}
+                      onValueChange={(val: FormState["sortingType"]) => setFormState(prev => ({ ...prev, sortingType: val }))}
+                    >
+                      <SelectTrigger className="w-[180px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="default">{t("preferences.workflowDialog.priority.types.default")}</SelectItem>
+                        <SelectItem value="simple">{t("preferences.workflowDialog.priority.types.simple")}</SelectItem>
+                        <SelectItem value="score">{t("preferences.workflowDialog.priority.types.score")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {formState.sortingType === "simple" && (
+                    <div className="flex gap-2 items-center rounded-lg border p-3">
+                      <span className="text-sm text-muted-foreground">{t("preferences.workflowDialog.priority.sortBy")}</span>
+                      <FieldCombobox
+                        value={formState.simpleSortField}
+                        onChange={(val) => setFormState(prev => ({ ...prev, simpleSortField: val as ConditionField }))}
+                        disabledFields={simpleSortDisabledFields}
+                      />
+                      <div className="flex items-center border rounded-md">
+                        <Button
+                          type="button"
+                          variant={formState.sortDirection === "ASC" ? "secondary" : "ghost"}
+                          size="sm"
+                          className="px-2 h-8 rounded-r-none"
+                          onClick={() => setFormState(prev => ({ ...prev, sortDirection: "ASC" }))}
+                        >
+                          <ArrowUp className="h-3.5 w-3.5 mr-1" />
+                          {t("preferences.workflowDialog.priority.asc")}
+                        </Button>
+                        <div className="w-[1px] bg-border h-4" />
+                        <Button
+                          type="button"
+                          variant={formState.sortDirection === "DESC" ? "secondary" : "ghost"}
+                          size="sm"
+                          className="px-2 h-8 rounded-l-none"
+                          onClick={() => setFormState(prev => ({ ...prev, sortDirection: "DESC" }))}
+                        >
+                          <ArrowDown className="h-3.5 w-3.5 mr-1" />
+                          {t("preferences.workflowDialog.priority.desc")}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {formState.sortingType === "score" && (
+                    <div className="space-y-2 rounded-md outline-none" {...fieldErrorProps("scoring")}>
+                      {fieldErrorText("scoring")}
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs text-muted-foreground uppercase tracking-wider">{t("preferences.workflowDialog.priority.scoreRules")}</Label>
                         <div className="flex items-center border rounded-md">
                           <Button
                             type="button"
                             variant={formState.sortDirection === "ASC" ? "secondary" : "ghost"}
                             size="sm"
-                            className="px-2 h-8 rounded-r-none"
+                            className="px-2 h-7 rounded-r-none text-xs"
                             onClick={() => setFormState(prev => ({ ...prev, sortDirection: "ASC" }))}
                           >
-                            <ArrowUp className="h-3.5 w-3.5 mr-1" />
-                            {t("preferences.workflowDialog.priority.asc")}
+                            <ArrowUp className="h-3 w-3 mr-1" />
+                            {t("preferences.workflowDialog.priority.lowToHigh")}
                           </Button>
                           <div className="w-[1px] bg-border h-4" />
                           <Button
                             type="button"
                             variant={formState.sortDirection === "DESC" ? "secondary" : "ghost"}
                             size="sm"
-                            className="px-2 h-8 rounded-l-none"
+                            className="px-2 h-7 rounded-l-none text-xs"
                             onClick={() => setFormState(prev => ({ ...prev, sortDirection: "DESC" }))}
                           >
-                            <ArrowDown className="h-3.5 w-3.5 mr-1" />
-                            {t("preferences.workflowDialog.priority.desc")}
+                            <ArrowDown className="h-3 w-3 mr-1" />
+                            {t("preferences.workflowDialog.priority.highToLow")}
                           </Button>
                         </div>
                       </div>
-                    )}
+                      {formState.scoreRules.map((rule, idx) => (
+                        <div key={rule.id} className="p-3 border rounded-md relative group">
+                          <Button
+                            type="button"
+                            aria-label={t("preferences.workflowDialog.priority.removeScoreRule")}
+                            variant="ghost"
+                            size="icon"
+                            className="absolute top-2 right-2 h-6 w-6"
+                            onClick={() => setFormState(prev => ({
+                              ...prev,
+                              scoreRules: prev.scoreRules.filter((_, i) => i !== idx),
+                            }))}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
 
-                    {formState.sortingType === "score" && (
-                      <div className="space-y-2 rounded-md outline-none" {...fieldErrorProps("scoring")}>
-                        {fieldErrorText("scoring")}
-                        <div className="flex items-center justify-between">
-                          <Label className="text-xs text-muted-foreground uppercase tracking-wider">{t("preferences.workflowDialog.priority.scoreRules")}</Label>
-                          <div className="flex items-center border rounded-md">
-                            <Button
-                              type="button"
-                              variant={formState.sortDirection === "ASC" ? "secondary" : "ghost"}
-                              size="sm"
-                              className="px-2 h-7 rounded-r-none text-xs"
-                              onClick={() => setFormState(prev => ({ ...prev, sortDirection: "ASC" }))}
-                            >
-                              <ArrowUp className="h-3 w-3 mr-1" />
-                              {t("preferences.workflowDialog.priority.lowToHigh")}
-                            </Button>
-                            <div className="w-[1px] bg-border h-4" />
-                            <Button
-                              type="button"
-                              variant={formState.sortDirection === "DESC" ? "secondary" : "ghost"}
-                              size="sm"
-                              className="px-2 h-7 rounded-l-none text-xs"
-                              onClick={() => setFormState(prev => ({ ...prev, sortDirection: "DESC" }))}
-                            >
-                              <ArrowDown className="h-3 w-3 mr-1" />
-                              {t("preferences.workflowDialog.priority.highToLow")}
-                            </Button>
+                          <div className="mb-2">
+                            <Badge variant="secondary" className="uppercase tracking-wider font-mono">
+                              {rule.type === "field_multiplier" ? t("preferences.workflowDialog.priority.fieldMultiplier") : t("preferences.workflowDialog.priority.conditional")}
+                            </Badge>
                           </div>
-                        </div>
-                        {formState.scoreRules.map((rule, idx) => (
-                          <div key={rule.id} className="p-3 border rounded-md relative group">
-                            <Button
-                              type="button"
-                              aria-label={t("preferences.workflowDialog.priority.removeScoreRule")}
-                              variant="ghost"
-                              size="icon"
-                              className="absolute top-2 right-2 h-6 w-6"
-                              onClick={() => setFormState(prev => ({
-                                ...prev,
-                                scoreRules: prev.scoreRules.filter((_, i) => i !== idx),
-                              }))}
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
 
-                            <div className="mb-2">
-                              <Badge variant="secondary" className="uppercase tracking-wider font-mono">
-                                {rule.type === "field_multiplier" ? t("preferences.workflowDialog.priority.fieldMultiplier") : t("preferences.workflowDialog.priority.conditional")}
-                              </Badge>
-                            </div>
-
-                            {rule.type === "field_multiplier" && rule.fieldMultiplier ? (
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <FieldCombobox
-                                  value={rule.fieldMultiplier.field}
-                                  onChange={(val) => {
-                                    const newRules = [...formState.scoreRules]
-                                    if (newRules[idx].type === "field_multiplier" && newRules[idx].fieldMultiplier) {
-                                      newRules[idx] = {
-                                        ...newRules[idx],
-                                        fieldMultiplier: { ...newRules[idx].fieldMultiplier!, field: val as ConditionField },
-                                      }
-                                      setFormState(prev => ({ ...prev, scoreRules: newRules }))
+                          {rule.type === "field_multiplier" && rule.fieldMultiplier ? (
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <FieldCombobox
+                                value={rule.fieldMultiplier.field}
+                                onChange={(val) => {
+                                  const newRules = [...formState.scoreRules]
+                                  if (newRules[idx].type === "field_multiplier" && newRules[idx].fieldMultiplier) {
+                                    newRules[idx] = {
+                                      ...newRules[idx],
+                                      fieldMultiplier: { ...newRules[idx].fieldMultiplier!, field: val as ConditionField },
                                     }
-                                  }}
-                                  disabledFields={scoreMultiplierDisabledFields}
-                                />
+                                    setFormState(prev => ({ ...prev, scoreRules: newRules }))
+                                  }
+                                }}
+                                disabledFields={scoreMultiplierDisabledFields}
+                              />
 
-                                <span className="text-sm text-muted-foreground">x</span>
+                              <span className="text-sm text-muted-foreground">x</span>
 
+                              <Input
+                                type="number"
+                                className="w-24"
+                                value={rule.fieldMultiplier.multiplier}
+                                onChange={(e) => {
+                                  const newRules = [...formState.scoreRules]
+                                  if (newRules[idx].type === "field_multiplier" && newRules[idx].fieldMultiplier) {
+                                    newRules[idx] = {
+                                      ...newRules[idx],
+                                      fieldMultiplier: { ...newRules[idx].fieldMultiplier!, multiplier: e.target.value },
+                                    }
+                                    setFormState(prev => ({ ...prev, scoreRules: newRules }))
+                                  }
+                                }}
+                              />
+                            </div>
+                          ) : rule.type === "conditional" && rule.conditional ? (
+                            <div className="space-y-2">
+                              <QueryBuilder
+                                condition={rule.conditional.condition ?? null}
+                                onChange={(cond) => {
+                                  const newRules = [...formState.scoreRules]
+                                  if (newRules[idx].type === "conditional" && newRules[idx].conditional) {
+                                    newRules[idx] = {
+                                      ...newRules[idx],
+                                      conditional: { ...newRules[idx].conditional!, condition: cond ?? undefined },
+                                    }
+                                    setFormState(prev => ({ ...prev, scoreRules: newRules }))
+                                  }
+                                }}
+                                categoryOptions={categoryOptions}
+                                categoriesLoading={metadataLoading}
+                                disabledFields={getDisabledFields(fieldCapabilities, isRemoteInstance, t)}
+                                disabledStateValues={getDisabledStateValues(fieldCapabilities, t)}
+                              />
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm text-muted-foreground">{t("preferences.workflowDialog.priority.addScore")}</span>
                                 <Input
                                   type="number"
                                   className="w-24"
-                                  value={rule.fieldMultiplier.multiplier}
+                                  value={rule.conditional.score}
                                   onChange={(e) => {
-                                    const newRules = [...formState.scoreRules]
-                                    if (newRules[idx].type === "field_multiplier" && newRules[idx].fieldMultiplier) {
-                                      newRules[idx] = {
-                                        ...newRules[idx],
-                                        fieldMultiplier: { ...newRules[idx].fieldMultiplier!, multiplier: e.target.value },
-                                      }
-                                      setFormState(prev => ({ ...prev, scoreRules: newRules }))
-                                    }
-                                  }}
-                                />
-                              </div>
-                            ) : rule.type === "conditional" && rule.conditional ? (
-                              <div className="space-y-2">
-                                <QueryBuilder
-                                  condition={rule.conditional.condition ?? null}
-                                  onChange={(cond) => {
                                     const newRules = [...formState.scoreRules]
                                     if (newRules[idx].type === "conditional" && newRules[idx].conditional) {
                                       newRules[idx] = {
                                         ...newRules[idx],
-                                        conditional: { ...newRules[idx].conditional!, condition: cond ?? undefined },
+                                        conditional: { ...newRules[idx].conditional!, score: e.target.value },
                                       }
                                       setFormState(prev => ({ ...prev, scoreRules: newRules }))
                                     }
                                   }}
-                                  categoryOptions={categoryOptions}
-                                  categoriesLoading={metadataLoading}
-                                  disabledFields={getDisabledFields(fieldCapabilities, isRemoteInstance, t)}
-                                  disabledStateValues={getDisabledStateValues(fieldCapabilities, t)}
                                 />
-                                <div className="flex items-center gap-2">
-                                  <span className="text-sm text-muted-foreground">{t("preferences.workflowDialog.priority.addScore")}</span>
-                                  <Input
-                                    type="number"
-                                    className="w-24"
-                                    value={rule.conditional.score}
-                                    onChange={(e) => {
-                                      const newRules = [...formState.scoreRules]
-                                      if (newRules[idx].type === "conditional" && newRules[idx].conditional) {
-                                        newRules[idx] = {
-                                          ...newRules[idx],
-                                          conditional: { ...newRules[idx].conditional!, score: e.target.value },
-                                        }
-                                        setFormState(prev => ({ ...prev, scoreRules: newRules }))
-                                      }
-                                    }}
-                                  />
-                                </div>
                               </div>
-                            ) : null}
-                          </div>
-                        ))}
-
-                        <div className="flex gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setFormState(prev => ({
-                              ...prev,
-                              scoreRules: [...prev.scoreRules, {
-                                id: ++ruleIdCounter,
-                                type: "field_multiplier",
-                                fieldMultiplier: { field: "SIZE", multiplier: 1 },
-                              }],
-                            }))}
-                          >
-                            <Plus className="h-3.5 w-3.5 mr-1" />
-                            {t("preferences.workflowDialog.priority.addFieldMultiplier")}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setFormState(prev => ({
-                              ...prev,
-                              scoreRules: [...prev.scoreRules, {
-                                id: ++ruleIdCounter,
-                                type: "conditional",
-                                conditional: {
-                                  condition: { field: "NAME", operator: "CONTAINS", value: "" },
-                                  score: 100,
-                                },
-                              }],
-                            }))}
-                          >
-                            <Plus className="h-3.5 w-3.5 mr-1" />
-                            {t("preferences.workflowDialog.priority.addBonus")}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-
-
-                  </div>
-                  <div className="rounded-lg border p-3 space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <Label htmlFor="rule-dry-run" className="text-sm font-normal cursor-pointer">
-                        {t("preferences.workflowDialog.footer.dryRun")}
-                        <FieldHelp>{t("preferences.workflowDialog.advanced.dryRunHelp")}</FieldHelp>
-                      </Label>
-                      <Switch
-                        id="rule-dry-run"
-                        checked={formState.dryRun}
-                        onCheckedChange={setDryRun}
-                      />
-                    </div>
-                    {hasNotificationTargets && (
-                      <div className="flex items-center justify-between gap-3">
-                        <Label htmlFor="rule-notify" className="text-sm font-normal cursor-pointer">{t("preferences.workflowDialog.footer.notify")}</Label>
-                        <Switch
-                          id="rule-notify"
-                          checked={formState.notify}
-                          onCheckedChange={(checked) => setFormState(prev => ({ ...prev, notify: checked }))}
-                        />
-                      </div>
-                    )}
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <Label htmlFor="rule-interval" className="text-sm font-normal whitespace-nowrap">{t("preferences.workflowDialog.footer.runEvery")}</Label>
-                      <div className="flex items-center gap-2">
-                        <Select
-                          value={formState.intervalSeconds === null ? "default" : String(formState.intervalSeconds)}
-                          onValueChange={(value) => {
-                            const intervalSeconds = value === "default" ? null : Number(value)
-                            setFormState(prev => ({ ...prev, intervalSeconds }))
-                          }}
-                        >
-                          <SelectTrigger id="rule-interval" className="w-fit h-8">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {intervalOptions.map((option) => (
-                              <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
-                                {option.label}
-                              </SelectItem>
-                            ))}
-                            {formState.intervalSeconds !== null &&
-                              ![60, 300, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400].includes(formState.intervalSeconds) && (
-                              <SelectItem value={String(formState.intervalSeconds)}>
-                                {t("preferences.workflowDialog.interval.custom", { seconds: formState.intervalSeconds })}
-                              </SelectItem>
-                            )}
-                          </SelectContent>
-                        </Select>
-                        {deleteUsesFreeSpace && (
-                          <Tooltip>
-                            <TooltipTrigger
-                              className="inline-flex items-center text-muted-foreground hover:text-foreground"
-                              aria-label={t("preferences.workflowDialog.interval.cooldownAria")}
-                            >
-                              <Info className="h-3.5 w-3.5" />
-                            </TooltipTrigger>
-                            <TooltipContent className="max-w-[280px]">
-                              <p>{t("preferences.workflowDialog.interval.cooldownDescription")}</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        )}
-                        {deleteUsesFreeSpace && formState.intervalSeconds === 60 && (
-                          <span className="text-xs text-warning">{t("preferences.workflowDialog.interval.cooldownWarning")}</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </WorkflowAdvancedSection>
-              </div>
-            </div>
-
-            {showLatestDryRunPanel && (
-              <div className="rounded-lg border bg-muted/20 p-3 space-y-2 mt-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-medium">{t("preferences.workflowDialog.dryRun.title")}</p>
-                    <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.dryRun.description")}</p>
-                  </div>
-                  {!dryRunNowMutation.isPending && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => {
-                        setLatestDryRunEvents([])
-                        setLatestDryRunError(null)
-                        setLatestDryRunStartedAt(null)
-                        setActivityRunDialog(null)
-                      }}
-                    >
-                      {t("preferences.workflowDialog.dryRun.clear")}
-                    </Button>
-                  )}
-                </div>
-
-                {dryRunNowMutation.isPending ? (
-                  <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    {t("preferences.workflowDialog.dryRun.running")}
-                  </div>
-                ) : latestDryRunError ? (
-                  <p className="text-xs text-destructive">{latestDryRunError}</p>
-                ) : latestDryRunEvents.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.dryRun.noRows")}</p>
-                ) : (
-                  <>
-                    <p className="text-xs text-muted-foreground">
-                      {t("preferences.workflowDialog.dryRun.summaryLine", {
-                        summaries: latestDryRunEvents.length,
-                        operations: latestDryRunOperationCount,
-                      })}
-                    </p>
-                    <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
-                      {latestDryRunEvents.map((event) => (
-                        <div key={event.id} className="flex items-center justify-between gap-2 rounded-md border bg-background px-2 py-1.5">
-                          <div className="min-w-0">
-                            <TruncatedText className="block text-xs font-medium">{t(Object.hasOwn(DRY_RUN_ACTION_LABEL_KEYS, event.action) ? DRY_RUN_ACTION_LABEL_KEYS[event.action] : DRY_RUN_ACTION_FALLBACK_KEY, { action: event.action })}</TruncatedText>
-                            <TruncatedText className="block text-xs text-muted-foreground">{formatDryRunEventSummary(event, t)}</TruncatedText>
-                          </div>
-                          <div className="shrink-0 flex items-center gap-2">
-                            <span className="text-[11px] text-muted-foreground">{getDryRunImpactCount(event)}</span>
-                            {event.action !== "dry_run_no_match" && getDryRunImpactCount(event) > 0 && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-7 px-2 text-xs"
-                                onClick={() => setActivityRunDialog(event)}
-                              >
-                                {t("preferences.workflowDialog.dryRun.viewItems")}
-                              </Button>
-                            )}
-                          </div>
+                            </div>
+                          ) : null}
                         </div>
                       ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t mt-3">
-              <div className="flex gap-2 w-full sm:w-auto">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="flex flex-1 sm:flex-initial">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="flex-1 sm:flex-initial h-10 sm:h-8"
-                        onClick={handleRunDryRunNow}
-                        disabled={createOrUpdate.isPending || savePending || Boolean(movePathError)}
-                        pending={dryRunNowMutation.isPending}
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setFormState(prev => ({
+                            ...prev,
+                            scoreRules: [...prev.scoreRules, {
+                              id: ++ruleIdCounter,
+                              type: "field_multiplier",
+                              fieldMultiplier: { field: "SIZE", multiplier: 1 },
+                            }],
+                          }))}
+                        >
+                          <Plus className="h-3.5 w-3.5 mr-1" />
+                          {t("preferences.workflowDialog.priority.addFieldMultiplier")}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setFormState(prev => ({
+                            ...prev,
+                            scoreRules: [...prev.scoreRules, {
+                              id: ++ruleIdCounter,
+                              type: "conditional",
+                              conditional: {
+                                condition: { field: "NAME", operator: "CONTAINS", value: "" },
+                                score: 100,
+                              },
+                            }],
+                          }))}
+                        >
+                          <Plus className="h-3.5 w-3.5 mr-1" />
+                          {t("preferences.workflowDialog.priority.addBonus")}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+
+                </div>
+                <div className="rounded-lg border p-3 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <Label htmlFor="rule-dry-run" className="text-sm font-normal cursor-pointer">
+                      {t("preferences.workflowDialog.footer.dryRun")}
+                      <FieldHelp>{t("preferences.workflowDialog.advanced.dryRunHelp")}</FieldHelp>
+                    </Label>
+                    <Switch
+                      id="rule-dry-run"
+                      checked={formState.dryRun}
+                      onCheckedChange={setDryRun}
+                    />
+                  </div>
+                  {hasNotificationTargets && (
+                    <div className="flex items-center justify-between gap-3">
+                      <Label htmlFor="rule-notify" className="text-sm font-normal cursor-pointer">{t("preferences.workflowDialog.footer.notify")}</Label>
+                      <Switch
+                        id="rule-notify"
+                        checked={formState.notify}
+                        onCheckedChange={(checked) => setFormState(prev => ({ ...prev, notify: checked }))}
+                      />
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <Label htmlFor="rule-interval" className="text-sm font-normal whitespace-nowrap">{t("preferences.workflowDialog.footer.runEvery")}</Label>
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={formState.intervalSeconds === null ? "default" : String(formState.intervalSeconds)}
+                        onValueChange={(value) => {
+                          const intervalSeconds = value === "default" ? null : Number(value)
+                          setFormState(prev => ({ ...prev, intervalSeconds }))
+                        }}
                       >
-                        {t("preferences.workflowDialog.runDryRunNow")}
-                      </Button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-[280px]">{t("preferences.workflowDialog.advanced.dryRunNowHelp")}</TooltipContent>
-                </Tooltip>
-                {rule && (
-                  <Button type="button" variant="outline" size="sm" className="flex-1 sm:flex-initial h-10 sm:h-8" onClick={() => setShowRunNowDialog(true)}>
-                    {t("preferences.runWorkflowNow.action")}
+                        <SelectTrigger id="rule-interval" className="w-fit h-8">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {intervalOptions.map((option) => (
+                            <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                          {formState.intervalSeconds !== null &&
+                              ![60, 300, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400].includes(formState.intervalSeconds) && (
+                            <SelectItem value={String(formState.intervalSeconds)}>
+                              {t("preferences.workflowDialog.interval.custom", { seconds: formState.intervalSeconds })}
+                            </SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                      {deleteUsesFreeSpace && (
+                        <Tooltip>
+                          <TooltipTrigger
+                            className="inline-flex items-center text-muted-foreground hover:text-foreground"
+                            aria-label={t("preferences.workflowDialog.interval.cooldownAria")}
+                          >
+                            <Info className="h-3.5 w-3.5" />
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-[280px]">
+                            <p>{t("preferences.workflowDialog.interval.cooldownDescription")}</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                      {deleteUsesFreeSpace && formState.intervalSeconds === 60 && (
+                        <span className="text-xs text-warning">{t("preferences.workflowDialog.interval.cooldownWarning")}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </WorkflowAdvancedSection>
+            </div>
+          </div>
+
+          {showLatestDryRunPanel && (
+            <div className="shrink-0 rounded-lg border bg-muted/20 p-3 space-y-2 mt-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-sm font-medium">{t("preferences.workflowDialog.dryRun.title")}</p>
+                  <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.dryRun.description")}</p>
+                </div>
+                {!dryRunNowMutation.isPending && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => {
+                      setLatestDryRunEvents([])
+                      setLatestDryRunError(null)
+                      setLatestDryRunStartedAt(null)
+                      setActivityRunDialog(null)
+                    }}
+                  >
+                    {t("preferences.workflowDialog.dryRun.clear")}
                   </Button>
                 )}
               </div>
-              <div className="flex gap-2 w-full sm:w-auto">
-                <Button type="button" variant="outline" size="sm" className="flex-1 sm:flex-initial h-10 sm:h-8" onClick={() => onOpenChange(false)}>
-                  {t("preferences.workflowDialog.cancel")}
-                </Button>
-                <Button type="submit" size="sm" className="flex-1 sm:flex-initial h-10 sm:h-8" disabled={movePathBlocksSave} pending={createOrUpdate.isPending || savePending}>
-                  {rule ? t("preferences.workflowDialog.save") : t("preferences.workflowDialog.create")}
-                </Button>
-              </div>
+
+              {dryRunNowMutation.isPending ? (
+                <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  {t("preferences.workflowDialog.dryRun.running")}
+                </div>
+              ) : latestDryRunError ? (
+                <p className="text-xs text-destructive">{latestDryRunError}</p>
+              ) : latestDryRunEvents.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.dryRun.noRows")}</p>
+              ) : (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    {t("preferences.workflowDialog.dryRun.summaryLine", {
+                      summaries: latestDryRunEvents.length,
+                      operations: latestDryRunOperationCount,
+                    })}
+                  </p>
+                  <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
+                    {latestDryRunEvents.map((event) => (
+                      <div key={event.id} className="flex items-center justify-between gap-2 rounded-md border bg-background px-2 py-1.5">
+                        <div className="min-w-0">
+                          <TruncatedText className="block text-xs font-medium">{t(Object.hasOwn(DRY_RUN_ACTION_LABEL_KEYS, event.action) ? DRY_RUN_ACTION_LABEL_KEYS[event.action] : DRY_RUN_ACTION_FALLBACK_KEY, { action: event.action })}</TruncatedText>
+                          <TruncatedText className="block text-xs text-muted-foreground">{formatDryRunEventSummary(event, t)}</TruncatedText>
+                        </div>
+                        <div className="shrink-0 flex items-center gap-2">
+                          <span className="text-[11px] text-muted-foreground">{getDryRunImpactCount(event)}</span>
+                          {event.action !== "dry_run_no_match" && getDryRunImpactCount(event) > 0 && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-xs"
+                              onClick={() => setActivityRunDialog(event)}
+                            >
+                              {t("preferences.workflowDialog.dryRun.viewItems")}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
-          </form>
-        </DialogContent>
-      </Dialog>
+          )}
+
+        </form>
+      </ResponsiveDialog>
 
       {isGlobal ? (
         showRunNowDialog && rule && <RunGlobalWorkflowNowDialog rule={rule} onClose={() => setShowRunNowDialog(false)} onShowResult={(_, activity) => setActivityRunDialog(activity)} />
@@ -4452,7 +4637,6 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
         confirmLabel={t("preferences.workflowDialog.saveRule")}
         isConfirming={createOrUpdate.isPending}
         destructive={isDeleteRule && formState.enabled}
-        warning={isCategoryRule}
         previewView={previewView}
         onPreviewViewChange={handlePreviewViewChange}
         showPreviewViewToggle={isDeleteRule && deleteUsesFreeSpace}
@@ -4479,177 +4663,20 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
         />
       )}
 
-      <AlertDialog
+      <ConfirmDialog
         open={saveFlow.step === "askingDryRun"}
-        onOpenChange={(open) => {
-          if (!open) dispatchSaveFlow({ type: "closed" })
+        onOpenChange={(next) => {
+          if (!next) dispatchSaveFlow({ type: "closed" })
         }}
+        reversible
+        title={t("preferences.workflowDialog.enableDryRunPrompt.title")}
+        description={t("preferences.workflowDialog.enableDryRunPrompt.description")}
+        cancelLabel={t("preferences.workflowDialog.cancel")}
+        confirmLabel={t("preferences.workflowDialog.enableDryRunPrompt.saveAndEnable")}
+        onConfirm={() => createOrUpdate.mutateAsync(formState)}
       >
-        <AlertDialogContent className="sm:max-w-md">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("preferences.workflowDialog.enableDryRunPrompt.title")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("preferences.workflowDialog.enableDryRunPrompt.description")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <DryRunToggle checked={formState.dryRun} onCheckedChange={setDryRun} />
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("preferences.workflowDialog.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => createOrUpdate.mutate(formState)}>
-              {t("preferences.workflowDialog.enableDryRunPrompt.saveAndEnable")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={showAddCustomGroup} onOpenChange={(next) => {
-        setShowAddCustomGroup(next)
-        setGroupAddTried(false)
-      }}>
-        <AlertDialogContent className="sm:max-w-md">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("preferences.workflowDialog.customGroup.title")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("preferences.workflowDialog.customGroup.description")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-1">
-              <Label htmlFor="group-id" className="text-sm">
-                {t("preferences.workflowDialog.customGroup.groupId")}
-                <FieldHelp>{t("preferences.workflowDialog.customGroup.groupIdHelp")}</FieldHelp>
-              </Label>
-              <Input
-                id="group-id"
-                value={newGroupId}
-                onChange={(e) => setNewGroupId(e.target.value)}
-                placeholder={t("preferences.workflowDialog.customGroup.groupIdPlaceholder")}
-                className="h-8 text-xs"
-                aria-invalid={groupError?.field === "id" ? true : undefined}
-                aria-describedby={groupError?.field === "id" ? "group-id-error" : undefined}
-              />
-              {groupError?.field === "id" && (
-                <p id="group-id-error" className="text-xs text-destructive">{t(groupError.messageKey)}</p>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-sm">
-                {t("preferences.workflowDialog.customGroup.keys")}
-                <FieldHelp>{t("preferences.workflowDialog.customGroup.keysHelp")}</FieldHelp>
-              </Label>
-              <div
-                id="group-keys"
-                tabIndex={-1}
-                className="grid grid-cols-2 gap-1 rounded-sm outline-none"
-                aria-invalid={groupError?.field === "keys" ? true : undefined}
-                aria-describedby={groupError?.field === "keys" ? "group-keys-error" : undefined}
-              >
-                {offeredGroupKeys.map(key => (
-                  <label key={key} className="flex items-center gap-2 text-xs cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={newGroupKeys.includes(key)}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setNewGroupKeys([...newGroupKeys, key])
-                        } else {
-                          setNewGroupKeys(newGroupKeys.filter(k => k !== key))
-                        }
-                      }}
-                      className="h-3 w-3 rounded border-border"
-                    />
-                    <span>{groupKeyLabel(key)}</span>
-                  </label>
-                ))}
-              </div>
-              {groupError?.field === "keys" && (
-                <p id="group-keys-error" className="text-xs text-destructive">{t(groupError.messageKey)}</p>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-sm">
-                {t("preferences.workflowDialog.customGroup.ambiguousPolicy")}
-                <FieldHelp>{t("preferences.workflowDialog.customGroup.ambiguousPolicyHelp")}</FieldHelp>
-              </Label>
-              <Select
-                value={newGroupAmbiguousPolicy || AMBIGUOUS_POLICY_NONE_VALUE}
-                onValueChange={(value) => setNewGroupAmbiguousPolicy(
-                  value === AMBIGUOUS_POLICY_NONE_VALUE ? "" : value as GroupAmbiguousPolicy
-                )}
-              >
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={AMBIGUOUS_POLICY_NONE_VALUE}>{t("preferences.workflowDialog.customGroup.none")}</SelectItem>
-                  <SelectItem value="verify_overlap">{t("preferences.workflowDialog.customGroup.verifyOverlap")}</SelectItem>
-                  <SelectItem value="skip">{t("preferences.workflowDialog.customGroup.skip")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {newGroupAmbiguousPolicy === "verify_overlap" && (
-              <div className="space-y-1">
-                <Label htmlFor="min-overlap" className="text-sm">
-                  {t("preferences.workflowDialog.customGroup.minFileOverlap")}
-                  <FieldHelp>{t("preferences.workflowDialog.customGroup.defaultOverlap")}</FieldHelp>
-                </Label>
-                <Input
-                  id="min-overlap"
-                  type="number"
-                  value={newGroupMinOverlap}
-                  onChange={(e) => setNewGroupMinOverlap(e.target.value)}
-                  min="0"
-                  max="100"
-                  className="h-8 text-xs"
-                />
-              </div>
-            )}
-          </div>
-
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("preferences.workflowDialog.cancel")}</AlertDialogCancel>
-            <Button
-              type="button"
-              onClick={() => {
-                const problem = customGroupError(newGroupId, newGroupKeys.length, existingGroupIds)
-                if (problem) {
-                  setGroupAddTried(true)
-                  document.getElementById(problem.field === "id" ? "group-id" : "group-keys")?.focus()
-                  return
-                }
-
-                const groupDef: GroupDefinition = {
-                  id: newGroupId,
-                  keys: newGroupKeys,
-                  ambiguousPolicy: newGroupAmbiguousPolicy || undefined,
-                  minFileOverlapPercent: newGroupAmbiguousPolicy === "verify_overlap" ? parseInt(newGroupMinOverlap, 10) : undefined,
-                }
-
-                setFormState(prev => ({
-                  ...prev,
-                  exprGrouping: {
-                    ...prev.exprGrouping,
-                    groups: [...(prev.exprGrouping?.groups || []), groupDef],
-                  },
-                }))
-
-                setShowAddCustomGroup(false)
-                setGroupAddTried(false)
-                setNewGroupId("")
-                setNewGroupKeys([])
-                setNewGroupAmbiguousPolicy("")
-                setNewGroupMinOverlap("90")
-                toast.success(t("preferences.workflowDialog.toast.customGroupAdded"))
-              }}
-            >
-              {t("preferences.workflowDialog.customGroup.addGroup")}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        <DryRunToggle checked={formState.dryRun} onCheckedChange={setDryRun} />
+      </ConfirmDialog>
     </>
   )
 }

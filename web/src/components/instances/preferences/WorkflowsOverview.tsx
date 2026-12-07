@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { ListFilter } from "@/components/kit/ListFilter"
 import { ListPlaceholder } from "@/components/kit/Placeholder"
 import { SectionError } from "@/components/kit/Section"
@@ -11,22 +12,12 @@ import { useListFilter, type ListFilterState } from "@/components/kit/use-list-f
 import { getRuleSkipReason } from "@/components/query-builder/constants"
 import { CopyButton } from "@/components/ui/copy-button"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger
-} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { preloadJsonEditor } from "@/components/ui/json-editor"
+import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
@@ -403,6 +394,7 @@ export function WorkflowsOverview() {
   const { formatISOTimestamp } = useDateTimeFormatters()
   const [activitySearchMap, setActivitySearchMap] = useState<Record<number, string>>({})
   const [clearDaysMap, setClearDaysMap] = useState<Record<number, string>>({})
+  const [clearActivityInstanceId, setClearActivityInstanceId] = useState<number | null>(null)
   const [displayLimitMap, setDisplayLimitMap] = useState<Record<number, number>>({})
   const [activityRunDialog, setActivityRunDialog] = useState<{ instanceId: number; activity: AutomationActivity } | null>(null)
   const [pendingDeletesDialog, setPendingDeletesDialog] = useState<{ instanceId: number; ruleId: number; ruleName: string } | null>(null)
@@ -1047,68 +1039,23 @@ export function WorkflowsOverview() {
                           </TooltipTrigger>
                           <TooltipContent>{t("preferences.workflowsOverview.refresh")}</TooltipContent>
                         </Tooltip>
-                        <AlertDialog>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span className="inline-flex shrink-0">
-                                <AlertDialogTrigger asChild>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={events.length === 0}
-                                    aria-label={t("preferences.workflowsOverview.clearActivityTitle")}
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                </AlertDialogTrigger>
-                              </span>
-                            </TooltipTrigger>
-                            <TooltipContent>{t("preferences.workflowsOverview.clearActivityTitle")}</TooltipContent>
-                          </Tooltip>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>{t("preferences.workflowsOverview.clearActivityTitle")}</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                {t("preferences.workflowsOverview.clearActivityDescription")}
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <div className="py-4">
-                              <label className="text-sm font-medium mb-2 block">
-                                {t("preferences.workflowsOverview.keepActivityLabel")}
-                              </label>
-                              <Select
-                                value={clearDaysMap[instance.id] ?? "7"}
-                                onValueChange={(value) =>
-                                  setClearDaysMap((prev) => ({ ...prev, [instance.id]: value }))
-                                }
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex shrink-0">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={events.length === 0}
+                                onClick={() => setClearActivityInstanceId(instance.id)}
+                                aria-label={t("preferences.workflowsOverview.clearActivityTitle")}
                               >
-                                <SelectTrigger className="w-full">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="1">{t("preferences.workflowsOverview.oneDay")}</SelectItem>
-                                  <SelectItem value="3">{t("preferences.workflowsOverview.threeDays")}</SelectItem>
-                                  <SelectItem value="7">{t("preferences.workflowsOverview.sevenDays")}</SelectItem>
-                                  <SelectItem value="14">{t("preferences.workflowsOverview.fourteenDays")}</SelectItem>
-                                  <SelectItem value="30">{t("preferences.workflowsOverview.thirtyDays")}</SelectItem>
-                                  <SelectItem value="0">{t("preferences.workflowsOverview.deleteAll")}</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>{t("preferences.workflowsOverview.cancel")}</AlertDialogCancel>
-                              <AlertDialogAction
-                                variant="destructive"
-                                onClick={() => clearActivity.mutate({
-                                  instanceId: instance.id,
-                                  keepDays: parseInt(clearDaysMap[instance.id] ?? "7", 10),
-                                })}
-                              >
-                                {t("preferences.workflowsOverview.deleteEntries")}
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>{t("preferences.workflowsOverview.clearActivityTitle")}</TooltipContent>
+                        </Tooltip>
                       </ListFilter>
 
                       {activityQuery?.isError ? (
@@ -1556,30 +1503,58 @@ export function WorkflowsOverview() {
         />
       )}
 
-      <AlertDialog open={!!deleteConfirm} onOpenChange={(open) => !open && setDeleteConfirm(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("preferences.workflowsOverview.deleteDialog.title")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("preferences.workflowsOverview.deleteDialog.description", { name: deleteConfirm?.rule.name })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("preferences.workflowsOverview.deleteDialog.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (deleteConfirm) {
-                  deleteRule.mutate({ scope: deleteConfirm.scope, ruleId: deleteConfirm.rule.id })
-                  setDeleteConfirm(null)
-                }
-              }}
-              variant="destructive"
+      <ConfirmDialog
+        open={clearActivityInstanceId !== null}
+        onOpenChange={(open) => !open && setClearActivityInstanceId(null)}
+        title={t("preferences.workflowsOverview.clearActivityTitle")}
+        description={t("preferences.workflowsOverview.clearActivityDescription")}
+        cancelLabel={t("preferences.workflowsOverview.cancel")}
+        confirmLabel={t("preferences.workflowsOverview.deleteEntries")}
+        onConfirm={() => {
+          if (clearActivityInstanceId === null) return
+          return clearActivity.mutateAsync({
+            instanceId: clearActivityInstanceId,
+            keepDays: parseInt(clearDaysMap[clearActivityInstanceId] ?? "7", 10),
+          })
+        }}
+      >
+        {clearActivityInstanceId !== null && (
+          <div className="space-y-2">
+            <Label htmlFor="clear-activity-keep-days">
+              {t("preferences.workflowsOverview.keepActivityLabel")}
+            </Label>
+            <Select
+              value={clearDaysMap[clearActivityInstanceId] ?? "7"}
+              onValueChange={(value) =>
+                setClearDaysMap((prev) => ({ ...prev, [clearActivityInstanceId]: value }))
+              }
+              disabled={clearActivity.isPending}
             >
-              {t("preferences.workflowsOverview.deleteDialog.delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+              <SelectTrigger id="clear-activity-keep-days" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">{t("preferences.workflowsOverview.oneDay")}</SelectItem>
+                <SelectItem value="3">{t("preferences.workflowsOverview.threeDays")}</SelectItem>
+                <SelectItem value="7">{t("preferences.workflowsOverview.sevenDays")}</SelectItem>
+                <SelectItem value="14">{t("preferences.workflowsOverview.fourteenDays")}</SelectItem>
+                <SelectItem value="30">{t("preferences.workflowsOverview.thirtyDays")}</SelectItem>
+                <SelectItem value="0">{t("preferences.workflowsOverview.deleteAll")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={!!deleteConfirm}
+        onOpenChange={(open) => !open && setDeleteConfirm(null)}
+        title={t("preferences.workflowsOverview.deleteDialog.title")}
+        description={t("preferences.workflowsOverview.deleteDialog.description", { name: deleteConfirm?.rule.name })}
+        cancelLabel={t("preferences.workflowsOverview.deleteDialog.cancel")}
+        confirmLabel={t("preferences.workflowsOverview.deleteDialog.delete")}
+        onConfirm={() => deleteConfirm ? deleteRule.mutateAsync({ scope: deleteConfirm.scope, ruleId: deleteConfirm.rule.id }) : undefined}
+      />
 
       <WorkflowPreviewDialog
         open={!!enableConfirm}
@@ -1634,7 +1609,6 @@ export function WorkflowsOverview() {
         confirmLabel={t("preferences.workflowsOverview.enableRule")}
         isConfirming={toggleEnabled.isPending}
         destructive={enableConfirm ? isDeleteRule(enableConfirm.rule) : false}
-        warning={enableConfirm ? isCategoryRule(enableConfirm.rule) : false}
         previewView={previewView}
         onPreviewViewChange={handlePreviewViewChange}
         showPreviewViewToggle={enableConfirm ? ruleUsesFreeSpace(enableConfirm.rule) : false}

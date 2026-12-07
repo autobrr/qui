@@ -23,6 +23,7 @@ export type { TorrentRowMenuProps } from "../TorrentContextMenu"
 export interface PreparedTableColumn {
   id: string
   width: number
+  flexGrow: number
   cellClassName: string
   renderCell: TorrentCellRenderer
 }
@@ -31,6 +32,7 @@ export interface PreparedTableLayout {
   columns: PreparedTableColumn[]
   pillColId: string | undefined
   busyColId: string | undefined
+  stretchedColumnId?: string
 }
 
 export interface CompactRowSharedProps {
@@ -190,7 +192,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
         position: "absolute",
         top: 0,
         left: 0,
-        width: "100%",
+        width: preparedLayout.stretchedColumnId ? "100%" : undefined,
         minWidth: `${minTableWidth}px`,
         height: `${virtualSize}px`,
         transform: `translateY(${virtualStart}px)`,
@@ -213,6 +215,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
             data-torrent-column-measure={colId}
             style={{
               width: col.width,
+              flexGrow: col.flexGrow,
               flexShrink: 0,
             }}
             className={col.cellClassName}

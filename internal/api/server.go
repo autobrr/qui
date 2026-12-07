@@ -133,7 +133,7 @@ type Server struct {
 	arrInstanceStore                 *models.ArrInstanceStore
 	arrService                       *arr.Service
 	activityHub                      *activity.Hub
-	shuttingDown                     <-chan struct{}
+	stopping                         context.Context
 }
 
 type Dependencies struct {
@@ -285,7 +285,7 @@ func NewServer(deps *Dependencies) *Server {
 		transfers:                        deps.Transfers,
 		transferService:                  deps.TransferService,
 		shareService:                     deps.ShareService,
-		shuttingDown:                     streamsCtx.Done(),
+		stopping:                         streamsCtx,
 	}
 	s.server.RegisterOnShutdown(stopStreams)
 
@@ -327,7 +327,7 @@ func (s *Server) requireMCPSetting(next http.Handler) http.Handler {
 }
 
 func (s *Server) mcpHandler(api http.Handler) http.Handler {
-	return mcp.NewHandler(api, s.version, s.mcpCalls, s.mcpSettingsStore)
+	return mcp.NewHandler(s.stopping, api, s.version, s.mcpCalls, s.mcpSettingsStore)
 }
 
 func (s *Server) newProxyHandler() *proxy.Handler {
@@ -506,7 +506,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 	}
 	trackerCustomizationHandler := handlers.NewTrackerCustomizationHandler(s.trackerCustomizationStore, s.syncManager.InvalidateTrackerDisplayNameCache)
 	rssHandler := handlers.NewRSSHandler(s.syncManager)
-	rssSSEHandler := handlers.NewRSSSSEHandler(s.syncManager, s.shuttingDown)
+	rssSSEHandler := handlers.NewRSSSSEHandler(s.syncManager, s.stopping.Done())
 	dashboardSettingsHandler := handlers.NewDashboardSettingsHandler(s.dashboardSettingsStore)
 	mcpSettingsHandler := handlers.NewMCPSettingsHandler(s.mcpSettingsStore)
 	navStatusHandler := handlers.NewNavStatusHandler(s.backupService, s.automationActivityStore)
@@ -514,7 +514,7 @@ func (s *Server) Handler() (*chi.Mux, error) {
 	clientSettingsHandler := handlers.NewClientSettingsHandler(s.clientSettingsStore, s.activityHub)
 	filterViewHandler := handlers.NewFilterViewHandler(s.filterViewStore)
 	logExclusionsHandler := handlers.NewLogExclusionsHandler(s.logExclusionsStore)
-	logsHandler := handlers.NewLogsHandler(s.config, s.shuttingDown)
+	logsHandler := handlers.NewLogsHandler(s.config, s.stopping.Done())
 	notificationsHandler := handlers.NewNotificationsHandler(s.notificationTargetStore, s.notificationService)
 
 	var jackettHandler *handlers.JackettHandler

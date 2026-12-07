@@ -116,6 +116,7 @@ import { TableColumnHeader } from "./table/TableColumnHeader"
 import { TorrentTableSkeleton } from "./table/TorrentTableSkeleton"
 import { ColumnOrderMenu } from "./ColumnOrderMenu"
 import { usePersistedStretchMode } from "@/hooks/usePersistedStretchMode"
+import { useElementFitsWidth } from "@/hooks/useElementFitsWidth"
 import { usePersistedGroupCopies } from "@/hooks/usePersistedGroupCopies"
 import { useCopyGroupRows } from "@/hooks/useCopyGroupRows"
 import { GroupCopiesToolbar } from "./table/GroupCopiesToolbar"
@@ -129,7 +130,6 @@ import { themeArea } from "@/lib/theme-areas"
 
 const DEFAULT_COLUMN_SIZING = {}
 const NAME_COLUMN_MIN_WIDTH = 160
-const STRETCH_RESIZE_SETTLE_MS = 120
 const SPREADSHEET_ROW_GUTTER_WIDTH = 44
 const CELL_NORMAL = "flex items-center overflow-hidden min-w-0 px-3 py-2"
 const CELL_NORMAL_CENTER = "flex items-center overflow-hidden min-w-0 justify-center px-3 py-2"
@@ -431,7 +431,6 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     sortedTorrents,
   })
 
-  const [containerWidth, setContainerWidth] = useState(0)
   const fixedColsWidth = useMemo(() => {
     return columns.reduce((sum, col) => {
       const id = columnDefId(col)
@@ -439,14 +438,16 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
       return sum + (columnSizing[id] ?? col.size ?? 0)
     }, 0)
   }, [columns, columnVisibility, columnSizing])
-  const availableWidth = containerWidth - (showRowGutter ? SPREADSHEET_ROW_GUTTER_WIDTH : 0)
-  const effectiveStretch = stretchNameColumn && fixedColsWidth + NAME_COLUMN_MIN_WIDTH <= availableWidth
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
+  const stretchRequiredWidth = fixedColsWidth + NAME_COLUMN_MIN_WIDTH + (showRowGutter ? SPREADSHEET_ROW_GUTTER_WIDTH : 0)
+  const effectiveStretch = useElementFitsWidth(scrollElement, stretchRequiredWidth, stretchNameColumn)
+  const stretchedColumnId = effectiveStretch && columnVisibility.name !== false ? "name" : undefined
   const widenSelect = copyGroupsReady && columnVisibility.name === false
   const effectiveColumnSizing = useMemo(() => {
     const sizing = widenSelect ? { ...columnSizing, select: GROUPED_SELECT_COLUMN_WIDTH } : columnSizing
     if (!effectiveStretch) return sizing
-    return { ...sizing, name: availableWidth - fixedColsWidth }
-  }, [effectiveStretch, columnSizing, availableWidth, fixedColsWidth, widenSelect])
+    return { ...sizing, name: NAME_COLUMN_MIN_WIDTH }
+  }, [effectiveStretch, columnSizing, widenSelect])
 
   const table = useTable({
     features: torrentTableFeatures,
@@ -647,21 +648,9 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
   const [scrolledPastTop, setScrolledPastTop] = useState(false)
   const safeLoadedRows = Math.min(loadedRows, rows.length)
   const tableViewMode = toTableViewMode(desktopViewMode)
-
-  useLayoutEffect(() => {
-    const el = parentRef.current
-    if (!el) return
-    setContainerWidth(el.clientWidth)
-    let settleTimer: ReturnType<typeof setTimeout> | undefined
-    const observer = new ResizeObserver(() => {
-      clearTimeout(settleTimer)
-      settleTimer = setTimeout(() => setContainerWidth(el.clientWidth), STRETCH_RESIZE_SETTLE_MS)
-    })
-    observer.observe(el)
-    return () => {
-      clearTimeout(settleTimer)
-      observer.disconnect()
-    }
+  const attachScrollElement = useCallback((element: HTMLDivElement | null) => {
+    parentRef.current = element
+    setScrollElement(element)
   }, [parentRef])
 
   const renderersByColumnId = useMemo(() => {
@@ -708,6 +697,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
       preparedCols.push({
         id: colId,
         width: size,
+        flexGrow: colId === stretchedColumnId ? 1 : 0,
         cellClassName: isDense
           ? (center ? CELL_DENSE_CENTER : CELL_DENSE)
           : (center ? CELL_NORMAL_CENTER : CELL_NORMAL),
@@ -721,10 +711,11 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
         columns: preparedCols,
         pillColId,
         busyColId,
+        stretchedColumnId,
       },
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [columnVisibility, columnOrder, effectiveColumnSizing, renderersByColumnId, tableViewMode])
+  }, [columnVisibility, columnOrder, effectiveColumnSizing, renderersByColumnId, stretchedColumnId, tableViewMode])
 
   const { isMac, selectAllWithShortcut } = useTorrentTableHotkeys({
     sortedTorrents,
@@ -1031,7 +1022,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
 
         <div className="flex flex-col flex-1 min-h-0 mt-2 sm:mt-0 overflow-hidden">
           <TorrentDropZone
-            ref={parentRef}
+            ref={attachScrollElement}
             {...themeArea("torrent-table")}
             className="relative flex-1 overflow-auto overscroll-y-none scrollbar-thin select-none will-change-transform contain-paint"
             role="grid"
@@ -1066,7 +1057,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                 minTableWidth={minTableWidth}
                 viewMode={desktopViewMode}
                 showRowGutter={showRowGutter}
-                stretchedColumnId={effectiveStretch ? "name" : undefined}
+                stretchedColumnId={stretchedColumnId}
               />
 
               <TorrentTableBody
@@ -1116,6 +1107,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                   columns={table.getVisibleLeafColumns().map(column => ({ id: column.id, size: column.getSize() }))}
                   viewMode={desktopViewMode}
                   minWidth={minTableWidth}
+                  stretchedColumnId={stretchedColumnId}
                 />
               )}
             </div>
