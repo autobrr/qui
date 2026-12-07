@@ -291,6 +291,7 @@ func (s *Service) buildRunPlan(ctx context.Context, in runPlanInput) runPlan {
 	plan.category = s.planCategories(ctx, in, categoryTriggers)
 	plan.move = s.planMoves(ctx, in, moveTriggers)
 	plan.transfers = transfersAfterExports(transfersAfterMoves(plan.transfers, plan.move.rules), plan.exports)
+	allowMatched(plan.transfers)
 	var waitingExports []pendingExportToInstance
 	plan.exports, waitingExports = exportsAfterMoves(plan.exports, plan.move.rules)
 	if len(plan.transfers) > 1 {

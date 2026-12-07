@@ -442,6 +442,9 @@ describe("WorkflowDialog Transfer to Instance", () => {
       enabled: true, targetInstanceId: 2, savePath: "", categoryFromSource: true, tags: ["handover"], tagsFromSource: true,
       after: "removeWithFiles", way: "auto",
     }],
+    ["the cross-seeds left on the source", {
+      enabled: true, targetInstanceId: 2, savePath: "", leaveCrossSeeds: true, after: "removeWithFiles", way: "auto",
+    }],
   ])("saves each field of the action as the rule has it: %s", async (_, transferToInstance) => {
     mocks.save.mockResolvedValue({})
     const client = renderRule({ schemaVersion: "1", transferToInstance })

@@ -114,7 +114,42 @@ type Options struct {
 }
 
 type Choices struct {
-	Placement PlacementRequest `json:"placement"`
+	Placement       PlacementRequest `json:"placement"`
+	LeaveCrossSeeds bool             `json:"leaveCrossSeeds,omitzero"`
+	Allowed         Allowed          `json:"allowed,omitzero"`
+}
+
+type Allowed struct {
+	set *infohash.Set
+}
+
+func Only(hashes ...infohash.Hash) Allowed { return Allowed{set: infohash.NewSet(hashes...)} }
+
+func (a Allowed) IsZero() bool { return a.set == nil }
+
+func (a Allowed) takes(hash infohash.Hash) bool { return a.set == nil || a.set.Has(hash) }
+
+func (a Allowed) MarshalJSON() ([]byte, error) {
+	return json.Marshal(a.set.Strings())
+}
+
+func (a *Allowed) UnmarshalJSON(data []byte) error {
+	var hashes []string
+	if err := json.Unmarshal(data, &hashes); err != nil {
+		return err
+	}
+	*a = Only(infohash.ParseAll(hashes)...)
+	return nil
+}
+
+func (c *Choices) allowedFor(picked infohash.Hash) Allowed {
+	switch {
+	case !c.LeaveCrossSeeds:
+		return Allowed{}
+	case c.Allowed.IsZero():
+		return Only(picked)
+	}
+	return c.Allowed
 }
 
 type PlacementRequest struct {

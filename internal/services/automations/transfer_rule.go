@@ -38,6 +38,7 @@ type pendingTransfer struct {
 	action        *models.TransferToInstanceAction
 	savePath      string
 	category      transfer.Part
+	allowed       transfer.Allowed
 	rule          ruleRef
 	failureReason string
 	exportsToDo   map[infohash.Hash]int
@@ -87,6 +88,22 @@ func (s *Service) planTransfer(ctx context.Context, instanceID int, hash string,
 		pending.savePath = resolved
 	}
 	return pending, true
+}
+
+func allowMatched(transfers []pendingTransfer) {
+	matched := map[int][]infohash.Hash{}
+	for _, pending := range transfers {
+		if pending.action.LeaveCrossSeeds {
+			matched[pending.rule.id] = append(matched[pending.rule.id], pending.hash)
+		}
+	}
+	allowed := make(map[int]transfer.Allowed, len(matched))
+	for id, hashes := range matched {
+		allowed[id] = transfer.Only(hashes...)
+	}
+	for i := range transfers {
+		transfers[i].allowed = allowed[transfers[i].rule.id]
+	}
 }
 
 func transfersAfterMoves(transfers []pendingTransfer, moved map[string]ruleRef) []pendingTransfer {
@@ -144,6 +161,8 @@ func (p pendingTransfer) request(instanceID int) transfer.Request {
 		Hash:             p.hash.String(),
 		TargetInstanceID: p.action.TargetInstanceID,
 		Placement:        transfer.PlacementRequest{SavePath: p.savePath, Category: p.category, Tags: p.action.Tags, TagsFromSource: p.action.TagsFromSource},
+		LeaveCrossSeeds:  p.action.LeaveCrossSeeds,
+		Allowed:          p.allowed,
 		Options: transfer.Options{After: transfer.After(p.action.After), LeaveStopped: p.action.LeaveStopped,
 			ForcedWay: transfer.ForcedWays[p.action.Way]},
 		StartedBy: transfer.StartedByRule,

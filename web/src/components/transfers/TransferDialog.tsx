@@ -83,7 +83,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   let state: SummaryState
   if (request === null) state = { kind: "pickTarget" }
   else if (summary.isError) state = { kind: "refused", message: incognito.reason(summary.error.message) }
-  else if (summary.data) state = { kind: "summary", summary: summary.data.summary, current, targetInstanceId: summary.data.request.targetInstanceId }
+  else if (summary.data) state = { kind: "summary", summary: summary.data.summary, current, sourceInstanceId, targetInstanceId: summary.data.request.targetInstanceId }
   else state = { kind: "loading" }
 
   const warnings: string[] = []
@@ -150,7 +150,7 @@ type SummaryState =
   | { kind: "pickTarget" }
   | { kind: "loading" }
   | { kind: "refused"; message: string }
-  | { kind: "summary"; summary: TransferSummary; current: boolean; targetInstanceId: number }
+  | { kind: "summary"; summary: TransferSummary; current: boolean; sourceInstanceId: number; targetInstanceId: number }
 
 interface FigureItem {
   label: string
@@ -303,9 +303,12 @@ function SummaryNotes({ state, className }: { state: SummaryState; className?: s
   const instanceName = useInstanceName()
   const incognito = useIncognito()
   const shown = state.kind === "summary" ? state.summary : null
-  if (!shown || (shown.freeKnown && shown.hints.length === 0 && shown.newCategories.length === 0)) return null
+  if (!shown || (shown.freeKnown && shown.hints.length === 0 && shown.newCategories.length === 0 && shown.crossSeedsLeft === 0)) return null
   return (
     <div className={cn("space-y-1.5", className)}>
+      {shown.crossSeedsLeft > 0 && state.kind === "summary" && (
+        <Note>{t("summary.crossSeedsLeft", { count: shown.crossSeedsLeft, source: instanceName(state.sourceInstanceId) })}</Note>
+      )}
       {shown.newCategories.length > 0 && state.kind === "summary" && (
         <Note>{t("summary.newCategories", {
           count: shown.newCategories.length,

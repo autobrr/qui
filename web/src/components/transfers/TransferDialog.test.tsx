@@ -46,7 +46,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   summary = {
-    way: "sftp", bytes: 4 * GiB, free: 100 * GiB, freeKnown: true, noFileAccess: false, stayOnSource: 0, hints: [], newCategories: [],
+    way: "sftp", bytes: 4 * GiB, free: 100 * GiB, freeKnown: true, noFileAccess: false, stayOnSource: 0, crossSeedsLeft: 0, hints: [], newCategories: [],
     members: [
       { hash: "aaaa", name: "Show.S01.1080p-GRP", targetInstanceId: 2, savePath: "/srv/tv", category: "", tags: [] },
       { hash: "bbbb", name: "Show.S01.1080p-GRP.cs", targetInstanceId: 3, savePath: "/srv/cs", category: "", tags: [] },
@@ -153,7 +153,7 @@ describe("the Transfer dialog", () => {
     await waitFor(() => expect(starts).toHaveLength(1))
     expect(starts[0]).toEqual({
       sourceInstanceId: 1, hash: "aaaa", targetInstanceId: 2, savePath: "", category: "", categoryFromSource: true, tags: ["moved", "kept"],
-      tagsFromSource: true, after: "removeWithFiles", leaveStopped: false, way: "auto",
+      tagsFromSource: true, leaveCrossSeeds: false, after: "removeWithFiles", leaveStopped: false, way: "auto",
     })
     expect(starts[0]).toEqual(summaries.at(-1))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
@@ -426,6 +426,28 @@ describe("the Transfer dialog", () => {
     await pickTarget("crossbox")
     expect(screen.getByRole("combobox", { name: "Category" }).textContent).toContain("No category")
     await waitFor(() => expect(summaries.at(-1)).toMatchObject({ targetInstanceId: 3, category: "", categoryFromSource: false }))
+  })
+
+  it("leaves the cross-seeds on the source when the switch is off, and says that they keep seeding", async () => {
+    renderDialog()
+    await pickTarget("homelab")
+    await waitFor(() => expect(summaries).toHaveLength(1))
+    expect(summaries[0]).toMatchObject({ leaveCrossSeeds: false })
+    openMoreOptions()
+    const moveCrossSeeds = screen.getByRole("switch", { name: "Move its cross-seeds too" })
+    expect(moveCrossSeeds.getAttribute("aria-checked")).toBe("true")
+
+    summary = { ...summary, members: summary.members.slice(0, 1), crossSeedsLeft: 1 }
+    fireEvent.click(moveCrossSeeds)
+    expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("1 changed")
+    await waitFor(() => expect(summaries.at(-1)).toMatchObject({ leaveCrossSeeds: true }))
+    await waitFor(() => expect(summaryText()).toContain("1 cross-seed stays on seedbox and keeps seeding with its files."))
+    expect(within(screen.getByRole("dialog")).queryAllByRole("alert")).toEqual([])
+
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts).toHaveLength(1))
+    expect(starts[0]).toMatchObject({ leaveCrossSeeds: true })
   })
 
   it("names the categories that the target gets", async () => {

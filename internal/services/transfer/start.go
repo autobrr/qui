@@ -56,6 +56,7 @@ type planned struct {
 	record   *Record
 	group    []*source
 	stay     []infohash.Hash
+	left     []infohash.Hash
 	versions []infohash.Hash
 }
 
@@ -106,7 +107,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	} else if onTarget {
 		return nil, refuse("Already on the target: %s has this torrent.", target.Name)
 	}
-	group, stay, err := s.groupOf(ctx, source.ID, src, way)
+	group, stay, left, err := s.groupOf(ctx, source.ID, src, way, req.allowedFor(hash))
 	if err != nil {
 		return nil, err
 	}
@@ -151,17 +152,24 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if !slices.Contains(Afters, options.After) {
 		return nil, refuse("Unknown choice for after the transfer: %q.", options.After)
 	}
-	options.Choices = &req.Choices
-	leaveFilesToSource(members, way, options.After)
+	choices := req.Choices
+	if choices.LeaveCrossSeeds {
+		choices.Allowed = Only(hashesOf(group)...)
+	}
+	options.Choices = &choices
+	leaveFilesToSource(members, way, options.After, len(stay)+len(left) > 0)
 	startedBy := req.StartedBy
 	if startedBy == "" {
 		startedBy = StartedByUser
 	}
 	var logged []LogLine
 	if len(stay) > 0 {
-		logged = []LogLine{{At: s.deps.Now(), Message: stayLine(len(stay), source, target)}}
+		logged = append(logged, LogLine{At: s.deps.Now(), Message: stayLine(len(stay), source, target)})
 	}
-	return &planned{stay: stay, versions: versions, group: group, record: &Record{
+	if len(left) > 0 {
+		logged = append(logged, LogLine{At: s.deps.Now(), Message: leftLine(len(left), source)})
+	}
+	return &planned{stay: stay, left: left, versions: versions, group: group, record: &Record{
 		Kind:             KindTransfer,
 		Way:              way,
 		State:            StateWaiting,
@@ -179,11 +187,13 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	}}, nil
 }
 
-func leaveFilesToSource(members []Member, way Way, after After) {
+func leaveFilesToSource(members []Member, way Way, after After, othersStay bool) {
 	switch after {
 	case AfterKeepSeeding, AfterKeepStopped:
 	case AfterRemoveWithFiles, AfterKeepFiles:
-		return
+		if !othersStay {
+			return
+		}
 	}
 	if way != WayNone {
 		return
@@ -191,6 +201,14 @@ func leaveFilesToSource(members []Member, way Way, after After) {
 	for i := range members {
 		members[i].Placement.AutoTMM = false
 	}
+}
+
+func hashesOf(group []*source) []infohash.Hash {
+	hashes := make([]infohash.Hash, len(group))
+	for i, src := range group {
+		hashes[i] = src.hash
+	}
+	return hashes
 }
 
 func (s *Service) ruleChecks(ctx context.Context, req Request, source *models.Instance, first *source, stay, others []infohash.Hash) (versions []infohash.Hash, err error) {

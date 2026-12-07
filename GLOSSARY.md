@@ -365,7 +365,7 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 
 ## Transfer and Share
 
-- **Transfer**: The move of a torrent, together with each torrent that shares its files, and of those files, from one instance to another. It copies the missing files, adds the torrents on the target, proves the copy, and then removes, stops, or keeps the torrents on the source. _Avoid_: Move (that changes the save path inside one instance), migration, export, transfer history (that is the bytes on the Statistics page).
+- **Transfer**: The move of a torrent and of its files from one instance to another, together with each torrent that shares its files, unless the user leaves the cross-seeds on the source. It copies the missing files, adds the torrents on the target, proves the copy, and then removes, stops, or keeps the torrents on the source. _Avoid_: Move (that changes the save path inside one instance), migration, export, transfer history (that is the bytes on the Statistics page).
 - **Transfer to Instance**: The Action that starts a Transfer. _Avoid_: Export to Instance (that adds a torrent whose files are already on the target).
 - **Transfer source** / **Transfer target**: The two instances of a Transfer. _Avoid_: Source instance and Cross-seed instance (cross-seed terms), destination.
 - **Placement**: The save path, the category, and the tags that a torrent gets on the Transfer target. Each is the value on the Transfer source or a value that the user gives. _Avoid_: destination, landing, mapping.

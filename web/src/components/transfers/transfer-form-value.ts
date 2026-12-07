@@ -13,6 +13,7 @@ export interface TransferFormValue {
   categoryFromSource: boolean
   tags: string
   tagsFromSource: boolean
+  moveCrossSeeds: boolean
   after: TransferAfter
   leaveStopped: boolean
   way: TransferWayChoice
@@ -25,6 +26,7 @@ export const emptyTransferForm: TransferFormValue = {
   categoryFromSource: true,
   tags: "",
   tagsFromSource: true,
+  moveCrossSeeds: true,
   after: "removeWithFiles",
   leaveStopped: false,
   way: "auto",
@@ -41,6 +43,7 @@ export function transferRequestOf(value: TransferFormValue, sourceInstanceId: nu
     categoryFromSource: value.categoryFromSource,
     tags: value.tags.split(",").map(tag => tag.trim()).filter(Boolean),
     tagsFromSource: value.tagsFromSource,
+    leaveCrossSeeds: !value.moveCrossSeeds,
     after: value.after,
     leaveStopped: value.leaveStopped,
     way: value.way,
@@ -54,5 +57,6 @@ export function countChangedOptions(value: TransferFormValue): number {
     value.tags.trim() !== "" || !value.tagsFromSource,
     value.way !== "auto",
     value.leaveStopped,
+    !value.moveCrossSeeds,
   ].filter(Boolean).length
 }
