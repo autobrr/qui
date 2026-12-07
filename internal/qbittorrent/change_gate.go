@@ -109,13 +109,23 @@ func (sm *SyncManager) passGate(ctx context.Context, instanceID int, change Chan
 }
 
 func (sm *SyncManager) touchedBy(ctx context.Context, instanceID int, change Change) []infohash.Hash {
-	if change.All || change.Kind == ChangeEditCategory || change.Kind == ChangeSetPreferences || change.Kind == ChangeRemoveCategories {
+	switch change.Kind {
+	case ChangeSetLocation, ChangeSetSavePath, ChangeSetDownloadPath, ChangeAutoTMMOn, ChangeRenameTorrent, ChangeRenameFile,
+		ChangeRenameFolder, ChangeEditCategory, ChangeSetPreferences, ChangeRemoveCategories:
+		return nil
+	case ChangeDelete, ChangeDeleteWithFiles, ChangeSetCategory, ChangeAutoTMMOff, ChangeFilePriority:
+	}
+	if change.All {
 		return nil
 	}
-	return sm.torrentsNamed(ctx, instanceID, change.Hashes)
+	torrents := sm.torrentsNamed(ctx, instanceID, change.Hashes)
+	if torrents == nil || change.Kind == ChangeSetCategory && slices.ContainsFunc(torrents, func(t *qbt.Torrent) bool { return t.AutoManaged }) {
+		return nil
+	}
+	return formsOf(torrents)
 }
 
-func (sm *SyncManager) torrentsNamed(ctx context.Context, instanceID int, hashes []infohash.Hash) []infohash.Hash {
+func (sm *SyncManager) torrentsNamed(ctx context.Context, instanceID int, hashes []infohash.Hash) []*qbt.Torrent {
 	if len(hashes) == 0 {
 		return nil
 	}
@@ -132,10 +142,13 @@ func (sm *SyncManager) torrentsNamed(ctx context.Context, instanceID int, hashes
 		}
 		torrents[i] = torrent
 	}
-	return formsOf(torrents)
+	return torrents
 }
 
 func formsOf(torrents []*qbt.Torrent) []infohash.Hash {
+	if torrents == nil {
+		return nil
+	}
 	forms := []infohash.Hash{}
 	for _, torrent := range torrents {
 		for _, raw := range [...]string{torrent.Hash, torrent.InfohashV1, torrent.InfohashV2} {

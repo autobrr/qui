@@ -42,10 +42,13 @@ func newLockRig(t *testing.T) *lockRig {
 		switch req.URL.Path {
 		case "/api/v2/sync/maindata":
 			_, _ = w.Write([]byte(`{"rid":1,"full_update":true,"torrents":{` +
-				`"` + lockHashA + `":{"name":"A","save_path":"/data/tv","content_path":"/data/tv/A","category":"tv","state":"stalledUP","progress":1},` +
+				`"` + lockHashA + `":{"name":"A","save_path":"/data/tv","content_path":"/data/tv/A","category":"tv","state":"stalledUP","progress":1,"auto_tmm":true},` +
 				`"` + lockHashB + `":{"name":"B","save_path":"/data/tv","content_path":"/data/tv/B","category":"tv","state":"stalledUP","progress":1}}}`))
 		case "/api/v2/app/webapiVersion":
 			_, _ = w.Write([]byte("2.11.4"))
+		case "/api/v2/torrents/add":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{}`))
 		default:
 			endpoint := strings.TrimPrefix(req.URL.Path, "/api/v2/")
 			r.note("write " + endpoint)
@@ -287,20 +290,33 @@ func TestAWriteCountsOnTheTorrentsThatItNames(t *testing.T) {
 	_, closeEdits := r.sm.OpenEdits(1)
 	defer closeEdits()
 
-	require.NoError(t, <-r.setLocation(t.Context(), userActor))
-	require.Equal(t, lock.editCount(), r.sm.LastWriteOn(1, []infohash.Hash{a}))
-	require.Zero(t, r.sm.LastWriteOn(1, []infohash.Hash{b}), "the write named A only")
+	require.NoError(t, <-r.setCategory(t.Context(), userActor))
+	require.Equal(t, lock.editCount(), r.sm.LastWriteOn(1, []infohash.Hash{b}))
+	require.Zero(t, r.sm.LastWriteOn(1, []infohash.Hash{a}), "the write named B only")
 
-	onA, finished := lock.editCount(), r.sm.FinishedWrites(1)
-	require.NoError(t, r.sm.AddTags(t.Context(), 1, []string{lockHashB}, "kept"))
-	require.Equal(t, lock.editCount(), r.sm.LastWriteOn(1, []infohash.Hash{b}), "a tag counts as a write on its torrent")
-	require.Equal(t, onA, r.sm.LastWriteOn(1, []infohash.Hash{a}))
+	onB, finished := lock.editCount(), r.sm.FinishedWrites(1)
+	require.NoError(t, r.sm.AddTags(t.Context(), 1, []string{lockHashA}, "kept"))
+	require.Equal(t, lock.editCount(), r.sm.LastWriteOn(1, []infohash.Hash{a}), "a tag counts as a write on its torrent")
+	require.Equal(t, onB, r.sm.LastWriteOn(1, []infohash.Hash{b}))
 	require.Equal(t, finished, r.sm.FinishedWrites(1), "a tag passes no write gate")
 
-	release, err := r.sm.Admit(t.Context(), 1, Change{Kind: ChangeSetLocation}.On([]string{unknown.String()}), userActor)
+	for _, write := range []struct {
+		name   string
+		change Change
+	}{
+		{name: "a write that names a torrent qui does not know", change: Change{Kind: ChangeSetCategory}.On([]string{unknown.String()})},
+		{name: "a category of a torrent on Automatic Torrent Management", change: Change{Kind: ChangeSetCategory}.On([]string{lockHashA})},
+		{name: "a move, after which another torrent can read the same files", change: Change{Kind: ChangeSetLocation}.On([]string{lockHashA})},
+	} {
+		release, err := r.sm.Admit(t.Context(), 1, write.change, userActor)
+		require.NoError(t, err)
+		release()
+		require.Equal(t, lock.editCount(), r.sm.LastWriteOn(1, []infohash.Hash{b}), "%s counts on each torrent", write.name)
+	}
+	beforeAdd := lock.editCount()
+	_, err := r.sm.AddTorrent(t.Context(), 1, []byte("d4:infod4:name1:Xee"), nil)
 	require.NoError(t, err)
-	release()
-	require.Equal(t, lock.editCount(), r.sm.LastWriteOn(1, []infohash.Hash{a}), "a write that names a torrent qui does not know counts on each torrent")
+	require.Greater(t, r.sm.LastWriteOn(1, []infohash.Hash{b}), beforeAdd, "an added torrent can read the same files as each torrent")
 }
 
 func TestTheWriteRecordKeepsTheWritesThatAnOpenPlanCanSeeOnly(t *testing.T) {

@@ -5,6 +5,7 @@ package transfer_test
 
 import (
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -65,6 +66,45 @@ func newOccupiedRig(t *testing.T) *rig {
 	return r
 }
 
+func (r *rig) rules() *automations.Service {
+	r.t.Helper()
+	rules := automations.NewService(automations.DefaultConfig(), r.instances, models.NewAutomationStore(r.db),
+		models.NewAutomationActivityStore(r.db), nil, r.sync, nil, nil, nil, r.deps.Files)
+	rules.SetTransferRunner(r.svc)
+	_, err := r.sync.GetTorrentRefsFresh(r.t.Context(), r.source.ID, qbittorrent.TorrentRefFilter{})
+	require.NoError(r.t, err)
+	return rules
+}
+
+func nameIs(name string) *models.RuleCondition {
+	return &models.RuleCondition{Field: models.FieldName, Operator: models.OperatorEqual, Value: name}
+}
+
+func (r *rig) transferRule(dryRun bool) *models.Automation {
+	return &models.Automation{Owner: models.InstanceRuleOwner(r.source.ID), Name: "move", TrackerPattern: "*", Enabled: true, DryRun: dryRun, SortOrder: 2,
+		Conditions: &models.ActionConditions{TransferToInstance: &models.TransferToInstanceAction{Enabled: true, TargetInstanceID: r.target.ID,
+			Condition: nameIs(showName)}}}
+}
+
+func TestATransferRuleMovesATorrentThatAnEarlierRuleBroughtIntoItsFolder(t *testing.T) {
+	r := newOccupiedRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	data, episode := singleFileTorrent(t, episode2, pack.files[episode2])
+	write(t, filepath.Join(r.srcDir, "elsewhere"), map[string][]byte{episode2: pack.files[episode2]})
+	r.src.Seed(data, r.srcPath("elsewhere"))
+	store := models.NewAutomationStore(r.db)
+	_, err := store.Create(t.Context(), &models.Automation{Owner: models.InstanceRuleOwner(r.source.ID), Name: "gather", TrackerPattern: "*", Enabled: true,
+		SortOrder: 1, Conditions: &models.ActionConditions{Move: &models.MoveAction{Enabled: true, Path: r.srcPath(showName), Condition: nameIs(episode2)}}})
+	require.NoError(t, err)
+	_, err = store.Create(t.Context(), r.transferRule(false))
+	require.NoError(t, err)
+
+	require.NoError(t, r.rules().ApplyOnceForInstance(t.Context(), r.source.ID))
+
+	require.ElementsMatch(t, []string{pack.hash, episode}, memberHashes(r.get(2)), "the episode reads the files of the pack once it moved")
+}
+
 func TestATransferRuleAsksQBittorrentNothingMoreThanItsDryRun(t *testing.T) {
 	for _, crossSeed := range []bool{false, true} {
 		ran := func(dryRun bool) requests {
@@ -74,14 +114,8 @@ func TestATransferRuleAsksQBittorrentNothingMoreThanItsDryRun(t *testing.T) {
 			if crossSeed {
 				r.seedEpisodeOf(pack, episode2)
 			}
-			rules := automations.NewService(automations.DefaultConfig(), r.instances, models.NewAutomationStore(r.db),
-				models.NewAutomationActivityStore(r.db), nil, r.sync, nil, nil, nil, r.deps.Files)
-			rules.SetTransferRunner(r.svc)
-			rule := &models.Automation{Name: "move", TrackerPattern: "*", Enabled: true, DryRun: dryRun,
-				Conditions: &models.ActionConditions{TransferToInstance: &models.TransferToInstanceAction{Enabled: true, TargetInstanceID: r.target.ID,
-					Condition: &models.RuleCondition{Field: models.FieldName, Operator: models.OperatorEqual, Value: showName}}}}
-			_, err := r.sync.GetTorrentRefsFresh(t.Context(), r.source.ID, qbittorrent.TorrentRefFilter{})
-			require.NoError(t, err)
+			rules := r.rules()
+			rule := r.transferRule(dryRun)
 			before := r.readsOfQBittorrent()
 			activities, err := rules.ApplyRuleNow(t.Context(), r.source.ID, rule)
 			require.NoError(t, err)
@@ -112,8 +146,8 @@ func TestAStartAfterAPreviewChecksAgainAfterAWriteOfQuiOnItsTorrents(t *testing.
 		{name: "the torrent pauses", checks: true, write: func(r *rig, pack, _, _ string) error {
 			return r.sync.BulkAction(r.t.Context(), r.source.ID, []string{pack}, "pause")
 		}},
-		{name: "another torrent of the source moves", write: func(r *rig, _, _, other string) error {
-			return r.sync.SetLocation(r.t.Context(), r.source.ID, []string{other}, r.srcPath("elsewhere"), user)
+		{name: "another torrent of the source gets a tag", write: func(r *rig, _, _, other string) error {
+			return r.sync.AddTags(r.t.Context(), r.source.ID, []string{other}, "seen")
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -160,4 +194,9 @@ func TestAStartAfterAPreviewTakesTheTagsThatTheSourceGotSince(t *testing.T) {
 	require.NoError(t, err)
 
 	require.ElementsMatch(t, []string{"kept", "sonarr"}, r.get(id).Members[0].Placement.Tags)
+
+	closed := r.sync.LastWriteOn(r.source.ID, hashes(s.hash))
+	require.NoError(t, r.sync.AddTags(t.Context(), r.source.ID, []string{s.hash}, "later"))
+	require.Equal(t, closed, r.sync.LastWriteOn(r.source.ID, hashes(s.hash)), "the start closed its plan, so qui keeps no later write")
+	runtime.KeepAlive(preview)
 }

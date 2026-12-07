@@ -1270,7 +1270,7 @@ func (sm *SyncManager) editTorrents(ctx context.Context, instanceID int, hashes 
 	if err := call(client, ids); err != nil {
 		return err
 	}
-	sm.instanceLocks.of(instanceID).noteEdit(sm.torrentsNamed(ctx, instanceID, infohash.ParseAll(hashes)))
+	sm.instanceLocks.of(instanceID).noteEdit(formsOf(sm.torrentsNamed(ctx, instanceID, infohash.ParseAll(hashes))))
 	folders.Queue()
 	sm.syncAfterModification(instanceID, client, operation)
 	return nil
@@ -2229,6 +2229,7 @@ func (sm *SyncManager) AddTorrent(ctx context.Context, instanceID int, fileConte
 		return nil, err
 	}
 
+	sm.instanceLocks.of(instanceID).noteEdit(nil)
 	sm.syncAfterModification(instanceID, client, "add_torrent_from_memory")
 
 	return resp, nil
@@ -2245,6 +2246,7 @@ func (sm *SyncManager) AddTorrentFromURLs(ctx context.Context, instanceID int, u
 		return nil, fmt.Errorf("failed to add torrent(s) from %s: %w", addTorrentURLsErrorSummary(urls), hideURLs(err, urls))
 	}
 
+	sm.instanceLocks.of(instanceID).noteEdit(nil)
 	sm.syncAfterModification(instanceID, client, "add_torrent_from_urls")
 
 	return resp, nil
