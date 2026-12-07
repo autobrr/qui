@@ -6,9 +6,10 @@ package transfer
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
-	"math/rand/v2"
 	"slices"
 	"sync"
 	"time"
@@ -124,9 +125,15 @@ func (b *batch) skipped(skip Skip) {
 	b.state.Skipped[i].Torrents++
 }
 
-func batchID() int64 { return rand.Int64N(1<<53-1) + 1 }
+func batchID() int64 {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return int64(binary.BigEndian.Uint64(b[:])>>12) + 1
+}
 
 func (s *Service) Boot() int64 { return s.boot }
+
+func (s *Service) onClose(f func()) (stop func() bool) { return context.AfterFunc(s.ctx, f) }
 
 func (s *Service) StartBatch(ctx context.Context, req BatchRequest) (Batch, error) {
 	s.mu.Lock()
@@ -147,7 +154,7 @@ func (s *Service) StartBatch(ctx context.Context, req BatchRequest) (Batch, erro
 		id = batchID()
 	}
 	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	stop := context.AfterFunc(s.ctx, cancel)
+	stop := s.onClose(cancel)
 	b := &batch{cancel: func() { stop(); cancel() }, state: Batch{ID: id, SourceInstanceID: req.SourceInstanceID, TargetInstanceID: req.TargetInstanceID,
 		Total: len(req.Hashes), Running: true, StartedAt: s.deps.Now()}}
 	s.batches[b.state.ID] = b

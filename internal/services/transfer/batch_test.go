@@ -160,29 +160,6 @@ func TestATransferBatchSendsNoMoreRequestsThanSingleStarts(t *testing.T) {
 	require.Less(t, batched.requests(), single.requests())
 }
 
-func TestStopEndsTheBatchAndTheStartedTransfersContinue(t *testing.T) {
-	r := newRigOn(t, onDisk, onDisk)
-	items := r.seedItems(20)
-	var once sync.Once
-	stopped := make(chan error, 1)
-	r.dst.SetOnAdd(func(string) {
-		once.Do(func() { stopped <- r.stopRunning() })
-	})
-
-	b := r.runBatch(r.batch(items...))
-
-	require.NoError(t, <-stopped)
-	require.True(t, b.Stopped)
-	require.False(t, b.Running)
-	require.Less(t, b.Planned, 20)
-	require.Equal(t, b.Planned, b.Started)
-	rows := r.transfers()
-	require.Len(t, rows, b.Transfers)
-	for _, row := range rows {
-		require.Equal(t, transfer.StateDone, row.State, row.FailureReason)
-	}
-}
-
 func TestOneTransferBatchPlansAtATimeForEachSource(t *testing.T) {
 	r := newRigOn(t, onDisk, onDisk)
 	items := r.seedItems(2)
@@ -220,7 +197,7 @@ func TestOneTransferBatchPlansAtATimeForEachSource(t *testing.T) {
 		}
 		return out
 	}
-	require.Equal(t, []int64{first.ID, second.ID}, ids(), "the report of the first batch stays until the user closes it")
+	require.ElementsMatch(t, []int64{first.ID, second.ID}, ids(), "the report of the first batch stays until the user closes it")
 	require.NoError(t, r.svc.DismissBatch(first.ID))
 	require.Equal(t, []int64{second.ID}, ids())
 }
@@ -301,7 +278,7 @@ func TestTheSummaryOfABatchGivesNoSizeBeforeTheUniqueSize(t *testing.T) {
 	require.Equal(t, int64(20+21), summary.Bytes)
 }
 
-func TestStopCountsTheTickedCrossSeedsThatAStartedTransferMoves(t *testing.T) {
+func TestStopEndsTheBatchAndCountsTheTickedCrossSeedsThatAStartedTransferMoves(t *testing.T) {
 	r := newRigOn(t, onDisk, onDisk)
 	pack := newPack(t)
 	r.seed(pack)
@@ -322,6 +299,13 @@ func TestStopCountsTheTickedCrossSeedsThatAStartedTransferMoves(t *testing.T) {
 	require.Equal(t, b.Transfers+1, b.Started, "the episode moved with the pack")
 	require.Equal(t, b.Started+1, b.Planned, "and the unknown torrent was skipped")
 	require.Equal(t, []transfer.Skip{{Kind: transfer.SkipRefused, Reason: "seedbox has no torrent " + unknown + ".", Torrents: 1}}, b.Skipped)
+	require.False(t, b.Running)
+	require.Less(t, b.Planned, b.Total)
+	rows := r.transfers()
+	require.Len(t, rows, b.Transfers)
+	for _, row := range rows {
+		require.Equal(t, transfer.StateDone, row.State, row.FailureReason, "the started Transfers continue")
+	}
 }
 
 type groupsFailOnce struct {

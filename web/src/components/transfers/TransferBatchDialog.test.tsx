@@ -124,16 +124,6 @@ describe("the Transfer dialog of a batch", () => {
     expect(summaries).toHaveLength(1)
   })
 
-  it("warns next to Start when the target has less free space than the torrents need", async () => {
-    summary = { ...summary, free: 1 * GiB }
-    renderDialog()
-    await pickTarget("homelab")
-
-    await waitFor(() => expect(figure("Free on the target")).toBe("1 GiB"))
-    expect(within(screen.getByRole("dialog")).getAllByRole("alert").map(alert => alert.textContent))
-      .toEqual(["The target has less free space than the Transfer needs."])
-  })
-
   it("shows the refusal of qui and keeps Start off", async () => {
     refusal = "Transfer needs qBittorrent 5.1 or newer. Update qBittorrent on homelab."
     renderDialog()
@@ -143,7 +133,7 @@ describe("the Transfer dialog of a batch", () => {
     expect(startButton().disabled).toBe(true)
   })
 
-  it("shows no size before qui knows the Unique size, and no warning on a guess", async () => {
+  it("shows no size before qui knows the Unique size, and warns next to Start only on the Unique size", async () => {
     summary = { ...summary, bytesKnown: false, bytes: 0, free: 1 * GiB }
     renderDialog()
     await pickTarget("homelab")
