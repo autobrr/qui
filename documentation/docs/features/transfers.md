@@ -69,7 +69,7 @@ In an automation rule, only torrents that the rule matches in that run join a Tr
 
 **Retry** takes the same torrents as the first start. It does not include cross-seeds that stayed on the source.
 
-A cross-seed that stays can move later, to the same target, in a Transfer of its own. qui can then copy its files a second time. The files that qui kept on the source for it can also stay there after it leaves, with no torrent that reads them. [Orphan Scan](./orphan-scan.md) finds those files.
+A cross-seed that stays can move later, to the same target, in a Transfer of its own. qui can then copy its files a second time. The files that qui kept on the source for it can also stay there after it leaves, with no torrent that reads them. [Orphan Scan](./orphan-scan.md) finds those files only while it scans their folder. If no torrent is left in that folder, turn on **Scan Default Save Path** when the folder is below the default save path, or keep a torrent in it. See [Directories no torrent points at](./orphan-scan.md#directories-no-torrent-points-at).
 
 ## Ways
 
