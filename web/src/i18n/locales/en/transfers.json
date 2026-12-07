@@ -279,6 +279,6 @@
       "other": "Other reasons. The qui log names each torrent."
     },
     "uniqueSize": "Unique size",
-    "freeAt": "Free space at {{folder}}. Some torrents may land in other folders, and each Transfer checks the free space there at its turn, when qui can read it."
+    "freeAt": "Free space at {{folder}}. Some torrents may land in other folders. At its turn, each Transfer checks the free space at the top folder that its torrents share, when qui can read it. A disk mounted below that folder is not checked."
   }
 }

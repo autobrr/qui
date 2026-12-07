@@ -155,7 +155,8 @@ describe("the Transfer dialog of a batch", () => {
     await pickTarget("homelab")
 
     await screen.findByText(
-      "Free space at /downloads. Some torrents may land in other folders, and each Transfer checks the free space there at its turn, when qui can read it."
+      "Free space at /downloads. Some torrents may land in other folders. At its turn, each Transfer checks the free space at the top folder " +
+        "that its torrents share, when qui can read it. A disk mounted below that folder is not checked."
     )
   })
 

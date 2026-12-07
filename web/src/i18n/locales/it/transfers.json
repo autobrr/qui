@@ -279,6 +279,6 @@
       "other": "Altri motivi. Il log di qui indica ogni torrent."
     },
     "uniqueSize": "Dimensione unica",
-    "freeAt": "Spazio libero in {{folder}}. Alcuni torrent possono finire in altre cartelle, e ogni Trasferimento controlla lo spazio libero lì al suo turno, se qui riesce a leggerlo."
+    "freeAt": "Spazio libero in {{folder}}. Alcuni torrent possono finire in altre cartelle. Al suo turno, ogni Trasferimento controlla lo spazio libero nella cartella superiore comune ai suoi torrent, se qui riesce a leggerlo. Un disco montato sotto quella cartella non viene controllato."
   }
 }

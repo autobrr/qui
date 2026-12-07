@@ -279,6 +279,6 @@
       "other": "Autres raisons. Le journal de qui nomme chaque torrent."
     },
     "uniqueSize": "Taille unique",
-    "freeAt": "Espace libre dans {{folder}}. Certains torrents peuvent arriver dans d'autres dossiers, et chaque Transfert y vérifie l'espace libre à son tour, si qui peut le lire."
+    "freeAt": "Espace libre dans {{folder}}. Certains torrents peuvent arriver dans d'autres dossiers. À son tour, chaque Transfert vérifie l'espace libre dans le dossier parent commun de ses torrents, si qui peut le lire. Un disque monté sous ce dossier n'est pas vérifié."
   }
 }
