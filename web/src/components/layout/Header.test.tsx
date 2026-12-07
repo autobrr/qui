@@ -21,7 +21,8 @@ import { TorrentSelectionProvider } from "@/contexts/TorrentSelectionContext"
 import "@/i18n"
 import { clearBootCache, saveCachedInstances } from "@/lib/boot-cache"
 import { setSignedInHint } from "@/lib/boot-prefetch"
-import { _resetClientSettingsForTests, readRaw, seedAndMarkReady } from "@/lib/client-settings"
+import { _resetClientSettingsForTests, FILTER_SIDEBAR_COLLAPSED_KEY, readRaw, seedAndMarkReady, writeClientSetting } from "@/lib/client-settings"
+import { _resetFilterSidebarFlyoutForTests, registerHiddenFilterFlyoutHandler, setHiddenFilterFlyoutOpen } from "@/lib/filter-sidebar"
 import { server } from "@/test/msw/server"
 import { stubPhone } from "@/test/stubPhone"
 import type { InstanceResponse } from "@/types"
@@ -38,6 +39,7 @@ afterEach(() => {
   localStorage.clear()
   clearBootCache()
   setSignedInHint(false)
+  _resetFilterSidebarFlyoutForTests()
 })
 
 beforeEach(() => {
@@ -176,4 +178,36 @@ it.each([
   expect(within(banner).queryByRole("button", { name: "Add torrent" }) !== null).toBe(toolbar)
   expect(within(banner).queryByPlaceholderText("Search name, category, tag…") !== null).toBe(toolbar)
   expect(within(banner).queryByRole("button", { name: /Search pages/i }) === null).toBe(toolbar)
+})
+
+it("shows the top-bar filter button only when hidden, with active filter count and flyout toggle", async () => {
+  renderHeader()
+  const banner = await screen.findByRole("banner")
+  fireEvent.click(screen.getByRole("button", { name: "to-instance" }))
+
+  expect(within(banner).queryByRole("button", { name: /Show filters|Hide filters/i })).toBeNull()
+
+  act(() => {
+    writeClientSetting(FILTER_SIDEBAR_COLLAPSED_KEY, true)
+    writeClientSetting("qui-filters-1", {
+      status: ["downloading"],
+      excludeStatus: [],
+      categories: ["movies"],
+      excludeCategories: [],
+      tags: [],
+      excludeTags: [],
+      trackers: [],
+      excludeTrackers: [],
+    })
+  })
+
+  const filterButton = await within(banner).findByRole("button", { name: "Show filters (2 active)" })
+  expect(filterButton.getAttribute("aria-expanded")).toBe("false")
+
+  const toggle = vi.fn(() => setHiddenFilterFlyoutOpen(true))
+  const unregister = registerHiddenFilterFlyoutHandler(toggle)
+  fireEvent.click(filterButton)
+  expect(toggle).toHaveBeenCalledWith(filterButton)
+  expect(filterButton.getAttribute("aria-expanded")).toBe("true")
+  unregister()
 })

@@ -33,7 +33,7 @@ import { ALL_INSTANCES_ID, instanceInitials, normalizeUnifiedInstanceIds } from 
 import { trackShellSkeleton, useLoadingWait } from "@/lib/loading-handoff"
 import { cn } from "@/lib/utils"
 import type { InstanceResponse } from "@/types"
-import { ChartColumn, Code, Cog, Copyright, Ellipsis, FileEdit, FunnelPlus, FunnelX, Globe, Home, Info, ListTodo, LogOut, Menu, Palette, PanelLeftClose, PanelLeftDashed, PanelLeftOpen, Plus, Search, type LucideIcon } from "lucide-react"
+import { ChartColumn, Code, Cog, Copyright, Ellipsis, FileEdit, FunnelPlus, Globe, Home, Info, ListTodo, LogOut, Menu, Palette, PanelLeftClose, PanelLeftDashed, PanelLeftOpen, Plus, Search, type LucideIcon } from "lucide-react"
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { isInstancePage, isMorePage, NAV_ITEMS } from "./navigation"
@@ -244,7 +244,7 @@ function InstanceHeader({ instanceId, controls, instances, search, dense, brand,
       {controls ? (
         <>
           <div className={cn("order-2 hidden items-center gap-2 md:flex lg:order-none lg:ml-2", rowHeight)}>
-            {[filtersCollapsed ? FunnelPlus : FunnelX, ...(manages ? [Plus, FileEdit, ListTodo, Cog] : [])].map((Icon, button) => (
+            {[...(filtersCollapsed ? [FunnelPlus] : []), ...(manages ? [Plus, FileEdit, ListTodo, Cog] : [])].map((Icon, button) => (
               <Button key={button} variant="outline" size="icon" className="hidden md:inline-flex"><Icon /></Button>
             ))}
           </div>

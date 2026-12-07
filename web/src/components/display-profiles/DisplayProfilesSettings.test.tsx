@@ -244,14 +244,25 @@ describe("DisplayProfilesSettings", () => {
     createDisplayProfile("Laptop")
     writeClientSetting(TORRENT_VIEW_MODE_KEYS.desktop, "dense", String)
     writeClientSetting("qui-filter-sidebar-collapsed", true)
+    createDisplayProfile("Compact")
+    writeClientSetting("qui-filter-sidebar-collapsed", false)
+    writeClientSetting("qui-filter-sidebar-width", "196", String)
+    createDisplayProfile("Rail")
+    writeClientSetting("qui-filter-sidebar-rail", true)
     pickDisplayProfile(DEFAULT_DISPLAY_PROFILE_ID)
     renderSettings()
-    expect(within(editor()).getByText("Table rows · filter sidebar open")).not.toBeNull()
+    expect(within(editor()).getByText("Table rows · filter sidebar full")).not.toBeNull()
 
     fireEvent.click(row("Laptop"))
 
     expect(screen.getByRole("region", { name: "Laptop" })).toBe(editor())
-    expect(within(editor()).getByText("Dense rows · filter sidebar closed")).not.toBeNull()
+    expect(within(editor()).getByText("Dense rows · filter sidebar hidden")).not.toBeNull()
+
+    fireEvent.click(row("Compact"))
+    expect(within(editor()).getByText("Dense rows · filter sidebar compact")).not.toBeNull()
+
+    fireEvent.click(row("Rail"))
+    expect(within(editor()).getByText("Dense rows · filter sidebar rail")).not.toBeNull()
   })
 })
 

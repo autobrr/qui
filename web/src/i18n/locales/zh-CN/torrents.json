@@ -985,7 +985,32 @@
       "trackerError": "Tracker 错误"
     },
     "showEmptyCount_one": "显示 {{count}} 个空项",
-    "showEmptyCount_other": "显示 {{count}} 个空项"
+    "showEmptyCount_other": "显示 {{count}} 个空项",
+    "adaptive": {
+      "collapseToLiveRail": "收起为精简栏",
+      "expandFilters": "展开筛选器",
+      "dockAsLiveRail": "固定为精简栏",
+      "keepOpen": "保持筛选器展开",
+      "keepFullOpen": "保持完整侧边栏展开",
+      "close": "关闭",
+      "resizeSidebar": "调整筛选侧边栏宽度",
+      "tierFull": "完整",
+      "tierCompact": "紧凑",
+      "widthBadge": "{{width}} px · {{tier}}",
+      "releaseToHide": "松开以隐藏",
+      "releaseForLiveRail": "松开切换为精简栏",
+      "searchAndBrowse": "搜索并浏览{{section}}",
+      "clearSectionFilters": "清除{{section}}筛选",
+      "clearActiveCount_other": "清除 {{count}} 项已启用筛选",
+      "activeCount_other": "已启用 {{count}} 项",
+      "sectionActiveCount_other": "{{section}}（已启用 {{count}} 项）",
+      "sectionWithView": "{{section}}：{{view}}",
+      "railItemSummary": "{{name}} · {{total}}",
+      "railToggleHint": "选择以包含 · 按住 Cmd/Ctrl 或长按以排除",
+      "rowIncluded": "{{name}}（{{total}}，已包含）",
+      "rowExcluded": "{{name}}（{{total}}，已排除）",
+      "rowNeutral": "{{name}}（{{total}}）"
+    }
   },
   "statusBar": {
     "selected": "已选 {{count}} 个",
@@ -1807,8 +1832,10 @@
         "dense": "紧凑行",
         "stacked": "堆叠卡片"
       },
-      "filterSidebarOpen": "筛选侧边栏展开",
-      "filterSidebarClosed": "筛选侧边栏收起",
+      "filterSidebarFull": "筛选侧边栏完整",
+      "filterSidebarCompact": "筛选侧边栏紧凑",
+      "filterSidebarRail": "筛选侧边栏精简栏",
+      "filterSidebarHidden": "筛选侧边栏隐藏",
       "deleted": "已删除 {{name}}",
       "selectToUse": "选择即可在此浏览器中使用"
     },

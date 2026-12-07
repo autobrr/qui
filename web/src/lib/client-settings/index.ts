@@ -8,6 +8,8 @@ export {
   createDisplayProfile,
   deleteDisplayProfile,
   FILTER_SIDEBAR_COLLAPSED_KEY,
+  FILTER_SIDEBAR_RAIL_KEY,
+  FILTER_SIDEBAR_WIDTH_KEY,
   getDisplayProfiles,
   migrateLegacyLocalValue,
   onActiveDisplayProfileDeleted,

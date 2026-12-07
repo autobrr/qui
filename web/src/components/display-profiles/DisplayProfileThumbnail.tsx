@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import type { FilterSidebarMode } from "@/lib/filter-sidebar"
 import { cn } from "@/lib/utils"
 
 export type DisplayProfileDensity = "table" | "dense" | "stacked"
@@ -11,16 +12,34 @@ const ROW_COUNT: Record<DisplayProfileDensity, number> = { table: 5, dense: 7, s
 
 const LIST_TOP = 22
 const LIST_BOTTOM = 96
-const SIDEBAR_ITEMS = [[18, 16], [26, 12], [34, 19], [46, 14], [54, 18], [62, 10]] as const
+const FULL_SIDEBAR_ITEMS = [[18, 16], [26, 12], [34, 19], [46, 14], [54, 18], [62, 10]] as const
+const COMPACT_SIDEBAR_ITEMS = [[18, 11], [26, 8], [34, 13], [46, 10], [54, 12], [62, 7]] as const
+const RAIL_STATUS_Y = [16, 24, 32] as const
+const RAIL_SECTION_Y = [46, 54, 62, 70] as const
 
 interface DisplayProfileThumbnailProps {
   density: DisplayProfileDensity
-  filterSidebarOpen: boolean
+  filterSidebarMode: FilterSidebarMode
   className?: string
 }
 
-export function DisplayProfileThumbnail({ density, filterSidebarOpen, className }: DisplayProfileThumbnailProps) {
-  const listX = filterSidebarOpen ? 44 : 6
+function listStartX(mode: FilterSidebarMode): number {
+  switch (mode) {
+    case "full":
+      return 44
+    case "compact":
+      return 32
+    case "rail":
+      return 18
+    case "hidden":
+      return 6
+    default:
+      return mode satisfies never
+  }
+}
+
+export function DisplayProfileThumbnail({ density, filterSidebarMode, className }: DisplayProfileThumbnailProps) {
+  const listX = listStartX(filterSidebarMode)
   const listWidth = 154 - listX
   const rowHeight = (LIST_BOTTOM - LIST_TOP) / ROW_COUNT[density]
 
@@ -33,17 +52,47 @@ export function DisplayProfileThumbnail({ density, filterSidebarOpen, className 
         <rect x="131" y="6" width="10" height="9" rx="2.5" opacity="0.35" style={{ fill: "var(--muted-foreground)" }} />
         <rect x="144" y="6" width="10" height="9" rx="2.5" opacity="0.8" style={{ fill: "var(--foreground)" }} />
 
-        {filterSidebarOpen && (
+        {filterSidebarMode === "full" && (
           <g>
             <rect width="38" height="100" style={{ fill: "var(--sidebar)" }} />
             <rect x="38" width="0.75" height="100" style={{ fill: "var(--border)" }} />
             <rect x="5" y="8" width="18" height="4" rx="2" opacity="0.7" style={{ fill: "var(--foreground)" }} />
-            {SIDEBAR_ITEMS.map(([y, width]) => (
+            {FULL_SIDEBAR_ITEMS.map(([y, width]) => (
               <g key={y}>
                 <rect x="6" y={y} width="4" height="4" rx="1" opacity="0.5" style={{ fill: "var(--muted-foreground)" }} />
                 <rect x="13" y={y} width={width} height="4" rx="2" opacity="0.55" style={{ fill: "var(--muted-foreground)" }} />
               </g>
             ))}
+          </g>
+        )}
+
+        {filterSidebarMode === "compact" && (
+          <g>
+            <rect width="26" height="100" style={{ fill: "var(--sidebar)" }} />
+            <rect x="26" width="0.75" height="100" style={{ fill: "var(--border)" }} />
+            <rect x="4" y="8" width="12" height="4" rx="2" opacity="0.7" style={{ fill: "var(--foreground)" }} />
+            {COMPACT_SIDEBAR_ITEMS.map(([y, width]) => (
+              <g key={y}>
+                <rect x="4" y={y} width="3.5" height="3.5" rx="1" opacity="0.5" style={{ fill: "var(--muted-foreground)" }} />
+                <rect x="9.5" y={y} width={width} height="3.5" rx="1.75" opacity="0.55" style={{ fill: "var(--muted-foreground)" }} />
+              </g>
+            ))}
+          </g>
+        )}
+
+        {filterSidebarMode === "rail" && (
+          <g>
+            <rect width="12" height="100" style={{ fill: "var(--sidebar)" }} />
+            <rect x="12" width="0.75" height="100" style={{ fill: "var(--border)" }} />
+            <rect x="3.5" y="6" width="5" height="4" rx="1" opacity="0.65" style={{ fill: "var(--foreground)" }} />
+            {RAIL_STATUS_Y.map((y) => (
+              <rect key={y} x="3.5" y={y} width="5" height="5" rx="1.25" opacity="0.6" style={{ fill: "var(--muted-foreground)" }} />
+            ))}
+            <rect x="2" y="43" width="8" height="34" rx="2" opacity="0.16" style={{ fill: "var(--muted-foreground)" }} />
+            {RAIL_SECTION_Y.map((y) => (
+              <rect key={y} x="4" y={y} width="4" height="4" rx="1" opacity="0.7" style={{ fill: "var(--foreground)" }} />
+            ))}
+            <rect x="3.5" y="89" width="5" height="4" rx="1" opacity="0.45" style={{ fill: "var(--muted-foreground)" }} />
           </g>
         )}
 
