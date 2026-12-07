@@ -326,29 +326,33 @@ function MemberList({ summary, hash, targetInstanceId }: { summary: TransferSumm
   return (
     <ul className="space-y-1.5 text-sm">
       {summary.members.map(member => (
-        <li key={member.hash} className="flex items-start gap-2">
-          <span className="min-w-0 flex-1 text-xs leading-5 [overflow-wrap:anywhere]">
-            {incognito.torrentName(member)}
+        <li key={member.hash} className="text-xs leading-5">
+          <div className="flex items-start gap-2">
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{incognito.torrentName(member)}</span>
             {member.targetInstanceId !== targetInstanceId ? (
-              <span className="block text-muted-foreground">{t("summary.pathOnSource", { path: incognito.savePath(member.sourceSavePath) })}</span>
-            ) : member.savePath === member.sourceSavePath ? (
-              <span className="block text-muted-foreground">{t("summary.pathOnBoth", { path: incognito.savePath(member.savePath) })}</span>
-            ) : (
-              <>
-                <span className="block text-muted-foreground">{t("summary.pathOnSource", { path: incognito.savePath(member.sourceSavePath) })}</span>
-                <span className="block text-muted-foreground">{t("summary.pathOnTarget", { path: incognito.savePath(member.savePath) })}</span>
-              </>
+              <Badge variant="outline" className="shrink-0 font-normal">{t("summary.crossSeedInstance", { instance: instanceName(member.targetInstanceId) })}</Badge>
+            ) : member.hash !== hash && (
+              <Badge variant="secondary" className="shrink-0 font-normal">{t("summary.crossSeed")}</Badge>
             )}
-          </span>
+          </div>
           {member.targetInstanceId !== targetInstanceId ? (
-            <Badge variant="outline" className="shrink-0 font-normal">{t("summary.crossSeedInstance", { instance: instanceName(member.targetInstanceId) })}</Badge>
-          ) : member.hash !== hash && (
-            <Badge variant="secondary" className="shrink-0 font-normal">{t("summary.crossSeed")}</Badge>
+            <MemberPath label={t("summary.pathOnSource")} path={incognito.savePath(member.sourceSavePath)} />
+          ) : member.savePath === member.sourceSavePath ? (
+            <MemberPath label={t("summary.pathOnBoth")} path={incognito.savePath(member.savePath)} />
+          ) : (
+            <>
+              <MemberPath label={t("summary.pathOnSource")} path={incognito.savePath(member.sourceSavePath)} />
+              <MemberPath label={t("summary.pathOnTarget")} path={incognito.savePath(member.savePath)} />
+            </>
           )}
         </li>
       ))}
     </ul>
   )
+}
+
+function MemberPath({ label, path }: { label: string; path: string }) {
+  return <p className="text-muted-foreground">{label} <span className="break-all">{path}</span></p>
 }
 
 function FigureValue({ state, text, skeleton }: { state: SummaryState; text?: string; skeleton: string }) {
