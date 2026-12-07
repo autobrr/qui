@@ -47,17 +47,8 @@ func (s *Service) Start(ctx context.Context, req Request) (*Share, error) {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
 
-	sh, err := s.prepare(ctx, req)
+	sh, err := s.takeHold(ctx, req)
 	if err != nil {
-		return nil, err
-	}
-	if err := s.deps.Store.Create(ctx, &sh.Share); err != nil {
-		return nil, err
-	}
-	if err := s.deps.Helpers.RegisterHelper(ctx, transfer.Helper{
-		InstanceID: sh.InstanceID, Hash: sh.HelperHash, Random: []byte(sh.salt), Owner: transfer.OwnerShare, OwnerID: sh.ID,
-	}); err != nil {
-		s.fail(ctx, &sh.Share, "qui could not record the Share torrent.")
 		return nil, err
 	}
 	if err := s.refresh(ctx); err != nil {
@@ -93,6 +84,88 @@ func (s *Service) Start(ctx context.Context, req Request) (*Share, error) {
 	log.Info().Int64("share", sh.ID).Int("instanceID", sh.InstanceID).Str("hash", sh.Hash.String()).Str("tracker", string(sh.Tracker)).
 		Msg("share: started by the user")
 	return &sh.Share, nil
+}
+
+const holdTries = 3
+
+var errTorrentChanged = errors.New("the torrent changed while the Share started")
+
+func (s *Service) takeHold(ctx context.Context, req Request) (*prepared, error) {
+	for range holdTries {
+		writes := s.deps.Sync.FinishedWrites(req.InstanceID)
+		sh, err := s.prepare(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		ran, err := s.deps.Sync.TryRunAlone(sh.InstanceID, func() error {
+			if s.deps.Sync.FinishedWrites(sh.InstanceID) != writes {
+				if err := s.torrentAsPrepared(ctx, sh); err != nil {
+					return err
+				}
+			}
+			return s.register(ctx, sh)
+		})
+		if ran {
+			if errors.Is(err, errTorrentChanged) {
+				continue
+			}
+			return sh, err
+		}
+		s.opMu.Unlock()
+		err = s.deps.Sync.RunAlone(ctx, sh.InstanceID, func() error { return nil })
+		s.opMu.Lock()
+		if err != nil {
+			return nil, err
+		}
+	}
+	return nil, refuse("The torrent kept changing while the Share started. Start the Share again.")
+}
+
+func (s *Service) torrentAsPrepared(ctx context.Context, sh *prepared) error {
+	torrents, err := s.deps.Sync.GetTorrentRefsFresh(ctx, sh.InstanceID, qbittorrent.TorrentRefFilter{Hashes: []infohash.Hash{sh.Hash}})
+	if err != nil {
+		return fmt.Errorf("read the torrents of %s: %w", sh.instanceName, err)
+	}
+	if len(torrents) == 0 || torrents[0].SavePath != sh.SavePath || torrents[0].State == qbt.TorrentStateMoving {
+		return errTorrentChanged
+	}
+	files, err := s.deps.Sync.GetTorrentFiles(ctx, sh.InstanceID, sh.Hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
+	if err != nil {
+		return fmt.Errorf("read the files of the torrent: %w", err)
+	}
+	if files == nil || !slices.Equal(namesOf(byIndex(*files)), sh.Files) {
+		return errTorrentChanged
+	}
+	return nil
+}
+
+func byIndex(files qbt.TorrentFiles) []qbt.TorrentFile {
+	return slices.SortedFunc(slices.Values(files), func(a, b qbt.TorrentFile) int { return a.Index - b.Index })
+}
+
+func namesOf(files []qbt.TorrentFile) []string {
+	names := make([]string, len(files))
+	for i, f := range files {
+		names[i] = f.Name
+	}
+	return names
+}
+
+func (s *Service) register(ctx context.Context, sh *prepared) error {
+	if err := s.deps.Store.Create(ctx, &sh.Share); err != nil {
+		return err
+	}
+	if err := s.deps.Helpers.RegisterHelper(ctx, transfer.Helper{
+		InstanceID: sh.InstanceID, Hash: sh.HelperHash, Random: []byte(sh.salt), Owner: transfer.OwnerShare, OwnerID: sh.ID,
+	}); err != nil {
+		s.fail(ctx, &sh.Share, "qui could not record the Share torrent.")
+		return err
+	}
+	s.mu.Lock()
+	key := torrentKey{sh.InstanceID, sh.Hash}
+	s.active[key] = append(s.active[key], sh.ID)
+	s.mu.Unlock()
+	return nil
 }
 
 func describe(res torrentadd.Result) string {
@@ -293,16 +366,15 @@ func (s *Service) readTorrent(ctx context.Context, inst *models.Instance, hash i
 	if files == nil {
 		return nil, refuse("%s has no torrent %s.", inst.Name, hash)
 	}
-	list := slices.SortedFunc(slices.Values(*files), func(a, b qbt.TorrentFile) int { return a.Index - b.Index })
+	list := byIndex(*files)
 	if slices.ContainsFunc(list, func(f qbt.TorrentFile) bool { return f.Priority == 0 }) {
 		return nil, refuse("Torrents with skipped files are unsupported")
 	}
 	if torrent.Progress < 1 || slices.ContainsFunc(list, func(f qbt.TorrentFile) bool { return f.Progress < 1 }) {
 		return nil, refuse("Only a complete torrent can be shared, and %s is not complete.", torrent.Name)
 	}
-	src := &source{torrent: torrent}
+	src := &source{torrent: torrent, names: namesOf(list)}
 	for _, f := range list {
-		src.names = append(src.names, f.Name)
 		src.size += f.Size
 	}
 	if src.export, _, _, err = s.deps.Sync.ExportTorrent(ctx, inst.ID, hash.String()); err != nil {

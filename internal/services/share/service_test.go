@@ -42,14 +42,26 @@ const showName = "Show.S01.1080p-GRP"
 var ownerAddress = netip.MustParseAddrPort("203.0.113.10:51413")
 
 type clock struct {
-	mu  sync.Mutex
-	now time.Time
+	mu     sync.Mutex
+	now    time.Time
+	onRead func()
 }
 
 func (c *clock) Now() time.Time {
 	c.mu.Lock()
+	now, onRead := c.now, c.onRead
+	c.onRead = nil
+	c.mu.Unlock()
+	if onRead != nil {
+		onRead()
+	}
+	return now
+}
+
+func (c *clock) onNextRead(fn func()) {
+	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.now
+	c.onRead = fn
 }
 
 func (c *clock) advance(d time.Duration) {
