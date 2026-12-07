@@ -10,6 +10,8 @@ import type { CrossSeedRouteRow, CrossSeedRouteStatus } from "@/types"
 import type { QueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
+// i18n-namespace: crossseed
+
 type RouteShape = {
   crossSeedInstanceId: number
   rows: Pick<CrossSeedRouteRow, "baseDir" | "mappedPath">[]

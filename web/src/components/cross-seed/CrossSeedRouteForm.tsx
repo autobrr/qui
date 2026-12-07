@@ -96,7 +96,7 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
   const routeReadFailed = saved !== undefined && routeQuery.isError
   const [checking, setChecking] = useState(false)
   const [confirm, setConfirm] = useState<
-    | { clear: true; baseDirs?: never; countUnknown?: boolean; crossSeedInstanceId?: number }
+    | { clear: true; baseDirs?: never; countUnknown?: boolean; crossSeedInstanceId?: number; route?: CrossSeedRouteStatus }
     | { clear: false; baseDirs?: string[]; countUnknown?: never; expected: CrossSeedRouteStatus | null; target: { crossSeedInstanceId: number; rows: CrossSeedRouteRow[] } }
     | null
   >(null)
@@ -199,7 +199,7 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
   }
   const handleClear = () => readRouteFirst(
     current => current !== null && current.crossSeedInstanceId === saved?.crossSeedInstanceId,
-    current => setConfirm({ clear: true, crossSeedInstanceId: current?.crossSeedInstanceId }),
+    current => setConfirm({ clear: true, crossSeedInstanceId: current?.crossSeedInstanceId, route: current ?? undefined }),
     () => setConfirm({ clear: true, crossSeedInstanceId: saved?.crossSeedInstanceId, countUnknown: true })
   )
   const confirmRows = savedRoute === null ? [] : savedRoute?.rows.filter(row => !confirm?.baseDirs || confirm.baseDirs.includes(row.baseDir))
@@ -329,7 +329,7 @@ export function CrossSeedRouteForm({ instance, localWrite, draft, onDraftChange 
         retryCheck={confirm ? {
           sourceId: instance.id,
           isUnchanged: current => confirm.clear
-            ? current !== null && current.crossSeedInstanceId === confirm.crossSeedInstanceId
+            ? current !== null && (confirm.route ? sameCrossSeedRoute(current, confirm.route) : current.crossSeedInstanceId === confirm.crossSeedInstanceId)
             : sameCrossSeedRoute(current, confirm.expected),
           isApplied: current => confirm.clear
             ? current === null

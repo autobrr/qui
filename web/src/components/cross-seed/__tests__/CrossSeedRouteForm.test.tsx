@@ -693,6 +693,15 @@ describe("CrossSeedRouteForm confirm", () => {
       staysOpen: false,
     },
     {
+      name: "Clear retry sends nothing and reloads when another session edited a mapped path on the same destination",
+      action: "clear" as const,
+      nextRead: () => HttpResponse.json({ sourceInstanceId: 1, crossSeedInstanceId: 2, rows: [{ baseDir: "/data/a", mappedPath: "/mnt/other", routedTorrents: 3 }, { baseDir: "/data/b", mappedPath: "/mnt/b", routedTorrents: 4 }] }),
+      expectedWrites: 1,
+      expectedErrorToast: "routeConfirm.routeChanged|library",
+      expectedSuccessToast: null,
+      staysOpen: false,
+    },
+    {
       name: "Clear retry reports success and sends nothing when the route is already cleared",
       action: "clear" as const,
       nextRead: () => HttpResponse.json(null),
