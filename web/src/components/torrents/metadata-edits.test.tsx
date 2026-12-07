@@ -50,7 +50,7 @@ describe("useMetadataEdit", () => {
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
     queryClient.setQueryData(instanceMetadataKey(4), METADATA)
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    const { result } = renderHook(() => useMetadataEdit({ instanceId: 4, send, patch, succeeded: () => "added", failed: "add failed" }), { wrapper })
+    const { result } = renderHook(() => useMetadataEdit({ instanceId: 4, send, patch, succeeded: () => "added", failed: "add failed" }).mutate, { wrapper })
     const tags = () => queryClient.getQueryData<InstanceMetadata>(instanceMetadataKey(4))?.tags
     return { edit: result, tags }
   }
@@ -119,8 +119,8 @@ describe("useMetadataEdit", () => {
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     const edit = deferred()
     const { result } = renderHook(() => ({
-      editCategory: useMetadataEdit({ instanceId: 4, send: () => edit.promise, patch: withCategory, succeeded: () => "saved", failed: "save failed" }),
-      removeCategories: useMetadataEdit({ instanceId: 4, send: () => Promise.resolve(), patch: withoutCategories, succeeded: () => "removed", failed: "remove failed" }),
+      editCategory: useMetadataEdit({ instanceId: 4, send: () => edit.promise, patch: withCategory, succeeded: () => "saved", failed: "save failed" }).mutate,
+      removeCategories: useMetadataEdit({ instanceId: 4, send: () => Promise.resolve(), patch: withoutCategories, succeeded: () => "removed", failed: "remove failed" }).mutate,
     }), { wrapper })
     const categories = () => queryClient.getQueryData<InstanceMetadata>(instanceMetadataKey(4))?.categories
 

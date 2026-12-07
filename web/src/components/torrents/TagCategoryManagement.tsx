@@ -25,7 +25,7 @@ interface CreateTagDialogProps {
 export function CreateTagDialog({ open, onOpenChange, instanceId }: CreateTagDialogProps) {
   const { t } = useTranslation("torrents")
   const [newTag, setNewTag] = useState("")
-  const createTags = useMetadataEdit({
+  const { mutate: createTags } = useMetadataEdit({
     instanceId,
     send: (tags: string[]) => api.createTags(instanceId, tags),
     patch: withTags,
@@ -91,7 +91,7 @@ interface DeleteTagDialogProps {
 export function DeleteTagDialog({ open, onOpenChange, instanceId, tag }: DeleteTagDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
-  const deleteTags = useMetadataEdit({
+  const { mutateAsync: deleteTags } = useMetadataEdit({
     instanceId,
     send: (tags: string[]) => api.deleteTags(instanceId, tags),
     patch: withoutTags,
@@ -137,7 +137,7 @@ export function CreateCategoryDialog({ open, onOpenChange, instanceId, parent }:
     }
   }, [incognito.on, open, parent])
 
-  const createCategory = useMetadataEdit({
+  const { mutate: createCategory } = useMetadataEdit({
     instanceId,
     send: (category: Category) => api.createCategory(instanceId, category.name, category.savePath || undefined),
     patch: withCategory,
@@ -214,7 +214,7 @@ export function EditCategoryDialog({ open, onOpenChange, instanceId, category }:
   const savePath = draft ?? seeded
   const unchanged = draft === null || draft.trim() === category.savePath
 
-  const editCategory = useMetadataEdit({
+  const { mutate: editCategory } = useMetadataEdit({
     instanceId,
     send: (edited: Category) => api.editCategory(instanceId, edited.name, edited.savePath),
     patch: withCategory,
@@ -275,7 +275,7 @@ interface DeleteCategoryDialogProps {
 export function DeleteCategoryDialog({ open, onOpenChange, instanceId, categoryName }: DeleteCategoryDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
-  const removeCategories = useMetadataEdit({
+  const { mutateAsync: removeCategories } = useMetadataEdit({
     instanceId,
     send: (names: string[]) => api.removeCategories(instanceId, names),
     patch: withoutCategories,
@@ -346,12 +346,14 @@ export function DeleteEmptyCategoriesDialog({
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
 
+  const [pendingCategories, setPendingCategories] = useState<string[] | null>(null)
   const emptyCategories = Object.keys(categories).filter(categoryName => {
     const count = torrentCounts[`category:${categoryName}`] || 0
     return count === 0
   })
+  const shownCategories = pendingCategories ?? emptyCategories
 
-  const removeCategories = useMetadataEdit({
+  const { mutateAsync: removeCategories } = useMetadataEdit({
     instanceId,
     send: (names: string[]) => api.removeCategories(instanceId, names),
     patch: withoutCategories,
@@ -359,7 +361,7 @@ export function DeleteEmptyCategoriesDialog({
     failed: t("tagCategoryManagement.deleteEmptyCategories.toast.error"),
   })
 
-  if (emptyCategories.length === 0) {
+  if (shownCategories.length === 0) {
     return (
       <EmptyCleanupDialog
         open={open}
@@ -376,13 +378,21 @@ export function DeleteEmptyCategoriesDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={t("tagCategoryManagement.deleteEmptyCategories.title")}
-      description={t("tagCategoryManagement.deleteEmptyCategories.confirm", { count: emptyCategories.length })}
+      description={t("tagCategoryManagement.deleteEmptyCategories.confirm", { count: shownCategories.length })}
       cancelLabel={t("tagCategoryManagement.deleteEmptyCategories.cancel")}
-      confirmLabel={t("tagCategoryManagement.deleteEmptyCategories.remove", { count: emptyCategories.length })}
-      onConfirm={() => removeCategories(emptyCategories)}
+      confirmLabel={t("tagCategoryManagement.deleteEmptyCategories.remove", { count: shownCategories.length })}
+      onConfirm={async () => {
+        const targets = shownCategories
+        setPendingCategories(targets)
+        try {
+          await removeCategories(targets)
+        } finally {
+          setPendingCategories(null)
+        }
+      }}
     >
       <div className="max-h-40 overflow-y-auto text-sm space-y-1">
-        {emptyCategories.map(categoryName => (
+        {shownCategories.map(categoryName => (
           <div key={categoryName} className="text-muted-foreground">
             • {incognito.category(categoryName)}
           </div>
@@ -410,12 +420,14 @@ export function DeleteUnusedTagsDialog({
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
 
+  const [pendingTags, setPendingTags] = useState<string[] | null>(null)
   const unusedTags = tags.filter(tag => {
     const count = torrentCounts[`tag:${tag}`] || 0
     return count === 0
   })
+  const shownTags = pendingTags ?? unusedTags
 
-  const deleteTags = useMetadataEdit({
+  const { mutateAsync: deleteTags } = useMetadataEdit({
     instanceId,
     send: (tags: string[]) => api.deleteTags(instanceId, tags),
     patch: withoutTags,
@@ -423,7 +435,7 @@ export function DeleteUnusedTagsDialog({
     failed: t("tagCategoryManagement.deleteUnusedTags.toast.error"),
   })
 
-  if (unusedTags.length === 0) {
+  if (shownTags.length === 0) {
     return (
       <EmptyCleanupDialog
         open={open}
@@ -440,13 +452,21 @@ export function DeleteUnusedTagsDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={t("tagCategoryManagement.deleteUnusedTags.title")}
-      description={t("tagCategoryManagement.deleteUnusedTags.confirm", { count: unusedTags.length })}
+      description={t("tagCategoryManagement.deleteUnusedTags.confirm", { count: shownTags.length })}
       cancelLabel={t("tagCategoryManagement.deleteUnusedTags.cancel")}
-      confirmLabel={t("tagCategoryManagement.deleteUnusedTags.delete", { count: unusedTags.length })}
-      onConfirm={() => deleteTags(unusedTags)}
+      confirmLabel={t("tagCategoryManagement.deleteUnusedTags.delete", { count: shownTags.length })}
+      onConfirm={async () => {
+        const targets = shownTags
+        setPendingTags(targets)
+        try {
+          await deleteTags(targets)
+        } finally {
+          setPendingTags(null)
+        }
+      }}
     >
       <div className="max-h-40 overflow-y-auto text-sm space-y-1">
-        {unusedTags.map(tag => (
+        {shownTags.map(tag => (
           <div key={tag} className="text-muted-foreground">
             • {incognito.tag(tag)}
           </div>

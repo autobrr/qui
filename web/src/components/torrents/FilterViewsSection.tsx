@@ -235,9 +235,7 @@ export function FilterViewsSection({
         description={t("filterSidebar.views.deleteDescription", { name: deleteTarget?.name ?? "" })}
         cancelLabel={t("filterSidebar.views.cancel")}
         confirmLabel={t("filterSidebar.views.deleteTitle")}
-        onConfirm={() => {
-          if (deleteTarget) deleteView.mutate(deleteTarget.id)
-        }}
+        onConfirm={() => (deleteTarget ? deleteView.mutateAsync(deleteTarget.id) : undefined)}
       />
     </>
   )
