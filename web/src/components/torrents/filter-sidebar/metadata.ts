@@ -55,7 +55,7 @@ export interface StatusShortcutMeta {
   value: string
   labelKey: string
   icon: LucideIcon
-  toneClass: string
+  alertToneClass?: string
   railPriority?: number
   requiresTrackerHealth?: boolean
 }
@@ -101,24 +101,24 @@ export const FILTER_SECTIONS: readonly FilterSectionMeta[] = [
 ]
 
 export const STATUS_SHORTCUTS: readonly StatusShortcutMeta[] = [
-  { value: "downloading", labelKey: "filterSidebar.states.downloading", icon: Download, toneClass: "text-info", railPriority: 1 },
-  { value: "uploading", labelKey: "filterSidebar.states.uploading", icon: Upload, toneClass: "text-success", railPriority: 2 },
-  { value: "completed", labelKey: "filterSidebar.states.completed", icon: CheckCircle2, toneClass: "text-muted-foreground" },
-  { value: "stopped", labelKey: "filterSidebar.states.stopped", icon: StopCircle, toneClass: "text-muted-foreground" },
-  { value: "active", labelKey: "filterSidebar.states.active", icon: PlayCircle, toneClass: "text-success", railPriority: 6 },
-  { value: "inactive", labelKey: "filterSidebar.states.inactive", icon: StopCircle, toneClass: "text-muted-foreground" },
-  { value: "running", labelKey: "filterSidebar.states.running", icon: PlayCircle, toneClass: "text-muted-foreground" },
-  { value: "stalled", labelKey: "filterSidebar.states.stalled", icon: AlertCircle, toneClass: "text-warning", railPriority: 3 },
-  { value: "stalled_uploading", labelKey: "filterSidebar.states.stalledUp", icon: AlertCircle, toneClass: "text-warning" },
-  { value: "stalled_downloading", labelKey: "filterSidebar.states.stalledDown", icon: AlertCircle, toneClass: "text-warning" },
-  { value: "errored", labelKey: "filterSidebar.states.errored", icon: XCircle, toneClass: "text-destructive", railPriority: 4 },
-  { value: "checking", labelKey: "filterSidebar.states.checking", icon: RotateCw, toneClass: "text-muted-foreground" },
-  { value: "moving", labelKey: "filterSidebar.states.moving", icon: MoveRight, toneClass: "text-muted-foreground" },
+  { value: "downloading", labelKey: "filterSidebar.states.downloading", icon: Download, railPriority: 1 },
+  { value: "uploading", labelKey: "filterSidebar.states.uploading", icon: Upload, railPriority: 2 },
+  { value: "completed", labelKey: "filterSidebar.states.completed", icon: CheckCircle2 },
+  { value: "stopped", labelKey: "filterSidebar.states.stopped", icon: StopCircle },
+  { value: "active", labelKey: "filterSidebar.states.active", icon: PlayCircle, railPriority: 6 },
+  { value: "inactive", labelKey: "filterSidebar.states.inactive", icon: StopCircle },
+  { value: "running", labelKey: "filterSidebar.states.running", icon: PlayCircle },
+  { value: "stalled", labelKey: "filterSidebar.states.stalled", icon: AlertCircle, railPriority: 3 },
+  { value: "stalled_uploading", labelKey: "filterSidebar.states.stalledUp", icon: AlertCircle },
+  { value: "stalled_downloading", labelKey: "filterSidebar.states.stalledDown", icon: AlertCircle },
+  { value: "errored", labelKey: "filterSidebar.states.errored", icon: XCircle, alertToneClass: "text-destructive", railPriority: 4 },
+  { value: "checking", labelKey: "filterSidebar.states.checking", icon: RotateCw },
+  { value: "moving", labelKey: "filterSidebar.states.moving", icon: MoveRight },
   {
     value: "unregistered",
     labelKey: "filterSidebar.states.unregistered",
     icon: Unlink,
-    toneClass: "text-destructive",
+    alertToneClass: TRACKER_HEALTH_DISPLAY.unregistered.iconClass,
     railPriority: 5,
     requiresTrackerHealth: true,
   },
@@ -126,17 +126,17 @@ export const STATUS_SHORTCUTS: readonly StatusShortcutMeta[] = [
     value: "tracker_down",
     labelKey: "filterSidebar.states.trackerDown",
     icon: TRACKER_HEALTH_DISPLAY.tracker_down.icon,
-    toneClass: "text-destructive",
+    alertToneClass: TRACKER_HEALTH_DISPLAY.tracker_down.iconClass,
     requiresTrackerHealth: true,
   },
   {
     value: "tracker_error",
     labelKey: "filterSidebar.states.trackerError",
     icon: TRACKER_HEALTH_DISPLAY.tracker_error.icon,
-    toneClass: "text-warning",
+    alertToneClass: TRACKER_HEALTH_DISPLAY.tracker_error.iconClass,
     requiresTrackerHealth: true,
   },
-  { value: "cross-seeds", labelKey: "filterSidebar.states.crossSeeds", icon: GitBranch, toneClass: "text-muted-foreground" },
+  { value: "cross-seeds", labelKey: "filterSidebar.states.crossSeeds", icon: GitBranch },
 ]
 
 export function getTriState(included: readonly string[], excluded: readonly string[], value: string): TriState {

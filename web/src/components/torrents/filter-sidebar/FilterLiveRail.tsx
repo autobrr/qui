@@ -96,7 +96,7 @@ export function FilterLiveRail({
                       stateRowClassName(state)
                     )}
                   >
-                    <meta.icon className={cn("size-3.5 shrink-0", state === "neutral" && meta.toneClass)} />
+                    <meta.icon className={cn("size-3.5 shrink-0", state === "neutral" && count > 0 && meta.alertToneClass)} />
                     <span className="text-10 font-medium leading-none tabular-nums opacity-75">
                       {formatCompactCount(count)}
                     </span>

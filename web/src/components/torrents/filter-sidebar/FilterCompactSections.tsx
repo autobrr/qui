@@ -98,7 +98,7 @@ export function CompactStatusList({
           {state === "exclude" ? (
             <Minus className="size-3.5 shrink-0" />
           ) : (
-            <meta.icon className={cn("size-3.5 shrink-0", state === "neutral" && meta.toneClass)} />
+            <meta.icon className={cn("size-3.5 shrink-0", state === "neutral" && count > 0 && meta.alertToneClass)} />
           )}
           <TruncatedText className="min-w-0 flex-1 text-left">{fullLabel}</TruncatedText>
           {meta.value !== "cross-seeds" && (

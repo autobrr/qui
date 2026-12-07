@@ -136,6 +136,9 @@ describe("FilterSidebarDock", () => {
       "Stalled (1)",
       "Error (1)",
     ])
+    expect(screen.getByRole("button", { name: "Downloading (2)" }).querySelector("svg")?.getAttribute("class")).not.toContain("text-info")
+    expect(screen.getByRole("button", { name: "Stalled (1)" }).querySelector("svg")?.getAttribute("class")).not.toContain("text-warning")
+    expect(screen.getByRole("button", { name: "Error (1)" }).querySelector("svg")?.getAttribute("class")).toContain("text-destructive")
     expect(screen.getByRole("button", { name: "tag-14 (1)" })).not.toBeNull()
 
     unmount()
