@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { Toaster } from "@/components/ui/sonner"
+import { aboveBottomBar, Toaster } from "@/components/ui/sonner"
 import { registerCustomThemes } from "@/config/themes"
 import { setTheme } from "@/utils/theme"
 import { act, render, screen } from "@testing-library/react"
@@ -80,5 +80,22 @@ describe("Toaster", () => {
 
     const description = await screen.findByText("Paper")
     expect(description.closest("[data-sonner-toaster]")?.getAttribute("data-sonner-theme")).toBe("light")
+  })
+
+  it("draws a toast for the stack above the bottom bar there, with a gap the height of the bar, and leaves other toasts at the bottom", async () => {
+    stubOperatingSystemMode("light")
+    render(<><Toaster /><Toaster id={aboveBottomBar} /></>)
+
+    act(() => {
+      toast("Planned 3 of 300", { toasterId: aboveBottomBar })
+      toast("Torrent added")
+    })
+
+    const above = (await screen.findByText("Planned 3 of 300")).closest<HTMLElement>("[data-sonner-toaster]")!
+    const other = (await screen.findByText("Torrent added")).closest<HTMLElement>("[data-sonner-toaster]")!
+    expect(above).not.toBe(other)
+    expect(above.style.getPropertyValue("--mobile-offset-bottom")).toBe("calc(env(safe-area-inset-bottom) + 5rem)")
+    expect(above.style.getPropertyValue("--offset-bottom")).toBe("calc(env(safe-area-inset-bottom) + 5rem)")
+    expect(other.style.getPropertyValue("--mobile-offset-bottom")).toBe("16px")
   })
 })

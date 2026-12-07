@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, waitFor } from "@testing-library/react"
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react"
 import { HttpResponse, http } from "msw"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
 import type { TransferBatch } from "@/lib/transfers-api"
@@ -83,6 +83,10 @@ beforeEach(() => {
   )
 })
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 function renderToasts() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<QueryClientProvider client={queryClient}><TransferBatchToasts /></QueryClientProvider>)
@@ -105,13 +109,13 @@ describe("the message of a Transfer batch", () => {
     await waitFor(() => expect(toast.loading).toHaveBeenCalled())
     const [title, options] = toast.loading.mock.lastCall!
     expect(title).toBe("Planned 120 of 300")
-    expect(options).toMatchObject({ id: "transfer-batch-4", duration: Infinity })
+    expect(options).toMatchObject({ id: "transfer-batch-4", duration: Infinity, toasterId: "above-bottom-bar" })
     await waitFor(() => expect(toast.loading.mock.lastCall![1].description).toBe("From seedbox to homelab"))
     toast.loading.mock.lastCall![1].action.onClick({ preventDefault: () => {} })
     await waitFor(() => expect(stops).toEqual(["4"]))
   })
 
-  it("ends with the counts and the reasons, and goes away for good when closed or timed out", async () => {
+  it("ends with the counts and the reasons, stays until the user closes it, and then goes away for good", async () => {
     batches = [batch({ running: false, stopped: true, planned: 290, started: 280, transfers: 180, endedAt: "2026-12-07T10:05:00Z",
       skipped: [
         { kind: "incomplete", reason: "The torrent is not complete.", torrents: 10 },
@@ -127,14 +131,26 @@ describe("the message of a Transfer batch", () => {
       "2 skipped: Already on the target: homelab has this torrent.||3 skipped: Other reasons. The qui log names each torrent.||Stopped before 10 torrents|")
     expect(toast.loading).not.toHaveBeenCalled()
 
-    expect(options.duration).toBe(20_000)
+    expect(options).toMatchObject({ duration: Infinity, toasterId: "above-bottom-bar" })
+    expect(options.onAutoClose).toBeUndefined()
     options.action.onClick()
     expect(navigate).toHaveBeenCalledWith({ to: "/transfers" })
     expect(dismissed).toEqual([])
-    options.onAutoClose()
+    options.onDismiss()
     options.onDismiss()
     await waitFor(() => expect(dismissed).toEqual(["4"]))
     await waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith("transfer-batch-4"))
+  })
+
+  it("leaves the batch messages with the other messages of the app where no bottom bar shows", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(min-width: 1024px)", media: query, addEventListener: () => {}, removeEventListener: () => {},
+    }))
+    batches = [batch({})]
+    renderToasts()
+
+    await waitFor(() => expect(toast.loading).toHaveBeenCalled())
+    expect(toast.loading.mock.lastCall![1].toasterId).toBeUndefined()
   })
 
   it("warns when qui restarts before the batch plans each torrent", async () => {
@@ -182,7 +198,7 @@ describe("the message of a Transfer batch", () => {
     expect(view.container.textContent).not.toContain("Show.S01.1080p-GRP")
   })
 
-  it("shows an ended batch once while another batch plans, so its 20 s close does not start over", async () => {
+  it("shows an ended batch once while another batch plans", async () => {
     batches = [batch({ id: 5, running: false, planned: 300, started: 300, transfers: 200, endedAt: "2026-12-07T10:05:00Z" }), batch({ sourceInstanceId: 3 })]
     const queryClient = renderToasts()
     await waitFor(() => expect(toast.success).toHaveBeenCalledOnce())

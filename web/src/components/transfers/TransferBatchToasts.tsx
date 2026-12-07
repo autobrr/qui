@@ -3,7 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { aboveBottomBar } from "@/components/ui/sonner"
 import { instancesQuery } from "@/hooks/useInstances"
+import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useBootDeferred } from "@/lib/boot-defer"
 import { isDemo } from "@/lib/demo"
 import { useIncognito } from "@/lib/incognito"
@@ -16,7 +18,6 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 const toastId = (id: number) => `transfer-batch-${id}`
-const lastMessageDuration = 20_000
 
 function Lines({ lines }: { lines: string[] }) {
   return lines.map(line => <span key={line} className="block">{line}</span>)
@@ -49,6 +50,7 @@ export function TransferBatchToasts(): null {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const deferred = useBootDeferred()
+  const toasterId = useMediaQuery("(min-width: 1024px)") ? undefined : aboveBottomBar
   const shown = useRef(new Map<number, TransferBatch>())
   const boot = useRef<number | null>(null)
   const asked = useRef(0)
@@ -73,6 +75,7 @@ export function TransferBatchToasts(): null {
   const showLost = (batch: TransferBatch) => {
     toast.warning(t("batch.lost"), {
       id: toastId(batch.id),
+      toasterId,
       description: t("batch.lostHint"),
       duration: Infinity,
       closeButton: true,
@@ -85,6 +88,7 @@ export function TransferBatchToasts(): null {
     if (batch.running) {
       toast.loading(t("batch.planning", { planned: batch.planned, total: batch.total }), {
         id,
+        toasterId,
         description: t("batch.route", { source: instanceName(batch.sourceInstanceId), target: instanceName(batch.targetInstanceId) }),
         duration: Infinity,
         action: {
@@ -100,15 +104,15 @@ export function TransferBatchToasts(): null {
     const show = batch.skipped.length > 0 || batch.stopped ? toast.warning : toast.success
     show(t("batch.done", { count: batch.started }), {
       id,
+      toasterId,
       description: <EndedLines batch={batch} />,
-      duration: lastMessageDuration,
+      duration: Infinity,
       closeButton: true,
       action: {
         label: t("dialog.showTransfers"),
         onClick: () => void navigate({ to: "/transfers" }),
       },
       onDismiss: () => dismissOnce(batch.id),
-      onAutoClose: () => dismissOnce(batch.id),
     })
   }
 
