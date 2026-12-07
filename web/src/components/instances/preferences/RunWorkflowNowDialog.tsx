@@ -3,16 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useIsMobile } from "@/hooks/useMediaQuery"
 import { api, APIError } from "@/lib/api"
@@ -90,48 +81,39 @@ export function RunWorkflowNowDialog({ target, onClose, onShowResult }: RunWorkf
   })
 
   return (
-    <AlertDialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("preferences.runWorkflowNow.title", { name: rule?.name })}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {rule?.dryRun ? t("preferences.runWorkflowNow.dryRunDescription") : t("preferences.runWorkflowNow.description")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {actions.length > 0 && (
-          <div className="text-sm">
-            <p className="font-medium">{t("preferences.runWorkflowNow.actions")}</p>
-            <ul className="mt-1 list-disc pl-5 text-muted-foreground">
-              {actions.map(action => <li key={action}>{t(ACTION_LABEL_KEYS[action])}</li>)}
-            </ul>
-          </div>
-        )}
-        {destructive && (
-          <div className="text-sm" aria-live="polite">
-            {deletePreview.data ? (
-              deletePreview.data.totalMatches > 0 || (deletePreview.data.waitingCount ?? 0) > 0
-                ? <DeletePreviewCounts preview={deletePreview.data} enabled name={rule.name} />
-                : <p className="text-muted-foreground">{t("preferences.runWorkflowNow.noDeletes")}</p>
-            ) : deletePreview.isLoading ? (
-              <Skeleton className="h-4 w-64" />
-            ) : null}
-          </div>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("preferences.runWorkflowNow.cancel")}</AlertDialogCancel>
-          <AlertDialogAction
-            variant={destructive ? "destructive" : "default"}
-            onClick={() => {
-              if (target) {
-                runNow.mutate({ ...target, id: target.rule.id })
-              }
-              onClose()
-            }}
-          >
-            {t("preferences.runWorkflowNow.confirm")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={target !== null}
+      onOpenChange={(open) => !open && onClose()}
+      reversible={!destructive}
+      title={t("preferences.runWorkflowNow.title", { name: rule?.name })}
+      description={rule?.dryRun ? t("preferences.runWorkflowNow.dryRunDescription") : t("preferences.runWorkflowNow.description")}
+      cancelLabel={t("preferences.runWorkflowNow.cancel")}
+      confirmLabel={t("preferences.runWorkflowNow.confirm")}
+      onConfirm={() => target ? runNow.mutateAsync({ ...target, id: target.rule.id }) : undefined}
+    >
+      {(actions.length > 0 || destructive) && (
+        <div className="space-y-3">
+          {actions.length > 0 && (
+            <div className="text-sm">
+              <p className="font-medium">{t("preferences.runWorkflowNow.actions")}</p>
+              <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+                {actions.map(action => <li key={action}>{t(ACTION_LABEL_KEYS[action])}</li>)}
+              </ul>
+            </div>
+          )}
+          {destructive && (
+            <div className="text-sm" aria-live="polite">
+              {deletePreview.data ? (
+                deletePreview.data.totalMatches > 0 || (deletePreview.data.waitingCount ?? 0) > 0
+                  ? <DeletePreviewCounts preview={deletePreview.data} enabled name={rule.name} />
+                  : <p className="text-muted-foreground">{t("preferences.runWorkflowNow.noDeletes")}</p>
+              ) : deletePreview.isLoading ? (
+                <Skeleton className="h-4 w-64" />
+              ) : null}
+            </div>
+          )}
+        </div>
+      )}
+    </ConfirmDialog>
   )
 }

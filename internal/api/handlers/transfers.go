@@ -51,6 +51,7 @@ type startTransferRequest struct {
 	Hash               string         `json:"hash"`
 	TargetInstanceID   int            `json:"targetInstanceId"`
 	SavePath           string         `json:"savePath"`
+	SavePathFromSource bool           `json:"savePathFromSource"`
 	Category           string         `json:"category"`
 	CategoryFromSource bool           `json:"categoryFromSource"`
 	Tags               []string       `json:"tags"`
@@ -97,6 +98,11 @@ func readTransferRequest(w http.ResponseWriter, r *http.Request) (transfer.Reque
 		RespondError(w, http.StatusBadRequest, "way must be auto, copy, or bittorrent")
 		return transfer.Request{}, false
 	}
+	savePath, err := transfer.ParseSavePath(req.SavePath, req.SavePathFromSource)
+	if err != nil {
+		RespondError(w, http.StatusBadRequest, err.Error())
+		return transfer.Request{}, false
+	}
 	category, err := transfer.ParseCategory(req.Category, req.CategoryFromSource)
 	if err != nil {
 		RespondError(w, http.StatusBadRequest, err.Error())
@@ -106,7 +112,7 @@ func readTransferRequest(w http.ResponseWriter, r *http.Request) (transfer.Reque
 		SourceInstanceID: req.SourceInstanceID,
 		Hash:             req.Hash,
 		TargetInstanceID: req.TargetInstanceID,
-		Placement:        transfer.PlacementRequest{SavePath: req.SavePath, Category: category, Tags: req.Tags, TagsFromSource: req.TagsFromSource},
+		Placement:        transfer.PlacementRequest{SavePath: savePath, Category: category, Tags: req.Tags, TagsFromSource: req.TagsFromSource},
 		Options:          transfer.Options{After: req.After, LeaveStopped: req.LeaveStopped, ForcedWay: way},
 		StartedBy:        transfer.StartedByUser,
 	}, true
@@ -161,6 +167,7 @@ type transferMember struct {
 	Name             string   `json:"name"`
 	TargetInstanceID int      `json:"targetInstanceId"`
 	SavePath         string   `json:"savePath"`
+	SourceSavePath   string   `json:"sourceSavePath"`
 	Category         string   `json:"category"`
 	Tags             []string `json:"tags"`
 }
@@ -306,7 +313,7 @@ func (h *TransfersHandler) Get(w http.ResponseWriter, r *http.Request) {
 			tags = []string{}
 		}
 		res.Members[i] = transferMember{Hash: m.Hash.String(), Name: m.Name, TargetInstanceID: m.TargetInstanceID,
-			SavePath: m.Placement.SavePath, Category: m.Placement.Category, Tags: tags}
+			SavePath: m.Placement.SavePath, SourceSavePath: m.SourceSavePath, Category: m.Placement.Category, Tags: tags}
 	}
 	RespondJSON(w, r, http.StatusOK, res)
 }
@@ -354,7 +361,7 @@ func (h *TransfersHandler) Summary(w http.ResponseWriter, r *http.Request) {
 			tags = []string{}
 		}
 		res.Members[i] = transferMember{Hash: m.Hash.String(), Name: m.Name, TargetInstanceID: m.TargetInstanceID,
-			SavePath: m.Placement.SavePath, Category: m.Placement.Category, Tags: tags}
+			SavePath: m.Placement.SavePath, SourceSavePath: m.SourceSavePath, Category: m.Placement.Category, Tags: tags}
 	}
 	RespondJSON(w, r, http.StatusOK, res)
 }

@@ -24,6 +24,8 @@ export const TORRENT_VIEW_MODE_KEYS = {
 } as const
 
 export const FILTER_SIDEBAR_COLLAPSED_KEY = "qui-filter-sidebar-collapsed"
+export const FILTER_SIDEBAR_RAIL_KEY = "qui-filter-sidebar-rail"
+export const FILTER_SIDEBAR_WIDTH_KEY = "qui-filter-sidebar-width"
 
 const COLUMN_SETUP_PREFIXES = ["qui-column-visibility:", "qui-column-order:", "qui-column-sizing:", "qui-stretch-name-column:"]
 const SHARED_COLUMN_SETUP = "every-instance"
@@ -38,6 +40,8 @@ const SETTING_GROUPS: Record<Exclude<SettingGroup, "shared">, { keys: readonly s
       "qui-sidebar-icon-only",
       "qui-sidebar-hidden",
       FILTER_SIDEBAR_COLLAPSED_KEY,
+      FILTER_SIDEBAR_RAIL_KEY,
+      FILTER_SIDEBAR_WIDTH_KEY,
       "qui-accordion",
       "qui-accordion-views-seeded",
       "qui-dashboard-layout",

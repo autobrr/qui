@@ -133,7 +133,7 @@ func TestTransferWithNoCopy(t *testing.T) {
 	s := newShow(t, showName)
 	r.seed(s)
 	req := r.request(s)
-	req.Placement.SavePath = r.srcDir
+	req.Placement.SavePath = transfer.Given(r.srcDir)
 
 	record := r.run(req)
 

@@ -92,7 +92,7 @@ func (s *Service) groupPlacement(ctx context.Context, record *Record) (Placement
 	}))].Placement
 	placement := PlacementRequest{Category: Given(onTarget.Category), Tags: onTarget.Tags}
 	if !record.Members[0].Placement.SavePathOfTarget {
-		placement.SavePath = topFolder(pathsOf(target, targetFiles, saves[0]), saves)
+		placement.SavePath = Given(topFolder(pathsOf(target, targetFiles, saves[0]), saves))
 	}
 	return placement, nil
 }

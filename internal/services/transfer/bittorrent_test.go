@@ -353,9 +353,9 @@ func TestTransferTorrentReadsTheFreeSpaceInQBittorrent(t *testing.T) {
 			saveDir := r.dstDir
 			if tc.elsewhere {
 				saveDir = filepath.Join(r.dstDir, "elsewhere")
-				req.Placement.SavePath = saveDir
+				req.Placement.SavePath = transfer.Given(saveDir)
 			}
-			req.Placement.SavePath = cmp.Or(tc.savePath, req.Placement.SavePath)
+			req.Placement.SavePath = transfer.Given(cmp.Or(tc.savePath, req.Placement.SavePath.Value()))
 			if tc.defaultSavePath != "" {
 				r.dst.SetDefaultSavePath(tc.defaultSavePath)
 			}
@@ -642,7 +642,7 @@ func TestTransferTorrentPlacesAGroupBelowAWindowsSavePath(t *testing.T) {
 	r.seed(s)
 	r.seedEpisode(s)
 	req := r.request(s)
-	req.Placement.SavePath = "C:/Downloads"
+	req.Placement.SavePath = transfer.Given("C:/Downloads")
 
 	record := r.run(req)
 

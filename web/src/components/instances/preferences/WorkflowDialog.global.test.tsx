@@ -314,8 +314,8 @@ describe("WorkflowDialog for a Global rule", () => {
     const grouped: AutomationRule = { ...unregisteredDelete, conditions: { schemaVersion: "1", delete: { enabled: true, mode: "delete", condition: { field: "GROUP_SIZE", operator: "GREATER_THAN", value: "1", groupId: "cross_seed_content_path" } } } }
     const keysOf = async () => {
       fireEvent.click(screen.getByRole("button", { name: "Add custom group" }))
-      const dialog = await screen.findByRole("alertdialog", { name: "Add custom group" })
-      return within(dialog).getAllByRole("checkbox").map(box => box.closest("label")?.textContent)
+      const panel = await screen.findByRole("region", { name: "Add custom group" })
+      return within(panel).getAllByRole("checkbox").map(box => box.closest("label")?.textContent)
     }
 
     const global = renderEditor(GLOBAL_SCOPE, grouped, 1)

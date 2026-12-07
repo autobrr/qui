@@ -1055,7 +1055,35 @@
       "trackerError": "Tracker-Fehler"
     },
     "showEmptyCount_one": "{{count}} leeren anzeigen",
-    "showEmptyCount_other": "{{count}} leere anzeigen"
+    "showEmptyCount_other": "{{count}} leere anzeigen",
+    "adaptive": {
+      "collapseToLiveRail": "Auf Live-Leiste reduzieren",
+      "expandFilters": "Filter erweitern",
+      "dockAsLiveRail": "Als Live-Leiste andocken",
+      "keepOpen": "Filter geöffnet lassen",
+      "keepFullOpen": "Vollständige Seitenleiste geöffnet lassen",
+      "close": "Schließen",
+      "resizeSidebar": "Breite der Filterleiste anpassen",
+      "tierFull": "Vollständig",
+      "tierCompact": "Kompakt",
+      "widthBadge": "{{width}} px · {{tier}}",
+      "releaseToHide": "Loslassen zum Ausblenden",
+      "releaseForLiveRail": "Loslassen für Live-Leiste",
+      "searchAndBrowse": "{{section}} durchsuchen",
+      "clearSectionFilters": "Filter für {{section}} löschen",
+      "clearActiveCount_one": "{{count}} aktiven Filter löschen",
+      "clearActiveCount_other": "{{count}} aktive Filter löschen",
+      "activeCount_one": "{{count}} aktiv",
+      "activeCount_other": "{{count}} aktiv",
+      "sectionActiveCount_one": "{{section}} ({{count}} aktiv)",
+      "sectionActiveCount_other": "{{section}} ({{count}} aktiv)",
+      "sectionWithView": "{{section}}: {{view}}",
+      "railItemSummary": "{{name}} · {{total}}",
+      "railToggleHint": "Auswählen zum Einschließen · Cmd/Ctrl oder gedrückt halten zum Ausschließen",
+      "rowIncluded": "{{name}} ({{total}}, eingeschlossen)",
+      "rowExcluded": "{{name}} ({{total}}, ausgeschlossen)",
+      "rowNeutral": "{{name}} ({{total}})"
+    }
   },
   "statusBar": {
     "selected": "{{count}} ausgewählt",
@@ -1903,8 +1931,10 @@
         "dense": "Kompakte Zeilen",
         "stacked": "Gestapelte Karten"
       },
-      "filterSidebarOpen": "Filterleiste offen",
-      "filterSidebarClosed": "Filterleiste geschlossen",
+      "filterSidebarFull": "Filterleiste vollständig",
+      "filterSidebarCompact": "Filterleiste kompakt",
+      "filterSidebarRail": "Filterleiste als schmale Leiste",
+      "filterSidebarHidden": "Filterleiste ausgeblendet",
       "deleted": "{{name}} gelöscht",
       "selectToUse": "Auswählen, um ihn in diesem Browser zu verwenden"
     },

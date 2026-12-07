@@ -43,8 +43,11 @@ import { useInstances } from "@/hooks/useInstances"
 import { useIsMobile } from "@/hooks/useMediaQuery"
 import { usePersistedCompactViewState } from "@/hooks/usePersistedCompactViewState"
 import { usePersistedFilterSidebarState } from "@/hooks/usePersistedFilterSidebarState"
+import { usePersistedFilters } from "@/hooks/usePersistedFilters"
 import { usePersistedUnifiedInstanceFilter } from "@/hooks/usePersistedUnifiedInstanceFilter"
 import { api } from "@/lib/api"
+import { requestHiddenFilterFlyoutToggle, useHiddenFilterFlyoutOpen } from "@/lib/filter-sidebar"
+import { toViewFilters } from "@/lib/filter-views"
 import {
   ALL_INSTANCES_ID,
   isAllInstancesScope,
@@ -59,7 +62,7 @@ import type { InstanceCapabilities } from "@/types"
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { navigateWithSearch } from "@/lib/router-search"
-import { Cog, FileEdit, FunnelPlus, FunnelX, Info, ListTodo, Plus, Search, X } from "lucide-react"
+import { Cog, FileEdit, FunnelPlus, Info, ListTodo, Plus, Search, X } from "lucide-react"
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useHotkeys } from "react-hotkeys-hook"
 import { useTranslation } from "react-i18next"
@@ -68,6 +71,75 @@ const InstancePreferencesDialog = preloadable(() => import("@/components/instanc
 const AddTorrentDialog = preloadable(() => import("@/components/torrents/AddTorrentDialog").then(m => m.AddTorrentDialog))
 const TorrentCreationTasksDialog = preloadable(() => import("@/components/torrents/TorrentCreationTasksDialog").then(m => m.TorrentCreationTasksDialog))
 const TorrentCreatorDialog = preloadable(() => import("@/components/torrents/TorrentCreatorDialog").then(m => m.TorrentCreatorDialog))
+
+interface HiddenFilterTriggerProps {
+  instanceId: number
+  onRevealDocked: () => void
+}
+
+function HiddenFilterTrigger({ instanceId, onRevealDocked }: HiddenFilterTriggerProps) {
+  const { t } = useTranslation("common")
+  const [persistedSidebarFilters] = usePersistedFilters(instanceId)
+  const activeSidebarFilterCount = useMemo(
+    () => Object.values(toViewFilters(persistedSidebarFilters)).reduce(
+      (sum, value) => sum + (Array.isArray(value) ? value.length : value ? 1 : 0),
+      0
+    ),
+    [persistedSidebarFilters]
+  )
+  const hiddenFilterFlyoutOpen = useHiddenFilterFlyoutOpen()
+  const filterTriggerRef = useRef<HTMLButtonElement>(null)
+  const lastFilterToggleRef = useRef(0)
+
+  const handleToggleFilters = useCallback(() => {
+    const now = Date.now()
+    if (now - lastFilterToggleRef.current < 250) {
+      return
+    }
+
+    lastFilterToggleRef.current = now
+    if (requestHiddenFilterFlyoutToggle(filterTriggerRef.current)) {
+      return
+    }
+    onRevealDocked()
+  }, [onRevealDocked])
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          ref={filterTriggerRef}
+          data-filter-header-trigger
+          variant="outline"
+          size="icon"
+          className="relative hidden md:inline-flex"
+          onClick={handleToggleFilters}
+          aria-label={activeSidebarFilterCount > 0
+            ? t("header.showFiltersWithCount", { count: activeSidebarFilterCount })
+            : t("header.showFilters")}
+          aria-expanded={hiddenFilterFlyoutOpen}
+          aria-haspopup="dialog"
+        >
+          <FunnelPlus className="size-4" />
+          {activeSidebarFilterCount > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary ring-2 ring-background"
+            />
+          )}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {t("header.showFilters")}
+        {activeSidebarFilterCount > 0 && (
+          <span className="block opacity-70">
+            {t("header.activeFiltersCount", { count: activeSidebarFilterCount })}
+          </span>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
 
 interface UnifiedActionDropdownProps {
   icon: ReactNode
@@ -234,16 +306,8 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
   const isGlobSearch = !!searchValue && /[*?]/.test(searchValue)
   const [filterSidebarCollapsed, setFilterSidebarCollapsed] = usePersistedFilterSidebarState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
-  const lastFilterToggleRef = useRef(0)
-
-  const handleToggleFilters = useCallback(() => {
-    const now = Date.now()
-    if (now - lastFilterToggleRef.current < 250) {
-      return
-    }
-
-    lastFilterToggleRef.current = now
-    setFilterSidebarCollapsed((prev) => !prev)
+  const handleRevealDockedFilters = useCallback(() => {
+    setFilterSidebarCollapsed(false)
   }, [setFilterSidebarCollapsed])
 
   useHotkeys(
@@ -339,23 +403,12 @@ export function Header({ sidebar = { mode: "full" } }: { sidebar?: DockedSidebar
       {shouldShowInstanceControls && (
         <>
           <div className={cn("hidden md:flex items-center gap-2 order-2 lg:order-none lg:ml-2", innerHeight)}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="hidden md:inline-flex"
-                  onClick={handleToggleFilters}
-                >
-                  {filterSidebarCollapsed ? (
-                    <FunnelPlus className="h-4 w-4" />
-                  ) : (
-                    <FunnelX className="h-4 w-4" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{filterSidebarCollapsed ? t("header.showFilters") : t("header.hideFilters")}</TooltipContent>
-            </Tooltip>
+            {filterSidebarCollapsed && (
+              <HiddenFilterTrigger
+                instanceId={selectedInstanceId ?? ALL_INSTANCES_ID}
+                onRevealDocked={handleRevealDockedFilters}
+              />
+            )}
             {isAllInstancesRoute && unifiedManageableInstances.length > 0 && (
               <>
                 <UnifiedActionDropdown

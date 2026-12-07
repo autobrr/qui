@@ -3,16 +3,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { getRuleSkipReason } from "@/components/query-builder/constants"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
@@ -28,7 +23,7 @@ import { ACTION_LABEL_KEYS, getRuleActions, toDryRunInput, toRuleInput } from "@
 import type { AutomationActivity, AutomationRule, GlobalAutomation, GlobalRuleSkip, GlobalRunLine, InstanceResponse } from "@/types"
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query"
 import { Loader2 } from "lucide-react"
-import { useId, useState, type ReactNode } from "react"
+import { useId, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { DeletePreviewCounts } from "./DeletePreviewCounts"
@@ -105,26 +100,21 @@ export function GlobalDryRunDialog({ rule, instances, initialInstanceId, onClose
   })
 
   return (
-    <AlertDialog open onOpenChange={(open) => !open && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("preferences.workflowsOverview.global.dryRunTitle", { name: rule.name })}</AlertDialogTitle>
-          <AlertDialogDescription>{t("preferences.workflowsOverview.global.dryRunDescription")}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <GlobalRunInstancePicker instances={instances} value={instanceId} onChange={setInstanceId} skips={rule.willNotRunOn} />
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("preferences.runWorkflowNow.cancel")}</AlertDialogCancel>
-          <Button
-            onClick={() => {
-              dryRun.mutate({ onInstance: instanceId, id: rule.id })
-              onClose()
-            }}
-          >
-            {t("preferences.workflowsOverview.global.dryRunConfirm")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      reversible
+      closeAtOnce
+      title={t("preferences.workflowsOverview.global.dryRunTitle", { name: rule.name })}
+      description={t("preferences.workflowsOverview.global.dryRunDescription")}
+      cancelLabel={t("preferences.runWorkflowNow.cancel")}
+      confirmLabel={t("preferences.workflowsOverview.global.dryRunConfirm")}
+      onConfirm={() => {
+        dryRun.mutate({ onInstance: instanceId, id: rule.id })
+      }}
+    >
+      <GlobalRunInstancePicker instances={instances} value={instanceId} onChange={setInstanceId} skips={rule.willNotRunOn} />
+    </ConfirmDialog>
   )
 }
 
@@ -192,6 +182,13 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose, onShowResult }: RunG
   const { instances } = useInstances()
   const activeInstances = (instances ?? []).filter(instance => instance.isActive)
   const destructive = !rule.dryRun && rule.conditions?.delete?.enabled === true
+  const returnFocus = useReturnFocus()
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const focusCancel = (event: Event) => {
+    event.preventDefault()
+    returnFocus.remember()
+    cancelRef.current?.focus()
+  }
 
   const runNow = useMutation({
     mutationFn: () => api.applyGlobalAutomationNow(rule.id),
@@ -208,84 +205,100 @@ export function RunGlobalWorkflowNowDialog({ rule, onClose, onShowResult }: RunG
     })),
   })
 
+  const hasBody = (runNow.isIdle && (actions.length > 0 || (destructive && activeInstances.length > 0)))
+    || runNow.isPending
+    || Boolean(runNow.data)
+
   return (
-    <AlertDialog open onOpenChange={(open) => !open && !runNow.isPending && onClose()}>
-      <AlertDialogContent className="max-h-[85dvh] flex flex-col">
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {runNow.isIdle
-              ? t("preferences.workflowsOverview.global.runNowTitle", { name: rule.name })
-              : t("preferences.workflowsOverview.global.runResultTitle", { name: rule.name })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {runNow.data
-              ? t("preferences.workflowsOverview.global.runSummary", { ran: runNow.data.instances.filter(line => outcomeOf(line) === "ran").length, total: runNow.data.instances.length })
-              : rule.dryRun ? t("preferences.runWorkflowNow.dryRunDescription") : t("preferences.workflowsOverview.global.runNowDescription")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {runNow.isIdle && actions.length > 0 && (
-          <div className="text-sm">
-            <p className="font-medium">{t("preferences.runWorkflowNow.actions")}</p>
-            <ul className="mt-1 list-disc pl-5 text-muted-foreground">
-              {actions.map(action => <li key={action}>{t(ACTION_LABEL_KEYS[action])}</li>)}
-            </ul>
-          </div>
-        )}
-        {runNow.isIdle && destructive && activeInstances.length > 0 && (
-          <ul aria-live="polite" className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y text-sm">
-            {activeInstances.map((instance, index) => {
-              const preview = deletePreviews[index]
-              return (
-                <li key={instance.id} className="flex flex-col gap-1 px-3 py-2">
-                  <span className="min-w-0 break-words font-medium">{instance.name}</span>
-                  {preview.data ? (
-                    preview.data.totalMatches > 0 || (preview.data.waitingCount ?? 0) > 0
-                      ? <DeletePreviewCounts preview={preview.data} enabled name={rule.name} />
-                      : <p className="text-muted-foreground">{t("preferences.runWorkflowNow.noDeletes")}</p>
-                  ) : preview.isLoading ? (
-                    <Skeleton className="h-4 w-64 max-w-full" />
-                  ) : null}
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        {runNow.isPending && (
-          <>
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("preferences.runWorkflowNow.toast.running", { name: rule.name })}
-            </p>
-            <ul aria-busy="true" className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y">
-              {activeInstances.map(instance => (
-                <li key={instance.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <span className="min-w-0 break-words text-sm font-medium">{instance.name}</span>
-                  <Skeleton className="h-5 w-12 rounded-full" />
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        {runNow.isError && (
-          <p className="text-sm text-destructive">{runNow.error instanceof Error ? runNow.error.message : t("preferences.runWorkflowNow.toast.failed")}</p>
-        )}
-        {runNow.data && (
-          <ul aria-label={t("preferences.workflowsOverview.global.runResult")} className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y">
-            {runNow.data.instances.map(line => <RunLine key={line.instanceId} line={line} onShowResult={onShowResult} />)}
-          </ul>
-        )}
-        <AlertDialogFooter>
+    <ResponsiveDialog
+      kind="quick"
+      role="alertdialog"
+      size="default"
+      bodyScroll="none"
+      open
+      onOpenChange={(open) => !open && onClose()}
+      dismissible={!runNow.isPending}
+      onOpenAutoFocus={focusCancel}
+      onCloseAutoFocus={returnFocus.restore}
+      title={runNow.isIdle
+        ? t("preferences.workflowsOverview.global.runNowTitle", { name: rule.name })
+        : t("preferences.workflowsOverview.global.runResultTitle", { name: rule.name })}
+      description={runNow.data
+        ? t("preferences.workflowsOverview.global.runSummary", { ran: runNow.data.instances.filter(line => outcomeOf(line) === "ran").length, total: runNow.data.instances.length })
+        : rule.dryRun ? t("preferences.runWorkflowNow.dryRunDescription") : t("preferences.workflowsOverview.global.runNowDescription")}
+      error={runNow.isError ? (runNow.error instanceof Error ? runNow.error.message : t("preferences.runWorkflowNow.toast.failed")) : undefined}
+      footer={(
+        <DialogActions>
           {runNow.isIdle ? (
             <>
-              <AlertDialogCancel>{t("preferences.runWorkflowNow.cancel")}</AlertDialogCancel>
-              <Button variant={destructive ? "destructive" : "default"} onClick={() => runNow.mutate()}>{t("preferences.runWorkflowNow.confirm")}</Button>
+              <Button ref={cancelRef} type="button" variant="outline" onClick={onClose}>
+                {t("preferences.runWorkflowNow.cancel")}
+              </Button>
+              <Button type="button" variant={destructive ? "destructive" : "default"} onClick={() => runNow.mutate()}>
+                {t("preferences.runWorkflowNow.confirm")}
+              </Button>
             </>
           ) : (
-            <AlertDialogCancel disabled={runNow.isPending}>{t("preferences.workflowsOverview.global.close")}</AlertDialogCancel>
+            <Button type="button" variant="outline" disabled={runNow.isPending} onClick={onClose}>
+              {t("preferences.workflowsOverview.global.close")}
+            </Button>
           )}
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </DialogActions>
+      )}
+    >
+      {hasBody && (
+        <div className="flex min-h-0 flex-1 flex-col gap-3">
+          {runNow.isIdle && actions.length > 0 && (
+            <div className="shrink-0 text-sm">
+              <p className="font-medium">{t("preferences.runWorkflowNow.actions")}</p>
+              <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+                {actions.map(action => <li key={action}>{t(ACTION_LABEL_KEYS[action])}</li>)}
+              </ul>
+            </div>
+          )}
+          {runNow.isIdle && destructive && activeInstances.length > 0 && (
+            <ul aria-live="polite" className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y text-sm">
+              {activeInstances.map((instance, index) => {
+                const preview = deletePreviews[index]
+                return (
+                  <li key={instance.id} className="flex flex-col gap-1 px-3 py-2">
+                    <span className="min-w-0 break-words font-medium">{instance.name}</span>
+                    {preview.data ? (
+                      preview.data.totalMatches > 0 || (preview.data.waitingCount ?? 0) > 0
+                        ? <DeletePreviewCounts preview={preview.data} enabled name={rule.name} />
+                        : <p className="text-muted-foreground">{t("preferences.runWorkflowNow.noDeletes")}</p>
+                    ) : preview.isLoading ? (
+                      <Skeleton className="h-4 w-64 max-w-full" />
+                    ) : null}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {runNow.isPending && (
+            <>
+              <p className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {t("preferences.runWorkflowNow.toast.running", { name: rule.name })}
+              </p>
+              <ul aria-busy="true" className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y">
+                {activeInstances.map(instance => (
+                  <li key={instance.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <span className="min-w-0 break-words text-sm font-medium">{instance.name}</span>
+                    <Skeleton className="h-5 w-12 rounded-full" />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {runNow.data && (
+            <ul aria-label={t("preferences.workflowsOverview.global.runResult")} className="min-h-0 flex-1 overflow-y-auto rounded-lg border divide-y">
+              {runNow.data.instances.map(line => <RunLine key={line.instanceId} line={line} onShowResult={onShowResult} />)}
+            </ul>
+          )}
+        </div>
+      )}
+    </ResponsiveDialog>
   )
 }
 
@@ -301,6 +314,13 @@ export function MoveToGlobalDialog({ rule, instanceId, instances, onClose }: Mov
   const queryClient = useQueryClient()
   const s = "preferences.workflowsOverview.global.move"
   const instanceName = (id: number) => instances.find(instance => instance.id === id)?.name ?? ""
+  const returnFocus = useReturnFocus()
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const focusCancel = (event: Event) => {
+    event.preventDefault()
+    returnFocus.remember()
+    cancelRef.current?.focus()
+  }
 
   const move = useMutation({
     mutationFn: () => api.moveAutomationToGlobal(instanceId, rule.id),
@@ -312,44 +332,49 @@ export function MoveToGlobalDialog({ rule, instanceId, instances, onClose }: Mov
   const moved = move.data
 
   return (
-    <AlertDialog open onOpenChange={(open) => !open && !move.isPending && onClose()}>
-      <AlertDialogContent className="max-h-[85dvh] flex flex-col">
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {moved ? t(`${s}.doneTitle`, { name: moved.rule.name }) : t(`${s}.title`, { name: rule.name })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {moved ? t(`${s}.turnedOff`) : t(`${s}.description`, { instance: instanceName(instanceId) })}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {move.isError && (
-          <p className="text-sm text-destructive">{move.error instanceof Error ? move.error.message : t(`${s}.failed`)}</p>
-        )}
-        {moved && moved.sameNameRules.length > 0 && (
-          <div className="min-h-0 flex-1 space-y-2 text-sm">
-            <p>{t(`${s}.sameName`)}</p>
-            <ul aria-label={t(`${s}.sameName`)} className="max-h-60 overflow-y-auto list-disc pl-5 text-muted-foreground">
-              {moved.sameNameRules.map(same => (
-                <li key={same.id}>
-                  {t(`${s}.sameNameLine`, { name: same.name, instance: instanceName(same.instanceId) })}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <AlertDialogFooter>
+    <ResponsiveDialog
+      kind="quick"
+      role="alertdialog"
+      size="sm"
+      open
+      onOpenChange={(open) => !open && onClose()}
+      dismissible={!move.isPending}
+      onOpenAutoFocus={focusCancel}
+      onCloseAutoFocus={returnFocus.restore}
+      title={moved ? t(`${s}.doneTitle`, { name: moved.rule.name }) : t(`${s}.title`, { name: rule.name })}
+      description={moved ? t(`${s}.turnedOff`) : t(`${s}.description`, { instance: instanceName(instanceId) })}
+      error={move.isError ? (move.error instanceof Error ? move.error.message : t(`${s}.failed`)) : undefined}
+      footer={(
+        <DialogActions>
           {moved ? (
-            <AlertDialogCancel>{t("preferences.workflowsOverview.global.close")}</AlertDialogCancel>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("preferences.workflowsOverview.global.close")}
+            </Button>
           ) : (
             <>
-              <AlertDialogCancel disabled={move.isPending}>{t("preferences.runWorkflowNow.cancel")}</AlertDialogCancel>
-              <Button onClick={() => move.mutate()} pending={move.isPending}>
+              <Button ref={cancelRef} type="button" variant="outline" disabled={move.isPending} onClick={onClose}>
+                {t("preferences.runWorkflowNow.cancel")}
+              </Button>
+              <Button type="button" onClick={() => move.mutate()} pending={move.isPending}>
                 {t(`${s}.confirm`)}
               </Button>
             </>
           )}
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </DialogActions>
+      )}
+    >
+      {moved && moved.sameNameRules.length > 0 && (
+        <div className="space-y-2 text-sm">
+          <p>{t(`${s}.sameName`)}</p>
+          <ul aria-label={t(`${s}.sameName`)} className="list-disc pl-5 text-muted-foreground">
+            {moved.sameNameRules.map(same => (
+              <li key={same.id}>
+                {t(`${s}.sameNameLine`, { name: same.name, instance: instanceName(same.instanceId) })}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </ResponsiveDialog>
   )
 }

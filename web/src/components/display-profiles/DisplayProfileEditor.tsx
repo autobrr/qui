@@ -14,8 +14,20 @@ import { Input } from "@/components/ui/input"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { VIEW_MODE_SETTINGS } from "@/hooks/usePersistedCompactViewState"
 import { useInstances } from "@/hooks/useInstances"
-import { FILTER_SIDEBAR_COLLAPSED_KEY, parseJsonBoolean, useDisplayProfileSetting } from "@/lib/client-settings"
+import {
+  FILTER_SIDEBAR_COLLAPSED_KEY,
+  FILTER_SIDEBAR_RAIL_KEY,
+  FILTER_SIDEBAR_WIDTH_KEY,
+  parseJsonBoolean,
+  useDisplayProfileSetting
+} from "@/lib/client-settings"
 import { DISPLAY_PROFILE_NAME_MAX_LENGTH, type DisplayProfile } from "@/lib/display-profiles"
+import {
+  defaultFilterSidebarWidth,
+  parseFilterSidebarWidth,
+  resolveFilterSidebarMode,
+  type FilterSidebarMode
+} from "@/lib/filter-sidebar"
 import { cn } from "@/lib/utils"
 
 import { findDisplayProfileIcon } from "./display-profile-icons"
@@ -34,11 +46,28 @@ const DENSITY_LABEL_KEYS = {
   stacked: "displayProfiles.settings.densities.stacked",
 } as const satisfies Record<DisplayProfileDensity, string>
 
-function useTableView(profileId: string): { density: DisplayProfileDensity; filterSidebarOpen: boolean } {
+const FILTER_SIDEBAR_LABEL_KEYS = {
+  full: "displayProfiles.settings.filterSidebarFull",
+  compact: "displayProfiles.settings.filterSidebarCompact",
+  rail: "displayProfiles.settings.filterSidebarRail",
+  hidden: "displayProfiles.settings.filterSidebarHidden",
+} as const satisfies Record<FilterSidebarMode, string>
+
+function useTableView(profileId: string): { density: DisplayProfileDensity; filterSidebarMode: FilterSidebarMode } {
   const desktop = VIEW_MODE_SETTINGS.desktop
   const viewMode = useDisplayProfileSetting(profileId, desktop.storageKey, { defaultValue: desktop.defaultMode, parse: desktop.parse })
   const collapsed = useDisplayProfileSetting(profileId, FILTER_SIDEBAR_COLLAPSED_KEY, { defaultValue: false, parse: parseJsonBoolean })
-  return { density: DENSITY_OF_VIEW_MODE[viewMode] ?? "table", filterSidebarOpen: !collapsed }
+  const rail = useDisplayProfileSetting(profileId, FILTER_SIDEBAR_RAIL_KEY, { defaultValue: false, parse: parseJsonBoolean })
+  const width = useDisplayProfileSetting(profileId, FILTER_SIDEBAR_WIDTH_KEY, { defaultValue: null, parse: parseFilterSidebarWidth })
+  return {
+    density: DENSITY_OF_VIEW_MODE[viewMode] ?? "table",
+    filterSidebarMode: resolveFilterSidebarMode({
+      collapsed,
+      rail,
+      width,
+      defaultWidth: defaultFilterSidebarWidth(viewMode),
+    }),
+  }
 }
 
 interface DisplayProfileEditorProps {
@@ -63,7 +92,7 @@ export function DisplayProfileEditor({ profile }: DisplayProfileEditorProps) {
   }
   const lookLine = t("displayProfiles.settings.look", {
     density: t(DENSITY_LABEL_KEYS[view.density]),
-    filterSidebar: view.filterSidebarOpen ? t("displayProfiles.settings.filterSidebarOpen") : t("displayProfiles.settings.filterSidebarClosed"),
+    filterSidebar: t(FILTER_SIDEBAR_LABEL_KEYS[view.filterSidebarMode]),
   })
 
   return (

@@ -498,7 +498,7 @@ func TestRetryRebuildsTheRequestOfARecordWithoutOne(t *testing.T) {
 			name: "a save path that the user gave",
 			start: func(r *rig, _ show) (transfer.PlacementRequest, func()) {
 				r.dst.Reject = http.StatusInternalServerError
-				return transfer.PlacementRequest{SavePath: filepath.Join(r.dstDir, "library"), Category: transfer.Given("tv"), Tags: []string{"moved"}},
+				return transfer.PlacementRequest{SavePath: transfer.Given(filepath.Join(r.dstDir, "library")), Category: transfer.Given("tv"), Tags: []string{"moved"}},
 					func() { r.dst.Reject = 0 }
 			},
 			folder: "library",

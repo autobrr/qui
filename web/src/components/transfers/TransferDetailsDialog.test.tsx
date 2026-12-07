@@ -36,7 +36,7 @@ function detailOf(transfer: TransferRow): TransferDetail {
     ...transfer,
     steps: [{ name: "start", at: "2026-11-17T10:00:00Z", detail: "" }],
     log: [],
-    members: [{ hash: "aaaa", name: "Film.2019.2160p-ABC", targetInstanceId: 2, savePath: "/srv/movies", category: "", tags: [] }],
+    members: [{ hash: "aaaa", name: "Film.2019.2160p-ABC", targetInstanceId: 2, savePath: "/srv/movies", sourceSavePath: "/data/movies", category: "", tags: [] }],
   }
 }
 
