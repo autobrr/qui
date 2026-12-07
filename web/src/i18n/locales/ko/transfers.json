@@ -163,7 +163,7 @@
     "savePathPlaceholder": "대상의 기본 저장 경로",
     "savePathPlaceholderCategory": "카테고리의 저장 경로",
     "savePathFromSource": "원본의 저장 경로 유지",
-    "savePathFromSourceHelp": "각 토렌트가 자신의 폴더를 유지합니다. 공유 디스크에서는 파일을 복사하지 않습니다.",
+    "savePathFromSourceHelp": "각 토렌트가 자신의 폴더를 유지합니다. 두 인스턴스가 같은 경로에서 그 폴더를 보면 파일을 복사하지 않습니다.",
     "category": "카테고리",
     "noCategory": "카테고리 없음",
     "sameAsSource": "원본과 동일",

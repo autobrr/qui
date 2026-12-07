@@ -175,7 +175,7 @@
     "savePathPlaceholder": "Standard-Speicherpfad des Ziels",
     "savePathPlaceholderCategory": "Speicherpfad der Kategorie",
     "savePathFromSource": "Speicherpfad der Quelle behalten",
-    "savePathFromSourceHelp": "Jeder Torrent behält seinen Ordner. Auf einer gemeinsamen Festplatte wird nichts kopiert.",
+    "savePathFromSourceHelp": "Jeder Torrent behält seinen Ordner. Wenn beide Instanzen diesen Ordner unter demselben Pfad sehen, wird nichts kopiert.",
     "category": "Kategorie",
     "noCategory": "Keine Kategorie",
     "sameAsSource": "Wie auf der Quelle",

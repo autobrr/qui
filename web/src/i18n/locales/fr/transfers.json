@@ -175,7 +175,7 @@
     "savePathPlaceholder": "Chemin de sauvegarde par défaut de la cible",
     "savePathPlaceholderCategory": "Chemin de sauvegarde de la catégorie",
     "savePathFromSource": "Garder le chemin de sauvegarde de la source",
-    "savePathFromSourceHelp": "Chaque torrent garde son dossier. Sur un disque partagé, aucun fichier n'est copié.",
+    "savePathFromSourceHelp": "Chaque torrent garde son dossier. Si les deux instances voient ce dossier au même chemin, aucun fichier n'est copié.",
     "category": "Catégorie",
     "noCategory": "Aucune catégorie",
     "sameAsSource": "Identique à la source",
