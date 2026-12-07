@@ -4,6 +4,7 @@
  */
 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { useState } from "react"
 import { describe, expect, it, vi } from "vitest"
 
 import "@/i18n"
@@ -190,6 +191,45 @@ describe("ResponsiveDialog", () => {
     renderPanel({ kind: "quick" })
 
     expect(screen.getByRole("dialog").style.bottom).toBe("344px")
+  })
+
+  it.each([
+    ["dialog", "dialog"],
+    ["alertdialog", "alert dialog"],
+  ] as const)("keeps a form's typed draft and focus when crossing 640 px both ways (role %s)", (role, wideShape) => {
+    function DraftField() {
+      const [value, setValue] = useState("")
+      return <input aria-label="Draft" value={value} onChange={(event) => setValue(event.target.value)} />
+    }
+
+    const resize = stubPhone("upright")
+    renderPanel({ kind: "form", role, children: <DraftField /> })
+    expect(shape()).toBe("sheet")
+
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Draft" })
+    input.focus()
+    fireEvent.change(input, { target: { value: "unsaved-edit" } })
+    expect(document.activeElement).toBe(input)
+
+    act(() => resize("tablet"))
+    expect(shape()).toBe(wideShape)
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Draft" }).value).toBe("unsaved-edit")
+    expect(document.activeElement).toBe(input)
+
+    act(() => resize("upright"))
+    expect(shape()).toBe("sheet")
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Draft" }).value).toBe("unsaved-edit")
+    expect(document.activeElement).toBe(input)
+
+    act(() => resize("desktop"))
+    expect(shape()).toBe(wideShape)
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Draft" }).value).toBe("unsaved-edit")
+    expect(document.activeElement).toBe(input)
+
+    act(() => resize("upright"))
+    expect(shape()).toBe("sheet")
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Draft" }).value).toBe("unsaved-edit")
+    expect(document.activeElement).toBe(input)
   })
 })
 

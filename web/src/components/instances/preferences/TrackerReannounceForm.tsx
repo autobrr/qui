@@ -231,6 +231,7 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
       toast.error(t("preferences.reannounceOverview.form.instanceMissing"), {
         description: t("preferences.dialog.instanceNotAvailable"),
       })
+      callbacks?.onError?.(new Error("instance missing"))
       return
     }
 
@@ -268,11 +269,16 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
 
   const confirmEnable = () => {
     if (!pendingEnableSettings) return
-    persistSettings(pendingEnableSettings, t("preferences.reannounceOverview.form.settingsSaved"), {
-      onSuccess: () => {
-        setPendingEnableSettings(null)
-        setShowEnableDialog(false)
-      },
+    return new Promise<void>((resolve, reject) => {
+      persistSettings(pendingEnableSettings, t("preferences.reannounceOverview.form.settingsSaved"), {
+        onSuccess: () => {
+          setPendingEnableSettings(null)
+          resolve()
+        },
+        onError: (error) => {
+          reject(error)
+        },
+      })
     })
   }
 
@@ -345,7 +351,7 @@ export function TrackerReannounceForm({ instanceId, onInstanceChange, onSuccess,
             </p>
           )}
         </div>
-        <div className="flex items-center gap-2 bg-muted/50 p-2 rounded-lg border shrink-0">
+        <div className="flex items-center justify-between gap-2 bg-muted/50 p-2 rounded-lg border shrink-0">
           <Label htmlFor="tracker-monitoring" className="font-medium text-sm cursor-pointer">
             {settings.enabled
               ? t("preferences.reannounceOverview.form.enabled")
