@@ -83,15 +83,17 @@ const CLOSED_MENU: ContextMenuState = {
 interface RowWindowProps {
   top: number
   bottom: number
+  listTop: number
   listHeight: number
   children: ReactNode
 }
 
-function RowWindow({ top, bottom, listHeight, children }: RowWindowProps) {
-  const height = bottom - top
+function RowWindow({ top, bottom, listTop, listHeight, children }: RowWindowProps) {
+  const boxTop = Math.max(0, top - listTop)
+  const height = bottom - boxTop
   return (
     <>
-      <div style={{ height: `${top}px` }} />
+      <div style={{ height: `${boxTop}px` }} />
       <div
         style={{
           position: "sticky",
@@ -106,7 +108,7 @@ function RowWindow({ top, bottom, listHeight, children }: RowWindowProps) {
             left: 0,
             right: 0,
             height: `${listHeight}px`,
-            transform: `translateY(${-top}px)`,
+            transform: `translateY(${-boxTop}px)`,
           }}
         >
           {children}
@@ -159,6 +161,13 @@ export const TorrentTableBody = memo(function TorrentTableBody({
   onScrolledPastThreshold,
 }: TorrentTableBodyProps) {
   const canHover = useMediaQuery("(hover: hover)")
+  const [listTop, setListTop] = useState(0)
+  const measureListTop = useCallback((list: HTMLDivElement | null) => {
+    const content = list?.offsetParent
+    if (list && content) {
+      setListTop(Math.ceil(list.getBoundingClientRect().top - content.getBoundingClientRect().top))
+    }
+  }, [])
 
   const {
     virtualizer,
@@ -332,6 +341,8 @@ export const TorrentTableBody = memo(function TorrentTableBody({
       onOpenChange={handleContextMenuOpenChange}
     >
       <div
+        key={desktopViewMode}
+        ref={measureListTop}
         className={cn(showsPreviousScope && "pointer-events-none opacity-60 transition-opacity")}
         onContextMenu={(e) => {
           longPressTargetRef.current = null
@@ -365,7 +376,7 @@ export const TorrentTableBody = memo(function TorrentTableBody({
           position: "relative",
         }}
       >
-        <RowWindow top={reachTop} bottom={reachBottom} listHeight={virtualizer.getTotalSize()}>
+        <RowWindow top={reachTop} bottom={reachBottom} listTop={listTop} listHeight={virtualizer.getTotalSize()}>
           {slotAssignments.map(({ slot, virtualPos }) => {
             const virtualRow = virtualRows[virtualPos]
             if (!virtualRow) return null
