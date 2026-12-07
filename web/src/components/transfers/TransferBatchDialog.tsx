@@ -37,6 +37,16 @@ function summaryRequestOf(request: TransferBatchRequest): TransferBatchRequest {
   }
 }
 
+function sameList<T>(a: T[] | undefined, b: T[] | undefined, same: (x: T, y: T) => boolean): boolean {
+  return a === b || (a !== undefined && b !== undefined && a.length === b.length && a.every((x, i) => same(x, b[i])))
+}
+
+function sameSummaryRequest(a: TransferBatchRequest, b: TransferBatchRequest): boolean {
+  return a.sourceInstanceId === b.sourceInstanceId && a.targetInstanceId === b.targetInstanceId && a.savePath === b.savePath && a.way === b.way &&
+    sameList(a.hashes, b.hashes, (x, y) => x === y) &&
+    sameList(a.targets, b.targets, (x, y) => x.instanceId === y.instanceId && x.hash === y.hash)
+}
+
 interface TransferBatchDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -81,7 +91,7 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
     onError: (error: Error) => toast.error(t("actions.failed", { message: incognito.reason(error.message) })),
   })
 
-  const settled = summaryInput !== null && JSON.stringify(summaryInput) === JSON.stringify(debounced)
+  const settled = summaryInput !== null && debounced !== null && sameSummaryRequest(summaryInput, debounced)
   const current = settled && summary.isSuccess && !summary.isFetching && !summary.isPlaceholderData
   const shown = summary.data && request ? summary.data : null
   const loading = request !== null && (!shown || !current) && !summary.isError
