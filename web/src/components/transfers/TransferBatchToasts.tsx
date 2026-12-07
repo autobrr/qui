@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 const toastId = (id: number) => `transfer-batch-${id}`
+const lastMessageDuration = 20_000
 
 export function TransferBatchToasts(): null {
   const { t, i18n } = useTranslation("transfers")
@@ -77,16 +78,14 @@ export function TransferBatchToasts(): null {
     show(t("batch.done", { count: batch.started }), {
       id,
       description: lines.map(line => <span key={line} className="block">{line}</span>),
-      duration: Infinity,
+      duration: lastMessageDuration,
       closeButton: true,
       action: {
         label: t("dialog.showTransfers"),
-        onClick: () => {
-          dismiss.mutate(batch.id)
-          void navigate({ to: "/transfers" })
-        },
+        onClick: () => void navigate({ to: "/transfers" }),
       },
       onDismiss: () => dismiss.mutate(batch.id),
+      onAutoClose: () => dismiss.mutate(batch.id),
     })
   }
 

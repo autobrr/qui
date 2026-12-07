@@ -73,7 +73,7 @@ describe("the message of a Transfer batch", () => {
     await waitFor(() => expect(stops).toEqual(["4"]))
   })
 
-  it("ends with the counts and the reasons, and goes away for good when closed", async () => {
+  it("ends with the counts and the reasons, and goes away for good when closed or timed out", async () => {
     batches = [batch({ running: false, stopped: true, planned: 290, started: 280, transfers: 180, endedAt: "2026-12-07T10:05:00Z",
       skipped: [
         { kind: "incomplete", reason: "The torrent is not complete.", torrents: 10 },
@@ -89,6 +89,10 @@ describe("the message of a Transfer batch", () => {
       "2 skipped: Already on the target: homelab has this torrent.||3 skipped: Other reasons. The qui log names each torrent.||Stopped before 10 torrents|")
     expect(toast.loading).not.toHaveBeenCalled()
 
+    expect(options.duration).toBe(20_000)
+    options.action.onClick()
+    expect(navigate).toHaveBeenCalledWith({ to: "/transfers" })
+    expect(dismissed).toEqual([])
     options.onDismiss()
     await waitFor(() => expect(dismissed).toEqual(["4"]))
     await waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith("transfer-batch-4"))
