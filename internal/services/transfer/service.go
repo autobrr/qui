@@ -271,7 +271,7 @@ type Preview struct {
 	Bytes    int64
 	Members  []Member
 	Stay     int
-	Left     int
+	Left     []infohash.Hash
 	Versions []infohash.Hash
 }
 
@@ -291,7 +291,7 @@ func (s *Service) Preview(ctx context.Context, req Request) (*Preview, error) {
 		return nil, fmt.Errorf("read the files of instance %d: %w", record.SourceInstanceID, err)
 	}
 	return &Preview{Way: record.Way, Bytes: groupBytes(files.Paths(), plan.group), Members: record.Members,
-		Stay: len(plan.stay), Left: len(plan.left), Versions: plan.versions}, nil
+		Stay: len(plan.stay), Left: plan.left, Versions: plan.versions}, nil
 }
 
 func (s *Service) enqueue(r *Record) {

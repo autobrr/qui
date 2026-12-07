@@ -229,6 +229,19 @@ type transferDetails struct {
 	Refused          bool         `json:"refused,omitzero"`
 }
 
+func heldBy(preview *transfer.Preview) []infohash.Hash {
+	held := make([]infohash.Hash, 0, len(preview.Members)+len(preview.Left)+len(preview.Versions))
+	for _, member := range preview.Members {
+		held = append(held, member.Hash)
+	}
+	held = append(held, preview.Left...)
+	return append(held, preview.Versions...)
+}
+
+func takesAny(taken map[infohash.Hash]bool, preview *transfer.Preview) bool {
+	return slices.ContainsFunc(heldBy(preview), func(hash infohash.Hash) bool { return taken[hash] })
+}
+
 func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfers []pendingTransfer) {
 	type group struct {
 		target int
@@ -253,7 +266,7 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 				reason = err.Error()
 			}
 		}
-		if preview != nil && pending.takesExport(preview.Members) {
+		if preview != nil && (pending.takesExport(preview.Members) || takesAny(taken, preview)) {
 			continue
 		}
 		item := buildRunItemFromHash(pending.hash.String(), r.torrentByHash, r.scope)
@@ -267,10 +280,7 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 			})
 			continue
 		}
-		for _, member := range preview.Members {
-			taken[member.Hash] = true
-		}
-		for _, hash := range preview.Versions {
+		for _, hash := range heldBy(preview) {
 			taken[hash] = true
 		}
 		item.Size = new(preview.Bytes)

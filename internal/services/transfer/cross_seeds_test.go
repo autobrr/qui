@@ -47,7 +47,7 @@ func TestTransferLeavesTheCrossSeedsOnTheSource(t *testing.T) {
 
 	preview, err := r.svc.Preview(t.Context(), req)
 	require.NoError(t, err)
-	require.Equal(t, 1, preview.Left)
+	require.Len(t, preview.Left, 1)
 	require.Len(t, preview.Members, 1)
 
 	record := r.run(req)
@@ -105,7 +105,7 @@ func TestTransferTakesTheSelectedCrossSeedsOnly(t *testing.T) {
 
 			preview, err := r.svc.Preview(t.Context(), req)
 			require.NoError(t, err)
-			require.Equal(t, tc.left, preview.Left)
+			require.Len(t, preview.Left, tc.left)
 			record := r.run(req)
 
 			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)

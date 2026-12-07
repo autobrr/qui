@@ -344,7 +344,7 @@ func (h *TransfersHandler) Summary(w http.ResponseWriter, r *http.Request) {
 	}
 	res := transferSummaryResponse{Way: summary.Way, Bytes: summary.Bytes, Members: make([]transferMember, len(summary.Members)),
 		Free: summary.Free, FreeKnown: summary.FreeKnown, NoFileAccess: summary.NoFileAccess,
-		StayOnSource: summary.Stay, CrossSeedsLeft: summary.Left, Hints: summary.Hints, NewCategories: summary.NewCategories}
+		StayOnSource: summary.Stay, CrossSeedsLeft: len(summary.Left), Hints: summary.Hints, NewCategories: summary.NewCategories}
 	if res.Hints == nil {
 		res.Hints = []transfer.Hint{}
 	}

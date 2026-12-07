@@ -11,6 +11,7 @@ import (
 
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/transfer"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func allowedOf(t *testing.T, req transfer.Request) []string {
@@ -34,6 +35,7 @@ func TestTransferToInstanceLeavesTheCrossSeedsThatTheRuleDidNotMatch(t *testing.
 
 	_, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, true)
 	require.NoError(t, err)
+	runner.startErr = map[string]error{runningHash: transfer.ErrClaimed}
 	_, err = svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
 	require.NoError(t, err)
 
@@ -49,4 +51,37 @@ func TestTransferToInstanceLeavesTheCrossSeedsThatTheRuleDidNotMatch(t *testing.
 		}
 	}
 	require.Equal(t, runner.previews, runner.started, "the dry run asks for the Transfers that the run starts")
+}
+
+func TestTransferToInstanceDryRunListsOneOfTwoTransfersThatLeaveEachOther(t *testing.T) {
+	svc, db, runner, instanceIDs := transferRig(t, everyActionTorrents())
+	runner.preview = map[string]*transfer.Preview{
+		runningHash: {Way: transfer.WaySFTP, Members: members(runningHash), Left: []infohash.Hash{mustHash(stoppedHash)}},
+		stoppedHash: {Way: transfer.WaySFTP, Members: members(stoppedHash), Left: []infohash.Hash{mustHash(runningHash)}},
+	}
+	rules := []*models.Automation{
+		transferRule(1, instanceIDs[1], models.TransferToInstanceAction{SavePath: "/archive", LeaveCrossSeeds: true, Condition: nameIs("running")}),
+		transferRule(2, instanceIDs[1], models.TransferToInstanceAction{SavePath: "/archive", LeaveCrossSeeds: true, Condition: nameIs("stopped")}),
+	}
+
+	activities, err := svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, true)
+	require.NoError(t, err)
+	var listed []string
+	for _, view := range transferActivities(t, svc, instanceIDs[0], activities) {
+		for _, item := range view.Items {
+			listed = append(listed, item.Hash)
+		}
+	}
+	runner.startErr = map[string]error{runningHash: transfer.ErrClaimed}
+	_, err = svc.applyRulesForInstance(t.Context(), instanceIDs[0], true, rules, false)
+	require.NoError(t, err)
+
+	var started []string
+	for _, activity := range storedTransferActivities(t, db, instanceIDs[0]) {
+		if activity.Outcome == models.ActivityOutcomeSuccess {
+			started = append(started, activity.Hash)
+		}
+	}
+	require.Equal(t, []string{stoppedHash}, started, "the later rule starts first and holds the cross-seed that it leaves")
+	require.Equal(t, started, listed, "the dry run lists the Transfers that the run starts")
 }
