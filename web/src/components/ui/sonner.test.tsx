@@ -94,8 +94,8 @@ describe("Toaster", () => {
     const above = (await screen.findByText("Planned 3 of 300")).closest<HTMLElement>("[data-sonner-toaster]")!
     const other = (await screen.findByText("Torrent added")).closest<HTMLElement>("[data-sonner-toaster]")!
     expect(above).not.toBe(other)
-    expect(above.style.getPropertyValue("--mobile-offset-bottom")).toBe("calc(env(safe-area-inset-bottom) + 5rem)")
-    expect(above.style.getPropertyValue("--offset-bottom")).toBe("calc(env(safe-area-inset-bottom) + 5rem)")
+    expect(above.style.getPropertyValue("--mobile-offset-bottom")).toBe("calc(env(safe-area-inset-bottom) + var(--bottom-bars, 4rem) + 1rem)")
+    expect(above.style.getPropertyValue("--offset-bottom")).toBe("calc(env(safe-area-inset-bottom) + var(--bottom-bars, 4rem) + 1rem)")
     expect(other.style.getPropertyValue("--mobile-offset-bottom")).toBe("16px")
   })
 })

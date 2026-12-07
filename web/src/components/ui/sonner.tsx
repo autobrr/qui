@@ -9,7 +9,7 @@ import { useTheme } from "@/hooks/useTheme"
 
 export const aboveBottomBar = "above-bottom-bar"
 
-const bottomBarGap = "calc(env(safe-area-inset-bottom) + 5rem)"
+const bottomBarGap = "calc(env(safe-area-inset-bottom) + var(--bottom-bars, 4rem) + 1rem)"
 
 const Toaster = ({ id }: { id?: typeof aboveBottomBar }) => {
   const { showsDark } = useTheme()
