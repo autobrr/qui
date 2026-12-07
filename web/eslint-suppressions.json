@@ -67,7 +67,7 @@
   },
   "src/components/cross-seed/CrossSeedRouteForm.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     },
     "shadcn/no-restyle": {
       "count": 1
@@ -75,7 +75,7 @@
   },
   "src/components/cross-seed/DirScanTab.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
+      "count": 2
     },
     "qui/no-direct-effect": {
       "count": 2
@@ -2095,7 +2095,7 @@
       "count": 2
     },
     "qui/button-icon-size": {
-      "count": 22
+      "count": 20
     },
     "qui/incognito-screen": {
       "count": 14

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { createRef, type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { UnsavedHandle } from "@/components/cross-seed/unsaved"
@@ -13,9 +13,11 @@ import type { CrossSeedRoute, FilesystemCapabilities, Instance } from "@/types"
 const mocks = vi.hoisted(() => ({
   instances: { instances: [] as unknown[], updateInstance: vi.fn(), isUpdating: false },
   toastError: vi.fn(),
+  toastSuccess: vi.fn(),
   routeFormProps: [] as { localWrite: boolean; draft: RouteDraft | null; onDraftChange: (draft: RouteDraft | null) => void }[],
   translation: { t: (key: string) => key },
   getCrossSeedRoute: vi.fn().mockResolvedValue(null),
+  getInstances: vi.fn().mockResolvedValue([]),
   routes: { data: [] as CrossSeedRoute[] },
 }))
 
@@ -23,7 +25,7 @@ vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => mocks.translation,
 }))
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError, success: vi.fn() } }))
+vi.mock("sonner", () => ({ toast: { error: mocks.toastError, success: mocks.toastSuccess } }))
 vi.mock("@/components/ui/field-help", () => ({
   FieldHelp: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }))
@@ -35,7 +37,7 @@ vi.mock("@/components/cross-seed/CrossSeedRouteForm", () => ({
     return null
   },
 }))
-vi.mock("@/lib/api", () => ({ api: { getCrossSeedRoute: mocks.getCrossSeedRoute } }))
+vi.mock("@/lib/api", () => ({ api: { getCrossSeedRoute: mocks.getCrossSeedRoute, getInstances: mocks.getInstances } }))
 
 import { HardlinkModeSettings } from "../HardlinkModeSettings"
 
@@ -44,6 +46,7 @@ afterEach(() => {
   vi.clearAllMocks()
   mocks.routes.data = []
   mocks.getCrossSeedRoute.mockResolvedValue(null)
+  mocks.getInstances.mockResolvedValue([])
 })
 
 const noCapabilities: FilesystemCapabilities = { read: false, identity: false, trustedIdentity: false, write: false, content: false }
@@ -245,6 +248,117 @@ describe("HardlinkModeSettings", () => {
 
       await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1))
       expect(screen.queryByText("routeConfirm.title")).toBeNull()
+    })
+
+    it("keeps the route protection confirm locked while the instance saves and open if it fails", async () => {
+      mocks.getCrossSeedRoute.mockResolvedValue(read)
+      saveBaseDirs("/data/more")
+
+      const dialog = await screen.findByRole("alertdialog")
+      const confirm = screen.getByRole<HTMLButtonElement>("button", { name: "rules.saveInstance" })
+      fireEvent.click(confirm)
+
+      await waitFor(() => expect(confirm.disabled).toBe(true))
+      fireEvent.keyDown(dialog, { key: "Escape" })
+      expect(screen.queryByRole("alertdialog")).not.toBeNull()
+
+      const [, callbacks] = mocks.instances.updateInstance.mock.calls[0]
+      act(() => {
+        callbacks.onError(new Error("save failed"))
+        callbacks.onSettled()
+      })
+      await waitFor(() => expect(confirm.disabled).toBe(false))
+      expect(screen.queryByRole("alertdialog")).not.toBeNull()
+    })
+
+    it.each([
+      {
+        name: "retry sends nothing and closes when another session added a base folder to the route",
+        nextRead: () => Promise.resolve({
+          ...read,
+          rows: [...read.rows, { baseDir: "/data/new", mappedPath: "", routedTorrents: 2 }],
+        }),
+        nextInstances: () => Promise.resolve([source, seedbox]),
+        expectedWrites: 1,
+        expectedErrorToast: "routeConfirm.routeChanged",
+        expectedSuccessToast: null,
+        staysOpen: false,
+      },
+      {
+        name: "retry reports success and clears dirty state when the instance save already applied",
+        nextRead: () => Promise.resolve({
+          ...read,
+          rows: [{ baseDir: "/data/more", mappedPath: "", routedTorrents: 7 }],
+        }),
+        nextInstances: () => Promise.resolve([{ ...source, hardlinkBaseDir: "/data/more" }, seedbox]),
+        expectedWrites: 1,
+        expectedErrorToast: null,
+        expectedSuccessToast: "toast.settingsSaved",
+        staysOpen: false,
+      },
+      {
+        name: "retry sends nothing and stays open when the route re-read fails",
+        nextRead: () => Promise.reject(new Error("boom")),
+        nextInstances: () => Promise.resolve([source, seedbox]),
+        expectedWrites: 1,
+        expectedErrorToast: "routeConfirm.routeReadFailed",
+        expectedSuccessToast: null,
+        staysOpen: true,
+      },
+      {
+        name: "retry saves when the route has not changed",
+        nextRead: () => Promise.resolve(read),
+        nextInstances: () => Promise.resolve([source, seedbox]),
+        expectedWrites: 2,
+        expectedErrorToast: null,
+        expectedSuccessToast: "toast.settingsSaved",
+        staysOpen: false,
+      },
+    ])("$name", async ({ nextRead, nextInstances, expectedWrites, expectedErrorToast, expectedSuccessToast, staysOpen }) => {
+      mocks.getCrossSeedRoute.mockResolvedValue(read)
+      saveBaseDirs("/data/more")
+
+      const dialog = await screen.findByRole("alertdialog")
+      const confirm = within(dialog).getByRole<HTMLButtonElement>("button", { name: "rules.saveInstance" })
+      fireEvent.click(confirm)
+      await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1))
+
+      const [, firstCallbacks] = mocks.instances.updateInstance.mock.calls[0]
+      act(() => {
+        firstCallbacks.onError(new Error("save failed"))
+        firstCallbacks.onSettled()
+      })
+      await waitFor(() => expect(confirm.disabled).toBe(false))
+      mocks.toastError.mockClear()
+      mocks.toastSuccess.mockClear()
+
+      mocks.getCrossSeedRoute.mockImplementation(nextRead)
+      mocks.getInstances.mockImplementation(nextInstances)
+      fireEvent.click(confirm)
+
+      if (expectedWrites === 2) {
+        await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(2))
+        const [, secondCallbacks] = mocks.instances.updateInstance.mock.calls[1]
+        act(() => {
+          secondCallbacks.onSuccess()
+          secondCallbacks.onSettled()
+        })
+      }
+      if (expectedErrorToast) {
+        await waitFor(() => expect(mocks.toastError.mock.calls.some(([message]) => message === expectedErrorToast)).toBe(true))
+      }
+      if (expectedSuccessToast) {
+        await waitFor(() => expect(mocks.toastSuccess.mock.calls.some(([message]) => message === expectedSuccessToast)).toBe(true))
+        expect(mocks.toastError).not.toHaveBeenCalled()
+        expect(screen.queryByText("form.unsavedShort")).toBeNull()
+      }
+      if (staysOpen) {
+        await waitFor(() => expect(confirm.disabled).toBe(false))
+        expect(screen.queryByRole("alertdialog")).not.toBeNull()
+      } else {
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+      }
+      expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(expectedWrites)
     })
   })
 
