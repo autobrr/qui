@@ -329,7 +329,14 @@ function MemberList({ summary, hash, targetInstanceId }: { summary: TransferSumm
         <li key={member.hash} className="flex items-start gap-2">
           <span className="min-w-0 flex-1 text-xs leading-5 [overflow-wrap:anywhere]">
             {incognito.torrentName(member)}
-            <span className="block text-muted-foreground">{incognito.savePath(member.savePath)}</span>
+            {member.savePath === member.sourceSavePath ? (
+              <span className="block text-muted-foreground">{t("summary.pathOnBoth", { path: incognito.savePath(member.savePath) })}</span>
+            ) : (
+              <>
+                <span className="block text-muted-foreground">{t("summary.pathOnSource", { path: incognito.savePath(member.sourceSavePath) })}</span>
+                <span className="block text-muted-foreground">{t("summary.pathOnTarget", { path: incognito.savePath(member.savePath) })}</span>
+              </>
+            )}
           </span>
           {member.targetInstanceId !== targetInstanceId ? (
             <Badge variant="outline" className="shrink-0 font-normal">{t("summary.crossSeedInstance", { instance: instanceName(member.targetInstanceId) })}</Badge>

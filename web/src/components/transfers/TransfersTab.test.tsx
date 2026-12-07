@@ -80,7 +80,7 @@ const detail: TransferDetail = {
     { name: "failed", at: "2026-11-17T10:00:07Z", detail: "" },
   ],
   log: [{ at: "2026-11-17T10:00:05Z", message: "Passing 70 B by a Transfer torrent from seedbox to homelab." }],
-  members: [{ hash: "bbbb", name: "Film.2019.2160p-ABC", targetInstanceId: 2, savePath: "/srv/movies", category: "", tags: [] }],
+  members: [{ hash: "bbbb", name: "Film.2019.2160p-ABC", targetInstanceId: 2, savePath: "/srv/movies", sourceSavePath: "/srv/movies", category: "", tags: [] }],
 }
 
 beforeEach(() => {

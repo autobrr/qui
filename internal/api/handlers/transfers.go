@@ -167,6 +167,7 @@ type transferMember struct {
 	Name             string   `json:"name"`
 	TargetInstanceID int      `json:"targetInstanceId"`
 	SavePath         string   `json:"savePath"`
+	SourceSavePath   string   `json:"sourceSavePath"`
 	Category         string   `json:"category"`
 	Tags             []string `json:"tags"`
 }
@@ -312,7 +313,7 @@ func (h *TransfersHandler) Get(w http.ResponseWriter, r *http.Request) {
 			tags = []string{}
 		}
 		res.Members[i] = transferMember{Hash: m.Hash.String(), Name: m.Name, TargetInstanceID: m.TargetInstanceID,
-			SavePath: m.Placement.SavePath, Category: m.Placement.Category, Tags: tags}
+			SavePath: m.Placement.SavePath, SourceSavePath: m.SourceSavePath, Category: m.Placement.Category, Tags: tags}
 	}
 	RespondJSON(w, r, http.StatusOK, res)
 }
@@ -360,7 +361,7 @@ func (h *TransfersHandler) Summary(w http.ResponseWriter, r *http.Request) {
 			tags = []string{}
 		}
 		res.Members[i] = transferMember{Hash: m.Hash.String(), Name: m.Name, TargetInstanceID: m.TargetInstanceID,
-			SavePath: m.Placement.SavePath, Category: m.Placement.Category, Tags: tags}
+			SavePath: m.Placement.SavePath, SourceSavePath: m.SourceSavePath, Category: m.Placement.Category, Tags: tags}
 	}
 	RespondJSON(w, r, http.StatusOK, res)
 }

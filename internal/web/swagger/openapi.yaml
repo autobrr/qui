@@ -11299,6 +11299,7 @@ components:
         - name
         - targetInstanceId
         - savePath
+        - sourceSavePath
         - category
         - tags
       properties:
@@ -11311,6 +11312,10 @@ components:
           description: The Transfer target, or the Cross-seed instance of the target
         savePath:
           type: string
+          description: The save path of the torrent on the target
+        sourceSavePath:
+          type: string
+          description: The save path of the torrent on the source when the Transfer started
         category:
           type: string
         tags:

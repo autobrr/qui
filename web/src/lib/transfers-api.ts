@@ -66,6 +66,7 @@ export interface TransferMember {
   name: TorrentName
   targetInstanceId: number
   savePath: SavePath
+  sourceSavePath: SavePath
   category: TorrentCategory
   tags: TorrentTag[]
 }
