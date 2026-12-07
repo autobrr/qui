@@ -8,8 +8,9 @@ import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
@@ -59,45 +60,50 @@ export function AddRuleDialog({ instanceId, open, onOpenChange, feedsData, categ
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("addRuleDialog.title")}</DialogTitle>
-          <DialogDescription>{t("addRuleDialog.description")}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="add-rule-name">{t("addRuleDialog.ruleName")}</Label>
-            <Input
-              id="add-rule-name"
-              placeholder={t("addRuleDialog.ruleNamePlaceholder")}
-              value={draft.name}
-              onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
-            />
-          </div>
-
-          <Separator />
-
-          <RuleFormFields
-            state={draft.form}
-            onChange={handleFieldChange}
-            feeds={feeds}
-            categories={categories}
-            availableTags={availableTags}
-            idPrefix="add"
-          />
-        </div>
-        <DialogFooter className="sm:flex-wrap">
-          <DraftPreviewButton instanceId={instanceId} feedsData={feedsData} draftOf={() => ruleOf(draft.form)} />
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+    <ResponsiveDialog
+      kind="form"
+      size="wide"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("addRuleDialog.title")}
+      description={t("addRuleDialog.description")}
+      footer={(
+        <DialogActions
+          note={<p className="text-xs text-muted-foreground">{t("rules.previewNote")}</p>}
+          secondary={<DraftPreviewButton instanceId={instanceId} feedsData={feedsData} draftOf={() => ruleOf(draft.form)} />}
+        >
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("addRuleDialog.cancel")}
           </Button>
-          <Button onClick={handleSubmit}>
+          <Button type="button" onClick={handleSubmit}>
             {t("addRuleDialog.createRule")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      )}
+    >
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="add-rule-name">{t("addRuleDialog.ruleName")}</Label>
+          <Input
+            id="add-rule-name"
+            placeholder={t("addRuleDialog.ruleNamePlaceholder")}
+            value={draft.name}
+            onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
+          />
+        </div>
+
+        <Separator />
+
+        <RuleFormFields
+          state={draft.form}
+          onChange={handleFieldChange}
+          feeds={feeds}
+          categories={categories}
+          availableTags={availableTags}
+          idPrefix="add"
+        />
+      </div>
+    </ResponsiveDialog>
   )
 }
 
@@ -132,40 +138,45 @@ export function EditRuleDialog({ instanceId, open, onOpenChange, ruleName, rule,
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("editRuleDialog.title", { name: ruleName })}</DialogTitle>
-          <DialogDescription>{t("editRuleDialog.description")}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 py-4">
-          <RuleFormFields
-            state={formState}
-            onChange={handleFieldChange}
-            feeds={feeds}
-            categories={categories}
-            availableTags={availableTags}
-            idPrefix="edit"
-          />
-
-          {lastMatchDate && (
-            <div className="space-y-2">
-              <Label>{t("ruleForm.lastMatch")}</Label>
-              <p className="text-sm text-muted-foreground">{formatDate(lastMatchDate)}</p>
-            </div>
-          )}
-        </div>
-        <DialogFooter className="sm:flex-wrap">
-          <DraftPreviewButton instanceId={instanceId} feedsData={feedsData} draftOf={() => ruleOf(formState, rule)} />
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+    <ResponsiveDialog
+      kind="form"
+      size="wide"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("editRuleDialog.title", { name: ruleName })}
+      description={t("editRuleDialog.description")}
+      footer={(
+        <DialogActions
+          note={<p className="text-xs text-muted-foreground">{t("rules.previewNote")}</p>}
+          secondary={<DraftPreviewButton instanceId={instanceId} feedsData={feedsData} draftOf={() => ruleOf(formState, rule)} />}
+        >
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("editRuleDialog.cancel")}
           </Button>
-          <Button onClick={handleSubmit} pending={saving}>
+          <Button type="button" onClick={handleSubmit} pending={saving}>
             {t("editRuleDialog.saveChanges")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      )}
+    >
+      <div className="space-y-4">
+        <RuleFormFields
+          state={formState}
+          onChange={handleFieldChange}
+          feeds={feeds}
+          categories={categories}
+          availableTags={availableTags}
+          idPrefix="edit"
+        />
+
+        {lastMatchDate && (
+          <div className="space-y-2">
+            <Label>{t("ruleForm.lastMatch")}</Label>
+            <p className="text-sm text-muted-foreground">{formatDate(lastMatchDate)}</p>
+          </div>
+        )}
+      </div>
+    </ResponsiveDialog>
   )
 }
 
@@ -183,12 +194,11 @@ function DraftPreviewButton({ instanceId, feedsData, draftOf }: DraftPreviewButt
 
   return (
     <>
-      <p className="text-xs text-muted-foreground sm:basis-full">{t("rules.previewNote")}</p>
-      <Button variant="outline" className="sm:mr-auto" onClick={() => {
+      <Button type="button" variant="outline" onClick={() => {
         previewRuns += 1
         setPreview({ draft: { rule: draftOf(), run: previewRuns }, open: true })
       }}>
-        <Eye className="size-4" />
+        <Eye />
         {t("rules.previewMatches")}
       </Button>
       <RulePreviewSheet

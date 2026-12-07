@@ -7,8 +7,9 @@ import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -59,49 +60,53 @@ export function AddFeedDialog({ instanceId, open, onOpenChange, feedsData }: Add
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("addFeedDialog.title")}</DialogTitle>
-          <DialogDescription>{t("addFeedDialog.description")}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="feed-url">{t("addFeedDialog.feedUrl")}</Label>
-            <Input
-              id="feed-url"
-              placeholder={t("addFeedDialog.feedUrlPlaceholder")}
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="feed-path">{t("addFeedDialog.folder")}</Label>
-            <Select value={path} onValueChange={setPath}>
-              <SelectTrigger id="feed-path">
-                <SelectValue placeholder={t("addFeedDialog.root")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ROOT_FOLDER_VALUE}>{t("addFeedDialog.root")}</SelectItem>
-                {folders.map((folder) => (
-                  <SelectItem key={folder} value={folder}>
-                    {folder}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+    <ResponsiveDialog
+      kind="form"
+      size="default"
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissible={!addFeed.isPending}
+      title={t("addFeedDialog.title")}
+      description={t("addFeedDialog.description")}
+      footer={(
+        <DialogActions>
+          <Button type="button" variant="outline" disabled={addFeed.isPending} onClick={() => onOpenChange(false)}>
             {t("addFeedDialog.cancel")}
           </Button>
-          <Button onClick={handleSubmit} pending={addFeed.isPending}>
+          <Button type="button" onClick={handleSubmit} pending={addFeed.isPending}>
             {t("addFeedDialog.addFeed")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      )}
+    >
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="feed-url">{t("addFeedDialog.feedUrl")}</Label>
+          <Input
+            id="feed-url"
+            placeholder={t("addFeedDialog.feedUrlPlaceholder")}
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="feed-path">{t("addFeedDialog.folder")}</Label>
+          <Select value={path} onValueChange={setPath}>
+            <SelectTrigger id="feed-path" className="w-full">
+              <SelectValue placeholder={t("addFeedDialog.root")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ROOT_FOLDER_VALUE}>{t("addFeedDialog.root")}</SelectItem>
+              {folders.map((folder) => (
+                <SelectItem key={folder} value={folder}>
+                  {folder}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+    </ResponsiveDialog>
   )
 }
 
@@ -131,32 +136,33 @@ export function AddFolderDialog({ instanceId, open, onOpenChange }: AddFolderDia
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("addFolderDialog.title")}</DialogTitle>
-          <DialogDescription>{t("addFolderDialog.description")}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="folder-path">{t("addFolderDialog.folderPath")}</Label>
-            <Input
-              id="folder-path"
-              placeholder={t("addFolderDialog.folderPathPlaceholder")}
-              value={path}
-              onChange={(e) => setPath(e.target.value)}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+    <ResponsiveDialog
+      kind="quick"
+      size="sm"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("addFolderDialog.title")}
+      description={t("addFolderDialog.description")}
+      footer={(
+        <DialogActions>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("addFolderDialog.cancel")}
           </Button>
-          <Button onClick={handleSubmit}>
+          <Button type="button" onClick={handleSubmit}>
             {t("addFolderDialog.createFolder")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      )}
+    >
+      <div className="space-y-2">
+        <Label htmlFor="folder-path">{t("addFolderDialog.folderPath")}</Label>
+        <Input
+          id="folder-path"
+          placeholder={t("addFolderDialog.folderPathPlaceholder")}
+          value={path}
+          onChange={(e) => setPath(e.target.value)}
+        />
+      </div>
+    </ResponsiveDialog>
   )
 }

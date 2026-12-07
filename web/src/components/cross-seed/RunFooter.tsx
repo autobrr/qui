@@ -3,16 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Button } from "@/components/ui/button"
 import { CardFooter } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -98,19 +89,14 @@ interface CancelRunDialogProps {
 export function CancelRunDialog({ open, onOpenChange, onCancel, title, description }: CancelRunDialogProps) {
   const { t } = useTranslation("crossseed")
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("cancelDialog.keepRunning")}</AlertDialogCancel>
-          <AlertDialogAction onClick={onCancel} variant="destructive">
-            {t("cancelDialog.cancelRun")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      cancelLabel={t("cancelDialog.keepRunning")}
+      confirmLabel={t("cancelDialog.cancelRun")}
+      onConfirm={onCancel}
+    />
   )
 }

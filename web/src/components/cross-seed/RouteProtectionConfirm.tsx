@@ -3,20 +3,13 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
+import { confirmProtectedRoute, type RouteRetryCheck } from "@/components/cross-seed/routeProtection"
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { crossSeedRouteKey, useCrossSeedRoutes } from "@/hooks/useCrossSeedRoutes"
 import { api } from "@/lib/api"
 import type { CrossSeedRouteStatus } from "@/types"
-import { useQueries, useQuery } from "@tanstack/react-query"
+import { QueryClientContext, useQueries, useQuery } from "@tanstack/react-query"
+import { useContext, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 export function countRoutedTorrents(rows: CrossSeedRouteStatus["rows"]): number | null {
@@ -54,24 +47,53 @@ export function RouteProtectionConfirmDialog({
   onOpenChange,
   onConfirm,
   confirmLabel,
+  retryCheck,
   ...notice
-}: RouteProtectionNoticeProps & { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void; confirmLabel: string }) {
+}: RouteProtectionNoticeProps & {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onConfirm: () => void | Promise<unknown>
+  confirmLabel: string
+  retryCheck?: RouteRetryCheck
+}) {
   const { t } = useTranslation("crossseed")
+  const queryClient = useContext(QueryClientContext)
+  const [retry, setRetry] = useState(false)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (!open) setRetry(false)
+  }
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) setRetry(false)
+    onOpenChange(nextOpen)
+  }
+
+  const handleConfirm = retryCheck
+    ? () => confirmProtectedRoute({
+      source: { id: retryCheck.sourceId, name: notice.sourceName },
+      t,
+      retry,
+      check: retryCheck,
+      queryClient,
+      onFailed: () => setRetry(true),
+      run: () => Promise.resolve(onConfirm()),
+    })
+    : onConfirm
+
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("routeConfirm.title")}</AlertDialogTitle>
-        </AlertDialogHeader>
-        <AlertDialogDescription asChild>
-          <div><RouteProtectionNotice {...notice} /></div>
-        </AlertDialogDescription>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("routeConfirm.cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} disabled={notice.routedTorrents === undefined}>{confirmLabel}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      reversible={!notice.clear}
+      title={t("routeConfirm.title")}
+      description={<RouteProtectionNotice {...notice} />}
+      cancelLabel={t("routeConfirm.cancel")}
+      confirmLabel={confirmLabel}
+      confirmDisabled={notice.routedTorrents === undefined}
+      onConfirm={handleConfirm}
+    />
   )
 }
 

@@ -21,15 +21,6 @@ import {
   XCircle
 } from "lucide-react"
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -38,14 +29,6 @@ import {
   CardHeader,
   CardTitle
 } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -73,8 +56,10 @@ import { Disclosure } from "@/components/cross-seed/Disclosure"
 import { DirectoryCard } from "@/components/cross-seed/DirScanDirectoryCard"
 import { DirectoryStatusBadge, RunFilesBadge } from "@/components/cross-seed/DirScanRunStatus"
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
+import { DialogActions } from "@/components/kit/DialogActions"
 import { EmptyTile } from "@/components/kit/EmptyTile"
 import { ListPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Section } from "@/components/kit/Section"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
@@ -488,16 +473,14 @@ function DirectoryDetails({ directoryId, path, formatDateTime, formatRelativeTim
   const [expandedRunId, setExpandedRunId] = useState<number | null>(null)
   const [showResetDialog, setShowResetDialog] = useState(false)
 
-  const handleReset = useCallback(() => {
-    resetFiles.mutate(undefined, {
-      onSuccess: () => {
-        toast.success(t("dirScan.resetFilesSuccess"))
-        setShowResetDialog(false)
-      },
-      onError: (error) => {
-        toast.error(t("dirScan.toast.resetFailed", { error: incognito.reason(error.message) }))
-      },
-    })
+  const handleReset = useCallback(async () => {
+    try {
+      await resetFiles.mutateAsync()
+      toast.success(t("dirScan.resetFilesSuccess"))
+    } catch (error) {
+      toast.error(t("dirScan.toast.resetFailed", { error: incognito.reason(error instanceof Error ? error.message : String(error)) }))
+      throw error
+    }
   }, [t, incognito, resetFiles])
 
   const handleRequeueNoMatch = useCallback(() => {
@@ -590,33 +573,15 @@ function DirectoryDetails({ directoryId, path, formatDateTime, formatRelativeTim
         )}
       </CardContent>
 
-      <AlertDialog
+      <ConfirmDialog
         open={showResetDialog}
-        onOpenChange={(open) => {
-          if (resetFiles.isPending) return
-          setShowResetDialog(open)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("dirScan.resetScanProgressTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("dirScan.resetScanProgressDescription")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={resetFiles.isPending}>{t("dirScan.deleteDialog.cancel")}</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              onClick={handleReset}
-              disabled={resetFiles.isPending}
-            >
-              {resetFiles.isPending && <Loader2 className="size-4 mr-2 animate-spin" />}
-              {t("dirScan.resetFilesButton")}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={setShowResetDialog}
+        title={t("dirScan.resetScanProgressTitle")}
+        description={t("dirScan.resetScanProgressDescription")}
+        cancelLabel={t("dirScan.deleteDialog.cancel")}
+        confirmLabel={t("dirScan.resetFilesButton")}
+        onConfirm={handleReset}
+      />
     </Card>
   )
 }
@@ -754,283 +719,279 @@ function SettingsDialog({ open, onOpenChange, settings, instances }: SettingsDia
   }, [t, incognito, form, updateSettings, onOpenChange])
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="max-w-lg max-h-[90dvh] flex flex-col"
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          const content = event.currentTarget as HTMLElement
-          content.focus()
-        }}
-      >
-        <DialogHeader className="flex-shrink-0">
-          <DialogTitle>{t("dirScan.settingsDialog.title")}</DialogTitle>
-          <DialogDescription>
-            {t("dirScan.settingsDialog.description")}
-          </DialogDescription>
-        </DialogHeader>
+    <ResponsiveDialog
+      kind="form"
+      size="default"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("dirScan.settingsDialog.title")}
+      description={t("dirScan.settingsDialog.description")}
+      onOpenAutoFocus={(event) => {
+        event.preventDefault()
+        if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+      }}
+      footer={(
+        <DialogActions>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t("dirScan.settingsDialog.cancel")}
+          </Button>
+          <Button type="button" onClick={handleSave}>
+            {t("dirScan.settingsDialog.save")}
+          </Button>
+        </DialogActions>
+      )}
+    >
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="match-mode" className="flex items-center gap-1">
+            {t("dirScan.settingsDialog.matchModeLabel")}
+            <FieldHelp>{t("dirScan.settingsDialog.matchModeHelp")}</FieldHelp>
+          </Label>
+          <Select
+            value={form.matchMode}
+            onValueChange={(value: DirScanMatchMode) =>
+              setForm((prev) => ({ ...prev, matchMode: value }))
+            }
+          >
+            <SelectTrigger id="match-mode" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="strict">{t("dirScan.settingsDialog.matchModeStrict")}</SelectItem>
+              <SelectItem value="flexible">{t("dirScan.settingsDialog.matchModeFlexible")}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
-        <div className="space-y-4 flex-1 overflow-y-auto min-h-0">
-          <div className="space-y-2">
-            <Label htmlFor="match-mode" className="flex items-center gap-1">
-              {t("dirScan.settingsDialog.matchModeLabel")}
-              <FieldHelp>{t("dirScan.settingsDialog.matchModeHelp")}</FieldHelp>
+        <div className="space-y-2 rounded-lg border p-3">
+          <div className="flex items-center gap-2">
+            <Switch
+              id="max-searchee-age-enabled"
+              checked={ageFilterEnabled}
+              onCheckedChange={(checked) => {
+                setForm((prev) => ({
+                  ...prev,
+                  maxSearcheeAgeDays: checked ? Math.max(prev.maxSearcheeAgeDays || 0, 7) : 0,
+                }))
+              }}
+            />
+            <Label htmlFor="max-searchee-age-enabled" className="flex items-center gap-1">
+              {t("dirScan.settingsDialog.maxAgeEnabled")}
+              <FieldHelp>
+                {t("dirScan.settingsDialog.maxAgeHelp")}{" "}
+                {t("dirScan.settingsDialog.maxAgeWebhookHelp")}
+              </FieldHelp>
             </Label>
-            <Select
-              value={form.matchMode}
-              onValueChange={(value: DirScanMatchMode) =>
-                setForm((prev) => ({ ...prev, matchMode: value }))
-              }
-            >
-              <SelectTrigger id="match-mode">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="strict">{t("dirScan.settingsDialog.matchModeStrict")}</SelectItem>
-                <SelectItem value="flexible">{t("dirScan.settingsDialog.matchModeFlexible")}</SelectItem>
-              </SelectContent>
-            </Select>
           </div>
 
-          <div className="space-y-2 rounded-lg border p-3">
-            <div className="flex items-center gap-2">
-              <Switch
-                id="max-searchee-age-enabled"
-                checked={ageFilterEnabled}
-                onCheckedChange={(checked) => {
+          {ageFilterEnabled && (
+            <>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="max-searchee-age-days"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={form.maxSearcheeAgeDays}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      maxSearcheeAgeDays: Math.max(1, Number.parseInt(e.target.value, 10) || 1),
+                    }))
+                  }
+                  className="w-28"
+                />
+                <span className="text-sm text-muted-foreground">{t("dirScan.settingsDialog.days")}</span>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {ageFilterPresets.map((days) => (
+                  <Button
+                    key={days}
+                    type="button"
+                    variant={form.maxSearcheeAgeDays === days ? "default" : "outline"}
+                    size="sm"
+                    onClick={() =>
+                      setForm((prev) => ({ ...prev, maxSearcheeAgeDays: days }))
+                    }
+                  >
+                    {days}d
+                  </Button>
+                ))}
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                {t("dirScan.settingsDialog.currentCutoff", { cutoff: ageFilterCutoffPreview })}
+              </p>
+            </>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Switch
+            id="allow-partial"
+            checked={form.allowPartial}
+            onCheckedChange={(checked) =>
+              setForm((prev) => ({ ...prev, allowPartial: checked }))
+            }
+          />
+          <Label htmlFor="allow-partial" className="flex items-center gap-1">
+            {t("dirScan.settingsDialog.allowPartial")}
+            <FieldHelp>{t("dirScan.settingsDialog.allowPartialHelp")}</FieldHelp>
+          </Label>
+        </div>
+
+        {form.allowPartial && (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="min-piece-ratio" className="flex items-center gap-1">
+                {t("dirScan.settingsDialog.minPieceRatioLabel")}
+                <FieldHelp>{t("dirScan.settingsDialog.minPieceRatioHelp")}</FieldHelp>
+              </Label>
+              <Input
+                id="min-piece-ratio"
+                type="number"
+                min={0}
+                max={100}
+                value={form.minPieceRatio}
+                onChange={(e) =>
                   setForm((prev) => ({
                     ...prev,
-                    maxSearcheeAgeDays: checked ? Math.max(prev.maxSearcheeAgeDays || 0, 7) : 0,
+                    minPieceRatio: parseFloat(e.target.value) || 0,
                   }))
-                }}
+                }
               />
-              <Label htmlFor="max-searchee-age-enabled" className="flex items-center gap-1">
-                {t("dirScan.settingsDialog.maxAgeEnabled")}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Switch
+                id="skip-piece-boundary"
+                checked={form.skipPieceBoundarySafetyCheck}
+                onCheckedChange={(checked) =>
+                  setForm((prev) => ({ ...prev, skipPieceBoundarySafetyCheck: checked }))
+                }
+              />
+              <Label htmlFor="skip-piece-boundary" className="flex items-center gap-1">
+                {t("dirScan.settingsDialog.skipPieceBoundarySafetyCheck")}
                 <FieldHelp>
-                  {t("dirScan.settingsDialog.maxAgeHelp")}{" "}
-                  {t("dirScan.settingsDialog.maxAgeWebhookHelp")}
+                  {t("dirScan.settingsDialog.skipPieceBoundarySafetyCheckHelp")}{" "}
+                  {t("dirScan.settingsDialog.skipPieceBoundarySafetyCheckDescription")}
                 </FieldHelp>
               </Label>
             </div>
 
-            {ageFilterEnabled && (
-              <>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id="max-searchee-age-days"
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={form.maxSearcheeAgeDays}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        maxSearcheeAgeDays: Math.max(1, Number.parseInt(e.target.value, 10) || 1),
-                      }))
-                    }
-                    className="w-28"
-                  />
-                  <span className="text-sm text-muted-foreground">{t("dirScan.settingsDialog.days")}</span>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {ageFilterPresets.map((days) => (
-                    <Button
-                      key={days}
-                      type="button"
-                      variant={form.maxSearcheeAgeDays === days ? "default" : "outline"}
-                      size="sm"
-                      onClick={() =>
-                        setForm((prev) => ({ ...prev, maxSearcheeAgeDays: days }))
-                      }
-                    >
-                      {days}d
-                    </Button>
-                  ))}
-                </div>
-
-                <p className="text-xs text-muted-foreground">
-                  {t("dirScan.settingsDialog.currentCutoff", { cutoff: ageFilterCutoffPreview })}
-                </p>
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Switch
-              id="allow-partial"
-              checked={form.allowPartial}
-              onCheckedChange={(checked) =>
-                setForm((prev) => ({ ...prev, allowPartial: checked }))
-              }
-            />
-            <Label htmlFor="allow-partial" className="flex items-center gap-1">
-              {t("dirScan.settingsDialog.allowPartial")}
-              <FieldHelp>{t("dirScan.settingsDialog.allowPartialHelp")}</FieldHelp>
-            </Label>
-          </div>
-
-          {form.allowPartial && (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="min-piece-ratio" className="flex items-center gap-1">
-                  {t("dirScan.settingsDialog.minPieceRatioLabel")}
-                  <FieldHelp>{t("dirScan.settingsDialog.minPieceRatioHelp")}</FieldHelp>
-                </Label>
-                <Input
-                  id="min-piece-ratio"
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={form.minPieceRatio}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      minPieceRatio: parseFloat(e.target.value) || 0,
-                    }))
-                  }
-                />
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="skip-piece-boundary"
-                  checked={form.skipPieceBoundarySafetyCheck}
-                  onCheckedChange={(checked) =>
-                    setForm((prev) => ({ ...prev, skipPieceBoundarySafetyCheck: checked }))
-                  }
-                />
-                <Label htmlFor="skip-piece-boundary" className="flex items-center gap-1">
-                  {t("dirScan.settingsDialog.skipPieceBoundarySafetyCheck")}
-                  <FieldHelp>
-                    {t("dirScan.settingsDialog.skipPieceBoundarySafetyCheckHelp")}{" "}
-                    {t("dirScan.settingsDialog.skipPieceBoundarySafetyCheckDescription")}
-                  </FieldHelp>
-                </Label>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="download-missing-files"
-                  checked={form.downloadMissingFiles}
-                  onCheckedChange={(checked) =>
-                    setForm((prev) => ({ ...prev, downloadMissingFiles: checked }))
-                  }
-                />
-                <Label htmlFor="download-missing-files" className="flex items-center gap-1">
-                  {t("dirScan.settingsDialog.downloadMissingFiles")}
-                  <FieldHelp>{t("dirScan.settingsDialog.downloadMissingFilesHelp")}</FieldHelp>
-                </Label>
-              </div>
-            </>
-          )}
-
-          <div className="flex items-center gap-2">
-            <Switch
-              id="start-paused"
-              checked={form.startPaused}
-              onCheckedChange={(checked) =>
-                setForm((prev) => ({ ...prev, startPaused: checked }))
-              }
-            />
-            <Label htmlFor="start-paused" className="flex items-center gap-1">
-              {t("dirScan.settingsDialog.startPaused")}
-              <FieldHelp>{t("dirScan.settingsDialog.startPausedHelp")}</FieldHelp>
-            </Label>
-          </div>
-
-          <Disclosure
-            title={t("dirScan.settingsDialog.advanced")}
-            summary={t("dirScan.settingsDialog.advancedSummary", { tolerance: form.sizeTolerancePercent, max: form.maxSearcheesPerRun })}
-          >
-            <div className="space-y-2">
-              <Label htmlFor="size-tolerance" className="flex items-center gap-1">
-                {t("dirScan.settingsDialog.sizeToleranceLabel")}
-                <FieldHelp>{t("dirScan.settingsDialog.sizeToleranceHelp")}</FieldHelp>
-              </Label>
-              <Input
-                id="size-tolerance"
-                type="number"
-                min={0}
-                max={10}
-                step={0.5}
-                value={form.sizeTolerancePercent}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    sizeTolerancePercent: parseFloat(e.target.value) || 0,
-                  }))
+            <div className="flex items-center gap-2">
+              <Switch
+                id="download-missing-files"
+                checked={form.downloadMissingFiles}
+                onCheckedChange={(checked) =>
+                  setForm((prev) => ({ ...prev, downloadMissingFiles: checked }))
                 }
               />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="max-searchees-per-run" className="flex items-center gap-1">
-                {t("dirScan.settingsDialog.maxSearcheesPerRunLabel")}
-                <FieldHelp>{t("dirScan.settingsDialog.maxSearcheesPerRunHelp")}</FieldHelp>
+              <Label htmlFor="download-missing-files" className="flex items-center gap-1">
+                {t("dirScan.settingsDialog.downloadMissingFiles")}
+                <FieldHelp>{t("dirScan.settingsDialog.downloadMissingFilesHelp")}</FieldHelp>
               </Label>
-              <Input
-                id="max-searchees-per-run"
-                type="number"
-                min={0}
-                step={1}
-                value={form.maxSearcheesPerRun}
-                onChange={(e) =>
-                  setForm((prev) => {
-                    const parsed = Number.parseInt(e.target.value, 10)
-                    return {
-                      ...prev,
-                      maxSearcheesPerRun: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
-                    }
-                  })
-                }
-              />
             </div>
+          </>
+        )}
 
-          </Disclosure>
-
-          <div className="space-y-2">
-            <Label className="flex items-center gap-1">
-              {t("dirScan.settingsDialog.defaultCategory")}
-              <FieldHelp>{t("dirScan.settingsDialog.defaultCategoryHelp")}</FieldHelp>
-            </Label>
-            <MultiSelect
-              options={categorySelectOptions}
-              selected={form.category ? [form.category] : []}
-              onChange={(values) =>
-                setForm((prev) => ({ ...prev, category: values.at(-1) ?? "" }))
-              }
-              placeholder={defaultCategoryPlaceholder}
-              creatable
-              disabled={updateSettings.isPending}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>{t("dirScan.settingsDialog.tags")}</Label>
-            <MultiSelect
-              options={tagSelectOptions}
-              selected={form.tags}
-              onChange={(values) =>
-                setForm((prev) => ({ ...prev, tags: values }))
-              }
-              placeholder={tagPlaceholder}
-              creatable
-              disabled={updateSettings.isPending}
-            />
-          </div>
+        <div className="flex items-center gap-2">
+          <Switch
+            id="start-paused"
+            checked={form.startPaused}
+            onCheckedChange={(checked) =>
+              setForm((prev) => ({ ...prev, startPaused: checked }))
+            }
+          />
+          <Label htmlFor="start-paused" className="flex items-center gap-1">
+            {t("dirScan.settingsDialog.startPaused")}
+            <FieldHelp>{t("dirScan.settingsDialog.startPausedHelp")}</FieldHelp>
+          </Label>
         </div>
 
-        <DialogFooter className="flex-shrink-0">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("dirScan.settingsDialog.cancel")}
-          </Button>
-          <Button onClick={handleSave}>
-            {t("dirScan.settingsDialog.save")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <Disclosure
+          title={t("dirScan.settingsDialog.advanced")}
+          summary={t("dirScan.settingsDialog.advancedSummary", { tolerance: form.sizeTolerancePercent, max: form.maxSearcheesPerRun })}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="size-tolerance" className="flex items-center gap-1">
+              {t("dirScan.settingsDialog.sizeToleranceLabel")}
+              <FieldHelp>{t("dirScan.settingsDialog.sizeToleranceHelp")}</FieldHelp>
+            </Label>
+            <Input
+              id="size-tolerance"
+              type="number"
+              min={0}
+              max={10}
+              step={0.5}
+              value={form.sizeTolerancePercent}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  sizeTolerancePercent: parseFloat(e.target.value) || 0,
+                }))
+              }
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="max-searchees-per-run" className="flex items-center gap-1">
+              {t("dirScan.settingsDialog.maxSearcheesPerRunLabel")}
+              <FieldHelp>{t("dirScan.settingsDialog.maxSearcheesPerRunHelp")}</FieldHelp>
+            </Label>
+            <Input
+              id="max-searchees-per-run"
+              type="number"
+              min={0}
+              step={1}
+              value={form.maxSearcheesPerRun}
+              onChange={(e) =>
+                setForm((prev) => {
+                  const parsed = Number.parseInt(e.target.value, 10)
+                  return {
+                    ...prev,
+                    maxSearcheesPerRun: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
+                  }
+                })
+              }
+            />
+          </div>
+
+        </Disclosure>
+
+        <div className="space-y-2">
+          <Label className="flex items-center gap-1">
+            {t("dirScan.settingsDialog.defaultCategory")}
+            <FieldHelp>{t("dirScan.settingsDialog.defaultCategoryHelp")}</FieldHelp>
+          </Label>
+          <MultiSelect
+            options={categorySelectOptions}
+            selected={form.category ? [form.category] : []}
+            onChange={(values) =>
+              setForm((prev) => ({ ...prev, category: values.at(-1) ?? "" }))
+            }
+            placeholder={defaultCategoryPlaceholder}
+            creatable
+            disabled={updateSettings.isPending}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label>{t("dirScan.settingsDialog.tags")}</Label>
+          <MultiSelect
+            options={tagSelectOptions}
+            selected={form.tags}
+            onChange={(values) =>
+              setForm((prev) => ({ ...prev, tags: values }))
+            }
+            placeholder={tagPlaceholder}
+            creatable
+            disabled={updateSettings.isPending}
+          />
+        </div>
+      </div>
+    </ResponsiveDialog>
   )
 }
 
@@ -1150,245 +1111,246 @@ function DirectoryDialog({ open, onOpenChange, directory, instances }: Directory
   const isPending = createDirectory.isPending || updateDirectory.isPending
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[90dvh] flex flex-col">
-        <DialogHeader className="flex-shrink-0">
-          <DialogTitle>{isEditing ? t("dirScan.directoryDialog.editTitle") : t("dirScan.directoryDialog.addTitle")}</DialogTitle>
-          <DialogDescription>
-            {isEditing ? t("dirScan.directoryDialog.editDescription") : t("dirScan.directoryDialog.addDescription")}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4 flex-1 overflow-y-auto min-h-0">
-          <div className="space-y-2">
-            <Label htmlFor="dir-path">{t("dirScan.directoryDialog.pathLabel")}</Label>
-            <Input
-              id="dir-path"
-              placeholder={t("dirScan.directoryDialog.pathPlaceholder")}
-              value={form.path}
-              onChange={(e) => setForm((prev) => ({ ...prev, path: e.target.value }))}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="target-instance">{t("dirScan.directoryDialog.instanceLabel")}</Label>
-            <Select
-              value={String(form.targetInstanceId)}
-              onValueChange={(value) =>
-                setForm((prev) => ({ ...prev, targetInstanceId: parseInt(value, 10) }))
-              }
-            >
-              <SelectTrigger id="target-instance">
-                <SelectValue placeholder={t("dirScan.directoryDialog.selectInstance")} />
-              </SelectTrigger>
-              <SelectContent>
-                {instances.map((instance) => (
-                  <SelectItem key={instance.id} value={String(instance.id)}>
-                    {instance.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {targetInstance && !targetInstance.capabilities.identity && (
-              <p className="text-xs text-muted-foreground">
-                {t("dirScan.directoryDialog.remoteNoIdentityNote")}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label className="flex items-center gap-1">
-              {t("dirScan.directoryDialog.categoryOverrideLabel")}
-              <FieldHelp>{t("dirScan.directoryDialog.categoryOverrideHelp")}</FieldHelp>
-            </Label>
-            <MultiSelect
-              options={directoryCategoryOptions}
-              selected={form.category ? [form.category] : []}
-              onChange={(values) =>
-                setForm((prev) => ({ ...prev, category: values.at(-1) ?? "" }))
-              }
-              placeholder={
-                directoryCategoryOptions.length ? t("dirScan.directoryDialog.useGlobalCategory") : t("dirScan.directoryDialog.typeToAddCategory")
-              }
-              creatable
-              disabled={isPending}
-            />
-            {targetInstanceMetadataError && (
-              <p className="text-xs text-muted-foreground">
-                {t("dirScan.directoryDialog.categoryLoadError")}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label className="flex items-center gap-1">
-              {t("dirScan.directoryDialog.additionalTagsLabel")}
-              <FieldHelp>
-                <Trans
-                  ns="crossseed"
-                  i18nKey="dirScan.tagsDescription"
-                  components={{
-                    dirscan: <span className="font-mono" />,
-                    needsReview: <span className="font-mono" />,
-                  }}
-                />
-              </FieldHelp>
-            </Label>
-            <MultiSelect
-              options={directoryTagOptions}
-              selected={form.tags ?? []}
-              onChange={(values) => setForm((prev) => ({ ...prev, tags: values }))}
-              placeholder={
-                directoryTagOptions.length ? t("dirScan.directoryDialog.addTagsOptional") : t("dirScan.directoryDialog.typeToAddTags")
-              }
-              creatable
-              disabled={isPending}
-            />
-            {targetInstanceMetadataError && (
-              <p className="text-xs text-muted-foreground">
-                {t("dirScan.directoryDialog.tagsLoadError")}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="scan-interval" className="flex items-center gap-1">
-              {t("dirScan.directoryDialog.intervalLabel")}
-              <FieldHelp>{t("dirScan.directoryDialog.intervalHelp")}</FieldHelp>
-            </Label>
-            <Input
-              id="scan-interval"
-              type="number"
-              min={60}
-              value={form.scanIntervalMinutes}
-              onChange={(e) => {
-                const parsed = parseInt(e.target.value, 10)
-                setForm((prev) => ({
-                  ...prev,
-                  scanIntervalMinutes: Number.isNaN(parsed) ? 1440 : Math.max(parsed, 60),
-                }))
-              }}
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Switch
-              id="dir-skip-individual-episodes"
-              checked={form.skipIndividualEpisodes ?? false}
-              onCheckedChange={(checked) =>
-                setForm((prev) => ({ ...prev, skipIndividualEpisodes: checked }))
-              }
-            />
-            <Label htmlFor="dir-skip-individual-episodes" className="flex items-center gap-1">
-              {t("dirScan.directoryDialog.skipIndividualEpisodesLabel")}
-              <FieldHelp>{t("dirScan.directoryDialog.skipIndividualEpisodesHelp")}</FieldHelp>
-            </Label>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Switch
-              id="dir-enabled"
-              checked={form.enabled}
-              onCheckedChange={(checked) =>
-                setForm((prev) => ({ ...prev, enabled: checked }))
-              }
-            />
-            <Label htmlFor="dir-enabled">{t("dirScan.directoryDialog.enabledLabel")}</Label>
-          </div>
-
-          <Disclosure
-            title={t("dirScan.directoryDialog.advanced")}
-            summary={t("dirScan.directoryDialog.advancedSummary")}
-            forceOpen={Boolean(form.qbitPathPrefix || form.allowedDownloadClients?.length)}
-          >
-            <div className="space-y-2">
-              <Label htmlFor="qbit-path-prefix" className="flex items-center gap-1">
-                {t("dirScan.directoryDialog.qbitPathPrefixLabel")}
-                <FieldHelp>{t("dirScan.directoryDialog.qbitPathPrefixHelp")}</FieldHelp>
-              </Label>
-              <Input
-                id="qbit-path-prefix"
-                placeholder={t("dirScan.directoryDialog.qbitPathPrefixPlaceholder")}
-                value={form.qbitPathPrefix}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, qbitPathPrefix: e.target.value }))
-                }
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label className="flex items-center gap-1">
-                {t("dirScan.directoryDialog.allowedDownloadClientsLabel")}
-                <FieldHelp>{t("dirScan.directoryDialog.allowedDownloadClientsHelp")}</FieldHelp>
-              </Label>
-              <MultiSelect
-                options={(form.allowedDownloadClients ?? []).map((value) => ({ label: value, value }))}
-                selected={form.allowedDownloadClients ?? []}
-                onChange={(values) =>
-                  setForm((prev) => ({ ...prev, allowedDownloadClients: values }))
-                }
-                placeholder={t("dirScan.directoryDialog.allowedDownloadClientsPlaceholder")}
-                creatable
-                disabled={isPending}
-              />
-            </div>
-          </Disclosure>
-
-          {isRegularMode && (
-            <div className="rounded-lg border border-warning/50 bg-warning/5 p-4 space-y-3">
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="size-5 text-warning shrink-0 mt-0.5" />
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-foreground">
-                    {t("dirScan.directoryDialog.regularModeTitle")}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    <Trans
-                      ns="crossseed"
-                      i18nKey="dirScan.orphanWarning"
-                      components={{ strong: <span className="font-medium" /> }}
-                    />
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    <Trans
-                      ns="crossseed"
-                      i18nKey="dirScan.directoryDialog.regularModeHelp"
-                      components={{ hardlink: <span className="font-medium" />, reflink: <span className="font-medium" /> }}
-                    />
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-2 pl-8">
-                <Checkbox
-                  id="regular-mode-acknowledged"
-                  checked={regularModeAcknowledged}
-                  onCheckedChange={(checked) => setRegularModeAcknowledged(checked === true)}
-                />
-                <Label
-                  htmlFor="regular-mode-acknowledged"
-                  className="text-sm text-muted-foreground cursor-pointer leading-tight"
-                >
-                  {t("dirScan.directoryDialog.regularModeAcknowledge")}
-                </Label>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <DialogFooter className="flex-shrink-0">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+    <ResponsiveDialog
+      kind="form"
+      size="default"
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissible={!isPending}
+      title={isEditing ? t("dirScan.directoryDialog.editTitle") : t("dirScan.directoryDialog.addTitle")}
+      description={isEditing ? t("dirScan.directoryDialog.editDescription") : t("dirScan.directoryDialog.addDescription")}
+      footer={(
+        <DialogActions>
+          <Button type="button" variant="outline" disabled={isPending} onClick={() => onOpenChange(false)}>
             {t("dirScan.directoryDialog.cancel")}
           </Button>
           <Button
+            type="button"
             onClick={handleSave}
             pending={isPending}
             disabled={!form.path || !form.targetInstanceId || (isRegularMode && !regularModeAcknowledged)}
           >
             {isEditing ? t("dirScan.directoryDialog.saveButton") : t("dirScan.directoryDialog.addButton")}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </DialogActions>
+      )}
+    >
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="dir-path">{t("dirScan.directoryDialog.pathLabel")}</Label>
+          <Input
+            id="dir-path"
+            placeholder={t("dirScan.directoryDialog.pathPlaceholder")}
+            value={form.path}
+            onChange={(e) => setForm((prev) => ({ ...prev, path: e.target.value }))}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="target-instance">{t("dirScan.directoryDialog.instanceLabel")}</Label>
+          <Select
+            value={String(form.targetInstanceId)}
+            onValueChange={(value) =>
+              setForm((prev) => ({ ...prev, targetInstanceId: parseInt(value, 10) }))
+            }
+          >
+            <SelectTrigger id="target-instance" className="w-full">
+              <SelectValue placeholder={t("dirScan.directoryDialog.selectInstance")} />
+            </SelectTrigger>
+            <SelectContent>
+              {instances.map((instance) => (
+                <SelectItem key={instance.id} value={String(instance.id)}>
+                  {instance.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {targetInstance && !targetInstance.capabilities.identity && (
+            <p className="text-xs text-muted-foreground">
+              {t("dirScan.directoryDialog.remoteNoIdentityNote")}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label className="flex items-center gap-1">
+            {t("dirScan.directoryDialog.categoryOverrideLabel")}
+            <FieldHelp>{t("dirScan.directoryDialog.categoryOverrideHelp")}</FieldHelp>
+          </Label>
+          <MultiSelect
+            options={directoryCategoryOptions}
+            selected={form.category ? [form.category] : []}
+            onChange={(values) =>
+              setForm((prev) => ({ ...prev, category: values.at(-1) ?? "" }))
+            }
+            placeholder={
+              directoryCategoryOptions.length ? t("dirScan.directoryDialog.useGlobalCategory") : t("dirScan.directoryDialog.typeToAddCategory")
+            }
+            creatable
+            disabled={isPending}
+          />
+          {targetInstanceMetadataError && (
+            <p className="text-xs text-muted-foreground">
+              {t("dirScan.directoryDialog.categoryLoadError")}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label className="flex items-center gap-1">
+            {t("dirScan.directoryDialog.additionalTagsLabel")}
+            <FieldHelp>
+              <Trans
+                ns="crossseed"
+                i18nKey="dirScan.tagsDescription"
+                components={{
+                  dirscan: <span className="font-mono" />,
+                  needsReview: <span className="font-mono" />,
+                }}
+              />
+            </FieldHelp>
+          </Label>
+          <MultiSelect
+            options={directoryTagOptions}
+            selected={form.tags ?? []}
+            onChange={(values) => setForm((prev) => ({ ...prev, tags: values }))}
+            placeholder={
+              directoryTagOptions.length ? t("dirScan.directoryDialog.addTagsOptional") : t("dirScan.directoryDialog.typeToAddTags")
+            }
+            creatable
+            disabled={isPending}
+          />
+          {targetInstanceMetadataError && (
+            <p className="text-xs text-muted-foreground">
+              {t("dirScan.directoryDialog.tagsLoadError")}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="scan-interval" className="flex items-center gap-1">
+            {t("dirScan.directoryDialog.intervalLabel")}
+            <FieldHelp>{t("dirScan.directoryDialog.intervalHelp")}</FieldHelp>
+          </Label>
+          <Input
+            id="scan-interval"
+            type="number"
+            min={60}
+            value={form.scanIntervalMinutes}
+            onChange={(e) => {
+              const parsed = parseInt(e.target.value, 10)
+              setForm((prev) => ({
+                ...prev,
+                scanIntervalMinutes: Number.isNaN(parsed) ? 1440 : Math.max(parsed, 60),
+              }))
+            }}
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Switch
+            id="dir-skip-individual-episodes"
+            checked={form.skipIndividualEpisodes ?? false}
+            onCheckedChange={(checked) =>
+              setForm((prev) => ({ ...prev, skipIndividualEpisodes: checked }))
+            }
+          />
+          <Label htmlFor="dir-skip-individual-episodes" className="flex items-center gap-1">
+            {t("dirScan.directoryDialog.skipIndividualEpisodesLabel")}
+            <FieldHelp>{t("dirScan.directoryDialog.skipIndividualEpisodesHelp")}</FieldHelp>
+          </Label>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Switch
+            id="dir-enabled"
+            checked={form.enabled}
+            onCheckedChange={(checked) =>
+              setForm((prev) => ({ ...prev, enabled: checked }))
+            }
+          />
+          <Label htmlFor="dir-enabled">{t("dirScan.directoryDialog.enabledLabel")}</Label>
+        </div>
+
+        <Disclosure
+          title={t("dirScan.directoryDialog.advanced")}
+          summary={t("dirScan.directoryDialog.advancedSummary")}
+          forceOpen={Boolean(form.qbitPathPrefix || form.allowedDownloadClients?.length)}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="qbit-path-prefix" className="flex items-center gap-1">
+              {t("dirScan.directoryDialog.qbitPathPrefixLabel")}
+              <FieldHelp>{t("dirScan.directoryDialog.qbitPathPrefixHelp")}</FieldHelp>
+            </Label>
+            <Input
+              id="qbit-path-prefix"
+              placeholder={t("dirScan.directoryDialog.qbitPathPrefixPlaceholder")}
+              value={form.qbitPathPrefix}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, qbitPathPrefix: e.target.value }))
+              }
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1">
+              {t("dirScan.directoryDialog.allowedDownloadClientsLabel")}
+              <FieldHelp>{t("dirScan.directoryDialog.allowedDownloadClientsHelp")}</FieldHelp>
+            </Label>
+            <MultiSelect
+              options={(form.allowedDownloadClients ?? []).map((value) => ({ label: value, value }))}
+              selected={form.allowedDownloadClients ?? []}
+              onChange={(values) =>
+                setForm((prev) => ({ ...prev, allowedDownloadClients: values }))
+              }
+              placeholder={t("dirScan.directoryDialog.allowedDownloadClientsPlaceholder")}
+              creatable
+              disabled={isPending}
+            />
+          </div>
+        </Disclosure>
+
+        {isRegularMode && (
+          <div className="rounded-lg border border-warning/50 bg-warning/5 p-4 space-y-3">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="size-5 text-warning shrink-0 mt-0.5" />
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-foreground">
+                  {t("dirScan.directoryDialog.regularModeTitle")}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  <Trans
+                    ns="crossseed"
+                    i18nKey="dirScan.orphanWarning"
+                    components={{ strong: <span className="font-medium" /> }}
+                  />
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  <Trans
+                    ns="crossseed"
+                    i18nKey="dirScan.directoryDialog.regularModeHelp"
+                    components={{ hardlink: <span className="font-medium" />, reflink: <span className="font-medium" /> }}
+                  />
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-2 pl-8">
+              <Checkbox
+                id="regular-mode-acknowledged"
+                checked={regularModeAcknowledged}
+                onCheckedChange={(checked) => setRegularModeAcknowledged(checked === true)}
+              />
+              <Label
+                htmlFor="regular-mode-acknowledged"
+                className="text-sm text-muted-foreground cursor-pointer leading-tight"
+              >
+                {t("dirScan.directoryDialog.regularModeAcknowledge")}
+              </Label>
+            </div>
+          </div>
+        )}
+      </div>
+    </ResponsiveDialog>
   )
 }
 
