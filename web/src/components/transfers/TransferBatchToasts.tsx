@@ -51,6 +51,8 @@ export function TransferBatchToasts(): null {
   const deferred = useBootDeferred()
   const shown = useRef(new Map<number, TransferBatch>())
   const boot = useRef<number | null>(null)
+  const asked = useRef(0)
+  const answered = useRef(0)
   const refresh = () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey })
   const stop = useMutation({ mutationFn: transfersApi.stopBatch, onSettled: refresh })
   const dismissed = useRef(new Set<number>())
@@ -116,9 +118,12 @@ export function TransferBatchToasts(): null {
   useQuery({
     queryKey: [...transferBatchesQueryKey, held],
     queryFn: async () => {
+      const mine = ++asked.current
       const answer = await transfersApi.batches()
       await i18n.loadNamespaces("transfers")
       const instances = answer.batches.length > 0 ? await queryClient.ensureQueryData(instancesQuery).catch(() => undefined) : undefined
+      if (mine < answered.current) return answer
+      answered.current = mine
       const live = new Set(answer.batches.map(batch => batch.id))
       const restarted = boot.current !== null && boot.current !== answer.boot
       boot.current = answer.boot

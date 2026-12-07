@@ -30,6 +30,8 @@ let failIds: Set<string>
 let stops: string[]
 let dismissed: string[]
 let reads: number
+let listed: number[] | null
+let late: Promise<void> | null
 
 const batch = (part: Partial<TransferBatch>): TransferBatch => ({
   id: 4, sourceInstanceId: 1, targetInstanceId: 2, total: 300, planned: 120, started: 110, transfers: 70, skipped: [], running: true,
@@ -46,14 +48,20 @@ beforeEach(() => {
   stops = []
   dismissed = []
   reads = 0
+  listed = null
+  late = null
   server.use(
     http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])),
-    http.get("*/api/transfers/batches", () => {
+    http.get("*/api/transfers/batches", async () => {
       reads++
-      return HttpResponse.json({ boot, batches })
+      const answer = { boot, batches }
+      const wait = late
+      late = null
+      await wait
+      return HttpResponse.json(answer)
     }),
     http.get("*/api/transfers", () => HttpResponse.json({
-      rows: [], batchIds: batches.map(b => b.id), counts: { active: 0, waiting: 0, finished: 0, failed: 0 },
+      rows: [], batchIds: listed ?? batches.map(b => b.id), counts: { active: 0, waiting: 0, finished: 0, failed: 0 },
     })),
     http.post("*/api/transfers/batches/:id/stop", ({ params }) => {
       stops.push(String(params.id))
@@ -223,6 +231,24 @@ describe("the message of a Transfer batch", () => {
     await waitFor(() => expect([...dismissed].sort()).toEqual(["4", "5"]))
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(3))
     expect(toast.success.mock.lastCall![1]).toMatchObject({ id: "transfer-batch-4" })
+  })
+
+  it("keeps the last message of an ended batch when an older answer that still plans arrives late", async () => {
+    let release = () => {}
+    late = new Promise(resolve => { release = resolve })
+    listed = []
+    batches = [batch({})]
+    const queryClient = renderToasts()
+    await waitFor(() => expect(reads).toBe(1))
+
+    listed = null
+    batches = [batch({ running: false, planned: 300, started: 300, transfers: 200, endedAt: "2026-12-07T10:05:00Z" })]
+    await queryClient.refetchQueries({ queryKey: ["transfers", "list"] })
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    release()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+
+    expect(toast.loading).not.toHaveBeenCalled()
   })
 
   it("sends the dismiss again when the first one failed", async () => {
