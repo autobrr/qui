@@ -2387,13 +2387,49 @@ func TestDebouncedSyncSendsOneUpdateWhenNoneRuns(t *testing.T) {
 	})
 }
 
+func TestDebouncedSyncWarnsOnlyWhenItsUpdateFails(t *testing.T) {
+	for name, fails := range map[string]bool{"the update fails": true, "the update succeeds": false} {
+		t.Run(name, func(t *testing.T) {
+			qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
+			qbtSync := syncowner.New(qbtClient, qbt.DefaultSyncOptions())
+			synctest.Test(t, func(t *testing.T) {
+				warnings := loggedTimes(t, "Failed to sync after modification")
+				serveInProcess(qbtClient, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					switch {
+					case r.URL.Path == "/api/v2/app/webapiVersion":
+						_, _ = w.Write([]byte("2.16.0"))
+					case r.URL.Path != "/api/v2/sync/maindata":
+						http.NotFound(w, r)
+					case fails:
+						_, _ = w.Write([]byte("no JSON"))
+					default:
+						_, _ = w.Write([]byte(`{"rid":1,"full_update":true}`))
+					}
+				}))
+				sm := &SyncManager{syncDebounceDelay: time.Millisecond, syncDebounceMinJitter: time.Millisecond}
+
+				sm.syncAfterModification(1, &Client{api: qbtClient, syncManager: qbtSync}, "pause")
+				time.Sleep(time.Second)
+				synctest.Wait()
+
+				require.Len(t, warnings(), map[bool]int{true: 1, false: 0}[fails])
+			})
+		})
+	}
+}
+
 func debouncedSyncTimes(t *testing.T) func() []time.Time {
+	t.Helper()
+	return loggedTimes(t, "Client pool is nil, skipping sync")
+}
+
+func loggedTimes(t *testing.T, message string) func() []time.Time {
 	t.Helper()
 	var mu sync.Mutex
 	var times []time.Time
 	originalLogger := log.Logger
 	log.Logger = log.Logger.Hook(zerolog.HookFunc(func(_ *zerolog.Event, _ zerolog.Level, msg string) {
-		if msg == "Client pool is nil, skipping sync" {
+		if msg == message {
 			mu.Lock()
 			times = append(times, time.Now())
 			mu.Unlock()
