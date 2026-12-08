@@ -35,6 +35,10 @@ func (w *walk) member(ctx context.Context, hash infohash.Hash, name string) (*so
 		return nil, nil
 	}
 	src, err := w.j.svc.readSource(ctx, w.j.source.ID, hash)
+	if err != nil && !planned && ctx.Err() == nil {
+		w.stays = append(w.stays, newStay{hash: hash, name: name, reason: fmt.Sprintf("qui could not read it: %v.", err)})
+		return nil, nil
+	}
 	if err != nil || src == nil {
 		return nil, err
 	}

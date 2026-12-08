@@ -196,6 +196,9 @@ func TestANewCrossSeedThatQuiCannotTakeStaysAndTheTransferRuns(t *testing.T) {
 			reason: "Only complete torrents can move, and " + episode2 + " is not complete."},
 		{name: "another Transfer holds it after the torrent moved", moved: true, stay: func(q *queued, crossSeed string) { q.hold(crossSeed) },
 			reason: "Another Transfer holds the torrent."},
+		{name: "qui cannot read it", stay: func(q *queued, crossSeed string) {
+			q.src.Edit(crossSeed, func(t *qbtstub.Torrent) { t.NoExport = true })
+		}, reason: "qui could not read it: export the torrent:"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			q := newQueuedRig(t)

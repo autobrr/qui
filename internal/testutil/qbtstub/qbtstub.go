@@ -58,6 +58,7 @@ type Torrent struct {
 	Popularity   float64
 	Private      bool
 	NoMetadata   bool
+	NoExport     bool
 	AddedOn      int64
 	CompletionOn int64
 	Uploaded     int64
