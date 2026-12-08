@@ -161,8 +161,8 @@ function run(id: ToastId, clock: Clock) {
   clock.lifeTimer = window.setTimeout(() => timeUp(id), clock.remaining)
 }
 
-function record(recent: readonly RecentToast[], toast: ToastT) {
-  const known = recent.find(entry => entry.id === toast.id)
+function record(recent: readonly RecentToast[], toast: ToastT, onScreen: boolean) {
+  const known = onScreen ? recent.find(entry => entry.id === toast.id) : undefined
   const entry: RecentToast = {
     id: toast.id,
     type: toast.type,
@@ -171,7 +171,7 @@ function record(recent: readonly RecentToast[], toast: ToastT) {
     at: known?.at ?? Date.now(),
     unread: known?.unread ?? false,
   }
-  const next = known ? recent.map(item => (item === known ? entry : item)) : [entry, ...recent]
+  const next = known ? recent.map(item => (item === known ? entry : item)) : [entry, ...recent.filter(item => item.id !== toast.id)]
   return next.slice(0, RECENT_LIMIT)
 }
 
@@ -205,7 +205,7 @@ export function syncToasts(toasts: readonly ToastT[], isHeld: boolean, isIncogni
       })
       phases.delete(toast.id)
     }
-    if (toast.type !== "loading" && !isIncognito) recent = record(recent, toast)
+    if (toast.type !== "loading" && !isIncognito) recent = record(recent, toast, known !== undefined)
     changed = true
   }
 
