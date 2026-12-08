@@ -147,11 +147,11 @@ func (k *keptIndex) refresh(
 		}
 		seen[at], from[i] = true, at
 	}
-	otherSeen := make([]bool, len(ix.others))
+	otherNow := make([]*qbt.Torrent, len(ix.others))
 	var added []qbittorrent.CrossInstanceTorrentView
 	if ix.sourceTrusted {
 		var ok bool
-		if added, ok = k.otherLists(ctx, s, instances, otherSeen); !ok {
+		if added, ok = k.otherLists(ctx, s, instances, otherNow); !ok {
 			return nil, false
 		}
 	}
@@ -163,22 +163,22 @@ func (k *keptIndex) refresh(
 			k.goneNow = append(k.goneNow, i)
 		}
 	}
-	for i, ok := range otherSeen {
-		if !ok {
+	for i, torrent := range otherNow {
+		if torrent == nil {
 			gone[candidateKey{instanceID: ix.others[i].InstanceID, hash: ix.others[i].Hash}] = struct{}{}
 		}
 	}
-	if !k.sameReads(ctx, s, gone) {
-		return nil, false
-	}
 	for i, at := range from {
 		ix.torrents[at] = torrents[i]
+	}
+	if !k.sameReads(ctx, s, gone, otherNow) {
+		return nil, false
 	}
 	k.add(ctx, s, added)
 	return gone, true
 }
 
-func (k *keptIndex) otherLists(ctx context.Context, s *Service, instances []*models.Instance, seen []bool) ([]qbittorrent.CrossInstanceTorrentView, bool) {
+func (k *keptIndex) otherLists(ctx context.Context, s *Service, instances []*models.Instance, now []*qbt.Torrent) ([]qbittorrent.CrossInstanceTorrentView, bool) {
 	ix := k.ix
 	var added []qbittorrent.CrossInstanceTorrentView
 	for _, inst := range instances {
@@ -200,14 +200,14 @@ func (k *keptIndex) otherLists(ctx context.Context, s *Service, instances []*mod
 			case !sameIndexed(ix.others[at].Torrent, views[i].Torrent):
 				return nil, false
 			default:
-				seen[at] = true
+				now[at] = views[i].Torrent
 			}
 		}
 	}
 	return added, true
 }
 
-func (k *keptIndex) sameReads(ctx context.Context, s *Service, gone map[candidateKey]struct{}) bool {
+func (k *keptIndex) sameReads(ctx context.Context, s *Service, gone map[candidateKey]struct{}, otherNow []*qbt.Torrent) bool {
 	ix := k.ix
 	byInstance := make(map[int][]*qbt.Torrent)
 	for _, key := range k.needed {
@@ -218,7 +218,7 @@ func (k *keptIndex) sameReads(ctx context.Context, s *Service, gone map[candidat
 		if key.instanceID == ix.instanceID {
 			torrent = ix.torrents[k.sources[key.hash]].Torrent
 		} else {
-			torrent = ix.others[k.others[candidateKey(key)]].Torrent
+			torrent = otherNow[k.others[candidateKey(key)]]
 		}
 		byInstance[key.instanceID] = append(byInstance[key.instanceID], torrent)
 	}

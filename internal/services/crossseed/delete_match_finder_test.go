@@ -181,61 +181,114 @@ func (l *laterFiles) GetTorrentFilesBatch(ctx context.Context, instanceID int, h
 	return files, err
 }
 
+type seasonFolderRig struct {
+	svc         *Service
+	sm          *tierSyncManager
+	files       *laterFiles
+	finder      *DeleteMatchFinder
+	folder      crossMatchFixture
+	packDir     string
+	folderDir   string
+	folderFiles qbt.TorrentFiles
+}
+
+const kaijuEpisode = "Kaiju Squad (2020) - S02E%02d - Episode (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP).mkv"
+
+func newSeasonFolderRig(t *testing.T, folderOn int, addedOn time.Time) *seasonFolderRig {
+	t.Helper()
+	const pack = "Kaiju Squad (2020) S02 (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP)"
+	root := t.TempDir()
+	r := &seasonFolderRig{packDir: filepath.Join(root, "a", pack), folderDir: filepath.Join(root, "b", "Season 2")}
+	require.NoError(t, os.MkdirAll(r.packDir, 0o755))
+	require.NoError(t, os.MkdirAll(r.folderDir, 0o755))
+	var packFiles qbt.TorrentFiles
+	for i := 1; i <= 2; i++ {
+		name := fmt.Sprintf(kaijuEpisode, i)
+		require.NoError(t, os.WriteFile(filepath.Join(r.packDir, name), []byte(fmt.Sprintf("episode %d", i)), 0o600))
+		require.NoError(t, os.Link(filepath.Join(r.packDir, name), filepath.Join(r.folderDir, name)))
+		packFiles = append(packFiles, qbt.TorrentFile{Name: pack + "/" + name, Size: 9})
+		r.folderFiles = append(r.folderFiles, qbt.TorrentFile{Name: "Season 2/" + name, Size: 9})
+	}
+	source := withTotalSize(crossMatchTorrent(1, crossA, pack, filepath.Dir(r.packDir), r.packDir, packFiles))
+	r.folder = withTotalSize(crossMatchTorrent(folderOn, crossB, "Season 2", filepath.Dir(r.folderDir), r.folderDir, r.folderFiles))
+	r.folder.view.AddedOn = addedOn.Unix()
+
+	r.svc, r.sm = deleteMatchService(t, source, r.folder)
+	r.svc.instanceStore = newOrderedInstanceStore(
+		&models.Instance{ID: 1, Name: "home", IsActive: true, HasLocalFilesystemAccess: true},
+		&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
+	)
+	r.svc.backendPool = fsops.NewPool(r.svc.instanceStore, local.NewBackend())
+	r.files = &laterFiles{tierSyncManager: r.sm, empty: make(map[string]int)}
+	r.svc.syncManager = r.files
+	r.svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
+	r.finder = r.svc.KeepDeleteMatchIndex()
+	return r
+}
+
+func (r *seasonFolderRig) find(t *testing.T, f deleteMatchLookup) map[string]string {
+	t.Helper()
+	res, err := f.FindDeleteMatches(t.Context(), map[int][]string{1: {crossA}})
+	require.NoError(t, err)
+	return matchedTiers(res.Matches)
+}
+
 func TestAKeptDeleteMatchIndexReadsTheFilesOfASeasonFolderAgainAsANewOneDoes(t *testing.T) {
 	t.Parallel()
 
-	const (
-		pack    = "Kaiju Squad (2020) S02 (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP)"
-		episode = "Kaiju Squad (2020) - S02E%02d - Episode (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP).mkv"
-	)
-	root := t.TempDir()
-	packDir, folderDir := filepath.Join(root, "a", pack), filepath.Join(root, "b", "Season 2")
-	require.NoError(t, os.MkdirAll(packDir, 0o755))
-	require.NoError(t, os.MkdirAll(folderDir, 0o755))
-	var packFiles, folderFiles qbt.TorrentFiles
-	for i := 1; i <= 2; i++ {
-		name := fmt.Sprintf(episode, i)
-		require.NoError(t, os.WriteFile(filepath.Join(packDir, name), []byte(fmt.Sprintf("episode %d", i)), 0o600))
-		require.NoError(t, os.Link(filepath.Join(packDir, name), filepath.Join(folderDir, name)))
-		packFiles = append(packFiles, qbt.TorrentFile{Name: pack + "/" + name, Size: 9})
-		folderFiles = append(folderFiles, qbt.TorrentFile{Name: "Season 2/" + name, Size: 9})
-	}
-	source := withTotalSize(crossMatchTorrent(1, crossA, pack, filepath.Dir(packDir), packDir, packFiles))
-	folder := withTotalSize(crossMatchTorrent(1, crossB, "Season 2", filepath.Dir(folderDir), folderDir, folderFiles))
-	folder.view.AddedOn = time.Now().Unix()
-
-	svc, sm := deleteMatchService(t, source, folder)
-	files := &laterFiles{tierSyncManager: sm, empty: map[string]int{crossB: 1}}
-	svc.syncManager = files
-	svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
-	finder := svc.KeepDeleteMatchIndex()
-	find := func(f deleteMatchLookup) map[string]string {
-		t.Helper()
-		res, err := f.FindDeleteMatches(t.Context(), map[int][]string{1: {crossA}})
-		require.NoError(t, err)
-		return matchedTiers(res.Matches)
-	}
+	r := newSeasonFolderRig(t, 1, time.Now())
+	svc, sm, files, finder := r.svc, r.sm, r.files, r.finder
+	files.empty[crossB] = 1
 
 	linked := map[string]string{crossB: matchTypeHardlink}
-	require.Empty(t, find(finder), "the first read of the folder found no files")
-	require.Equal(t, linked, find(finder))
-	require.Equal(t, find(svc), find(finder))
+	require.Empty(t, r.find(t, finder), "the first read of the folder found no files")
+	require.Equal(t, linked, r.find(t, finder))
+	require.Equal(t, r.find(t, svc), r.find(t, finder))
 
 	svc.forgetLocalRead(1, crossB)
 	files.empty[crossB] = 100
-	require.Empty(t, find(finder), "the read of the folder is gone")
-	require.Empty(t, find(svc))
+	require.Empty(t, r.find(t, finder), "the read of the folder is gone")
+	require.Empty(t, r.find(t, svc))
 	files.empty[crossB] = 0
-	require.Equal(t, linked, find(finder))
+	require.Equal(t, linked, r.find(t, finder))
 
 	var renamed qbt.TorrentFiles
 	for i := 1; i <= 2; i++ {
 		name := fmt.Sprintf("Harbor Watch (2019) - S02E%02d - Episode (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP).mkv", i)
-		require.NoError(t, os.Link(filepath.Join(packDir, fmt.Sprintf(episode, i)), filepath.Join(folderDir, name)))
+		require.NoError(t, os.Link(filepath.Join(r.packDir, fmt.Sprintf(kaijuEpisode, i)), filepath.Join(r.folderDir, name)))
 		renamed = append(renamed, qbt.TorrentFile{Name: "Season 2/" + name, Size: 9})
 	}
 	sm.files[crossB] = renamed
 	svc.forgetLocalRead(1, crossB)
-	require.Empty(t, find(finder), "the folder now reads as another show")
-	require.Equal(t, find(svc), find(finder))
+	require.Empty(t, r.find(t, finder), "the folder now reads as another show")
+	require.Equal(t, r.find(t, svc), r.find(t, finder))
+}
+
+func TestAKeptDeleteMatchIndexReadsAReAddedSeasonFolderAsANewOneDoes(t *testing.T) {
+	t.Parallel()
+
+	for _, folderOn := range []int{1, 2} {
+		t.Run("folder on instance "+strconv.Itoa(folderOn), func(t *testing.T) {
+			t.Parallel()
+
+			r := newSeasonFolderRig(t, folderOn, time.Now().Add(-time.Hour))
+			r.find(t, r.finder)
+			torrent := *r.folder.view.Torrent
+			torrent.AddedOn = time.Now().Unix()
+			view := *r.folder.view.TorrentView
+			view.Torrent = &torrent
+			readded := r.folder.view
+			readded.TorrentView = &view
+			r.sm.candidates[folderOn] = slices.DeleteFunc(slices.Clone(r.sm.candidates[folderOn]),
+				func(v qbittorrent.CrossInstanceTorrentView) bool { return v.Hash == crossB })
+			r.sm.candidates[folderOn] = append(r.sm.candidates[folderOn], readded)
+			r.svc.forgetLocalRead(folderOn, crossB)
+			r.files.empty[crossB] = 1
+
+			got := r.find(t, r.finder)
+			_, read := r.svc.localReadMemo.filesRead(folderOn, readded.Torrent)
+			require.True(t, read, "the first read of the folder added again found no files, and the next one found them")
+			require.Equal(t, r.find(t, r.svc), got)
+		})
+	}
 }
