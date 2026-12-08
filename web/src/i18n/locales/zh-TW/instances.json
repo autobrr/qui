@@ -1303,6 +1303,8 @@
         "exportToInstance": "匯出到實例",
         "transferToInstance": "傳輸到實例",
         "deleteRunsAlone": "刪除只能單獨執行。請先移除其他動作。",
+        "transferWaitsForDefaults": "正在載入「設定 > 傳輸」中的值…",
+        "transferDefaultsFailed": "「設定 > 傳輸」中的值載入失敗。請關閉並重新開啟工作流程以重試。",
         "deleteAloneHint": "刪除只能單獨執行。移除它才能新增其他動作。"
       },
       "option": {

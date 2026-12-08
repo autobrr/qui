@@ -4,6 +4,7 @@
  */
 
 import { FormPlaceholder } from "@/components/kit/Placeholder"
+import { SectionError } from "@/components/kit/Section"
 import { Button } from "@/components/ui/button"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -50,7 +51,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   const stacked = useMediaQuery(BELOW_LG_QUERY)
   const { instances } = useInstances()
   const targets = useMemo(() => instances?.filter(instance => instance.id !== sourceInstanceId), [instances, sourceInstanceId])
-  const { value, base, setValue, ready } = useTransferDefaultsForm(targets)
+  const { value, base, setValue, ready, defaults } = useTransferDefaultsForm(targets)
   const request = useMemo(() => transferRequestOf(value, sourceInstanceId, hash), [value, sourceInstanceId, hash])
   const debounced = useDebounce(request, 400)
 
@@ -107,7 +108,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
 
         <ScrollBody>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            {ready ? <TransferForm value={value} onChange={setValue} defaults={base} targets={targets} /> : <FormPlaceholder fields={3} />}
+            {ready ? <TransferForm value={value} onChange={setValue} defaults={base} targets={targets} /> : defaults.isError ? <SectionError queries={[defaults]} /> : <FormPlaceholder fields={3} />}
             {stacked ? (
               <SummaryTorrents state={state} hash={hash} />
             ) : (

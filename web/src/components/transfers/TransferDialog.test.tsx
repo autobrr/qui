@@ -122,7 +122,7 @@ const openMoreOptions = () => fireEvent.click(screen.getByRole("button", { name:
 const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Start Transfer" })
 
 describe("the Transfer dialog", () => {
-  it("keeps the target picker while the instances load, and asks for another instance only when none exists", async () => {
+  it("waits for the instances before it shows the form, and asks for another instance only when none exists", async () => {
     let answer: () => void = () => {}
     const loaded = new Promise<void>(resolve => { answer = resolve })
     server.use(http.get("*/api/instances", async () => {
@@ -130,7 +130,8 @@ describe("the Transfer dialog", () => {
       return HttpResponse.json([{ id: 1, name: "seedbox" }])
     }))
     renderDialog()
-    expect(await screen.findByRole("combobox", { name: "Target instance" })).toBeTruthy()
+    await waitFor(() => expect(defaultsReads).toBe(1))
+    expect(screen.queryByRole("combobox", { name: "Target instance" })).toBeNull()
     expect(screen.queryByText("Add another instance to transfer torrents to it.")).toBeNull()
 
     answer()
@@ -458,6 +459,32 @@ describe("the Transfer dialog", () => {
     renderDialog(queryClient)
     await screen.findByRole("combobox", { name: "Target instance" })
     expect(defaultsReads).toBe(1)
+  })
+
+  it("shows no form and starts nothing when the Transfer defaults fail to load, and loads them on Retry", async () => {
+    let fail = true
+    defaults = { ...defaults, targetInstanceId: 2, after: "keepFiles" }
+    server.use(http.get("*/api/transfers/defaults", () => {
+      defaultsReads++
+      return fail ? HttpResponse.json({ error: "database is locked" }, { status: 500 }) : HttpResponse.json(defaults)
+    }))
+    renderDialog()
+    await screen.findByText("This section did not load.")
+    expect(screen.queryByRole("combobox", { name: "Target instance" })).toBeNull()
+    expect(startButton().disabled).toBe(true)
+
+    fail = false
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(summaries).toHaveLength(1))
+    expect(summaries[0]).toMatchObject({ targetInstanceId: 2, after: "keepFiles" })
+  })
+
+  it("keeps the saved category when the user picks a target in place of the source", async () => {
+    defaults = { ...defaults, targetInstanceId: 1, category: "films", categoryFromSource: false }
+    renderDialog()
+    await pickTarget("homelab")
+    await waitFor(() => expect(summaries).toHaveLength(1))
+    expect(summaries[0]).toMatchObject({ targetInstanceId: 2, category: "films", categoryFromSource: false })
   })
 
   it.each([["a deleted instance", 9], ["the source", 1]])("asks for a target when the default target is %s", async (_, target) => {

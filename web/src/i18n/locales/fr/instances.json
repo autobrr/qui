@@ -1340,6 +1340,8 @@
         "exportToInstance": "Exporter vers l'instance",
         "transferToInstance": "Transférer vers une instance",
         "deleteRunsAlone": "La suppression s'exécute seule. Retirez d'abord les autres actions.",
+        "transferWaitsForDefaults": "Chargement des valeurs de Paramètres > Transferts…",
+        "transferDefaultsFailed": "Les valeurs de Paramètres > Transferts n'ont pas pu être chargées. Fermez puis rouvrez le workflow pour réessayer.",
         "deleteAloneHint": "La suppression s'exécute seule. Retirez-la pour ajouter d'autres actions."
       },
       "option": {

@@ -98,4 +98,42 @@ describe("TransferDefaultsForm", () => {
     await waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0].targetInstanceId).toBeNull()
   })
+
+  it("shows no form to save while the defaults on the server did not load, and shows them after Try again", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(["transferDefaults"], factory)
+    stored = { ...factory, after: "keepFiles" }
+    let fail = true
+    server.use(http.get("*/api/transfers/defaults", () => fail ? HttpResponse.json({ error: "database is locked" }, { status: 500 }) : HttpResponse.json(stored)))
+    renderForm(client)
+    await screen.findByText("This section did not load.")
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull()
+
+    fail = false
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    expect((await screen.findByRole("combobox", { name: "After the Transfer" })).textContent).toContain("keep its files")
+  })
+
+  it("says when the instances did not load", async () => {
+    server.use(http.get("*/api/instances", () => HttpResponse.json({ error: "down" }, { status: 500 })))
+    renderForm()
+    expect(await screen.findByText("This section did not load.")).toBeTruthy()
+  })
+
+  it("shows the saved target that an older instance list in this browser lacks, with nothing to save", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(["instances"], [{ id: 1, name: "seedbox" }])
+    stored = { ...factory, targetInstanceId: 2 }
+    let answer: () => void = () => {}
+    const fresh = new Promise<void>(resolve => { answer = resolve })
+    server.use(http.get("*/api/instances", async () => {
+      await fresh
+      return HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])
+    }))
+    renderForm(client)
+    await screen.findByRole("combobox", { name: "Target instance" })
+    answer()
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("homelab"))
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true)
+  })
 })

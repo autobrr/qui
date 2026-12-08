@@ -13,5 +13,5 @@ export function useTransferDefaultsForm(targets: InstanceResponse[] | undefined)
   const defaults = useQuery(transferDefaultsQuery)
   const base = useMemo(() => defaults.data ? transferFormOf(defaults.data, targets) : emptyTransferForm, [defaults.data, targets])
   const [edited, setEdited] = useState<TransferFormValue | null>(null)
-  return { value: edited ?? base, base, setValue: setEdited, ready: !defaults.isPending }
+  return { value: edited ?? base, base, setValue: setEdited, ready: defaults.isSuccess && targets !== undefined, defaults }
 }

@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => {
   return {
     query: { data: undefined },
     instancesQuery: { data: [] as unknown[], isLoading: false, error: null },
-    transferDefaultsQuery: { data: undefined as unknown },
+    transferDefaultsQuery: { data: undefined as unknown, isSuccess: false, isError: false },
     translation: { t, i18n: { t, language: "en" } },
     error: vi.fn(),
     success: vi.fn(),
@@ -436,11 +436,11 @@ describe("WorkflowDialog Transfer to Instance", () => {
     leaveCrossSeeds: true, after: "keepStopped", leaveStopped: true, way: "bittorrent",
   }
   beforeEach(() => {
-    mocks.transferDefaultsQuery.data = changedDefaults
+    mocks.transferDefaultsQuery = { data: changedDefaults, isSuccess: true, isError: false }
   })
   afterEach(() => {
     mocks.instancesQuery.data = []
-    mocks.transferDefaultsQuery.data = undefined
+    mocks.transferDefaultsQuery = { data: undefined, isSuccess: false, isError: false }
   })
 
   it("starts a new action with the Transfer defaults", async () => {
@@ -457,6 +457,19 @@ describe("WorkflowDialog Transfer to Instance", () => {
       enabled: true, targetInstanceId: 2, savePath: "", savePathFromSource: true, categoryFromSource: true, tags: ["moved"], tagsFromSource: true,
       leaveCrossSeeds: true, after: "keepStopped", leaveStopped: true, way: "bittorrent",
     })
+    client.clear()
+  })
+
+  it.each([["load", false], ["fail to load", true]])("offers no Transfer action while the Transfer defaults %s", async (_, isError) => {
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
+    mocks.transferDefaultsQuery = { data: undefined, isSuccess: false, isError }
+    const client = renderRule({ schemaVersion: "1", pause: { enabled: true } })
+
+    fireEvent.keyDown(screen.getByText(key("actions.addAction")), { key: "ArrowDown" })
+    const option = await screen.findByRole("option", { name: key("actions.transferToInstance") })
+    expect(option.getAttribute("aria-disabled")).toBe("true")
+    fireEvent.click(option)
+    expect(document.getElementById("workflow-field-transfer")).toBeNull()
     client.clear()
   })
 

@@ -1346,6 +1346,8 @@
         "exportToInstance": "In Instanz exportieren",
         "transferToInstance": "An Instanz übertragen",
         "deleteRunsAlone": "Löschen läuft allein. Entferne zuerst die anderen Aktionen.",
+        "transferWaitsForDefaults": "Die Werte aus Einstellungen > Transfers werden geladen…",
+        "transferDefaultsFailed": "Die Werte aus Einstellungen > Transfers konnten nicht geladen werden. Schließe den Workflow und öffne ihn erneut, um es noch einmal zu versuchen.",
         "deleteAloneHint": "Löschen läuft allein. Entferne es, um andere Aktionen hinzuzufügen."
       },
       "option": {

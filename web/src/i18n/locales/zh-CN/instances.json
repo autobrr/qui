@@ -1303,6 +1303,8 @@
         "exportToInstance": "导出到实例",
         "transferToInstance": "传输到实例",
         "deleteRunsAlone": "删除只能单独运行。请先移除其他操作。",
+        "transferWaitsForDefaults": "正在加载“设置 > 传输”中的值…",
+        "transferDefaultsFailed": "“设置 > 传输”中的值加载失败。请关闭并重新打开工作流以重试。",
         "deleteAloneHint": "删除只能单独运行。移除它才能添加其他操作。"
       },
       "option": {

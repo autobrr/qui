@@ -158,7 +158,7 @@ export function TransferForm({ value, onChange, targets, defaults, asDefaults = 
           ) : (
             <Select
               value={value.targetInstanceId?.toString() ?? (asDefaults ? noTarget : "")}
-              onValueChange={target => set({ targetInstanceId: target === noTarget ? null : Number(target), category: "" })}
+              onValueChange={target => set({ targetInstanceId: target === noTarget ? null : Number(target), category: value.targetInstanceId === null ? value.category : "" })}
             >
               <SelectTrigger id={`${id}-target`} className="w-full">
                 <SelectValue placeholder={t("form.targetPlaceholder")} />

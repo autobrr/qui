@@ -938,7 +938,14 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
     () => instances ? instances.filter(i => i.id !== instanceId) : undefined,
     [instances, instanceId]
   )
-  const { data: transferDefaults } = useQuery({ ...transferDefaultsQuery, enabled: open && !isGlobal })
+  const transferDefaultsRead = useQuery({ ...transferDefaultsQuery, enabled: open && !isGlobal })
+  const transferDefaults = transferDefaultsRead.data
+  const transferNotReady = transferDefaultsRead.isSuccess && nonSelfInstances !== undefined ? null
+    : t(transferDefaultsRead.isError ? "preferences.workflowDialog.actions.transferDefaultsFailed" : "preferences.workflowDialog.actions.transferWaitsForDefaults")
+  const actionOption = (action: ActionType) => {
+    const item = <SelectItem key={action} value={action}>{t(ACTION_LABEL_KEYS[action])}</SelectItem>
+    return action === "transferToInstance" && transferNotReady ? <DisabledOption key={action} reason={transferNotReady}>{item}</DisabledOption> : item
+  }
   const transferBase = useMemo(
     () => transferDefaults ? transferFormOf(transferDefaults, nonSelfInstances) : emptyTransferForm,
     [transferDefaults, nonSelfInstances]
@@ -2907,9 +2914,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                           {t("preferences.workflowDialog.actions.addAction")}
                         </SelectTrigger>
                         <SelectContent>
-                          {availableActions.map(action => (
-                            <SelectItem key={action} value={action}>{t(ACTION_LABEL_KEYS[action])}</SelectItem>
-                          ))}
+                          {availableActions.map(actionOption)}
                           <DisabledOption reason={t("preferences.workflowDialog.actions.deleteRunsAlone")}>
                             <SelectItem value="delete">{t("preferences.workflowDialog.actions.delete")}</SelectItem>
                           </DisabledOption>
@@ -2962,9 +2967,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                       <SelectValue placeholder={t("preferences.workflowDialog.actions.selectAction")} />
                     </SelectTrigger>
                     <SelectContent>
-                      {offeredActions.map(action => (
-                        <SelectItem key={action} value={action}>{t(ACTION_LABEL_KEYS[action])}</SelectItem>
-                      ))}
+                      {offeredActions.map(actionOption)}
                       <SelectItem value="delete" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.actions.deleteStandalone")}</SelectItem>
                     </SelectContent>
                   </Select>

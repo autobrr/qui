@@ -6,6 +6,7 @@
 import { DialogActions } from "@/components/kit/DialogActions"
 import { FormPlaceholder } from "@/components/kit/Placeholder"
 import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { SectionError } from "@/components/kit/Section"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { Button } from "@/components/ui/button"
 import { LoadingNote } from "@/components/ui/loading-note"
@@ -55,7 +56,7 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
   const queryClient = useQueryClient()
   const { instances } = useInstances()
   const targets = useMemo(() => instances?.filter(instance => instance.id !== sourceInstanceId), [instances, sourceInstanceId])
-  const { value, base, setValue, ready } = useTransferDefaultsForm(targets)
+  const { value, base, setValue, ready, defaults } = useTransferDefaultsForm(targets)
   const selection = useMemo(() => actionTargetRequest(actionTarget), [actionTarget])
 
   const request = useMemo<TransferBatchRequest | null>(() => {
@@ -141,7 +142,7 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
       )}
     >
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        {ready ? <TransferForm value={value} onChange={setValue} defaults={base} targets={targets} /> : <FormPlaceholder fields={3} />}
+        {ready ? <TransferForm value={value} onChange={setValue} defaults={base} targets={targets} /> : defaults.isError ? <SectionError queries={[defaults]} /> : <FormPlaceholder fields={3} />}
         <section
           aria-labelledby="transfer-batch-summary-title"
           aria-busy={loading}
