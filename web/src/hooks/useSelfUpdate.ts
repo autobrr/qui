@@ -167,7 +167,7 @@ export function useSelfUpdate() {
         return
       }
       setConfirmOpen(open)
-      if (!open && actionMutation.isError) {
+      if (open && actionMutation.isError) {
         actionMutation.reset()
       }
     },
