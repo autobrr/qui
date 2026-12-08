@@ -40,13 +40,160 @@ type linkMode struct {
 	regularFallbackOnCreateError  bool
 }
 
+const linkPlanFailed = "failed to build plan, aborting"
+
+type linkAttempt struct {
+	mode                             linkMode
+	candidate                        CrossSeedCandidate
+	logPrefix, torrentName, baseDirs string
+	fallback                         bool
+}
+
+func (a *linkAttempt) logTreeError(level zerolog.Level, err error, what string) {
+	log.WithLevel(level).Err(err).Int("instanceID", a.candidate.InstanceID).
+		Str("torrentName", a.torrentName).Str("configuredDirs", a.baseDirs).Msg(a.logPrefix + what)
+}
+
+func (a *linkAttempt) failure(status runresult.Reason, message string) linkModeResult {
+	return linkModeResult{Used: true, Result: a.candidate.newResult(status, message)}
+}
+
+func (a *linkAttempt) linkError(message string) linkModeResult {
+	return a.failure(a.mode.errorStatus, message)
+}
+
+func (a *linkAttempt) fallBack(result linkModeResult, what, message string) linkModeResult {
+	if !a.fallback {
+		return a.linkError(message)
+	}
+	log.Info().Int("instanceID", a.candidate.InstanceID).Str("reason", message).Msg(a.logPrefix + what)
+	return result
+}
+
+func (a *linkAttempt) handleError(message string) linkModeResult {
+	return a.fallBack(linkModeResult{FallbackToRegular: true}, "failed, falling back to regular mode", message)
+}
+
+func (a *linkAttempt) fullRecheck(message string) linkModeResult {
+	return a.fallBack(linkModeResult{RequiresFullRecheck: true, FallbackToRegular: true}, "filesystem fallback requires full regular-mode recheck", message)
+}
+
+func (a *linkAttempt) materializationError(message string) linkModeResult {
+	if a.fallback {
+		log.Warn().Int("instanceID", a.candidate.InstanceID).Str("reason", message).
+			Msg(a.logPrefix + "materialization failed; regular fallback disabled to avoid adding into the matched torrent path")
+	}
+	return a.linkError(message)
+}
+
+func (a *linkAttempt) planError(message string) linkModeResult {
+	if a.mode.regularFallbackOnCreateError {
+		return a.handleError(message)
+	}
+	return a.materializationError(message)
+}
+
+func (a *linkAttempt) treeError(treeErr *linktree.Error) (string, func(string) linkModeResult, zerolog.Level, string) {
+	message := fmt.Sprintf("Failed to create %s tree: %v", a.mode.name, treeErr.Err)
+	handle, level, what := a.materializationError, zerolog.ErrorLevel, "failed to create link tree, aborting"
+	if a.mode.regularFallbackOnCreateError {
+		handle = a.fullRecheck
+	}
+	switch treeErr.Kind {
+	case linktree.NoBaseDir:
+		message, handle = fmt.Sprintf("No suitable base directory: %v", treeErr.Err), a.fullRecheck
+		level, what = zerolog.WarnLevel, "no suitable base directory found"
+	case linktree.NotSupported:
+		message, handle = fmt.Sprintf("%s not supported: %v", a.mode.name, treeErr.Err), a.fullRecheck
+		level, what = zerolog.WarnLevel, "filesystem does not support "+a.mode.name
+	case linktree.InvalidPlan:
+		message, handle, what = fmt.Sprintf("Failed to build %s plan: %v", a.mode.name, treeErr.Err), a.planError, linkPlanFailed
+	case linktree.ConnectionLost:
+		handle = a.linkError
+	default:
+		if shouldWarnForReflinkCreateError(treeErr.Err) {
+			level = zerolog.WarnLevel
+		}
+	}
+	if treeErr.Partial {
+		message += "; a partial link tree can remain in " + treeErr.Dir
+		handle = a.linkError
+	}
+	if errors.Is(treeErr.Err, hardlinktree.ErrTargetExists) {
+		handle = a.materializationError
+	}
+	return message, handle, level, what
+}
+
+func (s *Service) routeSavePath(ctx context.Context, a *linkAttempt, d fsops.PathDialect, tree *linktree.Tree) (string, linkModeResult, bool) {
+	route := a.candidate.route
+	if route == nil {
+		return tree.SavePath, linkModeResult{}, true
+	}
+	savePath, mapped := crossseedroute.ToCrossSeed(d, route.rows, tree.BaseDir, tree.SavePath)
+	if !mapped {
+		a.rollback(ctx, tree)
+		err := fmt.Errorf("the cross-seed route has no row for base folder %s", tree.BaseDir)
+		a.logTreeError(zerolog.ErrorLevel, err, linkPlanFailed)
+		return "", a.planError(fmt.Sprintf("Failed to build %s plan: %v", a.mode.name, err)), false
+	}
+	if status, message, refused := s.checkVisible(ctx, route, d, tree.BaseDir, tree.Files[0].LinkPath); refused {
+		a.rollback(ctx, tree)
+		log.Warn().Int("instanceID", a.candidate.InstanceID).Str("torrentName", a.torrentName).Str("reason", message).
+			Msg(a.logPrefix + "routed add stopped by the visibility check")
+		return "", a.failure(status, message), false
+	}
+	return savePath, linkModeResult{}, true
+}
+
+func (s *Service) ensureLinkCategory(ctx context.Context, a *linkAttempt, d fsops.PathDialect, tree *linktree.Tree, category string) (string, string, string) {
+	if category == "" {
+		return "", "", ""
+	}
+	categorySavePath := linkCategorySavePath(d, tree, a.candidate.route)
+	receiverID, _ := a.candidate.receiver()
+	if _, err := s.ensureCrossCategory(ctx, receiverID, category, categorySavePath, false); err != nil {
+		log.Warn().Err(err).
+			Str("category", category).
+			Str("savePath", categorySavePath).
+			Msg(a.logPrefix + "failed to ensure category exists, continuing without category")
+		return "", " WITHOUT category isolation", ""
+	}
+	return category, "", ", category: " + category
+}
+
+func createdLinks(tree *linktree.Tree) int {
+	created := 0
+	for _, f := range tree.Files {
+		if f.Created {
+			created++
+		}
+	}
+	return created
+}
+
+func (a *linkAttempt) poolJoinError(err error, torrentHash string) error {
+	if err == nil {
+		return nil
+	}
+	err = fmt.Errorf("register partial pool admission: %w", err)
+	log.Warn().Err(err).Str("mode", a.mode.poolMode).Int("instanceID", a.candidate.InstanceID).Str("torrentHash", torrentHash).
+		Msg("[CROSSSEED] Partial pool registration failed after qBittorrent add")
+	return err
+}
+
+func (a *linkAttempt) rollback(ctx context.Context, tree *linktree.Tree) {
+	if err := tree.Rollback(ctx); err != nil {
+		log.Warn().Err(err).Str("destDir", tree.SavePath).Msg(a.logPrefix + "failed to rollback link tree")
+	}
+}
+
 func (s *Service) processHardlinkMode(
 	ctx context.Context,
 	check PreAddCheck,
 	candidate CrossSeedCandidate,
 	torrentBytes []byte,
-	torrentHash string,
-	torrentName string,
+	torrentHash, torrentName string,
 	req *CrossSeedRequest,
 	matchedTorrent *qbt.Torrent,
 	matchType string,
@@ -72,8 +219,7 @@ func (s *Service) processReflinkMode(
 	check PreAddCheck,
 	candidate CrossSeedCandidate,
 	torrentBytes []byte,
-	torrentHash string,
-	torrentName string,
+	torrentHash, torrentName string,
 	req *CrossSeedRequest,
 	matchedTorrent *qbt.Torrent,
 	matchType string,
@@ -178,8 +324,7 @@ func (s *Service) processLinkMode(
 	check PreAddCheck,
 	candidate CrossSeedCandidate,
 	torrentBytes []byte,
-	torrentHash string,
-	torrentName string,
+	torrentHash, torrentName string,
 	req *CrossSeedRequest,
 	matchedTorrent *qbt.Torrent,
 	matchType string,
@@ -189,11 +334,6 @@ func (s *Service) processLinkMode(
 	mode linkMode,
 ) linkModeResult {
 	logPrefix := "[CROSSSEED] " + mode.name + " mode: "
-
-	failure := func(status runresult.Reason, message string) linkModeResult {
-		return linkModeResult{Used: true, Result: candidate.newResult(status, message)}
-	}
-	linkError := func(message string) linkModeResult { return failure(mode.errorStatus, message) }
 
 	var instance *models.Instance
 	var err error
@@ -207,56 +347,21 @@ func (s *Service) processLinkMode(
 		return linkModeResult{}
 	}
 
+	a := &linkAttempt{mode, candidate, logPrefix, torrentName, instance.HardlinkBaseDir, instance.FallbackToRegularMode && candidate.route == nil}
 	for _, file := range candidateFiles {
 		if _, ok := safeTorrentRelativeFilePath(file.Name); !ok {
-			return linkError(fmt.Sprintf("Unsafe candidate file path: %q", file.Name))
+			return a.linkError(fmt.Sprintf("Unsafe candidate file path: %q", file.Name))
 		}
 	}
 
-	fallbackEnabled := instance.FallbackToRegularMode && candidate.route == nil
-
-	handleError := func(message string) linkModeResult {
-		if fallbackEnabled {
-			log.Info().
-				Int("instanceID", candidate.InstanceID).
-				Str("reason", message).
-				Msg(logPrefix + "failed, falling back to regular mode")
-			return linkModeResult{FallbackToRegular: true}
-		}
-		return linkError(message)
-	}
-	handleFullRecheckFallback := func(message string) linkModeResult {
-		if fallbackEnabled {
-			log.Info().
-				Int("instanceID", candidate.InstanceID).
-				Str("reason", message).
-				Msg(logPrefix + "filesystem fallback requires full regular-mode recheck")
-			return linkModeResult{RequiresFullRecheck: true, FallbackToRegular: true}
-		}
-		return linkError(message)
-	}
-	handleMaterializationError := func(message string) linkModeResult {
-		if fallbackEnabled {
-			log.Warn().
-				Int("instanceID", candidate.InstanceID).
-				Str("reason", message).
-				Msg(logPrefix + "materialization failed; regular fallback disabled to avoid adding into the matched torrent path")
-		}
-		return linkError(message)
-	}
-	handlePlanError, handleCreateError := handleMaterializationError, handleMaterializationError
-	if mode.regularFallbackOnCreateError {
-		handlePlanError, handleCreateError = handleError, handleFullRecheckFallback
-	}
-
-	candidateTorrentFilesToLink := selectExistingSourceFiles(sourceFiles, candidateFiles)
+	toLink := selectExistingSourceFiles(sourceFiles, candidateFiles)
 	if len(candidate.filePairs) > 0 {
-		candidateTorrentFilesToLink = make([]hardlinktree.TorrentFile, 0, len(candidate.filePairs))
-		for _, pair := range candidate.filePairs {
-			candidateTorrentFilesToLink = append(candidateTorrentFilesToLink, hardlinktree.TorrentFile{Path: pair.sourcePath, Size: sourceFiles[pair.sourceIndex].Size})
-		}
+		toLink = make([]hardlinktree.TorrentFile, 0, len(candidate.filePairs))
 	}
-	hasExtras := hasUnmaterializedSourceFiles(sourceFiles, candidateTorrentFilesToLink)
+	for _, pair := range candidate.filePairs {
+		toLink = append(toLink, hardlinktree.TorrentFile{Path: pair.sourcePath, Size: sourceFiles[pair.sourceIndex].Size})
+	}
+	hasExtras := hasUnmaterializedSourceFiles(sourceFiles, toLink)
 	addPolicy := PolicyForSourceFiles(sourceFiles)
 	facts := AddFacts{
 		LinkTree:            true,
@@ -269,76 +374,53 @@ func (s *Service) processLinkMode(
 		SkipAutoResume:      req.SkipAutoResume,
 	}
 
-	if v := facts.Verdict(); v.Refused {
-		return failure(v.Status, v.Message)
-	}
-
-	if instance.HardlinkBaseDir == "" {
-		log.Warn().
-			Int("instanceID", candidate.InstanceID).
-			Msg(logPrefix + "enabled but base directory is empty")
-		return handleError(mode.name + " mode enabled but base directory is not configured")
-	}
-
-	if !models.FilesystemCapabilitiesOf(instance).Write {
-		log.Warn().
-			Int("instanceID", candidate.InstanceID).
-			Str("instanceName", candidate.InstanceName).
-			Msg(logPrefix + "enabled but instance lacks filesystem write access")
-		return handleError(fmt.Sprintf("Instance '%s' does not have filesystem write access", candidate.InstanceName))
-	}
-
-	if len(candidateFiles) == 0 {
-		return handleError("No candidate files available for " + mode.name + " matching")
-	}
-
-	if len(candidateTorrentFilesToLink) == 0 {
-		return handleError("No linkable files found (all source files are extras)")
-	}
-
-	coverageThreshold := coverageThresholdFromTolerance(defaultSizeMismatchTolerancePercent)
-	coverage, linkedBytes, totalBytes := materializedCoverage(sourceFiles, candidateTorrentFilesToLink)
-	linkedFiles := len(candidateTorrentFilesToLink)
+	threshold := coverageThresholdFromTolerance(defaultSizeMismatchTolerancePercent)
+	coverage, linkedBytes, totalBytes := materializedCoverage(sourceFiles, toLink)
+	linkedFiles := len(toLink)
 	totalFiles := len(sourceFiles)
-	if hasExtras && coverage < coverageThreshold {
-		message := belowThresholdMessage(mode.name, coverage, coverageThreshold, linkedBytes, totalBytes, linkedFiles, totalFiles)
+	switch v := facts.Verdict(); {
+	case v.Refused:
+		return a.failure(v.Status, v.Message)
+	case instance.HardlinkBaseDir == "":
+		log.Warn().Int("instanceID", candidate.InstanceID).Msg(logPrefix + "enabled but base directory is empty")
+		return a.handleError(mode.name + " mode enabled but base directory is not configured")
+	case !models.FilesystemCapabilitiesOf(instance).Write:
+		log.Warn().Int("instanceID", candidate.InstanceID).Str("instanceName", candidate.InstanceName).
+			Msg(logPrefix + "enabled but instance lacks filesystem write access")
+		return a.handleError(fmt.Sprintf("Instance '%s' does not have filesystem write access", candidate.InstanceName))
+	case len(candidateFiles) == 0:
+		return a.handleError("No candidate files available for " + mode.name + " matching")
+	case len(toLink) == 0:
+		return a.handleError("No linkable files found (all source files are extras)")
+	case hasExtras && coverage < threshold:
+		message := belowThresholdMessage(mode.name, coverage, threshold, linkedBytes, totalBytes, linkedFiles, totalFiles)
 		log.Info().
 			Int("instanceID", candidate.InstanceID).
 			Str("torrentName", torrentName).
 			Float64("coverage", coverage).
-			Float64("threshold", coverageThreshold).
+			Float64("threshold", threshold).
 			Int64("linkedBytes", linkedBytes).
 			Int64("totalBytes", totalBytes).
 			Int("linkedFiles", linkedFiles).
 			Int("totalFiles", totalFiles).
 			Msg(logPrefix + "skipping below-threshold match before add")
-		return failure(runresult.BelowThreshold, message)
+		return a.failure(runresult.BelowThreshold, message)
 	}
 
 	var backend fsops.Backend
 	if candidate.route != nil {
 		backend = candidate.route.backend
 	} else if backend, err = s.getBackendForInstance(ctx, candidate.InstanceID, models.CapabilityWrite); err != nil {
-		return handleError(fmt.Sprintf("no filesystem backend: %v", err))
+		return a.handleError(fmt.Sprintf("no filesystem backend: %v", err))
 	}
 	d := backend.Paths()
 
-	pooledCompletion := candidate.route == nil && s.partialPool.joinEnabled(ctx, instance, hasExtras, req, facts.Verify != VerifyNone || addPolicy.DiscLayout)
-	var poolDescriptors []partialPoolFileDescriptor
-	var poolDescriptorErr error
-	var poolReplaceablePaths map[string]struct{}
-	if pooledCompletion {
-		_, _, _, poolDescriptors, poolDescriptorErr = partialPoolParsedIdentity(torrentBytes)
-	}
-
-	const planFailed = "failed to build plan, aborting"
-	logLinkError := func(level zerolog.Level, err error, what string) {
-		log.WithLevel(level).
-			Err(err).
-			Int("instanceID", candidate.InstanceID).
-			Str("torrentName", torrentName).
-			Str("configuredDirs", instance.HardlinkBaseDir).
-			Msg(logPrefix + what)
+	pooled := candidate.route == nil && s.partialPool.joinEnabled(ctx, instance, hasExtras, req, facts.Verify != VerifyNone || addPolicy.DiscLayout)
+	var descriptors []partialPoolFileDescriptor
+	var descErr error
+	var replaceable map[string]struct{}
+	if pooled {
+		_, _, _, descriptors, descErr = partialPoolParsedIdentity(torrentBytes)
 	}
 
 	plan, err := s.planSingleAddTree(ctx, backend, instance, candidate, singleAddTorrent{
@@ -347,107 +429,28 @@ func (s *Service) processLinkMode(
 		files:         sourceFiles,
 		trackerDomain: ParseTorrentAnnounceDomain(torrentBytes),
 		indexerName:   req.IndexerName,
-	}, candidateTorrentFilesToLink, candidateFiles, props.SavePath)
+	}, toLink, candidateFiles, props.SavePath)
 	var tree *linktree.Tree
 	if err == nil {
 		tree, err = plan.Create(ctx)
 	}
 	if treeErr, failed := errors.AsType[*linktree.Error](err); failed {
-		message := fmt.Sprintf("Failed to create %s tree: %v", mode.name, treeErr.Err)
-		handle, level, what := handleCreateError, zerolog.ErrorLevel, "failed to create link tree, aborting"
-		switch treeErr.Kind {
-		case linktree.NoBaseDir:
-			message, handle = fmt.Sprintf("No suitable base directory: %v", treeErr.Err), handleFullRecheckFallback
-			level, what = zerolog.WarnLevel, "no suitable base directory found"
-		case linktree.NotSupported:
-			message, handle = fmt.Sprintf("%s not supported: %v", mode.name, treeErr.Err), handleFullRecheckFallback
-			level, what = zerolog.WarnLevel, "filesystem does not support "+mode.name
-		case linktree.InvalidPlan:
-			message, handle, what = fmt.Sprintf("Failed to build %s plan: %v", mode.name, treeErr.Err), handlePlanError, planFailed
-		case linktree.ConnectionLost:
-			handle = linkError
-		default:
-			if shouldWarnForReflinkCreateError(treeErr.Err) {
-				level = zerolog.WarnLevel
-			}
-		}
-		if treeErr.Partial {
-			message += "; a partial link tree can remain in " + treeErr.Dir
-			handle = linkError
-		}
-		if errors.Is(treeErr.Err, hardlinktree.ErrTargetExists) {
-			handle = handleMaterializationError
-		}
-		logLinkError(level, err, what)
+		message, handle, level, what := a.treeError(treeErr)
+		a.logTreeError(level, err, what)
 		return handle(message)
 	}
 
-	rollback := func() {
-		if rollbackErr := tree.Rollback(ctx); rollbackErr != nil {
-			log.Warn().
-				Err(rollbackErr).
-				Str("destDir", tree.SavePath).
-				Msg(logPrefix + "failed to rollback link tree")
-		}
+	savePath, stopped, ok := s.routeSavePath(ctx, a, d, tree)
+	if !ok {
+		return stopped
 	}
+	crossCategory, isolationNote, categoryNote := s.ensureLinkCategory(ctx, a, d, tree, crossCategory)
+	createdFiles := createdLinks(tree)
+	log.Info().Int("instanceID", candidate.InstanceID).Str("torrentName", torrentName).Str("destDir", tree.SavePath).
+		Int("fileCount", len(tree.Files)).Int("skippedExists", len(tree.Files)-createdFiles).Msg(logPrefix + "created link tree")
 
-	savePath := tree.SavePath
-	if candidate.route != nil {
-		var mapped bool
-		if savePath, mapped = crossseedroute.ToCrossSeed(d, candidate.route.rows, tree.BaseDir, tree.SavePath); !mapped {
-			rollback()
-			err := fmt.Errorf("the cross-seed route has no row for base folder %s", tree.BaseDir)
-			logLinkError(zerolog.ErrorLevel, err, planFailed)
-			return handlePlanError(fmt.Sprintf("Failed to build %s plan: %v", mode.name, err))
-		}
-		if status, message, refused := s.checkVisible(ctx, candidate.route, d, tree.BaseDir, tree.Files[0].LinkPath); refused {
-			rollback()
-			log.Warn().
-				Int("instanceID", candidate.InstanceID).
-				Str("torrentName", torrentName).
-				Str("reason", message).
-				Msg(logPrefix + "routed add stopped by the visibility check")
-			return failure(status, message)
-		}
-	}
-
-	categoryCreationFailed := false
-	if crossCategory != "" {
-		categorySavePath := linkCategorySavePath(d, tree, candidate.route)
-		receiverID, _ := candidate.receiver()
-		if _, err := s.ensureCrossCategory(ctx, receiverID, crossCategory, categorySavePath, false); err != nil {
-			log.Warn().Err(err).
-				Str("category", crossCategory).
-				Str("savePath", categorySavePath).
-				Msg(logPrefix + "failed to ensure category exists, continuing without category")
-			crossCategory = ""
-			categoryCreationFailed = true
-		}
-	}
-
-	createdFiles := 0
-	for _, f := range tree.Files {
-		if f.Created {
-			createdFiles++
-		}
-	}
-	log.Info().
-		Int("instanceID", candidate.InstanceID).
-		Str("torrentName", torrentName).
-		Str("destDir", tree.SavePath).
-		Int("fileCount", len(tree.Files)).
-		Int("skippedExists", len(tree.Files)-createdFiles).
-		Msg(logPrefix + "created link tree")
-
-	if pooledCompletion && poolDescriptorErr == nil && mode.poolReplaceable {
-		poolReplaceablePaths = partialPoolReplaceableTargets(tree.SavePath, poolDescriptors)
-	}
-
-	placement := AddPlacement{
-		SavePath:      savePath,
-		Category:      crossCategory,
-		Tags:          buildCrossSeedTags(req.Tags, matchedTorrent.Tags, req.InheritSourceTags),
-		ContentLayout: "Original",
+	if mode.poolReplaceable {
+		replaceable = partialPoolReplaceableTargets(tree.SavePath, descriptors)
 	}
 
 	if addPolicy.DiscLayout {
@@ -470,71 +473,44 @@ func (s *Service) processLinkMode(
 		Int("totalFiles", totalFiles).
 		Msg(logPrefix + "adding torrent")
 
-	facts.PoolMember = pooledCompletion
+	facts.PoolMember = pooled
 	if mode.linkedPathsForResume {
-		facts.LinkedPaths = linkedTreePaths(candidateTorrentFilesToLink)
+		facts.LinkedPaths = linkedTreePaths(toLink)
 	}
 	var pooledMember *models.CrossSeedPartialPoolMember
-	var poolRegistrationErr error
+	var poolErr error
 	added := s.adder.Add(ctx, AddRequest{
-		Check:     check,
-		Torrent:   torrentBytes,
-		Facts:     facts,
-		Placement: placement,
+		Check:   check,
+		Torrent: torrentBytes,
+		Facts:   facts,
+		Placement: AddPlacement{
+			SavePath:      savePath,
+			Category:      crossCategory,
+			Tags:          buildCrossSeedTags(req.Tags, matchedTorrent.Tags, req.InheritSourceTags),
+			ContentLayout: "Original",
+		},
 		AfterAdd: func(ctx context.Context, addedTorrentIDs []string) (string, bool) {
-			if !pooledCompletion {
+			switch {
+			case !pooled:
 				return "", true
+			case descErr != nil:
+				poolErr = fmt.Errorf("describe partial pool files: %w", descErr)
+			default:
+				_, pooledMember, poolErr = s.partialPool.join(ctx, candidate, torrentBytes, addedTorrentIDs, req, matchedTorrent,
+					mode.poolMode, tree.SavePath, toLink, replaceable, descriptors)
 			}
-			if poolDescriptorErr != nil {
-				poolRegistrationErr = fmt.Errorf("describe partial pool files: %w", poolDescriptorErr)
-			} else {
-				_, pooledMember, poolRegistrationErr = s.partialPool.join(
-					ctx,
-					candidate,
-					torrentBytes,
-					addedTorrentIDs,
-					req,
-					matchedTorrent,
-					mode.poolMode,
-					tree.SavePath,
-					candidateTorrentFilesToLink,
-					poolReplaceablePaths,
-					poolDescriptors,
-				)
-			}
-			if poolRegistrationErr != nil {
-				poolRegistrationErr = fmt.Errorf("register partial pool admission: %w", poolRegistrationErr)
-				log.Warn().
-					Err(poolRegistrationErr).
-					Str("mode", mode.poolMode).
-					Int("instanceID", candidate.InstanceID).
-					Str("torrentHash", torrentHash).
-					Msg("[CROSSSEED] Partial pool registration failed after qBittorrent add")
-			}
-			return "", poolRegistrationErr == nil
+			poolErr = a.poolJoinError(poolErr, torrentHash)
+			return "", poolErr == nil
 		},
 	})
 	if added.Outcome == AddRefused {
-		rollback()
-		log.Error().
-			Str("reason", added.Message).
-			Int("instanceID", candidate.InstanceID).
-			Str("torrentName", torrentName).
-			Int("rolledBackFiles", createdFiles).
-			Msg(logPrefix + "failed to add torrent, aborting")
-		return handleError(added.Message)
+		a.rollback(ctx, tree)
+		log.Error().Str("reason", added.Message).Int("instanceID", candidate.InstanceID).Str("torrentName", torrentName).
+			Int("rolledBackFiles", createdFiles).Msg(logPrefix + "failed to add torrent, aborting")
+		return a.handleError(added.Message)
 	}
 
-	var statusMsg string
-	switch {
-	case categoryCreationFailed:
-		statusMsg = fmt.Sprintf("Added via %s mode WITHOUT category isolation (match: %s, files: %d/%d)", mode.name, matchType, linkedFiles, totalFiles)
-	case crossCategory != "":
-		statusMsg = fmt.Sprintf("Added via %s mode (match: %s, category: %s, files: %d/%d)", mode.name, matchType, crossCategory, linkedFiles, totalFiles)
-	default:
-		statusMsg = fmt.Sprintf("Added via %s mode (match: %s, files: %d/%d)", mode.name, matchType, linkedFiles, totalFiles)
-	}
-	statusMsg += added.Message
+	statusMsg := fmt.Sprintf("Added via %s mode%s (match: %s%s, files: %d/%d)", mode.name, isolationNote, matchType, categoryNote, linkedFiles, totalFiles) + added.Message
 	if added.Outcome == AddPooled {
 		s.partialPool.wake(partialPoolWake{poolID: pooledMember.PoolID})
 		statusMsg += " - pooled completion pending"
@@ -542,18 +518,14 @@ func (s *Service) processLinkMode(
 	if hasExtras {
 		statusMsg += " (below threshold = remains paused for manual review)"
 	}
-	if poolRegistrationErr != nil {
-		statusMsg += fmt.Sprintf(" - qBittorrent added torrent, but pooled registration failed: %v; torrent remains stopped for manual intervention", poolRegistrationErr)
-	}
-
-	success := poolRegistrationErr == nil
 	status := mode.addedStatus
-	if !success {
+	if poolErr != nil {
+		statusMsg += fmt.Sprintf(" - qBittorrent added torrent, but pooled registration failed: %v; torrent remains stopped for manual intervention", poolErr)
 		status = runresult.PartialPoolRegistrationError
 	}
 
 	result := candidate.newResult(status, statusMsg)
-	result.Success = success
+	result.Success = poolErr == nil
 	result.partialPoolPending = pooledMember != nil
 	result.MatchedTorrent = &MatchedTorrent{
 		Hash:     matchedTorrent.Hash,
@@ -561,5 +533,5 @@ func (s *Service) processLinkMode(
 		Progress: matchedTorrent.Progress,
 		Size:     matchedTorrent.Size,
 	}
-	return linkModeResult{Used: true, Success: success, Result: result}
+	return linkModeResult{Used: true, Success: result.Success, Result: result}
 }
