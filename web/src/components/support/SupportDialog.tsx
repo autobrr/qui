@@ -28,7 +28,6 @@ import { cn } from "@/lib/utils"
 import { ArrowUpRight, Check, Heart, X } from "lucide-react"
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react"
 import { Trans, useTranslation } from "react-i18next"
-import { setSupportOpen, useSupportOpen } from "./open"
 import { answerReminder, hideShortcut, turnOffReminder, useSupportReminder } from "./reminder"
 
 type SupportDialogProps = {
@@ -42,10 +41,6 @@ const LINK = "-my-2 py-2 underline underline-offset-4 hover:text-foreground"
 function focusContent(event: Event) {
   event.preventDefault()
   if (event.target instanceof HTMLElement) event.target.focus()
-}
-
-export function SupportDialogRoot() {
-  return <SupportDialog open={useSupportOpen()} onOpenChange={setSupportOpen} />
 }
 
 export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {

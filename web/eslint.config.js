@@ -470,7 +470,7 @@ export default withModalGuard(tseslint.config([
         }],
       }],
       'shadcn/no-raw-colors': 'error',
-      'shadcn/no-unknown-classes': ['error', { allow: ['ss-*', 'fi', 'animated-logo-element', 'toaster'] }],
+      'shadcn/no-unknown-classes': ['error', { allow: ['ss-*', 'fi', 'toaster'] }],
       'shadcn/require-static-classes': 'error',
     },
   },
@@ -495,7 +495,7 @@ export default withModalGuard(tseslint.config([
     },
   },
   {
-    files: ['src/components/ui/{Logo,AnimatedLogo}.tsx'],
+    files: ['src/components/ui/Logo.tsx'],
     rules: {
       'shadcn/no-raw-colors': 'off',
     },

@@ -151,6 +151,11 @@ jobs:
         working-directory: web
         run: pnpm check:feature-map --base "origin/${{ github.base_ref }}"
 
+      - name: Find unused frontend files, exports, and dependencies
+        if: needs.changes.outputs.web == 'true'
+        working-directory: web
+        run: pnpm check:unused
+
       - name: Check for mojibake
         run: make check-mojibake
 
@@ -275,6 +280,10 @@ jobs:
       # allowlist. See "Ratchet" in docs/linting.md.
       - name: Check the lint ratchet
         run: go run ./scripts/ratchet -base "origin/${{ github.base_ref }}"
+
+      - name: Find Go functions that nothing reaches
+        if: needs.changes.outputs.go == 'true'
+        run: go run ./scripts/deadcode
 
       - name: Fail if gofix drift was found
         if: steps.gofix.outcome == 'failure'

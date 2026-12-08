@@ -3,10 +3,7 @@
 
 package timeouts
 
-import (
-	"context"
-	"time"
-)
+import "time"
 
 const (
 	DefaultSearchTimeout    = 9 * time.Second
@@ -32,17 +29,4 @@ func AdaptiveSearchTimeout(indexerCount int) time.Duration {
 		return MaxSearchTimeout
 	}
 	return timeout
-}
-
-func WithSearchTimeout(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
-	if timeout <= 0 {
-		timeout = defaultSearchTimeout
-	}
-	if ctx == nil {
-		return context.WithTimeout(context.Background(), timeout)
-	}
-	if _, hasDeadline := ctx.Deadline(); hasDeadline {
-		return ctx, func() {}
-	}
-	return context.WithTimeout(ctx, timeout)
 }

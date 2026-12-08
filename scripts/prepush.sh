@@ -140,6 +140,7 @@ step fmt make fmt
 if [ -n "$go" ]; then
 	step gofix-changed make gofix-changed
 	step lint-go make lint-go
+	step lint-deadcode make lint-deadcode
 fi
 if [ -n "$web" ]; then
 	step lint-web make lint-web
