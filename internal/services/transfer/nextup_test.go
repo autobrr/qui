@@ -175,14 +175,15 @@ func TestANewCrossSeedThatQuiCannotTakeStaysAndTheTransferRuns(t *testing.T) {
 		q.src.Edit(crossSeed, func(t *qbtstub.Torrent) { t.Incomplete = true })
 	}
 	for _, tc := range []struct {
-		name   string
-		stay   func(q *queued, crossSeed string)
-		reason string
-		moved  bool
+		name    string
+		stay    func(q *queued, crossSeed string)
+		reason  string
+		moved   bool
+		replans bool
 	}{
 		{name: "it is not complete", stay: incomplete, reason: "Only complete torrents can move, and " + episode2 + " is not complete."},
 		{name: "another Transfer holds it", stay: func(q *queued, crossSeed string) { q.hold(crossSeed) }, reason: "Another Transfer holds the torrent."},
-		{name: "the plan refuses it", stay: func(q *queued, crossSeed string) {
+		{name: "the plan refuses it", replans: true, stay: func(q *queued, crossSeed string) {
 			data, _ := singleFileTorrent(q.t, episode2, newPack(q.t).files[episode2])
 			write(q.t, filepath.Join(q.dstDir, "elsewhere"), map[string][]byte{episode2: newPack(q.t).files[episode2]})
 			q.dst.Seed(data, filepath.Join(q.dstDir, "elsewhere"))
@@ -221,6 +222,7 @@ func TestANewCrossSeedThatQuiCannotTakeStaysAndTheTransferRuns(t *testing.T) {
 			require.Equal(t, []string{pack.hash}, memberHashes(record))
 			require.Contains(t, logOf(record), "The new cross-seed "+episode2+" stays on seedbox. "+tc.reason)
 			require.Equal(t, tc.moved, strings.Contains(logOf(record), replanned+": "+showName+" moved"))
+			require.Equal(t, tc.moved || tc.replans, strings.Contains(logOf(record), replanned), "qui plans again only for a change that it can take")
 			require.True(t, q.src.Has(crossSeed))
 			require.False(t, q.src.Has(pack.hash))
 			require.Equal(t, string(pack.files[episode2]), q.tree(q.srcDir)[folder+"/"+episode2], "the cross-seed reads its file on the source")
