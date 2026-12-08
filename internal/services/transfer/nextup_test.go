@@ -311,6 +311,7 @@ func TestATransferThatWaitedFails(t *testing.T) {
 		req.Placement = fromSource
 		id := q.start(req)
 		q.categoryAndTags(s.hash, "tv/../..")
+		before := q.readsOfQBittorrent()
 
 		record := q.ran(id)
 
@@ -318,7 +319,8 @@ func TestATransferThatWaitedFails(t *testing.T) {
 		require.Equal(t, transfer.FailurePermanent, record.FailureClass)
 		require.Equal(t, `The category "tv/../.." of `+showName+` has a folder named . or .., which can lead out of the save folder of homelab.`, record.FailureReason)
 		require.Contains(t, logOf(record), replanned+": the category of "+showName+" changed.")
-		require.Equal(t, 19, q.dst.RequestsWithout("sync/maindata"), "with no new torrent, qui plans the Transfer one time")
+		require.Equal(t, map[string]int{"total": 11, "sync/maindata": 4, "app/webapiVersion": 4, "torrents/files": 1}, q.since(before).target,
+			"with no new torrent, qui plans the Transfer one time")
 		require.Empty(t, q.tree(q.dstDir))
 		require.True(t, q.src.Has(s.hash))
 	})
