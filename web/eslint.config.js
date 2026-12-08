@@ -49,8 +49,8 @@ const incognitoFakeValuesImportPattern = {
 
 const toasterImportPattern = {
   regex: '^sonner$',
-  importNames: ['Toaster'],
-  message: 'Mount toasts through Toaster from "@/components/ui/sonner". It follows the light or dark mode of qui.',
+  importNames: ['Toaster', 'useSonner'],
+  message: 'Mount toasts through Toaster from "@/components/ui/sonner". It draws each toast and keeps the recent messages.',
 }
 
 const radixDialogImportPattern = {
@@ -187,6 +187,7 @@ const effectHooks = {
   'src/hooks/useNow.ts': 'Gives the time, and renders again each minute.',
   'src/hooks/usePageTitle.ts': 'Passes the title detail and the speeds of the open page to the tab title.',
   'src/hooks/useTabTitle.ts': 'Writes the browser tab title.',
+  'src/hooks/useToastCenter.ts': 'Runs the clock of each toast on screen, and forgets the toasts when Incognito mode turns on.',
 }
 
 export default withModalGuard(tseslint.config([

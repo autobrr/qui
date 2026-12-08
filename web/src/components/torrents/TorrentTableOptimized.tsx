@@ -30,6 +30,7 @@ import { useTorrentListController } from "@/hooks/useTorrentListController"
 import { useStreamStatus } from "@/hooks/torrent-table/useStreamStatus"
 import { useBusyTorrentKeys } from "@/hooks/usePendingTorrentEdits"
 import { torrentEditKey } from "@/lib/pending-torrent-edits"
+import { keepToastsAbove } from "@/lib/toast-clearance"
 import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import { GROUPED_SELECT_COLUMN_WIDTH } from "@/lib/torrent-table/row-display"
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
@@ -1108,7 +1109,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
 
           {(() => {
             const statusBarContent = (
-              <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 border-t flex-shrink-0 select-none">
+              <div ref={keepToastsAbove} className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 border-t flex-shrink-0 select-none">
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
                   {hasStreamStatusDetails ? (
                     <Tooltip>

@@ -15,8 +15,9 @@ import { isDemo } from "@/lib/demo"
 import { useIncognitoMode } from "@/lib/incognito"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { navigateWithSearch } from "@/lib/router-search"
+import { openRecentToasts } from "@/lib/toast-center"
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router"
-import { EyeOff, GitBranch, HardDrive, MessageSquareWarning, Plus, Rss, Settings, Zap } from "lucide-react"
+import { EyeOff, GitBranch, HardDrive, History, MessageSquareWarning, Plus, Rss, Settings, Zap } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import type { PaletteEntry, PaletteGroup } from "./palette"
 import { useThemeEntry } from "./useThemeEntry"
@@ -198,7 +199,13 @@ export function useDestinations(close: () => void): PaletteGroup[] {
       icon: EyeOff,
       run: go(() => setIncognito(!incognito)),
     },
-    themeEntry
+    themeEntry,
+    {
+      id: "action.recent-messages",
+      label: t("common:toasts.recent.title"),
+      icon: History,
+      run: go(() => openRecentToasts()),
+    }
   )
   if (problemReportsAvailable) {
     actionEntries.push({

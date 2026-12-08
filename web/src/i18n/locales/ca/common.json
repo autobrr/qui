@@ -826,5 +826,20 @@
       "public": "Públic",
       "noTracker": "Sense tracker"
     }
+  },
+  "toasts": {
+    "region": "Missatges",
+    "details": "Detalls",
+    "stillWorking": "Encara en curs",
+    "more_one": "{{count}} missatge més",
+    "more_other": "{{count}} missatges més",
+    "failed_one": "{{count}} fallit",
+    "failed_other": "{{count}} fallits",
+    "recent": {
+      "title": "Missatges recents",
+      "clear": "Neteja",
+      "empty": "Encara no hi ha missatges. Els resultats d'aquesta sessió es mostren aquí.",
+      "now": "ara"
+    }
   }
 }
