@@ -3,9 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { Badge } from "@/components/ui/badge"
+import { Badge, badgeVariants } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Progress } from "@/components/ui/progress"
 import {
   Tooltip,
   TooltipContent,
@@ -25,13 +24,15 @@ import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
 import { cn, formatBytes, formatDuration, getRatioColor } from "@/lib/utils"
 import type { CrossInstanceTorrent, Torrent } from "@/types"
 import type { CellContext } from "@tanstack/react-table"
-import type { TorrentTableColumnDef, TorrentTableFeatures } from "./tanstackTableFeatures"
+import type { TorrentCellRenderer, TorrentTableColumnDef, TorrentTableFeatures } from "./tanstackTableFeatures"
 import { CellText } from "./table/CellText"
+import { TrackerTooltipCell } from "./table/TrackerTooltipCell"
 import {
   AlertCircle,
   ArrowDownAZ,
   ArrowDownZA,
   CheckCircle2,
+  CheckIcon,
   Download,
   Globe,
   ListOrdered,
@@ -43,7 +44,44 @@ import {
   XCircle
 } from "lucide-react"
 import type { TFunction } from "i18next"
-import { memo, useEffect, useState } from "react"
+import { memo, useState, type ReactNode } from "react"
+
+const ROW_CHECKBOX_CLASS =
+  "peer border-input dark:bg-input/30 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary data-[state=checked]:border-primary hover:border-ring focus-visible:border-ring focus-visible:ring-ring/50 size-4 shrink-0 rounded-sm border shadow-xs outline-none focus-visible:ring-2 cursor-pointer flex items-center justify-center"
+
+const DASH_CENTER_EL = <span className="text-sm text-muted-foreground text-center block">-</span>
+const DASH_SPAN_EL = <span className="text-sm overflow-hidden whitespace-nowrap">-</span>
+const ETA_INFINITY_EL = <span className="text-sm overflow-hidden whitespace-nowrap">∞</span>
+const PROGRESS_COMPLETE_EL = (
+  <div className="flex items-center gap-2">
+    <div
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={100}
+      data-state="complete"
+      data-slot="progress"
+      className="bg-muted relative h-2 w-20 overflow-hidden rounded-full"
+    >
+      <div
+        data-slot="progress-indicator"
+        className="bg-primary h-full w-full flex-1"
+        style={{ transform: "translateX(-0%)" }}
+      />
+    </div>
+    <span className="text-xs text-muted-foreground">100%</span>
+  </div>
+)
+
+function torrentCell(render: TorrentCellRenderer): {
+  cell: (ctx: CellContext<TorrentTableFeatures, Torrent, unknown>) => ReactNode
+  renderTorrentCell: TorrentCellRenderer
+} {
+  return {
+    cell: ({ row }) => render(row.original, row.id),
+    renderTorrentCell: render,
+  }
+}
 
 function formatEta(seconds: number): string {
   if (seconds === 8640000) return "∞"
@@ -81,25 +119,27 @@ interface TrackerIconCellProps {
   src: string | null
 }
 
+const failedTrackerIconSrcs = new Set<string>()
+
 // eslint-disable-next-line react-refresh/only-export-components
 const TrackerIconCell = memo(({ title, fallback, src }: TrackerIconCellProps) => {
-  const [hasError, setHasError] = useState(false)
-
-  useEffect(() => {
-    setHasError(false)
-  }, [src])
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const canShowImage = Boolean(src) && failedSrc !== src && (src === null || !failedTrackerIconSrcs.has(src))
 
   return (
     <div className="flex h-full w-full items-center justify-center" role={title ? "img" : undefined} aria-label={title || undefined}>
       <div className="flex h-4 w-4 items-center justify-center rounded-sm border border-border/40 bg-muted text-10 font-medium uppercase leading-none">
-        {src && !hasError ? (
+        {canShowImage && src ? (
           <img
             src={src}
             alt=""
-            className="h-full w-full rounded-[2px] object-cover"
+            className="h-full w-full rounded-xs object-cover"
             draggable={false}
             decoding="async"
-            onError={() => setHasError(true)}
+            onError={() => {
+              failedTrackerIconSrcs.add(src)
+              setFailedSrc(src)
+            }}
           />
         ) : (
           <span aria-hidden="true">{fallback}</span>
@@ -296,13 +336,64 @@ export const createColumns = ({
   const helperTransferLabel = t("tableColumns.helperTransfer")
   const helperShareLabel = t("tableColumns.helperShare")
   const helperHint = t("tableColumns.helperHint")
+  const statusBadgeCache = new Map<string, ReturnType<typeof getStatusBadgeProps> & {
+    badgeElement: ReactNode
+    iconElement: ReactNode
+  }>()
+  const getCachedStatusBadgeProps = (torrent: Pick<Torrent, "state" | "tracker_health">) => {
+    const key = `${torrent.state}\0${torrent.tracker_health ?? ""}`
+    let cached = statusBadgeCache.get(key)
+    if (!cached) {
+      const props = getStatusBadgeProps(torrent, supportsTrackerHealth, t)
+      const badgeClassName = cn(badgeVariants({ variant: props.variant }), badgePadding, props.className)
+      const StatusIcon = getStatusIcon(torrent.state, torrent.tracker_health ?? null, supportsTrackerHealth)
+      cached = {
+        ...props,
+        badgeElement: (
+          <span data-slot="badge" className={badgeClassName}>
+            <span data-slot="badge-label">{props.label}</span>
+          </span>
+        ),
+        iconElement: (
+          <div
+            className="flex h-full w-full items-center justify-center"
+            role="img"
+            aria-label={props.label}
+          >
+            <StatusIcon className={props.iconClass ? `h-4 w-4 ${props.iconClass}` : "h-4 w-4"} aria-hidden="true" />
+          </div>
+        ),
+      }
+      statusBadgeCache.set(key, cached)
+    }
+    return cached
+  }
+  const trackerFallbackCache = new Map<string, ReactNode>()
+  const getTrackerFallbackElement = (host: string, fallback: string) => {
+    const key = `${host}\0${fallback}`
+    let cached = trackerFallbackCache.get(key)
+    if (!cached) {
+      cached = (
+        <div className="flex h-full w-full items-center justify-center" role={host ? "img" : undefined} aria-label={host || undefined}>
+          <div className="flex h-4 w-4 items-center justify-center rounded-sm border border-border/40 bg-muted text-10 font-medium uppercase leading-none">
+            <span aria-hidden="true">{fallback}</span>
+          </div>
+        </div>
+      )
+      if (trackerFallbackCache.size >= 512) {
+        trackerFallbackCache.clear()
+      }
+      trackerFallbackCache.set(key, cached)
+    }
+    return cached
+  }
 
   const instanceColumn: TorrentTableColumnDef = {
     id: "instance",
     accessorKey: "instanceName",
     header: instanceLabel,
-    cell: ({ row }) => {
-      const instanceName = (row.original as CrossInstanceTorrent).instanceName ?? ""
+    ...torrentCell((torrent) => {
+      const instanceName = (torrent as CrossInstanceTorrent).instanceName ?? ""
       return (
         <div className="overflow-hidden whitespace-nowrap text-sm font-medium">
           <Badge variant="outline">
@@ -310,7 +401,7 @@ export const createColumns = ({
           </Badge>
         </div>
       )
-    },
+    }),
     size: calculateMinWidth(instanceLabel),
   }
 
@@ -327,17 +418,29 @@ export const createColumns = ({
           />
         </div>
       ),
-      cell: ({ row }: CellContext<TorrentTableFeatures, Torrent, unknown>) => (
-        <div className="flex items-center justify-center p-1 -m-1">
-          <Checkbox
-            checked={selection.isSelected(row.original)}
-            onPointerDown={selection.onCheckboxPointerDown}
-            onCheckedChange={(checked) => selection.onCheckboxChange(row.original, row.id, !!checked)}
-            aria-label={selectRowLabel}
-            className="hover:border-ring cursor-pointer transition-colors"
-          />
-        </div>
-      ),
+      ...torrentCell((torrent, rowId) => {
+        const checked = selection.isSelected(torrent)
+        return (
+          <div className="flex items-center justify-center p-1 -m-1">
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={checked}
+              aria-label={selectRowLabel}
+              data-state={checked ? "checked" : "unchecked"}
+              data-slot="checkbox"
+              className={ROW_CHECKBOX_CLASS}
+              onPointerDown={selection.onCheckboxPointerDown}
+              onClick={(e) => {
+                e.stopPropagation()
+                selection.onCheckboxChange(torrent, rowId, !checked)
+              }}
+            >
+              {checked ? <CheckIcon className="size-3.5" aria-hidden="true" /> : null}
+            </button>
+          </div>
+        )
+      }),
       size: SELECT_COLUMN_WIDTH,
       enableResizing: false,
       meta: {
@@ -359,13 +462,13 @@ export const createColumns = ({
       meta: {
         headerString: priorityLabel,
       },
-      cell: ({ row }) => {
-        const priority = row.original.priority
-        const state = row.original.state
+      ...torrentCell((torrent) => {
+        const priority = torrent.priority
+        const state = torrent.state
         const isQueued = state === "queuedDL" || state === "queuedUP"
 
         if (priority === 0 && !isQueued) {
-          return <span className="text-sm text-muted-foreground text-center block">-</span>
+          return DASH_CENTER_EL
         }
 
         if (isQueued) {
@@ -382,15 +485,15 @@ export const createColumns = ({
         }
 
         return <span className="text-sm font-medium text-center block">{priority}</span>
-      },
+      }),
       size: 65,
     },
     {
       accessorKey: "name",
       header: t("tableColumns.name"),
-      cell: ({ row }) => {
-        const displayName = incognito.torrentName(row.original)
-        const helper = row.original.qui_helper
+      ...torrentCell((torrent) => {
+        const displayName = incognito.torrentName(torrent)
+        const helper = torrent.qui_helper
         return (
           <div className="flex min-w-0 items-center text-sm">
             {helper && (
@@ -406,37 +509,57 @@ export const createColumns = ({
             <CellText>{displayName}</CellText>
           </div>
         )
-      },
+      }),
       size: 200,
     },
     ...(showInstanceColumn ? [instanceColumn] : []),
     {
       accessorKey: "size",
       header: t("tableColumns.size"),
-      cell: ({ row }) => <span className="text-sm overflow-hidden whitespace-nowrap">{formatBytes(row.original.size)}</span>,
+      ...torrentCell((torrent) => <span className="text-sm overflow-hidden whitespace-nowrap">{formatBytes(torrent.size)}</span>),
       size: 85,
     },
     {
       accessorKey: "total_size",
       header: t("tableColumns.totalSize"),
-      cell: ({ row }) => <span className="text-sm overflow-hidden whitespace-nowrap">{formatBytes(row.original.total_size)}</span>,
+      ...torrentCell((torrent) => <span className="text-sm overflow-hidden whitespace-nowrap">{formatBytes(torrent.total_size)}</span>),
       size: 115,
     },
     {
       accessorKey: "progress",
       header: t("tableColumns.progress"),
-      cell: ({ row }) => (
-        <div className="flex items-center gap-2">
-          <Progress value={row.original.progress * 100} className="w-20" />
-          <span className="text-xs text-muted-foreground">
-            {row.original.progress >= 0.99 && row.original.progress < 1 ? (
-              (Math.floor(row.original.progress * 1000) / 10).toFixed(1)
-            ) : (
-              Math.round(row.original.progress * 100)
-            )}%
-          </span>
-        </div>
-      ),
+      ...torrentCell((torrent) => {
+        if (torrent.progress >= 1) {
+          return PROGRESS_COMPLETE_EL
+        }
+        const pct = torrent.progress * 100
+        return (
+          <div className="flex items-center gap-2">
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+              data-state="loading"
+              data-slot="progress"
+              className="bg-muted relative h-2 w-20 overflow-hidden rounded-full"
+            >
+              <div
+                data-slot="progress-indicator"
+                className="bg-primary h-full w-full flex-1"
+                style={{ transform: `translateX(-${100 - pct}%)` }}
+              />
+            </div>
+            <span className="text-xs text-muted-foreground">
+              {torrent.progress >= 0.99 ? (
+                (Math.floor(torrent.progress * 1000) / 10).toFixed(1)
+              ) : (
+                Math.round(pct)
+              )}%
+            </span>
+          </div>
+        )
+      }),
       size: 120,
     },
     {
@@ -456,21 +579,7 @@ export const createColumns = ({
         headerString: statusIconLabel,
       },
       sortFn: (rowA, rowB) => compareTrackerAwareStatus(rowA.original, rowB.original, supportsTrackerHealth, t),
-      cell: ({ row }) => {
-        const torrent = row.original
-        const StatusIcon = getStatusIcon(torrent.state, torrent.tracker_health ?? null, supportsTrackerHealth)
-        const { label: statusLabel, iconClass } = getStatusBadgeProps(torrent, supportsTrackerHealth, t)
-
-        return (
-          <div
-            className="flex h-full w-full items-center justify-center"
-            role="img"
-            aria-label={statusLabel}
-          >
-            <StatusIcon className={cn("h-4 w-4", iconClass)} aria-hidden="true" />
-          </div>
-        )
-      },
+      ...torrentCell((torrent) => getCachedStatusBadgeProps(torrent).iconElement),
       size: iconColumnWidth,
       minSize: iconColumnWidth,
       maxSize: iconColumnWidth,
@@ -481,91 +590,88 @@ export const createColumns = ({
       accessorKey: "state",
       header: t("tableColumns.status"),
       sortFn: (rowA, rowB) => compareTrackerAwareStatus(rowA.original, rowB.original, supportsTrackerHealth, t),
-      cell: ({ row }) => {
-        const torrent = row.original
+      ...torrentCell((torrent) => {
         const state = torrent.state
         const priority = torrent.priority
         const isQueued = state === "queuedDL" || state === "queuedUP"
-        const { label: displayLabel, variant: badgeVariant, className: badgeClass } = getStatusBadgeProps(torrent, supportsTrackerHealth, t)
+        const { badgeElement } = getCachedStatusBadgeProps(torrent)
 
         if (isQueued && priority > 0) {
           return (
             <div className="flex items-center gap-1">
-              <Badge variant={badgeVariant} className={cn(badgePadding, badgeClass)}>
-                {displayLabel}
-              </Badge>
+              {badgeElement}
               <span className="text-xs text-muted-foreground">#{priority}</span>
             </div>
           )
         }
 
-        return (
-          <Badge variant={badgeVariant} className={cn(badgePadding, badgeClass)}>
-            {displayLabel}
-          </Badge>
-        )
-      },
+        return badgeElement
+      }),
       size: 130,
     },
     {
       accessorKey: "num_seeds",
       header: t("tableColumns.seeds"),
-      cell: ({ row }) => {
-        const connected = row.original.num_seeds >= 0 ? row.original.num_seeds : 0
-        const total = row.original.num_complete >= 0 ? row.original.num_complete : 0
+      ...torrentCell((torrent) => {
+        const connected = torrent.num_seeds >= 0 ? torrent.num_seeds : 0
+        const total = torrent.num_complete >= 0 ? torrent.num_complete : 0
         if (total < 0 && connected < 0) return <span className="text-sm overflow-hidden whitespace-nowrap">-</span>
         return (
           <span className="text-sm overflow-hidden whitespace-nowrap">
             {connected} ({total})
           </span>
         )
-      },
+      }),
       size: 85,
     },
     {
       accessorKey: "num_leechs",
       header: t("tableColumns.peers"),
-      cell: ({ row }) => {
-        const connected = row.original.num_leechs >= 0 ? row.original.num_leechs : 0
-        const total = row.original.num_incomplete >= 0 ? row.original.num_incomplete : 0
+      ...torrentCell((torrent) => {
+        const connected = torrent.num_leechs >= 0 ? torrent.num_leechs : 0
+        const total = torrent.num_incomplete >= 0 ? torrent.num_incomplete : 0
         if (total < 0 && connected < 0) return <span className="text-sm overflow-hidden whitespace-nowrap">-</span>
         return (
           <span className="text-sm overflow-hidden whitespace-nowrap">
             {connected} ({total})
           </span>
         )
-      },
+      }),
       size: 85,
     },
     {
       accessorKey: "dlspeed",
       header: t("tableColumns.downSpeed"),
-      cell: ({ row }) => {
-        const speed = row.original.dlspeed
-        return <span className="text-sm overflow-hidden whitespace-nowrap">{speed === 0 ? "-" : formatSpeedWithUnit(speed, speedUnit)}</span>
-      },
+      ...torrentCell((torrent) => {
+        const speed = torrent.dlspeed
+        return speed === 0 ? DASH_SPAN_EL : <span className="text-sm overflow-hidden whitespace-nowrap">{formatSpeedWithUnit(speed, speedUnit)}</span>
+      }),
       size: calculateMinWidth("Down Speed"),
     },
     {
       accessorKey: "upspeed",
       header: t("tableColumns.upSpeed"),
-      cell: ({ row }) => {
-        const speed = row.original.upspeed
-        return <span className="text-sm overflow-hidden whitespace-nowrap">{speed === 0 ? "-" : formatSpeedWithUnit(speed, speedUnit)}</span>
-      },
+      ...torrentCell((torrent) => {
+        const speed = torrent.upspeed
+        return speed === 0 ? DASH_SPAN_EL : <span className="text-sm overflow-hidden whitespace-nowrap">{formatSpeedWithUnit(speed, speedUnit)}</span>
+      }),
       size: calculateMinWidth("Up Speed"),
     },
     {
       accessorKey: "eta",
       header: t("tableColumns.eta"),
-      cell: ({ row }) => <span className="text-sm overflow-hidden whitespace-nowrap">{formatEta(row.original.eta)}</span>,
+      ...torrentCell((torrent) => {
+        if (torrent.eta === 8640000) return ETA_INFINITY_EL
+        if (torrent.eta < 0) return DASH_SPAN_EL
+        return <span className="text-sm overflow-hidden whitespace-nowrap">{formatEta(torrent.eta)}</span>
+      }),
       size: 80,
     },
     {
       accessorKey: "ratio",
       header: t("tableColumns.ratio"),
-      cell: ({ row }) => {
-        const ratio = incognito.ratio(row.original)
+      ...torrentCell((torrent) => {
+        const ratio = incognito.ratio(torrent)
         const displayRatio = ratio === -1 ? "∞" : ratio.toFixed(2)
         const colorVar = getRatioColor(ratio)
 
@@ -577,7 +683,7 @@ export const createColumns = ({
             {displayRatio}
           </span>
         )
-      },
+      }),
       sortFn: (rowA, rowB) => {
         const ratioA = incognito.ratio(rowA.original)
         const ratioB = incognito.ratio(rowB.original)
@@ -593,38 +699,38 @@ export const createColumns = ({
     {
       accessorKey: "popularity",
       header: t("tableColumns.popularity"),
-      cell: ({ row }) => {
+      ...torrentCell((torrent) => {
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">
-            {row.original.popularity?.toFixed(2) ?? "—"}
+            {torrent.popularity?.toFixed(2) ?? "—"}
           </div>
         )
-      },
+      }),
       size: 120,
     },
     {
       accessorKey: "category",
       header: t("tableColumns.category"),
-      cell: ({ row }) => {
-        const displayCategory = incognito.category(row.original.category)
+      ...torrentCell((torrent) => {
+        const displayCategory = incognito.category(torrent.category)
         return <CellText className="text-sm">{displayCategory}</CellText>
-      },
+      }),
       size: 150,
     },
     {
       accessorKey: "tags",
       header: t("tableColumns.tags"),
-      cell: ({ row }) => {
-        const displayTags = incognito.tags(row.original.tags)
+      ...torrentCell((torrent) => {
+        const displayTags = incognito.tags(torrent.tags)
         return <CellText className="text-sm">{displayTags}</CellText>
-      },
+      }),
       size: 200,
     },
     {
       accessorKey: "added_on",
       header: t("tableColumns.addedOn"),
-      cell: ({ row }) => {
-        const addedOn = row.original.added_on
+      ...torrentCell((torrent) => {
+        const addedOn = torrent.added_on
         if (!addedOn || addedOn === 0) {
           return "-"
         }
@@ -632,14 +738,14 @@ export const createColumns = ({
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">{formatTimestamp(addedOn)}</div>
         )
-      },
+      }),
       size: 200,
     },
     {
       accessorKey: "completion_on",
       header: t("tableColumns.completedOn"),
-      cell: ({ row }) => {
-        const completionOn = row.original.completion_on
+      ...torrentCell((torrent) => {
+        const completionOn = torrent.completion_on
         if (isNeverCompletedTimestamp(completionOn)) {
           return "-"
         }
@@ -647,7 +753,7 @@ export const createColumns = ({
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">{formatTimestamp(completionOn)}</div>
         )
-      },
+      }),
       size: 200,
     },
     {
@@ -671,18 +777,23 @@ export const createColumns = ({
       meta: {
         headerString: trackerIconLabel,
       },
-      cell: ({ row }) => {
-        const shown = resolveShownTracker(row.original.tracker, trackerCustomizationLookup, incognito)
+      ...torrentCell((torrent) => {
+        const shown = resolveShownTracker(torrent.tracker, trackerCustomizationLookup, incognito)
         const iconSrc = resolveTrackerIconSrc(trackerIcons, shown.primaryDomain || shown.host, shown.host)
+        const fallback = shown.host ? shown.host.charAt(0).toUpperCase() : "#"
+
+        if (!iconSrc || failedTrackerIconSrcs.has(iconSrc)) {
+          return getTrackerFallbackElement(shown.host, fallback)
+        }
 
         return (
           <TrackerIconCell
             title={shown.host}
-            fallback={shown.host ? shown.host.charAt(0).toUpperCase() : "#"}
+            fallback={fallback}
             src={iconSrc}
           />
         )
-      },
+      }),
       size: iconColumnWidth,
       minSize: iconColumnWidth,
       maxSize: iconColumnWidth,
@@ -700,10 +811,10 @@ export const createColumns = ({
         return resolveShownTracker(torrent.tracker, trackerCustomizationLookup, incognito).displayName || undefined
       } : undefined,
       sortUndefined: "last",
-      cell: ({ row }) => {
-        const displayInfo = resolveShownTracker(row.original.tracker, trackerCustomizationLookup, incognito)
+      ...torrentCell((torrent) => {
+        const displayInfo = resolveShownTracker(torrent.tracker, trackerCustomizationLookup, incognito)
         const { host } = displayInfo
-        const tracker = incognito.tracker(row.original.tracker)
+        const tracker = incognito.tracker(torrent.tracker)
 
         const tooltipParts: string[] = []
         if (displayInfo.isCustomized) {
@@ -716,27 +827,16 @@ export const createColumns = ({
         const tooltipText = tooltipParts.length > 0 ? tooltipParts.join("\n") : (tracker || "")
 
         return (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="overflow-hidden whitespace-nowrap text-sm cursor-default">
-                {displayInfo.displayName || "-"}
-              </div>
-            </TooltipTrigger>
-            {tooltipText && (
-              <TooltipContent className="max-w-xs">
-                <p className="whitespace-pre-line text-xs">{tooltipText}</p>
-              </TooltipContent>
-            )}
-          </Tooltip>
+          <TrackerTooltipCell displayName={displayInfo.displayName} tooltipText={tooltipText} />
         )
-      },
+      }),
       size: 150,
     },
     {
       accessorKey: "dl_limit",
       header: t("tableColumns.downLimit"),
-      cell: ({ row }) => {
-        const downLimit = row.original.dl_limit
+      ...torrentCell((torrent) => {
+        const downLimit = torrent.dl_limit
         const displayDownLimit = downLimit === 0 ? "∞" : formatSpeedWithUnit(downLimit, speedUnit)
 
         return (
@@ -746,14 +846,14 @@ export const createColumns = ({
             {displayDownLimit}
           </span>
         )
-      },
+      }),
       size: calculateMinWidth("Down Limit", 30),
     },
     {
       accessorKey: "up_limit",
       header: t("tableColumns.upLimit"),
-      cell: ({ row }) => {
-        const upLimit = row.original.up_limit
+      ...torrentCell((torrent) => {
+        const upLimit = torrent.up_limit
         const displayUpLimit = upLimit === 0 ? "∞" : formatSpeedWithUnit(upLimit, speedUnit)
 
         return (
@@ -763,103 +863,103 @@ export const createColumns = ({
             {displayUpLimit}
           </span>
         )
-      },
+      }),
       size: calculateMinWidth("Up Limit", 30),
     },
     {
       accessorKey: "downloaded",
       header: t("tableColumns.downloaded"),
-      cell: ({ row }) => {
-        const downloaded = row.original.downloaded
+      ...torrentCell((torrent) => {
+        const downloaded = torrent.downloaded
         return <span className="text-sm overflow-hidden whitespace-nowrap">{downloaded === 0 ? "-" : formatBytes(downloaded)}</span>
-      },
+      }),
       size: calculateMinWidth("Downloaded"),
     },
     {
       accessorKey: "uploaded",
       header: t("tableColumns.uploaded"),
-      cell: ({ row }) => {
-        const uploaded = row.original.uploaded
+      ...torrentCell((torrent) => {
+        const uploaded = torrent.uploaded
         return <span className="text-sm overflow-hidden whitespace-nowrap">{uploaded === 0 ? "-" : formatBytes(uploaded)}</span>
-      },
+      }),
       size: calculateMinWidth("Uploaded"),
     },
     {
       accessorKey: "downloaded_session",
       header: t("tableColumns.downloadedSession"),
-      cell: ({ row }) => {
-        const sessionDownloaded = row.original.downloaded_session
+      ...torrentCell((torrent) => {
+        const sessionDownloaded = torrent.downloaded_session
         return <span className="text-sm overflow-hidden whitespace-nowrap">{sessionDownloaded === 0 ? "-" : formatBytes(sessionDownloaded)}</span>
-      },
+      }),
       size: calculateMinWidth("Session Downloaded"),
     },
     {
       accessorKey: "uploaded_session",
       header: t("tableColumns.uploadedSession"),
-      cell: ({ row }) => {
-        const sessionUploaded = row.original.uploaded_session
+      ...torrentCell((torrent) => {
+        const sessionUploaded = torrent.uploaded_session
         return <span className="text-sm overflow-hidden whitespace-nowrap">{sessionUploaded === 0 ? "-" : formatBytes(sessionUploaded)}</span>
-      },
+      }),
       size: calculateMinWidth("Session Uploaded"),
     },
     {
       accessorKey: "amount_left",
       header: t("tableColumns.amountLeft"),
-      cell: ({ row }) => {
-        const amountLeft = row.original.amount_left
+      ...torrentCell((torrent) => {
+        const amountLeft = torrent.amount_left
         return <span className="text-sm overflow-hidden whitespace-nowrap">{amountLeft === 0 ? "-" : formatBytes(amountLeft)}</span>
-      },
+      }),
       size: calculateMinWidth("Remaining"),
     },
     {
       accessorKey: "time_active",
       header: t("tableColumns.timeActive"),
-      cell: ({ row }) => {
-        const timeActive = row.original.time_active
+      ...torrentCell((torrent) => {
+        const timeActive = torrent.time_active
         return (
           <span className="text-sm overflow-hidden whitespace-nowrap">{formatDuration(timeActive)}</span>
         )
-      },
+      }),
       size: 250,
     },
     {
       accessorKey: "seeding_time",
       header: t("tableColumns.seedingTime"),
-      cell: ({ row }) => {
-        const timeSeeded = row.original.seeding_time
+      ...torrentCell((torrent) => {
+        const timeSeeded = torrent.seeding_time
         return (
           <span className="text-sm overflow-hidden whitespace-nowrap">{formatDuration(timeSeeded)}</span>
         )
-      },
+      }),
       size: 250,
     },
     {
       accessorKey: "save_path",
       header: t("tableColumns.savePath"),
-      cell: ({ row }) => {
-        const displayPath = incognito.savePath(row.original.save_path)
+      ...torrentCell((torrent) => {
+        const displayPath = incognito.savePath(torrent.save_path)
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">
             {displayPath}
           </div>
         )
-      },
+      }),
       size: 250,
     },
     {
       accessorKey: "completed",
       header: t("tableColumns.completed"),
-      cell: ({ row }) => {
-        const completed = row.original.completed
+      ...torrentCell((torrent) => {
+        const completed = torrent.completed
         return <span className="text-sm overflow-hidden whitespace-nowrap">{completed === 0 ? "-" : formatBytes(completed)}</span>
-      },
+      }),
       size: calculateMinWidth("Completed"),
     },
     {
       accessorKey: "ratio_limit",
       header: t("tableColumns.ratioLimit"),
-      cell: ({ row }) => {
-        const ratioLimit = row.original.ratio_limit
+      ...torrentCell((torrent) => {
+        const ratioLimit = torrent.ratio_limit
         const displayRatioLimit = ratioLimit === -2 ? (instanceMaxRatio === -1 ? "∞" : instanceMaxRatio?.toFixed(2) || "∞") :ratioLimit === -1 ? "∞" :ratioLimit.toFixed(2)
 
         return (
@@ -869,14 +969,14 @@ export const createColumns = ({
             {displayRatioLimit}
           </span>
         )
-      },
+      }),
       size: calculateMinWidth("Ratio Limit", 24),
     },
     {
       accessorKey: "seen_complete",
       header: t("tableColumns.seenComplete"),
-      cell: ({ row }) => {
-        const lastSeenComplete = row.original.seen_complete
+      ...torrentCell((torrent) => {
+        const lastSeenComplete = torrent.seen_complete
         if (isNeverCompletedTimestamp(lastSeenComplete)) {
           return "-"
         }
@@ -884,14 +984,14 @@ export const createColumns = ({
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">{formatTimestamp(lastSeenComplete)}</div>
         )
-      },
+      }),
       size: 200,
     },
     {
       accessorKey: "last_activity",
       header: t("tableColumns.lastActivity"),
-      cell: ({ row }) => {
-        const lastActivity = row.original.last_activity
+      ...torrentCell((torrent) => {
+        const lastActivity = torrent.last_activity
         if (!lastActivity || lastActivity === 0) {
           return "-"
         }
@@ -899,66 +999,66 @@ export const createColumns = ({
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">{formatTimestamp(lastActivity)}</div>
         )
-      },
+      }),
       size: 200,
     },
     {
       accessorKey: "availability",
       header: t("tableColumns.availability"),
-      cell: ({ row }) => {
-        const availability = row.original.availability
+      ...torrentCell((torrent) => {
+        const availability = torrent.availability
         return <span className="text-sm overflow-hidden whitespace-nowrap">{availability.toFixed(3)}</span>
-      },
+      }),
       size: calculateMinWidth("Availability"),
     },
     {
       accessorKey: "infohash_v1",
       header: t("tableColumns.infohashV1"),
-      cell: ({ row }) => {
-        const infoHash = incognito.hash(row.original.infohash_v1)
+      ...torrentCell((torrent) => {
+        const infoHash = incognito.hash(torrent.infohash_v1)
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">
             {infoHash || "-"}
           </div>
         )
-      },
+      }),
       size: 370,
     },
     {
       accessorKey: "infohash_v2",
       header: t("tableColumns.infohashV2"),
-      cell: ({ row }) => {
-        const infoHash = incognito.hash(row.original.infohash_v2)
+      ...torrentCell((torrent) => {
+        const infoHash = incognito.hash(torrent.infohash_v2)
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">
             {infoHash || "-"}
           </div>
         )
-      },
+      }),
       size: 370,
     },
     {
       accessorKey: "reannounce",
       header: t("tableColumns.reannounce"),
-      cell: ({ row }) => {
+      ...torrentCell((torrent) => {
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">
-            {formatReannounceIn(row.original.state, row.original.reannounce, t)}
+            {formatReannounceIn(torrent.state, torrent.reannounce, t)}
           </div>
         )
-      },
+      }),
       size: calculateMinWidth("Reannounce In"),
     },
     {
       accessorKey: "private",
       header: t("tableColumns.private"),
-      cell: ({ row }) => {
+      ...torrentCell((torrent) => {
         return (
           <div className="overflow-hidden whitespace-nowrap text-sm">
-            {row.original.private === undefined ? "—" : row.original.private ? t("tableColumns.yes") : t("tableColumns.no")}
+            {torrent.private === undefined ? "—" : torrent.private ? t("tableColumns.yes") : t("tableColumns.no")}
           </div>
         )
-      },
+      }),
       size: calculateMinWidth("Private"),
     },
   ]}
