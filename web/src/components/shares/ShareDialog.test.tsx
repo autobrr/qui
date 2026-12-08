@@ -190,6 +190,34 @@ describe("ShareDialog", () => {
     expect(screen.getByRole("button", { name: "Create Share" })).not.toBeNull()
   })
 
+  it("clears the previous error while a retry is in flight", async () => {
+    let attempt = 0
+    let finishRetry = () => {}
+    const retryGate = new Promise<void>((resolve) => { finishRetry = resolve })
+    server.use(
+      http.post("*/api/shares", async ({ request }) => {
+        attempt += 1
+        if (attempt === 1) {
+          return HttpResponse.json({ error: "Invalid request body" }, { status: 400 })
+        }
+        const body = (await request.json()) as StartSharesRequest
+        await retryGate
+        return HttpResponse.json({ shares: [startedShare(body)], refused: [] }, { status: 201 })
+      })
+    )
+    renderDialog()
+    const create = await screen.findByRole("button", { name: "Create Share" })
+    fireEvent.click(create)
+    expect((await screen.findByRole("alert")).textContent).toContain("Invalid request body")
+
+    fireEvent.click(create)
+    await waitFor(() => expect(create.getAttribute("aria-busy")).toBe("true"))
+    expect(screen.queryByRole("alert")).toBeNull()
+
+    finishRetry()
+    await screen.findByRole("link", { name: ".torrent" })
+  })
+
   it("asks for a whole number of days, and creates the Share only with one", async () => {
     renderDialog()
     const days = await screen.findByLabelText("Days until a Share ends")

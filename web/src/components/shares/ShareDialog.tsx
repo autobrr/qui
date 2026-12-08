@@ -55,7 +55,6 @@ export function ShareDialog({ open, onOpenChange, instanceId, torrents }: ShareD
   const queryClient = useQueryClient()
   const settingsQuery = useQuery({ ...shareSettingsQueryOptions, enabled: open })
   const [formState, setFormState] = useState<{ open: boolean; id: number; draft: ShareDraft }>({ open, id: 0, draft: {} })
-  const [outcome, setOutcome] = useState<{ sessionId: number; response?: StartSharesResponse; error?: Error } | null>(null)
   if (open !== formState.open) {
     setFormState({
       open,
@@ -70,24 +69,22 @@ export function ShareDialog({ open, onOpenChange, instanceId, torrents }: ShareD
   const firstDownloaderOnly = formState.draft.firstDownloaderOnly ?? settings?.defaults.firstDownloaderOnly ?? false
   const outside = settings?.trackerInUse === "outside"
   const validDays = daysOf(days)
-  const activeSessionId = formState.id
 
   const mutation = useMutation({
-    mutationFn: (shareDays: number) => startShares({
+    mutationFn: (vars: { shareDays: number; sessionId: number }) => startShares({
       instanceId,
       hashes: torrents.map((torrent) => torrent.hash),
-      days: shareDays,
+      days: vars.shareDays,
       endAtFirstDownload,
       firstDownloaderOnly: firstDownloaderOnly && !outside,
     }),
-    onSuccess: (data) => setOutcome({ sessionId: activeSessionId, response: data }),
-    onError: (error: Error) => setOutcome({ sessionId: activeSessionId, error }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: sharesQueryKey }),
   })
 
-  const currentOutcome = outcome?.sessionId === activeSessionId ? outcome : null
-  const result = currentOutcome?.response
-  const error = currentOutcome?.error
+  const currentMutation = mutation.variables?.sessionId === formState.id ? mutation : null
+  const pending = currentMutation?.isPending ?? false
+  const result = currentMutation?.data
+  const error = currentMutation?.isError ? currentMutation.error : undefined
   const refused = error instanceof APIError ? (error.data as Partial<StartSharesResponse> | undefined)?.refused : undefined
   const close = () => onOpenChange(false)
 
@@ -99,11 +96,11 @@ export function ShareDialog({ open, onOpenChange, instanceId, torrents }: ShareD
       </DialogActions>
     ) : (
       <DialogActions>
-        <Button variant="outline" disabled={mutation.isPending} onClick={close}>{t("dialog.cancel")}</Button>
+        <Button variant="outline" disabled={pending} onClick={close}>{t("dialog.cancel")}</Button>
         <Button
-          onClick={() => validDays !== null && mutation.mutate(validDays)}
+          onClick={() => validDays !== null && mutation.mutate({ shareDays: validDays, sessionId: formState.id })}
           disabled={settings.trackerInUse === "" || validDays === null}
-          pending={mutation.isPending}
+          pending={pending}
         >
           {t("dialog.create", { count: torrents.length })}
         </Button>
@@ -117,7 +114,7 @@ export function ShareDialog({ open, onOpenChange, instanceId, torrents }: ShareD
       size="default"
       open={open}
       onOpenChange={onOpenChange}
-      dismissible={!mutation.isPending}
+      dismissible={!pending}
       title={<span className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></span>}
       description={t("dialog.description", { count: torrents.length, name: torrents[0] ? incognito.torrentName(torrents[0]) : "" })}
       footer={footer}
@@ -135,7 +132,7 @@ export function ShareDialog({ open, onOpenChange, instanceId, torrents }: ShareD
             endAtFirstDownload={endAtFirstDownload}
             firstDownloaderOnly={firstDownloaderOnly}
             lockUnavailable={outside}
-            disabled={mutation.isPending}
+            disabled={pending}
             onChange={(change) => setFormState(prev => ({ ...prev, draft: { ...prev.draft, ...change } }))}
           />
           <Alert role="note">
