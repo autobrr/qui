@@ -29,6 +29,8 @@ type Request struct {
 	Options   Options
 	StartedBy StartedBy
 	RuleID    *int
+
+	groups GroupFinder
 }
 
 type RefusalError struct {
@@ -130,7 +132,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	} else if onTarget {
 		return nil, refuse("Already on the target: %s has this torrent.", target.Name)
 	}
-	group, stay, left, err := s.groupToTake(ctx, source.ID, src, way, req.allowedFor(hash))
+	group, stay, left, err := s.groupToTake(ctx, s.groupsOf(req), source.ID, src, way, req.allowedFor(hash))
 	if err != nil {
 		return nil, err
 	}

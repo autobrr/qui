@@ -168,6 +168,7 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 	log.Info().Int64("batch", id).Int("source", req.SourceInstanceID).Int("target", req.TargetInstanceID).Int("torrents", len(req.Hashes)).
 		Msg("transfer: a Transfer batch started")
 	allowed := Only(infohash.ParseAll(req.Hashes)...)
+	req.groups = s.batchGroups()
 	moved := infohash.NewSet()
 	planned := 0
 	var skipped []string

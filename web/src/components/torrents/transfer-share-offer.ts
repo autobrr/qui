@@ -4,6 +4,7 @@
  */
 
 import { isDemo } from "@/lib/demo"
+import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import type { Torrent } from "@/types"
 
 const maxShareTorrents = 100
@@ -14,6 +15,9 @@ export function transferShareOffer(
   instanceIds: number[] | undefined,
   selectAll: boolean
 ): { transfer: boolean; share: boolean } {
-  const named = !isDemo && count > 0 && torrents.length === count && instanceIds?.length === 1 && !torrents.some((torrent) => torrent.qui_helper)
-  return { transfer: named && (!selectAll || count === 1), share: named && count <= maxShareTorrents }
+  const instanceId = instanceIds?.length === 1 ? instanceIds[0] : undefined
+  const offered = !isDemo && count > 0 && instanceId !== undefined &&
+    torrents.every((torrent) => !torrent.qui_helper && getTorrentTargetInstanceId(torrent, instanceId) === instanceId)
+  const named = offered && torrents.length === count
+  return { transfer: named || (offered && selectAll), share: named && count <= maxShareTorrents }
 }

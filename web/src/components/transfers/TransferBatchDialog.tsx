@@ -11,7 +11,7 @@ import { LoadingNote } from "@/components/ui/loading-note"
 import { useDebounce } from "@/hooks/useDebounce"
 import { useInstances } from "@/hooks/useInstances"
 import { useIncognito } from "@/lib/incognito"
-import { actionTargetRequest, type ActionTarget } from "@/lib/torrent-selection"
+import { actionTargetRequest, type ActionTarget, type ActionTargetRequest } from "@/lib/torrent-selection"
 import { transferBatchesQueryKey, transfersApi, type TransferBatchRequest } from "@/lib/transfers-api"
 import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -24,7 +24,7 @@ import { TransferForm } from "./TransferForm"
 import { emptyTransferChoices, emptyTransferForm, transferChoicesOf, type TransferFormValue } from "./transfer-form-value"
 import { useInstanceName } from "./use-instance-name"
 
-function summaryRequestOf(request: TransferBatchRequest): TransferBatchRequest {
+function summaryRequestOf(request: TransferBatchRequest, selection: ActionTargetRequest): TransferBatchRequest {
   return {
     ...emptyTransferChoices,
     sourceInstanceId: request.sourceInstanceId,
@@ -34,21 +34,8 @@ function summaryRequestOf(request: TransferBatchRequest): TransferBatchRequest {
     category: request.category,
     categoryFromSource: request.categoryFromSource,
     way: request.way,
-    hashes: request.hashes,
-    targets: request.targets,
-    selectAll: false,
+    ...selection,
   }
-}
-
-function sameList<T>(a: T[] | undefined, b: T[] | undefined, same: (x: T, y: T) => boolean): boolean {
-  return a === b || (a !== undefined && b !== undefined && a.length === b.length && a.every((x, i) => same(x, b[i])))
-}
-
-function sameSummaryRequest(a: TransferBatchRequest, b: TransferBatchRequest): boolean {
-  return a.sourceInstanceId === b.sourceInstanceId && a.targetInstanceId === b.targetInstanceId && a.savePath === b.savePath &&
-    a.savePathFromSource === b.savePathFromSource && a.category === b.category && a.categoryFromSource === b.categoryFromSource && a.way === b.way &&
-    sameList(a.hashes, b.hashes, (x, y) => x === y) &&
-    sameList(a.targets, b.targets, (x, y) => x.instanceId === y.instanceId && x.hash === y.hash)
 }
 
 interface TransferBatchDialogProps {
@@ -67,16 +54,13 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
   const { instances } = useInstances()
   const targets = useMemo(() => instances?.filter(instance => instance.id !== sourceInstanceId), [instances, sourceInstanceId])
   const [value, setValue] = useState<TransferFormValue>(emptyTransferForm)
-  const selection = useMemo(() => {
-    const request = actionTargetRequest(actionTarget)
-    return request.selectAll ? null : { hashes: request.hashes, targets: request.targets }
-  }, [actionTarget])
+  const selection = useMemo(() => actionTargetRequest(actionTarget), [actionTarget])
 
   const request = useMemo<TransferBatchRequest | null>(() => {
     const choices = transferChoicesOf(value, sourceInstanceId)
-    return choices && selection && { ...choices, ...selection, selectAll: false }
+    return choices && { ...choices, ...selection }
   }, [value, sourceInstanceId, selection])
-  const summaryInput = useMemo(() => request && summaryRequestOf(request), [request])
+  const summaryInput = useMemo(() => request && summaryRequestOf(request, selection), [request, selection])
   const debounced = useDebounce(summaryInput, 400)
   const summary = useQuery({
     queryKey: ["transfers", "batchSummary", debounced],
@@ -97,7 +81,7 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
     onOpenChange(false)
   }
 
-  const settled = summaryInput !== null && debounced !== null && sameSummaryRequest(summaryInput, debounced)
+  const settled = summaryInput !== null && debounced !== null && (summaryInput === debounced || JSON.stringify(summaryInput) === JSON.stringify(debounced))
   const sizing = summary.data?.bytesKnown === false
   const current = settled && summary.isSuccess && (!summary.isFetching || sizing) && !summary.isPlaceholderData
   const shown = summary.data && request ? summary.data : null

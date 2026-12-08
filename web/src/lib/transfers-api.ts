@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { apiRequest } from "@/lib/api"
+import { apiRequest, serializeFilters } from "@/lib/api"
+import type { ActionTargetRequest } from "@/lib/torrent-selection"
 import type { SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TransferAfter, TransferWayChoice } from "@/types"
 
 export type TransferKind = "transfer" | "export"
@@ -108,7 +109,7 @@ export interface TransferRequest {
 
 export type TransferChoices = Omit<TransferRequest, "hash">
 
-export type TransferBatchRequest = TransferChoices & { hashes: string[]; targets?: { instanceId: number; hash: string }[]; selectAll: false }
+export type TransferBatchRequest = TransferChoices & ActionTargetRequest
 
 export interface TransferBatchSummary {
   torrents: number
@@ -178,6 +179,10 @@ export const transferListQuery = (filter: TransferFilter, page: number, pageSize
 
 const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) })
 
+function batchBody(req: TransferBatchRequest) {
+  return "filters" in req ? { ...req, filters: serializeFilters(req.filters) } : req
+}
+
 export const transfersApi = {
   list: (filter: TransferFilter, page: number, pageSize = transferPageSize) => {
     const query = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize) })
@@ -192,8 +197,8 @@ export const transfersApi = {
   remove: (id: number) => apiRequest<void>(`/transfers/${id}`, { method: "DELETE" }),
   bulk: (req: TransferBulkRequest) => apiRequest<TransferBulkResult>("/transfers/bulk", json(req)),
   batches: () => apiRequest<{ boot: number; batches: TransferBatch[] }>("/transfers/batches"),
-  batchSummary: (req: TransferBatchRequest) => apiRequest<TransferBatchSummary>("/transfers/batches/summary", json(req)),
-  startBatch: (req: TransferBatchRequest) => apiRequest<TransferBatch>("/transfers/batches", json(req)),
+  batchSummary: (req: TransferBatchRequest) => apiRequest<TransferBatchSummary>("/transfers/batches/summary", json(batchBody(req))),
+  startBatch: (req: TransferBatchRequest) => apiRequest<TransferBatch>("/transfers/batches", json(batchBody(req))),
   stopBatch: (id: number) => apiRequest<void>(`/transfers/batches/${id}/stop`, { method: "POST" }),
   dismissBatch: (id: number) => apiRequest<void>(`/transfers/batches/${id}`, { method: "DELETE" }),
 }

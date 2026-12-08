@@ -215,6 +215,8 @@ export function actionTargetInstanceIds(target: ActionTarget, instanceId: number
   return []
 }
 
+export type ActionTargetRequest = ReturnType<typeof actionTargetRequest>
+
 export function actionTargetRequest(target: ActionTarget) {
   if (target.kind === "selectAll") {
     return { hashes: [], selectAll: true, ...target.selectAll }

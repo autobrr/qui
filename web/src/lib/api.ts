@@ -232,7 +232,7 @@ function runResultsSearch(params: RunResultsParams): string {
   return searchSuffix(search)
 }
 
-function serializeFilters(filters: TorrentFilters | null | undefined): TorrentFilters | undefined {
+export function serializeFilters(filters: TorrentFilters | null | undefined): TorrentFilters | undefined {
   if (!filters) {
     return undefined
   }

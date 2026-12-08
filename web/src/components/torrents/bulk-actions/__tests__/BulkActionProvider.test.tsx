@@ -1164,6 +1164,13 @@ describe("bulk action module - dialogs with values", () => {
     expect(dialogValues("transfer")).toBeNull()
   })
 
+  it("opens the Transfer dialog of a batch for a Select all whose one torrent is not loaded", () => {
+    const { result } = renderModule({ actionTarget: selectAll(1) })
+
+    act(() => result.current.pick({ action: "transfer" }))
+    expect(dialogValues("transferBatch")).toBe(JSON.stringify([INSTANCE_ID, 1, null]))
+  })
+
   it("clears the selection when a Transfer starts, so a phone leaves its selection mode", () => {
     const { result } = renderModule({ actionTarget: ticks("a") })
     act(() => result.current.dispatchSelection({ type: "tick", keys: ["a"], checked: true }))
