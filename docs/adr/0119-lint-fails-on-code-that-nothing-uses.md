@@ -26,7 +26,7 @@ Two checks now fail on such code, and the backlog was deleted in the change that
 - An agent that leaves a helper, an export, or a file behind gets a lint failure that names it, and deletes it in the same change.
 - `deadcode` reports functions and methods only. An exported Go type, constant, or variable that nothing uses still passes.
 - A production function that only tests call passes the Go check. Without `-test`, `deadcode` reports 26 of them and about 200 helpers of test-only packages, too many to start at zero.
-- A function that only the code of one platform calls, and that sits in a file for all platforms, passes when the other platform's run also reaches it, and fails when it does not. Move such a function into the file of its platform.
+- A function that only the code of one platform calls passes, also when it sits in a file for all platforms: a caller on Linux or on Windows is enough.
 - A shadcn primitive under `src/components/ui/` may keep exports that nothing uses, but a whole file that nothing imports fails.
 - `knip` prints a configuration hint that the `src/types/*.generated.ts` ignore finds nothing today. The ignore stays, so that a closed set that the generator writes for Go alone does not fail the frontend check.
 
