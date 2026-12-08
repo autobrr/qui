@@ -688,9 +688,9 @@ func (j *job) finishRemoval(ctx context.Context) error {
 }
 
 func (j *job) removeFromSource(ctx context.Context, keep string) error {
-	present, readErr := j.svc.deps.Sync.GetTorrentRefsFresh(ctx, j.source.ID, qbittorrent.TorrentRefFilter{Hashes: j.memberHashes()})
+	present, fresh, readErr := j.svc.deps.Sync.GetTorrentRefsFreshSnapshot(ctx, j.source.ID, qbittorrent.TorrentRefFilter{Hashes: j.memberHashes()})
 	if readErr == nil && keep == "" && j.removesFiles() {
-		keep = j.keepReason(ctx, present)
+		keep = j.keepReason(ctx, present, fresh)
 	}
 	if err := j.stepWith(ctx, StateFinishing, stepRemoveFromSource, keep); err != nil {
 		return err
@@ -757,7 +757,7 @@ func (j *job) startTarget(ctx context.Context, p *part) error {
 	return temporary("%s on %s did not start to seed: qBittorrent shows %q.", j.the(p, "The"), inst.Name, last)
 }
 
-func (j *job) keepReason(ctx context.Context, present []*qbt.Torrent) string {
+func (j *job) keepReason(ctx context.Context, present []*qbt.Torrent, fresh qbittorrent.FreshSnapshot) string {
 	if j.rec.Way == WayNone {
 		return j.target.Name + " reads the same files"
 	}
@@ -787,7 +787,7 @@ func (j *job) keepReason(ctx context.Context, present []*qbt.Torrent) string {
 			return inst.Name + " uses the same SSH server"
 		}
 	}
-	read, err := j.svc.othersRead(ctx, j.source.ID, j.hashes())
+	read, err := j.svc.othersRead(ctx, fresh, j.hashes())
 	switch {
 	case err != nil:
 		return "qui cannot check which torrents read them"

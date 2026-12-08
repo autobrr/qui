@@ -85,8 +85,8 @@ func TestDeleteWaitLogsDoNotGrowWithTheTorrents(t *testing.T) {
 					require.Eventually(t, func() bool {
 						stub.mu.Lock()
 						defer stub.mu.Unlock()
-						return stub.syncsSinceWrite >= 2
-					}, 5*time.Second, 10*time.Millisecond, "the two syncs that follow a delete end before the stub stops")
+						return stub.syncsSinceWrite >= 1
+					}, 5*time.Second, 10*time.Millisecond, "the sync that follows a delete ends before the stub stops")
 				}
 				return lines
 			}
