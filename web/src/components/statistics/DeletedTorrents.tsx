@@ -8,6 +8,7 @@ import { TablePlaceholder } from "@/components/kit/Placeholder"
 import { SectionError } from "@/components/kit/Section"
 import { LIST_FILTER_ALL, useListFilter, type ListFilterPick } from "@/components/kit/use-list-filter"
 import { PAGE_ROWS, Pager } from "@/components/statistics/Pager"
+import { TableCardHeader } from "@/components/statistics/TableCard"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TorrentName } from "@/components/ui/torrent-name"
@@ -23,7 +24,7 @@ import { cn, formatBytes, formatDuration } from "@/lib/utils"
 import type { TransferHistoryCauseFilter, TransferHistoryCauseKind, TransferHistoryDeleteEvent, TransferHistoryDeletesAnswer, TransferHistoryInstance } from "@/types"
 import { useQueries, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { ArchiveRestore, ChevronDown, ChevronRight, KeyRound, Loader2, Unplug, User, Zap } from "lucide-react"
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 
@@ -105,6 +106,11 @@ function useDeletesPages(instances: TransferHistoryInstance[], period: { from?: 
     queries: instances.flatMap(instance => Array.from({ length: pages }, (_, page) => deletesQuery(instance.instanceId, period, cause, page))),
     combine,
   })
+}
+
+export function DeletedTorrentsHeader({ children }: { children?: ReactNode }) {
+  const { t } = useTranslation("statistics")
+  return <TableCardHeader title={t("deletes.title")} description={t("deletes.description")}>{children}</TableCardHeader>
 }
 
 interface DeletedTorrentsProps {
@@ -236,13 +242,13 @@ export function DeletedTorrents({ scope, instances, period, displayGroup }: Dele
 
   return (
     <>
-      <div className="px-4 pb-4 sm:px-6">
+      <DeletedTorrentsHeader>
         <ListFilter
           filter={causeFilter}
           label={t("deletes.filters.label")}
           options={CAUSE_FILTERS.map(value => ({ value, label: t(CAUSE_FILTER_LABEL_KEYS[value]), count: counts?.[value] }))}
         />
-      </div>
+      </DeletedTorrentsHeader>
       <div ref={body} style={{ minHeight }}>
         <div ref={content} aria-busy={stale} className={cn("transition-opacity", stale && "pointer-events-none opacity-60")}>
           {error && !rows ? (
