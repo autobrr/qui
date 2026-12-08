@@ -185,6 +185,22 @@ describe("Toaster", () => {
     expect(recent.queryAllByRole("listitem")).toHaveLength(0)
   })
 
+  it("keeps no message that shows while Incognito mode is on, and offers no Details", async () => {
+    incognito.on = true
+    render(<Toaster />)
+    await pass(0)
+    await show(() => toast.success("Renamed to Ledger.Lantern.S01E03"))
+    await show(() => toast.error("Move failed", { description: "qBittorrent answered 409" }))
+    expect(screen.queryByRole("button", { name: "Details" })).toBeNull()
+
+    await pass(7000)
+    act(() => openRecentToasts())
+    await pass(0)
+    const recent = within(screen.getByRole("dialog", { name: "Recent messages" }))
+    expect(recent.queryByText(/Ledger\.Lantern/)).toBeNull()
+    expect(recent.queryAllByRole("listitem")).toHaveLength(0)
+  })
+
   describe("while a form is open", () => {
     function Form({ onOpenChange = () => {} }: { onOpenChange?: (open: boolean) => void }) {
       return (

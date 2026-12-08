@@ -205,7 +205,7 @@ export function syncToasts(toasts: readonly ToastT[], isHeld: boolean, isIncogni
       })
       phases.delete(toast.id)
     }
-    if (toast.type !== "loading") recent = record(recent, toast)
+    if (toast.type !== "loading" && !isIncognito) recent = record(recent, toast)
     changed = true
   }
 

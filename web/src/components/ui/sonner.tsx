@@ -327,7 +327,7 @@ const Toaster = () => {
                 lead={toast === lead}
                 held={held}
                 more={staying.length - 1}
-                opensRecent={!formOpen}
+                opensRecent={!formOpen && !incognito}
                 onRelease={release}
               />
             ))}
