@@ -274,5 +274,39 @@
     "after": "Vyřizování zdroje",
     "removePlaced": "Odstraňování umístěných souborů",
     "fallBackToSftp": "Kopírování přes SFTP místo toho"
+  },
+  "batch": {
+    "from": "Z {{instance}}",
+    "plan": "qui spustí jeden přenos pro každý torrent nebo pro každou skupinu torrentů, které sdílejí soubory. Průběh ukazuje zpráva.",
+    "newCategories": "{{instance}} vytvoří každou kategorii, kterou nemá.",
+    "planning": "Naplánováno {{planned, number}} z {{total, number}}",
+    "route": "Z {{source}} do {{target}}",
+    "stop": "Zastavit",
+    "done_one": "Spuštěn {{count, number}} torrent",
+    "done_few": "Spuštěny {{count, number}} torrenty",
+    "done_many": "Spuštěno {{count, number}} torrentu",
+    "done_other": "Spuštěno {{count, number}} torrentů",
+    "transfers_one": "V {{count, number}} přenosu",
+    "transfers_few": "Ve {{count, number}} přenosech",
+    "transfers_many": "V {{count, number}} přenosu",
+    "transfers_other": "V {{count, number}} přenosech",
+    "skipped_one": "{{count, number}} přeskočen: {{reason}}",
+    "skipped_few": "{{count, number}} přeskočeny: {{reason}}",
+    "skipped_many": "{{count, number}} přeskočeno: {{reason}}",
+    "skipped_other": "{{count, number}} přeskočeno: {{reason}}",
+    "stopped_one": "Zastaveno před {{count, number}} torrentem",
+    "stopped_few": "Zastaveno před {{count, number}} torrenty",
+    "stopped_many": "Zastaveno před {{count, number}} torrentu",
+    "stopped_other": "Zastaveno před {{count, number}} torrenty",
+    "lost": "qui se restartoval během plánování přenosů",
+    "lostHint": "Znovu označte torrenty a spusťte jejich přenosy.",
+    "reasons": {
+      "held": "Torrent drží jiný přenos.",
+      "moving": "qBittorrent torrent přesouvá.",
+      "incomplete": "Torrent není kompletní.",
+      "other": "Jiné důvody. Log qui uvádí každý torrent."
+    },
+    "uniqueSize": "Jedinečná velikost",
+    "freeAt": "Volné místo v {{folder}}. Některé torrenty mohou skončit v jiných složkách. Až na něj přijde řada, každý přenos ověří volné místo v nejvyšší společné složce svých torrentů, pokud ho qui dokáže přečíst. Disk připojený pod touto složkou se neověřuje."
   }
 }

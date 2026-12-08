@@ -238,5 +238,27 @@
     "after": "원본 처리 중",
     "removePlaced": "배치한 파일 제거 중",
     "fallBackToSftp": "대신 SFTP로 복사 중"
+  },
+  "batch": {
+    "from": "{{instance}}에서",
+    "plan": "qui는 각 토렌트 또는 파일을 공유하는 토렌트 그룹마다 전송을 하나씩 시작합니다. 메시지에 진행 상황이 표시됩니다.",
+    "newCategories": "{{instance}}에 없는 카테고리는 모두 새로 만듭니다.",
+    "planning": "{{total, number}}개 중 {{planned, number}}개 계획됨",
+    "route": "{{source}}에서 {{target}}(으)로",
+    "stop": "중지",
+    "done_other": "토렌트 {{count, number}}개 시작됨",
+    "transfers_other": "전송 {{count, number}}개로",
+    "skipped_other": "{{count, number}}개 건너뜀: {{reason}}",
+    "stopped_other": "토렌트 {{count, number}}개를 남기고 중지됨",
+    "lost": "qui가 전송을 계획하는 중에 다시 시작됨",
+    "lostHint": "토렌트를 다시 선택해 전송을 시작하세요.",
+    "reasons": {
+      "held": "다른 전송이 토렌트를 사용 중입니다.",
+      "moving": "qBittorrent가 토렌트를 옮기는 중입니다.",
+      "incomplete": "토렌트가 완료되지 않았습니다.",
+      "other": "기타 사유. qui 로그에 각 토렌트가 기록됩니다."
+    },
+    "uniqueSize": "고유 크기",
+    "freeAt": "{{folder}}의 여유 공간입니다. 일부 토렌트는 다른 폴더에 저장될 수 있습니다. 각 전송은 차례가 되면 qui가 읽을 수 있는 경우 토렌트들이 공유하는 최상위 폴더의 여유 공간을 확인합니다. 그 폴더 아래에 마운트된 디스크는 확인하지 않습니다."
   }
 }

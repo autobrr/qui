@@ -238,5 +238,27 @@
     "after": "正在處理來源",
     "removePlaced": "正在移除放置的檔案",
     "fallBackToSftp": "正在改為透過 SFTP 複製"
+  },
+  "batch": {
+    "from": "來自 {{instance}}",
+    "plan": "qui 為每個種子或每組共用檔案的種子啟動一個傳輸。訊息會顯示進度。",
+    "newCategories": "{{instance}} 會建立它缺少的每個分類。",
+    "planning": "已規劃 {{planned, number}} / {{total, number}}",
+    "route": "從 {{source}} 到 {{target}}",
+    "stop": "停止",
+    "done_other": "已啟動 {{count, number}} 個種子",
+    "transfers_other": "共 {{count, number}} 次傳輸",
+    "skipped_other": "已略過 {{count, number}} 個：{{reason}}",
+    "stopped_other": "已停止，剩餘 {{count, number}} 個種子未規劃",
+    "lost": "qui 在規劃傳輸時重新啟動了",
+    "lostHint": "請重新勾選這些種子以開始傳輸。",
+    "reasons": {
+      "held": "另一個傳輸占用了該種子。",
+      "moving": "qBittorrent 正在移動該種子。",
+      "incomplete": "該種子尚未完成。",
+      "other": "其他原因。qui 日誌列出了每個種子。"
+    },
+    "uniqueSize": "唯一大小",
+    "freeAt": "{{folder}} 的可用空間。部分種子可能會放到其他資料夾。每個傳輸輪到時，會在 qui 能讀取時檢查其種子共同的頂層資料夾的可用空間。掛載在該資料夾下的磁碟不會被檢查。"
   }
 }

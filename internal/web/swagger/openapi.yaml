@@ -8566,11 +8566,18 @@ paths:
                 required:
                   - rows
                   - counts
+                  - batchIds
                 properties:
                   rows:
                     type: array
                     items:
                       $ref: '#/components/schemas/TransferRow'
+                  batchIds:
+                    type: array
+                    items:
+                      type: integer
+                      format: int64
+                    description: The IDs of the Transfer batches that qui holds, running or ended and not yet dismissed. A page reads the batches when an ID is new to it.
                   counts:
                     type: object
                     required:
@@ -8719,6 +8726,184 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to plan the Transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/transfers/batches:
+    get:
+      tags:
+        - Transfers
+      summary: List Transfer batches
+      description: >-
+        Lists the Transfer batch of each source instance: the batch that plans now, or the last batch until the web
+        dismisses it. qui keeps batches in memory, so the list is empty after a restart. Only a signed-in browser can
+        use this route.
+      security:
+        - SessionAuth: []
+      responses:
+        '200':
+          description: The batches
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - boot
+                  - batches
+                properties:
+                  boot:
+                    type: integer
+                    format: int64
+                    description: Changes when qui restarts. A batch that planned when qui stopped is gone after the restart.
+                  batches:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TransferBatch'
+    post:
+      tags:
+        - Transfers
+      summary: Start a Transfer batch
+      description: >-
+        Starts a Transfer for each ticked torrent of one instance, or for each group of torrents that read the same
+        files. The route answers at once. qui then plans the torrents one after the other, with the checks of a single
+        start, in the background. A torrent that a Transfer of the same batch moves counts as started. A torrent that
+        qui cannot move is skipped with its reason. One batch plans at a time for each source instance. Only a
+        signed-in browser can use this route.
+      security:
+        - SessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferBatchRequest'
+      responses:
+        '202':
+          description: The batch plans in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferBatch'
+        '400':
+          description: >-
+            The body is invalid, it does not name the source and the target, it names no torrent, it sets selectAll,
+            it names an unknown way, or it sets both categoryFromSource and category, or both savePathFromSource and
+            savePath
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Another batch of the source instance still plans its torrents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Failed to start the batch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/transfers/batches/summary:
+    post:
+      tags:
+        - Transfers
+      summary: Sum up a Transfer batch
+      description: >-
+        Sums up the torrents of a Transfer batch for the Transfer dialog, and plans no torrent: the count, the Unique
+        size, the way that the file access of the two instances gives, and the free space on the target. The free
+        space is that of the save path of the request, else of the default save path of the target. Only a signed-in
+        browser can use this route.
+      security:
+        - SessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferBatchRequest'
+      responses:
+        '200':
+          description: The summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferBatchSummary'
+        '400':
+          description: The body is invalid, it does not name the source and the target, it names no torrent, or it sets selectAll
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: qui refuses a Transfer between the two instances. The message says why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Failed to sum up the batch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/transfers/batches/{batchID}/stop:
+    post:
+      tags:
+        - Transfers
+      summary: Stop a Transfer batch
+      description: >-
+        Ends the planning of the batch. The Transfers that the batch started continue. Only a signed-in browser can
+        use this route.
+      security:
+        - SessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/batchID'
+      responses:
+        '204':
+          description: The batch plans no more torrents
+        '400':
+          description: The batch id is not a number
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The batch does not exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/transfers/batches/{batchID}:
+    delete:
+      tags:
+        - Transfers
+      summary: Dismiss a Transfer batch
+      description: Removes a batch that ended from the list of batches. Only a signed-in browser can use this route.
+      security:
+        - SessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/batchID'
+      responses:
+        '204':
+          description: The batch is gone from the list
+        '400':
+          description: The batch id is not a number
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The batch does not exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The batch still plans its torrents
           content:
             application/json:
               schema:
@@ -10841,6 +11026,15 @@ components:
         format: int64
         minimum: 1
       description: The ID of the Transfer or Export to Instance run
+    batchID:
+      name: batchID
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      description: The ID of the Transfer batch
     shareID:
       name: shareID
       in: path
@@ -11204,18 +11398,162 @@ components:
               type: string
 
     TransferRequest:
+      allOf:
+        - $ref: '#/components/schemas/TransferChoices'
+        - type: object
+          required:
+            - hash
+          properties:
+            hash:
+              type: string
+              description: The infohash of the torrent on the source
+    TransferBatchRequest:
+      allOf:
+        - $ref: '#/components/schemas/TransferChoices'
+        - type: object
+          properties:
+            hashes:
+              type: array
+              items:
+                type: string
+              description: The ticked torrents of the source instance
+            targets:
+              type: array
+              description: Instance and hash pairs, as the unified torrent list sends them. qui takes the pairs of the source instance only.
+              items:
+                type: object
+                required:
+                  - instanceId
+                  - hash
+                properties:
+                  instanceId:
+                    type: integer
+                  hash:
+                    type: string
+            selectAll:
+              type: boolean
+              description: Not taken yet. A request with selectAll gets 400.
+    TransferBatch:
+      type: object
+      required:
+        - id
+        - sourceInstanceId
+        - targetInstanceId
+        - total
+        - planned
+        - started
+        - transfers
+        - skipped
+        - running
+        - stopped
+        - startedAt
+        - endedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        sourceInstanceId:
+          type: integer
+        targetInstanceId:
+          type: integer
+        total:
+          type: integer
+          description: The torrents of the batch
+        planned:
+          type: integer
+          description: The torrents that qui planned so far
+        started:
+          type: integer
+          description: The planned torrents that a Transfer of the batch moves
+        transfers:
+          type: integer
+          description: The Transfers that the batch started
+        skipped:
+          type: array
+          description: The skipped torrents by reason. The log names each skipped torrent.
+          items:
+            type: object
+            required:
+              - kind
+              - reason
+              - torrents
+            properties:
+              kind:
+                type: string
+                enum: [held, moving, incomplete, refused, failed, other]
+                description: >-
+                  held, moving and incomplete are fixed reasons. refused and failed carry the text of the refusal or the error.
+                  other counts the torrents past the fifth distinct text, and has no reason.
+              reason:
+                type: string
+              torrents:
+                type: integer
+        running:
+          type: boolean
+          description: True while qui plans the torrents
+        stopped:
+          type: boolean
+          description: True when the user stopped the batch before it planned each torrent
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+          nullable: true
+    TransferBatchSummary:
+      type: object
+      required:
+        - torrents
+        - bytes
+        - bytesKnown
+        - way
+        - free
+        - freeKnown
+        - freeAt
+        - otherFolders
+        - noFileAccess
+      properties:
+        torrents:
+          type: integer
+          description: The torrents of the batch that qui finds on the source
+        bytes:
+          type: integer
+          format: int64
+          description: The Unique size of the torrents, when bytesKnown
+        bytesKnown:
+          type: boolean
+          description: False until qui has built the Copy groups of the source
+        way:
+          type: string
+          enum:
+            - sftp
+            - local
+            - bittorrent
+        free:
+          type: integer
+          format: int64
+          description: The free space on the target, when freeKnown
+        freeKnown:
+          type: boolean
+        freeAt:
+          type: string
+          description: The folder on the target where qui read the free space, the given save path or else the default save path
+        otherFolders:
+          type: boolean
+          description: Some torrents can land in another folder, from their save path on the source or their category
+        noFileAccess:
+          type: boolean
+          description: qui cannot see the files on the target
+    TransferChoices:
       type: object
       required:
         - sourceInstanceId
-        - hash
         - targetInstanceId
       properties:
         sourceInstanceId:
           type: integer
           description: The instance that has the torrent
-        hash:
-          type: string
-          description: The infohash of the torrent on the source
         targetInstanceId:
           type: integer
           description: The instance that gets the torrent

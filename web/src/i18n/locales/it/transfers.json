@@ -254,5 +254,31 @@
     "after": "Gestione della sorgente",
     "removePlaced": "Rimozione dei file posizionati",
     "fallBackToSftp": "Copia via SFTP al suo posto"
+  },
+  "batch": {
+    "from": "Da {{instance}}",
+    "plan": "qui avvia un Trasferimento per ogni torrent, o per ogni gruppo di torrent che condividono file. Un messaggio mostra l'avanzamento.",
+    "newCategories": "{{instance}} crea ogni categoria che non ha.",
+    "planning": "Pianificati {{planned, number}} di {{total, number}}",
+    "route": "Da {{source}} a {{target}}",
+    "stop": "Ferma",
+    "done_one": "{{count, number}} torrent avviato",
+    "done_other": "{{count, number}} torrent avviati",
+    "transfers_one": "In {{count, number}} trasferimento",
+    "transfers_other": "In {{count, number}} trasferimenti",
+    "skipped_one": "{{count, number}} saltato: {{reason}}",
+    "skipped_other": "{{count, number}} saltati: {{reason}}",
+    "stopped_one": "Fermato prima di {{count, number}} torrent",
+    "stopped_other": "Fermato prima di {{count, number}} torrent",
+    "lost": "qui si è riavviato mentre pianificava i Trasferimenti",
+    "lostHint": "Seleziona di nuovo i torrent per avviare i loro Trasferimenti.",
+    "reasons": {
+      "held": "Un altro Trasferimento trattiene il torrent.",
+      "moving": "qBittorrent sta spostando il torrent.",
+      "incomplete": "Il torrent non è completo.",
+      "other": "Altri motivi. Il log di qui indica ogni torrent."
+    },
+    "uniqueSize": "Dimensione unica",
+    "freeAt": "Spazio libero in {{folder}}. Alcuni torrent possono finire in altre cartelle. Al suo turno, ogni Trasferimento controlla lo spazio libero nella cartella superiore comune ai suoi torrent, se qui riesce a leggerlo. Un disco montato sotto quella cartella non viene controllato."
   }
 }

@@ -98,6 +98,8 @@ type Service struct {
 	exports         chan struct{}
 	purged          time.Time
 	rollingBack     sync.Mutex
+	batches         map[int64]*batch
+	boot            int64
 }
 
 type queue struct {
@@ -134,6 +136,8 @@ func NewService(ctx context.Context, deps Deps) *Service {
 		landings: map[int64]landing{},
 		left:     make(chan struct{}),
 		exports:  make(chan struct{}, exportsAtATime),
+		batches:  map[int64]*batch{},
+		boot:     batchID(),
 	}
 	s.purge()                           //nolint:contextcheck // the Service runs on its own context, s.ctx
 	s.wake(true)                        //nolint:contextcheck // the Service runs on its own context, s.ctx
@@ -221,16 +225,24 @@ func (s *Service) off(ctx context.Context, r *Record) bool {
 }
 
 func (s *Service) Start(ctx context.Context, req Request) (int64, error) {
+	plan, err := s.start(ctx, req)
+	if err != nil {
+		return 0, err
+	}
+	return plan.record.ID, nil
+}
+
+func (s *Service) start(ctx context.Context, req Request) (*planned, error) {
 	if s.ctx.Err() != nil {
-		return 0, errShutdown
+		return nil, errShutdown
 	}
 	for replanned := false; ; replanned = true {
 		writes := s.deps.Sync.FinishedWrites(req.SourceInstanceID)
 		plan, err := s.check(ctx, req)
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
-		id, err := s.create(ctx, plan, func() error {
+		_, err = s.create(ctx, plan, func() error {
 			if s.deps.Sync.FinishedWrites(req.SourceInstanceID) != writes {
 				return s.sourceAsPlanned(ctx, plan.record)
 			}
@@ -239,7 +251,10 @@ func (s *Service) Start(ctx context.Context, req Request) (int64, error) {
 		if errors.Is(err, errSourceChanged) && !replanned {
 			continue
 		}
-		return id, err
+		if err != nil {
+			return nil, err
+		}
+		return plan, nil
 	}
 }
 

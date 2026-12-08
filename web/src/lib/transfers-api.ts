@@ -58,6 +58,7 @@ export interface TransferCounts {
 
 export interface TransferList {
   rows: TransferRow[]
+  batchIds: number[]
   counts: TransferCounts
 }
 
@@ -103,6 +104,45 @@ export interface TransferRequest {
   after: TransferAfter
   leaveStopped: boolean
   way: TransferWayChoice
+}
+
+export type TransferChoices = Omit<TransferRequest, "hash">
+
+export type TransferBatchRequest = TransferChoices & { hashes: string[]; targets?: { instanceId: number; hash: string }[]; selectAll: false }
+
+export interface TransferBatchSummary {
+  torrents: number
+  bytes: number
+  bytesKnown: boolean
+  way: TransferWay
+  free: number
+  freeKnown: boolean
+  freeAt: string
+  otherFolders: boolean
+  noFileAccess: boolean
+}
+
+export type TransferBatchSkipKind = "held" | "moving" | "incomplete" | "refused" | "failed" | "other"
+
+export interface TransferBatchSkip {
+  kind: TransferBatchSkipKind
+  reason: string
+  torrents: number
+}
+
+export interface TransferBatch {
+  id: number
+  sourceInstanceId: number
+  targetInstanceId: number
+  total: number
+  planned: number
+  started: number
+  transfers: number
+  skipped: TransferBatchSkip[]
+  running: boolean
+  stopped: boolean
+  startedAt: string
+  endedAt: string | null
 }
 
 export type TransferBulkRequest =
@@ -151,4 +191,11 @@ export const transfersApi = {
   cancel: (id: number) => apiRequest<void>(`/transfers/${id}/cancel`, { method: "POST" }),
   remove: (id: number) => apiRequest<void>(`/transfers/${id}`, { method: "DELETE" }),
   bulk: (req: TransferBulkRequest) => apiRequest<TransferBulkResult>("/transfers/bulk", json(req)),
+  batches: () => apiRequest<{ boot: number; batches: TransferBatch[] }>("/transfers/batches"),
+  batchSummary: (req: TransferBatchRequest) => apiRequest<TransferBatchSummary>("/transfers/batches/summary", json(req)),
+  startBatch: (req: TransferBatchRequest) => apiRequest<TransferBatch>("/transfers/batches", json(req)),
+  stopBatch: (id: number) => apiRequest<void>(`/transfers/batches/${id}/stop`, { method: "POST" }),
+  dismissBatch: (id: number) => apiRequest<void>(`/transfers/batches/${id}`, { method: "DELETE" }),
 }
+
+export const transferBatchesQueryKey = ["transfers", "batches"] as const

@@ -121,6 +121,23 @@ describe("Toaster", () => {
     expect(screen.getByText("Running workflow Cleanup")).toBeTruthy()
   })
 
+  it("counts the 10 s of a spinner from its last news", async () => {
+    render(<Toaster />)
+    await show(() => toast.loading("Planned 1 of 3", { id: "plan" }))
+    await pass(8000)
+    await show(() => toast.loading("Planned 2 of 3", { id: "plan" }))
+
+    await pass(9000)
+    expect(screen.getByText("Planned 2 of 3")).toBeTruthy()
+    expect(screen.queryByText("Still working")).toBeNull()
+
+    await pass(1200)
+    expect(screen.getByText("Still working")).toBeTruthy()
+
+    await show(() => toast.loading("Planned 3 of 3", { id: "plan" }))
+    expect(screen.queryByText("Still working")).toBeNull()
+  })
+
   it("puts the result in the place of its spinner, and the result then leaves", async () => {
     render(<Toaster />)
     let id: string | number = ""

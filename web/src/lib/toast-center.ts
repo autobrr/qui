@@ -181,6 +181,8 @@ export function syncToasts(toasts: readonly ToastT[], isHeld: boolean, isIncogni
     if (known?.toast === toast) continue
     if (known && known.toast.type === toast.type && known.life === toastLife(toast)) {
       known.toast = toast
+      known.stallAt = Date.now() + STALL_AFTER_MS
+      if (phases.get(toast.id)?.stalled) phases.set(toast.id, RESTING)
     } else {
       if (known) pause(known)
       const life = toastLife(toast)

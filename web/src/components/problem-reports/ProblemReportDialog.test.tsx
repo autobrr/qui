@@ -1321,7 +1321,7 @@ describe("Sent reports", () => {
     }
   })
 
-  it("keeps the text of the report across Sent reports", async () => {
+  it("keeps the text of the report across Sent reports, and focuses it on Back to report", async () => {
     serve()
     serveSentReports([listed({ id: "r1", title: "Uploads stall" })])
     mount()
@@ -1332,7 +1332,9 @@ describe("Sent reports", () => {
     await screen.findByRole("list")
     fireEvent.click(screen.getByRole("button", { name: "Back to report" }))
 
-    expect((screen.getByRole("textbox", { name: "Your report" }) as HTMLTextAreaElement).value).toBe("Torrents vanish")
+    const report = screen.getByRole("textbox", { name: "Your report" })
+    expect((report as HTMLTextAreaElement).value).toBe("Torrents vanish")
+    expect(document.activeElement).toBe(report)
   })
 
   it("deletes a report and removes its row, and keeps a row that brrbin could not delete", async () => {

@@ -695,13 +695,13 @@ describe("TorrentCardsMobile Transfer and Share", () => {
     expect(target?.kind === "ticks" ? target.hashes : undefined).toEqual(["hash-1"])
   })
 
-  it("offers only Share for two selected torrents", () => {
+  it("offers Transfer and Share for two selected torrents", () => {
     const view = renderCards(flatRows(3))
     longPress(cardOf(view.container, "Release 0"))
     fireEvent.click(cardOf(view.container, "Release 2"))
 
     const sheet = openTransferGroup(view)
-    expect(sheet.queryByRole("button", { name: "contextMenu.transferToInstance" })).toBeNull()
+    expect(sheet.getByRole("button", { name: "contextMenu.transferToInstance" })).toBeTruthy()
     expect(sheet.getByRole("button", { name: "contextMenu.shareWithSomeone" })).toBeTruthy()
   })
 

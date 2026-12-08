@@ -4,6 +4,7 @@
  */
 
 import { ShareDialog } from "@/components/shares/ShareDialog"
+import { TransferBatchDialog } from "@/components/transfers/TransferBatchDialog"
 import { TransferDialog } from "@/components/transfers/TransferDialog"
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { formatBytes } from "@/lib/utils"
@@ -230,7 +231,17 @@ export function BulkActionDialogs({
         onConfirm={confirmRename}
       />
 
-      {dialog.name === "transfer" && singleTorrent && (
+      {dialog.name === "transfer" && count > 1 && (
+        <TransferBatchDialog
+          open
+          onOpenChange={close}
+          onStarted={onClearSelection}
+          sourceInstanceId={limitInstanceIds?.[0] ?? instanceId}
+          actionTarget={actionTarget}
+        />
+      )}
+
+      {dialog.name === "transfer" && count === 1 && singleTorrent && (
         <TransferDialog
           open
           onOpenChange={close}
