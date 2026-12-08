@@ -72,6 +72,7 @@ type part struct {
 	checked         []byte
 	headStartProven bool
 	passed          bool
+	sameAsSource    bool
 }
 
 func (p *part) rel(f file) string {

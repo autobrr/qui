@@ -77,7 +77,7 @@ You can move a torrent from one qBittorrent instance to another while its files 
 - If the target sees the files at the same path as the source, turn on **Keep the save path of the source** instead. Each torrent and each cross-seed then keeps its own save path, also when they are in different folders.
 - Set **After the Transfer** to **Remove the torrent from the source and keep its files**. The default, **Remove the torrent and its files from the source**, is also safe because qui keeps files that it did not copy. See [Files that stay on the source](#files-that-stay-on-the-source). The keep-files value says what you want.
 
-qui checks the files at that path against the `.torrent` and copies nothing. If qui has [file access](./instance-settings.md#local-filesystem-access) to the target and a file has the same name but other content, qui stops the Transfer and names the file. Without file access to the target, qBittorrent can replace such a file. With both Remove values and with **Stop the torrent on the source and keep it**, qui stops the torrent on the source before it starts the torrent on the target, so the tracker does not see two seeding locations.
+qui checks the files at that path against the `.torrent` and copies nothing. With **No copy**, qui skips that check, because the source already checked the same files. If qui has [file access](./instance-settings.md#local-filesystem-access) to the target and a file has the same name but other content, qui stops the Transfer and names the file. Without file access to the target, qBittorrent can replace such a file. With both Remove values and with **Stop the torrent on the source and keep it**, qui stops the torrent on the source before it starts the torrent on the target, so the tracker does not see two seeding locations.
 
 When qui reaches the files of both instances on its own disk and both point to the same files, the Transfers page shows the way as **No copy**. In other cases, the Transfers page shows another way, such as **Copy over SFTP** or **BitTorrent**, but no bytes move for files that are already there.
 
@@ -161,6 +161,8 @@ qui does not remove anything from the source before it proves the copy on the ta
 5. qui stops the torrent on the source, and then starts the torrent on the target.
 
 With a Transfer torrent, qBittorrent on the target checks each piece that it downloads.
+
+qui skips the check of a torrent when each of its files on the target is the same file as on the source, through a hardlink or with **No copy**, and qBittorrent shows the torrent complete on the source. The log of the Transfer says so.
 
 If you renamed a file of the torrent on the source, qui gives the file the same name on the target. qBittorrent on the target then checks the files again. The Transfer continues only when every piece passes.
 

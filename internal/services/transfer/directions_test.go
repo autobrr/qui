@@ -80,7 +80,7 @@ func TestTransferOnQuisOwnDisk(t *testing.T) {
 		log             string
 	}{
 		{name: "a local copy", otherFilesystem: true, log: "Copying 70 B on qui's own disk from seedbox to homelab."},
-		{name: "hardlinks after a restart", restart: true, log: "Linking 2 files (70 B) on qui's own disk from seedbox to homelab."},
+		{name: "hardlinks after a restart", restart: true, log: "Resumed: 0 of 5 pieces are proven, and 0 B are left to copy.\n" + skippedCheck},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRigOn(t, onDisk, onDisk)
@@ -98,7 +98,7 @@ func TestTransferOnQuisOwnDisk(t *testing.T) {
 
 			var once sync.Once
 			if tc.restart {
-				r.dst.OnAdd = func(string) { once.Do(r.cancel) }
+				r.disk.onStatfs = func() { once.Do(r.cancel) }
 			}
 
 			id, err := r.svc.Start(t.Context(), r.request(s))
