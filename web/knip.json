@@ -9,5 +9,6 @@
     "src/components/ui/**": ["exports", "types"]
   },
   "ignoreDependencies": ["@tanstack/router-cli"],
-  "ignoreExportsUsedInFile": true
+  "ignoreExportsUsedInFile": true,
+  "includeEntryExports": true
 }
