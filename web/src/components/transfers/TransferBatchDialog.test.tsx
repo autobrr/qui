@@ -128,16 +128,19 @@ describe("the Transfer dialog of a batch", () => {
     summary = { ...summary, torrents: 4800, bytes: 900 * GiB }
     const selectAll: ActionTarget = {
       kind: "selectAll", count: 4800, previewTorrents: hashes.map(hash => makeTorrent({ hash })),
-      selectAll: { filters: { status: [], excludeStatus: [], categories: ["films"], excludeCategories: [], tags: [], excludeTags: [], trackers: [],
-        excludeTrackers: [], expr: "" }, search: "harbor", excludeHashes: [hashes[0]] },
+      selectAll: { filters: { status: [], excludeStatus: [], categories: ["films"], excludeCategories: ["films/cam"], tags: [], excludeTags: [], trackers: [],
+        excludeTrackers: [], expr: "", expandedCategories: ["films", "films/hd"], expandedExcludeCategories: ["films/cam", "films/cam/old"] },
+      search: "harbor", excludeHashes: [hashes[0]] },
     }
     renderDialog(selectAll)
     await pickTarget("homelab")
 
     await waitFor(() => expect(figure("Torrents")).toBe("4800"))
     expect(figure("Unique size")).toBe("900 GiB")
-    const sent = { hashes: [], selectAll: true, search: "harbor", excludeHashes: [hashes[0]], filters: expect.objectContaining({ categories: ["films"] }) }
+    const sent = { hashes: [], selectAll: true, search: "harbor", excludeHashes: [hashes[0]], filters: expect.objectContaining({ categories: ["films", "films/hd"],
+      excludeCategories: ["films/cam", "films/cam/old"] }) }
     expect(summaries).toEqual([expect.objectContaining(sent)])
+    expect(JSON.stringify(summaries[0])).not.toContain("expanded")
 
     await waitFor(() => expect(startButton().disabled).toBe(false))
     fireEvent.click(startButton())

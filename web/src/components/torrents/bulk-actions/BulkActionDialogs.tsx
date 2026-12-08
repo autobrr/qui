@@ -231,7 +231,7 @@ export function BulkActionDialogs({
         onConfirm={confirmRename}
       />
 
-      {dialog.name === "transfer" && count > 1 && (
+      {dialog.name === "transfer" && (count > 1 || !singleTorrent) && (
         <TransferBatchDialog
           open
           onOpenChange={close}
