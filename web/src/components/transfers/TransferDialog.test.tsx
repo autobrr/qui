@@ -479,6 +479,24 @@ describe("the Transfer dialog", () => {
     expect(summaries[0]).toMatchObject({ targetInstanceId: 2, after: "keepFiles" })
   })
 
+  it("shows a failed read of the instances with Try again, and reads them once per try", async () => {
+    let fail = true
+    let reads = 0
+    server.use(http.get("*/api/instances", () => {
+      reads++
+      return fail ? HttpResponse.json({ error: "down" }, { status: 500 }) : HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])
+    }))
+    renderDialog()
+    await screen.findByText("This section did not load.")
+    expect(reads).toBe(1)
+    expect(screen.queryByRole("combobox", { name: "Target instance" })).toBeNull()
+
+    fail = false
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await screen.findByRole("combobox", { name: "Target instance" })
+    expect(reads).toBe(2)
+  })
+
   it("keeps the saved category when the user picks a target in place of the source", async () => {
     defaults = { ...defaults, targetInstanceId: 1, category: "films", categoryFromSource: false }
     renderDialog()
