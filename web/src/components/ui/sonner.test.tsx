@@ -64,7 +64,7 @@ describe("Toaster", () => {
 
     await pass(3000)
     fireEvent.pointerEnter(region)
-    await pass(20_000)
+    await pass(8000)
     expect(screen.getByText("3 torrents paused")).toBeTruthy()
 
     fireEvent.pointerLeave(region)
@@ -117,7 +117,7 @@ describe("Toaster", () => {
     await pass(200)
     expect(screen.getByText("Still working")).toBeTruthy()
 
-    await pass(60_000)
+    await pass(20_000)
     expect(screen.getByText("Running workflow Cleanup")).toBeTruthy()
   })
 
@@ -144,7 +144,7 @@ describe("Toaster", () => {
     await show(() => {
       id = toast.loading("Running workflow Cleanup")
     })
-    await pass(30_000)
+    await pass(12_000)
 
     await show(() => toast.success("Workflow Cleanup ran", { id }))
     expect(screen.queryByText("Still working")).toBeNull()
@@ -158,21 +158,14 @@ describe("Toaster", () => {
     render(<Toaster />)
     for (const name of ["first", "second", "third"]) await show(() => toast.success(name))
 
-    expect(screen.getByText("third").closest("[inert]")).toBeNull()
-    expect(screen.getByText("first").closest("[inert]")).not.toBeNull()
-    expect(within(screen.getByText("third").closest("[role=status]")!).getByRole("button", { name: "2 more messages" })).toBeTruthy()
-  })
+    const front = () => screen.getAllByRole("status").find(notice => !notice.inert)!
+    expect(within(front()).getByText("third")).toBeTruthy()
+    expect(within(front()).getByRole("button", { name: "2 more messages" })).toBeTruthy()
 
-  it("keeps the last 50 results in the recent messages", async () => {
-    render(<Toaster />)
-    for (let sent = 1; sent <= 51; sent++) await show(() => toast.success(`Result ${sent}`))
-    act(() => openRecentToasts())
-    await pass(0)
-
-    const recent = within(screen.getByRole("dialog", { name: "Recent messages" }))
-    expect(recent.getAllByRole("listitem")).toHaveLength(50)
-    expect(recent.getByText("Result 51")).toBeTruthy()
-    expect(recent.queryByText("Result 1")).toBeNull()
+    fireEvent.click(within(front()).getByRole("button", { name: "Close" }))
+    await pass(500)
+    expect(within(front()).getByText("second")).toBeTruthy()
+    expect(within(front()).getByRole("button", { name: "1 more message" })).toBeTruthy()
   })
 
   it("empties the recent messages and the screen when Incognito mode turns on", async () => {

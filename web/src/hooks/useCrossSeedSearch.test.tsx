@@ -1008,7 +1008,7 @@ describe("useCrossSeedSearch", () => {
       await (dialogProps(result).onApply as () => Promise<void>)()
     })
 
-    expect(mockedToast.error).toHaveBeenCalledWith("apply boom", { position: undefined })
+    expect(mockedToast.error).toHaveBeenCalledWith("apply boom")
     expect(mockedToast.success).not.toHaveBeenCalled()
   })
 

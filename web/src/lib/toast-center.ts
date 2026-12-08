@@ -121,12 +121,18 @@ function pause(clock: Clock) {
   clock.exitTimer = undefined
 }
 
-function leave(id: ToastId, exit: ToastExit) {
-  const clock = clocks.get(id)
-  if (!clock || phaseOf(state, id).leaving) return
-  clock.exitAt = Date.now() + EXIT_MS
-  setPhase(id, { leaving: exit })
-  run(id, clock)
+function leave(ids: readonly ToastId[], exit: ToastExit) {
+  const phases = new Map(state.phases)
+  const leaving = ids.filter(id => clocks.has(id) && !phaseOf(state, id).leaving)
+  if (leaving.length === 0) return
+  for (const id of leaving) phases.set(id, { ...phaseOf(state, id), leaving: exit })
+  setState({ phases })
+  for (const id of leaving) {
+    const clock = clocks.get(id)
+    if (!clock) continue
+    clock.exitAt = Date.now() + EXIT_MS
+    run(id, clock)
+  }
 }
 
 function timeUp(id: ToastId) {
@@ -137,7 +143,7 @@ function timeUp(id: ToastId) {
   if (clock.toast.type === "error" && !formIsOpen()) {
     setState({ recent: state.recent.map(entry => (entry.id === id ? { ...entry, unread: true } : entry)) })
   }
-  leave(id, "fade")
+  leave([id], "fade")
 }
 
 function run(id: ToastId, clock: Clock) {
@@ -226,23 +232,32 @@ export function pauseToasts() {
   for (const clock of clocks.values()) pause(clock)
 }
 
+function close(ids: readonly ToastId[], exit: ToastExit) {
+  for (const id of ids) {
+    const clock = clocks.get(id)
+    if (clock && !phaseOf(state, id).leaving) clock.toast.onDismiss?.(clock.toast)
+  }
+  leave(ids, exit)
+}
+
 export function closeToast(id: ToastId, exit: ToastExit = "fade") {
-  const clock = clocks.get(id)
-  if (!clock || phaseOf(state, id).leaving) return
-  clock.toast.onDismiss?.(clock.toast)
-  leave(id, exit)
+  close([id], exit)
 }
 
 export function finishToast(id: ToastId) {
-  leave(id, "fade")
+  leave([id], "fade")
+}
+
+export function toastElapsed(id: ToastId) {
+  const clock = clocks.get(id)
+  if (!clock || !Number.isFinite(clock.life)) return 0
+  return clock.life - clock.remaining + (clock.startedAt === null ? 0 : Date.now() - clock.startedAt)
 }
 
 export function openRecentToasts() {
   if (state.recentOpen) return
   setState({ recentOpen: true })
-  for (const [id, clock] of clocks) {
-    if (Number.isFinite(clock.life)) closeToast(id)
-  }
+  close([...clocks].filter(([, clock]) => Number.isFinite(clock.life)).map(([id]) => id), "fade")
 }
 
 export function closeRecentToasts() {

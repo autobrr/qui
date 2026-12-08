@@ -153,7 +153,7 @@ describe("CrossSeedDialog copy report", () => {
 
     fireEvent.click(getByText("crossSeedDialog.trace.copyReport"))
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("crossSeedDialog.trace.copied", { position: undefined }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("crossSeedDialog.trace.copied"))
     expect(execCommand).toHaveBeenCalledWith("copy")
     expect(toast.error).not.toHaveBeenCalled()
   })
@@ -564,7 +564,7 @@ describe("CrossSeedDialog routed adds", () => {
 
     refuse(new Error("database is locked"))
     await waitFor(() => expect(getByRole("button", { name: "crossSeedDialog.blockFor lib" }).hasAttribute("disabled")).toBe(false))
-    expect(toast.error).toHaveBeenCalledWith("crossSeedDialog.blockFailed", expect.anything())
+    expect(toast.error).toHaveBeenCalledWith("crossSeedDialog.blockFailed")
   })
 })
 

@@ -28,6 +28,7 @@ import {
   readToastCenter,
   subscribeForms,
   subscribeToastCenter,
+  toastElapsed,
   toastLife,
   toastText,
   unreadFailures,
@@ -62,6 +63,17 @@ function StatusIcon({ type }: { type: ToastT["type"] }) {
   if (type === "warning") return <TriangleAlert />
   if (type === "loading") return <LoaderCircle className="animate-spin motion-reduce:[animation-duration:6s]" />
   return <Info />
+}
+
+function Hairline({ id, life, held }: { id: ToastT["id"]; life: number; held: boolean }) {
+  const [elapsed] = useState(() => toastElapsed(id))
+  return (
+    <span
+      aria-hidden
+      style={{ animationDuration: `${life}ms`, animationDelay: `-${elapsed}ms`, animationPlayState: held ? "paused" : "running" }}
+      className="absolute inset-x-0 bottom-0 h-px origin-left animate-[toast-drain_linear_forwards] bg-foreground/12 motion-reduce:hidden"
+    />
+  )
 }
 
 interface NoticeProps {
@@ -208,14 +220,7 @@ function Notice({ toast, phase, lead, held, more, opensRecent, onRelease }: Noti
           </div>
         ) : null}
       </div>
-      {Number.isFinite(life) ? (
-        <span
-          key={`${toast.type}:${life}`}
-          aria-hidden
-          style={{ animationDuration: `${life}ms`, animationPlayState: held ? "paused" : "running" }}
-          className="absolute inset-x-0 bottom-0 h-px origin-left animate-[toast-drain_linear_forwards] bg-foreground/12 motion-reduce:hidden"
-        />
-      ) : null}
+      {Number.isFinite(life) ? <Hairline key={`${toast.type}:${life}`} id={toast.id} life={life} held={held} /> : null}
     </div>
   )
 }
@@ -287,6 +292,7 @@ const Toaster = () => {
 
   const staying = toasts.filter(toast => phaseOf(center, toast.id).leaving === null)
   const lead = center.recentOpen ? undefined : staying[0]
+  const drawn = toasts.filter(toast => toast === staying[0] || toast === staying[1] || phaseOf(center, toast.id).leaving !== null)
   const unread = formOpen ? 0 : unreadFailures(center, toasts)
 
   return (
@@ -313,7 +319,7 @@ const Toaster = () => {
           }}
         >
           <div className="relative w-full">
-            {toasts.map(toast => (
+            {drawn.map(toast => (
               <Notice
                 key={toast.id}
                 toast={toast}
