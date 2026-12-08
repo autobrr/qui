@@ -8766,11 +8766,12 @@ paths:
         - Transfers
       summary: Start a Transfer batch
       description: >-
-        Starts a Transfer for each ticked torrent of one instance, or for each group of torrents that read the same
-        files. The route answers at once. qui then plans the torrents one after the other, with the checks of a single
-        start, in the background. A torrent that a Transfer of the same batch moves counts as started. A torrent that
-        qui cannot move is skipped with its reason. One batch plans at a time for each source instance. Only a
-        signed-in browser can use this route.
+        Starts a Transfer for each selected torrent of one instance, or for each group of torrents that read the same
+        files. The selection is the ticked torrents, or with selectAll each torrent of a filter. The route answers at
+        once. qui then plans the torrents one after the other, with the checks of a single start, in the background.
+        A torrent that a Transfer of the same batch moves counts as started. A torrent that qui cannot move is skipped
+        with its reason. One batch plans at a time for each source instance. Only a signed-in browser can use this
+        route.
       security:
         - SessionAuth: []
       requestBody:
@@ -8788,9 +8789,9 @@ paths:
                 $ref: '#/components/schemas/TransferBatch'
         '400':
           description: >-
-            The body is invalid, it does not name the source and the target, it names no torrent, it sets selectAll,
-            it names an unknown way, or it sets both categoryFromSource and category, or both savePathFromSource and
-            savePath
+            The body is invalid, it does not name the source and the target, it names no torrent, no torrent matches
+            the selectAll filter, instanceIds names another instance than the source, it names an unknown way, or it
+            sets both categoryFromSource and category, or both savePathFromSource and savePath
           content:
             application/json:
               schema:
@@ -8803,6 +8804,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to start the batch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: With selectAll, qui could not read the torrents of the source instance. No Transfer starts.
           content:
             application/json:
               schema:
@@ -8833,7 +8840,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/TransferBatchSummary'
         '400':
-          description: The body is invalid, it does not name the source and the target, it names no torrent, or it sets selectAll
+          description: >-
+            The body is invalid, it does not name the source and the target, it names no torrent, no torrent matches
+            the selectAll filter, or instanceIds names another instance than the source
           content:
             application/json:
               schema:
@@ -8846,6 +8855,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Failed to sum up the batch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: With selectAll, qui could not read the torrents of the source instance.
           content:
             application/json:
               schema:
@@ -11432,7 +11447,38 @@ components:
                     type: string
             selectAll:
               type: boolean
-              description: Not taken yet. A request with selectAll gets 400.
+              description: >-
+                Take each torrent of the source instance that matches the filters and the search, less the excluded
+                torrents, also the rows that the browser did not load. qui reads the torrents when it gets the request.
+            instanceIds:
+              type: array
+              items:
+                type: integer
+              description: With selectAll, the instances of the unified scope. Leave it out, or name the source instance only.
+            filters:
+              type: object
+              description: Filter criteria used when selectAll is true, as the torrent list sends them.
+            search:
+              type: string
+              description: Search query used when selectAll is true.
+            excludeHashes:
+              type: array
+              items:
+                type: string
+              description: Hashes to exclude when selectAll is true.
+            excludeTargets:
+              type: array
+              description: Instance and hash pairs to exclude when selectAll is true.
+              items:
+                type: object
+                required:
+                  - instanceId
+                  - hash
+                properties:
+                  instanceId:
+                    type: integer
+                  hash:
+                    type: string
     TransferBatch:
       type: object
       required:

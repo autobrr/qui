@@ -45,7 +45,9 @@ On qBittorrent 5.1 and 5.2 with no file access to the target, qBittorrent report
 
 ## Start many Transfers
 
-Tick two or more torrents of one instance in the torrent list, right-click one, and click **Transfer to instance…**. On a phone, press and hold to select, tick more, tap **More** in the bottom bar, then **Transfer to instance…**. The item does not show for torrents from more than one instance, or with **Select all** (not supported yet).
+Tick two or more torrents of one instance in the torrent list, right-click one, and click **Transfer to instance…**. On a phone, press and hold to select, tick more, tap **More** in the bottom bar, then **Transfer to instance…**. The item does not show for torrents from more than one instance.
+
+**Select all** works too, also for the rows on other pages. The summary counts each torrent of the filter, and qui takes the torrents that are in the filter when you click **Start Transfer**. qui skips each torrent that it added for a Transfer or a Share.
 
 The dialog has the same fields as for one torrent, applied to every ticked torrent. The summary shows the count, the way, the Unique size, and the free space on the target. The size shows once qui knows which torrents share files, so shared files count once. The free space is that of the save path that you give, or else of the default save path of the target. When torrents can land in other folders, from their category or their save path on the source, the summary names the folder of the free space. At its turn, each Transfer checks the free space at the top folder that its torrents share. A disk mounted below that folder is not checked, so check its space yourself. On qBittorrent 5.1 and 5.2 with no file access to the target, qui cannot read the free space of a folder other than the default save path: that Transfer starts without the check and says so in its log, so check the space of that folder yourself. qui does not plan before the start, so the summary lists no groups or cross-seeds.
 

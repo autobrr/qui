@@ -71,14 +71,14 @@ const actionTarget: ActionTarget = {
   kind: "ticks", hashes, count: 3, previewTorrents: hashes.map(hash => makeTorrent({ hash })),
 }
 
-function renderDialog() {
+function renderDialog(target: ActionTarget = actionTarget) {
   const onOpenChange = vi.fn()
   const onStarted = vi.fn()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <TransferBatchDialog open onOpenChange={onOpenChange} onStarted={onStarted} sourceInstanceId={1} actionTarget={actionTarget} />
+        <TransferBatchDialog open onOpenChange={onOpenChange} onStarted={onStarted} sourceInstanceId={1} actionTarget={target} />
       </TooltipProvider>
     </QueryClientProvider>
   )
@@ -122,6 +122,26 @@ describe("the Transfer dialog of a batch", () => {
     expect(onStarted).toHaveBeenCalledOnce()
     expect(plans).toBe(0)
     expect(summaries).toHaveLength(1)
+  })
+
+  it("sums up and starts a Select all with the filter, so that qui counts the rows that the browser did not load", async () => {
+    summary = { ...summary, torrents: 4800, bytes: 900 * GiB }
+    const selectAll: ActionTarget = {
+      kind: "selectAll", count: 4800, previewTorrents: hashes.map(hash => makeTorrent({ hash })),
+      selectAll: { filters: { status: [], excludeStatus: [], categories: ["films"], excludeCategories: [], tags: [], excludeTags: [], trackers: [],
+        excludeTrackers: [], expr: "" }, search: "harbor", excludeHashes: [hashes[0]] },
+    }
+    renderDialog(selectAll)
+    await pickTarget("homelab")
+
+    await waitFor(() => expect(figure("Torrents")).toBe("4800"))
+    expect(figure("Unique size")).toBe("900 GiB")
+    const sent = { hashes: [], selectAll: true, search: "harbor", excludeHashes: [hashes[0]], filters: expect.objectContaining({ categories: ["films"] }) }
+    expect(summaries).toEqual([expect.objectContaining(sent)])
+
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts).toEqual([expect.objectContaining({ ...sent, sourceInstanceId: 1, targetInstanceId: 2 })]))
   })
 
   it("shows the refusal of qui and keeps Start off", async () => {

@@ -26,8 +26,23 @@ describe("transferShareOffer", () => {
     expect(transferShareOffer([makeTorrent({ hash: hashA }), makeTorrent({ hash: hashB })], 2, [3], false)).toEqual({ transfer: true, share: true })
   })
 
-  it("offers no Transfer in Select all mode, which a later change brings", () => {
-    expect(transferShareOffer([makeTorrent({ hash: hashA }), makeTorrent({ hash: hashB })], 2, [3], true)).toEqual({ transfer: false, share: true })
+  it("offers Transfer in Select all mode on one instance, also for the rows that the browser did not load", () => {
+    expect(transferShareOffer([makeTorrent({ hash: hashA }), makeTorrent({ hash: hashB })], 2, [3], true)).toEqual({ transfer: true, share: true })
+    expect(transferShareOffer([makeTorrent({ hash: hashA })], 5000, [3], true)).toEqual({ transfer: true, share: false })
+  })
+
+  it("offers no Transfer in Select all mode over several instances", () => {
+    expect(transferShareOffer([makeTorrent({ hash: hashA })], 5000, [3, 4], true)).toEqual({ transfer: false, share: false })
+    expect(transferShareOffer([makeTorrent({ hash: hashA })], 5000, undefined, true)).toEqual({ transfer: false, share: false })
+  })
+
+  it("offers neither in Select all mode when the loaded rows show torrents of another instance, as the cross-seed filter does", () => {
+    const rows = [makeTorrent({ hash: hashA }), { ...makeTorrent({ hash: hashB }), instanceId: 4 }]
+    expect(transferShareOffer(rows, 4, [3], true)).toEqual({ transfer: false, share: false })
+  })
+
+  it("offers no Transfer in Select all mode when a loaded row is a helper torrent", () => {
+    expect(transferShareOffer([makeTorrent({ hash: hashA, qui_helper: "share" })], 5000, [3], true)).toEqual({ transfer: false, share: false })
   })
 
   it("offers Transfer for Select all when it selects one torrent", () => {

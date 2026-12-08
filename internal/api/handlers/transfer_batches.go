@@ -7,20 +7,27 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/rs/zerolog/log"
 
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/transfer"
 )
 
 type transferBatchRequest struct {
 	transferChoices
-	Hashes    []string           `json:"hashes"`
-	Targets   []BulkActionTarget `json:"targets"`
-	SelectAll bool               `json:"selectAll"`
+	Hashes         []string                   `json:"hashes"`
+	Targets        []BulkActionTarget         `json:"targets"`
+	SelectAll      bool                       `json:"selectAll"`
+	InstanceIDs    []int                      `json:"instanceIds"`
+	Filters        *qbittorrent.FilterOptions `json:"filters"`
+	Search         string                     `json:"search"`
+	ExcludeHashes  []string                   `json:"excludeHashes"`
+	ExcludeTargets []BulkActionTarget         `json:"excludeTargets"`
 }
 
 type transferBatchSkip struct {
@@ -84,16 +91,21 @@ func (h *TransfersHandler) readBatchRequest(w http.ResponseWriter, r *http.Reque
 		RespondError(w, http.StatusBadRequest, "sourceInstanceId and targetInstanceId are required")
 		return transfer.BatchRequest{}, false
 	}
+	selection := BulkActionRequest{Hashes: req.Hashes, Targets: req.Targets, SelectAll: req.SelectAll, Filters: req.Filters, Search: req.Search,
+		ExcludeHashes: req.ExcludeHashes, ExcludeTargets: req.ExcludeTargets, Action: "transfer"}
+	scope := req.SourceInstanceID
 	if req.SelectAll {
-		RespondError(w, http.StatusBadRequest, "A Transfer batch takes ticked torrents, not selectAll")
-		return transfer.BatchRequest{}, false
+		if len(req.InstanceIDs) > 0 && !slices.Equal(req.InstanceIDs, []int{req.SourceInstanceID}) {
+			RespondError(w, http.StatusBadRequest, "A Transfer batch takes the torrents of one instance, the source")
+			return transfer.BatchRequest{}, false
+		}
+		scope, selection.InstanceIDs = allInstancesID, []int{req.SourceInstanceID}
 	}
-	selection := BulkActionRequest{Hashes: req.Hashes, Targets: req.Targets}
-	if msg := torrentSelectionError(req.SourceInstanceID, selection); msg != "" {
+	if msg := torrentSelectionError(scope, selection); msg != "" {
 		RespondError(w, http.StatusBadRequest, msg)
 		return transfer.BatchRequest{}, false
 	}
-	targets, ok := resolveTorrentSelection(w, r, h.syncManager, req.SourceInstanceID, selection)
+	targets, ok := resolveTorrentSelection(w, r, h.syncManager, scope, selection)
 	if !ok {
 		return transfer.BatchRequest{}, false
 	}

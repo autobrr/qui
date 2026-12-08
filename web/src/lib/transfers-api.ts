@@ -4,6 +4,7 @@
  */
 
 import { apiRequest } from "@/lib/api"
+import type { ActionTargetRequest } from "@/lib/torrent-selection"
 import type { SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TransferAfter, TransferWayChoice } from "@/types"
 
 export type TransferKind = "transfer" | "export"
@@ -108,7 +109,7 @@ export interface TransferRequest {
 
 export type TransferChoices = Omit<TransferRequest, "hash">
 
-export type TransferBatchRequest = TransferChoices & { hashes: string[]; targets?: { instanceId: number; hash: string }[]; selectAll: false }
+export type TransferBatchRequest = TransferChoices & ActionTargetRequest
 
 export interface TransferBatchSummary {
   torrents: number
