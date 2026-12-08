@@ -18,14 +18,12 @@ import { emptyTransferForm, transferDefaultsOf, transferFormOf, type TransferFor
 export function TransferDefaultsForm() {
   const { t } = useTranslation("transfers")
   const query = useQuery({ ...transferDefaultsQuery, refetchOnMount: "always" })
-  const instances = useQuery({ ...instancesQuery, refetchOnMount: "always", staleTime: 0, enabled: freshRead(query) })
-  const [opened, setOpened] = useState(false)
-  if (!opened && freshRead(query) && freshRead(instances)) setOpened(true)
+  const instances = useQuery(instancesQuery)
 
-  if (!opened || !query.data || !instances.data) {
-    return <Section title={t("settings.title")} description={t("settings.description")} queries={[readOf(query), readOf(instances)]} loadingShape="form" />
+  if (!freshRead(query) || !query.data || !instances.data) {
+    return <Section title={t("settings.title")} description={t("settings.description")} queries={[readOf(query), instances]} loadingShape="form" />
   }
-  return <DefaultsSection saved={transferFormOf(query.data, instances.data)} instances={instances.data} />
+  return <DefaultsSection saved={{ ...transferFormOf(query.data, instances.data), targetInstanceId: query.data.targetInstanceId }} instances={instances.data} />
 }
 
 type Read = Pick<UseQueryResult, "isSuccess" | "isFetchedAfterMount" | "isError" | "isFetching" | "error" | "refetch">

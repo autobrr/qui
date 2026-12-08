@@ -10,6 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
+import { useInstances } from "@/hooks/useInstances"
 import type { TransferDefaults } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 
@@ -53,11 +54,16 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+function SettingsPage() {
+  useInstances()
+  return <TransferDefaultsForm />
+}
+
 function renderForm(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <TransferDefaultsForm />
+        <SettingsPage />
       </TooltipProvider>
     </QueryClientProvider>
   )
@@ -126,47 +132,23 @@ describe("TransferDefaultsForm", () => {
     expect(await screen.findByText("This section did not load.")).toBeTruthy()
   })
 
-  it("waits for a fresh instance list before it shows the form, so a saved target missing from an older list stays", async () => {
+  it("keeps a saved target that the instance list of the page does not hold yet, and shows it once the list has it", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(["instances"], [{ id: 1, name: "seedbox" }])
     stored = { ...factory, targetInstanceId: 2 }
-    let fail = true
     let answer: () => void = () => {}
-    const fresh = new Promise<void>(resolve => { answer = resolve })
+    const relisted = new Promise<void>(resolve => { answer = resolve })
     server.use(http.get("*/api/instances", async () => {
-      await fresh
-      return fail ? HttpResponse.json({ error: "down" }, { status: 500 }) : HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])
+      await relisted
+      return HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])
     }))
     renderForm(client)
-    await waitFor(() => expect(client.getQueryState(["transferDefaults"])?.status).toBe("success"))
-    expect(screen.queryByRole("combobox", { name: "Target instance" })).toBeNull()
+    expect((await screen.findByRole("combobox", { name: "Target instance" })).textContent).toContain("No instance")
+    await pick("After the Transfer", "Remove the torrent from the source and keep its files")
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]).toMatchObject({ targetInstanceId: 2, after: "keepFiles" })
 
-    answer()
-    await screen.findByText("This section did not load.")
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull()
-
-    fail = false
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("homelab"))
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true)
-  })
-
-  it("reads the instances after the defaults, so a target added just before the defaults read stays", async () => {
-    let added = false
-    let asked = false
-    let answer: () => void = () => {}
-    const answered = new Promise<void>(resolve => { answer = resolve })
-    server.use(
-      http.get("*/api/instances", () => HttpResponse.json(added ? [{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }] : [{ id: 1, name: "seedbox" }])),
-      http.get("*/api/transfers/defaults", async () => {
-        asked = true
-        await answered
-        return HttpResponse.json({ ...factory, targetInstanceId: 2 })
-      })
-    )
-    renderForm()
-    await waitFor(() => expect(asked).toBe(true))
-    added = true
     answer()
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("homelab"))
   })
