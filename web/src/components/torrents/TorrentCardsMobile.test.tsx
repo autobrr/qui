@@ -40,6 +40,16 @@ const scenario = vi.hoisted(() => ({
   isLoadingMore: false,
 }))
 const controller = vi.hoisted(() => ({ current: undefined as undefined | { loadedRows: number; reportNearEnd: () => void } }))
+const virtualizerHook = vi.hoisted(() => ({
+  onChange: undefined as undefined | ((instance: {
+    isScrolling: boolean
+    scrollOffset: number
+    range: { startIndex: number; endIndex: number } | null
+    getVirtualItems: () => { index: number; key: number; start: number; size: number }[]
+    getTotalSize: () => number
+  }, sync: boolean) => void),
+  estimateSize: undefined as undefined | (() => number),
+}))
 
 vi.mock("react-i18next", async (importOriginal) => {
   const translation = {
@@ -79,12 +89,18 @@ vi.mock("@tanstack/react-virtual", () => {
   let items: { index: number; key: number; start: number; size: number }[] = []
   const virtualizer = {
     getVirtualItems: () => items,
-    getTotalSize: () => count * 86,
+    getTotalSize: () => count * (virtualizerHook.estimateSize?.() ?? 86),
     measure: vi.fn(),
     scrollToOffset: vi.fn(),
   }
   return {
-    useVirtualizer: (options: { count: number }) => {
+    useVirtualizer: (options: {
+      count: number
+      estimateSize?: () => number
+      onChange?: typeof virtualizerHook.onChange
+    }) => {
+      virtualizerHook.onChange = options.onChange
+      virtualizerHook.estimateSize = options.estimateSize
       if (options.count !== count) {
         count = options.count
         items = Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * 86, size: 86 }))
@@ -713,5 +729,61 @@ describe("TorrentCardsMobile Transfer and Share", () => {
     const sheet = openTransferGroup(view)
     expect(sheet.queryByRole("button", { name: "contextMenu.transferToInstance" })).toBeNull()
     expect(sheet.queryByRole("button", { name: "contextMenu.shareWithSomeone" })).toBeNull()
+  })
+})
+
+describe("TorrentCardsMobile early mid-scroll page loading", () => {
+  function scrollTo(endIndex: number, { isScrolling = true, scrollOffset = 100 } = {}) {
+    const rowHeight = virtualizerHook.estimateSize?.() ?? 180
+    const loaded = controller.current?.loadedRows ?? 0
+    act(() => {
+      virtualizerHook.onChange?.({
+        isScrolling,
+        scrollOffset,
+        range: { startIndex: Math.max(0, endIndex - 10), endIndex },
+        getVirtualItems: () => Array.from({ length: 11 }, (_, i) => {
+          const index = Math.max(0, endIndex - 10) + i
+          return { index, key: index, start: index * rowHeight, size: rowHeight }
+        }),
+        getTotalSize: () => loaded * rowHeight,
+      }, isScrolling)
+    })
+  }
+
+  it("loads the next rows while actively scrolling once within 100 rows of the end", () => {
+    scenario.hasLoadedAll = false
+    renderCards(flatRows(600))
+    expect(controller.current?.loadedRows).toBe(100)
+
+    scrollTo(10, { isScrolling: true })
+    expect(controller.current?.loadedRows).toBe(200)
+
+    scrollTo(99, { isScrolling: true })
+    expect(controller.current?.loadedRows).toBe(200)
+
+    scrollTo(100, { isScrolling: true })
+    expect(controller.current?.loadedRows).toBe(300)
+  })
+
+  it("scales lookahead to 6000 px on ultra-compact 32 px cards", () => {
+    localStorage.setItem(VIEW_MODE_KEY, "ultra-compact")
+    scenario.hasLoadedAll = false
+    renderCards(flatRows(600))
+    act(() => controller.current?.reportNearEnd())
+    expect(controller.current?.loadedRows).toBe(200)
+
+    scrollTo(11, { isScrolling: true })
+    expect(controller.current?.loadedRows).toBe(200)
+
+    scrollTo(12, { isScrolling: true })
+    expect(controller.current?.loadedRows).toBe(300)
+  })
+
+  it("does not load more when scrolled past the total list height", () => {
+    scenario.hasLoadedAll = false
+    renderCards(flatRows(600))
+
+    scrollTo(50, { isScrolling: true, scrollOffset: 100 * 180 + 1 })
+    expect(controller.current?.loadedRows).toBe(100)
   })
 })

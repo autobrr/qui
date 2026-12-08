@@ -5,6 +5,13 @@
 
 export const LOAD_MORE_STEP = 100
 
+const LOAD_AHEAD_PX = 6000
+const MIN_LOAD_AHEAD_ROWS = 100
+
+export function loadAheadRowCount(rowHeight: number): number {
+  return Math.max(MIN_LOAD_AHEAD_ROWS, Math.ceil(LOAD_AHEAD_PX / rowHeight))
+}
+
 export interface LoadMoreWindow {
   loadedRows: number
   listLength: number

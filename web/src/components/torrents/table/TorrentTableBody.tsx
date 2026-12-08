@@ -15,11 +15,10 @@ import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import { assignRowSlots, createRowSlotPool, resetRowSlotPool } from "@/lib/torrent-table/row-slot-pool"
 import { cn } from "@/lib/utils"
 import type { Torrent } from "@/types"
-import { memo, useCallback, useRef, useState, type RefObject } from "react"
+import { memo, useCallback, useRef, useState, type ReactNode, type RefObject } from "react"
 import { TorrentContextMenu, type TorrentRowMenuProps } from "../TorrentContextMenu"
 import type { TableViewMode } from "../TorrentTableColumns"
 import type { TorrentRow } from "../tanstackTableFeatures"
-import { RowWindow } from "./RowWindow"
 import { TorrentTableRow, type CompactRowSharedProps, type PreparedTableLayout } from "./TorrentTableRow"
 
 export interface TorrentTableBodyProps {
@@ -79,6 +78,48 @@ const CLOSED_MENU: ContextMenuState = {
   identity: null,
   torrent: null,
   isRowSelected: false,
+}
+
+const ROW_LAYER_FILL = "color-mix(in srgb, var(--background) 1%, transparent)"
+
+interface RowWindowProps {
+  top: number
+  bottom: number
+  listTop: number
+  listHeight: number
+  children: ReactNode
+}
+
+function RowWindow({ top, bottom, listTop, listHeight, children }: RowWindowProps) {
+  const boxTop = Math.max(0, top - listTop)
+  const height = bottom - boxTop
+  return (
+    <>
+      <div style={{ height: `${boxTop}px` }} />
+      <div
+        style={{
+          position: "sticky",
+          height: `${height}px`,
+          insetBlock: `min(0px, calc(100% - ${height}px))`,
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: `${listHeight}px`,
+            transform: `translateY(${-boxTop}px)`,
+            willChange: "transform",
+            backgroundColor: ROW_LAYER_FILL,
+          }}
+        >
+          {children}
+        </div>
+      </div>
+    </>
+  )
 }
 
 export const TorrentTableBody = memo(function TorrentTableBody({

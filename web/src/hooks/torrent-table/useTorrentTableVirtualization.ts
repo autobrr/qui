@@ -3,17 +3,16 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useScrollWindowVirtualizer } from "@/hooks/torrent-table/useScrollWindowVirtualizer"
 import { useKeyboardNavigation } from "@/hooks/useKeyboardNavigation"
 import type { ViewMode } from "@/hooks/usePersistedCompactViewState"
+import { loadAheadRowCount } from "@/lib/load-more-window"
 import { viewModeRowHeight } from "@/lib/torrent-table/row-height"
+import { nextScrollWindow, type ScrollWindow } from "@/lib/torrent-table/scroll-window"
 import type { TorrentRow } from "@/components/torrents/tanstackTableFeatures"
-import type { VirtualItem, Virtualizer } from "@tanstack/react-virtual"
-import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react"
+import { useVirtualizer, type Range, type VirtualItem, type Virtualizer } from "@tanstack/react-virtual"
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react"
 
 const SCROLL_TOP_THRESHOLD = 300
-const LOAD_AHEAD_PX = 6000
-const MIN_LOAD_AHEAD_ROWS = 100
 
 export interface UseTorrentTableVirtualizationParams {
   scrollElementRef?: RefObject<HTMLDivElement | null>
@@ -59,13 +58,33 @@ export function useTorrentTableVirtualization({
 
   const scrolledPastThresholdRef = useRef(false)
   const prevListKeyRef = useRef(listKey)
+  const virtualizerRef = useRef<Virtualizer<HTMLDivElement, Element> | null>(null)
+  const windowRef = useRef<ScrollWindow | null>(null)
+  const [restEpoch, setRestEpoch] = useState(0)
 
-  const loadAheadRows = Math.max(MIN_LOAD_AHEAD_ROWS, Math.ceil(LOAD_AHEAD_PX / estimatedRowHeight))
+  const rangeExtractor = useCallback((range: Range) => {
+    void restEpoch
+    const instance = virtualizerRef.current
+    const next = nextScrollWindow(windowRef.current, {
+      startIndex: range.startIndex,
+      endIndex: range.endIndex,
+      count: range.count,
+      rowHeight: estimatedRowHeight,
+      offset: instance?.scrollOffset ?? 0,
+      time: performance.now(),
+      isScrolling: instance?.isScrolling ?? false,
+    })
+    windowRef.current = next
+    return Array.from({ length: next.end - next.start + 1 }, (_, i) => next.start + i)
+  }, [estimatedRowHeight, restEpoch])
 
-  const { virtualizer, virtualRows, reachTop, reachBottom } = useScrollWindowVirtualizer({
+  const loadAheadRows = loadAheadRowCount(estimatedRowHeight)
+
+  const virtualizer = useVirtualizer({
     count: safeLoadedRows,
-    rowHeight: estimatedRowHeight,
     getScrollElement: () => parentRef.current,
+    estimateSize: () => estimatedRowHeight,
+    rangeExtractor,
     getItemKey: useCallback((index: number) => {
       const row = rows[index]
       if (!row) return `loading-${index}`
@@ -73,6 +92,10 @@ export function useTorrentTableVirtualization({
     }, [rows]),
     onChange: (instance) => {
       const offset = instance.scrollOffset ?? 0
+
+      if (!instance.isScrolling && windowRef.current && windowRef.current.velocity !== 0) {
+        setRestEpoch(epoch => epoch + 1)
+      }
 
       if (onScrolledPastThreshold) {
         const passed = offset > SCROLL_TOP_THRESHOLD
@@ -90,6 +113,8 @@ export function useTorrentTableVirtualization({
       }
     },
   })
+
+  virtualizerRef.current = virtualizer
 
   useEffect(() => {
     if (prevListKeyRef.current === listKey) {
@@ -109,6 +134,11 @@ export function useTorrentTableVirtualization({
   useEffect(() => {
     virtualizer.measure()
   }, [desktopViewMode, virtualizer])
+
+  const virtualRows = virtualizer.getVirtualItems()
+  const reach = windowRef.current
+  const reachTop = (reach && virtualRows[reach.reachStart - reach.start]?.start) ?? 0
+  const reachBottom = (reach && virtualRows[reach.reachEnd - reach.start]?.end) ?? 0
 
   useKeyboardNavigation({
     parentRef,

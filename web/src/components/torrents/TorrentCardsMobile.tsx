@@ -39,8 +39,10 @@ import { getTotalSize } from "@/lib/torrent-utils"
 import { api } from "@/lib/api"
 import { buildTorrentFieldRequest, type TorrentFieldName, type TorrentFieldScope, type TorrentFieldSelection } from "@/lib/torrent-field-request"
 import { isAllInstancesScope } from "@/lib/instances"
+import { loadAheadRowCount } from "@/lib/load-more-window"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { navigateWithSearch } from "@/lib/router-search"
+import { useVirtualizer } from "@tanstack/react-virtual"
 import {
   ArrowUpDown,
   ChevronDown,
@@ -73,7 +75,6 @@ import { TorrentListEmptyState } from "./TorrentListEmptyState"
 import { TorrentCardsSkeleton } from "./TorrentCardsSkeleton"
 import { BusyMark } from "./table/BusyMark"
 import { SEEN_SETTING, seenKey } from "@/components/feature-notice/due-notice"
-import { useScrollWindowVirtualizer } from "@/hooks/torrent-table/useScrollWindowVirtualizer"
 import { isStreamStatusDegraded, useStreamStatus } from "@/hooks/torrent-table/useStreamStatus"
 import { useBusyTorrentKeys } from "@/hooks/usePendingTorrentEdits"
 import { torrentEditKey } from "@/lib/pending-torrent-edits"
@@ -97,7 +98,6 @@ import type { Category, Torrent, TorrentCounts, TorrentFilters } from "@/types"
 import { CopyGroupMenuItems } from "./table/CopyGroupMenuItems"
 import { CopyGroupPill } from "./table/CopyGroupPill"
 import { LoadingTorrents } from "./table/LoadingTorrents"
-import { RowWindow } from "./table/RowWindow"
 import { DEFAULT_MOBILE_SORT_STATE, MOBILE_SORT_STORAGE_KEY, mobileListSort, parseMobileSortState, type MobileSortState } from "./torrent-list-warm"
 import { getDefaultSortOrder, TORRENT_SORT_OPTIONS, type TorrentSortOptionValue } from "./torrentSortOptions"
 import { transferShareOffer } from "./transfer-share-offer"
@@ -1005,23 +1005,24 @@ export function TorrentCardsMobile({
   }, [publishSummary, actionTarget, totalSize, excludedSize, instanceId, instanceIds, listFacts])
   useEffect(() => () => publishSummary(null), [publishSummary])
 
-  const { virtualizer, virtualRows: virtualItems, reachTop, reachBottom } = useScrollWindowVirtualizer({
+  const estimatedRowHeight = viewMode === "ultra-compact" ? 32 : viewMode === "compact" ? 90 : 180
+  const loadAheadRows = loadAheadRowCount(estimatedRowHeight)
+
+  const virtualizer = useVirtualizer({
     count: loadedRows,
-    rowHeight: viewMode === "ultra-compact" ? 32 : viewMode === "compact" ? 90 : 180,
     getScrollElement: () => parentRef.current,
+    estimateSize: () => estimatedRowHeight,
+    overscan: 5,
     getItemKey: useCallback((index: number) => {
       const torrent = visibleRows[index]
       return torrent ? getSelectionIdentity(torrent) : `loading-${index}`
     }, [visibleRows, getSelectionIdentity]),
-    onChange: (instance, sync) => {
-      const vRows = instance.getVirtualItems();
-      const lastItem = vRows.at(-1);
-
-      const shouldCheckLoadMore = !sync || !instance.isScrolling
+    onChange: (instance) => {
+      const lastVisibleIndex = instance.range?.endIndex
       const scrolledPastRows = (instance.scrollOffset ?? 0) > instance.getTotalSize()
 
-      if (shouldCheckLoadMore && !scrolledPastRows && lastItem && lastItem.index >= loadedRows - 20 && hasMoreRows) {
-        reportNearEnd();
+      if (!scrolledPastRows && lastVisibleIndex !== undefined && lastVisibleIndex >= loadedRows - loadAheadRows && hasMoreRows) {
+        reportNearEnd()
       }
     },
   })
@@ -1029,6 +1030,8 @@ export function TorrentCardsMobile({
   useEffect(() => {
     virtualizer.measure()
   }, [loadedRows, virtualizer])
+
+  const virtualItems = virtualizer.getVirtualItems()
 
   useEffect(() => {
     if (parentRef.current) {
@@ -1110,10 +1113,6 @@ export function TorrentCardsMobile({
 
   const narrowing = useTorrentListNarrowing(instanceId, MOBILE_NARROWINGS)
   const showGestureHint = settingsSettled && !gestureHintSeen && !selectionMode && torrents.length > 0
-
-  const listPaddingBottom = selectionBarVisible
-    ? "calc(4rem + env(safe-area-inset-bottom))"
-    : isFooterVisible ? "calc(8rem + env(safe-area-inset-bottom))" : "env(safe-area-inset-bottom)"
 
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden" onPointerDownCapture={closeSwipedCard}>
@@ -1264,7 +1263,9 @@ export function TorrentCardsMobile({
             e.stopPropagation()
           }
         }}
-        style={{ paddingBottom: listPaddingBottom }}
+        style={{
+          paddingBottom: selectionBarVisible? "calc(4rem + env(safe-area-inset-bottom))": isFooterVisible? "calc(8rem + env(safe-area-inset-bottom))": "env(safe-area-inset-bottom)",
+        }}
       >
         {torrents.length === 0 && !isLoading && (
           <div className="flex h-full items-center justify-center px-4">
@@ -1293,55 +1294,53 @@ export function TorrentCardsMobile({
             position: "relative",
           }}
         >
-          <RowWindow top={reachTop} bottom={reachBottom} listTop={0} listHeight={virtualizer.getTotalSize()} scrollPaddingBottom={listPaddingBottom}>
-            {virtualItems.map(virtualItem => {
-              const torrent = visibleRows[virtualItem.index]
-              const selectionIdentity = getSelectionIdentity(torrent)
-              const isSelected = isAllSelected ? !excludedFromSelectAll.has(selectionIdentity) : selectedHashes.has(selectionIdentity)
+          {virtualItems.map(virtualItem => {
+            const torrent = visibleRows[virtualItem.index]
+            const selectionIdentity = getSelectionIdentity(torrent)
+            const isSelected = isAllSelected ? !excludedFromSelectAll.has(selectionIdentity) : selectedHashes.has(selectionIdentity)
 
-              return (
-                <div
-                  key={virtualItem.key}
-                  data-index={virtualItem.index}
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: `${virtualItem.size}px`,
-                    transform: `translateY(${virtualItem.start}px)`,
-                    paddingBottom: viewMode === "ultra-compact" ? "4px" : "8px",
-                    overflow: "clip",
-                  }}
-                >
-                  <SwipeableCard
-                    torrent={torrent}
-                    copyGroup={describeCopyGroupRow(torrent)}
-                    sortedField={backendSortField}
-                    onToggleCopyGroup={toggleGroup}
-                    isSelected={isSelected}
-                    isBusy={busyKeys.size > 0 && busyKeys.has(torrentEditKey(getTorrentTargetInstanceId(torrent, instanceId), torrent.hash))}
-                    onSelect={(selected) => handleSelect(selectionIdentity, selected)}
-                    onClick={() => onTorrentSelect?.(torrent)}
-                    onPrefetchDetails={prefetchDetails}
-                    onLongPress={handleLongPress}
-                    swipeOpen={!selectionMode && swipedKey === selectionIdentity}
-                    onSwipeOpenChange={(open) => setCardSwiped(selectionIdentity, open)}
-                    onSwipeAction={pickSwipeAction}
-                    onSwipeDeleteIntent={warmDelete}
-                    incognito={incognito}
-                    selectionMode={selectionMode}
-                    speedUnit={speedUnit}
-                    viewMode={viewMode}
-                    supportsTrackerHealth={supportsTrackerHealth}
-                    trackerIcons={trackerIcons}
-                    trackerCustomizationLookup={trackerCustomizationLookup}
-                    canHover={canHover}
-                  />
-                </div>
-              )
-            })}
-          </RowWindow>
+            return (
+              <div
+                key={virtualItem.key}
+                data-index={virtualItem.index}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: `${virtualItem.size}px`,
+                  transform: `translateY(${virtualItem.start}px)`,
+                  paddingBottom: viewMode === "ultra-compact" ? "4px" : "8px",
+                  overflow: "clip",
+                }}
+              >
+                <SwipeableCard
+                  torrent={torrent}
+                  copyGroup={describeCopyGroupRow(torrent)}
+                  sortedField={backendSortField}
+                  onToggleCopyGroup={toggleGroup}
+                  isSelected={isSelected}
+                  isBusy={busyKeys.size > 0 && busyKeys.has(torrentEditKey(getTorrentTargetInstanceId(torrent, instanceId), torrent.hash))}
+                  onSelect={(selected) => handleSelect(selectionIdentity, selected)}
+                  onClick={() => onTorrentSelect?.(torrent)}
+                  onPrefetchDetails={prefetchDetails}
+                  onLongPress={handleLongPress}
+                  swipeOpen={!selectionMode && swipedKey === selectionIdentity}
+                  onSwipeOpenChange={(open) => setCardSwiped(selectionIdentity, open)}
+                  onSwipeAction={pickSwipeAction}
+                  onSwipeDeleteIntent={warmDelete}
+                  incognito={incognito}
+                  selectionMode={selectionMode}
+                  speedUnit={speedUnit}
+                  viewMode={viewMode}
+                  supportsTrackerHealth={supportsTrackerHealth}
+                  trackerIcons={trackerIcons}
+                  trackerCustomizationLookup={trackerCustomizationLookup}
+                  canHover={canHover}
+                />
+              </div>
+            )
+          })}
         </div>
 
         {(hasMoreRows || isLoadingMore) && (
