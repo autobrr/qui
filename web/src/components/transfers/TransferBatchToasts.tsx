@@ -55,6 +55,7 @@ export function TransferBatchToasts(): null {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey })
   const stop = useMutation({ mutationFn: transfersApi.stopBatch, onSettled: refresh })
   const dismissed = useRef(new Set<number>())
+  const closedWhilePlanning = useRef(new Set<number>())
   const dismiss = useMutation({
     mutationFn: transfersApi.dismissBatch,
     onError: (_error, id) => {
@@ -82,6 +83,7 @@ export function TransferBatchToasts(): null {
     const id = toastId(batch.id)
     const instanceName = (instanceId: number) => instances?.find(instance => instance.id === instanceId)?.name ?? t("row.unknownInstance", { id: instanceId })
     if (batch.running) {
+      if (closedWhilePlanning.current.has(batch.id)) return
       toast.loading(t("batch.planning", { planned: batch.planned, total: batch.total }), {
         id,
         description: t("batch.route", { source: instanceName(batch.sourceInstanceId), target: instanceName(batch.targetInstanceId) }),
@@ -93,6 +95,7 @@ export function TransferBatchToasts(): null {
             stop.mutate(batch.id)
           },
         },
+        onDismiss: () => closedWhilePlanning.current.add(batch.id),
       })
       return
     }
