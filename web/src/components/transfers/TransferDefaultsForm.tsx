@@ -18,7 +18,7 @@ import { emptyTransferForm, transferDefaultsOf, transferFormOf, type TransferFor
 export function TransferDefaultsForm() {
   const { t } = useTranslation("transfers")
   const query = useQuery({ ...transferDefaultsQuery, refetchOnMount: "always" })
-  const instances = useQuery({ ...instancesQuery, refetchOnMount: "always" })
+  const instances = useQuery({ ...instancesQuery, refetchOnMount: "always", staleTime: 0, enabled: freshRead(query) })
   const [opened, setOpened] = useState(false)
   if (!opened && freshRead(query) && freshRead(instances)) setOpened(true)
 

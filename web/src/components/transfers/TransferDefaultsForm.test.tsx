@@ -151,6 +151,26 @@ describe("TransferDefaultsForm", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true)
   })
 
+  it("reads the instances after the defaults, so a target added just before the defaults read stays", async () => {
+    let added = false
+    let asked = false
+    let answer: () => void = () => {}
+    const answered = new Promise<void>(resolve => { answer = resolve })
+    server.use(
+      http.get("*/api/instances", () => HttpResponse.json(added ? [{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }] : [{ id: 1, name: "seedbox" }])),
+      http.get("*/api/transfers/defaults", async () => {
+        asked = true
+        await answered
+        return HttpResponse.json({ ...factory, targetInstanceId: 2 })
+      })
+    )
+    renderForm()
+    await waitFor(() => expect(asked).toBe(true))
+    added = true
+    answer()
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("homelab"))
+  })
+
   it("keeps an edit made while a save runs", async () => {
     let answer: () => void = () => {}
     const answered = new Promise<void>(resolve => { answer = resolve })
