@@ -3,9 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { aboveBottomBar } from "@/components/ui/sonner"
 import { instancesQuery } from "@/hooks/useInstances"
-import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { useBootDeferred } from "@/lib/boot-defer"
 import { isDemo } from "@/lib/demo"
 import { useIncognito } from "@/lib/incognito"
@@ -50,15 +48,14 @@ export function TransferBatchToasts(): null {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const deferred = useBootDeferred()
-  const toasterId = useMediaQuery("(min-width: 1024px)") ? undefined : aboveBottomBar
   const shown = useRef(new Map<number, TransferBatch>())
   const boot = useRef<number | null>(null)
-  const placed = useRef(toasterId)
   const asked = useRef(0)
   const answered = useRef(0)
   const refresh = () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey })
   const stop = useMutation({ mutationFn: transfersApi.stopBatch, onSettled: refresh })
   const dismissed = useRef(new Set<number>())
+  const closedWhilePlanning = useRef(new Set<number>())
   const dismiss = useMutation({
     mutationFn: transfersApi.dismissBatch,
     onError: (_error, id) => {
@@ -76,7 +73,6 @@ export function TransferBatchToasts(): null {
   const showLost = (batch: TransferBatch) => {
     toast.warning(t("batch.lost"), {
       id: toastId(batch.id),
-      toasterId,
       description: t("batch.lostHint"),
       duration: Infinity,
       closeButton: true,
@@ -87,9 +83,9 @@ export function TransferBatchToasts(): null {
     const id = toastId(batch.id)
     const instanceName = (instanceId: number) => instances?.find(instance => instance.id === instanceId)?.name ?? t("row.unknownInstance", { id: instanceId })
     if (batch.running) {
+      if (closedWhilePlanning.current.has(batch.id)) return
       toast.loading(t("batch.planning", { planned: batch.planned, total: batch.total }), {
         id,
-        toasterId,
         description: t("batch.route", { source: instanceName(batch.sourceInstanceId), target: instanceName(batch.targetInstanceId) }),
         duration: Infinity,
         action: {
@@ -99,13 +95,13 @@ export function TransferBatchToasts(): null {
             stop.mutate(batch.id)
           },
         },
+        onDismiss: () => closedWhilePlanning.current.add(batch.id),
       })
       return
     }
     const show = batch.skipped.length > 0 || batch.stopped ? toast.warning : toast.success
     show(t("batch.done", { count: batch.started }), {
       id,
-      toasterId,
       description: <EndedLines batch={batch} />,
       duration: Infinity,
       closeButton: true,
@@ -121,7 +117,7 @@ export function TransferBatchToasts(): null {
   const held = list.data?.batchIds?.join(",")
 
   useQuery({
-    queryKey: [...transferBatchesQueryKey, held, toasterId],
+    queryKey: [...transferBatchesQueryKey, held],
     queryFn: async () => {
       const mine = ++asked.current
       const answer = await transfersApi.batches()
@@ -129,8 +125,6 @@ export function TransferBatchToasts(): null {
       const instances = answer.batches.length > 0 ? await queryClient.ensureQueryData(instancesQuery).catch(() => undefined) : undefined
       if (mine < answered.current) return answer
       answered.current = mine
-      const moved = placed.current !== toasterId
-      placed.current = toasterId
       const live = new Set(answer.batches.map(batch => batch.id))
       const restarted = boot.current !== null && boot.current !== answer.boot
       boot.current = answer.boot
@@ -142,7 +136,7 @@ export function TransferBatchToasts(): null {
         }
       }
       for (const batch of answer.batches) {
-        if (!moved && !batch.running && shown.current.get(batch.id)?.running === false) continue
+        if (!batch.running && shown.current.get(batch.id)?.running === false) continue
         shown.current.set(batch.id, batch)
         showBatch(batch, instances)
       }

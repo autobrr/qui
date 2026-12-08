@@ -853,5 +853,22 @@
       "public": "Veřejné",
       "noTracker": "Bez trackeru"
     }
+  },
+  "toasts": {
+    "region": "Zprávy",
+    "details": "Podrobnosti",
+    "stillWorking": "Stále probíhá",
+    "more_one": "{{count}} další zpráva",
+    "more_few": "{{count}} další zprávy",
+    "more_other": "{{count}} dalších zpráv",
+    "failed_one": "{{count}} selhala",
+    "failed_few": "{{count}} selhaly",
+    "failed_other": "{{count}} selhalo",
+    "recent": {
+      "title": "Nedávné zprávy",
+      "clear": "Vymazat",
+      "empty": "Zatím žádné zprávy. Zobrazí se zde výsledky této relace.",
+      "now": "nyní"
+    }
   }
 }

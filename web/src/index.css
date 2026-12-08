@@ -84,6 +84,14 @@
   }
 }
 
+@layer utilities {
+  @keyframes toast-drain {
+    to {
+      scale: 0 1;
+    }
+  }
+}
+
 @custom-variant dark (&:is(.dark *));
 /* A phone turned sideways, as useIsPhone in hooks/useMediaQuery.ts reads it. */
 @custom-variant sideways (@media (pointer: coarse) and (max-height: 499px) and (width < 64rem));
@@ -535,8 +543,4 @@
   from {
     opacity: 0;
   }
-}
-
-html:has([data-bottom-action-row]) {
-  --bottom-bars: 7.5rem;
 }

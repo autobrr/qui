@@ -538,7 +538,7 @@ export function useCrossSeedSearch(instanceId: number) {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : t("hooks.search.addFailed")
-      toast.error(message, { position: isPhone ? "top-center" : undefined })
+      toast.error(message)
     } finally {
       setCrossSeedSubmitting(false)
     }

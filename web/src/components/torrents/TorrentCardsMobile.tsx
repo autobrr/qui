@@ -1449,7 +1449,6 @@ export function TorrentCardsMobile({
 
       {!selectionMode && (
         <div
-          data-bottom-action-row
           className={cn(
             "fixed left-0 right-0 z-50 lg:hidden bg-background/80 backdrop-blur-md border-t border-border/50",
             "transition-transform duration-300",

@@ -42,6 +42,7 @@ import { demoLinks, isDemo } from "@/lib/demo"
 import { tapKonamiEgg } from "@/lib/konami-egg"
 import { systemNoticeDotColor, topSystemNoticeSeverity } from "@/lib/system-notice"
 import { themeArea } from "@/lib/theme-areas"
+import { openRecentToasts } from "@/lib/toast-center"
 import { hasSelection } from "@/lib/torrent-selection"
 import { cn } from "@/lib/utils"
 import { warmWhatsNew } from "@/components/whats-new/warm"
@@ -55,6 +56,7 @@ import {
   FileText,
   Globe,
   Heart,
+  History,
   Home,
   Loader2,
   LogOut,
@@ -263,6 +265,10 @@ export function MobileFooterNav() {
                 {isSupporter ? t("support.supporter.title") : t("support.title")}
               </DropdownMenuItem>
             )}
+            <DropdownMenuItem onSelect={openRecentToasts}>
+              <History className="h-4 w-4" />
+              {t("toasts.recent.title")}
+            </DropdownMenuItem>
             <ProblemReportMenuItem />
             {isDemo && demoLinks.map((link) => (
               <DropdownMenuItem asChild key={link.href}>

@@ -27,7 +27,7 @@ vi.mock("@tanstack/react-router", () => ({ RouterProvider: ClientProbe }))
 vi.mock("@/contexts/SyncStreamContext", () => ({ SyncStreamProvider: ({ children }: { children: ReactNode }) => children }))
 vi.mock("@/components/themes/BuiltinThemesLoader", () => ({ BuiltinThemesLoader: () => null }))
 vi.mock("@/components/torrents/DiscScanToasts", () => ({ DiscScanToasts: () => null }))
-vi.mock("@/components/ui/sonner", () => ({ Toaster: () => null, aboveBottomBar: "above-bottom-bar" }))
+vi.mock("@/components/ui/sonner", () => ({ Toaster: () => null }))
 vi.mock("@/hooks/useDynamicFavicon", () => ({ useDynamicFavicon: () => {} }))
 
 it("gives the pages the query client that the warm and prefetch helpers fill", () => {

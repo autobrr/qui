@@ -8,6 +8,7 @@ import { api } from "@/lib/api"
 import { clearBootCache } from "@/lib/boot-cache"
 import { clearBootPrefetch, setSignedInHint } from "@/lib/boot-prefetch"
 import { authUserQueryKey } from "@/lib/query-client"
+import { clearRecentToasts, forgetToasts } from "@/lib/toast-center"
 import type { User } from "@/types"
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
@@ -31,6 +32,7 @@ export function authUserQuery() {
         if (isSignedOutError(error)) {
           setSignedInHint(false)
           clearBootCache()
+          clearRecentToasts()
         }
         throw error
       }
@@ -76,6 +78,7 @@ export function useAuth() {
     onSuccess: () => {
       setSignedInHint(false)
       clearBootCache()
+      forgetToasts()
       queryClient.setQueryData(authUserQueryKey, null)
       queryClient.clear()
       navigate({ to: "/login" })
@@ -88,6 +91,7 @@ export function useAuth() {
     } else {
       setSignedInHint(false)
       clearBootCache()
+      clearRecentToasts()
       queryClient.setQueryData(authUserQueryKey, null)
     }
   }

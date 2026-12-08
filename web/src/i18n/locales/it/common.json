@@ -826,5 +826,20 @@
       "public": "Pubblico",
       "noTracker": "Nessun tracker"
     }
+  },
+  "toasts": {
+    "region": "Messaggi",
+    "details": "Dettagli",
+    "stillWorking": "Ancora in corso",
+    "more_one": "{{count}} altro messaggio",
+    "more_other": "altri {{count}} messaggi",
+    "failed_one": "{{count}} non riuscito",
+    "failed_other": "{{count}} non riusciti",
+    "recent": {
+      "title": "Messaggi recenti",
+      "clear": "Svuota",
+      "empty": "Ancora nessun messaggio. Qui compaiono i risultati di questa sessione.",
+      "now": "adesso"
+    }
   }
 }

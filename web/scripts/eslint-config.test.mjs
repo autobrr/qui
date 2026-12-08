@@ -95,7 +95,7 @@ describe("eslint.config.js override inheritance", () => {
         ],
         [
           JSON.stringify(["src/components/ui/sonner.tsx"]),
-          ["^sonner$:Toaster"],
+          ["^sonner$:Toaster,useSonner"],
         ],
         [
           JSON.stringify(["src/lib/incognito/**"]),

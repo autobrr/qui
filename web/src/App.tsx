@@ -5,7 +5,7 @@
 
 import { BuiltinThemesLoader } from "@/components/themes/BuiltinThemesLoader"
 import { DiscScanToasts } from "@/components/torrents/DiscScanToasts"
-import { aboveBottomBar, Toaster } from "@/components/ui/sonner"
+import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { SyncStreamProvider } from "@/contexts/SyncStreamContext"
 import { useDynamicFavicon } from "@/hooks/useDynamicFavicon"
@@ -29,7 +29,6 @@ function App() {
         <TooltipProvider>
           <RouterProvider router={router} />
           <Toaster />
-          <Toaster id={aboveBottomBar} />
         </TooltipProvider>
       </SyncStreamProvider>
     </QueryClientProvider>
