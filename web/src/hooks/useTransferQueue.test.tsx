@@ -29,7 +29,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 it("counts the Transfers that run or wait, and the Shares that have not ended", async () => {
-  vi.spyOn(transfersApi, "list").mockResolvedValue({ rows: [], counts: { active: 2, waiting: 4, finished: 9, failed: 1 } } as TransferList)
+  vi.spyOn(transfersApi, "list").mockResolvedValue({ rows: [], batchIds: [], counts: { active: 2, waiting: 4, finished: 9, failed: 1 } } as TransferList)
   vi.mocked(listShares).mockResolvedValue([{ state: "active" }, { state: "ending" }, { state: "ended" }] as Share[])
 
   const { result } = renderHook(() => useTransferQueue(), { wrapper })

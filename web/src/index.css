@@ -536,3 +536,7 @@
     opacity: 0;
   }
 }
+
+html:has([data-bottom-action-row]) {
+  --bottom-bars: 7.5rem;
+}

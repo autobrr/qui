@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 )
 
@@ -49,22 +50,7 @@ func (s *Service) Summary(ctx context.Context, req Request) (*Summary, error) {
 		return nil, err
 	}
 	d := pathsOf(target, targetFiles, saves[0])
-	dir := topFolder(d, saves)
-	if summary.NoFileAccess {
-		summary.Free, summary.FreeKnown, _ = s.clientFreeSpace(ctx, target, d, dir)
-	} else {
-		for {
-			if stat, err := targetFiles.Statfs(ctx, dir); err == nil {
-				summary.Free, summary.FreeKnown = stat.BytesAvailable, true
-				break
-			}
-			parent := d.Dir(dir)
-			if parent == dir {
-				break
-			}
-			dir = parent
-		}
-	}
+	summary.Free, summary.FreeKnown = s.freeAt(ctx, target, targetFiles, d, topFolder(d, saves))
 
 	if preview.Way == WayBitTorrent {
 		for _, inst := range s.onTCPAndUTP(ctx, source, target) {
@@ -94,4 +80,21 @@ func (s *Service) newCategories(ctx context.Context, target *models.Instance, me
 	})
 	slices.Sort(named)
 	return named, nil
+}
+
+func (s *Service) freeAt(ctx context.Context, target *models.Instance, targetFiles fsops.Backend, d fsops.PathDialect, dir string) (free int64, known bool) {
+	if models.FilesystemAccessMode(target) == models.FilesystemModeNone {
+		free, known, _ = s.clientFreeSpace(ctx, target, d, dir)
+		return free, known
+	}
+	for {
+		if stat, err := targetFiles.Statfs(ctx, dir); err == nil {
+			return stat.BytesAvailable, true
+		}
+		parent := d.Dir(dir)
+		if parent == dir {
+			return 0, false
+		}
+		dir = parent
+	}
 }

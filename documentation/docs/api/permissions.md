@@ -86,7 +86,7 @@ The Browser-only routes are:
 - Change password and logout
 - The license routes
 - External program create, update, and delete
-- The Transfer routes under `/api/transfers`
+- The Transfer routes under `/api/transfers`, also the Transfer batch routes under `/api/transfers/batches`
 - The Share routes under `/api/shares`, also the Share settings and the download of the `.torrent` file of a Share
 
 The log file path is a Browser-only setting on a route that API keys can use. `PUT /api/log-settings` accepts a key with `Logs: write` for Log level, max size, and max backups. It returns `403 API key not allowed; use the web UI` and changes nothing when a key sends a `path` that differs from the current one. A key can send the current `path` back unchanged.

@@ -42,7 +42,7 @@ function detailOf(transfer: TransferRow): TransferDetail {
 
 function renderDialog(transfer: TransferRow, { listed = true } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const list: TransferList = { rows: [transfer], counts: { active: 0, waiting: 0, finished: 0, failed: 1 } }
+  const list: TransferList = { rows: [transfer], batchIds: [], counts: { active: 0, waiting: 0, finished: 0, failed: 1 } }
   if (listed) queryClient.setQueryData(["transfers", "list", "all", 0, 50], list)
   server.use(http.get("*/api/transfers/:id", async () => {
     return (await detailAnswer()) ?? HttpResponse.json(detailOf(transfer))

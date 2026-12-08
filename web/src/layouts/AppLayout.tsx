@@ -16,6 +16,7 @@ import { PageHeaderSlotProvider } from "@/components/layout/PageHeaderSlotProvid
 import { Sidebar } from "@/components/layout/Sidebar"
 import { LazyProblemReportDialogRoot } from "@/components/problem-reports/LazyProblemReportDialogRoot"
 import { LazySupportDialogRoot } from "@/components/support/LazySupportDialogRoot"
+import { TransferBatchToasts } from "@/components/transfers/TransferBatchToasts"
 import { ReminderBar } from "@/components/support/SupportReminder"
 import { LayoutRouteProvider, useLayoutRoute } from "@/contexts/LayoutRouteContext"
 import { BELOW_LG_QUERY, useIsMobile, useMediaQuery } from "@/hooks/useMediaQuery"
@@ -144,6 +145,7 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
       {belowLg && <MobileFooterNav />}
 
       <CommandPalette />
+      <TransferBatchToasts />
       <LazySupportDialogRoot />
       <LazyProblemReportDialogRoot />
       <KonamiEasterEgg />

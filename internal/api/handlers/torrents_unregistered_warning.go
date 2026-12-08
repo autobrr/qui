@@ -91,7 +91,7 @@ func (h *TorrentsHandler) decodeTorrentSelection(w http.ResponseWriter, r *http.
 		return 0, nil, false
 	}
 
-	targetsByInstance, ok := h.resolveTorrentSelection(w, r, instanceID, req)
+	targetsByInstance, ok := resolveTorrentSelection(w, r, h.syncManager, instanceID, req)
 	return instanceID, targetsByInstance, ok
 }
 

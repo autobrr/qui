@@ -190,7 +190,7 @@ export const TorrentContextMenu = memo(function TorrentContextMenu({
   }, [_instanceId, torrent.hash, torrent.progress])
 
   const supportsInstanceScopedActions = _instanceId > 0
-  const offer = transferShareOffer(torrents, count, targetInstanceIds)
+  const offer = transferShareOffer(torrents, count, targetInstanceIds, useSelection && isAllSelected)
   const countSuffix = count > 1 ? ` (${count})` : ""
   const runState = selectionRunState(torrents, stateUnknownForSelection)
   const canFilterCrossSeeds = Boolean(onFilterChange) && supportsInstanceScopedActions

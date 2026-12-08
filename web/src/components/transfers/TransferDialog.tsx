@@ -327,7 +327,7 @@ function FigureValue({ state, text, skeleton }: { state: SummaryState; text?: st
   return text ?? <span className="text-muted-foreground">—</span>
 }
 
-function Planning() {
+export function Planning() {
   const { t } = useTranslation("transfers")
   return (
     <LoadingNote role="status" className="flex shrink-0 items-center text-muted-foreground">
@@ -356,7 +356,7 @@ function useMoreBelow(ref: RefObject<HTMLElement | null>, content: unknown): boo
   return more
 }
 
-function Warnings({ warnings }: { warnings: string[] }) {
+export function Warnings({ warnings }: { warnings: string[] }) {
   const { t } = useTranslation("transfers")
   const phone = useMediaQuery(NARROW_PHONE_QUERY)
   const [open, setOpen] = useState(false)
@@ -380,7 +380,7 @@ function Warnings({ warnings }: { warnings: string[] }) {
   )
 }
 
-function Note({ tone, oneLine, children }: { tone?: "warning"; oneLine?: boolean; children: string }) {
+export function Note({ tone, oneLine, children }: { tone?: "warning"; oneLine?: boolean; children: string }) {
   if (tone === "warning") {
     return (
       <p role="alert" className={cn("flex gap-1.5 text-xs", warningTone)}>
