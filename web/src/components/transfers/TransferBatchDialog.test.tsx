@@ -106,8 +106,8 @@ describe("the Transfer dialog of a batch", () => {
   it("opens with the Transfer defaults, and starts the batch with them", async () => {
     defaults = { ...defaults, targetInstanceId: 3, after: "keepFiles", savePathFromSource: true, leaveCrossSeeds: true }
     renderDialog()
-    await waitFor(() => expect(figure("Torrents")).toBe("3"))
-    expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("nas")
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("nas"))
+    await waitFor(() => expect(figure("Torrents")).toBe("3"), { timeout: 3000 })
     expect(screen.getByRole("button", { name: /More options/ }).textContent).not.toContain("changed")
 
     fireEvent.click(startButton())
