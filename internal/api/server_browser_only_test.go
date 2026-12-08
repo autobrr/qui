@@ -43,6 +43,8 @@ var browserOnlyRoutes = []browserOnlyRoute{
 	{http.MethodPost, "/api/transfers/batches/summary", http.StatusBadRequest},
 	{http.MethodPost, "/api/transfers/batches/1/stop", http.StatusNotFound},
 	{http.MethodDelete, "/api/transfers/batches/1", http.StatusNotFound},
+	{http.MethodGet, "/api/transfers/defaults", http.StatusOK},
+	{http.MethodPut, "/api/transfers/defaults", http.StatusBadRequest},
 	{http.MethodPost, "/api/shares", http.StatusBadRequest},
 	{http.MethodGet, "/api/shares", http.StatusOK},
 	{http.MethodGet, "/api/shares/settings", http.StatusOK},

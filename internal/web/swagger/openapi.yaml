@@ -8731,6 +8731,67 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/transfers/defaults:
+    get:
+      tags:
+        - Transfers
+      summary: Get the Transfer defaults
+      description: >-
+        Returns the Transfer defaults of Settings → Transfers: the values that a new Transfer dialog and a new
+        Transfer to Instance action start with. A saved rule keeps its own values. A fresh install answers the
+        factory values. A target that no longer exists reads as null. qui sends no request to qBittorrent. Only a
+        signed-in browser can use this route.
+      security:
+        - SessionAuth: []
+      responses:
+        '200':
+          description: The Transfer defaults
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferDefaults'
+        '500':
+          description: Failed to read the Transfer defaults
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+        - Transfers
+      summary: Save the Transfer defaults
+      description: >-
+        Saves the Transfer defaults of Settings → Transfers. A target that no longer exists saves as null. qui sends
+        no request to qBittorrent. Only a signed-in browser can use this route.
+      security:
+        - SessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferDefaults'
+      responses:
+        '200':
+          description: The saved Transfer defaults
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferDefaults'
+        '400':
+          description: >-
+            The body is invalid, it sets savePathFromSource with a savePath or categoryFromSource with a category, or
+            after or way has a value that qui does not take
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Failed to save the Transfer defaults
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/transfers/batches:
     get:
       tags:
@@ -11670,6 +11731,62 @@ components:
             its own disk, and else a Transfer torrent between the two qBittorrents, which falls back to a copy
             over SSH when the clients do not connect. copy forces a copy through qui, which needs file access
             to both instances. bittorrent forces a Transfer torrent.
+    TransferDefaults:
+      type: object
+      required:
+        - after
+        - way
+      properties:
+        targetInstanceId:
+          type: integer
+          nullable: true
+          description: The instance that a new Transfer goes to, or null for none
+        savePath:
+          type: string
+          description: The save path on the target. Leave it empty when savePathFromSource is true.
+        savePathFromSource:
+          type: boolean
+          default: false
+          description: Keep the save path of the source. A save with this field and a save path gets 400.
+        category:
+          type: string
+          description: The category on the target. Leave it empty when categoryFromSource is true.
+        categoryFromSource:
+          type: boolean
+          description: Keep the category of the source. A save with this field and a category gets 400. The factory value is true.
+        tags:
+          type: array
+          items:
+            type: string
+          description: The tags on the target. With tagsFromSource, the tags that qui adds to the tags of the source.
+        tagsFromSource:
+          type: boolean
+          description: Keep the tags of the source. The factory value is true.
+        leaveCrossSeeds:
+          type: boolean
+          default: false
+          description: Leave the cross-seeds on the source
+        after:
+          type: string
+          enum:
+            - removeWithFiles
+            - keepFiles
+            - keepSeeding
+            - keepStopped
+          default: removeWithFiles
+          description: What happens to the torrent on the source after the Transfer
+        leaveStopped:
+          type: boolean
+          default: false
+          description: Keep the torrent stopped on the target
+        way:
+          type: string
+          enum:
+            - auto
+            - copy
+            - bittorrent
+          default: auto
+          description: How the files move
     TransferHint:
       type: object
       required:

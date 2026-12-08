@@ -1346,6 +1346,8 @@
         "exportToInstance": "Esporta nell'istanza",
         "transferToInstance": "Trasferisci a un'istanza",
         "deleteRunsAlone": "L'eliminazione viene eseguita da sola. Rimuovi prima le altre azioni.",
+        "transferWaitsForDefaults": "Caricamento dei valori da Impostazioni > Trasferimenti…",
+        "transferDefaultsFailed": "Impossibile caricare i valori da Impostazioni > Trasferimenti. Seleziona Riprova qui sotto.",
         "deleteAloneHint": "L'eliminazione viene eseguita da sola. Rimuovila per aggiungere altre azioni."
       },
       "option": {

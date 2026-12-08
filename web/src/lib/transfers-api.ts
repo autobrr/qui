@@ -4,6 +4,7 @@
  */
 
 import { apiRequest, serializeFilters } from "@/lib/api"
+import { queryOptions } from "@tanstack/react-query"
 import type { ActionTargetRequest } from "@/lib/torrent-selection"
 import type { SavePath, TorrentCategory, TorrentHash, TorrentName, TorrentTag, TransferAfter, TransferWayChoice } from "@/types"
 
@@ -109,6 +110,8 @@ export interface TransferRequest {
 
 export type TransferChoices = Omit<TransferRequest, "hash">
 
+export type TransferDefaults = Omit<TransferChoices, "sourceInstanceId" | "targetInstanceId"> & { targetInstanceId: number | null }
+
 export type TransferBatchRequest = TransferChoices & ActionTargetRequest
 
 export interface TransferBatchSummary {
@@ -201,6 +204,14 @@ export const transfersApi = {
   startBatch: (req: TransferBatchRequest) => apiRequest<TransferBatch>("/transfers/batches", json(batchBody(req))),
   stopBatch: (id: number) => apiRequest<void>(`/transfers/batches/${id}/stop`, { method: "POST" }),
   dismissBatch: (id: number) => apiRequest<void>(`/transfers/batches/${id}`, { method: "DELETE" }),
+  defaults: () => apiRequest<TransferDefaults>("/transfers/defaults"),
+  saveDefaults: (defaults: TransferDefaults) => apiRequest<TransferDefaults>("/transfers/defaults", { method: "PUT", body: JSON.stringify(defaults) }),
 }
+
+export const transferDefaultsQuery = queryOptions({
+  queryKey: ["transferDefaults"],
+  queryFn: transfersApi.defaults,
+  staleTime: Infinity,
+})
 
 export const transferBatchesQueryKey = ["transfers", "batches"] as const

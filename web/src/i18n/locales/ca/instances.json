@@ -969,6 +969,8 @@
         "exportToInstance": "Exporta a una instància",
         "transferToInstance": "Transfereix a una instància",
         "deleteRunsAlone": "Elimina s'executa sola. Treu primer les altres accions.",
+        "transferWaitsForDefaults": "S'estan carregant els valors de Configuració > Transferències…",
+        "transferDefaultsFailed": "Els valors de Configuració > Transferències no s'han pogut carregar. Selecciona Torna-ho a provar a sota.",
         "deleteAloneHint": "Elimina s'executa sola. Treu-la per afegir altres accions."
       },
       "option": {

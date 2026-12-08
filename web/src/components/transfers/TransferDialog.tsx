@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { FormPlaceholder } from "@/components/kit/Placeholder"
+import { SectionError } from "@/components/kit/Section"
 import { Button } from "@/components/ui/button"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -22,10 +24,11 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefOb
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { TransferForm } from "./TransferForm"
-import { emptyTransferForm, transferRequestOf, type TransferFormValue } from "./transfer-form-value"
+import { transferRequestOf } from "./transfer-form-value"
 import { TransferHints } from "./TransferHints"
 import { MemberList } from "./TransferMemberList"
 import { useInstanceName } from "./use-instance-name"
+import { useTransferDefaultsForm } from "./use-transfer-defaults"
 
 interface TransferDialogProps {
   open: boolean
@@ -48,7 +51,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   const stacked = useMediaQuery(BELOW_LG_QUERY)
   const { instances } = useInstances()
   const targets = useMemo(() => instances?.filter(instance => instance.id !== sourceInstanceId), [instances, sourceInstanceId])
-  const [value, setValue] = useState<TransferFormValue>(emptyTransferForm)
+  const { value, base, setValue, ready, failed } = useTransferDefaultsForm(targets)
   const request = useMemo(() => transferRequestOf(value, sourceInstanceId, hash), [value, sourceInstanceId, hash])
   const debounced = useDebounce(request, 400)
 
@@ -74,7 +77,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   const closeAfterStart = () => {
     onStarted()
     onOpenChange(false)
-    setValue(emptyTransferForm)
+    setValue(null)
   }
 
   const settled = request !== null && JSON.stringify(request) === JSON.stringify(debounced)
@@ -97,7 +100,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90dvh] w-full max-w-[95vw] flex-col gap-0 p-0 !top-[5dvh] !translate-y-0 sm:!top-[7.5dvh] sm:max-h-[85dvh] sm:max-w-2xl lg:max-w-5xl">
+      <DialogContent onOpenAutoFocus={focusDialog} className="flex max-h-[90dvh] w-full max-w-[95vw] flex-col gap-0 p-0 !top-[5dvh] !translate-y-0 sm:!top-[7.5dvh] sm:max-h-[85dvh] sm:max-w-2xl lg:max-w-5xl">
         <DialogHeader className="flex-shrink-0 border-b px-5 pt-5 pb-3 pr-12 text-left sm:px-6">
           <DialogTitle className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></DialogTitle>
           <DialogDescription className="[overflow-wrap:anywhere]"><TruncatedText wrap className="line-clamp-2">{shownName}</TruncatedText></DialogDescription>
@@ -105,7 +108,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
 
         <ScrollBody>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <TransferForm value={value} onChange={setValue} targets={targets} />
+            {ready ? <TransferForm value={value} onChange={setValue} defaults={base} targets={targets} /> : failed.length > 0 ? <SectionError queries={failed} /> : <FormPlaceholder fields={3} />}
             {stacked ? (
               <SummaryTorrents state={state} hash={hash} />
             ) : (
@@ -138,6 +141,11 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
       </DialogContent>
     </Dialog>
   )
+}
+
+function focusDialog(event: Event) {
+  event.preventDefault()
+  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
 }
 
 function ScrollBody({ children }: { children: ReactNode }) {

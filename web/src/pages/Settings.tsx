@@ -26,6 +26,7 @@ import { TimeLanguageSettings } from "@/components/settings/TimeLanguageSettings
 import { TrackerCustomizationsManager } from "@/components/settings/TrackerCustomizationsManager"
 import { StatisticsSettingsCard } from "@/components/settings/StatisticsSettingsCard"
 import { ShareSettingsForm } from "@/components/shares/ShareSettingsForm"
+import { TransferDefaultsForm } from "@/components/transfers/TransferDefaultsForm"
 import { LicenseManager } from "@/components/themes/LicenseManager.tsx"
 import { ThemeSelector } from "@/components/themes/ThemeSelector"
 import { Badge } from "@/components/ui/badge"
@@ -122,6 +123,10 @@ export function Settings({ search, onSearchChange, tabHref }: SettingsProps) {
 
           {activeTab === "shares" && (
             <ShareSettingsForm />
+          )}
+
+          {activeTab === "transfers" && (
+            <TransferDefaultsForm />
           )}
 
           {activeTab === "notifications" && (

@@ -11,6 +11,7 @@ import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { cn } from "@/lib/utils"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
 import { TRANSFER_AFTER_VALUES, type InstanceResponse, type TransferAfter, type TransferWayChoice } from "@/types"
 import { ChevronDown, SlidersHorizontal } from "lucide-react"
@@ -22,25 +23,132 @@ const wayOptions: readonly TransferWayChoice[] = ["auto", "copy", "bittorrent"]
 const noCategory = "none"
 const sourceCategory = "source"
 const categoryPrefix = "category:"
+const noTarget = "none"
+const optionsGrid = "grid grid-cols-[minmax(0,1fr)] gap-4 @lg:grid-cols-2"
 
 interface TransferFormProps {
   value: TransferFormValue
   onChange: (value: TransferFormValue) => void
   targets: InstanceResponse[] | undefined
+  defaults: TransferFormValue
+  asDefaults?: boolean
 }
 
-export function TransferForm({ value, onChange, targets }: TransferFormProps) {
+export function TransferForm({ value, onChange, targets, defaults, asDefaults = false }: TransferFormProps) {
   const { t } = useTranslation("transfers")
   const id = useId()
-  const { data: metadata } = useInstanceMetadata(value.targetInstanceId ?? 0)
+  const target = value.targetInstanceId !== null && targets?.some(instance => instance.id === value.targetInstanceId) ? value.targetInstanceId : null
+  const unlisted = value.targetInstanceId !== null && targets !== undefined && target === null ? value.targetInstanceId : null
+  const { data: metadata } = useInstanceMetadata(target ?? 0)
   const categories = useMemo(() => {
     const names = Object.keys(metadata?.categories ?? {})
     if (value.category && !names.includes(value.category)) names.push(value.category)
     return names.sort()
   }, [metadata, value.category])
   const set = (patch: Partial<TransferFormValue>) => onChange({ ...value, ...patch })
-  const changed = countChangedOptions(value)
+  const changed = countChangedOptions(value, defaults)
   const [moreOpen, setMoreOpen] = useState(() => changed > 0)
+
+  const options = (
+    <>
+      <div className="space-y-3 @lg:col-span-2">
+        <div className="space-y-1.5">
+          <Label htmlFor={`${id}-save-path`}>
+            {t("form.savePath")}
+            <FieldHelp>{t("form.savePathHelp")}</FieldHelp>
+          </Label>
+          <Input
+            id={`${id}-save-path`}
+            value={value.savePath}
+            disabled={value.savePathFromSource}
+            onChange={event => set({ savePath: event.target.value })}
+            placeholder={value.savePathFromSource
+              ? t("form.sameAsSource")
+              : value.category || value.categoryFromSource ? t("form.savePathPlaceholderCategory") : t("form.savePathPlaceholder")}
+          />
+        </div>
+        <SwitchRow
+          label={t("form.savePathFromSource")}
+          description={t("form.savePathFromSourceHelp")}
+          checked={value.savePathFromSource}
+          onCheckedChange={savePathFromSource => set({ savePathFromSource, savePath: "" })}
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor={`${id}-category`}>{t("form.category")}</Label>
+        <Select
+          value={value.categoryFromSource ? sourceCategory : value.category ? categoryPrefix + value.category : noCategory}
+          onValueChange={option => set(option === sourceCategory ? { categoryFromSource: true, category: "" } : {
+            categoryFromSource: false,
+            category: option === noCategory ? "" : option.slice(categoryPrefix.length),
+          })}
+        >
+          <SelectTrigger id={`${id}-category`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={sourceCategory}>{t("form.sameAsSource")}</SelectItem>
+            <SelectItem value={noCategory}>{t("form.noCategory")}</SelectItem>
+            {categories.map(category => (
+              <SelectItem key={category} value={categoryPrefix + category}>{category}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor={`${id}-way`}>
+          {t("form.way")}
+          <FieldHelp>{t("form.wayHelp")}</FieldHelp>
+        </Label>
+        <Select value={value.way} onValueChange={way => set({ way: way as TransferWayChoice })}>
+          <SelectTrigger id={`${id}-way`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {wayOptions.map(option => (
+              <SelectItem key={option} value={option}>{t(`form.wayOptions.${option}`)}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-3 @lg:col-span-2">
+        <div className="space-y-1.5">
+          <Label htmlFor={`${id}-tags`}>{value.tagsFromSource ? t("form.extraTags") : t("form.tags")}</Label>
+          <Input
+            id={`${id}-tags`}
+            value={value.tags}
+            onChange={event => set({ tags: event.target.value })}
+            placeholder={t("form.tagsPlaceholder")}
+          />
+        </div>
+        <SwitchRow
+          label={t("form.tagsFromSource")}
+          checked={value.tagsFromSource}
+          onCheckedChange={tagsFromSource => set({ tagsFromSource })}
+        />
+      </div>
+
+      <div className="@lg:col-span-2">
+        <SwitchRow
+          label={t("form.moveCrossSeeds")}
+          help={t("form.moveCrossSeedsHelp")}
+          checked={value.moveCrossSeeds}
+          onCheckedChange={moveCrossSeeds => set({ moveCrossSeeds })}
+        />
+      </div>
+
+      <div className="@lg:col-span-2">
+        <SwitchRow
+          label={t("form.leaveStopped")}
+          checked={value.leaveStopped}
+          onCheckedChange={leaveStopped => set({ leaveStopped })}
+        />
+      </div>
+    </>
+  )
 
   return (
     <div className="@container">
@@ -51,13 +159,15 @@ export function TransferForm({ value, onChange, targets }: TransferFormProps) {
             <p className="text-sm text-muted-foreground">{t("form.noTargets")}</p>
           ) : (
             <Select
-              value={value.targetInstanceId?.toString() ?? ""}
-              onValueChange={target => set({ targetInstanceId: Number(target), category: "" })}
+              value={(target ?? unlisted)?.toString() ?? (asDefaults ? noTarget : "")}
+              onValueChange={picked => set({ targetInstanceId: picked === noTarget ? null : Number(picked), category: target === null ? value.category : "" })}
             >
               <SelectTrigger id={`${id}-target`} className="w-full">
                 <SelectValue placeholder={t("form.targetPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
+                {asDefaults && <SelectItem value={noTarget}>{t("form.noTarget")}</SelectItem>}
+                {unlisted !== null && <SelectItem value={unlisted.toString()}>{t("row.unknownInstance", { id: unlisted })}</SelectItem>}
                 {targets?.map(instance => (
                   <SelectItem key={instance.id} value={instance.id.toString()}>{instance.name}</SelectItem>
                 ))}
@@ -83,117 +193,22 @@ export function TransferForm({ value, onChange, targets }: TransferFormProps) {
           </Select>
         </div>
 
-        <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
-          <CollapsibleTrigger asChild>
-            <Button type="button" variant="outline" className="group h-auto min-h-9 w-full justify-start max-sm:min-h-11">
-              <SlidersHorizontal className="text-muted-foreground" />
-              <span className="flex min-w-0 flex-1 flex-col text-left">
-                <span>{t("form.moreOptions")}</span>
-                <span className="truncate text-xs font-normal text-muted-foreground">{t("form.moreOptionsHint")}</span>
-              </span>
-              {changed > 0 && <Badge variant="secondary" className="shrink-0">{t("form.changedCount", { count: changed })}</Badge>}
-              <ChevronDown className="text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-4 @lg:grid-cols-2">
-            <div className="space-y-3 @lg:col-span-2">
-              <div className="space-y-1.5">
-                <Label htmlFor={`${id}-save-path`}>
-                  {t("form.savePath")}
-                  <FieldHelp>{t("form.savePathHelp")}</FieldHelp>
-                </Label>
-                <Input
-                  id={`${id}-save-path`}
-                  value={value.savePath}
-                  disabled={value.savePathFromSource}
-                  onChange={event => set({ savePath: event.target.value })}
-                  placeholder={value.savePathFromSource
-                    ? t("form.sameAsSource")
-                    : value.category || value.categoryFromSource ? t("form.savePathPlaceholderCategory") : t("form.savePathPlaceholder")}
-                />
-              </div>
-              <SwitchRow
-                label={t("form.savePathFromSource")}
-                description={t("form.savePathFromSourceHelp")}
-                checked={value.savePathFromSource}
-                onCheckedChange={savePathFromSource => set({ savePathFromSource, savePath: "" })}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor={`${id}-category`}>{t("form.category")}</Label>
-              <Select
-                value={value.categoryFromSource ? sourceCategory : value.category ? categoryPrefix + value.category : noCategory}
-                onValueChange={option => set(option === sourceCategory ? { categoryFromSource: true, category: "" } : {
-                  categoryFromSource: false,
-                  category: option === noCategory ? "" : option.slice(categoryPrefix.length),
-                })}
-              >
-                <SelectTrigger id={`${id}-category`} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={sourceCategory}>{t("form.sameAsSource")}</SelectItem>
-                  <SelectItem value={noCategory}>{t("form.noCategory")}</SelectItem>
-                  {categories.map(category => (
-                    <SelectItem key={category} value={categoryPrefix + category}>{category}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor={`${id}-way`}>
-                {t("form.way")}
-                <FieldHelp>{t("form.wayHelp")}</FieldHelp>
-              </Label>
-              <Select value={value.way} onValueChange={way => set({ way: way as TransferWayChoice })}>
-                <SelectTrigger id={`${id}-way`} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {wayOptions.map(option => (
-                    <SelectItem key={option} value={option}>{t(`form.wayOptions.${option}`)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-3 @lg:col-span-2">
-              <div className="space-y-1.5">
-                <Label htmlFor={`${id}-tags`}>{value.tagsFromSource ? t("form.extraTags") : t("form.tags")}</Label>
-                <Input
-                  id={`${id}-tags`}
-                  value={value.tags}
-                  onChange={event => set({ tags: event.target.value })}
-                  placeholder={t("form.tagsPlaceholder")}
-                />
-              </div>
-              <SwitchRow
-                label={t("form.tagsFromSource")}
-                checked={value.tagsFromSource}
-                onCheckedChange={tagsFromSource => set({ tagsFromSource })}
-              />
-            </div>
-
-            <div className="@lg:col-span-2">
-              <SwitchRow
-                label={t("form.moveCrossSeeds")}
-                help={t("form.moveCrossSeedsHelp")}
-                checked={value.moveCrossSeeds}
-                onCheckedChange={moveCrossSeeds => set({ moveCrossSeeds })}
-              />
-            </div>
-
-            <div className="@lg:col-span-2">
-              <SwitchRow
-                label={t("form.leaveStopped")}
-                checked={value.leaveStopped}
-                onCheckedChange={leaveStopped => set({ leaveStopped })}
-              />
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
+        {asDefaults ? <div className={optionsGrid}>{options}</div> : (
+          <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
+            <CollapsibleTrigger asChild>
+              <Button type="button" variant="outline" className="group h-auto min-h-9 w-full justify-start max-sm:min-h-11">
+                <SlidersHorizontal className="text-muted-foreground" />
+                <span className="flex min-w-0 flex-1 flex-col text-left">
+                  <span>{t("form.moreOptions")}</span>
+                  <span className="truncate text-xs font-normal text-muted-foreground">{t("form.moreOptionsHint")}</span>
+                </span>
+                {changed > 0 && <Badge variant="secondary" className="shrink-0">{t("form.changedCount", { count: changed })}</Badge>}
+                <ChevronDown className="text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className={cn(optionsGrid, "pt-4")}>{options}</CollapsibleContent>
+          </Collapsible>
+        )}
       </div>
     </div>
   )

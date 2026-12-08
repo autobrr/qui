@@ -1144,11 +1144,42 @@ func (sm *SyncManager) GetErrorStore() *models.InstanceErrorStore {
 }
 
 func (sm *SyncManager) GetTorrentRefsFresh(ctx context.Context, instanceID int, filter TorrentRefFilter) ([]*qbt.Torrent, error) {
+	torrents, _, err := sm.GetTorrentRefsFreshSnapshot(ctx, instanceID, filter)
+	return torrents, err
+}
+
+type FreshSnapshot struct {
+	instanceID int
+	number     uint64
+}
+
+func (f FreshSnapshot) InstanceID() int { return f.instanceID }
+
+func (sm *SyncManager) GetTorrentRefsFreshSnapshot(ctx context.Context, instanceID int, filter TorrentRefFilter) ([]*qbt.Torrent, FreshSnapshot, error) {
 	syncManager, err := sm.syncFresh(ctx, instanceID)
 	if err != nil {
-		return nil, err
+		return nil, FreshSnapshot{}, err
 	}
-	return sm.selectRefs(instanceID, filter, syncManager.SnapshotUnchecked()), nil
+	snapshot := syncManager.SnapshotUnchecked()
+	fresh := FreshSnapshot{instanceID: instanceID}
+	if snapshot != nil {
+		fresh.number = snapshot.Number()
+	}
+	return sm.selectRefs(instanceID, filter, snapshot), fresh, nil
+}
+
+func (sm *SyncManager) RequireSnapshotAsNewAs(ctx context.Context, fresh FreshSnapshot) error {
+	if fresh.number == 0 {
+		return errors.New("no fresh read of the instance")
+	}
+	_, syncManager, err := sm.getClientAndSyncManager(ctx, fresh.instanceID)
+	if err != nil {
+		return err
+	}
+	if snapshot := syncManager.SnapshotUnchecked(); snapshot == nil || snapshot.Number() < fresh.number {
+		return fmt.Errorf("the Sync snapshot of instance %d is older than its fresh read", fresh.instanceID)
+	}
+	return nil
 }
 
 func (sm *SyncManager) syncFresh(ctx context.Context, instanceID int) (*syncowner.Owner, error) {
@@ -1156,10 +1187,17 @@ func (sm *SyncManager) syncFresh(ctx context.Context, instanceID int) (*syncowne
 	if err != nil {
 		return nil, err
 	}
-	for range 2 {
-		if err := syncManager.Sync(ctx); err != nil {
-			return nil, fmt.Errorf("refresh maindata: %w", err)
-		}
+	if err := syncManager.SyncNext(ctx); err != nil {
+		return nil, fmt.Errorf("refresh maindata: %w", err)
+	}
+	if !syncManager.LeftOutTorrents(syncManager.SnapshotUnchecked()) {
+		return syncManager, nil
+	}
+	if err := syncManager.SyncNext(ctx); err != nil {
+		return nil, fmt.Errorf("refresh maindata after an update that left out new torrents: %w", err)
+	}
+	if syncManager.LeftOutTorrents(syncManager.SnapshotUnchecked()) {
+		return nil, errors.New("refresh maindata: the full update after an update that left out new torrents left out torrents too")
 	}
 	return syncManager, nil
 }
@@ -3163,11 +3201,8 @@ func (sm *SyncManager) runDebouncedSync(instanceID int, client *Client, operatio
 			jitter = 10 * time.Millisecond
 		}
 		time.Sleep(jitter)
-		if err := syncManager.Sync(ctx); err != nil {
+		if err := syncManager.SyncNext(ctx); err != nil {
 			log.Warn().Err(err).Int("instanceID", instanceID).Str("operation", operation).Msg("Failed to sync after modification")
-		}
-		if err := syncManager.Sync(ctx); err != nil {
-			log.Warn().Err(err).Int("instanceID", instanceID).Str("operation", operation).Msg("Failed to re-sync after modification")
 		}
 	}
 }

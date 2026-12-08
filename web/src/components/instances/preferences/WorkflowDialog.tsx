@@ -6,6 +6,7 @@
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { DialogActions } from "@/components/kit/DialogActions"
 import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { SectionError } from "@/components/kit/Section"
 import { DisabledOption } from "@/components/query-builder/DisabledOption"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { FieldCombobox } from "@/components/query-builder/FieldCombobox"
@@ -112,7 +113,8 @@ import { WorkflowAdvancedSection } from "./WorkflowAdvancedSection"
 import { DryRunToggle, WorkflowPreviewDialog } from "./WorkflowPreviewDialog"
 import { EDITING, workflowSaveFlowReducer } from "@/lib/workflow-save-flow"
 import { TransferForm } from "@/components/transfers/TransferForm"
-import { emptyTransferForm, type TransferFormValue } from "@/components/transfers/transfer-form-value"
+import { emptyTransferForm, transferFormOf, type TransferFormValue } from "@/components/transfers/transfer-form-value"
+import { transferDefaultsQuery } from "@/lib/transfers-api"
 
 let ruleIdCounter = 0
 
@@ -627,7 +629,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const { t } = useTranslation("instances")
   const formId = useId()
   const isGlobal = scope.kind === "global"
-  const { instances, isLoading: instancesLoading, error: instancesError } = useInstances()
+  const { instances, isLoading: instancesLoading, error: instancesError, refetch: refetchInstances } = useInstances()
   const activeInstances = useMemo(() => (instances ?? []).filter(instance => instance.isActive), [instances])
   const [pickedInstanceId, setPickedInstanceId] = useState<number | null>(null)
   const instanceId = scope.kind === "instance" ? scope.instanceId : pickedInstanceId ?? startInstanceId ?? activeInstances[0]?.id ?? 0
@@ -936,6 +938,20 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const nonSelfInstances = useMemo(
     () => instances ? instances.filter(i => i.id !== instanceId) : undefined,
     [instances, instanceId]
+  )
+  const transferDefaultsRead = useQuery({ ...transferDefaultsQuery, enabled: open && !isGlobal })
+  const transferDefaults = transferDefaultsRead.data
+  const instancesRead = { isLoading: false, isLoadingError: !instances && !!instancesError, error: instancesError, refetch: refetchInstances }
+  const transferReadsFailed = isGlobal ? [] : [...transferDefaultsRead.isError ? [transferDefaultsRead] : [], ...instancesRead.isLoadingError ? [instancesRead] : []]
+  const transferNotReady = transferDefaultsRead.isSuccess && nonSelfInstances !== undefined ? null
+    : t(transferReadsFailed.length > 0 ? "preferences.workflowDialog.actions.transferDefaultsFailed" : "preferences.workflowDialog.actions.transferWaitsForDefaults")
+  const actionOption = (action: ActionType) => {
+    const item = <SelectItem key={action} value={action}>{t(ACTION_LABEL_KEYS[action])}</SelectItem>
+    return action === "transferToInstance" && transferNotReady ? <DisabledOption key={action} reason={transferNotReady}>{item}</DisabledOption> : item
+  }
+  const transferBase = useMemo(
+    () => transferDefaults ? transferFormOf(transferDefaults, nonSelfInstances) : emptyTransferForm,
+    [transferDefaults, nonSelfInstances]
   )
 
   const targetCategories = useMemo(() => {
@@ -2891,6 +2907,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                             if (action === "tag" && next.exprTagActions.length === 0) {
                               next.exprTagActions = [createDefaultTagAction()]
                             }
+                            if (action === "transferToInstance") next.exprTransfer = transferBase
                             return next
                           })
                         }}
@@ -2900,9 +2917,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                           {t("preferences.workflowDialog.actions.addAction")}
                         </SelectTrigger>
                         <SelectContent>
-                          {availableActions.map(action => (
-                            <SelectItem key={action} value={action}>{t(ACTION_LABEL_KEYS[action])}</SelectItem>
-                          ))}
+                          {availableActions.map(actionOption)}
                           <DisabledOption reason={t("preferences.workflowDialog.actions.deleteRunsAlone")}>
                             <SelectItem value="delete">{t("preferences.workflowDialog.actions.delete")}</SelectItem>
                           </DisabledOption>
@@ -2915,6 +2930,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                   <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.actions.deleteAloneHint")}</p>
                 )}
                 {fieldErrorText("actions")}
+                {transferReadsFailed.length > 0 && !formState.transferToInstanceEnabled && <SectionError queries={transferReadsFailed} />}
 
                 {enabledActionsCount === 0 && (
                   <Select
@@ -2945,6 +2961,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                           if (action === "tag" && next.exprTagActions.length === 0) {
                             next.exprTagActions = [createDefaultTagAction()]
                           }
+                          if (action === "transferToInstance") next.exprTransfer = transferBase
                           return next
                         })
                       }
@@ -2954,9 +2971,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                       <SelectValue placeholder={t("preferences.workflowDialog.actions.selectAction")} />
                     </SelectTrigger>
                     <SelectContent>
-                      {offeredActions.map(action => (
-                        <SelectItem key={action} value={action}>{t(ACTION_LABEL_KEYS[action])}</SelectItem>
-                      ))}
+                      {offeredActions.map(actionOption)}
                       <SelectItem value="delete" className="text-destructive focus:text-destructive">{t("preferences.workflowDialog.actions.deleteStandalone")}</SelectItem>
                     </SelectContent>
                   </Select>
@@ -4025,6 +4040,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                         value={formState.exprTransfer}
                         onChange={exprTransfer => setFormState(prev => ({ ...prev, exprTransfer }))}
                         targets={nonSelfInstances}
+                        defaults={transferBase}
                       />
                     </div>
                   )}

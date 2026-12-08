@@ -13,7 +13,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { BELOW_LG_QUERY, NARROW_PHONE_QUERY } from "@/hooks/useMediaQuery"
 import "@/i18n"
 import { useIncognito } from "@/lib/incognito"
-import type { TransferRequest, TransferSummary } from "@/lib/transfers-api"
+import type { TransferDefaults, TransferRequest, TransferSummary } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 
 import { TransferDialog } from "./TransferDialog"
@@ -38,6 +38,8 @@ let refusal: string | null
 let summaries: TransferRequest[]
 let starts: TransferRequest[]
 let commits: number
+let defaults: TransferDefaults
+let defaultsReads: number
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture = () => false
@@ -56,7 +58,16 @@ beforeEach(() => {
   summaries = []
   starts = []
   commits = 0
+  defaults = {
+    targetInstanceId: null, savePath: "", savePathFromSource: false, category: "", categoryFromSource: true, tags: [], tagsFromSource: true,
+    leaveCrossSeeds: false, after: "removeWithFiles", leaveStopped: false, way: "auto",
+  }
+  defaultsReads = 0
   server.use(
+    http.get("*/api/transfers/defaults", () => {
+      defaultsReads++
+      return HttpResponse.json(defaults)
+    }),
     http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }, { id: 3, name: "crossbox" }])),
     http.get("*/api/instances/:id/categories", () => HttpResponse.json({ tv: { name: "tv", savePath: "" } })),
     http.get("*/api/instances/:id/tags", () => HttpResponse.json([])),
@@ -111,7 +122,7 @@ const openMoreOptions = () => fireEvent.click(screen.getByRole("button", { name:
 const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Start Transfer" })
 
 describe("the Transfer dialog", () => {
-  it("keeps the target picker while the instances load, and asks for another instance only when none exists", async () => {
+  it("waits for the instances before it shows the form, and asks for another instance only when none exists", async () => {
     let answer: () => void = () => {}
     const loaded = new Promise<void>(resolve => { answer = resolve })
     server.use(http.get("*/api/instances", async () => {
@@ -119,7 +130,8 @@ describe("the Transfer dialog", () => {
       return HttpResponse.json([{ id: 1, name: "seedbox" }])
     }))
     renderDialog()
-    expect(screen.getByRole("combobox", { name: "Target instance" })).toBeTruthy()
+    await waitFor(() => expect(defaultsReads).toBe(1))
+    expect(screen.queryByRole("combobox", { name: "Target instance" })).toBeNull()
     expect(screen.queryByText("Add another instance to transfer torrents to it.")).toBeNull()
 
     answer()
@@ -427,6 +439,74 @@ describe("the Transfer dialog", () => {
     await pickTarget("crossbox")
     expect(screen.getByRole("combobox", { name: "Category" }).textContent).toContain("No category")
     await waitFor(() => expect(summaries.at(-1)).toMatchObject({ targetInstanceId: 3, category: "", categoryFromSource: false }))
+  })
+
+  it("opens with the Transfer defaults, reads them once, and counts the options that differ from them", async () => {
+    defaults = { ...defaults, targetInstanceId: 2, after: "keepFiles", tags: ["moved"], way: "bittorrent" }
+    const queryClient = newQueryClient()
+    renderDialog(queryClient)
+    expect(document.activeElement?.getAttribute("role")).toBe("dialog")
+    await waitFor(() => expect(summaries).toHaveLength(1))
+    expect(summaries[0]).toMatchObject({ targetInstanceId: 2, after: "keepFiles", tags: ["moved"], tagsFromSource: true, way: "bittorrent" })
+    expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("homelab")
+    expect(screen.getByRole("button", { name: /More options/ }).textContent).not.toContain("changed")
+
+    openMoreOptions()
+    fireEvent.click(screen.getByRole("switch", { name: "Leave the torrent stopped on the target" }))
+    expect(screen.getByRole("button", { name: /More options/ }).textContent).toContain("1 changed")
+
+    cleanup()
+    renderDialog(queryClient)
+    await screen.findByRole("combobox", { name: "Target instance" })
+    expect(defaultsReads).toBe(1)
+  })
+
+  it("shows no form and starts nothing when the Transfer defaults fail to load, and loads them on Retry", async () => {
+    let fail = true
+    defaults = { ...defaults, targetInstanceId: 2, after: "keepFiles" }
+    server.use(http.get("*/api/transfers/defaults", () => {
+      defaultsReads++
+      return fail ? HttpResponse.json({ error: "database is locked" }, { status: 500 }) : HttpResponse.json(defaults)
+    }))
+    renderDialog()
+    await screen.findByText("This section did not load.")
+    expect(screen.queryByRole("combobox", { name: "Target instance" })).toBeNull()
+    expect(startButton().disabled).toBe(true)
+
+    fail = false
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(summaries).toHaveLength(1))
+    expect(summaries[0]).toMatchObject({ targetInstanceId: 2, after: "keepFiles" })
+  })
+
+  it("shows a failed read of the instances with Try again", async () => {
+    let fail = true
+    server.use(http.get("*/api/instances", () =>
+      fail ? HttpResponse.json({ error: "down" }, { status: 500 }) : HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])))
+    renderDialog()
+    await screen.findByText("This section did not load.")
+    expect(screen.queryByRole("combobox", { name: "Target instance" })).toBeNull()
+
+    fail = false
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await screen.findByRole("combobox", { name: "Target instance" })
+  })
+
+  it("keeps the saved category when the user picks a target in place of the source", async () => {
+    defaults = { ...defaults, targetInstanceId: 1, category: "films", categoryFromSource: false }
+    renderDialog()
+    await pickTarget("homelab")
+    await waitFor(() => expect(summaries).toHaveLength(1))
+    expect(summaries[0]).toMatchObject({ targetInstanceId: 2, category: "films", categoryFromSource: false })
+  })
+
+  it("asks for a target when the default target is the source", async () => {
+    defaults = { ...defaults, targetInstanceId: 1 }
+    renderDialog()
+    const trigger = await screen.findByRole("combobox", { name: "Target instance" })
+    await waitFor(() => expect(defaultsReads).toBe(1))
+    expect(trigger.textContent).toContain("Select an instance")
+    expect(summaryText()).toContain("Select a target instance to see the summary.")
   })
 
   it("leaves the cross-seeds on the source when the switch is off, and says that they stay", async () => {

@@ -169,6 +169,7 @@
   "form": {
     "target": "Target instance",
     "targetPlaceholder": "Select an instance",
+    "noTarget": "No instance",
     "noTargets": "Add another instance to transfer torrents to it.",
     "savePath": "Save path",
     "savePathHelp": "The folder on the target. qui keeps the folders of the torrent and its cross-seeds below it. Empty uses the save path of the category on the target, or the default save path of the target when no category is set. With an empty save path, the torrent also gets Automatic Torrent Management when that is the default mode of the target.",
@@ -280,5 +281,11 @@
     },
     "uniqueSize": "Unique size",
     "freeAt": "Free space at {{folder}}. Some torrents may land in other folders. At its turn, each Transfer checks the free space at the top folder that its torrents share, when qui can read it. A disk mounted below that folder is not checked."
+  },
+  "settings": {
+    "title": "Transfers",
+    "description": "A new Transfer and a new Transfer to Instance action start with these values. A saved workflow keeps its own values.",
+    "save": "Save",
+    "saved": "Transfer defaults saved"
   }
 }

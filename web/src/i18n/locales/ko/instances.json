@@ -1303,6 +1303,8 @@
         "exportToInstance": "인스턴스로 내보내기",
         "transferToInstance": "인스턴스로 전송",
         "deleteRunsAlone": "삭제는 단독으로 실행됩니다. 먼저 다른 작업을 제거하세요.",
+        "transferWaitsForDefaults": "설정 > 전송의 값을 불러오는 중…",
+        "transferDefaultsFailed": "설정 > 전송의 값을 불러오지 못했습니다. 아래에서 다시 시도를 선택하세요.",
         "deleteAloneHint": "삭제는 단독으로 실행됩니다. 다른 작업을 추가하려면 삭제를 제거하세요."
       },
       "option": {

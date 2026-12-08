@@ -42,6 +42,8 @@ func (h *TransfersHandler) Routes(r chi.Router) {
 	r.Get("/", h.List)
 	r.Post("/summary", h.Summary)
 	r.Post("/bulk", h.Bulk)
+	r.Get("/defaults", h.Defaults)
+	r.Put("/defaults", h.SaveDefaults)
 	r.Get("/batches", h.Batches)
 	r.Post("/batches", h.StartBatch)
 	r.Post("/batches/summary", h.BatchSummary)

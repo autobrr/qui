@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import type { TransferChoices, TransferRequest } from "@/lib/transfers-api"
-import type { TransferAfter, TransferWayChoice } from "@/types"
+import type { TransferChoices, TransferDefaults, TransferRequest } from "@/lib/transfers-api"
+import type { InstanceResponse, TransferAfter, TransferWayChoice } from "@/types"
 
 export interface TransferFormValue {
   targetInstanceId: number | null
@@ -52,16 +52,33 @@ export function transferRequestOf(value: TransferFormValue, sourceInstanceId: nu
   return choices && { ...choices, hash }
 }
 
-export function transferChoicesOf(value: TransferFormValue, sourceInstanceId: number): TransferChoices | null {
-  if (value.targetInstanceId === null) return null
+export function transferFormOf(defaults: TransferDefaults, targets: readonly InstanceResponse[] | undefined): TransferFormValue {
+  const target = defaults.targetInstanceId
   return {
-    sourceInstanceId,
+    targetInstanceId: target !== null && targets?.some(instance => instance.id === target) ? target : null,
+    savePath: defaults.savePath,
+    savePathFromSource: defaults.savePathFromSource,
+    category: defaults.category,
+    categoryFromSource: defaults.categoryFromSource,
+    tags: defaults.tags.join(", "),
+    tagsFromSource: defaults.tagsFromSource,
+    moveCrossSeeds: !defaults.leaveCrossSeeds,
+    after: defaults.after,
+    leaveStopped: defaults.leaveStopped,
+    way: defaults.way,
+  }
+}
+
+const tagsOf = (text: string) => text.split(",").map(tag => tag.trim()).filter(Boolean)
+
+export function transferDefaultsOf(value: TransferFormValue): TransferDefaults {
+  return {
     targetInstanceId: value.targetInstanceId,
     savePath: value.savePath.trim(),
     savePathFromSource: value.savePathFromSource,
     category: value.categoryFromSource ? "" : value.category,
     categoryFromSource: value.categoryFromSource,
-    tags: value.tags.split(",").map(tag => tag.trim()).filter(Boolean),
+    tags: tagsOf(value.tags),
     tagsFromSource: value.tagsFromSource,
     leaveCrossSeeds: !value.moveCrossSeeds,
     after: value.after,
@@ -70,13 +87,20 @@ export function transferChoicesOf(value: TransferFormValue, sourceInstanceId: nu
   }
 }
 
-export function countChangedOptions(value: TransferFormValue): number {
+export function transferChoicesOf(value: TransferFormValue, sourceInstanceId: number): TransferChoices | null {
+  if (value.targetInstanceId === null) return null
+  return { ...transferDefaultsOf(value), sourceInstanceId, targetInstanceId: value.targetInstanceId }
+}
+
+export function countChangedOptions(value: TransferFormValue, base: TransferFormValue): number {
+  const was = transferDefaultsOf(base)
+  const is = transferDefaultsOf(value)
   return [
-    value.savePath.trim() !== "" || value.savePathFromSource,
-    !value.categoryFromSource,
-    value.tags.trim() !== "" || !value.tagsFromSource,
-    value.way !== "auto",
-    value.leaveStopped,
-    !value.moveCrossSeeds,
+    is.savePath !== was.savePath || is.savePathFromSource !== was.savePathFromSource,
+    is.category !== was.category || is.categoryFromSource !== was.categoryFromSource,
+    is.tags.join(",") !== was.tags.join(",") || is.tagsFromSource !== was.tagsFromSource,
+    is.way !== was.way,
+    is.leaveStopped !== was.leaveStopped,
+    is.leaveCrossSeeds !== was.leaveCrossSeeds,
   ].filter(Boolean).length
 }

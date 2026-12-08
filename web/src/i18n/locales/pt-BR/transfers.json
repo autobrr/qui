@@ -169,6 +169,7 @@
   "form": {
     "target": "Instância de destino",
     "targetPlaceholder": "Selecione uma instância",
+    "noTarget": "Nenhuma instância",
     "noTargets": "Adicione outra instância para transferir torrents para ela.",
     "savePath": "Caminho de salvamento",
     "savePathHelp": "A pasta no destino. O qui mantém abaixo dela as pastas do torrent e dos seus cross-seeds. Vazio usa o caminho de salvamento da categoria no destino, ou o caminho de salvamento padrão do destino quando não há categoria. Com o caminho vazio, o torrent também recebe o Gerenciamento Automático de Torrents, quando esse é o modo padrão do destino.",
@@ -280,5 +281,11 @@
     },
     "uniqueSize": "Tamanho único",
     "freeAt": "Espaço livre em {{folder}}. Alguns torrents podem ir para outras pastas. Na sua vez, cada Transferência verifica o espaço livre na pasta superior comum aos seus torrents, se o qui conseguir lê-lo. Um disco montado abaixo dessa pasta não é verificado."
+  },
+  "settings": {
+    "title": "Transferências",
+    "description": "Uma nova Transferência e uma nova ação “Transferir para instância” começam com estes valores. Um fluxo de trabalho salvo mantém os próprios valores.",
+    "save": "Salvar",
+    "saved": "Padrões de Transferência salvos"
   }
 }

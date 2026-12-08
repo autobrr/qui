@@ -326,6 +326,8 @@
 {"method":"DELETE","route":"/transfers/batches/{batchID}","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
 {"method":"POST","route":"/transfers/batches/{batchID}/stop","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
 {"method":"POST","route":"/transfers/bulk","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
+{"method":"GET","route":"/transfers/defaults","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
+{"method":"PUT","route":"/transfers/defaults","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
 {"method":"POST","route":"/transfers/summary","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
 {"method":"DELETE","route":"/transfers/{transferID}","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
 {"method":"GET","route":"/transfers/{transferID}","reach":"off limits","reason":"only a signed-in browser may do this, do this in qui"},
