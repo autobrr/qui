@@ -18,11 +18,11 @@ interface TableCardHeaderProps {
 
 export function TableCardHeader({ title, description, children }: TableCardHeaderProps) {
   return (
-    <CardHeader className="content-start gap-x-0 px-4 pb-4 sm:px-6">
+    <CardHeader className="content-start gap-x-0 px-4 pb-4 has-data-[slot=card-action]:grid-cols-[auto_1fr] sm:px-6">
       <CardTitle className="col-start-1 flex items-center gap-1.5 @3xl/card-header:min-h-9">{title}</CardTitle>
       <CardDescription className="col-span-full row-start-2">{description}</CardDescription>
       {children && (
-        <CardAction className="col-start-1 col-end-3 row-span-1 row-start-3 min-w-0 justify-self-stretch pt-2.5 @3xl/card-header:col-start-2 @3xl/card-header:row-start-1 @3xl/card-header:justify-self-end @3xl/card-header:pt-0 @3xl/card-header:pl-6">
+        <CardAction className="col-start-1 col-end-3 row-span-1 row-start-3 min-w-0 justify-self-stretch pt-2.5 @3xl/card-header:col-start-2 @3xl/card-header:row-start-1 @3xl/card-header:pt-0 @3xl/card-header:pl-6 @3xl/card-header:*:justify-end">
           {children}
         </CardAction>
       )}

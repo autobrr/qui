@@ -251,8 +251,8 @@ export function GroupTable({ listScope, grouping, onGroupingChange, rows, failed
             {stale && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
           </div>
         ) : (
-          <div className="overflow-x-auto @3xl/card-header:overflow-visible">
-            <div className="relative w-fit">
+          <div className="overflow-x-auto">
+            <div className="relative w-fit @3xl/card-header:ml-auto">
               <Tabs value={grouping} onValueChange={pick}>
                 <TabsList aria-label={t("table.groupBy")}>
                   {TABLE_GROUPINGS.map(value => (
