@@ -92,31 +92,9 @@ func (j *job) headStart(ctx context.Context) error {
 		return err
 	}
 	for _, p := range check {
-		states, err := j.checkOnTarget(ctx, p)
-		if err != nil {
+		if err := j.checkHeadStart(ctx, p); err != nil {
 			return err
 		}
-		info := p.src.info
-		for _, f := range p.plan {
-			if !f.onTarget {
-				continue
-			}
-			first, end := (f.offset+info.PieceLength-1)/info.PieceLength, (f.offset+f.size)/info.PieceLength
-			if f.offset+f.size == info.TotalLength() {
-				end = int64(len(states))
-			}
-			for piece := first; piece < end; piece++ {
-				if states[piece] != qbt.PieceStateAlreadyDownloaded {
-					return j.differs(p, f)
-				}
-			}
-		}
-		if j.rec.Way == WayBitTorrent {
-			if err := j.sameEdges(ctx, p, states); err != nil {
-				return err
-			}
-		}
-		p.headStartProven = !slices.ContainsFunc(states, func(s qbt.PieceState) bool { return s != qbt.PieceStateAlreadyDownloaded })
 	}
 	checked := map[*groupFile]bool{}
 	var size int64
@@ -130,6 +108,35 @@ func (j *job) headStart(ctx context.Context) error {
 	}
 	j.logf("Head start: %d files (%s) were on %s before the Transfer and passed the check.", len(checked), formatBytes(size), j.target.Name)
 	return j.step(ctx, StateCopying, "copy the missing files")
+}
+
+func (j *job) checkHeadStart(ctx context.Context, p *part) error {
+	states, err := j.checkOnTarget(ctx, p)
+	if err != nil {
+		return err
+	}
+	info := p.src.info
+	for _, f := range p.plan {
+		if !f.onTarget {
+			continue
+		}
+		first, end := (f.offset+info.PieceLength-1)/info.PieceLength, (f.offset+f.size)/info.PieceLength
+		if f.offset+f.size == info.TotalLength() {
+			end = int64(len(states))
+		}
+		for piece := first; piece < end; piece++ {
+			if states[piece] != qbt.PieceStateAlreadyDownloaded {
+				return j.differs(p, f)
+			}
+		}
+	}
+	if j.rec.Way == WayBitTorrent {
+		if err := j.sameEdges(ctx, p, states); err != nil {
+			return err
+		}
+	}
+	p.headStartProven = !slices.ContainsFunc(states, func(s qbt.PieceState) bool { return s != qbt.PieceStateAlreadyDownloaded })
+	return nil
 }
 
 func (j *job) sameAsSource(ctx context.Context, p *part) bool {
