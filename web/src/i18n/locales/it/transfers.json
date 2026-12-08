@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Trasferisci su un'altra istanza",
-    "verified": "qui verifica ogni pezzo sulla destinazione prima di modificare la sorgente.",
+    "verified": "qui si assicura che ogni pezzo sulla destinazione sia intatto prima di modificare la sorgente.",
     "warningsMore": "Mostra gli avvisi per intero",
     "warningsLess": "Mostra una riga per ogni avviso",
     "start": "Avvia il trasferimento",

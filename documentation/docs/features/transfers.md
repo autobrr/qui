@@ -2,12 +2,12 @@
 sidebar_position: 15.6
 title: Move torrents and their files to another qBittorrent instance
 sidebar_label: Transfers
-description: "Transfer to Instance moves a torrent, its cross-seeds, and their files from one qBittorrent instance to another. qui copies the files, checks every piece, adds the torrents on the target, and then removes, stops, or keeps them on the source. The Transfers page shows each Transfer."
+description: "Transfer to Instance moves a torrent, its cross-seeds, and their files from one qBittorrent instance to another. qui copies the files, confirms every piece is intact, adds the torrents on the target, and then removes, stops, or keeps them on the source. The Transfers page shows each Transfer."
 ---
 
 # Transfers
 
-A Transfer moves a torrent and its files from one qBittorrent instance to another instance in qui. For example, you can move a torrent from a seedbox to a home server after 90 days. qui copies the files that the target does not have, checks every piece against the `.torrent`, and adds the torrent on the target. Then qui removes the torrent from the source, stops it there, or keeps it seeding, as you select.
+A Transfer moves a torrent and its files from one qBittorrent instance to another instance in qui. For example, you can move a torrent from a seedbox to a home server after 90 days. qui copies the files that the target does not have, confirms every piece is intact, and adds the torrent on the target. Then qui removes the torrent from the source, stops it there, or keeps it seeding, as you select.
 
 A Transfer also moves each torrent on the source instance that reads the same files, for example a cross-seed. A cross-seed that reads the files through hardlinks stays on the source in two cases. The first is a [Transfer torrent](#transfer-torrent). The second is a source whose files qui reaches [over SSH](#cross-seeds-on-hardlinks). The source is the instance that has the torrent now. The target is the instance that gets it. To leave cross-seeds on the source, turn off **Move its cross-seeds too**. See [Leave the cross-seeds on the source](#leave-the-cross-seeds-on-the-source).
 

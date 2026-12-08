@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Transfer to another instance",
-    "verified": "qui checks every piece on the target before it changes the source.",
+    "verified": "qui makes sure the target has every piece intact before it changes the source.",
     "warningsMore": "Show the full warnings",
     "warningsLess": "Show one line of each warning",
     "start": "Start Transfer",

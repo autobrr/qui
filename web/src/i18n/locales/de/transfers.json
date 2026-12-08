@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Auf eine andere Instanz übertragen",
-    "verified": "qui prüft jedes Piece auf dem Ziel, bevor es die Quelle ändert.",
+    "verified": "qui stellt sicher, dass jedes Piece auf dem Ziel intakt ist, bevor es die Quelle ändert.",
     "warningsMore": "Warnungen vollständig anzeigen",
     "warningsLess": "Eine Zeile je Warnung anzeigen",
     "start": "Transfer starten",

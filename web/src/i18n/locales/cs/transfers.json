@@ -224,7 +224,7 @@
   },
   "dialog": {
     "title": "Přenést do jiné instance",
-    "verified": "qui zkontroluje v cíli každý kus, než změní zdroj.",
+    "verified": "qui se ujistí, že je v cíli každý kus neporušený, než změní zdroj.",
     "warningsMore": "Zobrazit celá varování",
     "warningsLess": "Zobrazit jeden řádek každého varování",
     "start": "Spustit přenos",
