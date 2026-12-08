@@ -112,7 +112,8 @@ import { WorkflowAdvancedSection } from "./WorkflowAdvancedSection"
 import { DryRunToggle, WorkflowPreviewDialog } from "./WorkflowPreviewDialog"
 import { EDITING, workflowSaveFlowReducer } from "@/lib/workflow-save-flow"
 import { TransferForm } from "@/components/transfers/TransferForm"
-import { emptyTransferForm, type TransferFormValue } from "@/components/transfers/transfer-form-value"
+import { emptyTransferForm, transferFormOf, type TransferFormValue } from "@/components/transfers/transfer-form-value"
+import { transferDefaultsQuery } from "@/lib/transfers-api"
 
 let ruleIdCounter = 0
 
@@ -936,6 +937,11 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const nonSelfInstances = useMemo(
     () => instances ? instances.filter(i => i.id !== instanceId) : undefined,
     [instances, instanceId]
+  )
+  const { data: transferDefaults } = useQuery({ ...transferDefaultsQuery, enabled: open && !isGlobal })
+  const transferBase = useMemo(
+    () => transferDefaults ? transferFormOf(transferDefaults, nonSelfInstances) : emptyTransferForm,
+    [transferDefaults, nonSelfInstances]
   )
 
   const targetCategories = useMemo(() => {
@@ -2891,6 +2897,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                             if (action === "tag" && next.exprTagActions.length === 0) {
                               next.exprTagActions = [createDefaultTagAction()]
                             }
+                            if (action === "transferToInstance") next.exprTransfer = transferBase
                             return next
                           })
                         }}
@@ -2945,6 +2952,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                           if (action === "tag" && next.exprTagActions.length === 0) {
                             next.exprTagActions = [createDefaultTagAction()]
                           }
+                          if (action === "transferToInstance") next.exprTransfer = transferBase
                           return next
                         })
                       }
@@ -4025,6 +4033,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                         value={formState.exprTransfer}
                         onChange={exprTransfer => setFormState(prev => ({ ...prev, exprTransfer }))}
                         targets={nonSelfInstances}
+                        defaults={transferBase}
                       />
                     </div>
                   )}

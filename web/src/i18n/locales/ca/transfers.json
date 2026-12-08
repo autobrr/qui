@@ -169,6 +169,7 @@
   "form": {
     "target": "Instància de destinació",
     "targetPlaceholder": "Selecciona una instància",
+    "noTarget": "Cap instància",
     "noTargets": "Afegeix una altra instància per transferir-hi torrents.",
     "savePath": "Camí de desada",
     "savePathHelp": "La carpeta a la destinació. qui hi manté a sota les carpetes del torrent i dels seus cross-seeds. Si és buit, fa servir el camí de desada de la categoria a la destinació, o el camí de desada predeterminat de la destinació si no hi ha cap categoria. Amb el camí buit, el torrent també rep la Gestió automàtica dels torrents, si és el mode predeterminat de la destinació.",
@@ -280,5 +281,11 @@
     },
     "uniqueSize": "Mida única",
     "freeAt": "Espai lliure a {{folder}}. Alguns torrents poden anar a altres carpetes. Quan li toca, cada Transferència comprova l'espai lliure a la carpeta superior que comparteixen els seus torrents, si qui el pot llegir. Un disc muntat dins d'aquesta carpeta no es comprova."
+  },
+  "settings": {
+    "title": "Valors per defecte de les Transferències",
+    "description": "Una Transferència nova i una acció nova «Transfereix a una instància» comencen amb aquests valors. Un flux de treball desat manté els seus valors.",
+    "save": "Desa",
+    "saved": "Valors per defecte de les Transferències desats"
   }
 }

@@ -183,6 +183,7 @@
   "form": {
     "target": "Cílová instance",
     "targetPlaceholder": "Vyberte instanci",
+    "noTarget": "Žádná instance",
     "noTargets": "Přidejte další instanci, abyste do ní mohli přenášet torrenty.",
     "savePath": "Cesta uložení",
     "savePathHelp": "Složka v cíli. qui pod ní zachová složky torrentu a jeho křížových sdílení. Prázdné pole použije cestu uložení kategorie v cíli, nebo výchozí cestu uložení cíle, když není nastavena žádná kategorie. S prázdnou cestou torrent navíc dostane Automatickou správu torrentů, pokud je to výchozí režim cíle.",
@@ -308,5 +309,11 @@
     },
     "uniqueSize": "Jedinečná velikost",
     "freeAt": "Volné místo v {{folder}}. Některé torrenty mohou skončit v jiných složkách. Až na něj přijde řada, každý přenos ověří volné místo v nejvyšší společné složce svých torrentů, pokud ho qui dokáže přečíst. Disk připojený pod touto složkou se neověřuje."
+  },
+  "settings": {
+    "title": "Výchozí hodnoty přenosu",
+    "description": "Nový přenos a nová akce „Přenést do instance“ začínají s těmito hodnotami. Uložený pracovní postup si ponechá své hodnoty.",
+    "save": "Uložit",
+    "saved": "Výchozí hodnoty přenosu uloženy"
   }
 }

@@ -22,14 +22,17 @@ const wayOptions: readonly TransferWayChoice[] = ["auto", "copy", "bittorrent"]
 const noCategory = "none"
 const sourceCategory = "source"
 const categoryPrefix = "category:"
+const noTarget = "none"
 
 interface TransferFormProps {
   value: TransferFormValue
   onChange: (value: TransferFormValue) => void
   targets: InstanceResponse[] | undefined
+  defaults: TransferFormValue
+  asDefaults?: boolean
 }
 
-export function TransferForm({ value, onChange, targets }: TransferFormProps) {
+export function TransferForm({ value, onChange, targets, defaults, asDefaults = false }: TransferFormProps) {
   const { t } = useTranslation("transfers")
   const id = useId()
   const { data: metadata } = useInstanceMetadata(value.targetInstanceId ?? 0)
@@ -39,8 +42,8 @@ export function TransferForm({ value, onChange, targets }: TransferFormProps) {
     return names.sort()
   }, [metadata, value.category])
   const set = (patch: Partial<TransferFormValue>) => onChange({ ...value, ...patch })
-  const changed = countChangedOptions(value)
-  const [moreOpen, setMoreOpen] = useState(() => changed > 0)
+  const changed = countChangedOptions(value, defaults)
+  const [moreOpen, setMoreOpen] = useState(() => asDefaults || changed > 0)
 
   return (
     <div className="@container">
@@ -51,13 +54,14 @@ export function TransferForm({ value, onChange, targets }: TransferFormProps) {
             <p className="text-sm text-muted-foreground">{t("form.noTargets")}</p>
           ) : (
             <Select
-              value={value.targetInstanceId?.toString() ?? ""}
-              onValueChange={target => set({ targetInstanceId: Number(target), category: "" })}
+              value={value.targetInstanceId?.toString() ?? (asDefaults ? noTarget : "")}
+              onValueChange={target => set({ targetInstanceId: target === noTarget ? null : Number(target), category: "" })}
             >
               <SelectTrigger id={`${id}-target`} className="w-full">
                 <SelectValue placeholder={t("form.targetPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
+                {asDefaults && <SelectItem value={noTarget}>{t("form.noTarget")}</SelectItem>}
                 {targets?.map(instance => (
                   <SelectItem key={instance.id} value={instance.id.toString()}>{instance.name}</SelectItem>
                 ))}

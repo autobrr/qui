@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => {
   return {
     query: { data: undefined },
     instancesQuery: { data: [] as unknown[], isLoading: false, error: null },
+    transferDefaultsQuery: { data: undefined as unknown },
     translation: { t, i18n: { t, language: "en" } },
     error: vi.fn(),
     success: vi.fn(),
@@ -28,7 +29,8 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...await importOriginal<typeof import("@tanstack/react-query")>(),
-  useQuery: ({ queryKey }: { queryKey: string[] }) => queryKey[0] === "instances" ? mocks.instancesQuery : mocks.query,
+  useQuery: ({ queryKey }: { queryKey: string[] }) =>
+    queryKey[0] === "instances" ? mocks.instancesQuery : queryKey[0] === "transferDefaults" ? mocks.transferDefaultsQuery : mocks.query,
 }))
 vi.mock("@/hooks/useInstanceMetadata", () => ({ useInstanceMetadata: () => mocks.query }))
 vi.mock("@/hooks/useTrackerIcons", () => ({ useTrackerIcons: () => mocks.query }))
@@ -429,8 +431,33 @@ describe("WorkflowDialog Transfer to Instance", () => {
     )
     return client
   }
+  const changedDefaults = {
+    targetInstanceId: 2, savePath: "", savePathFromSource: true, category: "", categoryFromSource: true, tags: ["moved"], tagsFromSource: true,
+    leaveCrossSeeds: true, after: "keepStopped", leaveStopped: true, way: "bittorrent",
+  }
+  beforeEach(() => {
+    mocks.transferDefaultsQuery.data = changedDefaults
+  })
   afterEach(() => {
     mocks.instancesQuery.data = []
+    mocks.transferDefaultsQuery.data = undefined
+  })
+
+  it("starts a new action with the Transfer defaults", async () => {
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
+    mocks.save.mockResolvedValue({})
+    const client = renderRule({ schemaVersion: "1", pause: { enabled: true } })
+
+    fireEvent.keyDown(screen.getByText(key("actions.addAction")), { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("option", { name: key("actions.transferToInstance") }))
+    fireEvent.click(screen.getByRole("button", { name: key("save") }))
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalled())
+    expect(mocks.save.mock.calls[0][2].conditions.transferToInstance).toEqual({
+      enabled: true, targetInstanceId: 2, savePath: "", savePathFromSource: true, categoryFromSource: true, tags: ["moved"], tagsFromSource: true,
+      leaveCrossSeeds: true, after: "keepStopped", leaveStopped: true, way: "bittorrent",
+    })
+    client.clear()
   })
 
   it.each<[string, TransferToInstanceAction]>([
@@ -449,7 +476,7 @@ describe("WorkflowDialog Transfer to Instance", () => {
       enabled: true, targetInstanceId: 2, savePath: "", savePathFromSource: true, categoryFromSource: true, tagsFromSource: true,
       after: "keepSeeding", way: "auto",
     }],
-  ])("saves each field of the action as the rule has it: %s", async (_, transferToInstance) => {
+  ])("saves each field of the action as the rule has it, also after a change of the Transfer defaults: %s", async (_, transferToInstance) => {
     mocks.save.mockResolvedValue({})
     const client = renderRule({ schemaVersion: "1", transferToInstance })
 
@@ -463,6 +490,7 @@ describe("WorkflowDialog Transfer to Instance", () => {
 
   it("asks for a target instance before a save", async () => {
     Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
+    mocks.transferDefaultsQuery.data = { ...changedDefaults, targetInstanceId: 1 }
     const client = renderRule({ schemaVersion: "1", pause: { enabled: true } })
 
     fireEvent.keyDown(screen.getByText(key("actions.addAction")), { key: "ArrowDown" })
