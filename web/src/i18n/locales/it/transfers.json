@@ -283,7 +283,7 @@
     "freeAt": "Spazio libero in {{folder}}. Alcuni torrent possono finire in altre cartelle. Al suo turno, ogni Trasferimento controlla lo spazio libero nella cartella superiore comune ai suoi torrent, se qui riesce a leggerlo. Un disco montato sotto quella cartella non viene controllato."
   },
   "settings": {
-    "title": "Valori predefiniti dei Trasferimenti",
+    "title": "Trasferimenti",
     "description": "Un nuovo Trasferimento e una nuova azione «Trasferisci a un'istanza» partono da questi valori. Un workflow salvato mantiene i propri valori.",
     "save": "Salva",
     "saved": "Valori predefiniti dei Trasferimenti salvati"

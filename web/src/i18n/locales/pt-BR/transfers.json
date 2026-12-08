@@ -283,7 +283,7 @@
     "freeAt": "Espaço livre em {{folder}}. Alguns torrents podem ir para outras pastas. Na sua vez, cada Transferência verifica o espaço livre na pasta superior comum aos seus torrents, se o qui conseguir lê-lo. Um disco montado abaixo dessa pasta não é verificado."
   },
   "settings": {
-    "title": "Padrões de Transferência",
+    "title": "Transferências",
     "description": "Uma nova Transferência e uma nova ação “Transferir para instância” começam com estes valores. Um fluxo de trabalho salvo mantém os próprios valores.",
     "save": "Salvar",
     "saved": "Padrões de Transferência salvos"

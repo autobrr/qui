@@ -283,7 +283,7 @@
     "freeAt": "Freier Speicher in {{folder}}. Manche Torrents können in anderen Ordnern landen. Wenn er an der Reihe ist, prüft jeder Transfer den freien Speicher im obersten gemeinsamen Ordner seiner Torrents, sofern qui ihn lesen kann. Ein Laufwerk, das unterhalb dieses Ordners eingehängt ist, wird nicht geprüft."
   },
   "settings": {
-    "title": "Transfer-Standardwerte",
+    "title": "Transfers",
     "description": "Ein neuer Transfer und eine neue Aktion „An Instanz übertragen“ beginnen mit diesen Werten. Ein gespeicherter Workflow behält seine eigenen Werte.",
     "save": "Speichern",
     "saved": "Transfer-Standardwerte gespeichert"

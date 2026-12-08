@@ -283,7 +283,7 @@
     "freeAt": "Free space at {{folder}}. Some torrents may land in other folders. At its turn, each Transfer checks the free space at the top folder that its torrents share, when qui can read it. A disk mounted below that folder is not checked."
   },
   "settings": {
-    "title": "Transfer defaults",
+    "title": "Transfers",
     "description": "A new Transfer and a new Transfer to Instance action start with these values. A saved workflow keeps its own values.",
     "save": "Save",
     "saved": "Transfer defaults saved"

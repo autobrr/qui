@@ -283,7 +283,7 @@
     "freeAt": "Espai lliure a {{folder}}. Alguns torrents poden anar a altres carpetes. Quan li toca, cada Transferència comprova l'espai lliure a la carpeta superior que comparteixen els seus torrents, si qui el pot llegir. Un disc muntat dins d'aquesta carpeta no es comprova."
   },
   "settings": {
-    "title": "Valors per defecte de les Transferències",
+    "title": "Transferències",
     "description": "Una Transferència nova i una acció nova «Transfereix a una instància» comencen amb aquests valors. Un flux de treball desat manté els seus valors.",
     "save": "Desa",
     "saved": "Valors per defecte de les Transferències desats"
