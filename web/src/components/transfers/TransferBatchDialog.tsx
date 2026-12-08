@@ -4,7 +4,9 @@
  */
 
 import { DialogActions } from "@/components/kit/DialogActions"
+import { FormPlaceholder } from "@/components/kit/Placeholder"
 import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { SectionError } from "@/components/kit/Section"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
 import { Button } from "@/components/ui/button"
 import { LoadingNote } from "@/components/ui/loading-note"
@@ -16,13 +18,14 @@ import { transferBatchesQueryKey, transfersApi, type TransferBatchRequest } from
 import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ShieldCheck } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { Note, Planning, Warnings } from "./TransferDialog"
 import { TransferForm } from "./TransferForm"
-import { emptyTransferChoices, emptyTransferForm, transferChoicesOf, type TransferFormValue } from "./transfer-form-value"
+import { emptyTransferChoices, transferChoicesOf } from "./transfer-form-value"
 import { useInstanceName } from "./use-instance-name"
+import { useTransferDefaultsForm } from "./use-transfer-defaults"
 
 function summaryRequestOf(request: TransferBatchRequest, selection: ActionTargetRequest): TransferBatchRequest {
   return {
@@ -53,7 +56,7 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
   const queryClient = useQueryClient()
   const { instances } = useInstances()
   const targets = useMemo(() => instances?.filter(instance => instance.id !== sourceInstanceId), [instances, sourceInstanceId])
-  const [value, setValue] = useState<TransferFormValue>(emptyTransferForm)
+  const { value, base, setValue, ready, failed } = useTransferDefaultsForm(targets)
   const selection = useMemo(() => actionTargetRequest(actionTarget), [actionTarget])
 
   const request = useMemo<TransferBatchRequest | null>(() => {
@@ -139,7 +142,7 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
       )}
     >
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <TransferForm value={value} onChange={setValue} targets={targets} />
+        {ready ? <TransferForm value={value} onChange={setValue} defaults={base} targets={targets} /> : failed.length > 0 ? <SectionError queries={failed} /> : <FormPlaceholder fields={3} />}
         <section
           aria-labelledby="transfer-batch-summary-title"
           aria-busy={loading}

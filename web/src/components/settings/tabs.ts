@@ -27,6 +27,7 @@ export const SETTINGS_NAV_GROUPS = [
       { tab: "notifications", labelKey: "tabs.notifications", hintKey: "nav.hints.notifications" },
       { tab: "external-programs", labelKey: "tabs.externalPrograms", hintKey: "nav.hints.externalPrograms" },
       { tab: "shares", labelKey: "tabs.shares", hintKey: "nav.hints.shares" },
+      { tab: "transfers", labelKey: "tabs.transfers", hintKey: "nav.hints.transfers" },
     ],
   },
   {

@@ -11,7 +11,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import type { ActionTarget } from "@/lib/torrent-selection"
-import type { TransferBatchRequest, TransferBatchSummary } from "@/lib/transfers-api"
+import type { TransferBatchRequest, TransferBatchSummary, TransferDefaults } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 import { makeTorrent } from "@/test/mockTorrent"
 
@@ -28,6 +28,7 @@ let summaries: TransferBatchRequest[]
 let starts: TransferBatchRequest[]
 let plans: number
 let startDelay: Promise<void> | null
+let defaults: TransferDefaults
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture = () => false
@@ -45,7 +46,12 @@ beforeEach(() => {
   starts = []
   plans = 0
   startDelay = null
+  defaults = {
+    targetInstanceId: null, savePath: "", savePathFromSource: false, category: "", categoryFromSource: true, tags: [], tagsFromSource: true,
+    leaveCrossSeeds: false, after: "removeWithFiles", leaveStopped: false, way: "auto",
+  }
   server.use(
+    http.get("*/api/transfers/defaults", () => HttpResponse.json(defaults)),
     http.get("*/api/instances", () => HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }, { id: 3, name: "nas" }])),
     http.get("*/api/instances/:id/categories", () => HttpResponse.json({})),
     http.get("*/api/instances/:id/tags", () => HttpResponse.json([])),
@@ -97,6 +103,18 @@ const figure = (label: string) =>
 const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Start Transfer" })
 
 describe("the Transfer dialog of a batch", () => {
+  it("opens with the Transfer defaults, and starts the batch with them", async () => {
+    defaults = { ...defaults, targetInstanceId: 3, after: "keepFiles", savePathFromSource: true, leaveCrossSeeds: true }
+    renderDialog()
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("nas"))
+    await waitFor(() => expect(figure("Torrents")).toBe("3"), { timeout: 3000 })
+    expect(screen.getByRole("button", { name: /More options/ }).textContent).not.toContain("changed")
+
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts).toHaveLength(1))
+    expect(starts[0]).toMatchObject({ targetInstanceId: 3, after: "keepFiles", savePathFromSource: true, leaveCrossSeeds: true, hashes })
+  })
+
   it("sums up the ticked torrents without a plan for each, and starts the batch with the Action target", async () => {
     const { onOpenChange, onStarted } = renderDialog()
     expect(await screen.findByText("From seedbox")).toBeTruthy()

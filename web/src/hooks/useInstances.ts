@@ -47,7 +47,7 @@ export function useInstances() {
   const queryClient = useQueryClient()
   const t = (key: string) => i18n.t(key, { ns: "instances" })
 
-  const { data: instances, isLoading, isFetching, error } = useQuery({ ...instancesQuery, refetchInterval: 2 * 60 * 1000 })
+  const { data: instances, isLoading, isFetching, error, refetch } = useQuery({ ...instancesQuery, refetchInterval: 2 * 60 * 1000 })
 
   const writeConnected = async (id: number, connected: boolean) => {
     await queryClient.cancelQueries({ queryKey: instancesKey, exact: true })
@@ -204,6 +204,7 @@ export function useInstances() {
     isLoading,
     isFetching,
     error,
+    refetch,
     createInstance: createMutation.mutate,
     updateInstance: updateMutation.mutate,
     deleteInstance: deleteMutation.mutate,
