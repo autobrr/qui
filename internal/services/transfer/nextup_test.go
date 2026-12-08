@@ -473,3 +473,26 @@ func TestATransferThatWaitedHoldsEachCrossSeedThatStaysByChoice(t *testing.T) {
 	require.True(t, q.src.Has(before))
 	require.True(t, q.src.Has(arrived))
 }
+
+func TestANewCrossSeedThatAnotherTransferTakesWhileQuiPlansStays(t *testing.T) {
+	q := newQueuedRig(t)
+	pack := newPack(t)
+	q.seed(pack)
+	id := q.start(q.request(pack))
+	arrival := q.seedEpisodeOf(pack, episode2)
+	exports := q.src.Calls("torrents/export")
+	var once sync.Once
+	q.dst.OnSync = func() {
+		if q.src.Calls("torrents/export") == exports+2 {
+			once.Do(func() { q.hold(arrival) })
+		}
+	}
+
+	record := q.ran(id)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Equal(t, []string{pack.hash}, memberHashes(record))
+	require.Contains(t, logOf(record), replanned+": the cross-seed "+episode2+" arrived.")
+	require.Contains(t, logOf(record), "The new cross-seed "+episode2+" stays on seedbox. Another Transfer holds the torrent.")
+	require.True(t, q.src.Has(arrival))
+}

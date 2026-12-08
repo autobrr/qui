@@ -152,10 +152,10 @@ func (w *walk) staysOf(left []infohash.Hash) (stays *infohash.Set, added bool, c
 }
 
 func (j *job) planAgain(ctx context.Context, req Request, group, arrived []*source) (map[infohash.Hash]*source, error) {
-	plan, err := j.replan(ctx, req, Only(hashesOf(group)...))
+	plan, err := j.takePlan(ctx, req, Only(hashesOf(group)...))
 	refused := err
 	if err != nil && len(arrived) > 0 {
-		plan, err = j.replan(ctx, req, Only(j.memberHashes()...))
+		plan, err = j.takePlan(ctx, req, Only(j.memberHashes()...))
 	}
 	if err != nil {
 		return nil, err
@@ -165,18 +165,28 @@ func (j *job) planAgain(ctx context.Context, req Request, group, arrived []*sour
 			j.logStay(src.torrent.Name, reasonOf(refused))
 		}
 	}
-	next := *j.rec
-	next.Way, next.Members, next.Options, next.Size = plan.record.Way, plan.record.Members, plan.record.Options, plan.record.Size
-	next.Options.Choices = keptChoices(req.Choices, plan.group)
-	if err := j.holdPlan(ctx, &next, plan.left); err != nil {
-		return nil, err
-	}
-	*j.rec = next
 	read := make(map[infohash.Hash]*source, len(plan.group))
 	for _, src := range plan.group {
 		read[src.hash] = src
 	}
 	return read, nil
+}
+
+func (j *job) takePlan(ctx context.Context, req Request, allowed Allowed) (*planned, error) {
+	plan, err := j.replan(ctx, req, allowed)
+	if err != nil {
+		return nil, err
+	}
+	next := *j.rec
+	next.Way, next.Members, next.Options, next.Size = plan.record.Way, plan.record.Members, plan.record.Options, plan.record.Size
+	next.Options.Choices = keptChoices(req.Choices, plan.group)
+	if err := j.holdPlan(ctx, &next, plan.left); errors.Is(err, ErrClaimed) {
+		return nil, &RefusalError{Reason: reasonHeld, err: err}
+	} else if err != nil {
+		return nil, err
+	}
+	*j.rec = next
+	return plan, nil
 }
 
 func categoryChanged(req *Request, src *source, m *Member) bool {
