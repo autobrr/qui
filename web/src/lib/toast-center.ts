@@ -11,7 +11,7 @@ const FAILURE_LIFE_MS = 6000
 const STALL_AFTER_MS = 10000
 const EXIT_MS = 180
 const RECENT_LIMIT = 50
-const OPEN_FORM = "[role=dialog][data-state=open]:not([data-radix-popper-content-wrapper] *), [role=alertdialog][data-state=open]"
+const OPEN_FORM = "[role=dialog][data-state=open], [role=alertdialog][data-state=open]"
 
 export type ToastId = ToastT["id"]
 export type ToastExit = "fade" | "swipe"
@@ -85,7 +85,7 @@ export function isToastAction(value: ToastT["action"]): value is Action {
 }
 
 export function formIsOpen() {
-  return document.querySelector(OPEN_FORM) !== null
+  return Array.from(document.body.children).some(layer => layer.matches(OPEN_FORM))
 }
 
 export function subscribeForms(listener: () => void) {
