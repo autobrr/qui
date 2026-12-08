@@ -1347,7 +1347,7 @@
         "transferToInstance": "Transfer to instance",
         "deleteRunsAlone": "Delete runs alone. Remove the other actions first.",
         "transferWaitsForDefaults": "Loading the values from Settings > Transfers…",
-        "transferDefaultsFailed": "The values from Settings > Transfers did not load. Close and reopen the workflow to try again.",
+        "transferDefaultsFailed": "The values from Settings > Transfers did not load. Select Try again below.",
         "deleteAloneHint": "Delete runs alone. Remove it to add other actions."
       },
       "option": {

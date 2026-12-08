@@ -1347,7 +1347,7 @@
         "transferToInstance": "Transferir para instância",
         "deleteRunsAlone": "Excluir roda sozinho. Remova as outras ações primeiro.",
         "transferWaitsForDefaults": "Carregando os valores de Configurações > Transferências…",
-        "transferDefaultsFailed": "Não foi possível carregar os valores de Configurações > Transferências. Feche e abra o fluxo de trabalho de novo para tentar outra vez.",
+        "transferDefaultsFailed": "Não foi possível carregar os valores de Configurações > Transferências. Selecione Tentar novamente abaixo.",
         "deleteAloneHint": "Excluir roda sozinho. Remova-o para adicionar outras ações."
       },
       "option": {

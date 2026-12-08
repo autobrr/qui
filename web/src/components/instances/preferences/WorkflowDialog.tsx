@@ -6,6 +6,7 @@
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { DialogActions } from "@/components/kit/DialogActions"
 import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { SectionError } from "@/components/kit/Section"
 import { DisabledOption } from "@/components/query-builder/DisabledOption"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { FieldCombobox } from "@/components/query-builder/FieldCombobox"
@@ -628,7 +629,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const { t } = useTranslation("instances")
   const formId = useId()
   const isGlobal = scope.kind === "global"
-  const { instances, isLoading: instancesLoading, error: instancesError } = useInstances()
+  const { instances, isLoading: instancesLoading, error: instancesError, refetch: refetchInstances } = useInstances()
   const activeInstances = useMemo(() => (instances ?? []).filter(instance => instance.isActive), [instances])
   const [pickedInstanceId, setPickedInstanceId] = useState<number | null>(null)
   const instanceId = scope.kind === "instance" ? scope.instanceId : pickedInstanceId ?? startInstanceId ?? activeInstances[0]?.id ?? 0
@@ -940,8 +941,10 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   )
   const transferDefaultsRead = useQuery({ ...transferDefaultsQuery, enabled: open && !isGlobal })
   const transferDefaults = transferDefaultsRead.data
+  const instancesRead = { isLoading: false, isLoadingError: !instances && !!instancesError, error: instancesError, refetch: refetchInstances }
+  const transferReadsFailed = isGlobal ? [] : [...transferDefaultsRead.isError ? [transferDefaultsRead] : [], ...instancesRead.isLoadingError ? [instancesRead] : []]
   const transferNotReady = transferDefaultsRead.isSuccess && nonSelfInstances !== undefined ? null
-    : t(transferDefaultsRead.isError ? "preferences.workflowDialog.actions.transferDefaultsFailed" : "preferences.workflowDialog.actions.transferWaitsForDefaults")
+    : t(transferReadsFailed.length > 0 ? "preferences.workflowDialog.actions.transferDefaultsFailed" : "preferences.workflowDialog.actions.transferWaitsForDefaults")
   const actionOption = (action: ActionType) => {
     const item = <SelectItem key={action} value={action}>{t(ACTION_LABEL_KEYS[action])}</SelectItem>
     return action === "transferToInstance" && transferNotReady ? <DisabledOption key={action} reason={transferNotReady}>{item}</DisabledOption> : item
@@ -2927,6 +2930,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
                   <p className="text-xs text-muted-foreground">{t("preferences.workflowDialog.actions.deleteAloneHint")}</p>
                 )}
                 {fieldErrorText("actions")}
+                {transferReadsFailed.length > 0 && !formState.transferToInstanceEnabled && <SectionError queries={transferReadsFailed} />}
 
                 {enabledActionsCount === 0 && (
                   <Select

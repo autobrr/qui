@@ -439,7 +439,7 @@ describe("WorkflowDialog Transfer to Instance", () => {
     mocks.transferDefaultsQuery = { data: changedDefaults, isSuccess: true, isError: false }
   })
   afterEach(() => {
-    mocks.instancesQuery.data = []
+    mocks.instancesQuery = { data: [], isLoading: false, error: null }
     mocks.transferDefaultsQuery = { data: undefined, isSuccess: false, isError: false }
   })
 
@@ -470,6 +470,20 @@ describe("WorkflowDialog Transfer to Instance", () => {
     expect(option.getAttribute("aria-disabled")).toBe("true")
     fireEvent.click(option)
     expect(document.getElementById("workflow-field-transfer")).toBeNull()
+    client.clear()
+  })
+
+  it.each(["the Transfer defaults", "the instances"])("offers Try again in place when %s fail to load, and keeps the form", async (failing) => {
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() })
+    const refetch = vi.fn()
+    const client = renderRule({ schemaVersion: "1", pause: { enabled: true } })
+    if (failing === "the instances") mocks.instancesQuery = { data: undefined as unknown as unknown[], isLoading: false, error: new Error("down") as unknown as null, refetch } as typeof mocks.instancesQuery
+    else mocks.transferDefaultsQuery = { data: undefined, isSuccess: false, isError: true, refetch } as typeof mocks.transferDefaultsQuery
+    fireEvent.change(screen.getByLabelText(key("nameLabel")), { target: { value: "Renamed" } })
+
+    fireEvent.click(await screen.findByRole("button", { name: "kit.retry" }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText<HTMLInputElement>(key("nameLabel")).value).toBe("Renamed")
     client.clear()
   })
 

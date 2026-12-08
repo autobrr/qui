@@ -6,7 +6,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
@@ -14,6 +14,9 @@ import type { TransferDefaults } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 
 import { TransferDefaultsForm } from "./TransferDefaultsForm"
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock("sonner", () => ({ toast }))
 
 const factory: TransferDefaults = {
   targetInstanceId: null, savePath: "", savePathFromSource: false, category: "", categoryFromSource: true, tags: [], tagsFromSource: true,
@@ -45,7 +48,10 @@ beforeEach(() => {
   )
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
 
 function renderForm(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
@@ -120,21 +126,50 @@ describe("TransferDefaultsForm", () => {
     expect(await screen.findByText("This section did not load.")).toBeTruthy()
   })
 
-  it("shows the saved target that an older instance list in this browser lacks, with nothing to save", async () => {
+  it("waits for a fresh instance list before it shows the form, so a saved target missing from an older list stays", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(["instances"], [{ id: 1, name: "seedbox" }])
     stored = { ...factory, targetInstanceId: 2 }
+    let fail = true
     let answer: () => void = () => {}
     const fresh = new Promise<void>(resolve => { answer = resolve })
     server.use(http.get("*/api/instances", async () => {
       await fresh
-      return HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])
+      return fail ? HttpResponse.json({ error: "down" }, { status: 500 }) : HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])
     }))
     renderForm(client)
-    await screen.findByRole("combobox", { name: "Target instance" })
+    await waitFor(() => expect(client.getQueryState(["transferDefaults"])?.status).toBe("success"))
+    expect(screen.queryByRole("combobox", { name: "Target instance" })).toBeNull()
+
     answer()
+    await screen.findByText("This section did not load.")
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull()
+
+    fail = false
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("homelab"))
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true)
+  })
+
+  it("keeps an edit made while a save runs", async () => {
+    let answer: () => void = () => {}
+    const answered = new Promise<void>(resolve => { answer = resolve })
+    server.use(http.put("*/api/transfers/defaults", async ({ request }) => {
+      const body = await request.json() as TransferDefaults
+      saved.push(body)
+      await answered
+      stored = body
+      return HttpResponse.json(stored)
+    }))
+    renderForm()
+    await pick("After the Transfer", "Remove the torrent from the source and keep its files")
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    await pick("After the Transfer", "Remove the torrent and its files from the source")
+    answer()
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(false))
+    expect(screen.getByRole("combobox", { name: "After the Transfer" }).textContent).toContain("its files from the source")
   })
 
   it("shows what the server kept when it drops a target that was deleted during the save", async () => {

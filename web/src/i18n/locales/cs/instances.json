@@ -1415,7 +1415,7 @@
         "transferToInstance": "Přenést do instance",
         "deleteRunsAlone": "Smazání běží samostatně. Nejprve odeberte ostatní akce.",
         "transferWaitsForDefaults": "Načítají se hodnoty z Nastavení > Přenosy…",
-        "transferDefaultsFailed": "Hodnoty z Nastavení > Přenosy se nepodařilo načíst. Zavřete a znovu otevřete pracovní postup a zkuste to znovu.",
+        "transferDefaultsFailed": "Hodnoty z Nastavení > Přenosy se nepodařilo načíst. Níže vyberte Zkusit znovu.",
         "deleteAloneHint": "Smazání běží samostatně. Odeberte ho, chcete-li přidat jiné akce."
       },
       "option": {
