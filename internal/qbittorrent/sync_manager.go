@@ -1148,9 +1148,6 @@ func (sm *SyncManager) GetTorrentRefsFresh(ctx context.Context, instanceID int, 
 	return torrents, err
 }
 
-// FreshSnapshot names the snapshot of an instance that a fresh read returned.
-// Only a fresh read makes one, so code that takes it read the instance fresh
-// before.
 type FreshSnapshot struct {
 	instanceID int
 	number     uint64
@@ -1158,8 +1155,6 @@ type FreshSnapshot struct {
 
 func (f FreshSnapshot) InstanceID() int { return f.instanceID }
 
-// GetTorrentRefsFreshSnapshot is GetTorrentRefsFresh that also names the
-// snapshot that it read.
 func (sm *SyncManager) GetTorrentRefsFreshSnapshot(ctx context.Context, instanceID int, filter TorrentRefFilter) ([]*qbt.Torrent, FreshSnapshot, error) {
 	syncManager, err := sm.syncFresh(ctx, instanceID)
 	if err != nil {
@@ -1173,10 +1168,7 @@ func (sm *SyncManager) GetTorrentRefsFreshSnapshot(ctx context.Context, instance
 	return sm.selectRefs(instanceID, filter, snapshot), fresh, nil
 }
 
-// RequireCopyAsNewAs fails when qui's newest copy of the instance is older
-// than the fresh read, so a read of the copy after it sees at least what the
-// fresh read saw.
-func (sm *SyncManager) RequireCopyAsNewAs(ctx context.Context, fresh FreshSnapshot) error {
+func (sm *SyncManager) RequireSnapshotAsNewAs(ctx context.Context, fresh FreshSnapshot) error {
 	if fresh.number == 0 {
 		return errors.New("no fresh read of the instance")
 	}
@@ -1185,7 +1177,7 @@ func (sm *SyncManager) RequireCopyAsNewAs(ctx context.Context, fresh FreshSnapsh
 		return err
 	}
 	if snapshot := syncManager.SnapshotUnchecked(); snapshot == nil || snapshot.Number() < fresh.number {
-		return fmt.Errorf("qui's copy of instance %d is older than its fresh read", fresh.instanceID)
+		return fmt.Errorf("the Sync snapshot of instance %d is older than its fresh read", fresh.instanceID)
 	}
 	return nil
 }

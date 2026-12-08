@@ -1438,7 +1438,7 @@ func TestTransferKeepsSourceFiles(t *testing.T) {
 		require.Empty(t, tree(t, r.srcDir))
 		require.Contains(t, logOf(record), "Removed the torrent and its files from seedbox.")
 	})
-	t.Run("qui's copy of the source is older than the read before the removal", func(t *testing.T) {
+	t.Run("the Sync snapshot of the source is older than the read before the removal", func(t *testing.T) {
 		r := newRig(t)
 		s := newShow(t, showName)
 		r.seed(s)

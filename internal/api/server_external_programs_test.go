@@ -79,7 +79,7 @@ func (h oneHelperTorrent) HelperKinds(int) map[string]string {
 	return map[string]string{string(h): "transfer"}
 }
 
-func TestAnExternalProgramRunReadsTwoChangeOnlySyncsAndFindsEachTorrentByAnyHash(t *testing.T) {
+func TestAnExternalProgramRunReadsOneChangeOnlySyncAndFindsEachTorrentByAnyHash(t *testing.T) {
 	recorderRuns := runtime.GOOS != "windows"
 	var (
 		listed  = strings.Repeat("a1", 20)

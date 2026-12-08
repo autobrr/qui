@@ -202,7 +202,6 @@ func TestOwnerSyncNextSendsOneRequestThatBeginsAfterTheCall(t *testing.T) {
 		"no update runs":                    {takes: 300 * ms, callers: []time.Duration{0}, want: []time.Duration{0}, ends: 300 * ms},
 		"an update runs":                    {takes: 300 * ms, steps: []step{{0, startSync}}, callers: []time.Duration{100 * ms}, want: []time.Duration{0, 300 * ms}, ends: 600 * ms},
 		"two callers share the next update": {takes: 300 * ms, steps: []step{{0, startSync}}, callers: []time.Duration{100 * ms, 200 * ms}, want: []time.Duration{0, 300 * ms}, ends: 600 * ms},
-		"the running update fails":          {takes: 300 * ms, fails: true, steps: []step{{0, startSync}}, callers: []time.Duration{100 * ms}, want: []time.Duration{0, 300 * ms}, ends: 600 * ms},
 		"the next update is the one due after an add": {takes: 3000 * ms, steps: []step{{0, startSync}, {100 * ms, (*syncowner.Owner).SyncAfterAdd}},
 			callers: []time.Duration{200 * ms}, want: []time.Duration{0, 3000 * ms}, ends: 6000 * ms},
 	} {

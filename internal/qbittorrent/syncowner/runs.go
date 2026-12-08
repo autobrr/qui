@@ -36,9 +36,6 @@ func (o *Owner) Sync(ctx context.Context) error {
 	return wait(ctx, run)
 }
 
-// SyncNext waits for an update that begins after the call. With no update
-// running, it starts one. With one running, it waits for that one and then
-// for the next one, which each caller that asks while it runs shares.
 func (o *Owner) SyncNext(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -161,9 +158,6 @@ func (o *Owner) startLocked(ctx context.Context, background bool) *syncRun {
 	return run
 }
 
-// queuedLocked returns the run that starts after the running one: the next
-// run that a caller waits for, or the due run. The two are one run when both
-// are set.
 func (o *Owner) queuedLocked() *syncRun {
 	switch {
 	case o.next != nil:
