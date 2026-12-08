@@ -99,7 +99,7 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90dvh] w-full max-w-[95vw] flex-col gap-0 p-0 !top-[5dvh] !translate-y-0 sm:!top-[7.5dvh] sm:max-h-[85dvh] sm:max-w-2xl lg:max-w-5xl">
+      <DialogContent onOpenAutoFocus={focusDialog} className="flex max-h-[90dvh] w-full max-w-[95vw] flex-col gap-0 p-0 !top-[5dvh] !translate-y-0 sm:!top-[7.5dvh] sm:max-h-[85dvh] sm:max-w-2xl lg:max-w-5xl">
         <DialogHeader className="flex-shrink-0 border-b px-5 pt-5 pb-3 pr-12 text-left sm:px-6">
           <DialogTitle className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></DialogTitle>
           <DialogDescription className="[overflow-wrap:anywhere]"><TruncatedText wrap className="line-clamp-2">{shownName}</TruncatedText></DialogDescription>
@@ -140,6 +140,11 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
       </DialogContent>
     </Dialog>
   )
+}
+
+function focusDialog(event: Event) {
+  event.preventDefault()
+  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
 }
 
 function ScrollBody({ children }: { children: ReactNode }) {

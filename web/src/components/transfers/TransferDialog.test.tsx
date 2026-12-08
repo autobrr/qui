@@ -444,6 +444,7 @@ describe("the Transfer dialog", () => {
     defaults = { ...defaults, targetInstanceId: 2, after: "keepFiles", tags: ["moved"], way: "bittorrent" }
     const queryClient = newQueryClient()
     renderDialog(queryClient)
+    expect(document.activeElement?.getAttribute("role")).toBe("dialog")
     await waitFor(() => expect(summaries).toHaveLength(1))
     expect(summaries[0]).toMatchObject({ targetInstanceId: 2, after: "keepFiles", tags: ["moved"], tagsFromSource: true, way: "bittorrent" })
     expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("homelab")
