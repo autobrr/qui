@@ -243,22 +243,22 @@ func (s *Service) ruleChecks(ctx context.Context, req Request, source *models.In
 	if versions, err = s.versionsOf(ctx, source, first, stay); err != nil {
 		return nil, err
 	}
-	if err := s.alreadyPasses(ctx, req.SourceInstanceID, req.TargetInstanceID, versions); err != nil {
+	if err := s.alreadyPasses(ctx, req, versions); err != nil {
 		return nil, err
 	}
 	return versions, s.waitsForUser(ctx, req, others...)
 }
 
-func (s *Service) alreadyPasses(ctx context.Context, sourceID, targetID int, versions []infohash.Hash) error {
+func (s *Service) alreadyPasses(ctx context.Context, req Request, versions []infohash.Hash) error {
 	if len(versions) == 0 {
 		return nil
 	}
-	if slices.ContainsFunc(versions, func(hash infohash.Hash) bool { return s.deps.Store.IsClaimed(sourceID, hash) }) {
+	if slices.ContainsFunc(versions, s.heldByOther(&req)) {
 		return ErrStays
 	}
-	_, onTarget, err := s.deps.Sync.HasTorrentByAnyHash(ctx, targetID, versions)
+	_, onTarget, err := s.deps.Sync.HasTorrentByAnyHash(ctx, req.TargetInstanceID, versions)
 	if err != nil {
-		return fmt.Errorf("read the torrents of instance %d: %w", targetID, err)
+		return fmt.Errorf("read the torrents of instance %d: %w", req.TargetInstanceID, err)
 	}
 	if onTarget {
 		return ErrStays

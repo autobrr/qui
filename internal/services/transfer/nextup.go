@@ -87,14 +87,18 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 	}
 	changes, arrived := w.changes(&req, group)
 	stays, added, chosen := w.staysOf(left)
-	if len(changes) > 0 {
-		j.logf("The source changed while the Transfer waited: %s. qui planned the Transfer again.", strings.Join(changes, ", "))
+	if len(changes) == 0 {
+		w.logStays(chosen)
+		return w.keep(ctx, stays, added)
 	}
+	j.logf("The source changed while the Transfer waited: %s. qui planned the Transfer again.", strings.Join(changes, ", "))
 	w.logStays(chosen)
-	if len(changes) > 0 {
-		req.read = w.read
-		return j.planAgain(ctx, req, group, arrived)
-	}
+	req.read = w.read
+	return j.planAgain(ctx, req, group, arrived)
+}
+
+func (w *walk) keep(ctx context.Context, stays *infohash.Set, added bool) (map[infohash.Hash]*source, error) {
+	j := w.j
 	if !added {
 		return w.read, nil
 	}
@@ -135,7 +139,7 @@ func (w *walk) staysOf(left []infohash.Hash) (stays *infohash.Set, added bool, c
 	stays = j.svc.deps.Store.leftOf(j.rec)
 	before := stays.Len()
 	for _, hash := range left {
-		if holder, held := j.svc.deps.Store.claimant(j.source.ID, hash); (!held || holder == j.rec.ID) && stays.Add(hash) {
+		if _, held := j.svc.deps.Store.claimant(j.source.ID, hash); !held && stays.Add(hash) {
 			chosen++
 		}
 	}
@@ -232,7 +236,7 @@ func (s *Store) Replan(ctx context.Context, record *Record, leftOnSource ...info
 			return fmt.Errorf("plan transfer %d again: %w", record.ID, err)
 		}
 	}
-	claimed := make([]torrentKey, 0, len(record.Members)+len(leftOnSource))
+	var claimed []torrentKey
 	for i := range record.Members {
 		if err := insertMember(ctx, tx, record.ID, i, &record.Members[i]); err != nil {
 			return err

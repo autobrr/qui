@@ -116,10 +116,7 @@ func (s *Service) groupToTake(ctx context.Context, req Request, instanceID int, 
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	heldByOther := func(hash infohash.Hash) bool {
-		holder, held := s.deps.Store.claimant(instanceID, hash)
-		return held && holder != req.replanning
-	}
+	heldByOther := s.heldByOther(&req)
 	if req.replanning != 0 {
 		return group, stay, slices.DeleteFunc(left, heldByOther), nil
 	}
@@ -127,6 +124,13 @@ func (s *Service) groupToTake(ctx context.Context, req Request, instanceID int, 
 		return nil, nil, nil, fmt.Errorf("%w: another Transfer moves a cross-seed that reads the same files", ErrClaimed)
 	}
 	return group, stay, left, nil
+}
+
+func (s *Service) heldByOther(req *Request) func(infohash.Hash) bool {
+	return func(hash infohash.Hash) bool {
+		holder, held := s.deps.Store.claimant(req.SourceInstanceID, hash)
+		return held && holder != req.replanning
+	}
 }
 
 func keptChoices(choices Choices, group []*source) *Choices {
