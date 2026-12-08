@@ -317,6 +317,7 @@ type rig struct {
 	instances   *models.InstanceStore
 	store       *transfer.Store
 	sync        *qbittorrent.SyncManager
+	pool        *qbittorrent.ClientPool
 	src, dst    *qbtstub.Server
 	ssh, dstSSH *sshtest.Server
 	srcDir      string
@@ -375,7 +376,7 @@ func newRigOn(t *testing.T, source, target side, options ...func(*transfer.Confi
 	r.ssh = sshtest.NewServer(t, sshtest.NewSigner(), sshtest.ExecSFTPOnly)
 	r.dstSSH = sshtest.NewServer(t, sshtest.NewSigner(), sshtest.ExecSFTPOnly)
 	r.db = openDB(t, dbPath)
-	r.deps, r.instances, r.sync = wire(t, r.db, r.disk, r.now)
+	r.deps, r.instances, r.sync, r.pool = wire(t, r.db, r.disk, r.now)
 	r.store = r.deps.Store
 
 	r.source = r.instanceOn(source, r.ssh, "seedbox", r.src.URL)
@@ -395,7 +396,7 @@ func openDB(t *testing.T, path string) *database.DB {
 	return db
 }
 
-func wire(t *testing.T, db *database.DB, d *disk, now func() time.Time) (transfer.Deps, *models.InstanceStore, *qbittorrent.SyncManager) {
+func wire(t *testing.T, db *database.DB, d *disk, now func() time.Time) (transfer.Deps, *models.InstanceStore, *qbittorrent.SyncManager, *qbittorrent.ClientPool) {
 	t.Helper()
 	instances, err := models.NewInstanceStore(db, sshtest.EncryptionKey())
 	require.NoError(t, err)
@@ -422,7 +423,7 @@ func wire(t *testing.T, db *database.DB, d *disk, now func() time.Time) (transfe
 		Now:       now,
 		Config: transfer.Config{Polls: 20, CheckPolls: 20, PollInterval: time.Millisecond, FlushBytes: 32,
 			Reconnects: 20, ReconnectWait: time.Millisecond, PeerPolls: 3},
-	}, instances, syncManager
+	}, instances, syncManager, clientPool
 }
 
 func (r *rig) start() {
@@ -734,6 +735,8 @@ func TestTransferRefuses(t *testing.T) {
 			r.src.HashCheck = true
 			require.NoError(t, os.WriteFile(filepath.Join(r.srcDir, showName, "Show.S01E02.mkv"), []byte("damaged"), 0o600))
 			require.NoError(t, r.sync.BulkAction(t.Context(), r.source.ID, []string{s.hash}, "recheck"))
+			_, err := r.sync.GetTorrentRefsFresh(t.Context(), r.source.ID, qbittorrent.TorrentRefFilter{})
+			require.NoError(t, err, "the sync after the recheck still shows the row from before it")
 			return r.request(s)
 		}, reason: "Only complete torrents can move"},
 		{name: "a torrent with skipped files", setup: func(r *rig, s show) transfer.Request {
@@ -1434,6 +1437,29 @@ func TestTransferKeepsSourceFiles(t *testing.T) {
 		require.False(t, r.src.Has(s.hash))
 		require.Empty(t, tree(t, r.srcDir))
 		require.Contains(t, logOf(record), "Removed the torrent and its files from seedbox.")
+	})
+	t.Run("qui's copy of the source is older than the read before the removal", func(t *testing.T) {
+		r := newRig(t)
+		s := newShow(t, showName)
+		r.seed(s)
+		var started atomic.Bool
+		r.dst.SetOnWrite(func(endpoint string) {
+			if endpoint == "torrents/start" {
+				started.Store(true)
+			}
+		})
+		r.src.OnSync = func() {
+			if started.Load() {
+				r.pool.RemoveClient(r.source.ID)
+			}
+		}
+
+		record := r.run(r.request(s))
+
+		require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+		require.False(t, r.src.Has(s.hash))
+		require.Equal(t, contents(s, showName), tree(t, r.srcDir))
+		require.Contains(t, logOf(record), "kept its files, because qui cannot check which torrents read them: 70 B stay in use.")
 	})
 	t.Run("another instance on the same SSH server", func(t *testing.T) {
 		r := newRig(t)

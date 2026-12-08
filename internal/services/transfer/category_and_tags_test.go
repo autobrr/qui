@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/dbinterface"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
@@ -315,6 +316,13 @@ func TestRetryKeepsTheLabelsOfATorrentThatTheTargetAlreadyHas(t *testing.T) {
 	failed := r.run(req)
 	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
 	require.True(t, r.dst.Has(s.hash), "the target took the add before the Transfer failed")
+	for range 21 {
+		listed, err := r.sync.GetTorrentRefsFresh(t.Context(), r.target.ID, qbittorrent.TorrentRefFilter{Hashes: hashes(s.hash)})
+		require.NoError(t, err)
+		if len(listed) > 0 {
+			break
+		}
+	}
 	r.categoryAndTags(s.hash, "movies", "radarr")
 
 	id, err := r.svc.Retry(t.Context(), failed.ID)

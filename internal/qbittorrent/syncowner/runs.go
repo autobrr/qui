@@ -33,6 +33,31 @@ func (o *Owner) Sync(ctx context.Context) error {
 	o.mu.Lock()
 	run := o.startLocked(context.WithoutCancel(ctx), false)
 	o.mu.Unlock()
+	return wait(ctx, run)
+}
+
+// SyncNext waits for an update that begins after the call. With no update
+// running, it starts one. With one running, it waits for that one and then
+// for the next one, which each caller that asks while it runs shares.
+func (o *Owner) SyncNext(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	o.mu.Lock()
+	run := o.running
+	if run == nil {
+		run = o.startLocked(context.WithoutCancel(ctx), false)
+	} else {
+		if o.next == nil {
+			o.next, o.nextCtx = o.queuedLocked(), context.WithoutCancel(ctx)
+		}
+		run = o.next
+	}
+	o.mu.Unlock()
+	return wait(ctx, run)
+}
+
+func wait(ctx context.Context, run *syncRun) error {
 	select {
 	case <-run.done:
 		if run.panicked != nil {
@@ -65,7 +90,7 @@ func (o *Owner) PendingSync(dueWithin time.Duration) <-chan struct{} {
 
 func (o *Owner) Close() {
 	o.mu.Lock()
-	if o.due != nil && o.due.timer.Stop() {
+	if o.due != nil && o.due.syncRun != o.next && o.due.timer.Stop() {
 		close(o.due.done)
 		o.due = nil
 	}
@@ -120,10 +145,11 @@ func (o *Owner) startLocked(ctx context.Context, background bool) *syncRun {
 	if o.running != nil {
 		return o.running
 	}
-	run := newRun()
+	run := o.queuedLocked()
+	o.next, o.nextCtx = nil, nil
 	if o.due != nil {
 		o.due.timer.Stop()
-		run, o.due = o.due.syncRun, nil
+		o.due = nil
 	}
 	o.lastStart = time.Now()
 	if !o.lastStart.Before(o.addShownAt) {
@@ -135,12 +161,28 @@ func (o *Owner) startLocked(ctx context.Context, background bool) *syncRun {
 	return run
 }
 
+// queuedLocked returns the run that starts after the running one: the next
+// run that a caller waits for, or the due run. The two are one run when both
+// are set.
+func (o *Owner) queuedLocked() *syncRun {
+	switch {
+	case o.next != nil:
+		return o.next
+	case o.due != nil:
+		return o.due.syncRun
+	}
+	return newRun()
+}
+
 func (o *Owner) execute(ctx context.Context, run *syncRun, background bool) {
 	defer func() {
 		run.panicked = recover()
 		o.mu.Lock()
 		o.running = nil
-		if o.due != nil {
+		switch {
+		case o.next != nil:
+			o.startLocked(o.nextCtx, false)
+		case o.due != nil:
 			o.due.timer.Reset(time.Until(o.due.at))
 		}
 		o.mu.Unlock()
@@ -160,7 +202,7 @@ func (o *Owner) scheduleLocked() {
 	if earliest := o.lastStart.Add(o.interval); earliest.After(at) {
 		at = earliest
 	}
-	due := &dueRun{syncRun: newRun(), at: at}
+	due := &dueRun{syncRun: o.queuedLocked(), at: at}
 	due.timer = time.AfterFunc(time.Until(at), func() { o.startDue(due) })
 	o.due = due
 }

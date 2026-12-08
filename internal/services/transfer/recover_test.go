@@ -461,7 +461,7 @@ func (r *rig) moveCrossSeed(cs *crossSeeds, s show) *qbtstub.Server {
 
 func (r *rig) restartWithNewClients(edit ...func(*transfer.Deps)) {
 	r.t.Helper()
-	deps, _, sync := wire(r.t, r.db, r.disk, r.now)
+	deps, _, sync, _ := wire(r.t, r.db, r.disk, r.now)
 	deps.Routes, deps.CrossSeeds, deps.Config = r.deps.Routes, r.deps.CrossSeeds, r.deps.Config
 	for _, e := range edit {
 		e(&deps)

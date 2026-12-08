@@ -24,6 +24,8 @@ type Owner struct {
 
 	mu         sync.Mutex
 	running    *syncRun
+	next       *syncRun
+	nextCtx    context.Context
 	due        *dueRun
 	lastStart  time.Time
 	addShownAt time.Time

@@ -2342,8 +2342,48 @@ func TestDebouncedSyncFetchesFreshDataAfterCollapsingOntoInFlightSync(t *testing
 		<-leaderDone
 
 		synctest.Wait()
-		require.GreaterOrEqual(t, maindataCalls.Load(), int32(2),
-			"debounced sync collapsed onto the pre-mutation in-flight sync and never fetched fresh data")
+		require.Equal(t, int32(2), maindataCalls.Load(),
+			"the debounced sync waits for the in-flight sync and then fetches fresh data once")
+	})
+}
+
+func TestDebouncedSyncSendsOneUpdateWhenNoneRuns(t *testing.T) {
+	t.Parallel()
+
+	qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
+	qbtSync := syncowner.New(qbtClient, qbt.DefaultSyncOptions())
+
+	synctest.Test(t, func(t *testing.T) {
+		var maindataCalls atomic.Int32
+		var paused atomic.Bool
+		serveInProcess(qbtClient, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/api/v2/sync/maindata":
+				n := maindataCalls.Add(1)
+				state := qbt.TorrentStateUploading
+				if paused.Load() {
+					state = qbt.TorrentStateStoppedUp
+				}
+				_, _ = fmt.Fprintf(w, `{"rid":%d,"full_update":true,"torrents":{%q:{"name":"Quiet.Harbor.2024.1080p.WEB-DL-GRP","state":%q}}}`, n, refHashOld, state)
+			case "/api/v2/app/webapiVersion":
+				_, _ = w.Write([]byte("2.16.0"))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		client := &Client{api: qbtClient, syncManager: qbtSync}
+		sm := &SyncManager{syncDebounceDelay: time.Millisecond, syncDebounceMinJitter: time.Millisecond}
+		require.NoError(t, qbtSync.Sync(t.Context()))
+
+		paused.Store(true)
+		sm.syncAfterModification(1, client, "pause")
+		time.Sleep(time.Second)
+		synctest.Wait()
+
+		require.Equal(t, int32(2), maindataCalls.Load(), "the sync after the write sends one update request")
+		torrent, ok := qbtSync.SnapshotUnchecked().Torrent(refHashOld)
+		require.True(t, ok)
+		require.Equal(t, qbt.TorrentStateStoppedUp, torrent.State, "a read after the sync shows the write")
 	})
 }
 
@@ -3208,7 +3248,61 @@ func testFreshReadSeesTorrentAddedDuringInFlightSync(t *testing.T, read func(ctx
 		res := <-readDone
 		require.NoError(t, res.err)
 		require.ElementsMatch(t, []string{refHashOld, refHashNew}, res.hashes)
+		require.Equal(t, int32(3), maindataCalls.Load(), "the fresh read waits for the running update and sends one more")
 	})
+}
+
+func TestFreshReadSendsOneUpdateWhenNoneRuns(t *testing.T) {
+	t.Parallel()
+
+	qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
+	client := &Client{
+		api:         qbtClient,
+		instanceID:  1,
+		syncManager: syncowner.New(qbtClient, qbt.DefaultSyncOptions()),
+	}
+	client.updateHealthStatus(true)
+	sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
+
+	synctest.Test(t, func(t *testing.T) {
+		var maindataCalls atomic.Int32
+		serveInProcess(qbtClient, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/api/v2/sync/maindata":
+				n := maindataCalls.Add(1)
+				_, _ = fmt.Fprintf(w, `{"rid":%d,"full_update":true,"torrents":{%q:{"name":"Quiet.Harbor.2024.1080p.WEB-DL-GRP"}}}`, n, refHashOld)
+			case "/api/v2/app/webapiVersion":
+				_, _ = w.Write([]byte("2.16.0"))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		require.NoError(t, client.syncManager.Sync(t.Context()))
+
+		torrents, fresh, err := sm.GetTorrentRefsFreshSnapshot(t.Context(), 1, TorrentRefFilter{})
+
+		require.NoError(t, err)
+		require.Len(t, torrents, 1)
+		require.Equal(t, int32(2), maindataCalls.Load(), "the fresh read sends one update request")
+		require.NoError(t, sm.RequireCopyAsNewAs(t.Context(), fresh))
+	})
+}
+
+func TestCopyAsNewAsAFreshRead(t *testing.T) {
+	t.Parallel()
+
+	client, _, sm, _ := newSyncedStubClient(t, "2.15.1")
+	_, fresh, err := sm.GetTorrentRefsFreshSnapshot(t.Context(), 1, TorrentRefFilter{})
+	require.NoError(t, err)
+	require.Equal(t, 1, fresh.InstanceID())
+
+	require.NoError(t, sm.RequireCopyAsNewAs(t.Context(), fresh), "the copy of the fresh read")
+	require.NoError(t, client.SyncOwner().Sync(t.Context()))
+	require.NoError(t, sm.RequireCopyAsNewAs(t.Context(), fresh), "a newer copy")
+	newer := fresh
+	newer.number = client.SyncOwner().SnapshotUnchecked().Number() + 1
+	require.Error(t, sm.RequireCopyAsNewAs(t.Context(), newer), "a copy older than the fresh read")
+	require.Error(t, sm.RequireCopyAsNewAs(t.Context(), FreshSnapshot{instanceID: 1}), "no fresh read")
 }
 
 func TestGetTorrentRefsWithinSyncsOnlyAnOlderSnapshot(t *testing.T) {

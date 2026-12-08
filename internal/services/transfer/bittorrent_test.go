@@ -105,7 +105,7 @@ func TestTransferTorrentWaitReadsTheSyncSnapshot(t *testing.T) {
 func TestTransferTorrentWaitEndsOnAFreshSync(t *testing.T) {
 	r := newRigOn(t, overSFTP, noAccess, func(c *transfer.Config) { c.SnapshotAge = time.Hour })
 	r.connect()
-	r.dst.CheckSyncs = 12
+	r.dst.CheckSyncs = 6
 	s := newShow(t, showName)
 	r.seed(s)
 
@@ -686,7 +686,7 @@ func TestTransferTorrentPlacesAGroupBelowAWindowsSavePath(t *testing.T) {
 func TestTransferTorrentWaitsForARecheckOnCompletionOnTheTarget(t *testing.T) {
 	r := newRigOn(t, overSFTP, noAccess)
 	r.connect()
-	r.dst.RecheckSyncs = 30
+	r.dst.RecheckSyncs = 15
 	s := newShow(t, showName)
 	r.seed(s)
 

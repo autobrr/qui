@@ -138,8 +138,8 @@ func TestAnExternalProgramRunReadsTwoChangeOnlySyncsAndFindsEachTorrentByAnyHash
 
 	results := execute(listed, added, v2, helper, unknown)
 
-	require.Equal(t, 2, stub.Calls("sync/maindata")-syncs, "a run brings the Sync snapshot up to date with two change-only syncs")
-	require.Equal(t, 2, stub.RequestsWithout(session...)-requests, "a run sends no other request to read torrents")
+	require.Equal(t, 1, stub.Calls("sync/maindata")-syncs, "a run brings the Sync snapshot up to date with one change-only sync")
+	require.Equal(t, 1, stub.RequestsWithout(session...)-requests, "a run sends no other request to read torrents")
 	require.Equal(t, lists, stub.Calls("torrents/info"), "a run never asks for the full torrent list")
 	require.Equal(t, []executeResult{
 		{Hash: listed, Success: true, Message: initiated},

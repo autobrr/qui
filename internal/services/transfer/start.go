@@ -493,8 +493,13 @@ func (s *Service) has(ctx context.Context, instanceID int, hash infohash.Hash) (
 	return torrent != nil, err
 }
 
-func (s *Service) othersRead(ctx context.Context, instanceID int, hashes []string) (bool, error) {
-	res, err := s.deps.Groups.FindDeleteMatches(ctx, map[int][]string{instanceID: hashes})
+// othersRead reports whether another torrent reads the files of hashes. It
+// reads qui's copy of the instance, which is at least as new as fresh.
+func (s *Service) othersRead(ctx context.Context, fresh qbittorrent.FreshSnapshot, hashes []string) (bool, error) {
+	if err := s.deps.Sync.RequireCopyAsNewAs(ctx, fresh); err != nil {
+		return true, err
+	}
+	res, err := s.deps.Groups.FindDeleteMatches(ctx, map[int][]string{fresh.InstanceID(): hashes})
 	if err != nil {
 		return true, err
 	}
