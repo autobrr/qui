@@ -6,6 +6,7 @@ package crossseed
 import (
 	"context"
 	"maps"
+	"reflect"
 	"slices"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -33,6 +34,7 @@ type keptIndex struct {
 	sources   map[string]int
 	others    map[candidateKey]int
 	reads     map[localReadKey]localReadEntry
+	needed    []localReadKey
 	groupsAt  [][]int
 	goneNow   []int
 	goneAt    []int
@@ -66,9 +68,18 @@ func instanceKeys(instances []*models.Instance) []instanceKey {
 	return keys
 }
 
+type indexedFields struct {
+	name, category, savePath, contentPath, v1, v2 string
+	size, totalSize                               int64
+}
+
+func indexedOf(t *qbt.Torrent) indexedFields {
+	return indexedFields{name: t.Name, category: t.Category, savePath: t.SavePath, contentPath: t.ContentPath,
+		v1: t.InfohashV1, v2: t.InfohashV2, size: t.Size, totalSize: t.TotalSize}
+}
+
 func sameIndexed(a, b *qbt.Torrent) bool {
-	return a.Name == b.Name && a.Category == b.Category && a.Size == b.Size && a.TotalSize == b.TotalSize &&
-		a.SavePath == b.SavePath && a.ContentPath == b.ContentPath && a.InfohashV1 == b.InfohashV1 && a.InfohashV2 == b.InfohashV2
+	return a == b || indexedOf(a) == indexedOf(b)
 }
 
 func (f *DeleteMatchFinder) index(
@@ -88,29 +99,32 @@ func (f *DeleteMatchFinder) index(
 	}
 	delete(f.kept, instanceID)
 	ix := f.svc.indexSource(ctx, instanceID, true, slices.Clone(torrents), instances)
-	if ctx.Err() == nil {
-		f.kept[instanceID] = keep(ix, instances)
-	}
+	f.kept[instanceID] = keep(f.svc.matcher(), ix, instances)
 	return ix, nil
 }
 
-func keep(ix *sourceIndex, instances []*models.Instance) *keptIndex {
+func keep(m matcher, ix *sourceIndex, instances []*models.Instance) *keptIndex {
 	k := &keptIndex{ix: ix, instances: instanceKeys(instances), sources: make(map[string]int, len(ix.torrents)),
 		others: make(map[candidateKey]int, len(ix.others)), reads: make(map[localReadKey]localReadEntry), groupsAt: groupsAtOf(len(ix.torrents), ix.pathGroups)}
 	for i := range ix.torrents {
 		k.sources[ix.torrents[i].Hash] = i
-		k.keepRead(ix.instanceID, ix.torrents[i].Torrent)
+		k.keepRead(m, ix.instanceID, ix.torrents[i].Torrent)
 	}
 	for i := range ix.others {
 		k.others[candidateKey{instanceID: ix.others[i].InstanceID, hash: ix.others[i].Hash}] = i
-		k.keepRead(ix.others[i].InstanceID, ix.others[i].Torrent)
+		k.keepRead(m, ix.others[i].InstanceID, ix.others[i].Torrent)
 	}
 	return k
 }
 
-func (k *keptIndex) keepRead(instanceID int, torrent *qbt.Torrent) {
+func (k *keptIndex) keepRead(m matcher, instanceID int, torrent *qbt.Torrent) {
+	if torrent.Hash == "" || !nameNeedsFiles(m.readName(torrent.Name).release) {
+		return
+	}
+	key := localReadKey{instanceID: instanceID, hash: torrent.Hash}
+	k.needed = append(k.needed, key)
 	if entry, ok := k.ix.reads.entry(instanceID, torrent); ok {
-		k.reads[localReadKey{instanceID: instanceID, hash: torrent.Hash}] = entry
+		k.reads[key] = entry
 	}
 }
 
@@ -126,20 +140,12 @@ func (k *keptIndex) refresh(
 	}
 	seen := make([]bool, len(ix.torrents))
 	from := make([]int, len(torrents))
-	next := 0
 	for i := range torrents {
-		hash := torrents[i].Hash
-		at := next
-		if at >= len(ix.torrents) || ix.torrents[at].Hash != hash {
-			var ok bool
-			if at, ok = k.sources[hash]; !ok {
-				return nil, false
-			}
-		}
-		if kept := ix.torrents[at].Torrent; kept != torrents[i].Torrent && !sameIndexed(kept, torrents[i].Torrent) {
+		at, ok := k.sources[torrents[i].Hash]
+		if !ok || !sameIndexed(ix.torrents[at].Torrent, torrents[i].Torrent) {
 			return nil, false
 		}
-		seen[at], from[i], next = true, at, at+1
+		seen[at], from[i] = true, at
 	}
 	otherSeen := make([]bool, len(ix.others))
 	var added []qbittorrent.CrossInstanceTorrentView
@@ -162,7 +168,7 @@ func (k *keptIndex) refresh(
 			gone[candidateKey{instanceID: ix.others[i].InstanceID, hash: ix.others[i].Hash}] = struct{}{}
 		}
 	}
-	if !k.sameReads(s, gone) {
+	if !k.sameReads(ctx, s, gone) {
 		return nil, false
 	}
 	for i, at := range from {
@@ -201,24 +207,33 @@ func (k *keptIndex) otherLists(ctx context.Context, s *Service, instances []*mod
 	return added, true
 }
 
-func (k *keptIndex) sameReads(s *Service, gone map[candidateKey]struct{}) bool {
+func (k *keptIndex) sameReads(ctx context.Context, s *Service, gone map[candidateKey]struct{}) bool {
 	ix := k.ix
-	held := func(key localReadKey) *qbt.Torrent {
+	byInstance := make(map[int][]*qbt.Torrent)
+	for _, key := range k.needed {
 		if _, left := gone[candidateKey(key)]; left {
-			return nil
+			continue
 		}
+		var torrent *qbt.Torrent
 		if key.instanceID == ix.instanceID {
-			if at, ok := k.sources[key.hash]; ok {
-				return ix.torrents[at].Torrent
-			}
-			return nil
+			torrent = ix.torrents[k.sources[key.hash]].Torrent
+		} else {
+			torrent = ix.others[k.others[candidateKey(key)]].Torrent
 		}
-		if at, ok := k.others[candidateKey(key)]; ok {
-			return ix.others[at].Torrent
-		}
-		return nil
+		byInstance[key.instanceID] = append(byInstance[key.instanceID], torrent)
 	}
-	return s.localReadMemo.gives(k.reads, held)
+	for _, instanceID := range slices.Sorted(maps.Keys(byInstance)) {
+		torrents := byInstance[instanceID]
+		reads := s.readLocalTorrents(ctx, instanceID, slices.Values(torrents))
+		for _, torrent := range torrents {
+			got, ok := reads.entry(instanceID, torrent)
+			held, had := k.reads[localReadKey{instanceID: instanceID, hash: torrent.Hash}]
+			if ok != had || ok && !reflect.DeepEqual(got.read, held.read) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (k *keptIndex) add(ctx context.Context, s *Service, added []qbittorrent.CrossInstanceTorrentView) {
@@ -241,7 +256,7 @@ func (k *keptIndex) add(ctx context.Context, s *Service, added []qbittorrent.Cro
 		ix.others = append(ix.others, view)
 		s.indexView(ix.otherIdx, &ix.others[at], false, ix.reads)
 		k.others[candidateKey{instanceID: view.InstanceID, hash: view.Hash}] = at
-		k.keepRead(view.InstanceID, view.Torrent)
+		k.keepRead(s.matcher(), view.InstanceID, view.Torrent)
 	}
 }
 
@@ -253,8 +268,8 @@ func (k *keptIndex) livePathGroups() (groups, groupsAt [][]int) {
 	if slices.Equal(goneAt, k.goneAt) {
 		return k.live, k.liveAt
 	}
-	stay := make([]int, 0, len(ix.torrents)-len(goneAt))
-	views := make([]qbittorrent.CrossInstanceTorrentView, 0, cap(stay))
+	stay := make([]int, 0, len(ix.torrents))
+	views := make([]qbittorrent.CrossInstanceTorrentView, 0, len(ix.torrents))
 	for i := range ix.torrents {
 		if _, found := slices.BinarySearch(goneAt, i); !found {
 			stay = append(stay, i)

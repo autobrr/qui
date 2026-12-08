@@ -6,7 +6,6 @@ package crossseed
 import (
 	"context"
 	"iter"
-	"reflect"
 	"sync"
 	"time"
 
@@ -265,28 +264,6 @@ func (memo *localReadMemo) filesRead(instanceID int, torrent *qbt.Torrent) (name
 		return namedRelease{}, false
 	}
 	return entry.read, true
-}
-
-func (memo *localReadMemo) gives(reads map[localReadKey]localReadEntry, torrent func(localReadKey) *qbt.Torrent) bool {
-	memo.mu.Lock()
-	defer memo.mu.Unlock()
-	for key, entry := range memo.entries {
-		t := torrent(key)
-		if t == nil {
-			continue
-		}
-		held, ok := reads[key]
-		current := entry.fromFiles && entry.name == t.Name && entry.category == t.Category
-		if current != ok || current && !reflect.DeepEqual(held.read, entry.read) {
-			return false
-		}
-	}
-	for key := range reads {
-		if _, ok := memo.entries[key]; !ok && torrent(key) != nil {
-			return false
-		}
-	}
-	return true
 }
 
 func (s *Service) readLocalFiles(rules []models.CategoryMappingRule, name, category string, files qbt.TorrentFiles) namedRelease {
