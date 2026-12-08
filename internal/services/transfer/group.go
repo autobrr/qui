@@ -30,7 +30,23 @@ type RouteReader interface {
 	Get(ctx context.Context, sourceInstanceID int) (*models.CrossSeedRoute, error)
 }
 
-func (s *Service) groupOf(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, err error) {
+type memberReader func(ctx context.Context, hash infohash.Hash, name string) (*source, error)
+
+func (s *Service) readMember(req *Request, instanceID int) memberReader {
+	return func(ctx context.Context, hash infohash.Hash, name string) (*source, error) {
+		member, err := s.sourceOf(ctx, req, instanceID, hash)
+		if err != nil || member == nil {
+			return nil, err
+		}
+		if err := member.movable(); err != nil {
+			return nil, refuse("%s shares the files of this torrent: %w", name, err)
+		}
+		return member, nil
+	}
+}
+
+func (s *Service) groupOf(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed,
+	read memberReader) (group []*source, stay, left []infohash.Hash, err error) {
 	group = []*source{first}
 	seen := map[infohash.Hash]bool{first.hash: true}
 	for frontier := []string{first.hash.String()}; len(frontier) > 0; {
@@ -53,15 +69,12 @@ func (s *Service) groupOf(ctx context.Context, groups GroupFinder, instanceID in
 				left = append(left, hash)
 				continue
 			}
-			member, err := s.readSource(ctx, instanceID, hash)
+			member, err := read(ctx, hash, m.Name)
 			if err != nil {
 				return nil, nil, nil, err
 			}
 			if member == nil {
 				continue
-			}
-			if err := member.movable(); err != nil {
-				return nil, nil, nil, refuse("%s shares the files of this torrent: %w", m.Name, err)
 			}
 			group = append(group, member)
 			frontier = append(frontier, hash.String())
@@ -98,12 +111,19 @@ func (s *Service) batchGroups() GroupFinder {
 	return s.deps.Groups
 }
 
-func (s *Service) groupToTake(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, err error) {
-	group, stay, left, err = s.groupOf(ctx, groups, instanceID, first, way, allowed)
+func (s *Service) groupToTake(ctx context.Context, req Request, instanceID int, picked infohash.Hash, first *source, way Way) (group []*source, stay, left []infohash.Hash, err error) {
+	group, stay, left, err = s.groupOf(ctx, s.groupsOf(req), instanceID, first, way, req.allowedFor(picked), s.readMember(&req, instanceID))
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if slices.ContainsFunc(left, func(hash infohash.Hash) bool { return s.deps.Store.IsClaimed(instanceID, hash) }) {
+	heldByOther := func(hash infohash.Hash) bool {
+		holder, held := s.deps.Store.claimant(instanceID, hash)
+		return held && holder != req.replanning
+	}
+	if req.replanning != 0 {
+		return group, stay, slices.DeleteFunc(left, heldByOther), nil
+	}
+	if slices.ContainsFunc(left, heldByOther) {
 		return nil, nil, nil, fmt.Errorf("%w: another Transfer moves a cross-seed that reads the same files", ErrClaimed)
 	}
 	return group, stay, left, nil

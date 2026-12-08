@@ -145,6 +145,67 @@ func (s *Store) Create(ctx context.Context, record *Record, leftOnSource ...info
 	return nil
 }
 
+func (s *Store) Replan(ctx context.Context, record *Record, leftOnSource ...infohash.Hash) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("plan transfer %d again: %w", record.ID, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	options, err := json.Marshal(record.Options)
+	if err != nil {
+		return err
+	}
+	logLines, err := json.Marshal(record.Log)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE torrent_transfers SET way = ?, options_json = ?, log_json = ?, size = ? WHERE id = ?`,
+		string(record.Way), string(options), string(logLines), record.Size, record.ID); err != nil {
+		return fmt.Errorf("plan transfer %d again: %w", record.ID, err)
+	}
+	for _, statement := range []string{`DELETE FROM torrent_transfer_members WHERE transfer_id = ?`, `DELETE FROM torrent_transfer_claims WHERE transfer_id = ?`} {
+		if _, err := tx.ExecContext(ctx, statement, record.ID); err != nil {
+			return fmt.Errorf("plan transfer %d again: %w", record.ID, err)
+		}
+	}
+	claimed := make([]torrentKey, 0, len(record.Members)+len(leftOnSource))
+	for i := range record.Members {
+		if err := insertMember(ctx, tx, record.ID, i, &record.Members[i]); err != nil {
+			return err
+		}
+		key := torrentKey{record.SourceInstanceID, record.Members[i].Hash}
+		if err := claim(ctx, tx, key, record.ID); err != nil {
+			return err
+		}
+		claimed = append(claimed, key)
+	}
+	for _, hash := range leftOnSource {
+		key := torrentKey{record.SourceInstanceID, hash}
+		switch err := claim(ctx, tx, key, record.ID); {
+		case errors.Is(err, ErrClaimed):
+		case err != nil:
+			return err
+		default:
+			claimed = append(claimed, key)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("plan transfer %d again: %w", record.ID, err)
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, claimant := range s.claims {
+		if claimant == record.ID {
+			delete(s.claims, key)
+		}
+	}
+	for _, key := range claimed {
+		s.claims[key] = record.ID
+	}
+	return nil
+}
+
 func claim(ctx context.Context, tx dbinterface.TxQuerier, key torrentKey, id int64) error {
 	result, err := tx.ExecContext(ctx, `INSERT INTO torrent_transfer_claims (instance_id, hash, transfer_id)
 		VALUES (?, ?, ?) ON CONFLICT (instance_id, hash) DO NOTHING`, key.instanceID, key.hash.String(), id)
@@ -445,6 +506,29 @@ func (s *Store) IsClaimed(instanceID int, hash infohash.Hash) bool {
 	}
 	_, ok := s.claims[torrentKey{instanceID, hash}]
 	return ok
+}
+
+func (s *Store) claimant(instanceID int, hash infohash.Hash) (int64, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	id, ok := s.claims[torrentKey{instanceID, hash}]
+	return id, ok
+}
+
+func (s *Store) leftOf(r *Record) *infohash.Set {
+	members := make(map[infohash.Hash]bool, len(r.Members))
+	for _, m := range r.Members {
+		members[m.Hash] = true
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	left := infohash.NewSet()
+	for key, claimant := range s.claims {
+		if claimant == r.ID && !members[key.hash] {
+			left.Add(key.hash)
+		}
+	}
+	return left
 }
 
 func (s *Store) Hold(instanceID int, hash infohash.Hash, actor qbittorrent.Actor) error {

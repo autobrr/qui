@@ -622,15 +622,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				content = t.movingFrom
 			}
 			progress := 1.0
-			if t.Incomplete {
-				progress = 0.5
-			}
 			var state string
 			if t.add != nil {
 				var listed bool
 				if state, progress, listed = s.addedRow(t); !listed {
 					continue
 				}
+			}
+			if t.Incomplete {
+				progress = min(progress, 0.5)
 			}
 			if t.Moving {
 				state = string(qbt.TorrentStateMoving)

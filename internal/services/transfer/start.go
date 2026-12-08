@@ -30,7 +30,9 @@ type Request struct {
 	StartedBy StartedBy
 	RuleID    *int
 
-	groups GroupFinder
+	groups     GroupFinder
+	replanning int64
+	read       map[infohash.Hash]*source
 }
 
 type RefusalError struct {
@@ -117,7 +119,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		return nil, refuse("qui added this torrent for a Transfer or a Share.")
 	}
 
-	src, err := s.readSource(ctx, source.ID, hash)
+	src, err := s.sourceOf(ctx, &req, source.ID, hash)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +134,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	} else if onTarget {
 		return nil, refuse("Already on the target: %s has this torrent.", target.Name)
 	}
-	group, stay, left, err := s.groupToTake(ctx, s.groupsOf(req), source.ID, src, way, req.allowedFor(hash))
+	group, stay, left, err := s.groupToTake(ctx, req, source.ID, hash, src, way)
 	if err != nil {
 		return nil, err
 	}
@@ -410,6 +412,13 @@ type source struct {
 	files   qbt.TorrentFiles
 	export  []byte
 	info    *metainfo.Info
+}
+
+func (s *Service) sourceOf(ctx context.Context, req *Request, instanceID int, hash infohash.Hash) (*source, error) {
+	if src, ok := req.read[hash]; ok {
+		return src, nil
+	}
+	return s.readSource(ctx, instanceID, hash)
 }
 
 func (s *Service) readSource(ctx context.Context, instanceID int, hash infohash.Hash) (*source, error) {
