@@ -14,9 +14,17 @@ export interface TrackerDisplayInfo {
 
 export type TrackerCustomizationLookup = Map<string, TrackerDisplayInfo>
 
+const MAX_TRACKER_HOST_CACHE = 2048
+const trackerHostCache = new Map<string, string>()
+
 export function extractTrackerHost(tracker: string | undefined | null): string {
   if (!tracker) {
     return ""
+  }
+
+  const cached = trackerHostCache.get(tracker)
+  if (cached !== undefined) {
+    return cached
   }
 
   const trimmed = tracker.trim()
@@ -25,12 +33,19 @@ export function extractTrackerHost(tracker: string | undefined | null): string {
   }
 
   const urlString = trimmed.includes("://") ? trimmed : `//${trimmed}`
+  let host: string
   try {
     const url = new URL(urlString, "http://placeholder")
-    return url.hostname.toLowerCase()
+    host = url.hostname.toLowerCase()
   } catch {
-    return hostBeforePathAndPort(trimmed)
+    host = hostBeforePathAndPort(trimmed)
   }
+
+  if (trackerHostCache.size >= MAX_TRACKER_HOST_CACHE) {
+    trackerHostCache.clear()
+  }
+  trackerHostCache.set(tracker, host)
+  return host
 }
 
 function hostBeforePathAndPort(tracker: string): string {

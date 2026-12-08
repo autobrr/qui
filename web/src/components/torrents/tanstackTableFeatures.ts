@@ -28,6 +28,7 @@ import {
   type Table
 } from "@tanstack/react-table"
 import type { Torrent } from "@/types"
+import type { ReactNode } from "react"
 
 const sortFns = {
   alphanumeric: sortFn_alphanumeric,
@@ -65,5 +66,8 @@ export type TorrentTableFeatures = typeof torrentTableFeatures
 export type TorrentTable = Table<TorrentTableFeatures, Torrent>
 export type TorrentRow = Row<TorrentTableFeatures, Torrent>
 export type TorrentTableColumn = Column<TorrentTableFeatures, Torrent, unknown>
-export type TorrentTableColumnDef = ColumnDef<TorrentTableFeatures, Torrent, unknown>
+export type TorrentCellRenderer = (torrent: Torrent, rowId: string) => ReactNode
+export type TorrentTableColumnDef = ColumnDef<TorrentTableFeatures, Torrent, unknown> & {
+  renderTorrentCell?: TorrentCellRenderer
+}
 export type TorrentTableHeader = Header<TorrentTableFeatures, Torrent, unknown>

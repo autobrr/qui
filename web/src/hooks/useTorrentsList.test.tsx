@@ -961,10 +961,11 @@ describe("useTorrentsList", () => {
     expect(result.current.torrents).toHaveLength(1)
   })
 
-  it("throttles a second loadMore within the 500ms window, then advances after it lapses", async () => {
+  it("advances consecutive pages immediately once settled, while throttling error retries for 500ms", async () => {
     const page0 = [makeTorrent({ hash: "a" })]
     const page1 = [makeTorrent({ hash: "b" })]
     const page2 = [makeTorrent({ hash: "c" })]
+    let failPage2 = true
 
     mockedApi.getTorrents.mockImplementation((_instanceId, params) => {
       if (params.page === 0) {
@@ -972,6 +973,10 @@ describe("useTorrentsList", () => {
       }
       if (params.page === 1) {
         return Promise.resolve(makeResponse({ torrents: page1, total: 3, hasMore: true }))
+      }
+      if (failPage2) {
+        failPage2 = false
+        return Promise.reject(new Error("page 2 failed"))
       }
       return Promise.resolve(makeResponse({ torrents: page2, total: 3, hasMore: true }))
     })
@@ -984,9 +989,6 @@ describe("useTorrentsList", () => {
     await flush()
     expect(result.current.torrents).toHaveLength(1)
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(600)
-    })
     act(() => {
       result.current.loadMore()
     })
@@ -1000,12 +1002,19 @@ describe("useTorrentsList", () => {
       result.current.loadMore()
     })
     await flush()
-    expect(mockedApi.getTorrents).not.toHaveBeenCalledWith(
+    expect(mockedApi.getTorrents).toHaveBeenCalledWith(
       1,
       expect.objectContaining({ page: 2 }),
-      expect.anything()
+      expect.any(AbortSignal)
     )
     expect(result.current.torrents).toHaveLength(2)
+    const callsAfterFailure = mockedApi.getTorrents.mock.calls.length
+
+    act(() => {
+      result.current.loadMore()
+    })
+    await flush()
+    expect(mockedApi.getTorrents).toHaveBeenCalledTimes(callsAfterFailure)
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(600)
@@ -1015,11 +1024,7 @@ describe("useTorrentsList", () => {
     })
     await flush()
     expect(result.current.torrents).toHaveLength(3)
-    expect(mockedApi.getTorrents).toHaveBeenCalledWith(
-      1,
-      expect.objectContaining({ page: 2 }),
-      expect.any(AbortSignal)
-    )
+    expect(mockedApi.getTorrents).toHaveBeenCalledTimes(callsAfterFailure + 1)
   })
 
   it("loads one page when two scroll callbacks of one render call loadMore", async () => {

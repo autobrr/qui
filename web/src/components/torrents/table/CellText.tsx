@@ -3,12 +3,66 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { TruncatedText } from "@/components/ui/truncated-text"
-import { cn } from "@/lib/utils"
-import { useState, type ReactNode } from "react"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from "@/components/ui/tooltip"
+import { useRef, useState, type ReactNode } from "react"
 
 export function CellText({ children, className }: { children: ReactNode; className?: string }) {
-  const [hovered, setHovered] = useState(false)
-  if (hovered) return <TruncatedText className={className}>{children}</TruncatedText>
-  return <span className={cn("truncate", className)} onPointerEnter={() => setHovered(true)}>{children}</span>
+  const [hovered, setHovered] = useState<{ children: ReactNode; text: string } | null>(null)
+  const tooltipOpenRef = useRef(false)
+
+  if (hovered !== null && hovered.children !== children) {
+    setHovered(null)
+  }
+
+  if (hovered !== null && hovered.children === children) {
+    return (
+      <Tooltip
+        onOpenChange={(nextOpen) => {
+          tooltipOpenRef.current = nextOpen
+          if (!nextOpen) {
+            setHovered(null)
+          }
+        }}
+      >
+        <TooltipTrigger asChild openOnTap>
+          <span
+            data-slot="truncated-text"
+            className={className ? `truncate ${className}` : "truncate"}
+            onPointerLeave={() => {
+              if (!tooltipOpenRef.current) {
+                setHovered(null)
+              }
+            }}
+          >
+            {children}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          {hovered.text}
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
+
+  return (
+    <span
+      className={className ? `truncate ${className}` : "truncate"}
+      onPointerEnter={(event) => {
+        const element = event.currentTarget
+        if (element.scrollWidth > element.clientWidth) {
+          const text = element.textContent
+          if (text) {
+            tooltipOpenRef.current = false
+            setHovered({ children, text })
+          }
+        }
+      }}
+    >
+      {children}
+    </span>
+  )
 }

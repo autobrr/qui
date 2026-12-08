@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { COPY_PROBLEM_DISPLAY, type CopyProblem } from "@/lib/torrent-table/row-display"
 import { cn } from "@/lib/utils"
 import { AlertTriangle, ChevronDown } from "lucide-react"
@@ -19,14 +18,14 @@ interface CopyGroupPillProps {
   hiddenTicks: number
   name: string
   size: CopyGroupPillSize
+  canHover: boolean
   onToggle: (id: string) => void
 }
 
 const HEIGHT: Record<CopyGroupPillSize, string> = { normal: "h-5", dense: "h-[18px]", stacked: "h-[22px]" }
 
-export function CopyGroupPill({ id, open, copies, hiddenProblem, hiddenTicks, name, size, onToggle }: CopyGroupPillProps) {
+export function CopyGroupPill({ id, open, copies, hiddenProblem, hiddenTicks, name, size, canHover, onToggle }: CopyGroupPillProps) {
   const { t } = useTranslation("torrents")
-  const canHover = useMediaQuery("(hover: hover)")
   const problem = hiddenProblem && COPY_PROBLEM_DISPLAY[hiddenProblem]
   const copiesLabel = problem ? t("copyGroups.labelWithProblem", { label: t("copyGroups.copies", { count: copies, name }), problem: t(problem.labelKey) }) : t("copyGroups.copies", { count: copies, name })
   const label = hiddenTicks > 0 ? t("copyGroups.labelWithTicks", { label: copiesLabel, ticks: t("copyGroups.hiddenTicked", { count: hiddenTicks }) }) : copiesLabel

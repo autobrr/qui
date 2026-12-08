@@ -8,7 +8,7 @@ import i18n from "@/i18n"
 import { type IncognitoView, useIncognito } from "@/lib/incognito"
 import { buildTrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import type { Torrent } from "@/types"
-import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react"
 import type { ReactElement } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -173,6 +173,62 @@ describe("cut-off cell text", () => {
     expect(fake).not.toContain("seed")
     expect(focusCell("tags", fake, true)).toContain(fake)
   })
+
+  it("keeps the CellText tooltip open when the pointer leaves the trigger after opening, and unmounts when closed", () => {
+    vi.useFakeTimers()
+    try {
+      layout(200)
+      const column = createColumns({ incognito: incognitoView() }, i18n.getFixedT(null, "torrents"))
+        .find(col => "accessorKey" in col && col.accessorKey === "name")!
+      const cell = column.cell as (ctx: { row: { original: Torrent } }) => ReactElement
+      const { container } = render(
+        cell({ row: { original: { hash: "9f8e7d6c5b4a32109f8e7d6c5b4a32109f8e7d6c", name: "Example.Show.S01E01-GRP" } as Torrent } }),
+        { wrapper: TooltipProvider }
+      )
+
+      const trigger = () => within(container).getByText("Example.Show.S01E01-GRP")
+      fireEvent.pointerEnter(trigger())
+      fireEvent.pointerMove(trigger())
+      act(() => {
+        vi.advanceTimersByTime(450)
+      })
+      expect(screen.queryByRole("tooltip")?.textContent).toContain("Example.Show.S01E01-GRP")
+
+      fireEvent.pointerLeave(trigger())
+      expect(screen.queryByRole("tooltip")?.textContent).toContain("Example.Show.S01E01-GRP")
+
+      fireEvent.keyDown(document, { key: "Escape" })
+      expect(screen.queryByRole("tooltip")).toBeNull()
+      expect(document.querySelector("[data-slot=truncated-text]")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("does not open a CellText tooltip if the pointer leaves before the delay finishes", () => {
+    vi.useFakeTimers()
+    try {
+      layout(200)
+      const column = createColumns({ incognito: incognitoView() }, i18n.getFixedT(null, "torrents"))
+        .find(col => "accessorKey" in col && col.accessorKey === "name")!
+      const cell = column.cell as (ctx: { row: { original: Torrent } }) => ReactElement
+      render(
+        cell({ row: { original: { hash: "9f8e7d6c5b4a32109f8e7d6c5b4a32109f8e7d6c", name: "Example.Show.S01E01-GRP" } as Torrent } }),
+        { wrapper: TooltipProvider }
+      )
+
+      fireEvent.pointerEnter(screen.getByText("Example.Show.S01E01-GRP"))
+      fireEvent.pointerMove(screen.getByText("Example.Show.S01E01-GRP"))
+      fireEvent.pointerLeave(screen.getByText("Example.Show.S01E01-GRP"))
+      act(() => {
+        vi.advanceTimersByTime(450)
+      })
+      expect(screen.queryByRole("tooltip")).toBeNull()
+      expect(document.querySelector("[data-slot=truncated-text]")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe("tracker column in incognito mode", () => {
@@ -210,5 +266,47 @@ describe("tracker column in incognito mode", () => {
 
   it("shows the customized name with incognito mode off", () => {
     expect(trackerCell("tracker", incognitoView()).textContent).toBe("Planted Tracker")
+  })
+
+  it("keeps the tracker tooltip open when the pointer leaves the trigger after opening, and closes on dismiss", () => {
+    vi.useFakeTimers()
+    try {
+      delete (window as Window & { ontouchstart?: unknown }).ontouchstart
+      const container = trackerCell("tracker", incognitoView())
+      const trigger = () => within(container).getByText("Planted Tracker")
+
+      fireEvent.pointerEnter(trigger())
+      fireEvent.pointerMove(trigger())
+      act(() => {
+        vi.advanceTimersByTime(450)
+      })
+      expect(screen.queryByRole("tooltip")?.textContent).toContain("tracker.planted.invalid")
+
+      fireEvent.pointerLeave(trigger())
+      expect(screen.queryByRole("tooltip")?.textContent).toContain("tracker.planted.invalid")
+
+      fireEvent.keyDown(document, { key: "Escape" })
+      expect(screen.queryByRole("tooltip")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("does not open a tracker tooltip if the pointer leaves before the delay finishes", () => {
+    vi.useFakeTimers()
+    try {
+      delete (window as Window & { ontouchstart?: unknown }).ontouchstart
+      trackerCell("tracker", incognitoView())
+
+      fireEvent.pointerEnter(screen.getByText("Planted Tracker"))
+      fireEvent.pointerMove(screen.getByText("Planted Tracker"))
+      fireEvent.pointerLeave(screen.getByText("Planted Tracker"))
+      act(() => {
+        vi.advanceTimersByTime(450)
+      })
+      expect(screen.queryByRole("tooltip")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

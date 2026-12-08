@@ -112,6 +112,10 @@ function formatRelativeToNow(date: Date, addSuffix = true): string {
 }
 
 const formatterCache = new Map<string, Intl.DateTimeFormat>()
+const dateAndTimeFormatterCache = new Map<string, { dateFormatter?: Intl.DateTimeFormat; timeFormatter: Intl.DateTimeFormat }>()
+const MAX_TIMESTAMP_CACHE = 4096
+let timestampCacheScope = ""
+const timestampFormatCache = new Map<number, string>()
 
 function getFormatter(locales: string[], options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const key = JSON.stringify([locales, options])
@@ -123,59 +127,103 @@ function getFormatter(locales: string[], options: Intl.DateTimeFormatOptions): I
   return formatter
 }
 
-function formatDateAndTime(date: Date, preferences: DateTimePreferences, includeSeconds = false): string {
+function getDateAndTimeFormatters(preferences: DateTimePreferences, includeSeconds: boolean) {
+  const language = getCurrentLanguage()
+  const key = `${language}|${preferences.dateFormat}|${preferences.timezone ?? ""}|${preferences.timeFormat}|${includeSeconds ? "1" : "0"}`
+  let cached = dateAndTimeFormatterCache.get(key)
+  if (cached) {
+    return { key, formatters: cached }
+  }
+
   const timeZone = preferences.timezone
   const hour12 = preferences.timeFormat === "12h"
   const secondOption = includeSeconds ? { second: "2-digit" as const } : {}
 
   switch (preferences.dateFormat) {
-    case "iso": {
-      const dateFormatter = getFormatter(getDateLocales("iso"), {
-        timeZone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      })
-      const timeFormatter = getFormatter(getDisplayLocales(), {
-        timeZone,
-        hour: "2-digit",
-        minute: "2-digit",
-        ...secondOption,
-        hour12,
-      })
-      return `${dateFormatter.format(date)} ${timeFormatter.format(date)}`
-    }
+    case "iso":
+      cached = {
+        dateFormatter: getFormatter(getDateLocales("iso"), {
+          timeZone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }),
+        timeFormatter: getFormatter(getDisplayLocales(), {
+          timeZone,
+          hour: "2-digit",
+          minute: "2-digit",
+          ...secondOption,
+          hour12,
+        }),
+      }
+      break
     case "us":
-      return getFormatter(getDateLocales("us"), {
-        timeZone,
-        month: "2-digit",
-        day: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        ...secondOption,
-        hour12,
-      }).format(date)
+      cached = {
+        timeFormatter: getFormatter(getDateLocales("us"), {
+          timeZone,
+          month: "2-digit",
+          day: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          ...secondOption,
+          hour12,
+        }),
+      }
+      break
     case "eu":
-      return getFormatter(getDateLocales("eu"), {
-        timeZone,
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        ...secondOption,
-        hour12,
-      }).format(date)
+      cached = {
+        timeFormatter: getFormatter(getDateLocales("eu"), {
+          timeZone,
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          ...secondOption,
+          hour12,
+        }),
+      }
+      break
     default:
-      return getFormatter(getDisplayLocales(), {
-        timeZone,
-        hour: "2-digit",
-        minute: "2-digit",
-        ...secondOption,
-        hour12,
-      }).format(date)
+      cached = {
+        timeFormatter: getFormatter(getDisplayLocales(), {
+          timeZone,
+          hour: "2-digit",
+          minute: "2-digit",
+          ...secondOption,
+          hour12,
+        }),
+      }
+      break
   }
+
+  dateAndTimeFormatterCache.set(key, cached)
+  return { key, formatters: cached }
+}
+
+function formatDateAndTime(timestamp: number, preferences: DateTimePreferences, includeSeconds = false): string {
+  const { key, formatters } = getDateAndTimeFormatters(preferences, includeSeconds)
+  if (timestampCacheScope !== key) {
+    timestampCacheScope = key
+    timestampFormatCache.clear()
+  }
+
+  const cached = timestampFormatCache.get(timestamp)
+  if (cached !== undefined) {
+    return cached
+  }
+
+  const date = new Date(timestamp * 1000)
+  const formatted = formatters.dateFormatter
+    ? `${formatters.dateFormatter.format(date)} ${formatters.timeFormatter.format(date)}`
+    : formatters.timeFormatter.format(date)
+
+  if (timestampFormatCache.size >= MAX_TIMESTAMP_CACHE) {
+    timestampFormatCache.clear()
+  }
+  timestampFormatCache.set(timestamp, formatted)
+  return formatted
 }
 
 function formatDateOnlyAbsolute(date: Date, preferences: { dateFormat: DateTimePreferences["dateFormat"]; timezone?: string }, weekday?: "short"): string {
@@ -219,14 +267,13 @@ export function formatTimestamp(timestamp: number, preferences?: DateTimePrefere
   if (!timestamp || timestamp === 0) return getNotAvailable()
 
   const prefs = preferences || getStoredPreferences()
-  const date = new Date(timestamp * 1000)
 
   if (prefs.dateFormat === "relative") {
-    return formatRelativeToNow(date)
+    return formatRelativeToNow(new Date(timestamp * 1000))
   }
 
   try {
-    return formatDateAndTime(date, prefs, includeSeconds)
+    return formatDateAndTime(timestamp, prefs, includeSeconds)
   } catch (error) {
     console.error("Error formatting timestamp:", error)
     return new Date(timestamp * 1000).toLocaleString(getDisplayLocales())

@@ -169,6 +169,7 @@ export function useTorrentsList(
   const pendingEdits = usePendingTorrentEdits()
   const [hasLoadedAll, setHasLoadedAll] = useState(false)
   const lastRequestTimeRef = useRef(0)
+  const requestedPageRef = useRef(-1)
   const [lastKnownTotal, setLastKnownTotal] = useState(0)
   const [lastProcessedPage, setLastProcessedPage] = useState(-1)
   const [lastStreamSnapshot, setLastStreamSnapshot] = useState<TorrentResponse | null>(null)
@@ -358,8 +359,11 @@ export function useTorrentsList(
         setLastKnownTotal(data.total)
       }
 
-      if (currentPage === 0 && typeof data.hasMore === "boolean") {
-        setHasLoadedAll(!data.hasMore)
+      if (currentPage === 0) {
+        setLastProcessedPage(prev => (prev === -1 ? 0 : prev))
+        if (typeof data.hasMore === "boolean") {
+          setHasLoadedAll(!data.hasMore)
+        }
       }
     },
     [currentPage, queryClient, rememberCountsSnapshot, streamQueryKey, updateAppInfoCache, updateMetadataCache, useCrossInstanceEndpoint, viewScopeKey]
@@ -394,6 +398,7 @@ export function useTorrentsList(
     })
     setCurrentPage(0)
     lastRequestTimeRef.current = 0
+    requestedPageRef.current = -1
     setAllTorrents([])
     setHasLoadedAll(false)
     setLastKnownTotal(0)
@@ -651,16 +656,27 @@ export function useTorrentsList(
       return
     }
 
-    if (now - lastRequestTimeRef.current < 500) {
-      return
-    }
-
-    lastRequestTimeRef.current = now
     if (isError && currentPage !== lastProcessedPage) {
+      if (now - lastRequestTimeRef.current < 500) {
+        return
+      }
+      lastRequestTimeRef.current = now
       void refetch()
       return
     }
-    setCurrentPage(prev => prev + 1)
+
+    if (currentPage !== lastProcessedPage) {
+      return
+    }
+
+    const nextPage = currentPage + 1
+    if (requestedPageRef.current >= nextPage) {
+      return
+    }
+
+    requestedPageRef.current = nextPage
+    lastRequestTimeRef.current = now
+    setCurrentPage(nextPage)
   }
 
   const effectiveTotalCount =

@@ -81,6 +81,7 @@ import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import { useTorrentSelectionContext, type ListFacts } from "@/contexts/TorrentSelectionContext"
 import { useCrossSeedFilter } from "@/hooks/useCrossSeedFilter"
 import { useInstanceCapabilities, useInstancesSupport } from "@/hooks/useInstanceCapabilities"
+import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { usePersistedGroupCopies } from "@/hooks/usePersistedGroupCopies"
 import { usePersistedCompactViewState, type ViewMode } from "@/hooks/usePersistedCompactViewState"
 import { useSubcategoriesEnabled } from "@/hooks/usePreferenceValues"
@@ -255,6 +256,7 @@ function SwipeableCard({
   supportsTrackerHealth,
   trackerIcons,
   trackerCustomizationLookup,
+  canHover,
 }: {
   torrent: Torrent
   copyGroup: CopyGroupRow<Torrent>
@@ -277,6 +279,7 @@ function SwipeableCard({
   supportsTrackerHealth: boolean
   trackerIcons?: Record<string, string>
   trackerCustomizationLookup?: TrackerCustomizationLookup
+  canHover: boolean
 }) {
   const { t } = useTranslation("torrents")
   const torrent = useMemo(
@@ -363,6 +366,7 @@ function SwipeableCard({
       hiddenTicks={copyGroup.hiddenTicks}
       name={displayName}
       size={viewMode === "normal" ? "normal" : "dense"}
+      canHover={canHover}
       onToggle={onToggleCopyGroup}
     />
   )
@@ -761,6 +765,7 @@ export function TorrentCardsMobile({
   onManualCrossSeed,
 }: TorrentCardsMobileProps) {
   const { t } = useTranslation("torrents")
+  const canHover = useMediaQuery("(hover: hover)")
   const isAllInstancesView = isAllInstancesScope(instanceId)
   const [sortState, setSortState] = useClientSetting<MobileSortState>(
     `${MOBILE_SORT_STORAGE_KEY}:${instanceId}`,
@@ -1330,6 +1335,7 @@ export function TorrentCardsMobile({
                   supportsTrackerHealth={supportsTrackerHealth}
                   trackerIcons={trackerIcons}
                   trackerCustomizationLookup={trackerCustomizationLookup}
+                  canHover={canHover}
                 />
               </div>
             )
