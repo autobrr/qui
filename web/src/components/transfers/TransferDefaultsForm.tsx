@@ -41,9 +41,10 @@ function DefaultsSection({ saved, instances }: { saved: TransferFormValue; insta
   }
   const mutation = useMutation({
     mutationFn: transfersApi.saveDefaults,
-    onSuccess: async (defaults) => {
+    onSuccess: async (defaults, submitted) => {
       await queryClient.cancelQueries({ queryKey: transferDefaultsQuery.queryKey })
       queryClient.setQueryData(transferDefaultsQuery.queryKey, defaults)
+      setDraft(current => JSON.stringify(transferDefaultsOf(current)) === JSON.stringify(submitted) ? transferFormOf(defaults, instances) : current)
       toast.success(t("settings.saved"))
     },
   })

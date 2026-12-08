@@ -136,4 +136,19 @@ describe("TransferDefaultsForm", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("homelab"))
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true)
   })
+
+  it("shows what the server kept when it drops a target that was deleted during the save", async () => {
+    server.use(http.put("*/api/transfers/defaults", async ({ request }) => {
+      saved.push(await request.json() as TransferDefaults)
+      stored = { ...saved[0], targetInstanceId: null }
+      return HttpResponse.json(stored)
+    }))
+    renderForm()
+    await pick("Target instance", "homelab")
+    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" })
+    fireEvent.click(save)
+    await waitFor(() => expect(saved).toHaveLength(1))
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("No instance"))
+    expect(save.disabled).toBe(true)
+  })
 })
