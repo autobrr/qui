@@ -293,7 +293,7 @@ func NewServer(deps *Dependencies) *Server {
 }
 
 func (s *Server) transferRoutes(r chi.Router) {
-	r.Route("/transfers", handlers.NewTransfersHandler(s.transferService, s.transfers, s.automationStore).Routes)
+	r.Route("/transfers", handlers.NewTransfersHandler(s.transferService, s.transfers, s.automationStore, s.syncManager).Routes)
 	r.Route("/shares", handlers.NewSharesHandler(s.shareService).Routes)
 }
 

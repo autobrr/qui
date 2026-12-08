@@ -254,5 +254,31 @@
     "after": "Traitement de la source",
     "removePlaced": "Suppression des fichiers placés",
     "fallBackToSftp": "Copie par SFTP à la place"
+  },
+  "batch": {
+    "from": "Depuis {{instance}}",
+    "plan": "qui lance un Transfert pour chaque torrent, ou pour chaque groupe de torrents qui partagent des fichiers. Un message affiche la progression.",
+    "newCategories": "{{instance}} crée chaque catégorie qui lui manque.",
+    "planning": "{{planned, number}} sur {{total, number}} planifiés",
+    "route": "De {{source}} vers {{target}}",
+    "stop": "Arrêter",
+    "done_one": "{{count, number}} torrent démarré",
+    "done_other": "{{count, number}} torrents démarrés",
+    "transfers_one": "En {{count, number}} transfert",
+    "transfers_other": "En {{count, number}} transferts",
+    "skipped_one": "{{count, number}} ignoré : {{reason}}",
+    "skipped_other": "{{count, number}} ignorés : {{reason}}",
+    "stopped_one": "Arrêté avant {{count, number}} torrent",
+    "stopped_other": "Arrêté avant {{count, number}} torrents",
+    "lost": "qui a redémarré pendant qu'il planifiait les Transferts",
+    "lostHint": "Cochez de nouveau les torrents pour lancer leurs Transferts.",
+    "reasons": {
+      "held": "Un autre Transfert retient le torrent.",
+      "moving": "qBittorrent déplace le torrent.",
+      "incomplete": "Le torrent n'est pas complet.",
+      "other": "Autres raisons. Le journal de qui nomme chaque torrent."
+    },
+    "uniqueSize": "Taille unique",
+    "freeAt": "Espace libre dans {{folder}}. Certains torrents peuvent arriver dans d'autres dossiers. À son tour, chaque Transfert vérifie l'espace libre dans le dossier parent commun de ses torrents, si qui peut le lire. Un disque monté sous ce dossier n'est pas vérifié."
   }
 }

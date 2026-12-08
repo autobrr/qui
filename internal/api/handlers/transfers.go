@@ -18,6 +18,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/transfer"
 )
 
@@ -26,13 +27,14 @@ type RuleReader interface {
 }
 
 type TransfersHandler struct {
-	service *transfer.Service
-	store   *transfer.Store
-	rules   RuleReader
+	service     *transfer.Service
+	store       *transfer.Store
+	rules       RuleReader
+	syncManager *qbittorrent.SyncManager
 }
 
-func NewTransfersHandler(service *transfer.Service, store *transfer.Store, rules RuleReader) *TransfersHandler {
-	return &TransfersHandler{service: service, store: store, rules: rules}
+func NewTransfersHandler(service *transfer.Service, store *transfer.Store, rules RuleReader, syncManager *qbittorrent.SyncManager) *TransfersHandler {
+	return &TransfersHandler{service: service, store: store, rules: rules, syncManager: syncManager}
 }
 
 func (h *TransfersHandler) Routes(r chi.Router) {
@@ -40,6 +42,11 @@ func (h *TransfersHandler) Routes(r chi.Router) {
 	r.Get("/", h.List)
 	r.Post("/summary", h.Summary)
 	r.Post("/bulk", h.Bulk)
+	r.Get("/batches", h.Batches)
+	r.Post("/batches", h.StartBatch)
+	r.Post("/batches/summary", h.BatchSummary)
+	r.Post("/batches/{batchID}/stop", h.StopBatch)
+	r.Delete("/batches/{batchID}", h.DismissBatch)
 	r.Get("/{transferID}", h.Get)
 	r.Post("/{transferID}/retry", h.Retry)
 	r.Post("/{transferID}/cancel", h.Cancel)
@@ -47,8 +54,12 @@ func (h *TransfersHandler) Routes(r chi.Router) {
 }
 
 type startTransferRequest struct {
+	Hash string `json:"hash"`
+	transferChoices
+}
+
+type transferChoices struct {
 	SourceInstanceID   int            `json:"sourceInstanceId"`
-	Hash               string         `json:"hash"`
 	TargetInstanceID   int            `json:"targetInstanceId"`
 	SavePath           string         `json:"savePath"`
 	SavePathFromSource bool           `json:"savePathFromSource"`
@@ -94,6 +105,12 @@ func readTransferRequest(w http.ResponseWriter, r *http.Request) (transfer.Reque
 		RespondError(w, http.StatusBadRequest, "sourceInstanceId, hash, and targetInstanceId are required")
 		return transfer.Request{}, false
 	}
+	parsed, ok := req.request(w)
+	parsed.Hash = req.Hash
+	return parsed, ok
+}
+
+func (req transferChoices) request(w http.ResponseWriter) (transfer.Request, bool) {
 	way, ok := transfer.ForcedWays[req.Way]
 	if !ok {
 		RespondError(w, http.StatusBadRequest, "way must be auto, copy, or bittorrent")
@@ -111,7 +128,6 @@ func readTransferRequest(w http.ResponseWriter, r *http.Request) (transfer.Reque
 	}
 	return transfer.Request{
 		SourceInstanceID: req.SourceInstanceID,
-		Hash:             req.Hash,
 		TargetInstanceID: req.TargetInstanceID,
 		Placement:        transfer.PlacementRequest{SavePath: savePath, Category: category, Tags: req.Tags, TagsFromSource: req.TagsFromSource},
 		LeaveCrossSeeds:  req.LeaveCrossSeeds,
@@ -160,8 +176,9 @@ type transferCounts struct {
 }
 
 type transferListResponse struct {
-	Rows   []transferRow  `json:"rows"`
-	Counts transferCounts `json:"counts"`
+	Rows     []transferRow  `json:"rows"`
+	BatchIDs []int64        `json:"batchIds"`
+	Counts   transferCounts `json:"counts"`
 }
 
 type transferMember struct {
@@ -256,7 +273,12 @@ func (h *TransfersHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	names := &ruleNames{rules: h.rules, names: map[[2]int]string{}}
-	res := transferListResponse{Rows: make([]transferRow, 0, len(list.Rows)), Counts: transferCounts(list.Counts)}
+	res := transferListResponse{Rows: make([]transferRow, 0, len(list.Rows)), BatchIDs: []int64{}, Counts: transferCounts(list.Counts)}
+	if h.service != nil {
+		for _, b := range h.service.Batches() {
+			res.BatchIDs = append(res.BatchIDs, b.ID)
+		}
+	}
 	for _, row := range list.Rows {
 		res.Rows = append(res.Rows, h.row(r.Context(), row, names))
 	}

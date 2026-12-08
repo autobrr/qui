@@ -84,6 +84,7 @@ type disk struct {
 	writes               []diskWrite
 	creates              map[string]int
 	writers, mostWriters int
+	statfsAt             []string
 }
 
 type diskWrite struct {
@@ -101,6 +102,9 @@ func (d *disk) Statfs(ctx context.Context, path string) (*fsops.StatfsResult, er
 	if d.onStatfs != nil {
 		d.onStatfs()
 	}
+	d.mu.Lock()
+	d.statfsAt = append(d.statfsAt, path)
+	d.mu.Unlock()
 	if d.free > 0 {
 		return &fsops.StatfsResult{BytesAvailable: d.free, BytesTotal: d.free}, nil
 	}

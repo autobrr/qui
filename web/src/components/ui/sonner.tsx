@@ -7,13 +7,19 @@ import { Toaster as Sonner } from "sonner"
 
 import { useTheme } from "@/hooks/useTheme"
 
-const Toaster = () => {
+export const aboveBottomBar = "above-bottom-bar"
+
+const bottomBarGap = "calc(env(safe-area-inset-bottom) + var(--bottom-bars, 4rem) + 1rem)"
+
+const Toaster = ({ id }: { id?: typeof aboveBottomBar }) => {
   const { showsDark } = useTheme()
   return (
     <Sonner
+      id={id}
       theme={showsDark ? "dark" : "light"}
       className="toaster group"
-      mobileOffset={{ top: "calc(env(safe-area-inset-top) + 16px)" }}
+      offset={id ? { bottom: bottomBarGap } : undefined}
+      mobileOffset={{ top: "calc(env(safe-area-inset-top) + 16px)", ...(id && { bottom: bottomBarGap }) }}
       style={
         {
           "--normal-bg": "var(--popover)",

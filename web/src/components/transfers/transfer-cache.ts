@@ -27,7 +27,7 @@ export function withoutRows(list: TransferList, drop: (row: TransferRow) => bool
     const bucket = buckets[row.state]
     counts[bucket] = Math.max(0, counts[bucket] - 1)
   }
-  return { rows: list.rows.filter(row => !drop(row)), counts }
+  return { ...list, rows: list.rows.filter(row => !drop(row)), counts }
 }
 
 export function stillCancelling(cancelled: ReadonlySet<number>, rows: readonly TransferRow[]): ReadonlySet<number> {

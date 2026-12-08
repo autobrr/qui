@@ -947,6 +947,19 @@
         "Swipe the panel down or tap the close button to close it."
       ]
     },
+    "web/src/components/transfers/TransferBatchDialog.tsx#TransferBatchDialog": {
+      "routes": [
+        "/_authenticated",
+        "__root__"
+      ],
+      "steps": [
+        "Open an instance with at least two torrents.",
+        "Tick two or more torrents in the torrent list.",
+        "Right-click a ticked torrent and click Transfer to instance…. On a phone, tap More in the bar at the bottom, then Transfer to instance….",
+        "Pick the target instance and read the summary.",
+        "Click Start Transfer to start the batch, or Close to leave."
+      ]
+    },
     "web/src/components/transfers/TransferDetailsDialog.tsx#TransferDetailsDialog": {
       "routes": [
         "/_authenticated/transfers"

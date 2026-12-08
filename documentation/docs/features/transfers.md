@@ -23,7 +23,7 @@ If the target already has the files, or both instances read the same disk, a Tra
 
 You can start a Transfer in two ways:
 
-- In the torrent list, right-click one torrent and click **Transfer to instance…**. On a phone, press and hold one torrent to select it. Then tap **More** in the bar at the bottom, and tap **Transfer to instance…**. The dialog shows a summary before the start: the torrents of the group, their size, the way that qui uses, and the free space on the target. If the target has less free space than the Transfer needs, a warning shows next to **Start Transfer**. A warning also shows there if qui cannot see the files on the target.
+- In the torrent list, right-click one torrent and click **Transfer to instance…**, or tick several torrents (see [Start many Transfers](#start-many-transfers)). On a phone, press and hold one torrent to select it. Then tap **More** in the bar at the bottom, and tap **Transfer to instance…**. The dialog shows a summary before the start: the torrents of the group, their size, the way that qui uses, and the free space on the target. If the target has less free space than the Transfer needs, a warning shows next to **Start Transfer**. A warning also shows there if qui cannot see the files on the target.
 - In an automation, add the action **Transfer to Instance**. Each torrent that matches the rule starts one Transfer. A [Transfer torrent](#transfer-torrent) has one exception, for cross-seeds on hardlinks. A dry run lists the Transfers that the rule starts in a live run. See [Automations](./automations.md#transfer-to-instance).
 
 The dialog and the action have the same fields:
@@ -42,6 +42,24 @@ The dialog and the action have the same fields:
 qui runs three Transfers at a time for each source instance. The other Transfers of that source wait. If two Transfers write at the same path on the target, they run one after the other, and the second Transfer uses the files of the first. Before a Transfer starts, qui checks the free space on the target, and reserves the space for each running Transfer to the same target.
 
 On qBittorrent 5.1 and 5.2 with no file access to the target, qBittorrent reports the free space only at its default save path. For another save path, the summary shows "Free space unknown".
+
+## Start many Transfers
+
+Tick two or more torrents of one instance in the torrent list, right-click one, and click **Transfer to instance…**. On a phone, press and hold to select, tick more, tap **More** in the bottom bar, then **Transfer to instance…**. The item does not show for torrents from more than one instance, or with **Select all** (not supported yet).
+
+The dialog has the same fields as for one torrent, applied to every ticked torrent. The summary shows the count, the way, the Unique size, and the free space on the target. The size shows once qui knows which torrents share files, so shared files count once. The free space is that of the save path that you give, or else of the default save path of the target. When torrents can land in other folders, from their category or their save path on the source, the summary names the folder of the free space. At its turn, each Transfer checks the free space at the top folder that its torrents share. A disk mounted below that folder is not checked, so check its space yourself. On qBittorrent 5.1 and 5.2 with no file access to the target, qui cannot read the free space of a folder other than the default save path: that Transfer starts without the check and says so in its log, so check the space of that folder yourself. qui does not plan before the start, so the summary lists no groups or cross-seeds.
+
+After you click **Start Transfer**, the dialog closes. qui plans the ticked torrents one at a time, with the same checks as for one torrent. It starts one Transfer for each torrent or group that shares files. A ticked cross-seed of a torrent in a started Transfer joins it, with no second Transfer.
+
+A message at the bottom of every page shows "Planned X of Y" and **Stop**. On a phone or a tablet, it sits above the bars at the bottom. **Stop** ends planning: started Transfers continue, and unplanned torrents do not start. When planning ends, the message shows the following until you close it:
+
+- How many torrents started, in how many Transfers.
+- How many qui skipped and why, such as "Another Transfer holds the torrent.", "The torrent is not complete.", or a refusal from [Requirements](#requirements).
+- How many torrents qui did not plan because you stopped.
+
+**Show Transfers** opens [The Transfers page](#the-transfers-page), where started Transfers show and run three at a time for each source instance.
+
+One instance plans one batch at a time. While one plans, qui refuses another from that source with `qui still starts the Transfers of another batch from this instance. Wait until it ends, or stop it.`
 
 ## Keep the files where they are
 

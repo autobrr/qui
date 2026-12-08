@@ -254,5 +254,31 @@
     "after": "S'està gestionant l'origen",
     "removePlaced": "S'estan eliminant els fitxers col·locats",
     "fallBackToSftp": "S'està copiant per SFTP en lloc seu"
+  },
+  "batch": {
+    "from": "Des de {{instance}}",
+    "plan": "qui inicia una Transferència per a cada torrent, o per a cada grup de torrents que comparteixen fitxers. Un missatge mostra el progrés.",
+    "newCategories": "{{instance}} crea cada categoria que no té.",
+    "planning": "{{planned, number}} de {{total, number}} planificats",
+    "route": "De {{source}} a {{target}}",
+    "stop": "Atura",
+    "done_one": "{{count, number}} torrent iniciat",
+    "done_other": "{{count, number}} torrents iniciats",
+    "transfers_one": "En {{count, number}} transferència",
+    "transfers_other": "En {{count, number}} transferències",
+    "skipped_one": "{{count, number}} omès: {{reason}}",
+    "skipped_other": "{{count, number}} omesos: {{reason}}",
+    "stopped_one": "Aturat abans de {{count, number}} torrent",
+    "stopped_other": "Aturat abans de {{count, number}} torrents",
+    "lost": "qui s'ha reiniciat mentre planificava les Transferències",
+    "lostHint": "Torna a marcar els torrents per iniciar les seves Transferències.",
+    "reasons": {
+      "held": "Una altra Transferència reté el torrent.",
+      "moving": "qBittorrent està movent el torrent.",
+      "incomplete": "El torrent no està complet.",
+      "other": "Altres motius. El registre de qui indica cada torrent."
+    },
+    "uniqueSize": "Mida única",
+    "freeAt": "Espai lliure a {{folder}}. Alguns torrents poden anar a altres carpetes. Quan li toca, cada Transferència comprova l'espai lliure a la carpeta superior que comparteixen els seus torrents, si qui el pot llegir. Un disc muntat dins d'aquesta carpeta no es comprova."
   }
 }

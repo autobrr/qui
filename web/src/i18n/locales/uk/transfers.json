@@ -290,5 +290,39 @@
     "after": "Обробка вихідного екземпляра",
     "removePlaced": "Вилучення розміщених файлів",
     "fallBackToSftp": "Натомість копіювання через SFTP"
+  },
+  "batch": {
+    "from": "З {{instance}}",
+    "plan": "qui запускає одне перенесення для кожного торента або для кожної групи торентів зі спільними файлами. Повідомлення показує поступ.",
+    "newCategories": "{{instance}} створює кожну категорію, якої в нього немає.",
+    "planning": "Сплановано {{planned, number}} з {{total, number}}",
+    "route": "З {{source}} до {{target}}",
+    "stop": "Зупинити",
+    "done_one": "Запущено {{count, number}} торент",
+    "done_few": "Запущено {{count, number}} торенти",
+    "done_many": "Запущено {{count, number}} торентів",
+    "done_other": "Запущено {{count, number}} торента",
+    "transfers_one": "У {{count, number}} перенесенні",
+    "transfers_few": "У {{count, number}} перенесеннях",
+    "transfers_many": "У {{count, number}} перенесеннях",
+    "transfers_other": "У {{count, number}} перенесення",
+    "skipped_one": "{{count, number}} пропущено: {{reason}}",
+    "skipped_few": "{{count, number}} пропущено: {{reason}}",
+    "skipped_many": "{{count, number}} пропущено: {{reason}}",
+    "skipped_other": "{{count, number}} пропущено: {{reason}}",
+    "stopped_one": "Зупинено перед {{count, number}} торентом",
+    "stopped_few": "Зупинено перед {{count, number}} торентами",
+    "stopped_many": "Зупинено перед {{count, number}} торентами",
+    "stopped_other": "Зупинено перед {{count, number}} торента",
+    "lost": "qui перезапустився під час планування перенесень",
+    "lostHint": "Позначте торенти знову, щоб запустити їхні перенесення.",
+    "reasons": {
+      "held": "Інше перенесення утримує торент.",
+      "moving": "qBittorrent переміщує торент.",
+      "incomplete": "Торент не завершено.",
+      "other": "Інші причини. Журнал qui називає кожен торент."
+    },
+    "uniqueSize": "Унікальний розмір",
+    "freeAt": "Вільне місце в {{folder}}. Деякі торенти можуть потрапити в інші теки. У свою чергу кожне перенесення перевіряє вільне місце у спільній верхній теці своїх торентів, якщо qui може його прочитати. Диск, змонтований усередині цієї теки, не перевіряється."
   }
 }

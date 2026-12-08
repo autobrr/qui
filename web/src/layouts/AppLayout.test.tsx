@@ -51,6 +51,7 @@ vi.mock("@/components/layout/MobileFooterNav", () => ({ MobileFooterNav: () => <
 vi.mock("@/components/layout/PageVersionBar", () => ({ PageVersionBar: () => null }))
 vi.mock("@/components/layout/RouteProgress", () => ({ RouteProgress: () => null }))
 vi.mock("@/components/command-palette/CommandPalette", () => ({ CommandPalette: () => null }))
+vi.mock("@/components/transfers/TransferBatchToasts", () => ({ TransferBatchToasts: () => null }))
 vi.mock("@/components/konami/KonamiEasterEgg", () => ({ KonamiEasterEgg: () => null }))
 vi.mock("@/components/problem-reports/LazyProblemReportDialogRoot", () => ({ LazyProblemReportDialogRoot: () => null }))
 vi.mock("@/components/support/LazySupportDialogRoot", () => ({ LazySupportDialogRoot: () => null }))

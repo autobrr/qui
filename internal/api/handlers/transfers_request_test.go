@@ -14,7 +14,7 @@ import (
 )
 
 func TestATransferRequestWithAPartFromTheSourceAndAValueGets400(t *testing.T) {
-	h := NewTransfersHandler(nil, nil, nil)
+	h := NewTransfersHandler(nil, nil, nil, nil)
 	for _, tc := range []struct {
 		name, body, want string
 	}{
