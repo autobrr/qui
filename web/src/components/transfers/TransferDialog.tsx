@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { DialogActions } from "@/components/kit/DialogActions"
 import { FormPlaceholder } from "@/components/kit/Placeholder"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { SectionError } from "@/components/kit/Section"
 import { Button } from "@/components/ui/button"
 import { BetaBadge } from "@/components/transfers/BetaBadge"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { LoadingNote } from "@/components/ui/loading-note"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TruncatedText } from "@/components/ui/truncated-text"
@@ -20,7 +21,7 @@ import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { AlertTriangle, ChevronDown, Info, Loader2, ShieldCheck } from "lucide-react"
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { TransferForm } from "./TransferForm"
@@ -98,60 +99,60 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
     if (noFileAccess) warnings.push(t("summary.noFileAccess", { instance: names.target }))
   }
 
+  const note = (
+    <div className="space-y-1.5">
+      {stacked && <SummaryLine state={state} />}
+      <div className={cn("space-y-1 transition-opacity", state.kind === "summary" && !state.current && "opacity-50")}>
+        {warnings.length > 0 ? <Warnings warnings={warnings} /> : (
+          <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+            <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden />
+            <span>{t("dialog.verified")}</span>
+          </p>
+        )}
+      </div>
+    </div>
+  )
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent onOpenAutoFocus={focusDialog} className="flex max-h-[90dvh] w-full max-w-[95vw] flex-col gap-0 p-0 !top-[5dvh] !translate-y-0 sm:!top-[7.5dvh] sm:max-h-[85dvh] sm:max-w-2xl lg:max-w-5xl">
-        <DialogHeader className="flex-shrink-0 border-b px-5 pt-5 pb-3 pr-12 text-left sm:px-6">
-          <DialogTitle className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></DialogTitle>
-          <DialogDescription className="[overflow-wrap:anywhere]"><TruncatedText wrap className="line-clamp-2">{shownName}</TruncatedText></DialogDescription>
-        </DialogHeader>
-
-        <ScrollBody>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            {ready ? <TransferForm value={value} onChange={setValue} defaults={base} targets={targets} /> : failed.length > 0 ? <SectionError queries={failed} /> : <FormPlaceholder fields={3} />}
-            {stacked ? (
-              <SummaryTorrents state={state} hash={hash} />
-            ) : (
-              <div className="relative min-h-[28rem]">
-                <SummaryPanel state={state} hash={hash} className="absolute inset-0" />
-              </div>
-            )}
+    <ResponsiveDialog
+      kind="form"
+      size="xl"
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenAutoFocus={focusDialog}
+      title={<span className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></span>}
+      description={<TruncatedText wrap className="line-clamp-2">{shownName}</TruncatedText>}
+      footer={(
+        <DialogActions note={note}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>{t("dialog.cancel")}</Button>
+          <Button
+            className="sm:min-w-36"
+            disabled={!current}
+            pending={start.isPending}
+            onClick={() => request && start.mutate(request, { onSuccess: closeAfterStart })}
+          >
+            {start.isPending ? t("dialog.starting") : t("dialog.start")}
+          </Button>
+        </DialogActions>
+      )}
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {ready ? <TransferForm value={value} onChange={setValue} defaults={base} targets={targets} /> : failed.length > 0 ? <SectionError queries={failed} /> : <FormPlaceholder fields={3} />}
+        {stacked ? (
+          <SummaryTorrents state={state} hash={hash} />
+        ) : (
+          <div className="relative min-h-[28rem]">
+            <SummaryPanel state={state} hash={hash} className="absolute inset-0" />
           </div>
-        </ScrollBody>
-
-        <div className="flex flex-shrink-0 flex-col gap-3 border-t bg-background px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:px-6">
-          <div className="min-w-0 flex-1 space-y-1.5">
-            {stacked && <SummaryLine state={state} />}
-            <div className={cn("space-y-1 transition-opacity", state.kind === "summary" && !state.current && "opacity-50")}>
-              {warnings.length > 0 ? <Warnings warnings={warnings} /> : (
-                <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                  <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden />
-                  <span>{t("dialog.verified")}</span>
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="flex gap-2 sm:justify-end">
-            <Button variant="outline" className="h-11 px-5 sm:h-10" onClick={() => onOpenChange(false)}>{t("dialog.cancel")}</Button>
-            <Button className="h-11 flex-1 sm:h-10 sm:min-w-36 sm:flex-none" disabled={!current} pending={start.isPending} onClick={() => request && start.mutate(request, { onSuccess: closeAfterStart })}>
-              {start.isPending ? t("dialog.starting") : t("dialog.start")}
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        )}
+      </div>
+    </ResponsiveDialog>
   )
 }
 
 function focusDialog(event: Event) {
   event.preventDefault()
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
-}
-
-function ScrollBody({ children }: { children: ReactNode }) {
-  const body = useRef<HTMLDivElement>(null)
-  const more = useMoreBelow(body, null)
-  return <div ref={body} className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6", more && fadeBelow)}>{children}</div>
 }
 
 type SummaryState =

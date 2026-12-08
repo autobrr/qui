@@ -15,6 +15,7 @@ import "@/i18n"
 import { useIncognito } from "@/lib/incognito"
 import type { Share, ShareSettings, StartSharesRequest } from "@/lib/shares-api"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, search, children, ...props }: { to: string; search?: Record<string, string>; children: ReactNode }) => (
@@ -270,5 +271,19 @@ describe("ShareDialog", () => {
 
     await waitFor(() => expect(clipboard.copied).toHaveLength(1))
     expect(clipboard.copied[0]).toContain("Example.Movie.2024.1080p.WEB-DL-GRP")
+  })
+
+  it.each([
+    ["upright", "sheet-content"],
+    ["tablet", "dialog-content"],
+  ] as const)("on a %s screen, renders a %s panel without focusing the days input", async (screenKind, slot) => {
+    stubPhone(screenKind)
+    renderDialog()
+    const dialog = await screen.findByRole("dialog")
+    const days = await screen.findByLabelText("Days until a Share ends")
+
+    expect(dialog.getAttribute("data-slot")).toBe(slot)
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).not.toBe(days)
   })
 })

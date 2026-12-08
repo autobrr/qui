@@ -139,11 +139,9 @@ const settingsFiles = [
 ]
 
 const settingsKitAllowlist = [
-  'src/components/settings/ApiKeysManager.tsx',
-  'src/components/settings/{RestartButton,InstallUpdateButton,RestartOverlay}.tsx',
+  'src/components/settings/RestartOverlay.tsx',
   'src/components/display-profiles/NewDisplayProfileDialog.tsx',
   'src/components/themes/CustomThemeEditor.tsx',
-  'src/components/themes/ThemeMenuDialog.tsx',
 ]
 
 const rawTextFieldSelectors = [{

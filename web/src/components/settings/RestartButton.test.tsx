@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { RestartButton } from "@/components/settings/RestartButton"
 import { api } from "@/lib/api"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 
 const i18n = vi.hoisted(() => ({ t: (key: string) => key }))
 vi.mock("react-i18next", () => ({ useTranslation: () => i18n }))
@@ -205,5 +206,18 @@ describe("RestartButton", () => {
     expect(location.assign).not.toHaveBeenCalled()
     expect(serviceWorker.getRegistrations).not.toHaveBeenCalled()
     expect(cacheStorage.keys).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["upright", true],
+    ["tablet", false],
+  ] as const)("on a %s screen, renders the restart confirmation as a drawer (%s) with Cancel focused", async (screenKind, asDrawer) => {
+    stubPhone(screenKind)
+    renderButton()
+    fireEvent.click(await screen.findByText("application.restart.button"))
+
+    const dialog = screen.getByRole("alertdialog")
+    expect(dialog.hasAttribute("data-vaul-drawer")).toBe(asDrawer)
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "common:actions.cancel" }))
   })
 })

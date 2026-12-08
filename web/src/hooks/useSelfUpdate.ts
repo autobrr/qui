@@ -167,11 +167,11 @@ export function useSelfUpdate() {
         return
       }
       setConfirmOpen(open)
-      if (!open) {
+      if (!open && actionMutation.isError) {
         actionMutation.reset()
       }
     },
-    restart: () => actionMutation.mutate({ kind: "restart" }),
+    restart: () => actionMutation.mutateAsync({ kind: "restart" }),
     install: (tag: string) => actionMutation.mutate({ kind: "update", tag }),
     shrink: async () => (await actionMutation.mutateAsync({ kind: "shrink" })) !== null,
     pending: actionMutation.isPending,
