@@ -39,6 +39,7 @@ import { getTotalSize } from "@/lib/torrent-utils"
 import { api } from "@/lib/api"
 import { buildTorrentFieldRequest, type TorrentFieldName, type TorrentFieldScope, type TorrentFieldSelection } from "@/lib/torrent-field-request"
 import { isAllInstancesScope } from "@/lib/instances"
+import { loadAheadRowCount } from "@/lib/load-more-window"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { navigateWithSearch } from "@/lib/router-search"
 import { useVirtualizer } from "@tanstack/react-virtual"
@@ -1004,24 +1005,24 @@ export function TorrentCardsMobile({
   }, [publishSummary, actionTarget, totalSize, excludedSize, instanceId, instanceIds, listFacts])
   useEffect(() => () => publishSummary(null), [publishSummary])
 
+  const estimatedRowHeight = viewMode === "ultra-compact" ? 32 : viewMode === "compact" ? 90 : 180
+  const loadAheadRows = loadAheadRowCount(estimatedRowHeight)
+
   const virtualizer = useVirtualizer({
     count: loadedRows,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => viewMode === "ultra-compact" ? 32 : viewMode === "compact" ? 90 : 180,
+    estimateSize: () => estimatedRowHeight,
     overscan: 5,
     getItemKey: useCallback((index: number) => {
       const torrent = visibleRows[index]
       return torrent ? getSelectionIdentity(torrent) : `loading-${index}`
     }, [visibleRows, getSelectionIdentity]),
-    onChange: (instance, sync) => {
-      const vRows = instance.getVirtualItems();
-      const lastItem = vRows.at(-1);
-
-      const shouldCheckLoadMore = !sync || !instance.isScrolling
+    onChange: (instance) => {
+      const lastVisibleIndex = instance.range?.endIndex
       const scrolledPastRows = (instance.scrollOffset ?? 0) > instance.getTotalSize()
 
-      if (shouldCheckLoadMore && !scrolledPastRows && lastItem && lastItem.index >= loadedRows - 20 && hasMoreRows) {
-        reportNearEnd();
+      if (!scrolledPastRows && lastVisibleIndex !== undefined && lastVisibleIndex >= loadedRows - loadAheadRows && hasMoreRows) {
+        reportNearEnd()
       }
     },
   })

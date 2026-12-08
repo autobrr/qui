@@ -5,6 +5,7 @@
 
 import { useKeyboardNavigation } from "@/hooks/useKeyboardNavigation"
 import type { ViewMode } from "@/hooks/usePersistedCompactViewState"
+import { loadAheadRowCount } from "@/lib/load-more-window"
 import { viewModeRowHeight } from "@/lib/torrent-table/row-height"
 import { nextScrollWindow, type ScrollWindow } from "@/lib/torrent-table/scroll-window"
 import type { TorrentRow } from "@/components/torrents/tanstackTableFeatures"
@@ -12,8 +13,6 @@ import { useVirtualizer, type Range, type VirtualItem, type Virtualizer } from "
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react"
 
 const SCROLL_TOP_THRESHOLD = 300
-const LOAD_AHEAD_PX = 6000
-const MIN_LOAD_AHEAD_ROWS = 100
 
 export interface UseTorrentTableVirtualizationParams {
   scrollElementRef?: RefObject<HTMLDivElement | null>
@@ -79,7 +78,7 @@ export function useTorrentTableVirtualization({
     return Array.from({ length: next.end - next.start + 1 }, (_, i) => next.start + i)
   }, [estimatedRowHeight, restEpoch])
 
-  const loadAheadRows = Math.max(MIN_LOAD_AHEAD_ROWS, Math.ceil(LOAD_AHEAD_PX / estimatedRowHeight))
+  const loadAheadRows = loadAheadRowCount(estimatedRowHeight)
 
   const virtualizer = useVirtualizer({
     count: safeLoadedRows,
