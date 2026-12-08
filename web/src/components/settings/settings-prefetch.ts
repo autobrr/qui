@@ -7,7 +7,6 @@ import type { QueryClient } from "@tanstack/react-query"
 
 import { torznabIndexersQuery } from "@/components/indexers/indexer-queries"
 import { shareSettingsQueryOptions } from "@/components/shares/share-settings-query"
-import { transferDefaultsQuery } from "@/lib/transfers-api"
 import {
   apiKeysQuery,
   applicationInfoQuery,
@@ -51,9 +50,6 @@ export function prefetchSettingsSection(client: QueryClient, tab: SettingsTab): 
       return
     case "shares":
       void client.prefetchQuery(shareSettingsQueryOptions)
-      return
-    case "transfers":
-      void client.prefetchQuery(transferDefaultsQuery)
       return
     case "indexers":
       void client.prefetchQuery(torznabIndexersQuery)

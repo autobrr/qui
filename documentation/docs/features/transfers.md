@@ -65,7 +65,7 @@ One instance plans one batch at a time. While one plans, qui refuses another fro
 
 ## Transfer defaults
 
-In **Settings → Transfers**, you can set defaults for every field of the Transfer dialog, stored on the server so every browser and device uses the same values. The Transfer dialog opens with these values for one or many torrents, and a new **Transfer to Instance** action in an automation starts with them too. A saved automation keeps its own values when you change the defaults.
+In **Settings → Transfers**, you can set defaults for every field of the Transfer dialog, stored on the server so every browser and device uses the same values. The Transfer dialog opens with these values for one or many torrents, and a new **Transfer to Instance** action in an automation starts with them too. A saved rule keeps its own values when you change the defaults.
 
 In the dialog, the badge on **More options** counts the fields that differ from the defaults. If the default target was deleted or is the source instance, the dialog starts with no target, and you pick one. The factory defaults leave the target, save path, and extra tags empty, keep the source category and tags, move cross-seeds, remove the torrent and its files from the source, start the torrent on the target, and set **Way** to **Auto**.
 

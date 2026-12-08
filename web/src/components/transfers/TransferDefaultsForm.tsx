@@ -17,10 +17,10 @@ import { emptyTransferForm, transferDefaultsOf, transferFormOf, type TransferFor
 
 export function TransferDefaultsForm() {
   const { t } = useTranslation("transfers")
-  const query = useQuery(transferDefaultsQuery)
+  const query = useQuery({ ...transferDefaultsQuery, refetchOnMount: "always" })
   const { instances } = useInstances()
 
-  if (!query.data || !instances) {
+  if (!query.data || !query.isFetchedAfterMount || !instances) {
     return <Section title={t("settings.title")} description={t("settings.description")} queries={[query]} loadingShape="form" />
   }
   return <DefaultsSection saved={transferFormOf(query.data, instances)} instances={instances} />

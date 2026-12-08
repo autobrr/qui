@@ -62,9 +62,10 @@ func TestTheTransferDefaultsRefuseAChoiceThatATransferCannotUsePostgresIntegrati
 	engines(t, func(t *testing.T, db *database.DB) {
 		store := open(t, db)
 		for name, edit := range map[string]func(d *transfer.Defaults){
-			"an unknown After": func(d *transfer.Defaults) { d.After = "keepEverything" },
-			"an unknown way":   func(d *transfer.Defaults) { d.Way = "ftp" },
-			"no way":           func(d *transfer.Defaults) { d.Way = "" },
+			"an unknown After":                     func(d *transfer.Defaults) { d.After = "keepEverything" },
+			"an unknown way":                       func(d *transfer.Defaults) { d.Way = "ftp" },
+			"no way":                               func(d *transfer.Defaults) { d.Way = "" },
+			"a category that leaves the save path": func(d *transfer.Defaults) { d.Placement.Category = transfer.Given("tv/../..") },
 		} {
 			invalid := transfer.FactoryDefaults()
 			edit(&invalid)

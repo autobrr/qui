@@ -11753,8 +11753,7 @@ components:
           description: The category on the target. Leave it empty when categoryFromSource is true.
         categoryFromSource:
           type: boolean
-          default: true
-          description: Keep the category of the source. A save with this field and a category gets 400.
+          description: Keep the category of the source. A save with this field and a category gets 400. The factory value is true.
         tags:
           type: array
           items:
@@ -11762,8 +11761,7 @@ components:
           description: The tags on the target. With tagsFromSource, the tags that qui adds to the tags of the source.
         tagsFromSource:
           type: boolean
-          default: true
-          description: Keep the tags of the source
+          description: Keep the tags of the source. The factory value is true.
         leaveCrossSeeds:
           type: boolean
           default: false

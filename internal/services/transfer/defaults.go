@@ -38,6 +38,9 @@ func (d Defaults) validate() error {
 	if _, ok := ForcedWays[d.Way]; !ok || d.Way == "" {
 		return fmt.Errorf("%w: way must be auto, copy, or bittorrent", ErrInvalidDefaults)
 	}
+	if leavesFolder(d.Placement.Category.value) {
+		return fmt.Errorf("%w: the category %q leaves the save path", ErrInvalidDefaults, d.Placement.Category.value)
+	}
 	return nil
 }
 

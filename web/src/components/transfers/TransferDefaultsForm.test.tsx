@@ -47,9 +47,9 @@ beforeEach(() => {
 
 afterEach(cleanup)
 
-function renderForm() {
+function renderForm(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <TooltipProvider>
         <TransferDefaultsForm />
       </TooltipProvider>
@@ -79,6 +79,14 @@ describe("TransferDefaultsForm", () => {
     await waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0]).toEqual({ ...factory, targetInstanceId: 2, after: "keepFiles" })
     await waitFor(() => expect(save.disabled).toBe(true))
+  })
+
+  it("shows the values of the server, not an older copy that this browser holds", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(["transferDefaults"], factory)
+    stored = { ...factory, targetInstanceId: 2 }
+    renderForm(client)
+    expect((await screen.findByRole("combobox", { name: "Target instance" })).textContent).toContain("homelab")
   })
 
   it("clears a saved target with No instance", async () => {
