@@ -1438,6 +1438,25 @@ func TestTransferKeepsSourceFiles(t *testing.T) {
 		require.Empty(t, tree(t, r.srcDir))
 		require.Contains(t, logOf(record), "Removed the torrent and its files from seedbox.")
 	})
+	t.Run("the read before the removal leaves out a cross-seed added after the last read", func(t *testing.T) {
+		r := newRig(t)
+		r.src.PartialUpdates, r.src.LeaveOutNew = true, true
+		s := newShow(t, showName)
+		r.seed(s)
+		episode := ""
+		r.dst.SetOnWrite(func(endpoint string) {
+			if endpoint == "torrents/start" && episode == "" {
+				episode = r.seedEpisode(s)
+			}
+		})
+
+		record := r.run(r.request(s))
+
+		require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+		require.False(t, r.src.Has(s.hash))
+		require.True(t, r.src.Has(episode))
+		require.Equal(t, contents(s, showName), tree(t, r.srcDir))
+	})
 	t.Run("the Sync snapshot of the source is older than the read before the removal", func(t *testing.T) {
 		r := newRig(t)
 		s := newShow(t, showName)

@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,6 +22,7 @@ type Owner struct {
 	interval      time.Duration
 	firstSyncWait time.Duration
 	background    context.Context
+	leftOutAt     atomic.Uint64
 
 	mu         sync.Mutex
 	running    *syncRun
@@ -33,13 +35,25 @@ type Owner struct {
 
 func New(client *qbt.Client, options qbt.SyncOptions) *Owner {
 	options.SealSnapshots = options.SealSnapshots || testing.Testing() || !buildinfo.IsRelease(buildinfo.Version)
-	return &Owner{
-		sync:          qbt.NewSyncManager(client, options),
+	o := &Owner{
 		readsSync:     options.DynamicSync,
 		interval:      options.SyncInterval,
 		firstSyncWait: cmp.Or(client.GetHTTPClient().Timeout, qbt.DefaultTimeout),
 		background:    context.Background(),
 	}
+	onLeftOut := options.OnTorrentsLeftOut
+	options.OnTorrentsLeftOut = func(hashes []string) {
+		o.leftOutAt.Store(o.sync.SnapshotUnchecked().Number())
+		if onLeftOut != nil {
+			onLeftOut(hashes)
+		}
+	}
+	o.sync = qbt.NewSyncManager(client, options)
+	return o
+}
+
+func (o *Owner) LeftOutTorrents(snapshot *qbt.SyncSnapshot) bool {
+	return snapshot != nil && snapshot.Number() == o.leftOutAt.Load()
 }
 
 func (o *Owner) Snapshot() *qbt.SyncSnapshot {
