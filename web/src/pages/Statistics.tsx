@@ -6,12 +6,13 @@
 import { Page } from "@/components/layout/Page"
 import { SectionError } from "@/components/kit/Section"
 import { ChartPlaceholder, TablePlaceholder } from "@/components/kit/Placeholder"
-import { DeletedTorrents } from "@/components/statistics/DeletedTorrents"
+import { DeletedTorrents, DeletedTorrentsHeader } from "@/components/statistics/DeletedTorrents"
 import { EventsChart } from "@/components/statistics/EventsChart"
 import { GroupTable } from "@/components/statistics/GroupTable"
 import { InstanceFilter, PeriodPicker, SeriesColorPicker, type InstanceOption, type PeriodChoice } from "@/components/statistics/StatisticsControls"
 import { LibraryGrowthChart } from "@/components/statistics/LibraryGrowthChart"
 import { CHART_HEIGHT, StatisticsDescriptionPlaceholder, StatisticsPlaceholder, StatisticsToolbarPlaceholder } from "@/components/statistics/StatisticsPlaceholder"
+import { PairedTableCard, TableCardHeader } from "@/components/statistics/TableCard"
 import { Tile, TILE_GRID } from "@/components/statistics/Tile"
 import { TopTorrents } from "@/components/statistics/TopTorrents"
 import { useStatisticsPeriod } from "@/hooks/useStatisticsPeriod"
@@ -407,7 +408,7 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
         </Card>
 
         <div className="grid gap-4 sm:gap-6 @[118rem]:grid-cols-2">
-          <Card className="gap-0 overflow-hidden pt-4 pb-4 sm:pt-6">
+          <PairedTableCard>
             <GroupTable
               listScope={listScope}
               grouping={grouping}
@@ -424,30 +425,34 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
               displayName={tableName}
               onPrefetch={prefetchGroupings}
             />
-          </Card>
+          </PairedTableCard>
 
-          <Card className="gap-0 overflow-hidden pt-4 pb-4 sm:pt-6">
-            <CardHeader className="px-4 pb-4 sm:px-6">
-              <CardTitle className="flex items-center gap-1.5">
-                {t("topTorrents.title")}
-                <FieldHelp>
-                  <span className="block space-y-1">
-                    <span className="block">{t("topTorrents.note")}</span>
-                    <span className="block">{t("topTorrents.seededNote")}</span>
-                  </span>
-                </FieldHelp>
-              </CardTitle>
-              <CardDescription>{t("topTorrents.description")}</CardDescription>
-            </CardHeader>
-            {statusQuery.error ? (
-              <div className="px-4 sm:px-6"><SectionError queries={[statusQuery]} /></div>
-            ) : ready ? (
-              <TopTorrents scope={listScope} torrents={shown.torrents} failed={top.failed} period={shown.period} instances={selected} since={since} displayGroup={displayName} />
-            ) : (
-              <TablePlaceholder className="border-t" />
-            )}
-            {!period.from && <p className="px-4 pt-3 text-xs text-muted-foreground sm:px-6">{t("table.baselineNote")}</p>}
-          </Card>
+          <PairedTableCard>
+            <TableCardHeader
+              title={
+                <>
+                  {t("topTorrents.title")}
+                  <FieldHelp>
+                    <span className="block space-y-1">
+                      <span className="block">{t("topTorrents.note")}</span>
+                      <span className="block">{t("topTorrents.seededNote")}</span>
+                    </span>
+                  </FieldHelp>
+                </>
+              }
+              description={t("topTorrents.description")}
+            />
+            <div>
+              {statusQuery.error ? (
+                <div className="px-4 sm:px-6"><SectionError queries={[statusQuery]} /></div>
+              ) : ready ? (
+                <TopTorrents scope={listScope} torrents={shown.torrents} failed={top.failed} period={shown.period} instances={selected} since={since} displayGroup={displayName} />
+              ) : (
+                <TablePlaceholder className="border-t" />
+              )}
+              {!period.from && <p className="px-4 pt-3 text-xs text-muted-foreground sm:px-6">{t("table.baselineNote")}</p>}
+            </div>
+          </PairedTableCard>
         </div>
 
         <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
@@ -491,12 +496,11 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
         </div>
 
         <Card className="gap-0 overflow-hidden pt-4 pb-4 sm:pt-6">
-          <CardHeader className="px-4 pb-4 sm:px-6">
-            <CardTitle>{t("deletes.title")}</CardTitle>
-            <CardDescription>{t("deletes.description")}</CardDescription>
-          </CardHeader>
           {statusQuery.error ? (
-            <div className="px-4 sm:px-6"><SectionError queries={[statusQuery]} /></div>
+            <>
+              <DeletedTorrentsHeader />
+              <div className="px-4 sm:px-6"><SectionError queries={[statusQuery]} /></div>
+            </>
           ) : ready ? (
             <DeletedTorrents
               scope={listScope}
@@ -505,7 +509,10 @@ export function Statistics({ initialPreset }: { initialPreset?: PeriodPreset }) 
               displayGroup={displayName}
             />
           ) : (
-            <TablePlaceholder className="border-t" />
+            <>
+              <DeletedTorrentsHeader />
+              <TablePlaceholder className="border-t" />
+            </>
           )}
         </Card>
 

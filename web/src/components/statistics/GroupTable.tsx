@@ -8,8 +8,8 @@ import { SectionError } from "@/components/kit/Section"
 import { Facts, type FactItem } from "@/components/statistics/Facts"
 import { GroupChart } from "@/components/statistics/GroupChart"
 import { RowLimit } from "@/components/statistics/RowLimit"
+import { TableCardHeader } from "@/components/statistics/TableCard"
 import { TorrentMarks } from "@/components/statistics/TopTorrents"
-import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartStyle, type ChartConfig } from "@/components/ui/chart"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -233,13 +233,12 @@ export function GroupTable({ listScope, grouping, onGroupingChange, rows, failed
 
   return (
     <>
-      <CardHeader className="px-4 pb-4 sm:px-6">
-        <CardTitle>{t("table.title")}</CardTitle>
-        <CardDescription>{tracker ? t("table.descriptionTracker") : shownGrouping === "category" ? t("table.descriptionCategory") : t("table.descriptionRelease")}</CardDescription>
-      </CardHeader>
-      <div className="space-y-3">
+      <TableCardHeader
+        title={t("table.title")}
+        description={tracker ? t("table.descriptionTracker") : shownGrouping === "category" ? t("table.descriptionCategory") : t("table.descriptionRelease")}
+      >
         {narrow ? (
-          <div className="flex items-center gap-2 px-4 sm:px-6">
+          <div className="flex items-center gap-2">
             <span className="shrink-0 text-xs text-muted-foreground">{t("table.groupBy")}</span>
             <Select value={grouping} onValueChange={pick} onOpenChange={opened => opened && onPrefetch?.()}>
               <SelectTrigger size="sm" className="min-w-0">
@@ -252,20 +251,23 @@ export function GroupTable({ listScope, grouping, onGroupingChange, rows, failed
             {stale && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
           </div>
         ) : (
-          <div className="flex items-center gap-3 overflow-x-auto px-6">
-            <span className="shrink-0 text-xs text-muted-foreground">{t("table.groupBy")}</span>
-            <Tabs value={grouping} onValueChange={pick}>
-              <TabsList>
-                {TABLE_GROUPINGS.map(value => (
-                  <TabsTrigger key={value} value={value} className="px-3" onPointerEnter={() => onPrefetch?.(value)} onFocus={() => onPrefetch?.(value)}>
-                    {groupingLabel(value)}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-            {stale && <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />}
+          <div className="overflow-x-auto @3xl/card-header:overflow-visible">
+            <div className="relative w-fit">
+              <Tabs value={grouping} onValueChange={pick}>
+                <TabsList aria-label={t("table.groupBy")}>
+                  {TABLE_GROUPINGS.map(value => (
+                    <TabsTrigger key={value} value={value} className="px-3" onPointerEnter={() => onPrefetch?.(value)} onFocus={() => onPrefetch?.(value)}>
+                      {groupingLabel(value)}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+              {stale && <Loader2 className="absolute top-1/2 left-full ml-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground @3xl/card-header:right-full @3xl/card-header:left-auto @3xl/card-header:mr-2 @3xl/card-header:ml-0" />}
+            </div>
           </div>
         )}
+      </TableCardHeader>
+      <div className="space-y-3">
         {failed.length > 0 ? (
           <div className="px-4 sm:px-6"><SectionError queries={failed} /></div>
         ) : !shownRows || !visible ? (
