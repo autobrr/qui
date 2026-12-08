@@ -5,7 +5,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Loader2, MessageSquareWarning } from "lucide-react"
-import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react"
+import { memo, useMemo, useRef, useState, type RefObject } from "react"
+import { flushSync } from "react-dom"
 import { Trans, useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -19,7 +20,7 @@ import {
 } from "@/components/problem-reports/draft"
 import { FactsPlaceholder } from "@/components/kit/Placeholder"
 import { problemReportFactsQuery, useWarmProblemReport } from "@/components/problem-reports/facts"
-import { closeProblemReport, openProblemReport, useProblemReportOpenState } from "@/components/problem-reports/open"
+import { closeProblemReport, openProblemReport, showProblemReportView, useProblemReportOpenState } from "@/components/problem-reports/open"
 import { Refusal, ReportsOffNotice } from "@/components/problem-reports/Refusal"
 import { isReportsOff, refreshWhenReportsOff } from "@/components/problem-reports/reports-off"
 import { useReportImage } from "@/components/problem-reports/report-image"
@@ -99,6 +100,11 @@ export function ProblemReportDialogRoot() {
   const available = useProblemReportsAvailable()
   const sent = view === "sent"
   const composable = available || !sent
+  const textRef = useRef<HTMLTextAreaElement>(null)
+  const backToReport = () => {
+    flushSync(() => showProblemReportView("compose"))
+    textRef.current?.focus()
+  }
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && closeProblemReport()}>
@@ -110,19 +116,18 @@ export function ProblemReportDialogRoot() {
       >
         {composable && (
           <div className={sent ? "hidden" : "contents"}>
-            <ProblemReportForm subject={subject} wide={wide} hidden={sent} />
+            <ProblemReportForm subject={subject} wide={wide} hidden={sent} textRef={textRef} />
           </div>
         )}
-        {sent && <SentReportsView composable={composable} />}
+        {sent && <SentReportsView composable={composable} onBack={backToReport} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSubject; wide: boolean; hidden: boolean }) {
+function ProblemReportForm({ subject, wide, hidden, textRef }: { subject: ProblemReportSubject; wide: boolean; hidden: boolean; textRef: RefObject<HTMLTextAreaElement | null> }) {
   const { t } = useTranslation("common")
   const queryClient = useQueryClient()
-  const textRef = useRef<HTMLTextAreaElement>(null)
   const { text, logScope, attempt } = useProblemReportDraft()
   const [browser] = useState(browserFacts)
   const [failed] = useState(failedRequests)
@@ -166,12 +171,6 @@ function ProblemReportForm({ subject, wide, hidden }: { subject: ProblemReportSu
     setUploaded(0)
     sendMutation.mutate({ facts, image: image.image, sent: startProblemReportDraftSend(newSubmissionId, reportKey(subjectReport(subject, subjectKept, facts)) + image.key + senderKey(shownSender)) }, { onSuccess: closeProblemReport })
   }
-
-  const wasHidden = useRef(hidden)
-  useEffect(() => {
-    if (wasHidden.current && !hidden) textRef.current?.focus()
-    wasHidden.current = hidden
-  }, [hidden])
 
   const setText = (next: string) => updateProblemReportDraft({ text: next })
   const setLogScope = (next: ProblemReportLogScope) => updateProblemReportDraft({ logScope: next })

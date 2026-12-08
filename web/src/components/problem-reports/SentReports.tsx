@@ -60,7 +60,7 @@ export function SentReportsEntry({ reports }: { reports: ListedProblemReport[] |
   )
 }
 
-export function SentReportsView({ composable }: { composable: boolean }) {
+export function SentReportsView({ composable, onBack }: { composable: boolean; onBack: () => void }) {
   const { t } = useTranslation("common")
   const sentQuery = useSentReports()
   const { data } = sentQuery
@@ -98,7 +98,7 @@ export function SentReportsView({ composable }: { composable: boolean }) {
       )}
       {composable && (
         <div className="flex items-center gap-2 border-t px-4 py-2.5 pl-11">
-          <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => showProblemReportView("compose")}>
+          <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={onBack}>
             {t("problemReports.sentReports.back")}
           </Button>
         </div>
