@@ -65,6 +65,10 @@ type GroupFinder interface {
 	FindDeleteMatches(ctx context.Context, selection map[int][]string) (*crossseed.DeleteMatchesResponse, error)
 }
 
+type indexKeeper interface {
+	KeepDeleteMatchIndex() *crossseed.DeleteMatchFinder
+}
+
 type Deps struct {
 	Store      *Store
 	Instances  *models.InstanceStore

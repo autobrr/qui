@@ -30,11 +30,11 @@ type RouteReader interface {
 	Get(ctx context.Context, sourceInstanceID int) (*models.CrossSeedRoute, error)
 }
 
-func (s *Service) groupOf(ctx context.Context, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, err error) {
+func (s *Service) groupOf(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, err error) {
 	group = []*source{first}
 	seen := map[infohash.Hash]bool{first.hash: true}
 	for frontier := []string{first.hash.String()}; len(frontier) > 0; {
-		res, err := s.deps.Groups.FindDeleteMatches(ctx, map[int][]string{instanceID: frontier})
+		res, err := groups.FindDeleteMatches(ctx, map[int][]string{instanceID: frontier})
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("find the torrents that share the files: %w", err)
 		}
@@ -84,8 +84,22 @@ func stayLine(stay int, from, target *models.Instance) string {
 		`To move %s too, select the way "Auto" or "Copy through qui".`, who, from.Name, read, them)
 }
 
-func (s *Service) groupToTake(ctx context.Context, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, err error) {
-	group, stay, left, err = s.groupOf(ctx, instanceID, first, way, allowed)
+func (s *Service) groupsOf(req Request) GroupFinder {
+	if req.groups != nil {
+		return req.groups
+	}
+	return s.deps.Groups
+}
+
+func (s *Service) batchGroups() GroupFinder {
+	if keeper, ok := s.deps.Groups.(indexKeeper); ok {
+		return keeper.KeepDeleteMatchIndex()
+	}
+	return s.deps.Groups
+}
+
+func (s *Service) groupToTake(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, err error) {
+	group, stay, left, err = s.groupOf(ctx, groups, instanceID, first, way, allowed)
 	if err != nil {
 		return nil, nil, nil, err
 	}
