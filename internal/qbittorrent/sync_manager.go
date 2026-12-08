@@ -1176,11 +1176,8 @@ func (sm *SyncManager) RequireSnapshotAsNewAs(ctx context.Context, fresh FreshSn
 	if err != nil {
 		return err
 	}
-	switch snapshot := syncManager.SnapshotUnchecked(); {
-	case snapshot == nil || snapshot.Number() < fresh.number:
+	if snapshot := syncManager.SnapshotUnchecked(); snapshot == nil || snapshot.Number() < fresh.number {
 		return fmt.Errorf("the Sync snapshot of instance %d is older than its fresh read", fresh.instanceID)
-	case syncManager.LeftOutTorrents(snapshot):
-		return fmt.Errorf("the Sync snapshot of instance %d left out new torrents until the next full update", fresh.instanceID)
 	}
 	return nil
 }
@@ -1192,6 +1189,15 @@ func (sm *SyncManager) syncFresh(ctx context.Context, instanceID int) (*syncowne
 	}
 	if err := syncManager.SyncNext(ctx); err != nil {
 		return nil, fmt.Errorf("refresh maindata: %w", err)
+	}
+	if !syncManager.LeftOutTorrents(syncManager.SnapshotUnchecked()) {
+		return syncManager, nil
+	}
+	if err := syncManager.SyncNext(ctx); err != nil {
+		return nil, fmt.Errorf("refresh maindata after an update that left out new torrents: %w", err)
+	}
+	if syncManager.LeftOutTorrents(syncManager.SnapshotUnchecked()) {
+		return nil, errors.New("refresh maindata: the full update after an update that left out new torrents left out torrents too")
 	}
 	return syncManager, nil
 }

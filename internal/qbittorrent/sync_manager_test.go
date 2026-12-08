@@ -3310,6 +3310,57 @@ func TestFreshReadSendsOneUpdateWhenNoneRuns(t *testing.T) {
 	require.Error(t, sm.RequireSnapshotAsNewAs(t.Context(), FreshSnapshot{instanceID: 1}), "no fresh read")
 }
 
+func TestFreshReadSendsTheFullUpdateAfterAnUpdateThatLeftOutATorrent(t *testing.T) {
+	t.Parallel()
+
+	for name, fullLeavesOut := range map[string]bool{"the full update brings it in": false, "the full update leaves it out too": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
+			client := &Client{api: qbtClient, instanceID: 1, syncManager: syncowner.New(qbtClient, qbt.DefaultSyncOptions())}
+			client.updateHealthStatus(true)
+			sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
+			var rids []string
+			serveInProcess(qbtClient, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/v2/app/webapiVersion":
+					_, _ = w.Write([]byte("2.16.0"))
+					return
+				case "/api/v2/sync/maindata":
+				default:
+					http.NotFound(w, r)
+					return
+				}
+				rid := r.URL.Query().Get("rid")
+				rids = append(rids, rid)
+				switch {
+				case len(rids) == 1:
+					_, _ = fmt.Fprintf(w, `{"rid":1,"full_update":true,"torrents":{%q:{"name":"Quiet.Harbor.2024.1080p.WEB-DL-GRP","added_on":1}}}`, refHashOld)
+				case rid == "0" && !fullLeavesOut:
+					_, _ = fmt.Fprintf(w, `{"rid":3,"full_update":true,"torrents":{%q:{"name":"Quiet.Harbor.2024.1080p.WEB-DL-GRP","added_on":1},%q:{"name":"Quiet.Harbor.2024.1080p.WEB-DL-OTHER","added_on":2}}}`, refHashOld, refHashNew)
+				default:
+					_, _ = fmt.Fprintf(w, `{"rid":2,"torrents":{%q:{"progress":1}}}`, refHashNew)
+				}
+			}))
+			require.NoError(t, client.syncManager.Sync(t.Context()))
+
+			torrents, err := sm.GetTorrentRefsFresh(t.Context(), 1, TorrentRefFilter{})
+
+			require.Equal(t, []string{"0", "1", "0"}, rids, "the fresh read sends the full update after the update that left a torrent out")
+			if fullLeavesOut {
+				require.Error(t, err, "a fresh read never answers with a Sync snapshot that misses a torrent")
+				return
+			}
+			require.NoError(t, err)
+			hashes := make([]string, 0, len(torrents))
+			for _, torrent := range torrents {
+				hashes = append(hashes, torrent.Hash)
+			}
+			require.ElementsMatch(t, []string{refHashOld, refHashNew}, hashes)
+		})
+	}
+}
+
 func TestGetTorrentRefsWithinSyncsOnlyAnOlderSnapshot(t *testing.T) {
 	t.Parallel()
 
