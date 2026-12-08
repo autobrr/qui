@@ -88,7 +88,7 @@ The best day, the best month, and the weekend share count the whole period, also
 
 ## Table
 
-The table below the chart shows the numbers of the period for each tracker, each category, or each value of a release attribute. Use the **Group by** switch above the table to select **Tracker**, **Category**, **Release group**, **Resolution**, **Source**, or **Content type**. On a phone, **Group by** is a list.
+The table below the chart shows the numbers of the period for each tracker, each category, or each value of a release attribute. Use the switch above the table to select **Tracker**, **Category**, **Release group**, **Resolution**, **Source**, or **Content type**. On a phone, the switch is the list **Group by**.
 
 qui starts to load a grouping when you hold the pointer on its button, or when you open the list on a phone. Thus, the rows are often ready when you select the grouping. While the rows of the new grouping load, the table shows the rows of the last grouping, dimmed.
 
