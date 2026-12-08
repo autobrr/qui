@@ -14,9 +14,11 @@ import (
 	"sync/atomic"
 	"testing"
 
+	qbt "github.com/autobrr/go-qbittorrent"
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/dbinterface"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
@@ -315,6 +317,15 @@ func TestRetryKeepsTheLabelsOfATorrentThatTheTargetAlreadyHas(t *testing.T) {
 	failed := r.run(req)
 	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
 	require.True(t, r.dst.Has(s.hash), "the target took the add before the Transfer failed")
+	var listed []*qbt.Torrent
+	var err error
+	for range r.dst.ListAfterSyncs {
+		if listed, err = r.sync.GetTorrentRefsFresh(t.Context(), r.target.ID, qbittorrent.TorrentRefFilter{Hashes: hashes(s.hash)}); err != nil || len(listed) > 0 {
+			break
+		}
+	}
+	require.NoError(t, err)
+	require.NotEmpty(t, listed, "the target lists the torrent before the retry")
 	r.categoryAndTags(s.hash, "movies", "radarr")
 
 	id, err := r.svc.Retry(t.Context(), failed.ID)

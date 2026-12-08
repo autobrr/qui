@@ -441,7 +441,7 @@ func TestFolderCleanupTriggerSlowATMMove(t *testing.T) {
 				row := client.SyncOwner().SnapshotUnchecked().Torrents()[0]
 				return row.SavePath != before.SavePath && row.ContentPath == before.ContentPath
 			}, 5*time.Second, 20*time.Millisecond, "the cache must show the new save path with the old content path")
-			require.Eventually(t, func() bool { return r.stub.Syncs() >= syncs+2 }, 5*time.Second, 10*time.Millisecond)
+			require.Eventually(t, func() bool { return r.stub.Syncs() >= syncs+1 }, 5*time.Second, 10*time.Millisecond)
 
 			r.stub.FinishMoves()
 			r.requireGone(tc.left)
@@ -844,7 +844,7 @@ func TestEditPath(t *testing.T) {
 		require.Equal(t, []string{"keep"}, r.stub.Tags(hashA))
 		require.True(t, r.syncPending(), "an accepted edit starts a sync")
 		require.Eventually(t, func() bool { return !r.syncPending() }, 5*time.Second, 10*time.Millisecond)
-		require.Equal(t, syncs+2, r.stub.Syncs(), "an accepted edit starts one sync")
+		require.Equal(t, syncs+1, r.stub.Syncs(), "an accepted edit starts one sync")
 	})
 }
 

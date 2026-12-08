@@ -45,7 +45,7 @@ func TestARestoredCopyResumesNoTransferAndRetryStartsANewOne(t *testing.T) {
 	require.NoError(t, copied.Err)
 
 	r.db = openDB(t, copied.Path)
-	r.deps, r.instances, r.sync = wire(t, r.db, r.disk, r.now)
+	r.deps, r.instances, r.sync, r.pool = wire(t, r.db, r.disk, r.now)
 	r.store = r.deps.Store
 	r.start()
 	r.svc.Wait()

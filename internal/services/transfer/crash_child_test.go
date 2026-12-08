@@ -88,7 +88,7 @@ func TestTransferCrashChild(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(env), &plan))
 	db := openDB(t, plan.DB)
 	d := &disk{Backend: local.NewBackend(), unconfirmed: plan.Unconfirmed, damage: plan.Damage}
-	deps, _, _ := wire(t, db, d, func() time.Time { return clock })
+	deps, _, _, _ := wire(t, db, d, func() time.Time { return clock })
 	at := crashAt{Querier: db, fail: plan.FailSave}
 	switch kind, value, _ := strings.Cut(plan.At, ":"); kind {
 	case "before":

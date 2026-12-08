@@ -2342,18 +2342,94 @@ func TestDebouncedSyncFetchesFreshDataAfterCollapsingOntoInFlightSync(t *testing
 		<-leaderDone
 
 		synctest.Wait()
-		require.GreaterOrEqual(t, maindataCalls.Load(), int32(2),
-			"debounced sync collapsed onto the pre-mutation in-flight sync and never fetched fresh data")
+		require.Equal(t, int32(2), maindataCalls.Load(),
+			"the debounced sync waits for the in-flight sync and then fetches fresh data once")
 	})
 }
 
+func TestDebouncedSyncSendsOneUpdateWhenNoneRuns(t *testing.T) {
+	t.Parallel()
+
+	qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
+	qbtSync := syncowner.New(qbtClient, qbt.DefaultSyncOptions())
+
+	synctest.Test(t, func(t *testing.T) {
+		var maindataCalls atomic.Int32
+		var paused atomic.Bool
+		serveInProcess(qbtClient, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/api/v2/sync/maindata":
+				n := maindataCalls.Add(1)
+				state := qbt.TorrentStateUploading
+				if paused.Load() {
+					state = qbt.TorrentStateStoppedUp
+				}
+				_, _ = fmt.Fprintf(w, `{"rid":%d,"full_update":true,"torrents":{%q:{"name":"Quiet.Harbor.2024.1080p.WEB-DL-GRP","state":%q}}}`, n, refHashOld, state)
+			case "/api/v2/app/webapiVersion":
+				_, _ = w.Write([]byte("2.16.0"))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		client := &Client{api: qbtClient, syncManager: qbtSync}
+		sm := &SyncManager{syncDebounceDelay: time.Millisecond, syncDebounceMinJitter: time.Millisecond}
+		require.NoError(t, qbtSync.Sync(t.Context()))
+
+		paused.Store(true)
+		sm.syncAfterModification(1, client, "pause")
+		time.Sleep(time.Second)
+		synctest.Wait()
+
+		require.Equal(t, int32(2), maindataCalls.Load(), "the sync after the write sends one update request")
+		torrent, ok := qbtSync.SnapshotUnchecked().Torrent(refHashOld)
+		require.True(t, ok)
+		require.Equal(t, qbt.TorrentStateStoppedUp, torrent.State, "a read after the sync shows the write")
+	})
+}
+
+func TestDebouncedSyncWarnsOnlyWhenItsUpdateFails(t *testing.T) {
+	for name, fails := range map[string]bool{"the update fails": true, "the update succeeds": false} {
+		t.Run(name, func(t *testing.T) {
+			qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
+			qbtSync := syncowner.New(qbtClient, qbt.DefaultSyncOptions())
+			synctest.Test(t, func(t *testing.T) {
+				warnings := loggedTimes(t, "Failed to sync after modification")
+				serveInProcess(qbtClient, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					switch {
+					case r.URL.Path == "/api/v2/app/webapiVersion":
+						_, _ = w.Write([]byte("2.16.0"))
+					case r.URL.Path != "/api/v2/sync/maindata":
+						http.NotFound(w, r)
+					case fails:
+						_, _ = w.Write([]byte("no JSON"))
+					default:
+						_, _ = w.Write([]byte(`{"rid":1,"full_update":true}`))
+					}
+				}))
+				sm := &SyncManager{syncDebounceDelay: time.Millisecond, syncDebounceMinJitter: time.Millisecond}
+
+				sm.syncAfterModification(1, &Client{api: qbtClient, syncManager: qbtSync}, "pause")
+				time.Sleep(time.Second)
+				synctest.Wait()
+
+				require.Len(t, warnings(), map[bool]int{true: 1, false: 0}[fails])
+			})
+		})
+	}
+}
+
 func debouncedSyncTimes(t *testing.T) func() []time.Time {
+	t.Helper()
+	return loggedTimes(t, "Client pool is nil, skipping sync")
+}
+
+func loggedTimes(t *testing.T, message string) func() []time.Time {
 	t.Helper()
 	var mu sync.Mutex
 	var times []time.Time
 	originalLogger := log.Logger
 	log.Logger = log.Logger.Hook(zerolog.HookFunc(func(_ *zerolog.Event, _ zerolog.Level, msg string) {
-		if msg == "Client pool is nil, skipping sync" {
+		if msg == message {
 			mu.Lock()
 			times = append(times, time.Now())
 			mu.Unlock()
@@ -3208,7 +3284,81 @@ func testFreshReadSeesTorrentAddedDuringInFlightSync(t *testing.T, read func(ctx
 		res := <-readDone
 		require.NoError(t, res.err)
 		require.ElementsMatch(t, []string{refHashOld, refHashNew}, res.hashes)
+		require.Equal(t, int32(3), maindataCalls.Load(), "the fresh read waits for the running update and sends one more")
 	})
+}
+
+func TestFreshReadSendsOneUpdateWhenNoneRuns(t *testing.T) {
+	t.Parallel()
+
+	client, stub, sm, _ := newSyncedStubClient(t, "2.15.1")
+	require.NoError(t, client.SyncOwner().Sync(t.Context()))
+	syncs := stub.Syncs()
+
+	torrents, fresh, err := sm.GetTorrentRefsFreshSnapshot(t.Context(), 1, TorrentRefFilter{})
+
+	require.NoError(t, err)
+	require.Len(t, torrents, 1)
+	require.Equal(t, syncs+1, stub.Syncs(), "the fresh read sends one update request")
+	require.Equal(t, 1, fresh.InstanceID())
+	require.NoError(t, sm.RequireSnapshotAsNewAs(t.Context(), fresh), "the Sync snapshot of the fresh read")
+	require.NoError(t, client.SyncOwner().Sync(t.Context()))
+	require.NoError(t, sm.RequireSnapshotAsNewAs(t.Context(), fresh), "a newer Sync snapshot")
+	newer := fresh
+	newer.number = client.SyncOwner().SnapshotUnchecked().Number() + 1
+	require.Error(t, sm.RequireSnapshotAsNewAs(t.Context(), newer), "a Sync snapshot older than the fresh read")
+	require.Error(t, sm.RequireSnapshotAsNewAs(t.Context(), FreshSnapshot{instanceID: 1}), "no fresh read")
+}
+
+func TestFreshReadSendsTheFullUpdateAfterAnUpdateThatLeftOutATorrent(t *testing.T) {
+	t.Parallel()
+
+	for name, fullLeavesOut := range map[string]bool{"the full update brings it in": false, "the full update leaves it out too": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			qbtClient := qbt.NewClient(qbt.Config{Host: "http://qbt.example.invalid"})
+			client := &Client{api: qbtClient, instanceID: 1, syncManager: syncowner.New(qbtClient, qbt.DefaultSyncOptions())}
+			client.updateHealthStatus(true)
+			sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
+			var rids []string
+			serveInProcess(qbtClient, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/v2/app/webapiVersion":
+					_, _ = w.Write([]byte("2.16.0"))
+					return
+				case "/api/v2/sync/maindata":
+				default:
+					http.NotFound(w, r)
+					return
+				}
+				rid := r.URL.Query().Get("rid")
+				rids = append(rids, rid)
+				switch {
+				case len(rids) == 1:
+					_, _ = fmt.Fprintf(w, `{"rid":1,"full_update":true,"torrents":{%q:{"name":"Quiet.Harbor.2024.1080p.WEB-DL-GRP","added_on":1}}}`, refHashOld)
+				case rid == "0" && !fullLeavesOut:
+					_, _ = fmt.Fprintf(w, `{"rid":3,"full_update":true,"torrents":{%q:{"name":"Quiet.Harbor.2024.1080p.WEB-DL-GRP","added_on":1},%q:{"name":"Quiet.Harbor.2024.1080p.WEB-DL-OTHER","added_on":2}}}`, refHashOld, refHashNew)
+				default:
+					_, _ = fmt.Fprintf(w, `{"rid":2,"torrents":{%q:{"progress":1}}}`, refHashNew)
+				}
+			}))
+			require.NoError(t, client.syncManager.Sync(t.Context()))
+
+			torrents, err := sm.GetTorrentRefsFresh(t.Context(), 1, TorrentRefFilter{})
+
+			require.Equal(t, []string{"0", "1", "0"}, rids, "the fresh read sends the full update after the update that left a torrent out")
+			if fullLeavesOut {
+				require.Error(t, err, "a fresh read never answers with a Sync snapshot that misses a torrent")
+				return
+			}
+			require.NoError(t, err)
+			hashes := make([]string, 0, len(torrents))
+			for _, torrent := range torrents {
+				hashes = append(hashes, torrent.Hash)
+			}
+			require.ElementsMatch(t, []string{refHashOld, refHashNew}, hashes)
+		})
+	}
 }
 
 func TestGetTorrentRefsWithinSyncsOnlyAnOlderSnapshot(t *testing.T) {

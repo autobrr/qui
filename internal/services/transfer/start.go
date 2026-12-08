@@ -493,8 +493,11 @@ func (s *Service) has(ctx context.Context, instanceID int, hash infohash.Hash) (
 	return torrent != nil, err
 }
 
-func (s *Service) othersRead(ctx context.Context, instanceID int, hashes []string) (bool, error) {
-	res, err := s.deps.Groups.FindDeleteMatches(ctx, map[int][]string{instanceID: hashes})
+func (s *Service) othersRead(ctx context.Context, fresh qbittorrent.FreshSnapshot, hashes []string) (bool, error) {
+	if err := s.deps.Sync.RequireSnapshotAsNewAs(ctx, fresh); err != nil {
+		return true, err
+	}
+	res, err := s.deps.Groups.FindDeleteMatches(ctx, map[int][]string{fresh.InstanceID(): hashes})
 	if err != nil {
 		return true, err
 	}
