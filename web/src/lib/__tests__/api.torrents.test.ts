@@ -7,6 +7,7 @@ import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api } from "@/lib/api"
+import { transfersApi } from "@/lib/transfers-api"
 import { makeFilters } from "@/test/mockFilters"
 import { makeServerState } from "@/test/mockServerState"
 import { makeTorrent } from "@/test/mockTorrent"
@@ -406,6 +407,20 @@ describe("filters serialization (expandedCategories fold)", () => {
       return new HttpResponse(null, { status: 204 })
     }))
     await api.bulkAction(1, { hashes: [], action: "pause", selectAll: true, filters })
+    expectFolded(await bodyFilters())
+  })
+
+  it.each([
+    ["transfersApi.batchSummary", "*/api/transfers/batches/summary", transfersApi.batchSummary],
+    ["transfersApi.startBatch", "*/api/transfers/batches", transfersApi.startBatch],
+  ] as const)("%s", async (_name, path, send) => {
+    server.use(http.post(path, ({ request }) => {
+      capturedRequest = request.clone()
+      return HttpResponse.json({})
+    }))
+    await send({ sourceInstanceId: 1, targetInstanceId: 2, savePath: "", savePathFromSource: false, category: "", categoryFromSource: false, tags: [],
+      tagsFromSource: false, leaveCrossSeeds: false, after: "removeWithFiles", leaveStopped: false, way: "auto", hashes: [], selectAll: true, filters,
+      search: "" })
     expectFolded(await bodyFilters())
   })
 })
