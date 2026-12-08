@@ -826,5 +826,20 @@
       "public": "Público",
       "noTracker": "Sem tracker"
     }
+  },
+  "toasts": {
+    "region": "Mensagens",
+    "details": "Detalhes",
+    "stillWorking": "Ainda em andamento",
+    "more_one": "mais {{count}} mensagem",
+    "more_other": "mais {{count}} mensagens",
+    "failed_one": "{{count}} falhou",
+    "failed_other": "{{count}} falharam",
+    "recent": {
+      "title": "Mensagens recentes",
+      "clear": "Limpar",
+      "empty": "Nenhuma mensagem ainda. Os resultados desta sessão aparecem aqui.",
+      "now": "agora"
+    }
   }
 }

@@ -5,7 +5,6 @@
 
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useIsMobile } from "@/hooks/useMediaQuery"
 import { api, APIError } from "@/lib/api"
 import { runResultActivity } from "@/lib/workflow-activity"
 import { ACTION_LABEL_KEYS, getRuleActions, toRuleInput } from "@/lib/workflow-utils"
@@ -34,12 +33,11 @@ function deletesTorrents(rule: AutomationRule | undefined): rule is AutomationRu
 export function RunWorkflowNowDialog({ target, onClose, onShowResult }: RunWorkflowNowDialogProps) {
   const { t } = useTranslation("instances")
   const queryClient = useQueryClient()
-  const isMobile = useIsMobile()
 
   const runNow = useMutation({
     mutationKey: RUN_RULE_MUTATION_KEY,
     mutationFn: ({ instanceId, rule }: RunWorkflowNowTarget & { id: number }) => api.applyAutomationNow(instanceId, rule.id),
-    onMutate: ({ rule }) => toast.loading(t("preferences.runWorkflowNow.toast.running", { name: rule.name }), { position: isMobile ? "top-center" : undefined }),
+    onMutate: ({ rule }) => toast.loading(t("preferences.runWorkflowNow.toast.running", { name: rule.name })),
     onSuccess: (result, { instanceId, rule }, toastId) => {
       const name = { name: rule.name }
       const activity = onShowResult ? runResultActivity(result.activities) : undefined

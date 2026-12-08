@@ -43,7 +43,6 @@ import type {
 import { AlertTriangle, ChevronDown, ChevronRight, Copy, ExternalLink, ListTree, Loader2, MessageSquareWarning, RefreshCw } from "lucide-react"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
-import { useIsPhone } from "@/hooks/useMediaQuery"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -176,8 +175,6 @@ const CrossSeedDialogComponent = ({
   const incognito = useIncognito()
   const { formatISOTimestamp } = useDateTimeFormatters()
   const lookupText = useGazelleLookupText()
-  const isMobile = useIsPhone()
-  const toastPosition = isMobile ? "top-center" as const : undefined
 
   const [traceOpen, setTraceOpen] = useState(false)
   const [unsupportedOpen, setUnsupportedOpen] = useState(false)
@@ -348,11 +345,11 @@ const CrossSeedDialogComponent = ({
     const report = buildCrossSeedTraceReport(decisionTrace, sourceTorrent?.name ?? torrent?.name ?? "", indexerNameMap, gazelleLookups)
     try {
       await copyTextToClipboard(report)
-      toast.success(t("crossSeedDialog.trace.copied"), { position: toastPosition })
+      toast.success(t("crossSeedDialog.trace.copied"))
     } catch {
-      toast.error(t("crossSeedDialog.trace.copyFailed"), { position: toastPosition })
+      toast.error(t("crossSeedDialog.trace.copyFailed"))
     }
-  }, [decisionTrace, sourceTorrent?.name, torrent?.name, indexerNameMap, gazelleLookups, t, toastPosition])
+  }, [decisionTrace, sourceTorrent?.name, torrent?.name, indexerNameMap, gazelleLookups, t])
 
   const handleReportSearch = useCallback(() => {
     if (!reportSearch) return
@@ -363,7 +360,7 @@ const CrossSeedDialogComponent = ({
 
   const handleBlockInfoHash = useCallback(async (instanceId: number, infoHash: string, torrentName: string) => {
     if (instanceId <= 0) {
-      toast.error(t("crossSeedDialog.missingInstance"), { position: toastPosition })
+      toast.error(t("crossSeedDialog.missingInstance"))
       return
     }
     const key = getBlocklistKey(instanceId, infoHash)
@@ -377,9 +374,9 @@ const CrossSeedDialogComponent = ({
         next.delete(key)
         return next
       })
-      toast.error(t("crossSeedDialog.blockFailed", { message: error instanceof Error ? incognito.reason(error.message) : "" }), { position: toastPosition })
+      toast.error(t("crossSeedDialog.blockFailed", { message: error instanceof Error ? incognito.reason(error.message) : "" }))
     }
-  }, [incognito, t, toastPosition])
+  }, [incognito, t])
 
   const renderApplyOutcome = (outcome: CrossSeedApplyResponse["results"][number]) => {
     const instances = outcome.instanceResults ?? []

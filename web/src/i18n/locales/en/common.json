@@ -826,5 +826,20 @@
       "public": "Public",
       "noTracker": "No tracker"
     }
+  },
+  "toasts": {
+    "region": "Messages",
+    "details": "Details",
+    "stillWorking": "Still working",
+    "more_one": "{{count}} more message",
+    "more_other": "{{count}} more messages",
+    "failed_one": "{{count}} failed",
+    "failed_other": "{{count}} failed",
+    "recent": {
+      "title": "Recent messages",
+      "clear": "Clear",
+      "empty": "No messages yet. The results of this session show here.",
+      "now": "now"
+    }
   }
 }

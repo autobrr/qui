@@ -41,6 +41,8 @@ The filter sidebar shows the real counts. Its categories, tags, and trackers are
 
 The path fields of the **Add torrent** and **Set location** dialogs start empty and show the fake current path as a hint. A path you pick from the suggestions also shows as a fake hint, and a path you type shows as you type it. Error messages in the orphan scan preview and in the runs of the orphan scan overview can name a path, so they read **Hidden in incognito mode**.
 
+Turning incognito mode on empties **Recent messages**, and the list keeps no message while incognito mode stays on. A message can still name a torrent while it shows, but it is gone from the screen once it closes.
+
 qui blurs some values instead of replacing them:
 
 - Instance hosts in the list under **Settings > Instances**

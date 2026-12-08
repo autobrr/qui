@@ -826,5 +826,20 @@
       "public": "Öffentlich",
       "noTracker": "Kein Tracker"
     }
+  },
+  "toasts": {
+    "region": "Meldungen",
+    "details": "Details",
+    "stillWorking": "Läuft noch",
+    "more_one": "{{count}} weitere Meldung",
+    "more_other": "{{count}} weitere Meldungen",
+    "failed_one": "{{count}} fehlgeschlagen",
+    "failed_other": "{{count}} fehlgeschlagen",
+    "recent": {
+      "title": "Letzte Meldungen",
+      "clear": "Leeren",
+      "empty": "Noch keine Meldungen. Hier erscheinen die Ergebnisse dieser Sitzung.",
+      "now": "jetzt"
+    }
   }
 }

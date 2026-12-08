@@ -50,7 +50,6 @@ import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
 import { useIndexerTrackerDomains } from "@/hooks/useIndexerTrackerDomains"
 import { useInstanceTrackers } from "@/hooks/useInstanceTrackers"
 import { useInstances } from "@/hooks/useInstances"
-import { useIsMobile } from "@/hooks/useMediaQuery"
 import { usePathAutocomplete } from "@/hooks/usePathAutocomplete"
 import { buildTrackerCustomizationMaps, trackerGroupKey, useTrackerCustomizations } from "@/hooks/useTrackerCustomizations"
 import { useTrackerIcons } from "@/hooks/useTrackerIcons"
@@ -634,7 +633,6 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
   const instanceId = scope.kind === "instance" ? scope.instanceId : pickedInstanceId ?? startInstanceId ?? activeInstances[0]?.id ?? 0
   const incognito = useIncognito()
   const queryClient = useQueryClient()
-  const isMobile = useIsMobile()
   const scoreMultiplierDisabledFields = useMemo(() => {
     const reason = t("preferences.workflowDialog.priority.notSupportedForScoreMultiplier")
     return SCORE_MULTIPLIER_DISABLED_FIELDS.map(field => ({ field, reason }))
@@ -1818,7 +1816,7 @@ export function WorkflowDialog({ open, onOpenChange, scope, startInstanceId, rul
       })
     },
     onSuccess: async (result, { onInstance }) => {
-      toast.success(t("preferences.workflowDialog.toast.dryRunCompleted"), { position: isMobile ? "top-center" : undefined })
+      toast.success(t("preferences.workflowDialog.toast.dryRunCompleted"))
       void queryClient.invalidateQueries({ queryKey: ["automation-activity", onInstance] })
 
       if (result.activities && result.activities.length > 0) {

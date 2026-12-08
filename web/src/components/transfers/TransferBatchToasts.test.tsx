@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, render, waitFor } from "@testing-library/react"
+import { render, waitFor } from "@testing-library/react"
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -109,7 +109,7 @@ describe("the message of a Transfer batch", () => {
     await waitFor(() => expect(toast.loading).toHaveBeenCalled())
     const [title, options] = toast.loading.mock.lastCall!
     expect(title).toBe("Planned 120 of 300")
-    expect(options).toMatchObject({ id: "transfer-batch-4", duration: Infinity, toasterId: "above-bottom-bar" })
+    expect(options).toMatchObject({ id: "transfer-batch-4", duration: Infinity })
     await waitFor(() => expect(toast.loading.mock.lastCall![1].description).toBe("From seedbox to homelab"))
     toast.loading.mock.lastCall![1].action.onClick({ preventDefault: () => {} })
     await waitFor(() => expect(stops).toEqual(["4"]))
@@ -131,7 +131,7 @@ describe("the message of a Transfer batch", () => {
       "2 skipped: Already on the target: homelab has this torrent.||3 skipped: Other reasons. The qui log names each torrent.||Stopped before 10 torrents|")
     expect(toast.loading).not.toHaveBeenCalled()
 
-    expect(options).toMatchObject({ duration: Infinity, toasterId: "above-bottom-bar" })
+    expect(options).toMatchObject({ duration: Infinity })
     expect(options.onAutoClose).toBeUndefined()
     options.action.onClick()
     expect(navigate).toHaveBeenCalledWith({ to: "/transfers" })
@@ -140,41 +140,6 @@ describe("the message of a Transfer batch", () => {
     options.onDismiss()
     await waitFor(() => expect(dismissed).toEqual(["4"]))
     await waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith("transfer-batch-4"))
-  })
-
-  it("leaves the batch messages with the other messages of the app where no bottom bar shows", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(min-width: 1024px)", media: query, addEventListener: () => {}, removeEventListener: () => {},
-    }))
-    batches = [batch({})]
-    renderToasts()
-
-    await waitFor(() => expect(toast.loading).toHaveBeenCalled())
-    expect(toast.loading.mock.lastCall![1].toasterId).toBeUndefined()
-  })
-
-  it("moves the last message to the stack of the width when the window narrows or widens past the desktop width", async () => {
-    let wide = true
-    const listeners = new Set<() => void>()
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      get matches() { return query === "(min-width: 1024px)" && wide },
-      media: query, addEventListener: (_: string, listener: () => void) => listeners.add(listener), removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
-    }))
-    batches = [batch({ running: false, endedAt: "2026-12-07T10:05:00Z" })]
-    renderToasts(5000)
-    await waitFor(() => expect(toast.success).toHaveBeenCalled())
-    expect(toast.success.mock.lastCall![1].toasterId).toBeUndefined()
-
-    wide = false
-    act(() => listeners.forEach(listener => listener()))
-
-    await waitFor(() => expect(toast.success.mock.lastCall![1]).toMatchObject({ id: "transfer-batch-4", toasterId: "above-bottom-bar" }))
-
-    wide = true
-    act(() => listeners.forEach(listener => listener()))
-
-    await waitFor(() => expect(toast.success.mock.lastCall![1].toasterId).toBeUndefined())
-    expect(toast.success).toHaveBeenCalledTimes(3)
   })
 
   it("warns when qui restarts before the batch plans each torrent", async () => {

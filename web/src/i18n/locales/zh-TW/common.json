@@ -805,5 +805,20 @@
       "public": "公開",
       "noTracker": "無 Tracker"
     }
+  },
+  "toasts": {
+    "region": "訊息",
+    "details": "詳細資料",
+    "stillWorking": "仍在進行",
+    "more_one": "還有 {{count}} 則訊息",
+    "more_other": "還有 {{count}} 則訊息",
+    "failed_one": "{{count}} 則失敗",
+    "failed_other": "{{count}} 則失敗",
+    "recent": {
+      "title": "最近的訊息",
+      "clear": "清除",
+      "empty": "還沒有訊息。本次工作階段的結果會顯示在這裡。",
+      "now": "現在"
+    }
   }
 }

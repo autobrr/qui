@@ -805,5 +805,20 @@
       "public": "公开",
       "noTracker": "无 Tracker"
     }
+  },
+  "toasts": {
+    "region": "消息",
+    "details": "详情",
+    "stillWorking": "仍在进行",
+    "more_one": "还有 {{count}} 条消息",
+    "more_other": "还有 {{count}} 条消息",
+    "failed_one": "{{count}} 条失败",
+    "failed_other": "{{count}} 条失败",
+    "recent": {
+      "title": "最近的消息",
+      "clear": "清除",
+      "empty": "还没有消息。本次会话的结果会显示在这里。",
+      "now": "现在"
+    }
   }
 }
