@@ -23,7 +23,7 @@ export function TransferDefaultsForm() {
   if (!freshRead(query) || !query.data || !instances.data) {
     return <Section title={t("settings.title")} description={t("settings.description")} queries={[readOf(query), instances]} loadingShape="form" />
   }
-  return <DefaultsSection saved={{ ...transferFormOf(query.data, instances.data), targetInstanceId: query.data.targetInstanceId }} instances={instances.data} />
+  return <DefaultsSection saved={{ ...transferFormOf(query.data, instances.data), targetInstanceId: query.data.targetInstanceId }} instances={instances.data} instancesRead={instances} />
 }
 
 type Read = Pick<UseQueryResult, "isSuccess" | "isFetchedAfterMount" | "isError" | "isFetching" | "error" | "refetch">
@@ -39,7 +39,7 @@ const readOf = (read: Read) => ({
 
 const sameDefaults = (a: TransferDefaults, b: TransferDefaults) => JSON.stringify(a) === JSON.stringify(b)
 
-function DefaultsSection({ saved, instances }: { saved: TransferFormValue; instances: InstanceResponse[] }) {
+function DefaultsSection({ saved, instances, instancesRead }: { saved: TransferFormValue; instances: InstanceResponse[]; instancesRead: UseQueryResult<InstanceResponse[]> }) {
   const { t } = useTranslation("transfers")
   const queryClient = useQueryClient()
   const [edited, setEdited] = useState<TransferFormValue | null>(null)
@@ -64,6 +64,7 @@ function DefaultsSection({ saved, instances }: { saved: TransferFormValue; insta
     <Section
       title={t("settings.title")}
       description={t("settings.description")}
+      queries={[instancesRead]}
       submit={{ label: t("settings.save"), pending: mutation.isPending, dirty, onSubmit: () => mutation.mutate(transferDefaultsOf(draft)) }}
     >
       <TransferForm value={draft} onChange={update} targets={instances} defaults={emptyTransferForm} asDefaults />

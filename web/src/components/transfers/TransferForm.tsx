@@ -38,6 +38,7 @@ export function TransferForm({ value, onChange, targets, defaults, asDefaults = 
   const { t } = useTranslation("transfers")
   const id = useId()
   const target = value.targetInstanceId !== null && targets?.some(instance => instance.id === value.targetInstanceId) ? value.targetInstanceId : null
+  const unlisted = value.targetInstanceId !== null && targets !== undefined && target === null ? value.targetInstanceId : null
   const { data: metadata } = useInstanceMetadata(target ?? 0)
   const categories = useMemo(() => {
     const names = Object.keys(metadata?.categories ?? {})
@@ -158,7 +159,7 @@ export function TransferForm({ value, onChange, targets, defaults, asDefaults = 
             <p className="text-sm text-muted-foreground">{t("form.noTargets")}</p>
           ) : (
             <Select
-              value={target?.toString() ?? (asDefaults ? noTarget : "")}
+              value={(target ?? unlisted)?.toString() ?? (asDefaults ? noTarget : "")}
               onValueChange={picked => set({ targetInstanceId: picked === noTarget ? null : Number(picked), category: target === null ? value.category : "" })}
             >
               <SelectTrigger id={`${id}-target`} className="w-full">
@@ -166,6 +167,7 @@ export function TransferForm({ value, onChange, targets, defaults, asDefaults = 
               </SelectTrigger>
               <SelectContent>
                 {asDefaults && <SelectItem value={noTarget}>{t("form.noTarget")}</SelectItem>}
+                {unlisted !== null && <SelectItem value={unlisted.toString()}>{t("row.unknownInstance", { id: unlisted })}</SelectItem>}
                 {targets?.map(instance => (
                   <SelectItem key={instance.id} value={instance.id.toString()}>{instance.name}</SelectItem>
                 ))}

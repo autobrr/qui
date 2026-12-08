@@ -132,7 +132,7 @@ describe("TransferDefaultsForm", () => {
     expect(await screen.findByText("This section did not load.")).toBeTruthy()
   })
 
-  it("keeps a saved target that the instance list of the page does not hold yet, and shows it once the list has it", async () => {
+  it("names a saved target that the instance list of the page does not hold yet, keeps it on a save of another field, and shows it once the list has it", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(["instances"], [{ id: 1, name: "seedbox" }])
     stored = { ...factory, targetInstanceId: 2 }
@@ -143,7 +143,7 @@ describe("TransferDefaultsForm", () => {
       return HttpResponse.json([{ id: 1, name: "seedbox" }, { id: 2, name: "homelab" }])
     }))
     renderForm(client)
-    expect((await screen.findByRole("combobox", { name: "Target instance" })).textContent).toContain("No instance")
+    expect((await screen.findByRole("combobox", { name: "Target instance" })).textContent).toContain("Instance 2")
     await pick("After the Transfer", "Remove the torrent from the source and keep its files")
     fireEvent.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(saved).toHaveLength(1))
@@ -151,6 +151,20 @@ describe("TransferDefaultsForm", () => {
 
     answer()
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("homelab"))
+  })
+
+  it("clears a saved target that the instance list does not hold with No instance, and says when the list did not refresh", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(["instances"], [{ id: 1, name: "seedbox" }])
+    stored = { ...factory, targetInstanceId: 2 }
+    server.use(http.get("*/api/instances", () => HttpResponse.json({ error: "down" }, { status: 500 })))
+    renderForm(client)
+    await screen.findByText("Could not refresh. The values shown may be out of date.")
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy()
+    await pick("Target instance", "No instance")
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0].targetInstanceId).toBeNull()
   })
 
   it("keeps an edit made while a save runs", async () => {
