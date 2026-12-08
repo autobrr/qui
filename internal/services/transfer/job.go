@@ -157,17 +157,9 @@ func (j *job) logf(format string, args ...any) {
 
 func (j *job) prepare(ctx context.Context) error {
 	resumed := j.reached(stepPrepare)
-	var (
-		read map[infohash.Hash]*source
-		err  error
-	)
-	if !resumed {
-		if err := j.checkInstances(ctx); err != nil {
-			return err
-		}
-		if read, err = j.nextUp(ctx); err != nil {
-			return err
-		}
+	read, err := j.readWhenNextUp(ctx, resumed)
+	if err != nil {
+		return err
 	}
 	j.rec.RetryAt, j.rec.FailureClass, j.rec.FailureReason = time.Time{}, "", ""
 	if err := j.step(ctx, StateCopying, stepPrepare); err != nil {
@@ -337,11 +329,9 @@ func (j *job) readParts(ctx context.Context, d fsops.PathDialect, read map[infoh
 	}
 	j.rootDir, j.rootPaths = topFolder(d, saves), d
 	for i := range j.rec.Members {
-		p := &part{Member: &j.rec.Members[i], position: i, src: read[j.rec.Members[i].Hash]}
-		if p.src == nil {
-			if p.src, err = j.svc.readSource(ctx, j.source.ID, p.Hash); err != nil {
-				return err
-			}
+		p := &part{Member: &j.rec.Members[i], position: i}
+		if p.src, err = j.svc.sourceOf(ctx, read, j.source.ID, p.Hash); err != nil {
+			return err
 		}
 		if p.src == nil {
 			return sourceGone("it left the source")

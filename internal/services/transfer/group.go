@@ -32,9 +32,9 @@ type RouteReader interface {
 
 type memberReader func(ctx context.Context, hash infohash.Hash, name string) (*source, error)
 
-func (s *Service) readMember(req *Request, instanceID int) memberReader {
+func (s *Service) readMember(read map[infohash.Hash]*source, instanceID int) memberReader {
 	return func(ctx context.Context, hash infohash.Hash, name string) (*source, error) {
-		member, err := s.sourceOf(ctx, req, instanceID, hash)
+		member, err := s.sourceOf(ctx, read, instanceID, hash)
 		if err != nil || member == nil {
 			return nil, err
 		}
@@ -112,7 +112,7 @@ func (s *Service) batchGroups() GroupFinder {
 }
 
 func (s *Service) groupToTake(ctx context.Context, req Request, instanceID int, picked infohash.Hash, first *source, way Way) (group []*source, stay, left []infohash.Hash, err error) {
-	group, stay, left, err = s.groupOf(ctx, s.groupsOf(req), instanceID, first, way, req.allowedFor(picked), s.readMember(&req, instanceID))
+	group, stay, left, err = s.groupOf(ctx, s.groupsOf(req), instanceID, first, way, req.allowedFor(picked), s.readMember(req.read, instanceID))
 	if err != nil {
 		return nil, nil, nil, err
 	}

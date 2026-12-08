@@ -119,7 +119,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		return nil, refuse("qui added this torrent for a Transfer or a Share.")
 	}
 
-	src, err := s.sourceOf(ctx, &req, source.ID, hash)
+	src, err := s.sourceOf(ctx, req.read, source.ID, hash)
 	if err != nil {
 		return nil, err
 	}
@@ -414,8 +414,8 @@ type source struct {
 	info    *metainfo.Info
 }
 
-func (s *Service) sourceOf(ctx context.Context, req *Request, instanceID int, hash infohash.Hash) (*source, error) {
-	if src, ok := req.read[hash]; ok {
+func (s *Service) sourceOf(ctx context.Context, read map[infohash.Hash]*source, instanceID int, hash infohash.Hash) (*source, error) {
+	if src, ok := read[hash]; ok {
 		return src, nil
 	}
 	return s.readSource(ctx, instanceID, hash)

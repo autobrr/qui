@@ -5,6 +5,7 @@ package transfer
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
@@ -48,6 +49,16 @@ func (w *walk) member(ctx context.Context, hash infohash.Hash, name string) (*so
 	return src, nil
 }
 
+func (j *job) readWhenNextUp(ctx context.Context, resumed bool) (map[infohash.Hash]*source, error) {
+	if resumed {
+		return nil, nil
+	}
+	if err := j.checkInstances(ctx); err != nil {
+		return nil, err
+	}
+	return j.nextUp(ctx)
+}
+
 func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 	req, err := j.svc.requestOf(ctx, j.rec)
 	if err != nil {
@@ -70,8 +81,31 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 	if err != nil {
 		return nil, err
 	}
+	changes, arrived := w.changes(&req, group)
+	stays, added, chosen := w.staysOf(left)
+	if len(changes) > 0 {
+		j.logf("The source changed while the Transfer waited: %s. qui planned the Transfer again.", strings.Join(changes, ", "))
+	}
+	w.logStays(chosen)
+	if len(changes) > 0 {
+		req.read = w.read
+		return j.planAgain(ctx, req, group, arrived)
+	}
+	if !added {
+		return w.read, nil
+	}
+	next := *j.rec
+	next.Members = slices.Clone(j.rec.Members)
+	leaveFilesToSource(next.Members, next.Way, next.Options.After, true)
+	if err := j.holdPlan(ctx, &next, stays.Hashes()); err != nil {
+		return nil, err
+	}
+	*j.rec = next
+	return w.read, nil
+}
 
-	var changes []string
+func (w *walk) changes(req *Request, group []*source) (changes []string, arrived []*source) {
+	j := w.j
 	for _, m := range j.rec.Members {
 		src := w.read[m.Hash]
 		switch {
@@ -79,23 +113,25 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 			changes = append(changes, m.Name+" left the source or no longer shares the files")
 		case src.torrent.SavePath != m.SourceSavePath:
 			changes = append(changes, m.Name+" moved")
-		case m.TargetInstanceID == j.rec.TargetInstanceID && categoryChanged(&req, src, &m):
+		case m.TargetInstanceID == j.rec.TargetInstanceID && categoryChanged(req, src, &m):
 			changes = append(changes, "the category of "+m.Name+" changed")
 		}
 	}
-	var arrived []*source
 	for _, src := range group {
 		if !w.planned.Has(src.hash) {
 			arrived = append(arrived, src)
 			changes = append(changes, "the cross-seed "+src.torrent.Name+" arrived")
 		}
 	}
+	return changes, arrived
+}
 
-	stays := j.svc.deps.Store.leftOf(j.rec)
+func (w *walk) staysOf(left []infohash.Hash) (stays *infohash.Set, added bool, chosen int) {
+	j := w.j
+	stays = j.svc.deps.Store.leftOf(j.rec)
 	before := stays.Len()
-	chosen := 0
 	for _, hash := range left {
-		if holder, claimed := j.svc.deps.Store.claimant(j.source.ID, hash); (!claimed || holder == j.rec.ID) && stays.Add(hash) {
+		if holder, held := j.svc.deps.Store.claimant(j.source.ID, hash); (!held || holder == j.rec.ID) && stays.Add(hash) {
 			chosen++
 		}
 	}
@@ -104,25 +140,10 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 			stays.Add(stay.hash)
 		}
 	}
+	return stays, stays.Len() > before, chosen
+}
 
-	if len(changes) == 0 {
-		w.logStays(chosen)
-		if stays.Len() == before {
-			return w.read, nil
-		}
-		next := *j.rec
-		next.Members = slices.Clone(j.rec.Members)
-		leaveFilesToSource(next.Members, next.Way, next.Options.After, true)
-		if err := j.holdPlan(ctx, &next, stays.Hashes()); err != nil {
-			return nil, err
-		}
-		*j.rec = next
-		return w.read, nil
-	}
-
-	j.logf("The source changed while the Transfer waited: %s. qui planned the Transfer again.", strings.Join(changes, ", "))
-	w.logStays(chosen)
-	req.read = w.read
+func (j *job) planAgain(ctx context.Context, req Request, group, arrived []*source) (map[infohash.Hash]*source, error) {
 	plan, err := j.replan(ctx, req, Only(hashesOf(group)...))
 	refused := err
 	if err != nil && len(arrived) > 0 {
@@ -182,4 +203,81 @@ func reasonOf(err error) string {
 		return r.Reason
 	}
 	return fmt.Sprintf("qui could not plan the Transfer with it: %v.", err)
+}
+
+func (s *Store) Replan(ctx context.Context, record *Record, leftOnSource ...infohash.Hash) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("plan transfer %d again: %w", record.ID, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	options, err := json.Marshal(record.Options)
+	if err != nil {
+		return err
+	}
+	logLines, err := json.Marshal(record.Log)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE torrent_transfers SET way = ?, options_json = ?, log_json = ?, size = ? WHERE id = ?`,
+		string(record.Way), string(options), string(logLines), record.Size, record.ID); err != nil {
+		return fmt.Errorf("plan transfer %d again: %w", record.ID, err)
+	}
+	for _, statement := range []string{`DELETE FROM torrent_transfer_members WHERE transfer_id = ?`, `DELETE FROM torrent_transfer_claims WHERE transfer_id = ?`} {
+		if _, err := tx.ExecContext(ctx, statement, record.ID); err != nil {
+			return fmt.Errorf("plan transfer %d again: %w", record.ID, err)
+		}
+	}
+	claimed := make([]torrentKey, 0, len(record.Members)+len(leftOnSource))
+	for i := range record.Members {
+		if err := insertMember(ctx, tx, record.ID, i, &record.Members[i]); err != nil {
+			return err
+		}
+		key := torrentKey{record.SourceInstanceID, record.Members[i].Hash}
+		if err := claim(ctx, tx, key, record.ID); err != nil {
+			return err
+		}
+		claimed = append(claimed, key)
+	}
+	for _, hash := range leftOnSource {
+		key := torrentKey{record.SourceInstanceID, hash}
+		switch err := claim(ctx, tx, key, record.ID); {
+		case errors.Is(err, ErrClaimed):
+		case err != nil:
+			return err
+		default:
+			claimed = append(claimed, key)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("plan transfer %d again: %w", record.ID, err)
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, claimant := range s.claims {
+		if claimant == record.ID {
+			delete(s.claims, key)
+		}
+	}
+	for _, key := range claimed {
+		s.claims[key] = record.ID
+	}
+	return nil
+}
+
+func (s *Store) leftOf(r *Record) *infohash.Set {
+	members := infohash.NewSet()
+	for _, m := range r.Members {
+		members.Add(m.Hash)
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	left := infohash.NewSet()
+	for key, claimant := range s.claims {
+		if claimant == r.ID && !members.Has(key.hash) {
+			left.Add(key.hash)
+		}
+	}
+	return left
 }
