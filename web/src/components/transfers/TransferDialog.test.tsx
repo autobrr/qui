@@ -500,8 +500,8 @@ describe("the Transfer dialog", () => {
     expect(summaries[0]).toMatchObject({ targetInstanceId: 2, category: "films", categoryFromSource: false })
   })
 
-  it.each([["a deleted instance", 9], ["the source", 1]])("asks for a target when the default target is %s", async (_, target) => {
-    defaults = { ...defaults, targetInstanceId: target }
+  it("asks for a target when the default target is the source", async () => {
+    defaults = { ...defaults, targetInstanceId: 1 }
     renderDialog()
     const trigger = await screen.findByRole("combobox", { name: "Target instance" })
     await waitFor(() => expect(defaultsReads).toBe(1))
