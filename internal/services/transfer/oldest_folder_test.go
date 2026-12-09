@@ -42,8 +42,8 @@ func TestTheOldestTorrentOfAGroupNamesItsFolderInABatch(t *testing.T) {
 				b := r.runBatch(req)
 				require.Equal(t, 1, b.Transfers)
 			} else {
-				req := transfer.Request{SourceInstanceID: r.source.ID, Hash: crossSeedHash, TargetInstanceID: r.target.ID}
-				req.Placement = fromSource
+				req := transfer.Request{SourceInstanceID: r.source.ID, Hash: crossSeedHash, TargetInstanceID: r.target.ID,
+					Placement: fromSource}
 				record := r.run(req)
 				require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 			}
