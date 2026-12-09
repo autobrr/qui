@@ -453,12 +453,12 @@ func TestATransferThatWaitedRunsAsPlannedWhenQuiCannotReadANewCrossSeed(t *testi
 
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 	require.Equal(t, []string{pack.hash}, memberHashes(record))
-	require.Contains(t, logOf(record), "qui could not check the cross-seeds on seedbox, so the Transfer keeps the torrents that it planned")
+	require.Contains(t, logOf(record), "qui could not check the cross-seeds on seedbox, so the Transfer runs as planned")
 	require.NotContains(t, logOf(record), replanned)
 	require.True(t, q.src.Has(arrival))
 }
 
-func TestATransferThatWaitedPlansAgainAfterAMoveWhenQuiCannotReadANewCrossSeed(t *testing.T) {
+func TestATransferThatWaitedFailsAfterAMoveWhenQuiCannotReadANewCrossSeed(t *testing.T) {
 	q := newQueuedRig(t)
 	pack := newPack(t)
 	q.seed(pack)
@@ -470,10 +470,10 @@ func TestATransferThatWaitedPlansAgainAfterAMoveWhenQuiCannotReadANewCrossSeed(t
 
 	record := q.ran(id)
 
-	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
-	require.Equal(t, []string{pack.hash}, memberHashes(record))
-	require.Contains(t, logOf(record), replanned+": "+showName+" moved.")
-	require.Equal(t, q.srcPath("moved"), record.Members[0].SourceSavePath)
+	require.Equal(t, transfer.StateFailed, record.State)
+	require.Equal(t, transfer.FailurePermanent, record.FailureClass)
+	require.Equal(t, "The torrent changed on the source during the copy: it moved.", record.FailureReason)
+	require.NotContains(t, logOf(record), replanned)
 	require.True(t, q.src.Has(arrival))
-	require.False(t, q.src.Has(pack.hash))
+	require.True(t, q.src.Has(pack.hash))
 }

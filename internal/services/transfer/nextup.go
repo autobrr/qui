@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -84,9 +83,8 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 	w := &walk{j: j, planned: infohash.NewSet(j.memberHashes()...), read: map[infohash.Hash]*source{picked: first}}
 	group, _, left, atPath, err := j.svc.groupOf(ctx, j.svc.groupsOf(req), j.source.ID, first, j.rec.Way, req.allowedFor(picked), w.member)
 	if errors.Is(err, errFindGroup) && ctx.Err() == nil {
-		j.logf("qui could not check the cross-seeds on %s, so the Transfer keeps the torrents that it planned: %v.", j.source.Name, err)
-		req.groups = j.plannedGroup()
-		group, _, left, atPath, err = j.svc.groupOf(ctx, req.groups, j.source.ID, first, j.rec.Way, req.allowedFor(picked), w.member)
+		j.logf("qui could not check the cross-seeds on %s, so the Transfer runs as planned: %v.", j.source.Name, err)
+		return w.read, nil
 	}
 	if err != nil {
 		return nil, err
@@ -101,24 +99,6 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 	w.logStays(chosen, chosenAtPath)
 	req.read = w.read
 	return j.planAgain(ctx, req, group, arrived)
-}
-
-type plannedGroup []crossseed.LocalMatch
-
-func (g plannedGroup) FindDeleteMatches(context.Context, map[int][]string) (*crossseed.DeleteMatchesResponse, error) {
-	return &crossseed.DeleteMatchesResponse{Matches: g}, nil
-}
-
-func (j *job) plannedGroup() plannedGroup {
-	match := matchHardlink
-	if j.rec.Way == WayBitTorrent {
-		match = matchSharedPath
-	}
-	group := make(plannedGroup, 0, len(j.rec.Members))
-	for _, m := range j.rec.Members {
-		group = append(group, crossseed.LocalMatch{InstanceID: j.source.ID, Hash: m.Hash.String(), Name: m.Name, MatchType: match})
-	}
-	return group
 }
 
 func (w *walk) keep(ctx context.Context, stays *infohash.Set, added bool) (map[infohash.Hash]*source, error) {
