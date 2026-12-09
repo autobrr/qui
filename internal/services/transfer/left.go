@@ -219,7 +219,10 @@ func linksLand(ctx context.Context, files fsops.Backend, savePath string, links 
 	same := map[string]bool{}
 	n := 0
 	for name, to := range links.at {
-		if to == d.Join(d.Clean(savePath), d.FromSlash(name)) {
+		if _, err := files.Stat(ctx, d.Join(d.Clean(savePath), d.FromSlash(name))); err == nil {
+			continue
+		}
+		if _, err := files.Stat(ctx, to); err != nil {
 			continue
 		}
 		folder := d.Dir(to)

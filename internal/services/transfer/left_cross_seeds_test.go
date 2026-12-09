@@ -386,3 +386,17 @@ func TestTheSummaryCountsNoLinkForAFileThatIsAlreadyWhereTheCrossSeedLands(t *te
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 	require.True(t, r.seeding(r.target.ID, crossSeed))
 }
+
+func TestTheSummaryCountsNoLinkToAFileThatLeftTheTarget(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	crossSeed := r.seedLinkedEpisode(pack)
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	require.NoError(t, os.Remove(r.moved(episode2)))
+
+	preview, err := r.svc.Preview(t.Context(), r.laterRequest(crossSeed))
+
+	require.NoError(t, err)
+	require.Zero(t, preview.Linked)
+}
