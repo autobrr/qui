@@ -116,6 +116,49 @@ func TestFindDeleteMatchesFailsWhenFilesCannotBeRead(t *testing.T) {
 	require.ErrorContains(t, err, "read the file list of torrent cccc")
 }
 
+func TestFindDeleteMatchesSkipsACrossSeedThatVanishedOnlyOnTheSourceInstance(t *testing.T) {
+	t.Parallel()
+
+	const name = "Harbor.Watch.S01.1080p.WEB.h264-GRP"
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, name), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, name, "Harbor.Watch.S01E01.mkv"), []byte("ep01"), 0o600))
+	files := qbt.TorrentFiles{{Name: name + "/Harbor.Watch.S01E01.mkv", Size: 4}}
+	content := filepath.Join(dir, name)
+
+	for _, tt := range []struct {
+		name     string
+		instance int
+		wantErr  string
+	}{
+		{name: "on the source instance", instance: 1},
+		{name: "on another instance", instance: 2, wantErr: "read the file list of torrent cccc"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			selected := withTotalSize(crossMatchTorrent(1, crossA, name, dir, content, files))
+			sharer := withTotalSize(crossMatchTorrent(tt.instance, crossC, name, dir, content, files))
+			svc, sm := deleteMatchService(t, selected, sharer)
+			svc.instanceStore = newOrderedInstanceStore(
+				&models.Instance{ID: 1, Name: "home", IsActive: true, HasLocalFilesystemAccess: true},
+				&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
+			)
+			sm.goneHashes = map[string]bool{crossC: true}
+
+			matches, err := findDeleteMatches(t, svc, crossA)
+
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				require.ErrorIs(t, err, qbt.ErrTorrentNotFound)
+				return
+			}
+			require.NoError(t, err)
+			require.Empty(t, matches)
+		})
+	}
+}
+
 func TestFindDeleteMatchesSelectsHybridByV1Hash(t *testing.T) {
 	t.Parallel()
 
