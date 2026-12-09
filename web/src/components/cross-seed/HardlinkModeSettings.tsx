@@ -4,7 +4,7 @@
  */
 
 import { CrossSeedRouteForm, type RouteDraft } from "@/components/cross-seed/CrossSeedRouteForm"
-import { HardlinkModeOptions } from "@/components/cross-seed/HardlinkModeOptions"
+import { LinkModeOptions } from "@/components/cross-seed/LinkModeOptions"
 import { countRoutedTorrents, RouteProtectionConfirmDialog } from "@/components/cross-seed/RouteProtectionConfirm"
 import { isInstanceSettingsApplied, type InstanceHardlinkSettings } from "@/components/cross-seed/routeProtection"
 import { useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
@@ -38,6 +38,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
   const { data: routes = [] } = useCrossSeedRoutes()
   const [expandedInstances, setExpandedInstances] = useState<string[]>([])
   const [dirtyMap, setDirtyMap] = useState<Record<number, boolean>>({})
+  const [editedLinkBaseDirMap, setEditedLinkBaseDirMap] = useState<Record<number, boolean>>({})
   const [routeDrafts, setRouteDrafts] = useState<Record<number, RouteDraft | null>>({})
   const [savingId, setSavingId] = useState<number | null>(null)
   const [formMap, setFormMap] = useState<Record<number, InstanceHardlinkSettings>>({})
@@ -139,6 +140,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
   const markSaved = (instance: Instance) => {
     toast.success(t("toast.settingsSaved"), { description: instance.name })
     setDirtyMap((prev) => ({ ...prev, [instance.id]: false }))
+    setEditedLinkBaseDirMap((prev) => ({ ...prev, [instance.id]: false }))
   }
 
   const saveInstance = (instance: Instance, form = getForm(instance), settled?: { resolve: () => void; reject: (error: unknown) => void }) => {
@@ -297,10 +299,12 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
                       </div>
 
                       {(form.useHardlinks || form.useReflinks) && (
-                        <HardlinkModeOptions
+                        <LinkModeOptions
                           instanceId={instance.id}
                           form={form}
+                          linkBaseDirEdited={editedLinkBaseDirMap[instance.id] ?? false}
                           disabled={checking}
+                          onLinkBaseDirEdit={() => setEditedLinkBaseDirMap((prev) => ({ ...prev, [instance.id]: true }))}
                           onChange={(field, value) => handleFormChange(instance.id, field, value, form)}
                         />
                       )}

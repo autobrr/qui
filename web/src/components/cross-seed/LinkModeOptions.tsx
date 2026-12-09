@@ -10,17 +10,28 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
+import { useIncognito } from "@/lib/incognito"
 import { useTranslation } from "react-i18next"
 
-interface HardlinkModeOptionsProps {
+function fakeLinkBaseDirs(value: string, fakePath: (path: string) => string): string {
+  return value.split(",").map(dir => dir.trim()).filter(Boolean).map(fakePath).join(", ")
+}
+
+interface LinkModeOptionsProps {
   instanceId: number
   form: InstanceHardlinkSettings
+  linkBaseDirEdited: boolean
   disabled: boolean
+  onLinkBaseDirEdit: () => void
   onChange: <K extends keyof InstanceHardlinkSettings>(field: K, value: InstanceHardlinkSettings[K]) => void
 }
 
-export function HardlinkModeOptions({ instanceId, form, disabled, onChange }: HardlinkModeOptionsProps) {
+export function LinkModeOptions({ instanceId, form, linkBaseDirEdited, disabled, onLinkBaseDirEdit, onChange }: LinkModeOptionsProps) {
   const { t } = useTranslation("crossseed")
+  const incognito = useIncognito()
+  const linkBaseDirId = `link-base-dir-${instanceId}`
+  const hideLinkBaseDir = incognito.on && !linkBaseDirEdited && form.hardlinkBaseDir.trim() !== ""
+  const fakeLinkBaseDir = hideLinkBaseDir ? fakeLinkBaseDirs(form.hardlinkBaseDir, incognito.savePath) : ""
 
   return (
     <>
@@ -29,13 +40,17 @@ export function HardlinkModeOptions({ instanceId, form, disabled, onChange }: Ha
       <div className="space-y-4">
         <div className="space-y-2">
           <div className="flex items-center gap-1.5">
-            <Label>{t("rules.baseDirectories")}</Label>
+            <Label htmlFor={linkBaseDirId}>{t("rules.baseDirectories")}</Label>
             <FieldHelp>{t("rules.baseDirectoriesDescription")}</FieldHelp>
           </div>
           <Input
-            placeholder={t("rules.baseDirectoriesPlaceholder")}
-            value={form.hardlinkBaseDir}
-            onChange={(e) => onChange("hardlinkBaseDir", e.target.value)}
+            id={linkBaseDirId}
+            placeholder={fakeLinkBaseDir || t("rules.baseDirectoriesPlaceholder")}
+            value={hideLinkBaseDir ? "" : form.hardlinkBaseDir}
+            onChange={(e) => {
+              if (incognito.on) onLinkBaseDirEdit()
+              onChange("hardlinkBaseDir", e.target.value)
+            }}
             disabled={disabled}
           />
         </div>
