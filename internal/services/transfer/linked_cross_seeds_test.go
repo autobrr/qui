@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -62,6 +63,27 @@ func TestTransferRemovesTheFilesOfATorrentWhoseLinkedCrossSeedStays(t *testing.T
 	}{
 		{name: "a hardlinked cross-seed in another folder", removes: true,
 			log: "Removed the torrent and its files from seedbox. 1 torrent that reads the same data stays there with its own files."},
+		{name: "a hardlinked cross-seed in a folder whose path differs only in case", removes: true, other: func(r *rig, pack show) string {
+			folder := strings.ToLower(r.srcDir)
+			if _, err := os.Stat(folder); folder == r.srcDir || err == nil {
+				r.t.Skip("this disk does not tell the case of a path apart")
+			}
+			created := folder
+			for parent := filepath.Dir(created); parent != created; parent = filepath.Dir(created) {
+				if _, err := os.Stat(parent); err == nil {
+					break
+				}
+				created = parent
+			}
+			r.t.Cleanup(func() { _ = os.RemoveAll(created) })
+			require.NoError(r.t, os.MkdirAll(filepath.Join(folder, showName), 0o755))
+			for name := range pack.files {
+				require.NoError(r.t, os.Link(filepath.Join(r.srcDir, showName, name), filepath.Join(folder, showName, name)))
+			}
+			data, hash := copyOf(r.t, pack, 8)
+			r.src.Seed(data, pathOn(r.srcSide, folder))
+			return hash
+		}, log: "Removed the torrent and its files from seedbox. 2 torrents that read the same data stay there with their own files."},
 		{name: "a cross-seed at the same path", other: func(r *rig, s show) string { return r.seedEpisode(s) },
 			log: "kept its files, because a torrent in the same folder reads them: 70 B stay in use.\n" + sameFolder},
 		{name: "a cross-seed in a folder above a file of the torrent", other: func(r *rig, pack show) string {
