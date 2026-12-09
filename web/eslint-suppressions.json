@@ -615,9 +615,6 @@
     "qui/entry-files": {
       "count": 1
     },
-    "qui/no-direct-effect": {
-      "count": 1
-    },
     "shadcn/no-arbitrary-values": {
       "count": 2
     },
