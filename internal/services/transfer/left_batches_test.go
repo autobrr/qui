@@ -6,6 +6,7 @@ package transfer_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -185,4 +186,27 @@ func TestALaterTransferRemovesTheSourceFilesOfACrossSeedWhoseEarlierTransferMade
 				tree(t, filepath.Join(r.srcDir, "others", showName)), "only the files that the earlier Transfer did not copy itself stay")
 		})
 	}
+}
+
+func TestTheSummaryCountsTwoLinksWhosePathsDifferOnlyInCase(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	first := r.seedLinkedEpisode(pack)
+	folder := filepath.Join(r.srcDir, "links", strings.ToLower(showName))
+	require.NoError(t, os.MkdirAll(folder, 0o755))
+	require.NoError(t, os.Link(r.packFile(episode2), filepath.Join(folder, episode2)))
+	data, _ := qbtstub.NewContentTorrent(t, strings.ToLower(showName), 16, qbtstub.ContentFile{Path: episode2, Data: pack.files[episode2]})
+	r.src.Seed(data, r.srcPath("links"))
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	req := r.laterRequest(first)
+
+	preview, err := r.svc.Preview(t.Context(), req)
+	require.NoError(t, err)
+	record := r.run(req)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Len(t, record.Members, 2)
+	require.Contains(t, logOf(record), "2 files (72 B) are already on homelab")
+	require.Equal(t, 2, preview.Linked, "a case-sensitive target holds both links")
 }
