@@ -61,6 +61,7 @@ type Torrent struct {
 	NoExport     bool
 	NoFileList   bool
 	FileListFail bool
+	ExportFail   bool
 	AddedOn      int64
 	CompletionOn int64
 	Uploaded     int64
