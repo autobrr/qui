@@ -78,52 +78,93 @@ func (p *part) hasOnTarget() bool {
 }
 
 func (j *job) headStart(ctx context.Context) error {
-	if !slices.ContainsFunc(j.files, func(f *groupFile) bool { return f.onTarget }) {
+	var check []*part
+	for _, p := range j.parts {
+		p.sameAsSource = j.sameAsSource(ctx, p)
+		if p.hasOnTarget() && !p.sameAsSource {
+			check = append(check, p)
+		}
+	}
+	if len(check) == 0 {
 		return nil
 	}
 	if err := j.step(ctx, StateChecking, "check the files on the target"); err != nil {
 		return err
 	}
-	for _, p := range j.parts {
-		if !p.hasOnTarget() {
-			continue
-		}
-		states, err := j.checkOnTarget(ctx, p)
-		if err != nil {
+	for _, p := range check {
+		if err := j.checkHeadStart(ctx, p); err != nil {
 			return err
 		}
-		info := p.src.info
-		for _, f := range p.plan {
-			if !f.onTarget {
-				continue
-			}
-			first, end := (f.offset+info.PieceLength-1)/info.PieceLength, (f.offset+f.size)/info.PieceLength
-			if f.offset+f.size == info.TotalLength() {
-				end = int64(len(states))
-			}
-			for piece := first; piece < end; piece++ {
-				if states[piece] != qbt.PieceStateAlreadyDownloaded {
-					return j.differs(p, f)
-				}
-			}
-		}
-		if j.rec.Way == WayBitTorrent {
-			if err := j.sameEdges(ctx, p, states); err != nil {
-				return err
-			}
-		}
-		p.headStartProven = !slices.ContainsFunc(states, func(s qbt.PieceState) bool { return s != qbt.PieceStateAlreadyDownloaded })
 	}
-	var files int
+	checked := map[*groupFile]bool{}
 	var size int64
-	for _, f := range j.files {
-		if f.onTarget {
-			files++
-			size += f.size
+	for _, p := range check {
+		for _, f := range p.plan {
+			if g := j.byRel[p.rel(f)]; f.onTarget && !checked[g] {
+				checked[g] = true
+				size += g.size
+			}
 		}
 	}
-	j.logf("Head start: %d files (%s) were on %s before the Transfer and passed the check.", files, formatBytes(size), j.target.Name)
+	j.logf("Head start: %d files (%s) were on %s before the Transfer and passed the check.", len(checked), formatBytes(size), j.target.Name)
 	return j.step(ctx, StateCopying, "copy the missing files")
+}
+
+func (j *job) checkHeadStart(ctx context.Context, p *part) error {
+	states, err := j.checkOnTarget(ctx, p)
+	if err != nil {
+		return err
+	}
+	info := p.src.info
+	for _, f := range p.plan {
+		if !f.onTarget {
+			continue
+		}
+		first, end := (f.offset+info.PieceLength-1)/info.PieceLength, (f.offset+f.size)/info.PieceLength
+		if f.offset+f.size == info.TotalLength() {
+			end = int64(len(states))
+		}
+		for piece := first; piece < end; piece++ {
+			if states[piece] != qbt.PieceStateAlreadyDownloaded {
+				return j.differs(p, f)
+			}
+		}
+	}
+	if j.rec.Way == WayBitTorrent {
+		if err := j.sameEdges(ctx, p, states); err != nil {
+			return err
+		}
+	}
+	p.headStartProven = !slices.ContainsFunc(states, func(s qbt.PieceState) bool { return s != qbt.PieceStateAlreadyDownloaded })
+	return nil
+}
+
+func (j *job) sameAsSource(ctx context.Context, p *part) bool {
+	switch j.rec.Way {
+	case WayLocal, WayNone, WaySFTP:
+	case WayBitTorrent:
+		return false
+	}
+	src := j.srcFiles.Paths()
+	files := 0
+	for _, f := range p.plan {
+		if f.pad {
+			continue
+		}
+		name := p.rel(f)
+		switch g := j.byRel[name]; {
+		case g.onTarget:
+		case g.linked:
+			name = j.tempName(name)
+		default:
+			return false
+		}
+		if !j.linkedTo(ctx, j.dstFiles, j.targetPath(name), src.Join(p.src.torrent.SavePath, src.FromSlash(f.name))) {
+			return false
+		}
+		files++
+	}
+	return files > 0
 }
 
 func (j *job) differs(p *part, f file) error {

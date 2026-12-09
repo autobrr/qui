@@ -224,7 +224,7 @@
   },
   "dialog": {
     "title": "Přenést do jiné instance",
-    "verified": "qui zkontroluje v cíli každý kus, než změní zdroj.",
+    "verified": "qui změní torrent a jeho soubory ve zdroji, až když cíl má každý kus.",
     "warningsMore": "Zobrazit celá varování",
     "warningsLess": "Zobrazit jeden řádek každého varování",
     "start": "Spustit přenos",

@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Transférer vers une autre instance",
-    "verified": "qui vérifie chaque pièce sur la cible avant de modifier la source.",
+    "verified": "qui ne modifie le torrent et ses fichiers sur la source qu'une fois que la cible a chaque pièce.",
     "warningsMore": "Afficher les avertissements en entier",
     "warningsLess": "Afficher une ligne par avertissement",
     "start": "Démarrer le transfert",

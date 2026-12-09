@@ -197,7 +197,7 @@
   },
   "dialog": {
     "title": "传输到另一个实例",
-    "verified": "qui 会在更改来源之前校验目标上的每个分块。",
+    "verified": "qui 只在目标拥有每个分块之后，才会更改来源上的种子及其文件。",
     "warningsMore": "显示完整警告",
     "warningsLess": "每条警告只显示一行",
     "start": "开始传输",

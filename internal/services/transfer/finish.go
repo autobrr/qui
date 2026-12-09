@@ -45,6 +45,9 @@ func (j *job) prove(ctx context.Context) error {
 		case !p.hasOnTarget() && j.rec.FlushState == FlushConfirmed && p.allProven():
 			j.logf("Proof: qui checked every piece%s, and %s confirmed each flush.", j.of(p), j.target.Name)
 			continue
+		case p.sameAsSource:
+			j.logf("Proof: every file%s on %s is the same file as on %s, where the torrent is complete, so qui skipped the check.", j.of(p), j.target.Name, j.source.Name)
+			continue
 		}
 		if !checking {
 			if err := j.step(ctx, StateChecking, "check on the target"); err != nil {
