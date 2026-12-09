@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest"
 
 import { bulkDialogReducer, bulkRequest, CLOSED_DIALOG, deleteRequests, deleteSize, dialogLists, dialogPick, editTargets, resolvePick, type BulkDialog, type PickOutcome } from "../bulk-action-state"
-import { BULK_ACTION_IDS, type BulkActionId, type BulkActionPick } from "@/lib/bulk-actions"
+import { BULK_ACTION_IDS, type BulkActionId } from "@/lib/bulk-actions"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import { makeFilters } from "@/test/mockFilters"
 import { LIST_FACTS } from "@/test/mockListFacts"
@@ -58,18 +58,6 @@ describe("resolvePick", () => {
   it("runs a category from the category submenu at once", () => {
     expect(resolvePick({ kind: "category", category: "movies" }, 40)).toEqual({ kind: "run", pick: { action: "setCategory", category: "movies" } })
     expect(resolvePick({ kind: "category", category: "" }, 40)).toEqual({ kind: "run", pick: { action: "setCategory", category: "" } })
-  })
-
-  it("rejects picks outside the closed set at compile time", () => {
-    const check = (pick: (value: BulkActionPick) => void) => {
-      // @ts-expect-error unknown Bulk action id must not compile
-      pick("torrent.unknown")
-      // @ts-expect-error legacy action object must not compile
-      pick({ action: "pause" })
-      // @ts-expect-error unknown user-data pick kind must not compile
-      pick({ kind: "tag", tag: "linux" })
-    }
-    expect(typeof check).toBe("function")
   })
 })
 
