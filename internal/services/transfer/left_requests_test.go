@@ -21,7 +21,7 @@ import (
 func (r *rig) requestsOf(run func()) (requests, []string) {
 	r.t.Helper()
 	r.readBoth()
-	before, writes := r.readsOfQBittorrent(), len(r.dst.WriteLog())
+	before, writes := r.countFromHere(), len(r.dst.WriteLog())
 	run()
 	return r.since(before), r.dst.WriteLog()[writes:]
 }

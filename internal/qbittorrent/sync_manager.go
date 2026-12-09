@@ -3207,7 +3207,7 @@ func (sm *SyncManager) runDebouncedSync(instanceID int, client *Client, operatio
 	}
 }
 
-func (sm *SyncManager) stopDebouncedSyncs() {
+func (sm *SyncManager) StopSyncsAfterWrites() {
 	sm.syncDebounceMu.Lock()
 	sm.debounceStopped = true
 	for _, timer := range sm.debouncedSyncTimers {
