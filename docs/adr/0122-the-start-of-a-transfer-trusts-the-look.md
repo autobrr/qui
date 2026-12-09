@@ -19,5 +19,6 @@ The start now checks nothing. It takes the look as it is, saves the Transfer, an
 
 - Between the look and next up, nothing checks the plan. A Transfer that qui saved with an old plan costs nothing until it is next up.
 - Before this decision, a rule run that found its look out of date looked again, and showed "did not start" in the activity of the rule when the new look refused the Transfer. Now the Transfer starts, and a refusal shows as a failed Transfer when it is next up.
+- A rule run that moves a torrent and then sends it can start the Transfer while qBittorrent still moves the torrent. When the Transfer is next up during that move, it fails with that reason and waits for Retry. Before this decision, the run skipped the torrent until its next run.
 - A write that forgets to add to the count costs one new look of a refused Transfer, and nothing else.
 - Code that makes a write report which torrents it touched, or that checks the look at the start, reverses this decision and needs a new ADR.
