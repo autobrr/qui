@@ -175,7 +175,7 @@ func (s *Service) linksFor(ctx context.Context, sourceID int, hash infohash.Hash
 		}
 		return leftLinks{entry: e, moved: moved.Name, at: pairs(d, moved.SavePath, files, *listed)}, ""
 	}
-	return leftLinks{}, fmt.Sprintf("%s no longer has the torrent that an earlier Transfer moved there with the same data, so qui copies the files.", target.Name)
+	return leftLinks{}, target.Name + " no longer has the torrent that an earlier Transfer moved there with the same data, so qui copies the files."
 }
 
 func pairs(d fsops.PathDialect, savePath string, files, moved qbt.TorrentFiles) map[string]string {

@@ -41,7 +41,8 @@ func (r *rig) seedLinkedEpisode(pack show, more ...qbtstub.ContentFile) string {
 	folder := filepath.Join(r.srcDir, "links", showName)
 	require.NoError(r.t, os.MkdirAll(folder, 0o755))
 	require.NoError(r.t, os.Link(filepath.Join(r.srcDir, showName, episode2), filepath.Join(folder, episode2)))
-	files := []qbtstub.ContentFile{{Path: episode2, Data: pack.files[episode2]}}
+	files := make([]qbtstub.ContentFile, 0, 1+len(more))
+	files = append(files, qbtstub.ContentFile{Path: episode2, Data: pack.files[episode2]})
 	for _, f := range more {
 		if _, linked := pack.files[f.Path]; linked {
 			require.NoError(r.t, os.Link(filepath.Join(r.srcDir, showName, f.Path), filepath.Join(folder, f.Path)))
