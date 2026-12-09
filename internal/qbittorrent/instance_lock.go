@@ -55,6 +55,10 @@ func (sm *SyncManager) FinishedWrites(instanceID int) uint64 {
 	return sm.instanceLocks.of(instanceID).finished.Load()
 }
 
+func (sm *SyncManager) noteEdit(instanceID int) {
+	sm.instanceLocks.of(instanceID).edits.Add(1)
+}
+
 func (sm *SyncManager) Edits(instanceID int) uint64 {
 	return sm.instanceLocks.of(instanceID).edits.Load()
 }

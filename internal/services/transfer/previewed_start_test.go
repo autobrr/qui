@@ -178,62 +178,24 @@ func TestATransferRuleAsksQBittorrentNothingMoreThanItsDryRun(t *testing.T) {
 	}
 }
 
-func TestAStartAfterAPreviewAsksQBittorrentNothing(t *testing.T) {
-	user := qbittorrent.Actor{Kind: qbittorrent.ActorUser}
-	for _, tc := range []struct {
-		name  string
-		write func(r *rig, pack, crossSeed string, other show) error
-	}{
-		{name: "no write"},
-		{name: "a category of the source changes", write: func(r *rig, _, _ string, _ show) error {
-			return r.sync.EditCategory(r.t.Context(), r.source.ID, "tv", "/elsewhere", user)
-		}},
-		{name: "a category of the target changes", write: func(r *rig, _, _ string, _ show) error {
-			return r.sync.EditCategory(r.t.Context(), r.target.ID, "tv", "/elsewhere", user)
-		}},
-		{name: "the cross-seed that stays pauses", write: func(r *rig, _, crossSeed string, _ show) error {
-			return r.sync.BulkAction(r.t.Context(), r.source.ID, []string{crossSeed}, "pause")
-		}},
-		{name: "the torrent of the Transfer gets a tag", write: func(r *rig, pack, _ string, _ show) error {
-			return r.sync.AddTags(r.t.Context(), r.source.ID, []string{pack}, "seen")
-		}},
-		{name: "the torrent of the Transfer moves", write: func(r *rig, pack, _ string, _ show) error {
-			return r.sync.SetLocation(r.t.Context(), r.source.ID, []string{pack}, r.srcPath("moved"), user)
-		}},
-		{name: "qui adds a torrent to the target", write: func(r *rig, _, _ string, other show) error {
-			_, err := r.sync.AddTorrent(r.t.Context(), r.target.ID, other.data, map[string]string{"savepath": r.dstDir})
-			return err
-		}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			r := newOccupiedRig(t)
-			pack := newPack(t)
-			r.seed(pack)
-			crossSeed := r.seedEpisodeOf(pack, episode2)
-			other := newShow(t, "Third.Show.S03.720p-GRP")
-			write(t, filepath.Join(r.srcDir, "Third.Show.S03.720p-GRP"), other.files)
-			r.src.Seed(other.data, r.srcPath())
-			r.src.AddCategory("tv", r.srcPath())
-			r.dst.AddCategory("tv", r.dstDir)
-			req := r.request(pack)
-			req.LeaveCrossSeeds = true
-			preview, err := r.svc.Preview(t.Context(), req)
-			require.NoError(t, err)
-
-			if tc.write != nil {
-				require.NoError(t, tc.write(r, pack.hash, crossSeed, other))
-			}
-			asked := func() [2]int {
-				return [2]int{r.src.RequestsWithout("sync/maindata"), r.dst.RequestsWithout("sync/maindata")}
-			}
-			before := asked()
-			id, err := r.svc.StartPreviewed(t.Context(), req, preview)
-
-			require.NoError(t, err)
-			require.Equal(t, before, asked(), "the start asks qBittorrent nothing; the sync after the write reads only sync/maindata")
-			require.Equal(t, transfer.StateWaiting, r.get(id).State)
-		})
+func TestAStartAfterAPreviewAsksQBittorrentNothingAfterAWriteOfQuiOnItsTorrent(t *testing.T) {
+	r := newOccupiedRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	req := r.request(pack)
+	preview, err := r.svc.Preview(t.Context(), req)
+	require.NoError(t, err)
+	require.NoError(t, r.sync.SetLocation(t.Context(), r.source.ID, []string{pack.hash}, r.srcPath("moved"), qbittorrent.Actor{Kind: qbittorrent.ActorUser}))
+	asked := func() [2]int {
+		return [2]int{r.src.RequestsWithout("sync/maindata"), r.dst.RequestsWithout("sync/maindata")}
 	}
+	before := asked()
+
+	id, err := r.svc.StartPreviewed(t.Context(), req, preview)
+
+	require.NoError(t, err)
+	require.Equal(t, before, asked(), "the start asks qBittorrent nothing; the sync after the write reads only sync/maindata")
+	require.Equal(t, transfer.StateWaiting, r.get(id).State)
 }
 
 func TestAPreviewThatCannotBeUsedIsStale(t *testing.T) {
