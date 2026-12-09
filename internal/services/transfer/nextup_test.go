@@ -529,7 +529,27 @@ func TestATransferThatWaitedRunsAsPlannedWhenQuiCannotReadANewCrossSeed(t *testi
 
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 	require.Equal(t, []string{pack.hash}, memberHashes(record))
-	require.Contains(t, logOf(record), "qui could not check the cross-seeds on seedbox, so the Transfer runs as planned")
+	require.Contains(t, logOf(record), "qui could not check the cross-seeds on seedbox, so the Transfer keeps the torrents that it planned")
 	require.NotContains(t, logOf(record), replanned)
 	require.True(t, q.src.Has(arrival))
+}
+
+func TestATransferThatWaitedPlansAgainAfterAMoveWhenQuiCannotReadANewCrossSeed(t *testing.T) {
+	q := newQueuedRig(t)
+	pack := newPack(t)
+	q.seed(pack)
+	id := q.start(q.request(pack))
+	q.moveOnSource(pack.hash, "", "moved")
+	data, arrival := singleFileTorrent(t, episode2, pack.files[episode2])
+	q.src.Seed(data, q.srcPath("moved/"+showName))
+	q.src.Edit(arrival, func(t *qbtstub.Torrent) { t.NoFileList = true })
+
+	record := q.ran(id)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Equal(t, []string{pack.hash}, memberHashes(record))
+	require.Contains(t, logOf(record), replanned+": "+showName+" moved.")
+	require.Equal(t, q.srcPath("moved"), record.Members[0].SourceSavePath)
+	require.True(t, q.src.Has(arrival))
+	require.False(t, q.src.Has(pack.hash))
 }
