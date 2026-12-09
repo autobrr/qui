@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
+import { useIncognito } from "@/lib/incognito"
 import { TRANSFER_AFTER_VALUES, type InstanceResponse, type TransferAfter, type TransferWayChoice } from "@/types"
 import { ChevronDown, SlidersHorizontal } from "lucide-react"
 import { useId, useMemo, useState } from "react"
@@ -36,6 +37,7 @@ interface TransferFormProps {
 
 export function TransferForm({ value, onChange, targets, defaults, asDefaults = false }: TransferFormProps) {
   const { t } = useTranslation("transfers")
+  const incognito = useIncognito()
   const id = useId()
   const target = value.targetInstanceId !== null && targets?.some(instance => instance.id === value.targetInstanceId) ? value.targetInstanceId : null
   const unlisted = value.targetInstanceId !== null && targets !== undefined && target === null ? value.targetInstanceId : null
@@ -43,8 +45,10 @@ export function TransferForm({ value, onChange, targets, defaults, asDefaults = 
   const categories = useMemo(() => {
     const names = Object.keys(metadata?.categories ?? {})
     if (value.category && !names.includes(value.category)) names.push(value.category)
-    return names.sort()
-  }, [metadata, value.category])
+    return names
+      .map(name => ({ name, label: incognito.category(name) }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+  }, [incognito, metadata, value.category])
   const set = (patch: Partial<TransferFormValue>) => onChange({ ...value, ...patch })
   const changed = countChangedOptions(value, defaults)
   const [moreOpen, setMoreOpen] = useState(() => changed > 0)
@@ -90,8 +94,8 @@ export function TransferForm({ value, onChange, targets, defaults, asDefaults = 
           <SelectContent>
             <SelectItem value={sourceCategory}>{t("form.sameAsSource")}</SelectItem>
             <SelectItem value={noCategory}>{t("form.noCategory")}</SelectItem>
-            {categories.map(category => (
-              <SelectItem key={category} value={categoryPrefix + category}>{category}</SelectItem>
+            {categories.map(({ name, label }) => (
+              <SelectItem key={name} value={categoryPrefix + name}>{label}</SelectItem>
             ))}
           </SelectContent>
         </Select>

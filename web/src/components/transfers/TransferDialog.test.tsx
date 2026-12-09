@@ -655,6 +655,31 @@ describe("the Transfer dialog", () => {
     expect(summaryText()).not.toContain("Show.S01")
   })
 
+  it("masks the Category list and selected category in incognito mode while starting the Transfer with the real category", async () => {
+    incognito.on = true
+    const planted = "planted-private-cat"
+    const fakeCategory = renderHook(() => useIncognito()).result.current.category(planted)
+    server.use(http.get("*/api/instances/:id/categories", () => HttpResponse.json({ [planted]: { name: planted, savePath: "" } })))
+    renderDialog()
+    await pickTarget("homelab")
+    openMoreOptions()
+
+    const category = screen.getByRole("combobox", { name: "Category" })
+    fireEvent.keyDown(category, { key: "Enter" })
+    const option = await screen.findByRole("option", { name: fakeCategory })
+    expect(document.body.textContent).not.toContain(planted)
+
+    fireEvent.click(option)
+    expect(category.textContent).toContain(fakeCategory)
+    expect(document.body.textContent).not.toContain(planted)
+
+    await waitFor(() => expect(summaries.at(-1)).toMatchObject({ category: planted, categoryFromSource: false }))
+    await waitFor(() => expect(startButton().disabled).toBe(false))
+    fireEvent.click(startButton())
+    await waitFor(() => expect(starts).toHaveLength(1))
+    expect(starts[0]).toMatchObject({ category: planted, categoryFromSource: false })
+  })
+
   it.each([
     ["upright", "sheet-content"],
     ["tablet", "dialog-content"],
