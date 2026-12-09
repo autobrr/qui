@@ -51,6 +51,7 @@ var linkedLine = map[int]string{
 
 func TestTransferRemovesTheFilesOfATorrentWhoseLinkedCrossSeedStays(t *testing.T) {
 	const sameFolder = "qui does not remove these files when that torrent leaves. A cross-seed on hardlinks or reflinks has its own files and avoids this."
+	const unchecked = "qui cannot check the folder of a torrent that reads them"
 	for _, tc := range []struct {
 		name         string
 		other        func(r *rig, pack show) string
@@ -68,6 +69,16 @@ func TestTransferRemovesTheFilesOfATorrentWhoseLinkedCrossSeedStays(t *testing.T
 			r.src.Seed(data, r.srcPath())
 			return hash
 		}, log: "kept its files, because a torrent in the same folder reads them"},
+		{name: "a cross-seed on hardlinks, saved in a folder above the save path of the torrent", other: func(r *rig, pack show) string {
+			above := filepath.Dir(r.srcDir)
+			require.NoError(r.t, os.MkdirAll(filepath.Join(above, showName), 0o755))
+			for name := range pack.files {
+				require.NoError(r.t, os.Link(filepath.Join(r.srcDir, showName, name), filepath.Join(above, showName, name)))
+			}
+			data, hash := copyOf(r.t, pack, 8)
+			r.src.Seed(data, pathOn(r.srcSide, above))
+			return hash
+		}, log: "kept its files, because a torrent in the same folder reads them", linkedAtPlan: 2},
 		{name: "a cross-seed whose save path is a symlink to the folder of the torrent", other: func(r *rig, pack show) string {
 			symlinkOrSkip(r.t, r.srcDir, filepath.Join(r.srcDir, "alias"))
 			data, hash := copyOf(r.t, pack, 64)
@@ -81,10 +92,28 @@ func TestTransferRemovesTheFilesOfATorrentWhoseLinkedCrossSeedStays(t *testing.T
 			r.src.Seed(data, r.srcPath("other"))
 			return hash
 		}, log: "kept its files, because a torrent in the same folder reads them", linkedAtPlan: 2},
+		{name: "a cross-seed in another folder with a hardlink and a file that is a symlink to a file of the torrent", other: func(r *rig, pack show) string {
+			mixed := filepath.Join(r.srcDir, "mixed", showName)
+			require.NoError(r.t, os.MkdirAll(mixed, 0o755))
+			require.NoError(r.t, os.Link(filepath.Join(r.srcDir, showName, episode1), filepath.Join(mixed, episode1)))
+			symlinkOrSkip(r.t, filepath.Join(r.srcDir, showName, episode2), filepath.Join(mixed, episode2))
+			data, hash := copyOf(r.t, pack, 8)
+			r.src.Seed(data, r.srcPath("mixed"))
+			return hash
+		}, log: "kept its files, because " + unchecked, linkedAtPlan: 2},
+		{name: "a cross-seed in another folder with a file that qBittorrent lists under a name that is not on the disk", other: func(r *rig, pack show) string {
+			renamed := filepath.Join(r.srcDir, "renamed", showName)
+			require.NoError(r.t, os.MkdirAll(renamed, 0o755))
+			require.NoError(r.t, os.Link(filepath.Join(r.srcDir, showName, episode1), filepath.Join(renamed, episode1)))
+			symlinkOrSkip(r.t, filepath.Join(r.srcDir, showName, episode2), filepath.Join(renamed, "renamed-"+episode2))
+			data, _ := copyOf(r.t, pack, 8)
+			r.src.Seed(data, r.srcPath("renamed"))
+			return ""
+		}, log: "kept its files, because " + unchecked, linkedAtPlan: 2},
 		{name: "a folder whose identity qui cannot read", other: func(r *rig, _ show) string {
 			r.disk.noIdentity = filepath.Join(r.srcDir, "links")
 			return ""
-		}, log: "kept its files, because qui cannot check the folder of a torrent that reads them"},
+		}, log: "kept its files, because " + unchecked},
 		{name: "the way No copy", noCopy: true, log: "kept its files, because homelab reads the same files"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -141,10 +170,12 @@ func TestTheRemovalOfTheFilesOfATorrentWhoseLinkedCrossSeedStaysReadsNoFileListA
 	for _, tc := range []struct {
 		name      string
 		crossSeed bool
+		samePath  bool
 		files     int
 	}{
 		{name: "a torrent alone", files: 4},
 		{name: "a torrent whose hardlinked cross-seed stays", crossSeed: true, files: 5},
+		{name: "a torrent whose cross-seed at the same path stays", samePath: true, files: 4},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRigOn(t, onDisk, onDisk)
@@ -153,6 +184,9 @@ func TestTheRemovalOfTheFilesOfATorrentWhoseLinkedCrossSeedStaysReadsNoFileListA
 			r.seed(pack)
 			if tc.crossSeed {
 				r.seedHardlinkedCrossSeed(pack)
+			}
+			if tc.samePath {
+				r.seedEpisode(pack)
 			}
 			req := r.request(pack)
 			req.LeaveCrossSeeds = true
@@ -163,7 +197,11 @@ func TestTheRemovalOfTheFilesOfATorrentWhoseLinkedCrossSeedStaysReadsNoFileListA
 
 			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 			_, err := os.Stat(filepath.Join(r.srcDir, showName))
-			require.ErrorIs(t, err, os.ErrNotExist)
+			if tc.samePath {
+				require.NoError(t, err, "a cross-seed at the same path keeps every file")
+			} else {
+				require.ErrorIs(t, err, os.ErrNotExist)
+			}
 			got := r.since(before)
 			require.Equal(t, map[string]int{"torrents/export": 2, "torrents/files": tc.files},
 				map[string]int{"torrents/export": got.source["torrents/export"], "torrents/files": got.source["torrents/files"]},

@@ -244,8 +244,6 @@
     "crossSeedsLeft_other": "{{count}} cross-seeds restent sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé.",
     "crossSeedsLeftLinked_one": "{{count}} cross-seed reste sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé. Il garde ses propres fichiers via des liens physiques.",
     "crossSeedsLeftLinked_other": "{{count}} cross-seeds restent sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé. Ils gardent leurs propres fichiers via des liens physiques.",
-    "crossSeedsLeftLinkedFilesGo_one": "{{count}} cross-seed reste sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé. Il garde ses propres fichiers via des liens physiques, donc les fichiers de ce torrent quittent {{source}}.",
-    "crossSeedsLeftLinkedFilesGo_other": "{{count}} cross-seeds restent sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé. Ils gardent leurs propres fichiers via des liens physiques, donc les fichiers de ce torrent quittent {{source}}.",
     "crossSeedsLeftAtPath_one": "{{count}} cross-seed reste sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé. Il lit ces fichiers au même chemin, donc ils restent sur {{source}}, et qui ne les supprime pas quand il part. Un cross-seed avec des liens physiques ou des reflinks évite cela.",
     "crossSeedsLeftAtPath_other": "{{count}} cross-seeds restent sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé. Ils lisent ces fichiers au même chemin, donc les fichiers restent sur {{source}}, et qui ne les supprime pas quand les cross-seeds partent. Des cross-seeds avec des liens physiques ou des reflinks évitent cela.",
     "crossSeed": "Cross-seed",

@@ -244,8 +244,6 @@
     "crossSeedsLeft_other": "{{count}} cross-seeds stay on {{source}}, because \"Move its cross-seeds too\" is off.",
     "crossSeedsLeftLinked_one": "{{count}} cross-seed stays on {{source}}, because \"Move its cross-seeds too\" is off. It keeps its own files through hardlinks.",
     "crossSeedsLeftLinked_other": "{{count}} cross-seeds stay on {{source}}, because \"Move its cross-seeds too\" is off. They keep their own files through hardlinks.",
-    "crossSeedsLeftLinkedFilesGo_one": "{{count}} cross-seed stays on {{source}}, because \"Move its cross-seeds too\" is off. It keeps its own files through hardlinks, so the files of this torrent leave {{source}}.",
-    "crossSeedsLeftLinkedFilesGo_other": "{{count}} cross-seeds stay on {{source}}, because \"Move its cross-seeds too\" is off. They keep their own files through hardlinks, so the files of this torrent leave {{source}}.",
     "crossSeedsLeftAtPath_one": "{{count}} cross-seed stays on {{source}}, because \"Move its cross-seeds too\" is off. It reads these files at the same path, so the files stay on {{source}}, and qui does not remove them when the cross-seed leaves. A cross-seed on hardlinks or reflinks avoids this.",
     "crossSeedsLeftAtPath_other": "{{count}} cross-seeds stay on {{source}}, because \"Move its cross-seeds too\" is off. They read these files at the same path, so the files stay on {{source}}, and qui does not remove them when the cross-seeds leave. Cross-seeds on hardlinks or reflinks avoid this.",
     "crossSeed": "Cross-seed",

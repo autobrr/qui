@@ -332,12 +332,12 @@ function SummaryNotes({ state, className }: { state: SummaryState; className?: s
 }
 
 function crossSeedsLeftNotes(summary: TransferSummary, after: TransferAfter) {
-  const { crossSeedsLeft: left, crossSeedsLeftAtPath: atPath, way } = summary
+  const { crossSeedsLeft: left, crossSeedsLeftAtPath: atPath } = summary
   if (left === 0) return []
   if (after !== "removeWithFiles") return [{ key: "summary.crossSeedsLeft", count: left } as const]
   const notes = []
   const linked = left - atPath
-  if (linked > 0) notes.push({ key: way !== "none" && atPath === 0 ? "summary.crossSeedsLeftLinkedFilesGo" : "summary.crossSeedsLeftLinked", count: linked } as const)
+  if (linked > 0) notes.push({ key: "summary.crossSeedsLeftLinked", count: linked } as const)
   if (atPath > 0) notes.push({ key: "summary.crossSeedsLeftAtPath", count: atPath } as const)
   return notes
 }

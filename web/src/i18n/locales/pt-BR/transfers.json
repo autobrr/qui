@@ -244,8 +244,6 @@
     "crossSeedsLeft_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado.",
     "crossSeedsLeftLinked_one": "{{count}} cross-seed fica em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Ele mantém os próprios arquivos por hardlinks.",
     "crossSeedsLeftLinked_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Eles mantêm os próprios arquivos por hardlinks.",
-    "crossSeedsLeftLinkedFilesGo_one": "{{count}} cross-seed fica em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Ele mantém os próprios arquivos por hardlinks, então os arquivos deste torrent saem de {{source}}.",
-    "crossSeedsLeftLinkedFilesGo_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Eles mantêm os próprios arquivos por hardlinks, então os arquivos deste torrent saem de {{source}}.",
     "crossSeedsLeftAtPath_one": "{{count}} cross-seed fica em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Ele lê estes arquivos no mesmo caminho, então eles ficam em {{source}}, e o qui não os remove quando ele sai. Um cross-seed com hardlinks ou reflinks evita isso.",
     "crossSeedsLeftAtPath_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Eles leem estes arquivos no mesmo caminho, então os arquivos ficam em {{source}}, e o qui não os remove quando os cross-seeds saem. Cross-seeds com hardlinks ou reflinks evitam isso.",
     "crossSeed": "Cross-seed",

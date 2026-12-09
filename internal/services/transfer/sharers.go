@@ -38,6 +38,11 @@ func (j *job) apart(ctx context.Context, sharers []crossseed.LocalMatch) removal
 	if len(sharers) == 0 {
 		return removal{removes: true}
 	}
+	for _, m := range sharers {
+		if m.MatchType == matchSharedPath {
+			return keep(readInSameFolder)
+		}
+	}
 	moved, err := j.movedEntries(ctx)
 	if err != nil {
 		return keep(folderUnchecked)
@@ -111,9 +116,6 @@ func (j *job) sharerApart(ctx context.Context, m crossseed.LocalMatch, moved mov
 	for _, f := range *listed {
 		p := d.Join(save, d.FromSlash(f.Name))
 		info, err := files.Lstat(ctx, p)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
 		key, err := id(info, err)
 		if err != nil {
 			return folderUnchecked

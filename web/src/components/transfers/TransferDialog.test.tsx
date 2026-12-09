@@ -532,24 +532,22 @@ describe("the Transfer dialog", () => {
   })
 
   it.each([
-    { name: "a linked cross-seed, whose files the torrent leaves behind", left: 1, atPath: 0, way: "sftp" as const,
-      notes: ["1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off. It keeps its own files through hardlinks, so the files of this torrent leave seedbox."] },
-    { name: "a linked cross-seed with the way No copy", left: 1, atPath: 0, way: "none" as const,
+    { name: "a linked cross-seed", left: 1, atPath: 0,
       notes: ["1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off. It keeps its own files through hardlinks."] },
-    { name: "a cross-seed at the same path beside a linked one", left: 2, atPath: 1, way: "sftp" as const,
+    { name: "a cross-seed at the same path beside a linked one", left: 2, atPath: 1,
       notes: [
         "1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off. It keeps its own files through hardlinks.",
         "1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off. It reads these files at the same path, so the files stay on seedbox, " +
           "and qui does not remove them when the cross-seed leaves. A cross-seed on hardlinks or reflinks avoids this.",
       ] },
-  ])("says which files stay for $name", async ({ left, atPath, way, notes }) => {
-    summary = { ...summary, way, members: summary.members.slice(0, 1), crossSeedsLeft: left, crossSeedsLeftAtPath: atPath }
+  ])("says which files stay for $name", async ({ left, atPath, notes }) => {
+    summary = { ...summary, members: summary.members.slice(0, 1), crossSeedsLeft: left, crossSeedsLeftAtPath: atPath }
     renderDialog()
     await pickTarget("homelab")
 
     await waitFor(() => expect(summaryText()).toContain(notes[0]))
     for (const note of notes) expect(summaryText()).toContain(note)
-    expect(summaryText().includes("leave seedbox")).toBe(notes.some(note => note.includes("leave seedbox")))
+    expect(summaryText()).not.toContain("leave seedbox")
   })
 
   it("names only the cross-seeds that stay when the files stay on the source anyway", async () => {

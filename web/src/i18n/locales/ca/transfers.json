@@ -244,8 +244,6 @@
     "crossSeedsLeft_other": "{{count}} cross-seeds es queden a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat.",
     "crossSeedsLeftLinked_one": "{{count}} cross-seed es queda a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat. Conserva els seus propis fitxers a través de hardlinks.",
     "crossSeedsLeftLinked_other": "{{count}} cross-seeds es queden a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat. Conserven els seus propis fitxers a través de hardlinks.",
-    "crossSeedsLeftLinkedFilesGo_one": "{{count}} cross-seed es queda a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat. Conserva els seus propis fitxers a través de hardlinks, així que els fitxers d'aquest torrent surten de {{source}}.",
-    "crossSeedsLeftLinkedFilesGo_other": "{{count}} cross-seeds es queden a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat. Conserven els seus propis fitxers a través de hardlinks, així que els fitxers d'aquest torrent surten de {{source}}.",
     "crossSeedsLeftAtPath_one": "{{count}} cross-seed es queda a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat. Llegeix aquests fitxers al mateix camí, així que es queden a {{source}}, i qui no els elimina quan se'n va. Un cross-seed amb hardlinks o reflinks ho evita.",
     "crossSeedsLeftAtPath_other": "{{count}} cross-seeds es queden a {{source}}, perquè «Mou també els seus cross-seeds» està desactivat. Llegeixen aquests fitxers al mateix camí, així que els fitxers es queden a {{source}}, i qui no els elimina quan els cross-seeds se'n van. Els cross-seeds amb hardlinks o reflinks ho eviten.",
     "crossSeed": "Cross-seed",
