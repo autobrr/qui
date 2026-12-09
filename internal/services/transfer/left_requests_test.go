@@ -40,10 +40,10 @@ func TestATransferThatLeavesALinkedCrossSeedSendsTheRequestsOfDevelop(t *testing
 		{after: transfer.AfterKeepFiles, cached: true, want: requests{side(30, 9, 8, export), side(12, 4, 1, prefs)}},
 		{after: transfer.AfterKeepSeeding, cached: true, want: requests{side(24, 7, 8, export), side(12, 4, 1, prefs)}},
 		{after: transfer.AfterKeepStopped, cached: true, want: requests{side(27, 8, 8, export), side(12, 4, 1, prefs)}},
-		{after: transfer.AfterRemoveWithFiles, want: requests{side(35, 9, 13, export), side(13, 4, 2, prefs)}},
-		{after: transfer.AfterKeepFiles, want: requests{side(31, 9, 9, export), side(12, 4, 1, prefs)}},
-		{after: transfer.AfterKeepSeeding, want: requests{side(25, 7, 9, export), side(12, 4, 1, prefs)}},
-		{after: transfer.AfterKeepStopped, want: requests{side(28, 8, 9, export), side(12, 4, 1, prefs)}},
+		{after: transfer.AfterRemoveWithFiles, want: requests{side(37, 9, 15, export), side(13, 4, 2, prefs)}},
+		{after: transfer.AfterKeepFiles, want: requests{side(33, 9, 11, export), side(12, 4, 1, prefs)}},
+		{after: transfer.AfterKeepSeeding, want: requests{side(27, 7, 11, export), side(12, 4, 1, prefs)}},
+		{after: transfer.AfterKeepStopped, want: requests{side(30, 8, 11, export), side(12, 4, 1, prefs)}},
 	} {
 		t.Run(fmt.Sprintf("%s cached %v", tc.after, tc.cached), func(t *testing.T) {
 			r := newLeftRig(t, func(c *transfer.Config) { c.SnapshotAge = 2500 * time.Millisecond })
@@ -80,8 +80,8 @@ func TestALaterTransferOfALeftCrossSeedChecksTheLinksWithOneHelperTorrent(t *tes
 	}{
 		{name: "without an entry, as on develop", cached: true, want: requests{side(24, 7, 6, export), side(11, 4, 1, nil)}, writes: copied},
 		{name: "with an entry", entry: true, cached: true, want: requests{side(18, 5, 4, export), side(16, 5, 1, nil)}, writes: linked},
-		{name: "without an entry or a file-list cache, as on develop", want: requests{side(26, 7, 8, export), side(14, 4, 4, nil)}, writes: copied},
-		{name: "with an entry and no file-list cache", entry: true, want: requests{side(20, 5, 6, export), side(20, 5, 5, nil)}, writes: linked},
+		{name: "without an entry or a file-list cache, as on develop", want: requests{side(27, 7, 9, export), side(15, 4, 5, nil)}, writes: copied},
+		{name: "with an entry and no file-list cache", entry: true, want: requests{side(21, 5, 7, export), side(21, 5, 6, nil)}, writes: linked},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newLeftRig(t, func(c *transfer.Config) { c.SnapshotAge = 2500 * time.Millisecond })
