@@ -6,7 +6,7 @@
 import { useInstancesSupport } from "@/hooks/useInstanceCapabilities"
 import { useInstances } from "@/hooks/useInstances"
 import { api } from "@/lib/api"
-import type { Category } from "@/types"
+import type { Category, TrackerAddress } from "@/types"
 import { useMutation } from "@tanstack/react-query"
 import { useCallback, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -120,7 +120,8 @@ export function useFilterItemManagement({
     setLoadingTrackerURLs(true)
 
     try {
-      const counts = new Map<string, number>()
+      const counts = new Map<TrackerAddress, number>()
+      let partialFailure = false
       if (isConcreteInstanceScope) {
         const entries = await api.getTrackerURLs(instanceId, trackerDomain)
         if (run !== trackerURLScanRun.current) return
@@ -129,15 +130,14 @@ export function useFilterItemManagement({
         }
       } else {
         const scopeIds = instanceIds ?? instances?.filter(instance => instance.isActive).map(instance => instance.id) ?? []
-        let instanceFailed = false
         const perInstance = await Promise.all(scopeIds.map(id =>
           api.getTrackerURLs(id, trackerDomain).catch(() => {
-            instanceFailed = true
+            partialFailure = true
             return []
           })
         ))
         if (run !== trackerURLScanRun.current) return
-        if (instanceFailed) {
+        if (partialFailure) {
           toast.error(t("filterSidebar.toast.fetchTrackerUrlsFailed"))
         }
         for (const entries of perInstance) {
@@ -150,7 +150,7 @@ export function useFilterItemManagement({
       setTrackerURLs(
         Array.from(counts.entries())
           .sort(([a], [b]) => a.localeCompare(b))
-          .map(([url, count]) => ({ url, count }))
+          .map(([url, count]) => ({ url, count: partialFailure ? undefined : count }))
       )
     } catch (error) {
       if (run !== trackerURLScanRun.current) return

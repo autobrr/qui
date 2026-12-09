@@ -146,4 +146,57 @@ describe("EditTrackerDialog", () => {
     await user.selectOptions(screen.getByRole("combobox"), urlB)
     expect(screen.getByRole("button", { name: "dialogs.editTracker.confirmCount 3" })).toBeTruthy()
   })
+
+  it("preserves the auto-selected HTTP URL as its HTTPS equivalent when conversion reorders the list", () => {
+    const httpZ = "http://tracker.example.invalid/z/announce"
+    const httpsA = "https://tracker.example.invalid/a/announce"
+    const httpsZ = "https://tracker.example.invalid/z/announce"
+    const { rerender } = render(
+      <EditTrackerDialog
+        open
+        onOpenChange={() => {}}
+        tracker="tracker.example.invalid"
+        trackerURLs={[{ url: httpZ, count: 2 }, { url: httpsA, count: 5 }]}
+        torrentCount={7}
+        selectedHashes={[]}
+        onConfirm={vi.fn()}
+      />
+    )
+
+    const select = screen.getByRole("combobox") as HTMLSelectElement
+    expect(select.value).toBe(httpZ)
+
+    rerender(
+      <EditTrackerDialog
+        open
+        onOpenChange={() => {}}
+        tracker="tracker.example.invalid"
+        trackerURLs={[{ url: httpsA, count: 5 }, { url: httpsZ, count: 2 }]}
+        torrentCount={7}
+        selectedHashes={[]}
+        onConfirm={vi.fn()}
+      />
+    )
+
+    expect(select.value).toBe(httpsZ)
+  })
+
+  it("shows the uncounted confirm label when a selected URL count is unavailable", () => {
+    mocks.showValues = true
+    const urlA = "https://tracker.example.invalid/announce?passkey=aaa"
+    const urlB = "https://tracker.example.invalid/announce?passkey=bbb"
+    render(
+      <EditTrackerDialog
+        open
+        onOpenChange={() => {}}
+        tracker="tracker.example.invalid"
+        trackerURLs={[{ url: urlA, count: undefined }, { url: urlB, count: undefined }]}
+        torrentCount={7}
+        selectedHashes={[]}
+        onConfirm={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole("button", { name: "dialogs.editTracker.confirm" })).toBeTruthy()
+  })
 })

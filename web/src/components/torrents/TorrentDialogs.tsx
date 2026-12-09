@@ -27,7 +27,7 @@ import {
 } from "@/lib/tag-editor"
 import { cn } from "@/lib/utils"
 import { usePathAutocomplete } from "@/hooks/usePathAutocomplete"
-import type { Category, InstanceCapabilities, Torrent } from "@/types"
+import type { Category, InstanceCapabilities, Torrent, TrackerAddress } from "@/types"
 import { skipToken, useQuery } from "@tanstack/react-query"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { AlertTriangle, Loader2, Plus } from "lucide-react"
@@ -1205,7 +1205,7 @@ function resolveOldTrackerURL(urls: readonly string[], draft: string | null): st
 }
 
 export interface TrackerURLOption {
-  url: string
+  url: TrackerAddress
   count?: number
 }
 
@@ -1260,6 +1260,9 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
   }
 
   const oldURL = resolveOldTrackerURL(urls, oldURLDraft)
+  if (open && oldURLDraft === null && oldURL !== "") {
+    setOldURLDraft(oldURL)
+  }
 
   const handleConfirm = useCallback((): void => {
     if (oldURL.trim() && newURL.trim()) {
@@ -1269,8 +1272,8 @@ export const EditTrackerDialog = memo(function EditTrackerDialog({
 
   const hashCount = selectedHashes.length
   const isFilteredMode = hashCount === 0
-  const selectedURLCount = trackerURLs.find((entry) => entry.url === oldURL.trim())?.count
-  const confirmCount = hashCount || selectedURLCount || torrentCount
+  const selectedEntry = trackerURLs.find((entry) => entry.url === oldURL.trim())
+  const confirmCount = hashCount || (selectedEntry ? selectedEntry.count : torrentCount)
   const hasHttpUrls = urls.some((url) => url.startsWith("http://"))
 
   return (

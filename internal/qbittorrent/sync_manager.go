@@ -4280,8 +4280,8 @@ func (sm *SyncManager) GetTrackerURLs(ctx context.Context, instanceID int, domai
 		return []TrackerURLCount{}, nil
 	}
 
-	if lastWrite := sm.lastWriteAt(instanceID); !lastWrite.IsZero() && syncManager.LastSuccessfulSyncTime().Before(lastWrite) {
-		if syncErr := syncManager.Sync(ctx); syncErr != nil {
+	if lastWrite := sm.lastWriteAt(instanceID); !lastWrite.IsZero() && syncManager.LastSuccessfulSyncStart().Before(lastWrite) {
+		if syncErr := syncManager.SyncNext(ctx); syncErr != nil {
 			log.Debug().Err(syncErr).Int("instanceID", instanceID).Msg("Failed to sync before reading tracker URLs, using cached trackers")
 		}
 	}

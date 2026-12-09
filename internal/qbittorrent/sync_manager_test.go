@@ -3875,13 +3875,20 @@ func TestSetRSSRuleMirrorsTorrentParamsOntoLegacyFields(t *testing.T) {
 func TestGetTrackerURLs(t *testing.T) {
 	t.Parallel()
 
+	const (
+		hashOne   = "1111111111111111111111111111111111111111"
+		hashTwo   = "2222222222222222222222222222222222222222"
+		hashThree = "3333333333333333333333333333333333333333"
+		hashFour  = "4444444444444444444444444444444444444444"
+	)
+
 	var syncCount atomic.Int32
 	var trackersPayload atomic.Value
 	trackersPayload.Store(map[string][]string{
-		"https://tracker.example.invalid/announce?passkey=b": {"h1", "h2"},
-		"http://tracker.example.invalid/announce?passkey=a":  {"h3"},
+		"https://tracker.example.invalid/announce?passkey=b": {hashOne, hashTwo},
+		"http://tracker.example.invalid/announce?passkey=a":  {hashThree},
 		"https://tracker.example.invalid/announce?passkey=c": {},
-		"https://other.example.invalid/announce":             {"h4"},
+		"https://other.example.invalid/announce":             {hashFour},
 	})
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3896,7 +3903,9 @@ func TestGetTrackerURLs(t *testing.T) {
 			Trackers:   trackersPayload.Load().(map[string][]string),
 		}
 		w.Header().Set("Content-Type", "application/json")
-		require.NoError(t, jsonv2.MarshalWrite(w, resp))
+		if err := jsonv2.MarshalWrite(w, resp); err != nil {
+			t.Errorf("marshal maindata response: %v", err)
+		}
 	}))
 	defer srv.Close()
 
@@ -3916,8 +3925,8 @@ func TestGetTrackerURLs(t *testing.T) {
 	require.Equal(t, int32(1), syncCount.Load(), "read without a recent write must use cached trackers")
 
 	trackersPayload.Store(map[string][]string{
-		"https://tracker.example.invalid/announce?passkey=a": {"h3"},
-		"https://tracker.example.invalid/announce?passkey=b": {"h1", "h2"},
+		"https://tracker.example.invalid/announce?passkey=a": {hashThree},
+		"https://tracker.example.invalid/announce?passkey=b": {hashOne, hashTwo},
 	})
 	sm.NoteWrite(1)
 
