@@ -498,3 +498,21 @@ func TestANewCrossSeedThatAnotherTransferTakesWhileQuiPlansStays(t *testing.T) {
 	require.Contains(t, logOf(record), "The new cross-seed "+episode2+" stays on seedbox. Another Transfer holds the torrent.")
 	require.True(t, q.src.Has(arrival))
 }
+
+func TestALinkedCrossSeedThatArrivedWhileATransferWaitedFreesTheFilesOfTheTorrent(t *testing.T) {
+	q := newQueuedRigOn(t, onDisk, overSFTP)
+	s := newShow(t, showName)
+	q.seed(s)
+	req := q.request(s)
+	req.LeaveCrossSeeds = true
+	id := q.start(req)
+	_, crossSeed := q.seedHardlinkedCrossSeed(s)
+
+	record := q.ran(id)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Contains(t, logOf(record), `1 cross-seed stays on seedbox, because "Move its cross-seeds too" is off. It keeps its own files through hardlinks.`)
+	require.Contains(t, logOf(record), "Removed the torrent and its files from seedbox.")
+	require.True(t, q.src.Has(crossSeed))
+	require.Equal(t, contents(s, "links/"+showName), q.tree(q.srcDir), "only the files of the cross-seed stay")
+}
