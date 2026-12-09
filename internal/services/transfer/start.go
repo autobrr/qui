@@ -162,15 +162,8 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 			options.LeavesLinked = append(options.LeavesLinked, hash.String())
 		}
 	}
-	options.LeftEntry = len(group) == 1 && req.groups == nil && slices.ContainsFunc(s.deps.Store.LeftCrossSeeds(source.ID, src.hash),
-		func(e LeftCrossSeed) bool { return e.TargetInstanceID == target.ID })
-	linked := func(context.Context) int { return 0 }
-	if options.LeftEntry && (way == WayLocal || way == WaySFTP) {
-		linked = func(ctx context.Context) int {
-			links, _ := s.linksFor(ctx, source.ID, src.hash, target, targetFiles.Paths(), src.files)
-			return linksLand(ctx, targetFiles, members[0].Placement.SavePath, links)
-		}
-	}
+	var linked func(context.Context) int
+	options.LeftEntry, linked = s.leftLinksOf(source.ID, target, way, targetFiles, group, members)
 	leaveFilesToSource(members, way, options.After, len(stay)+len(left) > 0)
 	startedBy := req.StartedBy
 	if startedBy == "" {
@@ -192,6 +185,27 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		Members:          members,
 		Size:             src.torrent.Size,
 	}}, nil
+}
+
+func (s *Service) leftLinksOf(sourceID int, target *models.Instance, way Way, targetFiles fsops.Backend, group []*source,
+	members []Member) (bool, func(context.Context) int) {
+	none := func(context.Context) int { return 0 }
+	if !slices.ContainsFunc(group, func(src *source) bool {
+		return slices.ContainsFunc(s.deps.Store.LeftCrossSeeds(sourceID, src.hash), func(e LeftCrossSeed) bool { return e.TargetInstanceID == target.ID })
+	}) {
+		return false, none
+	}
+	if way != WayLocal && way != WaySFTP {
+		return true, none
+	}
+	return true, func(ctx context.Context) int {
+		land := map[string]bool{}
+		for i, src := range group {
+			links, _ := s.linksFor(ctx, sourceID, src.hash, target, targetFiles.Paths(), src.files)
+			linksLand(ctx, targetFiles, members[i].Placement.SavePath, links, land)
+		}
+		return len(land)
+	}
 }
 
 func (s *Service) groupFolder(ctx context.Context, req PlacementRequest, target *models.Instance, targetFiles fsops.Backend, group []*source,

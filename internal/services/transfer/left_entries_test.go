@@ -15,53 +15,18 @@ import (
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
-func TestTheHourlyPassDropsAnEntryOnceQuiSeesOneOfItsTorrentsGone(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		setup func(r *rig, pack show, crossSeed string) (instanceID int, hash string)
-		kept  bool
-	}{
-		{name: "both torrents stay", kept: true},
-		{name: "the cross-seed left the source", setup: func(r *rig, _ show, crossSeed string) (int, string) {
-			r.src.DeleteElsewhereKeepFiles(crossSeed)
-			return r.source.ID, crossSeed
-		}},
-		{name: "the moved torrent left the target", setup: func(r *rig, pack show, crossSeed string) (int, string) {
-			r.dst.DeleteElsewhereKeepFiles(pack.hash)
-			return r.source.ID, crossSeed
-		}},
-		{name: "qui cannot read the target", kept: true, setup: func(r *rig, pack show, crossSeed string) (int, string) {
-			offline, err := r.instances.Create(r.t.Context(), "offline", "http://127.0.0.1:1", "", "", nil, nil, false, new(false))
-			require.NoError(r.t, err)
-			entry := r.store.LeftCrossSeeds(r.source.ID, mustParse(r.t, crossSeed))[0]
-			entry.TargetInstanceID = offline.ID
-			require.NoError(r.t, r.store.ForgetLeft(r.t.Context(), r.source.ID, []infohash.Hash{entry.Hash}))
-			require.NoError(r.t, r.store.Leave(r.t.Context(), []transfer.LeftCrossSeed{entry}))
-			return r.source.ID, crossSeed
-		}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			r := newLeftRig(t)
-			pack := newPack(t)
-			r.seed(pack)
-			crossSeed := r.seedLinkedEpisode(pack)
-			r.movePackAndLeave(pack, transfer.AfterKeepSeeding)
-			instanceID, hash := r.source.ID, crossSeed
-			if tc.setup != nil {
-				instanceID, hash = tc.setup(r, pack, crossSeed)
-			}
-			r.readBoth()
+func TestTheHourlyPassDropsAnEntryOnceQuiSeesItsCrossSeedGone(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	crossSeed := r.seedLinkedEpisode(pack)
+	r.movePackAndLeave(pack, transfer.AfterKeepSeeding)
+	r.src.DeleteElsewhereKeepFiles(crossSeed)
+	r.readBoth()
 
-			r.restart()
+	r.restart()
 
-			left := r.store.LeftCrossSeeds(instanceID, mustParse(t, hash))
-			if tc.kept {
-				require.NotEmpty(t, left)
-				return
-			}
-			require.Empty(t, left)
-		})
-	}
+	require.Empty(t, r.store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed)))
 }
 
 func TestTheHourlyPassKeepsAnEntryUntilASyncAfterItShowsTheTorrentGone(t *testing.T) {

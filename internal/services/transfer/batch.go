@@ -327,6 +327,7 @@ type BatchSummary struct {
 	FreeAt       string
 	OtherFolders bool
 	NoFileAccess bool
+	Linked       int
 }
 
 func (s *Service) BatchSummary(ctx context.Context, req BatchRequest) (*BatchSummary, error) {
@@ -343,6 +344,14 @@ func (s *Service) BatchSummary(ctx context.Context, req BatchRequest) (*BatchSum
 	}
 	summary := &BatchSummary{Torrents: len(torrents), Way: way, NoFileAccess: models.FilesystemAccessMode(target) == models.FilesystemModeNone}
 	summary.Bytes, summary.BytesKnown = s.deps.Sync.UniqueSizeOf(source.ID, torrents)
+	if way == WayLocal || way == WaySFTP {
+		for _, t := range torrents {
+			hash, _ := infohash.Parse(t.Hash)
+			if slices.ContainsFunc(s.deps.Store.LeftCrossSeeds(source.ID, hash), func(e LeftCrossSeed) bool { return e.TargetInstanceID == target.ID }) {
+				summary.Linked++
+			}
+		}
+	}
 
 	targetFiles, err := s.deps.Files.GetBackend(ctx, target.ID)
 	if err != nil {

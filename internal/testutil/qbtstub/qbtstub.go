@@ -125,6 +125,7 @@ type Server struct {
 	externalV4, externalV6 string
 
 	calls         map[string]int
+	fileLists     map[infohash.Hash]int
 	writes        map[string]int
 	conflicts     map[string]int
 	bodies        map[string]string
@@ -140,7 +141,7 @@ type Server struct {
 
 func New(t *testing.T, savePath string) *Server {
 	s := &Server{t: t, torrents: map[string]*Torrent{}, categories: map[string]string{}, addedTags: map[string][]string{}, downloadPaths: map[string]*qbt.CategoryDownloadPath{},
-		savePath: savePath, calls: map[string]int{}, writes: map[string]int{}, conflicts: map[string]int{}, bodies: map[string]string{},
+		savePath: savePath, calls: map[string]int{}, fileLists: map[infohash.Hash]int{}, writes: map[string]int{}, conflicts: map[string]int{}, bodies: map[string]string{},
 		params: map[string]url.Values{}, synced: map[int]chan struct{}{}}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(s.Close)
@@ -255,6 +256,13 @@ func (s *Server) Calls(endpoint string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.calls[endpoint]
+}
+
+func (s *Server) FileListReads(raw string) int {
+	hash, _ := infohash.Parse(raw)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.fileLists[hash]
 }
 
 func (s *Server) Requests() int {
@@ -711,6 +719,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		http.NotFound(w, r)
 	case "torrents/files":
+		if hash, err := infohash.Parse(param("hash")); err == nil {
+			s.fileLists[hash]++
+		}
 		if t, ok := s.torrent(param("hash")); ok && !t.NoFileList {
 			writeJSON(w, s.apiFiles(t))
 			return

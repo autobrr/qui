@@ -11636,6 +11636,7 @@ components:
         - freeAt
         - otherFolders
         - noFileAccess
+        - linkedTorrents
       properties:
         torrents:
           type: integer
@@ -11668,6 +11669,9 @@ components:
         noFileAccess:
           type: boolean
           description: qui cannot see the files on the target
+        linkedTorrents:
+          type: integer
+          description: The torrents of the batch that qui remembers as cross-seeds left on the source by an earlier Transfer to this target. Their Transfers link the files that are still on the target where they can and copy the rest.
     TransferChoices:
       type: object
       required:

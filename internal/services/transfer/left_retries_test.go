@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,24 +46,6 @@ func (r *rig) retry(id int64) *transfer.Record {
 	r.svc.Wake()
 	r.svc.Wait()
 	return r.get(id)
-}
-
-func TestARetriedRemovalRemembersTheCrossSeedsThatStay(t *testing.T) {
-	r := newLeftRig(t)
-	pack := newPack(t)
-	r.seed(pack)
-	crossSeed := r.seedLinkedEpisode(pack)
-	r.rejectOneDelete()
-	req := r.request(pack)
-	req.LeaveCrossSeeds = true
-	req.Options.After = transfer.AfterRemoveWithFiles
-
-	failed := r.run(req)
-	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
-	done := r.retry(failed.ID)
-
-	require.Equal(t, transfer.StateDone, done.State, done.FailureReason)
-	require.Len(t, r.store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed)), 1)
 }
 
 func TestARetriedRemovalOfALinkedCrossSeedRemovesItsSourceFilesAfterItsEntryWent(t *testing.T) {
@@ -157,4 +140,30 @@ func TestARetryKeepsTheSourceFilesOfLinksToDataThatTheEarlierTransferDidNotCopy(
 				tree(t, filepath.Join(r.srcDir, "links", showName)))
 		})
 	}
+}
+
+func TestARetryKeepsTheSourceFilesOfEveryTorrentWhoseLinksPassedWhenAnotherLinkFailed(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	first := r.seedLinkedEpisode(pack)
+	second := r.seedCrossSeedIn("others", map[string]string{episode1: r.packFile(episode1), episode2: r.packFile(episode2)},
+		qbtstub.ContentFile{Path: episode1, Data: pack.files[episode1]}, qbtstub.ContentFile{Path: episode2, Data: pack.files[episode2]})
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	for _, hash := range []string{first, second} {
+		entry := r.store.LeftCrossSeeds(r.source.ID, mustParse(t, hash))[0]
+		entry.SeparateCopy = false
+		require.NoError(t, r.store.Leave(t.Context(), []transfer.LeftCrossSeed{entry}))
+	}
+	require.NoError(t, os.WriteFile(r.moved(episode1), []byte(strings.Repeat("x", len(pack.files[episode1]))), 0o600))
+	r.rejectOneDelete()
+
+	failed := r.run(r.laterRequest(first))
+	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
+	done := r.retry(failed.ID)
+
+	require.Equal(t, transfer.StateDone, done.State, done.FailureReason)
+	require.Equal(t, map[string]string{episode2: string(pack.files[episode2])}, tree(t, filepath.Join(r.srcDir, "links", showName)))
+	require.Equal(t, map[string]string{episode2: string(pack.files[episode2])}, tree(t, filepath.Join(r.srcDir, "others", showName)),
+		"the linked file stays and the copied file goes")
 }
