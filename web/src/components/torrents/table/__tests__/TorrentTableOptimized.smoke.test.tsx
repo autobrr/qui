@@ -586,7 +586,7 @@ describe("TorrentTableOptimized Copy groups", () => {
       expect(onTorrentSelect).toHaveBeenLastCalledWith(rows[0])
 
       fireEvent.contextMenu(within(view.container).getByText("Alpha Copy Of Delta"))
-      act(() => bulkPick({ action: "renameTorrent" }))
+      act(() => bulkPick("torrent.rename"))
 
       const input = await view.findByDisplayValue("Delta Release")
       expect((input as HTMLInputElement).value).toBe("Delta Release")

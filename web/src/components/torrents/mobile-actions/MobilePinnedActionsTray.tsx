@@ -5,11 +5,11 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import type { BulkActionId } from "@/lib/bulk-actions"
 import { cn } from "@/lib/utils"
 import { Pin, X } from "lucide-react"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
-import type { BulkActionPick } from "../bulk-actions/bulk-action-state"
 import type { FlagStates } from "./MobileActionGroupList"
 import { actionLabel, actionShortLabel, flagBulkAction, flagShortLabel, renderActionIcon } from "./mobile-actions-meta"
 import {
@@ -38,7 +38,7 @@ interface MobilePinnedActionsTrayProps {
   onTogglePin: (id: MobileActionId) => void
   onRunAction: (id: MobileActionId) => void
   onActionIntent: (id: MobileActionId) => void
-  onRunBulk: (pick: BulkActionPick) => void
+  onRunBulk: (pick: BulkActionId) => void
 }
 
 export function MobilePinnedActionsTray({

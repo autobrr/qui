@@ -6,10 +6,10 @@
 import { TorrentCardsMobile } from "@/components/torrents/TorrentCardsMobile"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { MobileScrollProvider } from "@/contexts/MobileScrollContext"
-import type { BulkActionPick } from "@/components/torrents/bulk-actions/bulk-action-state"
 import { BulkActionsContext } from "@/components/torrents/bulk-actions/bulk-actions-context"
 import { TorrentSelectionProvider, useTorrentSelectionSummary } from "@/contexts/TorrentSelectionContext"
 import "@/i18n"
+import type { BulkActionPick } from "@/lib/bulk-actions"
 import { makeFilters } from "@/test/mockFilters"
 import { makeTorrent } from "@/test/mockTorrent"
 import {
@@ -388,7 +388,7 @@ describe("TorrentCardsMobile Copy groups", () => {
   describe("selection", () => {
     const pausedHashes = (view: ReturnType<typeof render>) => {
       fireEvent.click(view.getByRole("button", { name: "managementBar.pause" }))
-      expect(picks.map(({ pick }) => pick)).toEqual([{ action: "pause" }])
+      expect(picks.map(({ pick }) => pick)).toEqual(["torrent.pause"])
       const target = picks[0].target
       return target?.kind === "ticks" ? target.hashes : undefined
     }
@@ -482,7 +482,7 @@ describe("TorrentCardsMobile swipe actions", () => {
     swipeLeft(cardOf(container, "Release 1"))
 
     expect(tapAction(container, "managementBar.delete")).toEqual(["hash-1"])
-    expect(picks.map(({ pick }) => pick)).toEqual([{ action: "delete" }])
+    expect(picks.map(({ pick }) => pick)).toEqual(["torrent.delete"])
     expect(tickedCards(container)).toEqual([])
     expect(openCard(container)?.querySelector("h3")?.textContent).toBe("Release 1")
   })
@@ -497,7 +497,7 @@ describe("TorrentCardsMobile swipe actions", () => {
     picks.length = 0
     swipeLeft(cardOf(container, "Running Release"))
     expect(tapAction(container, "managementBar.pause")).toEqual(["hash-running"])
-    expect(picks.map(({ pick }) => pick)).toEqual([{ action: "pause" }])
+    expect(picks.map(({ pick }) => pick)).toEqual(["torrent.pause"])
   })
 
   it("closes the open card on a tap on another card, and opens no details", () => {
@@ -706,7 +706,7 @@ describe("TorrentCardsMobile Transfer and Share", () => {
     expect(sheet.getByRole("button", { name: "contextMenu.shareWithSomeone" })).toBeTruthy()
     fireEvent.click(sheet.getByRole("button", { name: "contextMenu.transferToInstance" }))
 
-    await waitFor(() => expect(picks.map(({ pick }) => pick)).toEqual([{ action: "transfer" }]))
+    await waitFor(() => expect(picks.map(({ pick }) => pick)).toEqual(["torrent.transfer"]))
     const target = picks[0].target
     expect(target?.kind === "ticks" ? target.hashes : undefined).toEqual(["hash-1"])
   })

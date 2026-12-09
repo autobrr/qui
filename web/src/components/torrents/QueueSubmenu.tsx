@@ -16,13 +16,14 @@ import {
   DropdownMenuSubContent,
   DropdownMenuItem
 } from "@/components/ui/dropdown-menu"
+import type { QueueBulkActionId } from "@/lib/bulk-actions"
 import { List, ChevronsUp, ArrowUp, ArrowDown, ChevronsDown } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 interface QueueSubmenuProps {
   type: "context" | "dropdown"
   hashCount: number
-  onQueueAction: (action: "topPriority" | "increasePriority" | "decreasePriority" | "bottomPriority") => void
+  onQueueAction: (action: QueueBulkActionId) => void
   isPending?: boolean
 }
 
@@ -46,28 +47,28 @@ export const QueueSubmenu = memo(function QueueSubmenu({
       </SubTrigger>
       <SubContent>
         <MenuItem
-          onClick={() => onQueueAction("topPriority")}
+          onClick={() => onQueueAction("torrent.top-priority")}
           disabled={isPending}
         >
           <ChevronsUp className="mr-2 h-4 w-4" />
           {hashCount > 1 ? t("queueSubmenu.topPriorityBatch", { count: hashCount }) : t("queueSubmenu.topPriority")}
         </MenuItem>
         <MenuItem
-          onClick={() => onQueueAction("increasePriority")}
+          onClick={() => onQueueAction("torrent.increase-priority")}
           disabled={isPending}
         >
           <ArrowUp className="mr-2 h-4 w-4" />
           {hashCount > 1 ? t("queueSubmenu.increasePriorityBatch", { count: hashCount }) : t("queueSubmenu.increasePriority")}
         </MenuItem>
         <MenuItem
-          onClick={() => onQueueAction("decreasePriority")}
+          onClick={() => onQueueAction("torrent.decrease-priority")}
           disabled={isPending}
         >
           <ArrowDown className="mr-2 h-4 w-4" />
           {hashCount > 1 ? t("queueSubmenu.decreasePriorityBatch", { count: hashCount }) : t("queueSubmenu.decreasePriority")}
         </MenuItem>
         <MenuItem
-          onClick={() => onQueueAction("bottomPriority")}
+          onClick={() => onQueueAction("torrent.bottom-priority")}
           disabled={isPending}
         >
           <ChevronsDown className="mr-2 h-4 w-4" />

@@ -17,6 +17,7 @@ import { useCrossSeedFilter } from "@/hooks/useCrossSeedFilter"
 import { crossSeedAnalysisQueryOptions } from "@/hooks/useCrossSeedSearch"
 import { useInstancesSupport, type CapabilityFlag } from "@/hooks/useInstanceCapabilities"
 import { prefetchTorrentContextMenu } from "@/hooks/torrent-table/prefetchContextMenu"
+import type { BulkActionPick } from "@/lib/bulk-actions"
 import { queryClient } from "@/lib/query-client"
 import { getTorrentTargetInstanceId } from "@/lib/torrent-action-targets"
 import { actionTargetInstanceIds, type ActionTarget } from "@/lib/torrent-selection"
@@ -49,8 +50,7 @@ import {
 } from "lucide-react"
 import { memo, useCallback, useMemo, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { TORRENT_ACTIONS } from "./bulk-actions/bulk-action-requests"
-import type { BulkActionPick, BulkWarmAction } from "./bulk-actions/bulk-action-state"
+import type { BulkWarmAction } from "./bulk-actions/bulk-action-state"
 import { useBulkActionCategories } from "./bulk-actions/bulk-actions-context"
 import { CategorySubmenu } from "./CategorySubmenu"
 import { ExternalProgramsSubmenu } from "./ExternalProgramsSubmenu"
@@ -166,20 +166,16 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
   const { allEnabled, mixed } = getToggleSelectionState(torrents.map(t => t.auto_tmm), stateUnknownForSelection)
   const { allEnabled: allSeqDlEnabled, mixed: seqDlMixed } = getToggleSelectionState(torrents.map(t => t.seq_dl), stateUnknownForSelection)
 
-  const handleQueueAction = useCallback((action: "topPriority" | "increasePriority" | "decreasePriority" | "bottomPriority") => {
-    onPick({ action })
-  }, [onPick])
-
   const handleForceStartToggle = useCallback((enable: boolean) => {
-    onPick({ action: TORRENT_ACTIONS.FORCE_START, enable })
+    onPick(enable ? "torrent.force-start-on" : "torrent.force-start-off")
   }, [onPick])
 
   const handleSeqDlToggle = useCallback((enable: boolean) => {
-    onPick({ action: TORRENT_ACTIONS.TOGGLE_SEQUENTIAL_DOWNLOAD, enable })
+    onPick(enable ? "torrent.sequential-download-on" : "torrent.sequential-download-off")
   }, [onPick])
 
   const handleTmmToggle = useCallback((enable: boolean) => {
-    onPick({ action: TORRENT_ACTIONS.TOGGLE_AUTO_TMM, enable })
+    onPick(enable ? "torrent.auto-tmm-on" : "torrent.auto-tmm-off")
   }, [onPick])
 
   const prefetchCrossSeedAnalysis = useCallback(() => {
@@ -226,13 +222,13 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
           </ContextMenuItem>
           <ContextMenuSeparator />
           {runState !== "running" && (
-            <ContextMenuItem onClick={() => onPick({ action: TORRENT_ACTIONS.RESUME })}>
+            <ContextMenuItem onClick={() => onPick("torrent.resume")}>
               <Play className="mr-2 h-4 w-4" />
               {t("contextMenu.resume")}{countSuffix}
             </ContextMenuItem>
           )}
           {runState !== "stopped" && (
-            <ContextMenuItem onClick={() => onPick({ action: TORRENT_ACTIONS.PAUSE })}>
+            <ContextMenuItem onClick={() => onPick("torrent.pause")}>
               <Pause className="mr-2 h-4 w-4" />
               {t("contextMenu.pause")}{countSuffix}
             </ContextMenuItem>
@@ -254,22 +250,22 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
               {allForceStarted ? t("contextMenu.disableForceStart") : t("contextMenu.forceStart")}{countSuffix}
             </ContextMenuItem>
           )}
-          <ContextMenuItem onClick={() => onPick({ action: TORRENT_ACTIONS.RECHECK })}>
+          <ContextMenuItem onClick={() => onPick("torrent.recheck")}>
             <CheckCircle className="mr-2 h-4 w-4" />
             {count > 1 ? t("managementBar.forceRecheckDialog") : t("contextMenu.forceRecheck")}{countSuffix}
           </ContextMenuItem>
-          <ContextMenuItem onClick={() => onPick({ action: TORRENT_ACTIONS.REANNOUNCE })}>
+          <ContextMenuItem onClick={() => onPick("torrent.reannounce")}>
             <Radio className="mr-2 h-4 w-4" />
             {count > 1 ? t("managementBar.reannounceDialog") : t("contextMenu.reannounce")}{countSuffix}
           </ContextMenuItem>
           <QueueSubmenu
             type="context"
             hashCount={count}
-            onQueueAction={handleQueueAction}
+            onQueueAction={onPick}
           />
           <ContextMenuSeparator />
           <ContextMenuItem
-            onClick={() => onPick({ action: "setTags" })}
+            onClick={() => onPick("torrent.set-tags")}
             onPointerDown={() => onWarm?.("setTags")}
             onFocus={() => onWarm?.("setTags")}
           >
@@ -282,7 +278,7 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
             currentCategory={torrent.category}
           />
           <ContextMenuItem
-            onClick={() => onPick({ action: "setLocation" })}
+            onClick={() => onPick("torrent.set-location")}
             disabled={isPending}
           >
             <FolderOpen className="mr-2 h-4 w-4" />
@@ -294,11 +290,11 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
               {t("contextMenu.limits")}
             </ContextMenuSubTrigger>
             <ContextMenuSubContent>
-              <ContextMenuItem onClick={() => onPick({ action: "setShareLimit" })}>
+              <ContextMenuItem onClick={() => onPick("torrent.set-share-limits")}>
                 <Sprout className="mr-2 h-4 w-4" />
                 {t("contextMenu.setShareLimits")}{countSuffix}
               </ContextMenuItem>
-              <ContextMenuItem onClick={() => onPick({ action: "setSpeedLimits" })}>
+              <ContextMenuItem onClick={() => onPick("torrent.set-speed-limits")}>
                 <Gauge className="mr-2 h-4 w-4" />
                 {t("contextMenu.setSpeedLimits")}{countSuffix}
               </ContextMenuItem>
@@ -392,7 +388,7 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
               )}
               {supportsInstanceScopedActions && (capabilities?.supportsRenameTorrent ?? true) && (
                 <ContextMenuItem
-                  onClick={() => onPick({ action: "renameTorrent" })}
+                  onClick={() => onPick("torrent.rename")}
                   disabled={count !== 1}
                 >
                   <Pencil className="mr-2 h-4 w-4" />
@@ -402,7 +398,7 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
                 </ContextMenuItem>
               )}
               <WhenSupported instanceIds={targetInstanceIds} capability="supportsSetComment">
-                <ContextMenuItem onClick={() => onPick({ action: "setComment" })}>
+                <ContextMenuItem onClick={() => onPick("torrent.set-comment")}>
                   <MessageSquare className="mr-2 h-4 w-4" />
                   {t("contextMenu.setComment")}{countSuffix}
                 </ContextMenuItem>
@@ -413,7 +409,7 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
           <ContextMenuSeparator />
           <WhenSupported instanceIds={targetInstanceIds} capability="supportsTorrentExport">
             <ContextMenuItem
-              onClick={() => onPick({ action: "export" })}
+              onClick={() => onPick("torrent.export")}
               disabled={isExporting}
             >
               <Download className="mr-2 h-4 w-4" />
@@ -421,14 +417,14 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
             </ContextMenuItem>
           </WhenSupported>
           {offer.transfer && (
-            <ContextMenuItem onClick={() => onPick({ action: "transfer" })}>
+            <ContextMenuItem onClick={() => onPick("torrent.transfer")}>
               <ArrowRightLeft className="mr-2 h-4 w-4" />
               {t("contextMenu.transferToInstance")}
             </ContextMenuItem>
           )}
           {offer.share && (
             <ContextMenuItem
-              onClick={() => onPick({ action: "share" })}
+              onClick={() => onPick("torrent.share")}
               onPointerEnter={prefetchShareSettings}
               onFocus={prefetchShareSettings}
             >
@@ -458,7 +454,7 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
           </ContextMenuSub>
           <ContextMenuSeparator />
           <ContextMenuItem
-            onClick={() => onPick({ action: TORRENT_ACTIONS.DELETE })}
+            onClick={() => onPick("torrent.delete")}
             onPointerDown={() => onWarm?.("delete")}
             onFocus={() => onWarm?.("delete")}
             className="text-destructive"
@@ -515,7 +511,7 @@ function BulkCategorySubmenu({ hashCount, onPick, currentCategory }: {
   currentCategory?: string
 }) {
   const { categories, useSubcategories } = useBulkActionCategories()
-  const onSetCategory = useCallback((category: string) => onPick({ action: "setCategory", category }), [onPick])
+  const onSetCategory = useCallback((category: string) => onPick({ kind: "category", category }), [onPick])
   return (
     <CategorySubmenu
       type="context"
