@@ -44,9 +44,6 @@ func TestATransferThatLeavesALinkedCrossSeedSendsTheRequestsOfDevelopWithTheFile
 		{after: transfer.AfterKeepFiles, cached: true, want: requests{source(30, 9, 8), target}},
 		{after: transfer.AfterKeepSeeding, cached: true, want: requests{source(24, 7, 8), target}},
 		{after: transfer.AfterKeepStopped, cached: true, want: requests{source(27, 8, 8), target}},
-		// Without qui's file-list cache, a Transfer that keeps the source torrent
-		// reads the file lists of the cross-seeds once more at its end, to find the
-		// linked ones that stay: 3 reads on the source and 1 on the target.
 		{after: transfer.AfterKeepSeeding, want: requests{source(28, 7, 12),
 			map[string]int{"total": 13, "app/webapiVersion": 4, "sync/maindata": 4, "app/preferences": 1, "torrents/files": 2}}},
 	} {

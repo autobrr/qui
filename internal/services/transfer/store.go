@@ -42,13 +42,11 @@ type helperOwner struct {
 type Store struct {
 	db dbinterface.Querier
 
-	mu      sync.RWMutex
-	claims  map[torrentKey]int64
-	helpers map[torrentKey]helperOwner
-	orphans map[torrentKey]time.Time
-	left    map[torrentKey][]LeftCrossSeed
-	// leftWrites orders the writes of left cross-seeds, so that a removal
-	// never takes out an entry that a Transfer wrote after the removal read it.
+	mu         sync.RWMutex
+	claims     map[torrentKey]int64
+	helpers    map[torrentKey]helperOwner
+	orphans    map[torrentKey]time.Time
+	left       map[torrentKey][]LeftCrossSeed
 	leftWrites sync.Mutex
 }
 

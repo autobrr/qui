@@ -27,8 +27,6 @@ func under(dir, p string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// newLeftRig puts the source and the target on two filesystems, so that a
-// Transfer copies the files and does not link them to the source.
 func newLeftRig(t *testing.T, options ...func(*transfer.Config)) *rig {
 	t.Helper()
 	r := newRigOn(t, onDisk, onDisk, options...)
