@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Transferir para outra instância",
-    "verified": "O qui nunca altera a origem até que o destino tenha cada peça da origem.",
+    "verified": "O qui só altera o torrent e seus arquivos na origem depois que o destino tem cada peça.",
     "warningsMore": "Mostrar os avisos completos",
     "warningsLess": "Mostrar uma linha de cada aviso",
     "start": "Iniciar transferência",

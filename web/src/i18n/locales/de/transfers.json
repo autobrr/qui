@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Auf eine andere Instanz übertragen",
-    "verified": "qui ändert die Quelle nicht, bevor das Ziel jedes Piece der Quelle hat.",
+    "verified": "qui ändert den Torrent und seine Dateien auf der Quelle erst, wenn das Ziel jedes Piece hat.",
     "warningsMore": "Warnungen vollständig anzeigen",
     "warningsLess": "Eine Zeile je Warnung anzeigen",
     "start": "Transfer starten",

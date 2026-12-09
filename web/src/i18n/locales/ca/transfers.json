@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Transfereix a una altra instància",
-    "verified": "qui no canvia mai l'origen fins que la destinació tingui cada peça que té l'origen.",
+    "verified": "qui canvia el torrent i els seus fitxers a l'origen només quan la destinació ja té cada peça.",
     "warningsMore": "Mostra els avisos sencers",
     "warningsLess": "Mostra una línia de cada avís",
     "start": "Inicia la transferència",

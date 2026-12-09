@@ -197,7 +197,7 @@
   },
   "dialog": {
     "title": "傳輸到另一個實例",
-    "verified": "qui 在目標擁有來源的每個區塊之前，不會變更來源。",
+    "verified": "qui 只在目標擁有每個區塊之後，才會變更來源上的種子及其檔案。",
     "warningsMore": "顯示完整警告",
     "warningsLess": "每則警告只顯示一行",
     "start": "開始傳輸",

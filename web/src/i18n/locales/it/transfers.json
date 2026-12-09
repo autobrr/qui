@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Trasferisci su un'altra istanza",
-    "verified": "qui non modifica mai la sorgente finché la destinazione non ha ogni pezzo della sorgente.",
+    "verified": "qui modifica il torrent e i suoi file sulla sorgente solo quando la destinazione ha ogni pezzo.",
     "warningsMore": "Mostra gli avvisi per intero",
     "warningsLess": "Mostra una riga per ogni avviso",
     "start": "Avvia il trasferimento",
