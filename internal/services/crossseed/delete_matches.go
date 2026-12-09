@@ -36,7 +36,7 @@ func (s *Service) FindSourceMatches(ctx context.Context, instanceID int, hashes 
 	return s.findDeleteMatches(ctx, nil, map[int][]string{instanceID: hashes}, sharedFilesOnSource)
 }
 
-func (s *Service) findDeleteMatches(ctx context.Context, keep *DeleteMatchFinder, selection map[int][]string, scope matchScope) (*DeleteMatchesResponse, error) {
+func (s *Service) findDeleteMatches(ctx context.Context, keep *SourceMatchFinder, selection map[int][]string, scope matchScope) (*DeleteMatchesResponse, error) {
 	requested := make(map[int]map[infohash.Hash]struct{}, len(selection))
 	for instanceID, hashes := range selection {
 		requested[instanceID] = hashSet(infohash.ParseAll(hashes))
@@ -80,7 +80,7 @@ func (s *Service) FindCrossSeeds(ctx context.Context, instanceID int, hash infoh
 
 func (s *Service) findSelectedMatches(
 	ctx context.Context,
-	keep *DeleteMatchFinder,
+	keep *SourceMatchFinder,
 	instanceID int,
 	hashes map[infohash.Hash]struct{},
 	scope matchScope,

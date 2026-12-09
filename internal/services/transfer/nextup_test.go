@@ -373,9 +373,9 @@ type keptIndexes struct {
 	kept atomic.Int32
 }
 
-func (k *keptIndexes) KeepDeleteMatchIndex() *crossseed.DeleteMatchFinder {
+func (k *keptIndexes) KeepSourceMatchIndex() *crossseed.SourceMatchFinder {
 	k.kept.Add(1)
-	return k.Service.KeepDeleteMatchIndex()
+	return k.Service.KeepSourceMatchIndex()
 }
 
 func TestAQueueOfTransfersKeepsOneCrossSeedIndex(t *testing.T) {

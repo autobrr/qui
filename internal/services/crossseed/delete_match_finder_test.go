@@ -38,7 +38,7 @@ type sourceMatchLookup interface {
 	FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*DeleteMatchesResponse, error)
 }
 
-func TestAKeptDeleteMatchIndexAnswersAsANewOneAfterTheTorrentsChange(t *testing.T) {
+func TestAKeptSourceMatchIndexAnswersAsANewOneAfterTheTorrentsChange(t *testing.T) {
 	t.Parallel()
 
 	const movie = "Quiet.Coast.2020.1080p.BluRay.x264-GRP"
@@ -71,7 +71,7 @@ func TestAKeptDeleteMatchIndexAnswersAsANewOneAfterTheTorrentsChange(t *testing.
 		&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
 	)
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
-	finder := svc.KeepDeleteMatchIndex()
+	finder := svc.KeepSourceMatchIndex()
 	find := func(f sourceMatchLookup) map[string]string {
 		t.Helper()
 		res, err := f.FindSourceMatches(t.Context(), 1, []string{crossA})
@@ -143,7 +143,7 @@ type seasonFolderRig struct {
 	svc         *Service
 	sm          *tierSyncManager
 	files       *laterFiles
-	finder      *DeleteMatchFinder
+	finder      *SourceMatchFinder
 	folder      crossMatchFixture
 	packDir     string
 	folderDir   string
@@ -180,7 +180,7 @@ func newSeasonFolderRig(t *testing.T, addedOn time.Time) *seasonFolderRig {
 	r.files = &laterFiles{tierSyncManager: r.sm, empty: make(map[string]int)}
 	r.svc.syncManager = r.files
 	r.svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
-	r.finder = r.svc.KeepDeleteMatchIndex()
+	r.finder = r.svc.KeepSourceMatchIndex()
 	return r
 }
 
@@ -191,7 +191,7 @@ func (r *seasonFolderRig) find(t *testing.T, f sourceMatchLookup) map[string]str
 	return matchedTiers(res.Matches)
 }
 
-func TestAKeptDeleteMatchIndexReadsTheFilesOfASeasonFolderAgainAsANewOneDoes(t *testing.T) {
+func TestAKeptSourceMatchIndexReadsTheFilesOfASeasonFolderAgainAsANewOneDoes(t *testing.T) {
 	t.Parallel()
 
 	r := newSeasonFolderRig(t, time.Now())
@@ -222,7 +222,7 @@ func TestAKeptDeleteMatchIndexReadsTheFilesOfASeasonFolderAgainAsANewOneDoes(t *
 	require.Equal(t, r.find(t, svc), r.find(t, finder))
 }
 
-func TestAKeptDeleteMatchIndexReadsAReAddedSeasonFolderAsANewOneDoes(t *testing.T) {
+func TestAKeptSourceMatchIndexReadsAReAddedSeasonFolderAsANewOneDoes(t *testing.T) {
 	t.Parallel()
 
 	r := newSeasonFolderRig(t, time.Now().Add(-time.Hour))

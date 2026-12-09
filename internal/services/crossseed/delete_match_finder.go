@@ -15,16 +15,16 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 )
 
-type DeleteMatchFinder struct {
+type SourceMatchFinder struct {
 	svc  *Service
 	kept map[int]*keptIndex
 }
 
-func (s *Service) KeepDeleteMatchIndex() *DeleteMatchFinder {
-	return &DeleteMatchFinder{svc: s, kept: make(map[int]*keptIndex)}
+func (s *Service) KeepSourceMatchIndex() *SourceMatchFinder {
+	return &SourceMatchFinder{svc: s, kept: make(map[int]*keptIndex)}
 }
 
-func (f *DeleteMatchFinder) FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*DeleteMatchesResponse, error) {
+func (f *SourceMatchFinder) FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*DeleteMatchesResponse, error) {
 	return f.svc.findDeleteMatches(ctx, f, map[int][]string{instanceID: hashes}, sharedFilesOnSource)
 }
 
@@ -81,7 +81,7 @@ func sameIndexed(a, b *qbt.Torrent) bool {
 	return a == b || indexedOf(a) == indexedOf(b)
 }
 
-func (f *DeleteMatchFinder) index(
+func (f *SourceMatchFinder) index(
 	ctx context.Context,
 	instanceID int,
 	torrents []qbittorrent.CrossInstanceTorrentView,

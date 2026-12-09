@@ -68,7 +68,7 @@ type SharerFinder interface {
 }
 
 type indexKeeper interface {
-	KeepDeleteMatchIndex() *crossseed.DeleteMatchFinder
+	KeepSourceMatchIndex() *crossseed.SourceMatchFinder
 }
 
 type Deps struct {

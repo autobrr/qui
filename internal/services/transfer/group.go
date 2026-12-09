@@ -113,7 +113,7 @@ func (s *Service) groupsOf(req Request) GroupFinder {
 
 func (s *Service) batchGroups() GroupFinder {
 	if keeper, ok := s.deps.Groups.(indexKeeper); ok {
-		return keeper.KeepDeleteMatchIndex()
+		return keeper.KeepSourceMatchIndex()
 	}
 	return s.deps.Groups
 }
