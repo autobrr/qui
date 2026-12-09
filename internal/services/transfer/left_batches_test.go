@@ -190,6 +190,9 @@ func TestALaterTransferRemovesTheSourceFilesOfACrossSeedWhoseEarlierTransferMade
 
 func TestTheSummaryCountsTwoLinksWhosePathsDifferOnlyInCase(t *testing.T) {
 	r := newLeftRig(t)
+	if ignoresCase(t, r.srcDir) {
+		t.Skip("the source ignores case, so its lowercase folder is the one seedLinkedEpisode creates")
+	}
 	pack := newPack(t)
 	r.seed(pack)
 	first := r.seedLinkedEpisode(pack)
