@@ -605,7 +605,7 @@
         "exportedDryRun_other": "토렌트 {{count}}개 내보낼 예정",
         "exportFailed_other": "토렌트 {{count}}개 내보내기 실패",
         "transferredDryRun_other": "토렌트 {{count}}개 전송 예정",
-        "transferLinkedFiles_other": "{{count}}개 파일이 이미 {{target}}에 있습니다. qui가 링크하며, 링크에 실패한 파일만 복사합니다.",
+        "transferLinkedFiles_other": "{{count}}개 파일이 이미 {{target}}에 있습니다. qui가 링크할 예정이며, 링크에 실패한 파일만 복사합니다.",
         "deleteWaiting_other": "토렌트 {{count}}개가 삭제 대기 상태가 됩니다",
         "torrents_other": "토렌트 {{count}}개"
       },

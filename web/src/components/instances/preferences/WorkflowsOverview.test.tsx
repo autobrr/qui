@@ -179,8 +179,8 @@ describe("WorkflowsOverview", () => {
     await screen.findByText("3 torrents would be transferred")
     expect(screen.getByText("1 torrent would be transferred")).toBeTruthy()
     expect(screen.getAllByText(/is already on|are already on/).map(line => line.textContent)).toEqual([
-      "2 files are already on homelab. qui links them, or copies a file whose link fails.",
-      "1 file is already on Instance 9. qui links it, or copies it if the link fails.",
+      "2 files are already on homelab. qui would link them, or copy any whose link fails.",
+      "1 file is already on Instance 9. qui would link it, or copy it if the link fails.",
     ])
   })
 

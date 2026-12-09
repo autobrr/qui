@@ -605,7 +605,7 @@
         "exportedDryRun_other": "将导出 {{count}} 个种子",
         "exportFailed_other": "{{count}} 个种子导出失败",
         "transferredDryRun_other": "将传输 {{count}} 个种子",
-        "transferLinkedFiles_other": "{{count}} 个文件已在 {{target}}。qui 会链接它们，链接失败的文件才复制。",
+        "transferLinkedFiles_other": "{{count}} 个文件已在 {{target}}。qui 将链接它们，链接失败的文件才会复制。",
         "deleteWaiting_other": "{{count}} 个种子将等待删除",
         "torrents_other": "{{count}} 个种子"
       },
