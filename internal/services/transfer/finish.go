@@ -648,7 +648,7 @@ func (j *job) leave(ctx context.Context, stayed []infohash.Hash) {
 		return
 	}
 	separate := j.notOwnCopy(ctx) == "" && !slices.ContainsFunc(j.files, func(f *groupFile) bool {
-		return f.onTarget || f.fromLeft && !j.linksSeparate
+		return f.onTarget || f.fromLeft && f.notOwn
 	})
 	var entries []LeftCrossSeed
 	for _, hash := range stayed {
@@ -879,7 +879,7 @@ func (j *job) removeSourceFiles(ctx context.Context, r removal) {
 			notCopied += f.size
 			continue
 		}
-		if f.fromLeft && !j.linksSeparate {
+		if f.fromLeft && f.notOwn {
 			notOwn += f.size
 			continue
 		}

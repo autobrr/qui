@@ -153,3 +153,36 @@ func TestTheSummaryOfABatchCountsTheLeftCrossSeedsWithNoRequestMore(t *testing.T
 	require.Zero(t, plain.Linked)
 	require.Equal(t, r.since(before), withEntries, "the count reads only qui's memory")
 }
+
+func TestALaterTransferRemovesTheSourceFilesOfACrossSeedWhoseEarlierTransferMadeItsOwnCopy(t *testing.T) {
+	for _, retried := range []bool{false, true} {
+		t.Run(map[bool]string{false: "in one run", true: "after a retry"}[retried], func(t *testing.T) {
+			r := newLeftRig(t)
+			pack := newPack(t)
+			r.seed(pack)
+			first := r.seedLinkedEpisode(pack)
+			second := r.seedCrossSeedIn("others", map[string]string{episode1: r.packFile(episode1), episode2: r.packFile(episode2)},
+				qbtstub.ContentFile{Path: episode1, Data: pack.files[episode1]}, qbtstub.ContentFile{Path: episode2, Data: pack.files[episode2]})
+			r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+			require.True(t, r.store.LeftCrossSeeds(r.source.ID, mustParse(t, first))[0].SeparateCopy)
+			entry := r.store.LeftCrossSeeds(r.source.ID, mustParse(t, second))[0]
+			entry.SeparateCopy = false
+			require.NoError(t, r.store.Leave(t.Context(), []transfer.LeftCrossSeed{entry}))
+			if retried {
+				r.rejectOneDelete()
+			}
+
+			record := r.run(r.laterRequest(first))
+			if retried {
+				require.Equal(t, transfer.FailureTemporary, record.FailureClass, record.FailureReason)
+				record = r.retry(record.ID)
+			}
+
+			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+			require.ElementsMatch(t, []string{first, second}, memberHashes(record))
+			requireGone(t, filepath.Join(r.srcDir, "links", showName))
+			require.Equal(t, map[string]string{episode1: string(pack.files[episode1]), episode2: string(pack.files[episode2])},
+				tree(t, filepath.Join(r.srcDir, "others", showName)), "only the files that the earlier Transfer did not copy itself stay")
+		})
+	}
+}

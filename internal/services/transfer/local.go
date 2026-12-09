@@ -88,23 +88,20 @@ func (j *job) linkLeft(ctx context.Context) error {
 	}
 	from, movedOf := map[*groupFile]string{}, map[*groupFile]string{}
 	var todo []*groupFile
-	j.linksSeparate = true
 	for _, p := range j.parts {
 		links, why := j.svc.linksFor(ctx, j.source.ID, p.Hash, j.target, j.rootPaths, p.src.files)
 		if why != "" {
 			j.logf("%s", why)
 		}
-		paired := false
 		for _, f := range p.plan {
 			g := j.byRel[p.rel(f)]
 			to, ok := links.at[f.name]
 			if _, made := j.made[g]; made || !ok || f.pad || g.onTarget || g.linked || from[g] != "" {
 				continue
 			}
-			from[g], movedOf[g], paired = to, links.moved, true
+			from[g], movedOf[g], g.notOwn = to, links.moved, !links.entry.SeparateCopy
 			todo = append(todo, g)
 		}
-		j.linksSeparate = j.linksSeparate && (!paired || links.entry.SeparateCopy)
 	}
 	if len(todo) == 0 {
 		return nil
