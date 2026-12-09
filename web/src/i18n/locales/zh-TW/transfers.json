@@ -197,7 +197,7 @@
   },
   "dialog": {
     "title": "傳輸到另一個實例",
-    "verified": "qui 會在變更來源之前確保目標上的每個區塊完整。",
+    "verified": "qui 在目標擁有來源的每個區塊之前，不會變更來源。",
     "warningsMore": "顯示完整警告",
     "warningsLess": "每則警告只顯示一行",
     "start": "開始傳輸",

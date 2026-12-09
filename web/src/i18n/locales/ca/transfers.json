@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Transfereix a una altra instància",
-    "verified": "qui s'assegura que la destinació té cada peça intacta abans de canviar l'origen.",
+    "verified": "qui no canvia mai l'origen fins que la destinació tingui cada peça que té l'origen.",
     "warningsMore": "Mostra els avisos sencers",
     "warningsLess": "Mostra una línia de cada avís",
     "start": "Inicia la transferència",

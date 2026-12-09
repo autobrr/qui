@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Transférer vers une autre instance",
-    "verified": "qui s'assure que chaque pièce est intacte sur la cible avant de modifier la source.",
+    "verified": "qui ne modifie jamais la source tant que la cible n'a pas chaque pièce de la source.",
     "warningsMore": "Afficher les avertissements en entier",
     "warningsLess": "Afficher une ligne par avertissement",
     "start": "Démarrer le transfert",

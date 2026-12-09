@@ -197,7 +197,7 @@
   },
   "dialog": {
     "title": "传输到另一个实例",
-    "verified": "qui 会在更改来源之前确保目标上的每个分块完整。",
+    "verified": "qui 在目标拥有来源的每个分块之前，不会更改来源。",
     "warningsMore": "显示完整警告",
     "warningsLess": "每条警告只显示一行",
     "start": "开始传输",

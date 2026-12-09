@@ -209,7 +209,7 @@
   },
   "dialog": {
     "title": "Transfer to another instance",
-    "verified": "qui makes sure the target has every piece intact before it changes the source.",
+    "verified": "qui never changes the source until the target holds every piece the source has.",
     "warningsMore": "Show the full warnings",
     "warningsLess": "Show one line of each warning",
     "start": "Start Transfer",
