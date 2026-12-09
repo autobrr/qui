@@ -327,12 +327,13 @@ func (s *Service) sourceAsPlanned(ctx context.Context, r *Record) error {
 }
 
 type Preview struct {
-	Way      Way
-	Bytes    int64
-	Members  []Member
-	Stay     int
-	Left     []infohash.Hash
-	Versions []infohash.Hash
+	Way        Way
+	Bytes      int64
+	Members    []Member
+	Stay       int
+	Left       []infohash.Hash
+	LeftAtPath int
+	Versions   []infohash.Hash
 
 	checked checked
 }
@@ -399,7 +400,7 @@ func (s *Service) preview(ctx context.Context, req Request) (*Preview, error) {
 		return nil, fmt.Errorf("read the files of instance %d: %w", record.SourceInstanceID, err)
 	}
 	return &Preview{Way: record.Way, Bytes: groupBytes(files.Paths(), plan.group), Members: record.Members,
-		Stay: len(plan.stay), Left: plan.left, Versions: plan.versions,
+		Stay: len(plan.stay), Left: plan.left, LeftAtPath: plan.leftAtPath, Versions: plan.versions,
 		checked: checked{plan: plan, held: plan.held()}}, nil
 }
 

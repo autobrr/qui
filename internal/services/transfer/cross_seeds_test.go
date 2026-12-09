@@ -49,13 +49,15 @@ func TestTransferLeavesTheCrossSeedsOnTheSource(t *testing.T) {
 	preview, err := r.svc.Preview(t.Context(), req)
 	require.NoError(t, err)
 	require.Len(t, preview.Left, 1)
+	require.Equal(t, 1, preview.LeftAtPath)
 	require.Len(t, preview.Members, 1)
 
 	record := r.run(req)
 
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 	require.Equal(t, []string{pack.hash}, memberHashes(record))
-	require.Contains(t, logOf(record), `1 cross-seed stays on seedbox, because "Move its cross-seeds too" is off.`)
+	require.Contains(t, logOf(record), `1 cross-seed stays on seedbox, because "Move its cross-seeds too" is off. `+
+		"It reads these files at the same path, so the files stay on seedbox, and qui does not remove them when the cross-seed leaves. A cross-seed on hardlinks or reflinks avoids this.")
 	require.Equal(t, contents(pack, showName), tree(t, r.dstDir))
 	require.True(t, r.seeding(r.target.ID, pack.hash))
 	require.False(t, r.dst.Has(episodeHash))

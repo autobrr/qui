@@ -2,12 +2,12 @@
 sidebar_position: 15.6
 title: Move torrents and their files to another qBittorrent instance
 sidebar_label: Transfers
-description: "Transfer to Instance moves a torrent, its cross-seeds, and their files from one qBittorrent instance to another. qui copies the files, checks every piece, adds the torrents on the target, and then removes, stops, or keeps them on the source. The Transfers page shows each Transfer."
+description: "Transfer to Instance moves a torrent, its cross-seeds, and their files from one qBittorrent instance to another. qui copies the files, checks every piece or confirms both instances use the same files, adds the torrents on the target, and then removes, stops, or keeps them on the source. The Transfers page shows each Transfer."
 ---
 
 # Transfers
 
-A Transfer moves a torrent and its files from one qBittorrent instance to another instance in qui. For example, you can move a torrent from a seedbox to a home server after 90 days. qui copies the files that the target does not have, checks every piece against the `.torrent`, and adds the torrent on the target. Then qui removes the torrent from the source, stops it there, or keeps it seeding, as you select.
+A Transfer moves a torrent and its files from one qBittorrent instance to another instance in qui. For example, you can move a torrent from a seedbox to a home server after 90 days. qui copies the files that the target does not have, checks every piece or confirms both instances use the same files, and adds the torrent on the target. Then qui removes the torrent from the source, stops it there, or keeps it seeding, as you select.
 
 A Transfer also moves each torrent on the source instance that reads the same files, for example a cross-seed. A cross-seed that reads the files through hardlinks stays on the source in two cases. The first is a [Transfer torrent](#transfer-torrent). The second is a source whose files qui reaches [over SSH](#cross-seeds-on-hardlinks). The source is the instance that has the torrent now. The target is the instance that gets it. To leave cross-seeds on the source, turn off **Move its cross-seeds too**. See [Leave the cross-seeds on the source](#leave-the-cross-seeds-on-the-source).
 
@@ -79,7 +79,7 @@ You can move a torrent from one qBittorrent instance to another while its files 
 - If the target sees the files at the same path as the source, turn on **Keep the save path of the source** instead. Each torrent and each cross-seed then keeps its own save path, also when they are in different folders.
 - Set **After the Transfer** to **Remove the torrent from the source and keep its files**. The default, **Remove the torrent and its files from the source**, is also safe because qui keeps files that it did not copy. See [Files that stay on the source](#files-that-stay-on-the-source). The keep-files value says what you want.
 
-qui checks the files at that path against the `.torrent` and copies nothing. If qui has [file access](./instance-settings.md#local-filesystem-access) to the target and a file has the same name but other content, qui stops the Transfer and names the file. Without file access to the target, qBittorrent can replace such a file. With both Remove values and with **Stop the torrent on the source and keep it**, qui stops the torrent on the source before it starts the torrent on the target, so the tracker does not see two seeding locations.
+qui checks the files at that path against the `.torrent` and copies nothing. With **No copy**, qui skips that check when both instances use the same files and qBittorrent shows the torrent complete on the source. If qui has [file access](./instance-settings.md#local-filesystem-access) to the target and a file has the same name but other content, qui stops the Transfer and names the file. Without file access to the target, qBittorrent can replace such a file. With both Remove values and with **Stop the torrent on the source and keep it**, qui stops the torrent on the source before it starts the torrent on the target, so the tracker does not see two seeding locations.
 
 When qui reaches the files of both instances on its own disk and both point to the same files, the Transfers page shows the way as **No copy**. In other cases, the Transfers page shows another way, such as **Copy over SFTP** or **BitTorrent**, but no bytes move for files that are already there.
 
@@ -91,7 +91,7 @@ For qBittorrent older than 5.1, use the automation action [Export to Instance](.
 
 When you turn off **Move its cross-seeds too**, a Transfer moves only the torrent you pick. Each other torrent on the source that reads the same files stays there as it is, seeding or stopped. The dialog summary and the Transfer log count the cross-seeds that stay.
 
-The files stay on the source while a cross-seed reads them. They stay even if you select **Remove the torrent and its files from the source**. See [Files that stay on the source](#files-that-stay-on-the-source). If the way is **No copy**, the torrent on the target stays on manual management while a cross-seed on the source reads the same files. That stops qBittorrent on the target from moving the files away from the cross-seeds.
+With **Remove the torrent and its files from the source**, a hardlinked cross-seed in another folder keeps its own files, and qui removes the files of the moved torrent. The files stay on the source while a cross-seed reads them at the same path. They stay even if you select **Remove the torrent and its files from the source**. qui does not remove them later when that cross-seed leaves. Cross-seeding with hardlinks or reflinks avoids this. See [Files that stay on the source](#files-that-stay-on-the-source). If the way is **No copy**, the torrent on the target stays on manual management while a cross-seed on the source reads the same files. That stops qBittorrent on the target from moving the files away from the cross-seeds.
 
 In an automation rule, only torrents that the rule matches in that run join a Transfer. An unmatched cross-seed stays on the source. An unmatched torrent never links two matched torrents into one Transfer. If the rule matches a torrent and all its cross-seeds, they move together. The source loses the files only with **Remove the torrent and its files from the source**. Even then, a cross-seed on hardlinks stays with its files when the way is a [Transfer torrent](#transfer-torrent), or when qui reaches the source [over SSH](#cross-seeds-on-hardlinks). A dry run lists the same Transfers as the live run.
 
@@ -128,6 +128,8 @@ qui writes each new file under a temporary name, and renames it when the file is
 
 If the files of the source are on qui's own disk, qui finds the cross-seeds that read the files through hardlinks. They move in the same Transfer. qui copies each file one time and links the other names to that copy on the target. If the target cannot make a hardlink, the file gets a copy of its own.
 
+If such a cross-seed stays on the source, for example because **Move its cross-seeds too** is off, it keeps its own files there. With **Remove the torrent and its files from the source**, qui removes the files of the moved torrent. See [Files that stay on the source](#files-that-stay-on-the-source).
+
 qui finds hardlinks only on its own disk. If qui reaches the files of the source over SSH, a cross-seed on hardlinks is not part of the Transfer:
 
 - The summary of the dialog and the log of the Transfer do not count it.
@@ -144,7 +146,7 @@ The target connects to the [public peer address](./instance-settings.md#public-p
 
 If an instance uses the default "TCP and μTP" peer connection protocol of qBittorrent, the Transfers page shows a hint. In qui's tests, "TCP only" was about three times faster. qui does not change this setting.
 
-A Transfer torrent cannot make hardlinks on the target. Thus only the torrent that you selected moves, with the torrents that read its files at the same path. A cross-seed that reads the files through hardlinks stays on the source and continues to seed. If the files of the source are on qui's own disk, the summary and the log of the Transfer show how many cross-seeds stay. qui also keeps the files of the moved torrent on the source, because the cross-seeds use the same data. These files use no more disk space.
+A Transfer torrent cannot make hardlinks on the target. Thus only the torrent that you selected moves, with the torrents that read its files at the same path. A cross-seed that reads the files through hardlinks stays on the source and continues to seed. If the files of the source are on qui's own disk, the summary and the log of the Transfer show how many cross-seeds stay. With **Remove the torrent and its files from the source**, qui removes the files of the moved torrent when the staying cross-seeds are in another folder. Each hardlinked cross-seed keeps its own files. The data stays on the source while a cross-seed uses it.
 
 An automation can match several cross-seeds that have the same files through hardlinks. The rule then starts a Transfer for one of them. It skips the others while that Transfer is not complete, and while the target has one of them. A file such as an .nfo or a subtitle does not make two cross-seeds different. A cross-seed that has one more video file, for example a longer season pack, gets a Transfer of its own. The activity log of the rule does not show the torrents that the rule skips.
 
@@ -163,6 +165,8 @@ qui does not remove anything from the source before it proves the copy on the ta
 5. qui stops the torrent on the source, and then starts the torrent on the target.
 
 With a Transfer torrent, qBittorrent on the target checks each piece that it downloads.
+
+qui skips the check of a torrent when each of its files on the target is the same file as on the source, through a hardlink or with **No copy**, and qBittorrent shows the torrent complete on the source. The log of the Transfer says so. Skipping the check proves only that the files are the same and relies on qBittorrent showing the torrent complete on the source. If a file changed after qBittorrent last checked it on the source, qui does not catch any bad pieces, and the target holds exactly what the source holds.
 
 If you renamed a file of the torrent on the source, qui gives the file the same name on the target. qBittorrent on the target then checks the files again. The Transfer continues only when every piece passes.
 
@@ -225,10 +229,14 @@ With **Remove the torrent and its files from the source**, qui removes the torre
 
 - The target reads the same files, and the way is **No copy**.
 - qui did not copy the file in this Transfer, for example a file that was already on the target. The file on the target can be the same file as on the source, for example on a NAS that both instances mount. A delete would then remove your only copy. qui removes such a file only when both instances are on qui's own disk and qui can prove that two separate copies exist.
-- Another torrent reads the file, for example a cross-seed on another instance. qui uses the same check as the delete mode `deleteWithFilesPreserveCrossSeeds`.
+- Another torrent in the same folder reads the file, for example a cross-seed at the same path, also on another instance. qui also keeps the files when a cross-seed in another folder reaches the same file, or when qui cannot read the identity of a folder.
 - Another instance in qui uses the same SSH server as the source, with the same host and port or the same host key. The other instance can use the files.
 - qui cannot reach the files of the source to remove only the files that it copied.
 - With a Transfer torrent, fewer bytes arrived on the target than the files have. The target can then read some files from the disk of the source.
+
+When each torrent that stays and shares the data is saved in another folder, qui removes the files of the moved torrent. A hardlinked cross-seed has its own files in its own folder, so it keeps them and keeps seeding. Deleting one hardlink leaves the other hardlink and the data in place.
+
+qui compares folders by their identity on the disk, not by the text of the path. A symlink or a second mount of the same folder counts as the same folder. A cross-seed whose save path is the folder of a file of the moved torrent, or a folder above one, counts as in the same folder. If a cross-seed in another folder reaches the very same file through a symlink or a mount below its save path, qui keeps every file. If qui cannot read the identity of a folder, the cross-seed counts as in the same folder, and every file stays.
 
 Cross-seeds on a [Cross-seed instance](./cross-seed/overview.md) at the source stay, and their files also stay.
 

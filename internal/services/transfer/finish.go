@@ -45,6 +45,9 @@ func (j *job) prove(ctx context.Context) error {
 		case !p.hasOnTarget() && j.rec.FlushState == FlushConfirmed && p.allProven():
 			j.logf("Proof: qui checked every piece%s, and %s confirmed each flush.", j.of(p), j.target.Name)
 			continue
+		case p.sameAsSource:
+			j.logf("Proof: every file%s on %s is the same file as on %s, where the torrent is complete, so qui skipped the check.", j.of(p), j.target.Name, j.source.Name)
+			continue
 		}
 		if !checking {
 			if err := j.step(ctx, StateChecking, "check on the target"); err != nil {
@@ -635,7 +638,7 @@ func (j *job) after(ctx context.Context) error {
 		return nil
 	case AfterRemoveWithFiles, AfterKeepFiles:
 	}
-	return j.removeFromSource(ctx, "")
+	return j.removeFromSource(ctx, removal{})
 }
 
 func (j *job) removesFiles() bool {
@@ -678,27 +681,27 @@ func (j *job) finishRemoval(ctx context.Context) error {
 		return permanent("qui cannot read the names of the files of %s, so it cannot finish the removal from %s.", j.torrents("the"), j.source.Name)
 	}
 	j.blind = j.targetUnseen()
-	var keep string
+	var kept string
 	for _, step := range j.rec.Steps {
 		if step.Name == stepRemoveFromSource {
-			keep = step.Detail
+			kept = step.Detail
 		}
 	}
-	return j.removeFromSource(ctx, keep)
+	return j.removeFromSource(ctx, keep(kept))
 }
 
-func (j *job) removeFromSource(ctx context.Context, keep string) error {
+func (j *job) removeFromSource(ctx context.Context, r removal) error {
 	present, fresh, readErr := j.svc.deps.Sync.GetTorrentRefsFreshSnapshot(ctx, j.source.ID, qbittorrent.TorrentRefFilter{Hashes: j.memberHashes()})
-	if readErr == nil && keep == "" && j.removesFiles() {
-		keep = j.keepReason(ctx, present, fresh)
+	if readErr == nil && r.why == "" && j.removesFiles() {
+		r = j.keepReason(ctx, present, fresh)
 	}
-	if err := j.stepWith(ctx, StateFinishing, stepRemoveFromSource, keep); err != nil {
+	if err := j.stepWith(ctx, StateFinishing, stepRemoveFromSource, r.why); err != nil {
 		return err
 	}
 	if readErr != nil {
 		return temporary("qui cannot read the torrents of %s and removes nothing there until it can: %v", j.source.Name, readErr)
 	}
-	withFiles := j.srcFiles == nil && j.removesFiles() && keep == ""
+	withFiles := j.srcFiles == nil && j.removesFiles() && r.removes
 	if len(present) > 0 {
 		hashes := make([]string, 0, len(present))
 		for _, t := range present {
@@ -712,12 +715,15 @@ func (j *job) removeFromSource(ctx context.Context, keep string) error {
 	switch {
 	case !j.removesFiles():
 		j.logf("Removed %s from %s and kept %s files: %s stay in use.", j.torrents("the"), j.source.Name, j.its(), formatBytes(diskBytes(j.files)))
-	case keep != "":
-		j.logf("Removed %s from %s and kept %s files, because %s: %s stay in use.", j.torrents("the"), j.source.Name, j.its(), keep, formatBytes(diskBytes(j.files)))
+	case !r.removes:
+		j.logf("Removed %s from %s and kept %s files, because %s: %s stay in use.", j.torrents("the"), j.source.Name, j.its(), r.why, formatBytes(diskBytes(j.files)))
+		if r.why == readInSameFolder {
+			j.logf("qui does not remove these files when that torrent leaves. A cross-seed on hardlinks or reflinks has its own files and avoids this.")
+		}
 	case withFiles:
 		j.logf("Removed %s and %s files from %s.", j.torrents("the"), j.its(), j.source.Name)
 	default:
-		j.removeSourceFiles(ctx)
+		j.removeSourceFiles(ctx, r)
 	}
 	return nil
 }
@@ -757,9 +763,9 @@ func (j *job) startTarget(ctx context.Context, p *part) error {
 	return temporary("%s on %s did not start to seed: qBittorrent shows %q.", j.the(p, "The"), inst.Name, last)
 }
 
-func (j *job) keepReason(ctx context.Context, present []*qbt.Torrent, fresh qbittorrent.FreshSnapshot) string {
+func (j *job) keepReason(ctx context.Context, present []*qbt.Torrent, fresh qbittorrent.FreshSnapshot) removal {
 	if j.rec.Way == WayNone {
-		return j.target.Name + " reads the same files"
+		return keep(j.target.Name + " reads the same files")
 	}
 	if j.blind {
 		var size int64
@@ -768,36 +774,36 @@ func (j *job) keepReason(ctx context.Context, present []*qbt.Torrent, fresh qbit
 		}
 		switch got := j.downloaded(); {
 		case got == 0:
-			return j.target.Name + " had the files before the Transfer"
+			return keep(j.target.Name + " had the files before the Transfer")
 		case got < size:
-			return fmt.Sprintf("qui saw only %s of %s arrive on %s by BitTorrent, and %s may read the rest on %s",
-				formatBytes(got), formatBytes(size), j.target.Name, j.target.Name, j.source.Name)
+			return keep(fmt.Sprintf("qui saw only %s of %s arrive on %s by BitTorrent, and %s may read the rest on %s",
+				formatBytes(got), formatBytes(size), j.target.Name, j.target.Name, j.source.Name))
 		}
 	}
 	if j.srcFiles == nil && slices.ContainsFunc(j.files, func(f *groupFile) bool { return f.onTarget }) {
-		return "qui cannot reach the files on " + j.source.Name + " to remove only the files that it copied"
+		return keep("qui cannot reach the files on " + j.source.Name + " to remove only the files that it copied")
 	}
 	instances, err := j.svc.deps.Instances.List(ctx)
 	if err != nil {
-		return "qui cannot list the instances that use the same SSH server"
+		return keep("qui cannot list the instances that use the same SSH server")
 	}
 	pin := j.hostKeyPin(j.source)
 	for _, inst := range instances {
 		if inst.ID != j.source.ID && fsops.SameSSHServer(j.source, pin, inst, j.hostKeyPin) {
-			return inst.Name + " uses the same SSH server"
+			return keep(inst.Name + " uses the same SSH server")
 		}
 	}
-	read, err := j.svc.othersRead(ctx, fresh, j.hashes())
-	switch {
-	case err != nil:
-		return "qui cannot check which torrents read them"
-	case read:
-		return "another torrent reads them"
+	sharers, err := j.svc.othersRead(ctx, fresh, j.hashes())
+	if err != nil {
+		return keep("qui cannot check which torrents read them")
 	}
-	if j.srcFiles != nil {
-		return j.changedOnSource(ctx, present)
+	r := j.apart(ctx, sharers)
+	if r.removes && j.srcFiles != nil {
+		if why := j.changedOnSource(ctx, present); why != "" {
+			return keep(why)
+		}
 	}
-	return ""
+	return r
 }
 
 func (j *job) changedOnSource(ctx context.Context, present []*qbt.Torrent) string {
@@ -829,7 +835,10 @@ func (j *job) hostKeyPin(inst *models.Instance) []byte {
 	return pin
 }
 
-func (j *job) removeSourceFiles(ctx context.Context) {
+func (j *job) removeSourceFiles(ctx context.Context, r removal) {
+	if !r.removes {
+		return
+	}
 	paths := j.srcFiles.Paths()
 	folders := map[string]struct{}{}
 	var kept, notCopied int64
@@ -863,9 +872,16 @@ func (j *job) removeSourceFiles(ctx context.Context) {
 	if notCopied > 0 {
 		j.logf("%s stay on %s, because qui did not copy them: %s had them before the Transfer.", formatBytes(notCopied), j.source.Name, j.target.Name)
 	}
+	stays := ""
+	switch {
+	case r.apart == 1:
+		stays = " 1 torrent that reads the same data stays there with its own files."
+	case r.apart > 1:
+		stays = fmt.Sprintf(" %d torrents that read the same data stay there with their own files.", r.apart)
+	}
 	if kept > 0 {
-		j.logf("Removed %s and %s files from %s. %s stay in use.", j.torrents("the"), j.its(), j.source.Name, formatBytes(kept))
+		j.logf("Removed %s and %s files from %s. %s stay in use.%s", j.torrents("the"), j.its(), j.source.Name, formatBytes(kept), stays)
 		return
 	}
-	j.logf("Removed %s and %s files from %s.", j.torrents("the"), j.its(), j.source.Name)
+	j.logf("Removed %s and %s files from %s.%s", j.torrents("the"), j.its(), j.source.Name, stays)
 }

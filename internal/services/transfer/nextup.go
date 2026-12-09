@@ -81,18 +81,18 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 		return nil, permanent("%v", err)
 	}
 	w := &walk{j: j, planned: infohash.NewSet(j.memberHashes()...), read: map[infohash.Hash]*source{picked: first}}
-	group, _, left, err := j.svc.groupOf(ctx, j.svc.groupsOf(req), j.source.ID, first, j.rec.Way, req.allowedFor(picked), w.member)
+	group, _, left, atPath, err := j.svc.groupOf(ctx, j.svc.groupsOf(req), j.source.ID, first, j.rec.Way, req.allowedFor(picked), w.member)
 	if err != nil {
 		return nil, err
 	}
 	changes, arrived := w.changes(&req, group)
-	stays, added, chosen := w.staysOf(left)
+	stays, added, chosen, chosenAtPath := w.staysOf(left, infohash.NewSet(atPath...))
 	if len(changes) == 0 {
-		w.logStays(chosen)
+		w.logStays(chosen, chosenAtPath)
 		return w.keep(ctx, stays, added)
 	}
 	j.logf("The source changed while the Transfer waited: %s. qui planned the Transfer again.", strings.Join(changes, ", "))
-	w.logStays(chosen)
+	w.logStays(chosen, chosenAtPath)
 	req.read = w.read
 	return j.planAgain(ctx, req, group, arrived)
 }
@@ -134,13 +134,16 @@ func (w *walk) changes(req *Request, group []*source) (changes []string, arrived
 	return changes, arrived
 }
 
-func (w *walk) staysOf(left []infohash.Hash) (stays *infohash.Set, added bool, chosen int) {
+func (w *walk) staysOf(left []infohash.Hash, atPath *infohash.Set) (stays *infohash.Set, added bool, chosen, chosenAtPath int) {
 	j := w.j
 	stays = j.svc.deps.Store.leftOf(j.rec)
 	before := stays.Len()
 	for _, hash := range left {
 		if _, held := j.svc.deps.Store.claimant(j.source.ID, hash); !held && stays.Add(hash) {
 			chosen++
+			if atPath.Has(hash) {
+				chosenAtPath++
+			}
 		}
 	}
 	for _, stay := range w.stays {
@@ -148,7 +151,7 @@ func (w *walk) staysOf(left []infohash.Hash) (stays *infohash.Set, added bool, c
 			stays.Add(stay.hash)
 		}
 	}
-	return stays, stays.Len() > before, chosen
+	return stays, stays.Len() > before, chosen, chosenAtPath
 }
 
 func (j *job) planAgain(ctx context.Context, req Request, group, arrived []*source) (map[infohash.Hash]*source, error) {
@@ -203,9 +206,9 @@ func (j *job) holdPlan(ctx context.Context, next *Record, left []infohash.Hash) 
 	return j.svc.deps.Sync.RunAlone(ctx, j.source.ID, func() error { return j.svc.deps.Store.Replan(ctx, next, left...) })
 }
 
-func (w *walk) logStays(chosen int) {
-	if chosen > 0 {
-		w.j.logf("%s", leftLine(chosen, w.j.source))
+func (w *walk) logStays(chosen, chosenAtPath int) {
+	for _, line := range w.j.svc.stayLog(0, chosen, chosenAtPath, w.j.source, w.j.target) {
+		w.j.logf("%s", line.Message)
 	}
 	for _, stay := range w.stays {
 		w.j.logStay(stay.name, stay.reason)

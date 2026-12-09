@@ -468,7 +468,7 @@ func TestATransferThatWaitedHoldsEachCrossSeedThatStaysByChoice(t *testing.T) {
 
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 	require.Equal(t, []string{pack.hash}, memberHashes(record))
-	require.Equal(t, 2, strings.Count(logOf(record), `1 cross-seed stays on seedbox, because "Move its cross-seeds too" is off.`))
+	require.Equal(t, 2, strings.Count(logOf(record), `1 cross-seed stays on seedbox, because "Move its cross-seeds too" is off. It reads these files at the same path`))
 	require.NotContains(t, logOf(record), replanned)
 	require.True(t, q.held.Load(), "no other Transfer takes either cross-seed while this one runs")
 	require.Equal(t, 4, q.src.Calls("torrents/export"), "each of the two Transfers exports its torrent once at its start and once when it runs")
