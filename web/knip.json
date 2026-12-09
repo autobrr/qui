@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/demo/main.tsx"],
+  "ignore": [
+    "scripts/incognito-screen-fixture/**",
+    "src/types/*.generated.ts"
+  ],
+  "ignoreIssues": {
+    "src/components/ui/**": ["exports", "types"]
+  },
+  "ignoreDependencies": ["@tanstack/router-cli"],
+  "ignoreExportsUsedInFile": true,
+  "includeEntryExports": true
+}

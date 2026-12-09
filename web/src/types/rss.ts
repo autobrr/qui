@@ -112,7 +112,3 @@ export interface SetRSSRuleRequest {
   name: string
   rule: RSSAutoDownloadRule
 }
-
-export interface RenameRSSRuleRequest {
-  newName: string
-}

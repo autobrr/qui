@@ -27,7 +27,7 @@ INTERNAL_WEB_DIR = internal/web
 # Go build flags
 LDFLAGS = -ldflags "-X github.com/autobrr/qui/internal/buildinfo.Version=$(VERSION) -X github.com/autobrr/qui/internal/buildinfo.Commit=$(GIT_COMMIT) -X github.com/autobrr/qui/internal/buildinfo.Date=$(BUILD_DATE)"
 
-.PHONY: all build frontend backend dev dev-backend dev-frontend dev-expose clean test test-postgres test-frontend test-frontend-changed help lint lint-go lint-web lint-full lint-ratchet lint-version typecheck-frontend check-i18n check-feature-map lint-json lint-fix fmt gofix-changed gofix-check-changed check-mojibake generate precommit prepush deps docs-dev docs-build mutation mutation-go mutation-web bench-compare
+.PHONY: all build frontend backend dev dev-backend dev-frontend dev-expose clean test test-postgres test-frontend test-frontend-changed help lint lint-go lint-web lint-full lint-deadcode lint-ratchet lint-version typecheck-frontend check-i18n check-feature-map lint-json lint-fix fmt gofix-changed gofix-check-changed check-mojibake generate precommit prepush deps docs-dev docs-build mutation mutation-go mutation-web bench-compare
 
 # Default target
 all: build
@@ -297,13 +297,19 @@ lint-go: lint-version
 lint-web:
 	@echo "Linting frontend..."
 	cd $(WEB_DIR) && pnpm lint
+	@echo "Finding unused frontend files, exports, and dependencies..."
+	cd $(WEB_DIR) && pnpm check:unused
 
 # Full lint (entire codebase - use before commits/PRs)
 lint-full:
 	@echo "Linting entire Go codebase..."
 	golangci-lint run --timeout=10m
-	@echo "Linting frontend..."
-	cd $(WEB_DIR) && pnpm lint
+	$(MAKE) lint-deadcode
+	$(MAKE) lint-web
+
+lint-deadcode:
+	@echo "Finding Go functions that no main package or test reaches on Linux and Windows..."
+	go run ./scripts/deadcode
 
 # Type-check the frontend with the command that the frontend build runs first
 typecheck-frontend:
@@ -387,6 +393,7 @@ help:
 	@echo "  make lint-go        - The Go half of make lint"
 	@echo "  make lint-web       - The frontend half of make lint"
 	@echo "  make lint-full      - Lint entire codebase"
+	@echo "  make lint-deadcode  - Find Go functions that no main package or test reaches on Linux and Windows"
 	@echo "  make lint-ratchet   - Lower the lint ratchet allowlist, and check that it only shrinks"
 	@echo "  make lint-json      - Generate JSON lint report for AI agents"
 	@echo "  make lint-fix       - Auto-fix linting issues where possible"

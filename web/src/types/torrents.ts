@@ -328,12 +328,6 @@ export interface TorrentStreamPayload {
   error?: string
 }
 
-export interface MainData {
-  rid: number
-  serverState?: ServerState
-  server_state?: ServerState
-}
-
 export interface Category {
   name: TorrentCategory
   savePath: SavePath
