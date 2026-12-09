@@ -17,6 +17,7 @@ import (
 
 	"github.com/autobrr/qui/internal/dbinterface"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -198,15 +199,19 @@ func (m *Module) HandleSyncUpdate(instanceID int, update qbt.SyncUpdate) {
 	}
 	m.mu.RLock()
 	schedules := m.byInstance[instanceID]
-	var gone []string
+	var scheduled []string
 	if len(schedules) > 0 {
 		for _, hash := range update.Changes.Torrents {
-			schedule, ok := schedules[hash]
-			if !ok {
-				continue
+			if _, ok := schedules[hash]; ok {
+				scheduled = append(scheduled, hash)
 			}
-			if torrent, listed := update.Snapshot.Torrent(hash); listed && torrent.AddedOn != schedule.AddedOn {
-				gone = append(gone, hash)
+		}
+	}
+	var gone []string
+	if len(scheduled) > 0 {
+		for _, torrent := range qbittorrent.NewHashIndex(update.Snapshot).Torrents(infohash.ParseAll(scheduled)) {
+			if schedule, ok := schedules[torrent.Hash]; ok && torrent.AddedOn != schedule.AddedOn {
+				gone = append(gone, torrent.Hash)
 			}
 		}
 	}

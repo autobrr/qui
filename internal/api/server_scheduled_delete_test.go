@@ -31,7 +31,8 @@ type scheduleRig struct {
 
 func newScheduleRig(t *testing.T, features ...experimental.Feature) *scheduleRig {
 	t.Helper()
-	names := []string{string(experimental.ProblemReports), string(experimental.SearchStream)}
+	names := make([]string, 0, 2+len(features))
+	names = append(names, string(experimental.ProblemReports), string(experimental.SearchStream))
 	for _, feature := range features {
 		names = append(names, string(feature))
 	}

@@ -218,8 +218,8 @@ func TestScheduledDeleteBlocksTheHashOnlyAfterTheDelete(t *testing.T) {
 		want   []string
 	}{
 		"deleted with the block":    {true, false, []string{scheduledHashA}},
-		"deleted without the block": {false, false, nil},
-		"cancelled":                 {true, true, nil},
+		"deleted without the block": {false, false, []string{}},
+		"cancelled":                 {true, true, []string{}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -235,7 +235,7 @@ func TestScheduledDeleteBlocksTheHashOnlyAfterTheDelete(t *testing.T) {
 
 			entries, err := models.NewCrossSeedBlocklistStore(rig.db).List(t.Context(), rig.instanceID)
 			require.NoError(t, err)
-			var blocked []string
+			blocked := make([]string, 0, len(entries))
 			for _, entry := range entries {
 				blocked = append(blocked, entry.InfoHash)
 			}
