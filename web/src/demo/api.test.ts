@@ -101,6 +101,21 @@ describe("createDemoFetch", () => {
     expect(Object.values(body).every(v => v.startsWith("https://"))).toBe(true)
   })
 
+  it("lists unique tracker URLs and torrent counts for a domain", async () => {
+    const trackersRes = await fetch("http://localhost/demo/api/instances/1/trackers")
+    const trackers = await trackersRes.json() as Record<string, string>
+    const [domain, expectedURL] = Object.entries(trackers)[0]
+
+    const res = await fetch(`http://localhost/demo/api/instances/1/trackers/urls?domain=${encodeURIComponent(domain)}`)
+    expect(res.status).toBe(200)
+    const urls = await res.json() as Array<{ url: string; count: number }>
+    expect(urls.length).toBeGreaterThan(0)
+    expect(urls.some(entry => entry.url === expectedURL && entry.count > 0)).toBe(true)
+
+    const missing = await fetch("http://localhost/demo/api/instances/1/trackers/urls")
+    expect(missing.status).toBe(400)
+  })
+
   it("answers a miss with JSON 404, never HTML or a throw", async () => {
     const res = await fetch("http://localhost/demo/api/backups")
     expect(res.status).toBe(404)

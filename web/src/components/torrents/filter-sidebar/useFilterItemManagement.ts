@@ -6,40 +6,22 @@
 import { useInstancesSupport } from "@/hooks/useInstanceCapabilities"
 import { useInstances } from "@/hooks/useInstances"
 import { api } from "@/lib/api"
-import { type TorrentActionTarget } from "@/lib/torrent-action-targets"
-import { takeTurns } from "@/lib/utils"
-import type { Category, TorrentFilters } from "@/types"
+import type { Category } from "@/types"
 import { useMutation } from "@tanstack/react-query"
 import { useCallback, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import type { TrackerURLOption } from "../TorrentDialogs"
 
 export interface TrackerURLProgress {
   done: number
   total: number
 }
 
-const URL_PARSE_BASE = "http://parse-base"
-
-function extractHostname(urlStr: string): string | null {
-  const trimmed = urlStr.trim()
-  if (!trimmed) return null
-  try {
-    return new URL(trimmed).hostname.toLowerCase()
-  } catch {
-    try {
-      return new URL("//" + trimmed, URL_PARSE_BASE).hostname.toLowerCase()
-    } catch {
-      return null
-    }
-  }
-}
-
 export interface FilterItemManagementInput {
   instanceId: number
   instanceIds?: number[]
   readOnly?: boolean
-  supportsTrackerHealth: boolean
   subcategoriesEnabled: boolean
   categories: Record<string, Category>
   hasReceivedCategoriesData?: boolean
@@ -76,8 +58,8 @@ export interface FilterItemDialogsProps {
   showEditTrackerDialog: boolean
   onEditTrackerOpenChange: (open: boolean) => void
   trackerToEdit: string
-  trackerFullURLs: string[]
-  trackerURLScan: TrackerURLProgress | null
+  trackerURLs: TrackerURLOption[]
+  loadingTrackerURLs: boolean
   onConfirmEditTracker: (oldURL: string, newURL: string) => void
   isEditingTracker: boolean
   onConvertHttpToHttps: () => Promise<void>
@@ -88,7 +70,6 @@ export function useFilterItemManagement({
   instanceId,
   instanceIds,
   readOnly = false,
-  supportsTrackerHealth,
   subcategoriesEnabled,
   categories,
   hasReceivedCategoriesData = true,
@@ -121,8 +102,8 @@ export function useFilterItemManagement({
 
   const [showEditTrackerDialog, setShowEditTrackerDialog] = useState(false)
   const [trackerToEdit, setTrackerToEdit] = useState("")
-  const [trackerFullURLs, setTrackerFullURLs] = useState<string[]>([])
-  const [trackerURLScan, setTrackerURLScan] = useState<TrackerURLProgress | null>(null)
+  const [trackerURLs, setTrackerURLs] = useState<TrackerURLOption[]>([])
+  const [loadingTrackerURLs, setLoadingTrackerURLs] = useState(false)
   const [convertProgress, setConvertProgress] = useState<TrackerURLProgress | null>(null)
   const trackerURLScanRun = useRef(0)
 
@@ -135,86 +116,52 @@ export function useFilterItemManagement({
 
   const fetchTrackerURLs = useCallback(async (trackerDomain: string) => {
     const run = ++trackerURLScanRun.current
-    setTrackerFullURLs([])
-
-    if (!supportsTrackerHealth) {
-      setTrackerURLScan(null)
-      return
-    }
-
-    setTrackerURLScan({ done: 0, total: 0 })
+    setTrackerURLs([])
+    setLoadingTrackerURLs(true)
 
     try {
-      const trackerFilters: TorrentFilters = {
-        status: [],
-        excludeStatus: [],
-        categories: [],
-        excludeCategories: [],
-        tags: [],
-        excludeTags: [],
-        trackers: [trackerDomain],
-        excludeTrackers: [],
-        expr: "",
-      }
-
-      let trackerTorrents: TorrentActionTarget[]
+      const counts = new Map<string, number>()
       if (isConcreteInstanceScope) {
-        trackerTorrents = (await api.getTorrents(instanceId, { filters: trackerFilters, limit: 100 })).torrents
-          .map(torrent => ({ instanceId, hash: torrent.hash }))
+        const entries = await api.getTrackerURLs(instanceId, trackerDomain)
+        if (run !== trackerURLScanRun.current) return
+        for (const entry of entries) {
+          counts.set(entry.url, (counts.get(entry.url) ?? 0) + entry.count)
+        }
       } else {
         const scopeIds = instanceIds ?? instances?.filter(instance => instance.isActive).map(instance => instance.id) ?? []
         let instanceFailed = false
-        trackerTorrents = takeTurns(await Promise.all(scopeIds.map(id =>
-          api.getTorrents(id, { filters: trackerFilters, limit: 50 })
-            .then(response => response.torrents.map(torrent => ({ instanceId: id, hash: torrent.hash })))
-            .catch(() => {
-              instanceFailed = true
-              return []
-            })
-        )))
+        const perInstance = await Promise.all(scopeIds.map(id =>
+          api.getTrackerURLs(id, trackerDomain).catch(() => {
+            instanceFailed = true
+            return []
+          })
+        ))
+        if (run !== trackerURLScanRun.current) return
         if (instanceFailed) {
           toast.error(t("filterSidebar.toast.fetchTrackerUrlsFailed"))
         }
-      }
-
-      if (trackerTorrents.length > 0) {
-        const allUrls = new Set<string>()
-        const torrentsToCheck = trackerTorrents.slice(0, 50)
-        const concurrencyLimit = 10
-        const normalizedDomain = trackerDomain.toLowerCase()
-
-        for (let i = 0; i < torrentsToCheck.length; i += concurrencyLimit) {
-          const batch = torrentsToCheck.slice(i, i + concurrencyLimit)
-          const batchPromises = batch.map(item =>
-            api.getTorrentTrackers(item.instanceId, item.hash).catch(() => [])
-          )
-          const batchResults = await Promise.all(batchPromises)
-          if (run !== trackerURLScanRun.current) {
-            return
-          }
-          setTrackerURLScan({ done: i + batch.length, total: torrentsToCheck.length })
-
-          for (const trackers of batchResults) {
-            for (const tracker of trackers) {
-              const hostname = extractHostname(tracker.url)
-              if (hostname === normalizedDomain) {
-                allUrls.add(tracker.url.trim())
-              }
-            }
+        for (const entries of perInstance) {
+          for (const entry of entries) {
+            counts.set(entry.url, (counts.get(entry.url) ?? 0) + entry.count)
           }
         }
-
-        setTrackerFullURLs(Array.from(allUrls).sort())
       }
+
+      setTrackerURLs(
+        Array.from(counts.entries())
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([url, count]) => ({ url, count }))
+      )
     } catch (error) {
+      if (run !== trackerURLScanRun.current) return
       console.error("Failed to fetch tracker URLs:", error)
       toast.error(t("filterSidebar.toast.fetchTrackerUrlsFailed"))
     } finally {
       if (run === trackerURLScanRun.current) {
-        setTrackerURLScan(null)
+        setLoadingTrackerURLs(false)
       }
     }
-  }, [instanceId, instanceIds, instances, isConcreteInstanceScope, supportsTrackerHealth, t])
+  }, [instanceId, instanceIds, instances, isConcreteInstanceScope, t])
 
   const editTrackersMutation = useMutation({
     mutationFn: async ({ oldURL, newURL, tracker }: { oldURL: string; newURL: string; tracker: string }) => {
@@ -241,7 +188,7 @@ export function useFilterItemManagement({
     onSuccess: () => {
       toast.success(t("filterSidebar.toast.trackerUpdated"))
       setShowEditTrackerDialog(false)
-      setTrackerFullURLs([])
+      setTrackerURLs([])
     },
     onError: (error: Error) => {
       toast.error(t("filterSidebar.toast.updateTrackerFailed"), {
@@ -251,7 +198,8 @@ export function useFilterItemManagement({
   })
 
   const handleConvertHttpToHttps = useCallback(async () => {
-    const httpUrls = trackerFullURLs.filter((url) => url.startsWith("http://"))
+    const allURLs = trackerURLs.map((entry) => entry.url)
+    const httpUrls = allURLs.filter((url) => url.startsWith("http://"))
     if (httpUrls.length === 0) return
 
     if (!trackerToEdit) {
@@ -259,7 +207,7 @@ export function useFilterItemManagement({
       return
     }
 
-    const httpsSamples = trackerFullURLs
+    const httpsSamples = allURLs
       .filter((url) => url.startsWith("https://"))
       .map((url) => {
         try {
@@ -338,7 +286,7 @@ export function useFilterItemManagement({
         description: firstError ?? undefined,
       })
     }
-  }, [trackerFullURLs, trackerToEdit, instanceId, instanceIds, fetchTrackerURLs, t])
+  }, [trackerURLs, trackerToEdit, instanceId, instanceIds, fetchTrackerURLs, t])
 
   const openCreateTag = useCallback(() => {
     if (isReadOnly) return
@@ -397,7 +345,9 @@ export function useFilterItemManagement({
   const onEditTrackerOpenChange = useCallback((open: boolean) => {
     setShowEditTrackerDialog(open)
     if (!open) {
-      setTrackerFullURLs([])
+      trackerURLScanRun.current++
+      setTrackerURLs([])
+      setLoadingTrackerURLs(false)
     }
   }, [])
 
@@ -438,8 +388,8 @@ export function useFilterItemManagement({
     showEditTrackerDialog,
     onEditTrackerOpenChange,
     trackerToEdit,
-    trackerFullURLs,
-    trackerURLScan,
+    trackerURLs,
+    loadingTrackerURLs,
     onConfirmEditTracker,
     isEditingTracker: editTrackersMutation.isPending,
     onConvertHttpToHttps: handleConvertHttpToHttps,

@@ -3871,3 +3871,61 @@ func TestSetRSSRuleMirrorsTorrentParamsOntoLegacyFields(t *testing.T) {
 		})
 	}
 }
+
+func TestGetTrackerURLs(t *testing.T) {
+	t.Parallel()
+
+	var syncCount atomic.Int32
+	var trackersPayload atomic.Value
+	trackersPayload.Store(map[string][]string{
+		"https://tracker.example.invalid/announce?passkey=b": {"h1", "h2"},
+		"http://tracker.example.invalid/announce?passkey=a":  {"h3"},
+		"https://tracker.example.invalid/announce?passkey=c": {},
+		"https://other.example.invalid/announce":             {"h4"},
+	})
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v2/sync/maindata" {
+			http.NotFound(w, r)
+			return
+		}
+		n := syncCount.Add(1)
+		resp := qbt.MainData{
+			Rid:        int64(n),
+			FullUpdate: true,
+			Trackers:   trackersPayload.Load().(map[string][]string),
+		}
+		w.Header().Set("Content-Type", "application/json")
+		require.NoError(t, jsonv2.MarshalWrite(w, resp))
+	}))
+	defer srv.Close()
+
+	apiClient := qbt.NewClient(qbt.Config{Host: srv.URL, APIKey: "test-key"})
+	owner := syncowner.New(apiClient, qbt.DefaultSyncOptions())
+	require.NoError(t, owner.Sync(t.Context()))
+
+	client := &Client{instanceID: 1, api: apiClient, syncManager: owner, isHealthy: true}
+	sm := NewSyncManager(&ClientPool{clients: map[int]*Client{1: client}}, nil)
+
+	got, err := sm.GetTrackerURLs(t.Context(), 1, "TRACKER.EXAMPLE.INVALID")
+	require.NoError(t, err)
+	require.Equal(t, []TrackerURLCount{
+		{URL: "http://tracker.example.invalid/announce?passkey=a", Count: 1},
+		{URL: "https://tracker.example.invalid/announce?passkey=b", Count: 2},
+	}, got)
+	require.Equal(t, int32(1), syncCount.Load(), "read without a recent write must use cached trackers")
+
+	trackersPayload.Store(map[string][]string{
+		"https://tracker.example.invalid/announce?passkey=a": {"h3"},
+		"https://tracker.example.invalid/announce?passkey=b": {"h1", "h2"},
+	})
+	sm.NoteWrite(1)
+
+	gotAfterWrite, err := sm.GetTrackerURLs(t.Context(), 1, "tracker.example.invalid")
+	require.NoError(t, err)
+	require.Equal(t, []TrackerURLCount{
+		{URL: "https://tracker.example.invalid/announce?passkey=a", Count: 1},
+		{URL: "https://tracker.example.invalid/announce?passkey=b", Count: 2},
+	}, gotAfterWrite)
+	require.Equal(t, int32(2), syncCount.Load(), "read after a write must sync before reading trackers")
+}

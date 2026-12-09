@@ -2226,6 +2226,11 @@ class ApiClient {
     return this.request(`/instances/${instanceId}/trackers`)
   }
 
+  async getTrackerURLs(instanceId: number, domain: string): Promise<Array<{ url: string; count: number }>> {
+    const params = new URLSearchParams({ domain })
+    return this.request(`/instances/${instanceId}/trackers/urls?${params}`)
+  }
+
   async getDirectoryContent(
     instanceId: number,
     dirPath: string,

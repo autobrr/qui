@@ -30,6 +30,7 @@ var walkRequests = map[routeKey]walkRequest{
 	{http.MethodGet, "/api/cross-seed/search/runs"}:                                       {query: "?instanceId=1"},
 	{http.MethodGet, "/api/instances/{instanceID}/free-space"}:                            {query: "?path=/data"},
 	{http.MethodGet, "/api/instances/{instanceID}/getDirectoryContent"}:                   {query: "?dirPath=/data"},
+	{http.MethodGet, "/api/instances/{instanceID}/trackers/urls"}:                         {query: "?domain=tracker.example.invalid"},
 	{http.MethodGet, "/api/instances/{instanceID}/transfer-history"}:                      {query: "?bucket=day&groupBy=tracker"},
 	{http.MethodGet, "/api/instances/{instanceID}/rss/items"}:                             {query: "?withData=true"},
 	{http.MethodGet, "/api/instances/{instanceID}/rss/events"}:                            {streamEvent: "connected"},
