@@ -199,7 +199,7 @@ export function useTorrentTableArrowNavigation({
           const targetKey = getSelectionIdentity(targetRow.original)
           const currentCursorKey = getSelectionIdentity(rows[currentCursorIndex].original)
 
-          if (targetIndex !== currentCursorIndex || !selectedKeys.has(targetKey)) {
+          if (targetIndex !== currentCursorIndex || !selectedKeys.has(targetKey) || (continuing && !sameRows)) {
             if (continuing && sameRows && targetIndex !== currentCursorIndex) {
               const growing = Math.abs(targetIndex - startIndex) > Math.abs(currentCursorIndex - startIndex)
               if (growing) {
@@ -220,9 +220,8 @@ export function useTorrentTableArrowNavigation({
                 targetIndex
               )
             }
+            lastRunRef.current = { rows, startIndex }
           }
-
-          lastRunRef.current = { rows, startIndex }
 
           if (selectedTorrent && torrentKey !== targetKey) {
             onTorrentSelect?.(targetRow.original)

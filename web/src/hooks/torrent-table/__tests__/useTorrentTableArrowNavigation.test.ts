@@ -472,4 +472,23 @@ describe("useTorrentTableArrowNavigation — Shift+Arrow selection", () => {
     expect(result.current.selectedTorrent?.hash).toBe("hash1")
     expect(onTorrentSelectSpy).toHaveBeenCalledTimes(2)
   })
+
+  it("rebuilds the range after rows reorder even if a boundary press happens first", () => {
+    const initial = makeRows(4)
+    const { result, rerender, selected } = renderWithSelection({ rowCount: 4 })
+    act(() => result.current.selection.selectOnly(initial[1].original, 1))
+
+    press("ArrowDown", { shiftKey: true })
+    press("ArrowDown", { shiftKey: true })
+    expect(selected()).toEqual(["hash1", "hash2", "hash3"])
+
+    const reordered = [initial[3], initial[0], initial[1], initial[2]]
+    rerender({ rows: reordered, safeLoadedRows: 4 })
+
+    press("ArrowUp", { shiftKey: true })
+    expect(selected()).toEqual(["hash0", "hash1", "hash3"])
+
+    press("ArrowDown", { shiftKey: true })
+    expect(selected()).toEqual(["hash0", "hash1"])
+  })
 })
