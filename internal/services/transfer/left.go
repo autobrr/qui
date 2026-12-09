@@ -222,8 +222,7 @@ func linksLand(ctx context.Context, files fsops.Backend, savePath string, links 
 	same := map[string]bool{}
 	for name, to := range links.at {
 		at := d.Join(d.Clean(savePath), d.FromSlash(name))
-		key := fsops.NormalizePath(d, at)
-		if land[key] {
+		if land[at] {
 			continue
 		}
 		if _, err := files.Stat(ctx, at); err == nil {
@@ -240,7 +239,7 @@ func linksLand(ctx context.Context, files fsops.Backend, savePath string, links 
 			same[folder] = on
 		}
 		if on {
-			land[key] = true
+			land[at] = true
 		}
 	}
 }
