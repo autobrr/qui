@@ -246,8 +246,8 @@
     "crossSeedsLeftLinked_other": "{{count}} cross-seeds stay on {{source}}, because \"Move its cross-seeds too\" is off. They keep their own files through hardlinks.",
     "crossSeedsLeftAtPath_one": "{{count}} cross-seed stays on {{source}}, because \"Move its cross-seeds too\" is off. It reads these files at the same path, so the files stay on {{source}}, and qui does not remove them when the cross-seed leaves. A cross-seed on hardlinks or reflinks avoids this.",
     "crossSeedsLeftAtPath_other": "{{count}} cross-seeds stay on {{source}}, because \"Move its cross-seeds too\" is off. They read these files at the same path, so the files stay on {{source}}, and qui does not remove them when the cross-seeds leave. Cross-seeds on hardlinks or reflinks avoid this.",
-    "linkedFiles_one": "{{count}} file is already on {{target}} from an earlier Transfer. qui links it there and copies nothing for it.",
-    "linkedFiles_other": "{{count}} files are already on {{target}} from an earlier Transfer. qui links them there and copies nothing for them.",
+    "linkedFiles_one": "{{count}} file is already on {{target}} from an earlier Transfer. qui links it there, or copies it if the link fails.",
+    "linkedFiles_other": "{{count}} files are already on {{target}} from an earlier Transfer. qui links them there, or copies a file whose link fails.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "On {{instance}}"
   },

@@ -246,8 +246,8 @@
     "crossSeedsLeftLinked_other": "{{count}} Cross-Seeds bleiben auf {{source}}, weil „Auch seine Cross-Seeds übertragen“ aus ist. Sie behalten ihre eigenen Dateien über Hardlinks.",
     "crossSeedsLeftAtPath_one": "{{count}} Cross-Seed bleibt auf {{source}}, weil „Auch seine Cross-Seeds übertragen“ aus ist. Er liest diese Dateien am selben Pfad, daher bleiben sie auf {{source}}, und qui entfernt sie auch nicht, wenn er geht. Ein Cross-Seed über Hardlinks oder Reflinks vermeidet das.",
     "crossSeedsLeftAtPath_other": "{{count}} Cross-Seeds bleiben auf {{source}}, weil „Auch seine Cross-Seeds übertragen“ aus ist. Sie lesen diese Dateien am selben Pfad, daher bleiben die Dateien auf {{source}}, und qui entfernt sie auch nicht, wenn die Cross-Seeds gehen. Cross-Seeds über Hardlinks oder Reflinks vermeiden das.",
-    "linkedFiles_one": "{{count}} Datei liegt schon aus einem früheren Transfer auf {{target}}. qui verlinkt sie dort und kopiert nichts davon.",
-    "linkedFiles_other": "{{count}} Dateien liegen schon aus einem früheren Transfer auf {{target}}. qui verlinkt sie dort und kopiert nichts davon.",
+    "linkedFiles_one": "{{count}} Datei liegt schon aus einem früheren Transfer auf {{target}}. qui verlinkt sie dort oder kopiert sie, wenn der Link fehlschlägt.",
+    "linkedFiles_other": "{{count}} Dateien liegen schon aus einem früheren Transfer auf {{target}}. qui verlinkt sie dort oder kopiert eine Datei, deren Link fehlschlägt.",
     "crossSeed": "Cross-Seed",
     "crossSeedInstance": "Auf {{instance}}"
   },

@@ -556,7 +556,7 @@ describe("the Transfer dialog", () => {
     renderDialog()
     await pickTarget("homelab")
 
-    await waitFor(() => expect(summaryText()).toContain("2 files are already on homelab from an earlier Transfer. qui links them there and copies nothing for them."))
+    await waitFor(() => expect(summaryText()).toContain("2 files are already on homelab from an earlier Transfer. qui links them there, or copies a file whose link fails."))
   })
 
   it("names only the cross-seeds that stay when the files stay on the source anyway", async () => {

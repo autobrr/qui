@@ -22,3 +22,4 @@ For each hardlinked cross-seed that stays, qui now keeps an entry with the two i
 - An entry holds no path, so only "does it still exist" goes out of date. The hourly pass removes such an entry.
 - qui removes the source files of a cross-seed whose files on the target are links only when the entry says that the earlier Transfer made a separate copy.
 - A cross-seed at the same path gets no entry, and its later Transfer copies as before.
+- qui takes the cross-seeds that stay from the plan of the Transfer. A cross-seed added while the Transfer runs gets an entry only when qui removes the files of the source and checks every reader of them again. Otherwise its later Transfer copies as before.

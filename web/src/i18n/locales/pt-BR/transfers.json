@@ -246,8 +246,8 @@
     "crossSeedsLeftLinked_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Eles mantêm os próprios arquivos por hardlinks.",
     "crossSeedsLeftAtPath_one": "{{count}} cross-seed fica em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Ele lê estes arquivos no mesmo caminho, então eles ficam em {{source}}, e o qui não os remove quando ele sai. Um cross-seed com hardlinks ou reflinks evita isso.",
     "crossSeedsLeftAtPath_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Eles leem estes arquivos no mesmo caminho, então os arquivos ficam em {{source}}, e o qui não os remove quando os cross-seeds saem. Cross-seeds com hardlinks ou reflinks evitam isso.",
-    "linkedFiles_one": "{{count}} arquivo já está em {{target}} de uma transferência anterior. O qui o vincula lá e não copia nada dele.",
-    "linkedFiles_other": "{{count}} arquivos já estão em {{target}} de uma transferência anterior. O qui os vincula lá e não copia nada deles.",
+    "linkedFiles_one": "{{count}} arquivo já está em {{target}} de uma transferência anterior. O qui o vincula lá, ou o copia se o vínculo falhar.",
+    "linkedFiles_other": "{{count}} arquivos já estão em {{target}} de uma transferência anterior. O qui os vincula lá, ou copia um arquivo cujo vínculo falhar.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Em {{instance}}"
   },

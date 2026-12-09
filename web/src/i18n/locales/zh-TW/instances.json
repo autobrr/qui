@@ -605,7 +605,7 @@
         "exportedDryRun_other": "將匯出 {{count}} 個種子",
         "exportFailed_other": "{{count}} 個種子匯出失敗",
         "transferredDryRun_other": "將傳輸 {{count}} 個種子",
-        "transferLinkedFiles_other": "{{count}} 個檔案已在先前的傳輸中放到 {{target}}。qui 會在那裡連結它們，不複製任何資料。",
+        "transferLinkedFiles_other": "{{count}} 個檔案已在 {{target}}。qui 會連結它們，連結失敗的檔案才複製。",
         "deleteWaiting_other": "{{count}} 個種子將等待刪除",
         "torrents_other": "{{count}} 個種子"
       },

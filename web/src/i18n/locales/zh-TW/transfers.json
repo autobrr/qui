@@ -228,7 +228,7 @@
     "crossSeedsLeft_other": "由於「同時移動其輔種」已關閉，{{count}} 個輔種會留在 {{source}}。",
     "crossSeedsLeftLinked_other": "由於「同時移動其輔種」已關閉，{{count}} 個輔種會留在 {{source}}。它們透過硬連結保留自己的檔案。",
     "crossSeedsLeftAtPath_other": "由於「同時移動其輔種」已關閉，{{count}} 個輔種會留在 {{source}}。它們在相同路徑讀取這些檔案，因此這些檔案會留在 {{source}}，輔種離開後 qui 也不會刪除它們。使用硬連結或 reflink 的輔種可避免這種情況。",
-    "linkedFiles_other": "{{count}} 個檔案已在先前的傳輸中放到 {{target}}。qui 會在那裡連結它們，不複製任何資料。",
+    "linkedFiles_other": "{{count}} 個檔案已在先前的傳輸中放到 {{target}}。qui 會在那裡連結它們，連結失敗的檔案才複製。",
     "crossSeed": "輔種",
     "crossSeedInstance": "新增到 {{instance}}"
   },

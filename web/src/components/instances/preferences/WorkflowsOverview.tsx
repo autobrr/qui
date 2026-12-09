@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { useInstanceName } from "@/components/transfers/use-instance-name"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useInstances } from "@/hooks/useInstances"
@@ -318,6 +319,7 @@ function isSamePreview(a: PreviewTarget, b: PreviewTarget): boolean {
 export function WorkflowsOverview() {
   const { t } = useTranslation("instances")
   const { instances } = useInstances()
+  const instanceName = useInstanceName()
   const queryClient = useQueryClient()
 
   useActivityStream()
@@ -1162,7 +1164,7 @@ export function WorkflowsOverview() {
                                             {(event.details?.linked ?? 0) > 0 && (
                                               <span className="text-xs text-muted-foreground block">
                                                 {t("preferences.workflowsOverview.summary.transferLinkedFiles", { count: event.details?.linked,
-                                                  target: instances.find(i => i.id === event.details?.targetInstanceId)?.name ?? "" })}
+                                                  target: instanceName(event.details?.targetInstanceId ?? 0) })}
                                               </span>
                                             )}
                                           </>
