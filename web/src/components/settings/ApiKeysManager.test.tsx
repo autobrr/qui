@@ -319,4 +319,17 @@ describe("ApiKeysManager templates", () => {
     expect(isChecked(box(dialog, "Cross-seed: write"))).toBe(true)
     expect(isChecked(box(dialog, "Torrents: write"))).toBe(true)
   })
+
+  it.each([
+    ["upright", "sheet-content"],
+    ["tablet", "dialog-content"],
+  ] as const)("on a %s screen, opens the create dialog as %s without focusing the name field", async (screenKind, slot) => {
+    stubPhone(screenKind)
+    const { dialog } = await openCreateDialog({ customize: false })
+
+    expect(dialog.getAttribute("data-slot")).toBe(slot)
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).not.toBe(within(dialog).getByLabelText("Name"))
+    expect(within(dialog).queryByRole("button", { name: /^autobrr/ }) !== null).toBe(screenKind === "tablet")
+  })
 })

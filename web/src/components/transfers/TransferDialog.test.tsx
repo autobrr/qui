@@ -15,6 +15,7 @@ import "@/i18n"
 import { useIncognito } from "@/lib/incognito"
 import type { TransferDefaults, TransferRequest, TransferSummary } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 
 import { TransferDialog } from "./TransferDialog"
 
@@ -644,5 +645,17 @@ describe("the Transfer dialog", () => {
     await pickTarget("crossbox")
     await waitFor(() => expect(summaryText()).toContain("Hidden in incognito mode"))
     expect(summaryText()).not.toContain("Show.S01")
+  })
+
+  it.each([
+    ["upright", "sheet-content"],
+    ["tablet", "dialog-content"],
+  ] as const)("opens as %s panel on a %s screen without focusing a text input", async (screenKind, slot) => {
+    stubPhone(screenKind)
+    renderDialog()
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog.getAttribute("data-slot")).toBe(slot)
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement?.tagName).not.toBe("INPUT")
   })
 })

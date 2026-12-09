@@ -4,8 +4,9 @@
  */
 
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
+import { DialogActions } from "@/components/kit/DialogActions"
 import { EmptyTile } from "@/components/kit/EmptyTile"
-import { BottomSheet } from "@/components/kit/ResponsiveDialog"
+import { BottomSheet, ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { Section } from "@/components/kit/Section"
 import { SwitchRow } from "@/components/kit/SwitchRow"
 import { usePendingIds } from "@/components/kit/use-pending-ids"
@@ -15,13 +16,6 @@ import { apiKeysQuery, applicationInfoQuery } from "@/components/settings/settin
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -172,7 +166,11 @@ function PermissionGrid({ permissions, instanceIds, onToggle }: { permissions: r
   )
 }
 
-interface ApiKeyFormProps {
+interface ApiKeyDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  description: string
   initial?: ApiKey
   instances?: InstanceResponse[]
   isPending: boolean
@@ -180,8 +178,9 @@ interface ApiKeyFormProps {
   onSubmit: (data: ApiKeyRequest) => void
 }
 
-function ApiKeyForm({ initial, instances, isPending, submitLabel, onSubmit }: ApiKeyFormProps) {
+function ApiKeyDialog({ open, onOpenChange, title, description, initial, instances, isPending, submitLabel, onSubmit }: ApiKeyDialogProps) {
   const { t } = useTranslation("settings")
+  const formId = useId()
   const templateLabelId = useId()
   const [name, setName] = useState(initial?.name ?? "")
   const [submitTried, setSubmitTried] = useState(false)
@@ -213,19 +212,48 @@ function ApiKeyForm({ initial, instances, isPending, submitLabel, onSubmit }: Ap
     setLimitShown(false)
   }
 
+  const note = (toSave.length === 0 || limitEmpty) ? (
+    <div className="space-y-1">
+      {toSave.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t("apiKeys.permissions.required")}</p>
+      )}
+      {limitEmpty && (
+        <p className="text-sm text-muted-foreground">{t("apiKeys.instanceLimit.pickOne")}</p>
+      )}
+    </div>
+  ) : undefined
+
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (!name) {
-          setSubmitTried(true)
-          return
-        }
-        onSubmit({ name, permissions: toSave, instanceIds: [...instanceIds] })
-      }}
-      className="flex min-h-0 flex-1 flex-col gap-4"
+    <ResponsiveDialog
+      kind="form"
+      size="default"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      footer={(
+        <DialogActions note={note}>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t("common:actions.cancel")}
+          </Button>
+          <Button type="submit" form={formId} disabled={toSave.length === 0 || limitEmpty} pending={isPending}>
+            {submitLabel}
+          </Button>
+        </DialogActions>
+      )}
     >
-      <div className="-mx-1 min-h-0 flex-1 space-y-5 overflow-y-auto p-1">
+      <form
+        id={formId}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!name) {
+            setSubmitTried(true)
+            return
+          }
+          onSubmit({ name, permissions: toSave, instanceIds: [...instanceIds] })
+        }}
+        className="space-y-5"
+      >
         <div className="space-y-2">
           <Label htmlFor="api-key-name">{t("apiKeys.createDialog.nameLabel")}</Label>
           <Input
@@ -296,18 +324,8 @@ function ApiKeyForm({ initial, instances, isPending, submitLabel, onSubmit }: Ap
             />
           </CollapsibleContent>
         </Collapsible>
-      </div>
-
-      {toSave.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("apiKeys.permissions.required")}</p>
-      )}
-      {limitEmpty && (
-        <p className="text-sm text-muted-foreground">{t("apiKeys.instanceLimit.pickOne")}</p>
-      )}
-      <Button type="submit" disabled={toSave.length === 0 || limitEmpty} pending={isPending} className="w-full shrink-0">
-        {submitLabel}
-      </Button>
-    </form>
+      </form>
+    </ResponsiveDialog>
   )
 }
 
@@ -315,7 +333,7 @@ export function ApiKeysManager() {
   const { t, i18n } = useTranslation("settings")
   const [createOpen, setCreateOpen] = useState(false)
   const [createSession, setCreateSession] = useState(0)
-  const [editingKey, setEditingKey] = useState<ApiKey | null>(null)
+  const [editing, setEditing] = useState<{ key: ApiKey; open: boolean; session: number } | null>(null)
   const [deleting, setDeleting] = useState<{ key: ApiKey; open: boolean } | null>(null)
   const [newKey, setNewKey] = useState<{ name: string; key: string } | null>(null)
   const queryClient = useQueryClient()
@@ -348,7 +366,7 @@ export function ApiKeysManager() {
     onSuccess: (updated, { id }) => {
       queryClient.setQueryData<ApiKey[]>(KEYS_KEY, (old) => old?.map((key) => key.id === id ? updated : key))
       void queryClient.invalidateQueries({ queryKey: KEYS_KEY })
-      setEditingKey(current => current?.id === id ? null : current)
+      setEditing(current => current && current.key.id === id ? { ...current, open: false } : current)
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error, t("apiKeys.toasts.updateFailed")))
@@ -427,7 +445,7 @@ export function ApiKeysManager() {
                   instances={instances}
                   pending={revoking.has(key.id)}
                   listText={listText}
-                  onEdit={() => setEditingKey(key)}
+                  onEdit={() => setEditing(current => ({ key, open: true, session: (current?.session ?? 0) + 1 }))}
                   onDelete={() => setDeleting({ key, open: true })}
                 />
               ))}
@@ -436,40 +454,32 @@ export function ApiKeysManager() {
         </div>
       )}
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[90dvh] flex flex-col">
-          <DialogHeader className="flex-shrink-0">
-            <DialogTitle>{t("apiKeys.createDialog.title")}</DialogTitle>
-            <DialogDescription>{t("apiKeys.createDialog.description")}</DialogDescription>
-          </DialogHeader>
-          <ApiKeyForm
-            key={createSession}
-            instances={instances}
-            isPending={createMutation.isPending}
-            submitLabel={t("apiKeys.createDialog.submit")}
-            onSubmit={(data) => createMutation.mutate(data)}
-          />
-        </DialogContent>
-      </Dialog>
+      <ApiKeyDialog
+        key={createSession}
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title={t("apiKeys.createDialog.title")}
+        description={t("apiKeys.createDialog.description")}
+        instances={instances}
+        isPending={createMutation.isPending}
+        submitLabel={t("apiKeys.createDialog.submit")}
+        onSubmit={(data) => createMutation.mutate(data)}
+      />
 
-      <Dialog open={editingKey !== null} onOpenChange={(open) => !open && setEditingKey(null)}>
-        <DialogContent className="sm:max-w-lg max-h-[90dvh] flex flex-col">
-          <DialogHeader className="flex-shrink-0">
-            <DialogTitle>{t("apiKeys.editDialog.title")}</DialogTitle>
-            <DialogDescription>{t("apiKeys.editDialog.description")}</DialogDescription>
-          </DialogHeader>
-          {editingKey && (
-            <ApiKeyForm
-              key={editingKey.id}
-              initial={editingKey}
-              instances={instances}
-              isPending={updateMutation.isPending}
-              submitLabel={t("apiKeys.editDialog.submit")}
-              onSubmit={(data) => updateMutation.mutate({ id: editingKey.id, data })}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      {editing && (
+        <ApiKeyDialog
+          key={editing.session}
+          open={editing.open}
+          onOpenChange={(open) => !open && setEditing(current => current && { ...current, open: false })}
+          title={t("apiKeys.editDialog.title")}
+          description={t("apiKeys.editDialog.description")}
+          initial={editing.key}
+          instances={instances}
+          isPending={updateMutation.isPending}
+          submitLabel={t("apiKeys.editDialog.submit")}
+          onSubmit={(data) => updateMutation.mutate({ id: editing.key.id, data })}
+        />
+      )}
 
       {deleting && (
         <ConfirmDialog

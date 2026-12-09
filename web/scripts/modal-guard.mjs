@@ -47,7 +47,7 @@ export const modalPermanentExceptions = {
   'src/components/command-palette/CommandPaletteContent.tsx': { lifts: ['dialog'], reason: 'Find opens over every page with its own keyboard handling.' },
   'src/components/command-palette/CommandPaletteContent.test.tsx': { lifts: ['dialog'], reason: 'The test of Find.' },
   'src/components/settings/RestartOverlay.tsx': { lifts: ['dialog'], reason: 'The restart progress covers the app until the server is back, and the user cannot close it.' },
-  'src/components/themes/CustomThemeEditor.tsx': { lifts: ['dialog', 'drawer'], reason: 'The theme editor stays open without a modal beside the page that it previews, and its CSS field fills the sheet.' },
+  'src/components/themes/CustomThemeEditor.tsx': { lifts: ['drawer'], reason: 'The theme editor stays open without a modal beside the page that it previews, and its CSS field fills the sheet.' },
   'src/components/konami/RabbitRunDialog.tsx': { lifts: ['dialog'], reason: 'The game fills its dialog.' },
 }
 

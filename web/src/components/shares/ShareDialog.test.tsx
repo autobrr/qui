@@ -15,6 +15,7 @@ import "@/i18n"
 import { useIncognito } from "@/lib/incognito"
 import type { Share, ShareSettings, StartSharesRequest } from "@/lib/shares-api"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, search, children, ...props }: { to: string; search?: Record<string, string>; children: ReactNode }) => (
@@ -189,6 +190,34 @@ describe("ShareDialog", () => {
     expect(screen.getByRole("button", { name: "Create Share" })).not.toBeNull()
   })
 
+  it("clears the previous error while a retry is in flight", async () => {
+    let attempt = 0
+    let finishRetry = () => {}
+    const retryGate = new Promise<void>((resolve) => { finishRetry = resolve })
+    server.use(
+      http.post("*/api/shares", async ({ request }) => {
+        attempt += 1
+        if (attempt === 1) {
+          return HttpResponse.json({ error: "Invalid request body" }, { status: 400 })
+        }
+        const body = (await request.json()) as StartSharesRequest
+        await retryGate
+        return HttpResponse.json({ shares: [startedShare(body)], refused: [] }, { status: 201 })
+      })
+    )
+    renderDialog()
+    const create = await screen.findByRole("button", { name: "Create Share" })
+    fireEvent.click(create)
+    expect((await screen.findByRole("alert")).textContent).toContain("Invalid request body")
+
+    fireEvent.click(create)
+    await waitFor(() => expect(create.getAttribute("aria-busy")).toBe("true"))
+    expect(screen.queryByRole("alert")).toBeNull()
+
+    finishRetry()
+    await screen.findByRole("link", { name: ".torrent" })
+  })
+
   it("asks for a whole number of days, and creates the Share only with one", async () => {
     renderDialog()
     const days = await screen.findByLabelText("Days until a Share ends")
@@ -270,5 +299,19 @@ describe("ShareDialog", () => {
 
     await waitFor(() => expect(clipboard.copied).toHaveLength(1))
     expect(clipboard.copied[0]).toContain("Example.Movie.2024.1080p.WEB-DL-GRP")
+  })
+
+  it.each([
+    ["upright", "sheet-content"],
+    ["tablet", "dialog-content"],
+  ] as const)("on a %s screen, renders a %s panel without focusing the days input", async (screenKind, slot) => {
+    stubPhone(screenKind)
+    renderDialog()
+    const dialog = await screen.findByRole("dialog")
+    const days = await screen.findByLabelText("Days until a Share ends")
+
+    expect(dialog.getAttribute("data-slot")).toBe(slot)
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).not.toBe(days)
   })
 })
