@@ -111,12 +111,14 @@ describe("HardlinkModeSettings incognito", () => {
     fireEvent.click(screen.getByRole("button", { name: "rules.saveInstance" }))
     await waitFor(() => expect(mocks.instances.updateInstance).toHaveBeenCalledTimes(1))
     expect(mocks.instances.updateInstance.mock.calls[0][0].data.hardlinkBaseDir).toBe(typed)
+    expect(input.disabled).toBe(true)
 
     const [, callbacks] = mocks.instances.updateInstance.mock.calls[0]
     act(() => {
       callbacks.onSuccess()
       callbacks.onSettled()
     })
+    expect(input.disabled).toBe(false)
     expect(input.value).toBe("")
     expect(input.placeholder).toBe(fake.savePath(typed))
     expect(document.body.innerHTML).not.toContain(typed)

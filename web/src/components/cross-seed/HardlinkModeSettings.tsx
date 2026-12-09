@@ -303,7 +303,7 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
                           instanceId={instance.id}
                           form={form}
                           linkBaseDirEdited={editedLinkBaseDirMap[instance.id] ?? false}
-                          disabled={checking}
+                          disabled={saving || checking}
                           onLinkBaseDirEdit={() => setEditedLinkBaseDirMap((prev) => ({ ...prev, [instance.id]: true }))}
                           onChange={(field, value) => handleFormChange(instance.id, field, value, form)}
                         />
