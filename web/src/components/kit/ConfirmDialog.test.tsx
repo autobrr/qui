@@ -79,4 +79,60 @@ describe("ConfirmDialog", () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
+
+  it("hands close focus to a caller-supplied onCloseAutoFocus and falls back to the opener when not prevented", async () => {
+    const view = render(
+      <>
+        <button type="button">Opener</button>
+        <button type="button">Next target</button>
+        <ConfirmDialog open={false} onOpenChange={() => {}} title="Remove?" description="Gone." confirmLabel="Remove" onConfirm={() => {}} />
+      </>
+    )
+
+    const opener = screen.getByRole("button", { name: "Opener" })
+    const nextTarget = screen.getByRole("button", { name: "Next target" })
+    opener.focus()
+
+    const handoffFocus = (event: Event) => {
+      event.preventDefault()
+      nextTarget.focus()
+    }
+    view.rerender(
+      <>
+        <button type="button">Opener</button>
+        <button type="button">Next target</button>
+        <ConfirmDialog open onOpenChange={() => {}} onCloseAutoFocus={handoffFocus} title="Remove?" description="Gone." confirmLabel="Remove" onConfirm={() => {}} />
+      </>
+    )
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })))
+
+    view.rerender(
+      <>
+        <button type="button">Opener</button>
+        <button type="button">Next target</button>
+        <ConfirmDialog open={false} onOpenChange={() => {}} onCloseAutoFocus={handoffFocus} title="Remove?" description="Gone." confirmLabel="Remove" onConfirm={() => {}} />
+      </>
+    )
+    await waitFor(() => expect(document.activeElement).toBe(nextTarget))
+
+    opener.focus()
+    const observeOnly = () => {}
+    view.rerender(
+      <>
+        <button type="button">Opener</button>
+        <button type="button">Next target</button>
+        <ConfirmDialog open onOpenChange={() => {}} onCloseAutoFocus={observeOnly} title="Remove?" description="Gone." confirmLabel="Remove" onConfirm={() => {}} />
+      </>
+    )
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })))
+
+    view.rerender(
+      <>
+        <button type="button">Opener</button>
+        <button type="button">Next target</button>
+        <ConfirmDialog open={false} onOpenChange={() => {}} onCloseAutoFocus={observeOnly} title="Remove?" description="Gone." confirmLabel="Remove" onConfirm={() => {}} />
+      </>
+    )
+    await waitFor(() => expect(document.activeElement).toBe(opener))
+  })
 })

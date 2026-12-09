@@ -379,19 +379,19 @@ describe("modal guard", () => {
     const command = await ruleIds(eslint, "import { Command } from \"@/components/ui/command\"\nexport const x = Command\n", "src/components/torrents/NewPanel.tsx")
     assert.ok(!command.includes("no-restricted-imports"))
 
-    const migrationFile = Object.keys(modalMigrationAllowlist)[0]
-    assert.ok(migrationFile, "expected at least one remaining file on the migration allowlist")
+    assert.deepEqual(Object.keys(modalMigrationAllowlist), [])
 
-    const drawerInMigration = await ruleIds(eslint, "import { Drawer } from \"vaul\"\nexport const x = Drawer\n", migrationFile)
-    assert.ok(drawerInMigration.includes("no-restricted-imports"), "a file on the migration allowlist may keep its dialog, not add a drawer")
+    const dialogException = "src/components/konami/RabbitRunDialog.tsx"
+    const drawerInDialogException = await ruleIds(eslint, "import { Drawer } from \"vaul\"\nexport const x = Drawer\n", dialogException)
+    assert.ok(drawerInDialogException.includes("no-restricted-imports"), "a dialog exception may keep its dialog, not add a drawer")
 
     const sheet = (side) => `import { Sheet, SheetContent } from "@/components/ui/sheet"\nexport function Panel() { return <Sheet><SheetContent side="${side}" /></Sheet> }\n`
     assert.ok(!(await ruleIds(eslint, sheet("left"), "src/components/torrents/NewPanel.tsx")).includes("no-restricted-syntax"))
     assert.ok(!(await ruleIds(eslint, sheet("right"), "src/components/torrents/NewPanel.tsx")).includes("no-restricted-syntax"))
     assert.ok((await ruleIds(eslint, sheet("bottom"), "src/components/torrents/NewPanel.tsx")).includes("no-restricted-syntax"))
 
-    const allowed = await ruleIds(eslint, "import { Dialog } from \"@/components/ui/dialog\"\nexport const x = Dialog\n", migrationFile)
-    assert.ok(!allowed.includes("no-restricted-imports"), `${migrationFile} is on the migration allowlist, got ${JSON.stringify(allowed)}`)
+    const allowed = await ruleIds(eslint, "import { Dialog } from \"@/components/ui/dialog\"\nexport const x = Dialog\n", dialogException)
+    assert.ok(!allowed.includes("no-restricted-imports"), `${dialogException} is on the permanent exception list, got ${JSON.stringify(allowed)}`)
   })
 
   it("lists each file once, and only files that still import a raw modal", () => {

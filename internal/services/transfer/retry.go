@@ -48,22 +48,32 @@ func (s *Service) Retry(ctx context.Context, id int64) (int64, error) {
 		})
 		return newID, err
 	}
+	req, err := s.requestOf(ctx, record)
+	if err != nil {
+		return 0, err
+	}
+	req.StartedBy, req.RuleID = StartedByUser, nil
+	return s.Start(ctx, req)
+}
+
+func (s *Service) requestOf(ctx context.Context, record *Record) (Request, error) {
 	choices := record.Options.Choices
 	if choices == nil {
 		placement, err := s.groupPlacement(ctx, record)
 		if err != nil {
-			return 0, err
+			return Request{}, err
 		}
 		choices = &Choices{Placement: placement}
 	}
-	return s.Start(ctx, Request{
+	return Request{
 		SourceInstanceID: record.SourceInstanceID,
 		Hash:             record.Members[0].Hash.String(),
 		TargetInstanceID: record.TargetInstanceID,
 		Choices:          *choices,
 		Options:          Options{After: record.Options.After, LeaveStopped: record.Options.LeaveStopped, ForcedWay: record.Options.ForcedWay},
-		StartedBy:        StartedByUser,
-	})
+		StartedBy:        record.StartedBy,
+		RuleID:           record.RuleID,
+	}, nil
 }
 
 func (s *Store) clearRetry(ctx context.Context, id int64) error {

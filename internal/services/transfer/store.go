@@ -449,6 +449,13 @@ func (s *Store) IsClaimed(instanceID int, hash infohash.Hash) bool {
 	return ok
 }
 
+func (s *Store) claimant(instanceID int, hash infohash.Hash) (int64, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	id, ok := s.claims[torrentKey{instanceID, hash}]
+	return id, ok
+}
+
 func (s *Store) Hold(instanceID int, hash infohash.Hash, actor qbittorrent.Actor) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

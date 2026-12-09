@@ -6,9 +6,10 @@
 import { useId, useRef, useState, type FormEvent, type RefObject } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
+import { DialogActions } from "@/components/kit/DialogActions"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { guessDisplayProfileIcon, type DisplayProfileColor } from "@/lib/display-profiles"
@@ -27,41 +28,61 @@ interface NewDisplayProfileDialogProps {
 }
 
 export function NewDisplayProfileDialog({ open, onOpenChange, onCreated, returnFocusRef }: NewDisplayProfileDialogProps) {
+  const { t } = useTranslation("torrents")
+  const { active, settled } = useNamedDisplayProfiles()
   const nameRef = useRef<HTMLInputElement>(null)
   const returnFocus = useReturnFocus(returnFocusRef)
+  const formId = useId()
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="sm:max-w-md"
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          returnFocus.remember()
-          nameRef.current?.focus()
-        }}
-        onCloseAutoFocus={returnFocus.restore}
-      >
-        <NewDisplayProfileForm
-          nameRef={nameRef}
-          onCreated={(profileId) => {
-            onOpenChange(false)
-            onCreated?.(profileId)
-          }}
-          onCancel={() => onOpenChange(false)}
+    <ResponsiveDialog
+      kind="form"
+      size="sm"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("displayProfiles.newDialog.title")}
+      description={(
+        <Trans
+          t={t}
+          i18nKey="displayProfiles.newDialog.copies"
+          values={{ name: active.name }}
+          components={{ profile: <span className="font-medium text-foreground" /> }}
         />
-      </DialogContent>
-    </Dialog>
+      )}
+      onOpenAutoFocus={(event) => {
+        event.preventDefault()
+        returnFocus.remember()
+        nameRef.current?.focus()
+      }}
+      onCloseAutoFocus={returnFocus.restore}
+      footer={(
+        <DialogActions>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t("displayProfiles.newDialog.cancel")}</Button>
+          <Button type="submit" form={formId} disabled={!settled}>{t("displayProfiles.newDialog.create")}</Button>
+        </DialogActions>
+      )}
+    >
+      <NewDisplayProfileForm
+        formId={formId}
+        nameRef={nameRef}
+        onCreated={(profileId) => {
+          onOpenChange(false)
+          onCreated?.(profileId)
+        }}
+      />
+    </ResponsiveDialog>
   )
 }
 
 interface NewDisplayProfileFormProps {
+  formId: string
   nameRef: RefObject<HTMLInputElement | null>
   onCreated: (profileId: string) => void
-  onCancel: () => void
 }
 
-function NewDisplayProfileForm({ nameRef, onCreated, onCancel }: NewDisplayProfileFormProps) {
+function NewDisplayProfileForm({ formId, nameRef, onCreated }: NewDisplayProfileFormProps) {
   const { t } = useTranslation("torrents")
-  const { active, settled, create } = useNamedDisplayProfiles()
+  const { settled, create } = useNamedDisplayProfiles()
   const [name, setName] = useState("")
   const [submitted, setSubmitted] = useState(false)
   const [pickedIcon, setPickedIcon] = useState<string | null>(null)
@@ -81,56 +102,37 @@ function NewDisplayProfileForm({ nameRef, onCreated, onCancel }: NewDisplayProfi
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <DialogHeader>
-        <DialogTitle>{t("displayProfiles.newDialog.title")}</DialogTitle>
-        <DialogDescription>
-          <Trans
-            t={t}
-            i18nKey="displayProfiles.newDialog.copies"
-            values={{ name: active.name }}
-            components={{ profile: <span className="font-medium text-foreground" /> }}
-          />
-        </DialogDescription>
-      </DialogHeader>
-
-      <div className="flex items-start gap-2">
+    <form id={formId} onSubmit={handleSubmit} className="space-y-1.5">
+      <Label htmlFor={nameId}>{t("displayProfiles.newDialog.name")}</Label>
+      <div className="flex items-center gap-2">
         <DisplayProfileIconPicker icon={icon} color={color} onIconChange={setPickedIcon} onColorChange={setColor}>
           <button
             type="button"
             aria-label={t("displayProfiles.iconPicker.trigger", { icon: t(iconLabelKey) })}
-            className="mt-6 shrink-0 rounded-lg outline-none ring-1 ring-border hover:ring-foreground/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="inline-flex shrink-0 rounded-lg outline-none ring-1 ring-border hover:ring-foreground/40 focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <DisplayProfileTile profile={{ icon, color, name }} size="lg" />
           </button>
         </DisplayProfileIconPicker>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <Label htmlFor={nameId}>{t("displayProfiles.newDialog.name")}</Label>
-          <Input
-            ref={nameRef}
-            id={nameId}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={t("displayProfiles.newDialog.namePlaceholder")}
-            aria-invalid={shownError ? true : undefined}
-            aria-describedby={messageId}
-            className="h-10"
-          />
-          <div id={messageId} className="flex gap-2 text-xs leading-4">
-            <span className={cn("min-w-0 flex-1", shownError ? "text-destructive" : "text-muted-foreground")}>
-              {shownError && errorTexts[shownError]}
-            </span>
-            <span className={cn("shrink-0 tabular-nums", error === "tooLong" ? "text-destructive" : "text-muted-foreground")}>
-              {count}
-            </span>
-          </div>
-        </div>
+        <Input
+          ref={nameRef}
+          id={nameId}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={t("displayProfiles.newDialog.namePlaceholder")}
+          aria-invalid={shownError ? true : undefined}
+          aria-describedby={messageId}
+          className="h-10 min-w-0 flex-1"
+        />
       </div>
-
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onCancel}>{t("displayProfiles.newDialog.cancel")}</Button>
-        <Button type="submit" disabled={!settled}>{t("displayProfiles.newDialog.create")}</Button>
-      </DialogFooter>
+      <div id={messageId} className="flex gap-2 pl-12 text-xs leading-4">
+        <span className={cn("min-w-0 flex-1", shownError ? "text-destructive" : "text-muted-foreground")}>
+          {shownError && errorTexts[shownError]}
+        </span>
+        <span className={cn("shrink-0 tabular-nums", error === "tooLong" ? "text-destructive" : "text-muted-foreground")}>
+          {count}
+        </span>
+      </div>
     </form>
   )
 }

@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { changeLanguage } from "@/i18n"
 import { _resetClientSettingsForTests, createDisplayProfile, markClientSettingsUnavailable, getDisplayProfiles } from "@/lib/client-settings"
+import { stubPhone } from "@/test/stubPhone"
 
 import { NewDisplayProfileDialog } from "./NewDisplayProfileDialog"
 
@@ -73,7 +74,7 @@ describe("NewDisplayProfileDialog", () => {
     renderDialog()
     typeName("Laptop")
 
-    fireEvent.submit(screen.getByRole("button", { name: "Create profile" }).closest("form")!)
+    fireEvent.submit((screen.getByRole("button", { name: "Create profile" }) as HTMLButtonElement).form!)
     expect(getDisplayProfiles().profiles).toHaveLength(1)
 
     act(() => markClientSettingsUnavailable())
@@ -130,5 +131,20 @@ describe("NewDisplayProfileDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create profile" }))
 
     expect(getDisplayProfiles().active.icon).toBe("rocket")
+  })
+
+  it.each([
+    ["upright", "sheet-content", false],
+    ["tablet", "dialog-content", false],
+    ["desktop", "dialog-content", true],
+  ] as const)("on a %s screen, renders as %s and focuses Name on open: %s", async (screenKind, expectedSlot, focusesName) => {
+    stubPhone(screenKind)
+    renderDialog()
+
+    const panel = screen.getByRole("dialog", { name: "New profile" })
+    expect(panel.getAttribute("data-slot")).toBe(expectedSlot)
+    expect(panel.hasAttribute("data-vaul-drawer")).toBe(false)
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true))
+    expect(document.activeElement === screen.getByLabelText("Name")).toBe(focusesName)
   })
 })

@@ -72,6 +72,7 @@ type job struct {
 	meter          *meter
 	links          leftLinks
 	failedLinks    int
+	groups         GroupFinder
 }
 
 func (j *job) memberHashes() []infohash.Hash {
@@ -158,12 +159,15 @@ func (j *job) logf(format string, args ...any) {
 
 func (j *job) prepare(ctx context.Context) error {
 	resumed := j.reached(stepPrepare)
+	read, err := j.readWhenNextUp(ctx, resumed)
+	if err != nil {
+		return err
+	}
 	j.rec.RetryAt, j.rec.FailureClass, j.rec.FailureReason = time.Time{}, "", ""
 	if err := j.step(ctx, StateCopying, stepPrepare); err != nil {
 		return err
 	}
 	bitTorrent := j.rec.Way == WayBitTorrent
-	var err error
 	if !bitTorrent || models.FilesystemAccessMode(j.source) != models.FilesystemModeNone {
 		if j.srcFiles, j.source, err = j.svc.deps.Files.Require(ctx, j.rec.SourceInstanceID, models.CapabilityReadBytes); err != nil {
 			return temporary("qui cannot read the files of the Transfer source: %v", err)
@@ -178,7 +182,7 @@ func (j *job) prepare(ctx context.Context) error {
 		return temporary("qui cannot write the files of the Transfer target: %v", err)
 	}
 
-	if err := j.readParts(ctx, pathsOf(j.target, j.dstFiles, j.rec.Members[0].Placement.SavePath)); err != nil {
+	if err := j.readParts(ctx, pathsOf(j.target, j.dstFiles, j.rec.Members[0].Placement.SavePath), read); err != nil {
 		return err
 	}
 	if err := j.recordNames(ctx); err != nil {
@@ -319,7 +323,7 @@ func (s *Service) onTCPAndUTP(ctx context.Context, instances ...*models.Instance
 
 const bittorrentTCPAndUTP = 0
 
-func (j *job) readParts(ctx context.Context, d fsops.PathDialect) error {
+func (j *job) readParts(ctx context.Context, d fsops.PathDialect, read map[infohash.Hash]*source) error {
 	var (
 		err   error
 		parts []*part
@@ -331,7 +335,7 @@ func (j *job) readParts(ctx context.Context, d fsops.PathDialect) error {
 	j.rootDir, j.rootPaths = topFolder(d, saves), d
 	for i := range j.rec.Members {
 		p := &part{Member: &j.rec.Members[i], position: i}
-		if p.src, err = j.svc.readSource(ctx, j.source.ID, p.Hash); err != nil {
+		if p.src, err = j.svc.sourceOf(ctx, read, j.source.ID, p.Hash); err != nil {
 			return err
 		}
 		if p.src == nil {

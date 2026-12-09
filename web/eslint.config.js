@@ -140,7 +140,6 @@ const settingsFiles = [
 
 const settingsKitAllowlist = [
   'src/components/settings/RestartOverlay.tsx',
-  'src/components/display-profiles/NewDisplayProfileDialog.tsx',
   'src/components/themes/CustomThemeEditor.tsx',
 ]
 

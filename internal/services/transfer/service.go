@@ -109,6 +109,18 @@ type Service struct {
 type queue struct {
 	waiting []int64
 	workers int
+	groups  *queueGroups
+}
+
+type queueGroups struct {
+	mu     sync.Mutex
+	finder GroupFinder
+}
+
+func (g *queueGroups) FindDeleteMatches(ctx context.Context, selection map[int][]string) (*crossseed.DeleteMatchesResponse, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.finder.FindDeleteMatches(ctx, selection)
 }
 
 type run struct {
@@ -402,7 +414,7 @@ func (s *Service) enqueue(r *Record) {
 	s.runs[r.ID] = &run{targetID: r.TargetInstanceID}
 	q := s.queues[r.SourceInstanceID]
 	if q == nil {
-		q = &queue{}
+		q = &queue{groups: &queueGroups{finder: s.batchGroups()}}
 		s.queues[r.SourceInstanceID] = q
 	}
 	q.waiting = append(q.waiting, r.ID)
@@ -434,9 +446,10 @@ func (s *Service) drain(sourceID int) {
 		s.runs[id].cancel, s.runs[id].meter = cancel, m
 		s.arrivals++
 		s.landings[id] = landing{order: s.arrivals, sourceID: sourceID, targetID: s.runs[id].targetID}
+		groups := q.groups
 		s.mu.Unlock()
 
-		s.runOne(ctx, id, m)
+		s.runOne(ctx, id, m, groups)
 		cancel()
 
 		s.mu.Lock()
@@ -452,7 +465,7 @@ func (s *Service) drain(sourceID int) {
 	}
 }
 
-func (s *Service) runOne(ctx context.Context, id int64, m *meter) {
+func (s *Service) runOne(ctx context.Context, id int64, m *meter, groups GroupFinder) {
 	record, err := s.deps.Store.Get(ctx, id)
 	if err != nil {
 		log.Error().Err(err).Int64("transfer", id).Msg("transfer: cannot read the Transfer")
@@ -462,7 +475,7 @@ func (s *Service) runOne(ctx context.Context, id int64, m *meter) {
 		return
 	}
 	j := s.newJob(record)
-	j.meter = m
+	j.meter, j.groups = m, groups
 	if j.reached(stepCleanUp) {
 		j.cleanUpAgain(ctx)
 		return

@@ -58,6 +58,8 @@ type Torrent struct {
 	Popularity   float64
 	Private      bool
 	NoMetadata   bool
+	NoExport     bool
+	NoFileList   bool
 	AddedOn      int64
 	CompletionOn int64
 	Uploaded     int64
@@ -622,15 +624,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				content = t.movingFrom
 			}
 			progress := 1.0
-			if t.Incomplete {
-				progress = 0.5
-			}
 			var state string
 			if t.add != nil {
 				var listed bool
 				if state, progress, listed = s.addedRow(t); !listed {
 					continue
 				}
+			}
+			if t.Incomplete {
+				progress = min(progress, 0.5)
 			}
 			if t.Moving {
 				state = string(qbt.TorrentStateMoving)
@@ -709,7 +711,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		http.NotFound(w, r)
 	case "torrents/files":
-		if t, ok := s.torrent(param("hash")); ok {
+		if t, ok := s.torrent(param("hash")); ok && !t.NoFileList {
 			writeJSON(w, s.apiFiles(t))
 			return
 		}

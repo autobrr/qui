@@ -19,6 +19,7 @@ import {
   type ProblemReportAttempt
 } from "@/components/problem-reports/draft"
 import { FactsPlaceholder } from "@/components/kit/Placeholder"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { problemReportFactsQuery, useWarmProblemReport } from "@/components/problem-reports/facts"
 import { closeProblemReport, openProblemReport, showProblemReportView, useProblemReportOpenState } from "@/components/problem-reports/open"
 import { Refusal, ReportsOffNotice } from "@/components/problem-reports/Refusal"
@@ -34,7 +35,6 @@ import { reportKey, searchFactRows, subjectReport, type FactRow } from "@/compon
 import { applicationInfoQuery } from "@/components/settings/settings-queries"
 import { Button } from "@/components/ui/button"
 import { CopyButton } from "@/components/ui/copy-button"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
@@ -98,34 +98,42 @@ export function ProblemReportDialogRoot() {
   const { open, subject, view } = useProblemReportOpenState()
   const wide = useMediaQuery(WIDE_QUERY)
   const available = useProblemReportsAvailable()
-  const sent = view === "sent"
-  const composable = available || !sent
-  const textRef = useRef<HTMLTextAreaElement>(null)
-  const backToReport = () => {
-    flushSync(() => showProblemReportView("compose"))
-    textRef.current?.focus()
+  const [sessionId, setSessionId] = useState(0)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setSessionId((id) => id + 1)
   }
 
+  const sent = view === "sent"
+  const composable = available || !sent
+
+  if (!composable) {
+    return <SentReportsOnlyDialog open={open} />
+  }
+
+  return <ProblemReportComposerDialog key={sessionId} open={open} subject={subject} sent={sent} wide={wide} />
+}
+
+function SentReportsOnlyDialog({ open }: { open: boolean }) {
+  const { t } = useTranslation("common")
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && closeProblemReport()}>
-      <DialogContent
-        className={cn(
-          "gap-0 p-0",
-          wide && !sent ? "flex h-[min(44rem,calc(100dvh-4rem))] flex-col overflow-hidden sm:max-w-4xl xl:max-w-5xl" : "max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
-        )}
-      >
-        {composable && (
-          <div className={sent ? "hidden" : "contents"}>
-            <ProblemReportForm subject={subject} wide={wide} hidden={sent} textRef={textRef} />
-          </div>
-        )}
-        {sent && <SentReportsView composable={composable} onBack={backToReport} />}
-      </DialogContent>
-    </Dialog>
+    <ResponsiveDialog
+      kind="quick"
+      size="sm"
+      closeButton
+      open={open}
+      onOpenChange={(next) => !next && closeProblemReport()}
+      headerStart={<MessageSquareWarning className="size-4 shrink-0 text-muted-foreground" />}
+      title={t("problemReports.sentReports.title")}
+      description={t("problemReports.sentReports.subtitleOff")}
+    >
+      <SentReportsView />
+    </ResponsiveDialog>
   )
 }
 
-function ProblemReportForm({ subject, wide, hidden, textRef }: { subject: ProblemReportSubject; wide: boolean; hidden: boolean; textRef: RefObject<HTMLTextAreaElement | null> }) {
+function ProblemReportComposerDialog({ open, subject, sent, wide }: { open: boolean; subject: ProblemReportSubject; sent: boolean; wide: boolean }) {
   const { t } = useTranslation("common")
   const queryClient = useQueryClient()
   const { text, logScope, attempt } = useProblemReportDraft()
@@ -133,24 +141,30 @@ function ProblemReportForm({ subject, wide, hidden, textRef }: { subject: Proble
   const [failed] = useState(failedRequests)
   const [subjectKept, setSubjectKept] = useState(true)
   const [uploaded, setUploaded] = useState(0)
+  const textRef = useRef<HTMLTextAreaElement>(null)
 
-  const factsQuery = useQuery(problemReportFactsQuery(subject))
-  const senderControls = useSender()
+  const backToReport = () => {
+    flushSync(() => showProblemReportView("compose"))
+    textRef.current?.focus()
+  }
+
+  const factsQuery = useQuery({ ...problemReportFactsQuery(subject), enabled: open })
+  const senderControls = useSender(open)
   const shownSender: ProblemReportSender = senderControls.sender ?? { anonymous: true }
   const sendMutation = useMutation({
     mutationKey: SEND_REPORT_KEY,
-    mutationFn: ({ facts, sent, image }: { facts: ProblemReportFacts; sent: ProblemReportAttempt; image?: Blob }) => api.sendProblemReport({
-      submissionId: sent.submissionId,
-      text: sent.text,
+    mutationFn: ({ facts, sent: sentAttempt, image }: { facts: ProblemReportFacts; sent: ProblemReportAttempt; image?: Blob }) => api.sendProblemReport({
+      submissionId: sentAttempt.submissionId,
+      text: sentAttempt.text,
       ...subjectReport(subject, subjectKept, facts),
       qui: facts.qui,
       instances: facts.instances,
       browser,
       failedRequests: [...failed],
-      logs: { scope: sent.logScope, lines: logLines(facts, sent.logScope) },
+      logs: { scope: sentAttempt.logScope, lines: logLines(facts, sentAttempt.logScope) },
     }, shownSender, image, setUploaded),
-    onSuccess: (_report, { sent }) => {
-      finishProblemReportDraftSend(sent)
+    onSuccess: (_report, { sent: sentAttempt }) => {
+      finishProblemReportDraftSend(sentAttempt)
       toast.success(t("problemReports.sent"))
     },
     onError: (error) => {
@@ -158,7 +172,7 @@ function ProblemReportForm({ subject, wide, hidden, textRef }: { subject: Proble
       refreshWhenReportsOff(queryClient, error)
     },
   })
-  const sentReports = useSentReports()
+  const sentReports = useSentReports(open)
   const image = useReportImage(senderControls.sender?.anonymous === false, sendMutation.isPending)
 
   const infoSaysOff = useQuery({ ...applicationInfoQuery, enabled: false }).data?.problemReports === false
@@ -187,7 +201,13 @@ function ProblemReportForm({ subject, wide, hidden, textRef }: { subject: Proble
       {facts?.qui.newerRelease && <NewerRelease running={facts.qui.version} newer={facts.qui.newerRelease} />}
     </>
   )
-  const actionBar = (
+  const footer = sent ? (
+    <div className="flex items-center gap-2">
+      <Button size="xs" variant="outline" onClick={backToReport}>
+        {t("problemReports.sentReports.back")}
+      </Button>
+    </div>
+  ) : (
     <ActionBar
       canSend={canSend}
       sending={sendMutation.isPending}
@@ -200,38 +220,40 @@ function ProblemReportForm({ subject, wide, hidden, textRef }: { subject: Proble
     />
   )
 
-  if (wide) {
-    return (
-      <div tabIndex={-1} {...image.zone} className="flex min-h-0 flex-1 flex-col outline-none">
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,25rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
-          <div className="flex min-h-0 flex-col overflow-y-auto">
-            <Header asTitle={!hidden} />
-            <div className="flex flex-1 flex-col gap-3 px-4 pb-4 pl-11 pt-3">
-              <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
-              <ReportText report={report} className="min-h-32 flex-1" />
-              <ReportImageField controls={image} anonymous={senderControls.sender?.anonymous === true} />
-              {notes}
-            </div>
+  return (
+    <ResponsiveDialog
+      kind="form"
+      size={sent ? "sm" : wide ? "xl" : "default"}
+      bodyScroll={wide && !sent ? "none" : "auto"}
+      open={open}
+      onOpenChange={(next) => !next && closeProblemReport()}
+      headerStart={<MessageSquareWarning className="size-4 shrink-0 text-muted-foreground" />}
+      title={sent ? t("problemReports.sentReports.title") : t("problemReports.reportProblem")}
+      description={sent ? t("problemReports.sentReports.subtitle") : t("problemReports.subtitle")}
+      footer={footer}
+    >
+      {sent ? (
+        <SentReportsView />
+      ) : wide ? (
+        <div tabIndex={-1} {...image.zone} className="grid h-[min(38rem,68dvh)] min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,25rem)] overflow-hidden border-t outline-none xl:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
+          <div className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-4 pt-4">
+            <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
+            <ReportText report={report} className="min-h-32 flex-1" />
+            <ReportImageField controls={image} anonymous={senderControls.sender?.anonymous === true} />
+            {notes}
           </div>
           <WhatGetsSent report={report} loading={factsQuery.isPending} />
         </div>
-        {actionBar}
-      </div>
-    )
-  }
-
-  return (
-    <div tabIndex={-1} {...image.zone} className="outline-none">
-      <Header asTitle={!hidden} />
-      <div className="space-y-3 px-4 pb-4 pl-11 pt-3">
-        <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
-        <ReportText report={report} className="min-h-24" />
-        <ReportImageField controls={image} anonymous={senderControls.sender?.anonymous === true} />
-        <SentWithIt report={report} loading={factsQuery.isPending} />
-        {notes}
-      </div>
-      {actionBar}
-    </div>
+      ) : (
+        <div tabIndex={-1} {...image.zone} className="space-y-3 outline-none">
+          <SubjectBlock subject={subject} kept={subjectKept} facts={facts} />
+          <ReportText report={report} className="min-h-24" />
+          <ReportImageField controls={image} anonymous={senderControls.sender?.anonymous === true} />
+          <SentWithIt report={report} loading={factsQuery.isPending} />
+          {notes}
+        </div>
+      )}
+    </ResponsiveDialog>
   )
 }
 
@@ -248,21 +270,6 @@ interface Report {
   sending: boolean
   send: () => void
   textRef: RefObject<HTMLTextAreaElement | null>
-}
-
-function Header({ asTitle }: { asTitle: boolean }) {
-  const { t } = useTranslation("common")
-  const Title = asTitle ? DialogTitle : "p"
-  const Description = asTitle ? DialogDescription : "p"
-  return (
-    <div className="flex items-start gap-3 px-4 pr-10 pt-4">
-      <MessageSquareWarning className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0">
-        <Title className="text-sm font-semibold leading-snug">{t("problemReports.reportProblem")}</Title>
-        <Description className="mt-0.5 text-xs text-muted-foreground">{t("problemReports.subtitle")}</Description>
-      </div>
-    </div>
-  )
 }
 
 function ReportText({ report, className }: { report: Report; className?: string }) {
@@ -298,8 +305,8 @@ function ActionBar({ canSend, sending, withImage, uploaded, newerRelease, onSend
   const { t } = useTranslation("common")
   const sendingLabel = !withImage ? t("problemReports.sending") : uploaded < 1 ? t("problemReports.sendingPercent", { percent: Math.floor(uploaded * 100) }) : t("problemReports.sendingWithImage")
   return (
-    <div className="flex shrink-0 items-center gap-2 border-t px-4 py-2.5 pl-11">
-      <Button size="sm" className="h-7 px-2.5 text-xs" disabled={!canSend} onClick={onSend}>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button size="xs" disabled={!canSend} onClick={onSend}>
         {sending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
         {sending ? sendingLabel : newerRelease ? t("problemReports.sendAnyway") : t("problemReports.send")}
       </Button>
@@ -385,7 +392,7 @@ function WhatGetsSent({ report, loading }: { report: Report; loading: boolean })
 
   return (
     <aside aria-label={t("problemReports.whatGetsSent")} className={cn("min-h-0 border-l bg-muted/30", pinned ? "flex flex-col overflow-hidden" : "overflow-y-auto")}>
-      <div className="px-4 pb-3 pr-10 pt-4">
+      <div className="px-4 pb-3 pt-4">
         <p className="text-sm font-semibold leading-snug">{t("problemReports.whatGetsSent")}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">{t("problemReports.whatGetsSentNote")}</p>
       </div>

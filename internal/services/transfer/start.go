@@ -31,7 +31,9 @@ type Request struct {
 	StartedBy StartedBy
 	RuleID    *int
 
-	groups GroupFinder
+	groups     GroupFinder
+	replanning int64
+	read       map[infohash.Hash]*source
 }
 
 type RefusalError struct {
@@ -120,7 +122,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		return nil, refuse("qui added this torrent for a Transfer or a Share.")
 	}
 
-	src, err := s.readSource(ctx, source.ID, hash)
+	src, err := s.sourceOf(ctx, req.read, source.ID, hash)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +137,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	} else if onTarget {
 		return nil, refuse("Already on the target: %s has this torrent.", target.Name)
 	}
-	group, stay, left, atPath, err := s.groupToTake(ctx, s.groupsOf(req), source.ID, src, way, req.allowedFor(hash))
+	group, stay, left, atPath, err := s.groupToTake(ctx, req, source.ID, hash, src, way)
 	if err != nil {
 		return nil, err
 	}
@@ -259,22 +261,22 @@ func (s *Service) ruleChecks(ctx context.Context, req Request, source *models.In
 	if versions, err = s.versionsOf(ctx, source, first, stay); err != nil {
 		return nil, err
 	}
-	if err := s.alreadyPasses(ctx, req.SourceInstanceID, req.TargetInstanceID, versions); err != nil {
+	if err := s.alreadyPasses(ctx, req, versions); err != nil {
 		return nil, err
 	}
 	return versions, s.waitsForUser(ctx, req, others...)
 }
 
-func (s *Service) alreadyPasses(ctx context.Context, sourceID, targetID int, versions []infohash.Hash) error {
+func (s *Service) alreadyPasses(ctx context.Context, req Request, versions []infohash.Hash) error {
 	if len(versions) == 0 {
 		return nil
 	}
-	if slices.ContainsFunc(versions, func(hash infohash.Hash) bool { return s.deps.Store.IsClaimed(sourceID, hash) }) {
+	if slices.ContainsFunc(versions, s.heldByOther(&req)) {
 		return ErrStays
 	}
-	_, onTarget, err := s.deps.Sync.HasTorrentByAnyHash(ctx, targetID, versions)
+	_, onTarget, err := s.deps.Sync.HasTorrentByAnyHash(ctx, req.TargetInstanceID, versions)
 	if err != nil {
-		return fmt.Errorf("read the torrents of instance %d: %w", targetID, err)
+		return fmt.Errorf("read the torrents of instance %d: %w", req.TargetInstanceID, err)
 	}
 	if onTarget {
 		return ErrStays
@@ -428,6 +430,13 @@ type source struct {
 	files   qbt.TorrentFiles
 	export  []byte
 	info    *metainfo.Info
+}
+
+func (s *Service) sourceOf(ctx context.Context, read map[infohash.Hash]*source, instanceID int, hash infohash.Hash) (*source, error) {
+	if src, ok := read[hash]; ok {
+		return src, nil
+	}
+	return s.readSource(ctx, instanceID, hash)
 }
 
 func (s *Service) readSource(ctx context.Context, instanceID int, hash infohash.Hash) (*source, error) {
