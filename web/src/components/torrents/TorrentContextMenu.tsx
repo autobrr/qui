@@ -45,8 +45,10 @@ import {
   Sparkles,
   Sprout,
   Tag,
-  Trash2
+  Trash2,
+  CalendarX2
 } from "lucide-react"
+import { cancelScheduled, useScheduledHashes } from "./DeleteLaterPrototype"
 import { memo, useCallback, useMemo, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { TORRENT_ACTIONS } from "./bulk-actions/bulk-action-requests"
@@ -134,6 +136,7 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
   [useSelection, actionTarget.previewTorrents, torrent]
   )
   const hashes = useMemo(() => torrents.map(t => t.hash), [torrents])
+  const scheduledHashes = useScheduledHashes(hashes)
 
   const targetInstanceIds = useMemo(
     () => useSelection ? actionTargetInstanceIds(actionTarget, _instanceId) : [getTorrentTargetInstanceId(torrent, _instanceId)],
@@ -457,6 +460,12 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
             </ContextMenuSubContent>
           </ContextMenuSub>
           <ContextMenuSeparator />
+          {scheduledHashes.length > 0 && (
+            <ContextMenuItem onClick={() => cancelScheduled(scheduledHashes)}>
+              <CalendarX2 className="mr-2 h-4 w-4" />
+              Cancel scheduled delete{scheduledHashes.length > 1 ? ` (${scheduledHashes.length})` : ""}
+            </ContextMenuItem>
+          )}
           <ContextMenuItem
             onClick={() => onPick({ action: TORRENT_ACTIONS.DELETE })}
             onPointerDown={() => onWarm?.("delete")}

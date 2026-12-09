@@ -23,6 +23,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { PrototypeSwitcher } from "@/components/torrents/DeleteLaterPrototype"
 import { TAG_BASELINE_KEY, tagSelectionRequest, warmTagBaseline } from "../tag-baseline"
 import { BulkActionCategoriesContext, BulkActionsContext } from "./bulk-actions-context"
 import { useBulkDelete } from "./useBulkDelete"
@@ -293,6 +294,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
       <BulkActionCategoriesContext.Provider value={categoriesValue}>
         {children}
       </BulkActionCategoriesContext.Provider>
+      <PrototypeSwitcher />
 
       {dialog !== CLOSED_DIALOG && (
         <Suspense fallback={null}>

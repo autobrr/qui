@@ -9,12 +9,14 @@ import { CrossSeedWarning } from "./CrossSeedWarning"
 import { DeleteFilesPreference } from "./DeleteFilesPreference"
 import { RecentlyUnregisteredWarning } from "./RecentlyUnregisteredWarning"
 import type { CrossSeedWarningResult } from "@/hooks/useCrossSeedWarning"
+import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useTranslation } from "react-i18next"
 import type { Torrent, UnregisteredDeleteWarning } from "@/types"
 import { AlertTriangle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useIncognito } from "@/lib/incognito"
+import { PROTOTYPE_ON, useDeleteLater, usePrototypeVariant, VariantACheckboxLine, VariantBSwitch, VariantCSecondButton } from "./DeleteLaterPrototype"
 
 const LARGE_DELETE = 10
 
@@ -65,6 +67,9 @@ export function DeleteTorrentDialog({
 }: DeleteTorrentDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
+  const variant = usePrototypeVariant()
+  const later = useDeleteLater(previewTorrents, deleteFiles, open)
+  const scheduling = PROTOTYPE_ON && variant !== "C" && later.later
   const crossSeedCount = deleteCrossSeeds ? (crossSeedWarning?.affectedTorrents.length ?? 0) : 0
   const displayCount = count + crossSeedCount
   const isLarge = isAllSelected || displayCount >= LARGE_DELETE
@@ -87,6 +92,7 @@ export function DeleteTorrentDialog({
     : t("deleteDialog.deleteCount", { count: displayCount })
   const body = (
     <>
+      {PROTOTYPE_ON && variant === "B" && <VariantBSwitch state={later} />}
       {isUnregisteredWarningLoading ? (
         <Skeleton className="h-9 w-full" />
       ) : (
@@ -116,6 +122,7 @@ export function DeleteTorrentDialog({
         isLocked={isDeleteFilesLocked}
         onToggleLock={onToggleDeleteFilesLock}
       />
+      {PROTOTYPE_ON && (variant === "A" || variant === "D") && <VariantACheckboxLine state={later} />}
       {crossSeedWarning && (
         <CrossSeedWarning
           affectedTorrents={crossSeedWarning.affectedTorrents}
@@ -151,11 +158,18 @@ export function DeleteTorrentDialog({
       open={open}
       onOpenChange={onOpenChange}
       size="wide"
-      title={title}
-      description={description}
+      title={scheduling ? `Delete ${displayCount} torrent${displayCount === 1 ? "" : "s"} later?` : title}
+      description={scheduling ? "qui deletes it when it has seeded enough. You can cancel the schedule until then." : description}
       cancelLabel={t("deleteDialog.cancel")}
-      confirmLabel={confirmLabel}
-      onConfirm={onConfirm}
+      confirmLabel={scheduling ? (later.existing ? "Update schedule" : "Schedule delete") : confirmLabel}
+      onConfirm={scheduling ? later.schedule : onConfirm}
+      reversible={scheduling}
+      confirmDisabled={scheduling && !later.valid}
+      secondary={PROTOTYPE_ON && variant === "C"
+        ? <VariantCSecondButton state={later} onScheduled={() => onOpenChange(false)} />
+        : PROTOTYPE_ON && later.existing
+          ? <Button type="button" variant="ghost" onClick={() => { later.cancel(); onOpenChange(false) }}>Cancel scheduled delete</Button>
+          : undefined}
     >
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">{body}</div>
     </ConfirmDialog>
