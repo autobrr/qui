@@ -6,6 +6,7 @@ package transfer_test
 import (
 	"fmt"
 	"maps"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 
 	"github.com/autobrr/qui/internal/services/filesmanager"
 	"github.com/autobrr/qui/internal/services/transfer"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -108,6 +110,38 @@ func TestALaterTransferOfALeftCrossSeedChecksTheLinksWithOneHelperTorrent(t *tes
 				pieces = 1
 			}
 			require.Equal(t, pieces, r.dst.Calls("torrents/pieceStates"), "the helper torrent reads its piece states once")
+		})
+	}
+}
+
+func TestATransferBatchOfLeftCrossSeedsReadsTheFilesOfTheMovedTorrentOnce(t *testing.T) {
+	for _, entry := range []bool{false, true} {
+		t.Run(fmt.Sprintf("entries %t", entry), func(t *testing.T) {
+			r := newLeftRig(t, func(c *transfer.Config) { c.SnapshotAge = time.Hour })
+			files := make([]qbtstub.ContentFile, 40)
+			for i := range files {
+				files[i] = qbtstub.ContentFile{Path: fmt.Sprintf("Show.S01E%02d.mkv", i+1), Data: numbered(fmt.Sprintf("E%02d", i+1), 20+i)}
+			}
+			pack := packOf(t, files...)
+			r.seed(pack)
+			crossSeeds := make([]string, len(files))
+			for i, f := range files {
+				crossSeeds[i] = r.seedCrossSeedIn(fmt.Sprintf("links%02d", i), map[string]string{f.Path: r.packFile(f.Path)}, f)
+			}
+			r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+			if !entry {
+				require.NoError(t, r.store.ForgetLeft(t.Context(), r.source.ID, infohash.ParseAll(crossSeeds)))
+			}
+			req := r.batch(crossSeeds...)
+			req.Placement.SavePath = transfer.Given(filepath.Join(r.dstDir, "cross-seeds"))
+			r.sync.SetFilesManager(filesmanager.NewService(r.db))
+			before := r.dst.FileListReads(pack.hash)
+
+			b := r.runBatch(req)
+
+			require.Equal(t, 40, b.Transfers)
+			require.Equal(t, 1, r.dst.FileListReads(pack.hash)-before, "the batch reads the files of the moved torrent once, as on develop")
+			require.Equal(t, entry, sameFile(t, filepath.Join(r.dstDir, "cross-seeds", showName, files[39].Path), r.moved(files[39].Path)))
 		})
 	}
 }
