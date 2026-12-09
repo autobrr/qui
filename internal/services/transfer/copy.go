@@ -464,7 +464,7 @@ func (j *job) writes(p *part, s segment) bool {
 		return false
 	}
 	g := j.byRel[p.rel(f)]
-	return g.owner == p && !g.linked && !g.linksCopy
+	return g.owner == p && !g.linked && !g.linksCopy && !g.fromLeft
 }
 
 func (s *stream) write(ctx context.Context, p *part, seg segment, data []byte) error {

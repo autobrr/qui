@@ -61,7 +61,7 @@ func (j *job) need() int64 {
 	for _, f := range j.files {
 		size, made := j.made[f]
 		switch {
-		case f.onTarget || f.linked || f.linksCopy || j.linksCopyLater(f):
+		case f.onTarget || f.linked || f.linksCopy || f.fromLeft || j.linksCopyLater(f):
 		case made:
 			need += f.size - size
 		default:

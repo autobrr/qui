@@ -70,6 +70,8 @@ type job struct {
 	away           map[int]bool
 	flushedPieces  int
 	meter          *meter
+	links          leftLinks
+	brokenLinks    bool
 	groups         GroupFinder
 }
 
@@ -195,6 +197,9 @@ func (j *job) prepare(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := j.linkLeft(ctx); err != nil {
+		return err
+	}
 
 	need := j.need()
 	if j.reached(stepPlace) {
@@ -289,7 +294,7 @@ func (j *job) logStart(ctx context.Context, need int64, known bool) {
 	if n, size := j.hardlinkBytes(); n > 0 {
 		j.logf("%d files (%s) are hardlinks of other files on %s, so qui copies them once and links them on %s.", n, formatBytes(size), j.source.Name, j.target.Name)
 	}
-	if need > 0 || linked == 0 {
+	if need > 0 || linked == 0 && !slices.ContainsFunc(j.files, func(f *groupFile) bool { return f.fromLeft }) {
 		j.logf("Copying %s %s from %s to %s.", formatBytes(need), how, j.source.Name, j.target.Name)
 	}
 }

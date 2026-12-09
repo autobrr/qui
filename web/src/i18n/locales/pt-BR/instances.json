@@ -624,6 +624,8 @@
         "exportFailed_other": "{{count}} falhas ao exportar",
         "transferredDryRun_one": "{{count}} torrent seria transferido",
         "transferredDryRun_other": "{{count}} torrents seriam transferidos",
+        "transferLinkedFiles_one": "{{count}} arquivo já está em {{target}}. O qui o vincularia, ou o copiaria se o vínculo falhasse.",
+        "transferLinkedFiles_other": "{{count}} arquivos já estão em {{target}}. O qui os vincularia, ou copiaria um arquivo cujo vínculo falhasse.",
         "deleteWaiting_one": "{{count}} torrent aguardaria a exclusão",
         "deleteWaiting_other": "{{count}} torrents aguardariam a exclusão",
         "torrents_one": "{{count}} torrent",

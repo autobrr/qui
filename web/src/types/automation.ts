@@ -318,6 +318,8 @@ export interface AutomationActivity {
     deleteMode?: "delete" | "deleteWithFiles" | "deleteWithFilesPreserveCrossSeeds" | "deleteWithFilesIncludeCrossSeeds"
     limitKiB?: number
     count?: number
+    targetInstanceId?: number
+    linked?: number
     type?: string
     field?: string
     requires?: string

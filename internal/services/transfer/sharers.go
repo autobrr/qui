@@ -13,6 +13,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const (
@@ -24,6 +25,8 @@ type removal struct {
 	removes bool
 	why     string
 	apart   int
+	judged  bool
+	linked  []infohash.Hash
 }
 
 func keep(why string) removal { return removal{why: why} }
@@ -36,18 +39,29 @@ type movedEntries struct {
 
 func (j *job) apart(ctx context.Context, sharers []crossseed.LocalMatch) removal {
 	if len(sharers) == 0 {
-		return removal{removes: true}
+		return removal{removes: true, judged: true}
 	}
 	moved, err := j.movedEntries(ctx)
 	if err != nil {
 		return keep(folderUnchecked)
 	}
+	r := removal{removes: true, apart: len(sharers), judged: true}
 	for _, m := range sharers {
 		if why := j.sharerApart(ctx, m, moved); why != "" {
 			return keep(why)
 		}
+		if hash, err := infohash.Parse(m.Hash); err == nil && m.MatchType == matchHardlink {
+			r.linked = append(r.linked, hash)
+		}
 	}
-	return removal{removes: true, apart: len(sharers)}
+	return r
+}
+
+func (j *job) linkedStay(r removal) []infohash.Hash {
+	if r.judged {
+		return r.linked
+	}
+	return infohash.ParseAll(j.rec.Options.LeavesLinked)
 }
 
 func (j *job) movedEntries(ctx context.Context) (movedEntries, error) {

@@ -246,6 +246,8 @@
     "crossSeedsLeftLinked_other": "{{count}} cross-seeds restent sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé. Ils gardent leurs propres fichiers via des liens physiques.",
     "crossSeedsLeftAtPath_one": "{{count}} cross-seed reste sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé. Il lit ces fichiers au même chemin, donc ils restent sur {{source}}, et qui ne les supprime pas quand il part. Un cross-seed avec des liens physiques ou des reflinks évite cela.",
     "crossSeedsLeftAtPath_other": "{{count}} cross-seeds restent sur {{source}}, car « Déplacer aussi ses cross-seeds » est désactivé. Ils lisent ces fichiers au même chemin, donc les fichiers restent sur {{source}}, et qui ne les supprime pas quand les cross-seeds partent. Des cross-seeds avec des liens physiques ou des reflinks évitent cela.",
+    "linkedFiles_one": "{{count}} fichier est déjà sur {{target}} depuis un transfert précédent. qui le lie à cet endroit, ou le copie si le lien échoue.",
+    "linkedFiles_other": "{{count}} fichiers sont déjà sur {{target}} depuis un transfert précédent. qui les lie à cet endroit, ou copie un fichier dont le lien échoue.",
     "crossSeed": "Cross-seed",
     "crossSeedInstance": "Sur {{instance}}"
   },

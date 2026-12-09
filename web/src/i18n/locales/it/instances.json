@@ -624,6 +624,8 @@
         "exportFailed_other": "Esportazione di {{count}} torrent non riuscita",
         "transferredDryRun_one": "{{count}} torrent verrebbe trasferito",
         "transferredDryRun_other": "{{count}} torrent verrebbero trasferiti",
+        "transferLinkedFiles_one": "{{count}} file è già su {{target}}. qui lo collegherebbe, o lo copierebbe se il collegamento non riuscisse.",
+        "transferLinkedFiles_other": "{{count}} file sono già su {{target}}. qui li collegherebbe, o copierebbe un file il cui collegamento non riuscisse.",
         "deleteWaiting_one": "{{count}} torrent attenderebbe l'eliminazione",
         "deleteWaiting_other": "{{count}} torrent attenderebbero l'eliminazione",
         "torrents_one": "{{count}} torrent",

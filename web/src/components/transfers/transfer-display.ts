@@ -53,7 +53,7 @@ const stepKeys: Record<string, string> = {
   "remove the placed files": "removePlaced",
 }
 
-const internalSteps = new Set(["names"])
+const internalSteps = new Set(["names", "links"])
 
 export function shownSteps(steps: TransferStep[]): TransferStep[] {
   const added = new Set(steps.filter(step => step.name === "added").map(step => step.detail))

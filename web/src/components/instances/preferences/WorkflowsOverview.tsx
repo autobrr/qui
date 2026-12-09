@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TrackerIconImage } from "@/components/ui/tracker-icon"
 import { TruncatedText } from "@/components/ui/truncated-text"
+import { useInstanceName } from "@/components/transfers/use-instance-name"
 import { useActivityStream } from "@/contexts/SyncStreamContext"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { useInstances } from "@/hooks/useInstances"
@@ -318,6 +319,7 @@ function isSamePreview(a: PreviewTarget, b: PreviewTarget): boolean {
 export function WorkflowsOverview() {
   const { t } = useTranslation("instances")
   const { instances } = useInstances()
+  const instanceName = useInstanceName()
   const queryClient = useQueryClient()
 
   useActivityStream()
@@ -1155,9 +1157,17 @@ export function WorkflowsOverview() {
                                             {formatExportedToInstanceSummary(event.details, event.outcome)}
                                           </span>
                                         ) : event.action === "transferred_to_instance" && event.hash === "" ? (
-                                          <span className="font-medium text-sm block">
-                                            {t("preferences.workflowsOverview.summary.transferredDryRun", { count: event.details?.count ?? 0 })}
-                                          </span>
+                                          <>
+                                            <span className="font-medium text-sm block">
+                                              {t("preferences.workflowsOverview.summary.transferredDryRun", { count: event.details?.count ?? 0 })}
+                                            </span>
+                                            {(event.details?.linked ?? 0) > 0 && (
+                                              <span className="text-xs text-muted-foreground block">
+                                                {t("preferences.workflowsOverview.summary.transferLinkedFiles", { count: event.details?.linked,
+                                                  target: instanceName(event.details?.targetInstanceId ?? 0) })}
+                                              </span>
+                                            )}
+                                          </>
                                         ) : event.action === "delete_waiting" ? (
                                           <span className="font-medium text-sm block">
                                             {t("preferences.workflowsOverview.summary.deleteWaiting", { count: event.details?.count ?? 0 })}
