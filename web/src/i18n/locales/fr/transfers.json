@@ -287,8 +287,8 @@
     },
     "uniqueSize": "Taille unique",
     "freeAt": "Espace libre dans {{folder}}. Certains torrents peuvent arriver dans d'autres dossiers. À son tour, chaque Transfert vérifie l'espace libre dans le dossier parent commun de ses torrents, si qui peut le lire. Un disque monté sous ce dossier n'est pas vérifié.",
-    "linkedTorrents_one": "Un transfert précédent a placé les fichiers de {{count}} torrent sur {{target}}, donc qui lie les fichiers qui y sont encore et copie le reste.",
-    "linkedTorrents_other": "Un transfert précédent a placé les fichiers de {{count}} torrents sur {{target}}, donc qui lie les fichiers qui y sont encore et copie le reste."
+    "linkedTorrents_one": "Un transfert précédent a placé les fichiers de {{count}} torrent sur {{target}}, donc qui lie les fichiers qui y sont encore quand il le peut, et copie le reste.",
+    "linkedTorrents_other": "Un transfert précédent a placé les fichiers de {{count}} torrents sur {{target}}, donc qui lie les fichiers qui y sont encore quand il le peut, et copie le reste."
   },
   "settings": {
     "title": "Transferts",

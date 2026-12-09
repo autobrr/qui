@@ -206,7 +206,7 @@ describe("the Transfer dialog of a batch", () => {
     renderDialog()
     await pickTarget("homelab")
 
-    await screen.findByText("An earlier Transfer put the files of 2 torrents on homelab, so qui links to the files that are still there and copies the rest.")
+    await screen.findByText("An earlier Transfer put the files of 2 torrents on homelab, so qui links to the files that are still there where it can, and copies the rest.")
 
     summary = { ...summary, linkedTorrents: 0 }
     await pickTarget("nas")

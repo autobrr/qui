@@ -264,7 +264,7 @@
     },
     "uniqueSize": "唯一大小",
     "freeAt": "{{folder}} 的可用空間。部分種子可能會放到其他資料夾。每個傳輸輪到時，會在 qui 能讀取時檢查其種子共同的頂層資料夾的可用空間。掛載在該資料夾下的磁碟不會被檢查。",
-    "linkedTorrents_other": "先前的傳輸已把 {{count}} 個種子的檔案放到 {{target}}，因此 qui 會連結仍在那裡的檔案，並複製其餘檔案。"
+    "linkedTorrents_other": "先前的傳輸已把 {{count}} 個種子的檔案放到 {{target}}，因此 qui 會盡可能連結仍在那裡的檔案，並複製其餘檔案。"
   },
   "settings": {
     "title": "傳輸",

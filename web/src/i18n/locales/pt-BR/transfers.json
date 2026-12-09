@@ -287,8 +287,8 @@
     },
     "uniqueSize": "Tamanho único",
     "freeAt": "Espaço livre em {{folder}}. Alguns torrents podem ir para outras pastas. Na sua vez, cada Transferência verifica o espaço livre na pasta superior comum aos seus torrents, se o qui conseguir lê-lo. Um disco montado abaixo dessa pasta não é verificado.",
-    "linkedTorrents_one": "Uma transferência anterior colocou os arquivos de {{count}} torrent em {{target}}, então o qui vincula os arquivos que ainda estão lá e copia o restante.",
-    "linkedTorrents_other": "Uma transferência anterior colocou os arquivos de {{count}} torrents em {{target}}, então o qui vincula os arquivos que ainda estão lá e copia o restante."
+    "linkedTorrents_one": "Uma transferência anterior colocou os arquivos de {{count}} torrent em {{target}}, então o qui vincula os arquivos que ainda estão lá quando possível, e copia o restante.",
+    "linkedTorrents_other": "Uma transferência anterior colocou os arquivos de {{count}} torrents em {{target}}, então o qui vincula os arquivos que ainda estão lá quando possível, e copia o restante."
   },
   "settings": {
     "title": "Transferências",
