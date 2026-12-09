@@ -6,7 +6,6 @@ package crossseed
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -29,7 +28,6 @@ type tierSyncManager struct {
 	source      qbt.Torrent
 	candidates  map[int][]qbittorrent.CrossInstanceTorrentView
 	failHashes  map[string]bool
-	goneHashes  map[string]bool
 	snapshotErr error
 }
 
@@ -46,9 +44,6 @@ func (m *tierSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID i
 	for _, h := range hashes {
 		if m.failHashes[h] {
 			return nil, errors.New("qbittorrent unavailable")
-		}
-		if m.goneHashes[h] {
-			return nil, fmt.Errorf("files of %s: %w", h, qbt.ErrTorrentNotFound)
 		}
 	}
 	return m.localMatchSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)

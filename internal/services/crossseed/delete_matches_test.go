@@ -4,8 +4,11 @@
 package crossseed
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -116,6 +119,18 @@ func TestFindDeleteMatchesFailsWhenFilesCannotBeRead(t *testing.T) {
 	require.ErrorContains(t, err, "read the file list of torrent cccc")
 }
 
+type goneSyncManager struct {
+	*tierSyncManager
+	gone string
+}
+
+func (m goneSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
+	if slices.Contains(hashes, m.gone) {
+		return nil, fmt.Errorf("files of %s: %w", m.gone, qbt.ErrTorrentNotFound)
+	}
+	return m.tierSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
+}
+
 func TestOnlyTheTransferPlanSkipsACrossSeedThatVanished(t *testing.T) {
 	t.Parallel()
 
@@ -152,7 +167,7 @@ func TestOnlyTheTransferPlanSkipsACrossSeedThatVanished(t *testing.T) {
 				&models.Instance{ID: 1, Name: "home", IsActive: true, HasLocalFilesystemAccess: true},
 				&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
 			)
-			sm.goneHashes = map[string]bool{crossC: true}
+			svc.syncManager = goneSyncManager{tierSyncManager: sm, gone: crossC}
 
 			response, err := tt.find(svc)
 
