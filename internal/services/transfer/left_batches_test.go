@@ -6,6 +6,7 @@ package transfer_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -145,6 +146,7 @@ func TestTheSummaryOfABatchCountsTheLeftCrossSeedsWithNoRequestMore(t *testing.T
 	linked, err := r.svc.BatchSummary(t.Context(), req)
 	require.NoError(t, err)
 	withEntries := r.since(before)
+	entries := slices.Concat(r.store.LeftCrossSeeds(r.source.ID, mustParse(t, first)), r.store.LeftCrossSeeds(r.source.ID, mustParse(t, second)))
 	require.NoError(t, r.store.ForgetLeft(t.Context(), r.source.ID, infohash.ParseAll([]string{first, second})))
 	before = r.readsOfQBittorrent()
 	plain, err := r.svc.BatchSummary(t.Context(), req)
@@ -152,6 +154,11 @@ func TestTheSummaryOfABatchCountsTheLeftCrossSeedsWithNoRequestMore(t *testing.T
 
 	require.Equal(t, 2, linked.Linked)
 	require.Zero(t, plain.Linked)
+	require.NoError(t, r.store.Leave(t.Context(), entries))
+	req.Options.ForcedWay = transfer.WayBitTorrent
+	overBitTorrent, err := r.svc.BatchSummary(t.Context(), req)
+	require.NoError(t, err)
+	require.Zero(t, overBitTorrent.Linked, "a Transfer over BitTorrent links no file")
 	require.Equal(t, r.since(before), withEntries, "the count reads only qui's memory")
 }
 
