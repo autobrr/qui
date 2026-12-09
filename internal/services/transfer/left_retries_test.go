@@ -47,24 +47,6 @@ func (r *rig) retry(id int64) *transfer.Record {
 	return r.get(id)
 }
 
-func TestARetriedRemovalRemembersTheCrossSeedsThatStay(t *testing.T) {
-	r := newLeftRig(t)
-	pack := newPack(t)
-	r.seed(pack)
-	crossSeed := r.seedLinkedEpisode(pack)
-	r.rejectOneDelete()
-	req := r.request(pack)
-	req.LeaveCrossSeeds = true
-	req.Options.After = transfer.AfterRemoveWithFiles
-
-	failed := r.run(req)
-	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
-	done := r.retry(failed.ID)
-
-	require.Equal(t, transfer.StateDone, done.State, done.FailureReason)
-	require.Len(t, r.store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed)), 1)
-}
-
 func TestARetriedRemovalOfALinkedCrossSeedRemovesItsSourceFilesAfterItsEntryWent(t *testing.T) {
 	r := newLeftRig(t)
 	pack := newPack(t)

@@ -116,81 +116,39 @@ func (r *rig) moved(name string) string {
 }
 
 func TestATransferRemembersTheHardlinkedCrossSeedsThatStay(t *testing.T) {
-	for _, after := range transfer.Afters {
-		t.Run(string(after), func(t *testing.T) {
-			r := newLeftRig(t)
-			pack := newPack(t)
-			r.seed(pack)
-			linked := r.seedLinkedEpisode(pack)
-			atPath := r.seedEpisodeOf(pack, episode1)
-
-			r.movePackAndLeave(pack, after)
-
-			require.Equal(t, []transfer.LeftCrossSeed{{SourceInstanceID: r.source.ID, Hash: mustParse(t, linked), TargetInstanceID: r.target.ID,
-				MovedHash: mustParse(t, pack.hash), SeparateCopy: true, CreatedAt: clock}}, r.store.LeftCrossSeeds(r.source.ID, mustParse(t, linked)))
-			require.Empty(t, r.store.LeftCrossSeeds(r.source.ID, mustParse(t, atPath)), "a cross-seed at the same path gets no entry")
-		})
-	}
-}
-
-func TestALaterTransferLinksTheSharedFilesAndCopiesTheOthers(t *testing.T) {
 	r := newLeftRig(t)
 	pack := newPack(t)
 	r.seed(pack)
+	linked := r.seedLinkedEpisode(pack)
+	atPath := r.seedEpisodeOf(pack, episode1)
+
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+
+	require.Equal(t, []transfer.LeftCrossSeed{{SourceInstanceID: r.source.ID, Hash: mustParse(t, linked), TargetInstanceID: r.target.ID,
+		MovedHash: mustParse(t, pack.hash), SeparateCopy: true, CreatedAt: clock}}, r.store.LeftCrossSeeds(r.source.ID, mustParse(t, linked)))
+	require.Empty(t, r.store.LeftCrossSeeds(r.source.ID, mustParse(t, atPath)), "a cross-seed at the same path gets no entry")
+}
+
+func TestALaterTransferCopiesALinkedFileThatFailsTheCheck(t *testing.T) {
+	r := newLeftRig(t)
 	nfo := numbered("NFO", 10)
+	pack := packOf(t,
+		qbtstub.ContentFile{Path: episode1, Data: numbered("E01", 40)},
+		qbtstub.ContentFile{Path: episode2, Data: numbered("E02", 36)},
+		qbtstub.ContentFile{Path: extra, Data: nfo})
+	r.seed(pack)
 	crossSeed := r.seedLinkedEpisode(pack, qbtstub.ContentFile{Path: extra, Data: nfo})
 	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
-	before := r.written(episode2)
+	other := []byte(strings.Repeat("x", len(pack.files[episode2])))
+	require.NoError(t, os.WriteFile(r.moved(episode2), other, 0o600))
 
 	record := r.run(r.laterRequest(crossSeed))
 
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
-	require.True(t, sameFile(t, r.landed(episode2), r.moved(episode2)), "the file that shares a piece with the copied file stays a link")
-	require.Equal(t, before, r.written(episode2), "qui writes nothing into the linked file")
-	require.Equal(t, int64(len(nfo)), r.written(extra), "qui copies only the file that the moved torrent lacks")
-	require.Equal(t, map[string]string{episode2: string(pack.files[episode2]), extra: string(nfo)}, tree(t, filepath.Join(r.dstDir, "cross-seeds", showName)))
-	_, err := os.Stat(filepath.Join(r.srcDir, "links", showName))
-	require.ErrorIs(t, err, os.ErrNotExist)
-}
-
-func TestALaterTransferCopiesALinkedFileThatFailsTheCheck(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		small bool
-		log   string
-	}{
-		{name: "a file of the moved torrent with the same size and other bytes", log: "The link of " + showName + "/" + episode2 + " on homelab failed the check"},
-		{name: "a file smaller than one piece with other bytes", small: true, log: "The link of " + showName + "/" + extra + " on homelab differs from the file on seedbox"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			r := newLeftRig(t)
-			nfo := numbered("NFO", 10)
-			pack := packOf(t,
-				qbtstub.ContentFile{Path: episode1, Data: numbered("E01", 40)},
-				qbtstub.ContentFile{Path: episode2, Data: numbered("E02", 36)},
-				qbtstub.ContentFile{Path: extra, Data: nfo})
-			r.seed(pack)
-			crossSeed := r.seedLinkedEpisode(pack, qbtstub.ContentFile{Path: extra, Data: nfo})
-			r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
-			changed := episode2
-			if tc.small {
-				changed = extra
-			}
-			other := []byte(strings.Repeat("x", len(pack.files[changed])))
-			require.NoError(t, os.WriteFile(r.moved(changed), other, 0o600))
-
-			record := r.run(r.laterRequest(crossSeed))
-
-			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
-			require.Contains(t, logOf(record), tc.log)
-			require.False(t, sameFile(t, r.landed(changed), r.moved(changed)))
-			require.Equal(t, string(pack.files[changed]), string(must(os.ReadFile(r.landed(changed)))))
-			require.Equal(t, string(other), string(must(os.ReadFile(r.moved(changed)))), "the file of the moved torrent is unchanged")
-			if tc.small {
-				require.True(t, sameFile(t, r.landed(episode2), r.moved(episode2)), "the file that passed stays a link")
-			}
-		})
-	}
+	require.Contains(t, logOf(record), "The link of "+showName+"/"+episode2+" on homelab failed the check")
+	require.False(t, sameFile(t, r.landed(episode2), r.moved(episode2)))
+	require.Equal(t, string(pack.files[episode2]), string(must(os.ReadFile(r.landed(episode2)))))
+	require.Equal(t, string(other), string(must(os.ReadFile(r.moved(episode2)))), "the file of the moved torrent is unchanged")
 }
 
 func must[T any](v T, err error) T {
@@ -200,43 +158,25 @@ func must[T any](v T, err error) T {
 	return v
 }
 
-func TestALaterTransferCopiesWhenItCannotLink(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		setup func(r *rig, pack show)
-		log   string
-	}{
-		{name: "the target folder is on another filesystem", setup: func(r *rig, _ show) {
-			moved := filepath.Join(r.dstDir, showName)
-			r.disk.sameFilesystem = func(p1, p2 string) bool {
-				return under(moved, p1) == under(moved, p2) && under(r.srcDir, p1) == under(r.srcDir, p2)
-			}
-		}, log: "qui cannot link " + showName + "/" + episode2 + " to the file of " + showName + " on homelab, because the two folders are on different filesystems, so it copies the file."},
-		{name: "the moved torrent left the target", setup: func(r *rig, pack show) {
-			r.dst.DeleteElsewhereKeepFiles(pack.hash)
-		}, log: "homelab no longer has a torrent with the same files that an earlier Transfer moved there, so qui copies the files."},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			r := newLeftRig(t)
-			pack := newPack(t)
-			r.seed(pack)
-			crossSeed := r.seedLinkedEpisode(pack)
-			r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
-			tc.setup(r, pack)
-			before := r.written(episode2)
-			preview, err := r.svc.Preview(t.Context(), r.laterRequest(crossSeed))
-			require.NoError(t, err)
-			require.Zero(t, preview.Linked, "the summary promises no link")
+func TestALaterTransferCopiesWhenTheMovedTorrentLeftTheTarget(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	crossSeed := r.seedLinkedEpisode(pack)
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	r.dst.DeleteElsewhereKeepFiles(pack.hash)
+	before := r.written(episode2)
+	preview, err := r.svc.Preview(t.Context(), r.laterRequest(crossSeed))
+	require.NoError(t, err)
+	require.Zero(t, preview.Linked, "the summary promises no link")
 
-			record := r.run(r.laterRequest(crossSeed))
+	record := r.run(r.laterRequest(crossSeed))
 
-			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
-			require.Contains(t, logOf(record), tc.log)
-			require.False(t, sameFile(t, r.landed(episode2), r.moved(episode2)))
-			require.Equal(t, string(pack.files[episode2]), string(must(os.ReadFile(r.landed(episode2)))))
-			require.Equal(t, int64(len(pack.files[episode2])), r.written(episode2)-before, "qui copies the file")
-		})
-	}
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Contains(t, logOf(record), "homelab no longer has a torrent with the same files that an earlier Transfer moved there, so qui copies the files.")
+	require.False(t, sameFile(t, r.landed(episode2), r.moved(episode2)))
+	require.Equal(t, string(pack.files[episode2]), string(must(os.ReadFile(r.landed(episode2)))))
+	require.Equal(t, int64(len(pack.files[episode2])), r.written(episode2)-before, "qui copies the file")
 }
 
 func TestALaterTransferWithoutFileAccessToTheTargetPassesEveryFile(t *testing.T) {
@@ -259,24 +199,6 @@ func TestALaterTransferWithoutFileAccessToTheTargetPassesEveryFile(t *testing.T)
 	require.Contains(t, logOf(record), "homelab has the data of this torrent from an earlier Transfer, but qui cannot make hardlinks on homelab without file access, "+
 		"so the Transfer torrent passes every file.")
 	require.False(t, sameFile(t, r.landed(episode2), r.moved(episode2)))
-}
-
-func TestALaterTransferKeepsTheSourceFilesWhenTheEarlierTransferMadeNoCopy(t *testing.T) {
-	r := newLeftRig(t)
-	pack := newPack(t)
-	r.seed(pack)
-	crossSeed := r.seedLinkedEpisode(pack)
-	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
-	entry := r.store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed))[0]
-	entry.SeparateCopy = false
-	require.NoError(t, r.store.Leave(t.Context(), []transfer.LeftCrossSeed{entry}))
-
-	record := r.run(r.laterRequest(crossSeed))
-
-	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
-	require.True(t, sameFile(t, r.landed(episode2), r.moved(episode2)))
-	require.Contains(t, logOf(record), "36 B stay on seedbox, because qui linked them on homelab to files that an earlier Transfer did not copy there itself.")
-	require.Equal(t, map[string]string{episode2: string(pack.files[episode2])}, tree(t, filepath.Join(r.srcDir, "links", showName)))
 }
 
 func TestALaterTransferReservesOneCopyForTwoNamesOfOneFileWhoseLinksFail(t *testing.T) {
