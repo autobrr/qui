@@ -313,7 +313,7 @@ func TestATransferThatWaitedFails(t *testing.T) {
 		req.Placement = fromSource
 		id := q.start(req)
 		q.categoryAndTags(s.hash, "tv/../..")
-		before := q.readsOfQBittorrent()
+		before := q.countFromHere()
 
 		record := q.ran(id)
 

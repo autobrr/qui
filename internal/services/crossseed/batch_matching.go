@@ -6,6 +6,7 @@ package crossseed
 import (
 	"cmp"
 	"context"
+	"errors"
 	"maps"
 	"path"
 	"slices"
@@ -247,17 +248,17 @@ type localLinkResult struct {
 }
 
 type batchFileData struct {
-	data  sameDataFiles
-	files qbt.TorrentFiles
+	data   sameDataFiles
+	files  qbt.TorrentFiles
+	unread error
 }
+
+var errNoFiles = errors.New("qBittorrent lists no files")
 
 func (b *batchFiles) get(ctx context.Context, instanceID int, hash, savePath string) (batchFileData, bool) {
 	key := cacheKeyForTorrentFiles(instanceID, hash)
 	if data, ok := b.byKey[key]; ok {
-		if data == nil {
-			return batchFileData{}, false
-		}
-		return *data, true
+		return *data, data.unread == nil
 	}
 	files, ok := b.fetched[key]
 	var err error
@@ -268,9 +269,12 @@ func (b *batchFiles) get(ctx context.Context, instanceID int, hash, savePath str
 				Msg("crossseed: could not read the file list of a cross-match candidate")
 		}
 	}
-	if err != nil || len(files) == 0 {
-		b.byKey[key] = nil
-		return batchFileData{}, false
+	if err == nil && len(files) == 0 {
+		err = errNoFiles
+	}
+	if err != nil {
+		b.byKey[key] = &batchFileData{unread: err}
+		return *b.byKey[key], false
 	}
 	data := batchFileData{data: newSameDataFiles(savePath, files, normalizerForService(b.svc), b.allPaths), files: files}
 	b.byKey[key] = &data

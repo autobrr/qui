@@ -33,6 +33,7 @@ type Request struct {
 
 	groups     GroupFinder
 	replanning int64
+	inBatch    bool
 	read       map[infohash.Hash]*source
 }
 
@@ -131,6 +132,10 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if err != nil {
 		return nil, err
 	}
+	if req.inBatch {
+		group = oldestFirst(group)
+		src = group[0]
+	}
 
 	targetFiles, err := s.deps.Files.GetBackend(ctx, target.ID)
 	if err != nil {
@@ -140,7 +145,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if err != nil {
 		return nil, err
 	}
-	members, err := s.members(ctx, source, target, group, placement, req.Placement, folderOf)
+	members, err := s.members(ctx, source, target, group, hash, placement, req.Placement, folderOf)
 	if err != nil {
 		return nil, err
 	}
@@ -444,7 +449,10 @@ func (s *Service) readSource(ctx context.Context, instanceID int, hash infohash.
 	if err != nil || torrent == nil {
 		return nil, err
 	}
-	files, err := s.deps.Sync.GetTorrentFiles(ctx, instanceID, hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
+	files, err := s.deps.Sync.GetTorrentFiles(ctx, instanceID, hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh(), Failures: true})
+	if errors.Is(err, qbt.ErrTorrentNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("read the files of the torrent: %w", err)
 	}
@@ -452,6 +460,9 @@ func (s *Service) readSource(ctx context.Context, instanceID int, hash infohash.
 		return nil, nil
 	}
 	export, _, _, err := s.deps.Sync.ExportTorrent(ctx, instanceID, hash.String())
+	if errors.Is(err, qbt.ErrTorrentNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("export the torrent: %w", err)
 	}

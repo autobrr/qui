@@ -25,7 +25,11 @@ func (s *Service) KeepDeleteMatchIndex() *DeleteMatchFinder {
 }
 
 func (f *DeleteMatchFinder) FindDeleteMatches(ctx context.Context, selection map[int][]string) (*DeleteMatchesResponse, error) {
-	return f.svc.findDeleteMatches(ctx, f, selection)
+	return f.svc.findDeleteMatches(ctx, f, selection, sharedFiles)
+}
+
+func (f *DeleteMatchFinder) FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*DeleteMatchesResponse, error) {
+	return f.svc.findDeleteMatches(ctx, f, map[int][]string{instanceID: hashes}, sharedFilesOnSource)
 }
 
 type keptIndex struct {
@@ -85,10 +89,11 @@ func sameIndexed(a, b *qbt.Torrent) bool {
 func (f *DeleteMatchFinder) index(
 	ctx context.Context,
 	instanceID int,
+	scope matchScope,
 	torrents []qbittorrent.CrossInstanceTorrentView,
 	instances []*models.Instance,
 ) (*sourceIndex, map[candidateKey]struct{}) {
-	if k := f.kept[instanceID]; k != nil {
+	if k := f.kept[instanceID]; k != nil && k.ix.scope == scope {
 		if gone, ok := k.refresh(ctx, f.svc, torrents, instances); ok {
 			call := *k.ix
 			call.pos = k.sources
@@ -98,7 +103,7 @@ func (f *DeleteMatchFinder) index(
 		}
 	}
 	delete(f.kept, instanceID)
-	ix := f.svc.indexSource(ctx, instanceID, true, slices.Clone(torrents), instances)
+	ix := f.svc.indexSource(ctx, instanceID, scope, slices.Clone(torrents), instances)
 	f.kept[instanceID] = keep(f.svc.matcher(), ix, instances)
 	return ix, nil
 }
@@ -149,7 +154,7 @@ func (k *keptIndex) refresh(
 	}
 	otherNow := make([]*qbt.Torrent, len(ix.others))
 	var added []qbittorrent.CrossInstanceTorrentView
-	if ix.sourceTrusted {
+	if ix.scope == sharedFiles && ix.sourceTrusted {
 		var ok bool
 		if added, ok = k.otherLists(ctx, s, instances, otherNow); !ok {
 			return nil, false
