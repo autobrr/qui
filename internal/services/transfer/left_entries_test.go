@@ -137,3 +137,23 @@ func TestTheStoreKeepsTheEntriesOfLeftCrossSeedsPostgresIntegration(t *testing.T
 		require.Empty(t, open(t, db).LeftCrossSeeds(source, hashOf("cross")))
 	})
 }
+
+func TestALinkedCrossSeedThatArrivedWhileATransferWaitedGetsAnEntryWithEveryAfter(t *testing.T) {
+	for _, after := range transfer.Afters {
+		t.Run(string(after), func(t *testing.T) {
+			q := newQueuedRigOn(t, onDisk, overSFTP)
+			s := newShow(t, showName)
+			q.seed(s)
+			req := q.request(s)
+			req.LeaveCrossSeeds = true
+			req.Options.After = after
+			id := q.start(req)
+			_, crossSeed := q.seedHardlinkedCrossSeed(s)
+
+			record := q.ran(id)
+
+			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+			require.Len(t, q.store.LeftCrossSeeds(q.source.ID, mustParse(t, crossSeed)), 1)
+		})
+	}
+}

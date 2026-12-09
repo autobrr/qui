@@ -93,7 +93,8 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 	stays, added, chosen, chosenAtPath := w.staysOf(left, infohash.NewSet(atPath...))
 	if len(changes) == 0 {
 		w.logStays(chosen, chosenAtPath)
-		return w.keep(ctx, stays, added)
+		linked := slices.DeleteFunc(left, func(hash infohash.Hash) bool { return !stays.Has(hash) || slices.Contains(atPath, hash) })
+		return w.keep(ctx, stays, added, linked)
 	}
 	j.logf("The source changed while the Transfer waited: %s. qui planned the Transfer again.", strings.Join(changes, ", "))
 	w.logStays(chosen, chosenAtPath)
@@ -101,13 +102,19 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 	return j.planAgain(ctx, req, group, arrived)
 }
 
-func (w *walk) keep(ctx context.Context, stays *infohash.Set, added bool) (map[infohash.Hash]*source, error) {
+func (w *walk) keep(ctx context.Context, stays *infohash.Set, added bool, linked []infohash.Hash) (map[infohash.Hash]*source, error) {
 	j := w.j
 	if !added {
 		return w.read, nil
 	}
 	next := *j.rec
 	next.Members = slices.Clone(j.rec.Members)
+	next.Options.LeavesLinked = slices.Clone(next.Options.LeavesLinked)
+	for _, hash := range linked {
+		if !slices.Contains(next.Options.LeavesLinked, hash.String()) {
+			next.Options.LeavesLinked = append(next.Options.LeavesLinked, hash.String())
+		}
+	}
 	leaveFilesToSource(next.Members, next.Way, next.Options.After, true)
 	if err := j.holdPlan(ctx, &next, stays.Hashes()); err != nil {
 		return nil, err
