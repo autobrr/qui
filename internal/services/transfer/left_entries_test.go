@@ -93,13 +93,16 @@ func TestAnEntryGoesWithItsInstance(t *testing.T) {
 				deleted = r.target.ID
 			}
 
+			_, err := r.instances.Create(t.Context(), "third", "http://127.0.0.1:1", "", "", nil, nil, false, new(false))
+			require.NoError(t, err)
 			require.NoError(t, r.instances.Delete(t.Context(), deleted))
 
 			store, err := transfer.NewStore(t.Context(), r.db)
 			require.NoError(t, err)
 			require.Empty(t, store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed)), "the database drops the entry with the instance")
-			r.restart()
-			require.Empty(t, r.store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed)))
+			closeService(t, r.svc)
+			r.start()
+			require.Empty(t, r.store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed)), "the hourly pass drops the copy in memory")
 		})
 	}
 }
@@ -156,4 +159,24 @@ func TestALinkedCrossSeedThatArrivedWhileATransferWaitedGetsAnEntryWithEveryAfte
 			require.Len(t, q.store.LeftCrossSeeds(q.source.ID, mustParse(t, crossSeed)), 1)
 		})
 	}
+}
+
+func TestTheHourlyPassKeepsTheOtherEntryOfACrossSeedWhenItDropsOne(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	crossSeed := r.seedLinkedEpisode(pack)
+	r.movePackAndLeave(pack, transfer.AfterKeepSeeding)
+	offline, err := r.instances.Create(t.Context(), "offline", "http://127.0.0.1:1", "", "", nil, nil, false, new(false))
+	require.NoError(t, err)
+	other := r.store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed))[0]
+	other.TargetInstanceID = offline.ID
+	require.NoError(t, r.store.Leave(t.Context(), []transfer.LeftCrossSeed{other}))
+	r.dst.DeleteElsewhereKeepFiles(pack.hash)
+	r.readBoth()
+
+	closeService(t, r.svc)
+	r.start()
+
+	require.Equal(t, []transfer.LeftCrossSeed{other}, r.store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed)))
 }

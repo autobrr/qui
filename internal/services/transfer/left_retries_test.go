@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/services/transfer"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -23,6 +24,17 @@ func (r *rig) rejectOneDelete() {
 		if endpoint == "torrents/delete" && !rejected {
 			rejected = true
 			r.src.Reject = http.StatusInternalServerError
+		}
+	})
+}
+
+func (r *rig) rejectOneTargetAdd() {
+	rejected := false
+	r.dst.SetOnWrite(func(endpoint string) {
+		r.dst.Reject = 0
+		if endpoint == "torrents/add" && !rejected {
+			rejected = true
+			r.dst.Reject = http.StatusInternalServerError
 		}
 	})
 }
@@ -106,14 +118,7 @@ func TestARetryThatLinksFromTheSourceAgainPlacesAFileThatItsFirstTryLinkedOnTheT
 	r.disk.sameFilesystem = func(string, string) bool { return true }
 	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
 	r.disk.sameFilesystem = split
-	rejected := false
-	r.dst.SetOnWrite(func(endpoint string) {
-		r.dst.Reject = 0
-		if endpoint == "torrents/add" && !rejected {
-			rejected = true
-			r.dst.Reject = http.StatusInternalServerError
-		}
-	})
+	r.rejectOneTargetAdd()
 
 	failed := r.run(r.laterRequest(crossSeed))
 	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
@@ -122,4 +127,34 @@ func TestARetryThatLinksFromTheSourceAgainPlacesAFileThatItsFirstTryLinkedOnTheT
 
 	require.Equal(t, transfer.StateDone, done.State, done.FailureReason)
 	require.True(t, sameFile(t, r.landed(episode2), r.moved(episode2)))
+}
+
+func TestARetryKeepsTheSourceFilesOfLinksToDataThatTheEarlierTransferDidNotCopy(t *testing.T) {
+	for name, reject := range map[string]func(*rig){
+		"after the delete on the source fails": (*rig).rejectOneDelete,
+		"after the check on the target fails":  (*rig).rejectOneTargetAdd,
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newLeftRig(t)
+			pack := newPack(t)
+			r.seed(pack)
+			crossSeed := r.seedLinkedEpisode(pack, qbtstub.ContentFile{Path: episode1, Data: pack.files[episode1]})
+			r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+			entry := r.store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed))[0]
+			entry.SeparateCopy = false
+			require.NoError(t, r.store.Leave(t.Context(), []transfer.LeftCrossSeed{entry}))
+			reject(r)
+
+			failed := r.run(r.laterRequest(crossSeed))
+			require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
+			done := r.retry(failed.ID)
+
+			require.Equal(t, transfer.StateDone, done.State, done.FailureReason)
+			for _, name := range []string{episode1, episode2} {
+				require.True(t, sameFile(t, r.landed(name), r.moved(name)))
+			}
+			require.Equal(t, map[string]string{episode1: string(pack.files[episode1]), episode2: string(pack.files[episode2])},
+				tree(t, filepath.Join(r.srcDir, "links", showName)))
+		})
+	}
 }

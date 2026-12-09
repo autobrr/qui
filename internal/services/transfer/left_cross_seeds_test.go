@@ -98,6 +98,8 @@ func TestALaterTransferOfALeftCrossSeedLinksToTheFilesOnTheTarget(t *testing.T) 
 	writes, _ := r.disk.log()
 	require.Len(t, writes, len(before), "the copy step moves no bytes")
 	require.Contains(t, logOf(record), "1 file (36 B) is already on homelab from an earlier Transfer")
+	require.NotContains(t, logOf(record), "Head start", "no file was on the target before the Transfer")
+	require.NotContains(t, logOf(record), "Copying", "qui copies nothing")
 	require.True(t, r.seeding(r.target.ID, crossSeed))
 	require.False(t, r.src.Has(crossSeed))
 	_, err = os.Stat(filepath.Join(r.srcDir, "links", showName))
@@ -384,6 +386,8 @@ func TestTheSummaryCountsNoLinkForAFileThatIsAlreadyWhereTheCrossSeedLands(t *te
 
 	require.Zero(t, preview.Linked)
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Contains(t, logOf(record), "Head start: 1 files (36 B) were on homelab before the Transfer")
+	require.Contains(t, logOf(record), "Copying 0 B")
 	require.True(t, r.seeding(r.target.ID, crossSeed))
 }
 
@@ -399,4 +403,71 @@ func TestTheSummaryCountsNoLinkToAFileThatLeftTheTarget(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Zero(t, preview.Linked)
+}
+
+func TestALaterTransferLinksAFileOfAnotherNameWhenOnlyItHasThatSize(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	renamed := "Show.S01E02.renamed.mkv"
+	folder := filepath.Join(r.srcDir, "links", showName)
+	require.NoError(t, os.MkdirAll(folder, 0o755))
+	require.NoError(t, os.Link(filepath.Join(r.srcDir, showName, episode2), filepath.Join(folder, renamed)))
+	data, crossSeed := qbtstub.NewContentTorrent(t, showName, 16, qbtstub.ContentFile{Path: renamed, Data: pack.files[episode2]})
+	r.src.Seed(data, r.srcPath("links"))
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+
+	record := r.run(r.laterRequest(crossSeed))
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.True(t, sameFile(t, r.landed(renamed), r.moved(episode2)))
+}
+
+func TestTheSummaryCountsALinkIntoAFolderThatIsAlreadyOnTheTarget(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	crossSeed := r.seedLinkedEpisode(pack)
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	require.NoError(t, os.MkdirAll(filepath.Join(r.dstDir, "cross-seeds", showName), 0o755))
+
+	preview, err := r.svc.Preview(t.Context(), r.laterRequest(crossSeed))
+
+	require.NoError(t, err)
+	require.Equal(t, 1, preview.Linked)
+}
+
+func TestTheSummaryCountsNoLinkWhenTheTransferTorrentPassesTheFiles(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	crossSeed := r.seedLinkedEpisode(pack)
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	req := r.laterRequest(crossSeed)
+	req.Options.ForcedWay = transfer.WayBitTorrent
+
+	preview, err := r.svc.Preview(t.Context(), req)
+
+	require.NoError(t, err)
+	require.Zero(t, preview.Linked)
+}
+
+func TestALaterTransferStopsWhenTheTargetHasNoRoomForAFileWhoseLinkFailed(t *testing.T) {
+	r := newLeftRig(t)
+	nfo := numbered("NFO", 10)
+	pack := packOf(t,
+		qbtstub.ContentFile{Path: episode1, Data: numbered("E01", 40)},
+		qbtstub.ContentFile{Path: episode2, Data: numbered("E02", 36)},
+		qbtstub.ContentFile{Path: extra, Data: nfo})
+	r.seed(pack)
+	crossSeed := r.seedLinkedEpisode(pack, qbtstub.ContentFile{Path: extra, Data: nfo})
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	require.NoError(t, os.WriteFile(r.moved(episode2), []byte(strings.Repeat("x", len(pack.files[episode2]))), 0o600))
+	r.disk.free = int64(len(nfo)) + 5
+
+	record := r.run(r.laterRequest(crossSeed))
+
+	require.Equal(t, transfer.StateFailed, record.State)
+	require.Contains(t, record.FailureReason, "the Transfer needs 36 B, and 15 B is free")
+	require.True(t, r.src.Has(crossSeed), "the source keeps the cross-seed")
 }
