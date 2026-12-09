@@ -884,3 +884,9 @@ whats_new_prompt.id
 whats_new_prompt.last_version
 whats_new_prompt.prompt_version
 whats_new_prompt.updated_at
+transfer_left_cross_seeds.source_instance_id
+transfer_left_cross_seeds.hash
+transfer_left_cross_seeds.target_instance_id
+transfer_left_cross_seeds.moved_hash
+transfer_left_cross_seeds.separate_copy
+transfer_left_cross_seeds.created_at
