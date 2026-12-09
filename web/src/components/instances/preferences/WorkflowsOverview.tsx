@@ -1155,9 +1155,17 @@ export function WorkflowsOverview() {
                                             {formatExportedToInstanceSummary(event.details, event.outcome)}
                                           </span>
                                         ) : event.action === "transferred_to_instance" && event.hash === "" ? (
-                                          <span className="font-medium text-sm block">
-                                            {t("preferences.workflowsOverview.summary.transferredDryRun", { count: event.details?.count ?? 0 })}
-                                          </span>
+                                          <>
+                                            <span className="font-medium text-sm block">
+                                              {t("preferences.workflowsOverview.summary.transferredDryRun", { count: event.details?.count ?? 0 })}
+                                            </span>
+                                            {(event.details?.linked ?? 0) > 0 && (
+                                              <span className="text-xs text-muted-foreground block">
+                                                {t("preferences.workflowsOverview.summary.transferLinkedFiles", { count: event.details?.linked,
+                                                  target: instances.find(i => i.id === event.details?.targetInstanceId)?.name ?? "" })}
+                                              </span>
+                                            )}
+                                          </>
                                         ) : event.action === "delete_waiting" ? (
                                           <span className="font-medium text-sm block">
                                             {t("preferences.workflowsOverview.summary.deleteWaiting", { count: event.details?.count ?? 0 })}

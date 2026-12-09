@@ -322,6 +322,7 @@ type Preview struct {
 	Left       []infohash.Hash
 	LeftAtPath int
 	Versions   []infohash.Hash
+	Linked     int
 
 	checked checked
 }
@@ -388,7 +389,7 @@ func (s *Service) preview(ctx context.Context, req Request) (*Preview, error) {
 		return nil, fmt.Errorf("read the files of instance %d: %w", record.SourceInstanceID, err)
 	}
 	return &Preview{Way: record.Way, Bytes: groupBytes(files.Paths(), plan.group), Members: record.Members,
-		Stay: len(plan.stay), Left: plan.left, LeftAtPath: plan.leftAtPath, Versions: plan.versions,
+		Stay: len(plan.stay), Left: plan.left, LeftAtPath: plan.leftAtPath, Versions: plan.versions, Linked: plan.linked(ctx),
 		checked: checked{plan: plan, held: plan.held()}}, nil
 }
 

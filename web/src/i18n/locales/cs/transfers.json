@@ -268,6 +268,9 @@
     "crossSeedsLeftAtPath_one": "{{count}} křížové sdílení zůstane na instanci {{source}}, protože volba „Přenést i jeho křížová sdílení“ je vypnutá. Čte tyto soubory na stejné cestě, takže na instanci {{source}} zůstanou a qui je neodstraní, ani když odejde. Křížové sdílení přes hardlinky nebo reflinky tomu zabrání.",
     "crossSeedsLeftAtPath_few": "{{count}} křížová sdílení zůstanou na instanci {{source}}, protože volba „Přenést i jeho křížová sdílení“ je vypnutá. Čtou tyto soubory na stejné cestě, takže soubory na instanci {{source}} zůstanou a qui je neodstraní, ani když křížová sdílení odejdou. Křížová sdílení přes hardlinky nebo reflinky tomu zabrání.",
     "crossSeedsLeftAtPath_other": "{{count}} křížových sdílení zůstane na instanci {{source}}, protože volba „Přenést i jeho křížová sdílení“ je vypnutá. Čtou tyto soubory na stejné cestě, takže soubory na instanci {{source}} zůstanou a qui je neodstraní, ani když křížová sdílení odejdou. Křížová sdílení přes hardlinky nebo reflinky tomu zabrání.",
+    "linkedFiles_one": "{{count}} soubor už je na instanci {{target}} z dřívějšího přenosu. qui ho tam propojí a nic z něj nekopíruje.",
+    "linkedFiles_few": "{{count}} soubory už jsou na instanci {{target}} z dřívějšího přenosu. qui je tam propojí a nic z nich nekopíruje.",
+    "linkedFiles_other": "{{count}} souborů už je na instanci {{target}} z dřívějšího přenosu. qui je tam propojí a nic z nich nekopíruje.",
     "crossSeed": "Křížové sdílení",
     "crossSeedInstance": "Na instanci {{instance}}"
   },

@@ -34,6 +34,7 @@ const (
 	stepRemoveFromSource = "remove from source"
 	stepCleanUp          = "clean up"
 	stepRemovePlaced     = "remove the placed files"
+	stepLinks            = "links"
 )
 
 type instanceOffError struct{ name string }
@@ -429,6 +430,7 @@ func (j *job) readGroup(ctx context.Context) bool {
 		f.onTarget = slices.Contains(headStart, f.rel)
 	}
 	j.markOnTarget()
+	j.restoreLinks()
 	return true
 }
 
@@ -483,4 +485,70 @@ func (j *job) cleanupRoot(ctx context.Context) bool {
 		return false
 	}
 	return true
+}
+
+type recordedLinks struct {
+	Rels     []string `json:"rels"`
+	Separate bool     `json:"separate,omitzero"`
+}
+
+func (j *job) recordLinks(ctx context.Context, files []*groupFile) error {
+	record := recordedLinks{Rels: []string{}, Separate: j.links.entry.SeparateCopy}
+	for _, f := range files {
+		record.Rels = append(record.Rels, f.rel)
+	}
+	detail, _ := json.Marshal(record)
+	return j.stepWith(ctx, StateCopying, stepLinks, string(detail))
+}
+
+func (j *job) recordedLinks() recordedLinks {
+	var record recordedLinks
+	for _, step := range j.rec.Steps {
+		if step.Name == stepLinks {
+			record = recordedLinks{}
+			_ = json.Unmarshal([]byte(step.Detail), &record)
+		}
+	}
+	return record
+}
+
+func (j *job) restoreLinks() {
+	record := j.recordedLinks()
+	for _, rel := range record.Rels {
+		if f := j.byRel[rel]; f != nil {
+			f.fromLeft = true
+		}
+	}
+	j.links.entry.SeparateCopy = record.Separate
+}
+
+func (j *job) unlinkRecorded(ctx context.Context) error {
+	unlinked := false
+	for _, rel := range j.recordedLinks().Rels {
+		if f := j.byRel[rel]; f != nil {
+			if err := j.dropLink(ctx, f); err != nil {
+				return err
+			}
+			unlinked = true
+		}
+	}
+	if !unlinked {
+		return nil
+	}
+	j.keepProven()
+	return j.recordLinks(ctx, nil)
+}
+
+func (j *job) dropLink(ctx context.Context, f *groupFile) error {
+	if _, made := j.made[f]; !made {
+		return nil
+	}
+	for _, name := range []string{j.tempName(f.rel), j.tempName(f.rel) + incompleteExt} {
+		if err := j.root.Remove(ctx, name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return temporary("qui cannot remove its link %s on %s: %w", j.targetPath(name), j.target.Name, targetError{err})
+		}
+	}
+	delete(j.made, f)
+	f.fromLeft = false
+	return nil
 }

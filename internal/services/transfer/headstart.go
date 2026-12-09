@@ -81,7 +81,7 @@ func (j *job) headStart(ctx context.Context) error {
 	var check []*part
 	for _, p := range j.parts {
 		p.sameAsSource = j.sameAsSource(ctx, p)
-		if p.hasOnTarget() && !p.sameAsSource {
+		if (p.hasOnTarget() || j.hasLinks(p)) && !p.sameAsSource {
 			check = append(check, p)
 		}
 	}
@@ -106,8 +106,14 @@ func (j *job) headStart(ctx context.Context) error {
 			}
 		}
 	}
-	j.logf("Head start: %d files (%s) were on %s before the Transfer and passed the check.", len(checked), formatBytes(size), j.target.Name)
+	if len(checked) > 0 {
+		j.logf("Head start: %d files (%s) were on %s before the Transfer and passed the check.", len(checked), formatBytes(size), j.target.Name)
+	}
 	return j.step(ctx, StateCopying, "copy the missing files")
+}
+
+func (j *job) hasLinks(p *part) bool {
+	return slices.ContainsFunc(p.plan, func(f file) bool { return !f.pad && j.byRel[p.rel(f)].fromLeft })
 }
 
 func (j *job) checkHeadStart(ctx context.Context, p *part) error {
@@ -117,7 +123,8 @@ func (j *job) checkHeadStart(ctx context.Context, p *part) error {
 	}
 	info := p.src.info
 	for _, f := range p.plan {
-		if !f.onTarget {
+		g := j.byRel[p.rel(f)]
+		if !f.onTarget && (f.pad || !g.fromLeft) {
 			continue
 		}
 		first, end := (f.offset+info.PieceLength-1)/info.PieceLength, (f.offset+f.size)/info.PieceLength
@@ -125,9 +132,16 @@ func (j *job) checkHeadStart(ctx context.Context, p *part) error {
 			end = int64(len(states))
 		}
 		for piece := first; piece < end; piece++ {
-			if states[piece] != qbt.PieceStateAlreadyDownloaded {
+			if states[piece] == qbt.PieceStateAlreadyDownloaded {
+				continue
+			}
+			if f.onTarget {
 				return j.differs(p, f)
 			}
+			if err := j.linkFailed(ctx, g, "failed the check"); err != nil {
+				return err
+			}
+			break
 		}
 	}
 	if j.rec.Way == WayBitTorrent {
@@ -135,8 +149,47 @@ func (j *job) checkHeadStart(ctx context.Context, p *part) error {
 			return err
 		}
 	}
+	if err := j.sameLinkEdges(ctx, p, states); err != nil {
+		return err
+	}
 	p.headStartProven = !slices.ContainsFunc(states, func(s qbt.PieceState) bool { return s != qbt.PieceStateAlreadyDownloaded })
 	return nil
+}
+
+func (j *job) linkFailed(ctx context.Context, f *groupFile, why string) error {
+	j.failedLinks++
+	j.logf("The link of %s on %s %s, so qui removes the link and copies the file.", f.rel, j.target.Name, why)
+	if err := j.dropLink(ctx, f); err != nil {
+		return err
+	}
+	_, err := j.reserve(ctx, f.size)
+	return err
+}
+
+func (j *job) sameLinkEdges(ctx context.Context, p *part, states []qbt.PieceState) error {
+	var linked []*groupFile
+	for _, f := range p.plan {
+		g := j.byRel[p.rel(f)]
+		if f.pad || !g.fromLeft {
+			continue
+		}
+		same, err := j.sameEdgesOf(ctx, p, f, j.tempName(p.rel(f)), states)
+		switch {
+		case err != nil:
+			err = j.linkFailed(ctx, g, fmt.Sprintf("cannot be compared with the file on %s (%v)", j.source.Name, err))
+		case !same:
+			err = j.linkFailed(ctx, g, "differs from the file on "+j.source.Name)
+		default:
+			linked = append(linked, g)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if j.failedLinks == 0 {
+		return nil
+	}
+	return j.recordLinks(ctx, linked)
 }
 
 func (j *job) sameAsSource(ctx context.Context, p *part) bool {
@@ -171,42 +224,53 @@ func (j *job) differs(p *part, f file) error {
 	return permanent("Conflict: the file at %s on %s differs from the torrent.", j.targetPath(p.rel(f)), j.target.Name)
 }
 
+var errNoSourceFiles = errors.New("qui cannot read the files of the Transfer source")
+
 func (j *job) sameEdges(ctx context.Context, p *part, states []qbt.PieceState) error {
-	length := p.src.info.PieceLength
 	for _, f := range p.plan {
 		if !f.onTarget {
 			continue
 		}
-		end := f.offset + f.size
-		for from := f.offset; from < end; from = (from/length + 1) * length {
-			if states[from/length] == qbt.PieceStateAlreadyDownloaded {
-				continue
-			}
-			if j.srcFiles == nil {
-				return permanent("Conflict: qui cannot check a part of the file at %s on %s, because it cannot read the files on %s.",
-					j.targetPath(p.rel(f)), j.target.Name, j.source.Name)
-			}
-			to := min((from/length+1)*length, end)
-			same, err := j.sameBytes(ctx, p, f, from-f.offset, to-from)
-			if err != nil {
-				return err
-			}
-			if !same {
-				return j.differs(p, f)
-			}
+		same, err := j.sameEdgesOf(ctx, p, f, p.rel(f), states)
+		switch {
+		case errors.Is(err, errNoSourceFiles):
+			return permanent("Conflict: qui cannot check a part of the file at %s on %s, because it cannot read the files on %s.",
+				j.targetPath(p.rel(f)), j.target.Name, j.source.Name)
+		case err != nil:
+			return err
+		case !same:
+			return j.differs(p, f)
 		}
 	}
 	return nil
 }
 
-func (j *job) sameBytes(ctx context.Context, p *part, f file, offset, n int64) (bool, error) {
+func (j *job) sameEdgesOf(ctx context.Context, p *part, f file, name string, states []qbt.PieceState) (bool, error) {
+	length := p.src.info.PieceLength
+	end := f.offset + f.size
+	for from := f.offset; from < end; from = (from/length + 1) * length {
+		if states[from/length] == qbt.PieceStateAlreadyDownloaded {
+			continue
+		}
+		if j.srcFiles == nil {
+			return false, errNoSourceFiles
+		}
+		to := min((from/length+1)*length, end)
+		if same, err := j.sameBytes(ctx, p, f, name, from-f.offset, to-from); err != nil || !same {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+func (j *job) sameBytes(ctx context.Context, p *part, f file, name string, offset, n int64) (bool, error) {
 	paths := j.srcFiles.Paths()
 	theirs, ours := make([]byte, n), make([]byte, n)
 	if err := readAt(ctx, j.srcFiles, paths.Join(p.src.torrent.SavePath, paths.FromSlash(f.name)), offset, ours); err != nil {
 		return false, temporary("qui cannot read %s on %s: %v", f.name, j.source.Name, err)
 	}
-	if err := readAt(ctx, j.dstFiles, j.targetPath(p.rel(f)), offset, theirs); err != nil {
-		return false, temporary("qui cannot read %s on %s: %v", j.targetPath(p.rel(f)), j.target.Name, err)
+	if err := readAt(ctx, j.dstFiles, j.targetPath(name), offset, theirs); err != nil {
+		return false, temporary("qui cannot read %s on %s: %v", j.targetPath(name), j.target.Name, err)
 	}
 	return bytes.Equal(theirs, ours), nil
 }

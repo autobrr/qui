@@ -88,6 +88,7 @@ type groupFile struct {
 	linked     bool
 	hardlinkOf *groupFile
 	linksCopy  bool
+	fromLeft   bool
 }
 
 func groupFiles(parts []*part) (files []*groupFile, byRel map[string]*groupFile, err error) {

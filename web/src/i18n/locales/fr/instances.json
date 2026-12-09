@@ -618,6 +618,8 @@
         "exportFailed_other": "Échec d'exportation de {{count}} torrents",
         "transferredDryRun_one": "{{count}} torrent serait transféré",
         "transferredDryRun_other": "{{count}} torrents seraient transférés",
+        "transferLinkedFiles_one": "{{count}} fichier est déjà sur {{target}} depuis un transfert précédent. qui le lie à cet endroit et n’en copie rien.",
+        "transferLinkedFiles_other": "{{count}} fichiers sont déjà sur {{target}} depuis un transfert précédent. qui les lie à cet endroit et n’en copie rien.",
         "deleteWaiting_one": "{{count}} torrent attendrait sa suppression",
         "deleteWaiting_other": "{{count}} torrents attendraient leur suppression",
         "torrents_one": "{{count}} torrent",

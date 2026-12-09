@@ -631,14 +631,44 @@ func (j *job) after(ctx context.Context) error {
 	switch after {
 	case AfterKeepSeeding:
 		j.logf("%s seeds on %s and on %s.", j.torrents("The"), j.source.Name, j.target.Name)
+		j.leave(ctx, j.linkedStay(ctx, removal{}), false)
 		return nil
 	case AfterKeepStopped:
 		j.stoppedSource = false
 		j.logf("%s stays stopped on %s with %s files.", j.torrents("The"), j.source.Name, j.its())
+		j.leave(ctx, j.linkedStay(ctx, removal{}), false)
 		return nil
 	case AfterRemoveWithFiles, AfterKeepFiles:
 	}
 	return j.removeFromSource(ctx, removal{})
+}
+
+func (j *job) leave(ctx context.Context, stayed []crossseed.LocalMatch, removed bool) {
+	if removed {
+		if err := j.svc.deps.Store.ForgetLeft(ctx, j.source.ID, j.memberHashes()); err != nil {
+			log.Error().Err(err).Int64("transfer", j.rec.ID).Msg("transfer: cannot forget the left cross-seeds of the moved torrents")
+		}
+	}
+	if len(stayed) == 0 {
+		return
+	}
+	separate := j.notOwnCopy(ctx) == "" && !slices.ContainsFunc(j.files, func(f *groupFile) bool {
+		return f.onTarget || f.fromLeft && !j.links.entry.SeparateCopy
+	})
+	var entries []LeftCrossSeed
+	for _, m := range stayed {
+		hash, err := infohash.Parse(m.Hash)
+		if err != nil {
+			continue
+		}
+		for _, p := range j.parts {
+			entries = append(entries, LeftCrossSeed{SourceInstanceID: j.source.ID, Hash: hash, TargetInstanceID: p.TargetInstanceID,
+				MovedHash: p.Hash, SeparateCopy: separate, CreatedAt: j.svc.deps.Now()})
+		}
+	}
+	if err := j.svc.deps.Store.Leave(ctx, entries); err != nil {
+		log.Error().Err(err).Int64("transfer", j.rec.ID).Msg("transfer: cannot remember the cross-seeds that stay on the source")
+	}
 }
 
 func (j *job) removesFiles() bool {
@@ -701,6 +731,7 @@ func (j *job) removeFromSource(ctx context.Context, r removal) error {
 	if readErr != nil {
 		return temporary("qui cannot read the torrents of %s and removes nothing there until it can: %v", j.source.Name, readErr)
 	}
+	stayed := j.linkedStay(ctx, r)
 	withFiles := j.srcFiles == nil && j.removesFiles() && r.removes
 	if len(present) > 0 {
 		hashes := make([]string, 0, len(present))
@@ -711,6 +742,7 @@ func (j *job) removeFromSource(ctx context.Context, r removal) error {
 			return temporary("qui cannot remove %s from %s: %v", j.torrents("the"), j.source.Name, err)
 		}
 	}
+	j.leave(ctx, stayed, true)
 	j.stoppedSource = false
 	switch {
 	case !j.removesFiles():
@@ -764,34 +796,8 @@ func (j *job) startTarget(ctx context.Context, p *part) error {
 }
 
 func (j *job) keepReason(ctx context.Context, present []*qbt.Torrent, fresh qbittorrent.FreshSnapshot) removal {
-	if j.rec.Way == WayNone {
-		return keep(j.target.Name + " reads the same files")
-	}
-	if j.blind {
-		var size int64
-		for _, f := range j.files {
-			size += f.size
-		}
-		switch got := j.downloaded(); {
-		case got == 0:
-			return keep(j.target.Name + " had the files before the Transfer")
-		case got < size:
-			return keep(fmt.Sprintf("qui saw only %s of %s arrive on %s by BitTorrent, and %s may read the rest on %s",
-				formatBytes(got), formatBytes(size), j.target.Name, j.target.Name, j.source.Name))
-		}
-	}
-	if j.srcFiles == nil && slices.ContainsFunc(j.files, func(f *groupFile) bool { return f.onTarget }) {
-		return keep("qui cannot reach the files on " + j.source.Name + " to remove only the files that it copied")
-	}
-	instances, err := j.svc.deps.Instances.List(ctx)
-	if err != nil {
-		return keep("qui cannot list the instances that use the same SSH server")
-	}
-	pin := j.hostKeyPin(j.source)
-	for _, inst := range instances {
-		if inst.ID != j.source.ID && fsops.SameSSHServer(j.source, pin, inst, j.hostKeyPin) {
-			return keep(inst.Name + " uses the same SSH server")
-		}
+	if why := j.notOwnCopy(ctx); why != "" {
+		return keep(why)
 	}
 	sharers, err := j.svc.othersRead(ctx, fresh, j.hashes())
 	if err != nil {
@@ -800,10 +806,43 @@ func (j *job) keepReason(ctx context.Context, present []*qbt.Torrent, fresh qbit
 	r := j.apart(ctx, sharers)
 	if r.removes && j.srcFiles != nil {
 		if why := j.changedOnSource(ctx, present); why != "" {
-			return keep(why)
+			r.removes, r.why = false, why
 		}
 	}
 	return r
+}
+
+func (j *job) notOwnCopy(ctx context.Context) string {
+	if j.rec.Way == WayNone {
+		return j.target.Name + " reads the same files"
+	}
+	if j.blind {
+		var size int64
+		for _, f := range j.files {
+			size += f.size
+		}
+		switch got := j.downloaded(); {
+		case got == 0:
+			return j.target.Name + " had the files before the Transfer"
+		case got < size:
+			return fmt.Sprintf("qui saw only %s of %s arrive on %s by BitTorrent, and %s may read the rest on %s",
+				formatBytes(got), formatBytes(size), j.target.Name, j.target.Name, j.source.Name)
+		}
+	}
+	if j.srcFiles == nil && slices.ContainsFunc(j.files, func(f *groupFile) bool { return f.onTarget }) {
+		return "qui cannot reach the files on " + j.source.Name + " to remove only the files that it copied"
+	}
+	instances, err := j.svc.deps.Instances.List(ctx)
+	if err != nil {
+		return "qui cannot list the instances that use the same SSH server"
+	}
+	pin := j.hostKeyPin(j.source)
+	for _, inst := range instances {
+		if inst.ID != j.source.ID && fsops.SameSSHServer(j.source, pin, inst, j.hostKeyPin) {
+			return inst.Name + " uses the same SSH server"
+		}
+	}
+	return ""
 }
 
 func (j *job) changedOnSource(ctx context.Context, present []*qbt.Torrent) string {
@@ -841,10 +880,14 @@ func (j *job) removeSourceFiles(ctx context.Context, r removal) {
 	}
 	paths := j.srcFiles.Paths()
 	folders := map[string]struct{}{}
-	var kept, notCopied int64
+	var kept, notCopied, notOwn int64
 	for _, f := range j.files {
 		if f.onTarget {
 			notCopied += f.size
+			continue
+		}
+		if f.fromLeft && !j.links.entry.SeparateCopy {
+			notOwn += f.size
 			continue
 		}
 		saveRoot := paths.Clean(f.owner.SourceSavePath)
@@ -871,6 +914,10 @@ func (j *job) removeSourceFiles(ctx context.Context, r removal) {
 	}
 	if notCopied > 0 {
 		j.logf("%s stay on %s, because qui did not copy them: %s had them before the Transfer.", formatBytes(notCopied), j.source.Name, j.target.Name)
+	}
+	if notOwn > 0 {
+		j.logf("%s stay on %s, because qui linked them on %s to files that an earlier Transfer did not copy there itself.",
+			formatBytes(notOwn), j.source.Name, j.target.Name)
 	}
 	stays := ""
 	switch {

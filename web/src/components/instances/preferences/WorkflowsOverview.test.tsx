@@ -250,6 +250,21 @@ describe("WorkflowsOverview", () => {
     expect(badges).toEqual(["Transfer to instanceStarted", "Transfer to instanceFailed"])
   })
 
+  it("names the files of a dry run that are already on the target from an earlier Transfer", async () => {
+    mocks.instances.instances = [{ id: 1, name: "seedbox", isActive: true }, { id: 2, name: "homelab", isActive: true }]
+    mocks.activity = [
+      transferActivity({ id: 1, outcome: "dry-run", details: { count: 1, targetInstanceId: 2, linked: 2 } }),
+      transferActivity({ id: 2, outcome: "dry-run", details: { count: 3, targetInstanceId: 2 } }),
+    ]
+    await renderOverview()
+
+    await screen.findByText("3 torrents would be transferred")
+    expect(screen.getByText("1 torrent would be transferred")).toBeTruthy()
+    expect(screen.getAllByText(/from an earlier Transfer/).map(line => line.textContent)).toEqual([
+      "2 files are already on homelab from an earlier Transfer. qui links them there and copies nothing for them.",
+    ])
+  })
+
   it.each([
     ["external_program", "External program"],
     ["delete_failed", "Delete"],

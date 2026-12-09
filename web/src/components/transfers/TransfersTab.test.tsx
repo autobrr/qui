@@ -76,6 +76,7 @@ const detail: TransferDetail = {
     { name: "start", at: "2026-11-17T10:00:00Z", detail: "" },
     { name: "names", at: "2026-11-17T10:00:04Z", detail: "[[\"Film.2019.2160p-ABC.mkv\"]]" },
     { name: "pass by BitTorrent", at: "2026-11-17T10:00:05Z", detail: "" },
+    { name: "links", at: "2026-11-17T10:00:05Z", detail: "{\"rels\":[\"Film.2019.2160p-ABC.mkv\"],\"separate\":true}" },
     { name: "teleport", at: "2026-11-17T10:00:06Z", detail: "" },
     { name: "failed", at: "2026-11-17T10:00:07Z", detail: "" },
   ],

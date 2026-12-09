@@ -624,6 +624,8 @@
         "exportFailed_other": "{{count}} torrents failed to export",
         "transferredDryRun_one": "{{count}} torrent would be transferred",
         "transferredDryRun_other": "{{count}} torrents would be transferred",
+        "transferLinkedFiles_one": "{{count}} file is already on {{target}} from an earlier Transfer. qui links it there and copies nothing for it.",
+        "transferLinkedFiles_other": "{{count}} files are already on {{target}} from an earlier Transfer. qui links them there and copies nothing for them.",
         "deleteWaiting_one": "{{count}} torrent would wait to be deleted",
         "deleteWaiting_other": "{{count}} torrents would wait to be deleted",
         "torrents_one": "{{count}} torrent",

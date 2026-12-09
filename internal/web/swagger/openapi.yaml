@@ -11842,6 +11842,7 @@ components:
         - stayOnSource
         - crossSeedsLeft
         - crossSeedsLeftAtPath
+        - linkedFiles
         - hints
         - newCategories
       properties:
@@ -11883,6 +11884,11 @@ components:
           description: >-
             The part of crossSeedsLeft that reads the files at the same path. qui keeps the files on the source for
             them, also with after removeWithFiles. The others keep their own files through hardlinks
+        linkedFiles:
+          type: integer
+          description: >-
+            The files of the torrent that an earlier Transfer already put on the target, as the files of the torrent
+            that it moved there. qui links them there and copies nothing for them, after it checks each piece
         hints:
           type: array
           items:

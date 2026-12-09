@@ -46,11 +46,15 @@ type Store struct {
 	claims  map[torrentKey]int64
 	helpers map[torrentKey]helperOwner
 	orphans map[torrentKey]time.Time
+	left    map[torrentKey][]LeftCrossSeed
+	// leftWrites orders the writes of left cross-seeds, so that a removal
+	// never takes out an entry that a Transfer wrote after the removal read it.
+	leftWrites sync.Mutex
 }
 
 func NewStore(ctx context.Context, db dbinterface.Querier) (*Store, error) {
 	s := &Store{db: db, claims: make(map[torrentKey]int64), helpers: make(map[torrentKey]helperOwner),
-		orphans: make(map[torrentKey]time.Time)}
+		orphans: make(map[torrentKey]time.Time), left: make(map[torrentKey][]LeftCrossSeed)}
 	if err := s.load(ctx); err != nil {
 		return nil, err
 	}
@@ -99,7 +103,7 @@ func (s *Store) load(ctx context.Context) error {
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("read helper torrents: %w", err)
 	}
-	return nil
+	return s.loadLeft(ctx)
 }
 
 func (s *Store) Create(ctx context.Context, record *Record, leftOnSource ...infohash.Hash) error {

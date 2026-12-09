@@ -95,7 +95,19 @@ In an automation rule, only torrents that the rule matches in that run join a Tr
 
 **Retry** takes the same torrents as the first start. It does not include cross-seeds that stayed on the source.
 
-A cross-seed that stays can move later, to the same target, in a Transfer of its own. qui can then copy its files a second time. The files that qui kept on the source for it can also stay there after it leaves, with no torrent that reads them. [Orphan Scan](./orphan-scan.md) finds those files only while it scans their folder. If no torrent is left in that folder, turn on **Scan Default Save Path** when the folder is below the default save path, or keep a torrent in it. See [Directories no torrent points at](./orphan-scan.md#directories-no-torrent-points-at).
+A cross-seed that qui does not remember, such as one at the same path as the moved torrent, can move later, to the same target, in a Transfer of its own. qui can then copy its files a second time. The files that qui kept on the source for it can also stay there after it leaves, with no torrent that reads them. [Orphan Scan](./orphan-scan.md) finds those files only while it scans their folder. If no torrent is left in that folder, turn on **Scan Default Save Path** when the folder is below the default save path, or keep a torrent in it. See [Directories no torrent points at](./orphan-scan.md#directories-no-torrent-points-at).
+
+### Move a cross-seed that stayed
+
+When a Transfer moves a torrent, a hardlinked cross-seed in another folder can stay on the source. qui remembers that cross-seed together with the moved torrent and the target. qui does this for every value of **After the Transfer**. It happens only when the files of the source are on qui's own disk. qui does not remember a cross-seed at the same path as the moved torrent.
+
+Later, when you start a Transfer of that one cross-seed to the same target, qui makes its files there as hardlinks to the files of the moved torrent. qui copies nothing for those files. It copies only files that the moved torrent does not have, such as an .nfo. The dialog summary says, for example: "2 files are already on homelab from an earlier Transfer. qui links them there and copies nothing for them." The Transfer log and the dry run of a rule say the same.
+
+- qui links only when all of these hold: qui has file access to the target (on qui's own disk or over SSH); the folder where the cross-seed lands and the files of the moved torrent are on one filesystem; the moved torrent is still on the target; and the Transfer moves this one cross-seed alone.
+- A Transfer of several torrents, or a start of many Transfers, copies as before. A Transfer torrent cannot make hardlinks, so it sends every file, and the log says why. Whenever qui cannot link a file, it copies the file, and the log says why.
+- qui checks each linked file against the `.torrent` of the cross-seed before it goes on. If a linked file fails the check, qui removes the link and copies that file. qui removes nothing on the source before that check.
+- With **Remove the torrent and its files from the source**, qui removes the files of the cross-seed on the source only when the earlier Transfer made its own copy of the data on the target. If the earlier Transfer did not, for example when its way was **No copy** or the target had the files before, the source files stay, and the log says why.
+- qui forgets a remembered cross-seed when the cross-seed leaves the source or the moved torrent leaves the target. It checks this once an hour. Deleting either instance also forgets it.
 
 ## Ways
 

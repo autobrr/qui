@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
@@ -24,6 +25,8 @@ type removal struct {
 	removes bool
 	why     string
 	apart   int
+	judged  bool
+	linked  []crossseed.LocalMatch
 }
 
 func keep(why string) removal { return removal{why: why} }
@@ -36,18 +39,48 @@ type movedEntries struct {
 
 func (j *job) apart(ctx context.Context, sharers []crossseed.LocalMatch) removal {
 	if len(sharers) == 0 {
-		return removal{removes: true}
+		return removal{removes: true, judged: true}
 	}
 	moved, err := j.movedEntries(ctx)
 	if err != nil {
-		return keep(folderUnchecked)
+		r := keep(folderUnchecked)
+		r.judged = true
+		return r
 	}
+	r := removal{removes: true, apart: len(sharers), judged: true}
 	for _, m := range sharers {
-		if why := j.sharerApart(ctx, m, moved); why != "" {
-			return keep(why)
+		if !r.removes && (m.MatchType != matchHardlink || !j.rec.Options.LeavesLinked) {
+			continue
+		}
+		why := j.sharerApart(ctx, m, moved)
+		switch {
+		case why == "" && m.MatchType == matchHardlink:
+			r.linked = append(r.linked, m)
+		case why != "" && r.removes:
+			r.removes, r.why = false, why
 		}
 	}
-	return removal{removes: true, apart: len(sharers)}
+	return r
+}
+
+func (j *job) linkedStay(ctx context.Context, r removal) []crossseed.LocalMatch {
+	if r.judged {
+		return r.linked
+	}
+	if !j.rec.Options.LeavesLinked || !models.FilesystemCapabilitiesOf(j.source).TrustedIdentity {
+		return nil
+	}
+	res, err := j.svc.deps.Groups.FindDeleteMatches(ctx, map[int][]string{j.source.ID: j.hashes()})
+	if err != nil {
+		return nil
+	}
+	sharers := slices.DeleteFunc(res.Matches, func(m crossseed.LocalMatch) bool {
+		return m.InstanceID != j.source.ID || m.MatchType != matchHardlink
+	})
+	if len(sharers) == 0 {
+		return nil
+	}
+	return j.apart(ctx, sharers).linked
 }
 
 func (j *job) movedEntries(ctx context.Context) (movedEntries, error) {
