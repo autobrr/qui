@@ -82,6 +82,10 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 	}
 	w := &walk{j: j, planned: infohash.NewSet(j.memberHashes()...), read: map[infohash.Hash]*source{picked: first}}
 	group, _, left, atPath, err := j.svc.groupOf(ctx, j.svc.groupsOf(req), j.source.ID, first, j.rec.Way, req.allowedFor(picked), w.member)
+	if errors.Is(err, errFindGroup) && ctx.Err() == nil {
+		j.logf("qui could not check the cross-seeds on %s, so the Transfer runs as planned: %v.", j.source.Name, err)
+		return w.read, nil
+	}
 	if err != nil {
 		return nil, err
 	}

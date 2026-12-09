@@ -5,6 +5,7 @@ package transfer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -30,6 +31,8 @@ type RouteReader interface {
 	Get(ctx context.Context, sourceInstanceID int) (*models.CrossSeedRoute, error)
 }
 
+var errFindGroup = errors.New("find the torrents that share the files")
+
 type memberReader func(ctx context.Context, hash infohash.Hash, name string) (*source, error)
 
 func (s *Service) readMember(read map[infohash.Hash]*source, instanceID int) memberReader {
@@ -52,7 +55,7 @@ func (s *Service) groupOf(ctx context.Context, groups GroupFinder, instanceID in
 	for frontier := []string{first.hash.String()}; len(frontier) > 0; {
 		res, err := groups.FindDeleteMatches(ctx, map[int][]string{instanceID: frontier})
 		if err != nil {
-			return nil, nil, nil, nil, fmt.Errorf("find the torrents that share the files: %w", err)
+			return nil, nil, nil, nil, fmt.Errorf("%w: %w", errFindGroup, err)
 		}
 		frontier = nil
 		for _, m := range res.Matches {

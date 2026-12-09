@@ -516,3 +516,20 @@ func TestALinkedCrossSeedThatArrivedWhileATransferWaitedFreesTheFilesOfTheTorren
 	require.True(t, q.src.Has(crossSeed))
 	require.Equal(t, contents(s, "links/"+showName), q.tree(q.srcDir), "only the files of the cross-seed stay")
 }
+
+func TestATransferThatWaitedRunsAsPlannedWhenQuiCannotReadANewCrossSeed(t *testing.T) {
+	q := newQueuedRig(t)
+	pack := newPack(t)
+	q.seed(pack)
+	id := q.start(q.request(pack))
+	arrival := q.seedEpisodeOf(pack, episode2)
+	q.src.Edit(arrival, func(t *qbtstub.Torrent) { t.NoFileList = true })
+
+	record := q.ran(id)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Equal(t, []string{pack.hash}, memberHashes(record))
+	require.Contains(t, logOf(record), "qui could not check the cross-seeds on seedbox, so the Transfer runs as planned")
+	require.NotContains(t, logOf(record), replanned)
+	require.True(t, q.src.Has(arrival))
+}

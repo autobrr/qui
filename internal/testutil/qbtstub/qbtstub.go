@@ -59,6 +59,7 @@ type Torrent struct {
 	Private      bool
 	NoMetadata   bool
 	NoExport     bool
+	NoFileList   bool
 	AddedOn      int64
 	CompletionOn int64
 	Uploaded     int64
@@ -710,7 +711,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		http.NotFound(w, r)
 	case "torrents/files":
-		if t, ok := s.torrent(param("hash")); ok {
+		if t, ok := s.torrent(param("hash")); ok && !t.NoFileList {
 			writeJSON(w, s.apiFiles(t))
 			return
 		}
