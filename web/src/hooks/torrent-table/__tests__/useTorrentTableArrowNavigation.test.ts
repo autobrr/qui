@@ -3,14 +3,18 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { TorrentSelectionProvider } from "@/contexts/TorrentSelectionContext"
+import { useTorrentSelection } from "@/hooks/torrent-table/useTorrentSelection"
 import {
   useTorrentTableArrowNavigation,
   type UseTorrentTableArrowNavigationParams
 } from "@/hooks/torrent-table/useTorrentTableArrowNavigation"
 import type { TorrentRow } from "@/components/torrents/tanstackTableFeatures"
+import { COLLAPSED_COPY_GROUPS } from "@/lib/copy-groups"
 import type { Torrent } from "@/types"
 import type { Virtualizer } from "@tanstack/react-virtual"
 import { act, cleanup, renderHook } from "@testing-library/react"
+import { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const scrollToIndex = vi.fn()
@@ -30,11 +34,14 @@ function baseProps(over: Partial<UseTorrentTableArrowNavigationParams> = {}): Us
     safeLoadedRows: 10,
     loadMore: vi.fn(),
     isReadOnly: false,
+    isAllSelected: false,
     selectedTorrent: null,
     selectedKeys: new Set(),
+    rangeRun: null,
     lastSelectedIndexRef: { current: null },
     getSelectionIdentity: (torrent: Torrent) => torrent.hash,
     selectOnly: vi.fn(),
+    extendRange: vi.fn(),
     onTorrentSelect: vi.fn(),
     ...over,
   }
@@ -181,10 +188,288 @@ describe("useTorrentTableArrowNavigation", () => {
     inPanel.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }))
     panel.remove()
 
-    press("ArrowDown", { shiftKey: true })
+    press("ArrowDown", { shiftKey: true, ctrlKey: true })
+    press("ArrowDown", { shiftKey: true, metaKey: true })
+    press("ArrowDown", { shiftKey: true, altKey: true })
     press("ArrowDown", { ctrlKey: true })
+    press("Enter", { shiftKey: true })
 
     expect(props.selectOnly).not.toHaveBeenCalled()
+    expect(props.extendRange).not.toHaveBeenCalled()
+    expect(props.onTorrentSelect).not.toHaveBeenCalled()
     expect(scrollToIndex).not.toHaveBeenCalled()
+  })
+})
+
+interface IntegratedOptions {
+  rowCount?: number
+  safeLoadedRows?: number
+  initialSelectedTorrent?: Torrent | null
+  isReadOnly?: boolean
+}
+
+function renderWithSelection(options: IntegratedOptions = {}) {
+  const initialRows = makeRows(options.rowCount ?? 10)
+  const loadMore = vi.fn()
+  const onTorrentSelectSpy = vi.fn()
+
+  const rendered = renderHook(
+    (over: { isReadOnly?: boolean; rows?: TorrentRow[]; safeLoadedRows?: number }) => {
+      const [selectedTorrent, setSelectedTorrent] = useState<Torrent | null>(
+        () => options.initialSelectedTorrent ?? null
+      )
+      const isReadOnly = over.isReadOnly ?? options.isReadOnly ?? false
+      const activeRows = over.rows ?? initialRows
+      const activeSafeLoadedRows = over.safeLoadedRows ?? options.safeLoadedRows ?? activeRows.length
+
+      const selection = useTorrentSelection({
+        visibleTorrents: activeRows.map(row => row.original),
+        groupExpansion: COLLAPSED_COPY_GROUPS,
+        groupedRows: false,
+        isReadOnly,
+        instanceId: 1,
+        getVisibleRows: () => activeRows,
+      })
+
+      const onTorrentSelect = (torrent: Torrent | null) => {
+        onTorrentSelectSpy(torrent)
+        setSelectedTorrent(torrent)
+      }
+
+      useTorrentTableArrowNavigation({
+        rows: activeRows,
+        virtualizer,
+        safeLoadedRows: activeSafeLoadedRows,
+        loadMore,
+        isReadOnly,
+        isAllSelected: selection.isAllSelected,
+        selectedTorrent,
+        selectedKeys: selection.selectedKeys,
+        rangeRun: selection.rangeRun,
+        lastSelectedIndexRef: selection.lastSelectedIndexRef,
+        getSelectionIdentity: selection.getSelectionIdentity,
+        selectOnly: selection.selectOnly,
+        extendRange: selection.extendRange,
+        onTorrentSelect,
+      })
+
+      return { selection, selectedTorrent }
+    },
+    { initialProps: {}, wrapper: TorrentSelectionProvider }
+  )
+
+  return {
+    ...rendered,
+    rows: initialRows,
+    loadMore,
+    onTorrentSelectSpy,
+    selected: () => [...rendered.result.current.selection.selectedKeys].sort(),
+  }
+}
+
+describe("useTorrentTableArrowNavigation — Shift+Arrow selection", () => {
+  it("extends the selection down and unticks the last row when reversing", () => {
+    const { result, rows, selected } = renderWithSelection()
+    act(() => result.current.selection.selectOnly(rows[5].original, 5))
+
+    press("ArrowDown", { shiftKey: true })
+    expect(selected()).toEqual(["hash5", "hash6"])
+
+    press("ArrowDown", { shiftKey: true })
+    expect(selected()).toEqual(["hash5", "hash6", "hash7"])
+
+    press("ArrowUp", { shiftKey: true })
+    expect(selected()).toEqual(["hash5", "hash6"])
+  })
+
+  it("crosses the start row and drops the rows on the first side", () => {
+    const { result, rows, selected } = renderWithSelection()
+    act(() => result.current.selection.selectOnly(rows[5].original, 5))
+
+    press("ArrowDown", { shiftKey: true })
+    press("ArrowDown", { shiftKey: true })
+    press("ArrowUp", { shiftKey: true })
+    press("ArrowUp", { shiftKey: true })
+    press("ArrowUp", { shiftKey: true })
+
+    expect(selected()).toEqual(["hash4", "hash5"])
+  })
+
+  it("keeps rows ticked before the run after the cursor passes them and comes back", () => {
+    const { result, rows, selected } = renderWithSelection()
+    act(() => {
+      result.current.selection.tickRows([rows[1], rows[5], rows[6]], true)
+      result.current.selection.lastSelectedIndexRef.current = 5
+    })
+
+    press("ArrowDown", { shiftKey: true })
+    press("ArrowDown", { shiftKey: true })
+    expect(selected()).toEqual(["hash1", "hash5", "hash6", "hash7"])
+
+    press("ArrowUp", { shiftKey: true })
+    press("ArrowUp", { shiftKey: true })
+    expect(selected()).toEqual(["hash1", "hash5", "hash6"])
+
+    press("ArrowUp", { shiftKey: true })
+    expect(selected()).toEqual(["hash1", "hash4", "hash5", "hash6"])
+  })
+
+  it("ends the run on a plain arrow key and starts a new run at the new cursor", () => {
+    const { result, rows, selected } = renderWithSelection()
+    act(() => result.current.selection.selectOnly(rows[5].original, 5))
+
+    press("ArrowDown", { shiftKey: true })
+    press("ArrowDown", { shiftKey: true })
+    expect(selected()).toEqual(["hash5", "hash6", "hash7"])
+
+    press("ArrowDown")
+    expect(selected()).toEqual(["hash8"])
+
+    press("ArrowDown", { shiftKey: true })
+    expect(selected()).toEqual(["hash8", "hash9"])
+
+    press("ArrowUp", { shiftKey: true })
+    press("ArrowUp", { shiftKey: true })
+    expect(selected()).toEqual(["hash7", "hash8"])
+  })
+
+  it("ends the run on a click or another selection change and starts a new run at the new cursor", () => {
+    const { result, rows, selected } = renderWithSelection()
+    act(() => result.current.selection.selectOnly(rows[5].original, 5))
+
+    press("ArrowDown", { shiftKey: true })
+    press("ArrowDown", { shiftKey: true })
+    expect(selected()).toEqual(["hash5", "hash6", "hash7"])
+
+    act(() => {
+      result.current.selection.handleCheckboxChange(rows[2].original, rows[2].id, true)
+    })
+
+    press("ArrowDown", { shiftKey: true })
+    expect(selected()).toEqual(["hash2", "hash3", "hash5", "hash6", "hash7"])
+
+    press("ArrowUp", { shiftKey: true })
+    expect(selected()).toEqual(["hash2", "hash5", "hash6", "hash7"])
+  })
+
+  it("acts like the plain arrow key when there is no cursor", () => {
+    const down = renderWithSelection()
+    press("ArrowDown", { shiftKey: true })
+    expect(down.selected()).toEqual(["hash0"])
+    expect(scrollToIndex).toHaveBeenCalledWith(0)
+
+    press("ArrowDown", { shiftKey: true })
+    expect(down.selected()).toEqual(["hash0", "hash1"])
+    down.unmount()
+
+    scrollToIndex.mockClear()
+    const up = renderWithSelection({ rowCount: 10 })
+    press("ArrowUp", { shiftKey: true })
+    expect(up.selected()).toEqual(["hash9"])
+    expect(scrollToIndex).toHaveBeenCalledWith(9)
+  })
+
+  it("does nothing in Select all mode", () => {
+    const { result, selected } = renderWithSelection()
+    act(() => result.current.selection.selectAll())
+
+    const downEvent = press("ArrowDown", { shiftKey: true })
+    const upEvent = press("ArrowUp", { shiftKey: true })
+
+    expect(downEvent.defaultPrevented).toBe(false)
+    expect(upEvent.defaultPrevented).toBe(false)
+    expect(result.current.selection.isAllSelected).toBe(true)
+    expect(selected()).toEqual([])
+    expect(scrollToIndex).not.toHaveBeenCalled()
+  })
+
+  it("does nothing on a read-only instance", () => {
+    const { selected, onTorrentSelectSpy } = renderWithSelection({
+      isReadOnly: true,
+      initialSelectedTorrent: { hash: "hash5" } as Torrent,
+    })
+
+    const downEvent = press("ArrowDown", { shiftKey: true })
+    const upEvent = press("ArrowUp", { shiftKey: true })
+
+    expect(downEvent.defaultPrevented).toBe(false)
+    expect(upEvent.defaultPrevented).toBe(false)
+    expect(selected()).toEqual([])
+    expect(onTorrentSelectSpy).not.toHaveBeenCalled()
+    expect(scrollToIndex).not.toHaveBeenCalled()
+  })
+
+  it.each<[string, () => HTMLElement]>([
+    ["a dialog", () => {
+      const dialog = document.createElement("div")
+      dialog.setAttribute("role", "dialog")
+      dialog.appendChild(document.createElement("button"))
+      return dialog
+    }],
+    ["a combobox", () => {
+      const combo = document.createElement("div")
+      combo.setAttribute("role", "combobox")
+      combo.appendChild(document.createElement("button"))
+      return combo
+    }],
+  ])("stays quiet in %s", (_name, makeTarget) => {
+    const { result, rows, selected } = renderWithSelection()
+    act(() => result.current.selection.selectOnly(rows[5].original, 5))
+
+    const root = makeTarget()
+    document.body.appendChild(root)
+    const dispatchTarget = root.firstElementChild ?? root
+    const event = new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, bubbles: true, cancelable: true })
+    act(() => {
+      dispatchTarget.dispatchEvent(event)
+    })
+    root.remove()
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(selected()).toEqual(["hash5"])
+    expect(scrollToIndex).not.toHaveBeenCalled()
+  })
+
+  it("scrolls to the cursor, loads more rows near the end, and keeps the run across loaded pages", () => {
+    const allRows = makeRows(200)
+    const { result, rerender, selected, loadMore } = renderWithSelection({
+      rowCount: 200,
+      safeLoadedRows: 100,
+    })
+    act(() => result.current.selection.selectOnly(allRows[58].original, 58))
+
+    press("ArrowDown", { shiftKey: true })
+    expect(scrollToIndex).toHaveBeenCalledWith(59)
+    expect(loadMore).toHaveBeenCalledTimes(1)
+
+    rerender({ rows: allRows, safeLoadedRows: 200 })
+
+    press("ArrowDown", { shiftKey: true })
+    expect(scrollToIndex).toHaveBeenCalledWith(60)
+    expect(selected()).toEqual(["hash58", "hash59", "hash60"])
+
+    press("ArrowUp", { shiftKey: true })
+    expect(selected()).toEqual(["hash58", "hash59"])
+  })
+
+  it("moves the details panel while open and keeps it open at the boundary", () => {
+    const rows = makeRows(3)
+    const { result, onTorrentSelectSpy } = renderWithSelection({
+      rowCount: 3,
+      initialSelectedTorrent: rows[1].original,
+    })
+    act(() => result.current.selection.selectOnly(rows[1].original, 1))
+
+    press("ArrowDown", { shiftKey: true })
+    expect(result.current.selectedTorrent?.hash).toBe("hash2")
+    expect(onTorrentSelectSpy).toHaveBeenCalledTimes(1)
+
+    press("ArrowDown", { shiftKey: true })
+    expect(result.current.selectedTorrent?.hash).toBe("hash2")
+    expect(onTorrentSelectSpy).toHaveBeenCalledTimes(1)
+
+    press("ArrowUp", { shiftKey: true })
+    expect(result.current.selectedTorrent?.hash).toBe("hash1")
+    expect(onTorrentSelectSpy).toHaveBeenCalledTimes(2)
   })
 })
