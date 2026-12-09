@@ -71,7 +71,7 @@ type job struct {
 	flushedPieces  int
 	meter          *meter
 	links          leftLinks
-	failedLinks    int
+	brokenLinks    bool
 	groups         GroupFinder
 }
 

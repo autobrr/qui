@@ -632,7 +632,7 @@ func (s *Service) commit(id int64) bool {
 }
 
 func (s *Service) newJob(record *Record) *job {
-	return &job{svc: s, rec: record, unanswered: map[string]bool{}, away: map[int]bool{}}
+	return &job{svc: s, rec: record, unanswered: map[string]bool{}, away: map[int]bool{}, made: map[*groupFile]int64{}}
 }
 
 func (s *Service) Wait() {

@@ -82,9 +82,6 @@ func (j *job) linkLeft(ctx context.Context) error {
 	case WayNone:
 		return nil
 	}
-	if j.made == nil {
-		j.made = map[*groupFile]int64{}
-	}
 	if err := j.unlinkRecorded(ctx); err != nil {
 		return err
 	}
@@ -142,10 +139,8 @@ func (j *job) linkLeft(ctx context.Context) error {
 		linked = append(linked, f)
 		size += f.size
 	}
-	if len(linked) < len(todo) {
-		if err := j.recordLinks(ctx, linked); err != nil {
-			return err
-		}
+	if err := j.recordLinks(ctx, linked); err != nil {
+		return err
 	}
 	switch n := len(linked); {
 	case n == 1:

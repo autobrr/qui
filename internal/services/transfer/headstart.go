@@ -157,7 +157,7 @@ func (j *job) checkHeadStart(ctx context.Context, p *part) error {
 }
 
 func (j *job) linkFailed(ctx context.Context, f *groupFile, why string) error {
-	j.failedLinks++
+	j.brokenLinks = true
 	j.logf("The link of %s on %s %s, so qui removes the link and copies the file.", f.rel, j.target.Name, why)
 	if err := j.dropLink(ctx, f); err != nil || j.linksCopyLater(f) {
 		return err
@@ -186,7 +186,7 @@ func (j *job) sameLinkEdges(ctx context.Context, p *part, states []qbt.PieceStat
 			return err
 		}
 	}
-	if j.failedLinks == 0 {
+	if !j.brokenLinks {
 		return nil
 	}
 	return j.recordLinks(ctx, linked)
