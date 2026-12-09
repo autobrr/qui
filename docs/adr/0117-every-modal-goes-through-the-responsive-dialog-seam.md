@@ -19,7 +19,6 @@ One store in `web/src/hooks/useVisualViewport.ts` reads the visual viewport for 
 - The keyboard of Safari and Android, the space for the fade band at the top of an iOS Home Screen app, the safe areas, the auto-focus on touch screens, and the phone breakpoint live in one module.
 - From 640 px up, an iPad shows dialogs and popovers, not bottom drawers across the full width. The page layouts keep their own widths: the torrent cards below 768 px and the footer nav below 1024 px.
 - `modalPermanentExceptions` in `web/scripts/modal-guard.mjs` lists the files that keep a raw primitive, each with its reason and the bans that it lifts (the dialogs, the drawers, or both): the primitives and their tests, the seam, the command picker, Find, the restart overlay, the custom theme editor, and the Konami game.
-- `web/scripts/modal-migration-allowlist.json` holds the files that still open a raw dialog or alert dialog until their migration. They may keep those, and the drawer and bottom-sheet bans still apply to them. `go run ./scripts/ratchet` fails when it gains a file that the base branch does not list, and `web/scripts/eslint-config.test.mjs` fails when a listed file no longer imports a raw modal. The list ends empty and goes away.
 
 ## Considered options
 

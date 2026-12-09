@@ -117,19 +117,19 @@ func (s *Service) batchGroups() GroupFinder {
 	return s.deps.Groups
 }
 
-func (s *Service) groupToTake(ctx context.Context, req Request, instanceID int, picked infohash.Hash, first *source, way Way) (group []*source, stay, left []infohash.Hash, leftAtPath int, err error) {
-	group, stay, left, atPath, err := s.groupOf(ctx, s.groupsOf(req), instanceID, first, way, req.allowedFor(picked), s.readMember(req.read, instanceID))
+func (s *Service) groupToTake(ctx context.Context, req Request, instanceID int, picked infohash.Hash, first *source, way Way) (group []*source, stay, left, atPath []infohash.Hash, err error) {
+	group, stay, left, atPath, err = s.groupOf(ctx, s.groupsOf(req), instanceID, first, way, req.allowedFor(picked), s.readMember(req.read, instanceID))
 	if err != nil {
-		return nil, nil, nil, 0, err
+		return nil, nil, nil, nil, err
 	}
 	heldByOther := s.heldByOther(&req)
 	if req.replanning != 0 {
-		return group, stay, slices.DeleteFunc(left, heldByOther), len(slices.DeleteFunc(atPath, heldByOther)), nil
+		return group, stay, slices.DeleteFunc(left, heldByOther), slices.DeleteFunc(atPath, heldByOther), nil
 	}
 	if slices.ContainsFunc(left, heldByOther) {
-		return nil, nil, nil, 0, fmt.Errorf("%w: another Transfer moves a cross-seed that reads the same files", ErrClaimed)
+		return nil, nil, nil, nil, fmt.Errorf("%w: another Transfer moves a cross-seed that reads the same files", ErrClaimed)
 	}
-	return group, stay, left, len(atPath), nil
+	return group, stay, left, atPath, nil
 }
 
 func (s *Service) heldByOther(req *Request) func(infohash.Hash) bool {

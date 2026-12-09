@@ -354,6 +354,7 @@ type transferSummaryResponse struct {
 	StayOnSource         int              `json:"stayOnSource"`
 	CrossSeedsLeft       int              `json:"crossSeedsLeft"`
 	CrossSeedsLeftAtPath int              `json:"crossSeedsLeftAtPath"`
+	LinkedFiles          int              `json:"linkedFiles"`
 	Hints                []transfer.Hint  `json:"hints"`
 	NewCategories        []string         `json:"newCategories"`
 }
@@ -374,9 +375,13 @@ func (h *TransfersHandler) Summary(w http.ResponseWriter, r *http.Request) {
 		RespondError(w, http.StatusInternalServerError, "Failed to plan the Transfer")
 		return
 	}
+	RespondJSON(w, r, http.StatusOK, summaryResponse(summary))
+}
+
+func summaryResponse(summary *transfer.Summary) transferSummaryResponse {
 	res := transferSummaryResponse{Way: summary.Way, Bytes: summary.Bytes, Members: make([]transferMember, len(summary.Members)),
 		Free: summary.Free, FreeKnown: summary.FreeKnown, NoFileAccess: summary.NoFileAccess,
-		StayOnSource: summary.Stay, CrossSeedsLeft: len(summary.Left), CrossSeedsLeftAtPath: summary.LeftAtPath, Hints: summary.Hints, NewCategories: summary.NewCategories}
+		StayOnSource: summary.Stay, CrossSeedsLeft: len(summary.Left), CrossSeedsLeftAtPath: summary.LeftAtPath, LinkedFiles: summary.Linked, Hints: summary.Hints, NewCategories: summary.NewCategories}
 	if res.Hints == nil {
 		res.Hints = []transfer.Hint{}
 	}
@@ -391,7 +396,7 @@ func (h *TransfersHandler) Summary(w http.ResponseWriter, r *http.Request) {
 		res.Members[i] = transferMember{Hash: m.Hash.String(), Name: m.Name, TargetInstanceID: m.TargetInstanceID,
 			SavePath: m.Placement.SavePath, SourceSavePath: m.SourceSavePath, Category: m.Placement.Category, Tags: tags}
 	}
-	RespondJSON(w, r, http.StatusOK, res)
+	return res
 }
 
 func (h *TransfersHandler) respondActionError(w http.ResponseWriter, err error, action string) {

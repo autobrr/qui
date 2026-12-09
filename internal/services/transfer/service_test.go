@@ -80,6 +80,7 @@ type disk struct {
 	failOpenRoots   int
 	lostAt          func(op, name string) bool
 	noIdentity      string
+	sameFilesystem  func(p1, p2 string) bool
 
 	mu                   sync.Mutex
 	writes               []diskWrite
@@ -115,6 +116,9 @@ func (d *disk) Statfs(ctx context.Context, path string) (*fsops.StatfsResult, er
 func (d *disk) SameFilesystem(ctx context.Context, p1, p2 string) (bool, error) {
 	if d.otherFilesystem {
 		return false, nil
+	}
+	if d.sameFilesystem != nil {
+		return d.sameFilesystem(p1, p2), nil
 	}
 	return d.Backend.SameFilesystem(ctx, p1, p2)
 }

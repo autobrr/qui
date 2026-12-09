@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-
 const modalMessage = 'Open a modal through ResponsiveDialog from @/components/kit/ResponsiveDialog, with kind="quick" for an action, a picker, or a single field and kind="form" for a form, and ask a question before a step with ConfirmDialog from @/components/kit/ConfirmDialog. Read src/components/kit/AGENTS.md and docs/adr/0117-every-modal-goes-through-the-responsive-dialog-seam.md. A side panel takes SheetContent with side="left" or side="right".'
 
 const dialogImportPatterns = [{
@@ -51,19 +49,13 @@ export const modalPermanentExceptions = {
   'src/components/konami/RabbitRunDialog.tsx': { lifts: ['dialog'], reason: 'The game fills its dialog.' },
 }
 
-export const modalMigrationAllowlist = JSON.parse(readFileSync(new URL('./modal-migration-allowlist.json', import.meta.url), 'utf8'))
-
 export function modalLifts(file) {
-  if (file in modalPermanentExceptions) return modalPermanentExceptions[file].lifts
-  if (file in modalMigrationAllowlist) return ['dialog']
-  return []
+  return modalPermanentExceptions[file]?.lifts ?? []
 }
-
-export const modalExemptFiles = [...Object.keys(modalPermanentExceptions), ...Object.keys(modalMigrationAllowlist)]
 
 function exemptionGroups() {
   const groups = new Map()
-  for (const file of modalExemptFiles) {
+  for (const file of Object.keys(modalPermanentExceptions)) {
     const key = modalLifts(file).join('+')
     groups.set(key, [...(groups.get(key) ?? []), file])
   }

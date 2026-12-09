@@ -155,3 +155,8 @@ func parseSuppressions(raw []byte) (counts, error) {
 	}
 	return got, nil
 }
+
+func showAtBase(base, path string) ([]byte, error) {
+	//nolint:gosec // the developer or CI picks -base
+	return exec.CommandContext(context.Background(), "git", "show", base+":"+path).Output()
+}

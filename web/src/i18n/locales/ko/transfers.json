@@ -228,6 +228,7 @@
     "crossSeedsLeft_other": "\"크로스시드도 함께 옮기기\"가 꺼져 있어 크로스시드 {{count}}개는 {{source}}에 남습니다.",
     "crossSeedsLeftLinked_other": "\"크로스시드도 함께 옮기기\"가 꺼져 있어 크로스시드 {{count}}개는 {{source}}에 남습니다. 하드링크로 자체 파일을 유지합니다.",
     "crossSeedsLeftAtPath_other": "\"크로스시드도 함께 옮기기\"가 꺼져 있어 크로스시드 {{count}}개는 {{source}}에 남습니다. 같은 경로에서 이 파일을 읽으므로 파일은 {{source}}에 남으며, 크로스시드가 떠나도 qui는 파일을 제거하지 않습니다. 하드링크나 reflink를 쓰는 크로스시드라면 이 문제가 없습니다.",
+    "linkedFiles_other": "이전 전송으로 {{count}}개 파일이 이미 {{target}}에 있습니다. qui가 그 파일을 링크하며, 링크에 실패한 파일만 복사합니다.",
     "crossSeed": "크로스시드",
     "crossSeedInstance": "{{instance}}(으)로"
   },

@@ -49,7 +49,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   summary = {
-    way: "sftp", bytes: 4 * GiB, free: 100 * GiB, freeKnown: true, noFileAccess: false, stayOnSource: 0, crossSeedsLeft: 0, crossSeedsLeftAtPath: 0, hints: [], newCategories: [],
+    way: "sftp", bytes: 4 * GiB, free: 100 * GiB, freeKnown: true, noFileAccess: false, stayOnSource: 0, crossSeedsLeft: 0, crossSeedsLeftAtPath: 0, linkedFiles: 0, hints: [], newCategories: [],
     members: [
       { hash: "aaaa", name: "Show.S01.1080p-GRP", targetInstanceId: 2, savePath: "/srv/tv", sourceSavePath: "/srv/tv", category: "", tags: [] },
       { hash: "bbbb", name: "Show.S01.1080p-GRP.cs", targetInstanceId: 3, savePath: "/srv/cs", sourceSavePath: "/seed/cs", category: "", tags: [] },
@@ -549,6 +549,14 @@ describe("the Transfer dialog", () => {
     await waitFor(() => expect(summaryText()).toContain(notes[0]))
     for (const note of notes) expect(summaryText()).toContain(note)
     expect(summaryText()).not.toContain("leave seedbox")
+  })
+
+  it("says how many files are already on the target from an earlier Transfer", async () => {
+    summary = { ...summary, members: summary.members.slice(0, 1), linkedFiles: 2 }
+    renderDialog()
+    await pickTarget("homelab")
+
+    await waitFor(() => expect(summaryText()).toContain("2 files are already on homelab from an earlier Transfer. qui links them there, or copies a file whose link fails."))
   })
 
   it("names only the cross-seeds that stay when the files stay on the source anyway", async () => {

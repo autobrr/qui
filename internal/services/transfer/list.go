@@ -16,6 +16,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/autobrr/qui/internal/dbinterface"
+	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -451,6 +452,19 @@ func (s *Service) purge() {
 		log.Error().Err(err).Msg("transfer: cannot forget helper torrents that are gone")
 	case n > 0:
 		log.Debug().Int("helpers", n).Msg("transfer: forgot helper torrents of removed Transfers that are gone")
+	}
+	instances, err := s.deps.Instances.List(s.ctx)
+	if err != nil {
+		return
+	}
+	n, err = s.deps.Store.ForgetGoneLeft(s.ctx, gone, func(id int) bool {
+		return slices.ContainsFunc(instances, func(inst *models.Instance) bool { return inst.ID == id })
+	})
+	switch {
+	case err != nil && s.ctx.Err() == nil:
+		log.Error().Err(err).Msg("transfer: cannot forget left cross-seeds that are gone")
+	case n > 0:
+		log.Debug().Int("entries", n).Msg("transfer: forgot left cross-seeds whose torrents are gone")
 	}
 }
 

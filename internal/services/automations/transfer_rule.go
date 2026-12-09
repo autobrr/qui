@@ -270,6 +270,7 @@ type transferDetails struct {
 	TargetInstanceID int          `json:"targetInstanceId"`
 	Way              transfer.Way `json:"way,omitempty"`
 	Count            int          `json:"count"`
+	Linked           int          `json:"linked,omitzero"`
 	Refused          bool         `json:"refused,omitzero"`
 }
 
@@ -327,6 +328,7 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 	}
 	var order []group
 	items := map[group][]models.ActivityTorrent{}
+	linked := map[group]int{}
 	for _, pending := range transfers {
 		reason := pending.failureReason
 		if reason == "" && pending.previewErr != nil {
@@ -350,13 +352,14 @@ func (s *Service) recordDryRunTransfers(ctx context.Context, r *stepRun, transfe
 			order = append(order, key)
 		}
 		items[key] = append(items[key], item)
+		linked[key] += preview.Linked
 	}
 	for _, key := range order {
 		groupItems := items[key]
 		sortActivityRunItems(groupItems)
 		r.record(ctx, stepActivity{
 			action:  models.ActivityActionTransferredToInstance,
-			details: transferDetails{TargetInstanceID: key.target, Way: key.way, Count: len(groupItems)},
+			details: transferDetails{TargetInstanceID: key.target, Way: key.way, Count: len(groupItems), Linked: linked[key]},
 			items:   func() []models.ActivityTorrent { return groupItems },
 		})
 	}

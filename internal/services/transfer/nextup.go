@@ -81,7 +81,7 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 		return nil, permanent("%v", err)
 	}
 	w := &walk{j: j, planned: infohash.NewSet(j.memberHashes()...), read: map[infohash.Hash]*source{picked: first}}
-	group, _, left, atPath, err := j.svc.groupOf(ctx, j.svc.groupsOf(req), j.source.ID, first, j.rec.Way, req.allowedFor(picked), w.member)
+	group, stay, left, atPath, err := j.svc.groupOf(ctx, j.svc.groupsOf(req), j.source.ID, first, j.rec.Way, req.allowedFor(picked), w.member)
 	if errors.Is(err, errFindGroup) && ctx.Err() == nil {
 		j.logf("qui could not check the cross-seeds on %s, so the Transfer runs as planned: %v.", j.source.Name, err)
 		return w.read, nil
@@ -93,7 +93,11 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 	stays, added, chosen, chosenAtPath := w.staysOf(left, infohash.NewSet(atPath...))
 	if len(changes) == 0 {
 		w.logStays(chosen, chosenAtPath)
-		return w.keep(ctx, stays, added)
+		if n := len(slices.DeleteFunc(slices.Clone(stay), func(hash infohash.Hash) bool { return slices.Contains(j.rec.Options.LeavesLinked, hash.String()) })); n > 0 {
+			j.logf("%s", stayLine(n, j.source, j.target))
+		}
+		linked := slices.DeleteFunc(left, func(hash infohash.Hash) bool { return !stays.Has(hash) || slices.Contains(atPath, hash) })
+		return w.keep(ctx, stays, added, slices.Concat(stay, linked))
 	}
 	j.logf("The source changed while the Transfer waited: %s. qui planned the Transfer again.", strings.Join(changes, ", "))
 	w.logStays(chosen, chosenAtPath)
@@ -101,12 +105,18 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 	return j.planAgain(ctx, req, group, arrived)
 }
 
-func (w *walk) keep(ctx context.Context, stays *infohash.Set, added bool) (map[infohash.Hash]*source, error) {
+func (w *walk) keep(ctx context.Context, stays *infohash.Set, added bool, linked []infohash.Hash) (map[infohash.Hash]*source, error) {
 	j := w.j
+	next := *j.rec
+	next.Options.LeavesLinked = slices.Clone(next.Options.LeavesLinked)
+	for _, hash := range linked {
+		if !slices.Contains(next.Options.LeavesLinked, hash.String()) {
+			next.Options.LeavesLinked, added = append(next.Options.LeavesLinked, hash.String()), true
+		}
+	}
 	if !added {
 		return w.read, nil
 	}
-	next := *j.rec
 	next.Members = slices.Clone(j.rec.Members)
 	leaveFilesToSource(next.Members, next.Way, next.Options.After, true)
 	if err := j.holdPlan(ctx, &next, stays.Hashes()); err != nil {

@@ -313,12 +313,15 @@ function SummaryNotes({ state, className }: { state: SummaryState; className?: s
   const instanceName = useInstanceName()
   const incognito = useIncognito()
   const shown = state.kind === "summary" ? state.summary : null
-  if (!shown || (shown.freeKnown && shown.hints.length === 0 && shown.newCategories.length === 0 && shown.crossSeedsLeft === 0)) return null
+  if (!shown || (shown.freeKnown && shown.hints.length === 0 && shown.newCategories.length === 0 && shown.crossSeedsLeft === 0 && shown.linkedFiles === 0)) return null
   return (
     <div className={cn("space-y-1.5", className)}>
       {state.kind === "summary" && crossSeedsLeftNotes(state.summary, state.after).map(note => (
         <Note key={note.key}>{t(note.key, { count: note.count, source: instanceName(state.sourceInstanceId) })}</Note>
       ))}
+      {shown.linkedFiles > 0 && state.kind === "summary" && (
+        <Note>{t("summary.linkedFiles", { count: shown.linkedFiles, target: instanceName(state.targetInstanceId) })}</Note>
+      )}
       {shown.newCategories.length > 0 && state.kind === "summary" && (
         <Note>{t("summary.newCategories", {
           count: shown.newCategories.length,
