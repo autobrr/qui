@@ -46,7 +46,7 @@ func TestATransferThatLeavesALinkedCrossSeedSendsTheRequestsOfDevelop(t *testing
 		{after: transfer.AfterKeepStopped, want: requests{side(30, 8, 11, export), side(12, 4, 1, prefs)}},
 	} {
 		t.Run(fmt.Sprintf("%s cached %v", tc.after, tc.cached), func(t *testing.T) {
-			r := newLeftRig(t, func(c *transfer.Config) { c.SnapshotAge = 2500 * time.Millisecond })
+			r := newLeftRig(t, func(c *transfer.Config) { c.SnapshotAge = time.Hour })
 			if tc.cached {
 				r.sync.SetFilesManager(filesmanager.NewService(r.db))
 			}
@@ -84,7 +84,7 @@ func TestALaterTransferOfALeftCrossSeedChecksTheLinksWithOneHelperTorrent(t *tes
 		{name: "with an entry and no file-list cache", entry: true, want: requests{side(21, 5, 7, export), side(21, 5, 6, nil)}, writes: linked},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			r := newLeftRig(t, func(c *transfer.Config) { c.SnapshotAge = 2500 * time.Millisecond })
+			r := newLeftRig(t, func(c *transfer.Config) { c.SnapshotAge = time.Hour })
 			if tc.cached {
 				r.sync.SetFilesManager(filesmanager.NewService(r.db))
 			}
