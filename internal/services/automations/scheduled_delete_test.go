@@ -5,6 +5,7 @@ package automations
 
 import (
 	"encoding/json/v2"
+	"maps"
 	"strings"
 	"testing"
 
@@ -39,9 +40,7 @@ type scheduledRig struct {
 func scheduledTorrent(fields map[string]any) map[string]any {
 	torrent := map[string]any{"name": "Example.Movie.2024.1080p.WEB-DL-GRP", "state": "stalledUP", "progress": 1, "size": 10,
 		"save_path": "/data", "content_path": "/data/Example.Movie.2024.1080p.WEB-DL-GRP", "added_on": scheduledAdded}
-	for key, value := range fields {
-		torrent[key] = value
-	}
+	maps.Copy(torrent, fields)
 	return torrent
 }
 
@@ -106,7 +105,7 @@ func (r *scheduledRig) deletes() map[string]bool {
 		if write.path != "torrents/delete" {
 			continue
 		}
-		for _, hash := range strings.Split(write.form.Get("hashes"), "|") {
+		for hash := range strings.SplitSeq(write.form.Get("hashes"), "|") {
 			deletes[hash] = write.form.Get("deleteFiles") == "true"
 		}
 	}

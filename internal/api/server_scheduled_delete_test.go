@@ -5,6 +5,7 @@ package api
 
 import (
 	"encoding/json/v2"
+	"maps"
 	"net/http"
 	"strconv"
 	"testing"
@@ -132,9 +133,7 @@ func TestScheduleDeleteRefusesTermsWithoutAPositiveSeedingTimeOrRatio(t *testing
 	} {
 		t.Run(name, func(t *testing.T) {
 			body := map[string]any{"action": "scheduleDelete", "hashes": []string{scheduleHashA}}
-			for field, value := range terms {
-				body[field] = value
-			}
+			maps.Copy(body, terms)
 			status, answer := rig.bulk(t, rig.first, "", cookie, body)
 			require.Equal(t, http.StatusBadRequest, status, answer)
 			require.Empty(t, rig.deps.ScheduledDeletes.List(rig.first))
