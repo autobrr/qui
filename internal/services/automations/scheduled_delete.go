@@ -1,0 +1,123 @@
+// Copyright (c) 2026, s0up and the autobrr contributors.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package automations
+
+import (
+	"context"
+	"slices"
+	"strconv"
+
+	qbt "github.com/autobrr/go-qbittorrent"
+
+	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/scheduleddelete"
+)
+
+const scheduledDeleteRuleName = "Scheduled delete"
+
+type scheduledDeletes interface {
+	List(instanceID int) []scheduleddelete.Schedule
+	Lookup(instanceID int, hash string) (scheduleddelete.Schedule, bool)
+	Deleted(ctx context.Context, instanceID int, torrents []scheduleddelete.Deleted)
+}
+
+func (s *Service) SetScheduledDeletes(module scheduledDeletes) {
+	s.scheduledDeletes = module
+}
+
+type scheduledRules struct {
+	rules     []*models.Automation
+	schedules map[int]map[string]scheduleddelete.Schedule
+}
+
+func isScheduledRule(rule *models.Automation) bool {
+	return rule.ID < 0
+}
+
+func (s *Service) scheduledRules(instanceID int) scheduledRules {
+	if s.scheduledDeletes == nil {
+		return scheduledRules{}
+	}
+	schedules := s.scheduledDeletes.List(instanceID)
+	if len(schedules) == 0 {
+		return scheduledRules{}
+	}
+	built := scheduledRules{schedules: make(map[int]map[string]scheduleddelete.Schedule)}
+	byTerms := make(map[scheduleddelete.Terms]*models.Automation)
+	for _, schedule := range schedules {
+		rule := byTerms[schedule.Terms]
+		if rule == nil {
+			rule = scheduledDeleteRule(instanceID, s.scheduledRuleID(schedule.Terms), schedule.Terms)
+			byTerms[schedule.Terms] = rule
+			built.rules = append(built.rules, rule)
+			built.schedules[rule.ID] = make(map[string]scheduleddelete.Schedule)
+		}
+		built.schedules[rule.ID][schedule.Hash] = schedule
+	}
+	return built
+}
+
+func (s *Service) scheduledRuleID(terms scheduleddelete.Terms) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.scheduledRuleIDs == nil {
+		s.scheduledRuleIDs = make(map[scheduleddelete.Terms]int)
+	}
+	id, ok := s.scheduledRuleIDs[terms]
+	if !ok {
+		id = -len(s.scheduledRuleIDs) - 1
+		s.scheduledRuleIDs[terms] = id
+	}
+	return id
+}
+
+func scheduledDeleteRule(instanceID, id int, terms scheduleddelete.Terms) *models.Automation {
+	reached := &models.RuleCondition{Operator: models.OperatorOr}
+	if seconds, ok := terms.SeedingTimeSeconds(); ok {
+		reached.Conditions = append(reached.Conditions, &models.RuleCondition{
+			Field: models.FieldSeedingTime, Operator: models.OperatorGreaterThanOrEqual, Value: strconv.FormatInt(seconds, 10),
+		})
+	}
+	if ratio, ok := terms.Ratio(); ok {
+		reached.Conditions = append(reached.Conditions, &models.RuleCondition{
+			Field: models.FieldRatio, Operator: models.OperatorGreaterThanOrEqual, Value: strconv.FormatFloat(ratio, 'f', -1, 64),
+		})
+	}
+	mode := DeleteModeKeepFiles
+	if terms.DeleteFiles() {
+		mode = DeleteModeWithFiles
+	}
+	return &models.Automation{
+		ID:             id,
+		Owner:          models.InstanceRuleOwner(instanceID),
+		Name:           scheduledDeleteRuleName,
+		TrackerPattern: "*",
+		Enabled:        true,
+		Notify:         true,
+		Conditions: &models.ActionConditions{Delete: &models.DeleteAction{
+			Enabled: true,
+			Mode:    mode,
+			Condition: &models.RuleCondition{Operator: models.OperatorAnd, Conditions: []*models.RuleCondition{
+				{Field: models.FieldProgress, Operator: models.OperatorGreaterThanOrEqual, Value: "100"},
+				reached,
+			}},
+		}},
+	}
+}
+
+func (s *Service) stillScheduled(instanceID int, scheduled scheduledRules, ruleID int, hashes []string) []string {
+	planned, ok := scheduled.schedules[ruleID]
+	if !ok {
+		return hashes
+	}
+	return slices.DeleteFunc(slices.Clone(hashes), func(hash string) bool {
+		current, ok := s.scheduledDeletes.Lookup(instanceID, hash)
+		return !ok || current.Terms != planned[hash].Terms
+	})
+}
+
+func (r scheduledRules) scheduleOf(ruleID int, torrent *qbt.Torrent) (scheduleddelete.Schedule, bool) {
+	schedule, ok := r.schedules[ruleID][torrent.Hash]
+	return schedule, ok && schedule.AddedOn == torrent.AddedOn
+}

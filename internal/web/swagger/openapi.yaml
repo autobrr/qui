@@ -2754,9 +2754,11 @@ paths:
                     - addTrackers
                     - removeTrackers
                     - toggleSequentialDownload
+                    - scheduleDelete
+                    - cancelScheduledDelete
                 deleteFiles:
                   type: boolean
-                  description: Only for delete action
+                  description: For delete, whether the files go too. For scheduleDelete, whether the files go when the Scheduled delete runs.
                 tags:
                   type: string
                   description: Comma-separated list of tags for tag-related actions.
@@ -2807,9 +2809,23 @@ paths:
                 trackerURLs:
                   type: string
                   description: Newline-separated tracker URLs for addTrackers/removeTrackers actions.
+                seedingTimeSeconds:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  description: For scheduleDelete, the seeding time in seconds after which qui deletes a complete torrent. Give it, ratio, or both; qui deletes at the first one reached. scheduleDelete and cancelScheduledDelete exist only while the Experimental feature scheduledDelete is on; otherwise they answer as an unknown action.
+                ratio:
+                  type: number
+                  format: double
+                  description: For scheduleDelete, the ratio at which qui deletes a complete torrent. Must be greater than 0.
+                blockCrossSeeds:
+                  type: boolean
+                  description: For scheduleDelete, whether qui puts the hash on the cross-seed Blocklist of the instance when it deletes the torrent.
       responses:
         '200':
           description: Action performed successfully
+        '400':
+          description: The request is not valid, for example scheduleDelete with neither seedingTimeSeconds nor ratio, or with a value of 0 or less.
         '409':
           description: A Transfer or a Share holds the torrent. The message says why.
         '503':

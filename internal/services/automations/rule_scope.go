@@ -24,6 +24,7 @@ const (
 	scopeOtherTracker
 	scopeSkipWindow
 	scopeNoValue
+	scopeNotScheduled
 )
 
 type ruleScope struct {
@@ -33,6 +34,7 @@ type ruleScope struct {
 	keyByHash map[string]string
 	domains   map[string][]string
 	matches   map[string]map[string]bool
+	scheduled scheduledRules
 
 	globalMove bool
 }
@@ -62,6 +64,11 @@ func newRuleScope(rules []*models.Automation, skipped map[string]struct{}, track
 func (r *ruleScope) answer(rule *models.Automation, torrent *qbt.Torrent) scopeAnswer {
 	if _, skipped := r.skipped[torrent.Hash]; skipped {
 		return scopeSkipWindow
+	}
+	if isScheduledRule(rule) {
+		if _, ok := r.scheduled.scheduleOf(rule.ID, torrent); !ok {
+			return scopeNotScheduled
+		}
 	}
 	if !r.matchesPattern(rule.TrackerPattern, torrent) {
 		return scopeOtherTracker
