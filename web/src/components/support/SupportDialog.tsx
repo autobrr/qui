@@ -60,7 +60,7 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
-    if (!open && confirmPhase.step !== "idle") setConfirmPhase({ step: "idle" })
+    if (confirmPhase.step !== "idle") setConfirmPhase({ step: "idle" })
   }
 
   const returnFocus = useReturnFocus()
@@ -100,7 +100,10 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
         closeButton
         open={mainOpen}
         onOpenChange={(next) => {
-          if (!next) onOpenChange(false)
+          if (!next) {
+            mainHandoff.cancel()
+            onOpenChange(false)
+          }
         }}
         headerStart={isSupporter ? <Heart className="size-4 shrink-0 fill-current text-red-500" /> : undefined}
         title={title}
@@ -117,7 +120,8 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
           focusContent(event)
         }}
         onCloseAutoFocus={(event) => {
-          mainHandoff.onCloseAutoFocus(event)
+          if (open) mainHandoff.onCloseAutoFocus(event)
+          else mainHandoff.cancel()
           if (!event.defaultPrevented) returnFocus.restore(event)
         }}
         footer={phone && !isSupporter && !state.addingKey ? <Checkout planId={state.planId} onAddKey={() => state.setAddingKey(true)} /> : undefined}
@@ -134,7 +138,10 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={handleConfirmOpenChange}
-        onCloseAutoFocus={confirmHandoff.onCloseAutoFocus}
+        onCloseAutoFocus={(event) => {
+          if (open) confirmHandoff.onCloseAutoFocus(event)
+          else confirmHandoff.cancel()
+        }}
         title={t("support.removeKeyConfirm.title")}
         description={t("support.removeKeyConfirm.description")}
         confirmLabel={t("support.removeKeyConfirm.confirm")}

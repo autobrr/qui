@@ -61,7 +61,10 @@ export function DisplayProfileSheet({ open, onOpenChange, returnFocusRef }: Disp
         kind="quick"
         size="sm"
         open={open}
-        onOpenChange={onOpenChange}
+        onOpenChange={(next) => {
+          if (!next) handoff.cancel()
+          onOpenChange(next)
+        }}
         closeButton
         title={t("displayProfiles.menuLabel")}
         description={t("displayProfiles.sheetDescription")}

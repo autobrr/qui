@@ -225,4 +225,28 @@ describe("SupportDialog", () => {
     expect(support.hasAttribute("data-vaul-drawer")).toBe(screenKind === "upright")
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "support.removeKey" })))
   })
+
+  it("cancels a queued confirmation when Support is closed before its exit finishes", async () => {
+    stubPhone("upright")
+    access.hasPremiumAccess = true
+    access.isSupporter = true
+    licenses.data = [{ licenseKey: "KEY-1", status: "active", productName: "supporter" }]
+    const onOpenChange = vi.fn()
+    const view = render(<SupportDialog open onOpenChange={onOpenChange} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "support.removeKey" }))
+    view.rerender(<SupportDialog open={false} onOpenChange={onOpenChange} />)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    view.rerender(<SupportDialog open onOpenChange={onOpenChange} />)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+    expect(screen.getByRole("dialog")).not.toBeNull()
+    expect(screen.getByRole("button", { name: "support.removeKey" })).not.toBeNull()
+  })
 })
