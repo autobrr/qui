@@ -264,7 +264,7 @@
     },
     "uniqueSize": "唯一大小",
     "freeAt": "{{folder}} 的可用空间。部分种子可能会放到其他文件夹。每个传输轮到时，会在 qui 能读取时检查其种子共同的顶层文件夹的可用空间。挂载在该文件夹下的磁盘不会被检查。",
-    "linkedTorrents_other": "{{count}} 个种子的文件已在之前的传输中放到 {{target}}。qui 会在那里链接它们，链接失败的文件才复制。"
+    "linkedTorrents_other": "之前的传输已把 {{count}} 个种子的文件放到 {{target}}，因此 qui 会链接仍在那里的文件，并复制其余文件。"
   },
   "settings": {
     "title": "传输",

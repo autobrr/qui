@@ -287,8 +287,8 @@
     },
     "uniqueSize": "Dimensione unica",
     "freeAt": "Spazio libero in {{folder}}. Alcuni torrent possono finire in altre cartelle. Al suo turno, ogni Trasferimento controlla lo spazio libero nella cartella superiore comune ai suoi torrent, se qui riesce a leggerlo. Un disco montato sotto quella cartella non viene controllato.",
-    "linkedTorrents_one": "{{count}} torrent ha già dei file su {{target}} da un trasferimento precedente. qui li collega lì, o copia un file il cui collegamento non riesce.",
-    "linkedTorrents_other": "{{count}} torrent hanno già dei file su {{target}} da un trasferimento precedente. qui li collega lì, o copia un file il cui collegamento non riesce."
+    "linkedTorrents_one": "Un trasferimento precedente ha messo i file di {{count}} torrent su {{target}}, quindi qui collega i file che sono ancora lì e copia il resto.",
+    "linkedTorrents_other": "Un trasferimento precedente ha messo i file di {{count}} torrent su {{target}}, quindi qui collega i file che sono ancora lì e copia il resto."
   },
   "settings": {
     "title": "Trasferimenti",

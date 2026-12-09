@@ -287,8 +287,8 @@
     },
     "uniqueSize": "Unique size",
     "freeAt": "Free space at {{folder}}. Some torrents may land in other folders. At its turn, each Transfer checks the free space at the top folder that its torrents share, when qui can read it. A disk mounted below that folder is not checked.",
-    "linkedTorrents_one": "{{count}} torrent has files on {{target}} from an earlier Transfer. qui links them there, or copies a file whose link fails.",
-    "linkedTorrents_other": "{{count}} torrents have files on {{target}} from an earlier Transfer. qui links them there, or copies a file whose link fails."
+    "linkedTorrents_one": "An earlier Transfer put the files of {{count}} torrent on {{target}}, so qui links to the files that are still there and copies the rest.",
+    "linkedTorrents_other": "An earlier Transfer put the files of {{count}} torrents on {{target}}, so qui links to the files that are still there and copies the rest."
   },
   "settings": {
     "title": "Transfers",

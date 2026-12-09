@@ -206,7 +206,12 @@ describe("the Transfer dialog of a batch", () => {
     renderDialog()
     await pickTarget("homelab")
 
-    await screen.findByText("2 torrents have files on homelab from an earlier Transfer. qui links them there, or copies a file whose link fails.")
+    await screen.findByText("An earlier Transfer put the files of 2 torrents on homelab, so qui links to the files that are still there and copies the rest.")
+
+    summary = { ...summary, linkedTorrents: 0 }
+    await pickTarget("nas")
+    expect(screen.queryByText("torrents on nas", { exact: false })).toBeNull()
+    await waitFor(() => expect(screen.queryByText("from an earlier Transfer", { exact: false })).toBeNull())
   })
 
   it("names the target of the shown summary in the warning about file access", async () => {
