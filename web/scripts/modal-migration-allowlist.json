@@ -2,14 +2,7 @@
   "src/components/display-profiles/NewDisplayProfileDialog.tsx": "Moves to ResponsiveDialog in #5068.",
   "src/components/problem-reports/ProblemReportDialog.tsx": "Moves to ResponsiveDialog in #5068.",
   "src/components/problem-reports/SentReports.tsx": "Moves to ResponsiveDialog in #5068.",
-  "src/components/settings/ApiKeysManager.tsx": "Moves to ResponsiveDialog in #5074.",
-  "src/components/settings/InstallUpdateButton.tsx": "Moves to ConfirmDialog in #5074.",
-  "src/components/settings/RestartButton.tsx": "Moves to ConfirmDialog in #5074.",
-  "src/components/shares/ShareDialog.tsx": "Moves to ResponsiveDialog in #5074.",
   "src/components/support/SupportDialog.tsx": "Moves to ResponsiveDialog in #5068.",
-  "src/components/themes/ThemeMenuDialog.tsx": "Moves to ResponsiveDialog in #5074.",
-  "src/components/transfers/TransferDetailsDialog.tsx": "Moves to ResponsiveDialog in #5074.",
-  "src/components/transfers/TransferDialog.tsx": "Moves to ResponsiveDialog in #5074.",
   "src/components/ui/SystemNotice.tsx": "Moves to ResponsiveDialog in #5068.",
   "src/components/whats-new/WhatsNewDialog.tsx": "Moves to ResponsiveDialog in #5068."
 }

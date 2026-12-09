@@ -14,6 +14,7 @@ import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-set
 import { trackPageLoader } from "@/lib/loading-handoff"
 import { loadingClock } from "@/test/loadingClock"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 const fixture = vi.hoisted(() => {
@@ -484,6 +485,20 @@ describe("ThemeSelector", () => {
     finish()
     await waitFor(() => expect(refresh.disabled).toBe(false))
   })
+
+  it.each([
+    ["upright", true],
+    ["tablet", false],
+  ] as const)("on a %s screen, opens Choose menu themes as a drawer (%s) with a close button and without focusing search", (screenKind, asDrawer) => {
+    stubPhone(screenKind)
+    render(<ThemeSelector />)
+    const menu = openThemeMenu()
+
+    expect(menu.hasAttribute("data-vaul-drawer")).toBe(asDrawer)
+    expect(within(menu).getByRole("button", { name: "actions.close" })).toBeTruthy()
+    expect(menu.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).not.toBe(within(menu).getByRole("searchbox", { name: "themes.selector.search" }))
+  })
 })
 
 const RED_THEME = "/* @name: Red Alert */\n:root { --background: red; }\n.dark { --background: darkred; }\n"
@@ -659,6 +674,23 @@ describe("ThemeSelector custom theme editor", () => {
       "PUT /api/themes/custom/red-alert",
     ])
     expect(requests[1].body).toEqual({ css: RED_THEME })
+  })
+
+  it.each([
+    ["upright", true],
+    ["tablet", false],
+  ] as const)("on a %s screen, asks to replace a theme in a drawer (%s) with Cancel focused", async (screenKind, asDrawer) => {
+    stubPhone(screenKind)
+    recordCustomThemeApi(() => HttpResponse.json({ error: "exists" }, { status: 409 }))
+    render(<ThemeSelector />)
+
+    openNewTheme()
+    fireEvent.change(cssField(), { target: { value: RED_THEME } })
+    fireEvent.click(saveButton())
+
+    const question = await screen.findByRole("alertdialog")
+    expect(question.hasAttribute("data-vaul-drawer")).toBe(asDrawer)
+    expect(document.activeElement).toBe(within(question).getByRole("button", { name: "common:actions.cancel" }))
   })
 
   it("closes with a message when the list does not load after a save, and selects nothing", async () => {

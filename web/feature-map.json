@@ -662,7 +662,7 @@
         "After a search, a filter button above the results, such as \"Source\" or \"Group\", opens the same sheet with the values of that column. Tick a value and tap \"Done\": the results show only the matching rows, and the button shows the number of ticked values."
       ]
     },
-    "web/src/components/settings/ApiKeysManager.tsx#ApiKeysManager": {
+    "web/src/components/settings/ApiKeysManager.tsx#ApiKeyDialog": {
       "routes": [
         "/_authenticated/settings"
       ],
@@ -682,12 +682,6 @@
         "/_authenticated",
         "/_authenticated/settings",
         "__root__"
-      ],
-      "steps": []
-    },
-    "web/src/components/settings/RestartButton.tsx#RestartButton": {
-      "routes": [
-        "/_authenticated/settings"
       ],
       "steps": []
     },
