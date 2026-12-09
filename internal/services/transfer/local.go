@@ -4,7 +4,6 @@
 package transfer
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -141,7 +140,6 @@ func (j *job) linkLeft(ctx context.Context) error {
 			continue
 		}
 		j.made[f], f.fromLeft = f.size, true
-		j.shareLink(f)
 		linked = append(linked, f)
 		size += f.size
 	}
@@ -157,19 +155,6 @@ func (j *job) linkLeft(ctx context.Context) error {
 			n, formatBytes(size), j.target.Name, movedNames(linked, movedOf))
 	}
 	return nil
-}
-
-func (j *job) shareLink(f *groupFile) {
-	orig := cmp.Or(f.hardlinkOf, f)
-	if orig != f && orig.fromLeft {
-		return
-	}
-	for _, g := range j.files {
-		if g == orig || g.hardlinkOf == orig {
-			g.hardlinkOf = f
-		}
-	}
-	f.hardlinkOf = nil
 }
 
 func movedNames(files []*groupFile, movedOf map[*groupFile]string) string {

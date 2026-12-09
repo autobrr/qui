@@ -87,7 +87,7 @@ func TestALaterTransferLinksOnlyTheTorrentWithAnEntryAndCopiesTheOther(t *testin
 	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
 	added := r.seedCrossSeedIn("others", map[string]string{episode2: filepath.Join(r.srcDir, "links", showName, episode2)},
 		qbtstub.ContentFile{Path: episode1, Data: pack.files[episode1]}, qbtstub.ContentFile{Path: episode2, Data: pack.files[episode2]})
-	req := r.laterRequest(added)
+	req := r.laterRequest(left)
 	before := r.written(episode2)
 
 	preview, err := r.svc.Preview(t.Context(), req)

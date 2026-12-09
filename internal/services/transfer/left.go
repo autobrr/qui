@@ -206,7 +206,7 @@ func pairs(d fsops.PathDialect, savePath string, files, moved qbt.TorrentFiles) 
 	return at
 }
 
-func linksLand(ctx context.Context, files fsops.Backend, savePath string, links leftLinks) []string {
+func linksLand(ctx context.Context, files fsops.Backend, savePath string, links leftLinks, land map[string]bool) {
 	d := files.Paths()
 	dir := d.Clean(savePath)
 	for {
@@ -215,14 +215,16 @@ func linksLand(ctx context.Context, files fsops.Backend, savePath string, links 
 		}
 		parent := d.Dir(dir)
 		if parent == dir {
-			return nil
+			return
 		}
 		dir = parent
 	}
 	same := map[string]bool{}
-	var land []string
 	for name, to := range links.at {
 		at := d.Join(d.Clean(savePath), d.FromSlash(name))
+		if land[at] {
+			continue
+		}
 		if _, err := files.Stat(ctx, at); err == nil {
 			continue
 		}
@@ -237,8 +239,7 @@ func linksLand(ctx context.Context, files fsops.Backend, savePath string, links 
 			same[folder] = on
 		}
 		if on {
-			land = append(land, at)
+			land[at] = true
 		}
 	}
-	return land
 }

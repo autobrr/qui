@@ -167,7 +167,6 @@ func (j *job) linkFailed(ctx context.Context, f *groupFile, why string) error {
 }
 
 func (j *job) sameLinkEdges(ctx context.Context, p *part, states []qbt.PieceState) error {
-	var linked []*groupFile
 	for _, f := range p.plan {
 		g := j.byRel[p.rel(f)]
 		if f.pad || !g.fromLeft {
@@ -179,8 +178,6 @@ func (j *job) sameLinkEdges(ctx context.Context, p *part, states []qbt.PieceStat
 			err = j.linkFailed(ctx, g, fmt.Sprintf("cannot be compared with the file on %s (%v)", j.source.Name, err))
 		case !same:
 			err = j.linkFailed(ctx, g, "differs from the file on "+j.source.Name)
-		default:
-			linked = append(linked, g)
 		}
 		if err != nil {
 			return err
@@ -189,7 +186,7 @@ func (j *job) sameLinkEdges(ctx context.Context, p *part, states []qbt.PieceStat
 	if !j.brokenLinks {
 		return nil
 	}
-	return j.recordLinks(ctx, linked)
+	return j.recordLinks(ctx, slices.DeleteFunc(slices.Clone(j.files), func(f *groupFile) bool { return !f.fromLeft }))
 }
 
 func (j *job) sameAsSource(ctx context.Context, p *part) bool {
