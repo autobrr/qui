@@ -1,8 +1,1 @@
-{
-  "src/components/display-profiles/NewDisplayProfileDialog.tsx": "Moves to ResponsiveDialog in #5068.",
-  "src/components/problem-reports/ProblemReportDialog.tsx": "Moves to ResponsiveDialog in #5068.",
-  "src/components/problem-reports/SentReports.tsx": "Moves to ResponsiveDialog in #5068.",
-  "src/components/support/SupportDialog.tsx": "Moves to ResponsiveDialog in #5068.",
-  "src/components/ui/SystemNotice.tsx": "Moves to ResponsiveDialog in #5068.",
-  "src/components/whats-new/WhatsNewDialog.tsx": "Moves to ResponsiveDialog in #5068."
-}
+{}

@@ -79,4 +79,17 @@ describe("ConfirmDialog", () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
+
+  it("hands close focus to a caller-supplied onCloseAutoFocus", async () => {
+    const onCloseAutoFocus = vi.fn((event: Event) => event.preventDefault())
+    const { rerender } = render(
+      <ConfirmDialog open onOpenChange={() => {}} onCloseAutoFocus={onCloseAutoFocus} title="Remove?" description="Gone." confirmLabel="Remove" onConfirm={() => {}} />
+    )
+
+    rerender(
+      <ConfirmDialog open={false} onOpenChange={() => {}} onCloseAutoFocus={onCloseAutoFocus} title="Remove?" description="Gone." confirmLabel="Remove" onConfirm={() => {}} />
+    )
+
+    await waitFor(() => expect(onCloseAutoFocus).toHaveBeenCalledTimes(1))
+  })
 })

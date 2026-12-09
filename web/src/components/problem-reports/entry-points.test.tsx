@@ -31,7 +31,10 @@ vi.mock("@/lib/demo", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/demo")>()),
   get isDemo() { return scenario.isDemo },
 }))
-vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: () => scenario.wide }))
+vi.mock("@/hooks/useMediaQuery", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useMediaQuery")>()),
+  useMediaQuery: (query: string) => (query === "(min-width: 1024px)" ? scenario.wide : false),
+}))
 vi.mock("@/hooks/usePersistedSidebarState", () => ({ usePersistedSidebarHidden: () => [scenario.sidebarHidden, () => {}] }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 

@@ -9,7 +9,8 @@ import { Plus, Settings2 } from "lucide-react"
 import { useState, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
 
-import { BottomSheet } from "@/components/kit/ResponsiveDialog"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { useHandoff } from "@/components/kit/use-handoff"
 import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 
@@ -48,22 +49,27 @@ export function DisplayProfileSheet({ open, onOpenChange, returnFocusRef }: Disp
   const { active, settled, pick } = useNamedDisplayProfiles()
   const [newProfileOpen, setNewProfileOpen] = useState(false)
   const returnFocus = useReturnFocus(returnFocusRef)
+  const handoff = useHandoff(onOpenChange)
 
   const openNewProfile = () => {
-    onOpenChange(false)
-    setNewProfileOpen(true)
+    handoff.handOff(() => setNewProfileOpen(true))
   }
 
   return (
     <>
-      <BottomSheet
+      <ResponsiveDialog
+        kind="quick"
+        size="sm"
         open={open}
         onOpenChange={onOpenChange}
         closeButton
         title={t("displayProfiles.menuLabel")}
         description={t("displayProfiles.sheetDescription")}
         onOpenAutoFocus={returnFocus.remember}
-        onCloseAutoFocus={(event) => (newProfileOpen ? event.preventDefault() : returnFocus.restore(event))}
+        onCloseAutoFocus={(event) => {
+          handoff.onCloseAutoFocus(event)
+          if (!event.defaultPrevented) returnFocus.restore(event)
+        }}
         footer={
           <div className="-mx-2 flex flex-col">
             <button
@@ -96,7 +102,7 @@ export function DisplayProfileSheet({ open, onOpenChange, returnFocusRef }: Disp
           }}
           onNewProfile={openNewProfile}
         />
-      </BottomSheet>
+      </ResponsiveDialog>
       <NewDisplayProfileDialog open={newProfileOpen} onOpenChange={setNewProfileOpen} returnFocusRef={returnFocusRef} />
     </>
   )
