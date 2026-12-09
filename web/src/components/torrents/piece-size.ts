@@ -29,5 +29,3 @@ export const getPieceSizeOptions = (): { value: TorrentPieceSizeValue; label: st
   Object.values(TorrentPieceSize)
     .filter((value) => value !== TorrentPieceSize.Auto)
     .map((value) => ({ value, label: formatBytes(Number(value)) }))
-
-export type PieceSizeOption = ReturnType<typeof getPieceSizeOptions>[number]

@@ -40,7 +40,6 @@ import { TagListPlaceholder } from "./TagListPlaceholder"
 import { canReadTagBaseline, tagBaselineQuery, type TagSelectionRequest } from "./tag-baseline"
 export { ShareLimitDialog } from "./ShareLimitDialog"
 export { SpeedLimitsDialog } from "./SpeedLimitsDialog"
-export type { TorrentLimitSnapshot } from "./torrentLimitDialogHelpers"
 
 const NO_TAG_SELECTION: TagSelectionRequest = { instanceId: -1 }
 
