@@ -7,7 +7,7 @@ import { cleanup, renderHook } from "@testing-library/react"
 import { Circle } from "lucide-react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { closeProblemReport, readProblemReportOpenState } from "@/components/problem-reports/open"
-import { findEntry } from "./palette"
+import { findEntry, searchEntries } from "./palette"
 import { useDestinations } from "./useDestinations"
 
 const fixture = vi.hoisted(() => ({
@@ -35,6 +35,7 @@ afterEach(() => {
   cleanup()
   closeProblemReport()
   vi.clearAllMocks()
+  fixture.location = { pathname: "/instances/1", search: { q: "amber" } }
   fixture.problemReportsAvailable = true
 })
 
@@ -101,5 +102,45 @@ describe("useDestinations", () => {
     runEntry("settings.mcp")
 
     expect(fixture.navigate).toHaveBeenCalledWith({ to: "/settings", search: { tab: "mcp" } })
+  })
+
+  it("offers both sections of Transfers and opens each on its tab", () => {
+    const close = vi.fn()
+    const groups = renderHook(() => useDestinations(close)).result.current
+    const transfersPage = findEntry(groups, "page.transfers")
+    const sections = transfersPage?.sections?.flatMap(group => group.entries) ?? []
+
+    expect(sections.map(entry => ({ id: entry.id, label: entry.label, trail: entry.trail, current: entry.current }))).toEqual([
+      { id: "transfers.transfers", label: "transfers:tabs.transfers", trail: "common:nav.transfers", current: false },
+      { id: "transfers.shares", label: "transfers:tabs.shares", trail: "common:nav.transfers", current: false },
+    ])
+
+    sections[0].run?.()
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(fixture.navigate).toHaveBeenLastCalledWith({ to: "/transfers", search: { tab: "transfers" } })
+
+    sections[1].run?.()
+    expect(close).toHaveBeenCalledTimes(2)
+    expect(fixture.navigate).toHaveBeenLastCalledWith({ to: "/transfers", search: { tab: "shares" } })
+  })
+
+  it("marks the open Transfers section as current, defaulting to Transfers with no tab", () => {
+    fixture.location = { pathname: "/transfers", search: {} }
+    const defaultGroups = renderHook(() => useDestinations(() => {})).result.current
+    expect(findEntry(defaultGroups, "transfers.transfers")?.current).toBe(true)
+    expect(findEntry(defaultGroups, "transfers.shares")?.current).toBe(false)
+
+    cleanup()
+    fixture.location = { pathname: "/transfers", search: { tab: "shares" } }
+    const sharesGroups = renderHook(() => useDestinations(() => {})).result.current
+    expect(findEntry(sharesGroups, "transfers.transfers")?.current).toBe(false)
+    expect(findEntry(sharesGroups, "transfers.shares")?.current).toBe(true)
+  })
+
+  it("finds Shares in top-level search without duplicating the Transfers page row", () => {
+    const groups = renderHook(() => useDestinations(() => {})).result.current
+
+    expect(searchEntries(groups, "shares").map(entry => entry.id)).toContain("transfers.shares")
+    expect(searchEntries(groups, "transfers").map(entry => entry.id)).not.toContain("transfers.transfers")
   })
 })

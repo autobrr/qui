@@ -8,6 +8,7 @@ import { CROSS_SEED_NAV_GROUPS, DEFAULT_CROSS_SEED_TAB } from "@/components/cros
 import { NAV_ITEMS } from "@/components/layout/navigation"
 import { openProblemReport } from "@/components/problem-reports/open"
 import { DEFAULT_SETTINGS_TAB, SETTINGS_NAV_GROUPS } from "@/components/settings/tabs"
+import { DEFAULT_TRANSFERS_TAB, TRANSFERS_NAV_GROUPS } from "@/components/transfers/tabs"
 import { useLayoutRoute } from "@/contexts/LayoutRouteContext"
 import { useInstances } from "@/hooks/useInstances"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
@@ -17,7 +18,7 @@ import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { navigateWithSearch } from "@/lib/router-search"
 import { openRecentToasts } from "@/lib/toast-center"
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router"
-import { EyeOff, GitBranch, HardDrive, History, MessageSquareWarning, Plus, Rss, Settings, Zap } from "lucide-react"
+import { ArrowRightLeft, EyeOff, GitBranch, HardDrive, History, MessageSquareWarning, Plus, Rss, Settings, Zap } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import type { PaletteEntry, PaletteGroup } from "./palette"
 import { useThemeEntry } from "./useThemeEntry"
@@ -138,6 +139,19 @@ export function useDestinations(close: () => void): PaletteGroup[] {
     })),
   }))
 
+  const transfersSections: PaletteGroup[] = TRANSFERS_NAV_GROUPS.map((group, index) => ({
+    id: `transfers.group.${index}`,
+    entries: group.tabs.map(entry => ({
+      id: `transfers.${entry.tab}`,
+      label: t(`transfers:${entry.labelKey}`),
+      icon: ArrowRightLeft,
+      trail: t("common:nav.transfers"),
+      current: pathname === "/transfers" && (tab ?? DEFAULT_TRANSFERS_TAB) === entry.tab,
+      ownListOnly: entry.tab === DEFAULT_TRANSFERS_TAB,
+      run: go(() => navigate({ to: "/transfers", search: { tab: entry.tab } })),
+    })),
+  }))
+
   const rssSections: PaletteGroup[] = [{
     id: "rss.group",
     entries: (["feeds", "rules"] as const).map(section => ({
@@ -165,6 +179,7 @@ export function useDestinations(close: () => void): PaletteGroup[] {
   const pageSections: Record<string, PaletteGroup[]> = {
     "cross-seed": crossSeedSections,
     automations: automationsSections,
+    transfers: transfersSections,
     rss: rssSections,
     settings: settingsSections,
   }
