@@ -5,9 +5,7 @@
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { BottomSheet } from "@/components/kit/ResponsiveDialog"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { useIsPhone } from "@/hooks/useMediaQuery"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { formatRelativeTime } from "@/lib/dateTimeUtils"
 import { cn } from "@/lib/utils"
 import type { LatestRelease } from "@/types"
@@ -30,50 +28,34 @@ export interface WhatsNewDialogProps {
 
 export function WhatsNewDialog({ release, currentVersion, open, onOpenChange, action }: WhatsNewDialogProps) {
   const { t } = useTranslation("common")
-  const phone = useIsPhone()
 
   const released = formatRelativeTime(release.published_at)
   const title = t("whatsNew.title", { version: release.tag_name })
   const description = currentVersion
     ? t("whatsNew.releasedWithCurrent", { when: released, version: currentVersion })
     : t("whatsNew.released", { when: released })
-  const fullNotes = (
-    <a href={release.html_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline">
-      {t("whatsNew.fullNotes")}
-      <ExternalLink className="h-3.5 w-3.5" />
-    </a>
-  )
-
-  if (phone) {
-    return (
-      <BottomSheet
-        open={open}
-        onOpenChange={onOpenChange}
-        title={title}
-        description={description}
-        footer={<div className="flex flex-col-reverse items-center gap-3">{fullNotes}{action}</div>}
-      >
-        <ReleaseNotesBody body={release.body ?? ""} />
-      </BottomSheet>
-    )
-  }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[min(44rem,85dvh)] w-full max-w-[95vw] flex-col gap-0 p-0 !top-[7.5dvh] !translate-y-0 sm:max-w-2xl">
-        <DialogHeader className="shrink-0 gap-1 border-b px-6 pt-5 pr-12 pb-4 text-left max-md:px-4">
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 max-md:px-4">
-          <ReleaseNotesBody body={release.body ?? ""} />
-        </div>
-        <div className="flex shrink-0 flex-col-reverse items-center gap-3 border-t px-6 py-3 max-md:px-4 sm:flex-row sm:justify-between">
-          {fullNotes}
+    <ResponsiveDialog
+      kind="quick"
+      size="wide"
+      closeButton
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      footer={(
+        <div className="flex flex-col-reverse items-center gap-3 sm:flex-row sm:justify-between">
+          <a href={release.html_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline">
+            {t("whatsNew.fullNotes")}
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
           {action}
         </div>
-      </DialogContent>
-    </Dialog>
+      )}
+    >
+      <ReleaseNotesBody body={release.body ?? ""} />
+    </ResponsiveDialog>
   )
 }
 

@@ -19,5 +19,8 @@ export function useHandoff(onOpenChange: (open: boolean) => void) {
       event.preventDefault()
       open()
     },
+    cancel: () => {
+      next.current = null
+    },
   }
 }

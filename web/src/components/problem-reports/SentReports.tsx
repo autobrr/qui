@@ -4,7 +4,7 @@
  */
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { ExternalLink, MessageSquareWarning, Trash2 } from "lucide-react"
+import { ExternalLink, Trash2 } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -14,7 +14,6 @@ import { clearProblemReportDraft, useProblemReportDraft } from "@/components/pro
 import { showProblemReportView } from "@/components/problem-reports/open"
 import { brrbinReportURL, SENT_REPORTS_KEY, STORED_SENT_REPORTS_KEY, useNotSent, useSentReports } from "@/components/problem-reports/sent-reports"
 import { Button } from "@/components/ui/button"
-import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useDateTimeFormatters } from "@/hooks/useDateTimeFormatters"
 import { api, APIError } from "@/lib/api"
@@ -60,16 +59,16 @@ export function SentReportsEntry({ reports }: { reports: ListedProblemReport[] |
   )
 }
 
-export function SentReportsView({ composable, onBack }: { composable: boolean; onBack: () => void }) {
+export function SentReportsView() {
   const { t } = useTranslation("common")
   const sentQuery = useSentReports()
   const { data } = sentQuery
   const draft = useProblemReportDraft()
   const notSent = useNotSent(draft)
-  const headingRef = useRef<HTMLHeadingElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    headingRef.current?.focus()
+    containerRef.current?.focus()
   }, [])
   useEffect(() => {
     if (!data || data.reports.length === 0) return
@@ -78,39 +77,25 @@ export function SentReportsView({ composable, onBack }: { composable: boolean; o
   }, [data])
 
   return (
-    <>
-      <div className="flex items-start gap-3 px-4 pr-10 pt-4">
-        <MessageSquareWarning className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-        <div className="min-w-0">
-          <DialogTitle ref={headingRef} tabIndex={-1} className="text-sm font-semibold leading-snug outline-none">{t("problemReports.sentReports.title")}</DialogTitle>
-          <DialogDescription className="mt-0.5 text-xs text-muted-foreground">{t(composable ? "problemReports.sentReports.subtitle" : "problemReports.sentReports.subtitleOff")}</DialogDescription>
-        </div>
-      </div>
-      <ul className="space-y-0.5 px-2 pb-3 pl-9 pt-3">
+    <div ref={containerRef} tabIndex={-1} className="outline-none">
+      <ul className="space-y-0.5">
         {notSent && <NotSentRow text={draft.text} />}
         {data?.reports.map((report) => <SentReportRow key={report.id} report={report} brrbinUrl={data.brrbinUrl} />)}
-        {data?.reports.length === 0 && !notSent && <li className="px-2 py-1.5 text-xs text-muted-foreground">{t("problemReports.sentReports.empty")}</li>}
+        {data?.reports.length === 0 && !notSent && <li className="py-1.5 text-xs text-muted-foreground">{t("problemReports.sentReports.empty")}</li>}
       </ul>
       {sentQuery.isLoadingError && (
-        <div className="px-4 pb-3 pl-11">
+        <div className="pt-2">
           <SectionError queries={[sentQuery]} />
         </div>
       )}
-      {composable && (
-        <div className="flex items-center gap-2 border-t px-4 py-2.5 pl-11">
-          <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={onBack}>
-            {t("problemReports.sentReports.back")}
-          </Button>
-        </div>
-      )}
-    </>
+    </div>
   )
 }
 
 function NotSentRow({ text }: { text: string }) {
   const { t } = useTranslation("common")
   return (
-    <li className="flex items-start gap-3 px-2 py-1.5">
+    <li className="flex items-start gap-3 py-1.5">
       <span className="mt-1.5 flex h-2 w-4 items-center justify-center">
         <span className="inline-flex h-2 w-2 shrink-0 rounded-full bg-warning ring-3 ring-warning/20" />
       </span>
@@ -177,7 +162,7 @@ function SentReportRow({ report, brrbinUrl }: { report: ListedProblemReport; brr
   })
 
   return (
-    <li className="flex items-start gap-3 px-2 py-1.5">
+    <li className="flex items-start gap-3 py-1.5">
       <span className="mt-1.5 flex h-2 w-4 items-center justify-center"><StatusDot report={report} /></span>
       <span className="min-w-0 flex-1">
         <span className="block break-words text-sm font-medium">{report.title}</span>

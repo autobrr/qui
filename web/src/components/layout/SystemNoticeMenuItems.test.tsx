@@ -13,6 +13,7 @@ import { SystemNoticeDialog } from "@/components/ui/SystemNotice"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useOpenSystemNotice } from "@/hooks/useSystemNotices"
 import "@/i18n"
+import { stubPhone } from "@/test/stubPhone"
 import type { SystemNotice } from "@/types"
 
 const open: SystemNotice[] = [
@@ -103,5 +104,20 @@ describe("SystemNoticeMenuItems", () => {
     rerender(<Menu notices={open} />)
 
     expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it.each([
+    ["upright", "drawer"],
+    ["tablet", "dialog"],
+  ] as const)("on a %s screen, opens SystemNoticeDialog as a %s with a close button", async (screenKind, expected) => {
+    stubPhone(screenKind)
+    render(<Menu notices={open} />)
+
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Recording stopped/ }))
+
+    const panel = await screen.findByRole("dialog", { name: "Recording stopped" })
+    expect(panel.hasAttribute("data-vaul-drawer")).toBe(expected === "drawer")
+    if (expected === "dialog") expect(panel.getAttribute("data-slot")).toBe("dialog-content")
+    expect(screen.getByRole("button", { name: "Close" })).not.toBeNull()
   })
 })

@@ -4,10 +4,11 @@
  */
 
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
-import { BottomSheet } from "@/components/kit/ResponsiveDialog"
+import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
+import { useHandoff } from "@/components/kit/use-handoff"
+import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { LicenseError, LicensePortalLink } from "@/components/themes/LicenseError"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
@@ -25,8 +26,8 @@ import {
 import { themeLicenseCheckoutUrl } from "@/lib/license-checkout"
 import { RELEASE_MAP_DAYS } from "@/lib/release-days"
 import { cn } from "@/lib/utils"
-import { ArrowUpRight, Check, Heart, X } from "lucide-react"
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react"
+import { ArrowUpRight, Check, Heart } from "lucide-react"
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { answerReminder, hideShortcut, turnOffReminder, useSupportReminder } from "./reminder"
 
@@ -35,57 +36,118 @@ type SupportDialogProps = {
   onOpenChange: (open: boolean) => void
 }
 
+type ConfirmPhase =
+  | { step: "idle" }
+  | { step: "closingMain" }
+  | { step: "open"; key: string }
+  | { step: "closingConfirm" }
+
 const LICENSE_PLAN = "license"
 const LINK = "-my-2 py-2 underline underline-offset-4 hover:text-foreground"
 
 function focusContent(event: Event) {
   event.preventDefault()
-  if (event.target instanceof HTMLElement) event.target.focus()
+  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
 }
 
 export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
   const { t } = useTranslation("common")
-  const isPhone = useIsPhone()
+  const phone = useIsPhone()
   const { isSupporter } = useHasPremiumAccess()
+  const deleteLicense = useDeleteLicense()
   const state = useSupportState(open)
-  const close = () => onOpenChange(false)
-
-  if (isPhone) {
-    return (
-      <BottomSheet
-        open={open}
-        onOpenChange={onOpenChange}
-        closeButton={false}
-        titleHidden
-        title={t("support.title")}
-        description={t("support.description")}
-        footer={isSupporter || state.addingKey ? undefined : <Checkout planId={state.planId} onAddKey={() => state.setAddingKey(true)} />}
-      >
-        <button
-          type="button"
-          aria-label={t("actions.close")}
-          onClick={close}
-          className="absolute top-0 right-1 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
-        >
-          <X className="h-5 w-5" />
-        </button>
-        <SupportBody state={state} inlineCheckout={false} onClose={close} />
-      </BottomSheet>
-    )
+  const [confirmPhase, setConfirmPhase] = useState<ConfirmPhase>({ step: "idle" })
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (confirmPhase.step !== "idle") setConfirmPhase({ step: "idle" })
   }
 
+  const returnFocus = useReturnFocus()
+  const removeKeyRef = useRef<HTMLButtonElement>(null)
+  const returningFromConfirm = useRef(false)
+
+  const mainHandoff = useHandoff((next) => {
+    if (!next) setConfirmPhase({ step: "closingMain" })
+  })
+  const confirmHandoff = useHandoff((next) => {
+    if (!next) setConfirmPhase({ step: "closingConfirm" })
+  })
+
+  const close = () => onOpenChange(false)
+  const requestRemoveKey = (licenseKey: string) => {
+    mainHandoff.handOff(() => setConfirmPhase({ step: "open", key: licenseKey }))
+  }
+  const handleConfirmOpenChange = (next: boolean) => {
+    if (next) return
+    confirmHandoff.handOff(() => {
+      returningFromConfirm.current = true
+      setConfirmPhase({ step: "idle" })
+    })
+  }
+
+  const mainOpen = open && confirmPhase.step === "idle"
+  const confirmOpen = open && confirmPhase.step === "open"
+  const confirmingKey = confirmPhase.step === "open" ? confirmPhase.key : null
+  const title = isSupporter ? t("support.supporter.title") : state.addingKey ? t("support.addKey") : t("support.heading")
+  const description = isSupporter ? t("support.supporter.thanks") : state.addingKey ? t("support.key.help") : t("support.intro")
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto outline-none sm:max-w-lg"
-        overlayClassName="backdrop-blur-sm"
-        onOpenAutoFocus={focusContent}
+    <>
+      <ResponsiveDialog
+        kind="quick"
+        size="default"
+        closeButton
+        open={mainOpen}
+        onOpenChange={(next) => {
+          if (!next) {
+            mainHandoff.cancel()
+            onOpenChange(false)
+          }
+        }}
+        headerStart={isSupporter ? <Heart className="size-4 shrink-0 fill-current text-red-500" /> : undefined}
+        title={title}
+        description={description}
+        onOpenAutoFocus={(event) => {
+          if (returningFromConfirm.current) {
+            returningFromConfirm.current = false
+            event.preventDefault()
+            if (removeKeyRef.current?.isConnected) removeKeyRef.current.focus()
+            else if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+            return
+          }
+          returnFocus.remember()
+          focusContent(event)
+        }}
+        onCloseAutoFocus={(event) => {
+          if (open) mainHandoff.onCloseAutoFocus(event)
+          else mainHandoff.cancel()
+          if (!event.defaultPrevented) returnFocus.restore(event)
+        }}
+        footer={phone && !isSupporter && !state.addingKey ? <Checkout planId={state.planId} onAddKey={() => state.setAddingKey(true)} /> : undefined}
       >
-        <DialogTitle className="sr-only">{t("support.title")}</DialogTitle>
-        <DialogDescription className="sr-only">{t("support.description")}</DialogDescription>
-        <SupportBody state={state} inlineCheckout onClose={close} />
-      </DialogContent>
-    </Dialog>
+        <SupportBody
+          state={state}
+          inlineCheckout={!phone}
+          onClose={close}
+          removeKeyRef={removeKeyRef}
+          removePending={deleteLicense.isPending}
+          onRequestRemoveKey={requestRemoveKey}
+        />
+      </ResponsiveDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={handleConfirmOpenChange}
+        onCloseAutoFocus={(event) => {
+          if (open) confirmHandoff.onCloseAutoFocus(event)
+          else confirmHandoff.cancel()
+        }}
+        title={t("support.removeKeyConfirm.title")}
+        description={t("support.removeKeyConfirm.description")}
+        confirmLabel={t("support.removeKeyConfirm.confirm")}
+        onConfirm={() => (confirmingKey ? deleteLicense.mutateAsync(confirmingKey) : undefined)}
+      />
+    </>
   )
 }
 
@@ -94,20 +156,24 @@ type SupportState = {
   setPlanId: (planId: string) => void
   addingKey: boolean
   setAddingKey: (addingKey: boolean) => void
+  reminderDays: number | null
 }
 
 function useSupportState(open: boolean): SupportState {
+  const reminder = useSupportReminder()
   const [planId, setPlanId] = useState<string>(DODO_SUPPORTER_PLANS[0].id)
   const [addingKey, setAddingKey] = useState(false)
+  const [reminderDays, setReminderDays] = useState<number | null>(() => (open && reminder.due ? reminder.days : null))
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
       setPlanId(DODO_SUPPORTER_PLANS[0].id)
       setAddingKey(false)
+      setReminderDays(reminder.due ? reminder.days : null)
     }
   }
-  return { planId, setPlanId, addingKey, setAddingKey }
+  return { planId, setPlanId, addingKey, setAddingKey, reminderDays }
 }
 
 function useSupporterPlan(planId: string) {
@@ -162,10 +228,6 @@ function Checkout({ planId, onAddKey }: { planId: string; onAddKey: () => void }
   )
 }
 
-function Heading({ children }: { children: ReactNode }) {
-  return <h2 className="flex items-center gap-2 pr-8 pb-2 text-lg leading-7 font-semibold tracking-tight sm:text-xl">{children}</h2>
-}
-
 function ReleaseMap({ days }: { days: number[] }) {
   const { t } = useTranslation("common")
   const releaseDays = new Set(days)
@@ -190,14 +252,25 @@ function ReleaseMap({ days }: { days: number[] }) {
   )
 }
 
-function SupportBody({ state, inlineCheckout, onClose }: { state: SupportState; inlineCheckout: boolean; onClose: () => void }) {
+function SupportBody({
+  state,
+  inlineCheckout,
+  onClose,
+  removeKeyRef,
+  removePending,
+  onRequestRemoveKey,
+}: {
+  state: SupportState
+  inlineCheckout: boolean
+  onClose: () => void
+  removeKeyRef: RefObject<HTMLButtonElement | null>
+  removePending: boolean
+  onRequestRemoveKey: (licenseKey: string) => void
+}) {
   const { t } = useTranslation("common")
   const { isSupporter } = useHasPremiumAccess()
   const reminder = useSupportReminder()
-  const [reminderDays] = useState(reminder.due ? reminder.days : null)
-  const deleteLicense = useDeleteLicense()
-  const [confirmingRemove, setConfirmingRemove] = useState(false)
-  const { planId, setPlanId, addingKey, setAddingKey } = state
+  const { planId, setPlanId, addingKey, setAddingKey, reminderDays } = state
   const { licenses, licensed, selectedId, yearlyPlan, lifetimePlan } = useSupporterPlan(planId)
 
   useEffect(() => {
@@ -206,34 +279,20 @@ function SupportBody({ state, inlineCheckout, onClose }: { state: SupportState; 
 
   const supporterKey = licenses?.find((license) => license.productName === SUPPORTER_PRODUCT_NAME)
   const removeKey = supporterKey && (
-    <>
-      <button
-        type="button"
-        className={LINK}
-        disabled={deleteLicense.isPending}
-        onClick={() => setConfirmingRemove(true)}
-      >
-        {t("support.removeKey")}
-      </button>
-      <ConfirmDialog
-        open={confirmingRemove}
-        onOpenChange={setConfirmingRemove}
-        title={t("support.removeKeyConfirm.title")}
-        description={t("support.removeKeyConfirm.description")}
-        confirmLabel={t("support.removeKeyConfirm.confirm")}
-        onConfirm={() => deleteLicense.mutateAsync(supporterKey.licenseKey)}
-      />
-    </>
+    <button
+      ref={removeKeyRef}
+      type="button"
+      className={LINK}
+      disabled={removePending}
+      onClick={() => onRequestRemoveKey(supporterKey.licenseKey)}
+    >
+      {t("support.removeKey")}
+    </button>
   )
 
   if (isSupporter) {
     return (
       <div className="space-y-4">
-        <Heading>
-          <Heart className="h-4 w-4 fill-current text-red-500" />
-          {t("support.supporter.title")}
-        </Heading>
-        <p className="text-sm leading-6 text-muted-foreground">{t("support.supporter.thanks")}</p>
         <p className="text-xs leading-5 text-muted-foreground max-sm:text-13">
           <Trans ns="common" i18nKey="support.supporter.detail" components={{ portal: <LicensePortalLink /> }} />
         </p>
@@ -243,18 +302,13 @@ function SupportBody({ state, inlineCheckout, onClose }: { state: SupportState; 
             <ArrowUpRight className="h-3.5 w-3.5" />
           </a>
         </Button>
-        <p className="text-xs leading-5 text-muted-foreground max-sm:text-13">{removeKey}</p>
+        {removeKey && <p className="text-xs leading-5 text-muted-foreground max-sm:text-13">{removeKey}</p>}
       </div>
     )
   }
 
   if (addingKey) {
-    return (
-      <div className="space-y-4">
-        <Heading>{t("support.addKey")}</Heading>
-        <SupporterKeyForm onDone={() => setAddingKey(false)} />
-      </div>
-    )
+    return <SupporterKeyForm onDone={() => setAddingKey(false)} />
   }
 
   const releaseDays = import.meta.env.VITE_RELEASE_DAYS ?? []
@@ -277,32 +331,32 @@ function SupportBody({ state, inlineCheckout, onClose }: { state: SupportState; 
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="space-y-2">
-        <Heading>{t("support.heading")}</Heading>
-        {reminderDays !== null && (
-          <p className="text-xs leading-5 text-muted-foreground">{t("support.reminder.serverDays", { count: reminderDays })}</p>
-        )}
-        <p className="text-sm leading-5 text-muted-foreground sm:leading-6">{t("support.intro")}</p>
-        {licensed && (
-          <p className="flex items-start gap-2 text-sm leading-5 sm:leading-6">
-            <Check className="mt-0.5 h-4 w-4 shrink-0 text-success sm:mt-1" />
-            {t("support.licensed")}
-          </p>
-        )}
-        {supporterKey?.status === "invalid" && (
-          <div className="space-y-1.5 rounded-md border px-3 py-2 text-xs leading-5 text-muted-foreground max-sm:text-13">
-            <p>
-              <Trans ns="common" i18nKey="support.ended" components={{ portal: <LicensePortalLink /> }} />
+      {(reminderDays !== null || licensed || supporterKey?.status === "invalid") && (
+        <div className="space-y-2">
+          {reminderDays !== null && (
+            <p className="text-xs leading-5 text-muted-foreground">{t("support.reminder.serverDays", { count: reminderDays })}</p>
+          )}
+          {licensed && (
+            <p className="flex items-start gap-2 text-sm leading-5 sm:leading-6">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-success sm:mt-1" />
+              {t("support.licensed")}
             </p>
-            <p className="flex flex-wrap gap-x-4">
-              <a href={DODO_CUSTOMER_PORTAL_URL} target="_blank" rel="noopener noreferrer" className={LINK}>
-                {t("support.supporter.manage")}
-              </a>
-              {removeKey}
-            </p>
-          </div>
-        )}
-      </div>
+          )}
+          {supporterKey?.status === "invalid" && (
+            <div className="space-y-1.5 rounded-md border px-3 py-2 text-xs leading-5 text-muted-foreground max-sm:text-13">
+              <p>
+                <Trans ns="common" i18nKey="support.ended" components={{ portal: <LicensePortalLink /> }} />
+              </p>
+              <p className="flex flex-wrap gap-x-4">
+                <a href={DODO_CUSTOMER_PORTAL_URL} target="_blank" rel="noopener noreferrer" className={LINK}>
+                  {t("support.supporter.manage")}
+                </a>
+                {removeKey}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {releaseDays.length > 0 && <ReleaseMap days={releaseDays} />}
 
@@ -376,7 +430,6 @@ function SupporterKeyForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form className="space-y-4" onSubmit={submit}>
-      <p className="text-sm leading-6 text-muted-foreground">{t("support.key.help")}</p>
       <div className="space-y-2">
         <Label htmlFor={inputId}>{t("support.key.label")}</Label>
         <Input

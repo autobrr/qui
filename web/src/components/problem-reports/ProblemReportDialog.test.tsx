@@ -10,7 +10,7 @@ import type { AnchorHTMLAttributes, ReactNode } from "react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { _resetProblemReportDraftForTests } from "@/components/problem-reports/draft"
-import { closeProblemReport, showProblemReportView } from "@/components/problem-reports/open"
+import { closeProblemReport, openSentProblemReports, showProblemReportView } from "@/components/problem-reports/open"
 import { ProblemReportButton, ProblemReportDialogRoot, ProblemReportMenuItem } from "@/components/problem-reports/ProblemReportDialog"
 import { reportKey, subjectReport } from "@/components/problem-reports/subject"
 import { SENDER_KEY, senderKey } from "@/components/problem-reports/sender"
@@ -22,6 +22,7 @@ import { api } from "@/lib/api"
 import { _resetClientSettingsForTests, parseJsonNumber, readClientSetting, writeClientSetting } from "@/lib/client-settings"
 import { BRRBIN_URL, sentReportList } from "@/test/brrbin"
 import { server } from "@/test/msw/server"
+import { stubPhone } from "@/test/stubPhone"
 import type {
   ApplicationInfo,
   ListedProblemReport,
@@ -1514,5 +1515,40 @@ describe("Sent reports", () => {
     expect(first.disabled).toBe(true)
     release()
     await waitFor(() => expect(screen.queryByText("Uploads stall") ?? screen.queryByText("Torrents vanish")).toBeNull())
+  })
+
+  it.each([
+    ["upright", "sheet-content", false],
+    ["tablet", "dialog-content", false],
+    ["desktop", "dialog-content", true],
+  ] as const)("on a %s screen, renders Problem Report as %s and focuses the textarea on open: %s", async (screenKind, expectedSlot, focusesTextarea) => {
+    stubPhone(screenKind)
+    serve()
+    mount()
+
+    const { textField } = await openDialog()
+
+    const panel = screen.getByRole("dialog", { name: "Report a problem" })
+    expect(panel.getAttribute("data-slot")).toBe(expectedSlot)
+    expect(panel.hasAttribute("data-vaul-drawer")).toBe(false)
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true))
+    expect(document.activeElement === textField).toBe(focusesTextarea)
+  })
+
+  it.each([
+    ["upright", "drawer"],
+    ["tablet", "dialog"],
+  ] as const)("on a %s screen, renders read-only Sent reports as a %s when problem reports are off", async (screenKind, expected) => {
+    stubPhone(screenKind)
+    serve(baseFacts, { experimentalFeatures: ["problemReports"], problemReports: false })
+    serveSentReports([listed({ id: "r1", title: "Uploads stall" })])
+    mount()
+
+    act(() => openSentProblemReports())
+
+    const panel = await screen.findByRole("dialog", { name: "Sent reports" })
+    expect(panel.hasAttribute("data-vaul-drawer")).toBe(expected === "drawer")
+    if (expected === "dialog") expect(panel.getAttribute("data-slot")).toBe("dialog-content")
+    expect(screen.getByRole("button", { name: "Close" })).not.toBeNull()
   })
 })
