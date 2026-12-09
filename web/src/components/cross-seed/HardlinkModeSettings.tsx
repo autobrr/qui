@@ -4,20 +4,16 @@
  */
 
 import { CrossSeedRouteForm, type RouteDraft } from "@/components/cross-seed/CrossSeedRouteForm"
+import { HardlinkModeOptions } from "@/components/cross-seed/HardlinkModeOptions"
 import { countRoutedTorrents, RouteProtectionConfirmDialog } from "@/components/cross-seed/RouteProtectionConfirm"
 import { isInstanceSettingsApplied, type InstanceHardlinkSettings } from "@/components/cross-seed/routeProtection"
 import { useUnsavedMark, type UnsavedRef } from "@/components/cross-seed/unsaved"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { FieldHelp } from "@/components/ui/field-help"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import { useCrossSeedRoutes } from "@/hooks/useCrossSeedRoutes"
 import { useInstances } from "@/hooks/useInstances"
@@ -301,63 +297,12 @@ export function HardlinkModeSettings({ unsavedRef }: { unsavedRef?: UnsavedRef }
                       </div>
 
                       {(form.useHardlinks || form.useReflinks) && (
-                        <>
-                          <Separator />
-
-                          <div className="space-y-4">
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-1.5">
-                                <Label>{t("rules.baseDirectories")}</Label>
-                                <FieldHelp>{t("rules.baseDirectoriesDescription")}</FieldHelp>
-                              </div>
-                              <Input
-                                placeholder={t("rules.baseDirectoriesPlaceholder")}
-                                value={form.hardlinkBaseDir}
-                                onChange={(e) => handleFormChange(instance.id, "hardlinkBaseDir", e.target.value, form)}
-                                disabled={checking}
-                              />
-                            </div>
-
-                            <div className="space-y-2">
-                              <Label>{t("rules.directoryOrganization")}</Label>
-                              <Select
-                                value={form.hardlinkDirPreset}
-                                onValueChange={(value: "flat" | "by-tracker" | "by-instance") =>
-                                  handleFormChange(instance.id, "hardlinkDirPreset", value, form)
-                                }
-                                disabled={checking}
-                              >
-                                <SelectTrigger>
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="flat">{t("rules.flat")}</SelectItem>
-                                  <SelectItem value="by-tracker">{t("rules.byTracker")}</SelectItem>
-                                  <SelectItem value="by-instance">{t("rules.byInstance")}</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-
-                            <div className="flex items-center gap-3">
-                              <Checkbox
-                                id={`fallback-${instance.id}`}
-                                checked={form.fallbackToRegularMode}
-                                onCheckedChange={(checked) =>
-                                  handleFormChange(instance.id, "fallbackToRegularMode", checked === true, form)
-                                }
-                                disabled={checking}
-                              />
-                              <div className="flex items-center gap-1.5">
-                                <Label htmlFor={`fallback-${instance.id}`} className="cursor-pointer">
-                                  {t("rules.fallbackToRegular")}
-                                </Label>
-                                <FieldHelp>
-                                  {t("rules.fallbackDescription", { mode: form.useReflinks ? t("rules.reflink") : t("rules.hardlink") })}
-                                </FieldHelp>
-                              </div>
-                            </div>
-                          </div>
-                        </>
+                        <HardlinkModeOptions
+                          instanceId={instance.id}
+                          form={form}
+                          disabled={checking}
+                          onChange={(field, value) => handleFormChange(instance.id, field, value, form)}
+                        />
                       )}
 
                       {isDirty && (
