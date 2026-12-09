@@ -286,7 +286,9 @@
       "other": "Altres motius. El registre de qui indica cada torrent."
     },
     "uniqueSize": "Mida única",
-    "freeAt": "Espai lliure a {{folder}}. Alguns torrents poden anar a altres carpetes. Quan li toca, cada Transferència comprova l'espai lliure a la carpeta superior que comparteixen els seus torrents, si qui el pot llegir. Un disc muntat dins d'aquesta carpeta no es comprova."
+    "freeAt": "Espai lliure a {{folder}}. Alguns torrents poden anar a altres carpetes. Quan li toca, cada Transferència comprova l'espai lliure a la carpeta superior que comparteixen els seus torrents, si qui el pot llegir. Un disc muntat dins d'aquesta carpeta no es comprova.",
+    "linkedTorrents_one": "{{count}} torrent té fitxers a {{target}} d’una transferència anterior. qui els hi enllaça, o copia el fitxer l’enllaç del qual falla.",
+    "linkedTorrents_other": "{{count}} torrents tenen fitxers a {{target}} d’una transferència anterior. qui els hi enllaça, o copia el fitxer l’enllaç del qual falla."
   },
   "settings": {
     "title": "Transferències",

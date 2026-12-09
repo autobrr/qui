@@ -286,7 +286,9 @@
       "other": "Outros motivos. O log do qui cita cada torrent."
     },
     "uniqueSize": "Tamanho único",
-    "freeAt": "Espaço livre em {{folder}}. Alguns torrents podem ir para outras pastas. Na sua vez, cada Transferência verifica o espaço livre na pasta superior comum aos seus torrents, se o qui conseguir lê-lo. Um disco montado abaixo dessa pasta não é verificado."
+    "freeAt": "Espaço livre em {{folder}}. Alguns torrents podem ir para outras pastas. Na sua vez, cada Transferência verifica o espaço livre na pasta superior comum aos seus torrents, se o qui conseguir lê-lo. Um disco montado abaixo dessa pasta não é verificado.",
+    "linkedTorrents_one": "{{count}} torrent já tem arquivos em {{target}} de uma transferência anterior. O qui os vincula lá, ou copia um arquivo cujo vínculo falhar.",
+    "linkedTorrents_other": "{{count}} torrents já têm arquivos em {{target}} de uma transferência anterior. O qui os vincula lá, ou copia um arquivo cujo vínculo falhar."
   },
   "settings": {
     "title": "Transferências",

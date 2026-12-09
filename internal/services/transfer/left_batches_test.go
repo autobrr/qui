@@ -12,6 +12,7 @@ import (
 
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func (r *rig) seedCrossSeedIn(dir string, linkFrom map[string]string, files ...qbtstub.ContentFile) string {
@@ -126,4 +127,29 @@ func TestATransferBatchLinksEachLeftCrossSeed(t *testing.T) {
 	writes, _ := r.disk.log()
 	require.Len(t, writes, len(before), "the copy steps move no bytes")
 	requireGone(t, filepath.Join(r.srcDir, "links", showName), filepath.Join(r.srcDir, "others", showName))
+}
+
+func TestTheSummaryOfABatchCountsTheLeftCrossSeedsWithNoRequestMore(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	first := r.seedLinkedEpisode(pack)
+	second := r.seedCrossSeedIn("others", map[string]string{episode1: r.packFile(episode1)}, qbtstub.ContentFile{Path: episode1, Data: pack.files[episode1]})
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	req := r.batch(append(r.seedItems(1), first, second)...)
+	_, err := r.svc.BatchSummary(t.Context(), req)
+	require.NoError(t, err)
+
+	before := r.readsOfQBittorrent()
+	linked, err := r.svc.BatchSummary(t.Context(), req)
+	require.NoError(t, err)
+	withEntries := r.since(before)
+	require.NoError(t, r.store.ForgetLeft(t.Context(), r.source.ID, infohash.ParseAll([]string{first, second})))
+	before = r.readsOfQBittorrent()
+	plain, err := r.svc.BatchSummary(t.Context(), req)
+	require.NoError(t, err)
+
+	require.Equal(t, 2, linked.Linked)
+	require.Zero(t, plain.Linked)
+	require.Equal(t, r.since(before), withEntries, "the count reads only qui's memory")
 }

@@ -317,7 +317,10 @@
       "other": "Jiné důvody. Log qui uvádí každý torrent."
     },
     "uniqueSize": "Jedinečná velikost",
-    "freeAt": "Volné místo v {{folder}}. Některé torrenty mohou skončit v jiných složkách. Až na něj přijde řada, každý přenos ověří volné místo v nejvyšší společné složce svých torrentů, pokud ho qui dokáže přečíst. Disk připojený pod touto složkou se neověřuje."
+    "freeAt": "Volné místo v {{folder}}. Některé torrenty mohou skončit v jiných složkách. Až na něj přijde řada, každý přenos ověří volné místo v nejvyšší společné složce svých torrentů, pokud ho qui dokáže přečíst. Disk připojený pod touto složkou se neověřuje.",
+    "linkedTorrents_one": "{{count}} torrent má soubory na instanci {{target}} z dřívějšího přenosu. qui je tam propojí, nebo zkopíruje soubor, jehož propojení selže.",
+    "linkedTorrents_few": "{{count}} torrenty mají soubory na instanci {{target}} z dřívějšího přenosu. qui je tam propojí, nebo zkopíruje soubor, jehož propojení selže.",
+    "linkedTorrents_other": "{{count}} torrentů má soubory na instanci {{target}} z dřívějšího přenosu. qui je tam propojí, nebo zkopíruje soubor, jehož propojení selže."
   },
   "settings": {
     "title": "Přenosy",
