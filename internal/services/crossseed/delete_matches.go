@@ -105,8 +105,8 @@ func (s *Service) findSelectedMatches(
 	}
 	var ix *sourceIndex
 	var gone map[candidateKey]struct{}
-	if keep != nil && scope != everyTier {
-		ix, gone = keep.index(ctx, instanceID, scope, torrents, instances)
+	if keep != nil {
+		ix, gone = keep.index(ctx, instanceID, torrents, instances)
 	} else {
 		ix = s.indexSource(ctx, instanceID, scope, torrents, instances)
 	}
