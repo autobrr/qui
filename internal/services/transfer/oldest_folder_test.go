@@ -20,8 +20,9 @@ func TestTheOldestTorrentOfAGroupNamesItsFolderInABatch(t *testing.T) {
 		showAdded, added int64
 		folder           string
 	}{
-		{name: "a batch with the picked torrent older", batch: true, showAdded: 100, added: 200, folder: "tv"},
+		{name: "a batch with the show older", batch: true, showAdded: 100, added: 200, folder: "tv"},
 		{name: "a batch with the cross-seed older", batch: true, showAdded: 200, added: 100, folder: "cross-seed/tv"},
+		{name: "a batch of two torrents added in the same second", batch: true, showAdded: 100, added: 100},
 		{name: "one Transfer of the newer cross-seed", showAdded: 100, added: 200, folder: "cross-seed/tv"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -47,7 +48,11 @@ func TestTheOldestTorrentOfAGroupNamesItsFolderInABatch(t *testing.T) {
 				require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 			}
 
-			require.Equal(t, contents(s, path.Join(tc.folder, showName)), tree(t, r.dstDir))
+			folder := tc.folder
+			if folder == "" {
+				folder = map[bool]string{true: "tv", false: "cross-seed/tv"}[s.hash < crossSeedHash]
+			}
+			require.Equal(t, contents(s, path.Join(folder, showName)), tree(t, r.dstDir), "a tie goes to the lower hash, as with the representative")
 			require.Equal(t, "tv", r.landedWith(r.dst, s.hash).category, "each torrent keeps its own category")
 			require.Equal(t, "cross-seed/tv", r.landedWith(r.dst, crossSeedHash).category)
 		})

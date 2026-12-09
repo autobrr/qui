@@ -80,9 +80,9 @@ func TestALaterTransferOfALeftCrossSeedChecksTheLinksWithOneHelperTorrent(t *tes
 		want          requests
 		writes        []string
 	}{
-		{name: "without an entry, as on develop", cached: true, want: requests{side(24, 7, 6, export), side(11, 4, 1, nil)}, writes: copied},
+		{name: "without an entry, as develop leaves it", cached: true, want: requests{side(24, 7, 6, export), side(11, 4, 1, nil)}, writes: copied},
 		{name: "with an entry", entry: true, cached: true, want: requests{side(18, 5, 4, export), side(16, 5, 1, nil)}, writes: linked},
-		{name: "without an entry or a file-list cache, as on develop", want: requests{side(25, 7, 7, export), side(13, 4, 3, nil)}, writes: copied},
+		{name: "without an entry or a file-list cache, as develop leaves it", want: requests{side(25, 7, 7, export), side(13, 4, 3, nil)}, writes: copied},
 		{name: "with an entry and no file-list cache", entry: true, want: requests{side(19, 5, 5, export), side(19, 5, 4, nil)}, writes: linked},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

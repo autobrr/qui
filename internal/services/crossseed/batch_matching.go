@@ -240,6 +240,7 @@ type batchFiles struct {
 	trustedIdentityOnly bool
 	allPaths            bool
 	otherSharedOnly     bool
+	skipsGone           bool
 }
 
 type localLinkResult struct {

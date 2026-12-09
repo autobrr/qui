@@ -116,7 +116,7 @@ func TestFindDeleteMatchesFailsWhenFilesCannotBeRead(t *testing.T) {
 	require.ErrorContains(t, err, "read the file list of torrent cccc")
 }
 
-func TestFindDeleteMatchesSkipsACrossSeedThatVanishedOnlyOnTheSourceInstance(t *testing.T) {
+func TestOnlyTheTransferPlanSkipsACrossSeedThatVanished(t *testing.T) {
 	t.Parallel()
 
 	const name = "Harbor.Watch.S01.1080p.WEB.h264-GRP"
@@ -125,14 +125,22 @@ func TestFindDeleteMatchesSkipsACrossSeedThatVanishedOnlyOnTheSourceInstance(t *
 	require.NoError(t, os.WriteFile(filepath.Join(dir, name, "Harbor.Watch.S01E01.mkv"), []byte("ep01"), 0o600))
 	files := qbt.TorrentFiles{{Name: name + "/Harbor.Watch.S01E01.mkv", Size: 4}}
 	content := filepath.Join(dir, name)
+	deleteMatches := func(svc *Service) (*DeleteMatchesResponse, error) {
+		return svc.FindDeleteMatches(t.Context(), map[int][]string{1: {crossA}})
+	}
+	sourceMatches := func(svc *Service) (*DeleteMatchesResponse, error) {
+		return svc.FindSourceMatches(t.Context(), 1, []string{crossA})
+	}
 
 	for _, tt := range []struct {
 		name     string
 		instance int
-		wantErr  string
+		find     func(*Service) (*DeleteMatchesResponse, error)
+		wantErr  bool
 	}{
-		{name: "on the source instance", instance: 1},
-		{name: "on another instance", instance: 2, wantErr: "read the file list of torrent cccc"},
+		{name: "the delete check, on the source instance", instance: 1, find: deleteMatches, wantErr: true},
+		{name: "the delete check, on another instance", instance: 2, find: deleteMatches, wantErr: true},
+		{name: "the Transfer plan", instance: 1, find: sourceMatches},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -146,15 +154,15 @@ func TestFindDeleteMatchesSkipsACrossSeedThatVanishedOnlyOnTheSourceInstance(t *
 			)
 			sm.goneHashes = map[string]bool{crossC: true}
 
-			matches, err := findDeleteMatches(t, svc, crossA)
+			response, err := tt.find(svc)
 
-			if tt.wantErr != "" {
-				require.ErrorContains(t, err, tt.wantErr)
+			if tt.wantErr {
+				require.ErrorContains(t, err, "read the file list of torrent cccc")
 				require.ErrorIs(t, err, qbt.ErrTorrentNotFound)
 				return
 			}
 			require.NoError(t, err)
-			require.Empty(t, matches)
+			require.Empty(t, response.Matches)
 		})
 	}
 }

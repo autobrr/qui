@@ -250,6 +250,7 @@ func (s *Service) matchSelected(
 		folders:             make(map[string]fsops.FileKey),
 		trustedIdentityOnly: true,
 		otherSharedOnly:     ix.scope != everyTier,
+		skipsGone:           ix.scope == sharedFilesOnSource,
 	}
 	groupSources, groupPicks := prefetchGroups(len(torrents), groups)
 	files.prefetch(ctx, instanceID, torrents, slices.Concat(pathGroups, groupSources), picks, otherPicks, groupPicks)
@@ -406,7 +407,7 @@ func (b *batchFiles) strictTier(ctx context.Context, source *qbt.Torrent, source
 	c := p.entry
 	candidateData, ok := b.get(ctx, c.instanceID, c.hash, c.savePath)
 	switch {
-	case c.instanceID == sourceInstanceID && errors.Is(candidateData.unread, qbt.ErrTorrentNotFound):
+	case b.skipsGone && errors.Is(candidateData.unread, qbt.ErrTorrentNotFound):
 		return "", nil
 	case !ok:
 		return "", fmt.Errorf("read the file list of torrent %s: %w", c.hash, candidateData.unread)
