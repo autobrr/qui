@@ -5,6 +5,7 @@ package transfer_test
 
 import (
 	"fmt"
+	"maps"
 	"testing"
 	"time"
 
@@ -15,13 +16,6 @@ import (
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
-func newCountedLeftRig(t *testing.T) *rig {
-	t.Helper()
-	r := newLeftRig(t, func(c *transfer.Config) { c.SnapshotAge = 2500 * time.Millisecond })
-	r.sync.SetFilesManager(filesmanager.NewService(r.db))
-	return r
-}
-
 func (r *rig) requestsOf(run func()) (requests, []string) {
 	r.t.Helper()
 	r.readBoth()
@@ -30,22 +24,26 @@ func (r *rig) requestsOf(run func()) (requests, []string) {
 	return r.since(before), r.dst.WriteLog()[writes:]
 }
 
-func TestATransferThatLeavesALinkedCrossSeedSendsTheRequestsOfDevelopWithTheFileListCache(t *testing.T) {
-	target := map[string]int{"total": 12, "app/webapiVersion": 4, "sync/maindata": 4, "app/preferences": 1, "torrents/files": 1}
-	source := func(total, syncs, files int) map[string]int {
-		return map[string]int{"total": total, "app/webapiVersion": syncs, "sync/maindata": syncs, "torrents/export": 2, "torrents/files": files}
+func TestATransferThatLeavesALinkedCrossSeedSendsTheRequestsOfDevelop(t *testing.T) {
+	side := func(total, syncs, files int, more map[string]int) map[string]int {
+		counts := map[string]int{"total": total, "app/webapiVersion": syncs, "sync/maindata": syncs, "torrents/files": files}
+		maps.Copy(counts, more)
+		return counts
 	}
+	export, prefs := map[string]int{"torrents/export": 2}, map[string]int{"app/preferences": 1}
 	for _, tc := range []struct {
 		after  transfer.After
 		cached bool
 		want   requests
 	}{
-		{after: transfer.AfterRemoveWithFiles, cached: true, want: requests{source(31, 9, 9), target}},
-		{after: transfer.AfterKeepFiles, cached: true, want: requests{source(30, 9, 8), target}},
-		{after: transfer.AfterKeepSeeding, cached: true, want: requests{source(24, 7, 8), target}},
-		{after: transfer.AfterKeepStopped, cached: true, want: requests{source(27, 8, 8), target}},
-		{after: transfer.AfterKeepSeeding, want: requests{source(28, 7, 12),
-			map[string]int{"total": 13, "app/webapiVersion": 4, "sync/maindata": 4, "app/preferences": 1, "torrents/files": 2}}},
+		{after: transfer.AfterRemoveWithFiles, cached: true, want: requests{side(31, 9, 9, export), side(12, 4, 1, prefs)}},
+		{after: transfer.AfterKeepFiles, cached: true, want: requests{side(30, 9, 8, export), side(12, 4, 1, prefs)}},
+		{after: transfer.AfterKeepSeeding, cached: true, want: requests{side(24, 7, 8, export), side(12, 4, 1, prefs)}},
+		{after: transfer.AfterKeepStopped, cached: true, want: requests{side(27, 8, 8, export), side(12, 4, 1, prefs)}},
+		{after: transfer.AfterRemoveWithFiles, want: requests{side(35, 9, 13, export), side(13, 4, 2, prefs)}},
+		{after: transfer.AfterKeepFiles, want: requests{side(31, 9, 9, export), side(12, 4, 1, prefs)}},
+		{after: transfer.AfterKeepSeeding, want: requests{side(25, 7, 9, export), side(12, 4, 1, prefs)}},
+		{after: transfer.AfterKeepStopped, want: requests{side(28, 8, 9, export), side(12, 4, 1, prefs)}},
 	} {
 		t.Run(fmt.Sprintf("%s cached %v", tc.after, tc.cached), func(t *testing.T) {
 			r := newLeftRig(t, func(c *transfer.Config) { c.SnapshotAge = 2500 * time.Millisecond })
@@ -66,23 +64,30 @@ func TestATransferThatLeavesALinkedCrossSeedSendsTheRequestsOfDevelopWithTheFile
 }
 
 func TestALaterTransferOfALeftCrossSeedChecksTheLinksWithOneHelperTorrent(t *testing.T) {
+	side := func(total, syncs, files int, more map[string]int) map[string]int {
+		counts := map[string]int{"total": total, "app/webapiVersion": syncs, "sync/maindata": syncs, "torrents/files": files}
+		maps.Copy(counts, more)
+		return counts
+	}
+	export := map[string]int{"torrents/export": 2}
+	copied := []string{"torrents/add", "torrents/start"}
+	linked := []string{"torrents/add", "torrents/delete", "torrents/add", "torrents/start"}
 	for _, tc := range []struct {
-		name   string
-		entry  bool
-		want   requests
-		writes []string
+		name          string
+		entry, cached bool
+		want          requests
+		writes        []string
 	}{
-		{name: "without an entry, as on develop", want: requests{
-			source: map[string]int{"total": 24, "app/webapiVersion": 7, "sync/maindata": 7, "torrents/export": 2, "torrents/files": 6},
-			target: map[string]int{"total": 11, "app/webapiVersion": 4, "sync/maindata": 4, "torrents/files": 1},
-		}, writes: []string{"torrents/add", "torrents/start"}},
-		{name: "with an entry", entry: true, want: requests{
-			source: map[string]int{"total": 18, "app/webapiVersion": 5, "sync/maindata": 5, "torrents/export": 2, "torrents/files": 4},
-			target: map[string]int{"total": 16, "app/webapiVersion": 5, "sync/maindata": 5, "torrents/files": 1},
-		}, writes: []string{"torrents/add", "torrents/delete", "torrents/add", "torrents/start"}},
+		{name: "without an entry, as on develop", cached: true, want: requests{side(24, 7, 6, export), side(11, 4, 1, nil)}, writes: copied},
+		{name: "with an entry", entry: true, cached: true, want: requests{side(18, 5, 4, export), side(16, 5, 1, nil)}, writes: linked},
+		{name: "without an entry or a file-list cache, as on develop", want: requests{side(26, 7, 8, export), side(14, 4, 4, nil)}, writes: copied},
+		{name: "with an entry and no file-list cache", entry: true, want: requests{side(20, 5, 6, export), side(20, 5, 5, nil)}, writes: linked},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			r := newCountedLeftRig(t)
+			r := newLeftRig(t, func(c *transfer.Config) { c.SnapshotAge = 2500 * time.Millisecond })
+			if tc.cached {
+				r.sync.SetFilesManager(filesmanager.NewService(r.db))
+			}
 			pack := newPack(t)
 			r.seed(pack)
 			crossSeed := r.seedLinkedEpisode(pack)

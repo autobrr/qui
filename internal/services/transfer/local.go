@@ -111,7 +111,7 @@ func (j *job) linkLeft(ctx context.Context) error {
 		return err
 	}
 	d := j.rootPaths
-	var n int
+	var linked []*groupFile
 	var size int64
 	for _, f := range todo {
 		from := links.at[f.name]
@@ -139,10 +139,15 @@ func (j *job) linkLeft(ctx context.Context) error {
 			continue
 		}
 		j.made[f], f.fromLeft = f.size, true
-		n++
+		linked = append(linked, f)
 		size += f.size
 	}
-	switch {
+	if len(linked) < len(todo) {
+		if err := j.recordLinks(ctx, linked); err != nil {
+			return err
+		}
+	}
+	switch n := len(linked); {
 	case n == 1:
 		j.logf("1 file (%s) is already on %s from an earlier Transfer, so qui links it to the file of %s there and copies nothing for it.",
 			formatBytes(size), j.target.Name, links.moved)

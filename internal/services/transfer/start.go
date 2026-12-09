@@ -135,7 +135,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	} else if onTarget {
 		return nil, refuse("Already on the target: %s has this torrent.", target.Name)
 	}
-	group, stay, left, leftAtPath, err := s.groupToTake(ctx, s.groupsOf(req), source.ID, src, way, req.allowedFor(hash))
+	group, stay, left, atPath, err := s.groupToTake(ctx, s.groupsOf(req), source.ID, src, way, req.allowedFor(hash))
 	if err != nil {
 		return nil, err
 	}
@@ -168,17 +168,19 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		return nil, refuse("Unknown choice for after the transfer: %q.", options.After)
 	}
 	options.Choices = keptChoices(req.Choices, group)
-	options.LeavesLinked = len(stay)+len(left) > leftAtPath
+	leftAtPath := len(atPath)
+	for _, hash := range slices.Concat(stay, left) {
+		if !slices.Contains(atPath, hash) {
+			options.LeavesLinked = append(options.LeavesLinked, hash.String())
+		}
+	}
 	options.LeftEntry = len(group) == 1 && req.groups == nil && slices.ContainsFunc(s.deps.Store.LeftCrossSeeds(source.ID, src.hash),
 		func(e LeftCrossSeed) bool { return e.TargetInstanceID == target.ID })
 	linked := func(context.Context) int { return 0 }
 	if options.LeftEntry && (way == WayLocal || way == WaySFTP) {
 		linked = func(ctx context.Context) int {
 			links, _ := s.linksFor(ctx, source.ID, src.hash, target, targetFiles.Paths(), src.files)
-			if !linksLand(ctx, targetFiles, members[0].Placement.SavePath, links) {
-				return 0
-			}
-			return len(links.at)
+			return linksLand(ctx, targetFiles, members[0].Placement.SavePath, links)
 		}
 	}
 	leaveFilesToSource(members, way, options.After, len(stay)+len(left) > 0)

@@ -6,7 +6,6 @@ package transfer
 import (
 	"context"
 	"fmt"
-	"maps"
 	"path"
 	"slices"
 	"time"
@@ -173,9 +172,11 @@ func (s *Service) linksFor(ctx context.Context, sourceID int, hash infohash.Hash
 		if err != nil || listed == nil {
 			return leftLinks{}, fmt.Sprintf("qui cannot read the files of %s on %s, so it copies the files that an earlier Transfer put there.", moved.Name, target.Name)
 		}
-		return leftLinks{entry: e, moved: moved.Name, at: pairs(d, moved.SavePath, files, *listed)}, ""
+		if at := pairs(d, moved.SavePath, files, *listed); len(at) > 0 {
+			return leftLinks{entry: e, moved: moved.Name, at: at}, ""
+		}
 	}
-	return leftLinks{}, target.Name + " no longer has the torrent that an earlier Transfer moved there with the same data, so qui copies the files."
+	return leftLinks{}, target.Name + " no longer has a torrent with the same files that an earlier Transfer moved there, so qui copies the files."
 }
 
 func pairs(d fsops.PathDialect, savePath string, files, moved qbt.TorrentFiles) map[string]string {
@@ -202,21 +203,35 @@ func pairs(d fsops.PathDialect, savePath string, files, moved qbt.TorrentFiles) 
 	return at
 }
 
-func linksLand(ctx context.Context, files fsops.Backend, dir string, links leftLinks) bool {
-	if len(links.at) == 0 {
-		return false
-	}
+func linksLand(ctx context.Context, files fsops.Backend, savePath string, links leftLinks) int {
 	d := files.Paths()
-	for dir = d.Clean(dir); ; {
+	dir := d.Clean(savePath)
+	for {
 		if _, err := files.Stat(ctx, dir); err == nil {
 			break
 		}
 		parent := d.Dir(dir)
 		if parent == dir {
-			return false
+			return 0
 		}
 		dir = parent
 	}
-	same, err := files.SameFilesystem(ctx, slices.Min(slices.Collect(maps.Values(links.at))), dir)
-	return err == nil && same
+	same := map[string]bool{}
+	n := 0
+	for name, to := range links.at {
+		if to == d.Join(d.Clean(savePath), d.FromSlash(name)) {
+			continue
+		}
+		folder := d.Dir(to)
+		on, seen := same[folder]
+		if !seen {
+			ok, err := files.SameFilesystem(ctx, folder, dir)
+			on = err == nil && ok
+			same[folder] = on
+		}
+		if on {
+			n++
+		}
+	}
+	return n
 }

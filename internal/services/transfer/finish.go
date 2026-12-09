@@ -631,24 +631,19 @@ func (j *job) after(ctx context.Context) error {
 	switch after {
 	case AfterKeepSeeding:
 		j.logf("%s seeds on %s and on %s.", j.torrents("The"), j.source.Name, j.target.Name)
-		j.leave(ctx, j.linkedStay(ctx, removal{}), false)
+		j.leave(ctx, j.linkedStay(removal{}))
 		return nil
 	case AfterKeepStopped:
 		j.stoppedSource = false
 		j.logf("%s stays stopped on %s with %s files.", j.torrents("The"), j.source.Name, j.its())
-		j.leave(ctx, j.linkedStay(ctx, removal{}), false)
+		j.leave(ctx, j.linkedStay(removal{}))
 		return nil
 	case AfterRemoveWithFiles, AfterKeepFiles:
 	}
 	return j.removeFromSource(ctx, removal{})
 }
 
-func (j *job) leave(ctx context.Context, stayed []crossseed.LocalMatch, removed bool) {
-	if removed {
-		if err := j.svc.deps.Store.ForgetLeft(ctx, j.source.ID, j.memberHashes()); err != nil {
-			log.Error().Err(err).Int64("transfer", j.rec.ID).Msg("transfer: cannot forget the left cross-seeds of the moved torrents")
-		}
-	}
+func (j *job) leave(ctx context.Context, stayed []infohash.Hash) {
 	if len(stayed) == 0 {
 		return
 	}
@@ -656,11 +651,7 @@ func (j *job) leave(ctx context.Context, stayed []crossseed.LocalMatch, removed 
 		return f.onTarget || f.fromLeft && !j.links.entry.SeparateCopy
 	})
 	var entries []LeftCrossSeed
-	for _, m := range stayed {
-		hash, err := infohash.Parse(m.Hash)
-		if err != nil {
-			continue
-		}
+	for _, hash := range stayed {
 		for _, p := range j.parts {
 			entries = append(entries, LeftCrossSeed{SourceInstanceID: j.source.ID, Hash: hash, TargetInstanceID: p.TargetInstanceID,
 				MovedHash: p.Hash, SeparateCopy: separate, CreatedAt: j.svc.deps.Now()})
@@ -731,7 +722,7 @@ func (j *job) removeFromSource(ctx context.Context, r removal) error {
 	if readErr != nil {
 		return temporary("qui cannot read the torrents of %s and removes nothing there until it can: %v", j.source.Name, readErr)
 	}
-	stayed := j.linkedStay(ctx, r)
+	j.leave(ctx, j.linkedStay(r))
 	withFiles := j.srcFiles == nil && j.removesFiles() && r.removes
 	if len(present) > 0 {
 		hashes := make([]string, 0, len(present))
@@ -742,7 +733,9 @@ func (j *job) removeFromSource(ctx context.Context, r removal) error {
 			return temporary("qui cannot remove %s from %s: %v", j.torrents("the"), j.source.Name, err)
 		}
 	}
-	j.leave(ctx, stayed, true)
+	if err := j.svc.deps.Store.ForgetLeft(ctx, j.source.ID, j.memberHashes()); err != nil {
+		log.Error().Err(err).Int64("transfer", j.rec.ID).Msg("transfer: cannot forget the left cross-seeds of the moved torrents")
+	}
 	j.stoppedSource = false
 	switch {
 	case !j.removesFiles():

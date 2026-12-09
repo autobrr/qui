@@ -8,12 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"slices"
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const (
@@ -26,7 +26,7 @@ type removal struct {
 	why     string
 	apart   int
 	judged  bool
-	linked  []crossseed.LocalMatch
+	linked  []infohash.Hash
 }
 
 func keep(why string) removal { return removal{why: why} }
@@ -43,44 +43,25 @@ func (j *job) apart(ctx context.Context, sharers []crossseed.LocalMatch) removal
 	}
 	moved, err := j.movedEntries(ctx)
 	if err != nil {
-		r := keep(folderUnchecked)
-		r.judged = true
-		return r
+		return keep(folderUnchecked)
 	}
 	r := removal{removes: true, apart: len(sharers), judged: true}
 	for _, m := range sharers {
-		if !r.removes && (m.MatchType != matchHardlink || !j.rec.Options.LeavesLinked) {
-			continue
+		if why := j.sharerApart(ctx, m, moved); why != "" {
+			return keep(why)
 		}
-		why := j.sharerApart(ctx, m, moved)
-		switch {
-		case why == "" && m.MatchType == matchHardlink:
-			r.linked = append(r.linked, m)
-		case why != "" && r.removes:
-			r.removes, r.why = false, why
+		if hash, err := infohash.Parse(m.Hash); err == nil && m.MatchType == matchHardlink {
+			r.linked = append(r.linked, hash)
 		}
 	}
 	return r
 }
 
-func (j *job) linkedStay(ctx context.Context, r removal) []crossseed.LocalMatch {
+func (j *job) linkedStay(r removal) []infohash.Hash {
 	if r.judged {
 		return r.linked
 	}
-	if !j.rec.Options.LeavesLinked || !models.FilesystemCapabilitiesOf(j.source).TrustedIdentity {
-		return nil
-	}
-	res, err := j.svc.deps.Groups.FindDeleteMatches(ctx, map[int][]string{j.source.ID: j.hashes()})
-	if err != nil {
-		return nil
-	}
-	sharers := slices.DeleteFunc(res.Matches, func(m crossseed.LocalMatch) bool {
-		return m.InstanceID != j.source.ID || m.MatchType != matchHardlink
-	})
-	if len(sharers) == 0 {
-		return nil
-	}
-	return j.apart(ctx, sharers).linked
+	return infohash.ParseAll(j.rec.Options.LeavesLinked)
 }
 
 func (j *job) movedEntries(ctx context.Context) (movedEntries, error) {

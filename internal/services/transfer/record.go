@@ -112,7 +112,7 @@ type Options struct {
 	SkipChecking *bool    `json:"skipChecking"`
 	Choices      *Choices `json:"choices,omitzero"`
 	LeftEntry    bool     `json:"leftEntry,omitzero"`
-	LeavesLinked bool     `json:"leavesLinked,omitzero"`
+	LeavesLinked []string `json:"leavesLinked,omitzero"`
 }
 
 type Choices struct {

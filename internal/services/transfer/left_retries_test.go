@@ -71,3 +71,55 @@ func TestARetriedRemovalOfALinkedCrossSeedRemovesItsSourceFilesAfterItsEntryWent
 	_, err := os.Stat(filepath.Join(r.srcDir, "links", showName))
 	require.ErrorIs(t, err, os.ErrNotExist, "the source ends without the files of the cross-seed")
 }
+
+func TestARetriedRemovalRemovesTheSourceFileOfALinkThatFellBackToACopy(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	crossSeed := r.seedLinkedEpisode(pack)
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	entry := r.store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed))[0]
+	entry.SeparateCopy = false
+	require.NoError(t, r.store.Leave(t.Context(), []transfer.LeftCrossSeed{entry}))
+	moved := filepath.Join(r.dstDir, showName)
+	r.disk.sameFilesystem = func(p1, p2 string) bool {
+		return under(moved, p1) == under(moved, p2) && under(r.srcDir, p1) == under(r.srcDir, p2)
+	}
+	r.rejectOneDelete()
+
+	failed := r.run(r.laterRequest(crossSeed))
+	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
+	done := r.retry(failed.ID)
+
+	require.Equal(t, transfer.StateDone, done.State, done.FailureReason)
+	require.False(t, sameFile(t, r.landed(episode2), r.moved(episode2)), "qui copied the file")
+	_, err := os.Stat(filepath.Join(r.srcDir, "links", showName))
+	require.ErrorIs(t, err, os.ErrNotExist, "the source ends without the copied file")
+}
+
+func TestARetryThatLinksFromTheSourceAgainPlacesAFileThatItsFirstTryLinkedOnTheTarget(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	crossSeed := r.seedLinkedEpisode(pack)
+	split := r.disk.sameFilesystem
+	r.disk.sameFilesystem = func(string, string) bool { return true }
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	r.disk.sameFilesystem = split
+	rejected := false
+	r.dst.SetOnWrite(func(endpoint string) {
+		r.dst.Reject = 0
+		if endpoint == "torrents/add" && !rejected {
+			rejected = true
+			r.dst.Reject = http.StatusInternalServerError
+		}
+	})
+
+	failed := r.run(r.laterRequest(crossSeed))
+	require.Equal(t, transfer.FailureTemporary, failed.FailureClass, failed.FailureReason)
+	r.disk.sameFilesystem = func(string, string) bool { return true }
+	done := r.retry(failed.ID)
+
+	require.Equal(t, transfer.StateDone, done.State, done.FailureReason)
+	require.True(t, sameFile(t, r.landed(episode2), r.moved(episode2)))
+}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/autobrr/qui/internal/services/transfer"
 	"github.com/autobrr/qui/internal/testutil/qbtstub"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const extra = "Show.S01E02.nfo"
@@ -37,6 +38,7 @@ func (r *rig) seedLinkedEpisode(pack show, more ...qbtstub.ContentFile) string {
 	files := make([]qbtstub.ContentFile, 0, 1+len(more))
 	files = append(files, qbtstub.ContentFile{Path: episode2, Data: pack.files[episode2]})
 	for _, f := range more {
+		require.NoError(r.t, os.MkdirAll(filepath.Dir(filepath.Join(folder, f.Path)), 0o755))
 		if _, linked := pack.files[f.Path]; linked {
 			require.NoError(r.t, os.Link(filepath.Join(r.srcDir, showName, f.Path), filepath.Join(folder, f.Path)))
 		} else {
@@ -210,7 +212,7 @@ func TestALaterTransferCopiesWhenItCannotLink(t *testing.T) {
 		}, log: "qui cannot link " + showName + "/" + episode2 + " to the file of " + showName + " on homelab, because the two folders are on different filesystems, so it copies the file."},
 		{name: "the moved torrent left the target", setup: func(r *rig, pack show) {
 			r.dst.DeleteElsewhereKeepFiles(pack.hash)
-		}, log: "homelab no longer has the torrent that an earlier Transfer moved there with the same data, so qui copies the files."},
+		}, log: "homelab no longer has a torrent with the same files that an earlier Transfer moved there, so qui copies the files."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newLeftRig(t)
@@ -294,4 +296,93 @@ func TestATransferOfSeveralTorrentsCopiesALeftCrossSeed(t *testing.T) {
 	require.ElementsMatch(t, []string{crossSeed, sharer}, memberHashes(record))
 	require.NotContains(t, logOf(record), "earlier Transfer")
 	require.False(t, sameFile(t, r.landed(episode2), r.moved(episode2)))
+}
+
+func TestALaterTransferReservesOneCopyForTwoNamesOfOneFileWhoseLinksFail(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	twin := filepath.Join("Sample", episode2)
+	folder := filepath.Join(r.srcDir, "links", showName)
+	require.NoError(t, os.MkdirAll(filepath.Join(folder, "Sample"), 0o755))
+	for _, name := range []string{episode2, twin} {
+		require.NoError(t, os.Link(filepath.Join(r.srcDir, showName, episode2), filepath.Join(folder, name)))
+	}
+	data, crossSeed := qbtstub.NewContentTorrent(t, showName, 16,
+		qbtstub.ContentFile{Path: episode2, Data: pack.files[episode2]}, qbtstub.ContentFile{Path: filepath.ToSlash(twin), Data: pack.files[episode2]})
+	r.src.Seed(data, r.srcPath("links"))
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	require.NoError(t, os.WriteFile(r.moved(episode2), []byte(strings.Repeat("x", len(pack.files[episode2]))), 0o600))
+	r.disk.free = int64(len(pack.files[episode2])) + 10
+
+	record := r.run(r.laterRequest(crossSeed))
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.True(t, sameFile(t, r.landed(episode2), r.landed(twin)), "the two names share one copy")
+	require.Equal(t, string(pack.files[episode2]), string(must(os.ReadFile(r.landed(twin)))))
+}
+
+func TestALaterTransferLinksToTheEntryWhoseTorrentHasTheFiles(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	crossSeed := r.seedLinkedEpisode(pack)
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	data, other := singleFileTorrent(t, "Other.Show.S02E01.mkv", numbered("OTHER", 50))
+	require.NoError(t, os.WriteFile(filepath.Join(r.dstDir, "Other.Show.S02E01.mkv"), numbered("OTHER", 50), 0o600))
+	r.dst.Seed(data, r.dstDir)
+	entry := r.store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed))[0]
+	unrelated := entry
+	unrelated.MovedHash = mustParse(t, other)
+	require.NoError(t, r.store.ForgetLeft(t.Context(), r.source.ID, []infohash.Hash{entry.Hash}))
+	require.NoError(t, r.store.Leave(t.Context(), []transfer.LeftCrossSeed{unrelated, entry}))
+
+	record := r.run(r.laterRequest(crossSeed))
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.True(t, sameFile(t, r.landed(episode2), r.moved(episode2)))
+}
+
+func TestTheSummaryCountsOnlyTheLinksOnTheFilesystemOfTheNewFolder(t *testing.T) {
+	r := newLeftRig(t)
+	sample := "Sample/Show.S01E02.sample.mkv"
+	pack := packOf(t,
+		qbtstub.ContentFile{Path: episode1, Data: numbered("E01", 40)},
+		qbtstub.ContentFile{Path: episode2, Data: numbered("E02", 36)},
+		qbtstub.ContentFile{Path: sample, Data: numbered("SAMPLE", 20)})
+	require.NoError(t, os.MkdirAll(filepath.Join(r.srcDir, showName, "Sample"), 0o755))
+	r.seed(pack)
+	crossSeed := r.seedLinkedEpisode(pack, qbtstub.ContentFile{Path: sample, Data: pack.files[sample]})
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	mounted := filepath.Join(r.dstDir, showName, "Sample")
+	r.disk.sameFilesystem = func(p1, p2 string) bool {
+		return under(mounted, p1) == under(mounted, p2) && under(r.srcDir, p1) == under(r.srcDir, p2)
+	}
+
+	preview, err := r.svc.Preview(t.Context(), r.laterRequest(crossSeed))
+	require.NoError(t, err)
+	record := r.run(r.laterRequest(crossSeed))
+
+	require.Equal(t, 1, preview.Linked)
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.True(t, sameFile(t, r.landed(episode2), r.moved(episode2)))
+	require.False(t, sameFile(t, r.landed(sample), r.moved(sample)))
+}
+
+func TestTheSummaryCountsNoLinkForAFileThatIsAlreadyWhereTheCrossSeedLands(t *testing.T) {
+	r := newLeftRig(t)
+	pack := newPack(t)
+	r.seed(pack)
+	crossSeed := r.seedLinkedEpisode(pack)
+	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+	req := r.laterRequest(crossSeed)
+	req.Placement.SavePath = transfer.Given(r.dstDir)
+
+	preview, err := r.svc.Preview(t.Context(), req)
+	require.NoError(t, err)
+	record := r.run(req)
+
+	require.Zero(t, preview.Linked)
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.True(t, r.seeding(r.target.ID, crossSeed))
 }

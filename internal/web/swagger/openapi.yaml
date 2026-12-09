@@ -11888,7 +11888,8 @@ components:
           type: integer
           description: >-
             The files of the torrent that an earlier Transfer already put on the target, as the files of the torrent
-            that it moved there. qui links them there and copies nothing for them, after it checks each piece
+            that it moved there. qui links them there and checks each piece. It copies a file whose link fails or
+            fails the check
         hints:
           type: array
           items:

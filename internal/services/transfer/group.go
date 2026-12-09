@@ -30,13 +30,13 @@ type RouteReader interface {
 	Get(ctx context.Context, sourceInstanceID int) (*models.CrossSeedRoute, error)
 }
 
-func (s *Service) groupOf(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, leftAtPath int, err error) {
+func (s *Service) groupOf(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left, atPath []infohash.Hash, err error) {
 	group = []*source{first}
 	seen := map[infohash.Hash]bool{first.hash: true}
 	for frontier := []string{first.hash.String()}; len(frontier) > 0; {
 		res, err := groups.FindDeleteMatches(ctx, map[int][]string{instanceID: frontier})
 		if err != nil {
-			return nil, nil, nil, 0, fmt.Errorf("find the torrents that share the files: %w", err)
+			return nil, nil, nil, nil, fmt.Errorf("find the torrents that share the files: %w", err)
 		}
 		frontier = nil
 		for _, m := range res.Matches {
@@ -52,25 +52,25 @@ func (s *Service) groupOf(ctx context.Context, groups GroupFinder, instanceID in
 			if !allowed.takes(hash) {
 				left = append(left, hash)
 				if m.MatchType == matchSharedPath {
-					leftAtPath++
+					atPath = append(atPath, hash)
 				}
 				continue
 			}
 			member, err := s.readSource(ctx, instanceID, hash)
 			if err != nil {
-				return nil, nil, nil, 0, err
+				return nil, nil, nil, nil, err
 			}
 			if member == nil {
 				continue
 			}
 			if err := member.movable(); err != nil {
-				return nil, nil, nil, 0, refuse("%s shares the files of this torrent: %w", m.Name, err)
+				return nil, nil, nil, nil, refuse("%s shares the files of this torrent: %w", m.Name, err)
 			}
 			group = append(group, member)
 			frontier = append(frontier, hash.String())
 		}
 	}
-	return group, stay, left, leftAtPath, nil
+	return group, stay, left, atPath, nil
 }
 
 func stayLine(stay int, from, target *models.Instance) string {
@@ -101,15 +101,15 @@ func (s *Service) batchGroups() GroupFinder {
 	return s.deps.Groups
 }
 
-func (s *Service) groupToTake(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, leftAtPath int, err error) {
-	group, stay, left, leftAtPath, err = s.groupOf(ctx, groups, instanceID, first, way, allowed)
+func (s *Service) groupToTake(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left, atPath []infohash.Hash, err error) {
+	group, stay, left, atPath, err = s.groupOf(ctx, groups, instanceID, first, way, allowed)
 	if err != nil {
-		return nil, nil, nil, 0, err
+		return nil, nil, nil, nil, err
 	}
 	if slices.ContainsFunc(left, func(hash infohash.Hash) bool { return s.deps.Store.IsClaimed(instanceID, hash) }) {
-		return nil, nil, nil, 0, fmt.Errorf("%w: another Transfer moves a cross-seed that reads the same files", ErrClaimed)
+		return nil, nil, nil, nil, fmt.Errorf("%w: another Transfer moves a cross-seed that reads the same files", ErrClaimed)
 	}
-	return group, stay, left, leftAtPath, nil
+	return group, stay, left, atPath, nil
 }
 
 func keptChoices(choices Choices, group []*source) *Choices {

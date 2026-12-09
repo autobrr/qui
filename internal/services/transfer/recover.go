@@ -549,6 +549,6 @@ func (j *job) dropLink(ctx context.Context, f *groupFile) error {
 		}
 	}
 	delete(j.made, f)
-	f.fromLeft = false
+	f.fromLeft, f.linked = false, false
 	return nil
 }

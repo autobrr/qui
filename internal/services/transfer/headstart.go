@@ -159,7 +159,7 @@ func (j *job) checkHeadStart(ctx context.Context, p *part) error {
 func (j *job) linkFailed(ctx context.Context, f *groupFile, why string) error {
 	j.failedLinks++
 	j.logf("The link of %s on %s %s, so qui removes the link and copies the file.", f.rel, j.target.Name, why)
-	if err := j.dropLink(ctx, f); err != nil {
+	if err := j.dropLink(ctx, f); err != nil || j.linksCopyLater(f) {
 		return err
 	}
 	_, err := j.reserve(ctx, f.size)
