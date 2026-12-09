@@ -70,20 +70,6 @@ type planned struct {
 	versions   []infohash.Hash
 }
 
-func (p *planned) held() []infohash.Hash {
-	var held []infohash.Hash
-	for _, src := range p.group {
-		for _, raw := range [...]string{src.torrent.Hash, src.torrent.InfohashV1, src.torrent.InfohashV2} {
-			if hash, err := infohash.Parse(raw); err == nil {
-				held = append(held, hash)
-			}
-		}
-	}
-	held = append(held, p.stay...)
-	held = append(held, p.left...)
-	return append(held, p.versions...)
-}
-
 func (s *Service) endpoints(ctx context.Context, req Request) (source, target *models.Instance, way Way, err error) {
 	if source, err = s.instance(ctx, req.SourceInstanceID); err != nil {
 		return nil, nil, "", err

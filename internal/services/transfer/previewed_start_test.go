@@ -4,9 +4,7 @@
 package transfer_test
 
 import (
-	"context"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -89,7 +87,8 @@ func (r *rig) transferRule(dryRun bool) *models.Automation {
 }
 
 func TestATransferRuleMovesATorrentThatAnEarlierRuleBroughtIntoItsFolder(t *testing.T) {
-	r := newOccupiedRig(t)
+	q := newQueuedRig(t)
+	r := q.rig
 	pack := newPack(t)
 	r.seed(pack)
 	data, episode := singleFileTorrent(t, episode2, pack.files[episode2])
@@ -104,7 +103,38 @@ func TestATransferRuleMovesATorrentThatAnEarlierRuleBroughtIntoItsFolder(t *test
 
 	require.NoError(t, r.rules().ApplyOnceForInstance(t.Context(), r.source.ID))
 
-	require.ElementsMatch(t, []string{pack.hash, episode}, memberHashes(r.get(2)), "the episode reads the files of the pack once it moved")
+	require.Equal(t, []string{pack.hash}, memberHashes(r.get(2)), "the start takes the look")
+	record := q.ran(2)
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.ElementsMatch(t, []string{pack.hash, episode}, memberHashes(record), "the episode reads the files of the pack once it moved")
+}
+
+func TestATransferRuleTakesTheCategoryThatAnEarlierRuleOfTheRunSet(t *testing.T) {
+	q := newQueuedRig(t)
+	r := q.rig
+	q.src.AddCategory("tv", q.srcPath())
+	q.src.AddCategory("archive", q.srcPath())
+	q.dst.AddCategory("tv", filepath.Join(q.dstDir, "tv"))
+	q.dst.AddCategory("archive", filepath.Join(q.dstDir, "archive"))
+	s := newShow(t, showName)
+	q.seed(s)
+	q.categoryAndTags(s.hash, "tv")
+	store := models.NewAutomationStore(r.db)
+	_, err := store.Create(t.Context(), &models.Automation{Owner: models.InstanceRuleOwner(r.source.ID), Name: "file", TrackerPattern: "*", Enabled: true,
+		SortOrder: 1, Conditions: &models.ActionConditions{Category: &models.CategoryAction{Enabled: true, Category: "archive", Condition: nameIs(showName)}}})
+	require.NoError(t, err)
+	rule := r.transferRule(false)
+	rule.Conditions.TransferToInstance.CategoryFromSource = true
+	_, err = store.Create(t.Context(), rule)
+	require.NoError(t, err)
+
+	require.NoError(t, r.rules().ApplyOnceForInstance(t.Context(), r.source.ID))
+	record := q.ran(2)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Contains(t, logOf(record), replanned+": the category of "+showName+" changed.")
+	require.Equal(t, contents(s, "archive/"+showName), q.tree(q.dstDir))
+	require.Equal(t, "archive", q.landedWith(q.dst, s.hash).category)
 }
 
 func TestATransferRuleStartsATransferThatAnEarlierRuleNoLongerRefuses(t *testing.T) {
@@ -148,31 +178,31 @@ func TestATransferRuleAsksQBittorrentNothingMoreThanItsDryRun(t *testing.T) {
 	}
 }
 
-func TestAStartAfterAPreviewRefusesAfterAWriteOfQuiOnItsTorrents(t *testing.T) {
+func TestAStartAfterAPreviewAsksQBittorrentNothing(t *testing.T) {
 	user := qbittorrent.Actor{Kind: qbittorrent.ActorUser}
 	for _, tc := range []struct {
 		name  string
 		write func(r *rig, pack, crossSeed string, other show) error
-		stale bool
 	}{
-		{name: "a category of the source changes", stale: true, write: func(r *rig, _, _ string, _ show) error {
+		{name: "no write"},
+		{name: "a category of the source changes", write: func(r *rig, _, _ string, _ show) error {
 			return r.sync.EditCategory(r.t.Context(), r.source.ID, "tv", "/elsewhere", user)
 		}},
-		{name: "a category of the target changes", stale: true, write: func(r *rig, _, _ string, _ show) error {
+		{name: "a category of the target changes", write: func(r *rig, _, _ string, _ show) error {
 			return r.sync.EditCategory(r.t.Context(), r.target.ID, "tv", "/elsewhere", user)
 		}},
-		{name: "the cross-seed that stays pauses", stale: true, write: func(r *rig, _, crossSeed string, _ show) error {
+		{name: "the cross-seed that stays pauses", write: func(r *rig, _, crossSeed string, _ show) error {
 			return r.sync.BulkAction(r.t.Context(), r.source.ID, []string{crossSeed}, "pause")
 		}},
-		{name: "the torrent of the Transfer gets a tag", stale: true, write: func(r *rig, pack, _ string, _ show) error {
+		{name: "the torrent of the Transfer gets a tag", write: func(r *rig, pack, _ string, _ show) error {
 			return r.sync.AddTags(r.t.Context(), r.source.ID, []string{pack}, "seen")
 		}},
-		{name: "qui adds a torrent to the target", stale: true, write: func(r *rig, _, _ string, other show) error {
+		{name: "the torrent of the Transfer moves", write: func(r *rig, pack, _ string, _ show) error {
+			return r.sync.SetLocation(r.t.Context(), r.source.ID, []string{pack}, r.srcPath("moved"), user)
+		}},
+		{name: "qui adds a torrent to the target", write: func(r *rig, _, _ string, other show) error {
 			_, err := r.sync.AddTorrent(r.t.Context(), r.target.ID, other.data, map[string]string{"savepath": r.dstDir})
 			return err
-		}},
-		{name: "another torrent of the source gets a tag", write: func(r *rig, _, _ string, other show) error {
-			return r.sync.AddTags(r.t.Context(), r.source.ID, []string{other.hash}, "seen")
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -190,72 +220,36 @@ func TestAStartAfterAPreviewRefusesAfterAWriteOfQuiOnItsTorrents(t *testing.T) {
 			preview, err := r.svc.Preview(t.Context(), req)
 			require.NoError(t, err)
 
-			require.NoError(t, tc.write(r, pack.hash, crossSeed, other))
-			asked := func() [2]int { return [2]int{r.src.RequestsWithout("sync/maindata"), r.dst.Requests()} }
-			before := asked()
-			_, err = r.svc.StartPreviewed(t.Context(), req, preview)
-
-			if tc.stale {
-				require.ErrorIs(t, err, transfer.ErrPlanStale)
-				return
+			if tc.write != nil {
+				require.NoError(t, tc.write(r, pack.hash, crossSeed, other))
 			}
+			asked := func() [2]int {
+				return [2]int{r.src.RequestsWithout("sync/maindata"), r.dst.RequestsWithout("sync/maindata")}
+			}
+			before := asked()
+			id, err := r.svc.StartPreviewed(t.Context(), req, preview)
+
 			require.NoError(t, err)
-			require.Equal(t, before, asked(), "the Start asks qBittorrent nothing; the sync after the write reads only sync/maindata")
+			require.Equal(t, before, asked(), "the start asks qBittorrent nothing; the sync after the write reads only sync/maindata")
+			require.Equal(t, transfer.StateWaiting, r.get(id).State)
 		})
 	}
 }
 
-func TestAStartAfterAPreviewClosesItsPlan(t *testing.T) {
+func TestAPreviewThatCannotBeUsedIsStale(t *testing.T) {
 	r := newOccupiedRig(t)
-	s := newShow(t, showName)
-	r.seed(s)
-	req := r.request(s)
-	preview, err := r.svc.Preview(t.Context(), req)
-	require.NoError(t, err)
-
-	_, err = r.svc.StartPreviewed(t.Context(), req, preview)
-	require.NoError(t, err)
-
-	closed := r.sync.LastWriteOn(r.source.ID, hashes(s.hash))
-	require.NoError(t, r.sync.AddTags(t.Context(), r.source.ID, []string{s.hash}, "later"))
-	require.Equal(t, closed, r.sync.LastWriteOn(r.source.ID, hashes(s.hash)), "the start closed its plan, so qui keeps no later write")
-	runtime.KeepAlive(preview)
-}
-
-type waitingCtx struct {
-	context.Context
-	waits func()
-}
-
-func (c waitingCtx) Done() <-chan struct{} {
-	c.waits()
-	return c.Context.Done()
-}
-
-func TestAStartAfterAPreviewRefusesAfterAWriteThatEndsWhileItWaits(t *testing.T) {
-	r := newOccupiedRig(t)
-	pack := newPack(t)
+	pack, other := newPack(t), newShow(t, "Third.Show.S03.720p-GRP")
 	r.seed(pack)
-	data, episode := singleFileTorrent(t, episode2, pack.files[episode2])
-	write(t, filepath.Join(r.srcDir, "elsewhere"), map[string][]byte{episode2: pack.files[episode2]})
-	r.src.Seed(data, r.srcPath("elsewhere"))
+	write(t, filepath.Join(r.srcDir, "Third.Show.S03.720p-GRP"), other.files)
+	r.src.Seed(other.data, r.srcPath())
 	req := r.request(pack)
 	preview, err := r.svc.Preview(t.Context(), req)
 	require.NoError(t, err)
-	release, err := r.sync.Admit(t.Context(), r.source.ID,
-		qbittorrent.Change{Kind: qbittorrent.ChangeSetLocation}.On([]string{episode}), qbittorrent.Actor{Kind: qbittorrent.ActorUser})
+
+	_, err = r.svc.StartPreviewed(t.Context(), r.request(other), preview)
+	require.ErrorIs(t, err, transfer.ErrPlanStale, "a preview for another request")
+	_, err = r.svc.StartPreviewed(t.Context(), req, preview)
 	require.NoError(t, err)
-	r.src.Edit(episode, func(t *qbtstub.Torrent) { t.SavePath = r.srcPath(showName) })
-
-	waiting := make(chan struct{})
-	ctx := waitingCtx{Context: t.Context(), waits: sync.OnceFunc(func() { close(waiting) })}
-	started := make(chan error, 1)
-	go func() {
-		_, err := r.svc.StartPreviewed(ctx, req, preview)
-		started <- err
-	}()
-	<-waiting
-	release()
-
-	require.ErrorIs(t, <-started, transfer.ErrPlanStale, "the episode reads the files of the pack once the move ended")
+	_, err = r.svc.StartPreviewed(t.Context(), req, preview)
+	require.ErrorIs(t, err, transfer.ErrPlanStale, "a preview that a start took before")
 }

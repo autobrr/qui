@@ -85,3 +85,31 @@ func TestATransferThatStartsDuringAWriteToAnotherTorrentPlansOnce(t *testing.T) 
 		require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 	}
 }
+
+func TestAStartDuringAWriteOfQuiSendsTheRequestsOfItsPlanOnly(t *testing.T) {
+	started := func(written bool) requests {
+		r := newOccupiedRig(t)
+		s := newShow(t, showName)
+		r.seed(s)
+		r.readBoth()
+		var once sync.Once
+		r.dst.OnSync = func() {
+			if !written {
+				return
+			}
+			once.Do(func() {
+				release, err := r.sync.Admit(t.Context(), r.source.ID,
+					qbittorrent.Change{Kind: qbittorrent.ChangeSetLocation}.On([]string{s.hash}), qbittorrent.Actor{Kind: qbittorrent.ActorUser})
+				require.NoError(t, err)
+				release()
+			})
+		}
+		before := r.readsOfQBittorrent()
+		id, err := r.svc.Start(t.Context(), r.request(s))
+		require.NoError(t, err)
+		require.Equal(t, transfer.StateWaiting, r.get(id).State)
+		return r.since(before)
+	}
+
+	require.Equal(t, started(false), started(true))
+}
