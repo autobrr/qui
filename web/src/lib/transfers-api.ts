@@ -169,6 +169,7 @@ export interface TransferSummary {
   noFileAccess: boolean
   stayOnSource: number
   crossSeedsLeft: number
+  crossSeedsLeftAtPath: number
   hints: TransferHint[]
   newCategories: TorrentCategory[]
 }

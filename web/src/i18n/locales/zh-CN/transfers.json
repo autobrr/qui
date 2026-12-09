@@ -223,9 +223,11 @@
     "pathOnTarget": "目标：",
     "notEnoughSpace": "目标的可用空间少于此传输所需的空间。",
     "noFileAccess": "qui 无法查看 {{instance}} 上的文件，因此同一路径下内容不同的文件可能会被替换。",
-    "crossSeedsStay_other": "{{count}} 个辅种会留在 {{source}}。它们通过硬链接读取这些文件，而 qui 在没有文件访问权限时无法在 {{target}} 上创建硬链接。若要一并传输，请为 qui 提供 {{target}} 的文件访问权限（qui 自己的磁盘或 SSH），或在 {{target}} 上重新辅种。",
-    "crossSeedsStayForced_other": "{{count}} 个辅种会留在 {{source}}。它们通过硬链接读取这些文件，而传输种子无法创建硬链接。若要一并传输，请选择方式“自动”或“通过 qui 复制”。",
+    "crossSeedsStay_other": "{{count}} 个辅种会留在 {{source}}。它们通过硬链接保留自己的文件，而 qui 在没有文件访问权限时无法在 {{target}} 上创建硬链接。若要一并传输，请为 qui 提供 {{target}} 的文件访问权限（qui 自己的磁盘或 SSH），或在 {{target}} 上重新辅种。",
+    "crossSeedsStayForced_other": "{{count}} 个辅种会留在 {{source}}。它们通过硬链接保留自己的文件，而传输种子无法创建硬链接。若要一并传输，请选择方式“自动”或“通过 qui 复制”。",
     "crossSeedsLeft_other": "由于“同时移动其辅种”已关闭，{{count}} 个辅种会留在 {{source}}。",
+    "crossSeedsLeftLinked_other": "由于“同时移动其辅种”已关闭，{{count}} 个辅种会留在 {{source}}。它们通过硬链接保留自己的文件。",
+    "crossSeedsLeftAtPath_other": "由于“同时移动其辅种”已关闭，{{count}} 个辅种会留在 {{source}}。它们在相同路径读取这些文件，因此这些文件会留在 {{source}}，辅种离开后 qui 也不会删除它们。使用硬链接或 reflink 的辅种可避免这种情况。",
     "crossSeed": "辅种",
     "crossSeedInstance": "添加到 {{instance}}"
   },

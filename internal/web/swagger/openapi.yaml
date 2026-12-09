@@ -11841,6 +11841,7 @@ components:
         - noFileAccess
         - stayOnSource
         - crossSeedsLeft
+        - crossSeedsLeftAtPath
         - hints
         - newCategories
       properties:
@@ -11872,11 +11873,16 @@ components:
         stayOnSource:
           type: integer
           description: >-
-            The cross-seeds that stay on the source. They read the files through hardlinks, and a Transfer torrent
+            The cross-seeds that stay on the source. They keep their own files through hardlinks, and a Transfer torrent
             makes no hardlinks on the target
         crossSeedsLeft:
           type: integer
           description: The cross-seeds that stay on the source, because the request sets leaveCrossSeeds
+        crossSeedsLeftAtPath:
+          type: integer
+          description: >-
+            The part of crossSeedsLeft that reads the files at the same path. qui keeps the files on the source for
+            them, also with after removeWithFiles. The others keep their own files through hardlinks
         hints:
           type: array
           items:

@@ -18,6 +18,7 @@ import (
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/qbittorrent"
+	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
@@ -59,11 +60,12 @@ const (
 )
 
 type planned struct {
-	record   *Record
-	group    []*source
-	stay     []infohash.Hash
-	left     []infohash.Hash
-	versions []infohash.Hash
+	record     *Record
+	group      []*source
+	stay       []infohash.Hash
+	left       []infohash.Hash
+	leftAtPath int
+	versions   []infohash.Hash
 }
 
 func (p *planned) held() []infohash.Hash {
@@ -132,7 +134,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	} else if onTarget {
 		return nil, refuse("Already on the target: %s has this torrent.", target.Name)
 	}
-	group, stay, left, err := s.groupToTake(ctx, s.groupsOf(req), source.ID, src, way, req.allowedFor(hash))
+	group, stay, left, leftAtPath, err := s.groupToTake(ctx, s.groupsOf(req), source.ID, src, way, req.allowedFor(hash))
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +172,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if startedBy == "" {
 		startedBy = StartedByUser
 	}
-	return &planned{stay: stay, left: left, versions: versions, group: group, record: &Record{
+	return &planned{stay: stay, left: left, leftAtPath: leftAtPath, versions: versions, group: group, record: &Record{
 		Kind:             KindTransfer,
 		Way:              way,
 		State:            StateWaiting,
@@ -182,7 +184,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		TargetEndpoint:   fsops.EndpointOf(target),
 		Options:          options,
 		Steps:            []Step{{Name: "start", At: s.deps.Now()}},
-		Log:              s.stayLog(len(stay), len(left), source, target),
+		Log:              s.stayLog(len(stay), len(left), leftAtPath, source, target),
 		Members:          members,
 		Size:             src.torrent.Size,
 	}}, nil
@@ -493,13 +495,16 @@ func (s *Service) has(ctx context.Context, instanceID int, hash infohash.Hash) (
 	return torrent != nil, err
 }
 
-func (s *Service) othersRead(ctx context.Context, fresh qbittorrent.FreshSnapshot, hashes []string) (bool, error) {
+func (s *Service) othersRead(ctx context.Context, fresh qbittorrent.FreshSnapshot, hashes []string) ([]crossseed.LocalMatch, error) {
 	if err := s.deps.Sync.RequireSnapshotAsNewAs(ctx, fresh); err != nil {
-		return true, err
+		return nil, err
 	}
 	res, err := s.deps.Groups.FindDeleteMatches(ctx, map[int][]string{fresh.InstanceID(): hashes})
 	if err != nil {
-		return true, err
+		return nil, err
 	}
-	return len(res.Matches) > 0 || len(res.Unchecked) > 0, nil
+	if len(res.Unchecked) > 0 {
+		return nil, fmt.Errorf("qui cannot check the torrents of %s: %s", res.Unchecked[0].InstanceName, res.Unchecked[0].Reason)
+	}
+	return res.Matches, nil
 }
