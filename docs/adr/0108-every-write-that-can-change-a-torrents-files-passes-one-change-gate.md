@@ -23,3 +23,7 @@ We put one change gate in the sync manager. Every write that can change a torren
 - A Transfer or a Share that starts while a write to its instance is in flight waits for the write. When a write finished on the instance after the start read its torrents, the start reads them again under the lock, and plans again when one moved or, for a Share, when a file was renamed. Otherwise the lock covers only the database insert. Two writes never wait on each other, and a write waits behind a start that waits. A write by the owner of a hold takes no lock, so a Share that ends inside the gate does not wait for a start, and a Share start never waits for the lock while it holds the lock of the Share service.
 - forbidigo refuses the hold reads of the transfer store outside the transfer package, the gate, and the read-time filter of automations, and refuses the hold owner constructor outside the transfer and share packages.
 - The gate lands in steps under #4786: the writes to named torrents first, then category edits and deletes, preference saves, the lock, and the Client proxy.
+
+## Amendment 2026-12-09: a Transfer start no longer reads its torrents again
+
+A Transfer start that waits for a write in flight no longer reads its torrents again under the lock. It saves its plan, and the Transfer checks the plan when it is next up (ADR 0122, "The start of a Transfer trusts the look"). A Share start still reads its torrents again when a write finished after its read.
