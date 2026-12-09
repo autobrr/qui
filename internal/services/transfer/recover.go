@@ -493,7 +493,7 @@ type recordedLinks struct {
 }
 
 func (j *job) recordLinks(ctx context.Context, files []*groupFile) error {
-	record := recordedLinks{Rels: []string{}, Separate: j.links.entry.SeparateCopy}
+	record := recordedLinks{Rels: []string{}, Separate: j.linksSeparate}
 	for _, f := range files {
 		record.Rels = append(record.Rels, f.rel)
 	}
@@ -519,7 +519,7 @@ func (j *job) restoreLinks() {
 			f.fromLeft = true
 		}
 	}
-	j.links.entry.SeparateCopy = record.Separate
+	j.linksSeparate = record.Separate
 }
 
 func (j *job) unlinkRecorded(ctx context.Context) error {

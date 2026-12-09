@@ -70,7 +70,7 @@ type job struct {
 	away           map[int]bool
 	flushedPieces  int
 	meter          *meter
-	links          leftLinks
+	linksSeparate  bool
 	brokenLinks    bool
 	groups         GroupFinder
 }

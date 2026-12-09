@@ -176,13 +176,22 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 			options.LeavesLinked = append(options.LeavesLinked, hash.String())
 		}
 	}
-	options.LeftEntry = len(group) == 1 && req.groups == nil && slices.ContainsFunc(s.deps.Store.LeftCrossSeeds(source.ID, src.hash),
-		func(e LeftCrossSeed) bool { return e.TargetInstanceID == target.ID })
+	options.LeftEntry = false
+	for _, member := range group {
+		options.LeftEntry = options.LeftEntry || slices.ContainsFunc(s.deps.Store.LeftCrossSeeds(source.ID, member.hash),
+			func(e LeftCrossSeed) bool { return e.TargetInstanceID == target.ID })
+	}
 	linked := func(context.Context) int { return 0 }
 	if options.LeftEntry && (way == WayLocal || way == WaySFTP) {
 		linked = func(ctx context.Context) int {
-			links, _ := s.linksFor(ctx, source.ID, src.hash, target, targetFiles.Paths(), src.files)
-			return linksLand(ctx, targetFiles, members[0].Placement.SavePath, links)
+			land := map[string]bool{}
+			for i, src := range group {
+				links, _ := s.linksFor(ctx, source.ID, src.hash, target, targetFiles.Paths(), src.files)
+				for _, at := range linksLand(ctx, targetFiles, members[i].Placement.SavePath, links) {
+					land[at] = true
+				}
+			}
+			return len(land)
 		}
 	}
 	leaveFilesToSource(members, way, options.After, len(stay)+len(left) > 0)

@@ -163,6 +163,9 @@ type leftLinks struct {
 func (s *Service) linksFor(ctx context.Context, sourceID int, hash infohash.Hash, target *models.Instance, d fsops.PathDialect,
 	files qbt.TorrentFiles) (leftLinks, string) {
 	entries := slices.DeleteFunc(s.deps.Store.LeftCrossSeeds(sourceID, hash), func(e LeftCrossSeed) bool { return e.TargetInstanceID != target.ID })
+	if len(entries) == 0 {
+		return leftLinks{}, ""
+	}
 	for _, e := range entries {
 		moved, err := s.read(ctx, target.ID, e.MovedHash, false)
 		if err != nil || moved == nil {
@@ -203,7 +206,7 @@ func pairs(d fsops.PathDialect, savePath string, files, moved qbt.TorrentFiles) 
 	return at
 }
 
-func linksLand(ctx context.Context, files fsops.Backend, savePath string, links leftLinks) int {
+func linksLand(ctx context.Context, files fsops.Backend, savePath string, links leftLinks) []string {
 	d := files.Paths()
 	dir := d.Clean(savePath)
 	for {
@@ -212,14 +215,15 @@ func linksLand(ctx context.Context, files fsops.Backend, savePath string, links 
 		}
 		parent := d.Dir(dir)
 		if parent == dir {
-			return 0
+			return nil
 		}
 		dir = parent
 	}
 	same := map[string]bool{}
-	n := 0
+	var land []string
 	for name, to := range links.at {
-		if _, err := files.Stat(ctx, d.Join(d.Clean(savePath), d.FromSlash(name))); err == nil {
+		at := d.Join(d.Clean(savePath), d.FromSlash(name))
+		if _, err := files.Stat(ctx, at); err == nil {
 			continue
 		}
 		if _, err := files.Stat(ctx, to); err != nil {
@@ -233,8 +237,8 @@ func linksLand(ctx context.Context, files fsops.Backend, savePath string, links 
 			same[folder] = on
 		}
 		if on {
-			n++
+			land = append(land, at)
 		}
 	}
-	return n
+	return land
 }

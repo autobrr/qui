@@ -279,27 +279,6 @@ func TestALaterTransferKeepsTheSourceFilesWhenTheEarlierTransferMadeNoCopy(t *te
 	require.Equal(t, map[string]string{episode2: string(pack.files[episode2])}, tree(t, filepath.Join(r.srcDir, "links", showName)))
 }
 
-func TestATransferOfSeveralTorrentsCopiesALeftCrossSeed(t *testing.T) {
-	r := newLeftRig(t)
-	pack := newPack(t)
-	r.seed(pack)
-	crossSeed := r.seedLinkedEpisode(pack)
-	r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
-	data, sharer := singleFileTorrent(t, episode2, pack.files[episode2])
-	r.src.Seed(data, r.srcPath("links", showName))
-	req := r.laterRequest(crossSeed)
-
-	preview, err := r.svc.Preview(t.Context(), req)
-	require.NoError(t, err)
-	record := r.run(req)
-
-	require.Zero(t, preview.Linked)
-	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
-	require.ElementsMatch(t, []string{crossSeed, sharer}, memberHashes(record))
-	require.NotContains(t, logOf(record), "earlier Transfer")
-	require.False(t, sameFile(t, r.landed(episode2), r.moved(episode2)))
-}
-
 func TestALaterTransferReservesOneCopyForTwoNamesOfOneFileWhoseLinksFail(t *testing.T) {
 	r := newLeftRig(t)
 	pack := newPack(t)

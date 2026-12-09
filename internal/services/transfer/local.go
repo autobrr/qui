@@ -4,8 +4,11 @@
 package transfer
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
+	"strings"
 
 	"github.com/autobrr/qui/internal/fsops"
 	"github.com/autobrr/qui/pkg/hardlinktree"
@@ -70,10 +73,9 @@ func (j *job) linkLeft(ctx context.Context) error {
 		j.restoreLinks()
 		return nil
 	}
-	if !j.rec.Options.LeftEntry || len(j.parts) != 1 {
+	if !j.rec.Options.LeftEntry {
 		return nil
 	}
-	p := j.parts[0]
 	switch j.rec.Way {
 	case WayLocal, WaySFTP:
 	case WayBitTorrent:
@@ -85,25 +87,29 @@ func (j *job) linkLeft(ctx context.Context) error {
 	if err := j.unlinkRecorded(ctx); err != nil {
 		return err
 	}
-	links, why := j.svc.linksFor(ctx, j.source.ID, p.Hash, j.target, j.rootPaths, p.src.files)
-	if why != "" {
-		j.logf("%s", why)
-		return nil
-	}
+	from, movedOf := map[*groupFile]string{}, map[*groupFile]string{}
 	var todo []*groupFile
-	for _, f := range p.plan {
-		g := j.byRel[p.rel(f)]
-		if _, paired := links.at[f.name]; !paired || f.pad || g.onTarget || g.linked {
-			continue
+	j.linksSeparate = true
+	for _, p := range j.parts {
+		links, why := j.svc.linksFor(ctx, j.source.ID, p.Hash, j.target, j.rootPaths, p.src.files)
+		if why != "" {
+			j.logf("%s", why)
 		}
-		if _, made := j.made[g]; !made {
+		paired := false
+		for _, f := range p.plan {
+			g := j.byRel[p.rel(f)]
+			to, ok := links.at[f.name]
+			if _, made := j.made[g]; made || !ok || f.pad || g.onTarget || g.linked || from[g] != "" {
+				continue
+			}
+			from[g], movedOf[g], paired = to, links.moved, true
 			todo = append(todo, g)
 		}
+		j.linksSeparate = j.linksSeparate && (!paired || links.entry.SeparateCopy)
 	}
 	if len(todo) == 0 {
 		return nil
 	}
-	j.links = links
 	if err := j.recordLinks(ctx, todo); err != nil {
 		return err
 	}
@@ -111,20 +117,19 @@ func (j *job) linkLeft(ctx context.Context) error {
 	var linked []*groupFile
 	var size int64
 	for _, f := range todo {
-		from := links.at[f.name]
-		same, err := j.dstFiles.SameFilesystem(ctx, from, j.rootDir)
+		same, err := j.dstFiles.SameFilesystem(ctx, from[f], j.rootDir)
 		switch {
 		case errors.Is(err, fsops.ErrConnectionLost):
 			return temporary("qui cannot link %s on %s: %w", f.rel, j.target.Name, targetError{err})
 		case err != nil:
-			j.logf("qui cannot link %s to the file of %s on %s, so it copies the file: %v", f.rel, links.moved, j.target.Name, err)
+			j.logf("qui cannot link %s to the file of %s on %s, so it copies the file: %v", f.rel, movedOf[f], j.target.Name, err)
 			continue
 		case !same:
 			j.logf("qui cannot link %s to the file of %s on %s, because the two folders are on different filesystems, so it copies the file.",
-				f.rel, links.moved, j.target.Name)
+				f.rel, movedOf[f], j.target.Name)
 			continue
 		}
-		plan, err := hardlinktree.BuildSingleFilePlan(d, j.rootDir, j.tempName(f.rel), from)
+		plan, err := hardlinktree.BuildSingleFilePlan(d, j.rootDir, j.tempName(f.rel), from[f])
 		if err == nil {
 			_, err = j.dstFiles.HardlinkTree(ctx, plan)
 		}
@@ -132,10 +137,11 @@ func (j *job) linkLeft(ctx context.Context) error {
 			return temporary("qui cannot link %s on %s: %w", f.rel, j.target.Name, targetError{err})
 		}
 		if err != nil {
-			j.logf("qui cannot link %s to the file of %s on %s, so it copies the file: %v", f.rel, links.moved, j.target.Name, err)
+			j.logf("qui cannot link %s to the file of %s on %s, so it copies the file: %v", f.rel, movedOf[f], j.target.Name, err)
 			continue
 		}
 		j.made[f], f.fromLeft = f.size, true
+		j.shareLink(f)
 		linked = append(linked, f)
 		size += f.size
 	}
@@ -145,12 +151,35 @@ func (j *job) linkLeft(ctx context.Context) error {
 	switch n := len(linked); {
 	case n == 1:
 		j.logf("1 file (%s) is already on %s from an earlier Transfer, so qui links it to the file of %s there and copies nothing for it.",
-			formatBytes(size), j.target.Name, links.moved)
+			formatBytes(size), j.target.Name, movedNames(linked, movedOf))
 	case n > 1:
 		j.logf("%d files (%s) are already on %s from an earlier Transfer, so qui links them to the files of %s there and copies nothing for them.",
-			n, formatBytes(size), j.target.Name, links.moved)
+			n, formatBytes(size), j.target.Name, movedNames(linked, movedOf))
 	}
 	return nil
+}
+
+func (j *job) shareLink(f *groupFile) {
+	orig := cmp.Or(f.hardlinkOf, f)
+	if orig != f && orig.fromLeft {
+		return
+	}
+	for _, g := range j.files {
+		if g == orig || g.hardlinkOf == orig {
+			g.hardlinkOf = f
+		}
+	}
+	f.hardlinkOf = nil
+}
+
+func movedNames(files []*groupFile, movedOf map[*groupFile]string) string {
+	var names []string
+	for _, f := range files {
+		if !slices.Contains(names, movedOf[f]) {
+			names = append(names, movedOf[f])
+		}
+	}
+	return strings.Join(names, ", ")
 }
 
 func (j *job) noLinksBy() string {
