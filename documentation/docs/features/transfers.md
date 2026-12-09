@@ -41,6 +41,8 @@ The dialog and the action have the same fields:
 
 qui runs three Transfers at a time for each source instance. The other Transfers of that source wait. If two Transfers write at the same path on the target, they run one after the other, and the second Transfer uses the files of the first. Before a Transfer starts, qui checks the free space on the target, and reserves the space for each running Transfer to the same target.
 
+When the source changed while a Transfer waited, for example one of its torrents moved, changed its category, or left, or a cross-seed of it arrived, the Transfer plans again by itself when its turn comes, and its log says what changed. A new cross-seed moves with its torrent when **Move its cross-seeds too** is on, and a new cross-seed that qui cannot take, for example one that qBittorrent still checks, stays on the source and does not stop the Transfer.
+
 On qBittorrent 5.1 and 5.2 with no file access to the target, qBittorrent reports the free space only at its default save path. For another save path, the summary shows "Free space unknown".
 
 ## Start many Transfers
