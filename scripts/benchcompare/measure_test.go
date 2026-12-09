@@ -262,3 +262,29 @@ func TestRunsThatAlwaysFailWithoutResultTurnTheWeeklyJobRed(t *testing.T) {
 		})
 	}
 }
+
+func TestBenchmarkWithMoreRunsGetsThemAndTheOthersDoNot(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		noisy, quick := bench{"a", "BenchmarkNoisy"}, bench{"a", "BenchmarkQuick"}
+		runner := fakeRunner{
+			noisy: {took: time.Second, value: steady("Noisy", time.Millisecond, time.Millisecond)},
+			quick: {took: time.Second, value: steady("Quick", time.Millisecond, time.Millisecond)},
+		}
+		m := runner.meter()
+		m.runs = map[bench]int{noisy: 20}
+		results := m.measure(t.Context(), []bench{noisy, quick})
+		assert.Equal(t, 40, runner[noisy].calls)
+		assert.Equal(t, 20, runner[quick].calls)
+		assert.Equal(t, map[string]label{"BenchmarkNoisy": ok, "BenchmarkQuick": ok}, labelsByName(results))
+		assert.Empty(t, skipped(results))
+	})
+}
+
+func TestRunsFlagNeedsABenchmarkAndTenOrMoreRuns(t *testing.T) {
+	o := options{}
+	require.NoError(t, o.addRuns("internal/qbittorrent.BenchmarkFilteredList=20"))
+	assert.Equal(t, map[bench]int{{"internal/qbittorrent", "BenchmarkFilteredList"}: 20}, o.runs)
+	for _, bad := range []string{"internal/qbittorrent.BenchmarkFilteredList=9", "internal/qbittorrent.BenchmarkFilteredList", "BenchmarkFilteredList=20", "internal/qbittorrent.BenchmarkFilteredList=x"} {
+		assert.Error(t, o.addRuns(bad), bad)
+	}
+}

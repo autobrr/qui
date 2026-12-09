@@ -42,7 +42,7 @@ func compare(ctx context.Context, b *builder, baseRef string) (comparison, error
 	if picked.noCode {
 		return comparison{report: fmt.Sprintf("No Go code changed since %s, so there is nothing to compare.\n", short(baseCommit))}, nil
 	}
-	m := meter{config: picked.now.config, want: b.rounds, progress: b.progress, run: func(ctx context.Context, s side, one bench, pattern string) (samples, error) {
+	m := meter{config: picked.now.config, want: b.rounds, runs: b.runs, progress: b.progress, run: func(ctx context.Context, s side, one bench, pattern string) (samples, error) {
 		at := baseCommit
 		if s == head {
 			at = headCommit

@@ -23,6 +23,7 @@ import (
 type options struct {
 	cache     string
 	rounds    int
+	runs      map[bench]int
 	benchtime time.Duration
 	limit     time.Duration
 	progress  io.Writer
