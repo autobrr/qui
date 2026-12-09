@@ -156,6 +156,7 @@ func TestALinkedCrossSeedThatArrivedWhileATransferWaitedGetsAnEntryWithEveryAfte
 			record := q.ran(id)
 
 			require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+			require.NotContains(t, logOf(record), "0 cross-seeds stay")
 			require.Len(t, q.store.LeftCrossSeeds(q.source.ID, mustParse(t, crossSeed)), 1)
 		})
 	}
@@ -179,4 +180,22 @@ func TestTheHourlyPassKeepsTheOtherEntryOfACrossSeedWhenItDropsOne(t *testing.T)
 	r.start()
 
 	require.Equal(t, []transfer.LeftCrossSeed{other}, r.store.LeftCrossSeeds(r.source.ID, mustParse(t, crossSeed)))
+}
+
+func TestALinkedCrossSeedThatArrivedWhileATransferTorrentWaitedGetsAnEntry(t *testing.T) {
+	q := newQueuedRigOn(t, onDisk, onDisk)
+	q.connect()
+	s := newShow(t, showName)
+	q.seed(s)
+	req := q.request(s)
+	req.Options.ForcedWay = transfer.WayBitTorrent
+	req.Options.After = transfer.AfterKeepSeeding
+	id := q.start(req)
+	_, crossSeed := q.seedHardlinkedCrossSeed(s)
+
+	record := q.ran(id)
+
+	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
+	require.Contains(t, logOf(record), "1 cross-seed stays on seedbox. It keeps its own files through hardlinks, and a Transfer torrent cannot make hardlinks.")
+	require.Len(t, q.store.LeftCrossSeeds(q.source.ID, mustParse(t, crossSeed)), 1)
 }
