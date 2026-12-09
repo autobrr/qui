@@ -619,10 +619,10 @@ func TestTransferTorrentLeavesAHardlinkedCrossSeed(t *testing.T) {
 		line   string
 	}{
 		{name: "a target without file access", target: noAccess,
-			line: "1 cross-seed stays on seedbox. It reads these files through hardlinks, and qui cannot make hardlinks on homelab without file access. " +
+			line: "1 cross-seed stays on seedbox. It keeps its own files through hardlinks, and qui cannot make hardlinks on homelab without file access. " +
 				"To move it too, give qui file access to homelab, on qui's own disk or over SSH, or cross-seed again on homelab."},
 		{name: "a forced Transfer torrent", target: overSFTP, forced: transfer.WayBitTorrent,
-			line: "1 cross-seed stays on seedbox. It reads these files through hardlinks, and a Transfer torrent cannot make hardlinks. " +
+			line: "1 cross-seed stays on seedbox. It keeps its own files through hardlinks, and a Transfer torrent cannot make hardlinks. " +
 				`To move it too, select the way "Auto" or "Copy through qui".`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -632,7 +632,6 @@ func TestTransferTorrentLeavesAHardlinkedCrossSeed(t *testing.T) {
 			s := newShow(t, showName)
 			r.seed(s)
 			links, crossSeedHash := r.seedHardlinkedCrossSeed(s)
-			sourceFiles := tree(t, r.srcDir)
 			req := r.request(s)
 			req.Options.ForcedWay = tc.forced
 
@@ -651,7 +650,7 @@ func TestTransferTorrentLeavesAHardlinkedCrossSeed(t *testing.T) {
 			require.False(t, r.dst.Has(crossSeedHash))
 			require.True(t, r.seeding(r.source.ID, crossSeedHash))
 			require.Equal(t, contents(s, showName), tree(t, links))
-			require.Equal(t, sourceFiles, tree(t, r.srcDir), "the cross-seed reads the files, so they stay on the source")
+			require.Equal(t, prefixed("links", contents(s, showName)), tree(t, r.srcDir), "the cross-seed keeps its own files, and the files of the torrent leave")
 			r.requireNoHelpers(record)
 		})
 	}

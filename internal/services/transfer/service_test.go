@@ -79,6 +79,7 @@ type disk struct {
 	failRemove      func(name string) bool
 	failOpenRoots   int
 	lostAt          func(op, name string) bool
+	noIdentity      string
 
 	mu                   sync.Mutex
 	writes               []diskWrite
@@ -1370,7 +1371,7 @@ func TestTransferKeepsSourceFiles(t *testing.T) {
 		require.False(t, r.src.Has(s.hash))
 		require.True(t, r.src.Has(episode))
 		require.Equal(t, contents(s, showName), tree(t, r.srcDir))
-		require.Contains(t, logOf(record), "kept its files, because another torrent reads them: 70 B stay in use.")
+		require.Contains(t, logOf(record), "kept its files, because qui cannot check the folder of a torrent that reads them: 70 B stay in use.")
 	})
 	for _, tc := range []struct {
 		name   string
@@ -1399,7 +1400,7 @@ func TestTransferKeepsSourceFiles(t *testing.T) {
 			require.False(t, r.src.Has(s.hash))
 			require.True(t, r.src.Has(episode))
 			require.Equal(t, contents(s, showName), tree(t, r.srcDir))
-			require.Contains(t, logOf(record), "kept its files, because another torrent reads them: 70 B stay in use.")
+			require.Contains(t, logOf(record), "kept its files, because qui cannot check the folder of a torrent that reads them: 70 B stay in use.")
 		})
 	}
 	t.Run("the torrents of the source cannot be read before the removal, so the retry checks again", func(t *testing.T) {

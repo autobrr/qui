@@ -48,7 +48,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   summary = {
-    way: "sftp", bytes: 4 * GiB, free: 100 * GiB, freeKnown: true, noFileAccess: false, stayOnSource: 0, crossSeedsLeft: 0, hints: [], newCategories: [],
+    way: "sftp", bytes: 4 * GiB, free: 100 * GiB, freeKnown: true, noFileAccess: false, stayOnSource: 0, crossSeedsLeft: 0, crossSeedsLeftAtPath: 0, hints: [], newCategories: [],
     members: [
       { hash: "aaaa", name: "Show.S01.1080p-GRP", targetInstanceId: 2, savePath: "/srv/tv", sourceSavePath: "/srv/tv", category: "", tags: [] },
       { hash: "bbbb", name: "Show.S01.1080p-GRP.cs", targetInstanceId: 3, savePath: "/srv/cs", sourceSavePath: "/seed/cs", category: "", tags: [] },
@@ -202,7 +202,7 @@ describe("the Transfer dialog", () => {
     await waitFor(() => expect(figure("Way")).toBe("BitTorrent"))
     const alerts = within(screen.getByRole("dialog")).getAllByRole("alert")
     expect(alerts.map(alert => alert.textContent)).toEqual([
-      "2 cross-seeds stay on seedbox. They read these files through hardlinks, and qui cannot make hardlinks on homelab without file access. " +
+      "2 cross-seeds stay on seedbox. They keep their own files through hardlinks, and qui cannot make hardlinks on homelab without file access. " +
         "To move them too, give qui file access to homelab, on qui's own disk or over SSH, or cross-seed again on homelab.",
       "The target has less free space than the Transfer needs.",
       "qui cannot see the files on homelab, so a file with other content at the same path can be replaced.",
@@ -222,7 +222,7 @@ describe("the Transfer dialog", () => {
 
     await waitFor(() => expect(figure("Way")).toBe("BitTorrent"))
     expect(within(screen.getByRole("dialog")).getAllByRole("alert").map(alert => alert.textContent)).toEqual([
-      "1 cross-seed stays on seedbox. It reads these files through hardlinks, and a Transfer torrent cannot make hardlinks. " +
+      "1 cross-seed stays on seedbox. It keeps its own files through hardlinks, and a Transfer torrent cannot make hardlinks. " +
         "To move it too, select the way \"Auto\" or \"Copy through qui\".",
     ])
   })
@@ -529,6 +529,37 @@ describe("the Transfer dialog", () => {
     fireEvent.click(startButton())
     await waitFor(() => expect(starts).toHaveLength(1))
     expect(starts[0]).toMatchObject({ leaveCrossSeeds: true })
+  })
+
+  it.each([
+    { name: "a linked cross-seed, whose files the torrent leaves behind", left: 1, atPath: 0, way: "sftp" as const,
+      notes: ["1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off. It keeps its own files through hardlinks, so the files of this torrent leave seedbox."] },
+    { name: "a linked cross-seed with the way No copy", left: 1, atPath: 0, way: "none" as const,
+      notes: ["1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off. It keeps its own files through hardlinks."] },
+    { name: "a cross-seed at the same path beside a linked one", left: 2, atPath: 1, way: "sftp" as const,
+      notes: [
+        "1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off. It keeps its own files through hardlinks.",
+        "1 cross-seed stays on seedbox, because \"Move its cross-seeds too\" is off. It reads these files at the same path, so the files stay on seedbox, " +
+          "and qui does not remove them when the cross-seed leaves. A cross-seed on hardlinks or reflinks avoids this.",
+      ] },
+  ])("says which files stay for $name", async ({ left, atPath, way, notes }) => {
+    summary = { ...summary, way, members: summary.members.slice(0, 1), crossSeedsLeft: left, crossSeedsLeftAtPath: atPath }
+    renderDialog()
+    await pickTarget("homelab")
+
+    await waitFor(() => expect(summaryText()).toContain(notes[0]))
+    for (const note of notes) expect(summaryText()).toContain(note)
+    expect(summaryText().includes("leave seedbox")).toBe(notes.some(note => note.includes("leave seedbox")))
+  })
+
+  it("names only the cross-seeds that stay when the files stay on the source anyway", async () => {
+    defaults = { ...defaults, after: "keepFiles" }
+    summary = { ...summary, members: summary.members.slice(0, 1), crossSeedsLeft: 2, crossSeedsLeftAtPath: 1 }
+    renderDialog()
+    await pickTarget("homelab")
+
+    await waitFor(() => expect(summaryText()).toContain("2 cross-seeds stay on seedbox, because \"Move its cross-seeds too\" is off."))
+    expect(summaryText()).not.toContain("hardlinks")
   })
 
   it("offers the save path of the source, which empties and locks the save path field in place", async () => {

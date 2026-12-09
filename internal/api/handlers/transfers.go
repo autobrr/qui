@@ -345,16 +345,17 @@ func (h *TransfersHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 type transferSummaryResponse struct {
-	Way            transfer.Way     `json:"way"`
-	Bytes          int64            `json:"bytes"`
-	Members        []transferMember `json:"members"`
-	Free           int64            `json:"free"`
-	FreeKnown      bool             `json:"freeKnown"`
-	NoFileAccess   bool             `json:"noFileAccess"`
-	StayOnSource   int              `json:"stayOnSource"`
-	CrossSeedsLeft int              `json:"crossSeedsLeft"`
-	Hints          []transfer.Hint  `json:"hints"`
-	NewCategories  []string         `json:"newCategories"`
+	Way                  transfer.Way     `json:"way"`
+	Bytes                int64            `json:"bytes"`
+	Members              []transferMember `json:"members"`
+	Free                 int64            `json:"free"`
+	FreeKnown            bool             `json:"freeKnown"`
+	NoFileAccess         bool             `json:"noFileAccess"`
+	StayOnSource         int              `json:"stayOnSource"`
+	CrossSeedsLeft       int              `json:"crossSeedsLeft"`
+	CrossSeedsLeftAtPath int              `json:"crossSeedsLeftAtPath"`
+	Hints                []transfer.Hint  `json:"hints"`
+	NewCategories        []string         `json:"newCategories"`
 }
 
 func (h *TransfersHandler) Summary(w http.ResponseWriter, r *http.Request) {
@@ -375,7 +376,7 @@ func (h *TransfersHandler) Summary(w http.ResponseWriter, r *http.Request) {
 	}
 	res := transferSummaryResponse{Way: summary.Way, Bytes: summary.Bytes, Members: make([]transferMember, len(summary.Members)),
 		Free: summary.Free, FreeKnown: summary.FreeKnown, NoFileAccess: summary.NoFileAccess,
-		StayOnSource: summary.Stay, CrossSeedsLeft: len(summary.Left), Hints: summary.Hints, NewCategories: summary.NewCategories}
+		StayOnSource: summary.Stay, CrossSeedsLeft: len(summary.Left), CrossSeedsLeftAtPath: summary.LeftAtPath, Hints: summary.Hints, NewCategories: summary.NewCategories}
 	if res.Hints == nil {
 		res.Hints = []transfer.Hint{}
 	}

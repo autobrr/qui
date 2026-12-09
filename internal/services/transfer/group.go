@@ -30,13 +30,13 @@ type RouteReader interface {
 	Get(ctx context.Context, sourceInstanceID int) (*models.CrossSeedRoute, error)
 }
 
-func (s *Service) groupOf(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, err error) {
+func (s *Service) groupOf(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, leftAtPath int, err error) {
 	group = []*source{first}
 	seen := map[infohash.Hash]bool{first.hash: true}
 	for frontier := []string{first.hash.String()}; len(frontier) > 0; {
 		res, err := groups.FindDeleteMatches(ctx, map[int][]string{instanceID: frontier})
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("find the torrents that share the files: %w", err)
+			return nil, nil, nil, 0, fmt.Errorf("find the torrents that share the files: %w", err)
 		}
 		frontier = nil
 		for _, m := range res.Matches {
@@ -51,37 +51,40 @@ func (s *Service) groupOf(ctx context.Context, groups GroupFinder, instanceID in
 			}
 			if !allowed.takes(hash) {
 				left = append(left, hash)
+				if m.MatchType == matchSharedPath {
+					leftAtPath++
+				}
 				continue
 			}
 			member, err := s.readSource(ctx, instanceID, hash)
 			if err != nil {
-				return nil, nil, nil, err
+				return nil, nil, nil, 0, err
 			}
 			if member == nil {
 				continue
 			}
 			if err := member.movable(); err != nil {
-				return nil, nil, nil, refuse("%s shares the files of this torrent: %w", m.Name, err)
+				return nil, nil, nil, 0, refuse("%s shares the files of this torrent: %w", m.Name, err)
 			}
 			group = append(group, member)
 			frontier = append(frontier, hash.String())
 		}
 	}
-	return group, stay, left, nil
+	return group, stay, left, leftAtPath, nil
 }
 
 func stayLine(stay int, from, target *models.Instance) string {
-	who, read, them := strconv.Itoa(stay)+" cross-seeds stay", "They read", "them"
+	who, keeps, them := strconv.Itoa(stay)+" cross-seeds stay", "They keep their", "them"
 	if stay == 1 {
-		who, read, them = "1 cross-seed stays", "It reads", "it"
+		who, keeps, them = "1 cross-seed stays", "It keeps its", "it"
 	}
 	if models.FilesystemAccessMode(target) == models.FilesystemModeNone {
-		return fmt.Sprintf("%s on %s. %s these files through hardlinks, and qui cannot make hardlinks on %s without file access. "+
+		return fmt.Sprintf("%s on %s. %s own files through hardlinks, and qui cannot make hardlinks on %s without file access. "+
 			"To move %s too, give qui file access to %s, on qui's own disk or over SSH, or cross-seed again on %s.",
-			who, from.Name, read, target.Name, them, target.Name, target.Name)
+			who, from.Name, keeps, target.Name, them, target.Name, target.Name)
 	}
-	return fmt.Sprintf("%s on %s. %s these files through hardlinks, and a Transfer torrent cannot make hardlinks. "+
-		`To move %s too, select the way "Auto" or "Copy through qui".`, who, from.Name, read, them)
+	return fmt.Sprintf("%s on %s. %s own files through hardlinks, and a Transfer torrent cannot make hardlinks. "+
+		`To move %s too, select the way "Auto" or "Copy through qui".`, who, from.Name, keeps, them)
 }
 
 func (s *Service) groupsOf(req Request) GroupFinder {
@@ -98,15 +101,15 @@ func (s *Service) batchGroups() GroupFinder {
 	return s.deps.Groups
 }
 
-func (s *Service) groupToTake(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, err error) {
-	group, stay, left, err = s.groupOf(ctx, groups, instanceID, first, way, allowed)
+func (s *Service) groupToTake(ctx context.Context, groups GroupFinder, instanceID int, first *source, way Way, allowed Allowed) (group []*source, stay, left []infohash.Hash, leftAtPath int, err error) {
+	group, stay, left, leftAtPath, err = s.groupOf(ctx, groups, instanceID, first, way, allowed)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, 0, err
 	}
 	if slices.ContainsFunc(left, func(hash infohash.Hash) bool { return s.deps.Store.IsClaimed(instanceID, hash) }) {
-		return nil, nil, nil, fmt.Errorf("%w: another Transfer moves a cross-seed that reads the same files", ErrClaimed)
+		return nil, nil, nil, 0, fmt.Errorf("%w: another Transfer moves a cross-seed that reads the same files", ErrClaimed)
 	}
-	return group, stay, left, nil
+	return group, stay, left, leftAtPath, nil
 }
 
 func keptChoices(choices Choices, group []*source) *Choices {
@@ -116,24 +119,30 @@ func keptChoices(choices Choices, group []*source) *Choices {
 	return &choices
 }
 
-func (s *Service) stayLog(stay, left int, source, target *models.Instance) []LogLine {
+func (s *Service) stayLog(stay, left, leftAtPath int, source, target *models.Instance) []LogLine {
 	var logged []LogLine
 	if stay > 0 {
 		logged = append(logged, LogLine{At: s.deps.Now(), Message: stayLine(stay, source, target)})
 	}
-	if left > 0 {
-		logged = append(logged, LogLine{At: s.deps.Now(), Message: leftLine(left, source)})
+	if linked := left - leftAtPath; linked > 0 {
+		logged = append(logged, LogLine{At: s.deps.Now(), Message: leftLine(linked, source, "It keeps its own files through hardlinks.",
+			"They keep their own files through hardlinks.")})
+	}
+	if leftAtPath > 0 {
+		logged = append(logged, LogLine{At: s.deps.Now(), Message: leftLine(leftAtPath, source,
+			"It reads these files at the same path, so the files stay on "+source.Name+", and qui does not remove them when the cross-seed leaves. "+
+				"A cross-seed on hardlinks or reflinks avoids this.",
+			"They read these files at the same path, so the files stay on "+source.Name+", and qui does not remove them when the cross-seeds leave. "+
+				"Cross-seeds on hardlinks or reflinks avoid this.")})
 	}
 	return logged
 }
 
-func leftLine(left int, from *models.Instance) string {
+func leftLine(left int, from *models.Instance, one, many string) string {
 	if left == 1 {
-		return fmt.Sprintf(`1 cross-seed stays on %s, because "Move its cross-seeds too" is off. `+
-			"Its files stay on %s while it reads them.", from.Name, from.Name)
+		return fmt.Sprintf(`1 cross-seed stays on %s, because "Move its cross-seeds too" is off. %s`, from.Name, one)
 	}
-	return fmt.Sprintf(`%d cross-seeds stay on %s, because "Move its cross-seeds too" is off. `+
-		"Their files stay on %s while they read them.", left, from.Name, from.Name)
+	return fmt.Sprintf(`%d cross-seeds stay on %s, because "Move its cross-seeds too" is off. %s`, left, from.Name, many)
 }
 
 func (s *Service) members(ctx context.Context, from, target *models.Instance, group []*source, placement Placement, req PlacementRequest,
