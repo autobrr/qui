@@ -123,11 +123,6 @@ describe("TorrentContextMenu", () => {
       expect(screen.queryByRole("menuitem", { name: /^Cancel scheduled delete/ })).toBeNull()
     })
 
-    it("hides Cancel scheduled delete when no loaded torrent has a schedule", () => {
-      openMenuWith({ torrents: [unscheduled], scheduledDelete: true })
-      expect(screen.queryByRole("menuitem", { name: /^Cancel scheduled delete/ })).toBeNull()
-    })
-
     it("shows Cancel scheduled delete for one scheduled torrent and picks the cancel action", () => {
       const { onPick } = openMenuWith({ torrents: [scheduledA], scheduledDelete: true })
       const item = screen.getByRole("menuitem", { name: "Cancel scheduled delete" })

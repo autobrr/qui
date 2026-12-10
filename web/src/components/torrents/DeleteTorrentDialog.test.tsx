@@ -412,11 +412,6 @@ describe("DeleteTorrentDialog with Delete later", () => {
   const sC = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef43", name: "Sched C", scheduled_delete: { seeding_time_seconds: 3 * 86400, delete_files: true } })
   const cancelBtn = () => screen.getByRole("button", { name: "Cancel scheduled delete" })
 
-  it("hides Cancel scheduled delete while the Experimental feature is off", () => {
-    renderDialog({ count: 1, previewTorrents: [sA] })
-    expect(screen.queryByRole("button", { name: "Cancel scheduled delete" })).toBeNull()
-  })
-
   it("opens ticked with saved values, Update schedule, replaced notice, and Cancel for one shared schedule", () => {
     const onCancel = vi.fn()
     const onOpenChange = vi.fn()

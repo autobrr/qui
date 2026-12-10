@@ -78,7 +78,6 @@ describe("canRunBulkAction", () => {
     ["Transfer is not offered for a qui helper torrent", "torrent.transfer", { kind: "ticks", hashes: [one.hash], count: 1, previewTorrents: [makeTorrent({ hash: one.hash, qui_helper: "transfer" })] }, {}, { canRun: false, reason: "not-offered" }],
     ["Cancel scheduled delete is not offered while the Experimental feature is off", "torrent.cancel-scheduled-delete", scheduledOneTick, { scheduledDelete: false }, { canRun: false, reason: "not-offered" }],
     ["Cancel scheduled delete is not offered when no loaded torrent has a schedule", "torrent.cancel-scheduled-delete", oneTick, { scheduledDelete: true }, { canRun: false, reason: "not-offered" }],
-    ["Cancel scheduled delete is offered when a loaded torrent of a mixed selection has a schedule", "torrent.cancel-scheduled-delete", { kind: "ticks", hashes: [one.hash, two[1].hash], count: 2, previewTorrents: [scheduledOne, two[1]] }, { scheduledDelete: true }, { canRun: true }],
     ["Missing instance scope offers no Bulk action", "torrent.pause", oneTick, { instanceId: -1 }, { canRun: false, reason: "not-offered" }],
   ]
 

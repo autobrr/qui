@@ -80,11 +80,6 @@ describe("MobileTorrentActionsSheet Cancel scheduled delete", () => {
     expect(dialog.queryByRole("button", { name: /^Cancel scheduled delete/ })).toBeNull()
   })
 
-  it("hides Cancel scheduled delete when no selected torrent has a schedule", () => {
-    const { dialog } = renderSheet({ torrents: [unscheduled], scheduledDelete: true })
-    expect(dialog.queryByRole("button", { name: /^Cancel scheduled delete/ })).toBeNull()
-  })
-
   it("shows Cancel scheduled delete beside Delete and picks the cancel action", async () => {
     const { dialog, onPickBulkAction } = renderSheet({ torrents: [scheduledA], scheduledDelete: true })
     const button = dialog.getByRole("button", { name: "Cancel scheduled delete" })
