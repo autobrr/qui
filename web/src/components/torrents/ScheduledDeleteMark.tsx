@@ -17,8 +17,8 @@ export function ScheduledDeleteMark({ torrent, className }: { torrent: Torrent; 
   if (!schedule) return null
   return (
     <Tooltip>
-      <TooltipTrigger asChild openOnTap="only">
-        <Clock role="img" aria-label={t("scheduledDelete.mark")} className={cn("h-3.5 w-3.5 shrink-0 text-warning", className)} />
+      <TooltipTrigger openOnTap="only" className={cn("shrink-0", className)}>
+        <Clock role="img" aria-label={t("scheduledDelete.mark")} className="h-3.5 w-3.5 text-warning" />
       </TooltipTrigger>
       <TooltipContent className="max-w-xs space-y-1">
         <p className="font-medium">{t("scheduledDelete.mark")}</p>

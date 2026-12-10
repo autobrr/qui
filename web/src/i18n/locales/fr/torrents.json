@@ -2056,6 +2056,8 @@
     "scheduled_one": "Suppression de {{count}} torrent planifiée",
     "scheduled_other": "Suppression de {{count}} torrents planifiée",
     "failed_one": "Impossible de planifier la suppression de {{count}} torrent",
-    "failed_other": "Impossible de planifier la suppression de {{count}} torrents"
+    "failed_other": "Impossible de planifier la suppression de {{count}} torrents",
+    "partlyFailed": "La suppression n'est pas planifiée pour tous les torrents",
+    "clockMarksScheduled": "Une horloge marque chaque torrent planifié."
   }
 }

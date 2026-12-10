@@ -1505,17 +1505,20 @@ describe("bulk action module - Delete later", () => {
     expect(mockedToast.success).toHaveBeenCalledWith("scheduledDelete.scheduled/100", expect.anything())
   })
 
-  it("names the part that was scheduled and the part that failed, and reads the list again", async () => {
+  it("names the part that was scheduled, reads the list before it names a request across instances that failed, and says that a clock marks each saved one", async () => {
     mockedApi.bulkAction.mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new Error("offline"))
     const { result, refetchSpy } = scheduling({ actionTarget: selectAll(50, { filters: makeFilters(), search: "" }, [SCHEDULED_HASH]) })
 
     act(() => result.current.pick("torrent.delete"))
     await findCrossSeeds([crossSeedMatch({ instanceId: 9, hash: OTHER_CROSS_SEED_HASH })])
+    refetchSpy.mockClear()
     await scheduleDelete()
 
     expect(mockedApi.bulkAction.mock.calls.map(([scope, body]) => [scope, body.action])).toEqual([[INSTANCE_ID, "scheduleDelete"], [0, "scheduleDelete"]])
     expect(mockedToast.success).toHaveBeenCalledWith("scheduledDelete.scheduled/50", expect.anything())
-    expect(mockedToast.error).toHaveBeenCalledWith("scheduledDelete.failed/1", { description: "offline" })
+    expect(mockedToast.error).toHaveBeenCalledWith("scheduledDelete.partlyFailed", { description: "offline scheduledDelete.clockMarksScheduled" })
+    expect(countListRefetches(refetchSpy)).toBe(1)
+    expect(refetchSpy.mock.invocationCallOrder[0]).toBeLessThan(mockedToast.error.mock.invocationCallOrder[0])
     refetchSpy.mockClear()
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000)

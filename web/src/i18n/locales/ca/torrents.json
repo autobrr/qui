@@ -2056,6 +2056,8 @@
     "scheduled_one": "S'ha programat l'eliminació de {{count}} torrent",
     "scheduled_other": "S'ha programat l'eliminació de {{count}} torrents",
     "failed_one": "No s'ha pogut programar l'eliminació de {{count}} torrent",
-    "failed_other": "No s'ha pogut programar l'eliminació de {{count}} torrents"
+    "failed_other": "No s'ha pogut programar l'eliminació de {{count}} torrents",
+    "partlyFailed": "No s'ha programat l'eliminació de tots els torrents",
+    "clockMarksScheduled": "Un rellotge marca cada torrent programat."
   }
 }

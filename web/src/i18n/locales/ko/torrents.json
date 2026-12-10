@@ -1954,6 +1954,8 @@
     "seedingReached": "시딩 시간에 도달했습니다.",
     "mark": "예약된 삭제",
     "scheduled_other": "토렌트 {{count}}개의 삭제를 예약했습니다",
-    "failed_other": "토렌트 {{count}}개의 삭제를 예약하지 못했습니다"
+    "failed_other": "토렌트 {{count}}개의 삭제를 예약하지 못했습니다",
+    "partlyFailed": "일부 토렌트의 삭제를 예약하지 못했습니다",
+    "clockMarksScheduled": "예약된 토렌트에는 시계가 표시됩니다."
   }
 }

@@ -2056,6 +2056,8 @@
     "scheduled_one": "Löschen von {{count}} Torrent geplant",
     "scheduled_other": "Löschen von {{count}} Torrents geplant",
     "failed_one": "Löschen von {{count}} Torrent konnte nicht geplant werden",
-    "failed_other": "Löschen von {{count}} Torrents konnte nicht geplant werden"
+    "failed_other": "Löschen von {{count}} Torrents konnte nicht geplant werden",
+    "partlyFailed": "Löschen nicht für alle Torrents geplant",
+    "clockMarksScheduled": "Eine Uhr markiert jeden geplanten Torrent."
   }
 }

@@ -235,7 +235,7 @@ export const TorrentTableRow = memo(function TorrentTableRow({
             }}
             className={col.cellClassName}
           >
-            {col.renderCell(cellTorrent, rowId)}
+            {col.renderCell(cellTorrent, rowId, torrent)}
             {colId === busyColId && <BusyMark className="ml-1.5" />}
             {colId === pillColId && pill(isDense ? "dense" : "normal", sortedTorrent && sortedColumnId === "name" ? sortedTorrent : torrent)}
           </div>

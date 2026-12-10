@@ -1954,6 +1954,8 @@
     "seedingReached": "已达到做种时间。",
     "mark": "计划删除",
     "scheduled_other": "已计划删除 {{count}} 个种子",
-    "failed_other": "无法计划删除 {{count}} 个种子"
+    "failed_other": "无法计划删除 {{count}} 个种子",
+    "partlyFailed": "并非所有种子都已计划删除",
+    "clockMarksScheduled": "已计划的种子会显示时钟。"
   }
 }

@@ -492,7 +492,7 @@ export const createColumns = ({
     {
       accessorKey: "name",
       header: t("tableColumns.name"),
-      ...torrentCell((torrent) => {
+      ...torrentCell((torrent, _rowId, rowTorrent = torrent) => {
         const displayName = incognito.torrentName(torrent)
         const helper = torrent.qui_helper
         return (
@@ -507,7 +507,7 @@ export const createColumns = ({
                 <TooltipContent>{helperHint}</TooltipContent>
               </Tooltip>
             )}
-            <ScheduledDeleteMark torrent={torrent} className="mr-1.5" />
+            <ScheduledDeleteMark torrent={rowTorrent} className="mr-1.5" />
             <CellText>{displayName}</CellText>
           </div>
         )

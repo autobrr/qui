@@ -7,9 +7,12 @@ import { makeTorrent } from "@/test/mockTorrent"
 import type { TorrentRow } from "@/components/torrents/tanstackTableFeatures"
 import { useIncognito } from "@/lib/incognito"
 import type { Torrent } from "@/types"
-import { cleanup, render, renderHook } from "@testing-library/react"
+import { cleanup, render, renderHook, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import "@/i18n"
+import { createColumns } from "@/components/torrents/TorrentTableColumns"
+import { TooltipProvider } from "@/components/ui/tooltip"
+import i18n from "@/i18n"
 import { TorrentTableRow, torrentTableRowPropsAreEqual, type PreparedTableLayout, type TorrentTableRowProps } from "../TorrentTableRow"
 
 vi.mock("react-i18next", async (importOriginal) => ({
@@ -145,5 +148,34 @@ describe("TorrentTableRow slot recycling focus", () => {
     rerender(<TorrentTableRow {...initialProps} row={makeRow(second, second.hash)} virtualIndex={40} virtualStart={1600} />)
 
     expect(container.contains(document.activeElement)).toBe(false)
+  })
+})
+
+describe("TorrentTableRow Scheduled delete clock in a closed Copy group", () => {
+  function renderGroupRow(top: Torrent, sorted: Torrent) {
+    const incognito = renderHook(() => useIncognito()).result.current
+    const name = createColumns({ incognito }, i18n.getFixedT(null, "torrents")).find(col => "accessorKey" in col && col.accessorKey === "name")!
+    const preparedLayout: PreparedTableLayout = {
+      columns: [{ id: "name", width: 300, flexGrow: 1, cellClassName: "", renderCell: name.renderTorrentCell! }],
+      pillColId: undefined,
+      busyColId: undefined,
+    }
+    render(<TorrentTableRow {...makeProps({ row: makeRow(top), preparedLayout, sortedTorrent: sorted, sortedColumnId: "name" })} />, { wrapper: TooltipProvider })
+  }
+  const schedule = { seeding_time_seconds: 7 * 86400, delete_files: false }
+  const top = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef21", name: "Delta Release" })
+  const sorted = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef22", name: "Alpha Copy Of Delta" })
+
+  it("shows the clock of the Group representative while the name of another copy sorts first", () => {
+    renderGroupRow({ ...top, scheduled_delete: schedule }, sorted)
+
+    expect(screen.getByText("Alpha Copy Of Delta")).not.toBeNull()
+    expect(screen.getByRole("img", { name: "scheduledDelete.mark" })).not.toBeNull()
+  })
+
+  it("shows no clock for a schedule that only another copy has", () => {
+    renderGroupRow(top, { ...sorted, scheduled_delete: schedule })
+
+    expect(screen.queryByRole("img", { name: "scheduledDelete.mark" })).toBeNull()
   })
 })

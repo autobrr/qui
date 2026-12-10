@@ -10,6 +10,7 @@ import type { TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import { makeTorrent } from "@/test/mockTorrent"
 import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import type { Torrent } from "@/types"
+import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import "@/i18n"
 
@@ -84,6 +85,14 @@ describe("CompactRow", () => {
     fireEvent(clock, new PointerEvent("click", { bubbles: true, pointerType: "mouse" }))
 
     expect((await screen.findByRole("tooltip")).textContent).toContain("scheduledDelete.seedingLeft {\"left\":\"2d\"}")
+  })
+
+  it("lets a keyboard user reach the clock with Tab", async () => {
+    renderCompactRow({ showCheckbox: false, torrent: makeTorrent({ name: "Scheduled", hash: "abcdef0123456789abcdef0123456789abcdef0f", scheduled_delete: { ratio: 1, delete_files: false } }) })
+
+    await userEvent.tab()
+
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "scheduledDelete.mark" }))
   })
 
   it("renders the torrent name when not in incognito mode", () => {

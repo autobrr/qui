@@ -1954,6 +1954,8 @@
     "seedingReached": "已達到做種時間。",
     "mark": "排程刪除",
     "scheduled_other": "已排程刪除 {{count}} 個種子",
-    "failed_other": "無法排程刪除 {{count}} 個種子"
+    "failed_other": "無法排程刪除 {{count}} 個種子",
+    "partlyFailed": "並非所有種子都已排程刪除",
+    "clockMarksScheduled": "已排程的種子會顯示時鐘。"
   }
 }

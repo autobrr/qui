@@ -2056,6 +2056,8 @@
     "scheduled_one": "Exclusão de {{count}} torrent agendada",
     "scheduled_other": "Exclusão de {{count}} torrents agendada",
     "failed_one": "Falha ao agendar a exclusão de {{count}} torrent",
-    "failed_other": "Falha ao agendar a exclusão de {{count}} torrents"
+    "failed_other": "Falha ao agendar a exclusão de {{count}} torrents",
+    "partlyFailed": "A exclusão não foi agendada para todos os torrents",
+    "clockMarksScheduled": "Um relógio marca cada torrent agendado."
   }
 }

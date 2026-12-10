@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { api } from "@/lib/api"
+import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { dropTorrentEdit, settleTorrentEdit } from "@/lib/pending-torrent-edits"
 import { describeScheduledDeleteTerms, scheduledDeleteRow, type DeleteLaterTerms } from "@/lib/scheduled-delete"
 import { scheduleTorrentListRefetches } from "./bulk-action-requests"
@@ -32,9 +33,13 @@ export function useScheduleDelete() {
           try {
             await api.bulkAction(scope, body)
           } catch (error) {
-            toast.error(t("scheduledDelete.failed", { count: Math.max(1, count) }), {
-              description: (error instanceof Error && error.message) || t("actionToasts.unexpectedError"),
-            })
+            const reason = (error instanceof Error && error.message) || t("actionToasts.unexpectedError")
+            if (scope === ALL_INSTANCES_ID) {
+              await queryClient.refetchQueries({ queryKey: ["torrents-list"], exact: false, type: "active" })
+              toast.error(t("scheduledDelete.partlyFailed"), { description: `${reason} ${t("scheduledDelete.clockMarksScheduled")}` })
+            } else {
+              toast.error(t("scheduledDelete.failed", { count: Math.max(1, count) }), { description: reason })
+            }
             throw error
           }
           unsettled.delete(editId)

@@ -2182,6 +2182,8 @@
     "failed_one": "Smazání {{count}} torrentu se nepodařilo naplánovat",
     "failed_few": "Smazání {{count}} torrentů se nepodařilo naplánovat",
     "failed_many": "Smazání {{count}} torrentu se nepodařilo naplánovat",
-    "failed_other": "Smazání {{count}} torrentů se nepodařilo naplánovat"
+    "failed_other": "Smazání {{count}} torrentů se nepodařilo naplánovat",
+    "partlyFailed": "Smazání se nepodařilo naplánovat u všech torrentů",
+    "clockMarksScheduled": "Hodiny označují každý naplánovaný torrent."
   }
 }
