@@ -82,7 +82,6 @@ describe("TorrentContextMenu", () => {
     function openMenuWith(options: {
       torrents: ReturnType<typeof makeTorrent>[]
       actionTarget?: ActionTarget
-      scheduledDelete?: boolean
       onPick?: (pick: BulkActionPick) => void
     }) {
       const target: ActionTarget = options.actionTarget ?? {
@@ -95,7 +94,6 @@ describe("TorrentContextMenu", () => {
       const canRun: BulkActionCanRun = (id, t) => canRunBulkAction(id, t, {
         instanceId: 1,
         isSwitching: false,
-        scheduledDelete: options.scheduledDelete ?? false,
         pending: { setLocation: false, export: false },
       })
       render(
@@ -118,25 +116,25 @@ describe("TorrentContextMenu", () => {
       return { onPick }
     }
 
-    it("hides Cancel scheduled delete while the Experimental feature is off", () => {
-      openMenuWith({ torrents: [scheduledA], scheduledDelete: false })
+    it("hides Cancel scheduled delete when no torrent has a schedule", () => {
+      openMenuWith({ torrents: [unscheduled] })
       expect(screen.queryByRole("menuitem", { name: /^Cancel scheduled delete/ })).toBeNull()
     })
 
     it("shows Cancel scheduled delete for one scheduled torrent and picks the cancel action", () => {
-      const { onPick } = openMenuWith({ torrents: [scheduledA], scheduledDelete: true })
+      const { onPick } = openMenuWith({ torrents: [scheduledA] })
       const item = screen.getByRole("menuitem", { name: "Cancel scheduled delete" })
       fireEvent.click(item)
       expect(onPick).toHaveBeenCalledWith("torrent.cancel-scheduled-delete")
     })
 
     it("shows the count of scheduled torrents on a mixed selection", () => {
-      openMenuWith({ torrents: [scheduledA, unscheduled, scheduledB], scheduledDelete: true })
+      openMenuWith({ torrents: [scheduledA, unscheduled, scheduledB] })
       expect(screen.getByRole("menuitem", { name: "Cancel scheduled delete (2)" })).toBeTruthy()
     })
 
     it("shows (1) when one torrent in a multi-torrent selection is scheduled", () => {
-      openMenuWith({ torrents: [scheduledA, unscheduled], scheduledDelete: true })
+      openMenuWith({ torrents: [scheduledA, unscheduled] })
       expect(screen.getByRole("menuitem", { name: "Cancel scheduled delete (1)" })).toBeTruthy()
     })
 
@@ -149,7 +147,6 @@ describe("TorrentContextMenu", () => {
           count: 50,
           previewTorrents: [scheduledA, scheduledB],
         },
-        scheduledDelete: true,
       })
       expect(screen.getByRole("menuitem", { name: "Cancel scheduled delete" })).toBeTruthy()
     })

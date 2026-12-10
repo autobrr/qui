@@ -6,7 +6,6 @@
 import { useTorrentSelectionContext, useTorrentSelectionSummary } from "@/contexts/TorrentSelectionContext"
 import { useCrossSeedBlocklistActions } from "@/hooks/useCrossSeedBlocklistActions"
 import { useCrossSeedWarning } from "@/hooks/useCrossSeedWarning"
-import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
 import { prefetchUnregisteredDeleteWarning, useUnregisteredDeleteWarningQuery } from "@/hooks/useUnregisteredDeleteWarning"
 import { usePersistedCrossSeedBlocklist } from "@/hooks/usePersistedCrossSeedBlocklist"
 import { useInstancesCapabilities } from "@/hooks/useInstanceCapabilities"
@@ -186,7 +185,6 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
 
   const hasActionTarget = useCallback(() => Boolean(publishedRef.current?.actionTarget.count), [])
   const mutateDelete = useBulkDelete(blockCrossSeedHashes, hasActionTarget)
-  const scheduledDeleteOn = useExperimentalFeature("scheduledDelete")
   const { schedule: mutateScheduleDelete, cancel: mutateCancelScheduledDelete } = useScheduleDelete()
 
   const { mutate: mutateTags } = useMutation({
@@ -244,8 +242,8 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
 
   const cancelScheduledDelete = useCallback(() => {
     const target = publishedRef.current
-    if (target && scheduledDeleteOn) mutateCancelScheduledDelete(target)
-  }, [scheduledDeleteOn, mutateCancelScheduledDelete])
+    if (target) mutateCancelScheduledDelete(target)
+  }, [mutateCancelScheduledDelete])
 
   const pick = useCallback((pick: BulkActionPick) => {
     const target = publishedRef.current
@@ -284,9 +282,8 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
     isSwitching,
     capabilitiesByInstance: effectiveCapabilities,
     activeInstanceIds,
-    scheduledDelete: scheduledDeleteOn,
     pending: { setLocation: isPending, export: isExporting },
-  }), [instanceId, isSwitching, effectiveCapabilities, activeInstanceIds, scheduledDeleteOn, isPending, isExporting])
+  }), [instanceId, isSwitching, effectiveCapabilities, activeInstanceIds, isPending, isExporting])
 
   const value = useMemo(() => ({ pick, warm, canRun }), [pick, warm, canRun])
   const count = actionTarget.count
@@ -386,8 +383,8 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
             crossSeedWarning={crossSeedWarning}
             unregisteredWarning={unregisteredWarning}
             confirmDelete={confirmDelete}
-            confirmScheduleDelete={scheduledDeleteOn ? confirmScheduleDelete : undefined}
-            confirmCancelScheduledDelete={scheduledDeleteOn ? cancelScheduledDelete : undefined}
+            confirmScheduleDelete={confirmScheduleDelete}
+            confirmCancelScheduledDelete={cancelScheduledDelete}
             actionTarget={actionTarget}
             previewTorrents={previewTorrents}
             lists={lists}

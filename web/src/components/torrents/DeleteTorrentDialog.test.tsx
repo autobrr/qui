@@ -43,6 +43,8 @@ function renderDialog(props: Partial<ComponentProps<typeof DeleteTorrentDialog>>
       onDeleteCrossSeedsChange={vi.fn()}
       onBlockCrossSeedsChange={vi.fn()}
       onConfirm={vi.fn()}
+      onScheduleDelete={vi.fn()}
+      onCancelScheduledDelete={vi.fn()}
       {...props}
     />,
     { wrapper: TooltipProvider }
@@ -286,13 +288,6 @@ describe("DeleteTorrentDialog with Delete later", () => {
 
   const deleteLater = () => screen.getByRole("checkbox", { name: "Delete later" })
   const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement
-
-  it("shows no Delete later line while the Experimental feature is off", () => {
-    renderDialog({})
-
-    expect(screen.queryByRole("checkbox", { name: "Delete later" })).toBeNull()
-    expect(screen.queryByText("qui adds no new cross-seeds for this torrent.")).toBeNull()
-  })
 
   it("starts unticked and deletes as before", () => {
     const onConfirm = vi.fn()

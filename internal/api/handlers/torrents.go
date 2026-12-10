@@ -1312,10 +1312,7 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 		"topPriority", "bottomPriority", "addTags", "removeTags", "setTags", "setComment", "setCategory",
 		"toggleAutoTMM", "forceStart", "setShareLimit", "setUploadLimit", "setDownloadLimit", "setLocation",
 		"editTrackers", "addTrackers", "removeTrackers", "toggleSequentialDownload",
-	}
-
-	if h.scheduledDeletes != nil {
-		validActions = append(validActions, actionScheduleDelete, actionCancelScheduledDelete)
+		actionScheduleDelete, actionCancelScheduledDelete,
 	}
 
 	valid := slices.Contains(validActions, req.Action)
