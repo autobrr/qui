@@ -776,7 +776,8 @@
       "deleteMenu": "Löschen…",
       "deletedToday": "Heute gelöscht: {{count}}",
       "allInstancesOffDescription": "Alle Instanzen sind ausgeschaltet. Schalte eine in den Einstellungen ein, damit ihre Workflows laufen.",
-      "openInstanceSettings": "Instanz-Einstellungen öffnen"
+      "openInstanceSettings": "Instanz-Einstellungen öffnen",
+      "scheduledDelete": "Geplantes Löschen"
     },
     "runWorkflowNow": {
       "action": "Jetzt ausführen…",

@@ -15,6 +15,7 @@ import type { Torrent } from "@/types"
 import { CheckIcon, Folder, Tag } from "lucide-react"
 import { useMemo, type ReactNode, type Ref } from "react"
 import { useTranslation } from "react-i18next"
+import { ScheduledDeleteMark } from "../ScheduledDeleteMark"
 import { BusyMark } from "./BusyMark"
 import { CellText } from "./CellText"
 import { TrackerIcon } from "./TrackerIcon"
@@ -152,6 +153,7 @@ export function CompactRow({
             </span>
           )}
         </div>
+        <ScheduledDeleteMark torrent={torrent} />
         <h3 className="flex-1 font-medium text-sm min-w-0">
           <CellText className="block">{displayName}</CellText>
         </h3>

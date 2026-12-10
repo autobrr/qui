@@ -151,6 +151,11 @@ function formatAction(action: AutomationActivity["action"]): string {
   return key ? i18n.t(`preferences.workflowsOverview.actions.${key}`, { ns: "instances" }) : action
 }
 
+function activityRuleName(event: AutomationActivity): string | undefined {
+  if (event.ruleId !== undefined && event.ruleId < 0) return i18n.t("preferences.workflowsOverview.scheduledDelete", { ns: "instances" })
+  return event.ruleName
+}
+
 function getOutcomeBadgeText(event: AutomationActivity): string {
   const s = "preferences.workflowsOverview"
   const ns = "instances"
@@ -879,7 +884,7 @@ export function WorkflowsOverview() {
               if (!activitySearchTerm) return true
               const nameMatch = e.torrentName?.toLowerCase().includes(activitySearchTerm)
               const hashMatch = e.hash.toLowerCase().includes(activitySearchTerm)
-              const ruleMatch = [e.ruleName, ...(e.details?.rules ?? []).map((rule) => rule.name)]
+              const ruleMatch = [activityRuleName(e), ...(e.details?.rules ?? []).map((rule) => rule.name)]
                 .some((name) => name?.toLowerCase().includes(activitySearchTerm))
               return nameMatch || hashMatch || ruleMatch
             })
@@ -1418,7 +1423,7 @@ export function WorkflowsOverview() {
                                           <span className="text-muted-foreground">{t("preferences.workflowsOverview.programLabel", { name: event.details.programName })}</span>
                                         )}
                                         {event.ruleName && (
-                                          <span className="text-muted-foreground">{t("preferences.workflowsOverview.ruleLabel", { name: event.ruleGlobal ? t("preferences.workflowsOverview.global.nameMarked", { name: event.ruleName }) : event.ruleName })}</span>
+                                          <span className="text-muted-foreground">{t("preferences.workflowsOverview.ruleLabel", { name: event.ruleGlobal ? t("preferences.workflowsOverview.global.nameMarked", { name: event.ruleName }) : activityRuleName(event) })}</span>
                                         )}
                                         {event.details?.paths && (() => {
                                           const paths = Object.entries(event.details.paths as Record<string, number>)

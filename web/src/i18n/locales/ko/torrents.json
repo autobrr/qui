@@ -1932,5 +1932,27 @@
       "helpOffNoInstance": "각 인스턴스가 자체 설정을 유지합니다.",
       "unifiedViewInList": "통합 보기"
     }
+  },
+  "scheduledDelete": {
+    "deleteLater": "나중에 삭제",
+    "afterSeeding": "시딩",
+    "daysUnit": "일 후",
+    "orAtRatio": "또는 비율",
+    "whicheverFirst": "중 먼저 도달하는 시점",
+    "noNewCrossSeeds": "qui는 이 토렌트에 새 크로스 시드를 추가하지 않습니다.",
+    "title": "토렌트 {{count}}개를 나중에 삭제할까요?",
+    "description": "qui는 각 토렌트가 충분히 시딩하면 삭제합니다. 그때까지 예약을 취소할 수 있습니다.",
+    "confirm": "삭제 예약",
+    "days_other": "{{count, number}}일",
+    "termsSeeding": "{{days}} 시딩 후 삭제됩니다.",
+    "termsRatio": "비율 {{ratio, number}}에서 삭제됩니다.",
+    "termsBoth": "{{days}} 시딩 후 또는 비율 {{ratio, number}}에서, 먼저 도달하는 시점에 삭제됩니다.",
+    "filesGo": "파일도 함께 삭제됩니다.",
+    "filesStay": "파일은 디스크에 남습니다.",
+    "seedingLeft": "시딩 {{left}} 남음.",
+    "seedingReached": "시딩 시간에 도달했습니다.",
+    "mark": "예약된 삭제",
+    "scheduled_other": "토렌트 {{count}}개의 삭제를 예약했습니다",
+    "failed_other": "토렌트 {{count}}개의 삭제를 예약하지 못했습니다"
   }
 }

@@ -2031,5 +2031,30 @@
       "helpOffNoInstance": "Cada instància manté la seva.",
       "unifiedViewInList": "la vista unificada"
     }
+  },
+  "scheduledDelete": {
+    "deleteLater": "Elimina més tard",
+    "afterSeeding": "Després de",
+    "daysUnit": "dies de sembra",
+    "orAtRatio": "o a la ràtio",
+    "whicheverFirst": "el que arribi primer",
+    "noNewCrossSeeds": "qui no afegeix cap cross-seed nou per a aquest torrent.",
+    "title": "Voleu eliminar {{count}} torrent(s) més tard?",
+    "description": "qui elimina cada torrent quan ha sembrat prou. Fins llavors podeu cancel·lar la programació.",
+    "confirm": "Programa l'eliminació",
+    "days_one": "{{count, number}} dia",
+    "days_other": "{{count, number}} dies",
+    "termsSeeding": "S'elimina després de {{days}} de sembra.",
+    "termsRatio": "S'elimina a la ràtio {{ratio, number}}.",
+    "termsBoth": "S'elimina després de {{days}} de sembra o a la ràtio {{ratio, number}}, el que arribi primer.",
+    "filesGo": "Els fitxers també s'eliminen.",
+    "filesStay": "Els fitxers es queden al disc.",
+    "seedingLeft": "Queden {{left}} de sembra.",
+    "seedingReached": "S'ha arribat al temps de sembra.",
+    "mark": "Eliminació programada",
+    "scheduled_one": "S'ha programat l'eliminació de {{count}} torrent",
+    "scheduled_other": "S'ha programat l'eliminació de {{count}} torrents",
+    "failed_one": "No s'ha pogut programar l'eliminació de {{count}} torrent",
+    "failed_other": "No s'ha pogut programar l'eliminació de {{count}} torrents"
   }
 }

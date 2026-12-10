@@ -6,6 +6,8 @@
 import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { CrossSeedWarning } from "./CrossSeedWarning"
+import { DeleteLaterFields } from "./DeleteLater"
+import { useDeleteLater } from "@/hooks/useDeleteLater"
 import { DeleteFilesPreference } from "./DeleteFilesPreference"
 import { RecentlyUnregisteredWarning } from "./RecentlyUnregisteredWarning"
 import type { CrossSeedWarningResult } from "@/hooks/useCrossSeedWarning"
@@ -15,6 +17,7 @@ import type { Torrent, UnregisteredDeleteWarning } from "@/types"
 import { AlertTriangle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useIncognito } from "@/lib/incognito"
+import type { DeleteLaterTerms } from "@/lib/scheduled-delete"
 
 const LARGE_DELETE = 10
 
@@ -37,6 +40,7 @@ interface DeleteTorrentDialogProps {
   unregisteredWarning?: UnregisteredDeleteWarning | null
   isUnregisteredWarningLoading?: boolean
   onConfirm: () => void
+  onScheduleDelete?: (terms: DeleteLaterTerms) => void
   isAllSelected?: boolean
   previewTorrents?: Torrent[]
 }
@@ -60,21 +64,43 @@ export function DeleteTorrentDialog({
   unregisteredWarning = null,
   isUnregisteredWarningLoading = false,
   onConfirm,
+  onScheduleDelete,
   isAllSelected = false,
   previewTorrents = [],
 }: DeleteTorrentDialogProps) {
   const { t } = useTranslation("torrents")
   const incognito = useIncognito()
+  const deleteLater = useDeleteLater(open)
+  const scheduling = onScheduleDelete !== undefined && deleteLater.later
   const crossSeedCount = deleteCrossSeeds ? (crossSeedWarning?.affectedTorrents.length ?? 0) : 0
   const displayCount = count + crossSeedCount
   const isLarge = isAllSelected || displayCount >= LARGE_DELETE
   const shown = previewTorrents.slice(0, 3)
   const notLoaded = Math.max(0, count - previewTorrents.length)
 
-  const title = isAllSelected ? t("deleteDialog.titleSelectAll", { count }) : t("deleteDialog.title", { count: displayCount })
+  const scheduleDelete = () => {
+    if (!onScheduleDelete || !deleteLater.terms) return
+    deleteLater.remember()
+    onScheduleDelete(deleteLater.terms)
+  }
+  const confirm = scheduling
+    ? {
+      title: t("scheduledDelete.title", { count: displayCount }),
+      description: t("scheduledDelete.description"),
+      label: t("scheduledDelete.confirm"),
+      onConfirm: scheduleDelete,
+      disabled: deleteLater.terms === null,
+    }
+    : {
+      title: isAllSelected ? t("deleteDialog.titleSelectAll", { count }) : t("deleteDialog.title", { count: displayCount }),
+      description: t("deleteDialog.description"),
+      label: deleteFiles ? t("deleteDialog.deleteCountWithFiles", { count: displayCount }) : t("deleteDialog.deleteCount", { count: displayCount }),
+      onConfirm,
+      disabled: false,
+    }
   const description = (
     <>
-      {t("deleteDialog.description")}
+      {confirm.description}
       {totalSize > 0 && (
         <span className="block mt-2 text-xs text-muted-foreground">
           {t("deleteDialog.totalSize", { size: formattedSize })}
@@ -82,9 +108,6 @@ export function DeleteTorrentDialog({
       )}
     </>
   )
-  const confirmLabel = deleteFiles
-    ? t("deleteDialog.deleteCountWithFiles", { count: displayCount })
-    : t("deleteDialog.deleteCount", { count: displayCount })
   const body = (
     <>
       {isUnregisteredWarningLoading ? (
@@ -116,6 +139,7 @@ export function DeleteTorrentDialog({
         isLocked={isDeleteFilesLocked}
         onToggleLock={onToggleDeleteFilesLock}
       />
+      {onScheduleDelete && <DeleteLaterFields state={deleteLater} />}
       {crossSeedWarning && (
         <CrossSeedWarning
           affectedTorrents={crossSeedWarning.affectedTorrents}
@@ -151,11 +175,13 @@ export function DeleteTorrentDialog({
       open={open}
       onOpenChange={onOpenChange}
       size="wide"
-      title={title}
+      title={confirm.title}
       description={description}
       cancelLabel={t("deleteDialog.cancel")}
-      confirmLabel={confirmLabel}
-      onConfirm={onConfirm}
+      confirmLabel={confirm.label}
+      onConfirm={confirm.onConfirm}
+      reversible={scheduling}
+      confirmDisabled={confirm.disabled}
     >
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">{body}</div>
     </ConfirmDialog>

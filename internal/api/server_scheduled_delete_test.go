@@ -5,8 +5,10 @@ package api
 
 import (
 	"encoding/json/v2"
+	"io"
 	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -37,6 +39,9 @@ func newScheduleRig(t *testing.T, features ...experimental.Feature) *scheduleRig
 		names = append(names, string(feature))
 	}
 	rig := &scheduleRig{permissionRig: newPermissionRig(t, func(deps *Dependencies) { deps.Experimental = experimental.New(names) })}
+	if slices.Contains(features, experimental.ScheduledDelete) {
+		rig.deps.SyncManager.SetScheduledDeletes(rig.deps.ScheduledDeletes)
+	}
 	instance := func(name string, torrents ...qbtstub.Torrent) int {
 		stub := qbtstub.New(t, t.TempDir())
 		for _, torrent := range torrents {
@@ -161,4 +166,76 @@ func TestScheduledDeleteActionsNeedTorrentsWriteOnTheInstance(t *testing.T) {
 			}
 		})
 	}
+}
+
+func instanceList(instanceID int) string {
+	return "/api/instances/" + strconv.Itoa(instanceID) + "/torrents"
+}
+
+const allInstancesList = "/api/torrents/cross-instance"
+
+func (rig *scheduleRig) listedSchedules(t *testing.T, cookie *http.Cookie, path string) map[string]any {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, rig.url+path, nil)
+	require.NoError(t, err)
+	req.Header.Set("X-Requested-With", "XMLHttpRequest")
+	req.AddCookie(cookie)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+	var list struct {
+		Torrents      []map[string]any `json:"torrents"`
+		CrossInstance []map[string]any `json:"cross_instance_torrents"`
+	}
+	require.NoError(t, json.Unmarshal(body, &list))
+	rows := slices.Concat(list.Torrents, list.CrossInstance)
+	require.NotEmpty(t, rows)
+	listed := make(map[string]any)
+	for _, row := range rows {
+		if schedule, ok := row["scheduled_delete"]; ok {
+			listed[row["hash"].(string)] = schedule
+		}
+	}
+	return listed
+}
+
+func TestTorrentRowsCarryTheirScheduledDelete(t *testing.T) {
+	rig := newScheduleRig(t, experimental.ScheduledDelete)
+	cookie := rig.sessionCookie(t)
+	require.Empty(t, rig.listedSchedules(t, cookie, instanceList(rig.first)), "a row with no schedule has no scheduled_delete field")
+
+	status, body := rig.bulk(t, rig.first, "", cookie, map[string]any{"action": "scheduleDelete", "hashes": []string{scheduleHashA}, "seedingTimeSeconds": 3600, "deleteFiles": true})
+	require.Equal(t, http.StatusOK, status, body)
+	status, body = rig.bulk(t, rig.second, "", cookie, map[string]any{"action": "scheduleDelete", "hashes": []string{scheduleHashC}, "ratio": 1.5})
+	require.Equal(t, http.StatusOK, status, body)
+
+	want := map[string]any{
+		scheduleHashA: map[string]any{"seeding_time_seconds": 3600.0, "delete_files": true},
+	}
+	require.Equal(t, want, rig.listedSchedules(t, cookie, instanceList(rig.first)))
+	want[scheduleHashC] = map[string]any{"ratio": 1.5, "delete_files": false}
+	require.Equal(t, want, rig.listedSchedules(t, cookie, allInstancesList), "the view of all instances carries the schedule of each instance")
+
+	status, body = rig.bulk(t, rig.first, "", cookie, map[string]any{"action": "cancelScheduledDelete", "hashes": []string{scheduleHashA}})
+	require.Equal(t, http.StatusOK, status, body)
+	require.Empty(t, rig.listedSchedules(t, cookie, instanceList(rig.first)))
+}
+
+func TestTorrentRowsCarryNoScheduledDeleteWhileTheFeatureIsOff(t *testing.T) {
+	rig := newScheduleRig(t)
+	cookie := rig.sessionCookie(t)
+	require.NoError(t, rig.deps.ScheduledDeletes.Schedule(t.Context(), rig.first, []scheduleddelete.Torrent{{Hash: scheduleHashA, AddedOn: 1_700_000_100}}, mustTerms(t)))
+
+	require.Empty(t, rig.listedSchedules(t, cookie, instanceList(rig.first)))
+	require.Empty(t, rig.listedSchedules(t, cookie, allInstancesList))
+}
+
+func mustTerms(t *testing.T) scheduleddelete.Terms {
+	t.Helper()
+	terms, err := scheduleddelete.NewTerms(new(int64(60)), nil, false, false)
+	require.NoError(t, err)
+	return terms
 }

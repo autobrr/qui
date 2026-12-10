@@ -8,7 +8,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
-import "@/i18n"
+import { changeLanguage } from "@/i18n"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import type { WorkflowScope } from "@/lib/workflow-scope"
 import type { Automation, AutomationActivity, AutomationRule, GlobalAutomation, MoveToGlobalResult, PendingDeleteList } from "@/types"
@@ -171,6 +171,19 @@ describe("WorkflowsOverview Global editing", () => {
 
     expect(await screen.findByText("Rule: Remove unregistered (Global)")).toBeTruthy()
     expect(screen.getByText("Rule: Pause all")).toBeTruthy()
+  })
+
+  it("names the entry of a Scheduled delete in the language of the user", async () => {
+    mocks.activity = [{ ...activity(1, "Scheduled delete", false), action: "deleted_condition", ruleId: -1 }]
+    await changeLanguage("de")
+    try {
+      renderOverview()
+      await openRow(/^main/)
+
+      expect(await screen.findByText("Regel: Geplantes Löschen")).toBeTruthy()
+    } finally {
+      await changeLanguage("en")
+    }
   })
 
   it("marks a Global rule with (Global) in a wait summary of Recent Activity", async () => {

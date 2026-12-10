@@ -2031,5 +2031,30 @@
       "helpOffNoInstance": "Ogni istanza mantiene la propria.",
       "unifiedViewInList": "la vista unificata"
     }
+  },
+  "scheduledDelete": {
+    "deleteLater": "Elimina più tardi",
+    "afterSeeding": "Dopo",
+    "daysUnit": "giorni di seeding",
+    "orAtRatio": "o al ratio",
+    "whicheverFirst": "a seconda di cosa avviene prima",
+    "noNewCrossSeeds": "qui non aggiunge nuovi cross-seed per questo torrent.",
+    "title": "Eliminare {{count}} torrent più tardi?",
+    "description": "qui elimina ogni torrent quando ha fatto abbastanza seeding. Fino ad allora puoi annullare la pianificazione.",
+    "confirm": "Pianifica eliminazione",
+    "days_one": "{{count, number}} giorno",
+    "days_other": "{{count, number}} giorni",
+    "termsSeeding": "Eliminato dopo {{days}} di seeding.",
+    "termsRatio": "Eliminato al ratio {{ratio, number}}.",
+    "termsBoth": "Eliminato dopo {{days}} di seeding o al ratio {{ratio, number}}, a seconda di cosa avviene prima.",
+    "filesGo": "Anche i file vengono eliminati.",
+    "filesStay": "I file restano sul disco.",
+    "seedingLeft": "Mancano {{left}} di seeding.",
+    "seedingReached": "Il tempo di seeding è raggiunto.",
+    "mark": "Eliminazione pianificata",
+    "scheduled_one": "Eliminazione di {{count}} torrent pianificata",
+    "scheduled_other": "Eliminazione di {{count}} torrent pianificata",
+    "failed_one": "Impossibile pianificare l'eliminazione di {{count}} torrent",
+    "failed_other": "Impossibile pianificare l'eliminazione di {{count}} torrent"
   }
 }

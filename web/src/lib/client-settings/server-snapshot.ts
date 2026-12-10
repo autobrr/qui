@@ -30,6 +30,7 @@ const LEGACY_TORRENT_VIEW_MODES = {
 const SYNCED_KEYS = new Set<string>([
   "qui-delete-files-default",
   "qui-delete-files-lock",
+  "qui-delete-later-terms",
   "qui-speed-units",
   "qui-incognito-mode",
   "qui-datetime-preferences",

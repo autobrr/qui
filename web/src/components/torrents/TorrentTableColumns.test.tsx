@@ -115,6 +115,28 @@ describe("name column", () => {
   it("shows no badge on a torrent that is no helper", () => {
     expect(nameCell({ tags: "qui-transfer" })).toBe("Example.Show.S01E01-GRP")
   })
+
+  it("shows the clock of a Scheduled delete before the name, and a tap gives the terms, the files, the time left, and the cross-seeds", async () => {
+    const scheduled = { seeding_time_seconds: 7 * 86400, ratio: 2, delete_files: true }
+    nameCell({ seeding_time: 5 * 86400, scheduled_delete: scheduled })
+
+    const clock = screen.getByRole("img", { name: "Scheduled delete" })
+    fireEvent.pointerDown(clock, { pointerType: "touch" })
+    fireEvent(clock, new PointerEvent("click", { bubbles: true, pointerType: "mouse" }))
+
+    expect((await screen.findByRole("tooltip")).textContent).toBe([
+      "Scheduled delete",
+      "Deletes after 7 days of seeding or at ratio 2.0, whichever comes first. The files go too.",
+      "2d of seeding left.",
+      "qui adds no new cross-seeds for this torrent.",
+    ].join(""))
+  })
+
+  it("shows no clock on a torrent with no Scheduled delete", () => {
+    nameCell({})
+
+    expect(screen.queryByRole("img", { name: "Scheduled delete" })).toBeNull()
+  })
 })
 
 describe("cut-off cell text", () => {

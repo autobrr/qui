@@ -2031,5 +2031,30 @@
       "helpOffNoInstance": "Each instance keeps its own.",
       "unifiedViewInList": "the Unified view"
     }
+  },
+  "scheduledDelete": {
+    "deleteLater": "Delete later",
+    "afterSeeding": "After seeding",
+    "daysUnit": "days",
+    "orAtRatio": "or at ratio",
+    "whicheverFirst": "whichever comes first",
+    "noNewCrossSeeds": "qui adds no new cross-seeds for this torrent.",
+    "title": "Delete {{count}} torrent(s) later?",
+    "description": "qui deletes each torrent when it has seeded enough. You can cancel the schedule until then.",
+    "confirm": "Schedule delete",
+    "days_one": "{{count, number}} day",
+    "days_other": "{{count, number}} days",
+    "termsSeeding": "Deletes after {{days}} of seeding.",
+    "termsRatio": "Deletes at ratio {{ratio, number}}.",
+    "termsBoth": "Deletes after {{days}} of seeding or at ratio {{ratio, number}}, whichever comes first.",
+    "filesGo": "The files go too.",
+    "filesStay": "The files stay on disk.",
+    "seedingLeft": "{{left}} of seeding left.",
+    "seedingReached": "The seeding time is reached.",
+    "mark": "Scheduled delete",
+    "scheduled_one": "Scheduled the delete of {{count}} torrent",
+    "scheduled_other": "Scheduled the delete of {{count}} torrents",
+    "failed_one": "Failed to schedule the delete of {{count}} torrent",
+    "failed_other": "Failed to schedule the delete of {{count}} torrents"
   }
 }

@@ -26,6 +26,7 @@ import type { CrossInstanceTorrent, Torrent } from "@/types"
 import type { CellContext } from "@tanstack/react-table"
 import type { TorrentCellRenderer, TorrentTableColumnDef, TorrentTableFeatures } from "./tanstackTableFeatures"
 import { CellText } from "./table/CellText"
+import { ScheduledDeleteMark } from "./ScheduledDeleteMark"
 import { TrackerTooltipCell } from "./table/TrackerTooltipCell"
 import {
   AlertCircle,
@@ -506,6 +507,7 @@ export const createColumns = ({
                 <TooltipContent>{helperHint}</TooltipContent>
               </Tooltip>
             )}
+            <ScheduledDeleteMark torrent={torrent} className="mr-1.5" />
             <CellText>{displayName}</CellText>
           </div>
         )

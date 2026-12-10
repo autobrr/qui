@@ -718,6 +718,22 @@ describe("TorrentCardsMobile Display profile", () => {
   })
 })
 
+describe("TorrentCardsMobile Scheduled delete", () => {
+  it.each(["normal", "compact", "ultra-compact"])("shows the clock where the helper badge sits, on the card of a scheduled torrent only, in the %s view", (mode) => {
+    localStorage.setItem(VIEW_MODE_KEY, mode)
+    const view = renderCards([
+      makeTorrent({ hash: "hash-kept", name: "Kept Release" }),
+      makeTorrent({ hash: "hash-scheduled", name: "Scheduled Release", scheduled_delete: { seeding_time_seconds: 86400, delete_files: true } }),
+    ])
+
+    const clocks = view.getAllByRole("img", { name: "scheduledDelete.mark" })
+    expect(clocks).toHaveLength(1)
+    expect(clocks[0].closest(".cursor-pointer")?.textContent).toContain("Scheduled Release")
+    const name = view.getByRole("heading", { name: "Scheduled Release" })
+    expect(name.compareDocumentPosition(clocks[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
 describe("TorrentCardsMobile Transfer and Share", () => {
   const openTransferGroup = (view: ReturnType<typeof render>) => {
     fireEvent.click(view.getByRole("button", { name: "mobileCards.moreActions" }))

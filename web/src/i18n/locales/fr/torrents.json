@@ -2031,5 +2031,30 @@
       "helpOffNoInstance": "Chaque instance garde la sienne.",
       "unifiedViewInList": "la vue unifiée"
     }
+  },
+  "scheduledDelete": {
+    "deleteLater": "Supprimer plus tard",
+    "afterSeeding": "Après",
+    "daysUnit": "jours de partage",
+    "orAtRatio": "ou au ratio",
+    "whicheverFirst": "selon ce qui arrive en premier",
+    "noNewCrossSeeds": "qui n’ajoute plus de cross-seeds pour ce torrent.",
+    "title": "Supprimer {{count}} torrent(s) plus tard ?",
+    "description": "qui supprime chaque torrent quand il a assez partagé. Vous pouvez annuler la planification d’ici là.",
+    "confirm": "Planifier la suppression",
+    "days_one": "{{count, number}} jour",
+    "days_other": "{{count, number}} jours",
+    "termsSeeding": "Supprimé après {{days}} de partage.",
+    "termsRatio": "Supprimé au ratio {{ratio, number}}.",
+    "termsBoth": "Supprimé après {{days}} de partage ou au ratio {{ratio, number}}, selon ce qui arrive en premier.",
+    "filesGo": "Les fichiers sont aussi supprimés.",
+    "filesStay": "Les fichiers restent sur le disque.",
+    "seedingLeft": "Encore {{left}} de partage.",
+    "seedingReached": "La durée de partage est atteinte.",
+    "mark": "Suppression planifiée",
+    "scheduled_one": "Suppression de {{count}} torrent planifiée",
+    "scheduled_other": "Suppression de {{count}} torrents planifiée",
+    "failed_one": "Impossible de planifier la suppression de {{count}} torrent",
+    "failed_other": "Impossible de planifier la suppression de {{count}} torrents"
   }
 }

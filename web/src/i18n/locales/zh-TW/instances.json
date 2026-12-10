@@ -744,7 +744,8 @@
       "deleteMenu": "刪除…",
       "deletedToday": "今日刪除：{{count}}",
       "allInstancesOffDescription": "所有實例都已關閉。在設定中開啟一個實例即可執行其工作流。",
-      "openInstanceSettings": "開啟實例設定"
+      "openInstanceSettings": "開啟實例設定",
+      "scheduledDelete": "排程刪除"
     },
     "runWorkflowNow": {
       "action": "立即執行…",

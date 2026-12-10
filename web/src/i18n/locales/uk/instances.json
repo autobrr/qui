@@ -846,7 +846,8 @@
       "deleteMenu": "Видалити…",
       "deletedToday": "Видалено сьогодні: {{count}}",
       "allInstancesOffDescription": "Усі екземпляри вимкнено. Увімкніть один у Налаштуваннях, щоб запускати його робочі процеси.",
-      "openInstanceSettings": "Відкрити налаштування екземплярів"
+      "openInstanceSettings": "Відкрити налаштування екземплярів",
+      "scheduledDelete": "Заплановане видалення"
     },
     "runWorkflowNow": {
       "action": "Запустити зараз…",

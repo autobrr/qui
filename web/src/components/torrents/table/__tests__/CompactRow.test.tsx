@@ -4,10 +4,11 @@
  */
 
 import { CompactRow } from "@/components/torrents/table/CompactRow"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { useIncognito } from "@/lib/incognito"
 import type { TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import { makeTorrent } from "@/test/mockTorrent"
-import { cleanup, fireEvent, render, renderHook } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import type { Torrent } from "@/types"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import "@/i18n"
@@ -57,11 +58,21 @@ function renderCompactRow(overrides: {
       trackerIcons={undefined}
       trackerCustomizationLookup={emptyLookup}
       style={{}}
-    />
+    />,
+    { wrapper: TooltipProvider }
   )
 }
 
 describe("CompactRow", () => {
+  it("shows the clock of a Scheduled delete only on a scheduled torrent", () => {
+    renderCompactRow({ torrent: makeTorrent({ name: "Kept", hash: "hash-1" }) })
+    expect(screen.queryByRole("img", { name: "scheduledDelete.mark" })).toBeNull()
+    cleanup()
+
+    renderCompactRow({ torrent: makeTorrent({ name: "Scheduled", hash: "hash-2", scheduled_delete: { ratio: 1, delete_files: false } }) })
+    expect(screen.getByRole("img", { name: "scheduledDelete.mark" })).not.toBeNull()
+  })
+
   it("renders the torrent name when not in incognito mode", () => {
     const { container } = renderCompactRow({
       torrent: makeTorrent({ name: "Ubuntu 24.04 ISO", hash: "hash-1" }),

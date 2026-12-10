@@ -834,6 +834,7 @@ func (app *Application) runServer() {
 		}
 		clientPool.AddSyncEventSink(scheduledDeletes)
 		automationService.SetScheduledDeletes(scheduledDeletes)
+		syncManager.SetScheduledDeletes(scheduledDeletes)
 	}
 
 	orphanScanStore := models.NewOrphanScanStore(db)

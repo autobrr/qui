@@ -776,7 +776,8 @@
       "deleteMenu": "Delete…",
       "deletedToday": "Deleted today: {{count}}",
       "allInstancesOffDescription": "Every instance is turned off. Turn one on in Settings to run its workflows.",
-      "openInstanceSettings": "Open instance settings"
+      "openInstanceSettings": "Open instance settings",
+      "scheduledDelete": "Scheduled delete"
     },
     "runWorkflowNow": {
       "action": "Run now…",
