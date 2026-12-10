@@ -9,6 +9,7 @@ import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
+import { StatusBarTint } from "@/components/ui/status-bar-tint"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -34,8 +35,9 @@ function SheetPortal({
 
 function SheetOverlay({
   className,
+  tintsStatusBar,
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
+}: React.ComponentProps<typeof SheetPrimitive.Overlay> & { tintsStatusBar: boolean }) {
   return (
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
@@ -44,7 +46,9 @@ function SheetOverlay({
         className
       )}
       {...props}
-    />
+    >
+      {tintsStatusBar && <StatusBarTint />}
+    </SheetPrimitive.Overlay>
   )
 }
 
@@ -66,7 +70,7 @@ function SheetContent({
 
   return (
     <SheetPortal>
-      <SheetOverlay className={overlayClassName} />
+      <SheetOverlay className={overlayClassName} tintsStatusBar={side === "bottom"} />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(

@@ -7,6 +7,7 @@ import * as React from "react"
 import { Drawer as DrawerPrimitive } from "vaul"
 
 import { cn } from "@/lib/utils"
+import { StatusBarTint } from "@/components/ui/status-bar-tint"
 
 const Drawer = ({
   shouldScaleBackground = true,
@@ -33,7 +34,9 @@ const DrawerOverlay = React.forwardRef<
     ref={ref}
     className={cn("fixed inset-0 z-50 bg-black/80", className)}
     {...props}
-  />
+  >
+    <StatusBarTint />
+  </DrawerPrimitive.Overlay>
 ))
 DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName
 

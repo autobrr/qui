@@ -307,21 +307,25 @@
     --app-inset-top: env(safe-area-inset-top);
   }
 
-  #ios-top-edge {
+  .status-bar-tint {
     display: none;
   }
 
   @media (display-mode: standalone) {
     @supports (-webkit-touch-callout: none) {
-      #ios-top-edge {
+      .status-bar-tint {
         display: block;
         position: fixed;
         inset: 0 0 auto;
         z-index: 40;
         height: 12px;
-        background-color: var(--background);
+        background-color: inherit;
         background-clip: text;
         pointer-events: none;
+      }
+
+      body > .status-bar-tint {
+        background-color: var(--background);
       }
     }
   }
