@@ -60,6 +60,8 @@ type Torrent struct {
 	NoMetadata   bool
 	NoExport     bool
 	NoFileList   bool
+	FileListFail bool
+	ExportFail   bool
 	AddedOn      int64
 	CompletionOn int64
 	Uploaded     int64
@@ -722,11 +724,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		if hash, err := infohash.Parse(param("hash")); err == nil {
 			s.fileLists[hash]++
 		}
-		if t, ok := s.torrent(param("hash")); ok && !t.NoFileList {
+		t, ok := s.torrent(param("hash"))
+		switch {
+		case ok && t.FileListFail:
+			w.WriteHeader(http.StatusInternalServerError)
+		case ok && !t.NoFileList:
 			writeJSON(w, s.apiFiles(t))
-			return
+		default:
+			http.NotFound(w, r)
 		}
-		http.NotFound(w, r)
 	case "torrents/delete":
 		for _, t := range s.selected(param("hashes"), "|") {
 			if strings.EqualFold(param("deleteFiles"), "true") {

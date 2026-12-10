@@ -53,14 +53,14 @@ func (s *Service) groupOf(ctx context.Context, groups GroupFinder, instanceID in
 	group = []*source{first}
 	seen := map[infohash.Hash]bool{first.hash: true}
 	for frontier := []string{first.hash.String()}; len(frontier) > 0; {
-		res, err := groups.FindDeleteMatches(ctx, map[int][]string{instanceID: frontier})
+		res, err := groups.FindSourceMatches(ctx, instanceID, frontier)
 		if err != nil {
 			return nil, nil, nil, nil, fmt.Errorf("%w: %w", errFindGroup, err)
 		}
 		frontier = nil
 		for _, m := range res.Matches {
 			hash, _ := infohash.Parse(m.Hash)
-			if m.InstanceID != instanceID || hash.IsZero() || seen[hash] || (m.MatchType != matchSharedPath && m.MatchType != matchHardlink) {
+			if hash.IsZero() || seen[hash] || (m.MatchType != matchSharedPath && m.MatchType != matchHardlink) {
 				continue
 			}
 			seen[hash] = true
@@ -112,7 +112,7 @@ func (s *Service) groupsOf(req Request) GroupFinder {
 
 func (s *Service) batchGroups() GroupFinder {
 	if keeper, ok := s.deps.Groups.(indexKeeper); ok {
-		return keeper.KeepDeleteMatchIndex()
+		return keeper.KeepSourceMatchIndex()
 	}
 	return s.deps.Groups
 }
@@ -172,8 +172,8 @@ func leftLine(left int, from *models.Instance, one, many string) string {
 	return fmt.Sprintf(`%d cross-seeds stay on %s, because "Move its cross-seeds too" is off. %s`, left, from.Name, many)
 }
 
-func (s *Service) members(ctx context.Context, from, target *models.Instance, group []*source, placement Placement, req PlacementRequest,
-	folderOf func(category string) string) ([]Member, error) {
+func (s *Service) members(ctx context.Context, from, target *models.Instance, group []*source, checked infohash.Hash, placement Placement,
+	req PlacementRequest, folderOf func(category string) string) ([]Member, error) {
 	backend, err := s.deps.Files.GetBackend(ctx, from.ID)
 	if err != nil {
 		return nil, fmt.Errorf("read the files of %s: %w", from.Name, err)
@@ -200,7 +200,7 @@ func (s *Service) members(ctx context.Context, from, target *models.Instance, gr
 	})
 
 	members := make([]Member, 0, len(group))
-	for i, src := range group {
+	for _, src := range group {
 		rel, err := d.Rel(top, d.Clean(src.torrent.SavePath))
 		if err != nil {
 			return nil, fmt.Errorf("place %s: %w", src.torrent.Name, err)
@@ -224,7 +224,7 @@ func (s *Service) members(ctx context.Context, from, target *models.Instance, gr
 		if leavesFolder(m.Placement.Category) {
 			return nil, refuse("%s", categoryLeaves(m.Placement.Category, m.Name, target))
 		}
-		if i > 0 || lands != target {
+		if src.hash != checked || lands != target {
 			if onTarget, err := s.has(ctx, lands.ID, m.Hash); err != nil {
 				return nil, err
 			} else if onTarget {
@@ -242,6 +242,12 @@ func (s *Service) members(ctx context.Context, from, target *models.Instance, gr
 		}
 	}
 	return members, nil
+}
+
+func oldestOf(group []*source) *source {
+	return slices.MinFunc(group, func(a, b *source) int {
+		return qbittorrent.CompareRepresentative(0, &a.torrent, 0, &b.torrent)
+	})
 }
 
 func categoryLeaves(category, name string, target *models.Instance) string {

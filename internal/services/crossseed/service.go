@@ -664,7 +664,7 @@ func (s *Service) getTorrentFilesCached(ctx context.Context, instanceID int, has
 		return cloneTorrentFiles(cached), nil
 	}
 
-	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash}, qbittorrent.FileListRead{})
+	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash}, qbittorrent.FileListRead{Failures: true})
 	if err != nil {
 		return nil, err
 	}

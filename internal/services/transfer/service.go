@@ -59,11 +59,16 @@ type PeerAddresses interface {
 }
 
 type GroupFinder interface {
+	FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*crossseed.DeleteMatchesResponse, error)
+}
+
+type SharerFinder interface {
+	GroupFinder
 	FindDeleteMatches(ctx context.Context, selection map[int][]string) (*crossseed.DeleteMatchesResponse, error)
 }
 
 type indexKeeper interface {
-	KeepDeleteMatchIndex() *crossseed.DeleteMatchFinder
+	KeepSourceMatchIndex() *crossseed.SourceMatchFinder
 }
 
 type Deps struct {
@@ -71,7 +76,7 @@ type Deps struct {
 	Instances  *models.InstanceStore
 	Sync       *qbittorrent.SyncManager
 	Files      *fsops.Pool
-	Groups     GroupFinder
+	Groups     SharerFinder
 	Routes     RouteReader
 	CrossSeeds CrossSeeder
 	Peers      PeerAddresses
@@ -114,10 +119,10 @@ type queueGroups struct {
 	finder GroupFinder
 }
 
-func (g *queueGroups) FindDeleteMatches(ctx context.Context, selection map[int][]string) (*crossseed.DeleteMatchesResponse, error) {
+func (g *queueGroups) FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*crossseed.DeleteMatchesResponse, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.finder.FindDeleteMatches(ctx, selection)
+	return g.finder.FindSourceMatches(ctx, instanceID, hashes)
 }
 
 type run struct {

@@ -2557,7 +2557,7 @@ func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int,
 			Msg("GetTorrentFilesBatch completed")
 	}
 
-	if read.AfterAdd {
+	if read.AfterAdd || read.Failures {
 		return filesByHash, errors.Join(fetchErrors...)
 	}
 
