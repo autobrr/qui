@@ -194,8 +194,21 @@ export function readFocusContext(target: EventTarget | null): FocusContext {
   return { inField, controls }
 }
 
+function isElementVisible(element: Element): boolean {
+  if (typeof element.checkVisibility === "function") {
+    return element.checkVisibility()
+  }
+  for (let current: Element | null = element; current; current = current.parentElement) {
+    if (window.getComputedStyle(current).display === "none") return false
+  }
+  return true
+}
+
 export function isOverlayOpen(): boolean {
-  return document.querySelector(OVERLAY_SELECTOR) !== null
+  for (const element of document.querySelectorAll(OVERLAY_SELECTOR)) {
+    if (isElementVisible(element)) return true
+  }
+  return false
 }
 
 export interface AttachShortcutListenerOptions {

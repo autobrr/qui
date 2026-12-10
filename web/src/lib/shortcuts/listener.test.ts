@@ -126,7 +126,13 @@ describe("attachShortcutListener", () => {
       expect(dispatchKey(button, { key: " ", code: "Space" }).defaultPrevented).toBe(false)
       expect(calls).toEqual(["nav.dashboard"])
 
-      for (const html of ["<div role=\"tooltip\"></div>", "<div data-slot=\"hover-card-content\"></div>", "<div role=\"dialog\" data-state=\"closed\"></div>"]) {
+      for (const html of [
+        "<div role=\"tooltip\"></div>",
+        "<div data-slot=\"hover-card-content\"></div>",
+        "<div role=\"dialog\" data-state=\"closed\"></div>",
+        "<div role=\"dialog\" style=\"display: none\"></div>",
+        "<div style=\"display: none\"><div role=\"dialog\"></div></div>",
+      ]) {
         document.body.innerHTML = html
         expect(isOverlayOpen()).toBe(false)
       }
