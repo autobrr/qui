@@ -362,7 +362,10 @@ func (b *fpBuf) copyGroup(g *qbittorrent.CopyGroupRow) {
 	}
 }
 
-func (b *fpBuf) scheduledDelete(s *qbittorrent.ScheduledDeleteRow) {
+const scheduledSeedingStep = int64(time.Hour / time.Second)
+
+func (b *fpBuf) scheduledDelete(tv *qbittorrent.TorrentView) {
+	s := tv.ScheduledDelete
 	b.bit(s != nil)
 	if s == nil {
 		return
@@ -370,6 +373,9 @@ func (b *fpBuf) scheduledDelete(s *qbittorrent.ScheduledDeleteRow) {
 	b.i64(s.SeedingTimeSeconds)
 	b.f64(s.Ratio)
 	b.bit(s.DeleteFiles)
+	if s.SeedingTimeSeconds > 0 && tv.Torrent != nil {
+		b.i64(tv.SeedingTime / scheduledSeedingStep)
+	}
 }
 
 func (b fpBuf) sum() uint64 {
@@ -384,7 +390,7 @@ func singleRowFingerprint(b *fpBuf, tv qbittorrent.TorrentView) uint64 {
 	b.str(string(tv.TrackerHealth))
 	b.optional(&tv)
 	b.copyGroup(tv.CopyGroup)
-	b.scheduledDelete(tv.ScheduledDelete)
+	b.scheduledDelete(&tv)
 	return b.sum()
 }
 
@@ -394,7 +400,7 @@ func oneRowFingerprint(b *fpBuf, tv qbittorrent.TorrentView) uint64 {
 	b.str(string(tv.TrackerHealth))
 	b.optional(&tv)
 	b.copyGroup(tv.CopyGroup)
-	b.scheduledDelete(tv.ScheduledDelete)
+	b.scheduledDelete(&tv)
 	if t := tv.Torrent; t != nil {
 		b.i64(t.TimeActive)
 		b.i64(t.SeedingTime)
@@ -423,7 +429,7 @@ func crossRowFingerprint(b *fpBuf, c qbittorrent.CrossInstanceTorrentView) uint6
 		b.str(string(c.TrackerHealth))
 		b.optional(c.TorrentView)
 		b.copyGroup(c.CopyGroup)
-		b.scheduledDelete(c.ScheduledDelete)
+		b.scheduledDelete(c.TorrentView)
 	}
 	b.i64(int64(c.InstanceID))
 	b.str(c.InstanceName)

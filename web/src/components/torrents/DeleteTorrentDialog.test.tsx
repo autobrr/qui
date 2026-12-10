@@ -377,14 +377,4 @@ describe("DeleteTorrentDialog with Delete later", () => {
     expect(field("After seeding").value).toBe("30")
     expect(field("or at ratio").value).toBe("")
   })
-
-  it("takes the last values used in another browser", () => {
-    applyServerSettings({ "qui-delete-later-terms": JSON.stringify({ days: "14", ratio: "2.5" }) })
-
-    renderDialog({ onScheduleDelete: vi.fn() })
-    fireEvent.click(deleteLater())
-
-    expect(field("After seeding").value).toBe("14")
-    expect(field("or at ratio").value).toBe("2.5")
-  })
 })

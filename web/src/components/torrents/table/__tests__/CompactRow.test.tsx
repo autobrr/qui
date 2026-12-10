@@ -71,12 +71,12 @@ describe("CompactRow", () => {
     expect(screen.queryByRole("img", { name: "scheduledDelete.mark" })).toBeNull()
     cleanup()
 
-    renderCompactRow({ torrent: makeTorrent({ name: "Scheduled", hash: "hash-2", scheduled_delete: { ratio: 1, delete_files: false } }) })
+    renderCompactRow({ torrent: makeTorrent({ name: "Scheduled", hash: "abcdef0123456789abcdef0123456789abcdef0d", scheduled_delete: { ratio: 1, delete_files: false } }) })
     expect(screen.getByRole("img", { name: "scheduledDelete.mark" })).not.toBeNull()
   })
 
   it("counts the seeding time left from the scheduled torrent, not from the sorted value a closed group shows", async () => {
-    const scheduled = makeTorrent({ name: "Group", hash: "hash-3", state: "stalledUP", seeding_time: 5 * 86400, scheduled_delete: { seeding_time_seconds: 7 * 86400, delete_files: false } })
+    const scheduled = makeTorrent({ name: "Group", hash: "abcdef0123456789abcdef0123456789abcdef0e", state: "stalledUP", seeding_time: 5 * 86400, scheduled_delete: { seeding_time_seconds: 7 * 86400, delete_files: false } })
     renderCompactRow({ torrent: scheduled, displayTorrent: { ...scheduled, seeding_time: 86400 } })
 
     const clock = screen.getByRole("img", { name: "scheduledDelete.mark" })

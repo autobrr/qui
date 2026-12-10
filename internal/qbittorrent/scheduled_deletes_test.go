@@ -12,9 +12,9 @@ import (
 
 func TestScheduledDeleteShowsOnlyOnTheTorrentThatWasScheduled(t *testing.T) {
 	row := &ScheduledDeleteRow{SeedingTimeSeconds: 604800}
-	schedules := map[string]ScheduledDelete{"aaaa": {AddedOn: 1700000000, Row: row}}
+	schedules := map[string]ScheduledDelete{"abcdef0123456789abcdef0123456789abcdef01": {AddedOn: 1700000000, Row: row}}
 
-	assert.Same(t, row, scheduledDeleteOf(schedules, &qbt.Torrent{Hash: "aaaa", AddedOn: 1700000000}))
-	assert.Nil(t, scheduledDeleteOf(schedules, &qbt.Torrent{Hash: "aaaa", AddedOn: 1700000500}), "the same hash added again later")
-	assert.Nil(t, scheduledDeleteOf(schedules, &qbt.Torrent{Hash: "bbbb", AddedOn: 1700000000}))
+	assert.Same(t, row, scheduledDeleteOf(schedules, &qbt.Torrent{Hash: "abcdef0123456789abcdef0123456789abcdef01", AddedOn: 1700000000}))
+	assert.Nil(t, scheduledDeleteOf(schedules, &qbt.Torrent{Hash: "abcdef0123456789abcdef0123456789abcdef01", AddedOn: 1700000500}), "the same hash added again later")
+	assert.Nil(t, scheduledDeleteOf(schedules, &qbt.Torrent{Hash: "abcdef0123456789abcdef0123456789abcdef02", AddedOn: 1700000000}))
 }

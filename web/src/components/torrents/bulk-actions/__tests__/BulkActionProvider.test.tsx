@@ -1414,6 +1414,11 @@ describe("bulk action module - all 25 Bulk action ids", () => {
   })
 })
 
+const SCHEDULED_HASH = "abcdef0123456789abcdef0123456789abcdef0a"
+const CROSS_SEED_HASH = "abcdef0123456789abcdef0123456789abcdefc1"
+const OTHER_CROSS_SEED_HASH = "abcdef0123456789abcdef0123456789abcdefc2"
+const EXCLUDED_HASH = "abcdef0123456789abcdef0123456789abcdefee"
+
 describe("bulk action module - Delete later", () => {
   beforeEach(() => {
     _resetClientSettingsForTests()
@@ -1474,38 +1479,38 @@ describe("bulk action module - Delete later", () => {
   it("sends the files choice, the block, and the ticked cross-seeds with the schedule, and blocks nothing at once", async () => {
     localStorage.setItem("qui-delete-files-lock", JSON.stringify(true))
     localStorage.setItem("qui-delete-files-default", JSON.stringify(true))
-    const actionTarget: ActionTarget = { kind: "ticks", hashes: ["a"], count: 1, previewTorrents: [makeTorrent({ hash: "a", tags: "cross-seed" })] }
+    const actionTarget: ActionTarget = { kind: "ticks", hashes: [SCHEDULED_HASH], count: 1, previewTorrents: [makeTorrent({ hash: SCHEDULED_HASH, tags: "cross-seed" })] }
     const { result } = scheduling({ actionTarget })
 
     act(() => result.current.pick("torrent.delete"))
-    await findCrossSeeds([crossSeedMatch({ hash: "cs1" })])
+    await findCrossSeeds([crossSeedMatch({ hash: CROSS_SEED_HASH })])
     fireEvent.click(checkbox("blockCrossSeeds"))
     await scheduleDelete()
 
     expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({
-      action: "scheduleDelete", hashes: ["a", "cs1"], deleteFiles: true, blockCrossSeeds: true,
+      action: "scheduleDelete", hashes: [SCHEDULED_HASH, CROSS_SEED_HASH], deleteFiles: true, blockCrossSeeds: true,
     })]])
     expect(mockedApi.addCrossSeedBlocklist).not.toHaveBeenCalled()
     expect(mockedToast.success).toHaveBeenCalledWith("scheduledDelete.scheduled/2", { description: "scheduledDelete.termsBoth scheduledDelete.filesGo" })
   })
 
   it("schedules the Select all scope", async () => {
-    const scope = { filters: makeFilters(), search: "ubuntu", excludeHashes: ["zz"] }
-    const { result } = scheduling({ actionTarget: selectAll(100, scope, ["a"]) })
+    const scope = { filters: makeFilters(), search: "ubuntu", excludeHashes: [EXCLUDED_HASH] }
+    const { result } = scheduling({ actionTarget: selectAll(100, scope, [SCHEDULED_HASH]) })
 
     act(() => result.current.pick("torrent.delete"))
     await scheduleDelete()
 
-    expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action: "scheduleDelete", hashes: [], selectAll: true, search: "ubuntu", excludeHashes: ["zz"] })]])
+    expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action: "scheduleDelete", hashes: [], selectAll: true, search: "ubuntu", excludeHashes: [EXCLUDED_HASH] })]])
     expect(mockedToast.success).toHaveBeenCalledWith("scheduledDelete.scheduled/100", expect.anything())
   })
 
   it("names the part that was scheduled and the part that failed, and reads the list again", async () => {
     mockedApi.bulkAction.mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new Error("offline"))
-    const { result, refetchSpy } = scheduling({ actionTarget: selectAll(50, { filters: makeFilters(), search: "" }, ["a"]) })
+    const { result, refetchSpy } = scheduling({ actionTarget: selectAll(50, { filters: makeFilters(), search: "" }, [SCHEDULED_HASH]) })
 
     act(() => result.current.pick("torrent.delete"))
-    await findCrossSeeds([crossSeedMatch({ instanceId: 9, hash: "cs2" })])
+    await findCrossSeeds([crossSeedMatch({ instanceId: 9, hash: OTHER_CROSS_SEED_HASH })])
     await scheduleDelete()
 
     expect(mockedApi.bulkAction.mock.calls.map(([scope, body]) => [scope, body.action])).toEqual([[INSTANCE_ID, "scheduleDelete"], [0, "scheduleDelete"]])

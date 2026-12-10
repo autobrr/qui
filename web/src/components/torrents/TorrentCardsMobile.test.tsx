@@ -738,8 +738,8 @@ describe("TorrentCardsMobile Scheduled delete", () => {
   it.each(["normal", "compact", "ultra-compact"])("shows the clock where the helper badge sits, on the card of a scheduled torrent only, in the %s view", (mode) => {
     localStorage.setItem(VIEW_MODE_KEY, mode)
     const view = renderCards([
-      makeTorrent({ hash: "hash-kept", name: "Kept Release" }),
-      makeTorrent({ hash: "hash-scheduled", name: "Scheduled Release", scheduled_delete: { seeding_time_seconds: 86400, delete_files: true } }),
+      makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef0b", name: "Kept Release" }),
+      makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef0c", name: "Scheduled Release", scheduled_delete: { seeding_time_seconds: 86400, delete_files: true } }),
     ])
 
     const clocks = view.getAllByRole("img", { name: "scheduledDelete.mark" })
