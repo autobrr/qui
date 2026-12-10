@@ -314,7 +314,7 @@
   @media (display-mode: standalone) {
     @supports (-webkit-touch-callout: none) {
       :root {
-        --app-fade-gap: 20px;
+        --app-fade-gap: 36px;
       }
     }
   }
