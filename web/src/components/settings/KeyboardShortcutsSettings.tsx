@@ -42,12 +42,8 @@ import {
   type RecordingTarget,
   type VisibleCommandRow
 } from "./ShortcutCommandRow"
-
-const MAX_HEADER_KEYS = 4
-
-const COMMAND_BY_ID = new Map<CommandId, CommandDefinition<CommandId, CommandOwner>>(
-  COMMANDS.map((command) => [command.id, command])
-)
+import { GroupHeader } from "./ShortcutGroupHeader"
+import { COMMAND_BY_ID, INITIAL_STATE, shortcutsPageReducer } from "./shortcutsPageState"
 
 const NAVIGATION_COMMANDS = COMMANDS.filter((command) => command.group === "navigation")
 const INSTANCE_GROUP_COMMANDS = COMMANDS.filter((command) => command.group === "instances")
@@ -64,186 +60,11 @@ const INSTANCE_SLOT_INDEX = new Map<CommandId, number>([
   ["instance.9", 8],
 ])
 
-function groupForCommand(commandId: CommandId): string {
-  return COMMAND_BY_ID.get(commandId)?.group ?? "navigation"
-}
-
-type ShortcutQuestion =
-  | {
-    readonly kind: "move"
-    readonly commandId: CommandId
-    readonly replacing: string | null
-    readonly press: KeyPress
-    readonly holderId: CommandId
-    readonly fromRecording: boolean
-  }
-  | { readonly kind: "resetAll"; readonly count: number }
-
-interface ShortcutsPageState {
-  readonly openGroups: string[]
-  readonly recording: RecordingTarget | null
-  readonly feedback: string | null
-  readonly announcement: string
-  readonly question: ShortcutQuestion | null
-  readonly questionOpen: boolean
-}
-
-type ShortcutsPageAction =
-  | { readonly type: "setOpenGroups"; readonly openGroups: string[] }
-  | { readonly type: "start"; readonly target: RecordingTarget; readonly announcement: string }
-  | { readonly type: "cancel"; readonly announcement: string }
-  | { readonly type: "blur"; readonly target: RecordingTarget; readonly announcement: string }
-  | { readonly type: "feedback"; readonly message: string }
-  | { readonly type: "commit"; readonly announcement: string }
-  | { readonly type: "remove"; readonly announcement: string }
-  | { readonly type: "ask"; readonly question: ShortcutQuestion }
-  | { readonly type: "answer"; readonly announcement: string }
-  | { readonly type: "decline"; readonly announcement: string }
-
-const INITIAL_STATE: ShortcutsPageState = {
-  openGroups: [],
-  recording: null,
-  feedback: null,
-  announcement: "",
-  question: null,
-  questionOpen: false,
-}
-
-function shortcutsPageReducer(
-  state: ShortcutsPageState,
-  action: ShortcutsPageAction
-): ShortcutsPageState {
-  switch (action.type) {
-    case "setOpenGroups": {
-      const stillOpen = state.recording
-        ? action.openGroups.includes(groupForCommand(state.recording.commandId))
-        : true
-      return {
-        ...state,
-        openGroups: action.openGroups,
-        recording: stillOpen ? state.recording : null,
-        feedback: stillOpen ? state.feedback : null,
-      }
-    }
-    case "start":
-      return {
-        ...state,
-        recording: action.target,
-        feedback: null,
-        announcement: action.announcement,
-      }
-    case "cancel":
-    case "commit":
-    case "remove":
-      return {
-        ...state,
-        recording: null,
-        feedback: null,
-        announcement: action.announcement,
-      }
-    case "blur": {
-      const current = state.recording
-      if (
-        !current ||
-        current.commandId !== action.target.commandId ||
-        current.replacing !== action.target.replacing
-      ) {
-        return state
-      }
-      return {
-        ...state,
-        recording: null,
-        feedback: null,
-        announcement: action.announcement,
-      }
-    }
-    case "feedback":
-      return {
-        ...state,
-        feedback: action.message,
-        announcement: action.message,
-      }
-    case "ask":
-      return { ...state, question: action.question, questionOpen: true }
-    case "answer":
-      return {
-        ...state,
-        questionOpen: false,
-        recording: null,
-        feedback: null,
-        announcement: action.announcement,
-      }
-    case "decline": {
-      if (!state.questionOpen) return state
-      const endsRecording = state.question?.kind === "move" && state.question.fromRecording
-      return {
-        ...state,
-        questionOpen: false,
-        recording: endsRecording ? null : state.recording,
-        feedback: endsRecording ? null : state.feedback,
-        announcement: endsRecording ? action.announcement : state.announcement,
-      }
-    }
-  }
-}
-
 type PendingFocus =
   | { readonly commandId: CommandId; readonly target: "add" }
   | { readonly commandId: CommandId; readonly target: "key"; readonly shortcut: string }
 
 type FocusAfterQuestion = PendingFocus | { readonly target: "groups" }
-
-interface GroupHeaderProps {
-  readonly title: string
-  readonly count: number
-  readonly description: string
-  readonly isOpen: boolean
-  readonly activeKeyLabels?: readonly string[]
-}
-
-function GroupHeader({ title, count, description, isOpen, activeKeyLabels }: GroupHeaderProps) {
-  const { t } = useTranslation("settings")
-  const keyCount = activeKeyLabels?.length ?? 0
-  const showPreview = !isOpen && keyCount > 0
-  const visibleKeys = activeKeyLabels ? activeKeyLabels.slice(0, MAX_HEADER_KEYS) : []
-  const overflowCount = keyCount > MAX_HEADER_KEYS ? keyCount - MAX_HEADER_KEYS : 0
-
-  return (
-    <div className="flex min-w-0 flex-1 items-center justify-between gap-4">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
-          <span className="text-sm font-semibold text-foreground">{title}</span>
-          {" "}
-          <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>
-        </div>
-        <p className="mt-0.5 text-xs font-normal text-muted-foreground">{description}</p>
-      </div>
-      {showPreview && (
-        <>
-          <div aria-hidden="true" className="flex shrink-0 items-center gap-1 max-sm:hidden">
-            {visibleKeys.map((keyLabel, index) => (
-              <kbd
-                key={`${keyLabel}:${index}`}
-                className="inline-flex h-6 min-w-6 items-center justify-center rounded bg-muted px-1.5 font-sans text-xs font-medium text-foreground"
-              >
-                {keyLabel}
-              </kbd>
-            ))}
-            {overflowCount > 0 && (
-              <span className="ml-0.5 text-xs font-normal tabular-nums text-muted-foreground">
-                +{overflowCount}
-              </span>
-            )}
-          </div>
-          <span className="hidden shrink-0 text-xs font-normal tabular-nums text-muted-foreground max-sm:inline">
-            {" "}
-            {t("shortcuts.keyCount", { count: keyCount })}
-          </span>
-        </>
-      )}
-    </div>
-  )
-}
 
 interface KeyboardShortcutsSettingsProps {
   readonly platform?: Platform
