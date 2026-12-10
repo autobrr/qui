@@ -43,9 +43,16 @@ func (s *Service) SeasonPacksFirst(ctx context.Context, instanceID int, hashes [
 		return hashes
 	}
 	asked := hashSet(infohash.ParseAll(hashes))
-	packs := infohash.NewSet()
+	var listed []qbittorrent.CrossInstanceTorrentView
 	for _, view := range torrents {
-		if torrentInHashSet(view.Torrent, asked) && isSeasonPack(s.releaseCache.Parse(view.Name)) {
+		if torrentInHashSet(view.Torrent, asked) {
+			listed = append(listed, view)
+		}
+	}
+	reads := s.readLocalTorrents(ctx, instanceID, viewTorrents(listed))
+	packs := infohash.NewSet()
+	for _, view := range listed {
+		if isSeasonPack(reads.read(s.matcher(), instanceID, view.Torrent).release) {
 			for _, hash := range infohash.ParseAll([]string{view.Hash, view.InfohashV1, view.InfohashV2}) {
 				packs.Add(hash)
 			}

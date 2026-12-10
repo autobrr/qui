@@ -12,6 +12,7 @@ import (
 
 	"github.com/autobrr/qui/internal/services/filesmanager"
 	"github.com/autobrr/qui/internal/services/transfer"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 )
 
 func (r *rig) seedEpisodeFileIn(dir string, pack show, name string) string {
@@ -107,5 +108,29 @@ func TestABatchThatListsTheSingleEpisodeFirstMovesItsPackToo(t *testing.T) {
 		require.Equal(t, transfer.StateDone, row.State, row.FailureReason)
 	}
 	require.True(t, r.seeding(r.target.ID, pack.hash))
+	require.True(t, r.seeding(r.target.ID, episode))
+}
+
+func TestABatchThatListsTheSingleEpisodeFirstMovesAPackNamedWithoutItsSeason(t *testing.T) {
+	r := newLeftRig(t)
+	const folder = "Show.1080p.WEB.h264-GRP"
+	files := []qbtstub.ContentFile{
+		{Path: episode1, Data: numbered("E01", 40)},
+		{Path: episode2, Data: numbered("E02", 36)},
+	}
+	data, pack := qbtstub.NewContentTorrent(t, folder, 16, files...)
+	for _, f := range files {
+		write(t, filepath.Join(r.srcDir, folder), map[string][]byte{f.Path: f.Data})
+	}
+	r.src.Seed(data, r.srcPath())
+	require.NoError(t, os.MkdirAll(filepath.Join(r.srcDir, "single"), 0o755))
+	require.NoError(t, os.Link(filepath.Join(r.srcDir, folder, episode2), filepath.Join(r.srcDir, "single", episode2)))
+	episodeData, episode := singleFileTorrent(t, episode2, files[1].Data)
+	r.src.Seed(episodeData, r.srcPath("single"))
+
+	b := r.runBatch(r.batch(episode, pack))
+
+	require.Empty(t, b.Skipped)
+	require.True(t, r.seeding(r.target.ID, pack))
 	require.True(t, r.seeding(r.target.ID, episode))
 }
