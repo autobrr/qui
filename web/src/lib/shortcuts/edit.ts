@@ -5,7 +5,6 @@
 
 import type { CommandDefinition } from "./commands"
 import { serializeStoredCommandShortcuts, type StoredCommandShortcuts } from "./effective-set"
-import type { KeyPress } from "./press"
 import { formatShortcut, parseShortcut, shortcutsClash } from "./shortcut"
 
 export { serializeStoredCommandShortcuts }
@@ -133,13 +132,6 @@ function heldShortcuts(command: CommandDefinition<string, string>, stored: Store
   return [...added, ...[...defaultSetOf(command)].filter((item) => !removed.includes(item))]
 }
 
-function holdsPress(command: CommandDefinition<string, string>, stored: StoredCommandShortcuts, press: KeyPress): boolean {
-  return heldShortcuts(command, stored).some((held) => {
-    const heldPress = parseShortcut(held)
-    return heldPress !== null && shortcutsClash(heldPress, press)
-  })
-}
-
 export function moveCommandShortcut<Id extends string>(
   commands: readonly CommandDefinition<Id, string>[],
   readStored: (id: Id) => StoredCommandShortcuts | null,
@@ -155,7 +147,7 @@ export function moveCommandShortcut<Id extends string>(
     const stored = readStored(command.id)
     if (command.id === targetId) {
       const replaced = replacing === null ? null : replaceCommandShortcut(command, stored, replacing, rawShortcut)
-      changes.set(command.id, replaced !== null && holdsPress(command, replaced, press)
+      changes.set(command.id, replaced !== null && heldShortcuts(command, replaced).includes(formatShortcut(press))
         ? replaced
         : addCommandShortcut(command, stored, rawShortcut))
       continue

@@ -158,4 +158,14 @@ describe("moveCommandShortcut", () => {
     expect(changes.get("nav.statistics")).toEqual({ added: ["g"], removed: [] })
     expect(changes.get("nav.dashboard")).toEqual({ added: [], removed: [] })
   })
+
+  it("adds the press itself when the target holds only a key of another platform that clashes with it", () => {
+    const changes = moveCommandShortcut(MOVE_COMMANDS, storedOf({
+      "nav.dashboard": { added: ["ctrl+g"], removed: [] },
+      "nav.statistics": { added: ["mod+g"], removed: [] },
+    }), "nav.statistics", "ctrl+g", "s")
+
+    expect(changes.get("nav.statistics")).toEqual({ added: ["mod+g", "ctrl+g"], removed: [] })
+    expect(changes.get("nav.dashboard")).toEqual({ added: [], removed: [] })
+  })
 })
