@@ -75,6 +75,10 @@ function ticksTarget(...previewTorrents: Torrent[]): ActionTarget {
   return { kind: "ticks", hashes: previewTorrents.map(t => t.hash), count: previewTorrents.length, previewTorrents }
 }
 
+function selectAllTarget(count: number, ...previewTorrents: Torrent[]): ActionTarget {
+  return { kind: "selectAll", selectAll: { filters: makeFilters(), search: "" }, count, previewTorrents }
+}
+
 function renderScheduledModule(
   published: Partial<TorrentSelectionSummary> & { actionTarget: ActionTarget },
   experimentalFeatures: ExperimentalFeature[] = ["scheduledDelete"]
@@ -95,10 +99,11 @@ function renderScheduledModule(
     const { publishSummary } = useTorrentSelectionContext()
     return { ...useBulkActions(), publish: publishSummary }
   }, { wrapper })
-  act(() => {
-    result.current.publish({ instanceId: INSTANCE_ID, totalSize: 0, excludedSize: 0, listFacts: LIST_FACTS, ...published })
+  const select = (next: Partial<TorrentSelectionSummary> & { actionTarget: ActionTarget }) => act(() => {
+    result.current.publish({ instanceId: INSTANCE_ID, totalSize: 0, excludedSize: 0, listFacts: LIST_FACTS, ...next })
   })
-  return { result, queryClient, refetchSpy }
+  select(published)
+  return { result, queryClient, refetchSpy, select }
 }
 
 function shownSchedule(torrents: Torrent[], viewInstanceId = INSTANCE_ID) {
@@ -272,7 +277,7 @@ describe("BulkActionProvider scheduled delete undo and cancel", () => {
   it("skips the restore of a torrent that the user cancelled while Undo waited for an earlier step", async () => {
     const unscheduled = makeTorrent({ hash: HASH_A })
     const replaced = makeTorrent({ hash: HASH_B, scheduled_delete: priorSchedule })
-    const { result } = renderScheduledModule({ actionTarget: ticksTarget(unscheduled, replaced) })
+    const { result, select } = renderScheduledModule({ actionTarget: ticksTarget(unscheduled, replaced) })
 
     await openAndSchedule(result.current.pick)
     const undo = undoActionOfToast()
@@ -282,9 +287,7 @@ describe("BulkActionProvider scheduled delete undo and cancel", () => {
     act(() => undo!.onClick())
     await flush()
 
-    act(() => {
-      result.current.publish({ instanceId: INSTANCE_ID, totalSize: 0, excludedSize: 0, listFacts: LIST_FACTS, actionTarget: ticksTarget({ ...replaced, scheduled_delete: nextSchedule }) })
-    })
+    select({ actionTarget: ticksTarget({ ...replaced, scheduled_delete: nextSchedule }) })
     act(() => result.current.pick("torrent.cancel-scheduled-delete"))
     await flush()
     firstStep.resolve()
@@ -308,14 +311,24 @@ describe("BulkActionProvider scheduled delete undo and cancel", () => {
     expect(mockedApi.bulkAction).not.toHaveBeenCalled()
   })
 
+  it("turns an earlier Undo stale when Select all cancels torrents that the list has not loaded", async () => {
+    const replaced = makeTorrent({ hash: HASH_A, scheduled_delete: priorSchedule })
+    const { result, select } = renderScheduledModule({ actionTarget: ticksTarget(replaced) })
+    await openAndSchedule(result.current.pick, { button: "Update schedule", days: "10" })
+    const undo = undoActionOfToast()
+
+    select({ actionTarget: selectAllTarget(25, makeTorrent({ hash: HASH_B, scheduled_delete: nextSchedule })) })
+    act(() => result.current.pick("torrent.cancel-scheduled-delete"))
+    await flush(2)
+    mockedApi.bulkAction.mockClear()
+    act(() => undo!.onClick())
+    await flush(2)
+
+    expect(mockedApi.bulkAction).not.toHaveBeenCalled()
+  })
+
   it("shows no Undo after scheduling with Select all", async () => {
-    const actionTarget: ActionTarget = {
-      kind: "selectAll",
-      selectAll: { filters: makeFilters(), search: "" },
-      count: 25,
-      previewTorrents: [makeTorrent({ hash: HASH_A })],
-    }
-    const { result } = renderScheduledModule({ actionTarget })
+    const { result } = renderScheduledModule({ actionTarget: selectAllTarget(25, makeTorrent({ hash: HASH_A })) })
     await openAndSchedule(result.current.pick)
     expect(mockedToast.success).toHaveBeenCalledTimes(1)
     expect(undoActionOfToast()).toBeUndefined()
@@ -422,12 +435,7 @@ describe("BulkActionProvider scheduled delete undo and cancel", () => {
   })
 
   it("announces cross-seeds allowed again without a partial count when cancelling Select all with unloaded rows", async () => {
-    const actionTarget: ActionTarget = {
-      kind: "selectAll",
-      selectAll: { filters: makeFilters(), search: "" },
-      count: 30,
-      previewTorrents: [makeTorrent({ hash: HASH_A, scheduled_delete: priorSchedule })],
-    }
+    const actionTarget = selectAllTarget(30, makeTorrent({ hash: HASH_A, scheduled_delete: priorSchedule }))
     const { result } = renderScheduledModule({ actionTarget })
     act(() => result.current.pick("torrent.cancel-scheduled-delete"))
     await flush(2)

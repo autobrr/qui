@@ -89,8 +89,9 @@ export function useScheduleDelete() {
   const generationByKey = useRef(new Map<string, number>())
   const nextGeneration = useRef(1)
 
-  const stampTargets = useCallback((targets: readonly TorrentActionTarget[]) => {
+  const stampTargets = useCallback((targets: readonly TorrentActionTarget[], selectAll: boolean) => {
     const generation = nextGeneration.current++
+    if (selectAll) generationByKey.current.clear()
     for (const target of targets) {
       generationByKey.current.set(torrentEditKey(target.instanceId, target.hash), generation)
     }
@@ -159,7 +160,7 @@ export function useScheduleDelete() {
     mutationFn: async ({ requests, terms, deleteFiles, pageInstanceId }: SchedulePlan) => {
       const unsettled = new Set(requests.map(request => request.editId))
       const description = describeScheduledDeleteTerms(t, scheduledDeleteRow(terms, deleteFiles))
-      const generation = stampTargets(requests.flatMap(request => request.editTargets))
+      const generation = stampTargets(requests.flatMap(request => request.editTargets), requests.some(request => request.body.selectAll === true))
       try {
         for (const { scope, body, count, editId, undo: undoEntries } of requests) {
           try {
@@ -198,7 +199,7 @@ export function useScheduleDelete() {
 
   const { mutate: cancelMutation } = useMutation({
     mutationFn: async ({ scope, body, count, editTargets, editId }: CancelPlan) => {
-      stampTargets(editTargets)
+      stampTargets(editTargets, body.selectAll === true)
       try {
         await api.bulkAction(scope, body)
       } catch (error) {
