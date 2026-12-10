@@ -1680,6 +1680,9 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		s.notifyAutomationFailure(ctx, instanceID, err)
 		return nil, err
 	}
+	if len(scheduled.rules) > 0 {
+		s.settleOwedBlocks(ctx, instanceID, torrents)
+	}
 	torrents = s.leaveOutClaimed(instanceID, torrents)
 
 	eligibleRules, skipped := s.skipRulesThatCannotRun(ctx, instanceID, eligibleRules, now)
@@ -1939,7 +1942,13 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		}
 	}
 	undeleted := infohash.NewSet()
-	var scheduledDone []scheduleddelete.Deleted
+	var scheduledDone []scheduleddelete.Torrent
+	scheduledDeletion := func(ruleID int) func(hash string) (scheduleddelete.Deletion, bool) {
+		return func(hash string) (scheduleddelete.Deletion, bool) {
+			torrent := torrentByHash[hash]
+			return scheduled.deletion(ruleID, torrent, scope.tracker(torrent))
+		}
+	}
 	for _, group := range deletes {
 		actor := qbittorrent.Actor{Kind: qbittorrent.ActorAutomation, RuleName: group.rule.name}
 		deleteFiles, modeErr := deleteFilesForMode(group.mode)
@@ -1951,7 +1960,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 					release    func()
 					held       []string
 				)
-				batchActor, batch, release, err = s.lockScheduled(ctx, instanceID, scheduled, group.rule.id, actor, batch)
+				batchActor, batch, release, err = s.lockScheduled(ctx, instanceID, scheduled, group.rule.id, actor, batch, scheduledDeletion(group.rule.id))
 				if err == nil {
 					batch, held, err = writeSkippingHeld(batch, func(batch []string) error {
 						return s.deleter.DeleteTorrents(ctx, instanceID, batch, deleteFiles, batchActor)
@@ -2013,7 +2022,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 					if pending, ok := deletions.byHash[hash]; ok {
 						torrent := torrentByHash[hash]
 						if schedule, ok := scheduled.scheduleOf(pending.rule.id, torrent); ok {
-							scheduledDone = append(scheduledDone, scheduleddelete.Deleted{Schedule: schedule, Name: torrent.Name, Tracker: scope.tracker(torrent)})
+							scheduledDone = append(scheduledDone, schedule.Torrent)
 						}
 						activity := deleteActivity(hash, pending, models.ActivityActionDeletedCondition, models.ActivityOutcomeSuccess, "condition matched")
 						summary.recordActivity(activity, 1)

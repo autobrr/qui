@@ -37,6 +37,7 @@ type scheduledRig struct {
 	pool       *qbittorrent.ClientPool
 	module     *scheduleddelete.Module
 	notifier   *recordingNotifier
+	blocklist  *flakyBlocklist
 	instanceID int
 }
 
@@ -73,7 +74,8 @@ func (r *scheduledRig) HandleSyncError(int, error) {}
 
 func (r *scheduledRig) restart() {
 	r.t.Helper()
-	module, err := scheduleddelete.New(r.t.Context(), r.db, models.NewCrossSeedBlocklistStore(r.db))
+	r.blocklist = &flakyBlocklist{CrossSeedBlocklistStore: models.NewCrossSeedBlocklistStore(r.db)}
+	module, err := scheduleddelete.New(r.t.Context(), r.db, r.blocklist)
 	require.NoError(r.t, err)
 	r.module = module
 	r.notifier = &recordingNotifier{}

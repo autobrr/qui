@@ -67,6 +67,60 @@ func checkScheduledDeletesAreKeptReplacedAndCancelled(t *testing.T, db *database
 	require.Empty(t, open().List(instance.ID), "the rows go with their instance")
 }
 
+func TestScheduledDeleteKeepsTheOwedBlockAcrossARestartSQLite(t *testing.T) {
+	checkScheduledDeleteKeepsTheOwedBlockAcrossARestart(t, testdb.NewMigratedSQLite(t, "scheduled-deletes-owed"))
+}
+
+func TestScheduledDeleteKeepsTheOwedBlockAcrossARestartPostgresIntegration(t *testing.T) {
+	checkScheduledDeleteKeepsTheOwedBlockAcrossARestart(t, testdb.NewMigratedPostgres(t, "scheduled-deletes-owed"))
+}
+
+func checkScheduledDeleteKeepsTheOwedBlockAcrossARestart(t *testing.T, db *database.DB) {
+	t.Helper()
+	instances, err := models.NewInstanceStore(db, make([]byte, 32))
+	require.NoError(t, err)
+	instance, err := instances.Create(t.Context(), "stub", "http://127.0.0.1:1", "", "", nil, nil, false, nil)
+	require.NoError(t, err)
+	blocklist := models.NewCrossSeedBlocklistStore(db)
+	open := func() *scheduleddelete.Module {
+		module, err := scheduleddelete.New(t.Context(), db, blocklist)
+		require.NoError(t, err)
+		return module
+	}
+	block, err := scheduleddelete.NewTerms(new(int64(60)), nil, false, true)
+	require.NoError(t, err)
+	keep, err := scheduleddelete.NewTerms(new(int64(60)), nil, false, false)
+	require.NoError(t, err)
+	blocked := scheduleddelete.Torrent{Hash: hashA, AddedOn: 100}
+	kept := scheduleddelete.Torrent{Hash: hashB, AddedOn: 200}
+
+	module := open()
+	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{blocked}, block))
+	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{kept}, keep))
+	require.NoError(t, module.MarkBlocksOwed(t.Context(), instance.ID, []scheduleddelete.Deletion{
+		{Torrent: blocked, Name: "Example.Show.S01.1080p.WEB-DL-GRP"},
+		{Torrent: kept},
+	}))
+
+	module = open()
+	require.Equal(t, []scheduleddelete.Torrent{blocked}, module.Owed(instance.ID), "the mark survives a restart and a schedule with no block gets none")
+
+	module.Deleted(t.Context(), instance.ID, []scheduleddelete.Torrent{blocked, kept})
+
+	entries, err := blocklist.List(t.Context(), instance.ID)
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	require.Equal(t, hashA, entries[0].InfoHash)
+	require.Equal(t, "Example.Show.S01.1080p.WEB-DL-GRP", entries[0].Name, "the restart keeps the name for the Blocklist")
+	require.Empty(t, open().List(instance.ID))
+
+	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{blocked}, block))
+	require.NoError(t, module.MarkBlocksOwed(t.Context(), instance.ID, []scheduleddelete.Deletion{{Torrent: blocked}}))
+	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{blocked}, block))
+	require.Empty(t, module.Owed(instance.ID), "a new schedule clears the mark")
+	require.Empty(t, open().Owed(instance.ID), "a new schedule clears the stored mark")
+}
+
 func TestScheduledDeleteKeepsTheScheduleOfATorrentAddedAgain(t *testing.T) {
 	db := testdb.NewMigratedSQLite(t, "scheduled-deletes-again")
 	instances, err := models.NewInstanceStore(db, make([]byte, 32))
@@ -82,7 +136,7 @@ func TestScheduledDeleteKeepsTheScheduleOfATorrentAddedAgain(t *testing.T) {
 	again := scheduleddelete.Torrent{Hash: hashA, AddedOn: 200}
 	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{again}, terms))
 
-	module.Deleted(t.Context(), instance.ID, []scheduleddelete.Deleted{{Torrent: first, Terms: terms}})
+	module.Deleted(t.Context(), instance.ID, []scheduleddelete.Torrent{first})
 
 	schedule, ok := module.Lookup(instance.ID, hashA)
 	require.True(t, ok, "the delete of the first torrent leaves the schedule of the torrent added again")

@@ -5,6 +5,7 @@ package automations
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strconv"
 	"time"
@@ -24,7 +25,9 @@ const (
 type scheduledDeletes interface {
 	List(instanceID int) []scheduleddelete.Schedule
 	Lookup(instanceID int, hash string) (scheduleddelete.Schedule, bool)
-	Deleted(ctx context.Context, instanceID int, torrents []scheduleddelete.Deleted)
+	MarkBlocksOwed(ctx context.Context, instanceID int, torrents []scheduleddelete.Deletion) error
+	Deleted(ctx context.Context, instanceID int, torrents []scheduleddelete.Torrent)
+	Owed(instanceID int) []scheduleddelete.Torrent
 }
 
 func (s *Service) SetScheduledDeletes(module scheduledDeletes) {
@@ -111,7 +114,7 @@ func scheduledDeleteRule(instanceID, id int, terms scheduleddelete.Terms) *model
 	}
 }
 
-func (s *Service) lockScheduled(ctx context.Context, instanceID int, scheduled scheduledRules, ruleID int, actor qbittorrent.Actor, hashes []string) (qbittorrent.Actor, []string, func(), error) {
+func (s *Service) lockScheduled(ctx context.Context, instanceID int, scheduled scheduledRules, ruleID int, actor qbittorrent.Actor, hashes []string, deletion func(hash string) (scheduleddelete.Deletion, bool)) (qbittorrent.Actor, []string, func(), error) {
 	if _, ok := scheduled.schedules[ruleID]; !ok {
 		return actor, hashes, func() {}, nil
 	}
@@ -119,7 +122,37 @@ func (s *Service) lockScheduled(ctx context.Context, instanceID int, scheduled s
 	if err != nil {
 		return actor, hashes, nil, err
 	}
-	return locked, s.stillScheduled(instanceID, scheduled, ruleID, hashes), release, nil
+	hashes = s.stillScheduled(instanceID, scheduled, ruleID, hashes)
+	deletions := make([]scheduleddelete.Deletion, 0, len(hashes))
+	for _, hash := range hashes {
+		if started, ok := deletion(hash); ok {
+			deletions = append(deletions, started)
+		}
+	}
+	if err := s.scheduledDeletes.MarkBlocksOwed(ctx, instanceID, deletions); err != nil {
+		release()
+		return actor, hashes, nil, err
+	}
+	return locked, hashes, release, nil
+}
+
+func (s *Service) settleOwedBlocks(ctx context.Context, instanceID int, torrents []*qbt.Torrent) {
+	owed := s.scheduledDeletes.Owed(instanceID)
+	if len(owed) == 0 || len(torrents) == 0 {
+		return
+	}
+	gone := make(map[string]scheduleddelete.Torrent, len(owed))
+	for _, torrent := range owed {
+		gone[torrent.Hash] = torrent
+	}
+	for _, torrent := range torrents {
+		if owedTorrent, ok := gone[torrent.Hash]; ok && owedTorrent.AddedOn == torrent.AddedOn {
+			delete(gone, torrent.Hash)
+		}
+	}
+	if len(gone) > 0 {
+		s.scheduledDeletes.Deleted(ctx, instanceID, slices.Collect(maps.Values(gone)))
+	}
 }
 
 func (s *Service) stillScheduled(instanceID int, scheduled scheduledRules, ruleID int, hashes []string) []string {
@@ -131,6 +164,11 @@ func (s *Service) stillScheduled(instanceID int, scheduled scheduledRules, ruleI
 		current, ok := s.scheduledDeletes.Lookup(instanceID, hash)
 		return !ok || current.Torrent != planned[hash].Torrent || current.Terms != planned[hash].Terms
 	})
+}
+
+func (r scheduledRules) deletion(ruleID int, torrent *qbt.Torrent, tracker string) (scheduleddelete.Deletion, bool) {
+	schedule, ok := r.scheduleOf(ruleID, torrent)
+	return scheduleddelete.Deletion{Torrent: schedule.Torrent, Name: torrent.Name, Tracker: tracker}, ok
 }
 
 func (r scheduledRules) scheduleOf(ruleID int, torrent *qbt.Torrent) (scheduleddelete.Schedule, bool) {

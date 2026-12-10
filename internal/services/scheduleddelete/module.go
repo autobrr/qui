@@ -36,10 +36,11 @@ type Schedule struct {
 	Torrent
 	Terms     Terms
 	CreatedAt time.Time
+	owed      *models.BlockedTorrent
 }
 
-type Deleted struct {
-	Schedule
+type Deletion struct {
+	Torrent
 	Name    string
 	Tracker string
 }
@@ -61,7 +62,7 @@ type Module struct {
 func New(ctx context.Context, db dbinterface.Querier, blocklist blocklist) (*Module, error) {
 	m := &Module{db: db, blocklist: blocklist, now: time.Now, byInstance: make(map[int]map[string]Schedule)}
 	rows, err := db.QueryContext(ctx, `
-		SELECT instance_id, torrent_hash, added_on, seeding_time_seconds, ratio, delete_files, block_cross_seeds, created_at
+		SELECT instance_id, torrent_hash, added_on, seeding_time_seconds, ratio, delete_files, block_cross_seeds, created_at, block_owed, owed_torrent_name, owed_tracker
 		FROM scheduled_deletes
 	`)
 	if err != nil {
@@ -74,9 +75,11 @@ func New(ctx context.Context, db dbinterface.Querier, blocklist blocklist) (*Mod
 			schedule    Schedule
 			seedingTime *int64
 			ratio       *float64
+			owed        bool
+			owedTorrent models.BlockedTorrent
 		)
 		if err := rows.Scan(&instanceID, &schedule.Hash, &schedule.AddedOn, &seedingTime, &ratio,
-			&schedule.Terms.deleteFiles, &schedule.Terms.blockCrossSeeds, &schedule.CreatedAt); err != nil {
+			&schedule.Terms.deleteFiles, &schedule.Terms.blockCrossSeeds, &schedule.CreatedAt, &owed, &owedTorrent.Name, &owedTorrent.Tracker); err != nil {
 			return nil, fmt.Errorf("read a Scheduled delete: %w", err)
 		}
 		if seedingTime != nil {
@@ -86,6 +89,9 @@ func New(ctx context.Context, db dbinterface.Querier, blocklist blocklist) (*Mod
 			schedule.Terms.ratio = *ratio
 		}
 		schedule.CreatedAt = schedule.CreatedAt.UTC()
+		if owed {
+			schedule.owed = &owedTorrent
+		}
 		m.put(instanceID, schedule)
 	}
 	if err := rows.Err(); err != nil {
@@ -114,7 +120,8 @@ func (m *Module) Schedule(ctx context.Context, instanceID int, torrents []Torren
 					ratio = excluded.ratio,
 					delete_files = excluded.delete_files,
 					block_cross_seeds = excluded.block_cross_seeds,
-					created_at = excluded.created_at
+					created_at = excluded.created_at,
+					block_owed = FALSE
 			`, 8, len(chunk))
 			args := make([]any, 0, 8*len(chunk))
 			for _, torrent := range chunk {
@@ -172,25 +179,59 @@ func (m *Module) List(instanceID int) []Schedule {
 	return slices.Collect(maps.Values(m.byInstance[instanceID]))
 }
 
-func (m *Module) Deleted(ctx context.Context, instanceID int, torrents []Deleted) {
-	gone := make([]Torrent, 0, len(torrents))
-	var failed int
-	var lastErr error
-	for _, torrent := range torrents {
-		gone = append(gone, torrent.Torrent)
-		if !torrent.Terms.blockCrossSeeds {
-			continue
+func (m *Module) MarkBlocksOwed(ctx context.Context, instanceID int, torrents []Deletion) error {
+	m.writeMu.Lock()
+	defer m.writeMu.Unlock()
+
+	m.mu.RLock()
+	owed := slices.DeleteFunc(slices.Clone(torrents), func(torrent Deletion) bool {
+		current, ok := m.byInstance[instanceID][torrent.Hash]
+		return !ok || current.Torrent != torrent.Torrent || !current.Terms.blockCrossSeeds
+	})
+	m.mu.RUnlock()
+	if len(owed) == 0 {
+		return nil
+	}
+
+	err := m.inTx(ctx, func(tx dbinterface.TxQuerier) error {
+		for _, torrent := range owed {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE scheduled_deletes SET block_owed = TRUE, owed_torrent_name = ?, owed_tracker = ?
+				WHERE instance_id = ? AND torrent_hash = ?
+			`, torrent.Name, torrent.Tracker, instanceID, torrent.Hash); err != nil {
+				return err
+			}
 		}
-		hash, _ := infohash.Parse(torrent.Hash)
-		if _, err := m.blocklist.Upsert(ctx, instanceID, hash, "", models.BlockedTorrent{Name: torrent.Name, Tracker: torrent.Tracker}); err != nil {
-			failed++
-			lastErr = err
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("mark the Blocklist entries as owed: %w", err)
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, torrent := range owed {
+		schedule := m.byInstance[instanceID][torrent.Hash]
+		schedule.owed = &models.BlockedTorrent{Name: torrent.Name, Tracker: torrent.Tracker}
+		m.byInstance[instanceID][torrent.Hash] = schedule
+	}
+	return nil
+}
+
+func (m *Module) Deleted(ctx context.Context, instanceID int, torrents []Torrent) {
+	m.drop(ctx, instanceID, torrents, "automation run")
+}
+
+func (m *Module) Owed(instanceID int) []Torrent {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	var owed []Torrent
+	for _, schedule := range m.byInstance[instanceID] {
+		if schedule.owed != nil {
+			owed = append(owed, schedule.Torrent)
 		}
 	}
-	if failed > 0 {
-		log.Warn().Err(lastErr).Int("instanceID", instanceID).Int("count", failed).Msg("scheduled delete: could not put deleted torrents on the Blocklist")
-	}
-	m.drop(ctx, instanceID, gone)
+	return owed
 }
 
 func (m *Module) HandleSyncUpdate(instanceID int, update qbt.SyncUpdate) {
@@ -242,16 +283,18 @@ func (m *Module) dropForSync(instanceID int, torrents []Torrent) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), dropTimeout)
 	defer cancel()
-	m.drop(ctx, instanceID, torrents)
+	m.drop(ctx, instanceID, torrents, "removal that the sync reported")
 }
 
-func (m *Module) drop(ctx context.Context, instanceID int, torrents []Torrent) {
+func (m *Module) drop(ctx context.Context, instanceID int, torrents []Torrent, cause string) {
+	settled := m.writeOwedBlocks(ctx, instanceID, torrents, cause)
+
 	m.writeMu.Lock()
 	defer m.writeMu.Unlock()
 
 	m.mu.RLock()
-	hashes := make([]string, 0, len(torrents))
-	for _, torrent := range torrents {
+	hashes := make([]string, 0, len(settled))
+	for _, torrent := range settled {
 		if schedule, ok := m.byInstance[instanceID][torrent.Hash]; ok && schedule.Torrent == torrent {
 			hashes = append(hashes, torrent.Hash)
 		}
@@ -262,10 +305,40 @@ func (m *Module) drop(ctx context.Context, instanceID int, torrents []Torrent) {
 	}
 
 	if err := m.deleteRows(ctx, instanceID, hashes); err != nil {
-		log.Warn().Err(err).Int("instanceID", instanceID).Int("count", len(hashes)).Msg("scheduled delete: could not drop the schedules of torrents that are gone")
+		log.Warn().Err(err).Int("instanceID", instanceID).Int("count", len(hashes)).Str("cause", cause).Msg("scheduled delete: could not drop the schedules of torrents that are gone")
 		return
 	}
 	m.forget(instanceID, hashes)
+}
+
+func (m *Module) writeOwedBlocks(ctx context.Context, instanceID int, torrents []Torrent, cause string) []Torrent {
+	m.mu.RLock()
+	gone := make([]Schedule, 0, len(torrents))
+	for _, torrent := range torrents {
+		if schedule, ok := m.byInstance[instanceID][torrent.Hash]; ok && schedule.Torrent == torrent {
+			gone = append(gone, schedule)
+		}
+	}
+	m.mu.RUnlock()
+
+	settled := make([]Torrent, 0, len(gone))
+	var failed int
+	var lastErr error
+	for _, schedule := range gone {
+		if schedule.owed != nil {
+			hash, _ := infohash.Parse(schedule.Hash)
+			if _, err := m.blocklist.Upsert(ctx, instanceID, hash, "", *schedule.owed); err != nil {
+				failed++
+				lastErr = err
+				continue
+			}
+		}
+		settled = append(settled, schedule.Torrent)
+	}
+	if failed > 0 {
+		log.Warn().Err(lastErr).Int("instanceID", instanceID).Int("count", failed).Str("cause", cause).Msg("scheduled delete: could not put deleted torrents on the Blocklist, the next run tries again")
+	}
+	return settled
 }
 
 func (m *Module) deleteRows(ctx context.Context, instanceID int, hashes []string) error {
