@@ -12,6 +12,12 @@ import (
 	"github.com/autobrr/qui/internal/services/transfer"
 )
 
+func (r *rig) countFromHere() requests {
+	r.t.Helper()
+	r.sync.StopSyncsAfterWrites()
+	return r.readsOfQBittorrent()
+}
+
 func (r *rig) readBoth() {
 	r.t.Helper()
 	for _, id := range []int{r.source.ID, r.target.ID} {
@@ -58,25 +64,22 @@ func TestATransferSendsOneUpdateRequestForEachFreshRead(t *testing.T) {
 	pack := newPack(t)
 	r.seed(pack)
 	r.readBoth()
-	before := r.readsOfQBittorrent()
+	before := r.countFromHere()
 
 	record := r.run(r.request(pack))
 
 	require.Equal(t, transfer.StateDone, record.State, record.FailureReason)
 	got := r.since(before)
 	for _, side := range []struct {
-		name    string
-		got     map[string]int
-		reads   int
-		others  map[string]int
-		written int
+		name   string
+		got    map[string]int
+		reads  int
+		others map[string]int
 	}{
-		{"source", got.source, 9, map[string]int{"torrents/export": 2, "torrents/files": 8}, 2},
-		{"target", got.target, 4, map[string]int{"app/preferences": 1, "torrents/files": 1}, 3},
+		{"source", got.source, 9, map[string]int{"torrents/export": 2, "torrents/files": 8}},
+		{"target", got.target, 4, map[string]int{"app/preferences": 1, "torrents/files": 1}},
 	} {
-		syncs := side.got["sync/maindata"]
-		require.GreaterOrEqual(t, syncs, side.reads, side.name)
-		require.LessOrEqual(t, syncs, side.reads+side.written, "%s: one update request for each fresh read, and at most one for each sync after a write that lands while the Transfer runs", side.name)
+		require.Equal(t, side.reads, side.got["sync/maindata"], "%s: one update request for each fresh read", side.name)
 		for endpoint, want := range side.others {
 			require.Equal(t, want, side.got[endpoint], "%s %s", side.name, endpoint)
 		}
