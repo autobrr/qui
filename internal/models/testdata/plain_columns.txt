@@ -587,9 +587,12 @@ run_results.torrent_hash
 run_results.torrent_name
 scheduled_deletes.added_on
 scheduled_deletes.block_cross_seeds
+scheduled_deletes.block_owed
 scheduled_deletes.created_at
 scheduled_deletes.delete_files
 scheduled_deletes.instance_id
+scheduled_deletes.owed_torrent_name
+scheduled_deletes.owed_tracker
 scheduled_deletes.ratio
 scheduled_deletes.seeding_time_seconds
 scheduled_deletes.torrent_hash

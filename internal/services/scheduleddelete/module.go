@@ -294,9 +294,9 @@ func (m *Module) drop(ctx context.Context, instanceID int, torrents []Torrent, c
 
 	m.mu.RLock()
 	hashes := make([]string, 0, len(settled))
-	for _, torrent := range settled {
-		if schedule, ok := m.byInstance[instanceID][torrent.Hash]; ok && schedule.Torrent == torrent {
-			hashes = append(hashes, torrent.Hash)
+	for _, seen := range settled {
+		if schedule, ok := m.byInstance[instanceID][seen.Hash]; ok && schedule.Torrent == seen.Torrent && schedule.owed == seen.owed {
+			hashes = append(hashes, seen.Hash)
 		}
 	}
 	m.mu.RUnlock()
@@ -311,7 +311,7 @@ func (m *Module) drop(ctx context.Context, instanceID int, torrents []Torrent, c
 	m.forget(instanceID, hashes)
 }
 
-func (m *Module) writeOwedBlocks(ctx context.Context, instanceID int, torrents []Torrent, cause string) []Torrent {
+func (m *Module) writeOwedBlocks(ctx context.Context, instanceID int, torrents []Torrent, cause string) []Schedule {
 	m.mu.RLock()
 	gone := make([]Schedule, 0, len(torrents))
 	for _, torrent := range torrents {
@@ -321,7 +321,7 @@ func (m *Module) writeOwedBlocks(ctx context.Context, instanceID int, torrents [
 	}
 	m.mu.RUnlock()
 
-	settled := make([]Torrent, 0, len(gone))
+	settled := make([]Schedule, 0, len(gone))
 	var failed int
 	var lastErr error
 	for _, schedule := range gone {
@@ -333,7 +333,7 @@ func (m *Module) writeOwedBlocks(ctx context.Context, instanceID int, torrents [
 				continue
 			}
 		}
-		settled = append(settled, schedule.Torrent)
+		settled = append(settled, schedule)
 	}
 	if failed > 0 {
 		log.Warn().Err(lastErr).Int("instanceID", instanceID).Int("count", failed).Str("cause", cause).Msg("scheduled delete: could not put deleted torrents on the Blocklist, the next run tries again")

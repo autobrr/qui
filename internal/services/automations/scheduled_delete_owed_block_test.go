@@ -103,29 +103,37 @@ func TestScheduledDeleteWritesTheOwedBlockWhenTheDeleteFailsAfterQBittorrentRemo
 }
 
 func TestScheduledDeleteRetriesTheBlocklistWriteThatFailed(t *testing.T) {
-	rig := newScheduledRig(t, map[string]map[string]any{
-		scheduledHashA: scheduledTorrent(map[string]any{"seeding_time": 3600}),
-	})
-	rig.schedule(scheduleTerms(t, new(int64(60)), nil, false, true), scheduledHashA)
-	rig.blocklist.fails = 1
+	lists := map[string]map[string]map[string]any{
+		"other torrents remain": {scheduledHashB: scheduledTorrent(nil)},
+		"the last torrent went": {},
+	}
+	for name, left := range lists {
+		t.Run(name, func(t *testing.T) {
+			rig := newScheduledRig(t, map[string]map[string]any{
+				scheduledHashA: scheduledTorrent(map[string]any{"seeding_time": 3600}),
+			})
+			rig.schedule(scheduleTerms(t, new(int64(60)), nil, false, true), scheduledHashA)
+			rig.blocklist.fails = 1
 
-	rig.run()
+			rig.run()
 
-	require.Contains(t, rig.deletes(), scheduledHashA)
-	require.Empty(t, rig.blocked())
-	require.True(t, rig.scheduled(scheduledHashA), "a failed Blocklist write keeps the row")
+			require.Contains(t, rig.deletes(), scheduledHashA)
+			require.Empty(t, rig.blocked())
+			require.True(t, rig.scheduled(scheduledHashA), "a failed Blocklist write keeps the row")
 
-	rig.setTorrents(map[string]map[string]any{scheduledHashB: scheduledTorrent(nil)})
-	rig.sync()
-	rig.svc.mu.Lock()
-	clear(rig.svc.lastRuleRun)
-	rig.svc.mu.Unlock()
-	rig.run()
+			rig.setTorrents(left)
+			rig.sync()
+			rig.svc.mu.Lock()
+			clear(rig.svc.lastRuleRun)
+			rig.svc.mu.Unlock()
+			rig.run()
 
-	entries := rig.blocked()
-	require.Len(t, entries, 1)
-	require.Equal(t, scheduledHashA, entries[0].InfoHash)
-	require.Equal(t, "Example.Movie.2024.1080p.WEB-DL-GRP", entries[0].Name)
-	require.False(t, rig.scheduled(scheduledHashA))
-	require.Len(t, rig.deletes(), 1, "the retry sends no second delete")
+			entries := rig.blocked()
+			require.Len(t, entries, 1)
+			require.Equal(t, scheduledHashA, entries[0].InfoHash)
+			require.Equal(t, "Example.Movie.2024.1080p.WEB-DL-GRP", entries[0].Name)
+			require.False(t, rig.scheduled(scheduledHashA))
+			require.Len(t, rig.deletes(), 1, "the retry sends no second delete")
+		})
+	}
 }

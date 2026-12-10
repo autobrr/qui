@@ -4,6 +4,8 @@
 package scheduleddelete_test
 
 import (
+	"context"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -12,6 +14,7 @@ import (
 	"github.com/autobrr/qui/internal/models"
 	"github.com/autobrr/qui/internal/services/scheduleddelete"
 	"github.com/autobrr/qui/internal/testutil/testdb"
+	"github.com/autobrr/qui/pkg/infohash"
 )
 
 const (
@@ -119,6 +122,47 @@ func checkScheduledDeleteKeepsTheOwedBlockAcrossARestart(t *testing.T, db *datab
 	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{blocked}, block))
 	require.Empty(t, module.Owed(instance.ID), "a new schedule clears the mark")
 	require.Empty(t, open().Owed(instance.ID), "a new schedule clears the stored mark")
+}
+
+type markDuringWrite struct {
+	*models.CrossSeedBlocklistStore
+	once sync.Once
+	mark func()
+}
+
+func (b *markDuringWrite) Upsert(ctx context.Context, instanceID int, hash infohash.Hash, note string, torrent models.BlockedTorrent) (*models.CrossSeedBlocklistEntry, error) {
+	b.once.Do(b.mark)
+	return b.CrossSeedBlocklistStore.Upsert(ctx, instanceID, hash, note, torrent)
+}
+
+func TestScheduledDeleteKeepsARowMarkedWhileTheSyncDropsIt(t *testing.T) {
+	db := testdb.NewMigratedSQLite(t, "scheduled-deletes-marked-during-drop")
+	instances, err := models.NewInstanceStore(db, make([]byte, 32))
+	require.NoError(t, err)
+	instance, err := instances.Create(t.Context(), "stub", "http://127.0.0.1:1", "", "", nil, nil, false, nil)
+	require.NoError(t, err)
+	store := models.NewCrossSeedBlocklistStore(db)
+	blocklist := &markDuringWrite{CrossSeedBlocklistStore: store}
+	module, err := scheduleddelete.New(t.Context(), db, blocklist)
+	require.NoError(t, err)
+	terms, err := scheduleddelete.NewTerms(new(int64(60)), nil, false, true)
+	require.NoError(t, err)
+	first := scheduleddelete.Torrent{Hash: hashA, AddedOn: 100}
+	second := scheduleddelete.Torrent{Hash: hashB, AddedOn: 200}
+	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{first, second}, terms))
+	require.NoError(t, module.MarkBlocksOwed(t.Context(), instance.ID, []scheduleddelete.Deletion{{Torrent: first}}))
+	blocklist.mark = func() {
+		require.NoError(t, module.MarkBlocksOwed(t.Context(), instance.ID, []scheduleddelete.Deletion{{Torrent: second}}))
+	}
+
+	module.HandleTorrentsRemoved(instance.ID, []string{hashA, hashB})
+
+	require.Equal(t, []scheduleddelete.Torrent{second}, module.Owed(instance.ID), "a mark saved while the sync wrote the other blocks keeps its row")
+	module.Deleted(t.Context(), instance.ID, []scheduleddelete.Torrent{second})
+	entries, err := store.List(t.Context(), instance.ID)
+	require.NoError(t, err)
+	require.Len(t, entries, 2)
+	require.Empty(t, module.List(instance.ID))
 }
 
 func TestScheduledDeleteKeepsTheScheduleOfATorrentAddedAgain(t *testing.T) {

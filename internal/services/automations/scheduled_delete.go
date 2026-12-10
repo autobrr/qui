@@ -138,7 +138,7 @@ func (s *Service) lockScheduled(ctx context.Context, instanceID int, scheduled s
 
 func (s *Service) settleOwedBlocks(ctx context.Context, instanceID int, torrents []*qbt.Torrent) {
 	owed := s.scheduledDeletes.Owed(instanceID)
-	if len(owed) == 0 || len(torrents) == 0 {
+	if len(owed) == 0 {
 		return
 	}
 	gone := make(map[string]scheduleddelete.Torrent, len(owed))
