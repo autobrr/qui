@@ -1513,10 +1513,9 @@
     "removeKey": "Supprimer {{key}}",
     "recorderLabel": "Enregistrer un raccourci pour {{command}}",
     "pressAKey": "Appuyez sur une touche…",
-    "browserReservedHint": "Les touches réservées par le navigateur ou le système, comme Ctrl+T, n’arrivent pas ici.",
+    "browserReservedHint": "Les touches réservées par le navigateur ou le système, comme {{key}}, n’arrivent pas ici.",
     "errors": {
       "fixedKey": "{{key}} est une touche fixe : {{action}}",
-      "takenBy": "{{key}} est déjà utilisé par {{command}}",
       "ime": "Désactivez la méthode de saisie pour enregistrer une touche",
       "dead": "Les touches mortes se combinent avec la touche suivante et ne peuvent pas faire partie d’un raccourci",
       "altgr": "AltGr saisit des caractères et ne peut donc pas faire partie d’un raccourci"
@@ -1526,7 +1525,10 @@
       "started": "Enregistrement du raccourci pour {{command}}. Appuyez sur une touche ou sur Échap pour annuler.",
       "recorded": "{{key}} enregistré pour {{command}}.",
       "cancelled": "Enregistrement annulé.",
-      "removed": "{{key}} supprimé de {{command}}."
+      "removed": "{{key}} supprimé de {{command}}.",
+      "moved": "{{key}} déplacé vers {{command}}.",
+      "reset": "{{command}} a retrouvé ses touches par défaut.",
+      "resetAll": "Tous les raccourcis ont retrouvé leurs touches par défaut."
     },
     "description": "Ouvrez un groupe, puis sélectionnez une touche pour la modifier ou + pour en ajouter une.",
     "places": {
@@ -1538,6 +1540,19 @@
     "noInstance": "Aucune instance",
     "noActiveInstances": "Aucune instance active.",
     "keyCount_one": "{{count}} touche",
-    "keyCount_other": "{{count}} touches"
+    "keyCount_other": "{{count}} touches",
+    "changedMark": "{{command}} est modifié par rapport à la valeur par défaut",
+    "resetToDefault": "Rétablir la valeur par défaut",
+    "moveItHere": "La déplacer ici",
+    "move": {
+      "title": "La déplacer ici ?",
+      "description": "{{key}} lance {{holder}}. La déplacer vers {{command}} ?"
+    },
+    "resetAll": {
+      "action": "Tout rétablir",
+      "title": "Rétablir tous les raccourcis ?",
+      "description_one": "{{count}} commande modifiée retrouve ses touches par défaut.",
+      "description_other": "{{count}} commandes modifiées retrouvent leurs touches par défaut."
+    }
   }
 }

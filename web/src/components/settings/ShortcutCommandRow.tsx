@@ -3,13 +3,22 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { Plus, X } from "lucide-react"
+import { Plus, RotateCcw, X } from "lucide-react"
+import { useRef } from "react"
 import { useTranslation } from "react-i18next"
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from "@/components/ui/dropdown-menu"
 
 import type { CommandDefinition, CommandId, CommandOwner } from "@/lib/shortcuts/commands"
 import type { EffectiveCommandShortcut, EffectiveShortcuts } from "@/lib/shortcuts/effective-set"
 import { formatShortcutLabel } from "@/lib/shortcuts/label"
 import type { KeyPress, Platform } from "@/lib/shortcuts/press"
+import { parseShortcut } from "@/lib/shortcuts/shortcut"
 import { cn } from "@/lib/utils"
 import { ShortcutRecorder } from "./ShortcutRecorder"
 
@@ -20,6 +29,8 @@ export interface VisibleCommandRow {
   readonly vacantLabel?: string
 }
 
+const BROWSER_KEY_EXAMPLE = parseShortcut("mod+t")
+
 export interface RecordingTarget {
   readonly commandId: CommandId
   readonly replacing: string | null
@@ -28,6 +39,7 @@ export interface RecordingTarget {
 interface ShortcutCommandRowProps {
   readonly row: VisibleCommandRow
   readonly entries: readonly EffectiveCommandShortcut<CommandId>[]
+  readonly changed: boolean
   readonly effectiveSet: EffectiveShortcuts<CommandId, CommandOwner>
   readonly platform: Platform
   readonly settled: boolean
@@ -40,6 +52,9 @@ interface ShortcutCommandRowProps {
   readonly onStartRecording: (command: CommandDefinition<CommandId, CommandOwner>, replacing: string | null) => void
   readonly onCommitRecording: (command: CommandDefinition<CommandId, CommandOwner>, replacing: string | null, press: KeyPress) => void
   readonly onFinishUnchanged: (commandId: CommandId, shortcut: string) => void
+  readonly onConflict: (commandId: CommandId, replacing: string | null, press: KeyPress, holderId: CommandId) => void
+  readonly onMoveHere: (commandId: CommandId, press: KeyPress, holderId: CommandId) => void
+  readonly onReset: (command: CommandDefinition<CommandId, CommandOwner>) => void
   readonly onCancelRecording: (target: RecordingTarget) => void
   readonly onBlurCancel: (target: RecordingTarget) => void
   readonly onFeedback: (message: string) => void
@@ -49,6 +64,7 @@ interface ShortcutCommandRowProps {
 export function ShortcutCommandRow({
   row,
   entries,
+  changed,
   effectiveSet,
   platform,
   settled,
@@ -61,6 +77,9 @@ export function ShortcutCommandRow({
   onStartRecording,
   onCommitRecording,
   onFinishUnchanged,
+  onConflict,
+  onMoveHere,
+  onReset,
   onCancelRecording,
   onBlurCancel,
   onFeedback,
@@ -72,12 +91,42 @@ export function ShortcutCommandRow({
   const isRecordingRow = recording?.commandId === command.id
   const isRecordingAdd = isRecordingRow && recording.replacing === null
   const inactiveEntries = entries.filter((entry) => !entry.active)
+  const resetChosenRef = useRef(false)
 
   return (
     <li className="py-2.5 last:pb-0">
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2 max-sm:min-h-9">
         <div className="flex min-w-28 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="text-sm text-foreground">{label}</span>
+          {changed && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  disabled={!settled}
+                  aria-label={t("shortcuts.changedMark", { command: label })}
+                  className="-mx-1 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center self-center rounded-full outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none data-[state=open]:bg-accent"
+                >
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                sideOffset={10}
+                onCloseAutoFocus={(event) => {
+                  if (!resetChosenRef.current) return
+                  resetChosenRef.current = false
+                  event.preventDefault()
+                  onReset(command)
+                }}
+              >
+                <DropdownMenuItem onSelect={() => { resetChosenRef.current = true }}>
+                  <RotateCcw aria-hidden="true" />
+                  {t("shortcuts.resetToDefault")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           {slotLabel && (
             <span className="text-xs text-muted-foreground">{slotLabel}</span>
           )}
@@ -97,13 +146,13 @@ export function ShortcutCommandRow({
                   key={`${command.id}:${entry.shortcut}`}
                   command={command}
                   commandName={label}
-                  getCommandName={getCommandName}
                   entries={entries}
                   effectiveSet={effectiveSet}
                   platform={platform}
                   hintId={hintId}
                   onCommit={(press) => onCommitRecording(command, entry.shortcut, press)}
                   onUnchanged={(heldShortcut) => onFinishUnchanged(command.id, heldShortcut)}
+                  onConflict={(press, holderId) => onConflict(command.id, entry.shortcut, press, holderId)}
                   onCancel={() => onCancelRecording({ commandId: command.id, replacing: entry.shortcut })}
                   onBlurCancel={() => onBlurCancel({ commandId: command.id, replacing: entry.shortcut })}
                   onFeedback={onFeedback}
@@ -160,13 +209,13 @@ export function ShortcutCommandRow({
               key={`${command.id}:+`}
               command={command}
               commandName={label}
-              getCommandName={getCommandName}
               entries={entries}
               effectiveSet={effectiveSet}
               platform={platform}
               hintId={hintId}
               onCommit={(press) => onCommitRecording(command, null, press)}
               onUnchanged={(heldShortcut) => onFinishUnchanged(command.id, heldShortcut)}
+              onConflict={(press, holderId) => onConflict(command.id, null, press, holderId)}
               onCancel={() => onCancelRecording({ commandId: command.id, replacing: null })}
               onBlurCancel={() => onBlurCancel({ commandId: command.id, replacing: null })}
               onFeedback={onFeedback}
@@ -193,20 +242,31 @@ export function ShortcutCommandRow({
         <p
           id={hintId}
           className={cn(
-            "mt-1.5 text-xs sm:text-right",
+            "mt-1.5 text-xs text-pretty sm:text-right",
             feedback ? "text-destructive" : "text-muted-foreground"
           )}
         >
-          {feedback ?? t("shortcuts.browserReservedHint")}
+          {feedback ?? t("shortcuts.browserReservedHint", {
+            key: BROWSER_KEY_EXAMPLE ? formatShortcutLabel(BROWSER_KEY_EXAMPLE, platform, tCommon) : "",
+          })}
         </p>
       )}
 
       {inactiveEntries.map((entry) => {
-        if (!entry.overriddenBy) return null
+        const holderId = entry.overriddenBy
+        if (!holderId) return null
         const keyLabel = formatShortcutLabel(entry.press, platform, tCommon)
         return (
-          <p key={`inactive:${entry.shortcut}`} className="mt-1.5 text-xs text-warning">
-            {t("shortcuts.inactiveReason", { key: keyLabel, command: getCommandName(entry.overriddenBy) })}
+          <p key={`inactive:${entry.shortcut}`} className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-xs text-warning">
+            {t("shortcuts.inactiveReason", { key: keyLabel, command: getCommandName(holderId) })}
+            <button
+              type="button"
+              disabled={!settled}
+              onClick={() => onMoveHere(command.id, entry.press, holderId)}
+              className="cursor-pointer rounded-sm font-medium text-foreground underline underline-offset-2 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+            >
+              {t("shortcuts.moveItHere")}
+            </button>
           </p>
         )
       })}

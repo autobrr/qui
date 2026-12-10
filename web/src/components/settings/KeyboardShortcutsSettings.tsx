@@ -4,11 +4,14 @@
  */
 
 import { useQuery } from "@tanstack/react-query"
+import { RotateCcw } from "lucide-react"
 import { useId, useReducer, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
+import { ConfirmDialog } from "@/components/kit/ConfirmDialog"
 import { Section } from "@/components/kit/Section"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
+import { Button } from "@/components/ui/button"
 import { useEffectiveShortcuts } from "@/hooks/useEffectiveShortcuts"
 import { instancesQuery } from "@/hooks/useInstances"
 import { useClientSettingsSettled } from "@/lib/client-settings"
@@ -21,26 +24,26 @@ import {
 } from "@/lib/shortcuts/commands"
 import {
   addCommandShortcut,
+  DEFAULT_STORED_SHORTCUTS,
+  isCommandChanged,
+  moveCommandShortcut,
   removeCommandShortcut,
-  replaceCommandShortcut
+  replaceCommandShortcut,
+  resetChangedCommands
 } from "@/lib/shortcuts/edit"
 import type { EffectiveCommandShortcut } from "@/lib/shortcuts/effective-set"
 import { FIXED_KEY_ROWS } from "@/lib/shortcuts/fixed-keys"
 import { formatShortcutLabel } from "@/lib/shortcuts/label"
 import type { KeyPress, Platform } from "@/lib/shortcuts/press"
 import { formatShortcut } from "@/lib/shortcuts/shortcut"
-import { readStoredCommandShortcuts, writeStoredCommandShortcuts } from "@/lib/shortcuts/store"
+import { readStoredCommandShortcuts, writeStoredCommandShortcuts, writeStoredShortcuts } from "@/lib/shortcuts/store"
 import {
   ShortcutCommandRow,
   type RecordingTarget,
   type VisibleCommandRow
 } from "./ShortcutCommandRow"
-
-const MAX_HEADER_KEYS = 4
-
-const COMMAND_BY_ID = new Map<CommandId, CommandDefinition<CommandId, CommandOwner>>(
-  COMMANDS.map((command) => [command.id, command])
-)
+import { GroupHeader } from "./ShortcutGroupHeader"
+import { COMMAND_BY_ID, INITIAL_STATE, shortcutsPageReducer } from "./shortcutsPageState"
 
 const NAVIGATION_COMMANDS = COMMANDS.filter((command) => command.group === "navigation")
 const INSTANCE_GROUP_COMMANDS = COMMANDS.filter((command) => command.group === "instances")
@@ -57,145 +60,11 @@ const INSTANCE_SLOT_INDEX = new Map<CommandId, number>([
   ["instance.9", 8],
 ])
 
-function groupForCommand(commandId: CommandId): string {
-  return COMMAND_BY_ID.get(commandId)?.group ?? "navigation"
-}
-
-interface ShortcutsPageState {
-  readonly openGroups: string[]
-  readonly recording: RecordingTarget | null
-  readonly feedback: string | null
-  readonly announcement: string
-}
-
-type ShortcutsPageAction =
-  | { readonly type: "setOpenGroups"; readonly openGroups: string[] }
-  | { readonly type: "start"; readonly target: RecordingTarget; readonly announcement: string }
-  | { readonly type: "cancel"; readonly announcement: string }
-  | { readonly type: "blur"; readonly target: RecordingTarget; readonly announcement: string }
-  | { readonly type: "feedback"; readonly message: string }
-  | { readonly type: "commit"; readonly announcement: string }
-  | { readonly type: "remove"; readonly announcement: string }
-
-const INITIAL_STATE: ShortcutsPageState = {
-  openGroups: [],
-  recording: null,
-  feedback: null,
-  announcement: "",
-}
-
-function shortcutsPageReducer(
-  state: ShortcutsPageState,
-  action: ShortcutsPageAction
-): ShortcutsPageState {
-  switch (action.type) {
-    case "setOpenGroups": {
-      const stillOpen = state.recording
-        ? action.openGroups.includes(groupForCommand(state.recording.commandId))
-        : true
-      return {
-        ...state,
-        openGroups: action.openGroups,
-        recording: stillOpen ? state.recording : null,
-        feedback: stillOpen ? state.feedback : null,
-      }
-    }
-    case "start":
-      return {
-        ...state,
-        recording: action.target,
-        feedback: null,
-        announcement: action.announcement,
-      }
-    case "cancel":
-    case "commit":
-    case "remove":
-      return {
-        ...state,
-        recording: null,
-        feedback: null,
-        announcement: action.announcement,
-      }
-    case "blur": {
-      const current = state.recording
-      if (
-        !current ||
-        current.commandId !== action.target.commandId ||
-        current.replacing !== action.target.replacing
-      ) {
-        return state
-      }
-      return {
-        ...state,
-        recording: null,
-        feedback: null,
-        announcement: action.announcement,
-      }
-    }
-    case "feedback":
-      return {
-        ...state,
-        feedback: action.message,
-        announcement: action.message,
-      }
-  }
-}
-
 type PendingFocus =
   | { readonly commandId: CommandId; readonly target: "add" }
   | { readonly commandId: CommandId; readonly target: "key"; readonly shortcut: string }
 
-interface GroupHeaderProps {
-  readonly title: string
-  readonly count: number
-  readonly description: string
-  readonly isOpen: boolean
-  readonly activeKeyLabels?: readonly string[]
-}
-
-function GroupHeader({ title, count, description, isOpen, activeKeyLabels }: GroupHeaderProps) {
-  const { t } = useTranslation("settings")
-  const keyCount = activeKeyLabels?.length ?? 0
-  const showPreview = !isOpen && keyCount > 0
-  const visibleKeys = activeKeyLabels ? activeKeyLabels.slice(0, MAX_HEADER_KEYS) : []
-  const overflowCount = keyCount > MAX_HEADER_KEYS ? keyCount - MAX_HEADER_KEYS : 0
-
-  return (
-    <div className="flex min-w-0 flex-1 items-center justify-between gap-4">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
-          <span className="text-sm font-semibold text-foreground">{title}</span>
-          {" "}
-          <span className="text-xs font-normal tabular-nums text-muted-foreground">{count}</span>
-        </div>
-        <p className="mt-0.5 text-xs font-normal text-muted-foreground">{description}</p>
-      </div>
-      {showPreview && (
-        <>
-          <div aria-hidden="true" className="flex shrink-0 items-center gap-1 max-sm:hidden">
-            {visibleKeys.map((keyLabel, index) => (
-              <kbd
-                key={`${keyLabel}:${index}`}
-                className="inline-flex h-6 min-w-6 items-center justify-center rounded bg-muted px-1.5 font-sans text-xs font-medium text-foreground"
-              >
-                {keyLabel}
-              </kbd>
-            ))}
-            {overflowCount > 0 && (
-              <span className="ml-0.5 text-xs font-normal tabular-nums text-muted-foreground">
-                +{overflowCount}
-              </span>
-            )}
-          </div>
-          <span className="hidden shrink-0 text-xs font-normal tabular-nums text-muted-foreground max-sm:inline">
-            {" "}
-            {t("shortcuts.keyCount", { count: keyCount })}
-          </span>
-        </>
-      )}
-    </div>
-  )
-}
+type FocusAfterQuestion = PendingFocus | { readonly target: "groups" }
 
 interface KeyboardShortcutsSettingsProps {
   readonly platform?: Platform
@@ -215,11 +84,16 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
 
   const [state, dispatch] = useReducer(shortcutsPageReducer, INITIAL_STATE)
   const pendingFocusRef = useRef<PendingFocus | null>(null)
+  const focusAfterQuestionRef = useRef<FocusAfterQuestion | null>(null)
+  const firstGroupTriggerRef = useRef<HTMLButtonElement>(null)
   const addButtonsRef = useRef(new Map<CommandId, HTMLButtonElement>())
   const keyButtonsRef = useRef(new Map<string, HTMLButtonElement>())
   const hintId = useId()
 
-  const { openGroups, recording, feedback, announcement } = state
+  const { openGroups, recording, feedback, announcement, question, questionOpen } = state
+  const changedIds = new Set(
+    COMMANDS.filter((command) => isCommandChanged(readStoredCommandShortcuts(command.id))).map((command) => command.id)
+  )
   const activeInstances = (instances ?? []).filter((instance) => instance.isActive)
 
   const getCommandName = (id: CommandId): string => {
@@ -407,6 +281,65 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
     focusAdd(command.id)
   }
 
+  const handleReset = (command: CommandDefinition<CommandId, CommandOwner>) => {
+    if (!settled) return
+    writeStoredCommandShortcuts(command.id, DEFAULT_STORED_SHORTCUTS)
+    dispatch({ type: "remove", announcement: t("shortcuts.status.reset", { command: getCommandName(command.id) }) })
+    focusAdd(command.id)
+  }
+
+  const askMove = (
+    commandId: CommandId,
+    replacing: string | null,
+    press: KeyPress,
+    holderId: CommandId,
+    fromRecording: boolean
+  ) => {
+    dispatch({ type: "ask", question: { kind: "move", commandId, replacing, press, holderId, fromRecording } })
+  }
+
+  const confirmQuestion = () => {
+    if (!settled || question === null) return
+    if (question.kind === "resetAll") {
+      writeStoredShortcuts(resetChangedCommands(COMMANDS, readStoredCommandShortcuts))
+      focusAfterQuestionRef.current = { target: "groups" }
+      dispatch({ type: "answer", announcement: t("shortcuts.status.resetAll") })
+      return
+    }
+    const shortcut = formatShortcut(question.press)
+    writeStoredShortcuts(
+      moveCommandShortcut(COMMANDS, readStoredCommandShortcuts, question.commandId, shortcut, question.replacing)
+    )
+    focusAfterQuestionRef.current = { commandId: question.commandId, target: "key", shortcut }
+    dispatch({
+      type: "answer",
+      announcement: t("shortcuts.status.moved", {
+        key: formatShortcutLabel(question.press, resolvedPlatform, tCommon),
+        command: getCommandName(question.commandId),
+      }),
+    })
+  }
+
+  const closeQuestion = (open: boolean) => {
+    if (open) return
+    if (question?.kind === "move" && question.fromRecording && focusAfterQuestionRef.current === null) {
+      focusAfterQuestionRef.current = question.replacing !== null
+        ? { commandId: question.commandId, target: "key", shortcut: question.replacing }
+        : { commandId: question.commandId, target: "add" }
+    }
+    dispatch({ type: "decline", announcement: t("shortcuts.status.cancelled") })
+  }
+
+  const focusAfterQuestion = (event: Event) => {
+    const target = focusAfterQuestionRef.current
+    if (target === null) return
+    focusAfterQuestionRef.current = null
+    event.preventDefault()
+    if (target.target === "groups") firstGroupTriggerRef.current?.focus()
+    else if (target.target === "key") focusKey(target.commandId, target.shortcut)
+    else focusAdd(target.commandId)
+  }
+
   const renderCommandRows = (rows: readonly VisibleCommandRow[], ariaLabel: string) => (
     <ul aria-label={ariaLabel} className="divide-y divide-border/50 border-t border-border/50 pl-3 sm:pl-4">
       {rows.map((row) => (
@@ -414,6 +347,7 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
           key={row.command.id}
           row={row}
           entries={effectiveSet.byCommand.get(row.command.id) ?? []}
+          changed={changedIds.has(row.command.id)}
           effectiveSet={effectiveSet}
           platform={resolvedPlatform}
           settled={settled}
@@ -426,6 +360,9 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
           onStartRecording={startRecording}
           onCommitRecording={commitRecording}
           onFinishUnchanged={finishUnchanged}
+          onConflict={(commandId, replacing, press, holderId) => askMove(commandId, replacing, press, holderId, true)}
+          onMoveHere={(commandId, press, holderId) => askMove(commandId, null, press, holderId, false)}
+          onReset={handleReset}
           onCancelRecording={cancelWithReturnFocus}
           onBlurCancel={cancelOnBlur}
           onFeedback={(message) => dispatch({ type: "feedback", message })}
@@ -441,13 +378,25 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
         {announcement}
       </div>
 
+      <div className="sticky top-0 z-10 -mt-2 mb-0 flex items-center justify-end gap-2 border-b border-border/50 bg-card py-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!settled || changedIds.size === 0}
+          onClick={() => dispatch({ type: "ask", question: { kind: "resetAll", count: changedIds.size } })}
+        >
+          <RotateCcw aria-hidden="true" />
+          {t("shortcuts.resetAll.action")}
+        </Button>
+      </div>
+
       <Accordion
         type="multiple"
         value={openGroups}
         onValueChange={(nextOpenGroups) => dispatch({ type: "setOpenGroups", openGroups: nextOpenGroups })}
       >
         <AccordionItem value="navigation">
-          <AccordionTrigger className="items-center py-3.5 hover:no-underline">
+          <AccordionTrigger ref={firstGroupTriggerRef} className="items-center py-3.5 hover:no-underline">
             <GroupHeader
               title={t("shortcuts.groups.navigation")}
               count={navigationRows.length}
@@ -521,6 +470,36 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
           </AccordionContent>
         </AccordionItem>
       </Accordion>
+
+      <ConfirmDialog
+        open={questionOpen && question?.kind === "move"}
+        onOpenChange={closeQuestion}
+        title={t("shortcuts.move.title")}
+        description={question?.kind === "move"
+          ? t("shortcuts.move.description", {
+            key: formatShortcutLabel(question.press, resolvedPlatform, tCommon),
+            holder: getCommandName(question.holderId),
+            command: getCommandName(question.commandId),
+          })
+          : ""}
+        confirmLabel={t("shortcuts.moveItHere")}
+        reversible
+        closeAtOnce
+        onConfirm={confirmQuestion}
+        onCloseAutoFocus={focusAfterQuestion}
+      />
+      <ConfirmDialog
+        open={questionOpen && question?.kind === "resetAll"}
+        onOpenChange={closeQuestion}
+        title={t("shortcuts.resetAll.title")}
+        description={question?.kind === "resetAll"
+          ? t("shortcuts.resetAll.description", { count: question.count })
+          : ""}
+        confirmLabel={t("shortcuts.resetAll.action")}
+        closeAtOnce
+        onConfirm={confirmQuestion}
+        onCloseAutoFocus={focusAfterQuestion}
+      />
     </Section>
   )
 }

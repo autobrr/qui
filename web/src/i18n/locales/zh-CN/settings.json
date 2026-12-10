@@ -1501,10 +1501,9 @@
     "removeKey": "移除 {{key}}",
     "recorderLabel": "录制{{command}}的快捷键",
     "pressAKey": "请按键…",
-    "browserReservedHint": "由浏览器或系统保留的按键（例如 Ctrl+T）不会传递到这里。",
+    "browserReservedHint": "由浏览器或系统保留的按键（例如 {{key}}）不会传递到这里。",
     "errors": {
       "fixedKey": "{{key}} 是固定按键：{{action}}",
-      "takenBy": "{{key}} 已被{{command}}占用",
       "ime": "请先关闭输入法再录制按键",
       "dead": "死键会与下一个按键组合输入字符，无法用作快捷键",
       "altgr": "AltGr 用于输入字符，无法作为快捷键的一部分"
@@ -1514,7 +1513,10 @@
       "started": "正在为{{command}}录制快捷键。请按键，或按 Esc 取消。",
       "recorded": "已为{{command}}录制 {{key}}。",
       "cancelled": "已取消录制。",
-      "removed": "已从{{command}}移除 {{key}}。"
+      "removed": "已从{{command}}移除 {{key}}。",
+      "moved": "已将 {{key}} 移到{{command}}。",
+      "reset": "已将{{command}}恢复为默认按键。",
+      "resetAll": "已将所有快捷键恢复为默认按键。"
     },
     "description": "展开分组，然后选择按键以更改，或选择 + 添加新按键。",
     "places": {
@@ -1525,6 +1527,18 @@
     "instanceSlot": "实例 {{number}}",
     "noInstance": "无实例",
     "noActiveInstances": "没有活动实例。",
-    "keyCount_other": "{{count}} 个按键"
+    "keyCount_other": "{{count}} 个按键",
+    "changedMark": "{{command}}已更改，不同于默认值",
+    "resetToDefault": "恢复默认",
+    "moveItHere": "移到这里",
+    "move": {
+      "title": "移到这里？",
+      "description": "{{key}} 当前用于{{holder}}。要移到{{command}}吗？"
+    },
+    "resetAll": {
+      "action": "全部恢复",
+      "title": "恢复所有快捷键？",
+      "description_other": "{{count}} 个已更改的命令将恢复为默认按键。"
+    }
   }
 }

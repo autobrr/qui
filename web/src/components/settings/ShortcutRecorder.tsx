@@ -24,13 +24,13 @@ import { findClashingCommand, findHeldShortcutOnCommand } from "@/lib/shortcuts/
 export interface ShortcutRecorderProps {
   readonly command: CommandDefinition<CommandId, CommandOwner>
   readonly commandName: string
-  readonly getCommandName: (id: CommandId) => string
   readonly entries: readonly EffectiveCommandShortcut<CommandId>[]
   readonly effectiveSet: EffectiveShortcuts<CommandId, CommandOwner>
   readonly platform: Platform
   readonly hintId: string
   readonly onCommit: (press: KeyPress) => void
   readonly onUnchanged: (heldShortcut: string) => void
+  readonly onConflict: (press: KeyPress, holderId: CommandId) => void
   readonly onCancel: () => void
   readonly onBlurCancel: () => void
   readonly onFeedback: (message: string) => void
@@ -39,13 +39,13 @@ export interface ShortcutRecorderProps {
 export function ShortcutRecorder({
   command,
   commandName,
-  getCommandName,
   entries,
   effectiveSet,
   platform,
   hintId,
   onCommit,
   onUnchanged,
+  onConflict,
   onCancel,
   onBlurCancel,
   onFeedback,
@@ -119,10 +119,10 @@ export function ShortcutRecorder({
       return
     }
 
-    const clashing = findClashingCommand(effectiveSet, COMMANDS, command.id, read.press)
-    if (clashing) {
-      const keyLabel = formatShortcutLabel(read.press, platform, tCommon)
-      onFeedback(t("shortcuts.errors.takenBy", { key: keyLabel, command: getCommandName(clashing.id) }))
+    const holder = findClashingCommand(effectiveSet, COMMANDS, command.id, read.press)
+    if (holder) {
+      closedRef.current = true
+      onConflict(read.press, holder.id)
       return
     }
 

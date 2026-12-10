@@ -1513,10 +1513,9 @@
     "removeKey": "Rimuovi {{key}}",
     "recorderLabel": "Registra scorciatoia per {{command}}",
     "pressAKey": "Premi un tasto…",
-    "browserReservedHint": "I tasti riservati dal browser o dal sistema, come Ctrl+T, non arrivano qui.",
+    "browserReservedHint": "I tasti riservati dal browser o dal sistema, come {{key}}, non arrivano qui.",
     "errors": {
       "fixedKey": "{{key}} è un tasto fisso: {{action}}",
-      "takenBy": "{{key}} è già usato da {{command}}",
       "ime": "Disattiva il metodo di input per registrare un tasto",
       "dead": "I tasti morti si combinano con il tasto successivo e non possono far parte di una scorciatoia",
       "altgr": "AltGr digita caratteri, quindi non può far parte di una scorciatoia"
@@ -1526,7 +1525,10 @@
       "started": "Registrazione scorciatoia per {{command}}. Premi un tasto o Esc per annullare.",
       "recorded": "Registrato {{key}} per {{command}}.",
       "cancelled": "Registrazione annullata.",
-      "removed": "Rimosso {{key}} da {{command}}."
+      "removed": "Rimosso {{key}} da {{command}}.",
+      "moved": "{{key}} spostato su {{command}}.",
+      "reset": "{{command}} è tornato ai tasti predefiniti.",
+      "resetAll": "Tutte le scorciatoie sono tornate ai tasti predefiniti."
     },
     "description": "Apri un gruppo, poi seleziona un tasto per cambiarlo o + per aggiungerne uno.",
     "places": {
@@ -1538,6 +1540,19 @@
     "noInstance": "Nessuna istanza",
     "noActiveInstances": "Nessuna istanza attiva.",
     "keyCount_one": "{{count}} tasto",
-    "keyCount_other": "{{count}} tasti"
+    "keyCount_other": "{{count}} tasti",
+    "changedMark": "{{command}} è diverso dal valore predefinito",
+    "resetToDefault": "Ripristina predefinito",
+    "moveItHere": "Spostalo qui",
+    "move": {
+      "title": "Spostarlo qui?",
+      "description": "{{key}} esegue {{holder}}. Spostarlo su {{command}}?"
+    },
+    "resetAll": {
+      "action": "Ripristina tutto",
+      "title": "Ripristinare tutte le scorciatoie?",
+      "description_one": "{{count}} comando modificato torna ai suoi tasti predefiniti.",
+      "description_other": "{{count}} comandi modificati tornano ai loro tasti predefiniti."
+    }
   }
 }

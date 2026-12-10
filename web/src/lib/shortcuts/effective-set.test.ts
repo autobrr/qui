@@ -7,7 +7,13 @@
 
 import { describe, expect, it } from "vitest"
 import type { CommandDefinition } from "./commands"
-import { buildEffectiveShortcuts, parseStoredCommandShortcuts, shortcutSettingKey } from "./effective-set"
+import { resetChangedCommands } from "./edit"
+import {
+  buildEffectiveShortcuts,
+  parseStoredCommandShortcuts,
+  serializeStoredCommandShortcuts,
+  shortcutSettingKey
+} from "./effective-set"
 import { parseShortcut } from "./shortcut"
 
 const press = (raw: string) => {
@@ -127,5 +133,27 @@ describe("buildEffectiveShortcuts", () => {
     expect(set.lookup(press("meta+shift+d"), "mac")?.id).toBe("nav.dashboard")
     expect(set.lookup(press("ctrl+shift+d"), "mac")).toBeUndefined()
     expect(set.lookup(press("ctrl+shift+d"), "other")?.id).toBe("nav.dashboard")
+  })
+})
+
+describe("the effective set after a move and a reset", () => {
+  const values = {
+    "nav.automations": stored(["g"]),
+    "nav.backups": stored(["g"]),
+    "torrent.delete": stored([], ["backspace"]),
+  }
+  const read = (id: string) => parseStoredCommandShortcuts(values[id as keyof typeof values])
+  const apply = (changes: ReadonlyMap<string, { added: readonly string[]; removed: readonly string[] }>) => {
+    const next: Record<string, string> = { ...values }
+    for (const [id, change] of changes) next[id] = serializeStoredCommandShortcuts(change)
+    return buildEffectiveShortcuts(TEST_COMMANDS, next)
+  }
+
+  it("brings back every default after a reset of all changed Commands", () => {
+    const set = apply(resetChangedCommands(TEST_COMMANDS, read))
+
+    expect(set.lookup(press("g"), "other")).toBeUndefined()
+    expect(set.lookup(press("backspace"), "other")?.id).toBe("torrent.delete")
+    expect(set.byCommand.get("torrent.delete")?.map((entry) => entry.shortcut)).toEqual(["delete", "backspace"])
   })
 })

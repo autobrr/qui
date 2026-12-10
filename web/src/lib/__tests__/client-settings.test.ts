@@ -25,11 +25,13 @@ import {
   setDisplayProfileIcon,
   setDisplayProfileSameColumns,
   setDisplayProfileOwnSortAndFilters,
+  subscribeClientSettingsPrefix,
   useClientSetting,
   useDisplayProfiles,
   useDisplayProfileSetting,
   useLastColumnSetupInstance,
   writeClientSetting,
+  writeClientSettingsTogether,
   writeRaw
 } from "@/lib/client-settings"
 import { DEFAULT_DISPLAY_PROFILE_ID } from "@/lib/display-profiles"
@@ -561,6 +563,104 @@ describe("large batches", () => {
     for (const [, init] of fetchMock.mock.calls) expect(init.keepalive).toBe(true)
     for (const size of bodySizes()) expect(size).toBeLessThanOrEqual(MAX_BODY_BYTES)
     expect(server).toEqual(values)
+  })
+})
+
+describe("writeClientSettingsTogether", () => {
+  const MOVE = { "qui-shortcut:nav.dashboard": "", "qui-shortcut:nav.statistics": "{\"added\":[\"g\"],\"removed\":[]}" }
+  const BIG = "x".repeat(2_000)
+
+  function storePendingSingles(count: number): void {
+    for (let i = 0; i < count; i++) writeRaw(`qui-column-visibility:${i}`, BIG)
+  }
+
+  function bodies(): Record<string, string>[] {
+    return fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init.body)) as Record<string, string>)
+  }
+
+  function expectKeysTogether(keys: readonly string[]): void {
+    const holding = bodies().filter((body) => keys.some((key) => key in body))
+    expect(holding.length).toBeGreaterThan(0)
+    for (const body of holding) expect(keys.filter((key) => key in body)).toEqual(keys)
+  }
+
+  it("tells a reader once for several keys, and once for one key as writeClientSetting does", () => {
+    const reader = vi.fn()
+    subscribeClientSettingsPrefix("qui-shortcut:", reader)
+
+    writeClientSettingsTogether(MOVE)
+    expect(reader).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem("qui-shortcut:nav.statistics")).toBe(MOVE["qui-shortcut:nav.statistics"])
+
+    writeClientSetting("qui-shortcut:nav.logs", "{}", (raw) => raw)
+    expect(reader).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps the keys of one call in one request body when the queue splits its bodies", async () => {
+    seedAndMarkReady({})
+    storePendingSingles(31)
+    writeClientSettingsTogether({ "qui-shortcut:nav.dashboard": BIG, "qui-shortcut:nav.statistics": BIG })
+    await vi.runAllTimersAsync()
+
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(1)
+    expectKeysTogether(["qui-shortcut:nav.dashboard", "qui-shortcut:nav.statistics"])
+  })
+
+  it("keeps a key in the body of the call when its value is unchanged but not yet sent", async () => {
+    seedAndMarkReady({})
+    writeRaw("qui-shortcut:nav.statistics", BIG)
+    storePendingSingles(31)
+    writeClientSettingsTogether({ "qui-shortcut:nav.dashboard": BIG, "qui-shortcut:nav.statistics": BIG })
+    await vi.runAllTimersAsync()
+
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(1)
+    expectKeysTogether(["qui-shortcut:nav.dashboard", "qui-shortcut:nav.statistics"])
+  })
+
+  it("sends the keys together again when the save retries after a failure", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    seedAndMarkReady({})
+    storePendingSingles(31)
+    writeClientSettingsTogether({ "qui-shortcut:nav.dashboard": BIG, "qui-shortcut:nav.statistics": BIG })
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200 }).mockResolvedValueOnce({ ok: false, status: 500 })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    fetchMock.mockClear()
+
+    await vi.runAllTimersAsync()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expectKeysTogether(["qui-shortcut:nav.dashboard", "qui-shortcut:nav.statistics"])
+  })
+
+  it("sends the keys together after a page load, and keeps the outbox a list of keys that an older qui can read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    fetchMock.mockResolvedValue({ ok: false, status: 500 })
+    seedAndMarkReady({})
+    storePendingSingles(31)
+    writeClientSettingsTogether({ "qui-shortcut:nav.dashboard": BIG, "qui-shortcut:nav.statistics": BIG })
+    await vi.advanceTimersByTimeAsync(1_000)
+    const outbox: unknown = JSON.parse(localStorage.getItem("qui-client-settings-outbox") ?? "null")
+    expect(Array.isArray(outbox) && outbox.every((key) => typeof key === "string")).toBe(true)
+    expect(outbox).toContain("qui-shortcut:nav.statistics")
+
+    _resetClientSettingsForTests()
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue({ ok: true, status: 200 })
+    seedAndMarkReady({})
+    await vi.runAllTimersAsync()
+
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(1)
+    expectKeysTogether(["qui-shortcut:nav.dashboard", "qui-shortcut:nav.statistics"])
+  })
+
+  it("tells a reader once for a server snapshot with several keys", () => {
+    const reader = vi.fn()
+    subscribeClientSettingsPrefix("qui-shortcut:", reader)
+
+    applyServerSettings({ ...MOVE, "qui-shortcut:nav.logs": "{}" })
+
+    expect(reader).toHaveBeenCalledTimes(1)
   })
 })
 

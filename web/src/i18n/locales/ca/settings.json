@@ -1513,10 +1513,9 @@
     "removeKey": "Elimina {{key}}",
     "recorderLabel": "Enregistra una drecera per a {{command}}",
     "pressAKey": "Prem una tecla…",
-    "browserReservedHint": "Les tecles que reserva el navegador o el sistema, com ara Ctrl+T, no arriben aquí.",
+    "browserReservedHint": "Les tecles que reserva el navegador o el sistema, com ara {{key}}, no arriben aquí.",
     "errors": {
       "fixedKey": "{{key}} és una tecla fixa: {{action}}",
-      "takenBy": "{{key}} ja la fa servir {{command}}",
       "ime": "Desactiva el mètode d’entrada per enregistrar una tecla",
       "dead": "Les tecles mortes es combinen amb la tecla següent i no poden formar part d’una drecera",
       "altgr": "AltGr escriu caràcters, de manera que no pot formar part d’una drecera"
@@ -1526,7 +1525,10 @@
       "started": "S’està enregistrant una drecera per a {{command}}. Prem una tecla o Esc per cancel·lar.",
       "recorded": "S’ha enregistrat {{key}} per a {{command}}.",
       "cancelled": "Enregistrament cancel·lat.",
-      "removed": "S’ha eliminat {{key}} de {{command}}."
+      "removed": "S’ha eliminat {{key}} de {{command}}.",
+      "moved": "S’ha mogut {{key}} a {{command}}.",
+      "reset": "S’han restablert les tecles per defecte de {{command}}.",
+      "resetAll": "S’han restablert totes les dreceres a les tecles per defecte."
     },
     "description": "Obriu un grup i seleccioneu una tecla per canviar-la, o + per afegir-ne una.",
     "places": {
@@ -1538,6 +1540,19 @@
     "noInstance": "Sense instància",
     "noActiveInstances": "No hi ha cap instància activa.",
     "keyCount_one": "{{count}} tecla",
-    "keyCount_other": "{{count}} tecles"
+    "keyCount_other": "{{count}} tecles",
+    "changedMark": "{{command}} és diferent del valor per defecte",
+    "resetToDefault": "Restableix el valor per defecte",
+    "moveItHere": "Mou-la aquí",
+    "move": {
+      "title": "La vols moure aquí?",
+      "description": "{{key}} executa {{holder}}. La vols moure a {{command}}?"
+    },
+    "resetAll": {
+      "action": "Restableix-ho tot",
+      "title": "Vols restablir totes les dreceres?",
+      "description_one": "{{count}} ordre canviada torna a les seves tecles per defecte.",
+      "description_other": "{{count}} ordres canviades tornen a les seves tecles per defecte."
+    }
   }
 }

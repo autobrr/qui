@@ -195,6 +195,7 @@ describe("KeyboardShortcutsSettings", () => {
 
     const input = screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" })
     expect(document.activeElement).toBe(input)
+    expect(screen.getByText("Keys that the browser or the system keeps, such as ⌘T, do not arrive here.")).toBeTruthy()
 
     fireEvent.keyDown(input, { key: "e", code: "KeyE", metaKey: true })
     expect(localStorage.getItem("qui-shortcut:nav.dashboard")).toBe(
@@ -254,9 +255,10 @@ describe("KeyboardShortcutsSettings", () => {
       const input = screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" })
       fireEvent.keyDown(input, { key: "s", code: "KeyS" })
       expect(ran).toEqual([])
-      expect(screen.getByRole("status").textContent).toBe("S is already used by Open Statistics")
+      await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }))
 
-      fireEvent.keyDown(input, { key: "Escape", code: "Escape" })
+      await user.click(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" }), { key: "Escape", code: "Escape" })
       expect(screen.queryByRole("textbox")).toBeNull()
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
       expect(screen.getByRole("status").textContent).toBe("Recording cancelled.")
@@ -290,7 +292,7 @@ describe("KeyboardShortcutsSettings", () => {
     }
   })
 
-  it("rejects fixed keys, taken keys, IME compositions, dead keys, and AltGr with a clear reason", async () => {
+  it("rejects fixed keys, IME compositions, dead keys, and AltGr with a clear reason", async () => {
     settle({
       "qui-shortcut:instance.1": JSON.stringify({ added: ["g"], removed: [] }),
     })
@@ -320,9 +322,6 @@ describe("KeyboardShortcutsSettings", () => {
     expect(windowEvents).toEqual([])
     expect(within(row).getByText("Ctrl+K is a fixed key: Open the palette")).toBeTruthy()
     expect(screen.getByRole("textbox", { name: "Record shortcut for Open Statistics" })).toBeTruthy()
-
-    fireEvent.keyDown(input, { key: "g", code: "KeyG" })
-    expect(within(row).getByText("G is already used by Open Seedbox")).toBeTruthy()
 
     fireEvent.keyDown(input, { key: "Process", code: "KeyA", keyCode: 229 })
     expect(within(row).getByText("Turn the input method off to record a key")).toBeTruthy()
