@@ -4,6 +4,7 @@
 package crossseed
 
 import (
+	"context"
 	"encoding/base64"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/services/crossseed/runresult"
 	"github.com/autobrr/qui/internal/services/scheduleddelete"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
@@ -109,6 +111,16 @@ func TestWebhookCheckFindsNoMatchInATorrentWithAScheduledDelete(t *testing.T) {
 	require.True(t, check().CanCrossSeed, "a cancel ends the block at once")
 }
 
+type schedulesWhileAddWaits struct {
+	*recordingApplySyncManager
+	whileWaiting func()
+}
+
+func (s *schedulesWhileAddWaits) GetTorrentProperties(ctx context.Context, instanceID int, hash string) (*qbt.TorrentProperties, error) {
+	s.whileWaiting()
+	return s.recordingApplySyncManager.GetTorrentProperties(ctx, instanceID, hash)
+}
+
 func TestManualMatchRefusesATargetWithAScheduledDelete(t *testing.T) {
 	t.Parallel()
 
@@ -116,22 +128,46 @@ func TestManualMatchRefusesATargetWithAScheduledDelete(t *testing.T) {
 		name = "Quiet.Harbor.2025.1080p.WEB-DL.H.264-LUMA"
 		size = int64(4 << 20)
 	)
-	rig := newScheduledDeleteRig(t, 1)
-	instance := rig.instances[0]
 	target := qbt.Torrent{
 		Hash: "5ced00000000000000000000000000000000a003", Name: name, Size: size, Progress: 1, State: qbt.TorrentStateUploading, AddedOn: 100,
 		SavePath: "/data/movies", ContentPath: "/data/movies/" + name + ".mkv",
 	}
-	sync := &recordingApplySyncManager{applyFakeSyncManager: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{target.Hash: {{Name: name + ".mkv", Size: size}}})}}
-	svc := manualMatchServiceOn(t, instance, sync)
-	svc.SetScheduledDeletes(rig.module)
-	rig.schedule(t, instance.ID, target)
+	tests := []struct {
+		name            string
+		scheduledBefore bool
+	}{
+		{name: "scheduled before the match", scheduledBefore: true},
+		{name: "scheduled while the add waits on qBittorrent"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			rig := newScheduledDeleteRig(t, 1)
+			instance := rig.instances[0]
+			recording := &recordingApplySyncManager{applyFakeSyncManager: &applyFakeSyncManager{newFakeSyncManager(instance, []qbt.Torrent{target}, map[string]qbt.TorrentFiles{target.Hash: {{Name: name + ".mkv", Size: size}}})}}
+			sync := &schedulesWhileAddWaits{recordingApplySyncManager: recording, whileWaiting: func() {}}
+			svc := manualMatchServiceOn(t, instance, sync)
+			svc.SetScheduledDeletes(rig.module)
+			if tt.scheduledBefore {
+				rig.schedule(t, instance.ID, target)
+			} else {
+				sync.whileWaiting = func() { rig.schedule(t, instance.ID, target) }
+			}
 
-	_, err := svc.CrossSeed(t.Context(), &CrossSeedRequest{
-		TorrentData:       base64.StdEncoding.EncodeToString(createNamedFileTestTorrent(t, name, name+".mkv", size)),
-		TargetInstanceIDs: []int{instance.ID},
-		ManualTargetHash:  target.Hash,
-	})
-	require.EqualError(t, err, ErrSourceScheduledDelete.Error())
-	require.Empty(t, sync.addOptions)
+			resp, err := svc.CrossSeed(t.Context(), &CrossSeedRequest{
+				TorrentData:       base64.StdEncoding.EncodeToString(createNamedFileTestTorrent(t, name, name+".mkv", size)),
+				TargetInstanceIDs: []int{instance.ID},
+				ManualTargetHash:  target.Hash,
+			})
+			if tt.scheduledBefore {
+				require.EqualError(t, err, ErrSourceScheduledDelete.Error())
+			} else {
+				require.NoError(t, err)
+				require.Len(t, resp.Results, 1)
+				require.Equal(t, runresult.SourceRefused, resp.Results[0].Status)
+				require.Equal(t, ErrSourceScheduledDelete.Error(), resp.Results[0].Message)
+			}
+			require.Empty(t, recording.addOptions)
+		})
+	}
 }
