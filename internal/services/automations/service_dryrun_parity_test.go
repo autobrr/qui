@@ -95,6 +95,8 @@ type stubQbt struct {
 	trackers         string
 	trackerInfo      string
 	syncsSinceWrite  int
+	maindata         string
+	requests         int
 }
 
 func newStubQbt(t *testing.T, torrents string) *stubQbt {
@@ -108,6 +110,9 @@ func newStubQbt(t *testing.T, torrents string) *stubQbt {
 }
 
 func (s *stubQbt) serveHTTP(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	s.requests++
+	s.mu.Unlock()
 	switch r.URL.Path {
 	case "/api/v2/auth/login":
 		_, _ = w.Write([]byte("Ok."))
@@ -121,9 +126,13 @@ func (s *stubQbt) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(version))
 	case "/api/v2/sync/maindata":
 		s.mu.Lock()
-		torrents, trackers := s.torrents, s.trackers
+		torrents, trackers, maindata := s.torrents, s.trackers, s.maindata
 		s.syncsSinceWrite++
 		s.mu.Unlock()
+		if maindata != "" {
+			_, _ = w.Write([]byte(maindata))
+			return
+		}
 		if trackers != "" {
 			trackers = `,"trackers":` + trackers
 		}

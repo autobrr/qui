@@ -840,5 +840,29 @@
       "empty": "No messages yet. The results of this session show here.",
       "now": "now"
     }
+  },
+  "shortcuts": {
+    "commands": {
+      "openDashboard": "Open Dashboard",
+      "openStatistics": "Open Statistics",
+      "openSearch": "Open Search",
+      "openCrossSeed": "Open Cross-Seed",
+      "openAutomations": "Open Automations",
+      "openTransfers": "Open Transfers",
+      "openBackups": "Open Backups",
+      "openRss": "Open RSS",
+      "openSettings": "Open Settings",
+      "openLogs": "Open Logs",
+      "openInstance1": "Open instance 1",
+      "openInstance2": "Open instance 2",
+      "openInstance3": "Open instance 3",
+      "openInstance4": "Open instance 4",
+      "openInstance5": "Open instance 5",
+      "openInstance6": "Open instance 6",
+      "openInstance7": "Open instance 7",
+      "openInstance8": "Open instance 8",
+      "openInstance9": "Open instance 9",
+      "openUnified": "Open Unified"
+    }
   }
 }

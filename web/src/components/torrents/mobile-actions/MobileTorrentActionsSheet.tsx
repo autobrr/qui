@@ -7,14 +7,15 @@ import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { useHandoff } from "@/components/kit/use-handoff"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { isBulkActionOffered, type BulkActionCanRun, type BulkActionId } from "@/lib/bulk-actions"
 import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
+import type { ActionTarget } from "@/lib/torrent-selection"
 import { getToggleSelectionState } from "@/lib/torrent-utils"
 import type { Torrent } from "@/types"
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
 import { useReducer } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
-import type { BulkActionPick } from "../bulk-actions/bulk-action-state"
 import { prefetchShareSettings } from "../share-prefetch"
 import { useTorrentCopyActions, type FetchTorrentField } from "../useTorrentCopyActions"
 import { MobileActionGroupList, type FlagStates } from "./MobileActionGroupList"
@@ -37,12 +38,13 @@ import {
 export interface MobileTorrentActionsSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  actionTarget: ActionTarget
+  canRunBulkAction: BulkActionCanRun
   isAllSelected: boolean
   effectiveSelectionCount: number
   selectedTorrents: Torrent[]
   singleSelectedTorrent: Torrent | null
   stateUnknownForSelection: boolean
-  offer: { transfer: boolean; share: boolean }
   canFilterCrossSeeds: boolean
   isFilteringCrossSeeds: boolean
   onFilterCrossSeeds: () => void
@@ -50,11 +52,7 @@ export interface MobileTorrentActionsSheetProps {
   isCrossSeedSearching: boolean
   onCrossSeedSearch?: (torrent: Torrent) => void
   onManualCrossSeed?: (torrent: Torrent) => void
-  supportsTorrentExport: boolean
-  supportsRenameTorrent: boolean
-  supportsSetComment: boolean
-  isExporting: boolean
-  onPickBulkAction: (pick: BulkActionPick) => void
+  onPickBulkAction: (pick: BulkActionId) => void
   onDeleteIntent?: () => void
   instanceId: number
   onFetchTorrentField?: FetchTorrentField
@@ -62,15 +60,60 @@ export interface MobileTorrentActionsSheetProps {
 
 const FLAG_ACTION_IDS: readonly MobileFlagActionId[] = ["forceStart", "sequentialDownload", "autoTmm"]
 
+function mobileBulkActionId(id: MobileActionId, flagStates: FlagStates): BulkActionId | null {
+  if (isMobileFlagActionId(id)) {
+    return flagBulkAction(id, !flagStates[id].allEnabled)
+  }
+  switch (id) {
+    case "recheck":
+      return "torrent.recheck"
+    case "reannounce":
+      return "torrent.reannounce"
+    case "topPriority":
+      return "torrent.top-priority"
+    case "increasePriority":
+      return "torrent.increase-priority"
+    case "decreasePriority":
+      return "torrent.decrease-priority"
+    case "bottomPriority":
+      return "torrent.bottom-priority"
+    case "setShareLimit":
+      return "torrent.set-share-limits"
+    case "setSpeedLimits":
+      return "torrent.set-speed-limits"
+    case "setLocation":
+      return "torrent.set-location"
+    case "transfer":
+      return "torrent.transfer"
+    case "share":
+      return "torrent.share"
+    case "export":
+      return "torrent.export"
+    case "renameTorrent":
+      return "torrent.rename"
+    case "setComment":
+      return "torrent.set-comment"
+    case "filterCrossSeeds":
+    case "searchCrossSeeds":
+    case "manualCrossSeed":
+    case "copyName":
+    case "copyHash":
+    case "copyFullPath":
+    case "copyMagnetLink":
+      return null
+  }
+}
+
 export function MobileTorrentActionsSheet({
   open,
   onOpenChange,
+  actionTarget,
+  canRunBulkAction,
   isAllSelected,
   effectiveSelectionCount,
   selectedTorrents,
   singleSelectedTorrent,
   stateUnknownForSelection,
-  offer,
   canFilterCrossSeeds,
   isFilteringCrossSeeds,
   onFilterCrossSeeds,
@@ -78,10 +121,6 @@ export function MobileTorrentActionsSheet({
   isCrossSeedSearching,
   onCrossSeedSearch,
   onManualCrossSeed,
-  supportsTorrentExport,
-  supportsRenameTorrent,
-  supportsSetComment,
-  isExporting,
   onPickBulkAction,
   onDeleteIntent,
   instanceId,
@@ -106,29 +145,27 @@ export function MobileTorrentActionsSheet({
   }
 
   const isOffered = (id: MobileActionId): boolean => {
+    const bulkId = mobileBulkActionId(id, flagStates)
+    if (bulkId !== null) {
+      return isBulkActionOffered(canRunBulkAction(bulkId, actionTarget))
+    }
     switch (id) {
-      case "transfer":
-        return offer.transfer
-      case "share":
-        return offer.share
-      case "export":
-        return supportsTorrentExport
       case "filterCrossSeeds":
         return canFilterCrossSeeds
       case "searchCrossSeeds":
         return Boolean(canCrossSeedSearch && onCrossSeedSearch)
       case "manualCrossSeed":
         return Boolean(onManualCrossSeed)
-      case "renameTorrent":
-        return supportsRenameTorrent
-      case "setComment":
-        return supportsSetComment
       default:
         return true
     }
   }
 
   const isDisabled = (id: MobileActionId): boolean => {
+    const bulkId = mobileBulkActionId(id, flagStates)
+    if (bulkId !== null) {
+      return !canRunBulkAction(bulkId, actionTarget).canRun
+    }
     switch (id) {
       case "filterCrossSeeds":
         return isFilteringCrossSeeds || selectedTorrents.length !== 1
@@ -136,10 +173,6 @@ export function MobileTorrentActionsSheet({
         return effectiveSelectionCount !== 1 || !singleSelectedTorrent || isCrossSeedSearching
       case "manualCrossSeed":
         return effectiveSelectionCount !== 1 || !singleSelectedTorrent || singleSelectedTorrent.progress < 1
-      case "export":
-        return isExporting
-      case "renameTorrent":
-        return effectiveSelectionCount !== 1
       default:
         return false
     }
@@ -149,11 +182,18 @@ export function MobileTorrentActionsSheet({
     if (id === "manualCrossSeed" && effectiveSelectionCount === 1 && singleSelectedTorrent && singleSelectedTorrent.progress < 1) {
       return t("mobileCards.actionsSheet.completeOnlyHint")
     }
-    if (id === "renameTorrent") {
-      return t("mobileCards.actionsSheet.summaries.singleTorrentOnly")
+    const bulkId = mobileBulkActionId(id, flagStates)
+    if (bulkId !== null) {
+      const availability = canRunBulkAction(bulkId, actionTarget)
+      if (!availability.canRun && availability.reason === "single-only") {
+        return t("mobileCards.actionsSheet.summaries.singleTorrentOnly")
+      }
     }
     return undefined
   }
+
+  const deleteAvailability = canRunBulkAction("torrent.delete", actionTarget)
+  const isBulkDisabled = (id: BulkActionId) => !canRunBulkAction(id, actionTarget).canRun
 
   const handleOpenChange = (nextOpen: boolean) => {
     dispatch({ type: "reset" })
@@ -161,7 +201,7 @@ export function MobileTorrentActionsSheet({
   }
   const handoff = useHandoff(handleOpenChange)
 
-  const runBulk = (pick: BulkActionPick) => {
+  const runBulk = (pick: BulkActionId) => {
     handoff.handOff(() => onPickBulkAction(pick))
   }
 
@@ -188,25 +228,13 @@ export function MobileTorrentActionsSheet({
       return
     }
 
+    const bulkId = mobileBulkActionId(id, flagStates)
+    if (bulkId !== null) {
+      runBulk(bulkId)
+      return
+    }
+
     switch (id) {
-      case "recheck":
-        runBulk({ action: "recheck" })
-        return
-      case "reannounce":
-        runBulk({ action: "reannounce" })
-        return
-      case "topPriority":
-        runBulk({ action: "topPriority" })
-        return
-      case "increasePriority":
-        runBulk({ action: "increasePriority" })
-        return
-      case "decreasePriority":
-        runBulk({ action: "decreasePriority" })
-        return
-      case "bottomPriority":
-        runBulk({ action: "bottomPriority" })
-        return
       case "filterCrossSeeds":
         handoff.handOff(onFilterCrossSeeds)
         return
@@ -217,30 +245,6 @@ export function MobileTorrentActionsSheet({
       case "manualCrossSeed":
         if (!singleSelectedTorrent || !onManualCrossSeed) return
         handoff.handOff(() => onManualCrossSeed(singleSelectedTorrent))
-        return
-      case "setShareLimit":
-        runBulk({ action: "setShareLimit" })
-        return
-      case "setSpeedLimits":
-        runBulk({ action: "setSpeedLimits" })
-        return
-      case "setLocation":
-        runBulk({ action: "setLocation" })
-        return
-      case "transfer":
-        runBulk({ action: "transfer" })
-        return
-      case "share":
-        runBulk({ action: "share" })
-        return
-      case "export":
-        runBulk({ action: "export" })
-        return
-      case "renameTorrent":
-        runBulk({ action: "renameTorrent" })
-        return
-      case "setComment":
-        runBulk({ action: "setComment" })
         return
       case "copyName":
         runCopy(copy.copyNames)
@@ -381,6 +385,7 @@ export function MobileTorrentActionsSheet({
           pinnedActions={pinnedActions}
           settingsSettled={settingsSettled}
           isDisabled={isDisabled}
+          isBulkDisabled={isBulkDisabled}
           disabledReason={(id) => disabledReason(id)}
           onRunAction={runAction}
           onActionIntent={handleActionIntent}
@@ -420,6 +425,7 @@ export function MobileTorrentActionsSheet({
             activeMixedFlag={activeMixedFlag}
             settingsSettled={settingsSettled}
             isDisabled={isDisabled}
+            isBulkDisabled={isBulkDisabled}
             onToggleEditPins={() => dispatch({ type: "toggleEditPins" })}
             onTogglePin={handleTogglePin}
             onRunAction={runAction}
@@ -427,17 +433,20 @@ export function MobileTorrentActionsSheet({
             onRunBulk={runBulk}
           />
 
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => runBulk({ action: "delete" })}
-            onPointerDown={onDeleteIntent}
-            onFocus={onDeleteIntent}
-            className="mt-0.5 w-full"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-            {t("managementBar.delete")}
-          </Button>
+          {isBulkActionOffered(deleteAvailability) && (
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={!deleteAvailability.canRun}
+              onClick={() => runBulk("torrent.delete")}
+              onPointerDown={onDeleteIntent}
+              onFocus={onDeleteIntent}
+              className="mt-0.5 w-full"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              {t("managementBar.delete")}
+            </Button>
+          )}
         </div>
       )}
     </ResponsiveDialog>

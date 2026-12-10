@@ -10,7 +10,7 @@ export interface ApplicationDatabaseInfo {
   target: string
 }
 
-export type ExperimentalFeature = "problemReports" | "searchStream"
+export type ExperimentalFeature = "problemReports" | "scheduledDelete" | "searchStream"
 
 export interface ApplicationInfo {
   version: string

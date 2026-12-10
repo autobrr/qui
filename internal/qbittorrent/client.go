@@ -78,6 +78,8 @@ type Client struct {
 
 	fullList atomic.Pointer[qbt.SyncSnapshot]
 
+	fullUpdate atomic.Bool
+
 	completionMu      sync.Mutex
 	completionState   map[string]bool
 	completionNotify  TorrentCompletionHandler
@@ -164,7 +166,7 @@ func newClient(ctx context.Context, instanceID int, instanceHost, username, pass
 	syncOpts.OnSyncUpdate = client.handleSyncUpdate
 
 	syncOpts.OnError = client.handleSyncManagerError
-	syncOpts.BeforeFullUpdate = client.refreshCapabilitiesBeforeFullUpdate
+	syncOpts.BeforeFullUpdate = client.beforeFullUpdate
 	syncOpts.OnTorrentsLeftOut = client.handleTorrentsLeftOut
 
 	client.syncManager = syncowner.New(qbtClient, syncOpts)
@@ -221,6 +223,7 @@ func (c *Client) IsHealthy() bool {
 }
 
 func (c *Client) handleSyncUpdate(update qbt.SyncUpdate) {
+	full := c.fullUpdate.Swap(false)
 	if len(update.Changes.TorrentsLeftOut) == 0 {
 		c.fullList.Store(update.Snapshot)
 	}
@@ -233,6 +236,9 @@ func (c *Client) handleSyncUpdate(update qbt.SyncUpdate) {
 	c.handleCompletionUpdates(update)
 	c.handleAddedUpdates(update)
 	c.dispatchSyncUpdate(update)
+	if !full && len(update.Changes.TorrentsRemoved) > 0 {
+		c.dispatchTorrentsRemoved(update.Changes.TorrentsRemoved)
+	}
 }
 
 func (c *Client) handleSyncManagerError(err error) {
@@ -368,6 +374,11 @@ func (c *Client) fetchWebAPIVersion(ctx context.Context) (*semver.Version, error
 		return nil, fmt.Errorf("%w %q: %w", errInvalidWebAPIVersion, truncateWebAPIVersion(raw), err)
 	}
 	return version, nil
+}
+
+func (c *Client) beforeFullUpdate(ctx context.Context, update *qbt.MainData) error {
+	c.fullUpdate.Store(true)
+	return c.refreshCapabilitiesBeforeFullUpdate(ctx, update)
 }
 
 func (c *Client) refreshCapabilitiesBeforeFullUpdate(ctx context.Context, _ *qbt.MainData) error {
@@ -510,6 +521,12 @@ func (c *Client) getSyncEventSink() SyncEventSink {
 func (c *Client) dispatchSyncUpdate(update qbt.SyncUpdate) {
 	if sink := c.getSyncEventSink(); sink != nil {
 		sink.HandleSyncUpdate(c.instanceID, update)
+	}
+}
+
+func (c *Client) dispatchTorrentsRemoved(hashes []string) {
+	if sink, ok := c.getSyncEventSink().(TorrentRemovalSink); ok {
+		sink.HandleTorrentsRemoved(c.instanceID, hashes)
 	}
 }
 

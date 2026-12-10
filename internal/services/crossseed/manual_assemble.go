@@ -225,7 +225,7 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 				return planned, nil
 			}
 		}
-		candidates = s.matchEpisodeCandidatesDetailed(cached, prep.packName, packRelease, prep.packEpisodes, settings, nil)
+		candidates = s.matchEpisodeCandidatesDetailed(inst.ID, cached, prep.packName, packRelease, prep.packEpisodes, settings, nil)
 	} else {
 		candidates = make(map[episodeIdentity][]episodeMatch)
 		for _, hash := range hashes {
@@ -234,9 +234,12 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 				prep.rejected[hash] = "target_not_found"
 				continue
 			}
-			switch s.sourceGate().check(torrent, sourceFilter{}) {
+			switch s.sourceGate().check(inst.ID, torrent, sourceFilter{}) {
 			case sourceIncomplete:
 				prep.rejected[hash] = "incomplete"
+				continue
+			case sourceScheduledDelete:
+				prep.rejected[hash] = "scheduled_delete"
 				continue
 			case sourceErrored:
 				prep.rejected[hash] = "errored"

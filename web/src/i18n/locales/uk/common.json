@@ -896,5 +896,29 @@
       "empty": "Повідомлень ще немає. Тут з'являються результати цього сеансу.",
       "now": "зараз"
     }
+  },
+  "shortcuts": {
+    "commands": {
+      "openDashboard": "Відкрити Панель керування",
+      "openStatistics": "Відкрити Статистику",
+      "openSearch": "Відкрити Пошук",
+      "openCrossSeed": "Відкрити Cross-Seed",
+      "openAutomations": "Відкрити Автоматизації",
+      "openTransfers": "Відкрити Перенесення",
+      "openBackups": "Відкрити Резервні копії",
+      "openRss": "Відкрити RSS",
+      "openSettings": "Відкрити Налаштування",
+      "openLogs": "Відкрити Журнал",
+      "openInstance1": "Відкрити екземпляр 1",
+      "openInstance2": "Відкрити екземпляр 2",
+      "openInstance3": "Відкрити екземпляр 3",
+      "openInstance4": "Відкрити екземпляр 4",
+      "openInstance5": "Відкрити екземпляр 5",
+      "openInstance6": "Відкрити екземпляр 6",
+      "openInstance7": "Відкрити екземпляр 7",
+      "openInstance8": "Відкрити екземпляр 8",
+      "openInstance9": "Відкрити екземпляр 9",
+      "openUnified": "Відкрити Об'єднано"
+    }
   }
 }

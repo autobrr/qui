@@ -50,6 +50,7 @@ vi.mock("@/components/layout/Sidebar", () => ({ Sidebar: () => <div data-testid=
 vi.mock("@/components/layout/MobileFooterNav", () => ({ MobileFooterNav: () => <div data-testid="mobile-footer" /> }))
 vi.mock("@/components/layout/PageVersionBar", () => ({ PageVersionBar: () => null }))
 vi.mock("@/components/layout/RouteProgress", () => ({ RouteProgress: () => null }))
+vi.mock("@/components/layout/AppShellShortcuts", () => ({ AppShellShortcuts: () => null }))
 vi.mock("@/components/command-palette/CommandPalette", () => ({ CommandPalette: () => null }))
 vi.mock("@/components/transfers/TransferBatchToasts", () => ({ TransferBatchToasts: () => null }))
 vi.mock("@/components/konami/KonamiEasterEgg", () => ({ KonamiEasterEgg: () => null }))

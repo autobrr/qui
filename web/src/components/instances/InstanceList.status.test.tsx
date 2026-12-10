@@ -69,7 +69,7 @@ describe("the connection state of a row", () => {
 
   beforeEach(() => {
     stored = { id: 1, name: "seedbox", host: "http://127.0.0.1:8080", isActive: false, connected: false, hasDecryptionError: false } as InstanceResponse
-    finishTest = () => {}
+    const testResult = new Promise<{ connected: boolean; message?: string; error?: string }>((resolve) => { finishTest = resolve })
     server.use(
       http.get("*/api/instances", () => HttpResponse.json([stored])),
       http.put("*/api/instances/1/status", async ({ request }) => {
@@ -78,7 +78,7 @@ describe("the connection state of a row", () => {
         return HttpResponse.json(stored)
       }),
       http.post("*/api/instances/1/test", async () => {
-        const result = await new Promise<{ connected: boolean; message?: string; error?: string }>((resolve) => { finishTest = resolve })
+        const result = await testResult
         stored = { ...stored, connected: result.connected }
         return HttpResponse.json(result)
       })

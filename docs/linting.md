@@ -74,6 +74,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 | The top bar shows the logo and the Show sidebar button only through `HeaderBrand`, and a new sidebar state does not compile until `HeaderBrand` handles it | ESLint `no-restricted-imports` (the logo files and `usePersistedSidebarState`, in `Header.tsx` and `HeaderInstanceTitle.tsx`), the compiler |
 | Code asks `themeLook` (`web/src/utils/themeLook.ts`) which look and which colors a theme shows, and a theme that is always light or always dark says so in its file with `@lightOnly: true` or `@darkOnly: true` | ESLint `qui/theme-look`, the one-look tests of `web/scripts/theme-check.test.mjs` |
 | Icons inside `Button` size with `size-*` rather than `h-*`/`w-*`, which `Button` overrides to `size-4` | ESLint `qui/button-icon-size` |
+| Key listeners live only in the shortcut listener module (`web/src/lib/shortcuts/listener.ts`) | ESLint `qui/no-key-listener` |
 | Tests use `stubPhone` or spread `await importOriginal()` instead of partially mocking `@/hooks/useMediaQuery` | ESLint `qui/no-partial-media-query-mock`, `web/src/test/stubPhone.test.ts` |
 | File-specific ESLint overrides inherit the shared import, property, and syntax bans. `withModalGuard` in `web/scripts/modal-guard.mjs` puts the modal exemption after each block, so a later block cannot undo it | `web/scripts/eslint-config.test.mjs` |
 | Each ADR in `docs/adr/` has a number of its own | `TestNoTwoADRsShareANumber` |
@@ -127,7 +128,7 @@ The `testhook` key of `allowlist.json` holds the hooks from before the rule. Lik
 
 ### Suppressed ESLint Rules
 
-`web/eslint-suppressions.json` records the number of reports that each file had when a rule was added. ESLint fails a file that has more reports of the rule, or fewer. Fifteen rules have entries:
+`web/eslint-suppressions.json` records the number of reports that each file had when a rule was added. ESLint fails a file that has more reports of the rule, or fewer. Sixteen rules have entries:
 
 - `@typescript-eslint/consistent-type-assertions` reports each type cast (`value as Type`) outside the tests and `src/test`. `as const` and `satisfies` pass. ADR 0089 has the reason.
 - `@typescript-eslint/no-non-null-assertion` reports each `value!` outside the tests and `src/test`. Check the value, or give its source a type without `null` and `undefined`. ADR 0089 has the reason.
@@ -137,6 +138,7 @@ The `testhook` key of `allowlist.json` holds the hooks from before the rule. Lik
 - `qui/incognito-screen` reports a value that Incognito mode hides when it reaches the screen without the incognito module. See "Incognito Mode" below.
 - `qui/layer-order` reports an import from a folder of `web/src` that comes later in the folder order than the folder of the file. `layers` in `web/eslint.config.js` holds the order, and the tests are outside the rule. ADR 0076 has the reason.
 - `qui/no-direct-effect` reports each call of `useEffect`, `useLayoutEffect`, or `useInsertionEffect` outside the tests and outside the hooks in `effectHooks` of `web/eslint.config.js`. ADR 0073 has the reason.
+- `qui/no-key-listener` reports `addEventListener` with `keydown`, `keyup`, or `keypress`, assignments to `onkeydown`, `onkeyup`, or `onkeypress`, and imports of shortcut libraries (`react-hotkeys-hook`, `hotkeys-js`, `mousetrap`, `tinykeys`) outside the tests and `src/lib/shortcuts/listener.ts`.
 - `qui/no-partial-media-query-mock` reports `vi.mock("@/hooks/useMediaQuery", ...)` in tests when the factory omits `importOriginal`, which wipes out the other media-query hooks and constants.
 - `react-hooks/exhaustive-deps` reports a hook whose dependency list does not match the values that the hook reads.
 - `react-refresh/only-export-components` reports a file that exports a component and another value, because fast refresh then reloads the whole file.

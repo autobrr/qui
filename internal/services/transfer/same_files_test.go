@@ -65,7 +65,7 @@ func TestTransferSkipsTheCheckWhenEveryFileIsTheSameFileAsOnTheSource(t *testing
 				req.Placement.SavePath = transfer.Given(r.srcDir)
 			}
 			r.readBoth()
-			before := r.readsOfQBittorrent()
+			before := r.countFromHere()
 
 			record := r.run(req)
 

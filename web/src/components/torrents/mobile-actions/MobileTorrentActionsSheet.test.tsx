@@ -4,6 +4,8 @@
  */
 
 import { _resetClientSettingsForTests, markClientSettingsUnavailable, readClientSetting } from "@/lib/client-settings"
+import type { BulkActionCanRun, BulkActionId } from "@/lib/bulk-actions"
+import type { ActionTarget } from "@/lib/torrent-selection"
 import { makeTorrent } from "@/test/mockTorrent"
 import { stubPhone } from "@/test/stubPhone"
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react"
@@ -39,6 +41,14 @@ vi.mock("react-i18next", () => ({
 
 type SheetProps = ComponentProps<typeof MobileTorrentActionsSheet>
 
+function canRunWith(notOffered: readonly BulkActionId[] = []): BulkActionCanRun {
+  return (id, target) => {
+    if (notOffered.includes(id)) return { canRun: false, reason: "not-offered" }
+    if (id === "torrent.rename" && target.count !== 1) return { canRun: false, reason: "single-only" }
+    return { canRun: true }
+  }
+}
+
 function renderSheet(overrides: Partial<SheetProps> = {}) {
   const torrent = makeTorrent({ hash: "hash-1", name: "Alpha", auto_tmm: true, force_start: false, seq_dl: false, progress: 1 })
   const sheetShownAtPick: boolean[] = []
@@ -49,16 +59,25 @@ function renderSheet(overrides: Partial<SheetProps> = {}) {
   const onFilterCrossSeeds = vi.fn()
   const onCrossSeedSearch = vi.fn()
   const onManualCrossSeed = vi.fn()
+  const selectedTorrents = overrides.selectedTorrents ?? [torrent]
+  const effectiveSelectionCount = overrides.effectiveSelectionCount ?? selectedTorrents.length
+  const actionTarget: ActionTarget = overrides.actionTarget ?? {
+    kind: "ticks",
+    hashes: selectedTorrents.map(t => t.hash),
+    count: effectiveSelectionCount,
+    previewTorrents: selectedTorrents,
+  }
 
   const props: SheetProps = {
     open: true,
     onOpenChange,
+    actionTarget,
+    canRunBulkAction: canRunWith(),
     isAllSelected: false,
-    effectiveSelectionCount: 1,
-    selectedTorrents: [torrent],
+    effectiveSelectionCount,
+    selectedTorrents,
     singleSelectedTorrent: torrent,
     stateUnknownForSelection: false,
-    offer: { transfer: true, share: true },
     canFilterCrossSeeds: true,
     isFilteringCrossSeeds: false,
     onFilterCrossSeeds,
@@ -66,11 +85,7 @@ function renderSheet(overrides: Partial<SheetProps> = {}) {
     isCrossSeedSearching: false,
     onCrossSeedSearch,
     onManualCrossSeed,
-    supportsTorrentExport: true,
-    supportsRenameTorrent: true,
-    supportsSetComment: true,
     instanceId: 1,
-    isExporting: false,
     onPickBulkAction,
     ...overrides,
   }
@@ -126,11 +141,11 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.queryByRole("button", { name: "managementBar.topPriority" })).toBeNull()
 
     fireEvent.click(sheet.getByRole("button", { name: "managementBar.forceRecheck" }))
-    await picked({ action: "recheck" })
+    await picked("torrent.recheck")
 
     reopen()
     fireEvent.click(dialog().getByRole("button", { name: "managementBar.delete" }))
-    await picked({ action: "delete" })
+    await picked("torrent.delete")
   })
 
   it.each(["upright", "tablet"] as const)("on a %s screen, closes before it hands a pick to the next panel", async (screenKind) => {
@@ -140,7 +155,7 @@ describe("MobileTorrentActionsSheet", () => {
     fireEvent.click(dialog().getByRole("button", { name: "managementBar.delete" }))
 
     expect(props.onOpenChange).toHaveBeenCalledWith(false)
-    await picked({ action: "delete" })
+    await picked("torrent.delete")
     expect(sheetShownAtPick).toEqual([false])
   })
 
@@ -148,7 +163,7 @@ describe("MobileTorrentActionsSheet", () => {
     const { dialog, props, picked, reopen } = renderSheet()
 
     fireEvent.click(dialog().getByRole("button", { name: "managementBar.reannounce" }))
-    await picked({ action: "reannounce" })
+    await picked("torrent.reannounce")
 
     reopen()
     fireEvent.click(dialog().getByRole("button", { name: "actions.close" }))
@@ -172,7 +187,7 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.getByRole("button", { name: "contextMenu.copyMagnetLink" })).toBeTruthy()
 
     fireEvent.click(sheet.getByRole("button", { name: "renameSubmenu.renameTorrent" }))
-    await picked({ action: "renameTorrent" })
+    await picked("torrent.rename")
   })
 
   it("copies the names of the picked torrents and closes the sheet", async () => {
@@ -202,7 +217,7 @@ describe("MobileTorrentActionsSheet", () => {
   })
 
   it("hides Rename and Comment when the instance cannot do them", () => {
-    const { dialog } = renderSheet({ supportsRenameTorrent: false, supportsSetComment: false })
+    const { dialog } = renderSheet({ canRunBulkAction: canRunWith(["torrent.rename", "torrent.set-comment"]) })
     const sheet = dialog()
 
     fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.edit/ }))
@@ -296,7 +311,7 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.getByText(/mobileCards\.actionsSheet\.flags\.flagMixedPrompt/)).toBeTruthy()
 
     fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.flags\.flagMixedPrompt.*mobileCards\.actionsSheet\.flags\.disableAll/ }))
-    await picked({ action: "toggleAutoTMM", enable: false })
+    await picked("torrent.auto-tmm-off")
 
     reopen()
     sheet = dialog()
@@ -315,20 +330,20 @@ describe("MobileTorrentActionsSheet", () => {
     expect(autoTmmOff).toBeTruthy()
 
     fireEvent.click(forceStartOn)
-    await picked({ action: "forceStart", enable: true })
+    await picked("torrent.force-start-on")
 
     reopen()
     sheet = dialog()
     fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.control/ }))
     fireEvent.click(sheet.getByRole("button", { name: "mobileCards.actionsSheet.flags.autoTmm mobileCards.actionsSheet.flags.off" }))
-    await picked({ action: "toggleAutoTMM", enable: false })
+    await picked("torrent.auto-tmm-off")
   })
 
   it("keeps unavailable pins reachable in Edit mode so users can replace them", () => {
     localStorage.setItem(MOBILE_PINNED_ACTIONS_KEY, JSON.stringify(["transfer", "share", "filterCrossSeeds"]))
 
     const { dialog } = renderSheet({
-      offer: { transfer: false, share: false },
+      canRunBulkAction: canRunWith(["torrent.transfer", "torrent.share"]),
       canFilterCrossSeeds: false,
     })
     const sheet = dialog()
@@ -368,8 +383,7 @@ describe("MobileTorrentActionsSheet", () => {
     _resetClientSettingsForTests()
 
     const { dialog } = renderSheet({
-      offer: { transfer: false, share: false },
-      supportsTorrentExport: false,
+      canRunBulkAction: canRunWith(["torrent.transfer", "torrent.share", "torrent.export"]),
       canFilterCrossSeeds: false,
       canCrossSeedSearch: false,
       onCrossSeedSearch: undefined,
@@ -382,5 +396,23 @@ describe("MobileTorrentActionsSheet", () => {
 
     const editBtn = sheet.getByRole("button", { name: "mobileCards.actionsSheet.pinned.edit" })
     expect(editBtn.hasAttribute("disabled")).toBe(true)
+  })
+
+  it("loads stored MobileActionId pins and dispatches their BulkActionIds", async () => {
+    localStorage.setItem(MOBILE_PINNED_ACTIONS_KEY, JSON.stringify(["recheck", "forceStart", "setLocation"]))
+
+    const { dialog, picked, reopen } = renderSheet()
+    const sheet = dialog()
+
+    expect(sheet.getByRole("button", { name: "managementBar.forceRecheck" })).toBeTruthy()
+    expect(sheet.getByRole("button", { name: "contextMenu.forceStart" })).toBeTruthy()
+    expect(sheet.getByRole("button", { name: "managementBar.setLocation" })).toBeTruthy()
+
+    fireEvent.click(sheet.getByRole("button", { name: "contextMenu.forceStart" }))
+    await picked("torrent.force-start-on")
+
+    reopen()
+    fireEvent.click(dialog().getByRole("button", { name: "managementBar.setLocation" }))
+    await picked("torrent.set-location")
   })
 })

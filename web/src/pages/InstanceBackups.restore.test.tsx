@@ -5,11 +5,11 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from "@tanstack/react-router"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { useState } from "react"
 import { toast } from "sonner"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { server } from "@/test/msw/server"
@@ -57,8 +57,15 @@ const settings = {
   keepHourly: 0, keepDaily: 7, keepWeekly: 4, keepMonthly: 12, includeCategories: true, includeTags: true, includeSavePaths: true,
 }
 
+const nextPoll = () => act(() => vi.advanceTimersByTimeAsync(500))
+
 describe("InstanceBackups restore dialog", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("shows the progress of a restore that still runs when the dialog opens again, and keeps Execute off until it ends", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval"] })
     let running = false
     let finish: () => void = () => {}
     const restored = new Promise<void>(resolve => { finish = resolve })
@@ -89,7 +96,10 @@ describe("InstanceBackups restore dialog", () => {
     fireEvent.click(screen.getByRole("switch", { name: "backups.restore.dryRun" }))
     fireEvent.click(screen.getByRole("button", { name: "backups.restore.execute" }))
     fireEvent.click(await screen.findByRole("button", { name: "backups.restore.confirm.action" }))
-    await screen.findByRole("status", {}, { timeout: 3000 })
+    await vi.waitFor(async () => {
+      await nextPoll()
+      expect(screen.getByRole("status")).toBeTruthy()
+    })
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
@@ -100,7 +110,10 @@ describe("InstanceBackups restore dialog", () => {
     expect(screen.getByRole("button", { name: "backups.restore.runDryRun" }).hasAttribute("disabled")).toBe(true)
 
     finish()
-    await waitFor(() => expect(screen.queryByRole("status")).toBeNull(), { timeout: 3000 })
+    await vi.waitFor(async () => {
+      await nextPoll()
+      expect(screen.queryByRole("status")).toBeNull()
+    })
     expect(screen.getByRole("button", { name: "backups.restore.runDryRun" }).hasAttribute("disabled")).toBe(false)
     expect(screen.getByRole("button", { name: "backups.restore.refreshPlan" }).hasAttribute("disabled")).toBe(false)
   })

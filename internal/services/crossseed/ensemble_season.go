@@ -78,9 +78,9 @@ type ensembleGroup struct {
 	addedOn      int64
 }
 
-func (s *Service) buildEnsembleSeasonCandidates(torrents, packSource []*qbt.Torrent, copyAddedOn map[string]int64) []*qbt.Torrent {
+func (s *Service) buildEnsembleSeasonCandidates(instanceID int, torrents, packSource []*qbt.Torrent, copyAddedOn map[string]int64) []*qbt.Torrent {
 	packs := s.seededSeasonPacks(packSource)
-	groups := s.ensembleEpisodeGroups(torrents, copyAddedOn)
+	groups := s.ensembleEpisodeGroups(instanceID, torrents, copyAddedOn)
 
 	virtual := make([]*qbt.Torrent, 0, len(groups))
 	for key, group := range groups {
@@ -129,10 +129,10 @@ func (s *Service) seededSeasonPacks(packSource []*qbt.Torrent) map[ensembleGroup
 	return packs
 }
 
-func (s *Service) ensembleEpisodeGroups(torrents []*qbt.Torrent, copyAddedOn map[string]int64) map[ensembleGroupKey]*ensembleGroup {
+func (s *Service) ensembleEpisodeGroups(instanceID int, torrents []*qbt.Torrent, copyAddedOn map[string]int64) map[ensembleGroupKey]*ensembleGroup {
 	groups := make(map[ensembleGroupKey]*ensembleGroup)
 	for _, torrent := range torrents {
-		if s.sourceGate().check(torrent, sourceFilter{}) != sourcePass {
+		if s.sourceGate().check(instanceID, torrent, sourceFilter{}) != sourcePass {
 			continue
 		}
 		release := s.releaseCache.Parse(torrent.Name)

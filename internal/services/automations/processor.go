@@ -200,7 +200,7 @@ func applyRulesToTorrent(torrent *qbt.Torrent, rules []*models.Automation, exist
 			continue
 		}
 		answer := scope.answer(rule, torrent)
-		if answer == scopeSkipWindow || answer == scopeOtherTracker {
+		if answer == scopeSkipWindow || answer == scopeOtherTracker || answer == scopeNotScheduled {
 			continue
 		}
 		if state == nil {

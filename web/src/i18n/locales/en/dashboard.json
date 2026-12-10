@@ -36,7 +36,6 @@
     "altSpeedTurnOff": "Turn off alternative speed limits",
     "streamStatus": {
       "cached": "Showing cached dashboard snapshot while refreshing",
-      "fallback": "Refreshing dashboard stats",
       "error": "Stream issue; using fallback refresh"
     }
   },

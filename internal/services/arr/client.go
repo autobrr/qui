@@ -83,8 +83,7 @@ func (c *Client) Ping(ctx context.Context) error {
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		return fmt.Errorf("unexpected status %d: %s", resp.StatusCode, string(body))
+		return fmt.Errorf("unexpected status %d", resp.StatusCode)
 	}
 
 	var status SystemStatusResponse
@@ -136,8 +135,7 @@ func (c *Client) ParseTitleLookupResult(ctx context.Context, title string) (*Ext
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		return nil, fmt.Errorf("unexpected status %d: %s", resp.StatusCode, string(body))
+		return nil, fmt.Errorf("unexpected status %d", resp.StatusCode)
 	}
 
 	switch c.instanceType {
@@ -335,8 +333,7 @@ func (c *Client) getJSON(ctx context.Context, path string, params url.Values, ta
 		return errors.New("authentication failed: invalid API key")
 	}
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		return fmt.Errorf("unexpected status %d: %s", resp.StatusCode, string(body))
+		return fmt.Errorf("unexpected status %d", resp.StatusCode)
 	}
 	if err := json.NewDecoder(resp.Body).Decode(target); err != nil {
 		return fmt.Errorf("failed to decode response: %w", err)

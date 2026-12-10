@@ -60,6 +60,7 @@ type localMatchContext struct {
 
 	fileIDsFetched bool
 	sourceFileIDs  map[fsops.FileKey]struct{}
+	sourceIDsErr   error
 
 	candidateFilesErr error
 	verificationErr   error
@@ -82,10 +83,21 @@ func (m *localMatchContext) getSourceFiles() error {
 		return m.sourceFilesErr
 	}
 
-	normalizer := normalizerForService(m.svc)
-	m.sourceFiles = contentFiles(srcFiles, normalizer)
-	m.sourceData = newSameDataFiles(m.sourceSavePath, srcFiles, normalizer, false)
+	m.setSourceFiles(srcFiles)
 	return nil
+}
+
+func (m *localMatchContext) useSourceFiles(files qbt.TorrentFiles) {
+	if !m.fetched {
+		m.fetched = true
+		m.setSourceFiles(files)
+	}
+}
+
+func (m *localMatchContext) setSourceFiles(files qbt.TorrentFiles) {
+	normalizer := normalizerForService(m.svc)
+	m.sourceFiles = contentFiles(files, normalizer)
+	m.sourceData = newSameDataFiles(m.sourceSavePath, files, normalizer, false)
 }
 
 func (m *localMatchContext) getSourceFileIDs() map[fsops.FileKey]struct{} {
@@ -100,8 +112,9 @@ func (m *localMatchContext) getSourceFileIDs() map[fsops.FileKey]struct{} {
 
 	backend, err := m.svc.getBackendForInstance(m.ctx, m.sourceInstanceID, m.identity())
 	if err != nil {
+		m.sourceIDsErr = fmt.Errorf("resolve filesystem backend for instance %d: %w", m.sourceInstanceID, err)
 		if m.verificationErr == nil {
-			m.verificationErr = fmt.Errorf("resolve filesystem backend for instance %d: %w", m.sourceInstanceID, err)
+			m.verificationErr = m.sourceIDsErr
 		}
 		return nil
 	}
@@ -112,8 +125,11 @@ func (m *localMatchContext) getSourceFileIDs() map[fsops.FileKey]struct{} {
 			ids[key] = struct{}{}
 		}
 		return true
-	}); err != nil && m.verificationErr == nil {
-		m.verificationErr = fmt.Errorf("source torrent %s: %w", m.sourceHash, err)
+	}); err != nil {
+		m.sourceIDsErr = fmt.Errorf("source torrent %s: %w", m.sourceHash, err)
+		if m.verificationErr == nil {
+			m.verificationErr = m.sourceIDsErr
+		}
 	}
 	m.sourceFileIDs = ids
 	return m.sourceFileIDs

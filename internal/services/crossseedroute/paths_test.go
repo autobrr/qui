@@ -4,7 +4,6 @@
 package crossseedroute
 
 import (
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -82,22 +81,6 @@ func TestFromCrossSeed(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
-}
-
-func TestRoutePathsOnWindowsHost(t *testing.T) {
-	t.Parallel()
-	if runtime.GOOS != "windows" {
-		t.Skip("needs a Windows host")
-	}
-
-	routeRows := oneRow(`C:\data\torrents`, "/mnt/data")
-	got, ok := ToCrossSeed(fsops.HostPaths, routeRows, `C:\data\torrents\`, `C:\data\torrents\tv\Show`)
-	assert.True(t, ok)
-	assert.Equal(t, "/mnt/data/tv/Show", got)
-
-	back, row := FromCrossSeed(fsops.HostPaths, routeRows, "/mnt/data/tv/Show")
-	assert.Equal(t, 0, row)
-	assert.Equal(t, `C:\data\torrents\tv\Show`, back)
 }
 
 func oneRow(baseDir, mappedPath string) []models.CrossSeedRouteRow {

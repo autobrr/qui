@@ -43,22 +43,46 @@ export type CapabilityFlag = {
   [K in keyof InstanceCapabilities]-?: InstanceCapabilities[K] extends boolean | undefined ? K : never
 }[keyof InstanceCapabilities]
 
-export function useInstancesSupport(
+const EMPTY_INSTANCE_IDS: readonly number[] = []
+
+export function useInstancesCapabilities(
   instanceIds: readonly number[] | undefined,
-  capability: CapabilityFlag
-): boolean {
+  options: UseInstanceCapabilitiesOptions = {}
+): {
+  capabilitiesByInstance: Readonly<Record<number, InstanceCapabilities | undefined>>
+  activeInstanceIds: readonly number[]
+} {
+  const shouldEnable = options.enabled ?? true
   const { data: activeInstanceIds } = useQuery({
     queryKey: ["instances"],
     queryFn: () => api.getInstances(),
     enabled: false,
     select: (instances: InstanceResponse[]) => instances.filter(instance => instance.isActive).map(instance => instance.id),
   })
-  const ids = instanceIds ?? activeInstanceIds ?? []
+  const resolvedActiveIds = activeInstanceIds ?? EMPTY_INSTANCE_IDS
+  const ids = instanceIds ?? resolvedActiveIds
 
-  return useQueries({
-    queries: ids.map(id => ({ ...instanceCapabilitiesQuery(id), refetchOnMount: false })),
-    combine: results => results.length > 0 && results.every(result => result.data?.[capability] === true),
+  const capabilitiesByInstance = useQueries({
+    queries: ids.map(id => ({ ...instanceCapabilitiesQuery(id), enabled: shouldEnable, refetchOnMount: false })),
+    combine: (results): Record<number, InstanceCapabilities | undefined> => {
+      const capabilities: Record<number, InstanceCapabilities | undefined> = {}
+      ids.forEach((id, index) => {
+        capabilities[id] = results[index]?.data
+      })
+      return capabilities
+    },
   })
+
+  return { capabilitiesByInstance, activeInstanceIds: resolvedActiveIds }
+}
+
+export function useInstancesSupport(
+  instanceIds: readonly number[] | undefined,
+  capability: CapabilityFlag
+): boolean {
+  const { capabilitiesByInstance, activeInstanceIds } = useInstancesCapabilities(instanceIds)
+  const ids = instanceIds ?? activeInstanceIds
+  return ids.length > 0 && ids.every(id => capabilitiesByInstance[id]?.[capability] === true)
 }
 
 export function refreshChangedCapabilities(

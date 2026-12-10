@@ -80,6 +80,7 @@ const SYNCED_PREFIXES = [
   "qui-display-profile:",
   "qui-display-profile-entry:",
   "qui-display-profile-deleted:",
+  "qui-shortcut:",
 ]
 
 function isSyncedKey(key: string): boolean {

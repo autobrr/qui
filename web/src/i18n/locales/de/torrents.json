@@ -1852,6 +1852,7 @@
         "incomplete": "Der Download des Ziels ist unvollständig.",
         "not_settled": "Dieser Torrent wird noch verschoben oder geprüft. Versuche es erneut, wenn der Vorgang abgeschlossen ist.",
         "errored": "Dieser Torrent hat einen Fehler oder fehlende Dateien. Behebe das Problem und versuche es erneut.",
+        "scheduled_delete": "Für diesen Torrent ist eine Löschung geplant, daher fügt qui keine neuen Cross-Seeds dafür hinzu. Brich die geplante Löschung ab, um sie zu erlauben.",
         "no_episode_identity": "Die Episodennummer konnte nicht erkannt werden.",
         "file_list_unavailable": "Die Dateiliste des Ziels ist nicht verfügbar.",
         "episode_file_invalid": "Das Ziel muss genau eine abspielbare Datei mit der ausgewählten Episodenkennung enthalten.",

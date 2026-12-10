@@ -140,7 +140,11 @@ func (s *Server) pieceStatesOf(w http.ResponseWriter, param func(string) string)
 
 func (s *Server) export(w http.ResponseWriter, param func(string) string) {
 	t, ok := s.torrent(param("hash"))
-	if !ok || t.add == nil || t.NoExport {
+	switch {
+	case ok && t.ExportFail:
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	case !ok || t.add == nil || t.NoExport:
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}

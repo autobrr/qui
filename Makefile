@@ -172,7 +172,7 @@ mutation-web:
 BENCH_BASE ?= origin/develop
 
 bench-compare:
-	@go run ./scripts/benchcompare compare -base $(BENCH_BASE)
+	@go run ./scripts/benchcompare compare -base $(BENCH_BASE) -runs internal/qbittorrent.BenchmarkFilteredList=20
 
 CHANGED_FILES = { base=$$(git merge-base origin/develop HEAD 2>/dev/null || echo HEAD); git diff --name-only --diff-filter=d "$$base"; git ls-files --others --exclude-standard; } | sort -u
 CHANGED_GO_FIX_FILES = $(CHANGED_FILES) | grep '\.go$$' | grep -v '^scripts/arrcapture/' || true

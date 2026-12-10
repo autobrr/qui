@@ -563,7 +563,7 @@ func (cp *ClientPool) Close() error {
 			sm.StopTrackerHealthRefresh(client.instanceID)
 		}
 		sm.trackerHealthLoops.Wait()
-		sm.stopDebouncedSyncs()
+		sm.StopSyncsAfterWrites()
 	}
 	for _, client := range clients {
 		if owner := client.SyncOwner(); owner != nil {

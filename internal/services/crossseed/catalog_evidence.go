@@ -203,7 +203,7 @@ func (s *Service) findCatalogCandidate(ctx context.Context, req *FindCandidatesR
 		if !p.SourceHash.Is(torrent.Hash) {
 			continue
 		}
-		if s.sourceGate().check(torrent, req.sourceFilter) != sourcePass {
+		if s.sourceGate().check(p.SourceInstanceID, torrent, req.sourceFilter) != sourcePass {
 			return nil, errors.New("bound source incomplete or ineligible")
 		}
 		files, err := s.syncManager.GetTorrentFilesBatch(ctx, p.SourceInstanceID, []string{p.SourceHash.String()}, qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
