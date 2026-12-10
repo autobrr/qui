@@ -291,7 +291,7 @@ describe("Dashboard header", () => {
 })
 
 describe("Dashboard boot-cache hydration", () => {
-  it("suppresses the fallback status icon until fallback polling answers", async () => {
+  it("shows the saved numbers with no status icon while the stream connects", async () => {
     stubPhone("desktop")
     _resetClientSettingsForTests()
     seedAndMarkReady({})
@@ -333,15 +333,19 @@ describe("Dashboard boot-cache hydration", () => {
 
     expect(screen.getByText("Example")).toBeTruthy()
     expect(screen.queryByText("Loading")).toBeNull()
-    expect(screen.queryByRole("img", { name: "Refreshing dashboard stats" })).toBeNull()
 
     await act(async () => {
-      resolveFallback({ torrents: [], total: 5, stats: cachedStats })
+      resolveFallback({
+        torrents: [],
+        total: 5,
+        stats: { ...cachedStats, totalUploadSpeed: 2048 },
+        cacheMetadata: { source: "cache", age: 30, isStale: true },
+      })
     })
 
-    await waitFor(() => {
-      expect(screen.getByRole("img", { name: "Refreshing dashboard stats" })).toBeTruthy()
-    })
+    const row = screen.getByText("Example").closest("li") as HTMLElement
+    await within(row).findByText("2 KiB/s")
+    expect(within(row).queryAllByRole("img")).toEqual([])
 
     client.clear()
     vi.unstubAllGlobals()

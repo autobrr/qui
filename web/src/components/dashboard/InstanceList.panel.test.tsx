@@ -60,7 +60,6 @@ const sampleInstance: DashboardInstanceStats = {
   altSpeedEnabled: false,
   isLoading: false,
   error: null,
-  streamConnected: true,
   streamError: null,
   hasLiveDashboardStatsPayload: true,
   isDashboardStatsFallbackActive: false,
