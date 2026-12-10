@@ -404,6 +404,13 @@ export default withModalGuard(tseslint.config([
     },
   },
   {
+    files: ['src/**/*.{ts,tsx,js,jsx}'],
+    ignores: ['**/*.test.{ts,tsx,js,jsx}', '**/__tests__/**', 'src/test/**', 'src/lib/shortcuts/listener.ts'],
+    rules: {
+      'qui/no-key-listener': 'error',
+    },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**', 'src/test/**', ...Object.keys(effectHooks)],
     rules: {

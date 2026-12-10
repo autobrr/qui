@@ -15,6 +15,9 @@
   "src/components/command-palette/CommandPalette.tsx": {
     "qui/no-direct-effect": {
       "count": 2
+    },
+    "qui/no-key-listener": {
+      "count": 1
     }
   },
   "src/components/command-palette/CommandPaletteContent.tsx": {
@@ -130,6 +133,11 @@
   },
   "src/components/cross-seed/tabs.ts": {
     "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "src/components/dashboard/DashboardLayoutDock.tsx": {
+    "qui/no-key-listener": {
       "count": 1
     }
   },
@@ -376,6 +384,11 @@
       "count": 1
     }
   },
+  "src/components/kit/SelectionBar.tsx": {
+    "qui/no-key-listener": {
+      "count": 1
+    }
+  },
   "src/components/kit/use-pending-ids.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -407,6 +420,9 @@
     },
     "qui/no-direct-effect": {
       "count": 3
+    },
+    "qui/no-key-listener": {
+      "count": 1
     },
     "shadcn/no-arbitrary-values": {
       "count": 2
@@ -605,6 +621,9 @@
       "count": 1
     },
     "qui/entry-files": {
+      "count": 1
+    },
+    "qui/no-key-listener": {
       "count": 1
     },
     "shadcn/no-arbitrary-values": {
@@ -996,6 +1015,9 @@
   "src/components/torrents/SelectAllHotkey.tsx": {
     "qui/no-direct-effect": {
       "count": 1
+    },
+    "qui/no-key-listener": {
+      "count": 1
     }
   },
   "src/components/torrents/TagCategoryManagement.tsx": {
@@ -1205,6 +1227,11 @@
   },
   "src/components/torrents/details/TrackersTable.tsx": {
     "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "src/components/torrents/filter-sidebar/FilterSidebarFlyout.tsx": {
+    "qui/no-key-listener": {
       "count": 1
     }
   },
@@ -1495,6 +1522,9 @@
     },
     "qui/no-direct-effect": {
       "count": 1
+    },
+    "qui/no-key-listener": {
+      "count": 1
     }
   },
   "src/hooks/torrent-table/useTorrentTableColumns.ts": {
@@ -1621,6 +1651,9 @@
     },
     "qui/no-direct-effect": {
       "count": 1
+    },
+    "qui/no-key-listener": {
+      "count": 1
     }
   },
   "src/hooks/useManualRunCooldown.ts": {
@@ -1649,6 +1682,9 @@
     },
     "qui/no-direct-effect": {
       "count": 2
+    },
+    "qui/no-key-listener": {
+      "count": 1
     }
   },
   "src/hooks/usePersistedColumnSizing.ts": {
@@ -1778,6 +1814,9 @@
   },
   "src/hooks/useTorrentListEscape.ts": {
     "qui/no-direct-effect": {
+      "count": 1
+    },
+    "qui/no-key-listener": {
       "count": 1
     }
   },
@@ -1909,6 +1948,11 @@
   "src/lib/instance-marks.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 4
+    }
+  },
+  "src/lib/konami-egg.ts": {
+    "qui/no-key-listener": {
+      "count": 1
     }
   },
   "src/lib/manual-cross-seed.ts": {

@@ -6,6 +6,7 @@ import { incognitoScreen } from './incognito-screen-rule.mjs'
 import { layerOrder } from './layer-order-rule.mjs'
 import { noComments } from './no-comments-rule.mjs'
 import { noDirectEffect } from './no-direct-effect-rule.mjs'
+import { noKeyListener } from './no-key-listener-rule.mjs'
 import { noNativeTitle } from './no-native-title-rule.mjs'
 import { noPartialMediaQueryMock } from './no-partial-media-query-mock-rule.mjs'
 import { noRawTable } from './no-raw-table-rule.mjs'
@@ -21,6 +22,7 @@ export const quiPlugin = {
     'layer-order': layerOrder,
     'no-comments': noComments,
     'no-direct-effect': noDirectEffect,
+    'no-key-listener': noKeyListener,
     'no-native-title': noNativeTitle,
     'no-partial-media-query-mock': noPartialMediaQueryMock,
     'no-raw-table': noRawTable,
