@@ -6,7 +6,8 @@
 import { useState } from "react"
 
 import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
-import { parseDeleteLaterTerms, type DeleteLaterValues } from "@/lib/scheduled-delete"
+import { parseDeleteLaterTerms, valuesFromScheduledDelete, type DeleteLaterValues } from "@/lib/scheduled-delete"
+import type { ScheduledDeleteRow } from "@/types"
 
 export const DELETE_LATER_VALUES_KEY = "qui-delete-later-terms"
 
@@ -22,25 +23,46 @@ function parseValues(raw: string): DeleteLaterValues {
 
 const VALUES_SETTING = { defaultValue: FIRST_VALUES, parse: parseValues }
 
-export function useDeleteLater(open: boolean) {
+export function useDeleteLater(open: boolean, sharedSchedule?: ScheduledDeleteRow) {
   const [saved, setSaved] = useClientSetting(DELETE_LATER_VALUES_KEY, VALUES_SETTING)
-  const settled = useClientSettingsSettled()
-  const [later, setLater] = useState(false)
-  const [values, setValues] = useState(saved)
+  const settingsSettled = useClientSettingsSettled()
+  const initialValues = () => (sharedSchedule ? valuesFromScheduledDelete(sharedSchedule) : saved)
+  const [later, setLater] = useState(() => open && sharedSchedule !== undefined)
+  const [values, setValues] = useState(initialValues)
+  const [savedDeleteFiles, setSavedDeleteFiles] = useState<boolean>(() => sharedSchedule?.delete_files ?? false)
+  const [savedBlockCrossSeeds, setSavedBlockCrossSeeds] = useState<boolean>(() => Boolean(sharedSchedule?.block_cross_seeds))
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
-    if (open) setLater(false)
+    if (open) {
+      setLater(sharedSchedule !== undefined)
+      setValues(initialValues())
+      if (sharedSchedule) {
+        setSavedDeleteFiles(sharedSchedule.delete_files)
+        setSavedBlockCrossSeeds(Boolean(sharedSchedule.block_cross_seeds))
+      }
+    }
   }
   return {
     later,
-    settled,
+    settled: settingsSettled || sharedSchedule !== undefined,
+    hasSharedSchedule: sharedSchedule !== undefined,
     setLater: (checked: boolean) => {
       setLater(checked)
-      if (checked) setValues(saved)
+      if (checked) {
+        setValues(initialValues())
+        if (sharedSchedule) {
+          setSavedDeleteFiles(sharedSchedule.delete_files)
+          setSavedBlockCrossSeeds(Boolean(sharedSchedule.block_cross_seeds))
+        }
+      }
     },
     values,
     setValues,
+    deleteFiles: savedDeleteFiles,
+    setDeleteFiles: setSavedDeleteFiles,
+    blockCrossSeeds: savedBlockCrossSeeds,
+    setBlockCrossSeeds: setSavedBlockCrossSeeds,
     terms: parseDeleteLaterTerms(values),
     remember: () => setSaved(values),
   }

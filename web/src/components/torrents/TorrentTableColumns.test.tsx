@@ -129,6 +129,7 @@ describe("name column", () => {
       "Deletes after 7 days of seeding or at ratio 2.0, whichever comes first. The files go too.",
       "2d of seeding left.",
       "qui adds no new cross-seeds for this torrent.",
+      "Open Delete to change or cancel.",
     ].join(""))
   })
 

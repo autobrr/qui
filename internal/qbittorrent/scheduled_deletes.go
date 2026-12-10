@@ -9,6 +9,7 @@ type ScheduledDeleteRow struct {
 	SeedingTimeSeconds int64   `json:"seeding_time_seconds,omitzero"`
 	Ratio              float64 `json:"ratio,omitzero"`
 	DeleteFiles        bool    `json:"delete_files"`
+	BlockCrossSeeds    bool    `json:"block_cross_seeds,omitzero"`
 }
 
 type ScheduledDelete struct {

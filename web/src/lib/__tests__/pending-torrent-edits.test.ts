@@ -142,6 +142,18 @@ describe("predictRowEdit", () => {
     expect(predicted({ action: "setShareLimit", ratioLimit: 2 }, row("aa"))).toEqual({ ratio_limit: 2 })
   })
 
+  it("clears scheduled_delete on cancelScheduledDelete and restores it on rollback", () => {
+    const schedule = { seeding_time_seconds: 604800, ratio: 1, delete_files: false }
+    const rows = [row("aa", { scheduled_delete: schedule }), row("bb", { scheduled_delete: schedule })]
+    const id = beginTorrentEdit([{ instanceId: 1, hash: "aa" }], predictRowEdit({ action: "cancelScheduledDelete" }))
+
+    expect(applyTorrentEdits(rows, getTorrentEdits(), 1).rows.map(current => current.scheduled_delete)).toEqual([undefined, schedule])
+
+    dropTorrentEdit(id)
+
+    expect(applyTorrentEdits(rows, getTorrentEdits(), 1).rows.map(current => current.scheduled_delete)).toEqual([schedule, schedule])
+  })
+
   it("seeds a Share Limits dialog reopened before the reply with the action and the mode of the save, so a second save does not send the old ones back", () => {
     const current = row("aa", { ratio_limit: 1, share_limit_action: "RemoveWithContent", share_limits_mode: "MatchAny" })
     beginTorrentEdit([{ instanceId: 1, hash: "aa" }], predictRowEdit({ action: "setShareLimit", ratioLimit: 2, seedingTimeLimit: -2, inactiveSeedingTimeLimit: -2, shareLimitAction: "Stop", shareLimitsMode: "MatchAll" }))

@@ -9,10 +9,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { isBulkActionOffered, type BulkActionCanRun, type BulkActionId } from "@/lib/bulk-actions"
 import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
+import { hasScheduledDelete, scheduledDeleteCountSuffix } from "@/lib/scheduled-delete"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import { getToggleSelectionState } from "@/lib/torrent-utils"
 import type { Torrent } from "@/types"
-import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
+import { ChevronLeft, ChevronRight, TimerOff, Trash2 } from "lucide-react"
 import { useReducer } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -193,6 +194,8 @@ export function MobileTorrentActionsSheet({
   }
 
   const deleteAvailability = canRunBulkAction("torrent.delete", actionTarget)
+  const cancelScheduledAvailability = canRunBulkAction("torrent.cancel-scheduled-delete", actionTarget)
+  const scheduledCount = selectedTorrents.filter(hasScheduledDelete).length
   const isBulkDisabled = (id: BulkActionId) => !canRunBulkAction(id, actionTarget).canRun
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -433,19 +436,36 @@ export function MobileTorrentActionsSheet({
             onRunBulk={runBulk}
           />
 
-          {isBulkActionOffered(deleteAvailability) && (
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={!deleteAvailability.canRun}
-              onClick={() => runBulk("torrent.delete")}
-              onPointerDown={onDeleteIntent}
-              onFocus={onDeleteIntent}
-              className="mt-0.5 w-full"
-            >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-              {t("managementBar.delete")}
-            </Button>
+          {((isBulkActionOffered(cancelScheduledAvailability) && scheduledCount > 0) || isBulkActionOffered(deleteAvailability)) && (
+            <div className="mt-0.5 flex flex-col gap-2 border-t pt-3">
+              {isBulkActionOffered(cancelScheduledAvailability) && scheduledCount > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={!cancelScheduledAvailability.canRun}
+                  onClick={() => runBulk("torrent.cancel-scheduled-delete")}
+                  className="w-full"
+                >
+                  <TimerOff className="size-4" aria-hidden="true" />
+                  {t("scheduledDelete.cancel")}{scheduledDeleteCountSuffix(scheduledCount, effectiveSelectionCount, stateUnknownForSelection)}
+                </Button>
+              )}
+
+              {isBulkActionOffered(deleteAvailability) && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={!deleteAvailability.canRun}
+                  onClick={() => runBulk("torrent.delete")}
+                  onPointerDown={onDeleteIntent}
+                  onFocus={onDeleteIntent}
+                  className="w-full"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  {t("managementBar.delete")}
+                </Button>
+              )}
+            </div>
           )}
         </div>
       )}

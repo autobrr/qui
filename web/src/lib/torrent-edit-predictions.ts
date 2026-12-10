@@ -23,6 +23,7 @@ export interface PredictableRequest {
   downloadLimit?: number
   seedingTimeSeconds?: number
   ratio?: number
+  blockCrossSeeds?: boolean
 }
 
 const BUSY: RowEdit = { kind: "busy" }
@@ -88,9 +89,11 @@ export function predictRowEdit(request: PredictableRequest): RowEdit {
       const { seedingTimeSeconds, ratio } = request
       const terms = seedingTimeSeconds !== undefined ? { seedingTimeSeconds, ratio } : ratio !== undefined ? { ratio } : undefined
       if (!terms) return BUSY
-      const scheduled = scheduledDeleteRow(terms, request.deleteFiles ?? false)
+      const scheduled = scheduledDeleteRow(terms, request.deleteFiles ?? false, request.blockCrossSeeds ?? false)
       return { kind: "patch", patch: () => ({ scheduled_delete: scheduled }) }
     }
+    case "cancelScheduledDelete":
+      return { kind: "patch", patch: () => ({ scheduled_delete: undefined }) }
     default:
       return BUSY
   }

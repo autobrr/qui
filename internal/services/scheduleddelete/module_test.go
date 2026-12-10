@@ -220,7 +220,7 @@ func TestScheduledDeleteRowsFollowEachChangeAndAnnounceIt(t *testing.T) {
 	require.Equal(t, []int{instance.ID, instance.ID, instance.ID}, changed, "each change announces its instance")
 
 	want := map[string]qbittorrent.ScheduledDelete{
-		hashB: {AddedOn: 200, Row: &qbittorrent.ScheduledDeleteRow{Ratio: 1.5}},
+		hashB: {AddedOn: 200, Row: &qbittorrent.ScheduledDeleteRow{Ratio: 1.5, BlockCrossSeeds: true}},
 	}
 	require.Equal(t, want, module.ScheduledDeletes(instance.ID))
 	require.Equal(t, want, open().ScheduledDeletes(instance.ID), "a restart reads the rows back")

@@ -11,6 +11,7 @@ export const BULK_ACTION_IDS = [
   "torrent.recheck",
   "torrent.reannounce",
   "torrent.delete",
+  "torrent.cancel-scheduled-delete",
   "torrent.top-priority",
   "torrent.increase-priority",
   "torrent.decrease-priority",

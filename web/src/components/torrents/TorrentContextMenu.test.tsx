@@ -14,7 +14,7 @@ import { makeTorrent } from "@/test/mockTorrent"
 import { canRunBulkAction, type BulkActionCanRunContext } from "./bulk-actions/bulk-action-availability"
 import { BulkActionCategoriesContext } from "./bulk-actions/bulk-actions-context"
 import { TorrentContextMenu } from "./TorrentContextMenu"
-import type { BulkActionCanRun } from "@/lib/bulk-actions"
+import type { BulkActionCanRun, BulkActionPick } from "@/lib/bulk-actions"
 
 const mocks = vi.hoisted(() => ({
   copy: { copyNames: () => {}, copyHashes: () => {}, copyFullPaths: () => {}, copyMagnetLinks: () => {} },
@@ -71,5 +71,92 @@ describe("TorrentContextMenu", () => {
     expect(screen.getByRole("menuitem", { name: /^Export/ }).getAttribute("aria-disabled")).toBe("true")
     expect(screen.queryByRole("menuitem", { name: /^Transfer/ })).toBeNull()
     expect(screen.queryByRole("menuitem", { name: /^Share/ })).toBeNull()
+  })
+
+  describe("Cancel scheduled delete", () => {
+    const schedule = { seeding_time_seconds: 7 * 86400, ratio: 1, delete_files: false }
+    const scheduledA = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef51", scheduled_delete: schedule })
+    const scheduledB = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef52", scheduled_delete: schedule })
+    const unscheduled = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef53" })
+
+    function openMenuWith(options: {
+      torrents: ReturnType<typeof makeTorrent>[]
+      actionTarget?: ActionTarget
+      scheduledDelete?: boolean
+      onPick?: (pick: BulkActionPick) => void
+    }) {
+      const target: ActionTarget = options.actionTarget ?? {
+        kind: "ticks",
+        hashes: options.torrents.map(t => t.hash),
+        count: options.torrents.length,
+        previewTorrents: options.torrents,
+      }
+      const onPick = options.onPick ?? vi.fn<(pick: BulkActionPick) => void>()
+      const canRun: BulkActionCanRun = (id, t) => canRunBulkAction(id, t, {
+        instanceId: 1,
+        isSwitching: false,
+        scheduledDelete: options.scheduledDelete ?? false,
+        pending: { setLocation: false, export: false },
+      })
+      render(
+        <QueryClientProvider client={queryClient}>
+          <BulkActionCategoriesContext.Provider value={mocks.categories}>
+            <TorrentContextMenu
+              instanceId={1}
+              torrent={options.torrents[0]}
+              isSelected={options.torrents.length > 1 || target.kind === "selectAll"}
+              actionTarget={target}
+              onPick={onPick}
+              canRun={canRun}
+            >
+              <div>row</div>
+            </TorrentContextMenu>
+          </BulkActionCategoriesContext.Provider>
+        </QueryClientProvider>
+      )
+      fireEvent.contextMenu(screen.getByText("row"))
+      return { onPick }
+    }
+
+    it("hides Cancel scheduled delete while the Experimental feature is off", () => {
+      openMenuWith({ torrents: [scheduledA], scheduledDelete: false })
+      expect(screen.queryByRole("menuitem", { name: /^Cancel scheduled delete/ })).toBeNull()
+    })
+
+    it("hides Cancel scheduled delete when no loaded torrent has a schedule", () => {
+      openMenuWith({ torrents: [unscheduled], scheduledDelete: true })
+      expect(screen.queryByRole("menuitem", { name: /^Cancel scheduled delete/ })).toBeNull()
+    })
+
+    it("shows Cancel scheduled delete for one scheduled torrent and picks the cancel action", () => {
+      const { onPick } = openMenuWith({ torrents: [scheduledA], scheduledDelete: true })
+      const item = screen.getByRole("menuitem", { name: "Cancel scheduled delete" })
+      fireEvent.click(item)
+      expect(onPick).toHaveBeenCalledWith("torrent.cancel-scheduled-delete")
+    })
+
+    it("shows the count of scheduled torrents on a mixed selection", () => {
+      openMenuWith({ torrents: [scheduledA, unscheduled, scheduledB], scheduledDelete: true })
+      expect(screen.getByRole("menuitem", { name: "Cancel scheduled delete (2)" })).toBeTruthy()
+    })
+
+    it("shows (1) when one torrent in a multi-torrent selection is scheduled", () => {
+      openMenuWith({ torrents: [scheduledA, unscheduled], scheduledDelete: true })
+      expect(screen.getByRole("menuitem", { name: "Cancel scheduled delete (1)" })).toBeTruthy()
+    })
+
+    it("omits a partial count on Select all with unloaded rows", () => {
+      openMenuWith({
+        torrents: [scheduledA, scheduledB],
+        actionTarget: {
+          kind: "selectAll",
+          selectAll: { filters: { status: [], excludeStatus: [], categories: [], excludeCategories: [], tags: [], excludeTags: [], trackers: [], excludeTrackers: [] }, search: "" },
+          count: 50,
+          previewTorrents: [scheduledA, scheduledB],
+        },
+        scheduledDelete: true,
+      })
+      expect(screen.getByRole("menuitem", { name: "Cancel scheduled delete" })).toBeTruthy()
+    })
   })
 })

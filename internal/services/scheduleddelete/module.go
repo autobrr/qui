@@ -398,7 +398,12 @@ func (m *Module) publishRows(instanceID int) {
 	for hash, schedule := range schedules {
 		seedingTime, _ := schedule.Terms.SeedingTimeSeconds()
 		ratio, _ := schedule.Terms.Ratio()
-		values = append(values, qbittorrent.ScheduledDeleteRow{SeedingTimeSeconds: seedingTime, Ratio: ratio, DeleteFiles: schedule.Terms.DeleteFiles()})
+		values = append(values, qbittorrent.ScheduledDeleteRow{
+			SeedingTimeSeconds: seedingTime,
+			Ratio:              ratio,
+			DeleteFiles:        schedule.Terms.DeleteFiles(),
+			BlockCrossSeeds:    schedule.Terms.BlockCrossSeeds(),
+		})
 		rows[hash] = qbittorrent.ScheduledDelete{AddedOn: schedule.AddedOn, Row: &values[len(values)-1]}
 	}
 	m.rows[instanceID] = rows

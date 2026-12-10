@@ -38,6 +38,7 @@ function renderCompactRow(overrides: {
   displayTorrent?: Torrent
   incognitoMode?: boolean
   showCheckbox?: boolean
+  onClick?: (e: React.MouseEvent) => void
   onCheckboxChange?: (torrent: Torrent, rowId: string, checked: boolean) => void
 } = {}) {
   const torrent = overrides.torrent ?? makeTorrent({ name: "My Torrent", hash: "hash-1" })
@@ -50,7 +51,7 @@ function renderCompactRow(overrides: {
       isSelected={false}
       isRowSelected={false}
       showCheckbox={overrides.showCheckbox ?? true}
-      onClick={vi.fn()}
+      onClick={overrides.onClick ?? vi.fn()}
       onContextMenu={vi.fn()}
       onPointerDown={vi.fn()}
       onCheckboxPointerDown={vi.fn()}
@@ -93,6 +94,23 @@ describe("CompactRow", () => {
     await userEvent.tab()
 
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "scheduledDelete.mark" }))
+  })
+
+  it("does not fire the row click when clicking or activating the clock with Enter or Space", async () => {
+    const onClick = vi.fn()
+    renderCompactRow({
+      showCheckbox: false,
+      onClick,
+      torrent: makeTorrent({ name: "Scheduled", hash: "abcdef0123456789abcdef0123456789abcdef10", scheduled_delete: { ratio: 1, delete_files: false } }),
+    })
+
+    const clock = screen.getByRole("button", { name: "scheduledDelete.mark" })
+    await userEvent.click(clock)
+    clock.focus()
+    await userEvent.keyboard("{Enter}")
+    await userEvent.keyboard(" ")
+
+    expect(onClick).not.toHaveBeenCalled()
   })
 
   it("renders the torrent name when not in incognito mode", () => {

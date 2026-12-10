@@ -18,6 +18,7 @@ import { crossSeedAnalysisQueryOptions } from "@/hooks/useCrossSeedSearch"
 import { prefetchTorrentContextMenu } from "@/hooks/torrent-table/prefetchContextMenu"
 import { isBulkActionOffered, type BulkActionCanRun, type BulkActionId, type BulkActionPick } from "@/lib/bulk-actions"
 import { queryClient } from "@/lib/query-client"
+import { hasScheduledDelete, scheduledDeleteCountSuffix } from "@/lib/scheduled-delete"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import { getToggleSelectionState } from "@/lib/torrent-utils"
 import type { Torrent, TorrentFilters } from "@/types"
@@ -44,6 +45,7 @@ import {
   Sparkles,
   Sprout,
   Tag,
+  TimerOff,
   Trash2
 } from "lucide-react"
 import { memo, useCallback, useMemo, useState } from "react"
@@ -174,6 +176,8 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
   const exportAvailability = availabilityOf("torrent.export")
   const transferAvailability = availabilityOf("torrent.transfer")
   const shareAvailability = availabilityOf("torrent.share")
+  const cancelScheduledAvailability = availabilityOf("torrent.cancel-scheduled-delete")
+  const scheduledCount = torrents.filter(hasScheduledDelete).length
   const countSuffix = count > 1 ? ` (${count})` : ""
   const runState = selectionRunState(torrents, stateUnknownForSelection)
   const canFilterCrossSeeds = Boolean(onFilterChange) && supportsInstanceScopedActions
@@ -497,6 +501,15 @@ const TorrentContextMenuBody = memo(function TorrentContextMenuBody({
             </ContextMenuSubContent>
           </ContextMenuSub>
           <ContextMenuSeparator />
+          {isBulkActionOffered(cancelScheduledAvailability) && scheduledCount > 0 && (
+            <ContextMenuItem
+              onClick={() => onPick("torrent.cancel-scheduled-delete")}
+              disabled={!cancelScheduledAvailability.canRun}
+            >
+              <TimerOff className="mr-2 h-4 w-4" />
+              {t("scheduledDelete.cancel")}{scheduledDeleteCountSuffix(scheduledCount, count, stateUnknownForSelection)}
+            </ContextMenuItem>
+          )}
           <ContextMenuItem
             onClick={() => onPick("torrent.delete")}
             onPointerDown={() => onWarm?.("delete")}

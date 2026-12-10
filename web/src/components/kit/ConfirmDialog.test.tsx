@@ -80,6 +80,26 @@ describe("ConfirmDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
+  it("renders a secondary action in the footer beside Cancel and Confirm", () => {
+    const onSecondary = vi.fn()
+    render(
+      <ConfirmDialog
+        open
+        onOpenChange={() => {}}
+        title="Delete?"
+        description="Gone."
+        confirmLabel="Delete"
+        onConfirm={() => {}}
+        secondary={<button type="button" onClick={onSecondary}>Cancel scheduled delete</button>}
+      />
+    )
+
+    const secondary = screen.getByRole("button", { name: "Cancel scheduled delete" })
+    fireEvent.click(secondary)
+
+    expect(onSecondary).toHaveBeenCalledTimes(1)
+  })
+
   it("hands close focus to a caller-supplied onCloseAutoFocus and falls back to the opener when not prevented", async () => {
     const view = render(
       <>

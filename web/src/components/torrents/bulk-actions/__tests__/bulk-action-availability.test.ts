@@ -14,9 +14,12 @@ import type { InstanceCapabilities, Torrent } from "@/types"
 
 describe("canRunBulkAction", () => {
   const fullCaps = { supportsRenameTorrent: true, supportsSetComment: true, supportsTorrentExport: true } as InstanceCapabilities
+  const schedule = { seeding_time_seconds: 604800, ratio: 1, delete_files: false }
   const one = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef01" })
+  const scheduledOne = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef01", scheduled_delete: schedule })
   const two = [one, makeTorrent({ hash: "1234567890abcdef1234567890abcdef12345678" })]
   const oneTick: ActionTarget = { kind: "ticks", hashes: [one.hash], count: 1, previewTorrents: [one] }
+  const scheduledOneTick: ActionTarget = { kind: "ticks", hashes: [scheduledOne.hash], count: 1, previewTorrents: [scheduledOne] }
   const twoTicks: ActionTarget = { kind: "ticks", hashes: two.map(t => t.hash), count: 2, previewTorrents: two }
   const unifiedOne: ActionTarget = { kind: "ticks", hashes: [], targets: [{ instanceId: 7, hash: one.hash }], count: 1, previewTorrents: [{ ...one, instanceId: 7 } as Torrent] }
   const unifiedTwo: ActionTarget = {
@@ -32,13 +35,14 @@ describe("canRunBulkAction", () => {
     instanceId: 7,
     isSwitching: false,
     capabilitiesByInstance: { 7: fullCaps },
+    scheduledDelete: true,
     pending: { setLocation: false, export: false },
     ...overrides,
   })
 
   it("allows every Bulk action id for 1 ticked torrent on a capable instance", () => {
     for (const id of BULK_ACTION_IDS) {
-      expect(canRunBulkAction(id, oneTick, ctx()), id).toEqual({ canRun: true })
+      expect(canRunBulkAction(id, scheduledOneTick, ctx()), id).toEqual({ canRun: true })
     }
   })
 
@@ -72,6 +76,9 @@ describe("canRunBulkAction", () => {
     ["Share is not offered for >100 torrents", "torrent.share", selectAllTarget(101), {}, { canRun: false, reason: "not-offered" }],
     ["Transfer stays offered for Select all >100 on one instance", "torrent.transfer", selectAllTarget(101), {}, { canRun: true }],
     ["Transfer is not offered for a qui helper torrent", "torrent.transfer", { kind: "ticks", hashes: [one.hash], count: 1, previewTorrents: [makeTorrent({ hash: one.hash, qui_helper: "transfer" })] }, {}, { canRun: false, reason: "not-offered" }],
+    ["Cancel scheduled delete is not offered while the Experimental feature is off", "torrent.cancel-scheduled-delete", scheduledOneTick, { scheduledDelete: false }, { canRun: false, reason: "not-offered" }],
+    ["Cancel scheduled delete is not offered when no loaded torrent has a schedule", "torrent.cancel-scheduled-delete", oneTick, { scheduledDelete: true }, { canRun: false, reason: "not-offered" }],
+    ["Cancel scheduled delete is offered when a loaded torrent of a mixed selection has a schedule", "torrent.cancel-scheduled-delete", { kind: "ticks", hashes: [one.hash, two[1].hash], count: 2, previewTorrents: [scheduledOne, two[1]] }, { scheduledDelete: true }, { canRun: true }],
     ["Missing instance scope offers no Bulk action", "torrent.pause", oneTick, { instanceId: -1 }, { canRun: false, reason: "not-offered" }],
   ]
 
