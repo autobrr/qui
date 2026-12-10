@@ -36,7 +36,6 @@
     "altSpeedTurnOff": "关闭备用速度限制",
     "streamStatus": {
       "cached": "刷新时显示缓存的仪表盘快照",
-      "fallback": "正在刷新仪表盘统计信息",
       "error": "流出现问题；正在使用备用刷新"
     }
   },
