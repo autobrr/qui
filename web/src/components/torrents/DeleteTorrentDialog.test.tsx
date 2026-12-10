@@ -428,7 +428,7 @@ describe("DeleteTorrentDialog with Delete later", () => {
     expect(screen.queryByText(/already have a schedule/)).toBeNull()
 
     fireEvent.change(field("After seeding"), { target: { value: "21" } })
-    expect(screen.getByText("2 torrents already have a schedule. Their schedule will be replaced.")).not.toBeNull()
+    expect(screen.getByText("2 torrents already have a schedule. Their schedules will be replaced.")).not.toBeNull()
 
     fireEvent.click(deleteLater())
     expect(screen.getByRole("button", { name: "Delete 2 torrents" })).not.toBeNull()
@@ -438,7 +438,7 @@ describe("DeleteTorrentDialog with Delete later", () => {
   })
 
   it.each([
-    ["differing schedules", { count: 2, previewTorrents: [sA, sC] }, "Update schedule", "2 torrents already have a schedule. Their schedule will be replaced."],
+    ["differing schedules", { count: 2, previewTorrents: [sA, sC] }, "Update schedule", "2 torrents already have a schedule. Their schedules will be replaced."],
     ["a mixed selection", { count: 2, previewTorrents: [sA, seeded] }, "Schedule delete", "1 torrent already has a schedule. Its schedule will be replaced."],
     ["Select all", { count: 10, isAllSelected: true, previewTorrents: [sA, seeded] }, "Schedule delete", "Any existing schedules in this selection will be replaced."],
   ])("opens unticked for %s and shows %s with the replaced notice", (_, props, button, notice) => {

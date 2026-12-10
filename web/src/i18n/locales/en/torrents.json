@@ -2047,7 +2047,7 @@
     "update": "Update schedule",
     "cancel": "Cancel scheduled delete",
     "replace_one": "{{count}} torrent already has a schedule. Its schedule will be replaced.",
-    "replace_other": "{{count}} torrents already have a schedule. Their schedule will be replaced.",
+    "replace_other": "{{count}} torrents already have a schedule. Their schedules will be replaced.",
     "replaceSelectAll": "Any existing schedules in this selection will be replaced.",
     "days_one": "{{count, number}} day",
     "days_other": "{{count, number}} days",
