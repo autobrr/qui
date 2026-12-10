@@ -249,13 +249,8 @@ export function readKeyPress(
     return { kind: "ime" }
   }
 
-  if (platform !== "mac") {
-    if (event.getModifierState?.("AltGraph")) {
-      return { kind: "altgr" }
-    }
-    if (inTextField && event.ctrlKey && event.altKey) {
-      return { kind: "altgr" }
-    }
+  if (platform !== "mac" && event.getModifierState?.("AltGraph")) {
+    return { kind: "altgr" }
   }
 
   if (event.key === "Process") {
@@ -269,6 +264,10 @@ export function readKeyPress(
   const namedKey = readNamedKey(event.key)
   if (namedKey) {
     return buildPress(namedKey, event, platform, true)
+  }
+
+  if (platform !== "mac" && inTextField && event.ctrlKey && event.altKey) {
+    return { kind: "altgr" }
   }
 
   const hasCommandModifier = event.ctrlKey || event.metaKey || event.altKey
