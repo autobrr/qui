@@ -80,13 +80,31 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
   const publishedInstanceIds = published?.instanceIds
   const actionTarget = published?.actionTarget ?? EMPTY_ACTION_TARGET
   const listFacts = published?.listFacts
+  const listCapabilities = listFacts?.capabilities
+  const crossInstanceTargetIds = useMemo(() => {
+    if (instanceId <= 0 || actionTarget.kind !== "ticks" || !actionTarget.targets?.length) {
+      return EMPTY_INSTANCE_IDS
+    }
+    const ids = new Set<number>()
+    for (const target of actionTarget.targets) {
+      if (target.instanceId > 0 && target.instanceId !== instanceId) {
+        ids.add(target.instanceId)
+      }
+    }
+    return ids.size > 0 ? [...ids].sort((left, right) => left - right) : EMPTY_INSTANCE_IDS
+  }, [instanceId, actionTarget])
   const capabilityInstanceIds = useMemo(() => {
     if (instanceId < 0) return EMPTY_INSTANCE_IDS
-    if (instanceId > 0) return [instanceId]
+    if (instanceId > 0) {
+      if (crossInstanceTargetIds.length > 0) {
+        return listCapabilities ? crossInstanceTargetIds : [instanceId, ...crossInstanceTargetIds]
+      }
+      return [instanceId]
+    }
     return publishedInstanceIds
-  }, [instanceId, publishedInstanceIds])
+  }, [instanceId, publishedInstanceIds, crossInstanceTargetIds, listCapabilities])
   const { capabilitiesByInstance, activeInstanceIds } = useInstancesCapabilities(capabilityInstanceIds, {
-    enabled: instanceId === 0,
+    enabled: instanceId === 0 || crossInstanceTargetIds.length > 0,
   })
   const { data: metadata, isLoading: isMetadataLoading } = useInstanceMetadata(Math.max(instanceId, 0), {
     fallbackDelayMs: 1500,
@@ -244,7 +262,6 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
   }, [queryClient])
 
   const isSwitching = listFacts?.isSwitching ?? false
-  const listCapabilities = listFacts?.capabilities
   const effectiveCapabilities = useMemo(() => (
     instanceId > 0 && listCapabilities
       ? { ...capabilitiesByInstance, [instanceId]: listCapabilities }

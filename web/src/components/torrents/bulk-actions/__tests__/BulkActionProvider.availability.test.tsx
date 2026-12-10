@@ -109,6 +109,36 @@ describe("BulkActionProvider canRun", () => {
     expect(result.current.canRun("torrent.transfer", oneInstance)).toEqual({ canRun: true })
   })
 
+  it("loads capabilities for cross-instance targets on a single-instance page without extra single-instance fetches", async () => {
+    const pageCaps = { supportsRenameTorrent: true, supportsSetComment: true, supportsTorrentExport: true } as InstanceCapabilities
+    const pageTarget = ticks(HASH_A)
+    const { result } = renderProvider({ actionTarget: pageTarget, listFacts: { ...LIST_FACTS, capabilities: pageCaps } })
+    expect(result.current.canRun("torrent.export", pageTarget)).toEqual({ canRun: true })
+    expect(mockedApi.getInstanceCapabilities).not.toHaveBeenCalled()
+
+    const otherInstanceTarget: ActionTarget = {
+      kind: "ticks",
+      hashes: [],
+      targets: [{ instanceId: 9, hash: HASH_B }],
+      count: 1,
+      previewTorrents: [{ ...makeTorrent({ hash: HASH_B }), instanceId: 9 } as Torrent],
+    }
+    act(() => {
+      result.current.publish({
+        instanceId: INSTANCE_ID,
+        totalSize: 0,
+        excludedSize: 0,
+        actionTarget: otherInstanceTarget,
+        listFacts: { ...LIST_FACTS, isCrossInstance: true, capabilities: pageCaps },
+      })
+    })
+
+    await waitFor(() => expect(result.current.canRun("torrent.export", otherInstanceTarget)).toEqual({ canRun: true }))
+    expect(result.current.canRun("torrent.set-comment", otherInstanceTarget)).toEqual({ canRun: true })
+    expect(mockedApi.getInstanceCapabilities).toHaveBeenCalledTimes(1)
+    expect(mockedApi.getInstanceCapabilities).toHaveBeenCalledWith(9)
+  })
+
   it("marks only Set location as pending while a setLocation request is in flight", async () => {
     let settleLocation = () => {}
     mockedApi.bulkAction.mockReturnValueOnce(new Promise<void>(resolve => { settleLocation = resolve }))
