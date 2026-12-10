@@ -1851,7 +1851,7 @@
       "count": 1
     },
     "shadcn/no-arbitrary-values": {
-      "count": 4
+      "count": 2
     }
   },
   "src/lib/add-torrent-urls.ts": {
