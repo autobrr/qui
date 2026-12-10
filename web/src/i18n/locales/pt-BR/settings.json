@@ -15,6 +15,7 @@
     "notifications": "Notificações",
     "dateTime": "Data e Hora",
     "displayProfiles": "Perfis de exibição",
+    "keyboardShortcuts": "Atalhos de teclado",
     "statistics": "Estatísticas",
     "trackers": "Personalização de trackers",
     "premiumThemes": "Temas",
@@ -35,6 +36,7 @@
       "application": "Versão, atualizações e detalhes do servidor",
       "dateTime": "Fuso horário, formato de data e idioma",
       "displayProfiles": "Aparências salvas da lista de torrents",
+      "keyboardShortcuts": "Defina teclas para páginas e instâncias",
       "statistics": "O que o qui registra e por quanto tempo guarda",
       "trackers": "Renomeie trackers e una os domínios deles",
       "premiumThemes": "Temas, o menu de temas e sua licença",
@@ -1483,6 +1485,50 @@
     },
     "toasts": {
       "saveFailed": "Não foi possível salvar as configurações de MCP"
+    }
+  },
+  "shortcuts": {
+    "groupDescriptions": {
+      "navigation": "Abra páginas de qualquer lugar.",
+      "instances": "Abra instâncias ativas na ordem da barra lateral.",
+      "torrentActions": "Execute ações nos torrents marcados.",
+      "fixedKeys": "Teclas integradas. A paleta funciona em qualquer lugar; as demais, na lista de torrents."
+    },
+    "groups": {
+      "navigation": "Navegação",
+      "instances": "Instâncias",
+      "torrentActions": "Ações de torrent",
+      "fixedKeys": "Teclas fixas"
+    },
+    "fixedKeys": {
+      "openPalette": "Abre a paleta",
+      "focusSearch": "Coloca o foco no campo de busca",
+      "selectAll": "Seleciona tudo",
+      "moveRow": "Move uma linha",
+      "extendSelection": "Estende a seleção",
+      "openDetails": "Abre os detalhes",
+      "escape": "Fecha os detalhes, limpa a seleção ou limpa a busca",
+      "scrollList": "Rola a lista"
+    },
+    "addFor": "Adicionar atalho para {{command}}",
+    "changeKey": "Alterar {{key}} para {{command}}",
+    "removeKey": "Remover {{key}}",
+    "recorderLabel": "Gravar atalho para {{command}}",
+    "pressAKey": "Pressione uma tecla…",
+    "browserReservedHint": "Teclas reservadas pelo navegador ou pelo sistema, como Ctrl+T, não chegam aqui.",
+    "errors": {
+      "fixedKey": "{{key}} é uma tecla fixa: {{action}}",
+      "takenBy": "{{key}} já está em uso por {{command}}",
+      "ime": "Desative o método de entrada para gravar uma tecla",
+      "dead": "Teclas mortas se combinam com a próxima tecla e não podem fazer parte de um atalho",
+      "altgr": "AltGr digita caracteres, portanto não pode fazer parte de um atalho"
+    },
+    "inactiveReason": "Inativo — {{command}} usa {{key}}",
+    "status": {
+      "started": "Gravando atalho para {{command}}. Pressione uma tecla ou Esc para cancelar.",
+      "recorded": "{{key}} gravado para {{command}}.",
+      "cancelled": "Gravação cancelada.",
+      "removed": "{{key}} removido de {{command}}."
     }
   }
 }

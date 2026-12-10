@@ -863,6 +863,32 @@
       "openInstance8": "Apri istanza 8",
       "openInstance9": "Apri istanza 9",
       "openUnified": "Apri Unificato"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Maiusc",
+      "meta": "Meta",
+      "enter": "Invio",
+      "backspace": "Backspace",
+      "escape": "Esc",
+      "delete": "Canc",
+      "insert": "Ins",
+      "space": "Spazio",
+      "tab": "Tab",
+      "arrowUp": "Freccia su",
+      "arrowDown": "Freccia giù",
+      "arrowLeft": "Freccia sinistra",
+      "arrowRight": "Freccia destra",
+      "home": "Inizio",
+      "end": "Fine",
+      "pageUp": "Pag su",
+      "pageDown": "Pag giù",
+      "clear": "Cancella",
+      "contextMenu": "Menu",
+      "help": "Aiuto",
+      "pause": "Pausa",
+      "printScreen": "Stamp"
     }
   }
 }

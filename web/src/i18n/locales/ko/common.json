@@ -842,6 +842,32 @@
       "openInstance8": "인스턴스 8 열기",
       "openInstance9": "인스턴스 9 열기",
       "openUnified": "통합 열기"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "meta": "Meta",
+      "enter": "Enter",
+      "backspace": "Backspace",
+      "escape": "Esc",
+      "delete": "Delete",
+      "insert": "Insert",
+      "space": "Space",
+      "tab": "Tab",
+      "arrowUp": "위쪽 화살표",
+      "arrowDown": "아래쪽 화살표",
+      "arrowLeft": "왼쪽 화살표",
+      "arrowRight": "오른쪽 화살표",
+      "home": "Home",
+      "end": "End",
+      "pageUp": "Page Up",
+      "pageDown": "Page Down",
+      "clear": "Clear",
+      "contextMenu": "메뉴",
+      "help": "도움말",
+      "pause": "Pause",
+      "printScreen": "Print Screen"
     }
   }
 }

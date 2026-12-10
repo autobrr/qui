@@ -892,6 +892,32 @@
       "openInstance8": "Otevřít instanci 8",
       "openInstance9": "Otevřít instanci 9",
       "openUnified": "Otevřít Unifikované"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "meta": "Meta",
+      "enter": "Enter",
+      "backspace": "Backspace",
+      "escape": "Esc",
+      "delete": "Delete",
+      "insert": "Insert",
+      "space": "Mezerník",
+      "tab": "Tab",
+      "arrowUp": "Šipka nahoru",
+      "arrowDown": "Šipka dolů",
+      "arrowLeft": "Šipka vlevo",
+      "arrowRight": "Šipka vpravo",
+      "home": "Home",
+      "end": "End",
+      "pageUp": "Page Up",
+      "pageDown": "Page Down",
+      "clear": "Clear",
+      "contextMenu": "Menu",
+      "help": "Nápověda",
+      "pause": "Pause",
+      "printScreen": "Print Screen"
     }
   }
 }

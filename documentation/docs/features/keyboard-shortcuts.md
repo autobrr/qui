@@ -1,0 +1,40 @@
+---
+sidebar_position: 14.6
+title: Keyboard shortcuts in qui
+sidebar_label: Keyboard Shortcuts
+description: Set keyboard shortcuts to open pages and instances in qui, view fixed keys, and sync your shortcuts across browsers.
+---
+
+# Keyboard Shortcuts
+
+You can set keyboard shortcuts to jump straight to pages and qBittorrent instances without opening the [command palette](./command-palette.md) or reaching for the mouse.
+
+Every command starts with no shortcut assigned. Open **Settings › Keyboard shortcuts** in qui for the full list of commands and fixed keys.
+
+## Set a shortcut
+
+1. Open **Settings › Keyboard shortcuts**.
+2. Click **+** on a command row (or press Enter or Space while **+** is focused).
+3. Press the key or key combination you want to use.
+
+The shortcut saves immediately and works across qui right away. Your shortcuts are stored in your client settings and sync across your browsers.
+
+- **Add more than one key:** click **+** again on the same row to add a second shortcut.
+- **Replace a key:** click an existing shortcut on a row and press the new key.
+- **Remove a key:** click **×** next to the shortcut you want to remove (or move to it with Tab and activate it).
+- **Cancel recording:** press **Escape**, click **Cancel**, or press **Tab** to leave the field without changing anything.
+
+## Cross-platform keys
+
+When you record a shortcut with **Cmd** on macOS or **Ctrl** on Windows and Linux, qui stores it as a platform-neutral shortcut. A shortcut recorded as **Cmd+E** on macOS appears and works as **Ctrl+E** on Windows and Linux.
+
+## Keys that cannot be recorded
+
+- **Browser and system keys:** shortcuts reserved by your browser or operating system, such as **Ctrl+T** or **Cmd+W**, never reach qui while recording.
+- **Fixed keys:** qui keeps thirteen built-in keys fixed, including **Cmd/Ctrl+K** for the command palette and the navigation keys on the torrent list. **Settings › Keyboard shortcuts** lists all fixed keys at the bottom of the page.
+- **Input methods and AltGr:** turn off IME composition to record a key. Dead keys and AltGr combinations type characters and cannot be saved as shortcuts.
+- **Keys already in use:** each key can belong to only one command. If another command already uses a key, qui tells you which command holds it.
+
+## When shortcuts stay quiet
+
+Shortcuts do not run while you type in a text field, except navigation shortcuts with **Ctrl**, **Cmd**, or a function key (while keeping standard text editing keys). Shortcuts also stay quiet while a dialog, menu, popover, or the command palette is open, and when a key is not assigned to any command it passes through to the browser unchanged.

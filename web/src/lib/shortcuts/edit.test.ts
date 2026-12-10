@@ -1,0 +1,106 @@
+/*
+ * Copyright (c) 2026, s0up and the autobrr contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+// i18n-namespace: common
+
+import { describe, expect, it } from "vitest"
+import type { CommandDefinition } from "./commands"
+import {
+  addCommandShortcut,
+  removeCommandShortcut,
+  replaceCommandShortcut,
+  serializeStoredCommandShortcuts
+} from "./edit"
+import { parseRawStoredCommandShortcuts } from "./effective-set"
+
+const NAV_DASHBOARD: CommandDefinition<string, string> = {
+  id: "nav.dashboard",
+  labelKey: "shortcuts.commands.openDashboard",
+  group: "navigation",
+  place: "everywhere",
+  owner: "app-shell",
+  defaults: [],
+}
+
+const TORRENT_DELETE: CommandDefinition<string, string> = {
+  id: "torrent.delete",
+  labelKey: "shortcuts.commands.openLogs",
+  group: "torrent-actions",
+  place: "torrent-list",
+  owner: "bulk-actions",
+  defaults: ["delete", "backspace"],
+}
+
+describe("shortcut write helpers", () => {
+  it("adds shortcuts, keeps both ctrl+g and mod+g, restores removed defaults, and ignores duplicates", () => {
+    const first = addCommandShortcut(NAV_DASHBOARD, null, "g")
+    expect(first).toEqual({ added: ["g"], removed: [] })
+    expect(serializeStoredCommandShortcuts(first)).toBe("{\"added\":[\"g\"],\"removed\":[]}")
+
+    expect(addCommandShortcut(NAV_DASHBOARD, first, "g")).toEqual(first)
+    expect(addCommandShortcut(NAV_DASHBOARD, first, "bad+key")).toEqual(first)
+
+    const withCtrl = addCommandShortcut(NAV_DASHBOARD, null, "ctrl+g")
+    const withBoth = addCommandShortcut(NAV_DASHBOARD, withCtrl, "mod+g")
+    expect(withBoth).toEqual({ added: ["ctrl+g", "mod+g"], removed: [] })
+
+    expect(addCommandShortcut(TORRENT_DELETE, null, "delete")).toEqual({ added: [], removed: [] })
+    const restored = addCommandShortcut(TORRENT_DELETE, { added: [], removed: ["delete"] }, "delete")
+    expect(restored).toEqual({ added: [], removed: [] })
+    expect(serializeStoredCommandShortcuts(restored)).toBe("")
+  })
+
+  it("removes one of two added shortcuts, blanks when empty, and records removed defaults", () => {
+    const oneLeft = removeCommandShortcut(NAV_DASHBOARD, { added: ["g", "h"], removed: [] }, "g")
+    expect(oneLeft).toEqual({ added: ["h"], removed: [] })
+
+    const empty = removeCommandShortcut(NAV_DASHBOARD, oneLeft, "h")
+    expect(empty).toEqual({ added: [], removed: [] })
+    expect(serializeStoredCommandShortcuts(empty)).toBe("")
+
+    const defaultRemoved = removeCommandShortcut(TORRENT_DELETE, null, "backspace")
+    expect(defaultRemoved).toEqual({ added: [], removed: ["backspace"] })
+    expect(removeCommandShortcut(TORRENT_DELETE, defaultRemoved, "backspace")).toEqual(defaultRemoved)
+    expect(removeCommandShortcut(NAV_DASHBOARD, null, "x")).toEqual({ added: [], removed: [] })
+  })
+
+  it("replaces added and default shortcuts, restores removed defaults, and ignores already-held targets", () => {
+    const replacedInPlace = replaceCommandShortcut(NAV_DASHBOARD, { added: ["g", "h"], removed: [] }, "g", "mod+e")
+    expect(replacedInPlace).toEqual({ added: ["mod+e", "h"], removed: [] })
+
+    expect(replaceCommandShortcut(NAV_DASHBOARD, { added: ["g", "h"], removed: [] }, "g", "h")).toEqual({
+      added: ["g", "h"],
+      removed: [],
+    })
+    expect(replaceCommandShortcut(NAV_DASHBOARD, { added: ["g"], removed: [] }, "g", "g")).toEqual({
+      added: ["g"],
+      removed: [],
+    })
+
+    const replacedDefault = replaceCommandShortcut(TORRENT_DELETE, null, "delete", "d")
+    expect(replacedDefault).toEqual({ added: ["d"], removed: ["delete"] })
+
+    const restoredDefault = replaceCommandShortcut(TORRENT_DELETE, replacedDefault, "d", "delete")
+    expect(restoredDefault).toEqual({ added: [], removed: [] })
+    expect(serializeStoredCommandShortcuts(restoredDefault)).toBe("")
+
+    expect(replaceCommandShortcut(TORRENT_DELETE, null, "delete", "backspace")).toEqual({
+      added: [],
+      removed: [],
+    })
+  })
+
+  it("preserves unknown future key tokens during read-modify-write edits", () => {
+    const raw = JSON.stringify({ added: ["future+f25", "g"], removed: ["future-default"] })
+    const parsed = parseRawStoredCommandShortcuts(raw)
+    expect(parsed).toEqual({ added: ["future+f25", "g"], removed: ["future-default"] })
+
+    const afterAdd = addCommandShortcut(NAV_DASHBOARD, parsed, "h")
+    expect(afterAdd).toEqual({ added: ["future+f25", "g", "h"], removed: ["future-default"] })
+
+    const afterRemove = removeCommandShortcut(NAV_DASHBOARD, afterAdd, "g")
+    expect(afterRemove).toEqual({ added: ["future+f25", "h"], removed: ["future-default"] })
+  })
+})

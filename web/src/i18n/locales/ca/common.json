@@ -863,6 +863,32 @@
       "openInstance8": "Obre la instància 8",
       "openInstance9": "Obre la instància 9",
       "openUnified": "Obre Unificat"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Maj",
+      "meta": "Meta",
+      "enter": "Retorn",
+      "backspace": "Retrocés",
+      "escape": "Esc",
+      "delete": "Supr",
+      "insert": "Ins",
+      "space": "Espai",
+      "tab": "Tab",
+      "arrowUp": "Fletxa amunt",
+      "arrowDown": "Fletxa avall",
+      "arrowLeft": "Fletxa esquerra",
+      "arrowRight": "Fletxa dreta",
+      "home": "Inici",
+      "end": "Fi",
+      "pageUp": "Re Pàg",
+      "pageDown": "Av Pàg",
+      "clear": "Neteja",
+      "contextMenu": "Menú",
+      "help": "Ajuda",
+      "pause": "Pausa",
+      "printScreen": "Impr Pant"
     }
   }
 }

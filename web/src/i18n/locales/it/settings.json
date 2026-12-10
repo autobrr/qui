@@ -15,6 +15,7 @@
     "notifications": "Notifiche",
     "dateTime": "Ora e lingua",
     "displayProfiles": "Profili di visualizzazione",
+    "keyboardShortcuts": "Scorciatoie da tastiera",
     "statistics": "Statistiche",
     "trackers": "Personalizzazione tracker",
     "premiumThemes": "Temi",
@@ -35,6 +36,7 @@
       "application": "Versione, aggiornamenti e dettagli del server",
       "dateTime": "Fuso orario, formato della data e lingua",
       "displayProfiles": "Aspetti salvati dell'elenco dei torrent",
+      "keyboardShortcuts": "Imposta i tasti per pagine e istanze",
       "statistics": "Cosa registra qui e per quanto tempo lo conserva",
       "trackers": "Rinomina i tracker e unisci i loro domini",
       "premiumThemes": "Temi, menu dei temi e la tua licenza",
@@ -1483,6 +1485,50 @@
     },
     "toasts": {
       "saveFailed": "Impossibile salvare le impostazioni MCP"
+    }
+  },
+  "shortcuts": {
+    "groupDescriptions": {
+      "navigation": "Apri le pagine da ovunque.",
+      "instances": "Apri le istanze attive nell’ordine della barra laterale.",
+      "torrentActions": "Esegui azioni sui torrent selezionati.",
+      "fixedKeys": "Tasti integrati. La palette funziona ovunque; gli altri nell’elenco torrent."
+    },
+    "groups": {
+      "navigation": "Navigazione",
+      "instances": "Istanze",
+      "torrentActions": "Azioni torrent",
+      "fixedKeys": "Tasti fissi"
+    },
+    "fixedKeys": {
+      "openPalette": "Apre la palette",
+      "focusSearch": "Sposta il focus nel campo di ricerca",
+      "selectAll": "Seleziona tutto",
+      "moveRow": "Sposta di una riga",
+      "extendSelection": "Estende la selezione",
+      "openDetails": "Apre i dettagli",
+      "escape": "Chiude i dettagli, annulla la selezione o cancella la ricerca",
+      "scrollList": "Scorre l’elenco"
+    },
+    "addFor": "Aggiungi scorciatoia per {{command}}",
+    "changeKey": "Cambia {{key}} per {{command}}",
+    "removeKey": "Rimuovi {{key}}",
+    "recorderLabel": "Registra scorciatoia per {{command}}",
+    "pressAKey": "Premi un tasto…",
+    "browserReservedHint": "I tasti riservati dal browser o dal sistema, come Ctrl+T, non arrivano qui.",
+    "errors": {
+      "fixedKey": "{{key}} è un tasto fisso: {{action}}",
+      "takenBy": "{{key}} è già usato da {{command}}",
+      "ime": "Disattiva il metodo di input per registrare un tasto",
+      "dead": "I tasti morti si combinano con il tasto successivo e non possono far parte di una scorciatoia",
+      "altgr": "AltGr digita caratteri, quindi non può far parte di una scorciatoia"
+    },
+    "inactiveReason": "Non attiva — {{command}} usa {{key}}",
+    "status": {
+      "started": "Registrazione scorciatoia per {{command}}. Premi un tasto o Esc per annullare.",
+      "recorded": "Registrato {{key}} per {{command}}.",
+      "cancelled": "Registrazione annullata.",
+      "removed": "Rimosso {{key}} da {{command}}."
     }
   }
 }

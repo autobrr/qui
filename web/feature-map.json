@@ -199,6 +199,7 @@
           "indexers",
           "instances",
           "integrations",
+          "keyboard-shortcuts",
           "logs",
           "mcp",
           "notifications",

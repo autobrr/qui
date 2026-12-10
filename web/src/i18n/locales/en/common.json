@@ -863,6 +863,32 @@
       "openInstance8": "Open instance 8",
       "openInstance9": "Open instance 9",
       "openUnified": "Open Unified"
+    },
+    "keys": {
+      "ctrl": "Ctrl",
+      "alt": "Alt",
+      "shift": "Shift",
+      "meta": "Meta",
+      "enter": "Enter",
+      "backspace": "Backspace",
+      "escape": "Escape",
+      "delete": "Delete",
+      "insert": "Insert",
+      "space": "Space",
+      "tab": "Tab",
+      "arrowUp": "Arrow Up",
+      "arrowDown": "Arrow Down",
+      "arrowLeft": "Arrow Left",
+      "arrowRight": "Arrow Right",
+      "home": "Home",
+      "end": "End",
+      "pageUp": "Page Up",
+      "pageDown": "Page Down",
+      "clear": "Clear",
+      "contextMenu": "Menu",
+      "help": "Help",
+      "pause": "Pause",
+      "printScreen": "Print Screen"
     }
   }
 }

@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest"
-import { findFixedKey, type FixedKeyId } from "./fixed-keys"
+import { findFixedKey, FIXED_KEY_ROWS, fixedKeyDisplay, type FixedKeyId } from "./fixed-keys"
 import { readKeyPress, type KeyEventInput, type KeyPress, type Platform } from "./press"
 import { parseShortcut } from "./shortcut"
 
@@ -155,5 +155,15 @@ describe("findFixedKey", () => {
       }
     }
     expect(ids.size).toBe(13)
+  })
+
+  it("lists all thirteen fixed keys in FIXED_KEY_ROWS with presses that match findFixedKey", () => {
+    const listed = FIXED_KEY_ROWS.flatMap((row) => row.keys)
+    expect(listed).toHaveLength(13)
+    expect(new Set(listed.map((entry) => entry.id)).size).toBe(13)
+    for (const entry of listed) {
+      expect(findFixedKey(entry.press)?.id).toBe(entry.id)
+      expect(fixedKeyDisplay(entry.id).press).toEqual(entry.press)
+    }
   })
 })

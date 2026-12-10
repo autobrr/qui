@@ -19,12 +19,12 @@ export interface StoredCommandShortcuts {
   readonly removed: readonly string[]
 }
 
-export interface EffectiveCommandShortcut {
+export interface EffectiveCommandShortcut<Id extends string = CommandId> {
   readonly shortcut: string
   readonly press: KeyPress
   readonly source: "added" | "default"
   readonly active: boolean
-  readonly overriddenBy?: string
+  readonly overriddenBy?: Id
 }
 
 export interface ShortcutLookup<
@@ -39,10 +39,10 @@ export interface EffectiveShortcuts<
   Id extends string = CommandId,
   Owner extends string = CommandOwner
 > extends ShortcutLookup<Id, Owner> {
-  readonly byCommand: ReadonlyMap<Id, readonly EffectiveCommandShortcut[]>
+  readonly byCommand: ReadonlyMap<Id, readonly EffectiveCommandShortcut<Id>[]>
 }
 
-function parseShortcutList(value: unknown): string[] | null {
+function parseShortcutList(value: unknown, keepUnknown: boolean): string[] | null {
   if (value === undefined) return []
   if (!Array.isArray(value)) return null
   const result: string[] = []
@@ -50,12 +50,14 @@ function parseShortcutList(value: unknown): string[] | null {
     if (typeof item !== "string") continue
     const press = parseShortcut(item)
     if (press) result.push(formatShortcut(press))
+    else if (keepUnknown && item.trim() !== "") result.push(item)
   }
   return result
 }
 
-export function parseStoredCommandShortcuts(
-  raw: string | null | undefined
+function parseStoredObject(
+  raw: string | null | undefined,
+  keepUnknown: boolean
 ): StoredCommandShortcuts | null {
   if (raw == null || raw.trim() === "") return null
   let parsed: unknown
@@ -66,11 +68,28 @@ export function parseStoredCommandShortcuts(
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null
 
-  const added = "added" in parsed ? parseShortcutList(parsed.added) : []
-  const removed = "removed" in parsed ? parseShortcutList(parsed.removed) : []
+  const added = "added" in parsed ? parseShortcutList(parsed.added, keepUnknown) : []
+  const removed = "removed" in parsed ? parseShortcutList(parsed.removed, keepUnknown) : []
   if (added === null || removed === null) return null
 
   return { added, removed }
+}
+
+export function parseStoredCommandShortcuts(
+  raw: string | null | undefined
+): StoredCommandShortcuts | null {
+  return parseStoredObject(raw, false)
+}
+
+export function parseRawStoredCommandShortcuts(
+  raw: string | null | undefined
+): StoredCommandShortcuts | null {
+  return parseStoredObject(raw, true)
+}
+
+export function serializeStoredCommandShortcuts(stored: StoredCommandShortcuts): string {
+  if (stored.added.length === 0 && stored.removed.length === 0) return ""
+  return JSON.stringify({ added: stored.added, removed: stored.removed })
 }
 
 interface Winner<Id extends string, Owner extends string> {
@@ -101,8 +120,8 @@ export function buildEffectiveShortcuts<
 ): EffectiveShortcuts<Id, Owner> {
   const sorted = [...commands].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const parsedById = new Map<Id, StoredCommandShortcuts | null>()
-  const addedById = new Map<Id, EffectiveCommandShortcut[]>()
-  const defaultsById = new Map<Id, EffectiveCommandShortcut[]>()
+  const addedById = new Map<Id, EffectiveCommandShortcut<Id>[]>()
+  const defaultsById = new Map<Id, EffectiveCommandShortcut<Id>[]>()
 
   for (const command of sorted) {
     const raw = Object.prototype.hasOwnProperty.call(storedValues, command.id)
@@ -121,7 +140,7 @@ export function buildEffectiveShortcuts<
     rank: number,
     rawShortcut: string,
     source: "added" | "default",
-    target: EffectiveCommandShortcut[]
+    target: EffectiveCommandShortcut<Id>[]
   ) => {
     const press = parseShortcut(rawShortcut)
     if (!press || findFixedKey(press) !== null) return
@@ -169,7 +188,7 @@ export function buildEffectiveShortcuts<
     }
   }
 
-  const byCommand = new Map<Id, readonly EffectiveCommandShortcut[]>(
+  const byCommand = new Map<Id, readonly EffectiveCommandShortcut<Id>[]>(
     commands.map((command) => [
       command.id,
       [...(defaultsById.get(command.id) ?? []), ...(addedById.get(command.id) ?? [])],

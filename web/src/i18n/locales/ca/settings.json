@@ -15,6 +15,7 @@
     "notifications": "Notificacions",
     "dateTime": "Hora i idioma",
     "displayProfiles": "Perfils de visualització",
+    "keyboardShortcuts": "Dreceres de teclat",
     "statistics": "Estadístiques",
     "trackers": "Personalització de trackers",
     "premiumThemes": "Temes",
@@ -35,6 +36,7 @@
       "application": "Versió, actualitzacions i detalls del servidor",
       "dateTime": "Fus horari, format de data i idioma",
       "displayProfiles": "Aspectes desats de la llista de torrents",
+      "keyboardShortcuts": "Defineix tecles per a pàgines i instàncies",
       "statistics": "Què registra qui i quant de temps ho conserva",
       "trackers": "Canvia el nom dels trackers i fusiona els seus dominis",
       "premiumThemes": "Temes, el menú de temes i la teva llicència",
@@ -1483,6 +1485,50 @@
     },
     "toasts": {
       "saveFailed": "No s'han pogut desar els paràmetres MCP"
+    }
+  },
+  "shortcuts": {
+    "groupDescriptions": {
+      "navigation": "Obre pàgines des de qualsevol lloc.",
+      "instances": "Obre instàncies actives en l’ordre de la barra lateral.",
+      "torrentActions": "Executa accions als torrents marcats.",
+      "fixedKeys": "Tecles integrades. La paleta funciona a tot arreu; la resta, a la llista de torrents."
+    },
+    "groups": {
+      "navigation": "Navegació",
+      "instances": "Instàncies",
+      "torrentActions": "Accions de torrent",
+      "fixedKeys": "Tecles fixes"
+    },
+    "fixedKeys": {
+      "openPalette": "Obre la paleta",
+      "focusSearch": "Posa el focus al camp de cerca",
+      "selectAll": "Selecciona-ho tot",
+      "moveRow": "Mou una fila",
+      "extendSelection": "Amplia la selecció",
+      "openDetails": "Obre els detalls",
+      "escape": "Tanca els detalls, neteja la selecció o buida la cerca",
+      "scrollList": "Desplaça la llista"
+    },
+    "addFor": "Afegeix una drecera per a {{command}}",
+    "changeKey": "Canvia {{key}} per a {{command}}",
+    "removeKey": "Elimina {{key}}",
+    "recorderLabel": "Enregistra una drecera per a {{command}}",
+    "pressAKey": "Prem una tecla…",
+    "browserReservedHint": "Les tecles que reserva el navegador o el sistema, com ara Ctrl+T, no arriben aquí.",
+    "errors": {
+      "fixedKey": "{{key}} és una tecla fixa: {{action}}",
+      "takenBy": "{{key}} ja la fa servir {{command}}",
+      "ime": "Desactiva el mètode d’entrada per enregistrar una tecla",
+      "dead": "Les tecles mortes es combinen amb la tecla següent i no poden formar part d’una drecera",
+      "altgr": "AltGr escriu caràcters, de manera que no pot formar part d’una drecera"
+    },
+    "inactiveReason": "Inactiva — {{command}} fa servir {{key}}",
+    "status": {
+      "started": "S’està enregistrant una drecera per a {{command}}. Prem una tecla o Esc per cancel·lar.",
+      "recorded": "S’ha enregistrat {{key}} per a {{command}}.",
+      "cancelled": "Enregistrament cancel·lat.",
+      "removed": "S’ha eliminat {{key}} de {{command}}."
     }
   }
 }
