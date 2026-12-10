@@ -146,6 +146,22 @@ describe("setupPWAAutoUpdate preload error recovery", () => {
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
   })
 
+  it("lets Vite surface a later error when clearing the service worker outlasts the limit", async () => {
+    vi.useFakeTimers()
+    serviceWorker.clear.mockReturnValue(new Promise<void>(() => {}))
+
+    await setupFreshPWA()
+    const first = dispatchPreloadError()
+    vi.runAllTimers()
+    const later = dispatchPreloadError()
+    vi.useRealTimers()
+
+    expect(first.defaultPrevented).toBe(true)
+    expect(later.defaultPrevented).toBe(false)
+    expect(serviceWorker.clear).toHaveBeenCalledTimes(1)
+    expect(reload).not.toHaveBeenCalled()
+  })
+
   it("does not reload or clear when offline", async () => {
     setOnline(false)
     await setupFreshPWA()

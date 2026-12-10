@@ -3,14 +3,34 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { useSyncExternalStore } from "react"
+
 import { clearQuiServiceWorker } from "./lib/api"
 import { getBaseUrl, withBasePath } from "./lib/base-url"
 import { isDemo } from "./lib/demo"
 
 const PRELOAD_RELOAD_KEY = "qui_preload_reload_build"
+const BUILD_REPAIR_LIMIT_MS = 4000
 
 let hasRegistered = false
-let preloadReloading = false
+let repairingBuild = false
+const buildRepairListeners = new Set<() => void>()
+
+function setRepairingBuild(repairing: boolean): void {
+  repairingBuild = repairing
+  for (const listener of buildRepairListeners) listener()
+}
+
+function subscribeBuildRepair(listener: () => void): () => void {
+  buildRepairListeners.add(listener)
+  return () => {
+    buildRepairListeners.delete(listener)
+  }
+}
+
+export function useBuildRepairInProgress(): boolean {
+  return useSyncExternalStore(subscribeBuildRepair, () => repairingBuild)
+}
 
 function currentBuild(): string {
   return `${window.__QUI_VERSION__?.trim() ?? ""}@${window.__QUI_COMMIT__?.trim() ?? ""}`
@@ -18,7 +38,7 @@ function currentBuild(): string {
 
 function handlePreloadError(event: Event): void {
   if (!navigator.onLine) return
-  if (preloadReloading) {
+  if (repairingBuild) {
     event.preventDefault()
     return
   }
@@ -30,9 +50,10 @@ function handlePreloadError(event: Event): void {
     return
   }
   event.preventDefault()
-  preloadReloading = true
+  setRepairingBuild(true)
+  const limit = window.setTimeout(() => setRepairingBuild(false), BUILD_REPAIR_LIMIT_MS)
   void clearQuiServiceWorker().finally(() => {
-    preloadReloading = false
+    window.clearTimeout(limit)
     window.location.reload()
   })
 }
