@@ -30,6 +30,7 @@ import { useTrackerIcons } from "@/hooks/useTrackerIcons"
 import { instanceTrackersQueryOptions } from "@/hooks/useInstanceTrackers"
 import { prefetchTorrentDetails } from "@/hooks/useTorrentDetailTab"
 import { useQueryClient } from "@tanstack/react-query"
+import type { BulkActionId } from "@/lib/bulk-actions"
 import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
 import { buildTrackerCustomizationLookup, extractTrackerHost, getTrackerCustomizationsCacheKey, resolveShownTracker, type TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
@@ -68,7 +69,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { useTranslation } from "react-i18next"
 import { AddTorrentDialog } from "./AddTorrentDialog"
 import { MobileTorrentActionsSheet } from "./mobile-actions/MobileTorrentActionsSheet"
-import type { BulkActionPick } from "./bulk-actions/bulk-action-state"
 import { useBulkActions } from "./bulk-actions/bulk-actions-context"
 import { CopyGroupingNote } from "./CopyGroupingNote"
 import { TorrentListEmptyState } from "./TorrentListEmptyState"
@@ -271,7 +271,7 @@ function SwipeableCard({
   onLongPress: (torrent: Torrent) => void
   swipeOpen: boolean
   onSwipeOpenChange: (open: boolean) => void
-  onSwipeAction: (pick: BulkActionPick) => void
+  onSwipeAction: (pick: BulkActionId) => void
   onSwipeDeleteIntent: () => void
   incognito: IncognitoView
   selectionMode: boolean
@@ -713,7 +713,7 @@ function SwipeableCard({
 function SwipeActions({ stopped, dense, onAction, onDeleteIntent }: {
   stopped: boolean
   dense: boolean
-  onAction: (pick: BulkActionPick) => void
+  onAction: (pick: BulkActionId) => void
   onDeleteIntent: () => void
 }) {
   const { t } = useTranslation("torrents")
@@ -730,7 +730,7 @@ function SwipeActions({ stopped, dense, onAction, onDeleteIntent }: {
       <button
         type="button"
         aria-label={toggleLabel}
-        onClick={() => onAction({ action: stopped ? "resume" : "pause" })}
+        onClick={() => onAction(stopped ? "torrent.resume" : "torrent.pause")}
         className={cn(actionClass, "bg-secondary text-secondary-foreground")}
       >
         <ToggleIcon className={iconClass} />
@@ -739,7 +739,7 @@ function SwipeActions({ stopped, dense, onAction, onDeleteIntent }: {
       <button
         type="button"
         aria-label={t("managementBar.delete")}
-        onClick={() => onAction({ action: "delete" })}
+        onClick={() => onAction("torrent.delete")}
         onPointerDown={onDeleteIntent}
         onFocus={onDeleteIntent}
         className={cn(actionClass, "bg-destructive text-destructive-foreground")}
@@ -1075,9 +1075,9 @@ export function TorrentCardsMobile({
 
   const warmDelete = useCallback(() => warm("delete"), [warm])
 
-  const pickSwipeAction = useCallback((bulkPick: BulkActionPick) => {
+  const pickSwipeAction = useCallback((bulkPick: BulkActionId) => {
     pick(bulkPick)
-    if (bulkPick.action !== "delete") {
+    if (bulkPick !== "torrent.delete") {
       setSwipedKey(null)
     }
   }, [pick])
@@ -1097,7 +1097,7 @@ export function TorrentCardsMobile({
     dispatchSelection(selectAllButtonEvent(selection, totalCount))
   }, [dispatchSelection, selection, totalCount])
 
-  const pickBulkAction = useCallback((bulkPick: BulkActionPick) => {
+  const pickBulkAction = useCallback((bulkPick: BulkActionId) => {
     pick(bulkPick)
     setShowActionsSheet(false)
   }, [pick])
@@ -1364,7 +1364,7 @@ export function TorrentCardsMobile({
         >
           <div className="flex items-center justify-around h-16">
             <button
-              onClick={() => pickBulkAction({ action: "resume" })}
+              onClick={() => pickBulkAction("torrent.resume")}
               className="flex flex-col items-center justify-center gap-1 px-3 py-2 text-xs font-medium transition-colors min-w-0 flex-1 text-muted-foreground hover:text-foreground"
             >
               <Play className="h-5 w-5" />
@@ -1372,7 +1372,7 @@ export function TorrentCardsMobile({
             </button>
 
             <button
-              onClick={() => pickBulkAction({ action: "pause" })}
+              onClick={() => pickBulkAction("torrent.pause")}
               className="flex flex-col items-center justify-center gap-1 px-3 py-2 text-xs font-medium transition-colors min-w-0 flex-1 text-muted-foreground hover:text-foreground"
             >
               <Pause className="h-5 w-5" />
@@ -1380,7 +1380,7 @@ export function TorrentCardsMobile({
             </button>
 
             <button
-              onClick={() => pickBulkAction({ action: "setCategory" })}
+              onClick={() => pickBulkAction("torrent.set-category")}
               className="flex flex-col items-center justify-center gap-1 px-3 py-2 text-xs font-medium transition-colors min-w-0 flex-1 text-muted-foreground hover:text-foreground"
             >
               <Folder className="h-5 w-5" />
@@ -1388,7 +1388,7 @@ export function TorrentCardsMobile({
             </button>
 
             <button
-              onClick={() => pickBulkAction({ action: "setTags" })}
+              onClick={() => pickBulkAction("torrent.set-tags")}
               onPointerDown={() => warm("setTags")}
               onFocus={() => warm("setTags")}
               className="flex flex-col items-center justify-center gap-1 px-3 py-2 text-xs font-medium transition-colors min-w-0 flex-1 text-muted-foreground hover:text-foreground"

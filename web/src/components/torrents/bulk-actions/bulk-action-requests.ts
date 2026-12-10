@@ -14,31 +14,28 @@ import { toast } from "sonner"
 
 // i18n-namespace: torrents
 
-export const TORRENT_ACTIONS = {
-  PAUSE: "pause",
-  RESUME: "resume",
-  DELETE: "delete",
-  RECHECK: "recheck",
-  REANNOUNCE: "reannounce",
-  INCREASE_PRIORITY: "increasePriority",
-  DECREASE_PRIORITY: "decreasePriority",
-  TOP_PRIORITY: "topPriority",
-  BOTTOM_PRIORITY: "bottomPriority",
-  ADD_TAGS: "addTags",
-  REMOVE_TAGS: "removeTags",
-  SET_TAGS: "setTags",
-  SET_COMMENT: "setComment",
-  SET_CATEGORY: "setCategory",
-  TOGGLE_AUTO_TMM: "toggleAutoTMM",
-  FORCE_START: "forceStart",
-  SET_SHARE_LIMIT: "setShareLimit",
-  SET_UPLOAD_LIMIT: "setUploadLimit",
-  SET_DOWNLOAD_LIMIT: "setDownloadLimit",
-  SET_LOCATION: "setLocation",
-  TOGGLE_SEQUENTIAL_DOWNLOAD: "toggleSequentialDownload",
-} as const
-
-export type TorrentAction = typeof TORRENT_ACTIONS[keyof typeof TORRENT_ACTIONS]
+export type TorrentAction =
+  | "pause"
+  | "resume"
+  | "delete"
+  | "recheck"
+  | "reannounce"
+  | "increasePriority"
+  | "decreasePriority"
+  | "topPriority"
+  | "bottomPriority"
+  | "addTags"
+  | "removeTags"
+  | "setTags"
+  | "setComment"
+  | "setCategory"
+  | "toggleAutoTMM"
+  | "forceStart"
+  | "setShareLimit"
+  | "setUploadLimit"
+  | "setDownloadLimit"
+  | "setLocation"
+  | "toggleSequentialDownload"
 
 type TagBulkActionResult = {
   action: "add" | "remove"

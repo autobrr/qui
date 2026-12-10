@@ -7,6 +7,7 @@ import { ResponsiveDialog } from "@/components/kit/ResponsiveDialog"
 import { useHandoff } from "@/components/kit/use-handoff"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import type { BulkActionId } from "@/lib/bulk-actions"
 import { useClientSetting, useClientSettingsSettled } from "@/lib/client-settings"
 import { getToggleSelectionState } from "@/lib/torrent-utils"
 import type { Torrent } from "@/types"
@@ -14,7 +15,6 @@ import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
 import { useReducer } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
-import type { BulkActionPick } from "../bulk-actions/bulk-action-state"
 import { prefetchShareSettings } from "../share-prefetch"
 import { useTorrentCopyActions, type FetchTorrentField } from "../useTorrentCopyActions"
 import { MobileActionGroupList, type FlagStates } from "./MobileActionGroupList"
@@ -54,7 +54,7 @@ export interface MobileTorrentActionsSheetProps {
   supportsRenameTorrent: boolean
   supportsSetComment: boolean
   isExporting: boolean
-  onPickBulkAction: (pick: BulkActionPick) => void
+  onPickBulkAction: (pick: BulkActionId) => void
   onDeleteIntent?: () => void
   instanceId: number
   onFetchTorrentField?: FetchTorrentField
@@ -161,7 +161,7 @@ export function MobileTorrentActionsSheet({
   }
   const handoff = useHandoff(handleOpenChange)
 
-  const runBulk = (pick: BulkActionPick) => {
+  const runBulk = (pick: BulkActionId) => {
     handoff.handOff(() => onPickBulkAction(pick))
   }
 
@@ -190,22 +190,22 @@ export function MobileTorrentActionsSheet({
 
     switch (id) {
       case "recheck":
-        runBulk({ action: "recheck" })
+        runBulk("torrent.recheck")
         return
       case "reannounce":
-        runBulk({ action: "reannounce" })
+        runBulk("torrent.reannounce")
         return
       case "topPriority":
-        runBulk({ action: "topPriority" })
+        runBulk("torrent.top-priority")
         return
       case "increasePriority":
-        runBulk({ action: "increasePriority" })
+        runBulk("torrent.increase-priority")
         return
       case "decreasePriority":
-        runBulk({ action: "decreasePriority" })
+        runBulk("torrent.decrease-priority")
         return
       case "bottomPriority":
-        runBulk({ action: "bottomPriority" })
+        runBulk("torrent.bottom-priority")
         return
       case "filterCrossSeeds":
         handoff.handOff(onFilterCrossSeeds)
@@ -219,28 +219,28 @@ export function MobileTorrentActionsSheet({
         handoff.handOff(() => onManualCrossSeed(singleSelectedTorrent))
         return
       case "setShareLimit":
-        runBulk({ action: "setShareLimit" })
+        runBulk("torrent.set-share-limits")
         return
       case "setSpeedLimits":
-        runBulk({ action: "setSpeedLimits" })
+        runBulk("torrent.set-speed-limits")
         return
       case "setLocation":
-        runBulk({ action: "setLocation" })
+        runBulk("torrent.set-location")
         return
       case "transfer":
-        runBulk({ action: "transfer" })
+        runBulk("torrent.transfer")
         return
       case "share":
-        runBulk({ action: "share" })
+        runBulk("torrent.share")
         return
       case "export":
-        runBulk({ action: "export" })
+        runBulk("torrent.export")
         return
       case "renameTorrent":
-        runBulk({ action: "renameTorrent" })
+        runBulk("torrent.rename")
         return
       case "setComment":
-        runBulk({ action: "setComment" })
+        runBulk("torrent.set-comment")
         return
       case "copyName":
         runCopy(copy.copyNames)
@@ -430,7 +430,7 @@ export function MobileTorrentActionsSheet({
           <Button
             type="button"
             variant="destructive"
-            onClick={() => runBulk({ action: "delete" })}
+            onClick={() => runBulk("torrent.delete")}
             onPointerDown={onDeleteIntent}
             onFocus={onDeleteIntent}
             className="mt-0.5 w-full"

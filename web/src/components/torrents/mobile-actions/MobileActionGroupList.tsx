@@ -5,11 +5,11 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import type { BulkActionId } from "@/lib/bulk-actions"
 import { cn } from "@/lib/utils"
 import { Pin } from "lucide-react"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
-import type { BulkActionPick } from "../bulk-actions/bulk-action-state"
 import { actionLabel, flagBulkAction, renderActionIcon } from "./mobile-actions-meta"
 import {
   MAX_PINNED_MOBILE_ACTIONS,
@@ -37,7 +37,7 @@ interface MobileActionGroupListProps {
   disabledReason?: (id: MobileActionId) => string | undefined
   onRunAction: (id: MobileActionId) => void
   onActionIntent: (id: MobileActionId) => void
-  onRunBulk: (pick: BulkActionPick) => void
+  onRunBulk: (pick: BulkActionId) => void
   onTogglePin: (id: MobileActionId) => void
 }
 

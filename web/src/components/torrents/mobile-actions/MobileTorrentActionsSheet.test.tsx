@@ -126,11 +126,11 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.queryByRole("button", { name: "managementBar.topPriority" })).toBeNull()
 
     fireEvent.click(sheet.getByRole("button", { name: "managementBar.forceRecheck" }))
-    await picked({ action: "recheck" })
+    await picked("torrent.recheck")
 
     reopen()
     fireEvent.click(dialog().getByRole("button", { name: "managementBar.delete" }))
-    await picked({ action: "delete" })
+    await picked("torrent.delete")
   })
 
   it.each(["upright", "tablet"] as const)("on a %s screen, closes before it hands a pick to the next panel", async (screenKind) => {
@@ -140,7 +140,7 @@ describe("MobileTorrentActionsSheet", () => {
     fireEvent.click(dialog().getByRole("button", { name: "managementBar.delete" }))
 
     expect(props.onOpenChange).toHaveBeenCalledWith(false)
-    await picked({ action: "delete" })
+    await picked("torrent.delete")
     expect(sheetShownAtPick).toEqual([false])
   })
 
@@ -148,7 +148,7 @@ describe("MobileTorrentActionsSheet", () => {
     const { dialog, props, picked, reopen } = renderSheet()
 
     fireEvent.click(dialog().getByRole("button", { name: "managementBar.reannounce" }))
-    await picked({ action: "reannounce" })
+    await picked("torrent.reannounce")
 
     reopen()
     fireEvent.click(dialog().getByRole("button", { name: "actions.close" }))
@@ -172,7 +172,7 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.getByRole("button", { name: "contextMenu.copyMagnetLink" })).toBeTruthy()
 
     fireEvent.click(sheet.getByRole("button", { name: "renameSubmenu.renameTorrent" }))
-    await picked({ action: "renameTorrent" })
+    await picked("torrent.rename")
   })
 
   it("copies the names of the picked torrents and closes the sheet", async () => {
@@ -296,7 +296,7 @@ describe("MobileTorrentActionsSheet", () => {
     expect(sheet.getByText(/mobileCards\.actionsSheet\.flags\.flagMixedPrompt/)).toBeTruthy()
 
     fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.flags\.flagMixedPrompt.*mobileCards\.actionsSheet\.flags\.disableAll/ }))
-    await picked({ action: "toggleAutoTMM", enable: false })
+    await picked("torrent.auto-tmm-off")
 
     reopen()
     sheet = dialog()
@@ -315,13 +315,13 @@ describe("MobileTorrentActionsSheet", () => {
     expect(autoTmmOff).toBeTruthy()
 
     fireEvent.click(forceStartOn)
-    await picked({ action: "forceStart", enable: true })
+    await picked("torrent.force-start-on")
 
     reopen()
     sheet = dialog()
     fireEvent.click(sheet.getByRole("button", { name: /mobileCards\.actionsSheet\.groups\.control/ }))
     fireEvent.click(sheet.getByRole("button", { name: "mobileCards.actionsSheet.flags.autoTmm mobileCards.actionsSheet.flags.off" }))
-    await picked({ action: "toggleAutoTMM", enable: false })
+    await picked("torrent.auto-tmm-off")
   })
 
   it("keeps unavailable pins reachable in Edit mode so users can replace them", () => {
@@ -382,5 +382,23 @@ describe("MobileTorrentActionsSheet", () => {
 
     const editBtn = sheet.getByRole("button", { name: "mobileCards.actionsSheet.pinned.edit" })
     expect(editBtn.hasAttribute("disabled")).toBe(true)
+  })
+
+  it("loads stored MobileActionId pins and dispatches their BulkActionIds", async () => {
+    localStorage.setItem(MOBILE_PINNED_ACTIONS_KEY, JSON.stringify(["recheck", "forceStart", "setLocation"]))
+
+    const { dialog, picked, reopen } = renderSheet()
+    const sheet = dialog()
+
+    expect(sheet.getByRole("button", { name: "managementBar.forceRecheck" })).toBeTruthy()
+    expect(sheet.getByRole("button", { name: "contextMenu.forceStart" })).toBeTruthy()
+    expect(sheet.getByRole("button", { name: "managementBar.setLocation" })).toBeTruthy()
+
+    fireEvent.click(sheet.getByRole("button", { name: "contextMenu.forceStart" }))
+    await picked("torrent.force-start-on")
+
+    reopen()
+    fireEvent.click(dialog().getByRole("button", { name: "managementBar.setLocation" }))
+    await picked("torrent.set-location")
   })
 })

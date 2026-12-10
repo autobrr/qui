@@ -9,7 +9,7 @@ import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/api", () => ({
-  api: { bulkAction: vi.fn(), getDeleteCrossSeeds: vi.fn(), getUnregisteredDeleteWarning: vi.fn(), addCrossSeedBlocklist: vi.fn(), renameTorrent: vi.fn(), getTorrents: vi.fn() },
+  api: { bulkAction: vi.fn(), getDeleteCrossSeeds: vi.fn(), getUnregisteredDeleteWarning: vi.fn(), addCrossSeedBlocklist: vi.fn(), renameTorrent: vi.fn(), getTorrents: vi.fn(), exportTorrent: vi.fn() },
 }))
 
 vi.mock("sonner", () => ({
@@ -75,6 +75,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { useBulkActions } from "../bulk-actions-context"
 import { TorrentSelectionProvider, useTorrentSelectionContext, type TorrentSelectionSummary } from "@/contexts/TorrentSelectionContext"
 import { api } from "@/lib/api"
+import { BULK_ACTION_IDS, type BulkActionId } from "@/lib/bulk-actions"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { resetPendingListRefetchesForTests } from "../bulk-action-requests"
 import { applyTorrentEdits, getTorrentEdits, resetTorrentEditsForTests } from "@/lib/pending-torrent-edits"
@@ -195,7 +196,7 @@ describe("bulk action module - requests", () => {
   it("sends a pick for the published Action target to the instance of the page", async () => {
     const { result } = renderModule({ actionTarget: ticks("h1", "h2"), instanceIds: [INSTANCE_ID] })
 
-    act(() => result.current.pick({ action: "pause" }))
+    act(() => result.current.pick("torrent.pause"))
     await flush()
 
     expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action: "pause", hashes: ["h1", "h2"], selectAll: false, instanceIds: [INSTANCE_ID] })]])
@@ -205,7 +206,7 @@ describe("bulk action module - requests", () => {
   it("sends the direction of a toggle and names it in the toast", async () => {
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "toggleSequentialDownload", enable: false }))
+    act(() => result.current.pick("torrent.sequential-download-off"))
     await flush()
 
     expect(mockedApi.bulkAction.mock.calls[0][1]).toMatchObject({ action: "toggleSequentialDownload", enable: false })
@@ -216,7 +217,7 @@ describe("bulk action module - requests", () => {
     mockedApi.bulkAction.mockRejectedValueOnce(new Error("qbit down"))
     const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
 
-    act(() => result.current.pick({ action: "topPriority" }))
+    act(() => result.current.pick("torrent.top-priority"))
     await flush()
 
     expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.topPriority/2", { description: "qbit down", action: expect.objectContaining({ label: "actionToasts.tryAgain" }) })
@@ -225,7 +226,7 @@ describe("bulk action module - requests", () => {
   it("resume uses the 2000ms refetch branch", async () => {
     const { result, refetchSpy } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "resume" }))
+    act(() => result.current.pick("torrent.resume"))
     await flush()
 
     refetchSpy.mockClear()
@@ -244,7 +245,7 @@ describe("bulk action module - requests", () => {
   it("schedules a follow-up list refetch after the first one", async () => {
     const { result, refetchSpy } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "pause" }))
+    act(() => result.current.pick("torrent.pause"))
     await flush()
     expect(mockedApi.bulkAction).toHaveBeenCalledTimes(1)
     expect(countListRefetches(refetchSpy)).toBe(0)
@@ -263,8 +264,8 @@ describe("bulk action module - requests", () => {
   it("a burst of picks collapses into one trailing refetch pair", async () => {
     const { result, refetchSpy } = renderModule({ actionTarget: ticks("h1") })
 
-    for (const action of ["pause", "resume", "pause", "resume", "pause"] as const) {
-      act(() => result.current.pick({ action }))
+    for (const action of ["torrent.pause", "torrent.resume", "torrent.pause", "torrent.resume", "torrent.pause"] as const) {
+      act(() => result.current.pick(action))
       await flush()
     }
     expect(mockedApi.bulkAction).toHaveBeenCalledTimes(5)
@@ -280,7 +281,7 @@ describe("bulk action module - confirmations", () => {
   it("asks before a Recheck of more than 1 torrent, and runs a Recheck of 1 torrent at once", async () => {
     const { result, publish } = renderModule({ actionTarget: ticks("h1", "h2") })
 
-    act(() => result.current.pick({ action: "recheck" }))
+    act(() => result.current.pick("torrent.recheck"))
     await flush()
     expect(alertTitle()).toBe("recheckDialog.title/2")
     expect(mockedApi.bulkAction).not.toHaveBeenCalled()
@@ -291,7 +292,7 @@ describe("bulk action module - confirmations", () => {
     expect(alertTitle()).toBeNull()
 
     publish({ actionTarget: ticks("solo") })
-    act(() => result.current.pick({ action: "reannounce" }))
+    act(() => result.current.pick("torrent.reannounce"))
     await flush()
     expect(alertTitle()).toBeNull()
     expect(mockedApi.bulkAction.mock.calls[1]).toEqual([INSTANCE_ID, expect.objectContaining({ action: "reannounce", hashes: ["solo"] })])
@@ -300,7 +301,7 @@ describe("bulk action module - confirmations", () => {
   it("pins a Recheck of 1 torrent to its instance so the Unified view does not fan out by hash", async () => {
     const { result } = renderModule({ instanceId: 0, instanceIds: [3, 4, 5], actionTarget: pairs([{ instanceId: 3, hash: "shared" }]) })
 
-    act(() => result.current.pick({ action: "recheck" }))
+    act(() => result.current.pick("torrent.recheck"))
     await flush()
 
     expect(mockedApi.bulkAction.mock.calls).toEqual([[0, expect.objectContaining({ action: "recheck", hashes: [], targets: [{ instanceId: 3, hash: "shared" }] })]])
@@ -309,7 +310,7 @@ describe("bulk action module - confirmations", () => {
   it("keeps the direction of automatic management, and the confirm sends it for the Action target", async () => {
     const { result } = renderModule({ instanceId: 0, instanceIds: [3, 4, 5], actionTarget: pairs([{ instanceId: 3, hash: "shared" }]) })
 
-    act(() => result.current.pick({ action: "toggleAutoTMM", enable: true }))
+    act(() => result.current.pick("torrent.auto-tmm-on"))
     await flush()
     expect(mockedApi.bulkAction).not.toHaveBeenCalled()
 
@@ -322,7 +323,7 @@ describe("bulk action module - confirmations", () => {
   it("shows the live count in an open confirmation, and the confirm sends the live target", async () => {
     const { result, publish } = renderModule({ actionTarget: ticks("h1", "h2") })
 
-    act(() => result.current.pick({ action: "reannounce" }))
+    act(() => result.current.pick("torrent.reannounce"))
     publish({ actionTarget: ticks("h1", "h2", "h3") })
     expect(alertTitle()).toBe("reannounceDialog.title/3")
 
@@ -336,7 +337,7 @@ describe("bulk action module - confirmations", () => {
     mockedApi.bulkAction.mockReturnValueOnce(request.promise)
     const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
 
-    act(() => result.current.pick({ action: "recheck" }))
+    act(() => result.current.pick("torrent.recheck"))
     clickButton("recheckDialog.confirm")
     await flush()
 
@@ -353,7 +354,7 @@ describe("bulk action module - confirmations", () => {
   it("closes an open confirmation when the Layout publishes nothing", () => {
     const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
 
-    act(() => result.current.pick({ action: "recheck" }))
+    act(() => result.current.pick("torrent.recheck"))
     expect(alertTitle()).toBe("recheckDialog.title/2")
 
     act(() => result.current.publish(null))
@@ -363,7 +364,7 @@ describe("bulk action module - confirmations", () => {
   it("closes an open confirmation when the selection becomes empty", () => {
     const { result, publish } = renderModule({ actionTarget: ticks("h1", "h2") })
 
-    act(() => result.current.pick({ action: "recheck" }))
+    act(() => result.current.pick("torrent.recheck"))
     expect(alertTitle()).toBe("recheckDialog.title/2")
 
     publish({ actionTarget: EMPTY_ACTION_TARGET })
@@ -375,7 +376,7 @@ describe("bulk action module - confirmations", () => {
     const actionTarget: ActionTarget = { kind: "selectAll", selectAll: { filters, search: "linux", excludeHashes: ["skip"] }, count: 40, previewTorrents: [] }
     const { result } = renderModule({ actionTarget })
 
-    act(() => result.current.pick({ action: "recheck" }))
+    act(() => result.current.pick("torrent.recheck"))
     expect(alertTitle()).toBe("recheckDialog.title/40")
     clickButton("recheckDialog.confirm")
     await flush()
@@ -448,7 +449,7 @@ describe("bulk action module - delete", () => {
       totalCount: 10,
     })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     expect(alertTitle()).toBe("deleteDialog.title/2")
     await confirmDelete()
 
@@ -471,7 +472,7 @@ describe("bulk action module - delete", () => {
       totalCount: 100,
     })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     expect(alertTitle()).toBe("deleteDialog.titleSelectAll/100")
     await confirmDelete("deleteDialog.deleteCount/100")
 
@@ -487,7 +488,7 @@ describe("bulk action module - delete", () => {
   it("shows the size of the filter minus the loaded Exclusions", () => {
     const { result } = renderModule({ actionTarget: selectAll(100), totalSize: 3 * 1024 ** 3, excludedSize: 1024 ** 3 })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
 
     expect(document.body.textContent).toContain(`deleteDialog.totalSize/${formatBytes(2 * 1024 ** 3)}`)
   })
@@ -497,7 +498,7 @@ describe("bulk action module - delete", () => {
     localStorage.setItem("qui-delete-files-default", JSON.stringify(true))
     const { result, refetchSpy } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await confirmDelete()
 
     expect(mockedApi.bulkAction.mock.calls[0][1].deleteFiles).toBe(true)
@@ -516,7 +517,7 @@ describe("bulk action module - delete", () => {
   it("uses the 2000ms refetch when the user keeps the files", async () => {
     const { result, refetchSpy } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await confirmDelete()
 
     refetchSpy.mockClear()
@@ -537,7 +538,7 @@ describe("bulk action module - delete", () => {
     act(() => result.current.dispatchSelection({ type: "tick", keys: ["h1", "h2"], checked: true }))
     queryClient.setQueryData(TORRENTS_LIST_KEY, { torrents: [makeTorrent({ hash: "h1" }), makeTorrent({ hash: "h2" })], total: 2, totalCount: 2 })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     clickDeleteConfirm()
     publish({ actionTarget: EMPTY_ACTION_TARGET })
     request.reject(new Error("boom"))
@@ -556,12 +557,12 @@ describe("bulk action module - delete", () => {
     mockedApi.bulkAction.mockReturnValueOnce(request.promise)
     const { result, publish } = renderModule({ actionTarget: ticks("h1", "h2") })
     act(() => result.current.dispatchSelection({ type: "tick", keys: ["h1", "h2"], checked: true }))
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     clickDeleteConfirm()
     publish({ actionTarget: EMPTY_ACTION_TARGET })
 
     publish({ actionTarget: ticks("h3") })
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     request.reject(new Error("boom"))
     await flush()
     await flush()
@@ -577,7 +578,7 @@ describe("bulk action module - delete", () => {
     const { result } = renderModule({ actionTarget: ticks("h1") })
     act(() => result.current.dispatchSelection({ type: "tick", keys: ["h1"], checked: true }))
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     clickDeleteConfirm()
 
     expect(alertTitle()).toBeNull()
@@ -595,7 +596,7 @@ describe("bulk action module - delete", () => {
     mockedApi.bulkAction.mockReturnValueOnce(request.promise)
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     fireEvent.click(checkbox("deleteFiles"))
     clickButton("deleteDialog.deleteCountWithFiles/1")
 
@@ -612,13 +613,13 @@ describe("bulk action module - delete", () => {
   it("starts each open with \"also delete cross-seeds\" cleared and no cross-seed result", async () => {
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await findCrossSeeds([crossSeedMatch({ hash: "cs1" })])
     expect(checkbox("deleteCrossSeeds").getAttribute("aria-checked")).toBe("true")
     clickButton("deleteDialog.cancel")
     await flush()
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     expect(document.getElementById("deleteCrossSeeds")).toBeNull()
     await findCrossSeeds([crossSeedMatch({ hash: "cs1" })], { tick: false })
     expect(checkbox("deleteCrossSeeds").getAttribute("aria-checked")).toBe("false")
@@ -627,7 +628,7 @@ describe("bulk action module - delete", () => {
   it("lists the chosen cross-seeds in the same request, as plain hashes on one instance", async () => {
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await findCrossSeeds([crossSeedMatch({ hash: "cs1" })])
     await confirmDelete()
 
@@ -639,7 +640,7 @@ describe("bulk action module - delete", () => {
   it("lists the chosen cross-seeds as pairs, and no bare hash, on the cross-instance endpoint", async () => {
     const { result } = renderModule({ actionTarget: pairs([{ instanceId: INSTANCE_ID, hash: "h1" }], [makeTorrent({ hash: "h1" })]) })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await findCrossSeeds([crossSeedMatch({ hash: "cs1" })])
     await confirmDelete()
 
@@ -654,7 +655,7 @@ describe("bulk action module - delete", () => {
     const scope = { filters: makeFilters(), search: "", excludeHashes: ["cs1"] }
     const { result } = renderModule({ actionTarget: selectAll(50, scope, ["a"]) })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await findCrossSeeds([crossSeedMatch({ hash: "cs1" }), crossSeedMatch({ instanceId: 9, hash: "cs2" })])
     await confirmDelete("deleteDialog.deleteCountWithFiles/52")
 
@@ -675,7 +676,7 @@ describe("bulk action module - delete", () => {
       totalCount: 10,
     })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await findCrossSeeds([crossSeedMatch({ hash: "cs1" }), crossSeedMatch({ instanceId: 9, hash: "cs2" })])
     await confirmDelete()
 
@@ -693,7 +694,7 @@ describe("bulk action module - delete", () => {
     const { result } = renderModule({ actionTarget: selectAll(50, {}, ["a"]) })
     act(() => result.current.dispatchSelection({ type: "selectAll" }))
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await findCrossSeeds([crossSeedMatch({ hash: "cs1" })])
     await confirmDelete("deleteDialog.deleteCount/51")
 
@@ -709,7 +710,7 @@ describe("bulk action module - delete", () => {
     const { result } = renderModule({ instanceId: ALL_INSTANCES_ID, actionTarget: selectAll(50, {}, ["a"]) })
     act(() => result.current.dispatchSelection({ type: "selectAll" }))
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await confirmDelete("deleteDialog.deleteCount/50")
 
     expect(mockedApi.bulkAction.mock.calls[0][0]).toBe(ALL_INSTANCES_ID)
@@ -724,7 +725,7 @@ describe("bulk action module - delete", () => {
       mockedApi.bulkAction.mockRejectedValueOnce(new Error("boom"))
       const { result, refetchSpy } = renderModule({ instanceId: ALL_INSTANCES_ID, actionTarget })
 
-      act(() => result.current.pick({ action: "delete" }))
+      act(() => result.current.pick("torrent.delete"))
       await confirmDelete(actionTarget.kind === "selectAll" ? "deleteDialog.deleteCount/50" : "deleteDialog.deleteCount/2")
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2000)
@@ -747,12 +748,12 @@ describe("bulk action module - delete", () => {
     const actionTarget: ActionTarget = { kind: "ticks", hashes: ["a"], count: 1, previewTorrents: [makeTorrent({ hash: "a", tags: "cross-seed" })] }
     const { result } = renderModule({ actionTarget })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await confirmDelete()
     expect(order).toEqual(["delete"])
 
     order.length = 0
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     fireEvent.click(checkbox("blockCrossSeeds"))
     await confirmDelete()
     expect(order).toEqual(["block", "delete"])
@@ -762,7 +763,7 @@ describe("bulk action module - delete", () => {
   it("offers no block for a target without the tag", () => {
     const { result } = renderModule({ actionTarget: ticks("a") })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
 
     expect(document.getElementById("blockCrossSeeds")).toBeNull()
   })
@@ -771,7 +772,7 @@ describe("bulk action module - delete", () => {
     localStorage.setItem(`qui-cross-seed-blocklist-${INSTANCE_ID}`, JSON.stringify(true))
     const { result } = renderModule({ actionTarget: ticks("a") })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     expect(document.getElementById("blockCrossSeeds")).toBeNull()
     await findCrossSeeds([crossSeedMatch({ instanceId: 9, hash: "a", tags: "cross-seed" })], { tick: false })
     expect(checkbox("blockCrossSeeds").getAttribute("aria-checked")).toBe("true")
@@ -785,7 +786,7 @@ describe("bulk action module - delete", () => {
     const actionTarget: ActionTarget = { kind: "ticks", hashes: ["a"], count: 1, previewTorrents: [makeTorrent({ hash: "a", tags: "cross-seed" })] }
     const { result } = renderModule({ actionTarget })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await findCrossSeeds([crossSeedMatch({ instanceId: 9, hash: "a", tags: "cross-seed" })], { tick: false })
     await confirmDelete()
 
@@ -821,7 +822,7 @@ describe("bulk action module - recently unregistered warning", () => {
     const filters = makeFilters({ status: ["unregistered"] })
     const { result } = renderModule({ actionTarget: selectAll(340, { filters }, ["a", "b"]) })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await flush()
 
     expect(mockedApi.getUnregisteredDeleteWarning.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ selectAll: true, filters }), expect.anything()]])
@@ -841,7 +842,7 @@ describe("bulk action module - recently unregistered warning", () => {
     mockedApi.getUnregisteredDeleteWarning.mockRejectedValue(new Error("boom"))
     const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await flush()
 
     expect(mockedApi.getUnregisteredDeleteWarning.mock.calls).toEqual([[INSTANCE_ID, { targets: [{ instanceId: INSTANCE_ID, hash: "h1" }, { instanceId: INSTANCE_ID, hash: "h2" }] }, expect.anything()]])
@@ -859,7 +860,7 @@ describe("bulk action module - recently unregistered warning", () => {
     await flush()
     expect(mockedApi.getUnregisteredDeleteWarning).toHaveBeenCalledTimes(1)
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await flush()
     expect(mockedApi.getUnregisteredDeleteWarning).toHaveBeenCalledTimes(1)
   })
@@ -872,7 +873,7 @@ describe("bulk action module - recently unregistered warning", () => {
     const previewTorrents = [makeTorrent({ hash: "h1" }), makeTorrent({ hash: "h2", tracker_health: health })]
     const { result } = renderModule({ actionTarget: { kind: "ticks", hashes: ["h1", "h2"], count: 2, previewTorrents } })
 
-    act(() => result.current.pick({ action: "delete" }))
+    act(() => result.current.pick("torrent.delete"))
     await flush()
 
     expect(document.body.querySelector("[data-slot=skeleton]") !== null).toBe(slot)
@@ -880,7 +881,7 @@ describe("bulk action module - recently unregistered warning", () => {
 
   it("asks nothing while Delete is closed", async () => {
     const { result } = renderModule({ actionTarget: ticks("h1") })
-    act(() => result.current.pick({ action: "setTags" }))
+    act(() => result.current.pick("torrent.set-tags"))
     await flush()
     expect(mockedApi.getUnregisteredDeleteWarning).not.toHaveBeenCalled()
   })
@@ -890,7 +891,7 @@ describe("bulk action module - dialogs with values", () => {
   it("updates the tags in two steps, the removal first, then closes and names the count", async () => {
     const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
 
-    act(() => result.current.pick({ action: "setTags" }))
+    act(() => result.current.pick("torrent.set-tags"))
     expect(dialogTitle()).toBe("tags")
     confirmDialog("tags", { add: ["new1", "new2"], remove: ["old1"] })
     await flush()
@@ -906,7 +907,7 @@ describe("bulk action module - dialogs with values", () => {
   it("closes the tag editor with no request when the plan is empty", async () => {
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "setTags" }))
+    act(() => result.current.pick("torrent.set-tags"))
     confirmDialog("tags", { add: [], remove: [] })
     await flush()
 
@@ -918,7 +919,7 @@ describe("bulk action module - dialogs with values", () => {
     mockedApi.bulkAction.mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new Error("add failed"))
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "setTags" }))
+    act(() => result.current.pick("torrent.set-tags"))
     confirmDialog("tags", { add: ["new1"], remove: ["old1"] })
     await flush()
 
@@ -931,7 +932,7 @@ describe("bulk action module - dialogs with values", () => {
     const filters = makeFilters({ categories: ["movies"] })
     const { result } = renderModule({ actionTarget: selectAll(40, { filters, search: "linux", excludeHashes: ["b"] }, ["a"]) })
 
-    act(() => result.current.pick({ action: "setTags" }))
+    act(() => result.current.pick("torrent.set-tags"))
     confirmDialog("tags", { add: ["keep"], remove: [] })
     await flush()
 
@@ -942,7 +943,7 @@ describe("bulk action module - dialogs with values", () => {
   it("schedules the follow-up list refetch after a tag update", async () => {
     const { result, refetchSpy } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "setTags" }))
+    act(() => result.current.pick("torrent.set-tags"))
     confirmDialog("tags", { add: ["tag1"], remove: [] })
     await flush()
 
@@ -959,16 +960,16 @@ describe("bulk action module - dialogs with values", () => {
   it("lists each category and each tag of the list response in the Unified view", () => {
     const { result } = renderModule({ instanceId: ALL_INSTANCES_ID, actionTarget: pairs([{ instanceId: 3, hash: "a" }]), listFacts: CROSS_INSTANCE_FACTS })
 
-    act(() => result.current.pick({ action: "setCategory" }))
+    act(() => result.current.pick("torrent.set-category"))
     expect(dialogValues("category")).toBe("1 [\"movies\",\"tv\"] false true \"\"")
-    act(() => result.current.pick({ action: "setTags" }))
+    act(() => result.current.pick("torrent.set-tags"))
     expect(dialogValues("tags")).toBe("1 [\"one\",\"two\"] false")
   })
 
   it("shows the loading state on a single instance until the metadata loads", () => {
     const { result } = renderModule({ actionTarget: ticks("h1"), listFacts: { ...CROSS_INSTANCE_FACTS, isCrossInstance: false } })
 
-    act(() => result.current.pick({ action: "setCategory" }))
+    act(() => result.current.pick("torrent.set-category"))
     expect(dialogValues("category")).toBe("1 [] true true \"\"")
   })
 
@@ -977,7 +978,7 @@ describe("bulk action module - dialogs with values", () => {
     mockedApi.bulkAction.mockReturnValueOnce(failing.promise)
     const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
 
-    act(() => result.current.pick({ action: "setCategory" }))
+    act(() => result.current.pick("torrent.set-category"))
     confirmDialog("category", "movies")
     await flush()
     expect(dialogTitle()).toBeNull()
@@ -988,7 +989,7 @@ describe("bulk action module - dialogs with values", () => {
     expect(mockedToast.error).toHaveBeenCalledWith("actionToasts.failed.setCategory/2", { description: "qbit down", action: expect.objectContaining({ label: "actionToasts.tryAgain" }) })
     expect(shownRows("h1", "h2").map(row => row.category)).toEqual(["old", "old"])
 
-    act(() => result.current.pick({ action: "setCategory" }))
+    act(() => result.current.pick("torrent.set-category"))
     confirmDialog("category", "movies")
     await flush()
     expect(mockedApi.bulkAction.mock.calls[1]).toEqual([INSTANCE_ID, expect.objectContaining({ action: "setCategory", category: "movies", hashes: ["h1", "h2"] })])
@@ -999,7 +1000,7 @@ describe("bulk action module - dialogs with values", () => {
   it("sets the category of the submenu at once", async () => {
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "setCategory", category: "" }))
+    act(() => result.current.pick({ kind: "category", category: "" }))
     await flush()
 
     expect(dialogTitle()).toBeNull()
@@ -1010,7 +1011,7 @@ describe("bulk action module - dialogs with values", () => {
     const capabilities = { supportsSetLocation: true } as unknown as NonNullable<typeof LIST_FACTS.capabilities>
     const { result, refetchSpy } = renderModule({ actionTarget: ticks("h1"), listFacts: { ...LIST_FACTS, capabilities } })
 
-    act(() => result.current.pick({ action: "setLocation" }))
+    act(() => result.current.pick("torrent.set-location"))
     expect(mockedApi.bulkAction).not.toHaveBeenCalled()
     expect(dialogValues("location")).toBe(`1 ${INSTANCE_ID} {"supportsSetLocation":true} "/downloads"`)
 
@@ -1034,7 +1035,7 @@ describe("bulk action module - dialogs with values", () => {
   it("sends the share limits", async () => {
     const { result } = renderModule({ instanceId: ALL_INSTANCES_ID, actionTarget: pairs([{ instanceId: 3, hash: "a" }, { instanceId: 4, hash: "b" }]) })
 
-    act(() => result.current.pick({ action: "setShareLimit" }))
+    act(() => result.current.pick("torrent.set-share-limits"))
     expect(dialogValues("shareLimit")).toBe("2 [3,4]")
     confirmDialog("shareLimit", 2, 60, -1)
     await flush()
@@ -1046,7 +1047,7 @@ describe("bulk action module - dialogs with values", () => {
   it("sends the two speed limits in two requests, and closes when both succeed", async () => {
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "setSpeedLimits" }))
+    act(() => result.current.pick("torrent.set-speed-limits"))
     confirmDialog("speedLimits", 100, 200)
     await flush()
 
@@ -1062,7 +1063,7 @@ describe("bulk action module - dialogs with values", () => {
   it("sends only the upload limit when the download limit is negative", async () => {
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "setSpeedLimits" }))
+    act(() => result.current.pick("torrent.set-speed-limits"))
     confirmDialog("speedLimits", 500, -1)
     await flush()
 
@@ -1075,7 +1076,7 @@ describe("bulk action module - dialogs with values", () => {
     mockedApi.bulkAction.mockReturnValueOnce(upload.promise).mockResolvedValueOnce(undefined as never)
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "setSpeedLimits" }))
+    act(() => result.current.pick("torrent.set-speed-limits"))
     confirmDialog("speedLimits", 100, 200)
     expect(dialogTitle()).toBeNull()
     await flush()
@@ -1092,7 +1093,7 @@ describe("bulk action module - dialogs with values", () => {
     mockedApi.bulkAction.mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new Error("qbit down"))
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "setSpeedLimits" }))
+    act(() => result.current.pick("torrent.set-speed-limits"))
     confirmDialog("speedLimits", 100, 200)
     await flush()
 
@@ -1104,7 +1105,7 @@ describe("bulk action module - dialogs with values", () => {
     const torrent = { ...makeTorrent({ hash: "a" }), instanceId: 3 }
     const { result } = renderModule({ instanceId: ALL_INSTANCES_ID, actionTarget: pairs([{ instanceId: 3, hash: "a" }], [torrent]) })
 
-    act(() => result.current.pick({ action: "setComment" }))
+    act(() => result.current.pick("torrent.set-comment"))
     expect(dialogValues("comment")).toBe("1 3 \"a\"")
     confirmDialog("comment", "note")
     await flush()
@@ -1123,7 +1124,7 @@ describe("bulk action module - dialogs with values", () => {
     queryClient.setQueryData(propertiesKey, { comment: "old" })
     const comment = () => (queryClient.getQueryData(propertiesKey) as { comment: string }).comment
 
-    act(() => result.current.pick({ action: "setComment" }))
+    act(() => result.current.pick("torrent.set-comment"))
     confirmDialog("comment", "note")
     await flush()
     expect(comment()).toBe("note")
@@ -1137,7 +1138,7 @@ describe("bulk action module - dialogs with values", () => {
     mockedApi.bulkAction.mockRejectedValueOnce(new Error("qbit down")).mockResolvedValueOnce(undefined as never)
     const { result } = renderModule({ actionTarget: ticks("h1", "h2") })
 
-    act(() => result.current.pick({ action: "setCategory" }))
+    act(() => result.current.pick("torrent.set-category"))
     confirmDialog("category", "movies")
     await flush()
     act(() => clickTryAgain(mockedToast.error.mock.calls[0][1]))
@@ -1151,7 +1152,7 @@ describe("bulk action module - dialogs with values", () => {
     const torrent = { ...makeTorrent({ hash: "a", name: "Some.Linux.ISO" }), instanceId: 3 }
     const { result } = renderModule({ instanceId: ALL_INSTANCES_ID, actionTarget: pairs([{ instanceId: 3, hash: "a" }], [torrent]) })
 
-    act(() => result.current.pick({ action: "transfer" }))
+    act(() => result.current.pick("torrent.transfer"))
     expect(dialogValues("transfer")).toBe(JSON.stringify([3, "a", "Some.Linux.ISO"]))
   })
 
@@ -1159,7 +1160,7 @@ describe("bulk action module - dialogs with values", () => {
     const hashes = ["a", "b", "c"].map(digit => digit.repeat(40))
     const { result } = renderModule({ actionTarget: ticks(...hashes) })
 
-    act(() => result.current.pick({ action: "transfer" }))
+    act(() => result.current.pick("torrent.transfer"))
     expect(dialogValues("transferBatch")).toBe(JSON.stringify([INSTANCE_ID, 3, hashes]))
     expect(dialogValues("transfer")).toBeNull()
   })
@@ -1167,7 +1168,7 @@ describe("bulk action module - dialogs with values", () => {
   it("opens the Transfer dialog of a batch for a Select all whose one torrent is not loaded", () => {
     const { result } = renderModule({ actionTarget: selectAll(1) })
 
-    act(() => result.current.pick({ action: "transfer" }))
+    act(() => result.current.pick("torrent.transfer"))
     expect(dialogValues("transferBatch")).toBe(JSON.stringify([INSTANCE_ID, 1, null]))
   })
 
@@ -1175,7 +1176,7 @@ describe("bulk action module - dialogs with values", () => {
     const { result } = renderModule({ actionTarget: ticks("a") })
     act(() => result.current.dispatchSelection({ type: "tick", keys: ["a"], checked: true }))
 
-    act(() => result.current.pick({ action: "transfer" }))
+    act(() => result.current.pick("torrent.transfer"))
     act(() => clickButton("started"))
 
     expect(hasSelection(result.current.selection)).toBe(false)
@@ -1185,7 +1186,7 @@ describe("bulk action module - dialogs with values", () => {
     const actionTarget: ActionTarget = { kind: "ticks", hashes: ["a", "b"], count: 2, previewTorrents: [makeTorrent({ hash: "a", name: "A" }), makeTorrent({ hash: "b", name: "B" })] }
     const { result } = renderModule({ actionTarget })
 
-    act(() => result.current.pick({ action: "share" }))
+    act(() => result.current.pick("torrent.share"))
     expect(dialogValues("share")).toBe(JSON.stringify([INSTANCE_ID, [{ hash: "a", name: "A" }, { hash: "b", name: "B" }]]))
   })
 
@@ -1194,7 +1195,7 @@ describe("bulk action module - dialogs with values", () => {
     const actionTarget: ActionTarget = { kind: "ticks", hashes: ["a", "b"], count: 2, previewTorrents: [makeTorrent({ hash: "a", name: "Old.Name" }), makeTorrent({ hash: "b" })] }
     const { result, refetchSpy } = renderModule({ actionTarget })
 
-    act(() => result.current.pick({ action: "renameTorrent" }))
+    act(() => result.current.pick("torrent.rename"))
     expect(dialogValues("rename")).toBe("\"Old.Name\"")
     confirmDialog("rename", "  New.Name ")
     await flush()
@@ -1218,7 +1219,7 @@ describe("bulk action module - dialogs with values", () => {
     const local = { ...makeTorrent({ hash: "a", name: "Old.Name" }), instanceId: INSTANCE_ID }
     const { result } = renderModule({ actionTarget: pairs([{ instanceId: 3, hash: "a" }], [remote]) })
 
-    act(() => result.current.pick({ action: "renameTorrent" }))
+    act(() => result.current.pick("torrent.rename"))
     confirmDialog("rename", "New.Name")
     await flush()
 
@@ -1229,7 +1230,7 @@ describe("bulk action module - dialogs with values", () => {
   it("rejects an empty name with an error toast and no request", async () => {
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "renameTorrent" }))
+    act(() => result.current.pick("torrent.rename"))
     confirmDialog("rename", "   ")
     await flush()
 
@@ -1243,7 +1244,7 @@ describe("bulk action module - dialogs with values", () => {
     mockedApi.renameTorrent.mockReturnValueOnce(request.promise)
     const { result } = renderModule({ actionTarget: ticks("h1") })
 
-    act(() => result.current.pick({ action: "renameTorrent" }))
+    act(() => result.current.pick("torrent.rename"))
     confirmDialog("rename", "new")
     await flush()
     expect(dialogTitle()).toBeNull()
@@ -1265,13 +1266,13 @@ describe("bulk action module - export", () => {
     }))
     const { result } = renderModule({ actionTarget: selectAll(40, { search: "linux" }), listFacts: { ...LIST_FACTS, sortField: "size", sortOrder: "asc" } })
 
-    act(() => result.current.pick({ action: "export" }))
+    act(() => result.current.pick("torrent.export"))
     await flush()
     expect(mockedApi.getTorrents).toHaveBeenCalledWith(INSTANCE_ID, expect.objectContaining({ search: "linux", sort: "size", order: "asc" }))
     expect(result.current.isExporting).toBe(true)
     expect(result.current.isPending).toBe(false)
 
-    act(() => result.current.pick({ action: "pause" }))
+    act(() => result.current.pick("torrent.pause"))
     await flush()
     expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action: "pause", selectAll: true })]])
 
@@ -1300,12 +1301,82 @@ describe("bulk action module - renders", () => {
     clickButton("publish")
     const rendersBefore = surfaceRenders
 
-    act(() => picks[0]({ action: "recheck" }))
+    act(() => picks[0]("torrent.recheck"))
     expect(alertTitle()).toBe("recheckDialog.title/2")
     clickButton("recheckDialog.cancel")
     expect(alertTitle()).toBeNull()
 
     expect(surfaceRenders).toBe(rendersBefore)
     expect(new Set(picks).size).toBe(1)
+  })
+})
+
+describe("bulk action module - all 25 Bulk action ids", () => {
+  type ProviderOutcome =
+    | { kind: "request"; body: Record<string, unknown> }
+    | { kind: "dialog"; title: string }
+    | { kind: "alert"; title: string }
+    | { kind: "export" }
+
+  const expectedById: Record<BulkActionId, ProviderOutcome> = {
+    "torrent.pause": { kind: "request", body: { action: "pause", hashes: ["h1"] } },
+    "torrent.resume": { kind: "request", body: { action: "resume", hashes: ["h1"] } },
+    "torrent.recheck": { kind: "request", body: { action: "recheck", hashes: ["h1"] } },
+    "torrent.reannounce": { kind: "request", body: { action: "reannounce", hashes: ["h1"] } },
+    "torrent.delete": { kind: "alert", title: "deleteDialog.title/1" },
+    "torrent.top-priority": { kind: "request", body: { action: "topPriority", hashes: ["h1"] } },
+    "torrent.increase-priority": { kind: "request", body: { action: "increasePriority", hashes: ["h1"] } },
+    "torrent.decrease-priority": { kind: "request", body: { action: "decreasePriority", hashes: ["h1"] } },
+    "torrent.bottom-priority": { kind: "request", body: { action: "bottomPriority", hashes: ["h1"] } },
+    "torrent.force-start-on": { kind: "request", body: { action: "forceStart", enable: true, hashes: ["h1"] } },
+    "torrent.force-start-off": { kind: "request", body: { action: "forceStart", enable: false, hashes: ["h1"] } },
+    "torrent.sequential-download-on": { kind: "request", body: { action: "toggleSequentialDownload", enable: true, hashes: ["h1"] } },
+    "torrent.sequential-download-off": { kind: "request", body: { action: "toggleSequentialDownload", enable: false, hashes: ["h1"] } },
+    "torrent.auto-tmm-on": { kind: "alert", title: "dialogs.tmm.enableTitle/1" },
+    "torrent.auto-tmm-off": { kind: "alert", title: "dialogs.tmm.disableTitle/1" },
+    "torrent.set-category": { kind: "dialog", title: "category" },
+    "torrent.set-tags": { kind: "dialog", title: "tags" },
+    "torrent.set-location": { kind: "dialog", title: "location" },
+    "torrent.set-share-limits": { kind: "dialog", title: "shareLimit" },
+    "torrent.set-speed-limits": { kind: "dialog", title: "speedLimits" },
+    "torrent.set-comment": { kind: "dialog", title: "comment" },
+    "torrent.rename": { kind: "dialog", title: "rename" },
+    "torrent.export": { kind: "export" },
+    "torrent.transfer": { kind: "dialog", title: "transfer" },
+    "torrent.share": { kind: "dialog", title: "share" },
+  }
+
+  it.each(BULK_ACTION_IDS)("handles %s with the same dialog, export, or request", async (id) => {
+    const pendingExport = pendingRequest()
+    mockedApi.exportTorrent.mockReturnValue(pendingExport.promise)
+    const { result } = renderModule({ actionTarget: ticks("h1") })
+
+    act(() => result.current.pick(id))
+    await flush()
+
+    const expected = expectedById[id]
+    if (expected.kind === "request") {
+      expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining(expected.body)]])
+      expect(dialogTitle()).toBeNull()
+    } else if (expected.kind === "export") {
+      expect(mockedApi.exportTorrent).toHaveBeenCalledWith(INSTANCE_ID, "h1")
+      expect(result.current.isExporting).toBe(true)
+    } else if (expected.kind === "alert") {
+      expect(alertTitle()).toBe(expected.title)
+      expect(mockedApi.bulkAction).not.toHaveBeenCalled()
+    } else {
+      expect(dialogTitle()).toBe(expected.title)
+      expect(mockedApi.bulkAction).not.toHaveBeenCalled()
+    }
+  })
+
+  it.each(["movies", ""])("sends category pick %j at once with no dialog", async (category) => {
+    const { result } = renderModule({ actionTarget: ticks("h1") })
+
+    act(() => result.current.pick({ kind: "category", category }))
+    await flush()
+
+    expect(dialogTitle()).toBeNull()
+    expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action: "setCategory", category, hashes: ["h1"] })]])
   })
 })
