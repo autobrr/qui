@@ -438,26 +438,6 @@ describe("TorrentCardsMobile Copy groups", () => {
       expect(pausedHashes(view)).toEqual(["hash-plain", "hash-third"])
     })
 
-    it("drops a ticked card when it leaves the live list, and keeps it when pages remain unloaded", () => {
-      const rows = flatRows(3)
-      scenario.hasLoadedAll = true
-      const view = renderCards(rows)
-      longPress(cardOf(view.container, "Release 0"))
-      fireEvent.click(cardOf(view.container, "Release 1"))
-      expect(tickedCards(view.container)).toEqual(["Release 0", "Release 1"])
-
-      scenario.totalCount = 2
-      view.showRows(rows.slice(1))
-      expect(tickedCards(view.container)).toEqual(["Release 1"])
-      expect(pausedHashes(view)).toEqual(["hash-1"])
-
-      picks.length = 0
-      scenario.hasLoadedAll = false
-      scenario.totalCount = 500
-      view.showRows(rows.slice(2))
-      expect(pausedHashes(view)).toEqual(["hash-1"])
-    })
-
     it("takes no Select all and offers no Load More while the cards of the previous filter show", () => {
       scenario.hasLoadedAll = false
       const view = renderCards(flatRows(3))

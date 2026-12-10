@@ -65,7 +65,6 @@ export interface BulkActionDialogsProps {
   limitInstanceIds?: number[]
   confirmSpeedLimits: (uploadLimit: number, downloadLimit: number) => void
   singleTorrent?: Torrent
-  transferBatch: boolean
   confirmRename: (name: string) => void
   onClearSelection: () => void
 }
@@ -106,7 +105,6 @@ export function BulkActionDialogs({
   limitInstanceIds,
   confirmSpeedLimits,
   singleTorrent,
-  transferBatch,
   confirmRename,
   onClearSelection,
 }: BulkActionDialogsProps) {
@@ -233,7 +231,7 @@ export function BulkActionDialogs({
         onConfirm={confirmRename}
       />
 
-      {dialog.name === "transfer" && transferBatch && (
+      {dialog.name === "transfer" && (count > 1 || !singleTorrent) && (
         <TransferBatchDialog
           open
           onOpenChange={close}
@@ -243,7 +241,7 @@ export function BulkActionDialogs({
         />
       )}
 
-      {dialog.name === "transfer" && !transferBatch && singleTorrent && (
+      {dialog.name === "transfer" && count === 1 && singleTorrent && (
         <TransferDialog
           open
           onOpenChange={close}

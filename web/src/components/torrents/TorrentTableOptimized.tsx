@@ -9,7 +9,6 @@ import { useEffectiveServerState } from "@/hooks/torrent-table/useEffectiveServe
 import { useTorrentSelectionContext, type ListFacts } from "@/contexts/TorrentSelectionContext"
 import { useTorrentSelection } from "@/hooks/torrent-table/useTorrentSelection"
 import { useTorrentSelectionDerivations } from "@/hooks/torrent-table/useTorrentSelectionDerivations"
-import { isAllRowsLoaded } from "@/lib/torrent-selection"
 import { useTorrentTableColumns } from "@/hooks/torrent-table/useTorrentTableColumns"
 import { useTorrentTableFilterExpr } from "@/hooks/torrent-table/useTorrentTableFilterExpr"
 import { useTorrentTableNotifications } from "@/hooks/torrent-table/useTorrentTableNotifications"
@@ -514,18 +513,8 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     setSorting,
   })
 
-  const allRowsLoaded = isAllRowsLoaded({
-    isLoading,
-    isSwitching,
-    showsPreviousScope,
-    hasLoadedAll,
-    totalCount,
-    loadedCount: torrents.length,
-  })
-
   const {
     actionTarget,
-    liveKeys,
     selectedTotalSize,
     selectedFormattedSize,
     totalSize,
@@ -542,7 +531,6 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     search: effectiveSearch,
     stats,
     totalCount,
-    allRowsLoaded,
     isCrossInstanceEndpoint,
     instanceId,
     instanceIds,
@@ -644,7 +632,6 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     excludedSize,
     instanceIds,
     listFacts,
-    liveKeys,
   })
 
   const fetchTorrentField = useCallback(async (

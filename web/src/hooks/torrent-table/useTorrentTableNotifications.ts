@@ -29,13 +29,12 @@ export interface UseTorrentTableNotificationsParams {
   torrents: Torrent[]
   allowSubcategories: boolean
   supportsTrackerHealth: boolean
-  onSelectionChange?: (summary: TorrentSelectionSummary | null, liveKeys?: ReadonlySet<string>) => void
+  onSelectionChange?: (summary: TorrentSelectionSummary | null) => void
   actionTarget: ActionTarget
   totalSize: number
   excludedSize: number
   instanceIds?: number[]
   listFacts: ListFacts
-  liveKeys?: ReadonlySet<string>
 }
 
 export function useTorrentTableNotifications({
@@ -55,7 +54,6 @@ export function useTorrentTableNotifications({
   excludedSize,
   instanceIds,
   listFacts,
-  liveKeys,
 }: UseTorrentTableNotificationsParams): void {
   const lastMetadataRef = useRef<{
     instanceId?: number
@@ -134,13 +132,8 @@ export function useTorrentTableNotifications({
   }, [counts, categories, tags, totalCount, torrents, isLoading, onFilteredDataUpdate, allowSubcategories, supportsTrackerHealth])
 
   useEffect(() => {
-    const summary = { actionTarget, totalSize, excludedSize, instanceId, instanceIds, listFacts }
-    if (liveKeys) {
-      onSelectionChange?.(summary, liveKeys)
-    } else {
-      onSelectionChange?.(summary)
-    }
-  }, [onSelectionChange, actionTarget, totalSize, excludedSize, instanceId, instanceIds, listFacts, liveKeys])
+    onSelectionChange?.({ actionTarget, totalSize, excludedSize, instanceId, instanceIds, listFacts })
+  }, [onSelectionChange, actionTarget, totalSize, excludedSize, instanceId, instanceIds, listFacts])
 
   useEffect(() => () => onSelectionChange?.(null), [onSelectionChange])
 }

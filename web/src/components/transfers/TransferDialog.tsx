@@ -16,7 +16,7 @@ import { useDebounce } from "@/hooks/useDebounce"
 import { useInstances } from "@/hooks/useInstances"
 import { BELOW_LG_QUERY, NARROW_PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { useIncognito } from "@/lib/incognito"
-import { transferStartMutationKey, transfersApi, type TransferRequest, type TransferSummary } from "@/lib/transfers-api"
+import { transfersApi, type TransferRequest, type TransferSummary } from "@/lib/transfers-api"
 import type { TransferAfter } from "@/types"
 import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -60,7 +60,6 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   const startingRef = useRef(false)
 
   const start = useMutation({
-    mutationKey: transferStartMutationKey,
     mutationFn: (req: TransferRequest) => transfersApi.start(req),
     onSuccess: () => {
       toast.success(t("dialog.started", { name: shownName }), {

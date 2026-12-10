@@ -82,7 +82,6 @@ import { resetPendingListRefetchesForTests } from "../bulk-action-requests"
 import { applyTorrentEdits, getTorrentEdits, resetTorrentEditsForTests } from "@/lib/pending-torrent-edits"
 import type { TorrentActionTarget } from "@/lib/torrent-action-targets"
 import { EMPTY_ACTION_TARGET, hasSelection, type ActionTarget, type SelectAllTarget } from "@/lib/torrent-selection"
-import { transferStartMutationKey } from "@/lib/transfers-api"
 import { makeFilters } from "@/test/mockFilters"
 import { LIST_FACTS } from "@/test/mockListFacts"
 import { makeTorrent } from "@/test/mockTorrent"
@@ -1187,43 +1186,6 @@ describe("bulk action module - dialogs with values", () => {
     act(() => clickButton("started"))
 
     expect(hasSelection(result.current.selection)).toBe(false)
-  })
-
-  it("keeps the batch Transfer dialog open with its frozen selection when one of two torrents leaves", () => {
-    const { result } = renderModule({ actionTarget: ticks("a", "b") })
-
-    act(() => result.current.pick("torrent.transfer"))
-    expect(dialogValues("transferBatch")).toBe(JSON.stringify([INSTANCE_ID, 2, ["a", "b"]]))
-
-    act(() => result.current.publish({ instanceId: INSTANCE_ID, totalSize: 0, excludedSize: 0, listFacts: LIST_FACTS, actionTarget: ticks("b") }))
-    expect(dialogValues("transferBatch")).toBe(JSON.stringify([INSTANCE_ID, 2, ["a", "b"]]))
-    expect(dialogValues("transfer")).toBeNull()
-  })
-
-  it("keeps an open Transfer dialog mounted if the selection empties while Start is in flight", async () => {
-    let finish = () => {}
-    const { result, queryClient } = renderModule({ actionTarget: ticks("a") })
-
-    act(() => result.current.pick("torrent.transfer"))
-    expect(dialogValues("transfer")).toBe(JSON.stringify([INSTANCE_ID, "a", "test-torrent"]))
-
-    const mutation = queryClient.getMutationCache().build(queryClient, {
-      mutationKey: transferStartMutationKey,
-      mutationFn: () => new Promise<void>(resolve => { finish = resolve }),
-    })
-    let pending!: Promise<unknown>
-    act(() => { pending = mutation.execute(undefined) })
-    await flush()
-
-    act(() => result.current.publish({ instanceId: INSTANCE_ID, totalSize: 0, excludedSize: 0, listFacts: LIST_FACTS, actionTarget: EMPTY_ACTION_TARGET }))
-    expect(dialogValues("transfer")).toBe(JSON.stringify([INSTANCE_ID, "a", "test-torrent"]))
-
-    await act(async () => {
-      finish()
-      await pending
-    })
-    await flush()
-    expect(dialogValues("transfer")).toBeNull()
   })
 
   it("opens the Share dialog with each torrent of the Action target on the instance of the page", () => {

@@ -21,9 +21,7 @@ import { buildTorrentActionTargets, getTorrentTargetInstanceId, type TorrentActi
 import { predictRowEdit, tagsPatch } from "@/lib/torrent-edit-predictions"
 import { actionTargetInstanceIds, actionTargetRequest, EMPTY_ACTION_TARGET, type ActionTarget } from "@/lib/torrent-selection"
 import { anyTorrentHasTag, getTorrentHashesWithTag } from "@/lib/torrent-utils"
-import { transferStartMutationKey } from "@/lib/transfers-api"
-import type { Torrent } from "@/types"
-import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -69,9 +67,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
     publishedRef.current = published
   }, [published])
 
-  const isTransferStarting = useIsMutating({ mutationKey: transferStartMutationKey }) > 0
-
-  if (!published?.actionTarget.count && dialog !== CLOSED_DIALOG && !(dialog.name === "transfer" && isTransferStarting)) {
+  if (!published?.actionTarget.count && dialog !== CLOSED_DIALOG) {
     dispatch({ type: "close" })
   }
 
@@ -338,16 +334,6 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
   const tagRequest = useMemo(() => tagSelectionRequest(instanceId, actionTarget), [instanceId, actionTarget])
   const limitInstanceIds = useMemo(() => actionTargetInstanceIds(actionTarget, instanceId), [actionTarget, instanceId])
   const singleTorrent = previewTorrents.length === 1 ? previewTorrents[0] : undefined
-  const transferSession = useRef<{ batch: boolean; single?: Torrent; actionTarget: ActionTarget; limitInstanceIds?: number[] } | null>(null)
-  if (dialog.name !== "transfer") {
-    transferSession.current = null
-  } else if (transferSession.current === null) {
-    transferSession.current = { batch: count > 1 || !singleTorrent, single: singleTorrent, actionTarget, limitInstanceIds }
-  }
-  const transferBatch = transferSession.current?.batch ?? (count > 1 || !singleTorrent)
-  const dialogSingleTorrent = dialog.name === "transfer" ? transferSession.current?.single : singleTorrent
-  const dialogActionTarget = dialog.name === "transfer" && transferSession.current ? transferSession.current.actionTarget : actionTarget
-  const dialogLimitInstanceIds = dialog.name === "transfer" && transferSession.current ? transferSession.current.limitInstanceIds : limitInstanceIds
 
   return (
     <BulkActionsContext.Provider value={value}>
@@ -376,7 +362,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
             crossSeedWarning={crossSeedWarning}
             unregisteredWarning={unregisteredWarning}
             confirmDelete={confirmDelete}
-            actionTarget={dialogActionTarget}
+            actionTarget={actionTarget}
             previewTorrents={previewTorrents}
             lists={lists}
             tagRequest={tagRequest}
@@ -386,10 +372,9 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
             isPending={isPending}
             instanceId={instanceId}
             capabilities={listFacts?.capabilities}
-            limitInstanceIds={dialogLimitInstanceIds}
+            limitInstanceIds={limitInstanceIds}
             confirmSpeedLimits={confirmSpeedLimits}
-            singleTorrent={dialogSingleTorrent}
-            transferBatch={transferBatch}
+            singleTorrent={singleTorrent}
             confirmRename={confirmRename}
             onClearSelection={() => dispatchSelection({ type: "clear" })}
           />

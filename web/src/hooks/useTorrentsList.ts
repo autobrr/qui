@@ -364,8 +364,6 @@ export function useTorrentsList(
         if (typeof data.hasMore === "boolean") {
           setHasLoadedAll(!data.hasMore)
         }
-      } else if (data.total === 0) {
-        setHasLoadedAll(true)
       }
     },
     [currentPage, queryClient, rememberCountsSnapshot, streamQueryKey, updateAppInfoCache, updateMetadataCache, useCrossInstanceEndpoint, viewScopeKey]

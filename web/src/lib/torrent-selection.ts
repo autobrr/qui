@@ -35,7 +35,6 @@ export type TorrentSelectionEvent =
   | { type: "clear" }
   | { type: "restore"; selection: TorrentSelectionState }
   | { type: "scope"; scope: string }
-  | { type: "prune"; liveKeys: ReadonlySet<string> }
 
 export const EMPTY_SELECTION: TorrentSelectionState = {
   isAllSelected: false,
@@ -105,28 +104,6 @@ export function selectionReducer(state: TorrentSelectionState, event: TorrentSel
         : state
     case "scope":
       return event.scope === state.scope ? state : { ...EMPTY_SELECTION, scope: event.scope }
-    case "prune": {
-      if (state.isAllSelected || state.selected.size === 0) {
-        return state
-      }
-      let changed = false
-      for (const key of state.selected) {
-        if (!event.liveKeys.has(key)) {
-          changed = true
-          break
-        }
-      }
-      if (!changed) {
-        return state
-      }
-      const selected = new Set<string>()
-      for (const key of state.selected) {
-        if (event.liveKeys.has(key)) {
-          selected.add(key)
-        }
-      }
-      return { ...state, selected, rangeRun: null }
-    }
   }
 }
 
@@ -177,27 +154,6 @@ export function getSelectionIdentity(torrent: Torrent, isCrossInstance: boolean,
   const crossInstanceId = (torrent as Partial<CrossInstanceTorrent>).instanceId
   const resolvedInstanceId = typeof crossInstanceId === "number" && crossInstanceId > 0 ? crossInstanceId : instanceId
   return `${resolvedInstanceId}:${torrent.hash}`
-}
-
-export interface LiveListState {
-  isLoading: boolean
-  isSwitching: boolean
-  showsPreviousScope: boolean
-  hasLoadedAll: boolean
-  totalCount: number
-  loadedCount: number
-}
-
-export function isAllRowsLoaded(list: LiveListState): boolean {
-  return !list.isLoading && !list.isSwitching && !list.showsPreviousScope && list.hasLoadedAll && list.loadedCount >= list.totalCount
-}
-
-export function liveSelectionKeys(
-  rows: Torrent[],
-  getKey: (torrent: Torrent) => string,
-  allRowsLoaded: boolean
-): ReadonlySet<string> | undefined {
-  return allRowsLoaded ? new Set(rows.map(getKey)) : undefined
 }
 
 export function rememberTickedTorrents(
@@ -264,25 +220,16 @@ export const EMPTY_ACTION_TARGET: ActionTarget = { kind: "ticks", hashes: [], co
 export function buildActionTarget(
   selection: TorrentSelectionState,
   scope: ActionTargetScope,
-  rows: { loaded: Torrent[]; ticked: Torrent[]; totalCount: number; liveKeys?: ReadonlySet<string> }
+  rows: { loaded: Torrent[]; ticked: Torrent[]; totalCount: number }
 ): ActionTarget {
   const { instanceId, isCrossInstance, columnFilters } = scope
   if (!selection.isAllSelected) {
-    const liveKeys = rows.liveKeys
-    const selectedKeys = liveKeys ? [...selection.selected].filter(key => liveKeys.has(key)) : selection.selected
-    const count = Array.isArray(selectedKeys) ? selectedKeys.length : selectedKeys.size
-    if (count === 0) {
-      return EMPTY_ACTION_TARGET
-    }
-    const targets = selectionKeyTargets(selectedKeys, isCrossInstance, instanceId)
-    const previewTorrents = liveKeys
-      ? rows.ticked.filter(torrent => liveKeys.has(getSelectionIdentity(torrent, isCrossInstance, instanceId)))
-      : rows.ticked
+    const targets = selectionKeyTargets(selection.selected, isCrossInstance, instanceId)
     return {
       kind: "ticks",
       ...(isCrossInstance ? { hashes: [], targets } : { hashes: targets.map(target => target.hash) }),
-      count,
-      previewTorrents,
+      count: selection.selected.size,
+      previewTorrents: rows.ticked,
     }
   }
 
@@ -295,7 +242,7 @@ export function buildActionTarget(
       search: scope.search,
       ...(isCrossInstance ? { instanceIds: scope.instanceIds, excludeTargets: excluded } : { excludeHashes: excluded.map(target => target.hash) }),
     },
-    count: columnFilters?.inBrowser || rows.liveKeys !== undefined ? previewTorrents.length : Math.max(0, rows.totalCount - selection.excluded.size),
+    count: columnFilters?.inBrowser ? previewTorrents.length : Math.max(0, rows.totalCount - selection.excluded.size),
     previewTorrents,
   }
 }

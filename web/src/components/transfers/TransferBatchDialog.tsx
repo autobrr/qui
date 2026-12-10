@@ -14,7 +14,7 @@ import { useDebounce } from "@/hooks/useDebounce"
 import { useInstances } from "@/hooks/useInstances"
 import { useIncognito } from "@/lib/incognito"
 import { actionTargetRequest, type ActionTarget, type ActionTargetRequest } from "@/lib/torrent-selection"
-import { transferBatchesQueryKey, transferStartMutationKey, transfersApi, type TransferBatchRequest } from "@/lib/transfers-api"
+import { transferBatchesQueryKey, transfersApi, type TransferBatchRequest } from "@/lib/transfers-api"
 import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ShieldCheck } from "lucide-react"
@@ -68,7 +68,6 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
   const startingRef = useRef(false)
 
   const start = useMutation({
-    mutationKey: transferStartMutationKey,
     mutationFn: (req: TransferBatchRequest) => transfersApi.startBatch(req),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey }),
     onError: (error: Error) => toast.error(t("actions.failed", { message: incognito.reason(error.message) })),
