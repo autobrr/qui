@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
+	"sync"
 	"syscall"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -34,6 +35,36 @@ func (s *Service) FindDeleteMatches(ctx context.Context, selection map[int][]str
 
 func (s *Service) FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*DeleteMatchesResponse, error) {
 	return s.findDeleteMatches(ctx, nil, map[int][]string{instanceID: hashes}, sharedFilesOnSource)
+}
+
+func (s *Service) SeasonPacksFirst(ctx context.Context, instanceID int, hashes []string) []string {
+	torrents, err := s.syncManager.GetCachedInstanceTorrents(ctx, instanceID)
+	if err != nil {
+		return hashes
+	}
+	asked := hashSet(infohash.ParseAll(hashes))
+	var listed []qbittorrent.CrossInstanceTorrentView
+	for _, view := range torrents {
+		if torrentInHashSet(view.Torrent, asked) {
+			listed = append(listed, view)
+		}
+	}
+	reads := s.readLocalTorrents(ctx, instanceID, viewTorrents(listed))
+	packs := infohash.NewSet()
+	for _, view := range listed {
+		if isSeasonPack(reads.read(s.matcher(), instanceID, view.Torrent).release) {
+			for _, hash := range infohash.ParseAll([]string{view.Hash, view.InfohashV1, view.InfohashV2}) {
+				packs.Add(hash)
+			}
+		}
+	}
+	isPack := func(raw string) bool {
+		hash, _ := infohash.Parse(raw)
+		return packs.Has(hash)
+	}
+	return slices.Concat(
+		slices.DeleteFunc(slices.Clone(hashes), func(raw string) bool { return !isPack(raw) }),
+		slices.DeleteFunc(slices.Clone(hashes), isPack))
 }
 
 func (s *Service) findDeleteMatches(ctx context.Context, keep *SourceMatchFinder, selection map[int][]string, scope matchScope) (*DeleteMatchesResponse, error) {
@@ -256,6 +287,10 @@ func (s *Service) matchSelected(
 	files.prefetch(ctx, instanceID, torrents, slices.Concat(pathGroups, groupSources), picks, otherPicks, groupPicks)
 	files.addSharedPathPicks(ctx, instanceID, torrents, pathGroups, picks, CrossMatchNeeds{})
 	files.addOtherPathPicks(ctx, instanceID, torrents, groups, otherPicks)
+	for _, i := range at {
+		source := torrents[i].Torrent
+		picks[i] = live(s.episodeFilesOf(source, ix.reads.read(s.matcher(), instanceID, source), ix.idx, picks[i]))
+	}
 
 	skipCandidate := func(c candidateEntry) bool {
 		return (c.instanceID == instanceID && isSelected(c.hash)) || (skip != nil && skip(c))
@@ -383,10 +418,13 @@ func (b *batchFiles) matchSource(
 	if len(picks) == 0 || source.ContentPath == "" {
 		return nil
 	}
-	sourceData, ok := b.get(ctx, instanceID, source.Hash, source.SavePath)
-	if !ok {
-		return fmt.Errorf("read the file list of torrent %s", source.Hash)
-	}
+	sourceData := sync.OnceValues(func() (batchFileData, error) {
+		data, ok := b.get(ctx, instanceID, source.Hash, source.SavePath)
+		if !ok {
+			return data, fmt.Errorf("read the file list of torrent %s", source.Hash)
+		}
+		return data, nil
+	})
 	for _, p := range picks {
 		c := p.entry
 		if c.view.ContentPath == "" || skip(c) {
@@ -403,8 +441,15 @@ func (b *batchFiles) matchSource(
 	return nil
 }
 
-func (b *batchFiles) strictTier(ctx context.Context, source *qbt.Torrent, sourceInstanceID int, sourceData batchFileData, p *candidatePick) (string, error) {
+func (b *batchFiles) strictTier(ctx context.Context, source *qbt.Torrent, sourceInstanceID int, sourceOf func() (batchFileData, error), p *candidatePick) (string, error) {
 	c := p.entry
+	if p.episodeFile {
+		return b.episodeTier(ctx, source, sourceInstanceID, sourceOf, c)
+	}
+	sourceData, err := sourceOf()
+	if err != nil {
+		return "", err
+	}
 	candidateData, ok := b.get(ctx, c.instanceID, c.hash, c.savePath)
 	switch {
 	case b.skipsGone && errors.Is(candidateData.unread, qbt.ErrTorrentNotFound):

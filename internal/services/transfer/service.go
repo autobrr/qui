@@ -67,6 +67,10 @@ type SharerFinder interface {
 	FindDeleteMatches(ctx context.Context, selection map[int][]string) (*crossseed.DeleteMatchesResponse, error)
 }
 
+type packOrder interface {
+	SeasonPacksFirst(ctx context.Context, instanceID int, hashes []string) []string
+}
+
 type indexKeeper interface {
 	KeepSourceMatchIndex() *crossseed.SourceMatchFinder
 }
