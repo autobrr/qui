@@ -12,8 +12,9 @@ export function isStartPageRequest({ request, url }: { request: Request; url: UR
 export async function startPageFromServer({ request }: { request: Request }): Promise<Response> {
   const serverWaitMs = 1000
   let waited: ReturnType<typeof setTimeout> | undefined
-  const fromServer = fetch(request).then((response) => {
+  const fromServer = fetch(request).then(async (response) => {
     if (response.status >= 500) throw new Error(`The server answered ${response.status} for the start page`)
+    await response.clone().arrayBuffer()
     return response
   })
   fromServer.catch(() => {})

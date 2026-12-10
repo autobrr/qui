@@ -34,7 +34,11 @@ function stubServer(answer: () => Promise<Response>): void {
 }
 
 const navigation = { mode: "navigate" } as Request
-const redirect = { status: 0, type: "opaqueredirect" } as Response
+const redirect = {
+  status: 0,
+  type: "opaqueredirect",
+  clone: () => ({ arrayBuffer: async () => new ArrayBuffer(0) }),
+} as Response
 
 describe.each<[string, (fn: StartPageHandler) => StartPageHandler]>([
   ["as written", (fn) => fn],
@@ -89,6 +93,24 @@ describe.each<[string, (fn: StartPageHandler) => StartPageHandler]>([
     expect(body).toBeUndefined()
 
     await vi.advanceTimersByTimeAsync(1)
+    expect(body).toBe("saved page")
+  })
+
+  it("gives the saved start page when the page of the server stops after its headers", async () => {
+    const stalled = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("<!doctype html>"))
+      },
+    })
+    stubServer(async () => new Response(stalled))
+    let body: string | undefined
+    void handler({ request: navigation })
+      .then((response) => response.text())
+      .then((text) => {
+        body = text
+      })
+
+    await vi.advanceTimersByTimeAsync(1000)
     expect(body).toBe("saved page")
   })
 
