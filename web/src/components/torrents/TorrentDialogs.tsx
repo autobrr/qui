@@ -438,7 +438,7 @@ export const SetLocationDialog = memo(function SetLocationDialog({
     showSuggestions,
     inputRef: autocompleteInputRef,
     listRef: suggestionListRef,
-  } = usePathAutocomplete(pickLocation, instanceId)
+  } = usePathAutocomplete(pickLocation, instanceId, { enabled: open })
 
   const inputRef = useRef<HTMLInputElement>(null)
   const effectiveInputRef = supportsPathAutocomplete ? autocompleteInputRef : inputRef

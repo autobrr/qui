@@ -235,7 +235,7 @@ export default withModalGuard(tseslint.config([
     },
   },
   {
-    files: [...bulkActionModuleFiles, 'src/components/torrents/{TorrentDialogs,TorrentDialogs.panel,DeleteTorrentDialog}.test.tsx'],
+    files: [...bulkActionModuleFiles, 'src/components/torrents/{TorrentDialogs,TorrentDialogs.panel,TorrentDialogs.lookup,DeleteTorrentDialog}.test.tsx'],
     rules: {
       'no-restricted-imports': ['error', { patterns: without(allImportPatterns, [bulkActionDialogImportPattern]) }],
     },
