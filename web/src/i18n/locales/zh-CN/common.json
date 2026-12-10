@@ -819,5 +819,29 @@
       "empty": "还没有消息。本次会话的结果会显示在这里。",
       "now": "现在"
     }
+  },
+  "shortcuts": {
+    "commands": {
+      "openDashboard": "打开仪表盘",
+      "openStatistics": "打开统计",
+      "openSearch": "打开搜索",
+      "openCrossSeed": "打开辅种",
+      "openAutomations": "打开自动化",
+      "openTransfers": "打开传输",
+      "openBackups": "打开备份",
+      "openRss": "打开 RSS",
+      "openSettings": "打开设置",
+      "openLogs": "打开日志",
+      "openInstance1": "打开实例 1",
+      "openInstance2": "打开实例 2",
+      "openInstance3": "打开实例 3",
+      "openInstance4": "打开实例 4",
+      "openInstance5": "打开实例 5",
+      "openInstance6": "打开实例 6",
+      "openInstance7": "打开实例 7",
+      "openInstance8": "打开实例 8",
+      "openInstance9": "打开实例 9",
+      "openUnified": "打开统一视图"
+    }
   }
 }

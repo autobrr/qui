@@ -49,7 +49,7 @@ export function parseShortcut(raw: string): KeyPress | null {
   return isValidPress(press) ? press : null
 }
 
-interface ResolvedPress {
+export interface ResolvedPress {
   key: string
   ctrl: boolean
   alt: boolean
@@ -57,7 +57,7 @@ interface ResolvedPress {
   meta: boolean
 }
 
-function resolvePress(press: KeyPress, platform: Platform): ResolvedPress {
+export function resolvePress(press: KeyPress, platform: Platform): ResolvedPress {
   return {
     key: press.key,
     ctrl: press.ctrl || (platform === "other" && press.mod),
@@ -67,20 +67,17 @@ function resolvePress(press: KeyPress, platform: Platform): ResolvedPress {
   }
 }
 
+export function resolvedPressKey(press: KeyPress, platform: Platform): string {
+  const resolved = resolvePress(press, platform)
+  return `${resolved.ctrl ? "1" : "0"}${resolved.alt ? "1" : "0"}${resolved.shift ? "1" : "0"}${resolved.meta ? "1" : "0"}:${resolved.key}`
+}
+
 export function matchesShortcut(
   shortcut: KeyPress,
   press: KeyPress,
   platform: Platform
 ): boolean {
-  const a = resolvePress(shortcut, platform)
-  const b = resolvePress(press, platform)
-  return (
-    a.key === b.key
-    && a.ctrl === b.ctrl
-    && a.alt === b.alt
-    && a.shift === b.shift
-    && a.meta === b.meta
-  )
+  return resolvedPressKey(shortcut, platform) === resolvedPressKey(press, platform)
 }
 
 export function shortcutsClash(a: KeyPress, b: KeyPress): boolean {

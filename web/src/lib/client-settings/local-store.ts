@@ -76,6 +76,10 @@ export function subscribeToKeys(callback: () => void, matches: (key: string) => 
   }
 }
 
+export function subscribeClientSettingsPrefix(prefix: string, callback: () => void): () => void {
+  return subscribeToKeys(callback, (key) => key.startsWith(prefix))
+}
+
 export function subscribeClientSettings(callback: () => void): () => void {
   window.addEventListener("storage", callback)
   window.addEventListener(CHANGE_EVENT, callback)
