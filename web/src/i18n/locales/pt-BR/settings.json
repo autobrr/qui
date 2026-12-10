@@ -1513,10 +1513,9 @@
     "removeKey": "Remover {{key}}",
     "recorderLabel": "Gravar atalho para {{command}}",
     "pressAKey": "Pressione uma tecla…",
-    "browserReservedHint": "Teclas reservadas pelo navegador ou pelo sistema, como Ctrl+T, não chegam aqui.",
+    "browserReservedHint": "Teclas reservadas pelo navegador ou pelo sistema, como {{key}}, não chegam aqui.",
     "errors": {
       "fixedKey": "{{key}} é uma tecla fixa: {{action}}",
-      "takenBy": "{{key}} já está em uso por {{command}}",
       "ime": "Desative o método de entrada para gravar uma tecla",
       "dead": "Teclas mortas se combinam com a próxima tecla e não podem fazer parte de um atalho",
       "altgr": "AltGr digita caracteres, portanto não pode fazer parte de um atalho"
@@ -1526,7 +1525,10 @@
       "started": "Gravando atalho para {{command}}. Pressione uma tecla ou Esc para cancelar.",
       "recorded": "{{key}} gravado para {{command}}.",
       "cancelled": "Gravação cancelada.",
-      "removed": "{{key}} removido de {{command}}."
+      "removed": "{{key}} removido de {{command}}.",
+      "moved": "{{key}} movido para {{command}}.",
+      "reset": "{{command}} voltou às teclas padrão.",
+      "resetAll": "Todos os atalhos voltaram às teclas padrão."
     },
     "description": "Abra um grupo e selecione uma tecla para alterá-la, ou + para adicionar uma.",
     "places": {
@@ -1538,6 +1540,19 @@
     "noInstance": "Sem instância",
     "noActiveInstances": "Nenhuma instância ativa.",
     "keyCount_one": "{{count}} tecla",
-    "keyCount_other": "{{count}} teclas"
+    "keyCount_other": "{{count}} teclas",
+    "changedMark": "{{command}} foi alterado em relação ao padrão",
+    "resetToDefault": "Restaurar padrão",
+    "moveItHere": "Mover para cá",
+    "move": {
+      "title": "Mover para cá?",
+      "description": "{{key}} executa {{holder}}. Mover para {{command}}?"
+    },
+    "resetAll": {
+      "action": "Restaurar tudo",
+      "title": "Restaurar todos os atalhos?",
+      "description_one": "{{count}} comando alterado volta às teclas padrão.",
+      "description_other": "{{count}} comandos alterados voltam às teclas padrão."
+    }
   }
 }

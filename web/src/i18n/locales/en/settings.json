@@ -1513,10 +1513,9 @@
     "removeKey": "Remove {{key}}",
     "recorderLabel": "Record shortcut for {{command}}",
     "pressAKey": "Press a key…",
-    "browserReservedHint": "Keys that the browser or the system keeps, such as Ctrl+T, do not arrive here.",
+    "browserReservedHint": "Keys that the browser or the system keeps, such as {{key}}, do not arrive here.",
     "errors": {
       "fixedKey": "{{key}} is a fixed key: {{action}}",
-      "takenBy": "{{key}} is already used by {{command}}",
       "ime": "Turn the input method off to record a key",
       "dead": "Dead keys combine with the next key, so they cannot be part of a Shortcut",
       "altgr": "AltGr types characters, so it cannot be part of a Shortcut"
@@ -1526,7 +1525,10 @@
       "started": "Recording shortcut for {{command}}. Press a key, or Escape to cancel.",
       "recorded": "Recorded {{key}} for {{command}}.",
       "cancelled": "Recording cancelled.",
-      "removed": "Removed {{key}} from {{command}}."
+      "removed": "Removed {{key}} from {{command}}.",
+      "moved": "Moved {{key}} to {{command}}.",
+      "reset": "Reset {{command}} to its default keys.",
+      "resetAll": "Reset every shortcut to its default keys."
     },
     "description": "Open a group, then select a key to change it, or + to add one.",
     "places": {
@@ -1538,6 +1540,19 @@
     "noInstance": "No instance",
     "noActiveInstances": "No active instances.",
     "keyCount_one": "{{count}} key",
-    "keyCount_other": "{{count}} keys"
+    "keyCount_other": "{{count}} keys",
+    "changedMark": "{{command}} is changed from the default",
+    "resetToDefault": "Reset to default",
+    "moveItHere": "Move it here",
+    "move": {
+      "title": "Move it here?",
+      "description": "{{key}} runs {{holder}}. Move it to {{command}}?"
+    },
+    "resetAll": {
+      "action": "Reset all",
+      "title": "Reset all shortcuts?",
+      "description_one": "{{count}} changed command goes back to its default keys.",
+      "description_other": "{{count}} changed commands go back to their default keys."
+    }
   }
 }

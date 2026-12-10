@@ -1501,10 +1501,9 @@
     "removeKey": "移除 {{key}}",
     "recorderLabel": "錄製{{command}}的快速鍵",
     "pressAKey": "請按鍵…",
-    "browserReservedHint": "由瀏覽器或系統保留的按鍵（例如 Ctrl+T）不會傳送到這裡。",
+    "browserReservedHint": "由瀏覽器或系統保留的按鍵（例如 {{key}}）不會傳送到這裡。",
     "errors": {
       "fixedKey": "{{key}} 是固定按鍵：{{action}}",
-      "takenBy": "{{key}} 已被{{command}}使用",
       "ime": "請先關閉輸入法再錄製按鍵",
       "dead": "死鍵會與下一個按鍵組合輸入字元，無法用作快速鍵",
       "altgr": "AltGr 用於輸入字元，無法作為快速鍵的一部分"
@@ -1514,7 +1513,10 @@
       "started": "正在為{{command}}錄製快速鍵。請按鍵，或按 Esc 取消。",
       "recorded": "已為{{command}}錄製 {{key}}。",
       "cancelled": "已取消錄製。",
-      "removed": "已從{{command}}移除 {{key}}。"
+      "removed": "已從{{command}}移除 {{key}}。",
+      "moved": "已將 {{key}} 移到{{command}}。",
+      "reset": "已將{{command}}還原為預設按鍵。",
+      "resetAll": "已將所有快捷鍵還原為預設按鍵。"
     },
     "description": "展開分組，然後選擇按鍵以變更，或選擇 + 新增按鍵。",
     "places": {
@@ -1525,6 +1527,18 @@
     "instanceSlot": "實例 {{number}}",
     "noInstance": "無實例",
     "noActiveInstances": "沒有作用中的實例。",
-    "keyCount_other": "{{count}} 個按鍵"
+    "keyCount_other": "{{count}} 個按鍵",
+    "changedMark": "{{command}}已變更，不同於預設值",
+    "resetToDefault": "還原預設",
+    "moveItHere": "移到這裡",
+    "move": {
+      "title": "移到這裡？",
+      "description": "{{key}} 目前用於{{holder}}。要移到{{command}}嗎？"
+    },
+    "resetAll": {
+      "action": "全部還原",
+      "title": "還原所有快捷鍵？",
+      "description_other": "{{count}} 個已變更的命令將還原為預設按鍵。"
+    }
   }
 }

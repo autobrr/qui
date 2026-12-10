@@ -46,18 +46,66 @@ export function onLocalWrite(listener: (key: string) => void): void {
   writeListeners.add(listener)
 }
 
+function storeLocal(key: string, raw: string, fromServer: boolean): void {
+  if (fromServer) localStorage.setItem(SERVER_COPY_PREFIX + key, "1")
+  else localStorage.removeItem(SERVER_COPY_PREFIX + key)
+  localStorage.setItem(key, raw)
+}
+
+function notifyLocalWrites(keys: readonly string[]): void {
+  if (keys.length === 0) return
+  for (const key of keys) {
+    for (const listener of writeListeners) listener(key)
+  }
+  window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: { keys } }))
+}
+
 export function writeLocal(key: string, raw: string, fromServer = false): boolean {
   try {
-    if (fromServer) localStorage.setItem(SERVER_COPY_PREFIX + key, "1")
-    else localStorage.removeItem(SERVER_COPY_PREFIX + key)
-    localStorage.setItem(key, raw)
+    storeLocal(key, raw, fromServer)
   } catch (error) {
     console.error("Failed to write client setting to localStorage:", error)
     return false
   }
-  for (const listener of writeListeners) listener(key)
-  window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: { key } }))
+  notifyLocalWrites([key])
   return true
+}
+
+export function writeLocalTogether(entries: readonly (readonly [string, string])[]): boolean {
+  const before = entries.map(([key]) => [key, readRaw(key), readRaw(SERVER_COPY_PREFIX + key)] as const)
+  try {
+    for (const [key, raw] of entries) storeLocal(key, raw, false)
+  } catch (error) {
+    console.error("Failed to write client settings to localStorage:", error)
+    for (const [key, raw, serverCopy] of before) {
+      try {
+        if (raw === null) localStorage.removeItem(key)
+        else localStorage.setItem(key, raw)
+        if (serverCopy !== null) localStorage.setItem(SERVER_COPY_PREFIX + key, serverCopy)
+      } catch (restoreError) {
+        console.error("Failed to restore a client setting in localStorage:", restoreError)
+      }
+    }
+    return false
+  }
+  notifyLocalWrites(entries.map(([key]) => key))
+  return true
+}
+
+export function writeServerCopies(settings: Readonly<Record<string, string>>, skip: (key: string) => boolean): string[] {
+  const changed: string[] = []
+  for (const [key, raw] of Object.entries(settings)) {
+    if (skip(key) || readRaw(key) === raw) continue
+    try {
+      storeLocal(key, raw, true)
+    } catch (error) {
+      console.error("Failed to write client setting to localStorage:", error)
+      continue
+    }
+    changed.push(key)
+  }
+  notifyLocalWrites(changed)
+  return changed
 }
 
 export function subscribeToKeys(callback: () => void, matches: (key: string) => boolean): () => void {
@@ -65,8 +113,8 @@ export function subscribeToKeys(callback: () => void, matches: (key: string) => 
     if (event.key == null || matches(event.key)) callback()
   }
   const onChange = (event: Event) => {
-    const key = (event as CustomEvent<{ key?: string }>).detail?.key
-    if (key && matches(key)) callback()
+    const keys = (event as CustomEvent<{ keys?: readonly string[] }>).detail?.keys
+    if (keys?.some(matches)) callback()
   }
   window.addEventListener("storage", onStorage)
   window.addEventListener(CHANGE_EVENT, onChange)

@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -20,6 +20,8 @@ import {
   type OwnerHandlers
 } from "@/lib/shortcuts/listener"
 import type { Platform } from "@/lib/shortcuts/press"
+import { parseShortcut } from "@/lib/shortcuts/shortcut"
+import { getEffectiveShortcuts, subscribeEffectiveShortcuts } from "@/lib/shortcuts/store"
 import { server } from "@/test/msw/server"
 import type { InstanceResponse } from "@/types"
 
@@ -195,6 +197,7 @@ describe("KeyboardShortcutsSettings", () => {
 
     const input = screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" })
     expect(document.activeElement).toBe(input)
+    expect(screen.getByText("Keys that the browser or the system keeps, such as ⌘T, do not arrive here.")).toBeTruthy()
 
     fireEvent.keyDown(input, { key: "e", code: "KeyE", metaKey: true })
     expect(localStorage.getItem("qui-shortcut:nav.dashboard")).toBe(
@@ -254,9 +257,10 @@ describe("KeyboardShortcutsSettings", () => {
       const input = screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" })
       fireEvent.keyDown(input, { key: "s", code: "KeyS" })
       expect(ran).toEqual([])
-      expect(screen.getByRole("status").textContent).toBe("S is already used by Open Statistics")
+      await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }))
 
-      fireEvent.keyDown(input, { key: "Escape", code: "Escape" })
+      await user.click(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" }), { key: "Escape", code: "Escape" })
       expect(screen.queryByRole("textbox")).toBeNull()
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
       expect(screen.getByRole("status").textContent).toBe("Recording cancelled.")
@@ -290,7 +294,7 @@ describe("KeyboardShortcutsSettings", () => {
     }
   })
 
-  it("rejects fixed keys, taken keys, IME compositions, dead keys, and AltGr with a clear reason", async () => {
+  it("rejects fixed keys, IME compositions, dead keys, and AltGr with a clear reason", async () => {
     settle({
       "qui-shortcut:instance.1": JSON.stringify({ added: ["g"], removed: [] }),
     })
@@ -320,9 +324,6 @@ describe("KeyboardShortcutsSettings", () => {
     expect(windowEvents).toEqual([])
     expect(within(row).getByText("Ctrl+K is a fixed key: Open the palette")).toBeTruthy()
     expect(screen.getByRole("textbox", { name: "Record shortcut for Open Statistics" })).toBeTruthy()
-
-    fireEvent.keyDown(input, { key: "g", code: "KeyG" })
-    expect(within(row).getByText("G is already used by Open Seedbox")).toBeTruthy()
 
     fireEvent.keyDown(input, { key: "Process", code: "KeyA", keyCode: 229 })
     expect(within(row).getByText("Turn the input method off to record a key")).toBeTruthy()
@@ -389,5 +390,154 @@ describe("KeyboardShortcutsSettings", () => {
     expect(localStorage.getItem("qui-shortcut:nav.dashboard")).toBe(
       JSON.stringify({ added: ["g"], removed: [] })
     )
+  })
+
+  function rowOf(name: string): HTMLElement {
+    const row = within(screen.getByRole("list", { name: "Navigation" })).getByText(name).closest("li")
+    if (!row) throw new Error(`no row for ${name}`)
+    return row
+  }
+
+  function recordedPuts(): Record<string, string>[] {
+    const bodies: Record<string, string>[] = []
+    server.use(http.put("*/api/client-settings", async ({ request }) => {
+      bodies.push(await request.json() as Record<string, string>)
+      return HttpResponse.json({})
+    }))
+    return bodies
+  }
+
+  it("asks Move it here? for a taken key, and yes takes it from an active and an inactive holder in one request", async () => {
+    settle({
+      "qui-shortcut:nav.automations": JSON.stringify({ added: ["g"], removed: [] }),
+      "qui-shortcut:nav.dashboard": JSON.stringify({ added: ["g"], removed: [] }),
+    })
+    const bodies = recordedPuts()
+    const ran: string[] = []
+    const unregister = registerCommandOwner("app-shell", makeOwnerHandlers((id) => ran.push(id)))
+    const detach = attachShortcutListener({ getPlatform: () => "other" })
+    const gPress = parseShortcut("g")
+    const seen: (string | undefined)[] = []
+    const unsubscribe = subscribeEffectiveShortcuts(() => {
+      if (gPress) seen.push(getEffectiveShortcuts().lookup(gPress, "other")?.id)
+    })
+
+    try {
+      const user = userEvent.setup()
+      renderPage("other")
+      await user.click(groupTrigger("Navigation"))
+      await user.click(screen.getByRole("button", { name: "Add shortcut for Open Statistics" }))
+      fireEvent.keyDown(screen.getByRole("textbox", { name: "Record shortcut for Open Statistics" }), { key: "g", code: "KeyG" })
+
+      const dialog = screen.getByRole("alertdialog", { name: "Move it here?" })
+      expect(within(dialog).getByText("G runs Open Automations. Move it to Open Statistics?")).toBeTruthy()
+      expect(screen.getByRole("textbox", { name: "Record shortcut for Open Statistics", hidden: true })).toBeTruthy()
+
+      await user.click(within(dialog).getByRole("button", { name: "Move it here" }))
+
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change G for Open Statistics" })))
+      expect(within(rowOf("Open Automations")).queryByRole("button", { name: /^Change G/ })).toBeNull()
+      expect(within(rowOf("Open Dashboard")).queryByRole("button", { name: /^Change G/ })).toBeNull()
+      expect(screen.getByRole("status").textContent).toBe("Moved G to Open Statistics.")
+      expect(seen).toEqual(["nav.statistics"])
+
+      fireEvent.keyDown(document.body, { key: "g", code: "KeyG" })
+      expect(ran).toEqual(["nav.statistics"])
+
+      await waitFor(() => expect(bodies).toHaveLength(1), { timeout: 2_000 })
+      expect(bodies[0]).toEqual({
+        "qui-shortcut:nav.automations": "",
+        "qui-shortcut:nav.dashboard": "",
+        "qui-shortcut:nav.statistics": JSON.stringify({ added: ["g"], removed: [] }),
+      })
+    } finally {
+      unsubscribe()
+      detach()
+      unregister()
+    }
+  })
+
+  it("leaves both rows as they were on no, and puts focus back where the recording started", async () => {
+    settle({
+      "qui-shortcut:nav.dashboard": JSON.stringify({ added: ["g"], removed: [] }),
+      "qui-shortcut:nav.statistics": JSON.stringify({ added: ["s"], removed: [] }),
+    })
+    const user = userEvent.setup()
+    renderPage("other")
+    await user.click(groupTrigger("Navigation"))
+
+    await user.click(screen.getByRole("button", { name: "Change S for Open Statistics" }))
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Record shortcut for Open Statistics" }), { key: "g", code: "KeyG" })
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel" }))
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change S for Open Statistics" })))
+    expect(screen.queryByRole("textbox")).toBeNull()
+    expect(screen.getByRole("button", { name: "Change G for Open Dashboard" })).toBeTruthy()
+    expect(localStorage.getItem("qui-shortcut:nav.dashboard")).toBe(JSON.stringify({ added: ["g"], removed: [] }))
+    expect(localStorage.getItem("qui-shortcut:nav.statistics")).toBe(JSON.stringify({ added: ["s"], removed: [] }))
+  })
+
+  it("moves a key that is not active to its row through Move it here, and a click on the key records", async () => {
+    settle({
+      "qui-shortcut:nav.automations": JSON.stringify({ added: ["g"], removed: [] }),
+      "qui-shortcut:nav.dashboard": JSON.stringify({ added: ["g"], removed: [] }),
+    })
+    const user = userEvent.setup()
+    renderPage("other")
+    await user.click(groupTrigger("Navigation"))
+
+    await user.click(screen.getByRole("button", { name: "Change G for Open Dashboard" }))
+    expect(screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" })).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" }), { key: "Escape", code: "Escape" })
+
+    const dashboard = rowOf("Open Dashboard")
+    expect(within(dashboard).getByText(/Not active — Open Automations uses G/)).toBeTruthy()
+    await user.click(within(dashboard).getByRole("button", { name: "Move it here" }))
+    const dialog = screen.getByRole("alertdialog", { name: "Move it here?" })
+    expect(within(dialog).getByText("G runs Open Automations. Move it to Open Dashboard?")).toBeTruthy()
+    await user.click(within(dialog).getByRole("button", { name: "Move it here" }))
+
+    expect(screen.queryByText(/Not active/)).toBeNull()
+    expect(getEffectiveShortcuts().lookup(parseShortcut("g")!, "other")?.id).toBe("nav.dashboard")
+    expect(localStorage.getItem("qui-shortcut:nav.automations")).toBe("")
+  })
+
+  it("marks a changed row with a dot whose menu resets it to the default", async () => {
+    settle({ "qui-shortcut:nav.dashboard": JSON.stringify({ added: ["g"], removed: [] }) })
+    const user = userEvent.setup()
+    renderPage("other")
+    await user.click(groupTrigger("Navigation"))
+
+    expect(screen.queryByRole("button", { name: "Open Statistics is changed from the default" })).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Open Dashboard is changed from the default" }))
+    await user.click(screen.getByRole("menuitem", { name: "Reset to default" }))
+
+    await waitFor(() => expect(localStorage.getItem("qui-shortcut:nav.dashboard")).toBe(""))
+    expect(screen.queryByRole("button", { name: "Open Dashboard is changed from the default" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Change G for Open Dashboard" })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
+    expect(screen.getByRole("status").textContent).toBe("Reset Open Dashboard to its default keys.")
+  })
+
+  it("asks before Reset all, then resets every changed Command in one request", async () => {
+    settle({
+      "qui-shortcut:nav.dashboard": JSON.stringify({ added: ["g"], removed: [] }),
+      "qui-shortcut:instance.4": JSON.stringify({ added: ["mod+4"], removed: [] }),
+    })
+    const bodies = recordedPuts()
+    const user = userEvent.setup()
+    renderPage("other")
+
+    await user.click(screen.getByRole("button", { name: "Reset all" }))
+    const dialog = screen.getByRole("alertdialog", { name: "Reset all shortcuts?" })
+    expect(within(dialog).getByText("2 changed commands go back to their default keys.")).toBeTruthy()
+    await user.click(within(dialog).getByRole("button", { name: "Reset all" }))
+
+    expect(localStorage.getItem("qui-shortcut:nav.dashboard")).toBe("")
+    expect(localStorage.getItem("qui-shortcut:instance.4")).toBe("")
+    expect(screen.getByRole("button", { name: "Reset all" }).hasAttribute("disabled")).toBe(true)
+    await waitFor(() => expect(document.activeElement).toBe(groupTrigger("Navigation")))
+    await waitFor(() => expect(bodies).toHaveLength(1), { timeout: 2_000 })
+    expect(bodies[0]).toEqual({ "qui-shortcut:nav.dashboard": "", "qui-shortcut:instance.4": "" })
   })
 })

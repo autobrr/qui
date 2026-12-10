@@ -1501,10 +1501,9 @@
     "removeKey": "{{key}} 제거",
     "recorderLabel": "{{command}} 단축키 기록",
     "pressAKey": "키를 누르세요…",
-    "browserReservedHint": "Ctrl+T처럼 브라우저나 시스템이 예약한 키는 여기에 전달되지 않습니다.",
+    "browserReservedHint": "{{key}}처럼 브라우저나 시스템이 예약한 키는 여기에 전달되지 않습니다.",
     "errors": {
       "fixedKey": "{{key}}은(는) 고정 키입니다: {{action}}",
-      "takenBy": "{{key}}은(는) 이미 {{command}}에서 사용 중입니다",
       "ime": "키를 기록하려면 입력기를 끄세요",
       "dead": "데드 키는 다음 키와 조합되므로 단축키로 사용할 수 없습니다",
       "altgr": "AltGr은 문자를 입력하므로 단축키에 포함할 수 없습니다"
@@ -1514,7 +1513,10 @@
       "started": "{{command}} 단축키를 기록하는 중입니다. 키를 누르거나 Esc를 눌러 취소하세요.",
       "recorded": "{{command}}에 {{key}}을(를) 기록했습니다.",
       "cancelled": "기록이 취소되었습니다.",
-      "removed": "{{command}}에서 {{key}}을(를) 제거했습니다."
+      "removed": "{{command}}에서 {{key}}을(를) 제거했습니다.",
+      "moved": "{{key}}을(를) {{command}}(으)로 옮겼습니다.",
+      "reset": "{{command}}을(를) 기본 키로 재설정했습니다.",
+      "resetAll": "모든 단축키를 기본 키로 재설정했습니다."
     },
     "description": "그룹을 연 다음 키를 선택해 바꾸거나 +를 눌러 추가하세요.",
     "places": {
@@ -1525,6 +1527,18 @@
     "instanceSlot": "인스턴스 {{number}}",
     "noInstance": "인스턴스 없음",
     "noActiveInstances": "활성 인스턴스가 없습니다.",
-    "keyCount_other": "{{count}}개 키"
+    "keyCount_other": "{{count}}개 키",
+    "changedMark": "{{command}}이(가) 기본값에서 변경됨",
+    "resetToDefault": "기본값으로 재설정",
+    "moveItHere": "여기로 옮기기",
+    "move": {
+      "title": "여기로 옮길까요?",
+      "description": "{{key}}은(는) {{holder}}을(를) 실행합니다. {{command}}(으)로 옮길까요?"
+    },
+    "resetAll": {
+      "action": "모두 재설정",
+      "title": "모든 단축키를 재설정할까요?",
+      "description_other": "변경된 명령 {{count}}개가 기본 키로 돌아갑니다."
+    }
   }
 }

@@ -4,7 +4,7 @@
  */
 
 import { DEFAULT_DISPLAY_PROFILE_ID } from "@/lib/display-profiles"
-import { readRaw, storedKeys, writeLocal } from "./local-store"
+import { readRaw, storedKeys, writeServerCopies } from "./local-store"
 import {
   deletedProfileIds,
   FILTER_SIDEBAR_COLLAPSED_KEY,
@@ -93,12 +93,7 @@ export function applyServerSettings(settings: Record<string, string>): string[] 
   const deletedIds = deletedProfileIds(settings)
   for (const id of deletedIds) dropPending((key) => isKeyOfProfile(key, id))
 
-  const changed: string[] = []
-  for (const [key, raw] of Object.entries(settings)) {
-    if (isPending(key)) continue
-    if (readRaw(key) === raw) continue
-    if (writeLocal(key, raw, true)) changed.push(key)
-  }
+  const changed = writeServerCopies(settings, isPending)
 
   if (!active.isDefault && deletedIds.includes(active.id)) {
     pickDisplayProfile(DEFAULT_DISPLAY_PROFILE_ID)

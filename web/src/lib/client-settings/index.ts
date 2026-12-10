@@ -38,6 +38,7 @@ export {
   useDropLegacyKey,
   useLastColumnSetupInstance,
   writeClientSetting,
+  writeClientSettingsTogether,
   type DisplayProfilesApi,
 } from "./react-bindings"
 export { isSyncReady as isClientSettingsLoaded, markClientSettingsUnavailable, subscribeSyncReady as subscribeClientSettingsLoaded, writeRaw } from "./save-queue"

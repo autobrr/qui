@@ -5,7 +5,7 @@
 
 import type { CommandDefinition } from "./commands"
 import { serializeStoredCommandShortcuts, type StoredCommandShortcuts } from "./effective-set"
-import { formatShortcut, parseShortcut } from "./shortcut"
+import { formatShortcut, parseShortcut, shortcutsClash } from "./shortcut"
 
 export { serializeStoredCommandShortcuts }
 
@@ -119,4 +119,55 @@ export function replaceCommandShortcut(
   }
 
   return { added: [...added, newCanonical], removed: withOldRemoved }
+}
+
+export const DEFAULT_STORED_SHORTCUTS: StoredCommandShortcuts = { added: [], removed: [] }
+
+export function isCommandChanged(stored: StoredCommandShortcuts | null): boolean {
+  return stored !== null && (stored.added.length > 0 || stored.removed.length > 0)
+}
+
+function heldShortcuts(command: CommandDefinition<string, string>, stored: StoredCommandShortcuts | null): string[] {
+  const { added, removed } = normalizeStored(stored)
+  return [...added, ...[...defaultSetOf(command)].filter((item) => !removed.includes(item))]
+}
+
+export function moveCommandShortcut<Id extends string>(
+  commands: readonly CommandDefinition<Id, string>[],
+  readStored: (id: Id) => StoredCommandShortcuts | null,
+  targetId: Id,
+  rawShortcut: string,
+  replacing: string | null
+): Map<Id, StoredCommandShortcuts> {
+  const changes = new Map<Id, StoredCommandShortcuts>()
+  const press = parseShortcut(rawShortcut)
+  if (!press) return changes
+
+  for (const command of commands) {
+    const stored = readStored(command.id)
+    if (command.id === targetId) {
+      changes.set(command.id, replacing === null
+        ? addCommandShortcut(command, stored, rawShortcut)
+        : replaceCommandShortcut(command, stored, replacing, rawShortcut))
+      continue
+    }
+    let next = stored
+    for (const held of heldShortcuts(command, stored)) {
+      const heldPress = parseShortcut(held)
+      if (heldPress && shortcutsClash(heldPress, press)) next = removeCommandShortcut(command, next, held)
+    }
+    if (next !== null && next !== stored) changes.set(command.id, next)
+  }
+  return changes
+}
+
+export function resetChangedCommands<Id extends string>(
+  commands: readonly CommandDefinition<Id, string>[],
+  readStored: (id: Id) => StoredCommandShortcuts | null
+): Map<Id, StoredCommandShortcuts> {
+  const changes = new Map<Id, StoredCommandShortcuts>()
+  for (const command of commands) {
+    if (isCommandChanged(readStored(command.id))) changes.set(command.id, DEFAULT_STORED_SHORTCUTS)
+  }
+  return changes
 }

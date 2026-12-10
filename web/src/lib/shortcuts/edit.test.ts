@@ -9,11 +9,15 @@ import { describe, expect, it } from "vitest"
 import type { CommandDefinition } from "./commands"
 import {
   addCommandShortcut,
+  DEFAULT_STORED_SHORTCUTS,
+  isCommandChanged,
+  moveCommandShortcut,
   removeCommandShortcut,
+  resetChangedCommands,
   replaceCommandShortcut,
   serializeStoredCommandShortcuts
 } from "./edit"
-import { parseRawStoredCommandShortcuts } from "./effective-set"
+import { parseRawStoredCommandShortcuts, type StoredCommandShortcuts } from "./effective-set"
 
 const NAV_DASHBOARD: CommandDefinition<string, string> = {
   id: "nav.dashboard",
@@ -102,5 +106,71 @@ describe("shortcut write helpers", () => {
 
     const afterRemove = removeCommandShortcut(NAV_DASHBOARD, afterAdd, "g")
     expect(afterRemove).toEqual({ added: ["future+f25", "h"], removed: ["future-default"] })
+  })
+})
+
+const NAV_STATISTICS: CommandDefinition<string, string> = { ...NAV_DASHBOARD, id: "nav.statistics" }
+const NAV_LOGS: CommandDefinition<string, string> = { ...NAV_DASHBOARD, id: "nav.logs" }
+const MOVE_COMMANDS = [NAV_DASHBOARD, NAV_LOGS, NAV_STATISTICS, TORRENT_DELETE]
+
+function storedOf(values: Record<string, StoredCommandShortcuts>) {
+  return (id: string) => values[id] ?? null
+}
+
+describe("moveCommandShortcut", () => {
+  it("takes the press from every other Command that stores it, active or not, and gives it to the target", () => {
+    const changes = moveCommandShortcut(MOVE_COMMANDS, storedOf({
+      "nav.dashboard": { added: ["g", "h"], removed: [] },
+      "nav.logs": { added: ["g"], removed: [] },
+    }), "nav.statistics", "g", null)
+
+    expect(Object.fromEntries(changes)).toEqual({
+      "nav.dashboard": { added: ["h"], removed: [] },
+      "nav.logs": { added: [], removed: [] },
+      "nav.statistics": { added: ["g"], removed: [] },
+    })
+  })
+
+  it("puts a default of another Command in its removed list, and moves a press that clashes across platforms", () => {
+    const fromDefault = moveCommandShortcut(MOVE_COMMANDS, storedOf({}), "nav.statistics", "delete", null)
+    expect(fromDefault.get("torrent.delete")).toEqual({ added: [], removed: ["delete"] })
+
+    const acrossPlatforms = moveCommandShortcut(MOVE_COMMANDS, storedOf({
+      "nav.dashboard": { added: ["ctrl+g"], removed: [] },
+    }), "nav.statistics", "mod+g", null)
+    expect(acrossPlatforms.get("nav.dashboard")).toEqual({ added: [], removed: [] })
+    expect(acrossPlatforms.get("nav.statistics")).toEqual({ added: ["mod+g"], removed: [] })
+  })
+
+  it("replaces the key that the recording started on, and leaves a Command that does not hold the press out", () => {
+    const changes = moveCommandShortcut(MOVE_COMMANDS, storedOf({
+      "nav.dashboard": { added: ["g"], removed: [] },
+      "nav.statistics": { added: ["s"], removed: [] },
+    }), "nav.statistics", "g", "s")
+
+    expect(changes.get("nav.statistics")).toEqual({ added: ["g"], removed: [] })
+    expect(changes.has("nav.logs")).toBe(false)
+    expect(changes.has("torrent.delete")).toBe(false)
+  })
+})
+
+describe("reset", () => {
+  it("writes the same blank value as a remove of the last key", () => {
+    expect(serializeStoredCommandShortcuts(DEFAULT_STORED_SHORTCUTS)).toBe("")
+    expect(serializeStoredCommandShortcuts(removeCommandShortcut(NAV_DASHBOARD, { added: ["g"], removed: [] }, "g"))).toBe("")
+  })
+
+  it("resets only the changed Commands", () => {
+    const values = {
+      "nav.dashboard": { added: ["g"], removed: [] },
+      "nav.logs": { added: [], removed: [] },
+      "torrent.delete": { added: [], removed: ["backspace"] },
+    }
+    expect(isCommandChanged(values["nav.logs"])).toBe(false)
+    expect(isCommandChanged(null)).toBe(false)
+    expect(Object.fromEntries(resetChangedCommands(MOVE_COMMANDS, storedOf(values)))).toEqual({
+      "nav.dashboard": DEFAULT_STORED_SHORTCUTS,
+      "torrent.delete": DEFAULT_STORED_SHORTCUTS,
+    })
   })
 })

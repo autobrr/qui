@@ -1538,10 +1538,9 @@
     "removeKey": "Odebrat {{key}}",
     "recorderLabel": "Zaznamenat zkratku pro {{command}}",
     "pressAKey": "Stiskněte klávesu…",
-    "browserReservedHint": "Klávesy vyhrazené prohlížečem nebo systémem, například Ctrl+T, sem nedorazí.",
+    "browserReservedHint": "Klávesy vyhrazené prohlížečem nebo systémem, například {{key}}, sem nedorazí.",
     "errors": {
       "fixedKey": "{{key}} je pevná klávesa: {{action}}",
-      "takenBy": "{{key}} už používá {{command}}",
       "ime": "Pro záznam klávesy vypněte metodu vstupu",
       "dead": "Mrtvé klávesy se kombinují s další klávesou, takže nemohou být součástí zkratky",
       "altgr": "AltGr píše znaky, takže nemůže být součástí zkratky"
@@ -1551,7 +1550,10 @@
       "started": "Zaznamenávání zkratky pro {{command}}. Stiskněte klávesu, nebo Esc pro zrušení.",
       "recorded": "Zaznamenáno {{key}} pro {{command}}.",
       "cancelled": "Zaznamenávání zrušeno.",
-      "removed": "Odebráno {{key}} z {{command}}."
+      "removed": "Odebráno {{key}} z {{command}}.",
+      "moved": "{{key}} přesunuta k {{command}}.",
+      "reset": "{{command}} má znovu výchozí klávesy.",
+      "resetAll": "Všechny zkratky mají znovu výchozí klávesy."
     },
     "description": "Otevřete skupinu a vyberte klávesu pro změnu, nebo + pro přidání nové.",
     "places": {
@@ -1564,6 +1566,20 @@
     "noActiveInstances": "Žádné aktivní instance.",
     "keyCount_one": "{{count}} klávesa",
     "keyCount_few": "{{count}} klávesy",
-    "keyCount_other": "{{count}} kláves"
+    "keyCount_other": "{{count}} kláves",
+    "changedMark": "{{command}} se liší od výchozího nastavení",
+    "resetToDefault": "Obnovit výchozí",
+    "moveItHere": "Přesunout sem",
+    "move": {
+      "title": "Přesunout sem?",
+      "description": "{{key}} spouští {{holder}}. Přesunout ji k {{command}}?"
+    },
+    "resetAll": {
+      "action": "Obnovit vše",
+      "title": "Obnovit všechny zkratky?",
+      "description_one": "{{count}} změněný příkaz se vrátí ke svým výchozím klávesám.",
+      "description_few": "{{count}} změněné příkazy se vrátí ke svým výchozím klávesám.",
+      "description_other": "{{count}} změněných příkazů se vrátí ke svým výchozím klávesám."
+    }
   }
 }

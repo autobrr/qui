@@ -25,6 +25,19 @@ The shortcut saves immediately and works across qui right away. Your shortcuts a
 - **Remove a key:** select **×** next to the shortcut you want to remove (or move to it with Tab and activate it).
 - **Cancel recording:** press **Escape**, select **Cancel**, or press **Tab** to leave the field without changing anything.
 
+## Move a key from another command
+
+Each key belongs to only one command. When you record a key that another command uses, qui asks **Move it here?**. Select **Move it here** to take the key from every other command and give it to this one, or **Cancel** to change nothing.
+
+A key that is not active is struck through. The line under its row names the command that uses the key and ends in **Move it here**, which asks the same question.
+
+## Reset shortcuts
+
+- **Reset one command:** a changed command has a dot after its name. Select the dot, then **Reset to default**.
+- **Reset every command:** select **Reset all** at the top of the list. qui asks before it resets anything.
+
+A reset gives a command back its default keys. Commands start with no keys, so a reset command has none.
+
 ## Cross-platform keys
 
 When you record a shortcut with **Cmd** on macOS or **Ctrl** on Windows and Linux, qui stores it as a platform-neutral shortcut. A shortcut recorded as **Cmd+E** on macOS appears and works as **Ctrl+E** on Windows and Linux.
@@ -34,7 +47,6 @@ When you record a shortcut with **Cmd** on macOS or **Ctrl** on Windows and Linu
 - **Browser and system keys:** shortcuts reserved by your browser or operating system, such as **Ctrl+T** or **Cmd+W**, never reach qui while recording.
 - **Fixed keys:** qui keeps thirteen built-in keys fixed, including **Cmd/Ctrl+K** for the command palette and the navigation keys on the torrent list. Expand **Fixed keys** in **Settings › Keyboard shortcuts** to view the full list and where each key works.
 - **Input methods and AltGr:** turn off IME composition to record a key. Dead keys and AltGr combinations type characters and cannot be saved as shortcuts.
-- **Keys already in use:** each key can belong to only one command. If another command already uses a key, qui tells you which command holds it.
 
 ## When shortcuts stay quiet
 

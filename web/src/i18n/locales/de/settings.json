@@ -1513,10 +1513,9 @@
     "removeKey": "{{key}} entfernen",
     "recorderLabel": "Tastenkürzel für {{command}} aufzeichnen",
     "pressAKey": "Taste drücken…",
-    "browserReservedHint": "Tasten, die der Browser oder das System behält, etwa Strg+T, kommen hier nicht an.",
+    "browserReservedHint": "Tasten, die der Browser oder das System behält, etwa {{key}}, kommen hier nicht an.",
     "errors": {
       "fixedKey": "{{key}} ist eine feste Taste: {{action}}",
-      "takenBy": "{{key}} wird bereits von {{command}} verwendet",
       "ime": "Schalte die Eingabemethode aus, um eine Taste aufzuzeichnen",
       "dead": "Tottasten verbinden sich mit der nächsten Taste und können kein Teil eines Tastenkürzels sein",
       "altgr": "AltGr schreibt Zeichen und kann daher kein Teil eines Tastenkürzels sein"
@@ -1526,7 +1525,10 @@
       "started": "Aufzeichnung für {{command}}. Drücke eine Taste oder Esc zum Abbrechen.",
       "recorded": "{{key}} für {{command}} aufgezeichnet.",
       "cancelled": "Aufzeichnung abgebrochen.",
-      "removed": "{{key}} von {{command}} entfernt."
+      "removed": "{{key}} von {{command}} entfernt.",
+      "moved": "{{key}} zu {{command}} verschoben.",
+      "reset": "{{command}} hat wieder seine Standardtasten.",
+      "resetAll": "Alle Tastenkürzel haben wieder ihre Standardtasten."
     },
     "description": "Öffne eine Gruppe und wähle eine Taste zum Ändern oder + zum Hinzufügen.",
     "places": {
@@ -1538,6 +1540,19 @@
     "noInstance": "Keine Instanz",
     "noActiveInstances": "Keine aktiven Instanzen.",
     "keyCount_one": "{{count}} Taste",
-    "keyCount_other": "{{count}} Tasten"
+    "keyCount_other": "{{count}} Tasten",
+    "changedMark": "{{command}} weicht von der Vorgabe ab",
+    "resetToDefault": "Auf Vorgabe zurücksetzen",
+    "moveItHere": "Hierher verschieben",
+    "move": {
+      "title": "Hierher verschieben?",
+      "description": "{{key}} führt {{holder}} aus. Zu {{command}} verschieben?"
+    },
+    "resetAll": {
+      "action": "Alle zurücksetzen",
+      "title": "Alle Tastenkürzel zurücksetzen?",
+      "description_one": "{{count}} geänderter Befehl erhält wieder seine Standardtasten.",
+      "description_other": "{{count}} geänderte Befehle erhalten wieder ihre Standardtasten."
+    }
   }
 }

@@ -6,7 +6,7 @@
 import {
   readClientSetting,
   subscribeClientSettingsPrefix,
-  writeClientSetting
+  writeClientSettingsTogether
 } from "@/lib/client-settings"
 import { COMMANDS, type CommandDefinition, type CommandId, type CommandOwner } from "./commands"
 import {
@@ -23,7 +23,6 @@ import type { KeyPress, Platform } from "./press"
 import { formatShortcut, matchesShortcut, shortcutsClash } from "./shortcut"
 
 const RAW_SETTING_OPTIONS = { defaultValue: "", parse: (raw: string) => raw }
-const IDENTITY_SERIALIZE = (value: string) => value
 
 let cachedEffectiveSet: EffectiveShortcuts<CommandId, CommandOwner> | null = null
 let subscribed = false
@@ -63,16 +62,13 @@ export function readStoredCommandShortcuts(commandId: CommandId): StoredCommandS
   )
 }
 
-export function writeStoredCommandShortcuts(
-  commandId: CommandId,
-  next: StoredCommandShortcuts
-): void {
-  const key = shortcutSettingKey(commandId)
-  const currentRaw = readClientSetting(key, RAW_SETTING_OPTIONS)
-  const nextRaw = serializeStoredCommandShortcuts(next)
-  if (currentRaw === nextRaw) return
+export function writeStoredShortcuts(changes: ReadonlyMap<CommandId, StoredCommandShortcuts>): void {
+  const values: Record<string, string> = {}
+  for (const [commandId, stored] of changes) {
+    values[shortcutSettingKey(commandId)] = serializeStoredCommandShortcuts(stored)
+  }
   cachedEffectiveSet = null
-  writeClientSetting(key, nextRaw, IDENTITY_SERIALIZE)
+  writeClientSettingsTogether(values)
 }
 
 export function findClashingCommand<Id extends string, Owner extends string>(
