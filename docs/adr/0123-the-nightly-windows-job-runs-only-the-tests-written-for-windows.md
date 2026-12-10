@@ -18,12 +18,13 @@ The run of 2026-12-10 failed for five reasons, and four of them were in tests th
 
 Tests are written on Linux, 356 commits merged in the two weeks after v1.37.0, and none of them ran on Windows before it merged. So the whole suite goes red on Windows again soon after each repair, and a job that is always red hides the failure that matters. By the maintainer's count, about 2% of qui users run Windows.
 
-The tests in `*_windows_test.go` files are the ones that a person wrote for Windows. On 2026-12-10 these are 71 tests in 26 files of 15 packages. They cover the code that deletes files, builds link trees, and starts programs on Windows: the orphan scan, Dir Scan, hardlink and reflink trees, path rules, and External Programs. No other job runs that code.
+The tests in `*_windows_test.go` files are the ones that a person wrote for Windows. On 2026-12-10 these are 72 tests in 27 files of 16 packages. They cover the code that deletes files, builds link trees, and starts programs on Windows: the orphan scan, Dir Scan, hardlink and reflink trees, path rules, and External Programs. No other job runs that code.
 
 ## Consequences
 
 - Supersedes ADR 0088.
 - A test that can pass only on Windows goes in a `*_windows_test.go` file. A test in another file that skips itself off Windows never runs in CI.
+- The job runs the tests from PowerShell. A test started from Git Bash on the runner can read a file past a deny entry of its own user, and `TestValidatePartialPoolPathInsideRootWindowsMetadataAccess` needs that entry to hold.
 - A bug in shared code that shows only on Windows has no test run. A user finds it.
 - A red nightly run blocks no merge and no release. Read the newest run before a release tag.
 - For a pull request that changes Windows-only code, a maintainer runs the job on the branch: `gh workflow run windows-tests.yml --ref <branch>`.
