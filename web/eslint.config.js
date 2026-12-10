@@ -10,22 +10,11 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 import { bottomBarAllowlist, bottomBarSelectors } from './scripts/bottom-bar-guard.mjs'
-import { buttonIconSize } from './scripts/button-icon-size-rule.mjs'
 import { clientSettingGuard } from './scripts/client-settings-guard.mjs'
 import { listFilterExemptions, listFilterSelectors } from './scripts/list-filter-guard.mjs'
-import { disableReason } from './scripts/disable-reason-rule.mjs'
-import { effectHookShape } from './scripts/effect-hook-shape-rule.mjs'
-import { entryFiles } from './scripts/entry-files-rule.mjs'
-import { incognitoScreen } from './scripts/incognito-screen-rule.mjs'
-import { layerOrder } from './scripts/layer-order-rule.mjs'
-import { noComments } from './scripts/no-comments-rule.mjs'
-import { noDirectEffect } from './scripts/no-direct-effect-rule.mjs'
-import { noNativeTitle } from './scripts/no-native-title-rule.mjs'
-import { noPartialMediaQueryMock } from './scripts/no-partial-media-query-mock-rule.mjs'
-import { noRawTable } from './scripts/no-raw-table-rule.mjs'
-import { headerBrandGuardedFiles, headerBrandImportPattern, pageHeaderInternalImportPattern, pageHeaderOwnerFiles, pageShellSelectors } from './scripts/page-shell-guard.mjs'
 import { bottomSheetSelector, modalImportPatterns, withModalGuard } from './scripts/modal-guard.mjs'
-import { themeLook } from './scripts/theme-look-rule.mjs'
+import { headerBrandGuardedFiles, headerBrandImportPattern, pageHeaderInternalImportPattern, pageHeaderOwnerFiles, pageShellSelectors } from './scripts/page-shell-guard.mjs'
+import { quiPlugin } from './scripts/qui-plugin.mjs'
 
 const copyGroupImportPattern = {
   regex: '(^|/)copy-groups$',
@@ -381,7 +370,7 @@ export default withModalGuard(tseslint.config([
     },
   },
   {
-    plugins: { qui: { rules: { 'button-icon-size': buttonIconSize, 'disable-reason': disableReason, 'effect-hook-shape': effectHookShape, 'entry-files': entryFiles, 'incognito-screen': incognitoScreen, 'layer-order': layerOrder, 'no-comments': noComments, 'no-direct-effect': noDirectEffect, 'no-native-title': noNativeTitle, 'no-partial-media-query-mock': noPartialMediaQueryMock, 'no-raw-table': noRawTable, 'theme-look': themeLook } } },
+    plugins: { qui: quiPlugin },
     rules: {
       'qui/disable-reason': 'error',
       'qui/no-comments': 'error',
