@@ -57,7 +57,7 @@ func TestSyncManager_FilteringAndSorting(t *testing.T) {
 		for _, tc := range testCases {
 			count := 0
 			for _, torrent := range torrents {
-				if def, _ := lookupStatus(tc.status); def.matches(&torrent, cachedHealth) {
+				if def, _ := lookupStatus(tc.status); def.matches(&torrent, cachedHealth, nil) {
 					count++
 				}
 			}

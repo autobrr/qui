@@ -1210,7 +1210,8 @@
       "unregistered": "Незареєстрований",
       "trackerDown": "Трекер вимкнено",
       "crossSeeds": "Крос-сіди",
-      "trackerError": "Помилка трекера"
+      "trackerError": "Помилка трекера",
+      "scheduledDelete": "Заплановане видалення"
     },
     "showEmptyCount_one": "Показати {{count}} порожній",
     "showEmptyCount_few": "Показати {{count}} порожні",

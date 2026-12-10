@@ -3,7 +3,13 @@
 
 package qbittorrent
 
-import qbt "github.com/autobrr/go-qbittorrent"
+import (
+	"maps"
+
+	qbt "github.com/autobrr/go-qbittorrent"
+
+	"github.com/autobrr/qui/pkg/infohash"
+)
 
 type ScheduledDeleteRow struct {
 	SeedingTimeSeconds int64   `json:"seeding_time_seconds,omitzero"`
@@ -42,4 +48,26 @@ func scheduledDeleteOf(schedules map[string]ScheduledDelete, t *qbt.Torrent) *Sc
 		return schedule.Row
 	}
 	return nil
+}
+
+func (sm *SyncManager) withScheduledDeleteCount(counts *TorrentCounts, instanceID int, snapshot *qbt.SyncSnapshot) *TorrentCounts {
+	if sm.scheduledDeletes.Load() == nil || counts == nil {
+		return counts
+	}
+	n := 0
+	index := NewHashIndex(snapshot)
+	schedules := sm.scheduledDeletesOf(instanceID)
+	for hash := range schedules {
+		id, err := infohash.Parse(hash)
+		if err != nil {
+			continue
+		}
+		if t, ok := index.Listed(id); ok && scheduledDeleteOf(schedules, t) != nil {
+			n++
+		}
+	}
+	withCount := *counts
+	withCount.Status = maps.Clone(counts.Status)
+	withCount.Status[scheduledDeleteStatus] = n
+	return &withCount
 }

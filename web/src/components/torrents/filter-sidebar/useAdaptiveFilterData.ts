@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
 import { useFilterViews } from "@/hooks/useFilterViews"
 import { useInstanceCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
@@ -18,6 +19,7 @@ import { useCallback, useMemo, useRef, type MouseEvent, type PointerEvent } from
 import { useTranslation } from "react-i18next"
 import {
   getTriState,
+  SCHEDULED_DELETE_STATUS,
   STATUS_SHORTCUTS,
   toggleTriState,
   type StatusShortcutMeta,
@@ -222,10 +224,13 @@ export function useAdaptiveFilterData({
     applyExpandedFilterChange(next)
   }, [applyExpandedFilterChange, isStaleData])
 
+  const scheduledDeleteOn = useExperimentalFeature("scheduledDelete")
+
   const statusEntries: StatusEntry[] = useMemo(() => {
     const counts = torrentCounts ?? {}
     return STATUS_SHORTCUTS
       .filter((meta) => {
+        if (meta.value === SCHEDULED_DELETE_STATUS) return scheduledDeleteOn
         if (!meta.requiresTrackerHealth) return true
         const state = getTriState(filters.status, filters.excludeStatus, meta.value)
         return supportsTrackerHealth || state !== "neutral"
@@ -236,7 +241,7 @@ export function useAdaptiveFilterData({
         count: counts[`status:${meta.value}`] ?? 0,
         state: getTriState(filters.status, filters.excludeStatus, meta.value),
       }))
-  }, [filters.excludeStatus, filters.status, supportsTrackerHealth, t, torrentCounts])
+  }, [filters.excludeStatus, filters.status, scheduledDeleteOn, supportsTrackerHealth, t, torrentCounts])
 
   const categoryEntries: CategoryEntry[] = useMemo(() => {
     const counts = torrentCounts ?? {}
