@@ -241,7 +241,7 @@ export function ShortcutCommandRow({
         <p
           id={hintId}
           className={cn(
-            "mt-1.5 text-xs sm:text-right",
+            "mt-1.5 text-xs text-pretty sm:text-right",
             feedback ? "text-destructive" : "text-muted-foreground"
           )}
         >

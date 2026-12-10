@@ -557,7 +557,7 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
         {announcement}
       </div>
 
-      <div className="sticky top-0 z-10 -my-2 flex items-center justify-end gap-2 bg-card py-2">
+      <div className="sticky top-0 z-10 -mt-2 flex items-center justify-end gap-2 border-b border-border/50 bg-card py-2">
         <Button
           type="button"
           variant="outline"
