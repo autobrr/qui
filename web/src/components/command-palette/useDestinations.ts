@@ -10,17 +10,19 @@ import { openProblemReport } from "@/components/problem-reports/open"
 import { DEFAULT_SETTINGS_TAB, SETTINGS_NAV_GROUPS } from "@/components/settings/tabs"
 import { DEFAULT_TRANSFERS_TAB, TRANSFERS_NAV_GROUPS } from "@/components/transfers/tabs"
 import { useLayoutRoute } from "@/contexts/LayoutRouteContext"
+import { useEffectiveShortcuts } from "@/hooks/useEffectiveShortcuts"
 import { useInstances } from "@/hooks/useInstances"
 import { useProblemReportsAvailable } from "@/hooks/useProblemReportsAvailable"
 import { isDemo } from "@/lib/demo"
 import { useIncognitoMode } from "@/lib/incognito"
+import { isMac } from "@/lib/keyboard"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
 import { navigateWithSearch } from "@/lib/router-search"
 import { openRecentToasts } from "@/lib/toast-center"
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router"
 import { ArrowRightLeft, EyeOff, GitBranch, HardDrive, History, MessageSquareWarning, Plus, Rss, Settings, Zap } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import type { PaletteEntry, PaletteGroup } from "./palette"
+import { commandKeyHint, type PaletteEntry, type PaletteGroup } from "./palette"
 import { useThemeEntry } from "./useThemeEntry"
 
 export function useDestinations(close: () => void): PaletteGroup[] {
@@ -33,6 +35,7 @@ export function useDestinations(close: () => void): PaletteGroup[] {
   const [incognito, setIncognito] = useIncognitoMode()
   const themeEntry = useThemeEntry(close)
   const problemReportsAvailable = useProblemReportsAvailable()
+  const shortcuts = useEffectiveShortcuts()
 
   const pathname = location.pathname
   const routeSearch = location.search as Record<string, unknown>
@@ -189,6 +192,7 @@ export function useDestinations(close: () => void): PaletteGroup[] {
     icon: item.icon,
     note: pageNotes[item.id],
     current: item.isActive ? item.isActive(pathname, routeSearch) : pathname === item.href,
+    keyHint: commandKeyHint(shortcuts, `nav.${item.id}`, isMac ? "mac" : "other", t),
     sections: pageSections[item.id],
     run: go(() => navigateWithSearch({ navigate, to: item.href, search: item.search ?? {} })),
     preload: () => {
