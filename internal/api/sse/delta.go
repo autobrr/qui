@@ -373,6 +373,7 @@ func (b *fpBuf) scheduledDelete(tv *qbittorrent.TorrentView) {
 	b.i64(s.SeedingTimeSeconds)
 	b.f64(s.Ratio)
 	b.bit(s.DeleteFiles)
+	b.bit(s.BlockCrossSeeds)
 	if s.SeedingTimeSeconds > 0 && tv.Torrent != nil {
 		b.i64(tv.SeedingTime / scheduledSeedingStep)
 	}

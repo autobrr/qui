@@ -37,16 +37,16 @@ export function usePersistedDeleteFiles(defaultValue: boolean = false) {
     [isLocked, setStoredValue]
   )
 
-  const toggleLock = useCallback(() => {
+  const toggleLock = useCallback((shown: boolean) => {
     if (isLocked) {
       setLocalValue(storedValue)
       setLockRaw("false")
       writeRaw(PREF_KEY, "")
     } else {
-      setStoredValue(localValue)
+      setStoredValue(shown)
       setLockRaw("true")
     }
-  }, [isLocked, storedValue, localValue, setStoredValue, setLockRaw])
+  }, [isLocked, storedValue, setStoredValue, setLockRaw])
 
   return {
     deleteFiles,

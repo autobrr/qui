@@ -4,6 +4,7 @@
  */
 
 import type { BulkActionAvailability, BulkActionBlockedReason, BulkActionId } from "@/lib/bulk-actions"
+import { hasScheduledDelete } from "@/lib/scheduled-delete"
 import { actionTargetInstanceIds, type ActionTarget } from "@/lib/torrent-selection"
 import type { InstanceCapabilities } from "@/types"
 import { transferShareOffer } from "../transfer-share-offer"
@@ -13,6 +14,7 @@ export interface BulkActionCanRunContext {
   isSwitching: boolean
   capabilitiesByInstance?: Readonly<Record<number, InstanceCapabilities | undefined>>
   activeInstanceIds?: readonly number[]
+  scheduledDelete?: boolean
   pending: {
     setLocation: boolean
     export: boolean
@@ -104,5 +106,9 @@ export function canRunBulkAction(
       const offer = transferShareOffer(target.previewTorrents, target.count, targetIds, target.kind === "selectAll")
       return offer.share ? CAN_RUN_BULK_ACTION : blocked("not-offered")
     }
+    case "torrent.cancel-scheduled-delete":
+      return context.scheduledDelete && target.previewTorrents.some(hasScheduledDelete)
+        ? CAN_RUN_BULK_ACTION
+        : blocked("not-offered")
   }
 }

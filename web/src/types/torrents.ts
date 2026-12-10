@@ -174,6 +174,7 @@ export interface ScheduledDeleteRow {
   seeding_time_seconds?: number
   ratio?: number
   delete_files: boolean
+  block_cross_seeds?: boolean
 }
 
 export interface CopyGroupRow {

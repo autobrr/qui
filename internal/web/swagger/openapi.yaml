@@ -13214,6 +13214,9 @@ components:
         delete_files:
           type: boolean
           description: Whether the files go with the torrent.
+        block_cross_seeds:
+          type: boolean
+          description: Whether qui puts the hash on the cross-seed Blocklist when the Scheduled delete runs. Absent when false.
     Torrent:
       type: object
       properties:

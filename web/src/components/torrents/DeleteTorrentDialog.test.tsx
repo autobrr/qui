@@ -326,7 +326,7 @@ describe("DeleteTorrentDialog with Delete later", () => {
     fireEvent.change(field("or at ratio"), { target: { value: "" } })
     fireEvent.click(screen.getByRole("button", { name: "Schedule delete" }))
 
-    expect(onScheduleDelete).toHaveBeenCalledWith({ seedingTimeSeconds: 43200, ratio: undefined })
+    expect(onScheduleDelete).toHaveBeenCalledWith({ seedingTimeSeconds: 43200, ratio: undefined }, false, false)
     expect(onConfirm).not.toHaveBeenCalled()
   })
 
@@ -404,5 +404,44 @@ describe("DeleteTorrentDialog with Delete later", () => {
 
     expect(field("After seeding").value).toBe("30")
     expect(field("or at ratio").value).toBe("")
+  })
+
+  const sched = { seeding_time_seconds: 14 * 86400, ratio: 2.5, delete_files: false }
+  const sA = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef41", name: "Sched A", scheduled_delete: sched })
+  const sB = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef42", name: "Sched B", scheduled_delete: { ...sched } })
+  const sC = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef43", name: "Sched C", scheduled_delete: { seeding_time_seconds: 3 * 86400, delete_files: true } })
+  const cancelBtn = () => screen.getByRole("button", { name: "Cancel scheduled delete" })
+
+  it("opens ticked with saved values, Update schedule, replaced notice, and Cancel for one shared schedule", () => {
+    const onCancel = vi.fn()
+    const onOpenChange = vi.fn()
+    renderDialog({ count: 2, previewTorrents: [sA, sB], onScheduleDelete: vi.fn(), onCancelScheduledDelete: onCancel, onOpenChange })
+
+    expect(deleteLater().getAttribute("aria-checked")).toBe("true")
+    expect([field("After seeding").value, field("or at ratio").value]).toEqual(["14", "2.5"])
+    expect(screen.getByRole("button", { name: "Update schedule" })).not.toBeNull()
+    expect(screen.queryByText(/already have a schedule/)).toBeNull()
+
+    fireEvent.change(field("After seeding"), { target: { value: "21" } })
+    expect(screen.getByText("2 torrents already have a schedule. Their schedules will be replaced.")).not.toBeNull()
+
+    fireEvent.click(deleteLater())
+    expect(screen.getByRole("button", { name: "Delete 2 torrents" })).not.toBeNull()
+    fireEvent.click(cancelBtn())
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it.each([
+    ["differing schedules", { count: 2, previewTorrents: [sA, sC] }, "Update schedule", "2 torrents already have a schedule. Their schedules will be replaced."],
+    ["a mixed selection", { count: 2, previewTorrents: [sA, seeded] }, "Schedule delete", "1 torrent already has a schedule. Its schedule will be replaced."],
+    ["Select all", { count: 10, isAllSelected: true, previewTorrents: [sA, seeded] }, "Schedule delete", "Any existing schedules in this selection will be replaced."],
+  ])("opens unticked for %s and shows %s with the replaced notice", (_, props, button, notice) => {
+    renderDialog({ ...props, onScheduleDelete: vi.fn(), onCancelScheduledDelete: vi.fn() })
+    expect(deleteLater().getAttribute("aria-checked")).toBe("false")
+    expect(cancelBtn()).not.toBeNull()
+    fireEvent.click(deleteLater())
+    expect(screen.getByRole("button", { name: button })).not.toBeNull()
+    expect(screen.getByText(notice)).not.toBeNull()
   })
 })

@@ -40,7 +40,7 @@ export interface BulkActionDialogsProps {
   deleteFiles: boolean
   setDeleteFiles: (value: boolean) => void
   isDeleteFilesLocked: boolean
-  toggleDeleteFilesLock: () => void
+  toggleDeleteFilesLock: (shown: boolean) => void
   onDeleteCrossSeedsChange: (checked: boolean) => void
   hasCrossSeedTag: boolean
   blockCrossSeeds: boolean
@@ -48,7 +48,8 @@ export interface BulkActionDialogsProps {
   crossSeedWarning: CrossSeedWarningResult
   unregisteredWarning: { warning: UnregisteredDeleteWarning | null; isLoading: boolean }
   confirmDelete: () => void
-  confirmScheduleDelete?: (terms: DeleteLaterTerms) => void
+  confirmScheduleDelete?: (terms: DeleteLaterTerms, deleteFiles: boolean, blockCrossSeeds: boolean) => void
+  confirmCancelScheduledDelete?: () => void
   actionTarget: ActionTarget
   previewTorrents: Torrent[]
   lists: {
@@ -95,6 +96,7 @@ export function BulkActionDialogs({
   unregisteredWarning,
   confirmDelete,
   confirmScheduleDelete,
+  confirmCancelScheduledDelete,
   actionTarget,
   previewTorrents,
   lists,
@@ -165,6 +167,7 @@ export function BulkActionDialogs({
         isUnregisteredWarningLoading={unregisteredWarning.isLoading}
         onConfirm={confirmDelete}
         onScheduleDelete={confirmScheduleDelete}
+        onCancelScheduledDelete={confirmCancelScheduledDelete}
         isAllSelected={actionTarget.kind === "selectAll"}
         previewTorrents={actionTarget.previewTorrents}
       />

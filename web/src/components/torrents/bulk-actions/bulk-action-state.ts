@@ -9,6 +9,7 @@ import type { TorrentAction } from "./bulk-action-requests"
 import type { api } from "@/lib/api"
 import type { BulkActionDataPick, BulkActionPick } from "@/lib/bulk-actions"
 import { ALL_INSTANCES_ID } from "@/lib/instances"
+import { hasScheduledDelete } from "@/lib/scheduled-delete"
 import { buildTorrentActionTargets, type TorrentActionTarget } from "@/lib/torrent-action-targets"
 import { actionTargetRequest } from "@/lib/torrent-selection"
 import { getTotalSize } from "@/lib/torrent-utils"
@@ -64,7 +65,11 @@ export function bulkDialogReducer(state: BulkDialog, event: BulkDialogEvent): Bu
   }
 }
 
-export type PickOutcome = { kind: "run"; pick: RequestPick } | { kind: "open"; dialog: OpenBulkDialog } | { kind: "export" }
+export type PickOutcome =
+  | { kind: "run"; pick: RequestPick }
+  | { kind: "open"; dialog: OpenBulkDialog }
+  | { kind: "export" }
+  | { kind: "cancelScheduledDelete" }
 
 function resolveDataPick(pick: BulkActionDataPick): PickOutcome {
   switch (pick.kind) {
@@ -89,6 +94,8 @@ export function resolvePick(pick: BulkActionPick, count: number): PickOutcome | 
       return count > 1 ? { kind: "open", dialog: { name: "reannounce" } } : { kind: "run", pick: { action: "reannounce" } }
     case "torrent.delete":
       return { kind: "open", dialog: { name: "delete", deleteCrossSeeds: false } }
+    case "torrent.cancel-scheduled-delete":
+      return { kind: "cancelScheduledDelete" }
     case "torrent.top-priority":
       return { kind: "run", pick: { action: "topPriority" } }
     case "torrent.increase-priority":
@@ -196,6 +203,39 @@ export function deleteRequests(published: TorrentSelectionSummary, crossSeedTarg
     })
   }
   return requests
+}
+
+export interface CancelScheduledDeleteRequest {
+  scope: number
+  count: number | "unknown"
+  editTargets: TorrentActionTarget[]
+  body: Parameters<typeof api.bulkAction>[1]
+}
+
+export function cancelScheduledDeleteRequest(published: TorrentSelectionSummary): CancelScheduledDeleteRequest | null {
+  const { actionTarget, instanceId, instanceIds } = published
+  const scheduled = actionTarget.previewTorrents.filter(hasScheduledDelete)
+  if (actionTarget.kind === "selectAll") {
+    const notLoaded = Math.max(0, actionTarget.count - actionTarget.previewTorrents.length)
+    if (scheduled.length === 0 && notLoaded === 0) return null
+    return {
+      scope: requestInstanceId(published),
+      count: notLoaded > 0 ? "unknown" : scheduled.length,
+      editTargets: buildTorrentActionTargets(scheduled, instanceId),
+      body: { action: "cancelScheduledDelete", instanceIds, ...actionTargetRequest(actionTarget) },
+    }
+  }
+  if (scheduled.length === 0) return null
+  const targets = buildTorrentActionTargets(scheduled, instanceId)
+  const useTargets = Boolean(actionTarget.targets?.length) || targets.some(target => target.instanceId !== instanceId) || instanceId === ALL_INSTANCES_ID
+  return {
+    scope: useTargets ? ALL_INSTANCES_ID : instanceId,
+    count: targets.length,
+    editTargets: targets,
+    body: useTargets
+      ? { action: "cancelScheduledDelete", hashes: [], targets, selectAll: false, instanceIds }
+      : { action: "cancelScheduledDelete", hashes: targets.map(target => target.hash), selectAll: false, instanceIds },
+  }
 }
 
 export function deleteSize({ actionTarget, totalSize, excludedSize }: TorrentSelectionSummary): number {

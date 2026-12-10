@@ -24,10 +24,11 @@ interface ConfirmDialogProps {
   confirmDisabled?: boolean
   closeAtOnce?: boolean
   size?: DesktopDialogSize
+  secondary?: ReactNode
   children?: ReactNode
 }
 
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel, onConfirm, onCloseAutoFocus, reversible = false, confirmDisabled = false, closeAtOnce = false, size = "sm", children }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel, onConfirm, onCloseAutoFocus, reversible = false, confirmDisabled = false, closeAtOnce = false, size = "sm", secondary, children }: ConfirmDialogProps) {
   const { t } = useTranslation("common")
   const [pending, setPending] = useState(false)
   const returnFocus = useReturnFocus()
@@ -77,7 +78,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
         if (!event.defaultPrevented) returnFocus.restore(event)
       }}
       footer={
-        <DialogActions>
+        <DialogActions secondary={secondary}>
           <Button ref={cancelRef} type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
             {cancelLabel ?? t("actions.cancel")}
           </Button>

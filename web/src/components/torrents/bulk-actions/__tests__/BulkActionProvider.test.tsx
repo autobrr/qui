@@ -1350,6 +1350,7 @@ describe("bulk action module - all 25 Bulk action ids", () => {
     "torrent.recheck": { kind: "request", body: { action: "recheck", hashes: ["h1"] } },
     "torrent.reannounce": { kind: "request", body: { action: "reannounce", hashes: ["h1"] } },
     "torrent.delete": { kind: "alert", title: "deleteDialog.title/1" },
+    "torrent.cancel-scheduled-delete": { kind: "request", body: { action: "cancelScheduledDelete", hashes: ["h1"] } },
     "torrent.top-priority": { kind: "request", body: { action: "topPriority", hashes: ["h1"] } },
     "torrent.increase-priority": { kind: "request", body: { action: "increasePriority", hashes: ["h1"] } },
     "torrent.decrease-priority": { kind: "request", body: { action: "decreasePriority", hashes: ["h1"] } },
@@ -1375,7 +1376,10 @@ describe("bulk action module - all 25 Bulk action ids", () => {
   it.each(BULK_ACTION_IDS)("handles %s with the same dialog, export, or request", async (id) => {
     const pendingExport = pendingRequest()
     mockedApi.exportTorrent.mockReturnValue(pendingExport.promise)
-    const { result, queryClient } = renderModule({ actionTarget: ticks("h1") })
+    const actionTarget = id === "torrent.cancel-scheduled-delete"
+      ? { kind: "ticks" as const, hashes: ["h1"], count: 1, previewTorrents: [makeTorrent({ hash: "h1", scheduled_delete: { ratio: 1, delete_files: false } })] }
+      : ticks("h1")
+    const { result, queryClient } = renderModule({ actionTarget }, id === "torrent.cancel-scheduled-delete" ? ["scheduledDelete"] : [])
     act(() => {
       queryClient.setQueryData(instanceCapabilitiesQuery(INSTANCE_ID).queryKey, {
         supportsRenameTorrent: true,
@@ -1461,7 +1465,10 @@ describe("bulk action module - Delete later", () => {
 
     request.resolve()
     await flush()
-    expect(mockedToast.success).toHaveBeenCalledWith("scheduledDelete.scheduled/2", { description: "scheduledDelete.termsBoth scheduledDelete.filesStay" })
+    expect(mockedToast.success).toHaveBeenCalledWith("scheduledDelete.scheduled/2", {
+      description: "scheduledDelete.termsBoth scheduledDelete.filesStay",
+      action: expect.objectContaining({ label: "Undo" }),
+    })
     expect(alertTitle()).toBeNull()
   })
 
