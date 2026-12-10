@@ -1489,15 +1489,13 @@
   },
   "shortcuts": {
     "groupDescriptions": {
-      "navigation": "Obre pàgines des de qualsevol lloc.",
-      "instances": "Obre instàncies actives en l’ordre de la barra lateral.",
-      "torrentActions": "Executa accions als torrents marcats.",
-      "fixedKeys": "Tecles integrades. La paleta funciona a tot arreu; la resta, a la llista de torrents."
+      "navigation": "Obre una pàgina des de qualsevol lloc.",
+      "instances": "Obre una instància, en l'ordre de la barra lateral.",
+      "fixedKeys": "Integrades. Aquestes tecles no es poden canviar."
     },
     "groups": {
       "navigation": "Navegació",
       "instances": "Instàncies",
-      "torrentActions": "Accions de torrent",
       "fixedKeys": "Tecles fixes"
     },
     "fixedKeys": {
@@ -1529,6 +1527,17 @@
       "recorded": "S’ha enregistrat {{key}} per a {{command}}.",
       "cancelled": "Enregistrament cancel·lat.",
       "removed": "S’ha eliminat {{key}} de {{command}}."
-    }
+    },
+    "description": "Obriu un grup i seleccioneu una tecla per canviar-la, o + per afegir-ne una.",
+    "places": {
+      "everywhere": "A tot arreu",
+      "torrentList": "Llista de torrents"
+    },
+    "openNamedInstance": "Obre {{name}}",
+    "instanceSlot": "Instància {{number}}",
+    "noInstance": "Sense instància",
+    "noActiveInstances": "No hi ha cap instància activa.",
+    "keyCount_one": "{{count}} tecla",
+    "keyCount_other": "{{count}} tecles"
   }
 }

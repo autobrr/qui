@@ -1477,15 +1477,13 @@
   },
   "shortcuts": {
     "groupDescriptions": {
-      "navigation": "从任意页面快速跳转。",
-      "instances": "按侧边栏顺序打开活动实例。",
-      "torrentActions": "对已勾选的种子执行操作。",
-      "fixedKeys": "内置固定按键。命令面板随处可用，其余按键在种子列表中生效。"
+      "navigation": "从任意位置打开页面。",
+      "instances": "按侧边栏顺序打开实例。",
+      "fixedKeys": "内置按键，无法更改。"
     },
     "groups": {
       "navigation": "导航",
       "instances": "实例",
-      "torrentActions": "种子操作",
       "fixedKeys": "固定按键"
     },
     "fixedKeys": {
@@ -1517,6 +1515,16 @@
       "recorded": "已为{{command}}录制 {{key}}。",
       "cancelled": "已取消录制。",
       "removed": "已从{{command}}移除 {{key}}。"
-    }
+    },
+    "description": "展开分组，然后选择按键以更改，或选择 + 添加新按键。",
+    "places": {
+      "everywhere": "全局",
+      "torrentList": "种子列表"
+    },
+    "openNamedInstance": "打开 {{name}}",
+    "instanceSlot": "实例 {{number}}",
+    "noInstance": "无实例",
+    "noActiveInstances": "没有活动实例。",
+    "keyCount_other": "{{count}} 个按键"
   }
 }

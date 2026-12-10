@@ -1527,15 +1527,13 @@
   },
   "shortcuts": {
     "groupDescriptions": {
-      "navigation": "Відкривайте сторінки звідусіль.",
-      "instances": "Відкривайте активні екземпляри в порядку бічної панелі.",
-      "torrentActions": "Виконуйте дії над позначеними торентами.",
-      "fixedKeys": "Вбудовані клавіші. Палітра працює скрізь; решта — у списку торентів."
+      "navigation": "Відкриває сторінку з будь-якого місця.",
+      "instances": "Відкриває інстанс у порядку бічної панелі.",
+      "fixedKeys": "Вбудовані. Ці клавіші не можна змінити."
     },
     "groups": {
       "navigation": "Навігація",
       "instances": "Екземпляри",
-      "torrentActions": "Дії з торентами",
       "fixedKeys": "Фіксовані клавіші"
     },
     "fixedKeys": {
@@ -1567,6 +1565,19 @@
       "recorded": "Записано {{key}} для «{{command}}».",
       "cancelled": "Запис скасовано.",
       "removed": "Видалено {{key}} з «{{command}}»."
-    }
+    },
+    "description": "Відкрийте групу та виберіть клавішу, щоб змінити її, або +, щоб додати нову.",
+    "places": {
+      "everywhere": "Скрізь",
+      "torrentList": "Список торентів"
+    },
+    "openNamedInstance": "Відкрити {{name}}",
+    "instanceSlot": "Інстанс {{number}}",
+    "noInstance": "Немає інстансу",
+    "noActiveInstances": "Немає активних інстансів.",
+    "keyCount_one": "{{count}} клавіша",
+    "keyCount_few": "{{count}} клавіші",
+    "keyCount_many": "{{count}} клавіш",
+    "keyCount_other": "{{count}} клавіш"
   }
 }

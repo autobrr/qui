@@ -1489,15 +1489,13 @@
   },
   "shortcuts": {
     "groupDescriptions": {
-      "navigation": "Ouvrez les pages de n’importe où.",
-      "instances": "Ouvrez les instances actives dans l’ordre de la barre latérale.",
-      "torrentActions": "Lancez des actions sur les torrents cochés.",
-      "fixedKeys": "Touches intégrées. La palette fonctionne partout ; les autres, dans la liste des torrents."
+      "navigation": "Ouvre une page depuis n'importe où.",
+      "instances": "Ouvre une instance, dans l'ordre de la barre latérale.",
+      "fixedKeys": "Intégrées. Ces touches ne peuvent pas être modifiées."
     },
     "groups": {
       "navigation": "Navigation",
       "instances": "Instances",
-      "torrentActions": "Actions sur les torrents",
       "fixedKeys": "Touches fixes"
     },
     "fixedKeys": {
@@ -1529,6 +1527,17 @@
       "recorded": "{{key}} enregistré pour {{command}}.",
       "cancelled": "Enregistrement annulé.",
       "removed": "{{key}} supprimé de {{command}}."
-    }
+    },
+    "description": "Ouvrez un groupe, puis sélectionnez une touche pour la modifier ou + pour en ajouter une.",
+    "places": {
+      "everywhere": "Partout",
+      "torrentList": "Liste des torrents"
+    },
+    "openNamedInstance": "Ouvrir {{name}}",
+    "instanceSlot": "Instance {{number}}",
+    "noInstance": "Aucune instance",
+    "noActiveInstances": "Aucune instance active.",
+    "keyCount_one": "{{count}} touche",
+    "keyCount_other": "{{count}} touches"
   }
 }

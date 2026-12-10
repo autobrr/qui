@@ -1489,15 +1489,13 @@
   },
   "shortcuts": {
     "groupDescriptions": {
-      "navigation": "Open pages from anywhere.",
-      "instances": "Open active instances in sidebar order.",
-      "torrentActions": "Run actions on ticked torrents.",
-      "fixedKeys": "Built-in keys. The palette works everywhere; the rest work on a torrent list."
+      "navigation": "Open a page from anywhere.",
+      "instances": "Open an instance, in sidebar order.",
+      "fixedKeys": "Built in. These keys cannot change."
     },
     "groups": {
       "navigation": "Navigation",
       "instances": "Instances",
-      "torrentActions": "Torrent actions",
       "fixedKeys": "Fixed keys"
     },
     "fixedKeys": {
@@ -1529,6 +1527,17 @@
       "recorded": "Recorded {{key}} for {{command}}.",
       "cancelled": "Recording cancelled.",
       "removed": "Removed {{key}} from {{command}}."
-    }
+    },
+    "description": "Open a group, then select a key to change it, or + to add one.",
+    "places": {
+      "everywhere": "Everywhere",
+      "torrentList": "Torrent list"
+    },
+    "openNamedInstance": "Open {{name}}",
+    "instanceSlot": "Instance {{number}}",
+    "noInstance": "No instance",
+    "noActiveInstances": "No active instances.",
+    "keyCount_one": "{{count}} key",
+    "keyCount_other": "{{count}} keys"
   }
 }

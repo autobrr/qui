@@ -1477,15 +1477,13 @@
   },
   "shortcuts": {
     "groupDescriptions": {
-      "navigation": "從任何頁面快速跳轉。",
-      "instances": "依側邊欄順序開啟作用中的實例。",
-      "torrentActions": "對已勾選的種子執行操作。",
-      "fixedKeys": "內建固定按鍵。指令面板隨處可用，其餘按鍵在種子清單中生效。"
+      "navigation": "從任意位置開啟頁面。",
+      "instances": "依側邊欄順序開啟實例。",
+      "fixedKeys": "內建按鍵，無法變更。"
     },
     "groups": {
       "navigation": "導覽",
       "instances": "實例",
-      "torrentActions": "種子操作",
       "fixedKeys": "固定按鍵"
     },
     "fixedKeys": {
@@ -1517,6 +1515,16 @@
       "recorded": "已為{{command}}錄製 {{key}}。",
       "cancelled": "已取消錄製。",
       "removed": "已從{{command}}移除 {{key}}。"
-    }
+    },
+    "description": "展開分組，然後選擇按鍵以變更，或選擇 + 新增按鍵。",
+    "places": {
+      "everywhere": "全域",
+      "torrentList": "種子清單"
+    },
+    "openNamedInstance": "開啟 {{name}}",
+    "instanceSlot": "實例 {{number}}",
+    "noInstance": "無實例",
+    "noActiveInstances": "沒有作用中的實例。",
+    "keyCount_other": "{{count}} 個按鍵"
   }
 }

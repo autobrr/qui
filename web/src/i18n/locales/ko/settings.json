@@ -1478,14 +1478,12 @@
   "shortcuts": {
     "groupDescriptions": {
       "navigation": "어디서나 페이지를 엽니다.",
-      "instances": "사이드바 순서대로 활성 인스턴스를 엽니다.",
-      "torrentActions": "선택한 토렌트에서 작업을 실행합니다.",
-      "fixedKeys": "기본 고정 키입니다. 팔레트는 어디서나, 나머지는 토렌트 목록에서 동작합니다."
+      "instances": "사이드바 순서대로 인스턴스를 엽니다.",
+      "fixedKeys": "기본 제공. 이 키는 변경할 수 없습니다."
     },
     "groups": {
       "navigation": "탐색",
       "instances": "인스턴스",
-      "torrentActions": "토렌트 작업",
       "fixedKeys": "고정 키"
     },
     "fixedKeys": {
@@ -1517,6 +1515,16 @@
       "recorded": "{{command}}에 {{key}}을(를) 기록했습니다.",
       "cancelled": "기록이 취소되었습니다.",
       "removed": "{{command}}에서 {{key}}을(를) 제거했습니다."
-    }
+    },
+    "description": "그룹을 연 다음 키를 선택해 바꾸거나 +를 눌러 추가하세요.",
+    "places": {
+      "everywhere": "어디서나",
+      "torrentList": "토렌트 목록"
+    },
+    "openNamedInstance": "{{name}} 열기",
+    "instanceSlot": "인스턴스 {{number}}",
+    "noInstance": "인스턴스 없음",
+    "noActiveInstances": "활성 인스턴스가 없습니다.",
+    "keyCount_other": "{{count}}개 키"
   }
 }

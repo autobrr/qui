@@ -14,15 +14,16 @@ Every command starts with no shortcut assigned. Open **Settings › Keyboard sho
 ## Set a shortcut
 
 1. Open **Settings › Keyboard shortcuts**.
-2. Click **+** on a command row (or press Enter or Space while **+** is focused).
-3. Press the key or key combination you want to use.
+2. Expand the group you want (**Navigation** or **Instances**).
+3. Select **+** on a command row (or press Enter or Space while **+** is focused).
+4. Press the key or key combination you want to use.
 
 The shortcut saves immediately and works across qui right away. Your shortcuts are stored in your client settings and sync across your browsers.
 
-- **Add more than one key:** click **+** again on the same row to add a second shortcut.
-- **Replace a key:** click an existing shortcut on a row and press the new key.
-- **Remove a key:** click **×** next to the shortcut you want to remove (or move to it with Tab and activate it).
-- **Cancel recording:** press **Escape**, click **Cancel**, or press **Tab** to leave the field without changing anything.
+- **Add more than one key:** select **+** again on the same row to add a second shortcut.
+- **Replace a key:** select an existing shortcut on a row and press the new key.
+- **Remove a key:** select **×** next to the shortcut you want to remove (or move to it with Tab and activate it).
+- **Cancel recording:** press **Escape**, select **Cancel**, or press **Tab** to leave the field without changing anything.
 
 ## Cross-platform keys
 
@@ -31,7 +32,7 @@ When you record a shortcut with **Cmd** on macOS or **Ctrl** on Windows and Linu
 ## Keys that cannot be recorded
 
 - **Browser and system keys:** shortcuts reserved by your browser or operating system, such as **Ctrl+T** or **Cmd+W**, never reach qui while recording.
-- **Fixed keys:** qui keeps thirteen built-in keys fixed, including **Cmd/Ctrl+K** for the command palette and the navigation keys on the torrent list. **Settings › Keyboard shortcuts** lists all fixed keys at the bottom of the page.
+- **Fixed keys:** qui keeps thirteen built-in keys fixed, including **Cmd/Ctrl+K** for the command palette and the navigation keys on the torrent list. Expand **Fixed keys** in **Settings › Keyboard shortcuts** to view the full list and where each key works.
 - **Input methods and AltGr:** turn off IME composition to record a key. Dead keys and AltGr combinations type characters and cannot be saved as shortcuts.
 - **Keys already in use:** each key can belong to only one command. If another command already uses a key, qui tells you which command holds it.
 

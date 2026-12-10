@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { KeyboardShortcutsSettings } from "@/components/settings/KeyboardShortcutsSettings"
+import { instancesKey } from "@/hooks/useInstances"
 import "@/i18n"
 import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 import {
@@ -19,6 +21,7 @@ import {
 } from "@/lib/shortcuts/listener"
 import type { Platform } from "@/lib/shortcuts/press"
 import { server } from "@/test/msw/server"
+import type { InstanceResponse } from "@/types"
 
 const toastWarning = vi.hoisted(() => vi.fn())
 const toastDismiss = vi.hoisted(() => vi.fn())
@@ -30,8 +33,38 @@ vi.mock("sonner", () => ({
   },
 }))
 
-function renderPage(platform: Platform = "other") {
-  return render(<KeyboardShortcutsSettings platform={platform} />)
+const makeInstance = (id: number, name: string): InstanceResponse => ({
+  id, name, host: `http://127.0.0.1:${8080 + id}`, username: "admin", tlsSkipVerify: false,
+  isActive: true, connected: true, connectionStatus: "connected", sortOrder: id,
+  useHardlinks: false, hardlinkBaseDir: "", hardlinkDirPreset: "flat", useReflinks: false,
+  fallbackToRegularMode: false, hasLocalFilesystemAccess: false, hasDecryptionError: false,
+  filesystemMode: "none",
+  capabilities: { read: false, identity: false, trustedIdentity: false, write: false, content: false },
+  reannounceSettings: {
+    enabled: false, initialWaitSeconds: 15, reannounceIntervalSeconds: 7, maxAgeSeconds: 600,
+    maxRetries: 50, aggressive: false, monitorAll: false, excludeCategories: false,
+    categories: [], excludeTags: false, tags: [], excludeTrackers: false, trackers: [],
+  },
+})
+
+function renderPage(platform: Platform = "other", instances: InstanceResponse[] = []) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  })
+  queryClient.setQueryData(instancesKey, instances)
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <KeyboardShortcutsSettings platform={platform} />
+    </QueryClientProvider>
+  )
+}
+
+function groupTrigger(name: string): HTMLButtonElement {
+  const button = screen.getByRole("button", { name: new RegExp(`^${name}\\b`) })
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new Error(`Expected button trigger for ${name}`)
+  }
+  return button
 }
 
 function settle(initial: Record<string, string> = {}) {
@@ -81,9 +114,11 @@ afterEach(() => {
 })
 
 describe("KeyboardShortcutsSettings", () => {
-  it("disables all inputs until Client settings are settled", () => {
+  it("disables all inputs until Client settings are settled", async () => {
     localStorage.setItem("qui-shortcut:nav.dashboard", JSON.stringify({ added: ["g"], removed: [] }))
+    const user = userEvent.setup()
     renderPage()
+    await user.click(groupTrigger("Navigation"))
 
     expect(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }).hasAttribute("disabled")).toBe(true)
     expect(screen.getByRole("button", { name: "Change G for Open Dashboard" }).hasAttribute("disabled")).toBe(true)
@@ -94,9 +129,9 @@ describe("KeyboardShortcutsSettings", () => {
     settle()
     const user = userEvent.setup()
     renderPage("other")
+    await user.click(groupTrigger("Navigation"))
 
-    const addDashboard = screen.getByRole("button", { name: "Add shortcut for Open Dashboard" })
-    await user.click(addDashboard)
+    await user.click(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
 
     const input = screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" })
     expect(document.activeElement).toBe(input)
@@ -129,12 +164,13 @@ describe("KeyboardShortcutsSettings", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change H for Open Dashboard" }))
 
     await user.click(screen.getByRole("button", { name: "Change G for Open Dashboard" }))
-    const replaceInput = screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" })
-    fireEvent.keyDown(replaceInput, { key: "d", code: "KeyD" })
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" }), {
+      key: "d",
+      code: "KeyD",
+    })
 
     expect(screen.queryByRole("button", { name: "Change G for Open Dashboard" })).toBeNull()
-    const dKey = screen.getByRole("button", { name: "Change D for Open Dashboard" })
-    expect(document.activeElement).toBe(dKey)
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Change D for Open Dashboard" }))
 
     await user.tab()
     const removeD = screen.getByRole("button", { name: "Remove D" })
@@ -151,6 +187,7 @@ describe("KeyboardShortcutsSettings", () => {
     settle()
     const user = userEvent.setup()
     const { unmount } = renderPage("mac")
+    await user.click(groupTrigger("Navigation"))
 
     const addDashboard = screen.getByRole("button", { name: "Add shortcut for Open Dashboard" })
     addDashboard.focus()
@@ -167,6 +204,7 @@ describe("KeyboardShortcutsSettings", () => {
 
     unmount()
     renderPage("other")
+    await user.click(groupTrigger("Navigation"))
     expect(screen.getByRole("button", { name: "Change Ctrl+E for Open Dashboard" })).toBeTruthy()
   })
 
@@ -176,10 +214,14 @@ describe("KeyboardShortcutsSettings", () => {
     })
     const user = userEvent.setup()
     renderPage("mac")
+    await user.click(groupTrigger("Navigation"))
 
     await user.click(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
-    const input = screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" })
-    fireEvent.keyDown(input, { key: "g", code: "KeyG", metaKey: true })
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" }), {
+      key: "g",
+      code: "KeyG",
+      metaKey: true,
+    })
 
     expect(screen.getByRole("button", { name: "Change ⌃G for Open Dashboard" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Change ⌘G for Open Dashboard" })).toBeTruthy()
@@ -206,6 +248,7 @@ describe("KeyboardShortcutsSettings", () => {
     try {
       const user = userEvent.setup()
       renderPage("other")
+      await user.click(groupTrigger("Navigation"))
 
       await user.click(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
       const input = screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" })
@@ -249,10 +292,11 @@ describe("KeyboardShortcutsSettings", () => {
 
   it("rejects fixed keys, taken keys, IME compositions, dead keys, and AltGr with a clear reason", async () => {
     settle({
-      "qui-shortcut:nav.dashboard": JSON.stringify({ added: ["g"], removed: [] }),
+      "qui-shortcut:instance.1": JSON.stringify({ added: ["g"], removed: [] }),
     })
     const user = userEvent.setup()
-    renderPage("other")
+    renderPage("other", [makeInstance(1, "Seedbox")])
+    await user.click(groupTrigger("Navigation"))
 
     await user.click(screen.getByRole("button", { name: "Add shortcut for Open Statistics" }))
     const input = screen.getByRole("textbox", { name: "Record shortcut for Open Statistics" })
@@ -278,7 +322,7 @@ describe("KeyboardShortcutsSettings", () => {
     expect(screen.getByRole("textbox", { name: "Record shortcut for Open Statistics" })).toBeTruthy()
 
     fireEvent.keyDown(input, { key: "g", code: "KeyG" })
-    expect(within(row).getByText("G is already used by Open Dashboard")).toBeTruthy()
+    expect(within(row).getByText("G is already used by Open Seedbox")).toBeTruthy()
 
     fireEvent.keyDown(input, { key: "Process", code: "KeyA", keyCode: 229 })
     expect(within(row).getByText("Turn the input method off to record a key")).toBeTruthy()
@@ -307,6 +351,7 @@ describe("KeyboardShortcutsSettings", () => {
     })
     const user = userEvent.setup()
     renderPage("other")
+    await user.click(groupTrigger("Navigation"))
 
     expect(screen.getByText("Not active — Open Automations uses G")).toBeTruthy()
 
@@ -328,6 +373,7 @@ describe("KeyboardShortcutsSettings", () => {
 
     settle()
     renderPage("other")
+    fireEvent.click(groupTrigger("Navigation"))
 
     fireEvent.click(screen.getByRole("button", { name: "Add shortcut for Open Dashboard" }))
     const input = screen.getByRole("textbox", { name: "Record shortcut for Open Dashboard" })

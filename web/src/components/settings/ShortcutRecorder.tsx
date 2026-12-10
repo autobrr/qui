@@ -24,7 +24,8 @@ import { findClashingCommand, findHeldShortcutOnCommand } from "@/lib/shortcuts/
 export interface ShortcutRecorderProps {
   readonly command: CommandDefinition<CommandId, CommandOwner>
   readonly commandName: string
-  readonly entries: readonly EffectiveCommandShortcut[]
+  readonly getCommandName: (id: CommandId) => string
+  readonly entries: readonly EffectiveCommandShortcut<CommandId>[]
   readonly effectiveSet: EffectiveShortcuts<CommandId, CommandOwner>
   readonly platform: Platform
   readonly hintId: string
@@ -38,6 +39,7 @@ export interface ShortcutRecorderProps {
 export function ShortcutRecorder({
   command,
   commandName,
+  getCommandName,
   entries,
   effectiveSet,
   platform,
@@ -120,7 +122,7 @@ export function ShortcutRecorder({
     const clashing = findClashingCommand(effectiveSet, COMMANDS, command.id, read.press)
     if (clashing) {
       const keyLabel = formatShortcutLabel(read.press, platform, tCommon)
-      onFeedback(t("shortcuts.errors.takenBy", { key: keyLabel, command: tCommon(clashing.labelKey) }))
+      onFeedback(t("shortcuts.errors.takenBy", { key: keyLabel, command: getCommandName(clashing.id) }))
       return
     }
 
@@ -161,14 +163,16 @@ export function ShortcutRecorder({
         placeholder={t("shortcuts.pressAKey")}
         aria-label={t("shortcuts.recorderLabel", { command: commandName })}
         aria-describedby={hintId}
-        className="w-36 text-xs max-sm:w-32"
+        className="h-8 w-36 text-xs max-sm:h-9 max-sm:w-32"
       />
       <Button
         type="button"
         variant="outline"
+        size="sm"
         tabIndex={-1}
         onMouseDown={(event) => event.preventDefault()}
         onClick={handleCancelClick}
+        className="max-sm:h-9"
       >
         {tCommon("actions.cancel")}
       </Button>

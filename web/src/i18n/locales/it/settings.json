@@ -1489,15 +1489,13 @@
   },
   "shortcuts": {
     "groupDescriptions": {
-      "navigation": "Apri le pagine da ovunque.",
-      "instances": "Apri le istanze attive nell’ordine della barra laterale.",
-      "torrentActions": "Esegui azioni sui torrent selezionati.",
-      "fixedKeys": "Tasti integrati. La palette funziona ovunque; gli altri nell’elenco torrent."
+      "navigation": "Apre una pagina da qualsiasi punto.",
+      "instances": "Apre un'istanza, nell'ordine della barra laterale.",
+      "fixedKeys": "Integrate. Questi tasti non possono cambiare."
     },
     "groups": {
       "navigation": "Navigazione",
       "instances": "Istanze",
-      "torrentActions": "Azioni torrent",
       "fixedKeys": "Tasti fissi"
     },
     "fixedKeys": {
@@ -1529,6 +1527,17 @@
       "recorded": "Registrato {{key}} per {{command}}.",
       "cancelled": "Registrazione annullata.",
       "removed": "Rimosso {{key}} da {{command}}."
-    }
+    },
+    "description": "Apri un gruppo, poi seleziona un tasto per cambiarlo o + per aggiungerne uno.",
+    "places": {
+      "everywhere": "Ovunque",
+      "torrentList": "Elenco torrent"
+    },
+    "openNamedInstance": "Apri {{name}}",
+    "instanceSlot": "Istanza {{number}}",
+    "noInstance": "Nessuna istanza",
+    "noActiveInstances": "Nessuna istanza attiva.",
+    "keyCount_one": "{{count}} tasto",
+    "keyCount_other": "{{count}} tasti"
   }
 }

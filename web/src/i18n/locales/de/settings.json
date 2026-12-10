@@ -1489,15 +1489,13 @@
   },
   "shortcuts": {
     "groupDescriptions": {
-      "navigation": "Öffne Seiten von überall.",
-      "instances": "Öffne aktive Instanzen in der Reihenfolge der Seitenleiste.",
-      "torrentActions": "Führe Aktionen für markierte Torrents aus.",
-      "fixedKeys": "Feste Tasten. Die Palette funktioniert überall, die übrigen in der Torrent-Liste."
+      "navigation": "Öffnet eine Seite von überall.",
+      "instances": "Öffnet eine Instanz in der Reihenfolge der Seitenleiste.",
+      "fixedKeys": "Eingebaut. Diese Tasten können nicht geändert werden."
     },
     "groups": {
       "navigation": "Navigation",
       "instances": "Instanzen",
-      "torrentActions": "Torrent-Aktionen",
       "fixedKeys": "Feste Tasten"
     },
     "fixedKeys": {
@@ -1529,6 +1527,17 @@
       "recorded": "{{key}} für {{command}} aufgezeichnet.",
       "cancelled": "Aufzeichnung abgebrochen.",
       "removed": "{{key}} von {{command}} entfernt."
-    }
+    },
+    "description": "Öffne eine Gruppe und wähle eine Taste zum Ändern oder + zum Hinzufügen.",
+    "places": {
+      "everywhere": "Überall",
+      "torrentList": "Torrent-Liste"
+    },
+    "openNamedInstance": "{{name}} öffnen",
+    "instanceSlot": "Instanz {{number}}",
+    "noInstance": "Keine Instanz",
+    "noActiveInstances": "Keine aktiven Instanzen.",
+    "keyCount_one": "{{count}} Taste",
+    "keyCount_other": "{{count}} Tasten"
   }
 }

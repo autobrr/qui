@@ -1514,15 +1514,13 @@
   },
   "shortcuts": {
     "groupDescriptions": {
-      "navigation": "Otevírejte stránky odkudkoli.",
-      "instances": "Otevírejte aktivní instance v pořadí postranního panelu.",
-      "torrentActions": "Spouštějte akce na označených torrentech.",
-      "fixedKeys": "Vestavěné klávesy. Paleta funguje všude; ostatní v seznamu torrentů."
+      "navigation": "Otevře stránku odkudkoli.",
+      "instances": "Otevře instanci v pořadí z postranního panelu.",
+      "fixedKeys": "Vestavěné. Tyto klávesy nelze změnit."
     },
     "groups": {
       "navigation": "Navigace",
       "instances": "Instance",
-      "torrentActions": "Akce torrentů",
       "fixedKeys": "Pevné klávesy"
     },
     "fixedKeys": {
@@ -1554,6 +1552,18 @@
       "recorded": "Zaznamenáno {{key}} pro {{command}}.",
       "cancelled": "Zaznamenávání zrušeno.",
       "removed": "Odebráno {{key}} z {{command}}."
-    }
+    },
+    "description": "Otevřete skupinu a vyberte klávesu pro změnu, nebo + pro přidání nové.",
+    "places": {
+      "everywhere": "Všude",
+      "torrentList": "Seznam torrentů"
+    },
+    "openNamedInstance": "Otevřít {{name}}",
+    "instanceSlot": "Instance {{number}}",
+    "noInstance": "Žádná instance",
+    "noActiveInstances": "Žádné aktivní instance.",
+    "keyCount_one": "{{count}} klávesa",
+    "keyCount_few": "{{count}} klávesy",
+    "keyCount_other": "{{count}} kláves"
   }
 }
