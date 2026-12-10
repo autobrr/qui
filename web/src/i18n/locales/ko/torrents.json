@@ -982,7 +982,8 @@
       "unregistered": "등록되지 않음",
       "trackerDown": "트래커 다운",
       "crossSeeds": "Cross-Seed",
-      "trackerError": "트래커 오류"
+      "trackerError": "트래커 오류",
+      "scheduledDelete": "예약된 삭제"
     },
     "showEmptyCount_one": "빈 항목 {{count}}개 표시",
     "showEmptyCount_other": "빈 항목 {{count}}개 표시",

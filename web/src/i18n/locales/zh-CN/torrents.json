@@ -982,7 +982,8 @@
       "unregistered": "未注册",
       "trackerDown": "Tracker 离线",
       "crossSeeds": "辅种",
-      "trackerError": "Tracker 错误"
+      "trackerError": "Tracker 错误",
+      "scheduledDelete": "计划删除"
     },
     "showEmptyCount_one": "显示 {{count}} 个空项",
     "showEmptyCount_other": "显示 {{count}} 个空项",

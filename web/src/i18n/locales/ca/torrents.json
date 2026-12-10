@@ -953,7 +953,8 @@
       "unregistered": "No registrat",
       "trackerDown": "Tracker caigut",
       "crossSeeds": "Cross-seed",
-      "trackerError": "Error del tracker"
+      "trackerError": "Error del tracker",
+      "scheduledDelete": "Eliminació programada"
     },
     "showEmptyCount_one": "Mostra {{count}} buit",
     "showEmptyCount_other": "Mostra {{count}} buits",

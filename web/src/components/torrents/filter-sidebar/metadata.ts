@@ -14,6 +14,7 @@ import {
   AlertCircle,
   Bookmark,
   CheckCircle2,
+  Clock,
   Download,
   Folder,
   GitBranch,
@@ -100,6 +101,8 @@ export const FILTER_SECTIONS: readonly FilterSectionMeta[] = [
   },
 ]
 
+export const SCHEDULED_DELETE_STATUS = "scheduled_delete"
+
 export const STATUS_SHORTCUTS: readonly StatusShortcutMeta[] = [
   { value: "downloading", labelKey: "filterSidebar.states.downloading", icon: Download, railPriority: 1 },
   { value: "uploading", labelKey: "filterSidebar.states.uploading", icon: Upload, railPriority: 2 },
@@ -136,6 +139,7 @@ export const STATUS_SHORTCUTS: readonly StatusShortcutMeta[] = [
     alertToneClass: TRACKER_HEALTH_DISPLAY.tracker_error.iconClass,
     requiresTrackerHealth: true,
   },
+  { value: SCHEDULED_DELETE_STATUS, labelKey: "filterSidebar.states.scheduledDelete", icon: Clock, railPriority: 7 },
   { value: "cross-seeds", labelKey: "filterSidebar.states.crossSeeds", icon: GitBranch },
 ]
 

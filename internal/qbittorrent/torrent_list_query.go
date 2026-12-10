@@ -14,19 +14,25 @@ import (
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
+const scheduledDeleteStatus = "scheduled_delete"
+
 type statusDef struct {
-	all    bool
-	states []qbt.TorrentState
-	invert bool
-	health TrackerHealth
+	all       bool
+	states    []qbt.TorrentState
+	invert    bool
+	health    TrackerHealth
+	scheduled bool
 }
 
 func (d statusDef) matchesState(state qbt.TorrentState) bool {
 	return d.all || slices.Contains(d.states, state) != d.invert
 }
 
-func (d statusDef) matches(t *qbt.Torrent, health *TrackerHealthSnapshot) bool {
-	if d.health != "" {
+func (d statusDef) matches(t *qbt.Torrent, health *TrackerHealthSnapshot, scheduled map[string]ScheduledDelete) bool {
+	switch {
+	case d.scheduled:
+		return scheduledDeleteOf(scheduled, t) != nil
+	case d.health != "":
 		return health.Health(t.Hash) == d.health
 	}
 	return d.matchesState(t.State)
@@ -69,6 +75,7 @@ var namedStatuses = map[string]statusDef{
 	string(TrackerHealthUnregistered): {health: TrackerHealthUnregistered},
 	string(TrackerHealthDown):         {health: TrackerHealthDown},
 	string(TrackerHealthError):        {health: TrackerHealthError},
+	scheduledDeleteStatus:             {scheduled: true},
 }
 
 var statesByLowerName = func() map[string]qbt.TorrentState {
@@ -211,6 +218,7 @@ type torrentListRule struct {
 	excludeTrackers   map[string]struct{}
 	tracker           *trackerResolver
 	health            *TrackerHealthSnapshot
+	scheduled         map[string]ScheduledDelete
 }
 
 func hasTrackerFilter(filters FilterOptions) bool {
@@ -290,8 +298,8 @@ func (r *torrentListRule) narrows() bool {
 		r.tracker != nil
 }
 
-func anyStatus(defs []statusDef, t *qbt.Torrent, health *TrackerHealthSnapshot) bool {
-	return slices.ContainsFunc(defs, func(d statusDef) bool { return d.matches(t, health) })
+func (r *torrentListRule) anyStatus(defs []statusDef, t *qbt.Torrent) bool {
+	return slices.ContainsFunc(defs, func(d statusDef) bool { return d.matches(t, r.health, r.scheduled) })
 }
 
 func (r *torrentListRule) inCategory(category string, wanted []string) bool {
@@ -342,9 +350,9 @@ func (r *torrentListRule) match(t *qbt.Torrent) bool {
 		return false
 	case r.hashes != nil && !hashMatches(t, r.hashes):
 		return false
-	case len(r.status) > 0 && !anyStatus(r.status, t, r.health):
+	case len(r.status) > 0 && !r.anyStatus(r.status, t):
 		return false
-	case anyStatus(r.excludeStatus, t, r.health):
+	case r.anyStatus(r.excludeStatus, t):
 		return false
 	case len(r.categories) > 0 && !r.inCategory(t.Category, r.categories):
 		return false
@@ -379,7 +387,7 @@ type torrentCountsResult struct {
 
 var countedStatuses = func() []string {
 	keys := slices.Collect(maps.Keys(namedStatuses))
-	return slices.DeleteFunc(keys, func(k string) bool { return k == "stalled_seeding" })
+	return slices.DeleteFunc(keys, func(k string) bool { return k == "stalled_seeding" || namedStatuses[k].scheduled })
 }()
 
 func countTorrents(in torrentCountsInput) torrentCountsResult {

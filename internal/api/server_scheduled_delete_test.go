@@ -8,6 +8,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"testing"
@@ -238,4 +239,81 @@ func mustTerms(t *testing.T) scheduleddelete.Terms {
 	terms, err := scheduleddelete.NewTerms(new(int64(60)), nil, false, false)
 	require.NoError(t, err)
 	return terms
+}
+
+type statusListing struct {
+	hashes []string
+	counts map[string]int
+}
+
+func (rig *scheduleRig) listStatus(t *testing.T, cookie *http.Cookie, path, status string) statusListing {
+	t.Helper()
+	filters, err := json.Marshal(map[string]any{"status": []string{status}})
+	require.NoError(t, err)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, rig.url+path+"?filters="+url.QueryEscape(string(filters)), nil)
+	require.NoError(t, err)
+	req.Header.Set("X-Requested-With", "XMLHttpRequest")
+	req.AddCookie(cookie)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+	var list struct {
+		Torrents      []map[string]any `json:"torrents"`
+		CrossInstance []map[string]any `json:"cross_instance_torrents"`
+		Counts        struct {
+			Status map[string]int `json:"status"`
+		} `json:"counts"`
+	}
+	require.NoError(t, json.Unmarshal(body, &list))
+	listing := statusListing{hashes: []string{}, counts: list.Counts.Status}
+	for _, row := range slices.Concat(list.Torrents, list.CrossInstance) {
+		listing.hashes = append(listing.hashes, row["hash"].(string))
+	}
+	slices.Sort(listing.hashes)
+	return listing
+}
+
+func TestScheduledDeleteStatusListsAndCountsTheScheduledTorrents(t *testing.T) {
+	rig := newScheduleRig(t, experimental.ScheduledDelete)
+	cookie := rig.sessionCookie(t)
+
+	listing := rig.listStatus(t, cookie, instanceList(rig.first), "scheduled_delete")
+	require.Empty(t, listing.hashes)
+	require.Equal(t, 0, listing.counts["scheduled_delete"])
+
+	status, body := rig.bulk(t, rig.first, "", cookie, map[string]any{"action": "scheduleDelete", "hashes": []string{scheduleHashA}, "seedingTimeSeconds": 3600})
+	require.Equal(t, http.StatusOK, status, body)
+	status, body = rig.bulk(t, rig.second, "", cookie, map[string]any{"action": "scheduleDelete", "hashes": []string{scheduleHashC}, "ratio": 1.5})
+	require.Equal(t, http.StatusOK, status, body)
+
+	listing = rig.listStatus(t, cookie, instanceList(rig.first), "scheduled_delete")
+	require.Equal(t, []string{scheduleHashA}, listing.hashes)
+	require.Equal(t, 1, listing.counts["scheduled_delete"], "the count follows a schedule without a reload")
+	require.Equal(t, 2, listing.counts["all"])
+
+	listing = rig.listStatus(t, cookie, allInstancesList, "scheduled_delete")
+	require.Equal(t, []string{scheduleHashA, scheduleHashC}, listing.hashes, "the view of all instances lists the scheduled torrents of each instance")
+	require.Equal(t, 2, listing.counts["scheduled_delete"])
+
+	status, body = rig.bulk(t, rig.first, "", cookie, map[string]any{"action": "cancelScheduledDelete", "hashes": []string{scheduleHashA}})
+	require.Equal(t, http.StatusOK, status, body)
+	listing = rig.listStatus(t, cookie, instanceList(rig.first), "scheduled_delete")
+	require.Empty(t, listing.hashes)
+	require.Equal(t, 0, listing.counts["scheduled_delete"], "the count follows a cancel without a reload")
+}
+
+func TestScheduledDeleteStatusIsNotCountedWhileTheFeatureIsOff(t *testing.T) {
+	rig := newScheduleRig(t)
+	cookie := rig.sessionCookie(t)
+	require.NoError(t, rig.deps.ScheduledDeletes.Schedule(t.Context(), rig.first, []scheduleddelete.Torrent{{Hash: scheduleHashA, AddedOn: 1_700_000_100}}, mustTerms(t)))
+
+	for _, path := range []string{instanceList(rig.first), allInstancesList} {
+		listing := rig.listStatus(t, cookie, path, "scheduled_delete")
+		require.Empty(t, listing.hashes, path)
+		require.NotEmpty(t, listing.counts, path)
+		require.NotContains(t, listing.counts, "scheduled_delete", path)
+	}
 }

@@ -982,7 +982,8 @@
       "unregistered": "未註冊",
       "trackerDown": "Tracker 離線",
       "crossSeeds": "輔種",
-      "trackerError": "Tracker 錯誤"
+      "trackerError": "Tracker 錯誤",
+      "scheduledDelete": "排程刪除"
     },
     "showEmptyCount_one": "顯示 {{count}} 個空項",
     "showEmptyCount_other": "顯示 {{count}} 個空項",
