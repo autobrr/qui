@@ -6,7 +6,7 @@
 import { SetLocationDialog } from "@/components/torrents/TorrentDialogs"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, waitFor } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 const translation = vi.hoisted(() => ({ t: (key: string) => key }))
@@ -14,7 +14,7 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => translation,
 }))
 vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [false, () => {}] }))
-const api = vi.hoisted(() => ({ getDirectoryContent: vi.fn<(instanceId: number, path: string, mode: string, signal?: AbortSignal) => Promise<string[]>>(async () => []) }))
+const api = vi.hoisted(() => ({ getDirectoryContent: vi.fn<(instanceId: number, path: string, mode: string, signal?: AbortSignal) => Promise<string[]>>(async (instanceId) => [`/srv/data/instance-${instanceId}/`]) }))
 vi.mock("@/lib/api", () => ({ api }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -43,7 +43,7 @@ describe("SetLocationDialog folder lookup", () => {
     view.rerender(dialog(false, 1))
     view.rerender(dialog(false, -1))
     view.rerender(dialog(true, 2))
-    await waitFor(() => expect(api.getDirectoryContent).toHaveBeenLastCalledWith(2, "/srv/data/", "dirs", expect.anything()))
+    await screen.findByText("/srv/data/instance-2/")
 
     expect(api.getDirectoryContent.mock.calls.map(([instanceId]) => instanceId)).toEqual([1, 2])
   })
