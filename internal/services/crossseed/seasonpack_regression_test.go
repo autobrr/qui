@@ -553,7 +553,7 @@ func TestSeasonPack_LinksSeededEpisodeRangeFile(t *testing.T) {
 
 			settings := models.DefaultCrossSeedAutomationSettings()
 			settings.SeasonPackEnabled = true
-			matched := svc.matchEpisodeCandidatesDetailed(buildCrossInstanceViews(inst, []qbt.Torrent{seeded}),
+			matched := svc.matchEpisodeCandidatesDetailed(inst.ID, buildCrossInstanceViews(inst, []qbt.Torrent{seeded}),
 				packName, &packRelease, packEpisodes, settings, nil)
 			require.Contains(t, matched, id)
 
