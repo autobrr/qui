@@ -1852,6 +1852,7 @@
         "incomplete": "Target download is incomplete.",
         "not_settled": "This torrent is still moving or being checked. Try again when it is done.",
         "errored": "This torrent has an error or missing files. Fix it, then try again.",
+        "scheduled_delete": "This torrent has a scheduled delete, so qui adds no new cross-seeds for it. Cancel the scheduled delete to allow them.",
         "no_episode_identity": "The episode number could not be parsed.",
         "file_list_unavailable": "The target file list is unavailable.",
         "episode_file_invalid": "The target must contain one playable file with the selected episode identity.",

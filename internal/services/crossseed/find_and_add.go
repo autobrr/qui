@@ -1225,6 +1225,10 @@ func (s *Service) processCrossSeedCandidate(
 			return activeHash, ok
 		}
 	}
+	if s.sourceGate().scheduledForDelete(candidate.InstanceID, matchedTorrent) {
+		result.Status, result.Message = runresult.SourceRefused, ErrSourceScheduledDelete.Error()
+		return result
+	}
 	added := s.adder.Add(ctx, AddRequest{
 		Check:     check,
 		Torrent:   torrentBytes,

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -284,11 +285,10 @@ func TestStopEndsTheBatchAndCountsTheTickedCrossSeedsThatAStartedTransferMoves(t
 	r.seed(pack)
 	episode := r.seedEpisodeOf(pack, episode1)
 	items := r.seedItems(20)
-	var once sync.Once
 	stopped := make(chan error, 1)
-	r.dst.SetOnAdd(func(string) {
-		once.Do(func() { stopped <- r.stopRunning() })
-	})
+	groups := r.deps.Groups.(*crossseed.Service)
+	r.deps.Groups = &planWatch{SharerFinder: groups, order: groups, hash: items[0], reached: func() { stopped <- r.stopRunning() }}
+	r.restart()
 
 	unknown := strings.Repeat("e", 40)
 
@@ -306,6 +306,27 @@ func TestStopEndsTheBatchAndCountsTheTickedCrossSeedsThatAStartedTransferMoves(t
 	for _, row := range rows {
 		require.Equal(t, transfer.StateDone, row.State, row.FailureReason, "the started Transfers continue")
 	}
+}
+
+type planWatch struct {
+	transfer.SharerFinder
+	order interface {
+		SeasonPacksFirst(ctx context.Context, instanceID int, hashes []string) []string
+	}
+	hash    string
+	once    sync.Once
+	reached func()
+}
+
+func (w *planWatch) SeasonPacksFirst(ctx context.Context, instanceID int, hashes []string) []string {
+	return w.order.SeasonPacksFirst(ctx, instanceID, hashes)
+}
+
+func (w *planWatch) FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*crossseed.DeleteMatchesResponse, error) {
+	if slices.Contains(hashes, w.hash) {
+		w.once.Do(w.reached)
+	}
+	return w.SharerFinder.FindSourceMatches(ctx, instanceID, hashes)
 }
 
 type groupsFailOnce struct {

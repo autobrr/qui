@@ -169,6 +169,7 @@ type Service struct {
 	completionStore *models.InstanceCrossSeedCompletionStore
 
 	recoverErroredTorrentsEnabled bool
+	scheduledDeletes              scheduledDeletes
 
 	settingsMu       sync.Mutex
 	automationMu     sync.Mutex
@@ -511,6 +512,8 @@ var ErrTorrentNotComplete = errors.New("cross-seed torrent not fully downloaded"
 var ErrSourceNotSettled = errors.New("This torrent is still moving or being checked. Try again when it is done.") //nolint:revive,staticcheck // the user reads this text
 
 var ErrSourceErrored = errors.New("This torrent has an error or missing files. Fix it, then try again.") //nolint:revive,staticcheck // the user reads this text
+
+var ErrSourceScheduledDelete = errors.New("this torrent has a scheduled delete, and qui adds no new cross-seeds for it until the delete is cancelled")
 
 var ErrBlocklistEntryNotFound = errors.New("cross-seed blocklist entry not found")
 

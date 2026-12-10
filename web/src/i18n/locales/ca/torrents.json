@@ -1733,6 +1733,7 @@
         "incomplete": "La baixada de la destinació és incompleta.",
         "not_settled": "Aquest torrent encara s'està movent o comprovant. Torneu-ho a provar quan acabi.",
         "errored": "Aquest torrent té un error o li falten fitxers. Corregiu-ho i torneu-ho a provar.",
+        "scheduled_delete": "Aquest torrent té una eliminació programada, així que qui no hi afegeix cap cross-seed nou. Cancel·leu l'eliminació programada per permetre'ls.",
         "no_episode_identity": "No s'ha pogut interpretar el número d'episodi.",
         "file_list_unavailable": "La llista de fitxers de la destinació no està disponible.",
         "episode_file_invalid": "La destinació ha de contenir un fitxer reproduïble amb la identitat d'episodi seleccionada.",

@@ -238,6 +238,9 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 			case sourceIncomplete:
 				prep.rejected[hash] = "incomplete"
 				continue
+			case sourceScheduledDelete:
+				prep.rejected[hash] = "scheduled_delete"
+				continue
 			case sourceErrored:
 				prep.rejected[hash] = "errored"
 				continue
