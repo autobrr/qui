@@ -14,11 +14,11 @@ import { useDebounce } from "@/hooks/useDebounce"
 import { useInstances } from "@/hooks/useInstances"
 import { useIncognito } from "@/lib/incognito"
 import { actionTargetRequest, type ActionTarget, type ActionTargetRequest } from "@/lib/torrent-selection"
-import { transferBatchesQueryKey, transfersApi, type TransferBatchRequest } from "@/lib/transfers-api"
+import { transferBatchesQueryKey, transferStartMutationKey, transfersApi, type TransferBatchRequest } from "@/lib/transfers-api"
 import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ShieldCheck } from "lucide-react"
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { Note, Planning, Warnings } from "./TransferDialog"
@@ -65,6 +65,18 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
   }, [value, sourceInstanceId, selection])
   const summaryInput = useMemo(() => request && summaryRequestOf(request, selection), [request, selection])
   const debounced = useDebounce(summaryInput, 400)
+  const startingRef = useRef(false)
+
+  const start = useMutation({
+    mutationKey: transferStartMutationKey,
+    mutationFn: (req: TransferBatchRequest) => transfersApi.startBatch(req),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey }),
+    onError: (error: Error) => toast.error(t("actions.failed", { message: incognito.reason(error.message) })),
+    onSettled: () => {
+      startingRef.current = false
+    },
+  })
+
   const summary = useQuery({
     queryKey: ["transfers", "batchSummary", debounced],
     queryFn: open && debounced ? async () => ({ ...await transfersApi.batchSummary(debounced), targetInstanceId: debounced.targetInstanceId }) : skipToken,
@@ -73,15 +85,15 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
     refetchInterval: query => query.state.data?.bytesKnown === false ? 2000 : false,
   })
 
-  const start = useMutation({
-    mutationFn: (req: TransferBatchRequest) => transfersApi.startBatch(req),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: transferBatchesQueryKey }),
-    onError: (error: Error) => toast.error(t("actions.failed", { message: incognito.reason(error.message) })),
-  })
-
   const closeAfterStart = () => {
     onStarted()
     onOpenChange(false)
+  }
+
+  const handleStart = () => {
+    if (!request || startingRef.current) return
+    startingRef.current = true
+    start.mutate(request, { onSuccess: closeAfterStart })
   }
 
   const settled = summaryInput !== null && debounced !== null && (summaryInput === debounced || JSON.stringify(summaryInput) === JSON.stringify(debounced))
@@ -125,16 +137,17 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
       size="xl"
       open={open}
       onOpenChange={onOpenChange}
+      dismissible={!start.isPending}
       title={<span className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></span>}
       description={t("batch.from", { instance: instanceName(sourceInstanceId) })}
       footer={(
         <DialogActions note={note}>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>{t("dialog.cancel")}</Button>
+          <Button variant="outline" disabled={start.isPending} onClick={() => onOpenChange(false)}>{t("dialog.cancel")}</Button>
           <Button
             className="sm:min-w-36"
             disabled={!current || request === null}
             pending={start.isPending}
-            onClick={() => request && start.mutate(request, { onSuccess: closeAfterStart })}
+            onClick={handleStart}
           >
             {start.isPending ? t("dialog.starting") : t("dialog.start")}
           </Button>
@@ -159,11 +172,11 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
               {t("summary.refused", { message: incognito.reason(summary.error.message) })}
             </p>
           ) : (
-            <dl className={cn("grid grid-cols-2 gap-x-4 gap-y-3 px-4 pt-3 pb-4 transition-opacity", shown && !current && "opacity-50")}>
+            <dl className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 px-4 pt-3 pb-4 transition-opacity", shown && !current && "opacity-50")}>
               {figures.map(({ label, text, warning }) => (
                 <div key={label} className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{label}</dt>
-                  <dd className={cn("mt-0.5 truncate text-sm font-medium leading-5 tabular-nums", warning && "text-warning")}>
+                  <dd className={cn("mt-0.5 text-sm font-medium leading-5 tabular-nums text-pretty", warning && "text-warning")}>
                     {text ?? <span aria-hidden="true" className="block h-5 w-16"><LoadingNote pulse className="block size-full rounded bg-muted" /></span>}
                   </dd>
                 </div>

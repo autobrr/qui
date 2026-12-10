@@ -4,7 +4,7 @@
  */
 
 import type { SelectionRow } from "@/hooks/torrent-table/useTorrentSelection"
-import { buildActionTarget, EMPTY_ACTION_TARGET, rememberTickedTorrents, type ActionTargetScope, type TorrentSelectionState } from "@/lib/torrent-selection"
+import { buildActionTarget, EMPTY_ACTION_TARGET, liveSelectionKeys, rememberTickedTorrents, type ActionTargetScope, type TorrentSelectionState } from "@/lib/torrent-selection"
 import { getTotalSize } from "@/lib/torrent-utils"
 import { formatBytes } from "@/lib/utils"
 import type { Torrent, TorrentFilters } from "@/types"
@@ -22,6 +22,7 @@ export interface UseTorrentSelectionDerivationsParams {
   search: string
   stats?: { totalSize?: number }
   totalCount: number
+  allRowsLoaded: boolean
   isCrossInstanceEndpoint?: boolean
   instanceId: number
   instanceIds?: number[]
@@ -39,6 +40,7 @@ export function useTorrentSelectionDerivations({
   search,
   stats,
   totalCount,
+  allRowsLoaded,
   isCrossInstanceEndpoint = false,
   instanceId,
   instanceIds,
@@ -48,13 +50,14 @@ export function useTorrentSelectionDerivations({
 
   const tickedTorrentsRef = useRef(new Map<string, Torrent>())
 
-  const actionTarget = useMemo(() => {
+  const { actionTarget, liveKeys } = useMemo(() => {
     const { isAllSelected, selected } = selection
     if (!isAllSelected && selected.size === 0) {
       tickedTorrentsRef.current.clear()
-      return EMPTY_ACTION_TARGET
+      return { actionTarget: EMPTY_ACTION_TARGET, liveKeys: undefined }
     }
     const loaded = isGrouped ? sortedTorrents : getVisibleRowsRef.current().map(row => row.original)
+    const nextLiveKeys = liveSelectionKeys(loaded, getSelectionIdentity, allRowsLoaded)
     const ticked = isAllSelected ? [] : rememberTickedTorrents(tickedTorrentsRef.current, selected, loaded, getSelectionIdentity)
     const scope: ActionTargetScope = {
       instanceId,
@@ -64,8 +67,11 @@ export function useTorrentSelectionDerivations({
       search,
       isCrossInstance: isCrossInstanceEndpoint,
     }
-    return buildActionTarget(selection, scope, { loaded, ticked, totalCount })
-  }, [selection, sortedTorrents, isGrouped, columnFiltersExpr, clientSideFiltering, filters, search, totalCount, isCrossInstanceEndpoint, instanceId, instanceIds, getSelectionIdentity])
+    return {
+      actionTarget: buildActionTarget(selection, scope, { loaded, ticked, totalCount, liveKeys: nextLiveKeys }),
+      liveKeys: nextLiveKeys,
+    }
+  }, [selection, sortedTorrents, isGrouped, columnFiltersExpr, clientSideFiltering, filters, search, totalCount, allRowsLoaded, isCrossInstanceEndpoint, instanceId, instanceIds, getSelectionIdentity])
 
   const { isAllSelected, excluded } = selection
   const totalSize = isAllSelected && !clientSideFiltering ? stats?.totalSize ?? 0 : 0
@@ -84,6 +90,7 @@ export function useTorrentSelectionDerivations({
 
   return {
     actionTarget,
+    liveKeys,
     selectedTotalSize,
     selectedFormattedSize,
     totalSize,

@@ -35,7 +35,7 @@ import { useClientSetting, useClientSettingsSettled } from "@/lib/client-setting
 import { buildTrackerCustomizationLookup, extractTrackerHost, getTrackerCustomizationsCacheKey, resolveShownTracker, type TrackerCustomizationLookup } from "@/lib/tracker-customizations"
 import { resolveTrackerHealthSupport } from "@/lib/tracker-health-support"
 import { resolveTrackerIconSrc } from "@/lib/tracker-icons"
-import { buildActionTarget, EMPTY_ACTION_TARGET, getSelectionIdentity as selectionIdentity, hasSelection, rememberTickedTorrents, selectAllButtonEvent, selectionReducer, type ActionTargetScope } from "@/lib/torrent-selection"
+import { buildActionTarget, EMPTY_ACTION_TARGET, getSelectionIdentity as selectionIdentity, hasSelection, isAllRowsLoaded, liveSelectionKeys, rememberTickedTorrents, selectAllButtonEvent, selectionReducer, type ActionTargetScope } from "@/lib/torrent-selection"
 import { getTotalSize } from "@/lib/torrent-utils"
 import { api } from "@/lib/api"
 import { buildTorrentFieldRequest, type TorrentFieldName, type TorrentFieldScope, type TorrentFieldSelection } from "@/lib/torrent-field-request"
@@ -950,16 +950,28 @@ export function TorrentCardsMobile({
     () => selectionMode || swipedKey === null ? selection : selectionReducer(selection, { type: "selectOnly", key: swipedKey }),
     [selectionMode, swipedKey, selection]
   )
+  const allRowsLoaded = isAllRowsLoaded({
+    isLoading,
+    isSwitching,
+    showsPreviousScope,
+    hasLoadedAll,
+    totalCount,
+    loadedCount: torrents.length,
+  })
   const tickedTorrentsRef = useRef(new Map<string, Torrent>())
-  const actionTarget = useMemo(() => {
+  const { actionTarget, liveKeys } = useMemo(() => {
     if (!hasSelection(actionSelection)) {
       tickedTorrentsRef.current.clear()
-      return EMPTY_ACTION_TARGET
+      return { actionTarget: EMPTY_ACTION_TARGET, liveKeys: undefined }
     }
+    const nextLiveKeys = liveSelectionKeys(torrents, getSelectionIdentity, allRowsLoaded)
     const ticked = rememberTickedTorrents(tickedTorrentsRef.current, actionSelection.selected, torrents, getSelectionIdentity)
     const scope: ActionTargetScope = { instanceId, instanceIds, filters, columnFilters: null, search: effectiveSearch, isCrossInstance: isCrossInstanceEndpoint }
-    return buildActionTarget(actionSelection, scope, { loaded: torrents, ticked, totalCount })
-  }, [actionSelection, torrents, getSelectionIdentity, instanceId, instanceIds, filters, effectiveSearch, isCrossInstanceEndpoint, totalCount])
+    return {
+      actionTarget: buildActionTarget(actionSelection, scope, { loaded: torrents, ticked, totalCount, liveKeys: nextLiveKeys }),
+      liveKeys: nextLiveKeys,
+    }
+  }, [actionSelection, allRowsLoaded, torrents, getSelectionIdentity, instanceId, instanceIds, filters, effectiveSearch, isCrossInstanceEndpoint, totalCount])
   const { count: effectiveSelectionCount, previewTorrents: selectedTorrents } = actionTarget
   const selectAllTarget = actionTarget.kind === "selectAll" ? actionTarget.selectAll : undefined
   const fetchTorrentField = useCallback(async (field: TorrentFieldName, fieldSelection?: TorrentFieldSelection): Promise<string[]> => {
@@ -997,8 +1009,8 @@ export function TorrentCardsMobile({
   }), [isCrossInstanceEndpoint, isSwitching, categories, tags, allowSubcategories, capabilities, backendSortField, sortOrder])
 
   useEffect(() => {
-    publishSummary({ actionTarget, totalSize, excludedSize, instanceId, instanceIds, listFacts })
-  }, [publishSummary, actionTarget, totalSize, excludedSize, instanceId, instanceIds, listFacts])
+    publishSummary({ actionTarget, totalSize, excludedSize, instanceId, instanceIds, listFacts }, liveKeys)
+  }, [publishSummary, actionTarget, totalSize, excludedSize, instanceId, instanceIds, listFacts, liveKeys])
   useEffect(() => () => publishSummary(null), [publishSummary])
 
   const estimatedRowHeight = viewMode === "ultra-compact" ? 32 : viewMode === "compact" ? 90 : 180

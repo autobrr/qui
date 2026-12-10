@@ -16,7 +16,7 @@ import { useDebounce } from "@/hooks/useDebounce"
 import { useInstances } from "@/hooks/useInstances"
 import { BELOW_LG_QUERY, NARROW_PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { useIncognito } from "@/lib/incognito"
-import { transfersApi, type TransferRequest, type TransferSummary } from "@/lib/transfers-api"
+import { transferStartMutationKey, transfersApi, type TransferRequest, type TransferSummary } from "@/lib/transfers-api"
 import type { TransferAfter } from "@/types"
 import { cn, formatBytes } from "@/lib/utils"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -57,15 +57,10 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
   const request = useMemo(() => transferRequestOf(value, sourceInstanceId, hash), [value, sourceInstanceId, hash])
   const debounced = useDebounce(request, 400)
 
-  const summary = useQuery({
-    queryKey: ["transfers", "summary", debounced],
-    queryFn: async () => ({ request: debounced!, summary: await transfersApi.summary(debounced!) }),
-    enabled: open && debounced !== null,
-    retry: false,
-    placeholderData: keepPreviousData,
-  })
+  const startingRef = useRef(false)
 
   const start = useMutation({
+    mutationKey: transferStartMutationKey,
     mutationFn: (req: TransferRequest) => transfersApi.start(req),
     onSuccess: () => {
       toast.success(t("dialog.started", { name: shownName }), {
@@ -74,12 +69,29 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
       void queryClient.invalidateQueries({ queryKey: ["transfers", "list"] })
     },
     onError: (error: Error) => toast.error(t("actions.failed", { message: incognito.reason(error.message) })),
+    onSettled: () => {
+      startingRef.current = false
+    },
+  })
+
+  const summary = useQuery({
+    queryKey: ["transfers", "summary", debounced],
+    queryFn: async () => ({ request: debounced!, summary: await transfersApi.summary(debounced!) }),
+    enabled: open && debounced !== null,
+    retry: false,
+    placeholderData: keepPreviousData,
   })
 
   const closeAfterStart = () => {
     onStarted()
     onOpenChange(false)
     setValue(null)
+  }
+
+  const handleStart = () => {
+    if (!request || startingRef.current) return
+    startingRef.current = true
+    start.mutate(request, { onSuccess: closeAfterStart })
   }
 
   const settled = request !== null && JSON.stringify(request) === JSON.stringify(debounced)
@@ -120,17 +132,18 @@ export function TransferDialog({ open, onOpenChange, onStarted, sourceInstanceId
       size="xl"
       open={open}
       onOpenChange={onOpenChange}
+      dismissible={!start.isPending}
       onOpenAutoFocus={focusDialog}
       title={<span className="flex items-center gap-2">{t("dialog.title")}<BetaBadge /></span>}
       description={<TruncatedText wrap className="line-clamp-2">{shownName}</TruncatedText>}
       footer={(
         <DialogActions note={note}>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>{t("dialog.cancel")}</Button>
+          <Button variant="outline" disabled={start.isPending} onClick={() => onOpenChange(false)}>{t("dialog.cancel")}</Button>
           <Button
             className="sm:min-w-36"
             disabled={!current}
             pending={start.isPending}
-            onClick={() => request && start.mutate(request, { onSuccess: closeAfterStart })}
+            onClick={handleStart}
           >
             {start.isPending ? t("dialog.starting") : t("dialog.start")}
           </Button>
@@ -208,11 +221,11 @@ function SummaryPanel({ state, hash, className }: { state: SummaryState; hash: s
         {loading && <Planning />}
       </div>
 
-      <dl className={cn("grid grid-cols-2 gap-x-4 gap-y-3 px-4 pt-3 pb-4 transition-opacity", dim)}>
+      <dl className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 px-4 pt-3 pb-4 transition-opacity", dim)}>
         {figures.map(({ label, text, tone }) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className={cn("mt-0.5 truncate text-sm font-medium leading-5 tabular-nums", tone === "warning" && warningTone)}>
+            <dd className={cn("mt-0.5 text-sm font-medium leading-5 tabular-nums text-pretty", tone === "warning" && warningTone)}>
               <FigureValue state={state} text={text} skeleton="block h-5 w-16" />
             </dd>
           </div>

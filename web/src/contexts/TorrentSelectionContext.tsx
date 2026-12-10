@@ -6,7 +6,7 @@
 import { EMPTY_SELECTION, selectionReducer, type ActionTarget, type TorrentSelectionEvent, type TorrentSelectionState } from "@/lib/torrent-selection"
 import type { Category, InstanceCapabilities } from "@/types"
 import type { Dispatch, ReactNode } from "react"
-import { createContext, useContext, useMemo, useReducer, useState } from "react"
+import { createContext, useCallback, useContext, useMemo, useReducer, useState } from "react"
 
 export interface ListFacts {
   isCrossInstance: boolean
@@ -31,7 +31,7 @@ export interface TorrentSelectionSummary {
 interface TorrentSelectionContextType {
   selection: TorrentSelectionState
   dispatch: Dispatch<TorrentSelectionEvent>
-  publishSummary: (summary: TorrentSelectionSummary | null) => void
+  publishSummary: (summary: TorrentSelectionSummary | null, liveKeys?: ReadonlySet<string>) => void
 }
 
 const TorrentSelectionContext = createContext<TorrentSelectionContextType | undefined>(undefined)
@@ -39,8 +39,14 @@ const TorrentSelectionSummaryContext = createContext<TorrentSelectionSummary | n
 
 export function TorrentSelectionProvider({ children }: { children: ReactNode }) {
   const [selection, dispatch] = useReducer(selectionReducer, EMPTY_SELECTION)
-  const [summary, publishSummary] = useState<TorrentSelectionSummary | null>(null)
-  const value = useMemo(() => ({ selection, dispatch, publishSummary }), [selection])
+  const [summary, setSummary] = useState<TorrentSelectionSummary | null>(null)
+  const publishSummary = useCallback((next: TorrentSelectionSummary | null, liveKeys?: ReadonlySet<string>) => {
+    setSummary(next)
+    if (liveKeys) {
+      dispatch({ type: "prune", liveKeys })
+    }
+  }, [])
+  const value = useMemo(() => ({ selection, dispatch, publishSummary }), [selection, publishSummary])
 
   return (
     <TorrentSelectionContext.Provider value={value}>

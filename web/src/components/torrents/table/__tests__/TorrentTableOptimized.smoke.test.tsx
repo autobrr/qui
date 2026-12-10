@@ -261,6 +261,7 @@ describe("TorrentTableOptimized smoke", () => {
     scenario.showsPreviousScope = false
     scenario.isLoading = false
     scenario.isLoadingMore = false
+    scenario.hasLoadedAll = true
   })
 
   it("renders a row for each torrent", () => {
@@ -1157,5 +1158,25 @@ describe("TorrentTableOptimized long-press context menu", () => {
     fireEvent.contextMenu(trigger!)
     expect(queryByRole("menuitem", { name: "contextMenu.viewDetails" })).toBeNull()
     expect(checkedRows(container)).toEqual([])
+  })
+
+  it("drops a ticked torrent from the selection when it leaves the live list, and keeps it when pages remain unloaded", async () => {
+    const filters = makeFilters()
+    scenario.hasLoadedAll = true
+    const view = renderTable({ filters })
+    fireEvent.click(within(view.container).getByText("Alpha Release"))
+    fireEvent.click(within(view.container).getByText("Bravo Release"), { ctrlKey: true })
+    await waitFor(() => expect(publishedTarget?.count).toBe(2))
+
+    scenario.rows = [torrents[1], torrents[2]]
+    scenario.totalCount = 2
+    view.rerender(<TorrentTableOptimized instanceId={1} filters={filters} />)
+    await waitFor(() => expect(publishedTarget).toMatchObject({ kind: "ticks", count: 1, hashes: ["hash-bbb"] }))
+
+    scenario.hasLoadedAll = false
+    scenario.totalCount = 500
+    scenario.rows = [torrents[2]]
+    view.rerender(<TorrentTableOptimized instanceId={1} filters={filters} />)
+    await waitFor(() => expect(publishedTarget).toMatchObject({ kind: "ticks", count: 1, hashes: ["hash-bbb"] }))
   })
 })

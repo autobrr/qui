@@ -42,6 +42,7 @@ function render(overrides: Partial<UseTorrentSelectionDerivationsParams> = {}) {
     search: "",
     stats: { totalSize: 600 },
     totalCount: 3,
+    allRowsLoaded: false,
     isCrossInstanceEndpoint: false,
     instanceId: 1,
     ...overrides,
@@ -56,11 +57,20 @@ const previewHashes = (result: { current: ReturnType<typeof useTorrentSelectionD
   result.current.actionTarget.previewTorrents.map(t => t.hash)
 
 describe("useTorrentSelectionDerivations — the rows of the Action target", () => {
-  it("keeps a ticked torrent that left the visible rows", () => {
-    const { result, rerender, params } = render({ selection: ticked("h0", "h2") })
-    rerender({ ...params, getVisibleRows: () => makeRows([TORRENTS[1]]), sortedTorrents: [TORRENTS[1]] })
+  it("keeps a ticked torrent that left the visible rows when pages remain unloaded", () => {
+    const { result, rerender, params } = render({ selection: ticked("h0", "h2"), allRowsLoaded: false })
+    rerender({ ...params, allRowsLoaded: false, getVisibleRows: () => makeRows([TORRENTS[1]]), sortedTorrents: [TORRENTS[1]] })
     expect(previewHashes(result)).toEqual(["h0", "h2"])
     expect(result.current.actionTarget.count).toBe(2)
+    expect(result.current.liveKeys).toBeUndefined()
+  })
+
+  it("drops a ticked torrent that left the live list when all rows are loaded", () => {
+    const { result, rerender, params } = render({ selection: ticked("h0", "h2"), allRowsLoaded: true })
+    rerender({ ...params, allRowsLoaded: true, getVisibleRows: () => makeRows([TORRENTS[1], TORRENTS[2]]), sortedTorrents: [TORRENTS[1], TORRENTS[2]], totalCount: 2 })
+    expect(previewHashes(result)).toEqual(["h2"])
+    expect(result.current.actionTarget.count).toBe(1)
+    expect(result.current.liveKeys).toEqual(new Set(["h1", "h2"]))
   })
 
   it("resolves the visible rows in select-all mode when the column filter applies client-side", () => {

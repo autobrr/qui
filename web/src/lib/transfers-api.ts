@@ -218,3 +218,4 @@ export const transferDefaultsQuery = queryOptions({
 })
 
 export const transferBatchesQueryKey = ["transfers", "batches"] as const
+export const transferStartMutationKey = ["transfers", "start"] as const
