@@ -37,7 +37,7 @@
   },
   "ways": {
     "sftp": "透過 SFTP 複製",
-    "local": "在 qui 的磁碟上複製",
+    "local": "在 qui 的磁碟上連結或複製",
     "none": "不複製",
     "bittorrent": "BitTorrent",
     "fallback": "未知方式"
@@ -227,7 +227,7 @@
     "crossSeedsStayForced_other": "{{count}} 個輔種會留在 {{source}}。它們透過硬連結保留自己的檔案，而傳輸種子無法建立硬連結。若要一併傳輸，請選擇方式「自動」或「透過 qui 複製」。",
     "crossSeedsLeft_other": "由於「同時移動其輔種」已關閉，{{count}} 個輔種會留在 {{source}}。",
     "crossSeedsLeftLinked_other": "由於「同時移動其輔種」已關閉，{{count}} 個輔種會留在 {{source}}。它們透過硬連結保留自己的檔案。",
-    "crossSeedsLeftAtPath_other": "由於「同時移動其輔種」已關閉，{{count}} 個輔種會留在 {{source}}。它們在相同路徑讀取這些檔案，因此這些檔案會留在 {{source}}，輔種離開後 qui 也不會刪除它們。使用硬連結或 reflink 的輔種可避免這種情況。",
+    "crossSeedsLeftAtPath_other": "由於「同時移動其輔種」已關閉，{{count}} 個輔種會留在 {{source}}。它們在相同路徑共用檔案，因此這些檔案會留在 {{source}}，輔種離開後 qui 也不會刪除它們。使用硬連結或 reflink 的輔種可避免這種情況。",
     "linkedFiles_other": "{{count}} 個檔案已在先前的傳輸中放到 {{target}}。qui 會在那裡連結它們，連結失敗的檔案才複製。",
     "crossSeed": "輔種",
     "crossSeedInstance": "新增到 {{instance}}"
