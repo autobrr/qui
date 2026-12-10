@@ -69,19 +69,19 @@ describe("validateDefaultShortcuts", () => {
   })
 })
 
+type IsAssignable<From, To> = [From] extends [To] ? true : false
+type AssertFalse<T extends false> = T
+type AssertTrue<T extends true> = T
+
 describe("owner registration type check", () => {
-  it("fails to compile when an owner leaves out one of its Commands", () => {
-    const checkRegistration = () => {
-      // @ts-expect-error incomplete OwnerHandlers must fail to compile
-      const incomplete: OwnerHandlers<"app-shell"> = {
-        "nav.dashboard": { canRun: () => true, run: () => {} },
-      }
-      // @ts-expect-error registerCommandOwner rejects an owner missing Commands
-      registerCommandOwner("app-shell", {
-        "nav.dashboard": { canRun: () => true, run: () => {} },
-      })
-      return incomplete
-    }
-    expect(typeof checkRegistration).toBe("function")
+  it("rejects an owner that leaves out one of its Commands at compile time", () => {
+    type IncompleteAppShell = Omit<OwnerHandlers<"app-shell">, "nav.dashboard">
+    type RegisterParam = Parameters<typeof registerCommandOwner<"app-shell">>[1]
+
+    const rejectedByHandlers: AssertFalse<IsAssignable<IncompleteAppShell, OwnerHandlers<"app-shell">>> = false
+    const rejectedByRegister: AssertFalse<IsAssignable<IncompleteAppShell, RegisterParam>> = false
+    const completeAccepted: AssertTrue<IsAssignable<OwnerHandlers<"app-shell">, RegisterParam>> = true
+
+    expect([rejectedByHandlers, rejectedByRegister, completeAccepted]).toEqual([false, false, true])
   })
 })
