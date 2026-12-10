@@ -142,7 +142,7 @@ func TestTheSummaryOfABatchCountsTheLeftCrossSeedsWithNoRequestMore(t *testing.T
 	_, err := r.svc.BatchSummary(t.Context(), req)
 	require.NoError(t, err)
 
-	before := r.readsOfQBittorrent()
+	before := r.countFromHere()
 	linked, err := r.svc.BatchSummary(t.Context(), req)
 	require.NoError(t, err)
 	withEntries := r.since(before)

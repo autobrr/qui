@@ -67,6 +67,11 @@ export function useTorrentListController({
   )
   const [windowListKey, setWindowListKey] = useState(listKey)
   const [expansionScopeKey, setExpansionScopeKey] = useState(selectionScopeKey)
+  const isScopeLoading = showsPreviousScope || (list.isLoading && !isLoadingMore)
+  const [scopeSync, setScopeSync] = useState(() => ({
+    key: selectionScopeKey,
+    settled: !isScopeLoading,
+  }))
 
   const visibleRows = useMemo(() => buildVisibleRows(torrents, groupExpansion), [torrents, groupExpansion])
 
@@ -78,6 +83,12 @@ export function useTorrentListController({
     setExpansionScopeKey(selectionScopeKey)
     dispatchExpansion({ type: "scopeChanged" })
   }
+  if (scopeSync.key !== selectionScopeKey) {
+    setScopeSync({ key: selectionScopeKey, settled: !isScopeLoading })
+  } else if (!scopeSync.settled && !isScopeLoading) {
+    setScopeSync({ key: selectionScopeKey, settled: true })
+  }
+  const isSwitching = scopeSync.key !== selectionScopeKey || !scopeSync.settled
   if (loadMoreWindow.listLength !== visibleRows.length) {
     dispatch({ type: "dataArrived", length: visibleRows.length })
   }
@@ -99,6 +110,7 @@ export function useTorrentListController({
 
   return {
     ...list,
+    isSwitching,
     visibleRows,
     loadedRows: Math.min(loadMoreWindow.loadedRows, visibleRows.length),
     hasMoreRows: loadMoreWindow.loadedRows < loadMoreWindow.listLength || (!hasLoadedAll && !showsPreviousScope),

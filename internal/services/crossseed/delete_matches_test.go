@@ -4,8 +4,11 @@
 package crossseed
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -114,6 +117,69 @@ func TestFindDeleteMatchesFailsWhenFilesCannotBeRead(t *testing.T) {
 	sm.failHashes = map[string]bool{crossC: true}
 	_, err := findDeleteMatches(t, svc, crossA)
 	require.ErrorContains(t, err, "read the file list of torrent cccc")
+}
+
+type goneSyncManager struct {
+	*tierSyncManager
+	gone string
+}
+
+func (m goneSyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
+	if slices.Contains(hashes, m.gone) {
+		return nil, fmt.Errorf("files of %s: %w", m.gone, qbt.ErrTorrentNotFound)
+	}
+	return m.tierSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
+}
+
+func TestOnlyTheTransferPlanSkipsACrossSeedThatVanished(t *testing.T) {
+	t.Parallel()
+
+	const name = "Harbor.Watch.S01.1080p.WEB.h264-GRP"
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, name), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, name, "Harbor.Watch.S01E01.mkv"), []byte("ep01"), 0o600))
+	files := qbt.TorrentFiles{{Name: name + "/Harbor.Watch.S01E01.mkv", Size: 4}}
+	content := filepath.Join(dir, name)
+	deleteMatches := func(svc *Service) (*DeleteMatchesResponse, error) {
+		return svc.FindDeleteMatches(t.Context(), map[int][]string{1: {crossA}})
+	}
+	sourceMatches := func(svc *Service) (*DeleteMatchesResponse, error) {
+		return svc.FindSourceMatches(t.Context(), 1, []string{crossA})
+	}
+
+	for _, tt := range []struct {
+		name     string
+		instance int
+		find     func(*Service) (*DeleteMatchesResponse, error)
+		wantErr  bool
+	}{
+		{name: "the delete check, on the source instance", instance: 1, find: deleteMatches, wantErr: true},
+		{name: "the delete check, on another instance", instance: 2, find: deleteMatches, wantErr: true},
+		{name: "the Transfer plan", instance: 1, find: sourceMatches},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			selected := withTotalSize(crossMatchTorrent(1, crossA, name, dir, content, files))
+			sharer := withTotalSize(crossMatchTorrent(tt.instance, crossC, name, dir, content, files))
+			svc, sm := deleteMatchService(t, selected, sharer)
+			svc.instanceStore = newOrderedInstanceStore(
+				&models.Instance{ID: 1, Name: "home", IsActive: true, HasLocalFilesystemAccess: true},
+				&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
+			)
+			svc.syncManager = goneSyncManager{tierSyncManager: sm, gone: crossC}
+
+			response, err := tt.find(svc)
+
+			if tt.wantErr {
+				require.ErrorContains(t, err, "read the file list of torrent cccc")
+				require.ErrorIs(t, err, qbt.ErrTorrentNotFound)
+				return
+			}
+			require.NoError(t, err)
+			require.Empty(t, response.Matches)
+		})
+	}
 }
 
 func TestFindDeleteMatchesSelectsHybridByV1Hash(t *testing.T) {

@@ -67,7 +67,7 @@ func TestValidateNotifiarrAPIKeyValid(t *testing.T) {
 func TestValidateNotifiarrAPIKeyInvalid(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte("invalid key"))
+		_, _ = w.Write([]byte("internal-reply"))
 	}))
 	t.Cleanup(server.Close)
 
@@ -76,8 +76,8 @@ func TestValidateNotifiarrAPIKeyInvalid(t *testing.T) {
 
 	err := ValidateNotifiarrAPIKey(context.Background(), rawURL)
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "notifiarr api key invalid")
-	require.Contains(t, err.Error(), "invalid key")
+	require.ErrorContains(t, err, "notifiarr api key invalid (status 401)")
+	require.NotContains(t, err.Error(), "internal-reply")
 }
 
 func TestBuildNotifiarrAPIDataIncludesStructuredFields(t *testing.T) {

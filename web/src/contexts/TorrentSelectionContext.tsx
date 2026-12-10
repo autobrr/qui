@@ -10,6 +10,7 @@ import { createContext, useContext, useMemo, useReducer, useState } from "react"
 
 export interface ListFacts {
   isCrossInstance: boolean
+  isSwitching: boolean
   categories?: Record<string, Category>
   tags?: string[]
   allowSubcategories: boolean

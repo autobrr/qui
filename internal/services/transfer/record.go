@@ -105,14 +105,15 @@ type Record struct {
 }
 
 type Options struct {
-	After        After    `json:"after"`
-	LeaveStopped bool     `json:"leaveStopped"`
-	ForcedWay    Way      `json:"forcedWay"`
-	Paused       bool     `json:"paused"`
-	SkipChecking *bool    `json:"skipChecking"`
-	Choices      *Choices `json:"choices,omitzero"`
-	LeftEntry    bool     `json:"leftEntry,omitzero"`
-	LeavesLinked []string `json:"leavesLinked,omitzero"`
+	After          After    `json:"after"`
+	LeaveStopped   bool     `json:"leaveStopped"`
+	ForcedWay      Way      `json:"forcedWay"`
+	Paused         bool     `json:"paused"`
+	SkipChecking   *bool    `json:"skipChecking"`
+	Choices        *Choices `json:"choices,omitzero"`
+	LeftEntry      bool     `json:"leftEntry,omitzero"`
+	LeavesLinked   []string `json:"leavesLinked,omitzero"`
+	FolderOfOldest bool     `json:"folderOfOldest,omitzero"`
 }
 
 type Choices struct {

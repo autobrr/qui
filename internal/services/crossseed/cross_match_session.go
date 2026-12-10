@@ -152,11 +152,14 @@ func (c *crossMatchSession) index(ctx context.Context) {
 	}
 	if idx := c.svc.buildIndexFromViews(c.torrents, c.needs.SameSeeding, c.reads); idx != nil {
 		c.picks = c.svc.selectAllCandidates(ctx, c.torrents, idx, true, c.reads)
+		for i, view := range c.torrents {
+			c.picks[i] = c.svc.episodeFilesOf(view.Torrent, c.reads.read(c.svc.matcher(), c.instanceID, view.Torrent), idx, c.picks[i])
+		}
 		c.pathGroups = sharedPathGroups(c.torrents)
 	}
 	for i, picks := range c.picks {
 		for _, p := range picks {
-			if j, ok := c.pos[p.entry.hash]; ok {
+			if j, ok := c.pos[p.entry.hash]; ok && !p.episodeFile {
 				c.reverse[j] = append(c.reverse[j], i)
 			}
 		}
@@ -196,12 +199,12 @@ func (c *crossMatchSession) addTorrent(n fileNeed, i int) {
 }
 
 func (c *crossMatchSession) addSource(n fileNeed, i int, picks []*candidatePick) {
-	if len(picks) == 0 || c.torrents[i].ContentPath == "" {
+	if !slices.ContainsFunc(picks, func(p *candidatePick) bool { return !p.episodeFile }) || c.torrents[i].ContentPath == "" {
 		return
 	}
 	c.addTorrent(n, i)
 	for _, p := range picks {
-		if p.entry.view.ContentPath != "" {
+		if p.entry.view.ContentPath != "" && !p.episodeFile {
 			n.add(p.entry.instanceID, p.entry.hash)
 		}
 	}
