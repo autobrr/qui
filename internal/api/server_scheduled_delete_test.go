@@ -202,13 +202,6 @@ func TestTorrentRowsCarryTheirScheduledDelete(t *testing.T) {
 	require.Empty(t, rig.listedSchedules(t, cookie, instanceList(rig.first)))
 }
 
-func mustTerms(t *testing.T) scheduleddelete.Terms {
-	t.Helper()
-	terms, err := scheduleddelete.NewTerms(new(int64(60)), nil, false, false)
-	require.NoError(t, err)
-	return terms
-}
-
 type statusListing struct {
 	hashes []string
 	counts map[string]int
