@@ -112,6 +112,7 @@ export function ShortcutCommandRow({
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="start"
+                sideOffset={10}
                 onCloseAutoFocus={(event) => {
                   if (!resetChosenRef.current) return
                   resetChosenRef.current = false
