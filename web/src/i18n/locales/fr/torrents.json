@@ -2058,6 +2058,7 @@
     "failed_one": "Impossible de planifier la suppression de {{count}} torrent",
     "failed_other": "Impossible de planifier la suppression de {{count}} torrents",
     "partlyFailed": "La suppression n'est pas planifiée pour tous les torrents",
-    "clockMarksScheduled": "Une horloge marque chaque torrent planifié."
+    "clockMarksScheduled": "Une horloge marque chaque torrent planifié.",
+    "infiniteRatio": "Un ratio seul ne supprime jamais un torrent au ratio infini. Ajoutez une durée de partage."
   }
 }

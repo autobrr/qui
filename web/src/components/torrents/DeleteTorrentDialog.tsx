@@ -17,7 +17,7 @@ import type { Torrent, UnregisteredDeleteWarning } from "@/types"
 import { AlertTriangle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useIncognito } from "@/lib/incognito"
-import type { DeleteLaterTerms } from "@/lib/scheduled-delete"
+import { ratioNeverReached, type DeleteLaterTerms } from "@/lib/scheduled-delete"
 
 const LARGE_DELETE = 10
 
@@ -77,6 +77,11 @@ export function DeleteTorrentDialog({
   const isLarge = isAllSelected || displayCount >= LARGE_DELETE
   const shown = previewTorrents.slice(0, 3)
   const notLoaded = Math.max(0, count - previewTorrents.length)
+  const ratioMayNeverFire = deleteLater.terms?.seedingTimeSeconds === undefined && deleteLater.terms?.ratio !== undefined && (
+    notLoaded > 0 ||
+    previewTorrents.some(ratioNeverReached) ||
+    (deleteCrossSeeds && (crossSeedWarning?.affectedTorrents ?? []).some(ratioNeverReached))
+  )
 
   const scheduleDelete = () => {
     if (!onScheduleDelete || !deleteLater.terms) return
@@ -139,7 +144,7 @@ export function DeleteTorrentDialog({
         isLocked={isDeleteFilesLocked}
         onToggleLock={onToggleDeleteFilesLock}
       />
-      {onScheduleDelete && <DeleteLaterFields state={deleteLater} />}
+      {onScheduleDelete && <DeleteLaterFields state={deleteLater} ratioMayNeverFire={ratioMayNeverFire} />}
       {crossSeedWarning && (
         <CrossSeedWarning
           affectedTorrents={crossSeedWarning.affectedTorrents}

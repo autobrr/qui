@@ -1956,6 +1956,7 @@
     "scheduled_other": "已排程刪除 {{count}} 個種子",
     "failed_other": "無法排程刪除 {{count}} 個種子",
     "partlyFailed": "並非所有種子都已排程刪除",
-    "clockMarksScheduled": "已排程的種子會顯示時鐘。"
+    "clockMarksScheduled": "已排程的種子會顯示時鐘。",
+    "infiniteRatio": "僅設分享率時，分享率為無限的種子永遠不會被刪除。請新增做種時間。"
   }
 }

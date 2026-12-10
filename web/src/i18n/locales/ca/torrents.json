@@ -2058,6 +2058,7 @@
     "failed_one": "No s'ha pogut programar l'eliminació de {{count}} torrent",
     "failed_other": "No s'ha pogut programar l'eliminació de {{count}} torrents",
     "partlyFailed": "No s'ha programat l'eliminació de tots els torrents",
-    "clockMarksScheduled": "Un rellotge marca cada torrent programat."
+    "clockMarksScheduled": "Un rellotge marca cada torrent programat.",
+    "infiniteRatio": "Una ràtio sola no elimina mai un torrent amb ràtio infinita. Afegeix un temps de sembra."
   }
 }

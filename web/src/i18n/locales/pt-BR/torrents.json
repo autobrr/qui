@@ -2058,6 +2058,7 @@
     "failed_one": "Falha ao agendar a exclusão de {{count}} torrent",
     "failed_other": "Falha ao agendar a exclusão de {{count}} torrents",
     "partlyFailed": "A exclusão não foi agendada para todos os torrents",
-    "clockMarksScheduled": "Um relógio marca cada torrent agendado."
+    "clockMarksScheduled": "Um relógio marca cada torrent agendado.",
+    "infiniteRatio": "Uma proporção sozinha nunca exclui um torrent com proporção infinita. Adicione um tempo de semeadura."
   }
 }

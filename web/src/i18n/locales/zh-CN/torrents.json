@@ -1956,6 +1956,7 @@
     "scheduled_other": "已计划删除 {{count}} 个种子",
     "failed_other": "无法计划删除 {{count}} 个种子",
     "partlyFailed": "并非所有种子都已计划删除",
-    "clockMarksScheduled": "已计划的种子会显示时钟。"
+    "clockMarksScheduled": "已计划的种子会显示时钟。",
+    "infiniteRatio": "仅设分享率时，分享率为无限的种子永远不会被删除。请添加做种时间。"
   }
 }

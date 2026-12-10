@@ -2058,6 +2058,7 @@
     "failed_one": "Failed to schedule the delete of {{count}} torrent",
     "failed_other": "Failed to schedule the delete of {{count}} torrents",
     "partlyFailed": "Not every torrent was scheduled",
-    "clockMarksScheduled": "A clock marks each torrent that is."
+    "clockMarksScheduled": "A clock marks each torrent that is.",
+    "infiniteRatio": "A ratio alone never deletes a torrent with an infinite ratio. Add a seeding time."
   }
 }

@@ -2184,6 +2184,7 @@
     "failed_many": "Smazání {{count}} torrentu se nepodařilo naplánovat",
     "failed_other": "Smazání {{count}} torrentů se nepodařilo naplánovat",
     "partlyFailed": "Smazání se nepodařilo naplánovat u všech torrentů",
-    "clockMarksScheduled": "Hodiny označují každý naplánovaný torrent."
+    "clockMarksScheduled": "Hodiny označují každý naplánovaný torrent.",
+    "infiniteRatio": "Samotné ratio nikdy nesmaže torrent s nekonečným ratiem. Přidejte dobu seedování."
   }
 }

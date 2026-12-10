@@ -37,6 +37,10 @@ export function parseDeleteLaterTerms({ days, ratio }: DeleteLaterValues): Delet
   return Number.isSafeInteger(seedingTimeSeconds) && seedingTimeSeconds > 0 ? { seedingTimeSeconds, ratio: ratioValue } : null
 }
 
+export function ratioNeverReached(torrent: Torrent): boolean {
+  return !(torrent.ratio >= 0)
+}
+
 export function scheduledDeleteRow(terms: DeleteLaterTerms, deleteFiles: boolean): ScheduledDeleteRow {
   return { seeding_time_seconds: terms.seedingTimeSeconds, ratio: terms.ratio, delete_files: deleteFiles }
 }

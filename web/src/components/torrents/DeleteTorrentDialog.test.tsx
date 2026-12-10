@@ -345,6 +345,34 @@ describe("DeleteTorrentDialog with Delete later", () => {
     expect(screen.getByRole("button", { name: "Schedule delete" }).hasAttribute("disabled")).toBe(disabled)
   })
 
+  const infinite = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef31", name: "Seed Only Release", ratio: -1 })
+  const seeded = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef32", name: "Shared Release", ratio: 0.4 })
+  const crossSeeds = (torrent: typeof infinite) => ({
+    affectedTorrents: [{ ...torrent, matchType: "content_path" }],
+    uncheckedInstances: [],
+    searchState: "complete",
+    hasWarning: true,
+  }) as unknown as CrossSeedWarningResult
+  const infiniteRatioLine = "A ratio alone never deletes a torrent with an infinite ratio. Add a seeding time."
+
+  it.each([
+    ["a ratio alone on a torrent with an infinite ratio", { count: 2, previewTorrents: [seeded, infinite] }, "", true],
+    ["a ratio alone on torrents that each have a ratio", { count: 2, previewTorrents: [seeded, seeded] }, "", false],
+    ["a seeding time and a ratio on a torrent with an infinite ratio", { count: 1, previewTorrents: [infinite] }, "7", false],
+    ["a ratio alone on Select all with torrents that are not loaded", { count: 10, isAllSelected: true, previewTorrents: [seeded] }, "", true],
+    ["a ratio alone with a ticked cross-seed that has an infinite ratio", { count: 1, previewTorrents: [seeded], deleteCrossSeeds: true, crossSeedWarning: crossSeeds(infinite) }, "", true],
+    ["a ratio alone with an unticked cross-seed that has an infinite ratio", { count: 1, previewTorrents: [seeded], crossSeedWarning: crossSeeds(infinite) }, "", false],
+  ])("with %s, shows the infinite ratio line: %s", (_, props, days, shown) => {
+    renderDialog({ ...props, onScheduleDelete: vi.fn() })
+    fireEvent.click(deleteLater())
+
+    fireEvent.change(field("After seeding"), { target: { value: days } })
+    fireEvent.change(field("or at ratio"), { target: { value: "2" } })
+
+    expect(screen.queryByText(infiniteRatioLine) !== null).toBe(shown)
+    expect(screen.getByRole("button", { name: "Schedule delete" }).hasAttribute("disabled")).toBe(false)
+  })
+
   it("brings back the last values used, and never opens ticked", () => {
     renderDialog({ onScheduleDelete: vi.fn() })
     fireEvent.click(deleteLater())

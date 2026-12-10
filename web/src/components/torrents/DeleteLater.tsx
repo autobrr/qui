@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { DeleteLaterState } from "@/hooks/useDeleteLater"
 
-export function DeleteLaterFields({ state }: { state: DeleteLaterState }) {
+export function DeleteLaterFields({ state, ratioMayNeverFire }: { state: DeleteLaterState; ratioMayNeverFire: boolean }) {
   const { t } = useTranslation("torrents")
   const { later, settled, setLater, values, setValues } = state
   return (
@@ -49,6 +49,7 @@ export function DeleteLaterFields({ state }: { state: DeleteLaterState }) {
             />
             <span className="text-xs text-muted-foreground">{t("scheduledDelete.whicheverFirst")}</span>
           </div>
+          {ratioMayNeverFire && <p className="text-xs text-warning">{t("scheduledDelete.infiniteRatio")}</p>}
           <p className="text-xs text-muted-foreground">{t("scheduledDelete.noNewCrossSeeds")}</p>
         </div>
       )}

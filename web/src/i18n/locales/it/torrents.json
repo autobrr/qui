@@ -2058,6 +2058,7 @@
     "failed_one": "Impossibile pianificare l'eliminazione di {{count}} torrent",
     "failed_other": "Impossibile pianificare l'eliminazione di {{count}} torrent",
     "partlyFailed": "Eliminazione non pianificata per tutti i torrent",
-    "clockMarksScheduled": "Un orologio segna ogni torrent pianificato."
+    "clockMarksScheduled": "Un orologio segna ogni torrent pianificato.",
+    "infiniteRatio": "Un ratio da solo non elimina mai un torrent con ratio infinito. Aggiungi un tempo di seeding."
   }
 }
