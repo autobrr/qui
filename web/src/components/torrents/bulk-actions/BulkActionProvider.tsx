@@ -6,6 +6,7 @@
 import { useTorrentSelectionContext, useTorrentSelectionSummary } from "@/contexts/TorrentSelectionContext"
 import { useCrossSeedBlocklistActions } from "@/hooks/useCrossSeedBlocklistActions"
 import { useCrossSeedWarning } from "@/hooks/useCrossSeedWarning"
+import { useExperimentalFeature } from "@/hooks/useExperimentalFeature"
 import { prefetchUnregisteredDeleteWarning, useUnregisteredDeleteWarningQuery } from "@/hooks/useUnregisteredDeleteWarning"
 import { usePersistedCrossSeedBlocklist } from "@/hooks/usePersistedCrossSeedBlocklist"
 import { useInstancesCapabilities } from "@/hooks/useInstanceCapabilities"
@@ -16,6 +17,7 @@ import { useTorrentExporter } from "@/hooks/useTorrentExporter"
 import { api } from "@/lib/api"
 import type { BulkActionCanRun, BulkActionPick } from "@/lib/bulk-actions"
 import { beginTorrentEdit, dropTorrentEdit, settleTorrentEdit } from "@/lib/pending-torrent-edits"
+import type { DeleteLaterTerms } from "@/lib/scheduled-delete"
 import type { TagUpdatePlan } from "@/lib/tag-editor"
 import { buildTorrentActionTargets, getTorrentTargetInstanceId, type TorrentActionTarget } from "@/lib/torrent-action-targets"
 import { predictRowEdit, tagsPatch } from "@/lib/torrent-edit-predictions"
@@ -29,6 +31,7 @@ import { TAG_BASELINE_KEY, tagSelectionRequest, warmTagBaseline } from "../tag-b
 import { BulkActionCategoriesContext, BulkActionsContext } from "./bulk-actions-context"
 import { canRunBulkAction } from "./bulk-action-availability"
 import { useBulkDelete } from "./useBulkDelete"
+import { useScheduleDelete } from "./useScheduleDelete"
 import { bulkDialogReducer, bulkRequest, CLOSED_DIALOG, deleteRequests, deleteSize, dialogLists, dialogPick, editTargets, isConfirmationDialog, requestInstanceId, resolvePick, type BulkRequestValues, type BulkWarmAction } from "./bulk-action-state"
 
 const BulkActionDialogsComponent = import.meta.env.MODE === "test"
@@ -183,6 +186,8 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
 
   const hasActionTarget = useCallback(() => Boolean(publishedRef.current?.actionTarget.count), [])
   const mutateDelete = useBulkDelete(blockCrossSeedHashes, hasActionTarget)
+  const scheduledDeleteOn = useExperimentalFeature("scheduledDelete")
+  const mutateScheduleDelete = useScheduleDelete()
 
   const { mutate: mutateTags } = useMutation({
     mutationFn: async ({ scope, plan, request }: TagRequest) => {
@@ -330,6 +335,23 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
     mutateDelete({ instanceId, block, requests, selection })
   }
 
+  const confirmScheduleDelete = (terms: DeleteLaterTerms) => {
+    if (!published || dialog.name !== "delete") return
+    const crossSeedTargets = dialog.deleteCrossSeeds ? buildTorrentActionTargets(crossSeedWarning.affectedTorrents, instanceId) : []
+    const requests = deleteRequests(published, crossSeedTargets, deleteFiles).map(request => {
+      const body = {
+        ...request.body,
+        action: "scheduleDelete" as const,
+        seedingTimeSeconds: terms.seedingTimeSeconds,
+        ratio: terms.ratio,
+        blockCrossSeeds: hasCrossSeedTag && blockCrossSeeds,
+      }
+      return { ...request, scope: requestInstanceId(published, body.targets), body, editId: beginTorrentEdit(request.editTargets, predictRowEdit(body)) }
+    })
+    dispatch({ type: "close" })
+    mutateScheduleDelete({ requests, terms, deleteFiles })
+  }
+
   const totalDeleteSize = useMemo(() => published ? deleteSize(published) : 0, [published])
   const tagRequest = useMemo(() => tagSelectionRequest(instanceId, actionTarget), [instanceId, actionTarget])
   const limitInstanceIds = useMemo(() => actionTargetInstanceIds(actionTarget, instanceId), [actionTarget, instanceId])
@@ -362,6 +384,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
             crossSeedWarning={crossSeedWarning}
             unregisteredWarning={unregisteredWarning}
             confirmDelete={confirmDelete}
+            confirmScheduleDelete={scheduledDeleteOn ? confirmScheduleDelete : undefined}
             actionTarget={actionTarget}
             previewTorrents={previewTorrents}
             lists={lists}

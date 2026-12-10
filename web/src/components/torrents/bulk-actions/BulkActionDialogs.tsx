@@ -23,6 +23,7 @@ import {
   TagEditorDialog,
   TmmConfirmDialog
 } from "../TorrentDialogs"
+import type { DeleteLaterTerms } from "@/lib/scheduled-delete"
 import type { TagUpdatePlan } from "@/lib/tag-editor"
 import type { BulkDialog, BulkRequestValues } from "./bulk-action-state"
 import type { CrossSeedWarningResult } from "@/hooks/useCrossSeedWarning"
@@ -47,6 +48,7 @@ export interface BulkActionDialogsProps {
   crossSeedWarning: CrossSeedWarningResult
   unregisteredWarning: { warning: UnregisteredDeleteWarning | null; isLoading: boolean }
   confirmDelete: () => void
+  confirmScheduleDelete?: (terms: DeleteLaterTerms) => void
   actionTarget: ActionTarget
   previewTorrents: Torrent[]
   lists: {
@@ -92,6 +94,7 @@ export function BulkActionDialogs({
   crossSeedWarning,
   unregisteredWarning,
   confirmDelete,
+  confirmScheduleDelete,
   actionTarget,
   previewTorrents,
   lists,
@@ -161,6 +164,7 @@ export function BulkActionDialogs({
         unregisteredWarning={unregisteredWarning.warning}
         isUnregisteredWarningLoading={unregisteredWarning.isLoading}
         onConfirm={confirmDelete}
+        onScheduleDelete={confirmScheduleDelete}
         isAllSelected={actionTarget.kind === "selectAll"}
         previewTorrents={actionTarget.previewTorrents}
       />

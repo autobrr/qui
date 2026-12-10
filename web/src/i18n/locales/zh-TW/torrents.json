@@ -1933,5 +1933,30 @@
       "helpOffNoInstance": "每個實例保留自己的欄位設定。",
       "unifiedViewInList": "統一檢視"
     }
+  },
+  "scheduledDelete": {
+    "deleteLater": "稍後刪除",
+    "afterSeeding": "做種",
+    "daysUnit": "天後",
+    "orAtRatio": "或分享率達到",
+    "whicheverFirst": "以先達到者為準",
+    "noNewCrossSeeds": "qui 不會再為此種子新增新的交叉做種。",
+    "title": "稍後刪除 {{count}} 個種子？",
+    "description": "qui 會在每個種子做種足夠後將其刪除。在此之前，你可以取消此排程。",
+    "confirm": "排程刪除",
+    "days_other": "{{count, number}} 天",
+    "termsSeeding": "做種 {{days}}後刪除。",
+    "termsRatio": "分享率達到 {{ratio, number}} 時刪除。",
+    "termsBoth": "做種 {{days}}後或分享率達到 {{ratio, number}} 時刪除，以先達到者為準。",
+    "filesGo": "檔案也會一併刪除。",
+    "filesStay": "檔案保留在磁碟上。",
+    "seedingLeft": "還需做種 {{left}}。",
+    "seedingReached": "已達到做種時間。",
+    "mark": "排程刪除",
+    "scheduled_other": "已排程刪除 {{count}} 個種子",
+    "failed_other": "無法排程刪除 {{count}} 個種子",
+    "partlyFailed": "並非所有種子都已排程刪除",
+    "clockMarksScheduled": "已排程的種子會顯示時鐘。",
+    "infiniteRatio": "僅設分享率時，分享率為無限的種子永遠不會被刪除。請新增做種時間。"
   }
 }

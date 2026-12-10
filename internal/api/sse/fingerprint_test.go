@@ -233,3 +233,96 @@ func TestStreamResendsARowThatGainsAnOptionalValue(t *testing.T) {
 		})
 	}
 }
+
+func TestScheduledDeleteFingerprintCoversEveryField(t *testing.T) {
+	assertEveryFieldHashed(t, "add it to fpBuf.scheduledDelete", func(s qbittorrent.ScheduledDeleteRow) uint64 {
+		return singleRowFingerprint(new(fpBuf), qbittorrent.TorrentView{Torrent: &qbt.Torrent{}, ScheduledDelete: &s})
+	})
+}
+
+func TestStreamResendsAScheduledRowOnceForEachHourItSeeds(t *testing.T) {
+	const (
+		byTime  = "abcdef0123456789abcdef0123456789abcdef01"
+		byRatio = "abcdef0123456789abcdef0123456789abcdef02"
+		plain   = "abcdef0123456789abcdef0123456789abcdef03"
+	)
+	schedules := map[string]*qbittorrent.ScheduledDeleteRow{byTime: {SeedingTimeSeconds: 7 * 86400}, byRatio: {Ratio: 2}}
+	rows := func(seedingTime int64) []qbittorrent.TorrentView {
+		hashes := []string{byTime, byRatio, plain}
+		out := make([]qbittorrent.TorrentView, 0, len(hashes))
+		for _, hash := range hashes {
+			out = append(out, qbittorrent.TorrentView{Torrent: &qbt.Torrent{Hash: hash, Name: hash, SeedingTime: seedingTime}, ScheduledDelete: schedules[hash]})
+		}
+		return out
+	}
+	twoHours := func(resent func(seedingTime int64) []string) map[string]int {
+		counts := make(map[string]int)
+		resent(0)
+		for seedingTime := int64(60); seedingTime <= 7200; seedingTime += 60 {
+			for _, hash := range resent(seedingTime) {
+				counts[hash]++
+			}
+		}
+		return counts
+	}
+
+	t.Run("list", func(t *testing.T) {
+		g := &subscriptionGroup{}
+		opts := StreamOptions{View: qbittorrent.TorrentListView{InstanceID: 1, Limit: 300}}
+		counts := twoHours(func(seedingTime int64) []string {
+			return changedHashes(g.buildUpdatePayload(opts, singleResp(rows(seedingTime)...), &StreamMeta{}))
+		})
+		require.Equal(t, map[string]int{byTime: 2}, counts)
+	})
+	t.Run("cross-instance", func(t *testing.T) {
+		g := &subscriptionGroup{}
+		opts := StreamOptions{View: qbittorrent.TorrentListView{Unified: true, InstanceIDs: []int{1}}}
+		counts := twoHours(func(seedingTime int64) []string {
+			views := rows(seedingTime)
+			cross := make([]qbittorrent.CrossInstanceTorrentView, 0, len(views))
+			for _, tv := range views {
+				cross = append(cross, qbittorrent.CrossInstanceTorrentView{TorrentView: &tv, InstanceID: 1})
+			}
+			payload := g.buildUpdatePayload(opts, crossResp(cross...), &StreamMeta{})
+			hashes := make([]string, 0, len(payload.Data.CrossInstanceTorrents))
+			for _, row := range payload.Data.CrossInstanceTorrents {
+				hashes = append(hashes, row.Hash)
+			}
+			return hashes
+		})
+		require.Equal(t, map[string]int{byTime: 2}, counts)
+	})
+}
+
+func TestStreamResendsARowWhoseScheduledDeleteChanges(t *testing.T) {
+	week := &qbittorrent.ScheduledDeleteRow{SeedingTimeSeconds: 7 * 86400}
+	steps := map[string][2]*qbittorrent.ScheduledDeleteRow{
+		"set":     {nil, week},
+		"removed": {week, nil},
+	}
+	for name, step := range steps {
+		row := func(i int) qbittorrent.TorrentView {
+			return qbittorrent.TorrentView{Torrent: &qbt.Torrent{Hash: "abcdef0123456789abcdef0123456789abcdef01", Name: "A"}, ScheduledDelete: step[i]}
+		}
+		for view, limit := range map[string]int{"list": 300, "details row": 1} {
+			t.Run(name+"/"+view, func(t *testing.T) {
+				g := &subscriptionGroup{}
+				opts := StreamOptions{View: qbittorrent.TorrentListView{InstanceID: 1, Limit: limit}}
+				g.buildUpdatePayload(opts, singleResp(row(0)), &StreamMeta{})
+				payload := g.buildUpdatePayload(opts, singleResp(row(1)), &StreamMeta{})
+				require.Equal(t, []string{"abcdef0123456789abcdef0123456789abcdef01"}, changedHashes(payload))
+			})
+		}
+		t.Run(name+"/cross-instance", func(t *testing.T) {
+			g := &subscriptionGroup{}
+			opts := StreamOptions{View: qbittorrent.TorrentListView{Unified: true, InstanceIDs: []int{1}}}
+			cross := func(i int) qbittorrent.CrossInstanceTorrentView {
+				tv := row(i)
+				return qbittorrent.CrossInstanceTorrentView{TorrentView: &tv, InstanceID: 1}
+			}
+			g.buildUpdatePayload(opts, crossResp(cross(0)), &StreamMeta{})
+			payload := g.buildUpdatePayload(opts, crossResp(cross(1)), &StreamMeta{})
+			require.Len(t, payload.Data.CrossInstanceTorrents, 1)
+		})
+	}
+}

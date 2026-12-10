@@ -13189,6 +13189,22 @@ components:
               type: integer
             hash:
               type: string
+    ScheduledDeleteRow:
+      type: object
+      description: Sent only on the row of a torrent with a Scheduled delete, and only while the Experimental feature scheduledDelete is on. qui deletes the torrent once it is complete and has reached the seeding time or the ratio, whichever comes first.
+      required: [delete_files]
+      properties:
+        seeding_time_seconds:
+          type: integer
+          format: int64
+          description: Seeding time in seconds. Absent when the schedule has only a ratio.
+        ratio:
+          type: number
+          format: double
+          description: Ratio. Absent when the schedule has only a seeding time.
+        delete_files:
+          type: boolean
+          description: Whether the files go with the torrent.
     Torrent:
       type: object
       properties:
@@ -13238,6 +13254,8 @@ components:
           description: Whether the torrent is private. Omitted for instances before Web API 2.11.2 (qBittorrent 5.0.0rc1), which do not send it in the torrent list, and for a torrent without metadata, such as a magnet link.
         savePath:
           type: string
+        scheduled_delete:
+          $ref: '#/components/schemas/ScheduledDeleteRow'
 
     TorrentProperties:
       type: object

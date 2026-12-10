@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -57,10 +58,12 @@ type Module struct {
 	writeMu    sync.Mutex
 	mu         sync.RWMutex
 	byInstance map[int]map[string]Schedule
+	rows       map[int]map[string]qbittorrent.ScheduledDelete
+	onChange   atomic.Pointer[func(instanceID int)]
 }
 
 func New(ctx context.Context, db dbinterface.Querier, blocklist blocklist) (*Module, error) {
-	m := &Module{db: db, blocklist: blocklist, now: time.Now, byInstance: make(map[int]map[string]Schedule)}
+	m := &Module{db: db, blocklist: blocklist, now: time.Now, byInstance: make(map[int]map[string]Schedule), rows: make(map[int]map[string]qbittorrent.ScheduledDelete)}
 	rows, err := db.QueryContext(ctx, `
 		SELECT instance_id, torrent_hash, added_on, seeding_time_seconds, ratio, delete_files, block_cross_seeds, created_at, block_owed, owed_torrent_name, owed_tracker
 		FROM scheduled_deletes
@@ -96,6 +99,9 @@ func New(ctx context.Context, db dbinterface.Querier, blocklist blocklist) (*Mod
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read the Scheduled deletes: %w", err)
+	}
+	for instanceID := range m.byInstance {
+		m.publishRows(instanceID)
 	}
 	return m, nil
 }
@@ -138,10 +144,12 @@ func (m *Module) Schedule(ctx context.Context, instanceID int, torrents []Torren
 	}
 
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	for _, torrent := range torrents {
 		m.put(instanceID, Schedule{Torrent: torrent, Terms: terms, CreatedAt: createdAt})
 	}
+	m.publishRows(instanceID)
+	m.mu.Unlock()
+	m.changed(instanceID)
 	return nil
 }
 
@@ -171,6 +179,16 @@ func (m *Module) Lookup(instanceID int, hash string) (Schedule, bool) {
 	defer m.mu.RUnlock()
 	schedule, ok := m.byInstance[instanceID][hash]
 	return schedule, ok
+}
+
+func (m *Module) ScheduledDeletes(instanceID int) map[string]qbittorrent.ScheduledDelete {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.rows[instanceID]
+}
+
+func (m *Module) OnChange(notify func(instanceID int)) {
+	m.onChange.Store(&notify)
 }
 
 func (m *Module) List(instanceID int) []Schedule {
@@ -361,9 +379,34 @@ func (m *Module) deleteRows(ctx context.Context, instanceID int, hashes []string
 
 func (m *Module) forget(instanceID int, hashes []string) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	for _, hash := range hashes {
 		delete(m.byInstance[instanceID], hash)
+	}
+	m.publishRows(instanceID)
+	m.mu.Unlock()
+	m.changed(instanceID)
+}
+
+func (m *Module) publishRows(instanceID int) {
+	schedules := m.byInstance[instanceID]
+	if len(schedules) == 0 {
+		delete(m.rows, instanceID)
+		return
+	}
+	rows := make(map[string]qbittorrent.ScheduledDelete, len(schedules))
+	values := make([]qbittorrent.ScheduledDeleteRow, 0, len(schedules))
+	for hash, schedule := range schedules {
+		seedingTime, _ := schedule.Terms.SeedingTimeSeconds()
+		ratio, _ := schedule.Terms.Ratio()
+		values = append(values, qbittorrent.ScheduledDeleteRow{SeedingTimeSeconds: seedingTime, Ratio: ratio, DeleteFiles: schedule.Terms.DeleteFiles()})
+		rows[hash] = qbittorrent.ScheduledDelete{AddedOn: schedule.AddedOn, Row: &values[len(values)-1]}
+	}
+	m.rows[instanceID] = rows
+}
+
+func (m *Module) changed(instanceID int) {
+	if notify := m.onChange.Load(); notify != nil {
+		(*notify)(instanceID)
 	}
 }
 

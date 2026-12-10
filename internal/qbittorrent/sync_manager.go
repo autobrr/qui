@@ -144,17 +144,18 @@ const (
 
 type TorrentView struct {
 	*qbt.Torrent
-	MagnetURI             *struct{}     `json:"magnet_uri,omitempty"`
-	HasMetadata           *struct{}     `json:"has_metadata,omitempty"`
-	HasTrackerWarning     *struct{}     `json:"has_tracker_warning,omitempty"`
-	HasTrackerError       *struct{}     `json:"has_tracker_error,omitempty"`
-	HasOtherAnnounceError *struct{}     `json:"has_other_announce_error,omitempty"`
-	TrackerHealth         TrackerHealth `json:"tracker_health,omitempty"`
-	QuiHelper             string        `json:"qui_helper,omitempty"`
-	CopyGroup             *CopyGroupRow `json:"copy_group,omitempty"`
-	Reannounce            *int64        `json:"reannounce,omitempty"`
-	Popularity            *float64      `json:"popularity,omitempty"`
-	Private               *bool         `json:"private,omitempty"`
+	MagnetURI             *struct{}           `json:"magnet_uri,omitempty"`
+	HasMetadata           *struct{}           `json:"has_metadata,omitempty"`
+	HasTrackerWarning     *struct{}           `json:"has_tracker_warning,omitempty"`
+	HasTrackerError       *struct{}           `json:"has_tracker_error,omitempty"`
+	HasOtherAnnounceError *struct{}           `json:"has_other_announce_error,omitempty"`
+	TrackerHealth         TrackerHealth       `json:"tracker_health,omitempty"`
+	QuiHelper             string              `json:"qui_helper,omitempty"`
+	CopyGroup             *CopyGroupRow       `json:"copy_group,omitempty"`
+	Reannounce            *int64              `json:"reannounce,omitempty"`
+	Popularity            *float64            `json:"popularity,omitempty"`
+	Private               *bool               `json:"private,omitempty"`
+	ScheduledDelete       *ScheduledDeleteRow `json:"scheduled_delete,omitempty"`
 }
 
 func PrivateUnknown(t *qbt.Torrent) bool {
@@ -171,10 +172,16 @@ type rowBuilder struct {
 	reannounce, popularity bool
 	values                 []rowValues
 	helpers                snapshotHelpers
+	scheduled              map[string]ScheduledDelete
 }
 
-func (c *Client) newRowBuilder(n int, helpers HelperTorrents, snapshot *qbt.SyncSnapshot) rowBuilder {
-	b := rowBuilder{reannounce: c.Supports(CapLiveReannounce), popularity: c.Supports(CapListFieldsV5), helpers: helpersOf(snapshot, helpers, c.instanceID)}
+func (sm *SyncManager) newRowBuilder(c *Client, n int, snapshot *qbt.SyncSnapshot) rowBuilder {
+	b := rowBuilder{
+		reannounce: c.Supports(CapLiveReannounce),
+		popularity: c.Supports(CapListFieldsV5),
+		helpers:    helpersOf(snapshot, sm.helpers(), c.instanceID),
+		scheduled:  sm.scheduledDeletesOf(c.instanceID),
+	}
 	if b.reannounce || b.popularity {
 		b.values = make([]rowValues, n)
 	}
@@ -182,7 +189,7 @@ func (c *Client) newRowBuilder(n int, helpers HelperTorrents, snapshot *qbt.Sync
 }
 
 func (b *rowBuilder) view(i int, t *qbt.Torrent, health TrackerHealth) TorrentView {
-	tv := TorrentView{Torrent: t, TrackerHealth: health, QuiHelper: b.helpers.kind(t)}
+	tv := TorrentView{Torrent: t, TrackerHealth: health, QuiHelper: b.helpers.kind(t), ScheduledDelete: scheduledDeleteOf(b.scheduled, t)}
 	privateKnown := !PrivateUnknown(t)
 	if !b.reannounce && !b.popularity && !privateKnown {
 		return tv
@@ -393,9 +400,11 @@ type SyncManager struct {
 	folderCleanup  atomic.Pointer[FolderCleanup]
 	deleteNoter    atomic.Pointer[DeleteNoter]
 	helperTorrents atomic.Pointer[HelperTorrents]
-	holds          atomic.Pointer[Holds]
-	shareEnder     atomic.Pointer[ShareEnder]
-	instanceLocks  instanceLocks
+
+	scheduledDeletes atomic.Pointer[ScheduledDeletes]
+	holds            atomic.Pointer[Holds]
+	shareEnder       atomic.Pointer[ShareEnder]
+	instanceLocks    instanceLocks
 
 	syncEventSinkMu sync.RWMutex
 	syncEventSink   SyncEventSink
@@ -1485,14 +1494,14 @@ func (sm *SyncManager) listInstanceTorrents(ctx context.Context, view *TorrentLi
 	var paginatedViews []TorrentView
 	if len(paginatedTorrents) > 0 {
 		paginatedViews = make([]TorrentView, len(paginatedTorrents))
-		rows := client.newRowBuilder(len(paginatedTorrents), sm.helpers(), syncSnapshot)
+		rows := sm.newRowBuilder(client, len(paginatedTorrents), syncSnapshot)
 		for i := range paginatedTorrents {
 			paginatedViews[i] = rows.view(i, paginatedTorrents[i], cachedHealth.Health(paginatedTorrents[i].Hash))
 		}
 	}
 	if len(groupedRows) > 0 {
 		paginatedViews = make([]TorrentView, len(groupedRows))
-		rows := client.newRowBuilder(len(groupedRows), sm.helpers(), syncSnapshot)
+		rows := sm.newRowBuilder(client, len(groupedRows), syncSnapshot)
 		for i, grouped := range groupedRows {
 			torrent := filteredTorrents[grouped.row]
 			paginatedViews[i] = rows.view(i, torrent, cachedHealth.Health(torrent.Hash))
@@ -1596,7 +1605,7 @@ func (sm *SyncManager) instanceTorrentViews(client *Client, instanceID int, inst
 		cachedHealth = sm.GetTrackerHealthSnapshot(instanceID)
 	}
 
-	rows := client.newRowBuilder(len(torrents), sm.helpers(), snapshot)
+	rows := sm.newRowBuilder(client, len(torrents), snapshot)
 	views := make([]CrossInstanceTorrentView, len(torrents))
 	for i := range torrents {
 		views[i] = CrossInstanceTorrentView{

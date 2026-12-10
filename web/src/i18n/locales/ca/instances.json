@@ -827,7 +827,8 @@
       "deleteMenu": "Elimina…",
       "deletedToday": "Eliminats avui: {{count}}",
       "allInstancesOffDescription": "Totes les instàncies estan desactivades. Activa'n una a Configuració per executar-ne els workflows.",
-      "openInstanceSettings": "Obre la configuració de les instàncies"
+      "openInstanceSettings": "Obre la configuració de les instàncies",
+      "scheduledDelete": "Eliminació programada"
     },
     "runWorkflowNow": {
       "action": "Executa ara…",

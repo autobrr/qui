@@ -167,6 +167,13 @@ export interface Torrent {
   uploaded_session: number
   upspeed: number
   copy_group?: CopyGroupRow
+  scheduled_delete?: ScheduledDeleteRow
+}
+
+export interface ScheduledDeleteRow {
+  seeding_time_seconds?: number
+  ratio?: number
+  delete_files: boolean
 }
 
 export interface CopyGroupRow {

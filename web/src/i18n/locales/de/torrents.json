@@ -2032,5 +2032,33 @@
       "helpOffNoInstance": "Jede Instanz behält ihre eigene.",
       "unifiedViewInList": "die vereinheitlichte Ansicht"
     }
+  },
+  "scheduledDelete": {
+    "deleteLater": "Später löschen",
+    "afterSeeding": "Nach",
+    "daysUnit": "Tagen Seeding",
+    "orAtRatio": "oder bei Ratio",
+    "whicheverFirst": "je nachdem, was zuerst eintritt",
+    "noNewCrossSeeds": "qui fügt für diesen Torrent keine neuen Cross-Seeds hinzu.",
+    "title": "{{count}} Torrent(s) später löschen?",
+    "description": "qui löscht jeden Torrent, sobald er genug geseedet hat. Bis dahin kannst du den Zeitplan abbrechen.",
+    "confirm": "Löschen planen",
+    "days_one": "{{count, number}} Tag",
+    "days_other": "{{count, number}} Tagen",
+    "termsSeeding": "Wird nach {{days}} Seeding gelöscht.",
+    "termsRatio": "Wird bei Ratio {{ratio, number}} gelöscht.",
+    "termsBoth": "Wird nach {{days}} Seeding oder bei Ratio {{ratio, number}} gelöscht, je nachdem, was zuerst eintritt.",
+    "filesGo": "Die Dateien werden mitgelöscht.",
+    "filesStay": "Die Dateien bleiben auf der Festplatte.",
+    "seedingLeft": "Noch {{left}} Seeding.",
+    "seedingReached": "Die Seeding-Zeit ist erreicht.",
+    "mark": "Geplantes Löschen",
+    "scheduled_one": "Löschen von {{count}} Torrent geplant",
+    "scheduled_other": "Löschen von {{count}} Torrents geplant",
+    "failed_one": "Löschen von {{count}} Torrent konnte nicht geplant werden",
+    "failed_other": "Löschen von {{count}} Torrents konnte nicht geplant werden",
+    "partlyFailed": "Löschen nicht für alle Torrents geplant",
+    "clockMarksScheduled": "Eine Uhr markiert jeden geplanten Torrent.",
+    "infiniteRatio": "Eine Ratio allein löscht nie einen Torrent mit unendlicher Ratio. Gib eine Seeding-Zeit an."
   }
 }

@@ -770,7 +770,8 @@
       "deleteMenu": "Supprimer…",
       "deletedToday": "Supprimés aujourd'hui : {{count}}",
       "allInstancesOffDescription": "Toutes les instances sont désactivées. Activez-en une dans les Paramètres pour exécuter ses workflows.",
-      "openInstanceSettings": "Ouvrir les paramètres des instances"
+      "openInstanceSettings": "Ouvrir les paramètres des instances",
+      "scheduledDelete": "Suppression planifiée"
     },
     "runWorkflowNow": {
       "action": "Exécuter maintenant…",

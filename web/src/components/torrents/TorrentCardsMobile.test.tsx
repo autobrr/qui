@@ -25,7 +25,7 @@ import { formatBytes } from "@/lib/utils"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import type { Torrent, TorrentFilters } from "@/types"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { useMemo, useRef, type ComponentProps, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -56,7 +56,7 @@ const virtualizerHook = vi.hoisted(() => ({
 vi.mock("react-i18next", async (importOriginal) => {
   const translation = {
     t: (key: string | string[], options?: Record<string, unknown>) =>
-      typeof key === "string" && /^(copyGroups\.|statusBar\.|mobileCards\.added$)/.test(key) && options ? `${key} ${JSON.stringify(options)}` : key,
+      typeof key === "string" && /^(copyGroups\.|statusBar\.|mobileCards\.added$|scheduledDelete\.seedingLeft$)/.test(key) && options ? `${key} ${JSON.stringify(options)}` : key,
     i18n: { resolvedLanguage: "en", language: "en" },
   }
   return {
@@ -605,6 +605,22 @@ describe("TorrentCardsMobile Compact card", () => {
     expect(text).not.toContain("mobileCards.added")
   })
 
+  it("counts the seeding time left of a closed group from the scheduled torrent itself, not from the first-sorted member", async () => {
+    localStorage.setItem(SORT_KEY, JSON.stringify({ field: "seeding_time", order: "asc" }))
+    const seeding = { progress: 1, state: "stalledUP" as const }
+    const { container } = renderGroups(copyGroupRows({
+      top: { ...seeding, seeding_time: 5 * 86400, scheduled_delete: { seeding_time_seconds: 7 * 86400, delete_files: false } },
+      sorted: { ...seeding, seeding_time: 86400 },
+      third: { ...seeding, seeding_time: 6 * 86400 },
+    }))
+
+    const clock = within(container).getByRole("img", { name: "scheduledDelete.mark" })
+    fireEvent.pointerDown(clock, { pointerType: "touch" })
+    fireEvent(clock, new PointerEvent("click", { bubbles: true, pointerType: "mouse" }))
+
+    expect((await screen.findByRole("tooltip")).textContent).toContain("scheduledDelete.seedingLeft {\"left\":\"2d\"}")
+  })
+
   it("shows the added time of the first-sorted member on the card of a closed group sorted by added time", () => {
     localStorage.setItem(SORT_KEY, JSON.stringify({ field: "added_on", order: "desc" }))
     const complete = { progress: 1, state: "stalledUP" as const }
@@ -715,6 +731,22 @@ describe("TorrentCardsMobile Display profile", () => {
     const dialog = await view.findByRole("dialog", { name: "displayProfiles.newDialog.title" })
     expect(view.queryAllByRole("dialog", { hidden: true })).toEqual([dialog])
     await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole("textbox", { name: "displayProfiles.newDialog.name" })))
+  })
+})
+
+describe("TorrentCardsMobile Scheduled delete", () => {
+  it.each(["normal", "compact", "ultra-compact"])("shows the clock where the helper badge sits, on the card of a scheduled torrent only, in the %s view", (mode) => {
+    localStorage.setItem(VIEW_MODE_KEY, mode)
+    const view = renderCards([
+      makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef0b", name: "Kept Release" }),
+      makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef0c", name: "Scheduled Release", scheduled_delete: { seeding_time_seconds: 86400, delete_files: true } }),
+    ])
+
+    const clocks = view.getAllByRole("img", { name: "scheduledDelete.mark" })
+    expect(clocks).toHaveLength(1)
+    expect(clocks[0].closest(".cursor-pointer")?.textContent).toContain("Scheduled Release")
+    const name = view.getByRole("heading", { name: "Scheduled Release" })
+    expect(name.compareDocumentPosition(clocks[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 

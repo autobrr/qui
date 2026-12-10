@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { _resetClientSettingsForTests, seedAndMarkReady } from "@/lib/client-settings"
 
 vi.mock("@/lib/api", () => ({
   api: { bulkAction: vi.fn(), getDeleteCrossSeeds: vi.fn(), getUnregisteredDeleteWarning: vi.fn(), addCrossSeedBlocklist: vi.fn(), renameTorrent: vi.fn(), getTorrents: vi.fn(), exportTorrent: vi.fn(), getInstanceCapabilities: vi.fn() },
@@ -86,7 +87,7 @@ import { makeFilters } from "@/test/mockFilters"
 import { LIST_FACTS } from "@/test/mockListFacts"
 import { makeTorrent } from "@/test/mockTorrent"
 import { formatBytes } from "@/lib/utils"
-import type { LocalCrossSeedMatch, Torrent } from "@/types"
+import type { ExperimentalFeature, LocalCrossSeedMatch, Torrent } from "@/types"
 import { toast } from "sonner"
 
 const mockedApi = vi.mocked(api, true)
@@ -112,8 +113,9 @@ function makeHarness() {
   return { queryClient, wrapper, refetchSpy, invalidateSpy }
 }
 
-function renderModule(published?: Partial<TorrentSelectionSummary> & { actionTarget: ActionTarget }) {
+function renderModule(published?: Partial<TorrentSelectionSummary> & { actionTarget: ActionTarget }, features: ExperimentalFeature[] = []) {
   const harness = makeHarness()
+  harness.queryClient.setQueryData(["application-info"], { experimentalFeatures: features })
   const { result } = renderHook(() => {
     const { selection, dispatch, publishSummary } = useTorrentSelectionContext()
     return { ...useBulkActions(), publish: publishSummary, selection, dispatchSelection: dispatch }
@@ -1409,5 +1411,130 @@ describe("bulk action module - all 25 Bulk action ids", () => {
 
     expect(dialogTitle()).toBeNull()
     expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action: "setCategory", category, hashes: ["h1"] })]])
+  })
+})
+
+const SCHEDULED_HASH = "abcdef0123456789abcdef0123456789abcdef0a"
+const CROSS_SEED_HASH = "abcdef0123456789abcdef0123456789abcdefc1"
+const OTHER_CROSS_SEED_HASH = "abcdef0123456789abcdef0123456789abcdefc2"
+const EXCLUDED_HASH = "abcdef0123456789abcdef0123456789abcdefee"
+
+describe("bulk action module - Delete later", () => {
+  beforeEach(() => {
+    _resetClientSettingsForTests()
+    seedAndMarkReady({})
+  })
+
+  const scheduling = (published: Partial<TorrentSelectionSummary> & { actionTarget: ActionTarget }) => renderModule(published, ["scheduledDelete"])
+
+  async function scheduleDelete() {
+    fireEvent.click(checkbox("deleteLater"))
+    clickButton("scheduledDelete.confirm")
+    await flush()
+    await flush()
+  }
+
+  it("offers no Delete later while the Experimental feature is off", () => {
+    const { result } = renderModule({ actionTarget: ticks("h1") })
+
+    act(() => result.current.pick("torrent.delete"))
+
+    expect(document.getElementById("deleteLater")).toBeNull()
+  })
+
+  it("schedules the ticked torrents, shows the schedule on their rows at once, and names the count and the terms", async () => {
+    const request = pendingRequest()
+    mockedApi.bulkAction.mockReturnValueOnce(request.promise)
+    const { result } = scheduling({ actionTarget: ticks("h1", "h2") })
+
+    act(() => result.current.pick("torrent.delete"))
+    fireEvent.click(checkbox("deleteLater"))
+    expect(alertTitle()).toBe("scheduledDelete.title/2")
+    clickButton("scheduledDelete.confirm")
+    await flush()
+
+    expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({
+      action: "scheduleDelete", hashes: ["h1", "h2"], selectAll: false, seedingTimeSeconds: 604800, ratio: 1, deleteFiles: false, blockCrossSeeds: false,
+    })]])
+    const scheduled = { seeding_time_seconds: 604800, ratio: 1, delete_files: false }
+    expect(shownRows("h1", "h2", "h3").map(row => row.scheduled_delete)).toEqual([scheduled, scheduled, undefined])
+
+    request.resolve()
+    await flush()
+    expect(mockedToast.success).toHaveBeenCalledWith("scheduledDelete.scheduled/2", { description: "scheduledDelete.termsBoth scheduledDelete.filesStay" })
+    expect(alertTitle()).toBeNull()
+  })
+
+  it("schedules ticked rows of another instance on an instance page through the all-instances scope, so the server schedules each one", async () => {
+    const { result } = scheduling({ actionTarget: pairs([{ instanceId: INSTANCE_ID, hash: "h1" }, { instanceId: 9, hash: "h2" }]) })
+
+    act(() => result.current.pick("torrent.delete"))
+    await scheduleDelete()
+
+    expect(mockedApi.bulkAction.mock.calls).toEqual([[ALL_INSTANCES_ID, expect.objectContaining({
+      action: "scheduleDelete", targets: [{ instanceId: INSTANCE_ID, hash: "h1" }, { instanceId: 9, hash: "h2" }],
+    })]])
+  })
+
+  it("sends the files choice, the block, and the ticked cross-seeds with the schedule, and blocks nothing at once", async () => {
+    localStorage.setItem("qui-delete-files-lock", JSON.stringify(true))
+    localStorage.setItem("qui-delete-files-default", JSON.stringify(true))
+    const actionTarget: ActionTarget = { kind: "ticks", hashes: [SCHEDULED_HASH], count: 1, previewTorrents: [makeTorrent({ hash: SCHEDULED_HASH, tags: "cross-seed" })] }
+    const { result } = scheduling({ actionTarget })
+
+    act(() => result.current.pick("torrent.delete"))
+    await findCrossSeeds([crossSeedMatch({ hash: CROSS_SEED_HASH })])
+    fireEvent.click(checkbox("blockCrossSeeds"))
+    await scheduleDelete()
+
+    expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({
+      action: "scheduleDelete", hashes: [SCHEDULED_HASH, CROSS_SEED_HASH], deleteFiles: true, blockCrossSeeds: true,
+    })]])
+    expect(mockedApi.addCrossSeedBlocklist).not.toHaveBeenCalled()
+    expect(mockedToast.success).toHaveBeenCalledWith("scheduledDelete.scheduled/2", { description: "scheduledDelete.termsBoth scheduledDelete.filesGo" })
+  })
+
+  it("schedules the Select all scope", async () => {
+    const scope = { filters: makeFilters(), search: "ubuntu", excludeHashes: [EXCLUDED_HASH] }
+    const { result } = scheduling({ actionTarget: selectAll(100, scope, [SCHEDULED_HASH]) })
+
+    act(() => result.current.pick("torrent.delete"))
+    await scheduleDelete()
+
+    expect(mockedApi.bulkAction.mock.calls).toEqual([[INSTANCE_ID, expect.objectContaining({ action: "scheduleDelete", hashes: [], selectAll: true, search: "ubuntu", excludeHashes: [EXCLUDED_HASH] })]])
+    expect(mockedToast.success).toHaveBeenCalledWith("scheduledDelete.scheduled/100", expect.anything())
+  })
+
+  it("names the part that was scheduled, reads the list before it names a request across instances that failed, and says that a clock marks each saved one", async () => {
+    mockedApi.bulkAction.mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new Error("offline"))
+    const { result, refetchSpy } = scheduling({ actionTarget: selectAll(50, { filters: makeFilters(), search: "" }, [SCHEDULED_HASH]) })
+
+    act(() => result.current.pick("torrent.delete"))
+    await findCrossSeeds([crossSeedMatch({ instanceId: 9, hash: OTHER_CROSS_SEED_HASH })])
+    refetchSpy.mockClear()
+    await scheduleDelete()
+
+    expect(mockedApi.bulkAction.mock.calls.map(([scope, body]) => [scope, body.action])).toEqual([[INSTANCE_ID, "scheduleDelete"], [0, "scheduleDelete"]])
+    expect(mockedToast.success).toHaveBeenCalledWith("scheduledDelete.scheduled/50", expect.anything())
+    expect(mockedToast.error).toHaveBeenCalledWith("scheduledDelete.partlyFailed", { description: "offline scheduledDelete.clockMarksScheduled" })
+    expect(countListRefetches(refetchSpy)).toBe(1)
+    expect(refetchSpy.mock.invocationCallOrder[0]).toBeLessThan(mockedToast.error.mock.invocationCallOrder[0])
+    refetchSpy.mockClear()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    expect(countListRefetches(refetchSpy)).toBe(1)
+  })
+
+  it("takes the schedule off the rows and names the failure when the server refuses", async () => {
+    mockedApi.bulkAction.mockRejectedValueOnce(new Error("boom"))
+    const { result } = scheduling({ actionTarget: ticks("h1", "h2") })
+
+    act(() => result.current.pick("torrent.delete"))
+    await scheduleDelete()
+
+    expect(mockedToast.error).toHaveBeenCalledWith("scheduledDelete.failed/2", { description: "boom" })
+    expect(mockedToast.success).not.toHaveBeenCalled()
+    expect(shownRows("h1", "h2").map(row => row.scheduled_delete)).toEqual([undefined, undefined])
   })
 })

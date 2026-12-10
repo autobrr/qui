@@ -776,7 +776,8 @@
       "deleteMenu": "Excluir…",
       "deletedToday": "Excluídos hoje: {{count}}",
       "allInstancesOffDescription": "Todas as instâncias estão desativadas. Ative uma em Configurações para executar seus workflows.",
-      "openInstanceSettings": "Abrir configurações de instâncias"
+      "openInstanceSettings": "Abrir configurações de instâncias",
+      "scheduledDelete": "Exclusão agendada"
     },
     "runWorkflowNow": {
       "action": "Executar agora…",

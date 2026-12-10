@@ -4,6 +4,7 @@
  */
 
 import type { RowEdit } from "@/lib/pending-torrent-edits"
+import { scheduledDeleteRow } from "@/lib/scheduled-delete"
 import { parseTorrentTags } from "@/lib/torrent-utils"
 import type { Torrent } from "@/types"
 
@@ -20,6 +21,8 @@ export interface PredictableRequest {
   shareLimitsMode?: string
   uploadLimit?: number
   downloadLimit?: number
+  seedingTimeSeconds?: number
+  ratio?: number
 }
 
 const BUSY: RowEdit = { kind: "busy" }
@@ -81,6 +84,13 @@ export function predictRowEdit(request: PredictableRequest): RowEdit {
       return request.downloadLimit === undefined ? BUSY : { kind: "patch", patch: () => ({ dl_limit: Math.max(0, request.downloadLimit ?? 0) * 1024 }) }
     case "delete":
       return request.deleteFiles ? BUSY : { kind: "remove" }
+    case "scheduleDelete": {
+      const { seedingTimeSeconds, ratio } = request
+      const terms = seedingTimeSeconds !== undefined ? { seedingTimeSeconds, ratio } : ratio !== undefined ? { ratio } : undefined
+      if (!terms) return BUSY
+      const scheduled = scheduledDeleteRow(terms, request.deleteFiles ?? false)
+      return { kind: "patch", patch: () => ({ scheduled_delete: scheduled }) }
+    }
     default:
       return BUSY
   }

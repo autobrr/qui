@@ -5,9 +5,10 @@
 
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import type { ComponentProps } from "react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import type { CrossSeedWarningResult } from "@/hooks/useCrossSeedWarning"
+import { _resetClientSettingsForTests, applyServerSettings, seedAndMarkReady } from "@/lib/client-settings"
 import { useIncognito } from "@/lib/incognito"
 import { makeTorrent } from "@/test/mockTorrent"
 import { stubPhone } from "@/test/stubPhone"
@@ -273,5 +274,135 @@ describe("DeleteTorrentDialog", () => {
     renderDialog({ count: 2, previewTorrents: torrents.slice(0, 2) })
 
     expect(screen.queryByText("Recently unregistered")).toBeNull()
+  })
+})
+
+describe("DeleteTorrentDialog with Delete later", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    _resetClientSettingsForTests()
+    seedAndMarkReady({})
+  })
+
+  const deleteLater = () => screen.getByRole("checkbox", { name: "Delete later" })
+  const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement
+
+  it("shows no Delete later line while the Experimental feature is off", () => {
+    renderDialog({})
+
+    expect(screen.queryByRole("checkbox", { name: "Delete later" })).toBeNull()
+    expect(screen.queryByText("qui adds no new cross-seeds for this torrent.")).toBeNull()
+  })
+
+  it("starts unticked and deletes as before", () => {
+    const onConfirm = vi.fn()
+    const onScheduleDelete = vi.fn()
+    renderDialog({ count: 2, previewTorrents: torrents.slice(0, 2), onConfirm, onScheduleDelete })
+
+    expect(deleteLater().getAttribute("aria-checked")).toBe("false")
+    expect(screen.queryByLabelText("After seeding")).toBeNull()
+    expect(screen.getByRole("heading").textContent).toBe("Delete 2 torrent(s)?")
+    fireEvent.click(screen.getByRole("button", { name: "Delete 2 torrents" }))
+
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onScheduleDelete).not.toHaveBeenCalled()
+  })
+
+  it("asks for the terms when ticked, and schedules with the seeding time in seconds", () => {
+    const onConfirm = vi.fn()
+    const onScheduleDelete = vi.fn()
+    renderDialog({ count: 2, previewTorrents: torrents.slice(0, 2), onConfirm, onScheduleDelete })
+
+    fireEvent.click(deleteLater())
+
+    expect(screen.getByRole("heading").textContent).toBe("Delete 2 torrent(s) later?")
+    expect(screen.getByText(/You can cancel the schedule until then\./)).not.toBeNull()
+    expect(screen.getByText("qui adds no new cross-seeds for this torrent.")).not.toBeNull()
+    expect(field("After seeding").value).toBe("7")
+    expect(field("or at ratio").value).toBe("1.0")
+    expect(screen.queryByRole("button", { name: "Delete 2 torrents" })).toBeNull()
+
+    fireEvent.change(field("After seeding"), { target: { value: "0.5" } })
+    fireEvent.change(field("or at ratio"), { target: { value: "" } })
+    fireEvent.click(screen.getByRole("button", { name: "Schedule delete" }))
+
+    expect(onScheduleDelete).toHaveBeenCalledWith({ seedingTimeSeconds: 43200, ratio: undefined })
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["both fields empty", "", "", true],
+    ["a seeding time of zero", "0", "", true],
+    ["a seeding time too large to send", "1e308", "2", true],
+    ["a ratio alone", "", "2", false],
+  ])("with %s, the button is disabled: %s", (_, days, ratio, disabled) => {
+    renderDialog({ onScheduleDelete: vi.fn() })
+    fireEvent.click(deleteLater())
+
+    fireEvent.change(field("After seeding"), { target: { value: days } })
+    fireEvent.change(field("or at ratio"), { target: { value: ratio } })
+
+    expect(screen.getByRole("button", { name: "Schedule delete" }).hasAttribute("disabled")).toBe(disabled)
+  })
+
+  const infinite = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef31", name: "Seed Only Release", ratio: -1 })
+  const seeded = makeTorrent({ hash: "abcdef0123456789abcdef0123456789abcdef32", name: "Shared Release", ratio: 0.4 })
+  const crossSeeds = (torrent: typeof infinite) => ({
+    affectedTorrents: [{ ...torrent, matchType: "content_path" }],
+    uncheckedInstances: [],
+    searchState: "complete",
+    hasWarning: true,
+  }) as unknown as CrossSeedWarningResult
+  const infiniteRatioLine = "A ratio alone never deletes a torrent with an infinite ratio. Add a seeding time."
+
+  it.each([
+    ["a ratio alone on a torrent with an infinite ratio", { count: 2, previewTorrents: [seeded, infinite] }, "", true],
+    ["a ratio alone on torrents that each have a ratio", { count: 2, previewTorrents: [seeded, seeded] }, "", false],
+    ["a seeding time and a ratio on a torrent with an infinite ratio", { count: 1, previewTorrents: [infinite] }, "7", false],
+    ["a ratio alone on Select all with torrents that are not loaded", { count: 10, isAllSelected: true, previewTorrents: [seeded] }, "", true],
+    ["a ratio alone with a ticked cross-seed that has an infinite ratio", { count: 1, previewTorrents: [seeded], deleteCrossSeeds: true, crossSeedWarning: crossSeeds(infinite) }, "", true],
+    ["a ratio alone with an unticked cross-seed that has an infinite ratio", { count: 1, previewTorrents: [seeded], crossSeedWarning: crossSeeds(infinite) }, "", false],
+  ])("with %s, shows the infinite ratio line: %s", (_, props, days, shown) => {
+    renderDialog({ ...props, onScheduleDelete: vi.fn() })
+    fireEvent.click(deleteLater())
+
+    fireEvent.change(field("After seeding"), { target: { value: days } })
+    fireEvent.change(field("or at ratio"), { target: { value: "2" } })
+
+    expect(screen.queryByText(infiniteRatioLine) !== null).toBe(shown)
+    expect(screen.getByRole("button", { name: "Schedule delete" }).hasAttribute("disabled")).toBe(false)
+  })
+
+  it("brings back the last values used, and never opens ticked", () => {
+    renderDialog({ onScheduleDelete: vi.fn() })
+    fireEvent.click(deleteLater())
+    fireEvent.change(field("After seeding"), { target: { value: "3" } })
+    fireEvent.change(field("or at ratio"), { target: { value: "" } })
+    fireEvent.click(screen.getByRole("button", { name: "Schedule delete" }))
+    cleanup()
+
+    renderDialog({ onScheduleDelete: vi.fn() })
+
+    expect(deleteLater().getAttribute("aria-checked")).toBe("false")
+    fireEvent.click(deleteLater())
+    expect(field("After seeding").value).toBe("3")
+    expect(field("or at ratio").value).toBe("")
+  })
+
+  it("takes no input until the server has sent the saved values", () => {
+    _resetClientSettingsForTests()
+    renderDialog({ onScheduleDelete: vi.fn() })
+
+    expect(deleteLater().hasAttribute("disabled")).toBe(true)
+
+    const server = { "qui-delete-later-terms": JSON.stringify({ days: "30", ratio: "" }) }
+    act(() => {
+      applyServerSettings(server)
+      seedAndMarkReady(server)
+    })
+    fireEvent.click(deleteLater())
+
+    expect(field("After seeding").value).toBe("30")
+    expect(field("or at ratio").value).toBe("")
   })
 })

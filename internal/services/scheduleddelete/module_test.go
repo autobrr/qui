@@ -12,6 +12,7 @@ import (
 
 	"github.com/autobrr/qui/internal/database"
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/scheduleddelete"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 	"github.com/autobrr/qui/pkg/infohash"
@@ -189,4 +190,46 @@ func TestScheduledDeleteKeepsTheScheduleOfATorrentAddedAgain(t *testing.T) {
 	schedule, ok := module.Lookup(instance.ID, hashA)
 	require.True(t, ok, "the delete of the first torrent leaves the schedule of the torrent added again")
 	require.Equal(t, again, schedule.Torrent)
+}
+
+func TestScheduledDeleteRowsFollowEachChangeAndAnnounceIt(t *testing.T) {
+	db := testdb.NewMigratedSQLite(t, "scheduled-deletes-rows")
+	instances, err := models.NewInstanceStore(db, make([]byte, 32))
+	require.NoError(t, err)
+	instance, err := instances.Create(t.Context(), "stub", "http://127.0.0.1:1", "", "", nil, nil, false, nil)
+	require.NoError(t, err)
+	open := func() *scheduleddelete.Module {
+		module, err := scheduleddelete.New(t.Context(), db, models.NewCrossSeedBlocklistStore(db))
+		require.NoError(t, err)
+		return module
+	}
+	module := open()
+	var changed []int
+	module.OnChange(func(instanceID int) { changed = append(changed, instanceID) })
+	week, err := scheduleddelete.NewTerms(new(int64(7*86400)), nil, true, false)
+	require.NoError(t, err)
+	ratio, err := scheduleddelete.NewTerms(nil, new(1.5), false, true)
+	require.NoError(t, err)
+
+	require.Nil(t, module.ScheduledDeletes(instance.ID))
+
+	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{{Hash: hashA, AddedOn: 100}, {Hash: hashB, AddedOn: 200}}, week))
+	before := module.ScheduledDeletes(instance.ID)
+	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{{Hash: hashB, AddedOn: 200}}, ratio))
+	require.NoError(t, module.Cancel(t.Context(), instance.ID, []string{hashA}))
+	require.Equal(t, []int{instance.ID, instance.ID, instance.ID}, changed, "each change announces its instance")
+
+	want := map[string]qbittorrent.ScheduledDelete{
+		hashB: {AddedOn: 200, Row: &qbittorrent.ScheduledDeleteRow{Ratio: 1.5}},
+	}
+	require.Equal(t, want, module.ScheduledDeletes(instance.ID))
+	require.Equal(t, want, open().ScheduledDeletes(instance.ID), "a restart reads the rows back")
+	require.Equal(t, map[string]qbittorrent.ScheduledDelete{
+		hashA: {AddedOn: 100, Row: &qbittorrent.ScheduledDeleteRow{SeedingTimeSeconds: 7 * 86400, DeleteFiles: true}},
+		hashB: {AddedOn: 200, Row: &qbittorrent.ScheduledDeleteRow{SeedingTimeSeconds: 7 * 86400, DeleteFiles: true}},
+	}, before, "a later change leaves the rows that a reader already holds")
+
+	module.HandleTorrentsRemoved(instance.ID, []string{hashB})
+	require.Nil(t, module.ScheduledDeletes(instance.ID))
+	require.Len(t, changed, 4, "a torrent removed in qBittorrent announces the change too")
 }

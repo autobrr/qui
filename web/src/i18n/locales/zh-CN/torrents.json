@@ -1933,5 +1933,30 @@
       "helpOffNoInstance": "每个实例保留自己的列设置。",
       "unifiedViewInList": "统一视图"
     }
+  },
+  "scheduledDelete": {
+    "deleteLater": "稍后删除",
+    "afterSeeding": "做种",
+    "daysUnit": "天后",
+    "orAtRatio": "或分享率达到",
+    "whicheverFirst": "以先达到者为准",
+    "noNewCrossSeeds": "qui 不会再为此种子添加新的交叉做种。",
+    "title": "稍后删除 {{count}} 个种子？",
+    "description": "qui 会在每个种子做种足够后将其删除。在此之前，你可以取消此计划。",
+    "confirm": "计划删除",
+    "days_other": "{{count, number}} 天",
+    "termsSeeding": "做种 {{days}}后删除。",
+    "termsRatio": "分享率达到 {{ratio, number}} 时删除。",
+    "termsBoth": "做种 {{days}}后或分享率达到 {{ratio, number}} 时删除，以先达到者为准。",
+    "filesGo": "文件也会一并删除。",
+    "filesStay": "文件保留在磁盘上。",
+    "seedingLeft": "还需做种 {{left}}。",
+    "seedingReached": "已达到做种时间。",
+    "mark": "计划删除",
+    "scheduled_other": "已计划删除 {{count}} 个种子",
+    "failed_other": "无法计划删除 {{count}} 个种子",
+    "partlyFailed": "并非所有种子都已计划删除",
+    "clockMarksScheduled": "已计划的种子会显示时钟。",
+    "infiniteRatio": "仅设分享率时，分享率为无限的种子永远不会被删除。请添加做种时间。"
   }
 }

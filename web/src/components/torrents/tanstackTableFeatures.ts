@@ -66,7 +66,7 @@ export type TorrentTableFeatures = typeof torrentTableFeatures
 export type TorrentTable = Table<TorrentTableFeatures, Torrent>
 export type TorrentRow = Row<TorrentTableFeatures, Torrent>
 export type TorrentTableColumn = Column<TorrentTableFeatures, Torrent, unknown>
-export type TorrentCellRenderer = (torrent: Torrent, rowId: string) => ReactNode
+export type TorrentCellRenderer = (torrent: Torrent, rowId: string, rowTorrent?: Torrent) => ReactNode
 export type TorrentTableColumnDef = ColumnDef<TorrentTableFeatures, Torrent, unknown> & {
   renderTorrentCell?: TorrentCellRenderer
 }

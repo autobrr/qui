@@ -835,6 +835,7 @@ func (app *Application) runServer() {
 		crossSeedService.SetScheduledDeletes(scheduledDeletes)
 		clientPool.AddSyncEventSink(scheduledDeletes)
 		automationService.SetScheduledDeletes(scheduledDeletes)
+		syncManager.SetScheduledDeletes(scheduledDeletes)
 	}
 
 	orphanScanStore := models.NewOrphanScanStore(db)

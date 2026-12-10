@@ -814,7 +814,8 @@
       "deleteMenu": "Smazat…",
       "deletedToday": "Dnes smazáno: {{count}}",
       "allInstancesOffDescription": "Všechny instance jsou vypnuté. Zapněte některou v Nastavení, aby běžely její postupy automatizace.",
-      "openInstanceSettings": "Otevřít nastavení instancí"
+      "openInstanceSettings": "Otevřít nastavení instancí",
+      "scheduledDelete": "Naplánované smazání"
     },
     "runWorkflowNow": {
       "action": "Spustit nyní…",

@@ -776,7 +776,8 @@
       "deleteMenu": "Elimina…",
       "deletedToday": "Eliminati oggi: {{count}}",
       "allInstancesOffDescription": "Tutte le istanze sono disattivate. Attivane una nelle Impostazioni per eseguirne i workflow.",
-      "openInstanceSettings": "Apri impostazioni istanze"
+      "openInstanceSettings": "Apri impostazioni istanze",
+      "scheduledDelete": "Eliminazione pianificata"
     },
     "runWorkflowNow": {
       "action": "Esegui ora…",

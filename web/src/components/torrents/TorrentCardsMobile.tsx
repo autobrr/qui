@@ -98,6 +98,7 @@ import type { Category, Torrent, TorrentCounts, TorrentFilters } from "@/types"
 import { CopyGroupMenuItems } from "./table/CopyGroupMenuItems"
 import { CopyGroupPill } from "./table/CopyGroupPill"
 import { LoadingTorrents } from "./table/LoadingTorrents"
+import { ScheduledDeleteMark } from "./ScheduledDeleteMark"
 import { DEFAULT_MOBILE_SORT_STATE, MOBILE_SORT_STORAGE_KEY, mobileListSort, parseMobileSortState, type MobileSortState } from "./torrent-list-warm"
 import { getDefaultSortOrder, TORRENT_SORT_OPTIONS, type TorrentSortOptionValue } from "./torrentSortOptions"
 
@@ -370,6 +371,7 @@ function SwipeableCard({
       onToggle={onToggleCopyGroup}
     />
   )
+  const scheduleMark = <ScheduledDeleteMark torrent={cardTorrent} className="ml-1" />
   const helperBadge = torrent.qui_helper && (
     <Tooltip>
       <TooltipTrigger asChild openOnTap="only">
@@ -466,6 +468,7 @@ function SwipeableCard({
 
           {groupPill}
 
+          {scheduleMark}
           {helperBadge}
 
           {isBusy && <BusyMark />}
@@ -497,6 +500,7 @@ function SwipeableCard({
               </div>
             </div>
             {groupPill}
+            {scheduleMark}
             {helperBadge}
           </div>
 
@@ -540,6 +544,7 @@ function SwipeableCard({
               {displayName}
             </h3>
             {groupPill}
+            {scheduleMark}
             {helperBadge}
           </div>
 

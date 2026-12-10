@@ -2032,5 +2032,33 @@
       "helpOffNoInstance": "Cada instância mantém a sua.",
       "unifiedViewInList": "a visualização unificada"
     }
+  },
+  "scheduledDelete": {
+    "deleteLater": "Excluir depois",
+    "afterSeeding": "Após",
+    "daysUnit": "dias semeando",
+    "orAtRatio": "ou na proporção",
+    "whicheverFirst": "o que vier primeiro",
+    "noNewCrossSeeds": "O qui não adiciona novos cross-seeds para este torrent.",
+    "title": "Excluir {{count}} torrent(s) depois?",
+    "description": "O qui exclui cada torrent quando ele tiver semeado o suficiente. Até lá, você pode cancelar o agendamento.",
+    "confirm": "Agendar exclusão",
+    "days_one": "{{count, number}} dia",
+    "days_other": "{{count, number}} dias",
+    "termsSeeding": "Excluído após {{days}} semeando.",
+    "termsRatio": "Excluído na proporção {{ratio, number}}.",
+    "termsBoth": "Excluído após {{days}} semeando ou na proporção {{ratio, number}}, o que vier primeiro.",
+    "filesGo": "Os arquivos também são excluídos.",
+    "filesStay": "Os arquivos ficam no disco.",
+    "seedingLeft": "Faltam {{left}} semeando.",
+    "seedingReached": "O tempo de semeadura foi atingido.",
+    "mark": "Exclusão agendada",
+    "scheduled_one": "Exclusão de {{count}} torrent agendada",
+    "scheduled_other": "Exclusão de {{count}} torrents agendada",
+    "failed_one": "Falha ao agendar a exclusão de {{count}} torrent",
+    "failed_other": "Falha ao agendar a exclusão de {{count}} torrents",
+    "partlyFailed": "A exclusão não foi agendada para todos os torrents",
+    "clockMarksScheduled": "Um relógio marca cada torrent agendado.",
+    "infiniteRatio": "Uma proporção sozinha nunca exclui um torrent com proporção infinita. Adicione um tempo de semeadura."
   }
 }
