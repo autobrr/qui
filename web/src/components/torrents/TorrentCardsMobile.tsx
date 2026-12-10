@@ -4,6 +4,7 @@
  */
 
 import { DisplayProfileMenuItem, DisplayProfileSheet } from "@/components/display-profiles/DisplayProfileSheet"
+import { PhoneDockRow } from "@/components/layout/PhoneDock"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -1451,14 +1452,7 @@ export function TorrentCardsMobile({
       )}
 
       {!selectionMode && (
-        <div
-          className={cn(
-            "fixed left-0 right-0 z-50 lg:hidden bg-background/80 backdrop-blur-md border-t border-border/50",
-            "transition-transform duration-300",
-            !isFooterVisible && "translate-y-[calc(100%+4rem+env(safe-area-inset-bottom))]"
-          )}
-          style={{ bottom: "calc(4rem + env(safe-area-inset-bottom))" }}
-        >
+        <PhoneDockRow>
           <div className="flex items-center justify-around h-14 px-2">
             <button
               onClick={() => setIncognitoMode(!incognitoMode)}
@@ -1523,7 +1517,7 @@ export function TorrentCardsMobile({
               </button>
             )}
           </div>
-        </div>
+        </PhoneDockRow>
       )}
 
       <ScrollToTopButton

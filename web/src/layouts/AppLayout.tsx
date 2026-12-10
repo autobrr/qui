@@ -10,6 +10,7 @@ import { KonamiEasterEgg } from "@/components/konami/KonamiEasterEgg"
 import { AppShellShortcuts } from "@/components/layout/AppShellShortcuts"
 import { Header } from "@/components/layout/Header"
 import { MobileFooterNav } from "@/components/layout/MobileFooterNav"
+import { PhoneDockProvider } from "@/components/layout/PhoneDock"
 import { PageVersionBar } from "@/components/layout/PageVersionBar"
 import { RouteProgress } from "@/components/layout/RouteProgress"
 import type { DockedSidebar } from "@/components/layout/HeaderBrand"
@@ -162,12 +163,14 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         <TorrentSelectionProvider>
           <BulkActionProvider>
             <MobileScrollProvider>
-              <DatabaseShrinkProvider>
-                <div data-page-version-arrival className="flex h-[calc(100dvh-var(--app-inset-top))] flex-col bg-background">
-                  <PageVersionBar />
-                  <AppLayoutContent>{children}</AppLayoutContent>
-                </div>
-              </DatabaseShrinkProvider>
+              <PhoneDockProvider>
+                <DatabaseShrinkProvider>
+                  <div data-page-version-arrival className="flex h-[calc(100dvh-var(--app-inset-top))] flex-col bg-background">
+                    <PageVersionBar />
+                    <AppLayoutContent>{children}</AppLayoutContent>
+                  </div>
+                </DatabaseShrinkProvider>
+              </PhoneDockProvider>
             </MobileScrollProvider>
           </BulkActionProvider>
         </TorrentSelectionProvider>
