@@ -101,6 +101,7 @@ export function CommandPaletteContent({ close, startText = "", openerRef }: { cl
   const renderRow = (entry: PaletteEntry, alignsShortcut: boolean) => {
     const subtitle = [entry.current ? t("common:commandPalette.current") : null, parent ? null : entry.trail, entry.note].filter(Boolean).join(" · ")
     const copies = entry.copies ?? 0
+    const keyLabel = entry.shortcut === undefined ? entry.keyHint : modShortcut(entry.shortcut === "Enter" ? keyLabels.enter : entry.shortcut)
     return (
       <CommandItem asChild key={entry.id} value={entry.id} disabled={entry.disabled} onSelect={() => select(entry)} className="cursor-pointer gap-3 rounded-lg px-3 py-2">
         <div id={rowId(entry)}>
@@ -123,9 +124,7 @@ export function CommandPaletteContent({ close, startText = "", openerRef }: { cl
               <TooltipContent>{t("torrents:copyGroups.copies", { count: copies, name: entry.label })}</TooltipContent>
             </Tooltip>
           )}
-          {entry.shortcut !== undefined && (
-            <CommandShortcut className="text-sm tracking-normal pointer-coarse:hidden">{modShortcut(entry.shortcut === "Enter" ? keyLabels.enter : entry.shortcut)}</CommandShortcut>
-          )}
+          {keyLabel !== undefined && <CommandShortcut className="text-sm tracking-normal pointer-coarse:hidden">{keyLabel}</CommandShortcut>}
           {!parent && entry.sections ? (
             <button
               type="button"
@@ -139,7 +138,7 @@ export function CommandPaletteContent({ close, startText = "", openerRef }: { cl
             >
               <ChevronRight className="size-4" />
             </button>
-          ) : alignsShortcut && entry.shortcut !== undefined && <span className="size-6 shrink-0 pointer-coarse:hidden" />}
+          ) : alignsShortcut && keyLabel !== undefined && <span className="size-6 shrink-0 pointer-coarse:hidden" />}
         </div>
       </CommandItem>
     )
