@@ -50,6 +50,38 @@ function renderDialog(props: Partial<ComponentProps<typeof DeleteTorrentDialog>>
 }
 
 describe("DeleteTorrentDialog", () => {
+  it("keeps the delete-files choice of a saved schedule while the dialog is open, even when the schedule goes away", () => {
+    const saved = makeTorrent({ hash: "hash-saved", scheduled_delete: { seeding_time_seconds: 7 * 86400, ratio: 2, delete_files: false } })
+    const onScheduleDelete = vi.fn()
+    const props = { count: 1, deleteFiles: true, onScheduleDelete }
+    const { rerender } = renderDialog({ ...props, previewTorrents: [saved] })
+    expect(document.getElementById("deleteFiles")!.getAttribute("aria-checked")).toBe("false")
+
+    rerender(
+      <DeleteTorrentDialog
+        open
+        onOpenChange={vi.fn()}
+        totalSize={0}
+        formattedSize=""
+        onDeleteFilesChange={vi.fn()}
+        isDeleteFilesLocked={false}
+        onToggleDeleteFilesLock={vi.fn()}
+        deleteCrossSeeds={false}
+        showBlockCrossSeeds={false}
+        blockCrossSeeds={false}
+        onDeleteCrossSeedsChange={vi.fn()}
+        onBlockCrossSeedsChange={vi.fn()}
+        onConfirm={vi.fn()}
+        {...props}
+        previewTorrents={[{ ...saved, scheduled_delete: undefined }]}
+      />
+    )
+
+    expect(document.getElementById("deleteFiles")!.getAttribute("aria-checked")).toBe("false")
+    fireEvent.click(screen.getByRole("button", { name: "Schedule delete" }))
+    expect(onScheduleDelete).toHaveBeenCalledWith(expect.anything(), false, false)
+  })
+
   it("keeps the short dialog for a small delete", () => {
     renderDialog({ count: 2, previewTorrents: torrents.slice(0, 2) })
 

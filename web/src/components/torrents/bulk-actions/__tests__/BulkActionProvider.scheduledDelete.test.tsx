@@ -269,6 +269,33 @@ describe("BulkActionProvider scheduled delete undo and cancel", () => {
     expect(deleteFilesChecked()).toBe("false")
   })
 
+  it("skips the restore of a torrent that the user cancelled while Undo waited for an earlier step", async () => {
+    const unscheduled = makeTorrent({ hash: HASH_A })
+    const replaced = makeTorrent({ hash: HASH_B, scheduled_delete: priorSchedule })
+    const { result } = renderScheduledModule({ actionTarget: ticksTarget(unscheduled, replaced) })
+
+    await openAndSchedule(result.current.pick)
+    const undo = undoActionOfToast()
+    mockedApi.bulkAction.mockClear()
+    const firstStep = pendingRequest()
+    mockedApi.bulkAction.mockReturnValueOnce(firstStep.promise)
+    act(() => undo!.onClick())
+    await flush()
+
+    act(() => {
+      result.current.publish({ instanceId: INSTANCE_ID, totalSize: 0, excludedSize: 0, listFacts: LIST_FACTS, actionTarget: ticksTarget({ ...replaced, scheduled_delete: nextSchedule }) })
+    })
+    act(() => result.current.pick("torrent.cancel-scheduled-delete"))
+    await flush()
+    firstStep.resolve()
+    await flush(2)
+
+    expect(mockedApi.bulkAction.mock.calls).toEqual([
+      [INSTANCE_ID, expect.objectContaining({ action: "cancelScheduledDelete", hashes: [HASH_A] })],
+      [INSTANCE_ID, expect.objectContaining({ action: "cancelScheduledDelete", hashes: [HASH_B] })],
+    ])
+  })
+
   it("ignores a stale Undo toast after the torrent was scheduled again", async () => {
     const { result } = renderScheduledModule({ actionTarget: ticksTarget(makeTorrent({ hash: HASH_A })) })
     await openAndSchedule(result.current.pick)

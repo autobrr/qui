@@ -113,7 +113,8 @@ export function useScheduleDelete() {
 
   const { mutate: undo } = useMutation({
     mutationFn: async ({ entries, pageInstanceId, generation }: UndoPlan) => {
-      const current = entries.filter(({ target }) => generationByKey.current.get(torrentEditKey(target.instanceId, target.hash)) === generation)
+      const isCurrent = ({ target }: ScheduledDeleteUndoEntry) => generationByKey.current.get(torrentEditKey(target.instanceId, target.hash)) === generation
+      const current = entries.filter(isCurrent)
       if (current.length === 0) return
       const steps = buildUndoScheduledDeleteSteps(current, pageInstanceId).map(step => ({
         ...step,
@@ -121,7 +122,18 @@ export function useScheduleDelete() {
       }))
       const unsettled = new Set(steps.map(step => step.editId))
       try {
-        for (const { scope, body, editId } of steps) {
+        for (const step of steps) {
+          const live = current.filter(entry => step.targets.includes(entry.target) && isCurrent(entry))
+          let request = step
+          if (live.length < step.targets.length) {
+            unsettled.delete(step.editId)
+            dropTorrentEdit(step.editId)
+            if (live.length === 0) continue
+            const [rebuilt] = buildUndoScheduledDeleteSteps(live, pageInstanceId)
+            request = { ...rebuilt, editId: beginTorrentEdit(rebuilt.targets, predictRowEdit(rebuilt.body)) }
+            unsettled.add(request.editId)
+          }
+          const { scope, body, editId } = request
           try {
             await api.bulkAction(scope, body)
           } catch (error) {

@@ -28,6 +28,7 @@ export function useDeleteLater(open: boolean, sharedSchedule?: ScheduledDeleteRo
   const settingsSettled = useClientSettingsSettled()
   const initialValues = () => (sharedSchedule ? valuesFromScheduledDelete(sharedSchedule) : saved)
   const [later, setLater] = useState(() => open && sharedSchedule !== undefined)
+  const [hasSharedSchedule, setHasSharedSchedule] = useState(() => sharedSchedule !== undefined)
   const [values, setValues] = useState(initialValues)
   const [savedDeleteFiles, setSavedDeleteFiles] = useState<boolean>(() => sharedSchedule?.delete_files ?? false)
   const [savedBlockCrossSeeds, setSavedBlockCrossSeeds] = useState<boolean>(() => Boolean(sharedSchedule?.block_cross_seeds))
@@ -36,6 +37,7 @@ export function useDeleteLater(open: boolean, sharedSchedule?: ScheduledDeleteRo
     setWasOpen(open)
     if (open) {
       setLater(sharedSchedule !== undefined)
+      setHasSharedSchedule(sharedSchedule !== undefined)
       setValues(initialValues())
       if (sharedSchedule) {
         setSavedDeleteFiles(sharedSchedule.delete_files)
@@ -46,11 +48,12 @@ export function useDeleteLater(open: boolean, sharedSchedule?: ScheduledDeleteRo
   return {
     later,
     settled: settingsSettled || sharedSchedule !== undefined,
-    hasSharedSchedule: sharedSchedule !== undefined,
+    hasSharedSchedule,
     setLater: (checked: boolean) => {
       setLater(checked)
       if (checked) {
         setValues(initialValues())
+        setHasSharedSchedule(sharedSchedule !== undefined)
         if (sharedSchedule) {
           setSavedDeleteFiles(sharedSchedule.delete_files)
           setSavedBlockCrossSeeds(Boolean(sharedSchedule.block_cross_seeds))
