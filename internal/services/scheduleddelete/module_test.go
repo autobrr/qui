@@ -66,3 +66,25 @@ func checkScheduledDeletesAreKeptReplacedAndCancelled(t *testing.T, db *database
 	require.NoError(t, instances.Delete(t.Context(), instance.ID))
 	require.Empty(t, open().List(instance.ID), "the rows go with their instance")
 }
+
+func TestScheduledDeleteKeepsTheScheduleOfATorrentAddedAgain(t *testing.T) {
+	db := testdb.NewMigratedSQLite(t, "scheduled-deletes-again")
+	instances, err := models.NewInstanceStore(db, make([]byte, 32))
+	require.NoError(t, err)
+	instance, err := instances.Create(t.Context(), "stub", "http://127.0.0.1:1", "", "", nil, nil, false, nil)
+	require.NoError(t, err)
+	module, err := scheduleddelete.New(t.Context(), db, models.NewCrossSeedBlocklistStore(db))
+	require.NoError(t, err)
+	terms, err := scheduleddelete.NewTerms(new(int64(60)), nil, false, false)
+	require.NoError(t, err)
+	first := scheduleddelete.Torrent{Hash: hashA, AddedOn: 100}
+	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{first}, terms))
+	again := scheduleddelete.Torrent{Hash: hashA, AddedOn: 200}
+	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{again}, terms))
+
+	module.Deleted(t.Context(), instance.ID, []scheduleddelete.Deleted{{Schedule: scheduleddelete.Schedule{Torrent: first, Terms: terms}}})
+
+	schedule, ok := module.Lookup(instance.ID, hashA)
+	require.True(t, ok, "the delete of the first torrent leaves the schedule of the torrent added again")
+	require.Equal(t, again, schedule.Torrent)
+}

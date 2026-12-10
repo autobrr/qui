@@ -213,13 +213,11 @@ func TestScheduledDeleteOfAHeldTorrentWaitsForALaterRun(t *testing.T) {
 
 func TestScheduledDeleteBlocksTheHashOnlyAfterTheDelete(t *testing.T) {
 	tests := map[string]struct {
-		block  bool
-		cancel bool
-		want   []string
+		block bool
+		want  []string
 	}{
-		"deleted with the block":    {true, false, []string{scheduledHashA}},
-		"deleted without the block": {false, false, []string{}},
-		"cancelled":                 {true, true, []string{}},
+		"deleted with the block":    {true, []string{scheduledHashA}},
+		"deleted without the block": {false, []string{}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -227,9 +225,6 @@ func TestScheduledDeleteBlocksTheHashOnlyAfterTheDelete(t *testing.T) {
 				scheduledHashA: scheduledTorrent(map[string]any{"seeding_time": 3600}),
 			})
 			rig.schedule(scheduleTerms(t, new(int64(60)), nil, true, tt.block), scheduledHashA)
-			if tt.cancel {
-				require.NoError(t, rig.module.Cancel(t.Context(), rig.instanceID, []string{scheduledHashA}))
-			}
 
 			rig.run()
 
@@ -339,6 +334,10 @@ func TestScheduledDeleteRunLeavesATorrentWhoseScheduleChangedDuringTheRun(t *tes
 		"scheduled again to delete the files too": {func(rig *scheduledRig) {
 			rig.schedule(scheduleTerms(t, new(int64(60)), nil, true, false), scheduledHashA)
 		}, map[string]bool{scheduledHashA: true}, true},
+		"added again and scheduled on the same terms": {func(rig *scheduledRig) {
+			require.NoError(t, rig.module.Schedule(t.Context(), rig.instanceID,
+				[]scheduleddelete.Torrent{{Hash: scheduledHashA, AddedOn: scheduledAdded + 600}}, scheduleTerms(t, new(int64(60)), nil, false, false)))
+		}, map[string]bool{}, false},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

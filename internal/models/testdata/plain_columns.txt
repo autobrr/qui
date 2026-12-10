@@ -585,6 +585,14 @@ run_results.run_kind
 run_results.seq
 run_results.torrent_hash
 run_results.torrent_name
+scheduled_deletes.added_on
+scheduled_deletes.block_cross_seeds
+scheduled_deletes.created_at
+scheduled_deletes.delete_files
+scheduled_deletes.instance_id
+scheduled_deletes.ratio
+scheduled_deletes.seeding_time_seconds
+scheduled_deletes.torrent_hash
 season_pack_runs.added_instance_id
 season_pack_runs.coverage
 season_pack_runs.created_at

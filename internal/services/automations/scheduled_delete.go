@@ -113,7 +113,7 @@ func (s *Service) stillScheduled(instanceID int, scheduled scheduledRules, ruleI
 	}
 	return slices.DeleteFunc(slices.Clone(hashes), func(hash string) bool {
 		current, ok := s.scheduledDeletes.Lookup(instanceID, hash)
-		return !ok || current.Terms != planned[hash].Terms
+		return !ok || current.Torrent != planned[hash].Torrent || current.Terms != planned[hash].Terms
 	})
 }
 

@@ -173,11 +173,11 @@ func (m *Module) List(instanceID int) []Schedule {
 }
 
 func (m *Module) Deleted(ctx context.Context, instanceID int, torrents []Deleted) {
-	gone := make([]string, 0, len(torrents))
+	gone := make([]Torrent, 0, len(torrents))
 	var failed int
 	var lastErr error
 	for _, torrent := range torrents {
-		gone = append(gone, torrent.Hash)
+		gone = append(gone, torrent.Torrent)
 		if !torrent.Terms.blockCrossSeeds {
 			continue
 		}
@@ -207,11 +207,11 @@ func (m *Module) HandleSyncUpdate(instanceID int, update qbt.SyncUpdate) {
 			}
 		}
 	}
-	var gone []string
+	var gone []Torrent
 	if len(scheduled) > 0 {
 		for _, torrent := range qbittorrent.NewHashIndex(update.Snapshot).Torrents(infohash.ParseAll(scheduled)) {
 			if schedule, ok := schedules[torrent.Hash]; ok && torrent.AddedOn != schedule.AddedOn {
-				gone = append(gone, torrent.Hash)
+				gone = append(gone, schedule.Torrent)
 			}
 		}
 	}
@@ -220,26 +220,52 @@ func (m *Module) HandleSyncUpdate(instanceID int, update qbt.SyncUpdate) {
 }
 
 func (m *Module) HandleTorrentsRemoved(instanceID int, hashes []string) {
-	m.dropForSync(instanceID, hashes)
+	m.mu.RLock()
+	schedules := m.byInstance[instanceID]
+	var gone []Torrent
+	for _, hash := range hashes {
+		if schedule, ok := schedules[hash]; ok {
+			gone = append(gone, schedule.Torrent)
+		}
+	}
+	m.mu.RUnlock()
+	m.dropForSync(instanceID, gone)
 }
 
 func (m *Module) HandleTrackerHealthUpdated(int) {}
 
 func (m *Module) HandleSyncError(int, error) {}
 
-func (m *Module) dropForSync(instanceID int, hashes []string) {
-	if len(hashes) == 0 {
+func (m *Module) dropForSync(instanceID int, torrents []Torrent) {
+	if len(torrents) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), dropTimeout)
 	defer cancel()
-	m.drop(ctx, instanceID, hashes)
+	m.drop(ctx, instanceID, torrents)
 }
 
-func (m *Module) drop(ctx context.Context, instanceID int, hashes []string) {
-	if err := m.Cancel(ctx, instanceID, hashes); err != nil {
-		log.Warn().Err(err).Int("instanceID", instanceID).Int("count", len(hashes)).Msg("scheduled delete: could not drop the schedules of torrents that are gone")
+func (m *Module) drop(ctx context.Context, instanceID int, torrents []Torrent) {
+	m.writeMu.Lock()
+	defer m.writeMu.Unlock()
+
+	m.mu.RLock()
+	hashes := make([]string, 0, len(torrents))
+	for _, torrent := range torrents {
+		if schedule, ok := m.byInstance[instanceID][torrent.Hash]; ok && schedule.Torrent == torrent {
+			hashes = append(hashes, torrent.Hash)
+		}
 	}
+	m.mu.RUnlock()
+	if len(hashes) == 0 {
+		return
+	}
+
+	if err := m.deleteRows(ctx, instanceID, hashes); err != nil {
+		log.Warn().Err(err).Int("instanceID", instanceID).Int("count", len(hashes)).Msg("scheduled delete: could not drop the schedules of torrents that are gone")
+		return
+	}
+	m.forget(instanceID, hashes)
 }
 
 func (m *Module) deleteRows(ctx context.Context, instanceID int, hashes []string) error {

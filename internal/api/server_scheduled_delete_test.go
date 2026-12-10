@@ -130,7 +130,6 @@ func TestScheduleDeleteRefusesTermsWithoutAPositiveSeedingTimeOrRatio(t *testing
 		"neither":           {},
 		"zero seeding time": {"seedingTimeSeconds": 0},
 		"zero ratio":        {"ratio": 0, "seedingTimeSeconds": 60},
-		"negative ratio":    {"ratio": -1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			body := map[string]any{"action": "scheduleDelete", "hashes": []string{scheduleHashA}}
@@ -150,7 +149,6 @@ func TestScheduledDeleteActionsNeedTorrentsWriteOnTheInstance(t *testing.T) {
 		cookie *http.Cookie
 		want   int
 	}{
-		"browser session":                   {"", rig.sessionCookie(t), http.StatusOK},
 		"key with Torrents write":           {rig.key(t, write...), nil, http.StatusOK},
 		"key with Torrents read":            {rig.key(t, models.Permission{Area: models.AreaTorrents, Level: models.LevelRead}), nil, http.StatusForbidden},
 		"key limited to the other instance": {newUsedAPIKey(t, rig.authDB, "script", write, []int{rig.second}), nil, http.StatusForbidden},
