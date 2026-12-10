@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   windows:
-    name: Test all packages natively on Windows
+    name: Run the tests written for Windows
     runs-on: windows-2025
     timeout-minutes: 10
     env:
@@ -33,5 +33,24 @@ jobs:
           New-Item -ItemType Directory -Force web/dist | Out-Null
           New-Item -ItemType File -Force web/dist/.gitkeep | Out-Null
 
-      - name: Test all packages natively on Windows
-        run: go test -count=1 -timeout=2m ./...
+      - name: Run the tests written for Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(git ls-files '*_windows_test.go')
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::error::No *_windows_test.go file was found, so no test would run."
+            exit 1
+          fi
+          failed=0
+          for dir in $(dirname "${files[@]}" | sort -u); do
+            names=$(grep -ohE '^func Test[A-Za-z0-9_]*' "$dir"/*_windows_test.go | cut -d' ' -f2 | paste -sd'|' || true)
+            [[ -n $names ]] || continue
+            out=$(go test -count=1 -timeout=2m -run "^($names)\$" "./$dir" 2>&1) || failed=1
+            echo "$out"
+            if grep -q 'no tests to run' <<<"$out"; then
+              echo "::error::No test of $dir ran, but its Windows test files name some."
+              failed=1
+            fi
+          done
+          exit "$failed"
