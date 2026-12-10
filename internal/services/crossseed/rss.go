@@ -1189,7 +1189,7 @@ func (s *Service) findRSSAnnouncementMatches(ctx context.Context, result jackett
 			continue
 		}
 		for _, torrent := range snapshot.torrents {
-			if gate.check(torrent, rssFilter) != sourcePass {
+			if gate.check(instanceID, torrent, rssFilter) != sourcePass {
 				continue
 			}
 			if sourceSize := searchSourceSize(torrent); sourceSize <= 0 || sourceSize != result.Size {

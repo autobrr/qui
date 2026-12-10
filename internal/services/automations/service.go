@@ -28,6 +28,7 @@ import (
 	"github.com/autobrr/qui/internal/services/crossseedroute"
 	"github.com/autobrr/qui/internal/services/externalprograms"
 	"github.com/autobrr/qui/internal/services/notifications"
+	"github.com/autobrr/qui/internal/services/scheduleddelete"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/releases"
 )
@@ -648,6 +649,8 @@ type Service struct {
 	clock             func() time.Time
 	trackerHealth     trackerHealthSource
 	pendingDeletes    pendingDeleteStore
+	scheduledDeletes  scheduledDeletes
+	scheduledRuleIDs  map[scheduleddelete.Terms]int
 }
 
 func NewService(cfg Config, instanceStore *models.InstanceStore, ruleStore *models.AutomationStore, activityStore *models.AutomationActivityStore, trackerCustomizationStore *models.TrackerCustomizationStore, syncManager *qbittorrent.SyncManager, notifier notifications.Notifier, externalProgramService *externalprograms.Service, crossMatcher CrossMatcher, backendPool *fsops.Pool) *Service {
@@ -831,7 +834,7 @@ func (s *Service) ApplyRuleNow(ctx context.Context, instanceID int, rule *models
 	if !rule.Enabled {
 		kind = runUnrecorded
 	}
-	activities, err := s.applyRules(context.WithoutCancel(ctx), instanceID, []*models.Automation{&liveRule}, true, kind)
+	activities, err := s.applyRules(context.WithoutCancel(ctx), instanceID, []*models.Automation{&liveRule}, true, kind, scheduledRules{})
 	if err != nil {
 		return nil, err
 	}
@@ -1534,13 +1537,17 @@ func (s *Service) applyForInstance(ctx context.Context, instanceID int, force bo
 	}
 	defer s.unlockRun(instanceID)
 
+	var scheduled scheduledRules
+	if !force {
+		scheduled = s.scheduledRules(instanceID)
+	}
 	rules, err := s.rulesOfInstance(ctx, instanceID)
 	if err != nil {
 		log.Error().Err(err).Int("instanceID", instanceID).Msg("automations: failed to load rules")
 		s.notifyAutomationFailure(ctx, instanceID, err)
 		return err
 	}
-	if len(rules) == 0 {
+	if len(rules) == 0 && len(scheduled.rules) == 0 {
 		return nil
 	}
 
@@ -1554,11 +1561,11 @@ func (s *Service) applyForInstance(ctx context.Context, instanceID int, force bo
 		}
 	}
 
-	dryActivity, err := s.applyRulesForInstance(ctx, instanceID, force, dryRunRules, true)
+	dryActivity, err := s.applyRules(ctx, instanceID, dryRunRules, force, runDry, scheduledRules{})
 	if err != nil {
 		return err
 	}
-	liveActivity, err := s.applyRulesForInstance(ctx, instanceID, force, liveRules, false)
+	liveActivity, err := s.applyRules(ctx, instanceID, liveRules, force, runRecorded, scheduled)
 	if err != nil {
 		return err
 	}
@@ -1597,11 +1604,12 @@ func (s *Service) applyRulesForInstance(ctx context.Context, instanceID int, for
 	if dryRun {
 		kind = runDry
 	}
-	return s.applyRules(ctx, instanceID, rules, force, kind)
+	return s.applyRules(ctx, instanceID, rules, force, kind, scheduledRules{})
 }
 
-func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*models.Automation, force bool, kind runKind) ([]*models.AutomationActivity, error) {
+func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*models.Automation, force bool, kind runKind, scheduled scheduledRules) ([]*models.AutomationActivity, error) {
 	dryRun := kind == runDry
+	rules = slices.Concat(scheduled.rules, rules)
 	if len(rules) == 0 {
 		return nil, nil
 	}
@@ -1745,6 +1753,7 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		skipWindow = s.skipWindow(instanceID, now)
 	}
 	scope := newRuleScope(eligibleRules, skipWindow, trackers)
+	scope.scheduled = scheduled
 
 	askRuleFacts(eligibleRules, torrents, evalCtx, scope)
 
@@ -1930,16 +1939,25 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		}
 	}
 	undeleted := infohash.NewSet()
+	var scheduledDone []scheduleddelete.Deleted
 	for _, group := range deletes {
 		actor := qbittorrent.Actor{Kind: qbittorrent.ActorAutomation, RuleName: group.rule.name}
 		deleteFiles, modeErr := deleteFilesForMode(group.mode)
 		for _, batch := range limitHashBatch(group.hashes, s.cfg.MaxBatchHashes) {
 			err := modeErr
 			if err == nil {
-				var held []string
-				batch, held, err = writeSkippingHeld(batch, func(batch []string) error {
-					return s.deleter.DeleteTorrents(ctx, instanceID, batch, deleteFiles, actor)
-				})
+				var (
+					batchActor qbittorrent.Actor
+					release    func()
+					held       []string
+				)
+				batchActor, batch, release, err = s.lockScheduled(ctx, instanceID, scheduled, group.rule.id, actor, batch)
+				if err == nil {
+					batch, held, err = writeSkippingHeld(batch, func(batch []string) error {
+						return s.deleter.DeleteTorrents(ctx, instanceID, batch, deleteFiles, batchActor)
+					})
+					release()
+				}
 				for _, hash := range held {
 					if parsed, err := infohash.Parse(hash); err == nil {
 						undeleted.Add(parsed)
@@ -1993,6 +2011,10 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 
 				for _, hash := range batch {
 					if pending, ok := deletions.byHash[hash]; ok {
+						torrent := torrentByHash[hash]
+						if schedule, ok := scheduled.scheduleOf(pending.rule.id, torrent); ok {
+							scheduledDone = append(scheduledDone, scheduleddelete.Deleted{Schedule: schedule, Name: torrent.Name, Tracker: scope.tracker(torrent)})
+						}
 						activity := deleteActivity(hash, pending, models.ActivityActionDeletedCondition, models.ActivityOutcomeSuccess, "condition matched")
 						summary.recordActivity(activity, 1)
 						if s.activityStore != nil {
@@ -2004,6 +2026,12 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 				}
 			}
 		}
+	}
+
+	if len(scheduledDone) > 0 {
+		doneCtx, cancelDone := context.WithTimeout(context.WithoutCancel(ctx), scheduledDoneTimeout)
+		s.scheduledDeletes.Deleted(doneCtx, instanceID, scheduledDone)
+		cancelDone()
 	}
 
 	var waitActivities []*models.AutomationActivity
@@ -3768,7 +3796,7 @@ func rulesWithTorrents(rules []*models.Automation, torrents []*qbt.Torrent, scop
 			answer := scope.answer(rule, torrent)
 			if answer == scopeSkipWindow {
 				inSkipWindow = true
-			} else if answer != scopeOtherTracker {
+			} else if answer != scopeOtherTracker && answer != scopeNotScheduled {
 				used[rule.ID] = struct{}{}
 			}
 		}

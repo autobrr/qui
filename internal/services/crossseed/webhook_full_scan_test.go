@@ -40,7 +40,7 @@ func (s fullScanner) match(ctx context.Context, input webhookCheckInput, content
 		}
 		pendingReads[instance.ID] = s.requestLocalReads(ctx, instance.ID, func(yield func(*qbt.Torrent) bool) {
 			for torrent := range viewTorrents(torrentsView) {
-				if !gate.check(torrent, webhookFilter).lasting() && !yield(torrent) {
+				if !gate.check(instance.ID, torrent, webhookFilter).lasting() && !yield(torrent) {
 					return
 				}
 			}

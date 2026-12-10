@@ -38,6 +38,8 @@ const (
 
 var (
 	deleteActions    = []string{"delete", "deleteWithFiles"}
+	scheduleActions  = []string{"scheduleDelete", "cancelScheduledDelete"}
+	scheduleFields   = []string{"seedingTimeSeconds", "ratio", "blockCrossSeeds"}
 	selectionFields  = []string{"action", "hashes", "targets", "selectAll", "filters", "search", "excludeHashes", "excludeTargets", "instanceIds", "deleteFiles"}
 	keptLimitEnds    = []string{"Stop", "EnableSuperSeeding"}
 	shareLimitFields = []string{"ratioLimit", "seedingTimeLimit", "inactiveSeedingTimeLimit"}
@@ -181,7 +183,7 @@ func bulkActions() []string {
 	}
 	var actions []string
 	for _, value := range actionSchema.Enum {
-		if action, ok := value.(string); ok && !slices.Contains(deleteActions, action) {
+		if action, ok := value.(string); ok && !slices.Contains(deleteActions, action) && !slices.Contains(scheduleActions, action) {
 			actions = append(actions, action)
 		}
 	}
@@ -204,7 +206,7 @@ var changeTorrentsInputSchema = sync.OnceValue(func() *jsonschema.Schema {
 	schema := mustSchema[changeTorrentsInput](filterSchemas())
 	options := &jsonschema.Schema{Type: "object", Properties: map[string]*jsonschema.Schema{}, AdditionalProperties: &jsonschema.Schema{Not: &jsonschema.Schema{}}}
 	for name, field := range bulkActionSchema().Properties {
-		if !slices.Contains(selectionFields, name) {
+		if !slices.Contains(selectionFields, name) && !slices.Contains(scheduleFields, name) {
 			options.Properties[name] = asJSONSchema(field)
 		}
 	}

@@ -137,7 +137,7 @@ func (s *Service) findAutobrrAnnouncementMatches(ctx context.Context, announcedN
 			log.Warn().Err(err).Int("instanceID", instance.ID).Msg("Failed to get torrents while planning autobrr apply")
 			continue
 		}
-		sources := s.autobrrApplySources(torrents, settings)
+		sources := s.autobrrApplySources(instance.ID, torrents, settings)
 		sourceReads := s.readLocalTorrents(ctx, instance.ID, sources)
 		for torrent := range sources {
 			sourceSize := searchSourceSize(torrent)
@@ -173,12 +173,12 @@ func (s *Service) findAutobrrAnnouncementMatches(ctx context.Context, announcedN
 	return matches
 }
 
-func (s *Service) autobrrApplySources(torrents []qbittorrent.CrossInstanceTorrentView, settings *models.CrossSeedAutomationSettings) iter.Seq[*qbt.Torrent] {
+func (s *Service) autobrrApplySources(instanceID int, torrents []qbittorrent.CrossInstanceTorrentView, settings *models.CrossSeedAutomationSettings) iter.Seq[*qbt.Torrent] {
 	gate := s.sourceGate()
 	filter := defaultsFor(triggerWebhook, settings).sourceFilter
 	return func(yield func(*qbt.Torrent) bool) {
 		for torrent := range viewTorrents(torrents) {
-			if gate.check(torrent, filter) == sourcePass && !yield(torrent) {
+			if gate.check(instanceID, torrent, filter) == sourcePass && !yield(torrent) {
 				return
 			}
 		}

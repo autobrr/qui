@@ -894,7 +894,7 @@ func (s *Service) refreshSearchQueue(ctx context.Context, state *searchRunState)
 	gate := s.sourceGate()
 	filtered := make([]*qbt.Torrent, 0, len(torrents))
 	for _, torrent := range torrents {
-		if answer := gate.check(torrent, state.opts.sourceFilter); answer == sourcePass || answer == sourceMovingOrChecking {
+		if answer := gate.check(state.opts.InstanceID, torrent, state.opts.sourceFilter); answer == sourcePass || answer == sourceMovingOrChecking {
 			filtered = append(filtered, torrent)
 		}
 	}
@@ -942,7 +942,7 @@ func (s *Service) refreshSearchQueue(ctx context.Context, state *searchRunState)
 				log.Warn().Err(allErr).Int("instanceID", state.opts.InstanceID).Str("kind", string(state.opts.Kind)).Msg("Failed to list all torrents for ensemble pack suppression; using run-scoped list")
 			}
 		}
-		if virtual := s.buildEnsembleSeasonCandidates(deduplicated, packSource, copyAddedOn); len(virtual) > 0 {
+		if virtual := s.buildEnsembleSeasonCandidates(state.opts.InstanceID, deduplicated, packSource, copyAddedOn); len(virtual) > 0 {
 			queue := make([]*qbt.Torrent, 0, len(searchable)+len(virtual))
 			queue = append(queue, searchable...)
 			queue = append(queue, virtual...)

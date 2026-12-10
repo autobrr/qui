@@ -135,7 +135,7 @@ func (s *Service) loadSearchSource(ctx context.Context, instanceID int, hash inf
 		return nil, nil, fmt.Errorf("%w: torrent %s not found in instance %d", ErrTorrentNotFound, hash, instanceID)
 	}
 	sourceTorrent := torrents[0]
-	if err := s.requireSource(sourceTorrent); err != nil {
+	if err := s.requireSource(instanceID, sourceTorrent); err != nil {
 		return nil, nil, err
 	}
 	return instance, sourceTorrent, nil

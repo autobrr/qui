@@ -90,7 +90,7 @@ func (s *Service) webhookMatchTorrents(ctx context.Context, instance *models.Ins
 			return err
 		}
 
-		gateAnswer := gate.check(torrent, webhookFilter)
+		gateAnswer := gate.check(instance.ID, torrent, webhookFilter)
 		if hasWebhookSourceFilters {
 			counts.add(torrent.Category, gateAnswer != sourceOutsideFilter)
 		}
