@@ -1306,7 +1306,7 @@ func (sm *SyncManager) editTorrents(ctx context.Context, instanceID int, hashes 
 		folders = sm.PrepareFolderCleanup(ctx, instanceID, cleanup.On(ids))
 	}
 	err = call(client, ids)
-	sm.instanceLocks.of(instanceID).noteEdit(formsOf(sm.torrentsNamed(ctx, instanceID, infohash.ParseAll(hashes))))
+	sm.noteEdit(instanceID)
 	if err != nil {
 		return err
 	}
@@ -2054,7 +2054,7 @@ func (sm *SyncManager) bulkAction(ctx context.Context, instanceID int, requested
 	}
 
 	if err == nil && action != "reannounce" {
-		sm.instanceLocks.of(instanceID).noteEdit(formsOf(targets))
+		sm.noteEdit(instanceID)
 		sm.syncAfterModification(instanceID, client, action)
 	}
 
@@ -2268,7 +2268,7 @@ func (sm *SyncManager) AddTorrent(ctx context.Context, instanceID int, fileConte
 		return nil, err
 	}
 
-	sm.instanceLocks.of(instanceID).noteEdit(nil)
+	sm.noteEdit(instanceID)
 	sm.syncAfterModification(instanceID, client, "add_torrent_from_memory")
 
 	return resp, nil
@@ -2285,7 +2285,7 @@ func (sm *SyncManager) AddTorrentFromURLs(ctx context.Context, instanceID int, u
 		return nil, fmt.Errorf("failed to add torrent(s) from %s: %w", addTorrentURLsErrorSummary(urls), hideURLs(err, urls))
 	}
 
-	sm.instanceLocks.of(instanceID).noteEdit(nil)
+	sm.noteEdit(instanceID)
 	sm.syncAfterModification(instanceID, client, "add_torrent_from_urls")
 
 	return resp, nil
@@ -2557,7 +2557,7 @@ func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int,
 			Msg("GetTorrentFilesBatch completed")
 	}
 
-	if read.AfterAdd {
+	if read.AfterAdd || read.Failures {
 		return filesByHash, errors.Join(fetchErrors...)
 	}
 
@@ -3207,7 +3207,7 @@ func (sm *SyncManager) runDebouncedSync(instanceID int, client *Client, operatio
 	}
 }
 
-func (sm *SyncManager) stopDebouncedSyncs() {
+func (sm *SyncManager) StopSyncsAfterWrites() {
 	sm.syncDebounceMu.Lock()
 	sm.debounceStopped = true
 	for _, timer := range sm.debouncedSyncTimers {
@@ -3967,7 +3967,7 @@ func (sm *SyncManager) CreateCategory(ctx context.Context, instanceID int, name 
 	if err != nil {
 		return err
 	}
-	defer finish(nil)
+	defer finish()
 	if err := client.api.CreateCategoryCtx(ctx, name, path); err != nil {
 		return err
 	}

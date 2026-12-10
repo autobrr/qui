@@ -31,9 +31,10 @@ type Request struct {
 	StartedBy StartedBy
 	RuleID    *int
 
-	groups     GroupFinder
-	replanning int64
-	read       map[infohash.Hash]*source
+	groups         GroupFinder
+	replanning     int64
+	folderOfOldest bool
+	read           map[infohash.Hash]*source
 }
 
 type RefusalError struct {
@@ -69,20 +70,6 @@ type planned struct {
 	leftAtPath int
 	versions   []infohash.Hash
 	linked     func(context.Context) int
-}
-
-func (p *planned) held() []infohash.Hash {
-	var held []infohash.Hash
-	for _, src := range p.group {
-		for _, raw := range [...]string{src.torrent.Hash, src.torrent.InfohashV1, src.torrent.InfohashV2} {
-			if hash, err := infohash.Parse(raw); err == nil {
-				held = append(held, hash)
-			}
-		}
-	}
-	held = append(held, p.stay...)
-	held = append(held, p.left...)
-	return append(held, p.versions...)
 }
 
 func (s *Service) endpoints(ctx context.Context, req Request) (source, target *models.Instance, way Way, err error) {
@@ -145,16 +132,20 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	if err != nil {
 		return nil, err
 	}
+	folderFrom := src
+	if req.folderOfOldest {
+		folderFrom = oldestOf(group)
+	}
 
 	targetFiles, err := s.deps.Files.GetBackend(ctx, target.ID)
 	if err != nil {
 		return nil, fmt.Errorf("read the files of %s: %w", target.Name, err)
 	}
-	placement, folderOf, err := s.groupFolder(ctx, req.Placement, target, targetFiles, group, src)
+	placement, folderOf, err := s.groupFolder(ctx, req.Placement, target, targetFiles, group, folderFrom)
 	if err != nil {
 		return nil, err
 	}
-	members, err := s.members(ctx, source, target, group, placement, req.Placement, folderOf)
+	members, err := s.members(ctx, source, target, group, hash, placement, req.Placement, folderOf)
 	if err != nil {
 		return nil, err
 	}
@@ -163,6 +154,7 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 	}
 
 	options := req.Options
+	options.FolderOfOldest = req.folderOfOldest
 	if options.After == "" {
 		options.After = AfterRemoveWithFiles
 	}
@@ -176,15 +168,8 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 			options.LeavesLinked = append(options.LeavesLinked, hash.String())
 		}
 	}
-	options.LeftEntry = len(group) == 1 && req.groups == nil && slices.ContainsFunc(s.deps.Store.LeftCrossSeeds(source.ID, src.hash),
-		func(e LeftCrossSeed) bool { return e.TargetInstanceID == target.ID })
-	linked := func(context.Context) int { return 0 }
-	if options.LeftEntry && (way == WayLocal || way == WaySFTP) {
-		linked = func(ctx context.Context) int {
-			links, _ := s.linksFor(ctx, source.ID, src.hash, target, targetFiles.Paths(), src.files)
-			return linksLand(ctx, targetFiles, members[0].Placement.SavePath, links)
-		}
-	}
+	var linked func(context.Context) int
+	options.LeftEntry, linked = s.leftLinksOf(source.ID, target, way, targetFiles, group, members)
 	leaveFilesToSource(members, way, options.After, len(stay)+len(left) > 0)
 	startedBy := req.StartedBy
 	if startedBy == "" {
@@ -206,6 +191,27 @@ func (s *Service) check(ctx context.Context, req Request) (*planned, error) {
 		Members:          members,
 		Size:             src.torrent.Size,
 	}}, nil
+}
+
+func (s *Service) leftLinksOf(sourceID int, target *models.Instance, way Way, targetFiles fsops.Backend, group []*source,
+	members []Member) (bool, func(context.Context) int) {
+	none := func(context.Context) int { return 0 }
+	if !slices.ContainsFunc(group, func(src *source) bool {
+		return slices.ContainsFunc(s.deps.Store.LeftCrossSeeds(sourceID, src.hash), func(e LeftCrossSeed) bool { return e.TargetInstanceID == target.ID })
+	}) {
+		return false, none
+	}
+	if way != WayLocal && way != WaySFTP {
+		return true, none
+	}
+	return true, func(ctx context.Context) int {
+		land := map[string]bool{}
+		for i, src := range group {
+			links, _ := s.linksFor(ctx, sourceID, src.hash, target, targetFiles.Paths(), src.files)
+			linksLand(ctx, targetFiles, members[i].Placement.SavePath, links, land)
+		}
+		return len(land)
+	}
 }
 
 func (s *Service) groupFolder(ctx context.Context, req PlacementRequest, target *models.Instance, targetFiles fsops.Backend, group []*source,
@@ -444,7 +450,10 @@ func (s *Service) readSource(ctx context.Context, instanceID int, hash infohash.
 	if err != nil || torrent == nil {
 		return nil, err
 	}
-	files, err := s.deps.Sync.GetTorrentFiles(ctx, instanceID, hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh()})
+	files, err := s.deps.Sync.GetTorrentFiles(ctx, instanceID, hash.String(), qbittorrent.FileListRead{Freshness: qbittorrent.FilesFresh(), Failures: true})
+	if errors.Is(err, qbt.ErrTorrentNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("read the files of the torrent: %w", err)
 	}
@@ -452,6 +461,9 @@ func (s *Service) readSource(ctx context.Context, instanceID int, hash infohash.
 		return nil, nil
 	}
 	export, _, _, err := s.deps.Sync.ExportTorrent(ctx, instanceID, hash.String())
+	if errors.Is(err, qbt.ErrTorrentNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("export the torrent: %w", err)
 	}

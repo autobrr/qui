@@ -309,21 +309,21 @@ func TestStopEndsTheBatchAndCountsTheTickedCrossSeedsThatAStartedTransferMoves(t
 }
 
 type groupsFailOnce struct {
-	transfer.GroupFinder
+	transfer.SharerFinder
 	failed atomic.Bool
 }
 
-func (g *groupsFailOnce) FindDeleteMatches(ctx context.Context, selection map[int][]string) (*crossseed.DeleteMatchesResponse, error) {
+func (g *groupsFailOnce) FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*crossseed.DeleteMatchesResponse, error) {
 	if g.failed.CompareAndSwap(false, true) {
 		return nil, errors.New("the index is busy")
 	}
-	return g.GroupFinder.FindDeleteMatches(ctx, selection)
+	return g.SharerFinder.FindSourceMatches(ctx, instanceID, hashes)
 }
 
 func TestABatchTriesATorrentOnceMoreAfterAFailure(t *testing.T) {
 	r := newRigOn(t, onDisk, onDisk)
 	items := r.seedItems(1)
-	r.deps.Groups = &groupsFailOnce{GroupFinder: r.deps.Groups}
+	r.deps.Groups = &groupsFailOnce{SharerFinder: r.deps.Groups}
 	r.restart()
 
 	b := r.runBatch(r.batch(items...))

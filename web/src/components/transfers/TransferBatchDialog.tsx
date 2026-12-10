@@ -175,6 +175,7 @@ export function TransferBatchDialog({ open, onOpenChange, onStarted, sourceInsta
             {request !== null && createsCategories && <Note>{t("batch.newCategories", { instance: target })}</Note>}
             {shown && !shown.freeKnown && <Note>{t("summary.freeUnknown")}</Note>}
             {shown?.freeKnown && shown.otherFolders && <Note>{t("batch.freeAt", { folder: incognito.savePath(shown.freeAt) })}</Note>}
+            {shown && current && shown.linkedTorrents > 0 && <Note>{t("batch.linkedTorrents", { count: shown.linkedTorrents, target })}</Note>}
           </div>
         </section>
       </div>

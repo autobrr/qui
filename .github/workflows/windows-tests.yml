@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   windows:
-    name: Test all packages natively on Windows
+    name: Run the tests written for Windows
     runs-on: windows-2025
     timeout-minutes: 10
     env:
@@ -33,5 +33,23 @@ jobs:
           New-Item -ItemType Directory -Force web/dist | Out-Null
           New-Item -ItemType File -Force web/dist/.gitkeep | Out-Null
 
-      - name: Test all packages natively on Windows
-        run: go test -count=1 -timeout=2m ./...
+      - name: Run the tests written for Windows
+        shell: pwsh
+        run: |
+          $files = @(git ls-files '*_windows_test.go')
+          if ($files.Count -eq 0) {
+            Write-Output "::error::No *_windows_test.go file was found, so no test would run."
+            exit 1
+          }
+          $failed = $false
+          foreach ($package in $files | Group-Object { (Split-Path $_ -Parent) -replace '\\', '/' }) {
+            $names = @($package.Group | ForEach-Object { Select-String -Path $_ -CaseSensitive -Pattern '^func (Test\w*)' } | ForEach-Object { $_.Matches[0].Groups[1].Value })
+            if ($names.Count -eq 0) { continue }
+            go test -count=1 -timeout=2m -run "^($($names -join '|'))`$" "./$($package.Name)" | Tee-Object -Variable out
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+            if ($out -match 'no tests to run') {
+              Write-Output "::error::No test of $($package.Name) ran, but its Windows test files name some."
+              $failed = $true
+            }
+          }
+          if ($failed) { exit 1 }

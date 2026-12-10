@@ -840,5 +840,29 @@
       "empty": "Encara no hi ha missatges. Els resultats d'aquesta sessió es mostren aquí.",
       "now": "ara"
     }
+  },
+  "shortcuts": {
+    "commands": {
+      "openDashboard": "Obre el Tauler",
+      "openStatistics": "Obre Estadístiques",
+      "openSearch": "Obre Cerca",
+      "openCrossSeed": "Obre Cross-Seed",
+      "openAutomations": "Obre Automatitzacions",
+      "openTransfers": "Obre Transferències",
+      "openBackups": "Obre Còpies de seguretat",
+      "openRss": "Obre RSS",
+      "openSettings": "Obre Configuració",
+      "openLogs": "Obre Registres",
+      "openInstance1": "Obre la instància 1",
+      "openInstance2": "Obre la instància 2",
+      "openInstance3": "Obre la instància 3",
+      "openInstance4": "Obre la instància 4",
+      "openInstance5": "Obre la instància 5",
+      "openInstance6": "Obre la instància 6",
+      "openInstance7": "Obre la instància 7",
+      "openInstance8": "Obre la instància 8",
+      "openInstance9": "Obre la instància 9",
+      "openUnified": "Obre Unificat"
+    }
   }
 }

@@ -73,6 +73,7 @@ func (s *Service) requestOf(ctx context.Context, record *Record) (Request, error
 		Options:          Options{After: record.Options.After, LeaveStopped: record.Options.LeaveStopped, ForcedWay: record.Options.ForcedWay},
 		StartedBy:        record.StartedBy,
 		RuleID:           record.RuleID,
+		folderOfOldest:   record.Options.FolderOfOldest,
 	}, nil
 }
 

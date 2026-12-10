@@ -123,7 +123,7 @@ func (s *Service) AnalyzeTorrentForSearchAsync(ctx context.Context, instanceID i
 		return nil, fmt.Errorf("%w: torrent %s not found in instance %d", ErrTorrentNotFound, requested, instanceID)
 	}
 	sourceTorrent := torrents[0]
-	if err := s.requireSource(sourceTorrent); err != nil {
+	if err := s.requireSource(instanceID, sourceTorrent); err != nil {
 		return nil, err
 	}
 	hash := sourceTorrent.Hash

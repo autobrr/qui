@@ -38,6 +38,7 @@ const scenario = vi.hoisted(() => ({
   streamError: null as string | null,
   streamRetrying: false,
   showsPreviousScope: false,
+  isLoading: false,
   isLoadingMore: false,
   hasLoadedAll: true,
 }))
@@ -169,7 +170,7 @@ vi.mock("@/hooks/useTorrentsList", () => {
         serverState: null,
         get capabilities() { return scenario.capabilities },
         useSubcategories: false,
-        isLoading: false,
+        get isLoading() { return scenario.isLoading },
         get showsPreviousScope() { return scenario.showsPreviousScope },
         isCachedData: false,
         isStaleData: false,
@@ -208,10 +209,16 @@ function checkedRows(container: HTMLElement) {
 }
 
 let publishedTarget: ActionTarget | undefined
+let publishedSwitching: boolean | undefined
 let bulkPick: ReturnType<typeof useBulkActions>["pick"] = () => {}
+let bulkCanRun: ReturnType<typeof useBulkActions>["canRun"] = () => ({ canRun: false, reason: "empty" })
 function PublishedTargetProbe() {
-  publishedTarget = useTorrentSelectionSummary()?.actionTarget
-  bulkPick = useBulkActions().pick
+  const summary = useTorrentSelectionSummary()
+  publishedTarget = summary?.actionTarget
+  publishedSwitching = summary?.listFacts.isSwitching
+  const bulk = useBulkActions()
+  bulkPick = bulk.pick
+  bulkCanRun = bulk.canRun
   return null
 }
 
@@ -252,6 +259,8 @@ describe("TorrentTableOptimized smoke", () => {
     scenario.rows = undefined
     scenario.capabilities = undefined
     scenario.showsPreviousScope = false
+    scenario.isLoading = false
+    scenario.isLoadingMore = false
   })
 
   it("renders a row for each torrent", () => {
@@ -284,6 +293,18 @@ describe("TorrentTableOptimized smoke", () => {
 
     expect(publishedTarget?.kind).not.toBe("selectAll")
     expect(checkedRows(container)).toEqual([])
+    expect(publishedSwitching).toBe(true)
+    expect(bulkCanRun("torrent.pause", { kind: "ticks", hashes: ["hash-aaa"], count: 1, previewTorrents: [torrents[0]] })).toEqual({ canRun: false, reason: "switching" })
+  })
+
+  it("publishes isSwitching while an instance switch loads, and clears it once loaded", () => {
+    scenario.isLoading = true
+    const view = renderTable()
+    expect(publishedSwitching).toBe(true)
+
+    scenario.isLoading = false
+    view.rerender(<TorrentTableOptimized instanceId={2} filters={makeFilters()} />)
+    expect(publishedSwitching).toBe(false)
   })
 
   it("clears column filters without clearing sidebar filters or sorting", () => {
@@ -586,7 +607,7 @@ describe("TorrentTableOptimized Copy groups", () => {
       expect(onTorrentSelect).toHaveBeenLastCalledWith(rows[0])
 
       fireEvent.contextMenu(within(view.container).getByText("Alpha Copy Of Delta"))
-      act(() => bulkPick({ action: "renameTorrent" }))
+      act(() => bulkPick("torrent.rename"))
 
       const input = await view.findByDisplayValue("Delta Release")
       expect((input as HTMLInputElement).value).toBe("Delta Release")

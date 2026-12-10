@@ -53,7 +53,7 @@ func (s *Service) findManualTargetCandidate(ctx context.Context, req *FindCandid
 		if !torrentHasHash(torrent, want) {
 			continue
 		}
-		switch s.sourceGate().check(torrent, sourceFilter{}) {
+		switch s.sourceGate().check(instanceID, torrent, sourceFilter{}) {
 		case sourceIncomplete:
 			return nil, fmt.Errorf("%w: manual match target %q is not complete", ErrTorrentNotComplete, torrent.Name)
 		case sourceErrored:
@@ -169,7 +169,7 @@ func (s *Service) ManualMatchProposals(ctx context.Context, instanceID int, torr
 			requestedTorrent = torrent
 			continue
 		}
-		if s.sourceGate().check(torrent, sourceFilter{}) != sourcePass {
+		if s.sourceGate().check(instanceID, torrent, sourceFilter{}) != sourcePass {
 			continue
 		}
 		entry := coarseEntry{torrent: torrent}

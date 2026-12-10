@@ -21,7 +21,7 @@ func (s *Service) catalogAddPlan(candidate CrossSeedCandidate, incomingRelease *
 		return nil, "file-evidence source binding mismatch"
 	}
 	torrent := candidate.Torrents[0]
-	if s.sourceGate().check(torrent, req.sourceFilter) != sourcePass {
+	if s.sourceGate().check(candidate.InstanceID, torrent, req.sourceFilter) != sourcePass {
 		return nil, "bound source incomplete or ineligible"
 	}
 	files := filesByHash[p.SourceHash.String()]

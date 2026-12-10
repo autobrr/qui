@@ -10,22 +10,11 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 import { bottomBarAllowlist, bottomBarSelectors } from './scripts/bottom-bar-guard.mjs'
-import { buttonIconSize } from './scripts/button-icon-size-rule.mjs'
 import { clientSettingGuard } from './scripts/client-settings-guard.mjs'
 import { listFilterExemptions, listFilterSelectors } from './scripts/list-filter-guard.mjs'
-import { disableReason } from './scripts/disable-reason-rule.mjs'
-import { effectHookShape } from './scripts/effect-hook-shape-rule.mjs'
-import { entryFiles } from './scripts/entry-files-rule.mjs'
-import { incognitoScreen } from './scripts/incognito-screen-rule.mjs'
-import { layerOrder } from './scripts/layer-order-rule.mjs'
-import { noComments } from './scripts/no-comments-rule.mjs'
-import { noDirectEffect } from './scripts/no-direct-effect-rule.mjs'
-import { noNativeTitle } from './scripts/no-native-title-rule.mjs'
-import { noPartialMediaQueryMock } from './scripts/no-partial-media-query-mock-rule.mjs'
-import { noRawTable } from './scripts/no-raw-table-rule.mjs'
-import { headerBrandGuardedFiles, headerBrandImportPattern, pageHeaderInternalImportPattern, pageHeaderOwnerFiles, pageShellSelectors } from './scripts/page-shell-guard.mjs'
 import { bottomSheetSelector, modalImportPatterns, withModalGuard } from './scripts/modal-guard.mjs'
-import { themeLook } from './scripts/theme-look-rule.mjs'
+import { headerBrandGuardedFiles, headerBrandImportPattern, pageHeaderInternalImportPattern, pageHeaderOwnerFiles, pageShellSelectors } from './scripts/page-shell-guard.mjs'
+import { quiPlugin } from './scripts/qui-plugin.mjs'
 
 const copyGroupImportPattern = {
   regex: '(^|/)copy-groups$',
@@ -177,12 +166,14 @@ const pageSelectors = [
 const layers = ['types', 'utils', 'config', 'i18n', 'lib', 'contexts', 'hooks', 'components', 'layouts', 'pages', 'routes']
 
 const effectHooks = {
+  'src/hooks/useCommandOwner.ts': 'Registers a Command owner with the shortcut listener while the owner is mounted.',
   'src/hooks/useDebounce.ts': 'Gives a value after it has stayed the same for a delay.',
   'src/hooks/useDelayedVisibility.ts': 'Says when the tab has been hidden for a delay.',
   'src/hooks/useInstanceLayout.ts': 'Tells the app shell which instance the open page shows.',
   'src/hooks/useLastDayPeriod.ts': 'Gives the last 24 hours, and moves them on after each history write while the tab is visible.',
   'src/hooks/useNow.ts': 'Gives the time, and renders again each minute.',
   'src/hooks/usePageTitle.ts': 'Passes the title detail and the speeds of the open page to the tab title.',
+  'src/hooks/useShortcutListener.ts': 'Attaches the window keydown listener for keyboard shortcuts while the app shell is mounted.',
   'src/hooks/useTabTitle.ts': 'Writes the browser tab title.',
   'src/hooks/useToastCenter.ts': 'Runs the clock of each toast on screen, and forgets the toasts when Incognito mode turns on.',
 }
@@ -379,7 +370,7 @@ export default withModalGuard(tseslint.config([
     },
   },
   {
-    plugins: { qui: { rules: { 'button-icon-size': buttonIconSize, 'disable-reason': disableReason, 'effect-hook-shape': effectHookShape, 'entry-files': entryFiles, 'incognito-screen': incognitoScreen, 'layer-order': layerOrder, 'no-comments': noComments, 'no-direct-effect': noDirectEffect, 'no-native-title': noNativeTitle, 'no-partial-media-query-mock': noPartialMediaQueryMock, 'no-raw-table': noRawTable, 'theme-look': themeLook } } },
+    plugins: { qui: quiPlugin },
     rules: {
       'qui/disable-reason': 'error',
       'qui/no-comments': 'error',
@@ -410,6 +401,13 @@ export default withModalGuard(tseslint.config([
     files: ['src/**/*.generated.ts'],
     rules: {
       'qui/no-comments': 'off',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx,js,jsx}'],
+    ignores: ['**/*.test.{ts,tsx,js,jsx}', '**/__tests__/**', 'src/test/**', 'src/lib/shortcuts/listener.ts'],
+    rules: {
+      'qui/no-key-listener': 'error',
     },
   },
   {

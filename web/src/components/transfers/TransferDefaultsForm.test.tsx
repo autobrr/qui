@@ -4,13 +4,14 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { HttpResponse, http } from "msw"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "@/i18n"
 import { useInstances } from "@/hooks/useInstances"
+import { useIncognito } from "@/lib/incognito"
 import type { TransferDefaults } from "@/lib/transfers-api"
 import { server } from "@/test/msw/server"
 
@@ -18,6 +19,9 @@ import { TransferDefaultsForm } from "./TransferDefaultsForm"
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("sonner", () => ({ toast }))
+
+const incognito = vi.hoisted(() => ({ on: false }))
+vi.mock("@/lib/incognito/mode", () => ({ useIncognitoMode: () => [incognito.on, () => {}] }))
 
 const factory: TransferDefaults = {
   targetInstanceId: null, savePath: "", savePathFromSource: false, category: "", categoryFromSource: true, tags: [], tagsFromSource: true,
@@ -50,6 +54,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  incognito.on = false
   cleanup()
   vi.clearAllMocks()
 })
@@ -201,5 +206,37 @@ describe("TransferDefaultsForm", () => {
     await waitFor(() => expect(saved).toHaveLength(1))
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Target instance" }).textContent).toContain("No instance"))
     expect(save.disabled).toBe(true)
+  })
+
+  it("masks the Category list and a saved category in incognito mode while saving the real category", async () => {
+    incognito.on = true
+    const savedCategory = "planted-saved-cat"
+    const targetCategory = "planted-target-cat"
+    const fake = renderHook(() => useIncognito()).result.current
+    const fakeSaved = fake.category(savedCategory)
+    const fakeTarget = fake.category(targetCategory)
+    stored = { ...factory, targetInstanceId: 2, category: savedCategory, categoryFromSource: false }
+    server.use(http.get("*/api/instances/:id/categories", () => HttpResponse.json({
+      [savedCategory]: { name: savedCategory, savePath: "" },
+      [targetCategory]: { name: targetCategory, savePath: "" },
+    })))
+    renderForm()
+
+    const category = await screen.findByRole("combobox", { name: "Category" })
+    expect(category.textContent).toContain(fakeSaved)
+    expect(document.body.textContent).not.toContain(savedCategory)
+
+    fireEvent.keyDown(category, { key: "Enter" })
+    const option = await screen.findByRole("option", { name: fakeTarget })
+    expect(document.body.textContent).not.toContain(savedCategory)
+    expect(document.body.textContent).not.toContain(targetCategory)
+
+    fireEvent.click(option)
+    expect(category.textContent).toContain(fakeTarget)
+    expect(document.body.textContent).not.toContain(targetCategory)
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]).toMatchObject({ category: targetCategory, categoryFromSource: false })
   })
 })

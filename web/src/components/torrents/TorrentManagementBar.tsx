@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { QUEUE_BULK_ACTION_IDS, type BulkActionId } from "@/lib/bulk-actions"
 import type { ActionTarget } from "@/lib/torrent-selection"
 import {
   ArrowDown,
@@ -32,9 +33,8 @@ import {
   Tag,
   Trash2
 } from "lucide-react"
-import { memo, useCallback, type ReactNode } from "react"
+import { memo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { TORRENT_ACTIONS } from "./bulk-actions/bulk-action-requests"
 import { useBulkActions } from "./bulk-actions/bulk-actions-context"
 
 interface TorrentManagementBarProps {
@@ -50,11 +50,7 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
   const { count: selectionCount, previewTorrents: selectedTorrents } = actionTarget
   const isAllSelected = actionTarget.kind === "selectAll"
   const hasActionScope = typeof instanceId === "number" && instanceId >= 0
-  const { pick, warm, isPending } = useBulkActions()
-
-  const handleQueueAction = useCallback((action: "topPriority" | "increasePriority" | "decreasePriority" | "bottomPriority") => {
-    pick({ action })
-  }, [pick])
+  const { pick, warm, canRun } = useBulkActions()
 
   const hasSelection = selectionCount > 0 || isAllSelected
 
@@ -62,13 +58,18 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
     return null
   }
 
+  const isDisabled = (id: BulkActionId) => !canRun(id, actionTarget).canRun
   const seqDlStates = selectedTorrents.map(torrent => torrent.seq_dl)
   const allSeqDlEnabled = seqDlStates.length > 0 && seqDlStates.every(state => state === true)
+  const seqDlAction: BulkActionId = allSeqDlEnabled ? "torrent.sequential-download-off" : "torrent.sequential-download-on"
   const tmmStates = selectedTorrents.map(torrent => torrent.auto_tmm)
   const allTmmEnabled = tmmStates.length > 0 && tmmStates.every(state => state === true)
   const tmmMixed = tmmStates.length > 0 && !tmmStates.every(state => state === allTmmEnabled)
+  const tmmAction: BulkActionId = allTmmEnabled ? "torrent.auto-tmm-off" : "torrent.auto-tmm-on"
   const asksFirst = selectionCount > 1
   const countSuffix = selectionCount > 1 ? ` (${selectionCount})` : ""
+  const queueDisabled = QUEUE_BULK_ACTION_IDS.every(isDisabled)
+  const limitsDisabled = isDisabled("torrent.set-share-limits") && isDisabled("torrent.set-speed-limits")
 
   return (
     <div
@@ -86,37 +87,40 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
       </div>
 
       <div className="flex items-center gap-1">
-        <BarButton label={t("managementBar.resume")} onClick={() => pick({ action: TORRENT_ACTIONS.RESUME })}>
+        <BarButton label={t("managementBar.resume")} onClick={() => pick("torrent.resume")} disabled={isDisabled("torrent.resume")}>
           <Play className="h-4 w-4" />
         </BarButton>
-        <BarButton label={t("managementBar.pause")} onClick={() => pick({ action: TORRENT_ACTIONS.PAUSE })}>
+        <BarButton label={t("managementBar.pause")} onClick={() => pick("torrent.pause")} disabled={isDisabled("torrent.pause")}>
           <Pause className="h-4 w-4" />
         </BarButton>
         <BarButton
           label={asksFirst ? t("managementBar.forceRecheckDialog") : t("managementBar.forceRecheck")}
-          onClick={() => pick({ action: TORRENT_ACTIONS.RECHECK })}
+          onClick={() => pick("torrent.recheck")}
+          disabled={isDisabled("torrent.recheck")}
         >
           <CheckCircle className="h-4 w-4" />
         </BarButton>
         <BarButton
           label={asksFirst ? t("managementBar.reannounceDialog") : t("managementBar.reannounce")}
-          onClick={() => pick({ action: TORRENT_ACTIONS.REANNOUNCE })}
+          onClick={() => pick("torrent.reannounce")}
+          disabled={isDisabled("torrent.reannounce")}
         >
           <Radio className="h-4 w-4" />
         </BarButton>
         <BarButton
           label={allSeqDlEnabled ? t("managementBar.sequentialDownload.disable") : t("managementBar.sequentialDownload.enable")}
-          onClick={() => pick({ action: TORRENT_ACTIONS.TOGGLE_SEQUENTIAL_DOWNLOAD, enable: !allSeqDlEnabled })}
+          onClick={() => pick(seqDlAction)}
+          disabled={isDisabled(seqDlAction)}
         >
           <Blocks className="h-4 w-4" />
         </BarButton>
-        <BarButton label={t("managementBar.setTags")} onClick={() => pick({ action: "setTags" })} onIntent={() => warm("setTags")}>
+        <BarButton label={t("managementBar.setTags")} onClick={() => pick("torrent.set-tags")} onIntent={() => warm("setTags")} disabled={isDisabled("torrent.set-tags")}>
           <Tag className="h-4 w-4" />
         </BarButton>
-        <BarButton label={t("managementBar.setCategory")} onClick={() => pick({ action: "setCategory" })}>
+        <BarButton label={t("managementBar.setCategory")} onClick={() => pick("torrent.set-category")} disabled={isDisabled("torrent.set-category")}>
           <Folder className="h-4 w-4" />
         </BarButton>
-        <BarButton label={t("managementBar.setLocation")} onClick={() => pick({ action: "setLocation" })} disabled={isPending}>
+        <BarButton label={t("managementBar.setLocation")} onClick={() => pick("torrent.set-location")} disabled={isDisabled("torrent.set-location")}>
           <FolderOpen className="h-4 w-4" />
         </BarButton>
 
@@ -124,7 +128,7 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
           <Tooltip>
             <TooltipTrigger asChild>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" aria-label={t("managementBar.queuePriority")}>
+                <Button variant="ghost" size="sm" aria-label={t("managementBar.queuePriority")} disabled={queueDisabled}>
                   <List className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -132,19 +136,19 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
             <TooltipContent>{t("managementBar.queuePriority")}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="center">
-            <DropdownMenuItem onClick={() => handleQueueAction("topPriority")}>
+            <DropdownMenuItem onClick={() => pick("torrent.top-priority")} disabled={isDisabled("torrent.top-priority")}>
               <ChevronsUp className="h-4 w-4 mr-2" />
               {t("managementBar.topPriority")}{countSuffix}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleQueueAction("increasePriority")}>
+            <DropdownMenuItem onClick={() => pick("torrent.increase-priority")} disabled={isDisabled("torrent.increase-priority")}>
               <ArrowUp className="h-4 w-4 mr-2" />
               {t("managementBar.increasePriority")}{countSuffix}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleQueueAction("decreasePriority")}>
+            <DropdownMenuItem onClick={() => pick("torrent.decrease-priority")} disabled={isDisabled("torrent.decrease-priority")}>
               <ArrowDown className="h-4 w-4 mr-2" />
               {t("managementBar.decreasePriority")}{countSuffix}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleQueueAction("bottomPriority")}>
+            <DropdownMenuItem onClick={() => pick("torrent.bottom-priority")} disabled={isDisabled("torrent.bottom-priority")}>
               <ChevronsDown className="h-4 w-4 mr-2" />
               {t("managementBar.bottomPriority")}{countSuffix}
             </DropdownMenuItem>
@@ -155,7 +159,7 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
           <Tooltip>
             <TooltipTrigger asChild>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" aria-label={t("managementBar.limits")}>
+                <Button variant="ghost" size="sm" aria-label={t("managementBar.limits")} disabled={limitsDisabled}>
                   <Share2 className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -163,11 +167,11 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
             <TooltipContent>{t("managementBar.limits")}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent>
-            <DropdownMenuItem onClick={() => pick({ action: "setShareLimit" })}>
+            <DropdownMenuItem onClick={() => pick("torrent.set-share-limits")} disabled={isDisabled("torrent.set-share-limits")}>
               <Sprout className="mr-2 h-4 w-4" />
               {t("managementBar.setShareLimit")}{countSuffix}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => pick({ action: "setSpeedLimits" })}>
+            <DropdownMenuItem onClick={() => pick("torrent.set-speed-limits")} disabled={isDisabled("torrent.set-speed-limits")}>
               <Gauge className="mr-2 h-4 w-4" />
               {t("managementBar.setSpeedLimit")}{countSuffix}
             </DropdownMenuItem>
@@ -176,14 +180,16 @@ export const TorrentManagementBar = memo(function TorrentManagementBar({
 
         <BarButton
           label={tmmMixed ? t("managementBar.tmm.enableMixed") : allTmmEnabled ? t("managementBar.tmm.disable") : t("managementBar.tmm.enable")}
-          onClick={() => pick({ action: TORRENT_ACTIONS.TOGGLE_AUTO_TMM, enable: !allTmmEnabled })}
+          onClick={() => pick(tmmAction)}
+          disabled={isDisabled(tmmAction)}
         >
           <Settings2 className="h-4 w-4" />
         </BarButton>
         <BarButton
           label={t("managementBar.delete")}
-          onClick={() => pick({ action: TORRENT_ACTIONS.DELETE })}
+          onClick={() => pick("torrent.delete")}
           onIntent={() => warm("delete")}
+          disabled={isDisabled("torrent.delete")}
           className="text-destructive hover:text-destructive"
         >
           <Trash2 className="h-4 w-4" />

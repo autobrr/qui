@@ -97,7 +97,7 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 			j.logf("%s", stayLine(n, j.source, j.target))
 		}
 		linked := slices.DeleteFunc(left, func(hash infohash.Hash) bool { return !stays.Has(hash) || slices.Contains(atPath, hash) })
-		return w.keep(ctx, stays, added, slices.Concat(stay, linked))
+		return w.keep(ctx, stays, added, slices.Concat(stay, linked), atPath)
 	}
 	j.logf("The source changed while the Transfer waited: %s. qui planned the Transfer again.", strings.Join(changes, ", "))
 	w.logStays(chosen, chosenAtPath)
@@ -105,10 +105,13 @@ func (j *job) nextUp(ctx context.Context) (map[infohash.Hash]*source, error) {
 	return j.planAgain(ctx, req, group, arrived)
 }
 
-func (w *walk) keep(ctx context.Context, stays *infohash.Set, added bool, linked []infohash.Hash) (map[infohash.Hash]*source, error) {
+func (w *walk) keep(ctx context.Context, stays *infohash.Set, added bool, linked, atPath []infohash.Hash) (map[infohash.Hash]*source, error) {
 	j := w.j
 	next := *j.rec
-	next.Options.LeavesLinked = slices.Clone(next.Options.LeavesLinked)
+	next.Options.LeavesLinked = slices.DeleteFunc(slices.Clone(next.Options.LeavesLinked), func(hash string) bool {
+		return slices.ContainsFunc(atPath, func(h infohash.Hash) bool { return h.String() == hash })
+	})
+	added = added || len(next.Options.LeavesLinked) < len(j.rec.Options.LeavesLinked)
 	for _, hash := range linked {
 		if !slices.Contains(next.Options.LeavesLinked, hash.String()) {
 			next.Options.LeavesLinked, added = append(next.Options.LeavesLinked, hash.String()), true

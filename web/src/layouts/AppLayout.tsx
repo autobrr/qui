@@ -7,6 +7,7 @@ import { Outlet, useLocation } from "@tanstack/react-router"
 import { useReturnFocus } from "@/components/kit/use-return-focus"
 import { CommandPalette } from "@/components/command-palette/CommandPalette"
 import { KonamiEasterEgg } from "@/components/konami/KonamiEasterEgg"
+import { AppShellShortcuts } from "@/components/layout/AppShellShortcuts"
 import { Header } from "@/components/layout/Header"
 import { MobileFooterNav } from "@/components/layout/MobileFooterNav"
 import { PageVersionBar } from "@/components/layout/PageVersionBar"
@@ -144,6 +145,7 @@ function AppLayoutContent({ children }: { children?: ReactNode }) {
 
       {belowLg && <MobileFooterNav />}
 
+      <AppShellShortcuts />
       <CommandPalette />
       <TransferBatchToasts />
       <LazySupportDialogRoot />

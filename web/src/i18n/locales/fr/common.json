@@ -840,5 +840,29 @@
       "empty": "Aucun message pour l'instant. Les résultats de cette session s'affichent ici.",
       "now": "maintenant"
     }
+  },
+  "shortcuts": {
+    "commands": {
+      "openDashboard": "Ouvrir Tableau de bord",
+      "openStatistics": "Ouvrir Statistiques",
+      "openSearch": "Ouvrir Recherche",
+      "openCrossSeed": "Ouvrir Cross-Seed",
+      "openAutomations": "Ouvrir Automatisations",
+      "openTransfers": "Ouvrir Transferts",
+      "openBackups": "Ouvrir Sauvegardes",
+      "openRss": "Ouvrir RSS",
+      "openSettings": "Ouvrir Paramètres",
+      "openLogs": "Ouvrir Journaux",
+      "openInstance1": "Ouvrir l’instance 1",
+      "openInstance2": "Ouvrir l’instance 2",
+      "openInstance3": "Ouvrir l’instance 3",
+      "openInstance4": "Ouvrir l’instance 4",
+      "openInstance5": "Ouvrir l’instance 5",
+      "openInstance6": "Ouvrir l’instance 6",
+      "openInstance7": "Ouvrir l’instance 7",
+      "openInstance8": "Ouvrir l’instance 8",
+      "openInstance9": "Ouvrir l’instance 9",
+      "openUnified": "Ouvrir Unifié"
+    }
   }
 }

@@ -6,6 +6,7 @@ package transfer_test
 import (
 	"fmt"
 	"maps"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -13,13 +14,14 @@ import (
 
 	"github.com/autobrr/qui/internal/services/filesmanager"
 	"github.com/autobrr/qui/internal/services/transfer"
+	"github.com/autobrr/qui/internal/testutil/qbtstub"
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
 func (r *rig) requestsOf(run func()) (requests, []string) {
 	r.t.Helper()
 	r.readBoth()
-	before, writes := r.readsOfQBittorrent(), len(r.dst.WriteLog())
+	before, writes := r.countFromHere(), len(r.dst.WriteLog())
 	run()
 	return r.since(before), r.dst.WriteLog()[writes:]
 }
@@ -78,10 +80,10 @@ func TestALaterTransferOfALeftCrossSeedChecksTheLinksWithOneHelperTorrent(t *tes
 		want          requests
 		writes        []string
 	}{
-		{name: "without an entry, as on develop", cached: true, want: requests{side(24, 7, 6, export), side(11, 4, 1, nil)}, writes: copied},
+		{name: "without an entry, as develop leaves it", cached: true, want: requests{side(24, 7, 6, export), side(11, 4, 1, nil)}, writes: copied},
 		{name: "with an entry", entry: true, cached: true, want: requests{side(18, 5, 4, export), side(16, 5, 1, nil)}, writes: linked},
-		{name: "without an entry or a file-list cache, as on develop", want: requests{side(27, 7, 9, export), side(15, 4, 5, nil)}, writes: copied},
-		{name: "with an entry and no file-list cache", entry: true, want: requests{side(21, 5, 7, export), side(21, 5, 6, nil)}, writes: linked},
+		{name: "without an entry or a file-list cache, as develop leaves it", want: requests{side(25, 7, 7, export), side(13, 4, 3, nil)}, writes: copied},
+		{name: "with an entry and no file-list cache", entry: true, want: requests{side(19, 5, 5, export), side(19, 5, 4, nil)}, writes: linked},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newLeftRig(t, func(c *transfer.Config) { c.SnapshotAge = time.Hour })
@@ -108,6 +110,38 @@ func TestALaterTransferOfALeftCrossSeedChecksTheLinksWithOneHelperTorrent(t *tes
 				pieces = 1
 			}
 			require.Equal(t, pieces, r.dst.Calls("torrents/pieceStates"), "the helper torrent reads its piece states once")
+		})
+	}
+}
+
+func TestATransferBatchOfLeftCrossSeedsReadsTheFilesOfTheMovedTorrentOnce(t *testing.T) {
+	for _, entry := range []bool{false, true} {
+		t.Run(fmt.Sprintf("entries %t", entry), func(t *testing.T) {
+			r := newLeftRig(t, func(c *transfer.Config) { c.SnapshotAge = time.Hour })
+			files := make([]qbtstub.ContentFile, 40)
+			for i := range files {
+				files[i] = qbtstub.ContentFile{Path: fmt.Sprintf("Show.S01E%02d.mkv", i+1), Data: numbered(fmt.Sprintf("E%02d", i+1), 20+i)}
+			}
+			pack := packOf(t, files...)
+			r.seed(pack)
+			crossSeeds := make([]string, len(files))
+			for i, f := range files {
+				crossSeeds[i] = r.seedCrossSeedIn(fmt.Sprintf("links%02d", i), map[string]string{f.Path: r.packFile(f.Path)}, f)
+			}
+			r.movePackAndLeave(pack, transfer.AfterRemoveWithFiles)
+			if !entry {
+				require.NoError(t, r.store.ForgetLeft(t.Context(), r.source.ID, infohash.ParseAll(crossSeeds)))
+			}
+			req := r.batch(crossSeeds...)
+			req.Placement.SavePath = transfer.Given(filepath.Join(r.dstDir, "cross-seeds"))
+			r.sync.SetFilesManager(filesmanager.NewService(r.db))
+			before := r.dst.FileListReads(pack.hash)
+
+			b := r.runBatch(req)
+
+			require.Equal(t, 40, b.Transfers)
+			require.Equal(t, 1, r.dst.FileListReads(pack.hash)-before, "the batch reads the files of the moved torrent once, as on develop")
+			require.Equal(t, entry, sameFile(t, filepath.Join(r.dstDir, "cross-seeds", showName, files[39].Path), r.moved(files[39].Path)))
 		})
 	}
 }

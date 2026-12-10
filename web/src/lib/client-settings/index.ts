@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-export { readRaw, subscribeClientSettings } from "./local-store"
+export { readRaw, subscribeClientSettings, subscribeClientSettingsPrefix } from "./local-store"
 export {
   createDisplayProfile,
   deleteDisplayProfile,

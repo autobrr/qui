@@ -490,13 +490,18 @@ func (j *job) cleanupRoot(ctx context.Context) bool {
 type recordedLinks struct {
 	Rels     []string `json:"rels"`
 	Separate bool     `json:"separate,omitzero"`
+	NotOwn   []string `json:"notOwn,omitempty"`
 }
 
 func (j *job) recordLinks(ctx context.Context, files []*groupFile) error {
-	record := recordedLinks{Rels: []string{}, Separate: j.links.entry.SeparateCopy}
+	record := recordedLinks{Rels: []string{}}
 	for _, f := range files {
 		record.Rels = append(record.Rels, f.rel)
+		if f.notOwn {
+			record.NotOwn = append(record.NotOwn, f.rel)
+		}
 	}
+	record.Separate = len(record.NotOwn) == 0
 	detail, _ := json.Marshal(record)
 	return j.stepWith(ctx, StateCopying, stepLinks, string(detail))
 }
@@ -517,9 +522,9 @@ func (j *job) restoreLinks() {
 	for _, rel := range record.Rels {
 		if f := j.byRel[rel]; f != nil {
 			f.fromLeft = true
+			f.notOwn = !record.Separate && (record.NotOwn == nil || slices.Contains(record.NotOwn, rel))
 		}
 	}
-	j.links.entry.SeparateCopy = record.Separate
 }
 
 func (j *job) unlinkRecorded(ctx context.Context) error {

@@ -124,6 +124,7 @@ export interface TransferBatchSummary {
   freeAt: string
   otherFolders: boolean
   noFileAccess: boolean
+  linkedTorrents: number
 }
 
 export type TransferBatchSkipKind = "held" | "moving" | "incomplete" | "refused" | "failed" | "other"

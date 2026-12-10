@@ -9,6 +9,7 @@ type FileListRead struct {
 	Freshness  FileListFreshness
 	FetchLimit int
 	AfterAdd   bool
+	Failures   bool
 }
 
 type FileListFreshness struct {

@@ -8,16 +8,29 @@ import type { TorrentActionTarget } from "@/lib/torrent-action-targets"
 import { combineFilterExpr } from "@/lib/torrent-filters"
 import type { CrossInstanceTorrent, Torrent, TorrentFilters } from "@/types"
 
+export interface SelectionRangeRun {
+  base: ReadonlySet<string>
+  startKey: string
+  cursorKey: string
+}
+
 export interface TorrentSelectionState {
   isAllSelected: boolean
   selected: ReadonlySet<string>
   excluded: ReadonlySet<string>
   scope: string
+  rangeRun: SelectionRangeRun | null
 }
+
+export type ExtendRangeInput =
+  | { startKey: string; cursorKey: string; rangeKeys: string[]; reset?: boolean }
+  | { startKey: string; cursorKey: string; step: { kind: "add" | "remove"; key: string } }
 
 export type TorrentSelectionEvent =
   | { type: "tick"; keys: string[]; checked: boolean }
   | { type: "selectOnly"; key: string }
+  | ({ type: "extendRange" } & ExtendRangeInput)
+  | { type: "endRange" }
   | { type: "selectAll" }
   | { type: "clear" }
   | { type: "restore"; selection: TorrentSelectionState }
@@ -28,6 +41,7 @@ export const EMPTY_SELECTION: TorrentSelectionState = {
   selected: new Set(),
   excluded: new Set(),
   scope: "",
+  rangeRun: null,
 }
 
 function withKeys(set: ReadonlySet<string>, keys: string[], add: boolean): Set<string> {
@@ -46,17 +60,48 @@ export function selectionReducer(state: TorrentSelectionState, event: TorrentSel
   switch (event.type) {
     case "tick":
       if (state.isAllSelected) {
-        return { ...state, excluded: withKeys(state.excluded, event.keys, !event.checked) }
+        return { ...state, excluded: withKeys(state.excluded, event.keys, !event.checked), rangeRun: null }
       }
-      return { ...state, selected: withKeys(state.selected, event.keys, event.checked) }
+      return { ...state, selected: withKeys(state.selected, event.keys, event.checked), rangeRun: null }
     case "selectOnly":
-      return { ...state, isAllSelected: false, selected: new Set([event.key]), excluded: new Set() }
+      return { ...state, isAllSelected: false, selected: new Set([event.key]), excluded: new Set(), rangeRun: null }
+    case "extendRange": {
+      if (state.isAllSelected) {
+        return state
+      }
+      const existing = state.rangeRun && !("reset" in event && event.reset) ? state.rangeRun : null
+      const base = existing ? existing.base : state.selected
+      let selected: Set<string>
+      if ("step" in event && existing) {
+        selected = new Set(state.selected)
+        if (event.step.kind === "add") {
+          selected.add(event.step.key)
+        } else if (!base.has(event.step.key)) {
+          selected.delete(event.step.key)
+        }
+      } else {
+        selected = new Set(base)
+        const keys = "rangeKeys" in event ? event.rangeKeys : [event.startKey, event.cursorKey]
+        for (const key of keys) {
+          selected.add(key)
+        }
+      }
+      return {
+        ...state,
+        selected,
+        rangeRun: { base, startKey: event.startKey, cursorKey: event.cursorKey },
+      }
+    }
+    case "endRange":
+      return state.rangeRun ? { ...state, rangeRun: null } : state
     case "selectAll":
-      return { ...state, isAllSelected: true, selected: new Set(), excluded: new Set() }
+      return { ...state, isAllSelected: true, selected: new Set(), excluded: new Set(), rangeRun: null }
     case "clear":
-      return hasSelection(state) ? { ...EMPTY_SELECTION, scope: state.scope } : state
+      return hasSelection(state) || state.rangeRun ? { ...EMPTY_SELECTION, scope: state.scope } : state
     case "restore":
-      return event.selection.scope === state.scope && !hasSelection(state) ? event.selection : state
+      return event.selection.scope === state.scope && !hasSelection(state)
+        ? { ...event.selection, rangeRun: null }
+        : state
     case "scope":
       return event.scope === state.scope ? state : { ...EMPTY_SELECTION, scope: event.scope }
   }
@@ -73,11 +118,11 @@ export function selectionScope(
   return JSON.stringify([instanceId, instanceIds ?? null, filters ?? null, search, columnFilters, isMobile])
 }
 
-export function hasSelection(state: Omit<TorrentSelectionState, "scope">): boolean {
+export function hasSelection(state: Pick<TorrentSelectionState, "isAllSelected" | "selected">): boolean {
   return state.isAllSelected || state.selected.size > 0
 }
 
-export function isKeySelected(state: Omit<TorrentSelectionState, "scope">, key: string): boolean {
+export function isKeySelected(state: Pick<TorrentSelectionState, "isAllSelected" | "selected" | "excluded">, key: string): boolean {
   return state.isAllSelected ? !state.excluded.has(key) : state.selected.has(key)
 }
 
@@ -93,7 +138,7 @@ export function selectAllCheckboxFlags(state: TorrentSelectionState, rowKeys: st
   return { checked, indeterminate: state.selected.size > 0 && !checked }
 }
 
-export function headerCheckboxEvent(state: Omit<TorrentSelectionState, "scope">): TorrentSelectionEvent {
+export function headerCheckboxEvent(state: Pick<TorrentSelectionState, "isAllSelected" | "selected">): TorrentSelectionEvent {
   return hasSelection(state) ? { type: "clear" } : { type: "selectAll" }
 }
 

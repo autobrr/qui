@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   summary = {
     torrents: 3, bytes: 12 * GiB, bytesKnown: true, way: "local", free: 100 * GiB, freeKnown: true, freeAt: "/downloads", otherFolders: false,
-    noFileAccess: false,
+    noFileAccess: false, linkedTorrents: 0,
   }
   refusal = null
   summaries = []
@@ -199,6 +199,19 @@ describe("the Transfer dialog of a batch", () => {
       "Free space at /downloads. Some torrents may land in other folders. At its turn, each Transfer checks the free space at the top folder " +
         "that its torrents share, when qui can read it. A disk mounted below that folder is not checked."
     )
+  })
+
+  it("says how many torrents link to files that an earlier Transfer put on the target", async () => {
+    summary = { ...summary, linkedTorrents: 2 }
+    renderDialog()
+    await pickTarget("homelab")
+
+    await screen.findByText("An earlier Transfer put the files of 2 torrents on homelab, so qui links to the files that are still there where it can, and copies the rest.")
+
+    summary = { ...summary, linkedTorrents: 0 }
+    await pickTarget("nas")
+    expect(screen.queryByText("torrents on nas", { exact: false })).toBeNull()
+    await waitFor(() => expect(screen.queryByText("from an earlier Transfer", { exact: false })).toBeNull())
   })
 
   it("names the target of the shown summary in the warning about file access", async () => {

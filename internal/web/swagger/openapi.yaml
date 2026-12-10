@@ -928,6 +928,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ArrInstance'
+        '400':
+          description: Invalid request
         '404':
           description: ARR instance not found
         '409':
@@ -2754,9 +2756,11 @@ paths:
                     - addTrackers
                     - removeTrackers
                     - toggleSequentialDownload
+                    - scheduleDelete
+                    - cancelScheduledDelete
                 deleteFiles:
                   type: boolean
-                  description: Only for delete action
+                  description: For delete, whether the files go too. For scheduleDelete, whether the files go when the Scheduled delete runs.
                 tags:
                   type: string
                   description: Comma-separated list of tags for tag-related actions.
@@ -2807,9 +2811,23 @@ paths:
                 trackerURLs:
                   type: string
                   description: Newline-separated tracker URLs for addTrackers/removeTrackers actions.
+                seedingTimeSeconds:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  description: For scheduleDelete, the seeding time in seconds after which qui deletes a complete torrent. Give it, ratio, or both; qui deletes at the first one reached. scheduleDelete and cancelScheduledDelete exist only while the Experimental feature scheduledDelete is on; otherwise they answer as an unknown action.
+                ratio:
+                  type: number
+                  format: double
+                  description: For scheduleDelete, the ratio at which qui deletes a complete torrent. Must be greater than 0.
+                blockCrossSeeds:
+                  type: boolean
+                  description: For scheduleDelete, whether qui puts the hash on the cross-seed Blocklist of the instance when it deletes the torrent.
       responses:
         '200':
           description: Action performed successfully
+        '400':
+          description: The request is not valid, for example scheduleDelete with neither seedingTimeSeconds nor ratio, or with a value of 0 or less.
         '409':
           description: A Transfer or a Share holds the torrent. The message says why.
         '503':
@@ -11620,6 +11638,7 @@ components:
         - freeAt
         - otherFolders
         - noFileAccess
+        - linkedTorrents
       properties:
         torrents:
           type: integer
@@ -11652,6 +11671,9 @@ components:
         noFileAccess:
           type: boolean
           description: qui cannot see the files on the target
+        linkedTorrents:
+          type: integer
+          description: The torrents of the batch that qui remembers as cross-seeds left on the source by an earlier Transfer to this target. Their Transfers link the files that are still on the target where they can and copy the rest.
     TransferChoices:
       type: object
       required:
@@ -16858,6 +16880,7 @@ components:
           type: string
         base_url:
           type: string
+          description: The address of the Sonarr or Radarr server. A value with a query (`?`) or a fragment (`#`) gets a 400.
         api_key:
           type: string
           writeOnly: true
@@ -16885,6 +16908,7 @@ components:
           type: string
         base_url:
           type: string
+          description: The address of the Sonarr or Radarr server. A value with a query (`?`) or a fragment (`#`) gets a 400.
         api_key:
           type: string
           writeOnly: true
@@ -16915,6 +16939,7 @@ components:
           enum: ["sonarr", "radarr"]
         base_url:
           type: string
+          description: The address of the Sonarr or Radarr server. A value with a query (`?`) or a fragment (`#`) gets a 400.
         api_key:
           type: string
           writeOnly: true
@@ -16934,6 +16959,7 @@ components:
         error:
           type: string
           nullable: true
+          description: Why the test failed. For a reply other than 200, it gives the status code and no part of the reply body.
 
     ArrResolveRequest:
       type: object

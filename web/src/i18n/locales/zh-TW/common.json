@@ -819,5 +819,29 @@
       "empty": "還沒有訊息。本次工作階段的結果會顯示在這裡。",
       "now": "現在"
     }
+  },
+  "shortcuts": {
+    "commands": {
+      "openDashboard": "開啟儀表板",
+      "openStatistics": "開啟統計",
+      "openSearch": "開啟搜尋",
+      "openCrossSeed": "開啟輔種",
+      "openAutomations": "開啟自動化",
+      "openTransfers": "開啟傳輸",
+      "openBackups": "開啟備份",
+      "openRss": "開啟 RSS",
+      "openSettings": "開啟設定",
+      "openLogs": "開啟日誌",
+      "openInstance1": "開啟實例 1",
+      "openInstance2": "開啟實例 2",
+      "openInstance3": "開啟實例 3",
+      "openInstance4": "開啟實例 4",
+      "openInstance5": "開啟實例 5",
+      "openInstance6": "開啟實例 6",
+      "openInstance7": "開啟實例 7",
+      "openInstance8": "開啟實例 8",
+      "openInstance9": "開啟實例 9",
+      "openUnified": "開啟統一檢視"
+    }
   }
 }

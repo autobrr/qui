@@ -840,5 +840,29 @@
       "empty": "Noch keine Meldungen. Hier erscheinen die Ergebnisse dieser Sitzung.",
       "now": "jetzt"
     }
+  },
+  "shortcuts": {
+    "commands": {
+      "openDashboard": "Dashboard öffnen",
+      "openStatistics": "Statistiken öffnen",
+      "openSearch": "Suche öffnen",
+      "openCrossSeed": "Cross-Seed öffnen",
+      "openAutomations": "Automatisierungen öffnen",
+      "openTransfers": "Transfers öffnen",
+      "openBackups": "Backups öffnen",
+      "openRss": "RSS öffnen",
+      "openSettings": "Einstellungen öffnen",
+      "openLogs": "Protokolle öffnen",
+      "openInstance1": "Instanz 1 öffnen",
+      "openInstance2": "Instanz 2 öffnen",
+      "openInstance3": "Instanz 3 öffnen",
+      "openInstance4": "Instanz 4 öffnen",
+      "openInstance5": "Instanz 5 öffnen",
+      "openInstance6": "Instanz 6 öffnen",
+      "openInstance7": "Instanz 7 öffnen",
+      "openInstance8": "Instanz 8 öffnen",
+      "openInstance9": "Instanz 9 öffnen",
+      "openUnified": "Vereinheitlicht öffnen"
+    }
   }
 }

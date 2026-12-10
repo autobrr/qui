@@ -59,15 +59,15 @@ func TestSourceGateCheck(t *testing.T) {
 	for _, row := range states {
 		off, on := sourceGate{}, sourceGate{recoverErrored: true}
 		torrent := &qbt.Torrent{State: row.state, Progress: 1, Category: "tv"}
-		assert.Equal(t, row.recoveryOff, off.check(torrent, sourceFilter{}), "%s, recovery off, empty filter", row.state)
-		assert.Equal(t, row.recoveryOn, on.check(torrent, sourceFilter{}), "%s, recovery on, empty filter", row.state)
-		assert.Equal(t, row.recoveryOff, off.check(torrent, keeper), "%s, recovery off, set filter", row.state)
+		assert.Equal(t, row.recoveryOff, off.check(1, torrent, sourceFilter{}), "%s, recovery off, empty filter", row.state)
+		assert.Equal(t, row.recoveryOn, on.check(1, torrent, sourceFilter{}), "%s, recovery on, empty filter", row.state)
+		assert.Equal(t, row.recoveryOff, off.check(1, torrent, keeper), "%s, recovery off, set filter", row.state)
 
-		assert.Equal(t, sourceOutsideFilter, off.check(torrent, sourceFilter{excludeCategories: []string{"tv"}}), "%s, outside filter", row.state)
+		assert.Equal(t, sourceOutsideFilter, off.check(1, torrent, sourceFilter{excludeCategories: []string{"tv"}}), "%s, outside filter", row.state)
 
 		torrent.Progress = 0.99
-		assert.Equal(t, row.partialOff, off.check(torrent, sourceFilter{}), "%s, recovery off, incomplete", row.state)
-		assert.Equal(t, row.partialOn, on.check(torrent, sourceFilter{}), "%s, recovery on, incomplete", row.state)
+		assert.Equal(t, row.partialOff, off.check(1, torrent, sourceFilter{}), "%s, recovery off, incomplete", row.state)
+		assert.Equal(t, row.partialOn, on.check(1, torrent, sourceFilter{}), "%s, recovery on, incomplete", row.state)
 	}
 
 	filters := []struct {
@@ -93,7 +93,7 @@ func TestSourceGateCheck(t *testing.T) {
 	}
 	for _, row := range filters {
 		row.torrent.Progress = 1
-		assert.Equal(t, row.want, sourceGate{}.check(&row.torrent, row.filter), row.name)
+		assert.Equal(t, row.want, sourceGate{}.check(1, &row.torrent, row.filter), row.name)
 	}
 }
 

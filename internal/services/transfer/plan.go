@@ -89,6 +89,7 @@ type groupFile struct {
 	hardlinkOf *groupFile
 	linksCopy  bool
 	fromLeft   bool
+	notOwn     bool
 }
 
 func groupFiles(parts []*part) (files []*groupFile, byRel map[string]*groupFile, err error) {
