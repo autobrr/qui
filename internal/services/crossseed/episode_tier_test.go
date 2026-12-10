@@ -69,7 +69,12 @@ func TestTheDeleteCheckOfAPackReadsNoFileListForACopiedEpisode(t *testing.T) {
 
 func episodeOfPackFixture(t *testing.T, link bool) (*Service, fileReads) {
 	t.Helper()
-	const pack, episode = "Harbor.Watch.S01.1080p.WEB.h264-GRP", "Harbor.Watch.S01E02.1080p.WEB.h264-GRP"
+	return singleFileOfPackFixture(t, link, "Harbor.Watch.S01E02.1080p.WEB.h264-GRP")
+}
+
+func singleFileOfPackFixture(t *testing.T, link bool, episode string) (*Service, fileReads) {
+	t.Helper()
+	const pack = "Harbor.Watch.S01.1080p.WEB.h264-GRP"
 	dir := t.TempDir()
 	packFile, single := filepath.Join(dir, pack, episode+".mkv"), filepath.Join(dir, "single", episode+".mkv")
 	require.NoError(t, os.MkdirAll(filepath.Dir(packFile), 0o755))
@@ -119,4 +124,24 @@ func TestAnEpisodeIsInThePackFolderWhateverTheCaseAndSeparators(t *testing.T) {
 	} {
 		require.Equal(t, row.in, inFolder(row.episode, row.pack), row.episode)
 	}
+}
+
+func TestAnAutomationTrustsNoRemoteIdentityForTheEpisodeOfAPack(t *testing.T) {
+	svc, _ := episodeOfPackFixture(t, true)
+	remoteExec := &models.Instance{ID: 1, Name: "box", IsActive: true, SSHHost: "box.example.invalid", SSHKeyEncrypted: "enc-key", SSHHostKeyEncrypted: "enc-hostkey", SSHTier: models.SSHTierExec}
+	svc.instanceStore = newOrderedInstanceStore(remoteExec)
+	svc.backendPool = fsops.NewPoolWithRemote(&mockInstanceStore{instances: map[int]*models.Instance{1: remoteExec}},
+		local.NewBackend(), func(*models.Instance) fsops.Backend { return local.NewBackend() })
+
+	result := svc.BuildCrossMatchSets(t.Context(), 1, CrossMatchNeeds{SameExists: true})
+
+	require.NotContains(t, result.SameInstanceExists, crossA, "only trusted identity counts for a link (ADR 0032)")
+}
+
+func TestAnAutomationChecksTheLinksOfSingleEpisodeFilesOnly(t *testing.T) {
+	svc, _ := singleFileOfPackFixture(t, true, "Harbor.Watch.S01.Extras.1080p.WEB.h264-OTHER")
+
+	result := svc.BuildCrossMatchSets(t.Context(), 1, CrossMatchNeeds{SameExists: true})
+
+	require.NotContains(t, result.SameInstanceExists, crossA)
 }

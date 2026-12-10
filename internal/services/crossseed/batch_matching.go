@@ -645,7 +645,11 @@ func sharesFolderEntry(folders map[string][]fsops.FileKey, entries map[folderEnt
 }
 
 func (b *batchFiles) linkedTier(ctx context.Context, source *qbt.Torrent, sourceInstanceID int, c candidateEntry) localLinkResult {
-	candidateInstance := b.linkable(sourceInstanceID, c.instanceID)
+	identity := models.CapabilityIdentity
+	if b.trustedIdentityOnly {
+		identity = models.CapabilityTrustedIdentity
+	}
+	candidateInstance := b.linkable(sourceInstanceID, c.instanceID, identity)
 	if candidateInstance == nil {
 		return localLinkResult{}
 	}
@@ -668,12 +672,12 @@ func (b *batchFiles) linkedTier(ctx context.Context, source *qbt.Torrent, source
 }
 
 func (b *batchFiles) episodeTier(ctx context.Context, source *qbt.Torrent, sourceInstanceID int, sourceOf func() (batchFileData, error), c candidateEntry) (string, error) {
-	candidateInstance := b.linkable(sourceInstanceID, c.instanceID)
+	candidateInstance := b.linkable(sourceInstanceID, c.instanceID, models.CapabilityTrustedIdentity)
 	if candidateInstance == nil {
 		return "", nil
 	}
 	matchCtx := b.linkContext(ctx, source, sourceInstanceID)
-	backend, err := b.svc.getBackendForInstance(ctx, c.instanceID, matchCtx.identity())
+	backend, err := b.svc.getBackendForInstance(ctx, c.instanceID, models.CapabilityTrustedIdentity)
 	if err != nil {
 		return "", fmt.Errorf("resolve filesystem backend for instance %d: %w", c.instanceID, err)
 	}
@@ -708,12 +712,8 @@ func (b *batchFiles) episodeTier(ctx context.Context, source *qbt.Torrent, sourc
 	return "", nil
 }
 
-func (b *batchFiles) linkable(sourceInstanceID, candidateInstanceID int) *models.Instance {
+func (b *batchFiles) linkable(sourceInstanceID, candidateInstanceID int, identity models.FilesystemCapability) *models.Instance {
 	candidateInstance := instanceByID(b.instances, candidateInstanceID)
-	identity := models.CapabilityIdentity
-	if b.trustedIdentityOnly {
-		identity = models.CapabilityTrustedIdentity
-	}
 	if candidateInstance == nil || !models.FilesystemCapabilitiesOf(candidateInstance).Has(identity) ||
 		!instanceHas(b.instances, sourceInstanceID, identity) {
 		return nil
