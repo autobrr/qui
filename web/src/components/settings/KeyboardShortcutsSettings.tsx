@@ -36,7 +36,7 @@ import { FIXED_KEY_ROWS } from "@/lib/shortcuts/fixed-keys"
 import { formatShortcutLabel } from "@/lib/shortcuts/label"
 import type { KeyPress, Platform } from "@/lib/shortcuts/press"
 import { formatShortcut } from "@/lib/shortcuts/shortcut"
-import { readStoredCommandShortcuts, writeStoredShortcuts } from "@/lib/shortcuts/store"
+import { readStoredCommandShortcuts, writeStoredCommandShortcuts, writeStoredShortcuts } from "@/lib/shortcuts/store"
 import {
   ShortcutCommandRow,
   type RecordingTarget,
@@ -252,7 +252,7 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
       ? replaceCommandShortcut(command, currentStored, replacing, nextShortcut)
       : addCommandShortcut(command, currentStored, nextShortcut)
 
-    writeStoredShortcuts(new Map([[command.id, nextStored]]))
+    writeStoredCommandShortcuts(command.id, nextStored)
     focusKey(command.id, nextShortcut)
     dispatch({
       type: "commit",
@@ -270,7 +270,7 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
     if (!settled) return
     const currentStored = readStoredCommandShortcuts(command.id)
     const nextStored = removeCommandShortcut(command, currentStored, entry.shortcut)
-    writeStoredShortcuts(new Map([[command.id, nextStored]]))
+    writeStoredCommandShortcuts(command.id, nextStored)
     dispatch({
       type: "remove",
       announcement: t("shortcuts.status.removed", {
@@ -283,7 +283,7 @@ export function KeyboardShortcutsSettings({ platform }: KeyboardShortcutsSetting
 
   const handleReset = (command: CommandDefinition<CommandId, CommandOwner>) => {
     if (!settled) return
-    writeStoredShortcuts(new Map([[command.id, DEFAULT_STORED_SHORTCUTS]]))
+    writeStoredCommandShortcuts(command.id, DEFAULT_STORED_SHORTCUTS)
     dispatch({ type: "remove", announcement: t("shortcuts.status.reset", { command: getCommandName(command.id) }) })
     focusAdd(command.id)
   }

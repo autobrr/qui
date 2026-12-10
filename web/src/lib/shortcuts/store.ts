@@ -71,6 +71,10 @@ export function writeStoredShortcuts(changes: ReadonlyMap<CommandId, StoredComma
   writeClientSettingsTogether(values)
 }
 
+export function writeStoredCommandShortcuts(commandId: CommandId, next: StoredCommandShortcuts): void {
+  writeStoredShortcuts(new Map([[commandId, next]]))
+}
+
 export function findClashingCommand<Id extends string, Owner extends string>(
   effectiveSet: EffectiveShortcuts<Id, Owner>,
   commands: readonly CommandDefinition<Id, Owner>[],
