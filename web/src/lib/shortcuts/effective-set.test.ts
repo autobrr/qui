@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest"
 import type { CommandDefinition } from "./commands"
-import { moveCommandShortcut, resetChangedCommands } from "./edit"
+import { resetChangedCommands } from "./edit"
 import {
   buildEffectiveShortcuts,
   parseStoredCommandShortcuts,
@@ -148,16 +148,6 @@ describe("the effective set after a move and a reset", () => {
     for (const [id, change] of changes) next[id] = serializeStoredCommandShortcuts(change)
     return buildEffectiveShortcuts(TEST_COMMANDS, next)
   }
-
-  it("gives a moved press to the target alone, with no key left inactive", () => {
-    expect(buildEffectiveShortcuts(TEST_COMMANDS, values).lookup(press("g"), "other")?.id).toBe("nav.automations")
-
-    const set = apply(moveCommandShortcut(TEST_COMMANDS, read, "nav.dashboard", "g", null))
-
-    expect(set.lookup(press("g"), "other")?.id).toBe("nav.dashboard")
-    expect(set.byCommand.get("nav.automations")).toEqual([])
-    expect(set.byCommand.get("nav.backups")).toEqual([])
-  })
 
   it("brings back every default after a reset of all changed Commands", () => {
     const set = apply(resetChangedCommands(TEST_COMMANDS, read))

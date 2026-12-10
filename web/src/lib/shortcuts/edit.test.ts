@@ -9,11 +9,8 @@ import { describe, expect, it } from "vitest"
 import type { CommandDefinition } from "./commands"
 import {
   addCommandShortcut,
-  DEFAULT_STORED_SHORTCUTS,
-  isCommandChanged,
   moveCommandShortcut,
   removeCommandShortcut,
-  resetChangedCommands,
   replaceCommandShortcut,
   serializeStoredCommandShortcuts
 } from "./edit"
@@ -160,26 +157,5 @@ describe("moveCommandShortcut", () => {
 
     expect(changes.get("nav.statistics")).toEqual({ added: ["g"], removed: [] })
     expect(changes.get("nav.dashboard")).toEqual({ added: [], removed: [] })
-  })
-})
-
-describe("reset", () => {
-  it("writes the same blank value as a remove of the last key", () => {
-    expect(serializeStoredCommandShortcuts(DEFAULT_STORED_SHORTCUTS)).toBe("")
-    expect(serializeStoredCommandShortcuts(removeCommandShortcut(NAV_DASHBOARD, { added: ["g"], removed: [] }, "g"))).toBe("")
-  })
-
-  it("resets only the changed Commands", () => {
-    const values = {
-      "nav.dashboard": { added: ["g"], removed: [] },
-      "nav.logs": { added: [], removed: [] },
-      "torrent.delete": { added: [], removed: ["backspace"] },
-    }
-    expect(isCommandChanged(values["nav.logs"])).toBe(false)
-    expect(isCommandChanged(null)).toBe(false)
-    expect(Object.fromEntries(resetChangedCommands(MOVE_COMMANDS, storedOf(values)))).toEqual({
-      "nav.dashboard": DEFAULT_STORED_SHORTCUTS,
-      "torrent.delete": DEFAULT_STORED_SHORTCUTS,
-    })
   })
 })

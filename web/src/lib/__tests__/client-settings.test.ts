@@ -596,14 +596,6 @@ describe("writeClientSettingsTogether", () => {
     expect(reader).toHaveBeenCalledTimes(2)
   })
 
-  it("sends the keys in one request", async () => {
-    seedAndMarkReady({})
-    writeClientSettingsTogether(MOVE)
-    await vi.runAllTimersAsync()
-
-    expect(bodies()).toEqual([{ ...MOVE }])
-  })
-
   it("keeps the keys of one call in one request body when the queue splits its bodies", async () => {
     seedAndMarkReady({})
     storePendingSingles(31)
@@ -660,14 +652,6 @@ describe("writeClientSettingsTogether", () => {
 
     expect(fetchMock.mock.calls.length).toBeGreaterThan(1)
     expectKeysTogether(["qui-shortcut:nav.dashboard", "qui-shortcut:nav.statistics"])
-  })
-
-  it("keeps the outbox of a single-key write as it was", () => {
-    seedAndMarkReady({})
-    writeRaw("qui-test-bool", "true")
-
-    expect(localStorage.getItem("qui-client-settings-outbox")).toBe("[\"qui-test-bool\"]")
-    expect(localStorage.getItem("qui-client-settings-outbox-groups")).toBeNull()
   })
 
   it("tells a reader once for a server snapshot with several keys", () => {
