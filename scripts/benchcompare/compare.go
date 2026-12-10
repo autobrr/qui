@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -39,10 +40,15 @@ func compare(ctx context.Context, b *builder, baseRef string) (comparison, error
 	if err != nil {
 		return comparison{}, err
 	}
+	for one := range b.runs {
+		if !slices.Contains(picked.now.benches, one) {
+			return comparison{}, fmt.Errorf("-runs: %s is not a benchmark", one)
+		}
+	}
 	if picked.noCode {
 		return comparison{report: fmt.Sprintf("No Go code changed since %s, so there is nothing to compare.\n", short(baseCommit))}, nil
 	}
-	m := meter{config: picked.now.config, want: b.rounds, runs: b.runs, progress: b.progress, run: func(ctx context.Context, s side, one bench, pattern string) (samples, error) {
+	m := meter{config: picked.now.config, want: b.rounds, roundsFor: b.runs, progress: b.progress, run: func(ctx context.Context, s side, one bench, pattern string) (samples, error) {
 		at := baseCommit
 		if s == head {
 			at = headCommit
@@ -72,7 +78,7 @@ func (s selection) report(branch, start string, results []*result, o options) co
 	if len(rows) == 0 {
 		b.WriteString("No benchmark runs the changed code.\n")
 	} else {
-		fmt.Fprintf(&b, "%s. The branch at %s against its merge base %s, at least %d runs of %s on each side, in turns on one machine (%s).\n\n", tally(rows), branch, start, o.rounds, o.benchtime, machine(results))
+		fmt.Fprintf(&b, "%s. The branch at %s against its merge base %s, at least %d runs of %s on each side%s, in turns on one machine (%s).\n\n", tally(rows), branch, start, o.rounds, o.benchtime, moreRuns(results, o), machine(results))
 		b.WriteString(table(rows))
 	}
 	if s.otherGo {
@@ -105,4 +111,14 @@ func (c config) failures(rows []row, results []*result) []string {
 		}
 	}
 	return found
+}
+
+func moreRuns(results []*result, o options) string {
+	var more strings.Builder
+	for _, r := range results {
+		if r.want > o.rounds {
+			fmt.Fprintf(&more, ", %d for %s", r.want, r.bench)
+		}
+	}
+	return more.String()
 }

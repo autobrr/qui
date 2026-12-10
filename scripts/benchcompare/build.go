@@ -29,7 +29,11 @@ type options struct {
 	progress  io.Writer
 }
 
-func (o options) runLimit() time.Duration { return o.limit / time.Duration(2*o.rounds) }
+func (o options) roundsOf(one bench) int { return max(o.rounds, o.runs[one]) }
+
+func (o options) runLimit(one bench) time.Duration {
+	return o.limit / time.Duration(2*o.roundsOf(one))
+}
 
 type builder struct {
 	options
@@ -102,22 +106,22 @@ func (b *builder) binary(ctx context.Context, commit, dir string, flags ...strin
 	return file, nil
 }
 
-func (b *builder) exec(ctx context.Context, binary, commit, dir string, args ...string) ([]byte, error) {
+func (b *builder) exec(ctx context.Context, binary, commit string, one bench, args ...string) ([]byte, error) {
 	root, err := b.root(ctx, commit)
 	if err != nil {
 		return nil, err
 	}
-	limited, cancel := context.WithTimeout(ctx, b.runLimit())
+	limited, cancel := context.WithTimeout(ctx, b.runLimit(one))
 	defer cancel()
 	args = append([]string{"-test.run=^$", "-test.timeout=0"}, args...)
 	cmd := exec.CommandContext(limited, binary, args...)
-	cmd.Dir = filepath.Join(root, filepath.FromSlash(dir))
+	cmd.Dir = filepath.Join(root, filepath.FromSlash(one.dir))
 	cmd.WaitDelay = 5 * time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err = cmd.Run()
 	if ctx.Err() == nil && limited.Err() != nil {
-		return nil, fmt.Errorf("one run takes more than %s, so %d runs of each side do not fit in %s", b.runLimit(), b.rounds, b.limit)
+		return nil, fmt.Errorf("one run takes more than %s, so %d runs of each side do not fit in %s", b.runLimit(one), b.roundsOf(one), b.limit)
 	}
 	if err != nil {
 		return stdout.Bytes(), runError(failure(append(stdout.Bytes(), stderr.Bytes()...), err))
@@ -130,7 +134,7 @@ func (b *builder) measure(ctx context.Context, commit string, one bench, pattern
 	if err != nil {
 		return samples{}, err
 	}
-	out, failed := b.exec(ctx, binary, commit, one.dir, "-test.bench="+pattern, "-test.benchtime="+b.benchtime.String(), "-test.benchmem")
+	out, failed := b.exec(ctx, binary, commit, one, "-test.bench="+pattern, "-test.benchtime="+b.benchtime.String(), "-test.benchmem")
 	got, err := readSamples(out, runtime.GOMAXPROCS(0))
 	return got, errors.Join(failed, err)
 }

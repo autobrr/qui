@@ -8,7 +8,7 @@
 
 ## Go benchmarks
 
-On each pull request that changes Go code, the check `Benchmarks against the merge base` (`.github/workflows/bench-compare.yml`) runs the comparison of `make bench-compare` on a GitHub runner, for up to 40 minutes. It compares the benchmarks that the pull request touches with the merge base, with 10 runs of each side. `BenchmarkFilteredList` gets 20 runs of each side, through `-runs` in the workflow and in `make bench-compare`, because its rows at 50,000 torrents vary from one run to the next and failed pull requests that did not slow it. It fails when a row is `LOOK`, or when a benchmark fails on the branch but not at the merge base, and it names the benchmark, its limit, and the measured values. ADR 0093 has the limits.
+On each pull request that changes Go code, the check `Benchmarks against the merge base` (`.github/workflows/bench-compare.yml`) runs the comparison of `make bench-compare` on a GitHub runner, for up to 40 minutes. It compares the benchmarks that the pull request touches with the merge base, with at least 10 runs of each side. `BenchmarkFilteredList` gets 20, through `-runs` in the workflow and in `make bench-compare`, because its rows at 50,000 torrents vary from one run to the next and failed pull requests that did not slow it. The check stops with an error when a benchmark in `-runs` no longer exists, so a rename also changes both lines. It fails when a row is `LOOK`, or when a benchmark fails on the branch but not at the merge base, and it names the benchmark, its limit, and the measured values. ADR 0093 has the limits.
 
 Push, wait for the check, and read its report:
 

@@ -30,17 +30,17 @@ func (s side) String() string {
 type runFunc func(ctx context.Context, s side, b bench, pattern string) (samples, error)
 
 type meter struct {
-	config   config
-	want     int
-	runs     map[bench]int
-	run      runFunc
-	progress io.Writer
+	config    config
+	want      int
+	roundsFor map[bench]int
+	run       runFunc
+	progress  io.Writer
 }
 
 func (m meter) measure(ctx context.Context, order []bench) []*result {
 	results := make([]*result, 0, len(order))
 	for i, b := range order {
-		r := &result{bench: b, want: max(m.want, m.runs[b])}
+		r := &result{bench: b, want: max(m.want, m.roundsFor[b])}
 		results = append(results, r)
 		for r.rounds < r.want && r.problem == "" && ctx.Err() == nil {
 			fmt.Fprintf(m.progress, "[%d/%d] %s, run %d of %d\n", i+1, len(order), b, r.rounds+1, r.want)

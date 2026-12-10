@@ -167,7 +167,7 @@ func (b *builder) profile(ctx context.Context, binary, commit string, one bench,
 	if err := os.RemoveAll(file); err != nil {
 		return nil, false, err
 	}
-	_, runErr := b.exec(ctx, binary, commit, one.dir, "-test.bench="+exactly(one.name), "-test.benchtime="+strconv.Itoa(times)+"x", "-test.coverprofile="+file)
+	_, runErr := b.exec(ctx, binary, commit, one, "-test.bench="+exactly(one.name), "-test.benchtime="+strconv.Itoa(times)+"x", "-test.coverprofile="+file)
 	profiles, err := cover.ParseProfiles(file)
 	if err != nil {
 		return nil, false, err
