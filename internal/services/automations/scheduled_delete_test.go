@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	qbt "github.com/autobrr/go-qbittorrent"
@@ -394,4 +395,35 @@ func TestScheduledDeleteBlocksTheHashOfAnEarlierBatchWhenTheRunIsCancelled(t *te
 	require.Len(t, entries, 1, "the hash that the run deleted goes on the Blocklist after the run was cancelled")
 	_, ok := deleted[entries[0].InfoHash]
 	require.True(t, ok)
+}
+
+type aloneAtCheck struct {
+	*scheduleddelete.Module
+	once sync.Once
+	run  func()
+}
+
+func (a *aloneAtCheck) Lookup(instanceID int, hash string) (scheduleddelete.Schedule, bool) {
+	schedule, ok := a.Module.Lookup(instanceID, hash)
+	a.once.Do(a.run)
+	return schedule, ok
+}
+
+func TestScheduledDeleteChecksTheScheduleWhileItHoldsTheInstance(t *testing.T) {
+	rig := newScheduledRig(t, map[string]map[string]any{
+		scheduledHashA: scheduledTorrent(map[string]any{"seeding_time": 3600}),
+	})
+	rig.schedule(scheduleTerms(t, new(int64(60)), nil, true, false), scheduledHashA)
+	var cancelled bool
+	rig.svc.SetScheduledDeletes(&aloneAtCheck{Module: rig.module, run: func() {
+		ran, err := rig.svc.syncManager.TryRunAlone(rig.instanceID, func() error {
+			return rig.module.Cancel(t.Context(), rig.instanceID, []string{scheduledHashA})
+		})
+		require.NoError(t, err)
+		cancelled = ran
+	}})
+
+	rig.run()
+
+	require.False(t, cancelled && len(rig.deletes()) > 0, "a cancel that runs alone on the instance after the check is not followed by the delete")
 }

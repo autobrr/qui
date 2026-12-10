@@ -12,6 +12,7 @@ import (
 	qbt "github.com/autobrr/go-qbittorrent"
 
 	"github.com/autobrr/qui/internal/models"
+	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/scheduleddelete"
 )
 
@@ -108,6 +109,17 @@ func scheduledDeleteRule(instanceID, id int, terms scheduleddelete.Terms) *model
 			}},
 		}},
 	}
+}
+
+func (s *Service) lockScheduled(ctx context.Context, instanceID int, scheduled scheduledRules, ruleID int, actor qbittorrent.Actor, hashes []string) (qbittorrent.Actor, []string, func(), error) {
+	if _, ok := scheduled.schedules[ruleID]; !ok {
+		return actor, hashes, func() {}, nil
+	}
+	locked, release, err := s.syncManager.LockWrites(ctx, []int{instanceID}, actor)
+	if err != nil {
+		return actor, hashes, nil, err
+	}
+	return locked, s.stillScheduled(instanceID, scheduled, ruleID, hashes), release, nil
 }
 
 func (s *Service) stillScheduled(instanceID int, scheduled scheduledRules, ruleID int, hashes []string) []string {

@@ -1946,11 +1946,18 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 		for _, batch := range limitHashBatch(group.hashes, s.cfg.MaxBatchHashes) {
 			err := modeErr
 			if err == nil {
-				batch = s.stillScheduled(instanceID, scheduled, group.rule.id, batch)
-				var held []string
-				batch, held, err = writeSkippingHeld(batch, func(batch []string) error {
-					return s.deleter.DeleteTorrents(ctx, instanceID, batch, deleteFiles, actor)
-				})
+				var (
+					batchActor qbittorrent.Actor
+					release    func()
+					held       []string
+				)
+				batchActor, batch, release, err = s.lockScheduled(ctx, instanceID, scheduled, group.rule.id, actor, batch)
+				if err == nil {
+					batch, held, err = writeSkippingHeld(batch, func(batch []string) error {
+						return s.deleter.DeleteTorrents(ctx, instanceID, batch, deleteFiles, batchActor)
+					})
+					release()
+				}
 				for _, hash := range held {
 					if parsed, err := infohash.Parse(hash); err == nil {
 						undeleted.Add(parsed)
