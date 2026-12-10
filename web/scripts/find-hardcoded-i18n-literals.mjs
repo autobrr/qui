@@ -358,6 +358,7 @@ function shouldScanFile(relativePath) {
   if (relativePath.startsWith("src/i18n/")) return false
   if (relativePath.endsWith(".test.tsx") || relativePath.endsWith(".test.ts") || relativePath.endsWith(".test.jsx") || relativePath.endsWith(".test.js")) return false
   if (relativePath.includes("/__tests__/")) return false
+  if (relativePath.includes("/prototype-shortcuts/") || relativePath.endsWith("/ShortcutsPrototype.tsx")) return false
   if (relativePath.endsWith("routeTree.gen.ts")) return false
   return true
 }

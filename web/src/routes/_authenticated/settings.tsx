@@ -19,6 +19,7 @@ export interface SettingsSearch {
   checkout?: (typeof SETTINGS_CHECKOUT)[number]
   status?: string
   payment_id?: string
+  variant?: string
 }
 
 function validateSettingsSearch(search: Record<string, unknown>): SettingsSearch {
@@ -33,6 +34,8 @@ function validateSettingsSearch(search: Record<string, unknown>): SettingsSearch
   if (checkout !== undefined) out.checkout = checkout
   if (status !== undefined) out.status = status
   if (paymentId !== undefined) out.payment_id = paymentId
+  const variant = pickString(search.variant)
+  if (variant !== undefined) out.variant = variant
   return out
 }
 

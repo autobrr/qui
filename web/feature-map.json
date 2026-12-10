@@ -210,7 +210,8 @@
           "themes",
           "trackers",
           "transfers"
-        ]
+        ],
+        "variant": "string"
       },
       "steps": [
         "Click \"Settings\" in the sidebar, or open /settings. The page opens on the section Application.",

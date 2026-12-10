@@ -14,6 +14,7 @@ import { GazelleSettingsCard } from "@/components/settings/GazelleSettingsCard"
 import { InstancesManager } from "@/components/settings/InstancesSettings"
 import { KeyboardShortcutsSettings } from "@/components/settings/KeyboardShortcutsSettings"
 import { prefetchSettingsSection } from "@/components/settings/settings-prefetch"
+import { ShortcutsPrototype } from "@/components/settings/ShortcutsPrototype"
 import { applicationInfoQuery } from "@/components/settings/settings-queries"
 import { DEFAULT_SETTINGS_TAB, SETTINGS_NAV_GROUPS, type SettingsTab } from "@/components/settings/tabs"
 import { SectionedPage, type SectionNavGroup } from "@/components/layout/SectionedPage"
@@ -142,8 +143,15 @@ export function Settings({ search, onSearchChange, tabHref }: SettingsProps) {
             <DisplayProfilesSettings />
           )}
 
-          {activeTab === "keyboard-shortcuts" && (
+          {activeTab === "keyboard-shortcuts" && search.variant === undefined && (
             <KeyboardShortcutsSettings />
+          )}
+
+          {activeTab === "keyboard-shortcuts" && search.variant !== undefined && (
+            <ShortcutsPrototype
+              variant={search.variant}
+              onVariantChange={(variant) => onSearchChange({ tab: "keyboard-shortcuts", variant })}
+            />
           )}
 
           {activeTab === "statistics" && (

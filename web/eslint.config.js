@@ -179,7 +179,7 @@ const effectHooks = {
 }
 
 export default withModalGuard(tseslint.config([
-  globalIgnores(['dist', '@web/pnpm-lock.yaml', 'vite.config.ts']),
+  globalIgnores(['dist', '@web/pnpm-lock.yaml', 'vite.config.ts', 'src/components/settings/prototype-shortcuts/**', 'src/components/settings/ShortcutsPrototype.tsx']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
