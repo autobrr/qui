@@ -66,9 +66,11 @@ async function navigateTo(path: string) {
   return router.history.location.pathname
 }
 
+const LAZY_DIALOG_FIRST_RENDER = { timeout: 3000 }
+
 async function openWhatsNew() {
   fireEvent.click(await screen.findByRole("button", { name: UPDATE_ROW }))
-  await screen.findByText("whatsNew.title v1.31.0")
+  await screen.findByText("whatsNew.title v1.31.0", undefined, LAZY_DIALOG_FIRST_RENDER)
 }
 
 async function clickInstall(label = "application.update.button") {

@@ -64,6 +64,7 @@ import (
 	"github.com/autobrr/qui/internal/services/problemreport"
 	"github.com/autobrr/qui/internal/services/reannounce"
 	"github.com/autobrr/qui/internal/services/runhistory"
+	"github.com/autobrr/qui/internal/services/scheduleddelete"
 	"github.com/autobrr/qui/internal/services/share"
 	"github.com/autobrr/qui/internal/services/sharetracker"
 	"github.com/autobrr/qui/internal/services/systemnotice"
@@ -825,6 +826,16 @@ func (app *Application) runServer() {
 	automationService.SetCrossSeedRoutes(crossSeedRoutes)
 	automationService.SetClaimedTorrents(transfers)
 	automationService.SetPendingDeleteStore(models.NewPendingDeleteStore(db))
+	var scheduledDeletes *scheduleddelete.Module
+	if experimentalFeatures.Enabled(experimental.ScheduledDelete) {
+		scheduledDeletes, err = scheduleddelete.New(context.Background(), db, crossSeedBlocklistStore)
+		if err != nil {
+			log.Fatal().Err(err).Msg("Failed to load the Scheduled deletes")
+		}
+		crossSeedService.SetScheduledDeletes(scheduledDeletes)
+		clientPool.AddSyncEventSink(scheduledDeletes)
+		automationService.SetScheduledDeletes(scheduledDeletes)
+	}
 
 	orphanScanStore := models.NewOrphanScanStore(db)
 	orphanScanService := orphanscan.NewService(orphanscan.DefaultConfig(), instanceStore, orphanScanStore, syncManager, notificationService, backendPool)
@@ -1053,6 +1064,7 @@ func (app *Application) runServer() {
 		AutomationStore:                  automationStore,
 		AutomationActivityStore:          automationActivityStore,
 		AutomationService:                automationService,
+		ScheduledDeletes:                 scheduledDeletes,
 		TrackerCustomizationStore:        trackerCustomizationStore,
 		DashboardSettingsStore:           dashboardSettingsStore,
 		UpdateSettingsStore:              updateSettingsStore,

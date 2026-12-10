@@ -38,7 +38,7 @@
   },
   "ways": {
     "sftp": "Cópia via SFTP",
-    "local": "Cópia no disco do qui",
+    "local": "Vínculo ou cópia no disco do qui",
     "none": "Sem cópia",
     "bittorrent": "BitTorrent",
     "fallback": "Modo desconhecido"
@@ -244,8 +244,8 @@
     "crossSeedsLeft_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado.",
     "crossSeedsLeftLinked_one": "{{count}} cross-seed fica em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Ele mantém os próprios arquivos por hardlinks.",
     "crossSeedsLeftLinked_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Eles mantêm os próprios arquivos por hardlinks.",
-    "crossSeedsLeftAtPath_one": "{{count}} cross-seed fica em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Ele lê estes arquivos no mesmo caminho, então eles ficam em {{source}}, e o qui não os remove quando ele sai. Um cross-seed com hardlinks ou reflinks evita isso.",
-    "crossSeedsLeftAtPath_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Eles leem estes arquivos no mesmo caminho, então os arquivos ficam em {{source}}, e o qui não os remove quando os cross-seeds saem. Cross-seeds com hardlinks ou reflinks evitam isso.",
+    "crossSeedsLeftAtPath_one": "{{count}} cross-seed fica em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Ele compartilha arquivos no mesmo caminho, então eles ficam em {{source}}, e o qui não os remove quando ele sai. Um cross-seed com hardlinks ou reflinks evita isso.",
+    "crossSeedsLeftAtPath_other": "{{count}} cross-seeds ficam em {{source}}, porque \"Mover também os cross-seeds\" está desligado. Eles compartilham arquivos no mesmo caminho, então os arquivos ficam em {{source}}, e o qui não os remove quando os cross-seeds saem. Cross-seeds com hardlinks ou reflinks evitam isso.",
     "linkedFiles_one": "{{count}} arquivo já está em {{target}} de uma transferência anterior. O qui o vincula lá, ou o copia se o vínculo falhar.",
     "linkedFiles_other": "{{count}} arquivos já estão em {{target}} de uma transferência anterior. O qui os vincula lá, ou copia um arquivo cujo vínculo falhar.",
     "crossSeed": "Cross-seed",

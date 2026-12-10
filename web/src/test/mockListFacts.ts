@@ -5,4 +5,4 @@
 
 import type { ListFacts } from "@/contexts/TorrentSelectionContext"
 
-export const LIST_FACTS: ListFacts = { isCrossInstance: false, allowSubcategories: false, sortField: "added_on", sortOrder: "desc" }
+export const LIST_FACTS: ListFacts = { isCrossInstance: false, isSwitching: false, allowSubcategories: false, sortField: "added_on", sortOrder: "desc" }

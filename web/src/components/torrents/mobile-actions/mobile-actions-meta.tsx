@@ -31,7 +31,7 @@ import {
   Sprout,
   Type
 } from "lucide-react"
-import type { BulkActionPick } from "../bulk-actions/bulk-action-state"
+import type { BulkActionId } from "@/lib/bulk-actions"
 import type { MobileActionGroupId, MobileActionId, MobileFlagActionId } from "./mobile-actions-state"
 
 // i18n-namespace: torrents
@@ -240,13 +240,13 @@ export function actionShortLabel(id: MobileActionId, count: number, t: TFunction
   }
 }
 
-export function flagBulkAction(flag: MobileFlagActionId, enable: boolean): BulkActionPick {
+export function flagBulkAction(flag: MobileFlagActionId, enable: boolean): BulkActionId {
   switch (flag) {
     case "forceStart":
-      return { action: "forceStart", enable }
+      return enable ? "torrent.force-start-on" : "torrent.force-start-off"
     case "sequentialDownload":
-      return { action: "toggleSequentialDownload", enable }
+      return enable ? "torrent.sequential-download-on" : "torrent.sequential-download-off"
     case "autoTmm":
-      return { action: "toggleAutoTMM", enable }
+      return enable ? "torrent.auto-tmm-on" : "torrent.auto-tmm-off"
   }
 }

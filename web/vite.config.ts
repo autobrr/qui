@@ -15,10 +15,12 @@ import { defineConfig } from "vite"
 import { nodePolyfills } from "vite-plugin-node-polyfills"
 import { VitePWA } from "vite-plugin-pwa"
 import { releaseDays } from "./src/lib/release-days"
+import { isStartPageRequest, startPageFromServer } from "./src/lib/start-page"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const nodeMajor = Number(process.versions.node.split(".")[0] ?? 0)
 const workboxMode = nodeMajor >= 24 ? "development" : "production"
+const SAVED_START_PAGE = "./?saved-start-page"
 // getqui.com demo (`vite build --mode demo`): the same index.html booted
 // through src/demo/main.tsx, served under /demo/ with a fake API and no service worker.
 // Runs before the anti-FOUC script. Docusaurus keeps its color mode under
@@ -109,10 +111,13 @@ export default defineConfig(({ mode }) => {
         disableDevLogs: true,
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         sourcemap: false,
-        navigateFallbackDenylist: [/\/api(?:\/|$)/, /\/proxy(?:\/|$)/, /\/cdn-cgi(?:\/|$)/, /\/\.well-known(?:\/|$)/],
-        templatedURLs: { "./": ["index.html"] },
-        navigateFallback: "./",
+        templatedURLs: { [SAVED_START_PAGE]: ["index.html"] },
+        navigateFallback: null,
         runtimeCaching: [
+          {
+            urlPattern: isStartPageRequest,
+            handler: startPageFromServer,
+          },
           {
             urlPattern: /\/assets\/[^/]+-[A-Za-z0-9_-]{6,}\.(?:js|css)$/,
             handler: "CacheFirst",
@@ -142,7 +147,7 @@ export default defineConfig(({ mode }) => {
                 warnings: [],
               }
             }
-            const coreStatic = new Set(["./", "favicon.png", "apple-touch-icon.png", "pwa-192x192.png", "pwa-512x512.png"])
+            const coreStatic = new Set([SAVED_START_PAGE, "favicon.png", "apple-touch-icon.png", "pwa-192x192.png", "pwa-512x512.png"])
             const manifest = entries.filter((entry) => {
               const url = entry.url || ""
               if (url.endsWith("manifest.webmanifest") || url.endsWith(".map") || url === "index.html") {

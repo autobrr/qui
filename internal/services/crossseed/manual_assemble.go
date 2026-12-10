@@ -199,9 +199,9 @@ func (s *Service) planManualAssemble(ctx context.Context, req *ManualAssembleReq
 			resp.DefaultCategory = category
 			return planned, nil
 		}
-		candidates = s.matchEpisodeCandidatesDetailed(cached, prep.packName, packRelease, prep.packEpisodes, settings, nil)
+		candidates = s.matchEpisodeCandidatesDetailed(inst.ID, cached, prep.packName, packRelease, prep.packEpisodes, settings, nil)
 	} else {
-		candidates = s.manualTargetCandidates(prep, hashes, torrents, packRelease)
+		candidates = s.manualTargetCandidates(inst.ID, prep, hashes, torrents, packRelease)
 	}
 	if reason := manualAssemblyUnavailableReason(inst); reason != "" {
 		resp.Reason = reason
@@ -261,7 +261,7 @@ func (s *Service) manualWholeTorrentTarget(ctx context.Context, instanceID int, 
 	return nil, "", nil
 }
 
-func (s *Service) manualTargetCandidates(prep *seasonPackPrep, hashes []string, torrents map[string]*qbt.Torrent, packRelease *rls.Release) map[episodeIdentity][]episodeMatch {
+func (s *Service) manualTargetCandidates(instanceID int, prep *seasonPackPrep, hashes []string, torrents map[string]*qbt.Torrent, packRelease *rls.Release) map[episodeIdentity][]episodeMatch {
 	candidates := make(map[episodeIdentity][]episodeMatch)
 	for _, hash := range hashes {
 		torrent, found := torrents[hash]
@@ -269,7 +269,7 @@ func (s *Service) manualTargetCandidates(prep *seasonPackPrep, hashes []string, 
 			prep.rejected[hash] = "target_not_found"
 			continue
 		}
-		id, release, reason := s.manualTargetIdentity(torrent, packRelease)
+		id, release, reason := s.manualTargetIdentity(instanceID, torrent, packRelease)
 		if reason != "" {
 			prep.rejected[hash] = reason
 			continue
@@ -282,10 +282,12 @@ func (s *Service) manualTargetCandidates(prep *seasonPackPrep, hashes []string, 
 	return candidates
 }
 
-func (s *Service) manualTargetIdentity(torrent *qbt.Torrent, packRelease *rls.Release) (episodeIdentity, *rls.Release, string) {
-	switch s.sourceGate().check(torrent, sourceFilter{}) {
+func (s *Service) manualTargetIdentity(instanceID int, torrent *qbt.Torrent, packRelease *rls.Release) (episodeIdentity, *rls.Release, string) {
+	switch s.sourceGate().check(instanceID, torrent, sourceFilter{}) {
 	case sourceIncomplete:
 		return episodeIdentity{}, nil, "incomplete"
+	case sourceScheduledDelete:
+		return episodeIdentity{}, nil, "scheduled_delete"
 	case sourceErrored:
 		return episodeIdentity{}, nil, "errored"
 	case sourceMovingOrChecking:

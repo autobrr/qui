@@ -2557,7 +2557,7 @@ func (sm *SyncManager) GetTorrentFilesBatch(ctx context.Context, instanceID int,
 			Msg("GetTorrentFilesBatch completed")
 	}
 
-	if read.AfterAdd {
+	if read.AfterAdd || read.Failures {
 		return filesByHash, errors.Join(fetchErrors...)
 	}
 
@@ -3207,7 +3207,7 @@ func (sm *SyncManager) runDebouncedSync(instanceID int, client *Client, operatio
 	}
 }
 
-func (sm *SyncManager) stopDebouncedSyncs() {
+func (sm *SyncManager) StopSyncsAfterWrites() {
 	sm.syncDebounceMu.Lock()
 	sm.debounceStopped = true
 	for _, timer := range sm.debouncedSyncTimers {

@@ -95,6 +95,7 @@ async function advance(ms: number) {
 }
 
 interface LayoutProps {
+  instanceId?: number
   filters?: TorrentFilters
   columnFiltersExpr?: string | null
   search?: string
@@ -102,9 +103,9 @@ interface LayoutProps {
   groupCopies?: boolean
 }
 
-function useLayout({ filters = FILTERS, columnFiltersExpr, search = "", sort = "added_on", groupCopies }: LayoutProps) {
+function useLayout({ instanceId = 1, filters = FILTERS, columnFiltersExpr, search = "", sort = "added_on", groupCopies }: LayoutProps) {
   const list = useTorrentListController({
-    instanceId: 1,
+    instanceId,
     filters,
     columnFiltersExpr,
     search,
@@ -480,5 +481,48 @@ describe("useTorrentListController — hidden tab", () => {
 
     await advance(TORRENT_STREAM_POLL_INTERVAL_MS)
     expect(mockedApi.getTorrents.mock.calls.length).toBe(callsWhenShown + 2)
+  })
+})
+
+describe("useTorrentListController — isSwitching", () => {
+  it("turns on for a filter or instance switch, and stays off for a sort or grouping reload", async () => {
+    let settleNext: (response: TorrentResponse) => void = () => {}
+    mockedApi.getTorrents.mockImplementation((instanceId, params) => {
+      if (instanceId === 2 || params.filters?.status?.includes("downloading") || params.sort === "name" || params.groupCopies) {
+        return new Promise<TorrentResponse>(resolve => { settleNext = resolve })
+      }
+      return Promise.resolve(makeResponse({ torrents: [makeTorrent({ hash: "a" })], total: 1 }))
+    })
+
+    const { result, rerender } = renderLayout()
+    await flush()
+    expect(result.current.list.isSwitching).toBe(false)
+
+    rerender({ sort: "name" })
+    await flush()
+    expect(result.current.list.showsPreviousScope).toBe(true)
+    expect(result.current.list.isSwitching).toBe(false)
+    settleNext(makeResponse({ torrents: [makeTorrent({ hash: "a" })], total: 1 }))
+    await flush()
+
+    rerender({ sort: "name", groupCopies: true })
+    await flush()
+    expect(result.current.list.isSwitching).toBe(false)
+    settleNext(makeResponse({ torrents: [makeTorrent({ hash: "a" })], total: 1 }))
+    await flush()
+
+    rerender({ filters: { ...FILTERS, status: ["downloading"] } })
+    await flush()
+    expect(result.current.list.isSwitching).toBe(true)
+    settleNext(makeResponse({ torrents: [makeTorrent({ hash: "b" })], total: 1 }))
+    await flush()
+    expect(result.current.list.isSwitching).toBe(false)
+
+    rerender({ instanceId: 2 })
+    await flush()
+    expect(result.current.list.isSwitching).toBe(true)
+    settleNext(makeResponse({ torrents: [makeTorrent({ hash: "c" })], total: 1 }))
+    await flush()
+    expect(result.current.list.isSwitching).toBe(false)
   })
 })

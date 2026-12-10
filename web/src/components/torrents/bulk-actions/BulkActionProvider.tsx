@@ -8,11 +8,13 @@ import { useCrossSeedBlocklistActions } from "@/hooks/useCrossSeedBlocklistActio
 import { useCrossSeedWarning } from "@/hooks/useCrossSeedWarning"
 import { prefetchUnregisteredDeleteWarning, useUnregisteredDeleteWarningQuery } from "@/hooks/useUnregisteredDeleteWarning"
 import { usePersistedCrossSeedBlocklist } from "@/hooks/usePersistedCrossSeedBlocklist"
+import { useInstancesCapabilities } from "@/hooks/useInstanceCapabilities"
 import { useInstanceMetadata } from "@/hooks/useInstanceMetadata"
 import { usePersistedDeleteFiles } from "@/hooks/usePersistedDeleteFiles"
 import { actionRefetchDelay, failedActionCount, getActionErrorMessage, invalidateInstanceCaches, patchComments, scheduleTorrentListRefetches, showSuccessToast, showTagUpdateError, torrentPropertiesKey, tryAgainAction, updateTags } from "./bulk-action-requests"
 import { useTorrentExporter } from "@/hooks/useTorrentExporter"
 import { api } from "@/lib/api"
+import type { BulkActionCanRun, BulkActionPick } from "@/lib/bulk-actions"
 import { beginTorrentEdit, dropTorrentEdit, settleTorrentEdit } from "@/lib/pending-torrent-edits"
 import type { TagUpdatePlan } from "@/lib/tag-editor"
 import { buildTorrentActionTargets, getTorrentTargetInstanceId, type TorrentActionTarget } from "@/lib/torrent-action-targets"
@@ -25,12 +27,15 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { TAG_BASELINE_KEY, tagSelectionRequest, warmTagBaseline } from "../tag-baseline"
 import { BulkActionCategoriesContext, BulkActionsContext } from "./bulk-actions-context"
+import { canRunBulkAction } from "./bulk-action-availability"
 import { useBulkDelete } from "./useBulkDelete"
-import { bulkDialogReducer, bulkRequest, CLOSED_DIALOG, deleteRequests, deleteSize, dialogLists, dialogPick, editTargets, isConfirmationDialog, requestInstanceId, resolvePick, type BulkActionPick, type BulkRequestValues, type BulkWarmAction } from "./bulk-action-state"
+import { bulkDialogReducer, bulkRequest, CLOSED_DIALOG, deleteRequests, deleteSize, dialogLists, dialogPick, editTargets, isConfirmationDialog, requestInstanceId, resolvePick, type BulkRequestValues, type BulkWarmAction } from "./bulk-action-state"
 
 const BulkActionDialogsComponent = import.meta.env.MODE === "test"
   ? (await import("./BulkActionDialogs")).BulkActionDialogs
   : lazy(() => import("./BulkActionDialogs").then(m => ({ default: m.BulkActionDialogs })))
+
+const EMPTY_INSTANCE_IDS: readonly number[] = []
 
 type BulkRequest = ReturnType<typeof bulkRequest>
 
@@ -72,8 +77,35 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
   }
 
   const instanceId = published?.instanceId ?? -1
+  const publishedInstanceIds = published?.instanceIds
   const actionTarget = published?.actionTarget ?? EMPTY_ACTION_TARGET
   const listFacts = published?.listFacts
+  const listCapabilities = listFacts?.capabilities
+  const crossInstanceTargetIds = useMemo(() => {
+    if (instanceId <= 0 || actionTarget.kind !== "ticks" || !actionTarget.targets?.length) {
+      return EMPTY_INSTANCE_IDS
+    }
+    const ids = new Set<number>()
+    for (const target of actionTarget.targets) {
+      if (target.instanceId > 0 && target.instanceId !== instanceId) {
+        ids.add(target.instanceId)
+      }
+    }
+    return ids.size > 0 ? [...ids].sort((left, right) => left - right) : EMPTY_INSTANCE_IDS
+  }, [instanceId, actionTarget])
+  const capabilityInstanceIds = useMemo(() => {
+    if (instanceId < 0) return EMPTY_INSTANCE_IDS
+    if (instanceId > 0) {
+      if (crossInstanceTargetIds.length > 0) {
+        return listCapabilities ? crossInstanceTargetIds : [instanceId, ...crossInstanceTargetIds]
+      }
+      return [instanceId]
+    }
+    return publishedInstanceIds
+  }, [instanceId, publishedInstanceIds, crossInstanceTargetIds, listCapabilities])
+  const { capabilitiesByInstance, activeInstanceIds } = useInstancesCapabilities(capabilityInstanceIds, {
+    enabled: instanceId === 0 || crossInstanceTargetIds.length > 0,
+  })
   const { data: metadata, isLoading: isMetadataLoading } = useInstanceMetadata(Math.max(instanceId, 0), {
     fallbackDelayMs: 1500,
   })
@@ -207,8 +239,9 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
 
   const pick = useCallback((pick: BulkActionPick) => {
     const target = publishedRef.current
-    if (!target) return
+    if (!target || target.listFacts.isSwitching) return
     const outcome = resolvePick(pick, target.actionTarget.count)
+    if (!outcome) return
     if (outcome.kind === "open") {
       dispatch({ type: "open", dialog: outcome.dialog })
     } else if (outcome.kind === "export") {
@@ -228,7 +261,21 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
     prefetchUnregisteredDeleteWarning(queryClient, target.instanceId, target.actionTarget.previewTorrents, selectAllOf(target.actionTarget))
   }, [queryClient])
 
-  const value = useMemo(() => ({ pick, warm, isPending, isExporting }), [pick, warm, isPending, isExporting])
+  const isSwitching = listFacts?.isSwitching ?? false
+  const effectiveCapabilities = useMemo(() => (
+    instanceId > 0 && listCapabilities
+      ? { ...capabilitiesByInstance, [instanceId]: listCapabilities }
+      : capabilitiesByInstance
+  ), [instanceId, listCapabilities, capabilitiesByInstance])
+  const canRun = useCallback<BulkActionCanRun>((id, target) => canRunBulkAction(id, target, {
+    instanceId,
+    isSwitching,
+    capabilitiesByInstance: effectiveCapabilities,
+    activeInstanceIds,
+    pending: { setLocation: isPending, export: isExporting },
+  }), [instanceId, isSwitching, effectiveCapabilities, activeInstanceIds, isPending, isExporting])
+
+  const value = useMemo(() => ({ pick, warm, canRun }), [pick, warm, canRun])
   const count = actionTarget.count
   const { previewTorrents } = actionTarget
   const close = useCallback((open: boolean) => {

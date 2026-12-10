@@ -169,6 +169,7 @@ type Service struct {
 	completionStore *models.InstanceCrossSeedCompletionStore
 
 	recoverErroredTorrentsEnabled bool
+	scheduledDeletes              scheduledDeletes
 
 	settingsMu       sync.Mutex
 	automationMu     sync.Mutex
@@ -512,6 +513,8 @@ var ErrSourceNotSettled = errors.New("This torrent is still moving or being chec
 
 var ErrSourceErrored = errors.New("This torrent has an error or missing files. Fix it, then try again.") //nolint:revive,staticcheck // the user reads this text
 
+var ErrSourceScheduledDelete = errors.New("this torrent has a scheduled delete, and qui adds no new cross-seeds for it until the delete is cancelled")
+
 var ErrBlocklistEntryNotFound = errors.New("cross-seed blocklist entry not found")
 
 func (s *Service) ReconcileInterruptedRuns(ctx context.Context) {
@@ -664,7 +667,7 @@ func (s *Service) getTorrentFilesCached(ctx context.Context, instanceID int, has
 		return cloneTorrentFiles(cached), nil
 	}
 
-	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash}, qbittorrent.FileListRead{})
+	filesMap, err := s.syncManager.GetTorrentFilesBatch(ctx, instanceID, []string{hash}, qbittorrent.FileListRead{Failures: true})
 	if err != nil {
 		return nil, err
 	}

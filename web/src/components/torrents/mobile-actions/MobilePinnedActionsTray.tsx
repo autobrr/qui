@@ -5,11 +5,11 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import type { BulkActionId } from "@/lib/bulk-actions"
 import { cn } from "@/lib/utils"
 import { Pin, X } from "lucide-react"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
-import type { BulkActionPick } from "../bulk-actions/bulk-action-state"
 import type { FlagStates } from "./MobileActionGroupList"
 import { actionLabel, actionShortLabel, flagBulkAction, flagShortLabel, renderActionIcon } from "./mobile-actions-meta"
 import {
@@ -34,11 +34,12 @@ interface MobilePinnedActionsTrayProps {
   activeMixedFlag: MobileFlagActionId | null
   settingsSettled: boolean
   isDisabled: (id: MobileActionId) => boolean
+  isBulkDisabled: (id: BulkActionId) => boolean
   onToggleEditPins: () => void
   onTogglePin: (id: MobileActionId) => void
   onRunAction: (id: MobileActionId) => void
   onActionIntent: (id: MobileActionId) => void
-  onRunBulk: (pick: BulkActionPick) => void
+  onRunBulk: (pick: BulkActionId) => void
 }
 
 export function MobilePinnedActionsTray({
@@ -50,6 +51,7 @@ export function MobilePinnedActionsTray({
   activeMixedFlag,
   settingsSettled,
   isDisabled,
+  isBulkDisabled,
   onToggleEditPins,
   onTogglePin,
   onRunAction,
@@ -172,6 +174,7 @@ export function MobilePinnedActionsTray({
               type="button"
               variant="outline"
               size="xs"
+              disabled={isBulkDisabled(flagBulkAction(activeMixedFlag, true))}
               aria-labelledby={`${mixedPromptId} ${enableAllId}`}
               onClick={() => onRunBulk(flagBulkAction(activeMixedFlag, true))}
             >
@@ -182,6 +185,7 @@ export function MobilePinnedActionsTray({
               type="button"
               variant="outline"
               size="xs"
+              disabled={isBulkDisabled(flagBulkAction(activeMixedFlag, false))}
               aria-labelledby={`${mixedPromptId} ${disableAllId}`}
               onClick={() => onRunBulk(flagBulkAction(activeMixedFlag, false))}
             >

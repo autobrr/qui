@@ -52,6 +52,7 @@ import (
 	"github.com/autobrr/qui/internal/services/peerclienticons"
 	"github.com/autobrr/qui/internal/services/problemreport"
 	"github.com/autobrr/qui/internal/services/reannounce"
+	"github.com/autobrr/qui/internal/services/scheduleddelete"
 	"github.com/autobrr/qui/internal/services/share"
 	"github.com/autobrr/qui/internal/services/systemnotice"
 	"github.com/autobrr/qui/internal/services/trackericons"
@@ -101,6 +102,7 @@ type Server struct {
 	automationStore                  *models.AutomationStore
 	automationActivityStore          *models.AutomationActivityStore
 	automationService                *automations.Service
+	scheduledDeletes                 *scheduleddelete.Module
 	trackerCustomizationStore        *models.TrackerCustomizationStore
 	dashboardSettingsStore           *models.DashboardSettingsStore
 	updateSettingsStore              *models.UpdateSettingsStore
@@ -167,6 +169,7 @@ type Dependencies struct {
 	AutomationStore                  *models.AutomationStore
 	AutomationActivityStore          *models.AutomationActivityStore
 	AutomationService                *automations.Service
+	ScheduledDeletes                 *scheduleddelete.Module
 	TrackerCustomizationStore        *models.TrackerCustomizationStore
 	DashboardSettingsStore           *models.DashboardSettingsStore
 	UpdateSettingsStore              *models.UpdateSettingsStore
@@ -253,6 +256,7 @@ func NewServer(deps *Dependencies) *Server {
 		automationStore:                  deps.AutomationStore,
 		automationActivityStore:          deps.AutomationActivityStore,
 		automationService:                deps.AutomationService,
+		scheduledDeletes:                 deps.ScheduledDeletes,
 		trackerCustomizationStore:        deps.TrackerCustomizationStore,
 		dashboardSettingsStore:           deps.DashboardSettingsStore,
 		updateSettingsStore:              deps.UpdateSettingsStore,
@@ -307,6 +311,9 @@ func (s *Server) searchStreamRoute(r chi.Router, jackettHandler *handlers.Jacket
 func (s *Server) newTorrentsHandler() *handlers.TorrentsHandler {
 	torrentsHandler := handlers.NewTorrentsHandler(s.syncManager, s.jackettService, s.instanceStore, s.crossSeedService)
 	torrentsHandler.SetInstallPaths(s.config)
+	if s.experimental.Enabled(experimental.ScheduledDelete) {
+		torrentsHandler.SetScheduledDeletes(s.scheduledDeletes)
+	}
 	return torrentsHandler
 }
 
@@ -327,7 +334,7 @@ func (s *Server) requireMCPSetting(next http.Handler) http.Handler {
 }
 
 func (s *Server) mcpHandler(api http.Handler) http.Handler {
-	return mcp.NewHandler(s.stopping, api, s.version, s.mcpCalls, s.mcpSettingsStore)
+	return mcp.NewHandler(s.stopping, api, s.version, s.mcpCalls, s.mcpSettingsStore, s.experimental)
 }
 
 func (s *Server) newProxyHandler() *proxy.Handler {

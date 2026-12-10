@@ -36,7 +36,6 @@
     "altSpeedTurnOff": "Alternative Geschwindigkeitsbegrenzungen deaktivieren",
     "streamStatus": {
       "cached": "Zwischengespeicherter Dashboard-Snapshot wird während der Aktualisierung angezeigt",
-      "fallback": "Dashboard-Statistiken werden aktualisiert",
       "error": "Stream-Problem; Fallback-Aktualisierung wird verwendet"
     }
   },

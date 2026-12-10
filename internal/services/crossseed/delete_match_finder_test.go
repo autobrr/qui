@@ -5,7 +5,6 @@ package crossseed
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,15 +24,7 @@ import (
 
 type fileReadRecorder struct {
 	*tierSyncManager
-	asked   map[string]bool
-	offline int
-}
-
-func (r *fileReadRecorder) GetCachedInstanceTorrents(ctx context.Context, instanceID int) ([]qbittorrent.CrossInstanceTorrentView, error) {
-	if instanceID == r.offline {
-		return nil, errors.New("instance unreachable")
-	}
-	return r.tierSyncManager.GetCachedInstanceTorrents(ctx, instanceID)
+	asked map[string]bool
 }
 
 func (r *fileReadRecorder) GetTorrentFilesBatch(ctx context.Context, instanceID int, hashes []string, read qbittorrent.FileListRead) (map[string]qbt.TorrentFiles, error) {
@@ -43,16 +34,11 @@ func (r *fileReadRecorder) GetTorrentFilesBatch(ctx context.Context, instanceID 
 	return r.tierSyncManager.GetTorrentFilesBatch(ctx, instanceID, hashes, read)
 }
 
-type deleteMatchLookup interface {
-	FindDeleteMatches(ctx context.Context, selection map[int][]string) (*DeleteMatchesResponse, error)
+type sourceMatchLookup interface {
+	FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*DeleteMatchesResponse, error)
 }
 
-type deleteAnswer struct {
-	tiers     map[string]string
-	unchecked []UncheckedInstance
-}
-
-func TestAKeptDeleteMatchIndexAnswersAsANewOneAfterTheTorrentsChange(t *testing.T) {
+func TestAKeptSourceMatchIndexAnswersAsANewOneAfterTheTorrentsChange(t *testing.T) {
 	t.Parallel()
 
 	const movie = "Quiet.Coast.2020.1080p.BluRay.x264-GRP"
@@ -85,25 +71,24 @@ func TestAKeptDeleteMatchIndexAnswersAsANewOneAfterTheTorrentsChange(t *testing.
 		&models.Instance{ID: 2, Name: "second", IsActive: true, HasLocalFilesystemAccess: true},
 	)
 	svc.backendPool = fsops.NewPool(svc.instanceStore, local.NewBackend())
-	finder := svc.KeepDeleteMatchIndex()
-	find := func(f deleteMatchLookup) deleteAnswer {
+	finder := svc.KeepSourceMatchIndex()
+	find := func(f sourceMatchLookup) map[string]string {
 		t.Helper()
-		res, err := f.FindDeleteMatches(t.Context(), map[int][]string{1: {crossA}})
+		res, err := f.FindSourceMatches(t.Context(), 1, []string{crossA})
 		require.NoError(t, err)
+		require.Empty(t, res.Unchecked)
 		tiers := make(map[string]string, len(res.Matches))
 		for _, m := range res.Matches {
 			tiers[strconv.Itoa(m.InstanceID)+"/"+m.Hash] = m.MatchType
 		}
-		return deleteAnswer{tiers: tiers, unchecked: res.Unchecked}
+		return tiers
 	}
-	require.Equal(t, map[string]string{"1/" + crossC: matchTypeContentPath}, find(finder).tiers)
+	require.Equal(t, map[string]string{"1/" + crossC: matchTypeContentPath}, find(finder))
 
-	offline := []UncheckedInstance{{InstanceID: 2, InstanceName: "second", Reason: UncheckedOffline}}
 	for _, step := range []struct {
-		name      string
-		change    func()
-		want      map[string]string
-		unchecked []UncheckedInstance
+		name   string
+		change func()
+		want   map[string]string
 	}{
 		{
 			name:   "the cross-seed leaves",
@@ -120,47 +105,20 @@ func TestAKeptDeleteMatchIndexAnswersAsANewOneAfterTheTorrentsChange(t *testing.
 			change: func() {
 				sm.candidates[2] = []qbittorrent.CrossInstanceTorrentView{at(2, crossD, movie, dataDir), at(2, crossH, movie, dataDir)}
 			},
-			want: map[string]string{"1/" + crossF: matchTypeContentPath, "2/" + crossD: matchTypeContentPath, "2/" + crossH: matchTypeContentPath},
+			want: map[string]string{"1/" + crossF: matchTypeContentPath},
 		},
 		{
 			name:   "a copy moves into the folder of the file",
 			change: func() { sm.candidates[1] = moved(sm.candidates[1], at(1, crossE, "Quiet Coast (2020)", dataDir)) },
-			want: map[string]string{
-				"1/" + crossF: matchTypeContentPath, "1/" + crossE: matchTypeContentPath,
-				"2/" + crossD: matchTypeContentPath, "2/" + crossH: matchTypeContentPath,
-			},
-		},
-		{
-			name:   "a torrent leaves the other instance",
-			change: func() { sm.candidates[2] = without(sm.candidates[2], crossD) },
-			want:   map[string]string{"1/" + crossF: matchTypeContentPath, "1/" + crossE: matchTypeContentPath, "2/" + crossH: matchTypeContentPath},
-		},
-		{
-			name:   "a torrent of the other instance moves out of the folder",
-			change: func() { sm.candidates[2] = moved(sm.candidates[2], at(2, crossH, movie, otherDir)) },
 			want:   map[string]string{"1/" + crossF: matchTypeContentPath, "1/" + crossE: matchTypeContentPath},
-		},
-		{
-			name: "the other instance goes offline",
-			change: func() {
-				sm.candidates[2] = append(slices.Clone(sm.candidates[2]), at(2, crossD, movie, dataDir))
-				recorder.offline = 2
-			},
-			want:      map[string]string{"1/" + crossF: matchTypeContentPath, "1/" + crossE: matchTypeContentPath},
-			unchecked: offline,
-		},
-		{
-			name:   "the other instance comes back",
-			change: func() { recorder.offline = 0 },
-			want:   map[string]string{"1/" + crossF: matchTypeContentPath, "1/" + crossE: matchTypeContentPath, "2/" + crossD: matchTypeContentPath},
 		},
 	} {
 		step.change()
 		clear(recorder.asked)
 		got := find(finder)
-		require.Equal(t, step.want, got.tiers, step.name)
-		require.Equal(t, append([]UncheckedInstance{}, step.unchecked...), got.unchecked, step.name)
+		require.Equal(t, step.want, got, step.name)
 		require.False(t, recorder.asked[crossC], "%s: the finder read the files of a torrent that left", step.name)
+		require.False(t, recorder.asked[crossD] || recorder.asked[crossH], "%s: the finder read the files of another instance", step.name)
 		require.Equal(t, find(svc), got, "%s: the Service answers the same", step.name)
 	}
 }
@@ -185,7 +143,7 @@ type seasonFolderRig struct {
 	svc         *Service
 	sm          *tierSyncManager
 	files       *laterFiles
-	finder      *DeleteMatchFinder
+	finder      *SourceMatchFinder
 	folder      crossMatchFixture
 	packDir     string
 	folderDir   string
@@ -194,7 +152,7 @@ type seasonFolderRig struct {
 
 const kaijuEpisode = "Kaiju Squad (2020) - S02E%02d - Episode (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP).mkv"
 
-func newSeasonFolderRig(t *testing.T, folderOn int, addedOn time.Time) *seasonFolderRig {
+func newSeasonFolderRig(t *testing.T, addedOn time.Time) *seasonFolderRig {
 	t.Helper()
 	const pack = "Kaiju Squad (2020) S02 (1080p AMZN WEB-DL x265 10bit EAC3 5.1 - GRP)"
 	root := t.TempDir()
@@ -210,7 +168,7 @@ func newSeasonFolderRig(t *testing.T, folderOn int, addedOn time.Time) *seasonFo
 		r.folderFiles = append(r.folderFiles, qbt.TorrentFile{Name: "Season 2/" + name, Size: 9})
 	}
 	source := withTotalSize(crossMatchTorrent(1, crossA, pack, filepath.Dir(r.packDir), r.packDir, packFiles))
-	r.folder = withTotalSize(crossMatchTorrent(folderOn, crossB, "Season 2", filepath.Dir(r.folderDir), r.folderDir, r.folderFiles))
+	r.folder = withTotalSize(crossMatchTorrent(1, crossB, "Season 2", filepath.Dir(r.folderDir), r.folderDir, r.folderFiles))
 	r.folder.view.AddedOn = addedOn.Unix()
 
 	r.svc, r.sm = deleteMatchService(t, source, r.folder)
@@ -222,21 +180,21 @@ func newSeasonFolderRig(t *testing.T, folderOn int, addedOn time.Time) *seasonFo
 	r.files = &laterFiles{tierSyncManager: r.sm, empty: make(map[string]int)}
 	r.svc.syncManager = r.files
 	r.svc.settingsSource = fixedSettings{settings: models.DefaultCrossSeedAutomationSettings()}
-	r.finder = r.svc.KeepDeleteMatchIndex()
+	r.finder = r.svc.KeepSourceMatchIndex()
 	return r
 }
 
-func (r *seasonFolderRig) find(t *testing.T, f deleteMatchLookup) map[string]string {
+func (r *seasonFolderRig) find(t *testing.T, f sourceMatchLookup) map[string]string {
 	t.Helper()
-	res, err := f.FindDeleteMatches(t.Context(), map[int][]string{1: {crossA}})
+	res, err := f.FindSourceMatches(t.Context(), 1, []string{crossA})
 	require.NoError(t, err)
 	return matchedTiers(res.Matches)
 }
 
-func TestAKeptDeleteMatchIndexReadsTheFilesOfASeasonFolderAgainAsANewOneDoes(t *testing.T) {
+func TestAKeptSourceMatchIndexReadsTheFilesOfASeasonFolderAgainAsANewOneDoes(t *testing.T) {
 	t.Parallel()
 
-	r := newSeasonFolderRig(t, 1, time.Now())
+	r := newSeasonFolderRig(t, time.Now())
 	svc, sm, files, finder := r.svc, r.sm, r.files, r.finder
 	files.empty[crossB] = 1
 
@@ -264,31 +222,25 @@ func TestAKeptDeleteMatchIndexReadsTheFilesOfASeasonFolderAgainAsANewOneDoes(t *
 	require.Equal(t, r.find(t, svc), r.find(t, finder))
 }
 
-func TestAKeptDeleteMatchIndexReadsAReAddedSeasonFolderAsANewOneDoes(t *testing.T) {
+func TestAKeptSourceMatchIndexReadsAReAddedSeasonFolderAsANewOneDoes(t *testing.T) {
 	t.Parallel()
 
-	for _, folderOn := range []int{1, 2} {
-		t.Run("folder on instance "+strconv.Itoa(folderOn), func(t *testing.T) {
-			t.Parallel()
+	r := newSeasonFolderRig(t, time.Now().Add(-time.Hour))
+	r.find(t, r.finder)
+	torrent := *r.folder.view.Torrent
+	torrent.AddedOn = time.Now().Unix()
+	view := *r.folder.view.TorrentView
+	view.Torrent = &torrent
+	readded := r.folder.view
+	readded.TorrentView = &view
+	r.sm.candidates[1] = slices.DeleteFunc(slices.Clone(r.sm.candidates[1]),
+		func(v qbittorrent.CrossInstanceTorrentView) bool { return v.Hash == crossB })
+	r.sm.candidates[1] = append(r.sm.candidates[1], readded)
+	r.svc.forgetLocalRead(1, crossB)
+	r.files.empty[crossB] = 1
 
-			r := newSeasonFolderRig(t, folderOn, time.Now().Add(-time.Hour))
-			r.find(t, r.finder)
-			torrent := *r.folder.view.Torrent
-			torrent.AddedOn = time.Now().Unix()
-			view := *r.folder.view.TorrentView
-			view.Torrent = &torrent
-			readded := r.folder.view
-			readded.TorrentView = &view
-			r.sm.candidates[folderOn] = slices.DeleteFunc(slices.Clone(r.sm.candidates[folderOn]),
-				func(v qbittorrent.CrossInstanceTorrentView) bool { return v.Hash == crossB })
-			r.sm.candidates[folderOn] = append(r.sm.candidates[folderOn], readded)
-			r.svc.forgetLocalRead(folderOn, crossB)
-			r.files.empty[crossB] = 1
-
-			got := r.find(t, r.finder)
-			_, read := r.svc.localReadMemo.filesRead(folderOn, readded.Torrent)
-			require.True(t, read, "the first read of the folder added again found no files, and the next one found them")
-			require.Equal(t, r.find(t, r.svc), got)
-		})
-	}
+	got := r.find(t, r.finder)
+	_, read := r.svc.localReadMemo.filesRead(1, readded.Torrent)
+	require.True(t, read, "the first read of the folder added again found no files, and the next one found them")
+	require.Equal(t, r.find(t, r.svc), got)
 }

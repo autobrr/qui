@@ -36,7 +36,6 @@
     "altSpeedTurnOff": "Desativar os limites de velocidade alternativos",
     "streamStatus": {
       "cached": "Mostrando snapshot em cache enquanto atualiza",
-      "fallback": "Atualizando estatísticas do painel",
       "error": "Erro na transmissão; usando atualização reserva"
     }
   },

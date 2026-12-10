@@ -55,7 +55,7 @@ func (s *Service) seasonPackTorrents(ctx context.Context, prep *seasonPackPrep, 
 	}
 }
 
-func (s *Service) usableEpisodes(pack namedRelease, held []*qbt.Torrent, settings *models.CrossSeedAutomationSettings, aliasTitles []string) int {
+func (s *Service) usableEpisodes(instanceID int, pack namedRelease, held []*qbt.Torrent, settings *models.CrossSeedAutomationSettings, aliasTitles []string) int {
 	torrents := func(yield func(*qbt.Torrent, []string) bool) {
 		for _, torrent := range held {
 			if !yield(torrent, nil) {
@@ -65,7 +65,7 @@ func (s *Service) usableEpisodes(pack namedRelease, held []*qbt.Torrent, setting
 	}
 	policy := seasonPackPolicy(settings)
 	policy.UnsizedWebSourceRelabel = true
-	matched, _ := s.matchEpisodesUnder(policy, torrents, pack.rawName, pack.release, nil, settings, aliasTitles)
+	matched, _ := s.matchEpisodesUnder(policy, instanceID, torrents, pack.rawName, pack.release, nil, settings, aliasTitles)
 	return len(matched)
 }
 
@@ -96,7 +96,7 @@ func (s *Service) heldUsableEpisodes(ctx context.Context, name string, eligible 
 			}
 		}
 		if len(held) > 0 {
-			usable = max(usable, s.usableEpisodes(pack, held, settings, nil))
+			usable = max(usable, s.usableEpisodes(instance.ID, pack, held, settings, nil))
 		}
 	}
 	return usable

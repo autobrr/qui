@@ -271,7 +271,7 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 		var sourceTitleBuf [16]string
 		var sameSeason []*qbt.Torrent
 		for _, torrent := range torrents {
-			if s.sourceGate().check(torrent, req.sourceFilter) != sourcePass {
+			if s.sourceGate().check(instanceID, torrent, req.sourceFilter) != sourcePass {
 				continue
 			}
 
@@ -326,7 +326,7 @@ func (s *Service) findCandidates(ctx context.Context, req *FindCandidatesRequest
 		}
 
 		if len(sameSeason) > 0 {
-			usable := s.usableEpisodes(seasonedSide, sameSeason, packSettings, packAliasTitles)
+			usable := s.usableEpisodes(instanceID, seasonedSide, sameSeason, packSettings, packAliasTitles)
 			response.seasonPackUsableEpisodes = max(response.seasonPackUsableEpisodes, usable)
 		}
 
@@ -1224,6 +1224,10 @@ func (s *Service) processCrossSeedCandidate(
 			ok, activeHash := s.alignCrossSeed(ctx, candidate.InstanceID, torrentHash, torrentHashV2, torrentName, addPlan)
 			return activeHash, ok
 		}
+	}
+	if s.sourceGate().scheduledForDelete(candidate.InstanceID, matchedTorrent) {
+		result.Status, result.Message = runresult.SourceRefused, ErrSourceScheduledDelete.Error()
+		return result
 	}
 	added := s.adder.Add(ctx, AddRequest{
 		Check:     check,

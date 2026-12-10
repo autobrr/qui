@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/autobrr/qui/internal/database"
+	"github.com/autobrr/qui/internal/testutil"
 	"github.com/autobrr/qui/internal/testutil/testdb"
 )
 
@@ -27,38 +28,29 @@ type wrappedTime struct{ at time.Time }
 func (w wrappedTime) Value() (driver.Value, error) { return w.at, nil }
 
 func TestTimesReadBackAsUTCSQLite(t *testing.T) {
-	for _, zone := range utcContractZones {
-		t.Run(zone, func(t *testing.T) {
-			setProcessZone(t, zone)
-			checkTimesReadBackAsUTC(t, testdb.NewMigratedSQLite(t, "utc-times"))
-		})
-	}
+	testutil.RunInEachProcessZone(t, utcContractZones, func(t *testing.T) {
+		checkTimesReadBackAsUTC(t, testdb.NewMigratedSQLite(t, "utc-times"))
+	})
 }
 
 func TestTimesReadBackAsUTCPostgresIntegration(t *testing.T) {
-	for _, zone := range utcContractZones {
-		t.Run(zone, func(t *testing.T) {
-			setProcessZone(t, zone)
-			checkTimesReadBackAsUTC(t, newPostgresInSessionZone(t, "utc-times"))
-		})
-	}
+	testutil.RunInEachProcessZone(t, utcContractZones, func(t *testing.T) {
+		checkTimesReadBackAsUTC(t, newPostgresInSessionZone(t, "utc-times"))
+	})
 }
 
 func TestOffsetTextRowReadsBackAsUTCSQLite(t *testing.T) {
-	for _, zone := range utcContractZones {
-		t.Run(zone, func(t *testing.T) {
-			setProcessZone(t, zone)
-			db := testdb.NewMigratedSQLite(t, "utc-offset-text")
-			createTimeTable(t, db)
+	testutil.RunInEachProcessZone(t, utcContractZones, func(t *testing.T) {
+		db := testdb.NewMigratedSQLite(t, "utc-offset-text")
+		createTimeTable(t, db)
 
-			_, err := db.ExecContext(t.Context(), `INSERT INTO utc_contract (label, ts) VALUES ('old', '2026-03-01 07:34:56.123456 -0500 EST')`)
-			require.NoError(t, err)
+		_, err := db.ExecContext(t.Context(), `INSERT INTO utc_contract (label, ts) VALUES ('old', '2026-03-01 07:34:56.123456 -0500 EST')`)
+		require.NoError(t, err)
 
-			got := readTime(t, db, "old")
-			require.True(t, got.Equal(time.Date(2026, 3, 1, 12, 34, 56, 123456000, time.UTC)), "read back %s", got)
-			require.Equal(t, time.UTC, got.Location())
-		})
-	}
+		got := readTime(t, db, "old")
+		require.True(t, got.Equal(time.Date(2026, 3, 1, 12, 34, 56, 123456000, time.UTC)), "read back %s", got)
+		require.Equal(t, time.UTC, got.Location())
+	})
 }
 
 func checkTimesReadBackAsUTC(t *testing.T, db *database.DB) {
@@ -121,15 +113,6 @@ func readTime(t *testing.T, db *database.DB, label string) time.Time {
 	var got time.Time
 	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT ts FROM utc_contract WHERE label = ?`, label).Scan(&got))
 	return got
-}
-
-func setProcessZone(t *testing.T, name string) {
-	t.Helper()
-	loc, err := time.LoadLocation(name)
-	require.NoError(t, err)
-	original := time.Local
-	time.Local = loc
-	t.Cleanup(func() { time.Local = original })
 }
 
 func newPostgresInSessionZone(t *testing.T, name string) *database.DB {
