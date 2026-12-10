@@ -152,6 +152,15 @@ describe("moveCommandShortcut", () => {
     expect(changes.has("nav.logs")).toBe(false)
     expect(changes.has("torrent.delete")).toBe(false)
   })
+
+  it("still gives the press to the target when another browser reset the key that the recording started on", () => {
+    const changes = moveCommandShortcut(MOVE_COMMANDS, storedOf({
+      "nav.dashboard": { added: ["g"], removed: [] },
+    }), "nav.statistics", "g", "s")
+
+    expect(changes.get("nav.statistics")).toEqual({ added: ["g"], removed: [] })
+    expect(changes.get("nav.dashboard")).toEqual({ added: [], removed: [] })
+  })
 })
 
 describe("reset", () => {

@@ -20,7 +20,7 @@ export function writeRawTogether(values: Readonly<Record<string, string>>): void
   const changed = Object.entries(values).filter(([key, raw]) => readRaw(key) !== raw)
   if (changed.length === 0 || !writeLocalTogether(changed)) return
   for (const [key, raw] of changed) queue(key, raw)
-  joinGroup(changed.map(([key]) => key))
+  joinGroup(Object.keys(values).filter((key) => pending.has(key)))
   persistPending()
   scheduleFlush()
 }

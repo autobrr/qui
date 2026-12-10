@@ -614,6 +614,17 @@ describe("writeClientSettingsTogether", () => {
     expectKeysTogether(["qui-shortcut:nav.dashboard", "qui-shortcut:nav.statistics"])
   })
 
+  it("keeps a key in the body of the call when its value is unchanged but not yet sent", async () => {
+    seedAndMarkReady({})
+    writeRaw("qui-shortcut:nav.statistics", BIG)
+    storePendingSingles(31)
+    writeClientSettingsTogether({ "qui-shortcut:nav.dashboard": BIG, "qui-shortcut:nav.statistics": BIG })
+    await vi.runAllTimersAsync()
+
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(1)
+    expectKeysTogether(["qui-shortcut:nav.dashboard", "qui-shortcut:nav.statistics"])
+  })
+
   it("sends the keys together again when the save retries after a failure", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     seedAndMarkReady({})
