@@ -266,6 +266,12 @@ func TestManualAssembleSuggestionsAndValidation(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []ManualAssembleTarget{{Hash: "full", Name: fix.packName}}, preview.Targets)
 
+	req.TargetHashes = []string{"e01", "full"}
+	preview, err = svc.CheckManualAssemble(t.Context(), req)
+	require.NoError(t, err)
+	require.Equal(t, "no_episode_identity", preview.Targets[1].Reason)
+	req.TargetHashes = nil
+
 	withSidecar := make(map[string][]byte, len(fix.packFiles)+1)
 	for _, file := range fix.packFiles {
 		withSidecar[file] = bytes.Repeat([]byte("x"), 64)
