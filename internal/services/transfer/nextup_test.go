@@ -198,7 +198,7 @@ func TestANewCrossSeedThatQuiCannotTakeStaysAndTheTransferRuns(t *testing.T) {
 		{name: "another Transfer holds it after the torrent moved", moved: true, stay: func(q *queued, crossSeed string) { q.hold(crossSeed) },
 			reason: "Another Transfer holds the torrent."},
 		{name: "qui cannot read it", stay: func(q *queued, crossSeed string) {
-			q.src.Edit(crossSeed, func(t *qbtstub.Torrent) { t.NoExport = true })
+			q.src.Edit(crossSeed, func(t *qbtstub.Torrent) { t.ExportFail = true })
 		}, reason: "qui could not read it: export the torrent:"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -313,7 +313,7 @@ func TestATransferThatWaitedFails(t *testing.T) {
 		req.Placement = fromSource
 		id := q.start(req)
 		q.categoryAndTags(s.hash, "tv/../..")
-		before := q.readsOfQBittorrent()
+		before := q.countFromHere()
 
 		record := q.ran(id)
 
@@ -373,9 +373,9 @@ type keptIndexes struct {
 	kept atomic.Int32
 }
 
-func (k *keptIndexes) KeepDeleteMatchIndex() *crossseed.DeleteMatchFinder {
+func (k *keptIndexes) KeepSourceMatchIndex() *crossseed.SourceMatchFinder {
 	k.kept.Add(1)
-	return k.Service.KeepDeleteMatchIndex()
+	return k.Service.KeepSourceMatchIndex()
 }
 
 func TestAQueueOfTransfersKeepsOneCrossSeedIndex(t *testing.T) {
@@ -447,7 +447,7 @@ func TestATransferThatWaitedRunsAsPlannedWhenQuiCannotReadANewCrossSeed(t *testi
 	q.seed(pack)
 	id := q.start(q.request(pack))
 	arrival := q.seedEpisodeOf(pack, episode2)
-	q.src.Edit(arrival, func(t *qbtstub.Torrent) { t.NoFileList = true })
+	q.src.Edit(arrival, func(t *qbtstub.Torrent) { t.FileListFail = true })
 
 	record := q.ran(id)
 
@@ -466,7 +466,7 @@ func TestATransferThatWaitedFailsAfterAMoveWhenQuiCannotReadANewCrossSeed(t *tes
 	q.moveOnSource(pack.hash, "", "moved")
 	data, arrival := singleFileTorrent(t, episode2, pack.files[episode2])
 	q.src.Seed(data, q.srcPath("moved/"+showName))
-	q.src.Edit(arrival, func(t *qbtstub.Torrent) { t.NoFileList = true })
+	q.src.Edit(arrival, func(t *qbtstub.Torrent) { t.FileListFail = true })
 
 	record := q.ran(id)
 

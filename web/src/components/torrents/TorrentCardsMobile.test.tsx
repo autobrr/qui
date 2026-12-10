@@ -6,10 +6,11 @@
 import { TorrentCardsMobile } from "@/components/torrents/TorrentCardsMobile"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { MobileScrollProvider } from "@/contexts/MobileScrollContext"
-import type { BulkActionPick } from "@/components/torrents/bulk-actions/bulk-action-state"
+import { canRunBulkAction } from "@/components/torrents/bulk-actions/bulk-action-availability"
 import { BulkActionsContext } from "@/components/torrents/bulk-actions/bulk-actions-context"
 import { TorrentSelectionProvider, useTorrentSelectionSummary } from "@/contexts/TorrentSelectionContext"
 import "@/i18n"
+import type { BulkActionCanRun, BulkActionPick } from "@/lib/bulk-actions"
 import { makeFilters } from "@/test/mockFilters"
 import { makeTorrent } from "@/test/mockTorrent"
 import {
@@ -37,6 +38,7 @@ const scenario = vi.hoisted(() => ({
   listOptions: undefined as { groupCopies?: boolean } | undefined,
   isDemo: false,
   showsPreviousScope: false,
+  isLoading: false,
   isLoadingMore: false,
 }))
 const controller = vi.hoisted(() => ({ current: undefined as undefined | { loadedRows: number; reportNearEnd: () => void } }))
@@ -157,7 +159,7 @@ vi.mock("@/hooks/useTorrentsList", () => {
         tags: [] as string[],
         trackerHealthSupported: false,
         useSubcategories: false,
-        isLoading: false,
+        get isLoading() { return scenario.isLoading },
         get showsPreviousScope() { return scenario.showsPreviousScope },
         get isLoadingMore() { return scenario.isLoadingMore },
         get hasLoadedAll() { return scenario.hasLoadedAll },
@@ -171,17 +173,26 @@ vi.mock("@/hooks/useTorrentsList", () => {
 })
 
 const picks: Array<{ pick: BulkActionPick; target?: ActionTarget }> = []
+let publishedSwitching: boolean | undefined
 
 function BulkActionSpy({ children }: { children: ReactNode }) {
   const published = useTorrentSelectionSummary()
+  publishedSwitching = published?.listFacts.isSwitching
   const publishedRef = useRef(published)
   publishedRef.current = published
+  const publishedSwitchingValue = published?.listFacts.isSwitching ?? false
+  const publishedCapabilities = published?.listFacts.capabilities
+  const publishedInstanceId = published?.instanceId ?? 1
   const value = useMemo(() => ({
     pick: (pick: BulkActionPick) => picks.push({ pick, target: publishedRef.current?.actionTarget }),
     warm: () => {},
-    isPending: false,
-    isExporting: false,
-  }), [])
+    canRun: ((id, target) => canRunBulkAction(id, target, {
+      instanceId: publishedInstanceId,
+      isSwitching: publishedSwitchingValue,
+      capabilitiesByInstance: publishedCapabilities ? { [publishedInstanceId]: publishedCapabilities } : undefined,
+      pending: { setLocation: false, export: false },
+    })) satisfies BulkActionCanRun,
+  }), [publishedInstanceId, publishedSwitchingValue, publishedCapabilities])
   return <BulkActionsContext.Provider value={value}>{children}</BulkActionsContext.Provider>
 }
 
@@ -275,7 +286,9 @@ beforeEach(() => {
   scenario.listOptions = undefined
   scenario.isDemo = false
   scenario.showsPreviousScope = false
+  scenario.isLoading = false
   scenario.isLoadingMore = false
+  publishedSwitching = undefined
   picks.length = 0
 })
 
@@ -388,7 +401,7 @@ describe("TorrentCardsMobile Copy groups", () => {
   describe("selection", () => {
     const pausedHashes = (view: ReturnType<typeof render>) => {
       fireEvent.click(view.getByRole("button", { name: "managementBar.pause" }))
-      expect(picks.map(({ pick }) => pick)).toEqual([{ action: "pause" }])
+      expect(picks.map(({ pick }) => pick)).toEqual(["torrent.pause"])
       const target = picks[0].target
       return target?.kind === "ticks" ? target.hashes : undefined
     }
@@ -440,6 +453,24 @@ describe("TorrentCardsMobile Copy groups", () => {
       expect(pausedHashes(view)).toEqual(["hash-0"])
     })
 
+    it("publishes isSwitching on the cards while an instance or filter switch loads", () => {
+      scenario.isLoading = true
+      const view = renderCards([])
+      expect(publishedSwitching).toBe(true)
+
+      scenario.isLoading = false
+      view.showRows(flatRows(2))
+      expect(publishedSwitching).toBe(false)
+
+      scenario.showsPreviousScope = true
+      view.rerender(<TorrentCardsMobile instanceId={1} filters={makeFilters({ status: ["downloading"] })} />)
+      expect(publishedSwitching).toBe(true)
+
+      scenario.showsPreviousScope = false
+      view.rerender(<TorrentCardsMobile instanceId={1} filters={makeFilters({ status: ["downloading"] })} />)
+      expect(publishedSwitching).toBe(false)
+    })
+
     it("shows no ticks on the pill in Select all mode", () => {
       const view = renderGroups()
       longPress(cardOf(view.container, "Delta Release"))
@@ -482,7 +513,7 @@ describe("TorrentCardsMobile swipe actions", () => {
     swipeLeft(cardOf(container, "Release 1"))
 
     expect(tapAction(container, "managementBar.delete")).toEqual(["hash-1"])
-    expect(picks.map(({ pick }) => pick)).toEqual([{ action: "delete" }])
+    expect(picks.map(({ pick }) => pick)).toEqual(["torrent.delete"])
     expect(tickedCards(container)).toEqual([])
     expect(openCard(container)?.querySelector("h3")?.textContent).toBe("Release 1")
   })
@@ -497,7 +528,7 @@ describe("TorrentCardsMobile swipe actions", () => {
     picks.length = 0
     swipeLeft(cardOf(container, "Running Release"))
     expect(tapAction(container, "managementBar.pause")).toEqual(["hash-running"])
-    expect(picks.map(({ pick }) => pick)).toEqual([{ action: "pause" }])
+    expect(picks.map(({ pick }) => pick)).toEqual(["torrent.pause"])
   })
 
   it("closes the open card on a tap on another card, and opens no details", () => {
@@ -706,7 +737,7 @@ describe("TorrentCardsMobile Transfer and Share", () => {
     expect(sheet.getByRole("button", { name: "contextMenu.shareWithSomeone" })).toBeTruthy()
     fireEvent.click(sheet.getByRole("button", { name: "contextMenu.transferToInstance" }))
 
-    await waitFor(() => expect(picks.map(({ pick }) => pick)).toEqual([{ action: "transfer" }]))
+    await waitFor(() => expect(picks.map(({ pick }) => pick)).toEqual(["torrent.transfer"]))
     const target = picks[0].target
     expect(target?.kind === "ticks" ? target.hashes : undefined).toEqual(["hash-1"])
   })

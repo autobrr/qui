@@ -928,6 +928,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ArrInstance'
+        '400':
+          description: Invalid request
         '404':
           description: ARR instance not found
         '409':
@@ -16862,6 +16864,7 @@ components:
           type: string
         base_url:
           type: string
+          description: The address of the Sonarr or Radarr server. A value with a query (`?`) or a fragment (`#`) gets a 400.
         api_key:
           type: string
           writeOnly: true
@@ -16889,6 +16892,7 @@ components:
           type: string
         base_url:
           type: string
+          description: The address of the Sonarr or Radarr server. A value with a query (`?`) or a fragment (`#`) gets a 400.
         api_key:
           type: string
           writeOnly: true
@@ -16919,6 +16923,7 @@ components:
           enum: ["sonarr", "radarr"]
         base_url:
           type: string
+          description: The address of the Sonarr or Radarr server. A value with a query (`?`) or a fragment (`#`) gets a 400.
         api_key:
           type: string
           writeOnly: true
@@ -16938,6 +16943,7 @@ components:
         error:
           type: string
           nullable: true
+          description: Why the test failed. For a reply other than 200, it gives the status code and no part of the reply body.
 
     ArrResolveRequest:
       type: object

@@ -774,11 +774,11 @@ func TestTransferKeepsATorrentWhoseAddLostItsAnswer(t *testing.T) {
 }
 
 type onFind struct {
-	transfer.GroupFinder
+	transfer.SharerFinder
 	find func()
 }
 
 func (f onFind) FindDeleteMatches(ctx context.Context, selection map[int][]string) (*crossseed.DeleteMatchesResponse, error) {
 	f.find()
-	return f.GroupFinder.FindDeleteMatches(ctx, selection)
+	return f.SharerFinder.FindDeleteMatches(ctx, selection)
 }

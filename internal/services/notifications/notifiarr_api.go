@@ -163,12 +163,7 @@ func ValidateNotifiarrAPIKey(ctx context.Context, rawURL string) error {
 	defer httphelpers.DrainAndClose(res)
 
 	if res.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
-		message := "notifiarr api key invalid; use the API key only (not the full URL)"
-		if trimmed := strings.TrimSpace(string(body)); trimmed != "" {
-			message = fmt.Sprintf("%s: %s", message, trimmed)
-		}
-		return errors.New(message)
+		return fmt.Errorf("notifiarr api key invalid (status %d); use the API key only (not the full URL)", res.StatusCode)
 	}
 
 	return nil
