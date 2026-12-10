@@ -36,7 +36,6 @@
     "altSpeedTurnOff": "Désactiver les limites de vitesse alternatives",
     "streamStatus": {
       "cached": "Affichage d'un instantané du tableau de bord en cache pendant l'actualisation",
-      "fallback": "Actualisation des statistiques du tableau de bord",
       "error": "Problème de flux ; actualisation de secours utilisée"
     }
   },

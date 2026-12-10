@@ -36,7 +36,6 @@
     "altSpeedTurnOff": "Vypnout alternativní rychlostní limity",
     "streamStatus": {
       "cached": "Zobrazuje se uložený snímek přehledu během obnovování",
-      "fallback": "Obnovování statistik přehledu",
       "error": "Problém se streamem; používá se záložní obnovování"
     }
   },
