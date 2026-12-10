@@ -1852,6 +1852,7 @@
         "incomplete": "Le téléchargement de la cible est incomplet.",
         "not_settled": "Ce torrent est encore en cours de déplacement ou de vérification. Réessayez une fois l'opération terminée.",
         "errored": "Ce torrent comporte une erreur ou des fichiers manquants. Corrigez le problème, puis réessayez.",
+        "scheduled_delete": "Ce torrent a une suppression planifiée, donc qui n'ajoute aucun nouveau cross-seed pour lui. Annulez la suppression planifiée pour les autoriser.",
         "no_episode_identity": "Le numéro d’épisode est illisible.",
         "file_list_unavailable": "La liste des fichiers de la cible est indisponible.",
         "episode_file_invalid": "La cible doit contenir un seul fichier vidéo correspondant à cet épisode.",

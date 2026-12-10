@@ -87,7 +87,6 @@ function stats(id: number, extra: Partial<DashboardInstanceStats> = {}, instance
     altSpeedEnabled: false,
     isLoading: false,
     error: null,
-    streamConnected: true,
     streamError: null,
     hasLiveDashboardStatsPayload: true,
     isDashboardStatsFallbackActive: false,
