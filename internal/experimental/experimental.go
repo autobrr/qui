@@ -13,13 +13,15 @@ import (
 type Feature string
 
 var known = []Feature{
-	ProblemReports, // goes away when the maintainer decides, with no ticket
-	SearchStream,   // goes away in #5040
+	ProblemReports,  // goes away when the maintainer decides, with no ticket
+	ScheduledDelete, // goes away in #5218
+	SearchStream,    // goes away in #5040
 }
 
 const (
-	ProblemReports Feature = "problemReports"
-	SearchStream   Feature = "searchStream"
+	ProblemReports  Feature = "problemReports"
+	ScheduledDelete Feature = "scheduledDelete"
+	SearchStream    Feature = "searchStream"
 )
 
 type Features struct {

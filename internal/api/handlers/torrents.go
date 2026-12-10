@@ -31,6 +31,7 @@ import (
 	"github.com/autobrr/qui/internal/qbittorrent"
 	"github.com/autobrr/qui/internal/services/crossseed"
 	"github.com/autobrr/qui/internal/services/jackett"
+	"github.com/autobrr/qui/internal/services/scheduleddelete"
 	"github.com/autobrr/qui/pkg/infohash"
 	"github.com/autobrr/qui/pkg/redact"
 	"github.com/autobrr/qui/pkg/torrentname"
@@ -72,9 +73,19 @@ type TorrentsHandler struct {
 	deleter           torrentDeleter
 	unregistered      unregisteredSource
 	installPaths      installPaths
+	scheduledDeletes  *scheduleddelete.Module
 }
 
 var userActor = qbittorrent.Actor{Kind: qbittorrent.ActorUser}
+
+const (
+	actionScheduleDelete        = "scheduleDelete"
+	actionCancelScheduledDelete = "cancelScheduledDelete"
+)
+
+func (h *TorrentsHandler) SetScheduledDeletes(module *scheduleddelete.Module) {
+	h.scheduledDeletes = module
+}
 
 const heldCode = "torrent_held"
 
@@ -1050,6 +1061,9 @@ type BulkActionRequest struct {
 	TrackerOldURL            string                     `json:"trackerOldURL,omitempty"`
 	TrackerNewURL            string                     `json:"trackerNewURL,omitempty"`
 	TrackerURLs              string                     `json:"trackerURLs,omitempty"`
+	SeedingTimeSeconds       *int64                     `json:"seedingTimeSeconds,omitempty"`
+	Ratio                    *float64                   `json:"ratio,omitempty"`
+	BlockCrossSeeds          bool                       `json:"blockCrossSeeds,omitempty"`
 }
 
 type BulkActionTarget struct {
@@ -1300,6 +1314,10 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 		"editTrackers", "addTrackers", "removeTrackers", "toggleSequentialDownload",
 	}
 
+	if h.scheduledDeletes != nil {
+		validActions = append(validActions, actionScheduleDelete, actionCancelScheduledDelete)
+	}
+
 	valid := slices.Contains(validActions, req.Action)
 
 	if !valid {
@@ -1310,6 +1328,14 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 	if validationErr := validateBulkActionRequest(req); validationErr != nil {
 		RespondError(w, http.StatusBadRequest, validationErr.Error())
 		return
+	}
+
+	var terms scheduleddelete.Terms
+	if req.Action == actionScheduleDelete {
+		if terms, err = scheduleddelete.NewTerms(req.SeedingTimeSeconds, req.Ratio, req.DeleteFiles, req.BlockCrossSeeds); err != nil {
+			RespondError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 	}
 
 	targetsByInstance, ok := resolveTorrentSelection(w, r, h.syncManager, instanceID, req)
@@ -1335,7 +1361,7 @@ func (h *TorrentsHandler) BulkAction(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		actionErr := h.executeBulkActionForInstance(r.Context(), targetInstanceID, req, hashes, actor)
+		actionErr := h.executeBulkActionForInstance(r.Context(), targetInstanceID, req, terms, hashes, actor)
 		if respondIfRefused(w, actionErr, targetInstanceID, "torrents:holdCheck") {
 			return
 		}
@@ -1506,8 +1532,10 @@ func validateBulkActionRequest(req BulkActionRequest) error {
 	return nil
 }
 
-func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, instanceID int, req BulkActionRequest, hashes []string, actor qbittorrent.Actor) error {
+func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, instanceID int, req BulkActionRequest, terms scheduleddelete.Terms, hashes []string, actor qbittorrent.Actor) error {
 	switch req.Action {
+	case actionScheduleDelete, actionCancelScheduledDelete:
+		return h.changeScheduledDeletes(ctx, instanceID, req.Action, terms, hashes)
 	case "addTags":
 		if req.Tags == "" {
 			return errors.New("tags parameter is required for addTags action")
@@ -1560,6 +1588,25 @@ func (h *TorrentsHandler) executeBulkActionForInstance(ctx context.Context, inst
 	default:
 		return h.syncManager.BulkAction(ctx, instanceID, hashes, req.Action)
 	}
+}
+
+func (h *TorrentsHandler) changeScheduledDeletes(ctx context.Context, instanceID int, action string, terms scheduleddelete.Terms, hashes []string) error {
+	torrents, err := h.syncManager.GetTorrentRefs(ctx, instanceID, qbittorrent.TorrentRefFilter{Hashes: infohash.ParseAll(hashes)})
+	if err != nil {
+		return err
+	}
+	if action == actionCancelScheduledDelete {
+		scheduled := make([]string, 0, len(torrents))
+		for _, torrent := range torrents {
+			scheduled = append(scheduled, torrent.Hash)
+		}
+		return h.scheduledDeletes.Cancel(ctx, instanceID, scheduled)
+	}
+	scheduled := make([]scheduleddelete.Torrent, 0, len(torrents))
+	for _, torrent := range torrents {
+		scheduled = append(scheduled, scheduleddelete.Torrent{Hash: torrent.Hash, AddedOn: torrent.AddedOn})
+	}
+	return h.scheduledDeletes.Schedule(ctx, instanceID, scheduled, terms)
 }
 
 func (h *TorrentsHandler) GetCategories(w http.ResponseWriter, r *http.Request) {
