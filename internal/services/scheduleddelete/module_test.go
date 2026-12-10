@@ -82,7 +82,7 @@ func TestScheduledDeleteKeepsTheScheduleOfATorrentAddedAgain(t *testing.T) {
 	again := scheduleddelete.Torrent{Hash: hashA, AddedOn: 200}
 	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{again}, terms))
 
-	module.Deleted(t.Context(), instance.ID, []scheduleddelete.Deleted{{Schedule: scheduleddelete.Schedule{Torrent: first, Terms: terms}}})
+	module.Deleted(t.Context(), instance.ID, []scheduleddelete.Deleted{{Torrent: first, Terms: terms}})
 
 	schedule, ok := module.Lookup(instance.ID, hashA)
 	require.True(t, ok, "the delete of the first torrent leaves the schedule of the torrent added again")
