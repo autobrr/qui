@@ -45,7 +45,7 @@ func checkScheduledDeletesAreKeptReplacedAndCancelled(t *testing.T, db *database
 	require.NoError(t, err)
 
 	module := open()
-	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{{Hash: hashA, AddedOn: 100}, {Hash: hashB, AddedOn: 200}}, seeded))
+	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{{Hash: hashA, AddedOn: 100}, {Hash: hashB, AddedOn: 200}, {Hash: hashC, AddedOn: 300}}, seeded))
 	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{{Hash: hashB, AddedOn: 200}}, ratio))
 	require.NoError(t, module.Cancel(t.Context(), instance.ID, []string{hashA, hashC}))
 

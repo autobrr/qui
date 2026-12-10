@@ -135,6 +135,7 @@ func TestScheduledDeleteRunDeletesACompleteTorrentThatReachedItsTerms(t *testing
 	}{
 		"seeding time reached, files kept": {map[string]any{"seeding_time": 3600, "ratio": 0.2}, false, map[string]bool{scheduledHashA: false}},
 		"ratio reached, files deleted":     {map[string]any{"seeding_time": 60, "ratio": 1.5}, true, map[string]bool{scheduledHashA: true}},
+		"ratio just below the terms":       {map[string]any{"seeding_time": 60, "ratio": 1.22}, true, map[string]bool{}},
 		"neither reached":                  {map[string]any{"seeding_time": 60, "ratio": 0.2}, true, map[string]bool{}},
 		"incomplete with the ratio":        {map[string]any{"progress": 0.5, "state": "downloading", "seeding_time": 0, "ratio": 1.5}, true, map[string]bool{}},
 	}
@@ -144,7 +145,7 @@ func TestScheduledDeleteRunDeletesACompleteTorrentThatReachedItsTerms(t *testing
 				scheduledHashA: scheduledTorrent(tt.torrent),
 				scheduledHashB: scheduledTorrent(map[string]any{"seeding_time": 3600, "ratio": 5}),
 			})
-			rig.schedule(scheduleTerms(t, new(int64(1800)), new(1.0), tt.deleteFiles, false), scheduledHashA)
+			rig.schedule(scheduleTerms(t, new(int64(1800)), new(1.25), tt.deleteFiles, false), scheduledHashA)
 
 			rig.run()
 
@@ -175,22 +176,30 @@ func TestScheduledDeleteRunDecidesTheFilesOverAStoredDeleteRule(t *testing.T) {
 func TestScheduledDeleteRunWritesActivityAndNotifiesUnderItsName(t *testing.T) {
 	rig := newScheduledRig(t, map[string]map[string]any{
 		scheduledHashA: scheduledTorrent(map[string]any{"seeding_time": 3600}),
+		scheduledHashB: scheduledTorrent(map[string]any{"seeding_time": 3600}),
 	})
 	rig.schedule(scheduleTerms(t, new(int64(60)), nil, true, false), scheduledHashA)
+	rig.schedule(scheduleTerms(t, new(int64(120)), nil, true, false), scheduledHashB)
 
 	rig.run()
 
 	activities, err := rig.svc.activityStore.ListByInstance(t.Context(), rig.instanceID, 10)
 	require.NoError(t, err)
-	require.Len(t, activities, 1)
-	require.Equal(t, models.ActivityActionDeletedCondition, activities[0].Action)
-	require.Equal(t, scheduledDeleteRuleName, activities[0].RuleName)
-	require.Equal(t, scheduledHashA, activities[0].Hash)
+	require.Len(t, activities, 2)
+	ruleIDs := make(map[int]string)
+	for _, activity := range activities {
+		require.Equal(t, models.ActivityActionDeletedCondition, activity.Action)
+		require.Equal(t, scheduledDeleteRuleName, activity.RuleName)
+		require.Negative(t, *activity.RuleID, "an Activity entry of a Scheduled delete names no stored rule")
+		ruleIDs[*activity.RuleID] = activity.Hash
+	}
+	require.Len(t, ruleIDs, 2, "each set of terms has its own rule")
 
 	require.Len(t, rig.notifier.events, 1)
 	require.Equal(t, notifications.EventAutomationsActionsApplied, rig.notifier.events[0].Type)
-	require.Len(t, rig.notifier.events[0].Automations.Rules, 1)
-	require.Equal(t, scheduledDeleteRuleName, rig.notifier.events[0].Automations.Rules[0].RuleName)
+	for _, rule := range rig.notifier.events[0].Automations.Rules {
+		require.Equal(t, scheduledDeleteRuleName, rule.RuleName)
+	}
 }
 
 func TestScheduledDeleteOfAHeldTorrentWaitsForALaterRun(t *testing.T) {
