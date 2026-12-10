@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	qbt "github.com/autobrr/go-qbittorrent"
+
+	"github.com/autobrr/qui/internal/services/scheduleddelete"
 )
 
 type sourceFilter struct {
@@ -53,27 +55,47 @@ type sourceAnswer int
 const (
 	sourcePass sourceAnswer = iota
 	sourceOutsideFilter
+	sourceScheduledDelete
 	sourceErrored
 	sourceMovingOrChecking
 	sourceIncomplete
 )
 
 func (a sourceAnswer) lasting() bool {
-	return a == sourceOutsideFilter || a == sourceErrored
+	return a == sourceOutsideFilter || a == sourceScheduledDelete || a == sourceErrored
+}
+
+type scheduledDeletes interface {
+	Lookup(instanceID int, hash string) (scheduleddelete.Schedule, bool)
+}
+
+func (s *Service) SetScheduledDeletes(module scheduledDeletes) {
+	s.scheduledDeletes = module
 }
 
 type sourceGate struct {
-	recoverErrored bool
+	recoverErrored   bool
+	scheduledDeletes scheduledDeletes
 }
 
 func (s *Service) sourceGate() sourceGate {
-	return sourceGate{recoverErrored: s.recoverErroredTorrentsEnabled}
+	return sourceGate{recoverErrored: s.recoverErroredTorrentsEnabled, scheduledDeletes: s.scheduledDeletes}
+}
+
+func (g sourceGate) scheduledForDelete(instanceID int, torrent *qbt.Torrent) bool {
+	if g.scheduledDeletes == nil {
+		return false
+	}
+	schedule, ok := g.scheduledDeletes.Lookup(instanceID, torrent.Hash)
+	return ok && schedule.AddedOn == torrent.AddedOn
 }
 
 func (g sourceGate) check(instanceID int, torrent *qbt.Torrent, filter sourceFilter) sourceAnswer {
 	switch {
 	case !filter.match(torrent):
 		return sourceOutsideFilter
+	case g.scheduledForDelete(instanceID, torrent):
+		return sourceScheduledDelete
 	case !g.recoverErrored && isSourceErrored(torrent.State):
 		return sourceErrored
 	case isSourceMovingOrChecking(torrent.State):
@@ -87,6 +109,8 @@ func (g sourceGate) check(instanceID int, torrent *qbt.Torrent, filter sourceFil
 
 func (s *Service) requireSource(instanceID int, torrent *qbt.Torrent) error {
 	switch s.sourceGate().check(instanceID, torrent, sourceFilter{}) {
+	case sourceScheduledDelete:
+		return ErrSourceScheduledDelete
 	case sourceErrored:
 		return ErrSourceErrored
 	case sourceMovingOrChecking:
@@ -102,6 +126,8 @@ func sourceTurnRefusal(err error) error {
 	switch {
 	case errors.Is(err, ErrSourceNotSettled):
 		return ErrSourceNotSettled
+	case errors.Is(err, ErrSourceScheduledDelete):
+		return ErrSourceScheduledDelete
 	case errors.Is(err, ErrSourceErrored):
 		return ErrSourceErrored
 	case errors.Is(err, ErrTorrentNotComplete):

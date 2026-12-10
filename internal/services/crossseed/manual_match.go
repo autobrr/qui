@@ -56,6 +56,8 @@ func (s *Service) findManualTargetCandidate(ctx context.Context, req *FindCandid
 		switch s.sourceGate().check(instanceID, torrent, sourceFilter{}) {
 		case sourceIncomplete:
 			return nil, fmt.Errorf("%w: manual match target %q is not complete", ErrTorrentNotComplete, torrent.Name)
+		case sourceScheduledDelete:
+			return nil, ErrSourceScheduledDelete
 		case sourceErrored:
 			return nil, ErrSourceErrored
 		case sourceMovingOrChecking:

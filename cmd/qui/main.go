@@ -832,6 +832,7 @@ func (app *Application) runServer() {
 		if err != nil {
 			log.Fatal().Err(err).Msg("Failed to load the Scheduled deletes")
 		}
+		crossSeedService.SetScheduledDeletes(scheduledDeletes)
 		clientPool.AddSyncEventSink(scheduledDeletes)
 		automationService.SetScheduledDeletes(scheduledDeletes)
 	}

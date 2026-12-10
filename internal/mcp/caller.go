@@ -26,6 +26,8 @@ type caller struct {
 	api      http.Handler
 	outer    *http.Request
 	settings Settings
+
+	scheduledDelete bool
 }
 
 type request struct {
