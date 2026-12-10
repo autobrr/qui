@@ -96,25 +96,29 @@ func checkScheduledDeleteKeepsTheOwedBlockAcrossARestart(t *testing.T, db *datab
 	require.NoError(t, err)
 	blocked := scheduleddelete.Torrent{Hash: hashA, AddedOn: 100}
 	kept := scheduleddelete.Torrent{Hash: hashB, AddedOn: 200}
+	alsoBlocked := scheduleddelete.Torrent{Hash: hashC, AddedOn: 300}
 
 	module := open()
-	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{blocked}, block))
+	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{blocked, alsoBlocked}, block))
 	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{kept}, keep))
 	require.NoError(t, module.MarkBlocksOwed(t.Context(), instance.ID, []scheduleddelete.Deletion{
 		{Torrent: blocked, Name: "Example.Show.S01.1080p.WEB-DL-GRP"},
 		{Torrent: kept},
+		{Torrent: alsoBlocked, Name: "Example.Show.S02.1080p.WEB-DL-GRP"},
 	}))
 
 	module = open()
-	require.Equal(t, []scheduleddelete.Torrent{blocked}, module.Owed(instance.ID), "the mark survives a restart and a schedule with no block gets none")
+	require.ElementsMatch(t, []scheduleddelete.Torrent{blocked, alsoBlocked}, module.Owed(instance.ID), "each mark survives a restart and a schedule with no block gets none")
 
-	module.Deleted(t.Context(), instance.ID, []scheduleddelete.Torrent{blocked, kept})
+	module.Deleted(t.Context(), instance.ID, []scheduleddelete.Torrent{blocked, kept, alsoBlocked})
 
 	entries, err := blocklist.List(t.Context(), instance.ID)
 	require.NoError(t, err)
-	require.Len(t, entries, 1)
-	require.Equal(t, hashA, entries[0].InfoHash)
-	require.Equal(t, "Example.Show.S01.1080p.WEB-DL-GRP", entries[0].Name, "the restart keeps the name for the Blocklist")
+	names := make(map[string]string, len(entries))
+	for _, entry := range entries {
+		names[entry.InfoHash] = entry.Name
+	}
+	require.Equal(t, map[string]string{hashA: "Example.Show.S01.1080p.WEB-DL-GRP", hashC: "Example.Show.S02.1080p.WEB-DL-GRP"}, names, "the restart keeps the name for the Blocklist")
 	require.Empty(t, open().List(instance.ID))
 
 	require.NoError(t, module.Schedule(t.Context(), instance.ID, []scheduleddelete.Torrent{blocked}, block))

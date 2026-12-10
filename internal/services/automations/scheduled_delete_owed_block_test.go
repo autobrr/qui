@@ -137,3 +137,24 @@ func TestScheduledDeleteRetriesTheBlocklistWriteThatFailed(t *testing.T) {
 		})
 	}
 }
+
+func TestScheduledDeleteKeepsTheOwedRowWhileQBittorrentStillHasTheTorrent(t *testing.T) {
+	rig := newScheduledRig(t, map[string]map[string]any{
+		scheduledHashA: scheduledTorrent(map[string]any{"seeding_time": 3600}),
+	})
+	rig.schedule(scheduleTerms(t, new(int64(60)), nil, false, true), scheduledHashA)
+	rig.stub.mu.Lock()
+	rig.stub.refuse = func(path string, _ url.Values) bool {
+		return path == "torrents/delete"
+	}
+	rig.stub.mu.Unlock()
+
+	rig.run()
+	rig.svc.mu.Lock()
+	clear(rig.svc.lastRuleRun)
+	rig.svc.mu.Unlock()
+	rig.run()
+
+	require.Empty(t, rig.blocked(), "a torrent that qBittorrent still has gets no block")
+	require.True(t, rig.scheduled(scheduledHashA), "the schedule stays for a later delete")
+}
