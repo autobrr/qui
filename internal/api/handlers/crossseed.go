@@ -829,6 +829,7 @@ func mapCrossSeedErrorStatus(err error) int {
 		errors.Is(err, crossseed.ErrTorrentNotComplete),
 		errors.Is(err, crossseed.ErrSourceNotSettled),
 		errors.Is(err, crossseed.ErrSourceErrored),
+		errors.Is(err, crossseed.ErrSourceScheduledDelete),
 		errors.Is(err, crossseed.ErrNoIndexersConfigured):
 		return http.StatusBadRequest
 	default:

@@ -177,6 +177,9 @@ func (s *Service) HandleTorrentCompletion(ctx context.Context, instanceID int, t
 	case sourceIncomplete:
 		logCompletionSkip(instanceID, readyTorrent, "[CROSSSEED-COMPLETION] Torrent is no longer fully downloaded")
 		return
+	case sourceScheduledDelete:
+		logCompletionSkip(instanceID, readyTorrent, "[CROSSSEED-COMPLETION] Torrent has a Scheduled delete")
+		return
 	default:
 	}
 
