@@ -4,8 +4,10 @@
 package automations
 
 import (
+	"context"
 	"encoding/json/v2"
 	"maps"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -357,4 +359,39 @@ func TestScheduledDeleteRunLeavesATorrentWhoseScheduleChangedDuringTheRun(t *tes
 			require.Equal(t, tt.nextRun, rig.deletes())
 		})
 	}
+}
+
+func TestScheduledDeleteBlocksTheHashOfAnEarlierBatchWhenTheRunIsCancelled(t *testing.T) {
+	rig := newScheduledRig(t, map[string]map[string]any{
+		scheduledHashA: scheduledTorrent(map[string]any{"seeding_time": 3600}),
+		scheduledHashB: scheduledTorrent(map[string]any{"seeding_time": 3600}),
+	})
+	rig.schedule(scheduleTerms(t, new(int64(60)), nil, false, true), scheduledHashA)
+	rig.schedule(scheduleTerms(t, new(int64(120)), nil, false, true), scheduledHashB)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var deletes int
+	rig.stub.mu.Lock()
+	rig.stub.refuse = func(path string, _ url.Values) bool {
+		if path != "torrents/delete" {
+			return false
+		}
+		deletes++
+		if deletes == 1 {
+			return false
+		}
+		cancel()
+		return true
+	}
+	rig.stub.mu.Unlock()
+
+	_ = rig.svc.applyForInstance(ctx, rig.instanceID, false)
+
+	deleted := rig.deletes()
+	require.Len(t, deleted, 1)
+	entries, err := models.NewCrossSeedBlocklistStore(rig.db).List(t.Context(), rig.instanceID)
+	require.NoError(t, err)
+	require.Len(t, entries, 1, "the hash that the run deleted goes on the Blocklist after the run was cancelled")
+	_, ok := deleted[entries[0].InfoHash]
+	require.True(t, ok)
 }

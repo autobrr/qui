@@ -7,6 +7,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"time"
 
 	qbt "github.com/autobrr/go-qbittorrent"
 
@@ -14,7 +15,10 @@ import (
 	"github.com/autobrr/qui/internal/services/scheduleddelete"
 )
 
-const scheduledDeleteRuleName = "Scheduled delete"
+const (
+	scheduledDeleteRuleName = "Scheduled delete"
+	scheduledDoneTimeout    = 10 * time.Second
+)
 
 type scheduledDeletes interface {
 	List(instanceID int) []scheduleddelete.Schedule

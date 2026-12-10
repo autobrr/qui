@@ -2022,7 +2022,9 @@ func (s *Service) applyRules(ctx context.Context, instanceID int, rules []*model
 	}
 
 	if len(scheduledDone) > 0 {
-		s.scheduledDeletes.Deleted(ctx, instanceID, scheduledDone)
+		doneCtx, cancelDone := context.WithTimeout(context.WithoutCancel(ctx), scheduledDoneTimeout)
+		s.scheduledDeletes.Deleted(doneCtx, instanceID, scheduledDone)
+		cancelDone()
 	}
 
 	var waitActivities []*models.AutomationActivity
