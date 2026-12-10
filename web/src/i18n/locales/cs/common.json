@@ -869,5 +869,29 @@
       "empty": "Zatím žádné zprávy. Zobrazí se zde výsledky této relace.",
       "now": "nyní"
     }
+  },
+  "shortcuts": {
+    "commands": {
+      "openDashboard": "Otevřít Domů",
+      "openStatistics": "Otevřít Statistiky",
+      "openSearch": "Otevřít Hledat",
+      "openCrossSeed": "Otevřít Křížové sdílení",
+      "openAutomations": "Otevřít Automatizace",
+      "openTransfers": "Otevřít Přenosy",
+      "openBackups": "Otevřít Zálohy",
+      "openRss": "Otevřít RSS",
+      "openSettings": "Otevřít Nastavení",
+      "openLogs": "Otevřít Logy",
+      "openInstance1": "Otevřít instanci 1",
+      "openInstance2": "Otevřít instanci 2",
+      "openInstance3": "Otevřít instanci 3",
+      "openInstance4": "Otevřít instanci 4",
+      "openInstance5": "Otevřít instanci 5",
+      "openInstance6": "Otevřít instanci 6",
+      "openInstance7": "Otevřít instanci 7",
+      "openInstance8": "Otevřít instanci 8",
+      "openInstance9": "Otevřít instanci 9",
+      "openUnified": "Otevřít Unifikované"
+    }
   }
 }

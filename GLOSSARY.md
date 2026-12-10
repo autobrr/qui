@@ -382,3 +382,8 @@ qui manages torrent-client state and workflows for a self-hosted installation.
 - **Hold**: What a running Transfer has on its torrents, and what a Transfer or a Share has on its Helper torrents. qui refuses to delete, move, rename, recategorize, change the Auto TMM of, or change the file priority of a held torrent, unless the Transfer or the Share that holds it makes the change. _Avoid_: claim, lock.
 - **Real torrent**: The user's own torrent whose files a Share gives, or whose files a Helper torrent uses. A change that can move, delete, or rename its files ends each Share of it first. _Avoid_: original torrent, parent torrent.
 - **Share tracker**: The tracker that lets the client of a Share's recipient find the user's client. It is qui's own tracker or a URL from Settings, and it answers only for active Shares. _Avoid_: privtracker, embedded tracker (that is qBittorrent's open tracker).
+
+## Keyboard shortcuts
+
+- **Command**: A named thing that qui opens or does from the keyboard: a page, an instance, or a torrent action. _Avoid_: hotkey target, operation.
+- **Shortcut**: The key press that runs one Command. A Command can have several. _Avoid_: hotkey, keybinding.

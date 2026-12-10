@@ -819,5 +819,29 @@
       "empty": "아직 메시지가 없습니다. 이 세션의 결과가 여기에 표시됩니다.",
       "now": "지금"
     }
+  },
+  "shortcuts": {
+    "commands": {
+      "openDashboard": "대시보드 열기",
+      "openStatistics": "통계 열기",
+      "openSearch": "검색 열기",
+      "openCrossSeed": "Cross-Seed 열기",
+      "openAutomations": "자동화 열기",
+      "openTransfers": "전송 열기",
+      "openBackups": "백업 열기",
+      "openRss": "RSS 열기",
+      "openSettings": "설정 열기",
+      "openLogs": "로그 열기",
+      "openInstance1": "인스턴스 1 열기",
+      "openInstance2": "인스턴스 2 열기",
+      "openInstance3": "인스턴스 3 열기",
+      "openInstance4": "인스턴스 4 열기",
+      "openInstance5": "인스턴스 5 열기",
+      "openInstance6": "인스턴스 6 열기",
+      "openInstance7": "인스턴스 7 열기",
+      "openInstance8": "인스턴스 8 열기",
+      "openInstance9": "인스턴스 9 열기",
+      "openUnified": "통합 열기"
+    }
   }
 }
