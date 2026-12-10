@@ -43,6 +43,8 @@ A row with an arrow on the right has a second list. For a page, the second list 
 
 On macOS, Ctrl + J and Ctrl + N also move the highlight down, and Ctrl + K and Ctrl + P move it up.
 
+A page row shows the [keyboard shortcut](./keyboard-shortcuts.md) that opens that page, if you set one. That key works only after you close the palette.
+
 ## Find a torrent
 
 When the text has two characters or more, the palette searches one torrent list. If a torrent list is open, the palette searches that list. On another page, it searches the **Unified** list. If you have one active instance, it searches the list of that instance.
