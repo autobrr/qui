@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -41,36 +41,16 @@ interface UndoPlan {
 
 type CancelPlan = CancelScheduledDeleteRequest & { editId: number }
 
-function cachedTorrentsByKey(queryClient: QueryClient): Map<string, ScheduledDeleteRow | undefined> {
-  const cached = new Map<string, ScheduledDeleteRow | undefined>()
-  for (const [queryKey, data] of queryClient.getQueriesData<{ torrents?: Torrent[] }>({ queryKey: ["torrents-list"] })) {
-    const queryInstanceId = typeof queryKey[1] === "number" ? queryKey[1] : ALL_INSTANCES_ID
-    for (const torrent of data?.torrents ?? []) {
-      const instanceId = getTorrentTargetInstanceId(torrent, queryInstanceId)
-      if (instanceId > 0) {
-        cached.set(torrentEditKey(instanceId, torrent.hash), torrent.scheduled_delete)
-      }
-    }
-  }
-  return cached
-}
-
 function resolveUndoEntries(
   targets: readonly TorrentActionTarget[],
-  selectedByKey: ReadonlyMap<string, ScheduledDeleteRow | undefined>,
-  cachedByKey: ReadonlyMap<string, ScheduledDeleteRow | undefined>
+  selectedByKey: ReadonlyMap<string, ScheduledDeleteRow | undefined>
 ): ScheduledDeleteUndoEntry[] | undefined {
   if (targets.length === 0) return undefined
   const entries: ScheduledDeleteUndoEntry[] = []
   for (const target of targets) {
     const key = torrentEditKey(target.instanceId, target.hash)
-    if (selectedByKey.has(key)) {
-      entries.push({ target, previous: selectedByKey.get(key) })
-    } else if (cachedByKey.has(key)) {
-      entries.push({ target, previous: cachedByKey.get(key) })
-    } else {
-      return undefined
-    }
+    if (!selectedByKey.has(key)) return undefined
+    entries.push({ target, previous: selectedByKey.get(key) })
   }
   return entries
 }
@@ -78,10 +58,10 @@ function resolveUndoEntries(
 export function buildScheduleDeletePlan(
   published: TorrentSelectionSummary,
   crossSeeds: Torrent[],
-  options: { terms: DeleteLaterTerms; deleteFiles: boolean; blockCrossSeeds: boolean; queryClient: QueryClient }
+  options: { terms: DeleteLaterTerms; deleteFiles: boolean; blockCrossSeeds: boolean }
 ): SchedulePlan {
   const { instanceId, actionTarget } = published
-  const { terms, deleteFiles, blockCrossSeeds, queryClient } = options
+  const { terms, deleteFiles, blockCrossSeeds } = options
   const crossSeedTargets = buildTorrentActionTargets(crossSeeds, instanceId)
   const selectedByKey = actionTarget.kind === "ticks"
     ? new Map(actionTarget.previewTorrents.map(torrent => [
@@ -89,7 +69,6 @@ export function buildScheduleDeletePlan(
       torrent.scheduled_delete,
     ]))
     : undefined
-  const cachedByKey = selectedByKey && crossSeedTargets.length > 0 ? cachedTorrentsByKey(queryClient) : new Map<string, ScheduledDeleteRow | undefined>()
   const requests = deleteRequests(published, crossSeedTargets, deleteFiles).map(request => {
     const body = {
       ...request.body,
@@ -98,7 +77,7 @@ export function buildScheduleDeletePlan(
       ratio: terms.ratio,
       blockCrossSeeds,
     }
-    const undo = selectedByKey ? resolveUndoEntries(request.editTargets, selectedByKey, cachedByKey) : undefined
+    const undo = selectedByKey ? resolveUndoEntries(request.editTargets, selectedByKey) : undefined
     return { ...request, scope: requestInstanceId(published, body.targets), body, editId: beginTorrentEdit(request.editTargets, predictRowEdit(body)), undo }
   })
   return { requests, terms, deleteFiles, pageInstanceId: instanceId }

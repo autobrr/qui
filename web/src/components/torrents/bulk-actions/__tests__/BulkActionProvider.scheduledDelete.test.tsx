@@ -4,7 +4,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, fireEvent, renderHook } from "@testing-library/react"
+import { act, fireEvent, renderHook, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -226,7 +226,7 @@ describe("BulkActionProvider scheduled delete undo and cancel", () => {
     })]])
   })
 
-  it("restores a cached cross-seed's earlier schedule on Undo and omits Undo when a ticked cross-seed is not cached", async () => {
+  it("offers no Undo when the schedule takes in cross-seeds that were not ticked, since two cached lists can disagree on their earlier schedule", async () => {
     const selected = makeTorrent({ hash: HASH_A })
     mockedApi.getDeleteCrossSeeds.mockResolvedValue({
       matches: [{
@@ -238,26 +238,35 @@ describe("BulkActionProvider scheduled delete undo and cancel", () => {
       uncheckedInstances: [],
     })
     const { result, queryClient } = renderScheduledModule({ actionTarget: ticksTarget(selected) })
-    queryClient.setQueryData(["torrents-list", INSTANCE_ID], {
-      torrents: [selected, makeTorrent({ hash: HASH_B, scheduled_delete: priorSchedule })],
-    })
+    queryClient.setQueryData(["torrents-list", INSTANCE_ID, "current"], { torrents: [selected, makeTorrent({ hash: HASH_B })] })
+    queryClient.setQueryData(["torrents-list", INSTANCE_ID, "earlier"], { torrents: [makeTorrent({ hash: HASH_B, scheduled_delete: priorSchedule })] })
 
     await openAndSchedule(result.current.pick, { checkCrossSeeds: true })
-    const undo = undoActionOfToast()
-    expect(undo?.label).toBe("Undo")
-    mockedApi.bulkAction.mockClear()
-    act(() => undo!.onClick())
-    await flush(2)
 
-    expect(mockedApi.bulkAction.mock.calls).toEqual([
-      [INSTANCE_ID, expect.objectContaining({ action: "cancelScheduledDelete", hashes: [HASH_A] })],
-      [INSTANCE_ID, expect.objectContaining({ action: "scheduleDelete", hashes: [HASH_B], seedingTimeSeconds: 3 * 86400, deleteFiles: true, blockCrossSeeds: true })],
-    ])
-
-    queryClient.setQueryData(["torrents-list", INSTANCE_ID], { torrents: [selected] })
-    mockedToast.success.mockClear()
-    await openAndSchedule(result.current.pick, { checkCrossSeeds: true })
+    expect(mockedApi.bulkAction).toHaveBeenCalledWith(INSTANCE_ID, expect.objectContaining({
+      action: "scheduleDelete",
+      hashes: expect.arrayContaining([HASH_A, HASH_B]),
+    }))
     expect(undoActionOfToast()).toBeUndefined()
+  })
+
+  it("remembers the delete-files choice that the dialog shows while it edits a shared schedule", async () => {
+    const { result } = renderScheduledModule({ actionTarget: ticksTarget(makeTorrent({ hash: HASH_A, scheduled_delete: priorSchedule })) })
+    const deleteFilesChecked = () => document.getElementById("deleteFiles")!.getAttribute("aria-checked")
+
+    act(() => result.current.pick("torrent.delete"))
+    await flush()
+    expect(deleteFilesChecked()).toBe("true")
+    fireEvent.click(screen.getByRole("button", { name: "Remember delete files preference" }))
+    await flush()
+    fireEvent.click(document.getElementById("deleteLater")!)
+    expect(deleteFilesChecked()).toBe("true")
+
+    fireEvent.click(document.getElementById("deleteLater")!)
+    fireEvent.click(document.getElementById("deleteFiles")!)
+    expect(deleteFilesChecked()).toBe("false")
+    fireEvent.click(document.getElementById("deleteLater")!)
+    expect(deleteFilesChecked()).toBe("false")
   })
 
   it("ignores a stale Undo toast after the torrent was scheduled again", async () => {

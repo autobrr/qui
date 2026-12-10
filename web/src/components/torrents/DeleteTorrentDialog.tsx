@@ -38,7 +38,7 @@ interface DeleteTorrentDialogProps {
   deleteFiles: boolean
   onDeleteFilesChange: (checked: boolean) => void
   isDeleteFilesLocked: boolean
-  onToggleDeleteFilesLock: () => void
+  onToggleDeleteFilesLock: (shown: boolean) => void
   deleteCrossSeeds: boolean
   onDeleteCrossSeedsChange: (checked: boolean) => void
   showBlockCrossSeeds: boolean
@@ -87,7 +87,10 @@ export function DeleteTorrentDialog({
   const scheduling = onScheduleDelete !== undefined && deleteLater.later
   const useSavedScheduleChoices = scheduling && deleteLater.hasSharedSchedule
   const effectiveDeleteFiles = useSavedScheduleChoices ? deleteLater.deleteFiles : deleteFiles
-  const handleDeleteFilesChange = useSavedScheduleChoices ? deleteLater.setDeleteFiles : onDeleteFilesChange
+  const handleDeleteFilesChange = (checked: boolean) => {
+    if (!useSavedScheduleChoices || isDeleteFilesLocked) onDeleteFilesChange(checked)
+    if (useSavedScheduleChoices) deleteLater.setDeleteFiles(checked)
+  }
   const effectiveBlockCrossSeeds = useSavedScheduleChoices
     ? deleteLater.blockCrossSeeds
     : (showBlockCrossSeeds && blockCrossSeeds)
@@ -171,7 +174,7 @@ export function DeleteTorrentDialog({
         checked={effectiveDeleteFiles}
         onCheckedChange={handleDeleteFilesChange}
         isLocked={isDeleteFilesLocked}
-        onToggleLock={onToggleDeleteFilesLock}
+        onToggleLock={() => onToggleDeleteFilesLock(effectiveDeleteFiles)}
       />
       {onScheduleDelete && (
         <DeleteLaterFields state={deleteLater} ratioMayNeverFire={ratioMayNeverFire} replacedNotice={replacedNotice} />

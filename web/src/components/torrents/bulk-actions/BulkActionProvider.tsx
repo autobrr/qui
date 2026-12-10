@@ -351,7 +351,6 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
       terms,
       deleteFiles: scheduleDeleteFiles,
       blockCrossSeeds: scheduleBlockCrossSeeds,
-      queryClient,
     }))
   }
 

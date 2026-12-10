@@ -40,7 +40,7 @@ export interface BulkActionDialogsProps {
   deleteFiles: boolean
   setDeleteFiles: (value: boolean) => void
   isDeleteFilesLocked: boolean
-  toggleDeleteFilesLock: () => void
+  toggleDeleteFilesLock: (shown: boolean) => void
   onDeleteCrossSeedsChange: (checked: boolean) => void
   hasCrossSeedTag: boolean
   blockCrossSeeds: boolean
