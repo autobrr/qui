@@ -44,14 +44,19 @@ export function shouldUseDashboardStatsFallback(
 
 export type DashboardDataStatusKind = "error" | "cached" | null
 
-export function resolveDashboardDataStatusKind(
-  streamError: string | null,
+export function resolveDashboardDataStatusKind({
+  streamError,
+  fallbackActive,
+  cacheMetadata,
+}: {
+  streamError: string | null
+  fallbackActive: boolean
   cacheMetadata: CacheMetadata | null | undefined
-): DashboardDataStatusKind {
+}): DashboardDataStatusKind {
   if (streamError) {
     return "error"
   }
-  return cacheMetadata?.source === "cache" ? "cached" : null
+  return !fallbackActive && cacheMetadata?.source === "cache" ? "cached" : null
 }
 
 export function resolveDashboardStreamError(

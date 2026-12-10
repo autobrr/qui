@@ -120,12 +120,14 @@ describe("resolveDashboardStreamError", () => {
 })
 
 describe("resolveDashboardDataStatusKind", () => {
+  const stale = { source: "cache", age: 30, isStale: true } as const
   it.each([
-    ["a stream error over cached data", "stream down", { source: "cache", age: 30, isStale: true }, "error"],
-    ["cached data", null, { source: "cache", age: 30, isStale: true }, "cached"],
-    ["no status for fresh data", null, { source: "fresh", age: 0, isStale: false }, null],
-  ] as const)("reports %s", (_name, streamError, cacheMetadata, kind) => {
-    expect(resolveDashboardDataStatusKind(streamError, cacheMetadata)).toBe(kind)
+    ["a stream error over stale live data", "stream down", false, stale, "error"],
+    ["stale live data as cached", null, false, stale, "cached"],
+    ["no status for fresh live data", null, false, { source: "fresh", age: 0, isStale: false }, null],
+    ["no status for stale polled data while the stream connects", null, true, stale, null],
+  ] as const)("reports %s", (_name, streamError, fallbackActive, cacheMetadata, kind) => {
+    expect(resolveDashboardDataStatusKind({ streamError, fallbackActive, cacheMetadata })).toBe(kind)
   })
 })
 

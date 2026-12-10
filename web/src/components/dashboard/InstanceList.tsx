@@ -138,7 +138,11 @@ function Swatch({ d, layer }: { d: DashboardInstanceStats; layer: number }) {
 
 function DataStatus({ d }: { d: DashboardInstanceStats }) {
   const { t } = useTranslation("dashboard")
-  const kind = resolveDashboardDataStatusKind(d.streamError, d.cacheMetadata)
+  const kind = resolveDashboardDataStatusKind({
+    streamError: d.streamError,
+    fallbackActive: d.isDashboardStatsFallbackActive,
+    cacheMetadata: d.cacheMetadata,
+  })
   if (!kind) return null
   const status = kind === "error"
     ? { Icon: AlertCircle, className: "text-destructive", label: t("instances.streamStatus.error") }

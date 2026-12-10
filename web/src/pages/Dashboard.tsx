@@ -634,6 +634,7 @@ export function useAllInstanceStats(instances: InstanceResponse[], options: { en
       error,
       streamError: resolveDashboardStreamError(state.streamError, isFallbackActive && state.fallbackPollInterval !== false, fallbackData),
       hasLiveDashboardStatsPayload: state.hasLiveDashboardStatsPayload,
+      isDashboardStatsFallbackActive: isFallbackActive,
       cacheMetadata,
       instanceMeta: state.instanceMeta,
       disk: diskQueries[index]?.data ?? null,

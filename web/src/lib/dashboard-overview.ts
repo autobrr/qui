@@ -31,6 +31,7 @@ export interface DashboardInstanceStats {
   error: unknown
   streamError: string | null
   hasLiveDashboardStatsPayload: boolean
+  isDashboardStatsFallbackActive: boolean
   cacheMetadata: CacheMetadata | null | undefined
   instanceMeta: InstanceMeta | null
   disk: InstanceDisk | null

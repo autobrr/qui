@@ -335,7 +335,12 @@ describe("Dashboard boot-cache hydration", () => {
     expect(screen.queryByText("Loading")).toBeNull()
 
     await act(async () => {
-      resolveFallback({ torrents: [], total: 5, stats: { ...cachedStats, totalUploadSpeed: 2048 } })
+      resolveFallback({
+        torrents: [],
+        total: 5,
+        stats: { ...cachedStats, totalUploadSpeed: 2048 },
+        cacheMetadata: { source: "cache", age: 30, isStale: true },
+      })
     })
 
     const row = screen.getByText("Example").closest("li") as HTMLElement
