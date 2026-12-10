@@ -1502,7 +1502,7 @@
     },
     "fixedKeys": {
       "openPalette": "Obre la paleta",
-      "focusSearch": "Posa el focus al camp de cerca",
+      "focusSearch": "Enfoca el camp de cerca",
       "selectAll": "Selecciona-ho tot",
       "moveRow": "Mou una fila",
       "extendSelection": "Amplia la selecció",

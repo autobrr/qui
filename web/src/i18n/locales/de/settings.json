@@ -1501,13 +1501,13 @@
       "fixedKeys": "Feste Tasten"
     },
     "fixedKeys": {
-      "openPalette": "Öffnet die Befehlspalette",
-      "focusSearch": "Setzt den Fokus in das Suchfeld",
-      "selectAll": "Wählt alle aus",
+      "openPalette": "Befehlspalette öffnen",
+      "focusSearch": "Suchfeld fokussieren",
+      "selectAll": "Alle auswählen",
       "moveRow": "Eine Zeile bewegen",
       "extendSelection": "Auswahl erweitern",
-      "openDetails": "Öffnet die Details",
-      "escape": "Schließt Details, hebt die Auswahl auf oder leert die Suche",
+      "openDetails": "Details öffnen",
+      "escape": "Details schließen, Auswahl aufheben oder Suche leeren",
       "scrollList": "Liste scrollen"
     },
     "addFor": "Tastenkürzel für {{command}} hinzufügen",

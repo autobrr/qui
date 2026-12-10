@@ -1526,14 +1526,14 @@
       "fixedKeys": "Pevné klávesy"
     },
     "fixedKeys": {
-      "openPalette": "Otevře paletu příkazů",
-      "focusSearch": "Přesune fokus do vyhledávacího pole",
-      "selectAll": "Vybere vše",
-      "moveRow": "Posune se o řádek",
-      "extendSelection": "Rozšíří výběr",
-      "openDetails": "Otevře podrobnosti",
-      "escape": "Zavře podrobnosti, zruší výběr nebo vymaže hledání",
-      "scrollList": "Posune seznam"
+      "openPalette": "Otevřít paletu příkazů",
+      "focusSearch": "Přesunout fokus do vyhledávacího pole",
+      "selectAll": "Vybrat vše",
+      "moveRow": "Posunout se o řádek",
+      "extendSelection": "Rozšířit výběr",
+      "openDetails": "Otevřít podrobnosti",
+      "escape": "Zavřít podrobnosti, zrušit výběr nebo vymazat hledání",
+      "scrollList": "Posunout seznam"
     },
     "addFor": "Přidat zkratku pro {{command}}",
     "changeKey": "Změnit {{key}} pro {{command}}",

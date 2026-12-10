@@ -1501,14 +1501,14 @@
       "fixedKeys": "Touches fixes"
     },
     "fixedKeys": {
-      "openPalette": "Ouvre la palette",
-      "focusSearch": "Place le focus dans le champ de recherche",
-      "selectAll": "Sélectionne tout",
-      "moveRow": "Déplace d’une ligne",
-      "extendSelection": "Étend la sélection",
-      "openDetails": "Ouvre les détails",
-      "escape": "Ferme les détails, efface la sélection ou vide la recherche",
-      "scrollList": "Fait défiler la liste"
+      "openPalette": "Ouvrir la palette",
+      "focusSearch": "Placer le focus dans le champ de recherche",
+      "selectAll": "Tout sélectionner",
+      "moveRow": "Déplacer d’une ligne",
+      "extendSelection": "Étendre la sélection",
+      "openDetails": "Ouvrir les détails",
+      "escape": "Fermer les détails, effacer la sélection ou vider la recherche",
+      "scrollList": "Faire défiler la liste"
     },
     "addFor": "Ajouter un raccourci pour {{command}}",
     "changeKey": "Modifier {{key}} pour {{command}}",

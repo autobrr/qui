@@ -1501,13 +1501,13 @@
       "fixedKeys": "Fixed keys"
     },
     "fixedKeys": {
-      "openPalette": "Opens the palette",
-      "focusSearch": "Puts focus in the search field",
-      "selectAll": "Selects all",
+      "openPalette": "Open the palette",
+      "focusSearch": "Focus the search field",
+      "selectAll": "Select all",
       "moveRow": "Move one row",
       "extendSelection": "Extend the selection",
-      "openDetails": "Opens the details",
-      "escape": "Closes the details, clears the ticks, or clears the search",
+      "openDetails": "Open the details",
+      "escape": "Close the details, clear the ticks, or clear the search",
       "scrollList": "Scroll the list"
     },
     "addFor": "Add shortcut for {{command}}",

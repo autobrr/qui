@@ -74,6 +74,7 @@ export function ShortcutRecorder({
       !event.shiftKey
     ) {
       event.preventDefault()
+      event.stopPropagation()
       closedRef.current = true
       onCancel()
       return
@@ -81,6 +82,7 @@ export function ShortcutRecorder({
 
     if (event.repeat) {
       event.preventDefault()
+      event.stopPropagation()
       return
     }
 
@@ -95,6 +97,7 @@ export function ShortcutRecorder({
         return
       }
       event.preventDefault()
+      event.stopPropagation()
       if (read.kind === "dead") {
         onFeedback(t("shortcuts.errors.dead"))
         return
@@ -104,6 +107,7 @@ export function ShortcutRecorder({
     }
 
     event.preventDefault()
+    event.stopPropagation()
 
     const fixed = findFixedKey(read.press)
     if (fixed) {

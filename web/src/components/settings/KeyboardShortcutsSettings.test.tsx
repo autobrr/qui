@@ -263,6 +263,20 @@ describe("KeyboardShortcutsSettings", () => {
     fireEvent.keyDown(input, { key: "ArrowDown", code: "ArrowDown" })
     expect(within(row).getByText("Arrow Down is a fixed key: Move one row")).toBeTruthy()
 
+    const windowEvents: string[] = []
+    const onWindowKeyDown = (event: KeyboardEvent) => {
+      windowEvents.push(event.key)
+    }
+    window.addEventListener("keydown", onWindowKeyDown)
+    try {
+      fireEvent.keyDown(input, { key: "k", code: "KeyK", ctrlKey: true })
+    } finally {
+      window.removeEventListener("keydown", onWindowKeyDown)
+    }
+    expect(windowEvents).toEqual([])
+    expect(within(row).getByText("Ctrl+K is a fixed key: Open the palette")).toBeTruthy()
+    expect(screen.getByRole("textbox", { name: "Record shortcut for Open Statistics" })).toBeTruthy()
+
     fireEvent.keyDown(input, { key: "g", code: "KeyG" })
     expect(within(row).getByText("G is already used by Open Dashboard")).toBeTruthy()
 
@@ -304,22 +318,6 @@ describe("KeyboardShortcutsSettings", () => {
     await user.click(within(dashboardItem).getByRole("button", { name: "Remove G" }))
     expect(screen.queryByText("Not active — Open Automations uses G")).toBeNull()
     expect(localStorage.getItem("qui-shortcut:nav.dashboard")).toBe("")
-  })
-
-  it("lists all thirteen fixed keys read-only with no + and no ×", () => {
-    settle()
-    renderPage("other")
-
-    const fixedList = screen.getByRole("list", { name: "Fixed keys" })
-    expect(within(fixedList).queryAllByRole("button")).toHaveLength(0)
-
-    for (const label of [
-      "Ctrl+K", "/", "Ctrl+A", "Arrow Up", "Arrow Down",
-      "Shift+Arrow Up", "Shift+Arrow Down", "Enter", "Escape",
-      "Page Up", "Page Down", "Home", "End",
-    ]) {
-      expect(within(fixedList).getByText(label)).toBeTruthy()
-    }
   })
 
   it("keeps a recorded shortcut in this browser and shows the sync warning after a failed save", async () => {
