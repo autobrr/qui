@@ -286,7 +286,9 @@
       "other": "Andere Gründe. Das qui-Log nennt jeden Torrent."
     },
     "uniqueSize": "Eindeutige Größe",
-    "freeAt": "Freier Speicher in {{folder}}. Manche Torrents können in anderen Ordnern landen. Wenn er an der Reihe ist, prüft jeder Transfer den freien Speicher im obersten gemeinsamen Ordner seiner Torrents, sofern qui ihn lesen kann. Ein Laufwerk, das unterhalb dieses Ordners eingehängt ist, wird nicht geprüft."
+    "freeAt": "Freier Speicher in {{folder}}. Manche Torrents können in anderen Ordnern landen. Wenn er an der Reihe ist, prüft jeder Transfer den freien Speicher im obersten gemeinsamen Ordner seiner Torrents, sofern qui ihn lesen kann. Ein Laufwerk, das unterhalb dieses Ordners eingehängt ist, wird nicht geprüft.",
+    "linkedTorrents_one": "Ein früherer Transfer hat die Dateien von {{count}} Torrent auf {{target}} gelegt, daher verlinkt qui die Dateien, die noch dort sind, wo es geht, und kopiert den Rest.",
+    "linkedTorrents_other": "Ein früherer Transfer hat die Dateien von {{count}} Torrents auf {{target}} gelegt, daher verlinkt qui die Dateien, die noch dort sind, wo es geht, und kopiert den Rest."
   },
   "settings": {
     "title": "Transfers",

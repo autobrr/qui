@@ -20,11 +20,23 @@ import (
 	"github.com/autobrr/qui/pkg/infohash"
 )
 
+type matchScope int
+
+const (
+	everyTier matchScope = iota
+	sharedFiles
+	sharedFilesOnSource
+)
+
 func (s *Service) FindDeleteMatches(ctx context.Context, selection map[int][]string) (*DeleteMatchesResponse, error) {
-	return s.findDeleteMatches(ctx, nil, selection)
+	return s.findDeleteMatches(ctx, nil, selection, sharedFiles)
 }
 
-func (s *Service) findDeleteMatches(ctx context.Context, keep *DeleteMatchFinder, selection map[int][]string) (*DeleteMatchesResponse, error) {
+func (s *Service) FindSourceMatches(ctx context.Context, instanceID int, hashes []string) (*DeleteMatchesResponse, error) {
+	return s.findDeleteMatches(ctx, nil, map[int][]string{instanceID: hashes}, sharedFilesOnSource)
+}
+
+func (s *Service) findDeleteMatches(ctx context.Context, keep *SourceMatchFinder, selection map[int][]string, scope matchScope) (*DeleteMatchesResponse, error) {
 	requested := make(map[int]map[infohash.Hash]struct{}, len(selection))
 	for instanceID, hashes := range selection {
 		requested[instanceID] = hashSet(infohash.ParseAll(hashes))
@@ -35,7 +47,7 @@ func (s *Service) findDeleteMatches(ctx context.Context, keep *DeleteMatchFinder
 	}
 	response := &DeleteMatchesResponse{Matches: []LocalMatch{}, Unchecked: []UncheckedInstance{}}
 	for _, instanceID := range slices.Sorted(maps.Keys(selection)) {
-		unchecked, err := s.findSelectedMatches(ctx, keep, instanceID, requested[instanceID], true, skip, func(m LocalMatch) {
+		unchecked, err := s.findSelectedMatches(ctx, keep, instanceID, requested[instanceID], scope, skip, func(m LocalMatch) {
 			if m.MatchType == matchTypeContentPath || m.MatchType == matchTypeHardlink || m.MatchType == matchTypeReflink {
 				matches.add(m)
 			}
@@ -58,7 +70,7 @@ func (s *Service) findDeleteMatches(ctx context.Context, keep *DeleteMatchFinder
 
 func (s *Service) FindCrossSeeds(ctx context.Context, instanceID int, hash infohash.Hash) (*LocalMatchesResponse, error) {
 	var matches []LocalMatch
-	if _, err := s.findSelectedMatches(ctx, nil, instanceID, hashSet([]infohash.Hash{hash}), false, nil, func(m LocalMatch) {
+	if _, err := s.findSelectedMatches(ctx, nil, instanceID, hashSet([]infohash.Hash{hash}), everyTier, nil, func(m LocalMatch) {
 		matches = append(matches, m)
 	}); err != nil {
 		return nil, err
@@ -68,10 +80,10 @@ func (s *Service) FindCrossSeeds(ctx context.Context, instanceID int, hash infoh
 
 func (s *Service) findSelectedMatches(
 	ctx context.Context,
-	keep *DeleteMatchFinder,
+	keep *SourceMatchFinder,
 	instanceID int,
 	hashes map[infohash.Hash]struct{},
-	sharedOnly bool,
+	scope matchScope,
 	skip func(candidateEntry) bool,
 	match func(LocalMatch),
 ) (unchecked []UncheckedInstance, err error) {
@@ -93,10 +105,10 @@ func (s *Service) findSelectedMatches(
 	}
 	var ix *sourceIndex
 	var gone map[candidateKey]struct{}
-	if keep != nil && sharedOnly {
+	if keep != nil {
 		ix, gone = keep.index(ctx, instanceID, torrents, instances)
 	} else {
-		ix = s.indexSource(ctx, instanceID, sharedOnly, torrents, instances)
+		ix = s.indexSource(ctx, instanceID, scope, torrents, instances)
 	}
 	if err := s.matchSelected(ctx, ix, gone, instances, selected, skip, match); err != nil {
 		return nil, err
@@ -106,7 +118,7 @@ func (s *Service) findSelectedMatches(
 
 type sourceIndex struct {
 	instanceID    int
-	sharedOnly    bool
+	scope         matchScope
 	torrents      []qbittorrent.CrossInstanceTorrentView
 	reads         localReads
 	idx           *matchIndex
@@ -158,14 +170,14 @@ func (ix *sourceIndex) selectedPathGroups(at []int, isSelected func(hash string)
 func (s *Service) indexSource(
 	ctx context.Context,
 	instanceID int,
-	sharedOnly bool,
+	scope matchScope,
 	torrents []qbittorrent.CrossInstanceTorrentView,
 	instances []*models.Instance,
 ) *sourceIndex {
 	reads := s.readLocalTorrents(ctx, instanceID, viewTorrents(torrents))
 	ix := &sourceIndex{
 		instanceID:    instanceID,
-		sharedOnly:    sharedOnly,
+		scope:         scope,
 		torrents:      torrents,
 		reads:         reads,
 		idx:           s.buildIndexFromViews(torrents, false, reads),
@@ -173,9 +185,9 @@ func (s *Service) indexSource(
 		pathGroups:    sharedPathGroups(torrents),
 	}
 	switch {
-	case !sharedOnly:
+	case scope == everyTier:
 		ix.otherIdx, ix.others, _ = s.buildOtherInstanceIndex(ctx, instances, instanceID, false, reads)
-	case ix.sourceTrusted:
+	case scope == sharedFiles && ix.sourceTrusted:
 		ix.otherIdx, ix.others, ix.unchecked = s.buildSharedFileIndex(ctx, instances, instanceID, reads)
 	}
 	return ix
@@ -237,7 +249,8 @@ func (s *Service) matchSelected(
 		linkTiers:           make(map[[2]string]localLinkResult),
 		folders:             make(map[string]fsops.FileKey),
 		trustedIdentityOnly: true,
-		otherSharedOnly:     ix.sharedOnly,
+		otherSharedOnly:     ix.scope != everyTier,
+		skipsGone:           ix.scope == sharedFilesOnSource,
 	}
 	groupSources, groupPicks := prefetchGroups(len(torrents), groups)
 	files.prefetch(ctx, instanceID, torrents, slices.Concat(pathGroups, groupSources), picks, otherPicks, groupPicks)
@@ -393,8 +406,11 @@ func (b *batchFiles) matchSource(
 func (b *batchFiles) strictTier(ctx context.Context, source *qbt.Torrent, sourceInstanceID int, sourceData batchFileData, p *candidatePick) (string, error) {
 	c := p.entry
 	candidateData, ok := b.get(ctx, c.instanceID, c.hash, c.savePath)
-	if !ok {
-		return "", fmt.Errorf("read the file list of torrent %s", c.hash)
+	switch {
+	case b.skipsGone && errors.Is(candidateData.unread, qbt.ErrTorrentNotFound):
+		return "", nil
+	case !ok:
+		return "", fmt.Errorf("read the file list of torrent %s: %w", c.hash, candidateData.unread)
 	}
 	if c.instanceID != sourceInstanceID {
 		shared, err := b.sharedFile(ctx, sourceInstanceID, source, sourceData.files, c, candidateData.files)

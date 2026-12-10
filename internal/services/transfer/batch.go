@@ -234,18 +234,22 @@ func (s *Service) runBatch(ctx context.Context, b *batch, req BatchRequest) {
 	state := b.state
 	b.mu.Unlock()
 	if len(rest) > 0 {
-		log.Warn().Int64("batch", id).Int("source", req.SourceInstanceID).Strs("hashes", rest).Bool("stopped", state.Stopped).
-			Msg("transfer: the Transfer batch ended before it planned these torrents")
+		log.Warn().Int64("batch", id).Int("source", req.SourceInstanceID).Int("torrents", len(rest)).Strs("hashes", someOf(rest)).
+			Bool("stopped", state.Stopped).Msg("transfer: the Transfer batch ended before it planned these torrents")
 	}
 	if failures > 0 {
 		log.Warn().Err(failure).Int64("batch", id).Int("torrents", failures).Msg("transfer: the Transfer batch could not plan some torrents")
 	}
 	log.Info().Int64("batch", id).Int("planned", state.Planned).Int("started", state.Started).Int("transfers", state.Transfers).
-		Strs("skipped", skipped).Msg("transfer: a Transfer batch ended")
+		Int("skipped", len(skipped)).Strs("skippedHashes", someOf(skipped)).Msg("transfer: a Transfer batch ended")
+}
+
+func someOf(hashes []string) []string {
+	return hashes[:min(len(hashes), maxSkipLogs)]
 }
 
 func (s *Service) startOne(ctx context.Context, req Request, hash string, allowed Allowed) (*planned, error) {
-	req.Hash = hash
+	req.Hash, req.folderOfOldest = hash, true
 	if req.LeaveCrossSeeds {
 		req.Allowed = allowed
 	}
@@ -327,6 +331,7 @@ type BatchSummary struct {
 	FreeAt       string
 	OtherFolders bool
 	NoFileAccess bool
+	Linked       int
 }
 
 func (s *Service) BatchSummary(ctx context.Context, req BatchRequest) (*BatchSummary, error) {
@@ -343,6 +348,14 @@ func (s *Service) BatchSummary(ctx context.Context, req BatchRequest) (*BatchSum
 	}
 	summary := &BatchSummary{Torrents: len(torrents), Way: way, NoFileAccess: models.FilesystemAccessMode(target) == models.FilesystemModeNone}
 	summary.Bytes, summary.BytesKnown = s.deps.Sync.UniqueSizeOf(source.ID, torrents)
+	if way == WayLocal || way == WaySFTP {
+		for _, t := range torrents {
+			hash, _ := infohash.Parse(t.Hash)
+			if slices.ContainsFunc(s.deps.Store.LeftCrossSeeds(source.ID, hash), func(e LeftCrossSeed) bool { return e.TargetInstanceID == target.ID }) {
+				summary.Linked++
+			}
+		}
+	}
 
 	targetFiles, err := s.deps.Files.GetBackend(ctx, target.ID)
 	if err != nil {

@@ -384,6 +384,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     isAllSelected,
     selectedKeys,
     excludedFromSelectAll,
+    rangeRun,
     hasSelection,
     lastSelectedIndexRef,
     getSelectionIdentity,
@@ -391,6 +392,7 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
     handleSelectAll,
     selectAll,
     selectOnly,
+    extendRange,
     clearSelection,
     tickRows,
     isSelectAllChecked,
@@ -1082,12 +1084,15 @@ export const TorrentTableOptimized = memo(function TorrentTableOptimized({
                 showRowGutter={showRowGutter}
                 preparedLayout={preparedLayout}
                 selectedTorrent={selectedTorrent}
+                isAllSelected={isAllSelected}
                 selectedKeys={selectedKeys}
+                rangeRun={rangeRun}
                 lastSelectedIndexRef={lastSelectedIndexRef}
                 hasSelection={hasSelection}
                 isTorrentSelected={isTorrentSelected}
                 getSelectionIdentity={getSelectionIdentity}
                 selectOnly={selectOnly}
+                extendRange={extendRange}
                 clearSelection={clearSelection}
                 onTorrentSelect={onTorrentSelect}
                 revealTorrent={revealTorrent}
