@@ -7,6 +7,8 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import i18n from "@/i18n"
 import { type IncognitoView, useIncognito } from "@/lib/incognito"
 import { buildTrackerCustomizationLookup } from "@/lib/tracker-customizations"
+import { noteSeedingTimes } from "@/lib/scheduled-delete"
+import { makeTorrent } from "@/test/mockTorrent"
 import type { Torrent } from "@/types"
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react"
 import type { ReactElement } from "react"
@@ -130,6 +132,20 @@ describe("name column", () => {
       "2d of seeding left.",
       "qui adds no new cross-seeds for this torrent.",
     ].join(""))
+  })
+
+  it("counts the seeding time left from when the row arrived, for a seed whose row did not change since", async () => {
+    const arrived = Date.UTC(2026, 11, 10)
+    const row = { hash: "aaaa0001", state: "stalledUP", seeding_time: 5 * 86400, scheduled_delete: { seeding_time_seconds: 7 * 86400, delete_files: false } }
+    noteSeedingTimes([makeTorrent(row)], arrived)
+    vi.spyOn(Date, "now").mockReturnValue(arrived + 86400 * 1000)
+    nameCell(row)
+
+    const clock = screen.getByRole("img", { name: "Scheduled delete" })
+    fireEvent.pointerDown(clock, { pointerType: "touch" })
+    fireEvent(clock, new PointerEvent("click", { bubbles: true, pointerType: "mouse" }))
+
+    expect((await screen.findByRole("tooltip")).textContent).toContain("1d of seeding left.")
   })
 
   it("shows no clock on a torrent with no Scheduled delete", () => {

@@ -16,7 +16,7 @@ import "@/i18n"
 vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, options?: Record<string, unknown>) => key === "scheduledDelete.seedingLeft" && options ? `${key} ${JSON.stringify(options)}` : key,
   }),
 }))
 
@@ -34,6 +34,7 @@ const emptyLookup: TrackerCustomizationLookup = new Map()
 
 function renderCompactRow(overrides: {
   torrent?: Torrent
+  displayTorrent?: Torrent
   incognitoMode?: boolean
   showCheckbox?: boolean
   onCheckboxChange?: (torrent: Torrent, rowId: string, checked: boolean) => void
@@ -42,6 +43,7 @@ function renderCompactRow(overrides: {
   return render(
     <CompactRow
       torrent={torrent}
+      displayTorrent={overrides.displayTorrent}
       rowId="row-0"
       rowIndex={0}
       isSelected={false}
@@ -71,6 +73,17 @@ describe("CompactRow", () => {
 
     renderCompactRow({ torrent: makeTorrent({ name: "Scheduled", hash: "hash-2", scheduled_delete: { ratio: 1, delete_files: false } }) })
     expect(screen.getByRole("img", { name: "scheduledDelete.mark" })).not.toBeNull()
+  })
+
+  it("counts the seeding time left from the scheduled torrent, not from the sorted value a closed group shows", async () => {
+    const scheduled = makeTorrent({ name: "Group", hash: "hash-3", state: "stalledUP", seeding_time: 5 * 86400, scheduled_delete: { seeding_time_seconds: 7 * 86400, delete_files: false } })
+    renderCompactRow({ torrent: scheduled, displayTorrent: { ...scheduled, seeding_time: 86400 } })
+
+    const clock = screen.getByRole("img", { name: "scheduledDelete.mark" })
+    fireEvent.pointerDown(clock, { pointerType: "touch" })
+    fireEvent(clock, new PointerEvent("click", { bubbles: true, pointerType: "mouse" }))
+
+    expect((await screen.findByRole("tooltip")).textContent).toContain("scheduledDelete.seedingLeft {\"left\":\"2d\"}")
   })
 
   it("renders the torrent name when not in incognito mode", () => {

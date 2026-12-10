@@ -1460,6 +1460,17 @@ describe("bulk action module - Delete later", () => {
     expect(alertTitle()).toBeNull()
   })
 
+  it("schedules ticked rows of another instance on an instance page through the all-instances scope, so the server schedules each one", async () => {
+    const { result } = scheduling({ actionTarget: pairs([{ instanceId: INSTANCE_ID, hash: "h1" }, { instanceId: 9, hash: "h2" }]) })
+
+    act(() => result.current.pick("torrent.delete"))
+    await scheduleDelete()
+
+    expect(mockedApi.bulkAction.mock.calls).toEqual([[ALL_INSTANCES_ID, expect.objectContaining({
+      action: "scheduleDelete", targets: [{ instanceId: INSTANCE_ID, hash: "h1" }, { instanceId: 9, hash: "h2" }],
+    })]])
+  })
+
   it("sends the files choice, the block, and the ticked cross-seeds with the schedule, and blocks nothing at once", async () => {
     localStorage.setItem("qui-delete-files-lock", JSON.stringify(true))
     localStorage.setItem("qui-delete-files-default", JSON.stringify(true))

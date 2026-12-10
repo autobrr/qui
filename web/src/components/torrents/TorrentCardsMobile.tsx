@@ -371,7 +371,7 @@ function SwipeableCard({
       onToggle={onToggleCopyGroup}
     />
   )
-  const scheduleMark = <ScheduledDeleteMark torrent={torrent} className="ml-1" />
+  const scheduleMark = <ScheduledDeleteMark torrent={cardTorrent} className="ml-1" />
   const helperBadge = torrent.qui_helper && (
     <Tooltip>
       <TooltipTrigger asChild openOnTap="only">

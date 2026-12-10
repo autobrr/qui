@@ -6,11 +6,13 @@
 import type { TFunction } from "i18next"
 
 import { formatNarrowAge } from "@/lib/dateTimeUtils"
-import type { ScheduledDeleteRow, Torrent } from "@/types"
+import type { ScheduledDeleteRow, Torrent, TorrentResponse } from "@/types"
 
 // i18n-namespace: torrents
 
 const DAY_SECONDS = 86400
+const SEEDING_STATES = new Set(["uploading", "stalledUP", "forcedUP"])
+const seenSeedingTimes = new Map<string, { seedingTime: number; at: number }>()
 
 export interface DeleteLaterValues {
   days: string
@@ -34,7 +36,7 @@ export function parseDeleteLaterTerms({ days, ratio }: DeleteLaterValues): Delet
   if (dayCount === null || ratioValue === null) return null
   if (dayCount === undefined) return ratioValue === undefined ? null : { ratio: ratioValue }
   const seedingTimeSeconds = Math.round(dayCount * DAY_SECONDS)
-  return seedingTimeSeconds > 0 ? { seedingTimeSeconds, ratio: ratioValue } : null
+  return Number.isSafeInteger(seedingTimeSeconds) && seedingTimeSeconds > 0 ? { seedingTimeSeconds, ratio: ratioValue } : null
 }
 
 export function scheduledDeleteRow(terms: DeleteLaterTerms, deleteFiles: boolean): ScheduledDeleteRow {
@@ -48,10 +50,33 @@ export function describeScheduledDeleteTerms(t: TFunction, row: ScheduledDeleteR
   return `${terms} ${t(row.delete_files ? "scheduledDelete.filesGo" : "scheduledDelete.filesStay")}`
 }
 
-export function describeScheduledDelete(t: TFunction, torrent: Torrent, row: ScheduledDeleteRow): string[] {
+function rowKey(torrent: Torrent): string {
+  return "instanceId" in torrent ? `${String(torrent.instanceId)}:${torrent.hash}` : torrent.hash
+}
+
+export function noteSeedingTimes(rows: Torrent[], now: number): void {
+  for (const row of rows) {
+    if (!row.scheduled_delete?.seeding_time_seconds) continue
+    const key = rowKey(row)
+    if (seenSeedingTimes.get(key)?.seedingTime !== row.seeding_time) seenSeedingTimes.set(key, { seedingTime: row.seeding_time, at: now })
+  }
+}
+
+export function noteListSeedingTimes(response: TorrentResponse, now: number): void {
+  noteSeedingTimes(response.torrents ?? [], now)
+  noteSeedingTimes(response.cross_instance_torrents ?? response.crossInstanceTorrents ?? [], now)
+}
+
+export function seedingTimeAt(torrent: Torrent, now: number): number {
+  const seen = seenSeedingTimes.get(rowKey(torrent))
+  if (seen?.seedingTime !== torrent.seeding_time || !SEEDING_STATES.has(torrent.state)) return torrent.seeding_time
+  return torrent.seeding_time + Math.max(0, Math.floor((now - seen.at) / 1000))
+}
+
+export function describeScheduledDelete(t: TFunction, torrent: Torrent, row: ScheduledDeleteRow, now: number): string[] {
   const lines = [describeScheduledDeleteTerms(t, row)]
   if (row.seeding_time_seconds) {
-    const left = row.seeding_time_seconds - torrent.seeding_time
+    const left = row.seeding_time_seconds - seedingTimeAt(torrent, now)
     lines.push(left > 0 ? t("scheduledDelete.seedingLeft", { left: formatNarrowAge(left * 1000) }) : t("scheduledDelete.seedingReached"))
   }
   lines.push(t("scheduledDelete.noNewCrossSeeds"))

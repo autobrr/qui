@@ -346,7 +346,7 @@ export function BulkActionProvider({ children }: { children: ReactNode }) {
         ratio: terms.ratio,
         blockCrossSeeds: hasCrossSeedTag && blockCrossSeeds,
       }
-      return { ...request, body, editId: beginTorrentEdit(request.editTargets, predictRowEdit(body)) }
+      return { ...request, scope: requestInstanceId(published, body.targets), body, editId: beginTorrentEdit(request.editTargets, predictRowEdit(body)) }
     })
     dispatch({ type: "close" })
     mutateScheduleDelete({ requests, terms, deleteFiles })

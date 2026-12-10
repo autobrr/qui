@@ -5,6 +5,7 @@
 
 import { api } from "@/lib/api"
 import { isAllInstancesScope } from "@/lib/instances"
+import { noteListSeedingTimes } from "@/lib/scheduled-delete"
 import { isCrossSeedExpr } from "@/lib/torrent-filters"
 import type { TorrentFilters, TorrentResponse } from "@/types"
 import { queryOptions } from "@tanstack/react-query"
@@ -37,17 +38,18 @@ export function torrentListQueryKey(view: TorrentListView, page: number) {
   return ["torrents-list", view.instanceId, instanceIdsKey, page, view.filters, view.search, view.sort, view.order, useCrossInstanceEndpoint, isCrossSeedFiltering, requestGroups] as const
 }
 
-export function fetchTorrentListPage(
+export async function fetchTorrentListPage(
   view: TorrentListView,
   page: number,
   { preferCached = false, signal }: { preferCached?: boolean; signal?: AbortSignal } = {}
 ): Promise<TorrentResponse> {
   const { useCrossInstanceEndpoint, requestGroups } = torrentListScope(view)
   const { instanceId, instanceIds, filters, search, sort, order } = view
-  if (useCrossInstanceEndpoint) {
-    return api.getCrossInstanceTorrents({ page, limit: TORRENT_LIST_PAGE_SIZE, sort, order, search, filters, instanceIds, groupCopies: requestGroups }, signal)
-  }
-  return api.getTorrents(instanceId, { page, limit: TORRENT_LIST_PAGE_SIZE, sort, order, search, filters, preferCached, groupCopies: requestGroups }, signal)
+  const response = useCrossInstanceEndpoint
+    ? await api.getCrossInstanceTorrents({ page, limit: TORRENT_LIST_PAGE_SIZE, sort, order, search, filters, instanceIds, groupCopies: requestGroups }, signal)
+    : await api.getTorrents(instanceId, { page, limit: TORRENT_LIST_PAGE_SIZE, sort, order, search, filters, preferCached, groupCopies: requestGroups }, signal)
+  noteListSeedingTimes(response, Date.now())
+  return response
 }
 
 export function torrentListQueryOptions(view: TorrentListView, page = 0) {

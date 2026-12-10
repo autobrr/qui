@@ -153,7 +153,7 @@ export function CompactRow({
             </span>
           )}
         </div>
-        <ScheduledDeleteMark torrent={torrent} />
+        <ScheduledDeleteMark torrent={rowTorrent} />
         <h3 className="flex-1 font-medium text-sm min-w-0">
           <CellText className="block">{displayName}</CellText>
         </h3>

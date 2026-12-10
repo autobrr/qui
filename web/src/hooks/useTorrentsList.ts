@@ -15,6 +15,7 @@ import { applyStreamDelta, mergeStreamedCrossInstanceFirstPage, normalizeStreame
 import { isAllInstancesScope } from "@/lib/instances"
 import { applyTorrentEdits } from "@/lib/pending-torrent-edits"
 import { mergeStreamedFirstPage } from "@/lib/stream-merge"
+import { noteListSeedingTimes } from "@/lib/scheduled-delete"
 import type {
   Category,
   CrossInstanceTorrent,
@@ -341,6 +342,7 @@ export function useTorrentsList(
       void queryClient.cancelQueries({ queryKey: streamQueryKey, exact: true })
 
       data = queryClient.setQueryData<TorrentResponse>(streamQueryKey, data) ?? data
+      noteListSeedingTimes(data, Date.now())
 
       lastFullSnapshotRef.current = data
       lastStreamSnapshotScopeRef.current = viewScopeKey

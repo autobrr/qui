@@ -333,6 +333,7 @@ describe("DeleteTorrentDialog with Delete later", () => {
   it.each([
     ["both fields empty", "", "", true],
     ["a seeding time of zero", "0", "", true],
+    ["a seeding time too large to send", "1e308", "2", true],
     ["a ratio alone", "", "2", false],
   ])("with %s, the button is disabled: %s", (_, days, ratio, disabled) => {
     renderDialog({ onScheduleDelete: vi.fn() })
